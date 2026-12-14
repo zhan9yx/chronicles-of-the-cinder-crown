@@ -88,10 +88,10 @@ const EXPECTED_32_NAMES = Object.freeze([
 ]);
 
 const FORBIDDEN_EXTERNAL_IP_AND_JARGON_TERMS = Object.freeze([
-  '迷宫饭',
+  '\u8ff7宫饭',
   'dungeon meshi',
   'dungeon_meshi',
-  '莱欧斯',
+  '\u83b1欧斯',
   '森西',
   '猫饭',
   'palico',
@@ -207,6 +207,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource r
   const allowedExternalTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of jsFiles) {

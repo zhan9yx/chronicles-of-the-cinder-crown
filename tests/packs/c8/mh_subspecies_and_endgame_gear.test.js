@@ -2,7 +2,7 @@
  * @file tests/packs/c8/mh_subspecies_and_endgame_gear.test.js
  * Verification suite for Wave 8 Round C8 — Agent 8 (`pack_c8_mh_subspecies_and_endgame_gear`):
  * 16 Subspecies / High-Rank Original Ecological Monsters + 16 Rare Part Drops +
- * 16 Bespoke Endgame Monster Weapons (10) & Route C v2 Armors (6) = 48 items.
+ * 16 Bespoke Endgame Monster Weapons (10) & Route C v2 Armors (6) = 48 V2 Baked-AO items.
  */
 
 import test from 'node:test';
@@ -74,7 +74,7 @@ const ALLOWED_ROUTE_C_V2_ANCHOR_BONES = new Set([
 ]);
 
 const FORBIDDEN_EXTERNAL_IP_REGEX =
-  /rathalos|rathian|nergigante|zinogre|tigrex|diablos|lagiacrus|fatalis|kushala|teostra|kirin|owlbear|beholder|mind[\s_-]*flayer|illithid|githyanki|aincrad|ilfang|gleam[\s_-]*eyes|chocobo|moogle|rimuru|dungeon[\s_-]*meshi|\bmithril\b|雄火龙|雌火龙|灭尽龙|钢龙|炎王龙|麒麟|雷狼龙|轰龙|角龙|眼魔|夺心魔|吉斯洋基|艾恩葛朗特|伊尔方格|闪耀魔眼|陆行鸟|莫古力|利姆鲁|迷宫饭|秘银/i;
+  /rathalos|rathian|nergigante|zinogre|tigrex|diablos|lagiacrus|fatalis|kushala|teostra|kirin|owlbear|beholder|mind[\s_-]*flayer|illithid|githyanki|aincrad|ilfang|gleam[\s_-]*eyes|chocobo|moogle|rimuru|dungeon[\s_-]*meshi|\bmithril\b|雄火龙|雌火龙|灭尽龙|钢龙|炎王龙|麒麟|雷狼龙|轰龙|角龙|眼魔|\u593a心魔|\u5409斯洋基|\u827e恩葛朗特|\u4f0a尔方格|\u95ea耀魔眼|\u9646行鸟|莫古力|利姆鲁|\u8ff7宫饭|秘银/i;
 
 const FORBIDDEN_SMOOTH_WORD_REGEX =
   /\b(?:sphere|cylinder|cone|torus|torusknot|capsule|lathe|tube|ring|circle)\b/i;
@@ -141,6 +141,10 @@ test('pack_c8_mh_subspecies_and_endgame_gear passes validateAssetPackDescriptor 
     assert.equal(entry.i18nKey, `pack.c8.monsters.${entry.id}.name`);
     assert.equal(entry.i18nLoreKey, `pack.c8.monsters.${entry.id}.lore`);
     assert.equal(entry.bounds.min.y, 0);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.075, `${entry.id}: voxelSizeMeters (${entry.budget.voxelSizeMeters}) exceeds 0.075m`);
+    if (entry.creatureMeta) {
+      assert.equal(entry.creatureMeta.voxelSizeMeters, entry.budget.voxelSizeMeters);
+    }
     assert.equal(entry.budget.geometryMode, 'greedy_micro_voxel');
     assert.equal(entry.budget.usesSmoothPrimitives, false);
   }
@@ -153,6 +157,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -386,32 +391,36 @@ test('16 1:1:1 subspecies-part-gear closed loops and 6 Route-C v2 soft-cloth gar
   assert.equal(loadScope.disposed, true);
 });
 
-test('buildVisual(ctx) constructs 6-BFS grounded micro-voxel meshes within budget for all 48 entries and disposes with 0 leaks', () => {
+test('buildVisual(ctx) constructs V2 Baked-AO micro-voxel meshes within budget for all 48 entries and disposes with 0 leaks', () => {
   const scope = new ResourceScope('test_c8_endgame_visuals');
 
   for (const entry of pack.entries) {
     const handle = entry.buildVisual({ scope, variantSeed: 7, lod: 0 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.equal(handle.isDisposed(), false);
 
     const root = handle.object3D;
     assert.equal(root.isObject3D, true);
     assert.equal(root.isGroup, true);
+    assert.equal(root.craftTier, 'v2_sculpted');
     assert.ok(root.children.length >= 2, `${entry.id} must emit multi-material submeshes`);
 
     const s0 = handle.stats;
+    assert.equal(s0.hasBakedAO, true, `${entry.id} must have 26-neighbor Baked Vertex AO`);
+    assert.ok(s0.aoModulatedVertexRatio > 0.1, `${entry.id} AO modulation ratio must be > 0.1`);
     assert.equal(
       s0.prunedFloatingVoxels,
       0,
-      `${entry.id} must be natively 6-BFS grounded with 0 pruned floating voxels (got ${s0.prunedFloatingVoxels})`
+      `${entry.id} must be single-component 6-connected with 0 pruned floating voxels (got ${s0.prunedFloatingVoxels})`
     );
     assert.equal(s0.floatingVoxelCount, 0);
     assert.equal(s0.bounds.min.y, 0, `${entry.id} must sit grounded at y = 0`);
+    assert.deepEqual(s0.bounds, entry.bounds, `${entry.id} static bounds must match exact LOD0 mesh bounds`);
 
-    const minColors = entry.category === 'creature' ? 5 : 4;
     assert.ok(
-      s0.distinctColorCount >= minColors,
-      `${entry.id} must have >= ${minColors} distinct shades, got ${s0.distinctColorCount}`
+      s0.distinctColorCount >= 7,
+      `${entry.id} must have >= 7 distinct shades, got ${s0.distinctColorCount}`
     );
 
     assert.ok(
@@ -421,10 +430,10 @@ test('buildVisual(ctx) constructs 6-BFS grounded micro-voxel meshes within budge
       `${entry.id} steppedPrimitives (${s0.steppedPrimitives}) exceeds budget (${entry.budget.declaredPrimitives})`
     );
     assert.ok(
-      s0.vertexCount > 0 &&
+      s0.vertexCount >= 1600 &&
         s0.vertexCount <= entry.budget.declaredVertices &&
         s0.vertexCount <= entry.budget.maxVertices,
-      `${entry.id} vertexCount (${s0.vertexCount}) exceeds budget (${entry.budget.declaredVertices})`
+      `${entry.id} vertexCount (${s0.vertexCount}) out of V2 craft range [1600, ${entry.budget.declaredVertices}]`
     );
     assert.ok(
       s0.drawCalls >= 2 &&

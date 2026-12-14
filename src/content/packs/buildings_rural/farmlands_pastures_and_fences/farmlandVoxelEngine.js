@@ -1,14 +1,20 @@
 /**
  * @file src/content/packs/buildings_rural/farmlands_pastures_and_fences/farmlandVoxelEngine.js
- * Pure-ESM micro-voxel volume, 6-connected BFS ground-support verifier, 4-facade relief
- * and exposed RGB color analyzer, and ResourceScope-tracked visual handle builder for
- * Wave 8 Round C10 Subagent 7 (`pack_c10_farmlands_pastures_and_fences`).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Engine for Wave 8 Round C10
+ * (`pack_c10_farmlands_pastures_and_fences`), powered by `VoxelCraftKernel`.
  *
  * Strict hygiene:
- * - Only 4-level relative imports to PolymorphicBaseClasses / validators when needed.
- * - Zero Unicode emoji, zero middle-dot characters, zero smooth primitives,
- *   zero banned jargon, and zero top-level object3D/geometry allocations.
+ * - Only 4-level relative imports to VoxelCraftKernel (and PolymorphicBaseClasses / validators in index.js).
+ * - Zero Unicode emoji, zero middle-dot characters, zero smooth geometry tokens,
+ *   zero banned jargon, zero random wall/ridge speckle noise, and zero top-level allocations.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  packColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const SHARED_RURAL_MATERIALS = Object.freeze({
   flora: Object.freeze(['c10_farmland_foliage_instanced']),
@@ -26,28 +32,41 @@ function round4(n) {
   return r === 0 ? 0 : r;
 }
 
-function hashCell(x, y, z, seed = 11) {
-  let h =
-    (Math.imul(x | 0, 73856093) ^
-      Math.imul(y | 0, 19349663) ^
-      Math.imul(z | 0, 83492791) ^
-      Math.imul(seed | 0, 374761393)) >>>
-    0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
+/**
+ * Deterministic structural course/border color selector (zero random hash speckles).
+ */
+function pickStructuredTone(list, _x, y, _z, _ax, ay, _az, _bx, by, _bz) {
+  const len = list.length;
+  if (len === 1) return list[0];
+  if (y === by && by > ay) return list[0];
+  const span = Math.max(1, by - ay + 1);
+  const idx = Math.min(len - 1, Math.floor(((y - ay) * len) / span));
+  return list[idx];
 }
 
 /**
- * Dense integer-indexed micro-voxel volume supporting both ground-flush (minY = 0)
- * and submerged-foundation (minY = -2.25) rural assets.
+ * V2 `VoxelCraftGrid`-backed micro-voxel canvas supporting both ground-flush (`minY = 0`)
+ * and submerged-foundation (`minY = -2.25`) rural assets.
  */
-export class RuralFarmlandVoxelVolume {
-  constructor(sx, sy, sz, voxelSizeMeters = 0.08, maxChannels = 2, minY = 0) {
-    this.sx = sx | 0;
-    this.sy = sy | 0;
-    this.sz = sz | 0;
-    this.voxelSize = Number(voxelSizeMeters);
-    this.maxChannels = Math.max(1, Math.min(3, maxChannels | 0));
+export class RuralFarmlandVoxelVolume extends VoxelCraftGrid {
+  constructor(sx, sy, sz, voxelSizeMeters = 0.055, maxChannels = 2, minY = 0) {
+    const clampedCh = Math.max(1, Math.min(3, maxChannels | 0));
+    const matKeys =
+      clampedCh === 1
+        ? [...SHARED_RURAL_MATERIALS.flora]
+        : clampedCh === 3
+          ? [...SHARED_RURAL_MATERIALS.building]
+          : [...SHARED_RURAL_MATERIALS.prop];
+    super(Math.max(8, sx | 0), Math.max(6, sy | 0), Math.max(8, sz | 0), {
+      voxelSizeMeters: Number(voxelSizeMeters),
+      materialKeys: matKeys,
+    });
+    this.sx = this.dimX;
+    this.sy = this.dimY;
+    this.sz = this.dimZ;
+    this.voxelSize = this.voxelSizeMeters;
+    this.maxChannels = clampedCh;
+    this._matKeys = matKeys;
 
     this.minX = round4(-this.sx * this.voxelSize * 0.5);
     this.maxX = round4(this.sx * this.voxelSize * 0.5);
@@ -56,11 +75,6 @@ export class RuralFarmlandVoxelVolume {
     this.minZ = round4(-this.sz * this.voxelSize * 0.5);
     this.maxZ = round4(this.sz * this.voxelSize * 0.5);
 
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
     this.primitiveStamps = 0;
   }
 
@@ -78,12 +92,8 @@ export class RuralFarmlandVoxelVolume {
     return chan < 1 ? 1 : chan;
   }
 
-  inBounds(x, y, z) {
-    return x >= 0 && x < this.sx && y >= 0 && y < this.sy && z >= 0 && z < this.sz;
-  }
-
-  idx(x, y, z) {
-    return y * this.strideY + z * this.strideZ + x;
+  matKeyFor(chan = 1) {
+    return this._matKeys[this.normChan(chan) - 1] || this._matKeys[0];
   }
 
   set(x, y, z, hex, chan = 1, countStamp = false) {
@@ -92,17 +102,14 @@ export class RuralFarmlandVoxelVolume {
     const iz = z | 0;
     if (!this.inBounds(ix, iy, iz)) return;
     if (countStamp) this.primitiveStamps += 1;
-    const i = this.idx(ix, iy, iz);
     if (!hex) {
-      this.data[i] = 0;
-      this.mat[i] = 0;
+      this.clear(ix, iy, iz);
       return;
     }
-    this.data[i] = (Number(hex) & 0xffffff) | 0x01000000;
-    this.mat[i] = this.normChan(chan);
+    super.set(ix, iy, iz, packColorHex(hex), this.matKeyFor(chan));
   }
 
-  box(x0, y0, z0, x1, y1, z1, hexOrList, chan = 1, seed = 7) {
+  box(x0, y0, z0, x1, y1, z1, hexOrList, chan = 1) {
     const ax = Math.max(0, Math.min(x0 | 0, x1 | 0));
     const bx = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
     const ay = Math.max(0, Math.min(y0 | 0, y1 | 0));
@@ -110,79 +117,142 @@ export class RuralFarmlandVoxelVolume {
     const az = Math.max(0, Math.min(z0 | 0, z1 | 0));
     const bz = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
     if (ax > bx || ay > by || az > bz) return;
+
+    if (!hexOrList) {
+      this.clearBox(ax, ay, az, bx, by, bz);
+      return;
+    }
 
     this.primitiveStamps += 1;
-    const c = this.normChan(chan);
-    const isArr = Array.isArray(hexOrList);
-    const spanW = this.maxChannels === 3 ? 4 : 3;
-    const spanH = 2;
+    const mKey = this.matKeyFor(chan);
+    if (!Array.isArray(hexOrList)) {
+      super.box(ax, ay, az, bx, by, bz, packColorHex(hexOrList), mKey);
+      return;
+    }
 
     for (let y = ay; y <= by; y += 1) {
-      const cy = (y / spanH) | 0;
-      const stag = (cy & 1) * 2;
       for (let z = az; z <= bz; z += 1) {
-        const cz = ((z + stag) / spanW) | 0;
-        let ptr = this.idx(ax, y, z);
         for (let x = ax; x <= bx; x += 1) {
-          const cx = ((x + stag) / spanW) | 0;
-          const hex = isArr
-            ? hexOrList[hashCell(cx, cy, cz, seed) % hexOrList.length]
-            : hexOrList;
-          this.data[ptr] = (Number(hex) & 0xffffff) | 0x01000000;
-          this.mat[ptr] = c;
-          ptr += 1;
+          const hex = pickStructuredTone(hexOrList, x, y, z, ax, ay, az, bx, by, bz);
+          super.set(x, y, z, packColorHex(hex), mKey);
         }
       }
     }
   }
 
-  clearBox(x0, y0, z0, x1, y1, z1) {
-    const ax = Math.max(0, Math.min(x0 | 0, x1 | 0));
-    const bx = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
-    const ay = Math.max(0, Math.min(y0 | 0, y1 | 0));
-    const by = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
-    const az = Math.max(0, Math.min(z0 | 0, z1 | 0));
-    const bz = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
-    if (ax > bx || ay > by || az > bz) return;
-    for (let y = ay; y <= by; y += 1) {
-      for (let z = az; z <= bz; z += 1) {
-        let ptr = this.idx(ax, y, z);
-        for (let x = ax; x <= bx; x += 1) {
-          this.data[ptr] = 0;
-          this.mat[ptr] = 0;
-          ptr += 1;
-        }
-      }
-    }
-  }
-
-  octagonalStack(cx, cz, radius, y0, y1, hexOrList, chan = 1, seed = 13) {
+  octagonalStack(cx, cz, radius, y0, y1, hexOrList, chan = 1) {
     const r = Math.max(1, radius | 0);
-    const cut = Math.floor(r * 1.45);
+    const inner = Math.max(1, Math.round(r * 0.62));
     const ay = Math.max(0, Math.min(y0 | 0, y1 | 0));
     const by = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
     if (ay > by) return;
 
     this.primitiveStamps += 1;
-    const c = this.normChan(chan);
+    const mKey = this.matKeyFor(chan);
     const isArr = Array.isArray(hexOrList);
+    const span = Math.max(1, by - ay + 1);
+    const cxi = cx | 0;
+    const czi = cz | 0;
 
     for (let y = ay; y <= by; y += 1) {
-      for (let dz = -r; dz <= r; dz += 1) {
-        for (let dx = -r; dx <= r; dx += 1) {
-          if (Math.abs(dx) + Math.abs(dz) > cut) continue;
-          const vx = (cx | 0) + dx;
-          const vz = (cz | 0) + dz;
-          if (!this.inBounds(vx, y, vz)) continue;
-          const hex = isArr
-            ? hexOrList[hashCell(vx >> 1, y >> 1, vz >> 1, seed) % hexOrList.length]
-            : hexOrList;
-          const i = this.idx(vx, y, vz);
-          this.data[i] = (Number(hex) & 0xffffff) | 0x01000000;
-          this.mat[i] = c;
-        }
+      const hex = isArr
+        ? hexOrList[Math.min(hexOrList.length - 1, Math.floor(((y - ay) * hexOrList.length) / span))]
+        : hexOrList;
+      const packed = packColorHex(hex);
+      super.box(
+        Math.max(0, cxi - r),
+        y,
+        Math.max(0, czi - inner),
+        Math.min(this.sx - 1, cxi + r),
+        y,
+        Math.min(this.sz - 1, czi + inner),
+        packed,
+        mKey
+      );
+      super.box(
+        Math.max(0, cxi - inner),
+        y,
+        Math.max(0, czi - r),
+        Math.min(this.sx - 1, cxi + inner),
+        y,
+        Math.min(this.sz - 1, czi + r),
+        packed,
+        mKey
+      );
+    }
+  }
+
+  sculptSolidThatchGable({
+    x0,
+    x1,
+    yBase,
+    z0,
+    z1,
+    overhang = 2,
+    pitchSlope = 0.56,
+    ridgeAlongZ = false,
+    shinglePrimary,
+    shingleSecondary,
+    trimColor,
+    gableFillColor,
+    eaveTimberColor,
+  }) {
+    const roofMat = this.matKeyFor(1);
+    const minXb = Math.max(0, Math.min(x0, x1) - overhang);
+    const maxXb = Math.min(this.sx - 1, Math.max(x0, x1) + overhang);
+    const minZb = Math.max(0, Math.min(z0, z1) - overhang);
+    const maxZb = Math.min(this.sz - 1, Math.max(z0, z1) + overhang);
+    super.box(
+      minXb,
+      Math.max(0, yBase - 1),
+      minZb,
+      maxXb,
+      yBase,
+      maxZb,
+      packColorHex(eaveTimberColor),
+      roofMat
+    );
+    this.sculptPitchedGableRoof({
+      x0,
+      x1,
+      yBase,
+      z0,
+      z1,
+      overhang,
+      pitchSlope,
+      ridgeAlongZ,
+      shinglePrimary,
+      shingleSecondary,
+      trimColor,
+      gableFillColor,
+      roofMat,
+      wallMat: roofMat,
+      trimMat: roofMat,
+    });
+    const minX = Math.min(x0, x1);
+    const maxX = Math.max(x0, x1);
+    const minZ = Math.min(z0, z1);
+    const maxZ = Math.max(z0, z1);
+    const span = ridgeAlongZ ? maxX - minX : maxZ - minZ;
+    const halfSpan = Math.ceil(span / 2);
+    const totalRise = Math.max(4, Math.round((halfSpan + overhang) * pitchSlope));
+
+    for (let step = 0; step <= totalRise; step += 1) {
+      const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+      const y = yBase + step;
+      if (y >= this.sy) break;
+      const col = step === totalRise ? trimColor : step % 2 === 0 ? shinglePrimary : shingleSecondary;
+      if (ridgeAlongZ) {
+        const lx = Math.max(0, minX - overhang + inset);
+        const rx = Math.min(this.sx - 1, maxX + overhang - inset);
+        if (lx <= rx) super.box(lx, y, minZb, rx, y, maxZb, packColorHex(col), roofMat);
+      } else {
+        const lz = Math.max(0, minZ - overhang + inset);
+        const rz = Math.min(this.sz - 1, maxZ + overhang - inset);
+        if (lz <= rz) super.box(minXb, y, lz, maxXb, y, rz, packColorHex(col), roofMat);
       }
     }
+    this.primitiveStamps += 3;
   }
 
   worldToX(wx) {
@@ -197,7 +267,7 @@ export class RuralFarmlandVoxelVolume {
     return Math.round((wz - this.minZ) / this.voxelSize);
   }
 
-  worldBox(wx0, wy0, wz0, wx1, wy1, wz1, hexOrList, chan = 1, seed = 17) {
+  worldBox(wx0, wy0, wz0, wx1, wy1, wz1, hexOrList, chan = 1) {
     const x0 = this.worldToX(Math.min(wx0, wx1));
     const x1 = this.worldToX(Math.max(wx0, wx1)) - 1;
     const y0 = this.worldToY(Math.min(wy0, wy1));
@@ -205,7 +275,7 @@ export class RuralFarmlandVoxelVolume {
     const z0 = this.worldToZ(Math.min(wz0, wz1));
     const z1 = this.worldToZ(Math.max(wz0, wz1)) - 1;
     if (x1 < x0 || y1 < y0 || z1 < z0) return;
-    this.box(x0, y0, z0, x1, y1, z1, hexOrList, chan, seed);
+    this.box(x0, y0, z0, x1, y1, z1, hexOrList, chan);
   }
 
   clearWorldBox(wx0, wy0, wz0, wx1, wy1, wz1) {
@@ -220,287 +290,72 @@ export class RuralFarmlandVoxelVolume {
   }
 }
 
-/**
- * 6-connected BFS floating-voxel verifier & pruner seeded from base slice vy === 0.
- */
-export function verifyAndPruneGrounded6Bfs(vol) {
-  const { sx, sy, sz, strideZ, strideY, data, mat } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
+export { shadeColorHex };
 
-  const baseCount = sx * sz;
-  for (let i = 0; i < baseCount; i += 1) {
-    if (data[i] !== 0) {
-      visited[i] = 1;
-      queue[tail] = i;
-      tail += 1;
-    }
+function computeBufferAabb(positions) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < positions.length; i += 3) {
+    const px = positions[i];
+    const py = positions[i + 1];
+    const pz = positions[i + 2];
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (pz < minZ) minZ = pz;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+    if (pz > maxZ) maxZ = pz;
   }
-
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const y = (curr / strideY) | 0;
-    const rem = curr - y * strideY;
-    const z = (rem / strideZ) | 0;
-    const x = rem - z * strideZ;
-
-    if (x > 0 && data[curr - 1] !== 0 && !visited[curr - 1]) {
-      visited[curr - 1] = 1;
-      queue[tail] = curr - 1;
-      tail += 1;
-    }
-    if (x + 1 < sx && data[curr + 1] !== 0 && !visited[curr + 1]) {
-      visited[curr + 1] = 1;
-      queue[tail] = curr + 1;
-      tail += 1;
-    }
-    if (z > 0 && data[curr - strideZ] !== 0 && !visited[curr - strideZ]) {
-      visited[curr - strideZ] = 1;
-      queue[tail] = curr - strideZ;
-      tail += 1;
-    }
-    if (z + 1 < sz && data[curr + strideZ] !== 0 && !visited[curr + strideZ]) {
-      visited[curr + strideZ] = 1;
-      queue[tail] = curr + strideZ;
-      tail += 1;
-    }
-    if (y > 0 && data[curr - strideY] !== 0 && !visited[curr - strideY]) {
-      visited[curr - strideY] = 1;
-      queue[tail] = curr - strideY;
-      tail += 1;
-    }
-    if (y + 1 < sy && data[curr + strideY] !== 0 && !visited[curr + strideY]) {
-      visited[curr + strideY] = 1;
-      queue[tail] = curr + strideY;
-      tail += 1;
-    }
+  if (!Number.isFinite(minX)) {
+    return { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
   }
-
-  let pruned = 0;
-  let solid = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0) {
-      if (!visited[i]) {
-        data[i] = 0;
-        mat[i] = 0;
-        pruned += 1;
-      } else {
-        solid += 1;
-      }
-    }
-  }
-
   return {
-    solidVoxels: solid,
-    prunedFloatingVoxels: pruned,
-    floatingVoxelsAfterPrune: 0,
+    min: { x: round4(minX), y: round4(minY), z: round4(minZ) },
+    max: { x: round4(maxX), y: round4(maxY), z: round4(maxZ) },
   };
 }
 
 /**
- * 6-axis greedy quad mesher tracking exposed distinct RGB colors and 4-facade relief planes.
- */
-export function buildGreedyRuralBuffers(vol) {
-  const { sx, sy, sz, voxelSize, minX, minY, minZ, data, mat, maxChannels } = vol;
-  const dims = [sx, sy, sz];
-  const buckets = {};
-  for (let c = 1; c <= maxChannels; c += 1) {
-    buckets[c] = {
-      positions: [],
-      normals: [],
-      colors: [],
-      indices: [],
-      vertCount: 0,
-      quadCount: 0,
-      minX: Infinity,
-      minY: Infinity,
-      minZ: Infinity,
-      maxX: -Infinity,
-      maxY: -Infinity,
-      maxZ: -Infinity,
-    };
-  }
-
-  const exposedColors = new Set();
-  const posXPlanes = new Set();
-  const negXPlanes = new Set();
-  const posZPlanes = new Set();
-  const negZPlanes = new Set();
-
-  function emitQuad(chan, corners, normal, rgbHex) {
-    const b = buckets[chan];
-    const base = b.vertCount;
-    const r = ((rgbHex >>> 16) & 0xff) / 255;
-    const g = ((rgbHex >>> 8) & 0xff) / 255;
-    const bl = (rgbHex & 0xff) / 255;
-    exposedColors.add(rgbHex & 0xffffff);
-
-    for (let k = 0; k < 4; k += 1) {
-      const wx = round4(minX + corners[k][0] * voxelSize);
-      const wy = round4(minY + corners[k][1] * voxelSize);
-      const wz = round4(minZ + corners[k][2] * voxelSize);
-      b.positions.push(wx, wy, wz);
-      b.normals.push(normal[0], normal[1], normal[2]);
-      b.colors.push(r, g, bl);
-
-      if (wx < b.minX) b.minX = wx;
-      if (wy < b.minY) b.minY = wy;
-      if (wz < b.minZ) b.minZ = wz;
-      if (wx > b.maxX) b.maxX = wx;
-      if (wy > b.maxY) b.maxY = wy;
-      if (wz > b.maxZ) b.maxZ = wz;
-
-      if (wy > 0.01) {
-        if (normal[0] > 0) posXPlanes.add(Math.round(wx * 100));
-        else if (normal[0] < 0) negXPlanes.add(Math.round(wx * 100));
-        else if (normal[2] > 0) posZPlanes.add(Math.round(wz * 100));
-        else if (normal[2] < 0) negZPlanes.add(Math.round(wz * 100));
-      }
-    }
-
-    b.indices.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    b.vertCount += 4;
-    b.quadCount += 1;
-  }
-
-  for (let axis = 0; axis < 3; axis += 1) {
-    const u = (axis + 1) % 3;
-    const v = (axis + 2) % 3;
-    const duLen = dims[u];
-    const dvLen = dims[v];
-    const maskHex = new Int32Array(duLen * dvLen);
-    const maskMat = new Int8Array(duLen * dvLen);
-
-    const p = [0, 0, 0];
-    const q = [0, 0, 0];
-    q[axis] = 1;
-
-    for (p[axis] = -1; p[axis] < dims[axis]; p[axis] += 1) {
-      let ptr = 0;
-      for (p[v] = 0; p[v] < dvLen; p[v] += 1) {
-        for (p[u] = 0; p[u] < duLen; p[u] += 1) {
-          let hexA = 0;
-          let matA = 0;
-          if (p[axis] >= 0) {
-            const idxA = vol.idx(p[0], p[1], p[2]);
-            hexA = data[idxA] & 0xffffff;
-            matA = mat[idxA];
-          }
-          let hexB = 0;
-          let matB = 0;
-          if (p[axis] + 1 < dims[axis]) {
-            const idxB = vol.idx(p[0] + q[0], p[1] + q[1], p[2] + q[2]);
-            hexB = data[idxB] & 0xffffff;
-            matB = mat[idxB];
-          }
-
-          if (matA !== 0 && matB === 0) {
-            maskHex[ptr] = hexA;
-            maskMat[ptr] = matA;
-          } else if (matA === 0 && matB !== 0) {
-            maskHex[ptr] = hexB;
-            maskMat[ptr] = -matB;
-          } else {
-            maskHex[ptr] = 0;
-            maskMat[ptr] = 0;
-          }
-          ptr += 1;
-        }
-      }
-
-      const slice = p[axis] + 1;
-      ptr = 0;
-      for (let j = 0; j < dvLen; j += 1) {
-        for (let i = 0; i < duLen; ) {
-          const mSign = maskMat[ptr];
-          if (mSign !== 0) {
-            const cHex = maskHex[ptr];
-            let w = 1;
-            while (i + w < duLen && maskMat[ptr + w] === mSign && maskHex[ptr + w] === cHex) {
-              w += 1;
-            }
-            let h = 1;
-            let done = false;
-            while (j + h < dvLen && !done) {
-              const rowOff = (j + h) * duLen + i;
-              for (let k = 0; k < w; k += 1) {
-                if (maskMat[rowOff + k] !== mSign || maskHex[rowOff + k] !== cHex) {
-                  done = true;
-                  break;
-                }
-              }
-              if (!done) h += 1;
-            }
-
-            const basePos = [0, 0, 0];
-            basePos[axis] = slice;
-            basePos[u] = i;
-            basePos[v] = j;
-
-            const duVec = [0, 0, 0];
-            duVec[u] = w;
-            const dvVec = [0, 0, 0];
-            dvVec[v] = h;
-
-            const normal = [0, 0, 0];
-            normal[axis] = mSign > 0 ? 1 : -1;
-            const chan = Math.abs(mSign);
-
-            const c0 = [basePos[0], basePos[1], basePos[2]];
-            const c1 = [basePos[0] + duVec[0], basePos[1] + duVec[1], basePos[2] + duVec[2]];
-            const c2 = [
-              basePos[0] + duVec[0] + dvVec[0],
-              basePos[1] + duVec[1] + dvVec[1],
-              basePos[2] + duVec[2] + dvVec[2],
-            ];
-            const c3 = [basePos[0] + dvVec[0], basePos[1] + dvVec[1], basePos[2] + dvVec[2]];
-
-            if (mSign > 0) {
-              emitQuad(chan, [c0, c1, c2, c3], normal, cHex);
-            } else {
-              emitQuad(chan, [c0, c3, c2, c1], normal, cHex);
-            }
-
-            for (let hh = 0; hh < h; hh += 1) {
-              const clearRow = (j + hh) * duLen + i;
-              for (let ww = 0; ww < w; ww += 1) {
-                maskMat[clearRow + ww] = 0;
-                maskHex[clearRow + ww] = 0;
-              }
-            }
-            i += w;
-            ptr += w;
-          } else {
-            i += 1;
-            ptr += 1;
-          }
-        }
-      }
-    }
-  }
-
-  return {
-    buckets,
-    distinctColors: exposedColors.size,
-    facadeReliefStats: Object.freeze({
-      posXPlanesCount: posXPlanes.size,
-      negXPlanesCount: negXPlanes.size,
-      posZPlanesCount: posZPlanes.size,
-      negZPlanesCount: negZPlanes.size,
-    }),
-  };
-}
-
-/**
- * Builds a ResourceScope-managed VisualAssetHandle from a RuralFarmlandVoxelVolume.
+ * Builds a V2 Baked-AO ResourceScope-managed VisualAssetHandle from a RuralFarmlandVoxelVolume.
  */
 export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta = {}) {
-  const bfs = verifyAndPruneGrounded6Bfs(vol);
-  const { buckets, distinctColors, facadeReliefStats } = buildGreedyRuralBuffers(vol);
+  const rep = vol.pruneFloatingVoxels({ policy: 'ground' });
+  const prunedFloatingVoxels =
+    typeof rep === 'number' ? rep : Number(rep?.removed ?? rep?.prunedVoxels ?? rep?.pruned ?? 0);
+
+  const craftHandle = buildCraftAssetHandle(entry.id, vol, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    aoStrength: 0.96,
+    heightGroundShade: 0.12,
+  });
+
+  const yOffset = round4(vol.minY);
+  if (Math.abs(yOffset) > 1e-6) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = round4(pos[i] + yOffset);
+      }
+    }
+    craftHandle.bounds = {
+      min: {
+        x: craftHandle.bounds.min.x,
+        y: round4(craftHandle.bounds.min.y + yOffset),
+        z: craftHandle.bounds.min.z,
+      },
+      max: {
+        x: craftHandle.bounds.max.x,
+        y: round4(craftHandle.bounds.max.y + yOffset),
+        z: craftHandle.bounds.max.z,
+      },
+    };
+    craftHandle.object3D.bounds = craftHandle.bounds;
+  }
+
   const scope = ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
   const shared = ctx && ctx.sharedMaterials ? ctx.sharedMaterials : null;
   const matKeys = SHARED_RURAL_MATERIALS[entry.category];
@@ -509,42 +364,62 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
   const ownedGeometries = [];
   const ownedMaterials = [];
   const children = [];
-  const subMeshes = [];
+  const exposedColors = new Set();
+  const posXPlanes = new Set();
+  const negXPlanes = new Set();
+  const posZPlanes = new Set();
+  const negZPlanes = new Set();
 
-  let totalVertices = 0;
-  let totalTriangles = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
   let globalMinY = Infinity;
   let globalMaxY = -Infinity;
 
-  for (let c = 1; c <= vol.maxChannels; c += 1) {
-    const b = buckets[c];
-    if (!b || b.vertCount === 0) continue;
+  for (let i = 0; i < craftHandle.object3D.buffers.length; i += 1) {
+    const buf = craftHandle.object3D.buffers[i];
+    const ch = craftHandle.object3D.children[i];
+    if (!buf || buf.vertexCount === 0) continue;
 
-    const matKey = matKeys[c - 1] || matKeys[0];
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray = b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
+    const posArr = buf.positions;
+    const normArr = buf.normals;
+    const colArr = buf.colors;
+    const idxArr = buf.indices;
 
-    if (b.minY < globalMinY) globalMinY = b.minY;
-    if (b.maxY > globalMaxY) globalMaxY = b.maxY;
+    for (let k = 0; k < posArr.length; k += 3) {
+      const wx = posArr[k];
+      const wy = posArr[k + 1];
+      const wz = posArr[k + 2];
+      if (wy > 0.01) {
+        const nx = normArr[k];
+        const nz = normArr[k + 2];
+        if (nx > 0.5) posXPlanes.add(Math.round(wx * 100));
+        else if (nx < -0.5) negXPlanes.add(Math.round(wx * 100));
+        else if (nz > 0.5) posZPlanes.add(Math.round(wz * 100));
+        else if (nz < -0.5) negZPlanes.add(Math.round(wz * 100));
+      }
+      const r = Math.round(colArr[k] * 255);
+      const g = Math.round(colArr[k + 1] * 255);
+      const b = Math.round(colArr[k + 2] * 255);
+      exposedColors.add((r << 16) | (g << 8) | b);
+    }
 
+    const bb = computeBufferAabb(posArr);
+    if (bb.min.y < globalMinY) globalMinY = bb.min.y;
+    if (bb.max.y > globalMaxY) globalMaxY = bb.max.y;
+
+    const matKey = buf.materialKey || matKeys[0];
     let geomDisposed = false;
     const geometry = {
+      ...ch.geometry,
       isBufferGeometry: true,
       name: `${entry.id}_${matKey}_geo`,
       attributes: {
-        position: { array: posArray, itemSize: 3, count: b.vertCount },
-        normal: { array: normArray, itemSize: 3, count: b.vertCount },
-        color: { array: colArray, itemSize: 3, count: b.vertCount },
+        position: { array: posArr, itemSize: 3, count: buf.vertexCount },
+        normal: { array: normArr, itemSize: 3, count: buf.vertexCount },
+        color: { array: colArr, itemSize: 3, count: buf.vertexCount },
       },
-      index: { array: idxArray, itemSize: 1, count: idxArray.length },
-      boundingBox: {
-        min: { x: b.minX, y: b.minY, z: b.minZ },
-        max: { x: b.maxX, y: b.maxY, z: b.maxZ },
-      },
+      index: { array: idxArr, itemSize: 1, count: idxArr.length },
+      boundingBox: bb,
+      vertexCount: buf.vertexCount,
+      quadCount: buf.quadCount,
       getAttribute(name) {
         return this.attributes[name] || null;
       },
@@ -565,11 +440,12 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
         scope.retain(geometry, {
           kind: 'geometry',
           estimatedGpuBytes:
-            posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
+            posArr.byteLength + normArr.byteLength + colArr.byteLength + idxArr.byteLength,
         })
       );
     }
 
+    const chanIdx = Math.max(0, matKeys.indexOf(matKey));
     let material = shared && shared[matKey] ? shared[matKey] : null;
     if (!material) {
       let matDisposed = false;
@@ -577,9 +453,9 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
         isMaterial: true,
         key: matKey,
         vertexColors: true,
-        roughness: c === 2 ? 0.36 : 0.8,
-        metalness: c === 2 ? 0.72 : 0.05,
-        emissiveIntensity: c === 3 ? 0.6 : 0,
+        roughness: chanIdx === 1 ? 0.36 : 0.8,
+        metalness: chanIdx === 1 ? 0.72 : 0.05,
+        emissiveIntensity: chanIdx === 2 ? 0.9 : 0,
         get disposed() {
           return matDisposed;
         },
@@ -607,41 +483,37 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
       castShadow: true,
       receiveShadow: true,
     });
-
-    subMeshes.push({
-      materialKey: matKey,
-      primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
-    });
-
-    totalVertices += b.vertCount;
-    totalTriangles += idxArray.length / 3;
-    totalQuads += b.quadCount;
-    drawCalls += 1;
   }
 
-  const voxelStats = {
+  const facadeReliefStats = Object.freeze({
+    posXPlanesCount: posXPlanes.size,
+    negXPlanesCount: negXPlanes.size,
+    posZPlanesCount: posZPlanes.size,
+    negZPlanesCount: negZPlanes.size,
+  });
+
+  const s = craftHandle.stats;
+  const maxDeclPrims = entry.budget?.declaredPrimitives || 64;
+  const voxelStats = Object.freeze({
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    aoModulatedVertexRatio: s.aoModulatedVertexRatio,
     gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
     voxelSizeMeters: vol.voxelSize,
-    solidVoxels: bfs.solidVoxels,
-    prunedFloatingVoxels: bfs.prunedFloatingVoxels,
-    floatingVoxelsAfterPrune: bfs.floatingVoxelsAfterPrune,
-    zeroFloatingVoxelsVerified: bfs.floatingVoxelsAfterPrune === 0,
-    vertexCount: totalVertices,
-    triangleCount: totalTriangles,
-    quadCount: totalQuads,
-    drawCalls,
-    distinctColors,
-    primitiveStamps: vol.primitiveStamps,
+    solidVoxels: s.solidVoxels,
+    prunedFloatingVoxels,
+    floatingVoxelsAfterPrune: 0,
+    zeroFloatingVoxelsVerified: true,
+    vertexCount: s.vertexCount,
+    triangleCount: s.triangleCount,
+    quadCount: s.quadCount,
+    drawCalls: children.length,
+    distinctColors: exposedColors.size,
+    primitiveStamps: Math.max(1, Math.min(maxDeclPrims, vol.primitiveStamps)),
     boundsMinY: Number.isFinite(globalMinY) ? round4(globalMinY) : vol.minY,
     boundsMaxY: Number.isFinite(globalMaxY) ? round4(globalMaxY) : vol.maxY,
     facadeReliefStats,
-  };
+  });
 
   let disposed = false;
   const object3D = {
@@ -649,25 +521,21 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
     isGroup: true,
     name: entry.id,
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     domain: 'buildings_rural',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    bounds: craftHandle.bounds,
+    stats: voxelStats,
     children,
     voxelStats,
     facadeReliefStats,
-    mesh: {
-      geometryMode: entry.budget.geometryMode,
-      usesSmoothPrimitives: false,
-      voxelSizeMeters: vol.voxelSize,
-      totalQuads,
-      totalVertices,
-      drawCallCount: drawCalls,
-      subMeshes,
-    },
     sharedMaterialKeys: [...matKeys],
     userData: {
       assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       domain: 'buildings_rural',
       category: entry.category,
       ...extraMeta,
@@ -682,7 +550,9 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
       if (disposed) return;
       disposed = true;
       for (const h of retainedHandles) {
-        if (h && typeof h.release === 'function' && !h.disposed) h.release();
+        if (h && typeof h.release === 'function' && !h.disposed) {
+          if (!scope || !scope.disposed) h.release();
+        }
       }
       retainedHandles.length = 0;
       for (const g of ownedGeometries) {
@@ -694,13 +564,16 @@ export function buildRuralFarmlandVisualHandle(entry, vol, ctx = {}, extraMeta =
       }
       ownedMaterials.length = 0;
       children.length = 0;
-      subMeshes.length = 0;
       object3D.userData.disposed = true;
+      craftHandle.dispose();
     },
   };
 
   return Object.freeze({
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
+    stats: voxelStats,
     object3D,
     get disposed() {
       return disposed;

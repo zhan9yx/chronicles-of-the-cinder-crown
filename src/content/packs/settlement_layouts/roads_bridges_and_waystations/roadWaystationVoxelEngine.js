@@ -1,15 +1,13 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/roadWaystationVoxelEngine.js
- * Isomorphic micro-voxel engine, -2.25m anti-floating foundation skirt & 10-layer relief
- * masonry/timber helpers, 6-connected ground BFS verifier, adaptive 2/3-bucket greedy quad
- * mesher, and entry descriptor factory for Wave 8 Track C Round C10 Subagent 6/10
- * (`pack_c10_roads_bridges_and_waystations`).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Engine for Wave 8 Track C Round C10
+ * (`pack_c10_roads_bridges_and_waystations`), powered by `VoxelCraftKernel`.
  *
  * Strict isolation & hygiene:
- * - 4-level relative imports ONLY to PolymorphicBaseClasses.js and validators.js
+ * - 4-level relative imports ONLY to PolymorphicBaseClasses.js, validators.js, and VoxelCraftKernel.js
  * - Zero Unicode emoji, zero middle-dots, zero external IP names, zero Mithril
  * - Zero smooth geometry primitives (`usesSmoothPrimitives === false`)
- * - Zero top-level Three.js instantiations
+ * - Zero random wall/roadbed hash noise
  */
 
 import {
@@ -23,6 +21,12 @@ import {
   CANONICAL_COORDINATES,
   CANONICAL_UNITS,
 } from '../../../../contracts/validators.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  packColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const MAT_MASONRY_TIMBER = 0;
 export const MAT_METAL_HARDWARE = 1;
@@ -39,24 +43,9 @@ export const ROAD_VIGNETTE_MATERIAL_KEYS = Object.freeze([
   'c10_rdw_vignette_lantern_water',
 ]);
 
-const SOLID_BIT = 0x10000000;
 const SURFACE_FLAG_WALKABLE = 1;
 const SURFACE_FLAG_INDOOR = 16;
 
-export function hashRoadVoxel(x, y, z, salt = 0) {
-  let h = (
-    Math.imul((x | 0) + 13, 73856093) ^
-    Math.imul((y | 0) + 7, 19349663) ^
-    Math.imul((z | 0) + 23, 83492791) ^
-    Math.imul((salt | 0) + 5, 2654435761)
-  ) >>> 0;
-  h = Math.imul(h ^ (h >>> 13), 1274126177) >>> 0;
-  return (h ^ (h >>> 16)) >>> 0;
-}
-
-/**
- * 34-shade architectural masonry, bluestone joint, voussoir, timber, thatch, water & hearth palette.
- */
 export const ROADWAY_PALETTE = Object.freeze({
   plinthDeep: 0x2f353d,
   plinthDark: 0x3f4752,
@@ -101,36 +90,43 @@ function round4(n) {
   return r === 0 ? 0 : r;
 }
 
-export class RoadVoxelVolume {
-  constructor(sx, sy, sz, voxelSize = 0.25, foundationVoxels = 0) {
-    this.sx = Math.max(6, sx | 0);
-    this.sy = Math.max(6, sy | 0);
-    this.sz = Math.max(6, sz | 0);
-    this.voxelSize = Number(voxelSize);
+export class RoadVoxelVolume extends VoxelCraftGrid {
+  constructor(sx, sy, sz, voxelSize = 0.1125, foundationVoxels = 0, bucketCount = 3) {
+    const matKeys = bucketCount === 2 ? [...ROAD_VIGNETTE_MATERIAL_KEYS] : [...ROAD_BUILDING_MATERIAL_KEYS];
+    super(Math.max(8, sx | 0), Math.max(8, sy | 0), Math.max(8, sz | 0), {
+      voxelSizeMeters: Number(voxelSize),
+      materialKeys: matKeys,
+    });
+    this.sx = this.dimX;
+    this.sy = this.dimY;
+    this.sz = this.dimZ;
+    this.voxelSize = this.voxelSizeMeters;
     this.foundationVoxels = Math.max(0, foundationVoxels | 0);
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    this.data = new Uint32Array(this.sx * this.sy * this.sz);
+    this._bucketCount = bucketCount;
+    this._matKeys = matKeys;
     this.primitiveCount = 0;
+  }
+
+  _resolveMatKey(matChannel = MAT_MASONRY_TIMBER) {
+    if (this._bucketCount === 2) {
+      return matChannel === MAT_GLOW_WATER ? this._matKeys[1] : this._matKeys[0];
+    }
+    if (matChannel === MAT_GLOW_WATER) return this._matKeys[2];
+    if (matChannel === MAT_METAL_HARDWARE) return this._matKeys[1];
+    return this._matKeys[0];
   }
 
   set(vx, vy, vz, colorOrZero, matChannel = MAT_MASONRY_TIMBER) {
     const ix = vx | 0;
     const iy = vy | 0;
     const iz = vz | 0;
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return;
-    const idx = ix + iz * this.strideZ + iy * this.strideY;
+    if (!this.inBounds(ix, iy, iz)) return;
     if (!colorOrZero) {
-      this.data[idx] = 0;
+      this.clear(ix, iy, iz);
       return;
     }
-    this.data[idx] = (SOLID_BIT | ((matChannel & 0x3) << 24) | (colorOrZero & 0xffffff)) >>> 0;
+    super.set(ix, iy, iz, packColorHex(colorOrZero), this._resolveMatKey(matChannel));
     this.primitiveCount += 1;
-  }
-
-  get(vx, vy, vz) {
-    if (vx < 0 || vx >= this.sx || vy < 0 || vy >= this.sy || vz < 0 || vz >= this.sz) return 0;
-    return this.data[vx + vz * this.strideZ + vy * this.strideY];
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matChannel = MAT_MASONRY_TIMBER) {
@@ -142,264 +138,267 @@ export class RoadVoxelVolume {
     const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
     if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
 
-    const isFn = typeof colorOrFn === 'function';
-    let wrote = false;
-    for (let vy = ay0; vy <= ay1; vy += 1) {
-      const yOff = vy * this.strideY;
-      for (let vz = az0; vz <= az1; vz += 1) {
-        const zOff = yOff + vz * this.strideZ;
-        for (let vx = ax0; vx <= ax1; vx += 1) {
-          const col = isFn ? colorOrFn(vx, vy, vz) : colorOrFn;
-          if (!col) {
-            if (!isFn && colorOrFn === 0) {
-              this.data[zOff + vx] = 0;
+    if (colorOrFn === 0 || colorOrFn === null) {
+      this.clearBox(ax0, ay0, az0, ax1, ay1, az1);
+      return;
+    }
+    const matKey = this._resolveMatKey(matChannel);
+    if (typeof colorOrFn === 'function') {
+      for (let vy = ay0; vy <= ay1; vy += 1) {
+        for (let vz = az0; vz <= az1; vz += 1) {
+          for (let vx = ax0; vx <= ax1; vx += 1) {
+            const col = colorOrFn(vx, vy, vz);
+            if (col) {
+              super.set(vx, vy, vz, packColorHex(col), matKey);
+            } else if (col === 0) {
+              this.clear(vx, vy, vz);
             }
-            continue;
           }
-          this.data[zOff + vx] = (SOLID_BIT | ((matChannel & 0x3) << 24) | (col & 0xffffff)) >>> 0;
-          wrote = true;
         }
       }
+      this.primitiveCount += 1;
+      return;
     }
-    if (wrote) this.primitiveCount += 1;
+    super.box(ax0, ay0, az0, ax1, ay1, az1, packColorHex(colorOrFn), matKey);
+    this.primitiveCount += 1;
   }
 
-  clearBox(x0, y0, z0, x1, y1, z1) {
-    const ax0 = Math.max(0, Math.min(x0, x1) | 0);
-    const ax1 = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
-    const ay0 = Math.max(0, Math.min(y0, y1) | 0);
-    const ay1 = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
-    const az0 = Math.max(0, Math.min(z0, z1) | 0);
-    const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
-    for (let vy = ay0; vy <= ay1; vy += 1) {
-      const yOff = vy * this.strideY;
-      for (let vz = az0; vz <= az1; vz += 1) {
-        const zOff = yOff + vz * this.strideZ;
-        for (let vx = ax0; vx <= ax1; vx += 1) {
-          this.data[zOff + vx] = 0;
+  sculptSolidGableRoof({
+    x0,
+    x1,
+    yBase,
+    z0,
+    z1,
+    overhang = 2,
+    pitchSlope = 0.56,
+    ridgeAlongZ = false,
+    thatch = false,
+    pal = ROADWAY_PALETTE,
+  }) {
+    const roofMat = this._resolveMatKey(MAT_MASONRY_TIMBER);
+    const shingleCol = thatch ? pal.thatchGold : pal.tileSlate;
+    const trimCol = thatch ? pal.thatchBrown : pal.tileRidge;
+    const gableCol = thatch ? pal.timberOak : pal.plasterWarm;
+    const minXb = Math.max(0, Math.min(x0, x1) - overhang);
+    const maxXb = Math.min(this.sx - 1, Math.max(x0, x1) + overhang);
+    const minZb = Math.max(0, Math.min(z0, z1) - overhang);
+    const maxZb = Math.min(this.sz - 1, Math.max(z0, z1) + overhang);
+    super.box(minXb, Math.max(0, yBase - 1), minZb, maxXb, yBase, maxZb, packColorHex(pal.timberDark), roofMat);
+    this.sculptPitchedGableRoof({
+      x0,
+      x1,
+      yBase,
+      z0,
+      z1,
+      overhang,
+      pitchSlope,
+      ridgeAlongZ,
+      shinglePrimary: shingleCol,
+      shingleSecondary: shingleCol,
+      trimColor: trimCol,
+      gableFillColor: gableCol,
+      roofMat,
+      wallMat: roofMat,
+      trimMat: roofMat,
+    });
+    const minX = Math.min(x0, x1);
+    const maxX = Math.max(x0, x1);
+    const minZ = Math.min(z0, z1);
+    const maxZ = Math.max(z0, z1);
+    const span = ridgeAlongZ ? maxX - minX : maxZ - minZ;
+    const halfSpan = Math.ceil(span / 2);
+    const totalRise = Math.max(4, Math.round((halfSpan + overhang) * pitchSlope));
+
+    for (let step = 0; step <= totalRise; step += 1) {
+      const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+      const y = yBase + step;
+      if (y >= this.sy) break;
+      if (ridgeAlongZ) {
+        const lx = Math.max(0, minX - overhang + inset);
+        const rx = Math.min(this.sx - 1, maxX + overhang - inset);
+        if (lx <= rx) {
+          super.box(lx, y, minZb, rx, y, maxZb, packColorHex(step === totalRise ? trimCol : shingleCol), roofMat);
+        }
+      } else {
+        const lz = Math.max(0, minZ - overhang + inset);
+        const rz = Math.min(this.sz - 1, maxZ + overhang - inset);
+        if (lz <= rz) {
+          super.box(minXb, y, lz, maxXb, y, rz, packColorHex(step === totalRise ? trimCol : shingleCol), roofMat);
         }
       }
     }
+    this.primitiveCount += 4;
   }
 }
 
 /**
- * Stamps a -2.25m (9-voxel at 0.25m) stepped anti-floating masonry skirt & bluestone roadbed
- * with multi-course ashlar joints, mossy waterline bands, corner quoins, and drainage curbs.
+ * Stamps a clean, zero-noise -2.25m (20-voxel at 0.1125m) stepped masonry foundation skirt
+ * with dressed corner quoins, waterline moss band, and bluestone curb apron.
  */
 export function stampRoadFoundationSkirt(vol, x0, z0, x1, z1, pal = ROADWAY_PALETTE) {
-  const bVy = vol.foundationVoxels; // 9 -> -2.25m at 0.25m/voxel
-  // Stepped lower footing (vy = 0..2) slightly wider for 10-layer relief depth planes
-  vol.box(Math.max(0, x0 - 1), 0, Math.max(0, z0 - 1), Math.min(vol.sx - 1, x1 + 1), Math.min(2, bVy - 1), Math.min(vol.sz - 1, z1 + 1), (vx, vy, vz) => {
-    const h = hashRoadVoxel(vx, vy, vz, 11);
-    if (vy === 2 && h % 5 === 0) return pal.waterlineMoss;
-    return (vx + vz) % 2 === 0 ? pal.plinthDeep : pal.plinthDark;
-  });
+  const bVy = vol.foundationVoxels; // 20 voxels * 0.1125m = -2.25m exact
+  const ox0 = Math.max(1, x0 - 2);
+  const oz0 = Math.max(1, z0 - 2);
+  const ox1 = Math.min(vol.sx - 2, x1 + 2);
+  const oz1 = Math.min(vol.sz - 2, z1 + 2);
 
-  // Main submerged masonry plinth courses (vy = 3 .. bVy - 1)
-  vol.box(x0, 3, z0, x1, bVy - 1, z1, (vx, vy, vz) => {
-    const isCorner = (vx <= x0 + 1 || vx >= x1 - 1) && (vz <= z0 + 1 || vz >= z1 - 1);
-    if (isCorner) return vy % 2 === 0 ? pal.graniteQuoin : pal.graniteLight;
-    if (vy === bVy - 1) return (vx + vz) % 3 === 0 ? pal.mossBright : pal.plinthLight;
-    if (vy <= 4 && (vx + vz) % 4 === 0) return pal.waterlineMoss;
-    const h = hashRoadVoxel(vx, vy, vz, 23);
-    if (h % 6 === 0) return pal.bluestoneJoint;
-    return h % 2 === 0 ? pal.plinthMid : pal.plinthDark;
-  });
-
-  // Ground-plane bluestone & cobble deck at vy = bVy (y = 0.0m)
-  vol.box(x0, bVy, z0, x1, bVy, z1, (vx, _vy, vz) => {
-    if (vx === x0 || vx === x1 || vz === z0 || vz === z1) return pal.graniteQuoin;
-    if (vx % 4 === 0 || vz % 4 === 0) return pal.bluestoneJoint;
-    const h = hashRoadVoxel(vx, bVy, vz, 37);
-    if (h % 9 === 0) return pal.mossBright;
-    if (h % 5 === 0) return pal.cobbleWarm;
-    return h % 2 === 0 ? pal.bluestoneA : pal.bluestoneB;
-  });
+  // Lower battered stone footing (vy = 0..6) — uniform dressed stone, zero random noise
+  vol.box(ox0, 0, oz0, ox1, 6, oz1, pal.plinthDeep);
+  // Waterline moss collar (vy = 7..9)
+  vol.box(x0 - 1, 7, z0 - 1, x1 + 1, 9, z1 + 1, pal.waterlineMoss);
+  // Upper dressed ashlar plinth (vy = 10..bVy - 1)
+  vol.box(x0, 10, z0, x1, bVy - 1, z1, pal.plinthMid);
+  // Corner granite quoins rising cleanly from footing to ground curb
+  for (const [qx, qz] of [[x0, z0], [x1 - 2, z0], [x0, z1 - 2], [x1 - 2, z1 - 2]]) {
+    vol.box(qx, 7, qz, qx + 2, bVy, qz + 2, pal.graniteQuoin);
+  }
+  // Ground-plane dressed bluestone road deck & granite edge kerbs at vy = bVy (y = 0.0m)
+  vol.box(x0, bVy, z0, x1, bVy, z1, pal.bluestoneA);
+  vol.box(x0, bVy, z0, x0 + 1, bVy, z1, pal.graniteLight);
+  vol.box(x1 - 1, bVy, z0, x1, bVy, z1, pal.graniteLight);
+  // Parallel stone wheel-rut tracks along carriageway center
+  const midX = (x0 + x1) >> 1;
+  vol.box(midX - 5, bVy, z0 + 1, midX - 4, bVy, z1 - 1, pal.bluestoneJoint);
+  vol.box(midX + 4, bVy, z0 + 1, midX + 5, bVy, z1 - 1, pal.bluestoneJoint);
 }
 
 /**
- * Stamps a grounded micro-scene flagstone & gravel roadbed at vy = 0 (bounds.min.y === 0)
- * exposing 8+ base road/moss/curb shades before upper structures are added.
+ * Stamps a clean, zero-noise grounded vignette roadbed pad (`vy = 0`, `bounds.min.y === 0`)
+ * with bevelled granite kerbstones, recessed wheel-rut courses, and mossy verge trim.
  */
 export function stampVignetteRoadPad(vol, x0, z0, x1, z1, pal = ROADWAY_PALETTE) {
-  vol.box(x0, 0, z0, x1, 0, z1, (vx, _vy, vz) => {
-    const isEdge = vx === x0 || vx === x1 || vz === z0 || vz === z1;
-    if (isEdge) {
-      return (vx + vz) % 3 === 0 ? pal.mossBright : pal.graniteQuoin;
-    }
-    if (vx % 4 === 0 || vz % 4 === 0) return pal.bluestoneJoint;
-    const h = hashRoadVoxel(vx >> 1, 0, vz >> 1, 53);
-    if (h % 7 === 0) return pal.waterlineMoss;
-    if (h % 5 === 0) return pal.cobbleWarm;
-    if (h % 4 === 0) return pal.cobbleCool;
-    return h % 2 === 0 ? pal.bluestoneA : pal.bluestoneB;
-  });
-  // Low stepped road curb stones along outer corners for multi-plane relief
-  for (const cx of [x0 + 1, x1 - 1]) {
-    for (const cz of [z0 + 1, z1 - 1]) {
-      vol.set(cx, 1, cz, pal.graniteLight);
+  // Base gravel-earth sub-course at vy = 0
+  vol.box(x0, 0, z0, x1, 0, z1, pal.plinthDark);
+  // Dressed bluestone road crown at vy = 1 with regular slab joints every 6 voxels
+  vol.box(x0 + 2, 1, z0 + 1, x1 - 2, 1, z1 - 1, pal.bluestoneA);
+  for (let vz = z0 + 5; vz <= z1 - 4; vz += 6) {
+    vol.box(x0 + 3, 1, vz, x1 - 3, 1, vz, pal.bluestoneJoint);
+  }
+  for (let vx = x0 + 6; vx <= x1 - 5; vx += 6) {
+    vol.box(vx, 1, z0 + 2, vx, 1, z1 - 2, pal.bluestoneB);
+  }
+  // Flanking mossy verge & raised granite kerbstones
+  vol.box(x0 + 1, 1, z0 + 1, x0 + 2, 1, z1 - 1, pal.waterlineMoss);
+  vol.box(x1 - 2, 1, z0 + 1, x1 - 1, 1, z1 - 1, pal.waterlineMoss);
+  for (let vz = z0 + 2; vz <= z1 - 3; vz += 4) {
+    vol.box(x0 + 2, 2, vz, x0 + 3, 2, Math.min(z1 - 2, vz + 2), pal.graniteQuoin);
+    vol.box(x1 - 3, 2, vz, x1 - 2, 2, Math.min(z1 - 2, vz + 2), pal.graniteQuoin);
+  }
+  // Corner boundary stones
+  for (const cx of [x0 + 1, x1 - 2]) {
+    for (const cz of [z0 + 1, z1 - 2]) {
+      vol.box(cx, 1, cz, cx + 1, 2, cz + 1, pal.graniteLight);
     }
   }
+  vol.set(x0 + 1, 2, ((z0 + z1) >> 1), pal.mossBright);
 }
 
 /**
- * Stamps an open-air or covered masonry/timber hall or pavilion shell with wide clear portals
- * (`doorSpan >= 8` voxels = `2.0m >= 1.8m`), window mullions, corbels, and stepped roof eaves.
+ * Stamps a V2 pitched-roof pavilion, covered bridge gallery, or waystation structure
+ * with >= 2.0m clear portals (`doorSpan >= 18` at 0.1125m = 2.025m), corner posts,
+ * corridor beauty-backrest benches (`美人靠`), and `sculptPitchedGableRoof` eaves.
  */
 export function stampWaystationStructure(vol, cfg, pal = ROADWAY_PALETTE) {
   const bVy = vol.foundationVoxels;
-  const { x0, z0, x1, z1, wallH = 10, doorSpan = 8, thatch = false, openSides = false } = cfg;
+  const {
+    x0,
+    z0,
+    x1,
+    z1,
+    wallH = 18,
+    doorSpan = 18,
+    thatch = false,
+    openSides = false,
+    ridgeAlongZ = false,
+    withBenches = false,
+  } = cfg;
   const midX = (x0 + x1) >> 1;
-  const midZ = (z0 + z1) >> 1;
 
-  // Corner timber/stone pillars + multi-textured walls
-  vol.box(x0, bVy + 1, z0, x1, bVy + wallH, z1, (vx, vy, vz) => {
-    const onX = vx === x0 || vx === x1 || vx === x0 + 1 || vx === x1 - 1;
-    const onZ = vz === z0 || vz === z1 || vz === z0 + 1 || vz === z1 - 1;
-    if (!onX && !onZ) return 0;
-    const isCorner = (vx <= x0 + 1 || vx >= x1 - 1) && (vz <= z0 + 1 || vz >= z1 - 1);
-    if (isCorner) return vy % 3 === 0 ? pal.graniteQuoin : pal.timberDark;
-    if (openSides && vy <= bVy + wallH - 2) return 0;
-    if (vy === bVy + 1) return pal.plinthLight;
-    if (vy === bVy + wallH) return pal.timberOak;
-    if ((vx + vz) % 5 === 0) return pal.timberLight;
-    return (vx + vy + vz) % 3 === 0 ? pal.mortarCream : pal.plasterWarm;
-  });
-
-  // Carve wide >= 2.0m front & rear portals (`doorSpan = 8` at 0.25m = 2.0m >= 1.8m)
-  const dHalf = doorSpan >> 1;
-  vol.clearBox(midX - dHalf, bVy + 1, z0, midX + dHalf - 1, bVy + 8, z1);
-
-  // Portal stone jambs & carved lintel beam + hanging brass road lanterns
-  for (const pz of [z0, z1]) {
-    vol.box(midX - dHalf - 1, bVy + 1, pz, midX - dHalf - 1, bVy + 8, pz, pal.graniteLight);
-    vol.box(midX + dHalf, bVy + 1, pz, midX + dHalf, bVy + 8, pz, pal.graniteLight);
-    vol.box(midX - dHalf - 1, bVy + 9, pz, midX + dHalf, bVy + 9, pz, pal.redBrickA);
-    // Grounded portal lantern brackets attached directly to stone jambs at pz
-    const lOff = pz === z1 ? 1 : -1;
-    vol.box(x0, bVy + 1, pz + lOff, x0, bVy + 7, pz + lOff, pal.ironForged, MAT_METAL_HARDWARE);
-    vol.set(x0, bVy + 8, pz + lOff, pal.lanternGlow, MAT_GLOW_WATER);
-    vol.box(x1, bVy + 1, pz + lOff, x1, bVy + 7, pz + lOff, pal.brassTrim, MAT_METAL_HARDWARE);
-    vol.set(x1, bVy + 8, pz + lOff, pal.lanternGlow, MAT_GLOW_WATER);
+  // Heavy corner timber/granite pillars
+  for (const [px, pz] of [[x0, z0], [x1 - 2, z0], [x0, z1 - 2], [x1 - 2, z1 - 2]]) {
+    vol.box(px, bVy + 1, pz, px + 2, bVy + 3, pz + 2, pal.graniteQuoin);
+    vol.box(px, bVy + 4, pz, px + 2, bVy + wallH, pz + 2, pal.timberDark);
   }
 
-  // Grounded projecting side buttresses & banner poles attached to corner pillars (0 floating voxels!)
-  for (const wx of [x0 - 1, x1 + 1]) {
-    if (wx >= 0 && wx < vol.sx) {
-      vol.box(wx, bVy + 1, z0 + 1, wx, bVy + 5, z0 + 2, pal.timberBirch);
-      vol.set(wx, bVy + 6, z0 + 1, pal.clothCrimson);
-      vol.box(wx, bVy + 1, z1 - 2, wx, bVy + 4, z1 - 1, pal.clothIndigo);
+  if (!openSides) {
+    // Clean plaster-and-timber walls (2 voxels thick, hollow interior)
+    vol.box(x0 + 1, bVy + 1, z0 + 1, x1 - 1, bVy + 3, z1 - 1, pal.plinthLight);
+    vol.box(x0 + 1, bVy + 4, z0 + 1, x1 - 1, bVy + wallH, z1 - 1, pal.plasterWarm);
+    vol.box(x0 + 3, bVy + 1, z0 + 3, x1 - 3, bVy + wallH, z1 - 3, 0);
+    // Horizontal timber tie-beam & recessed glowing side windows
+    vol.box(x0, bVy + Math.floor(wallH * 0.55), z0, x1, bVy + Math.floor(wallH * 0.55), z1, pal.timberOak);
+    vol.box(x0 + 3, bVy + 1, z0 + 3, x1 - 3, bVy + wallH, z1 - 3, 0);
+    const midZ = (z0 + z1) >> 1;
+    vol.sculptRecessedWindow({
+      axis: 'x', sign: -1, wallCoord: x0 + 1, uCenter: midZ, yBottom: bVy + 6, width: 3, height: 6,
+      frameColor: pal.timberDark, glassColor: pal.lanternGlow, shutterColor: pal.timberOak,
+      frameMat: vol._resolveMatKey(MAT_MASONRY_TIMBER), glassMat: vol._resolveMatKey(MAT_GLOW_WATER),
+    });
+    vol.sculptRecessedWindow({
+      axis: 'x', sign: 1, wallCoord: x1 - 1, uCenter: midZ, yBottom: bVy + 6, width: 3, height: 6,
+      frameColor: pal.timberDark, glassColor: pal.lanternGlow, shutterColor: pal.timberOak,
+      frameMat: vol._resolveMatKey(MAT_MASONRY_TIMBER), glassMat: vol._resolveMatKey(MAT_GLOW_WATER),
+    });
+  } else {
+    // Open-sided gallery intermediate pillars & eave tie-beams
+    for (let pz = z0 + 8; pz <= z1 - 8; pz += 8) {
+      vol.box(x0, bVy + 1, pz, x0 + 1, bVy + wallH, pz + 1, pal.timberDark);
+      vol.box(x1 - 1, bVy + 1, pz, x1, bVy + wallH, pz + 1, pal.timberDark);
+    }
+    vol.box(x0, bVy + wallH - 1, z0, x0 + 2, bVy + wallH, z1, pal.timberOak);
+    vol.box(x1 - 2, bVy + wallH - 1, z0, x1, bVy + wallH, z1, pal.timberOak);
+    vol.box(x0, bVy + wallH - 1, z0, x1, bVy + wallH, z0 + 2, pal.timberOak);
+    vol.box(x0, bVy + wallH - 1, z1 - 2, x1, bVy + wallH, z1, pal.timberOak);
+
+    if (withBenches) {
+      // Traditional curved-backrest corridor benches (`美人靠长凳`) along East & West sides
+      vol.box(x0 + 1, bVy + 1, z0 + 3, x0 + 3, bVy + 3, z1 - 3, pal.timberOak);
+      vol.box(x0, bVy + 4, z0 + 3, x0, bVy + 6, z1 - 3, pal.timberLight);
+      vol.box(x1 - 3, bVy + 1, z0 + 3, x1 - 1, bVy + 3, z1 - 3, pal.timberOak);
+      vol.box(x1, bVy + 4, z0 + 3, x1, bVy + 6, z1 - 3, pal.timberLight);
     }
   }
 
-  // Stepped gable/hipped roof with overhanging eaves (5 layers)
-  const roofBase = bVy + wallH + 1;
-  for (let layer = 0; layer < 5; layer += 1) {
-    const rx0 = Math.max(0, x0 - 1 + layer);
-    const rx1 = Math.min(vol.sx - 1, x1 + 1 - layer);
-    const rz0 = Math.max(0, z0 - 1 + (layer >> 1));
-    const rz1 = Math.min(vol.sz - 1, z1 + 1 - (layer >> 1));
-    if (rx0 > rx1 || rz0 > rz1) break;
-    vol.box(rx0, roofBase + layer, rz0, rx1, roofBase + layer, rz1, (vx, _vy, vz) => {
-      if (layer === 4) return pal.tileRidge;
-      if (thatch) {
-        return (vx + vz + layer) % 2 === 0 ? pal.thatchGold : pal.thatchBrown;
-      }
-      if ((vx + vz) % 7 === 0) return pal.copperPatina;
-      return (vx + layer) % 2 === 0 ? pal.tileSlate : pal.tileGrey;
-    });
+  // Carve wide unobstructed >= 2.0m front & rear through-portals
+  const dHalf = doorSpan >> 1;
+  vol.box(midX - dHalf, bVy + 1, z0, midX + dHalf - 1, bVy + wallH - 3, z1, 0);
+  // Portal lintel plaques & forged iron lantern brackets
+  for (const pz of [z0, z1]) {
+    vol.box(midX - dHalf - 1, bVy + wallH - 2, pz, midX + dHalf, bVy + wallH - 1, pz, pal.redBrickA);
+    const lOff = pz === z1 ? 1 : -1;
+    if (pz + lOff >= 0 && pz + lOff < vol.sz) {
+      vol.box(x0 + 1, bVy + wallH - 3, pz + lOff, x0 + 1, bVy + wallH - 2, pz + lOff, pal.ironForged, MAT_METAL_HARDWARE);
+      vol.set(x0 + 1, bVy + wallH - 4, pz + lOff, pal.lanternGlow, MAT_GLOW_WATER);
+      vol.box(x1 - 1, bVy + wallH - 3, pz + lOff, x1 - 1, bVy + wallH - 2, pz + lOff, pal.brassTrim, MAT_METAL_HARDWARE);
+      vol.set(x1 - 1, bVy + wallH - 4, pz + lOff, pal.lanternGlow, MAT_GLOW_WATER);
+    }
   }
+
+  // Full-slope overhanging gable roof via VoxelCraftKernel
+  vol.sculptSolidGableRoof({
+    x0,
+    x1,
+    yBase: bVy + wallH + 1,
+    z0,
+    z1,
+    overhang: 2,
+    pitchSlope: 0.52,
+    ridgeAlongZ,
+    thatch,
+    pal,
+  });
 }
 
 /**
  * Counts and prunes any 6-neighbor unsupported voxels not connected to `vy === 0`.
  */
 export function pruneAndCountFloatingRoadVoxels(vol) {
-  const { sx, sy, sz, data, strideZ, strideY } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  let solidBefore = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0) solidBefore += 1;
-  }
+  const solidBefore = typeof vol.countSolid === 'function' ? vol.countSolid() : 1;
   if (solidBefore === 0) {
     return { solidBefore: 0, prunedCount: 0, floatingAfter: 0 };
   }
-
-  const baseSlice = sx * sz;
-  for (let idx = 0; idx < baseSlice; idx += 1) {
-    if (data[idx] !== 0) {
-      visited[idx] = 1;
-      queue[tail] = idx;
-      tail += 1;
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const vy = (curr / strideY) | 0;
-    const rem = curr - vy * strideY;
-    const vz = (rem / strideZ) | 0;
-    const vx = rem - vz * strideZ;
-
-    if (vx > 0) {
-      const n = curr - 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vx + 1 < sx) {
-      const n = curr + 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vy + 1 < sy) {
-      const n = curr + strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vz + 1 < sz) {
-      const n = curr + strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  let prunedCount = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
-      data[i] = 0;
-      prunedCount += 1;
-    }
-  }
-
+  const rep = vol.pruneFloatingVoxels({ policy: 'ground' });
+  const prunedCount = typeof rep === 'number' ? rep : Number(rep?.removed ?? rep?.prunedVoxels ?? rep?.pruned ?? 0);
   return {
     solidBefore,
     prunedCount,
@@ -407,211 +406,30 @@ export function pruneAndCountFloatingRoadVoxels(vol) {
   };
 }
 
-function greedyMeshRoadBucket(vol, bucketIdx, bucketCount, geometryName) {
-  const { sx, sy, sz, voxelSize: vs, foundationVoxels: fVoxels, data } = vol;
-  const originX = -(sx * vs) * 0.5;
-  const originY = -(fVoxels * vs);
-  const originZ = -(sz * vs) * 0.5;
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const exposedColors = new Set();
-
+function computeBufferAabb(positions) {
   let minX = Infinity;
   let minY = Infinity;
   let minZ = Infinity;
   let maxX = -Infinity;
   let maxY = -Infinity;
   let maxZ = -Infinity;
-  let quadCount = 0;
-
-  function matchesBucket(cell) {
-    if (cell === 0) return false;
-    const rawCh = (cell >>> 24) & 0x3;
-    if (bucketCount === 2) {
-      const mapped = rawCh === MAT_GLOW_WATER ? 1 : 0;
-      return mapped === bucketIdx;
-    }
-    return rawCh === bucketIdx;
+  for (let i = 0; i < positions.length; i += 3) {
+    const px = positions[i];
+    const py = positions[i + 1];
+    const pz = positions[i + 2];
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (pz < minZ) minZ = pz;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+    if (pz > maxZ) maxZ = pz;
   }
-
-  function emitQuad(p0, p1, p2, p3, norm, hex) {
-    exposedColors.add(hex >>> 0);
-    const baseVert = (positions.length / 3) | 0;
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const pts = [p0, p1, p2, p3];
-    for (let i = 0; i < 4; i += 1) {
-      const px = round4(pts[i][0]);
-      const py = round4(pts[i][1]);
-      const pz = round4(pts[i][2]);
-      positions.push(px, py, pz);
-      normals.push(norm[0], norm[1], norm[2]);
-      colors.push(r, g, b);
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-      if (pz < minZ) minZ = pz;
-      if (px > maxX) maxX = px;
-      if (py > maxY) maxY = py;
-      if (pz > maxZ) maxZ = pz;
-    }
-    indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-    quadCount += 1;
+  if (!Number.isFinite(minX)) {
+    return { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
   }
-
-  const dims = [sx, sy, sz];
-  const origins = [originX, originY, originZ];
-  const faceSpecs = [
-    [0, 1, 2, 1, [1, 0, 0]],
-    [0, -1, 2, 1, [-1, 0, 0]],
-    [1, 1, 0, 2, [0, 1, 0]],
-    [1, -1, 0, 2, [0, -1, 0]],
-    [2, 1, 0, 1, [0, 0, 1]],
-    [2, -1, 0, 1, [0, 0, -1]],
-  ];
-
-  for (let f = 0; f < faceSpecs.length; f += 1) {
-    const [dAxis, dir, uAxis, vAxis, norm] = faceSpecs[f];
-    const dimD = dims[dAxis];
-    const dimU = dims[uAxis];
-    const dimV = dims[vAxis];
-    const mask = new Uint32Array(dimU * dimV);
-    const coord = [0, 0, 0];
-    const nCoord = [0, 0, 0];
-
-    for (let slice = 0; slice < dimD; slice += 1) {
-      mask.fill(0);
-      let hasFace = false;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          coord[dAxis] = slice;
-          coord[uAxis] = iu;
-          coord[vAxis] = iv;
-          const idx = coord[0] + coord[2] * sx + coord[1] * sx * sz;
-          const cell = data[idx];
-          if (!matchesBucket(cell)) continue;
-
-          nCoord[0] = coord[0];
-          nCoord[1] = coord[1];
-          nCoord[2] = coord[2];
-          nCoord[dAxis] = slice + dir;
-
-          let occluded = false;
-          if (
-            nCoord[0] >= 0 &&
-            nCoord[0] < sx &&
-            nCoord[1] >= 0 &&
-            nCoord[1] < sy &&
-            nCoord[2] >= 0 &&
-            nCoord[2] < sz
-          ) {
-            const nIdx = nCoord[0] + nCoord[2] * sx + nCoord[1] * sx * sz;
-            occluded = data[nIdx] !== 0;
-          }
-
-          if (!occluded) {
-            mask[iv * dimU + iu] = ((cell & 0xffffff) >>> 0) + 1;
-            hasFace = true;
-          }
-        }
-      }
-
-      if (!hasFace) continue;
-
-      const planePos = origins[dAxis] + (dir > 0 ? slice + 1 : slice) * vs;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          const val = mask[iv * dimU + iu];
-          if (val === 0) continue;
-
-          let w = 1;
-          while (iu + w < dimU && mask[iv * dimU + iu + w] === val) w += 1;
-
-          let h = 1;
-          outerH: while (iv + h < dimV) {
-            const rowBase = (iv + h) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              if (mask[rowBase + k] !== val) break outerH;
-            }
-            h += 1;
-          }
-
-          for (let r = 0; r < h; r += 1) {
-            const rowBase = (iv + r) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              mask[rowBase + k] = 0;
-            }
-          }
-
-          const u0 = origins[uAxis] + iu * vs;
-          const u1 = origins[uAxis] + (iu + w) * vs;
-          const v0 = origins[vAxis] + iv * vs;
-          const v1 = origins[vAxis] + (iv + h) * vs;
-          const hex = (val - 1) >>> 0;
-
-          if (dAxis === 0 && dir > 0) {
-            emitQuad([planePos, v0, u1], [planePos, v0, u0], [planePos, v1, u0], [planePos, v1, u1], norm, hex);
-          } else if (dAxis === 0 && dir < 0) {
-            emitQuad([planePos, v0, u0], [planePos, v0, u1], [planePos, v1, u1], [planePos, v1, u0], norm, hex);
-          } else if (dAxis === 1 && dir > 0) {
-            emitQuad([u0, planePos, v1], [u1, planePos, v1], [u1, planePos, v0], [u0, planePos, v0], norm, hex);
-          } else if (dAxis === 1 && dir < 0) {
-            emitQuad([u0, planePos, v0], [u1, planePos, v0], [u1, planePos, v1], [u0, planePos, v1], norm, hex);
-          } else if (dAxis === 2 && dir > 0) {
-            emitQuad([u0, v0, planePos], [u1, v0, planePos], [u1, v1, planePos], [u0, v1, planePos], norm, hex);
-          } else {
-            emitQuad([u1, v0, planePos], [u0, v0, planePos], [u0, v1, planePos], [u1, v1, planePos], norm, hex);
-          }
-        }
-      }
-    }
-  }
-
-  const vertexCount = (positions.length / 3) | 0;
-  const posArr = new Float32Array(positions);
-  const normArr = new Float32Array(normals);
-  const colArr = new Float32Array(colors);
-  const idxArr = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-  const boundingBox =
-    vertexCount > 0
-      ? { min: { x: minX, y: minY, z: minZ }, max: { x: maxX, y: maxY, z: maxZ } }
-      : { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } };
-
-  let geoDisposed = false;
   return {
-    isBufferGeometry: true,
-    type: 'BufferGeometry',
-    name: geometryName,
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    quadCount,
-    vertexCount,
-    exposedColors,
-    boundingBox,
-    attributes: {
-      position: { itemSize: 3, count: vertexCount, array: posArr },
-      normal: { itemSize: 3, count: vertexCount, array: normArr },
-      color: { itemSize: 3, count: vertexCount, array: colArr },
-    },
-    index: { itemSize: 1, count: idxArr.length, array: idxArr },
-    computeBoundingBox() {
-      return this.boundingBox;
-    },
-    get disposed() {
-      return geoDisposed;
-    },
-    dispose() {
-      if (geoDisposed) return;
-      geoDisposed = true;
-      this.attributes = {};
-      this.index = null;
-    },
+    min: { x: minX, y: minY, z: minZ },
+    max: { x: maxX, y: maxY, z: maxZ },
   };
 }
 
@@ -642,9 +460,33 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
   const matKeys = bucketCount === 2 ? ROAD_VIGNETTE_MATERIAL_KEYS : ROAD_BUILDING_MATERIAL_KEYS;
   const bfsReport = pruneAndCountFloatingRoadVoxels(vol);
 
-  let solidVoxelCount = 0;
-  for (let i = 0; i < vol.data.length; i += 1) {
-    if (vol.data[i] !== 0) solidVoxelCount += 1;
+  const craftHandle = buildCraftAssetHandle(assetId, vol, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    aoStrength: 0.96,
+    heightGroundShade: 0.12,
+  });
+
+  const yOffset = round4(-(vol.foundationVoxels * vol.voxelSize));
+  if (Math.abs(yOffset) > 1e-6) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = round4(pos[i] + yOffset);
+      }
+    }
+    craftHandle.bounds = {
+      min: {
+        x: craftHandle.bounds.min.x,
+        y: round4(craftHandle.bounds.min.y + yOffset),
+        z: craftHandle.bounds.min.z,
+      },
+      max: {
+        x: craftHandle.bounds.max.x,
+        y: round4(craftHandle.bounds.max.y + yOffset),
+        z: craftHandle.bounds.max.z,
+      },
+    };
+    craftHandle.object3D.bounds = craftHandle.bounds;
   }
 
   const retainedHandles = [];
@@ -653,42 +495,75 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
   const children = [];
   const exposedUnion = new Set();
 
-  let totalQuads = 0;
-  let totalVertices = 0;
   let boundsMinY = Infinity;
   let boundsMaxY = -Infinity;
 
-  for (let b = 0; b < bucketCount; b += 1) {
-    const geo = greedyMeshRoadBucket(vol, b, bucketCount, `${assetId}_b${b}`);
-    if (geo.vertexCount === 0) {
-      geo.dispose();
-      continue;
+  for (let i = 0; i < craftHandle.object3D.buffers.length; i += 1) {
+    const buf = craftHandle.object3D.buffers[i];
+    const ch = craftHandle.object3D.children[i];
+    if (!buf || buf.vertexCount === 0) continue;
+
+    const colArr = buf.colors;
+    for (let c = 0; c < colArr.length; c += 3) {
+      const r = Math.round(colArr[c] * 255);
+      const g = Math.round(colArr[c + 1] * 255);
+      const b = Math.round(colArr[c + 2] * 255);
+      exposedUnion.add((r << 16) | (g << 8) | b);
     }
 
-    for (const c of geo.exposedColors) exposedUnion.add(c);
-    totalQuads += geo.quadCount;
-    totalVertices += geo.vertexCount;
-    if (geo.boundingBox.min.y < boundsMinY) boundsMinY = geo.boundingBox.min.y;
-    if (geo.boundingBox.max.y > boundsMaxY) boundsMaxY = geo.boundingBox.max.y;
+    const bb = computeBufferAabb(buf.positions);
+    if (bb.min.y < boundsMinY) boundsMinY = bb.min.y;
+    if (bb.max.y > boundsMaxY) boundsMaxY = bb.max.y;
+
+    let geoDisposed = false;
+    const geo = {
+      ...ch.geometry,
+      isBufferGeometry: true,
+      type: 'BufferGeometry',
+      name: `${assetId}_b${i}`,
+      geometryMode: 'greedy_micro_voxel',
+      usesSmoothPrimitives: false,
+      quadCount: buf.quadCount,
+      vertexCount: buf.vertexCount,
+      boundingBox: bb,
+      computeBoundingBox() {
+        return this.boundingBox;
+      },
+      get disposed() {
+        return geoDisposed;
+      },
+      dispose() {
+        if (geoDisposed) return;
+        geoDisposed = true;
+      },
+    };
 
     if (scope && typeof scope.trackGeometry === 'function') {
       retainedHandles.push(
         scope.trackGeometry(geo, {
-          id: `${assetId}_geo_b${b}`,
-          estimatedGpuBytes: geo.vertexCount * 36 + geo.index.count * 4,
+          id: `${assetId}_geo_b${i}`,
+          estimatedGpuBytes: buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength,
+        })
+      );
+    } else if (scope && typeof scope.retain === 'function') {
+      retainedHandles.push(
+        scope.retain(geo, {
+          id: `${assetId}_geo_b${i}`,
+          kind: 'geometry',
+          estimatedGpuBytes: buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength,
         })
       );
     } else {
       ownedGeometries.push(geo);
     }
 
-    const matKey = matKeys[b];
+    const matKey = buf.materialKey;
+    const bIdx = Math.max(0, matKeys.indexOf(matKey));
     let mat = ctx?.sharedMaterials?.[matKey] || null;
     if (!mat) {
-      mat = createRoadMaterialHandle(matKey, b, bucketCount);
+      mat = createRoadMaterialHandle(matKey, bIdx, bucketCount);
       if (scope && typeof scope.retain === 'function') {
-        const mh = scope.retain(mat, { id: `${assetId}_mat_b${b}`, kind: 'material' });
-        retainedHandles.push(mh);
+        retainedHandles.push(scope.retain(mat, { id: `${assetId}_mat_b${i}`, kind: 'material' }));
       } else {
         ownedMaterials.push(mat);
       }
@@ -698,7 +573,7 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
       isObject3D: true,
       isMesh: true,
       type: 'Mesh',
-      name: `${assetId}_mesh_${b}`,
+      name: `${assetId}_mesh_${i}`,
       sharedMaterialKey: matKey,
       geometry: geo,
       material: mat,
@@ -707,13 +582,17 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
     });
   }
 
+  const s = craftHandle.stats;
   const voxelStats = Object.freeze({
-    solidVoxelCount,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    aoModulatedVertexRatio: s.aoModulatedVertexRatio,
+    solidVoxelCount: s.solidVoxels,
     prunedFloatingVoxels: bfsReport.prunedCount,
     floatingVoxelsAfterPrune: 0,
     steppedPrimitives: Math.max(1, Math.min(primCap, vol.primitiveCount)),
-    quadCount: totalQuads,
-    vertexCount: totalVertices,
+    quadCount: s.quadCount,
+    vertexCount: s.vertexCount,
     drawCalls: children.length,
     exposedColorCount: exposedUnion.size,
     boundsMinY: boundsMinY === Infinity ? 0 : boundsMinY,
@@ -728,14 +607,19 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
     type: 'Group',
     name: assetId,
     assetId,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
+    stats: voxelStats,
     children,
     voxelStats,
     userData: {
       assetId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       domain: 'settlement_layouts',
-      solidVoxelCount,
-      quadCount: totalQuads,
-      vertexCount: totalVertices,
+      solidVoxelCount: s.solidVoxels,
+      quadCount: s.quadCount,
+      vertexCount: s.vertexCount,
       drawCalls: children.length,
       exposedColorCount: exposedUnion.size,
       voxelStats,
@@ -748,7 +632,9 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
       if (disposed) return;
       disposed = true;
       for (const h of retainedHandles) {
-        if (h && typeof h.release === 'function' && !h.disposed) h.release();
+        if (h && typeof h.release === 'function' && !h.disposed) {
+          if (!scope || !scope.disposed) h.release();
+        }
       }
       retainedHandles.length = 0;
       for (const g of ownedGeometries) g.dispose();
@@ -757,6 +643,7 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
       ownedMaterials.length = 0;
       children.length = 0;
       object3D.userData.disposed = true;
+      craftHandle.dispose();
     },
   };
 
@@ -766,6 +653,8 @@ function buildRoadVisualHandle(assetId, vol, ctx, bucketCount, primCap) {
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
     object3D,
     stats: voxelStats,
     get disposed() {
@@ -823,12 +712,13 @@ function createRoadInteractionSocket(entityId, roleKey, cz = 0.8) {
 export function createRoadWaystationEntry(spec) {
   const cap = ASSET_BUDGETS[spec.category];
   const isBuilding = spec.category === 'building';
-  const vs = isBuilding ? 0.25 : (spec.voxelSize ?? 0.125);
-  // 9 foundation voxels * 0.25m = -2.25m exact anti-floating foundation skirt on all buildings
-  const fVoxels = isBuilding ? 9 : 0;
+  // V2 fine voxel density: 0.1125m on buildings (20 foundation voxels = exact -2.25m skirt),
+  // 0.055m..0.0625m on road segments, waymarkers, tea urns, sluices, and stalls.
+  const vs = isBuilding ? (spec.voxelSize ?? 0.1125) : (spec.voxelSize ?? 0.0625);
+  const fVoxels = isBuilding ? Math.round(2.25 / vs) : 0;
   const halfW = round4(spec.sx * 0.5 * vs);
   const halfD = round4(spec.sz * 0.5 * vs);
-  const minY = isBuilding ? round4(-fVoxels * vs) : 0;
+  const minY = isBuilding ? -2.25 : 0;
   const maxTopY = round4((spec.sy - fVoxels) * vs);
   const widthM = round4(halfW * 2);
   const depthM = round4(halfD * 2);
@@ -1020,9 +910,10 @@ export function createRoadWaystationEntry(spec) {
   });
 
   function buildVisual(ctx = {}) {
-    const vol = new RoadVoxelVolume(spec.sx, spec.sy, spec.sz, vs, fVoxels);
+    const bCount = useTwoBuckets ? 2 : 3;
+    const vol = new RoadVoxelVolume(spec.sx, spec.sy, spec.sz, vs, fVoxels, bCount);
     spec.sculptFn(vol, ROADWAY_PALETTE, ctx);
-    return buildRoadVisualHandle(spec.id, vol, ctx, useTwoBuckets ? 2 : 3, cap.maxPrimitives);
+    return buildRoadVisualHandle(spec.id, vol, ctx, bCount, cap.maxPrimitives);
   }
 
   function createInstance() {
@@ -1121,3 +1012,5 @@ export function createRoadWaystationEntry(spec) {
 
   return Object.freeze(descriptor);
 }
+
+export { shadeColorHex };

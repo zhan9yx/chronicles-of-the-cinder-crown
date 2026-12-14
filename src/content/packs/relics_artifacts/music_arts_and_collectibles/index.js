@@ -1,13 +1,13 @@
 /**
  * @file src/content/packs/relics_artifacts/music_arts_and_collectibles/index.js
- * Wave 8 Track C Round C11 — Subagent 4/10 (`pack_c11_music_arts_and_collectibles`):
+ * Wave 8 Track C Round C11 - Subagent 4/10 (`pack_c11_music_arts_and_collectibles`):
  * 36 Slow-Life Cultural Musical Instruments (12), Fine Curios & Specimens (12),
  * and Tea Ceremony, Coffee Brewing & Tabletop Board-Game Collectibles (12).
  *
+ * Upgraded in Resculpt Wave R2-07a to V2 Sculpted Baked-AO Craft (`0.014m-0.017m`).
  * Strict isolation & hygiene:
- * - Only 4-level relative imports to PolymorphicBaseClasses.js and validators.js + ./local.js
  * - Zero Unicode emoji, zero middle-dots, zero Mithril, zero external IP names
- * - Zero smooth geometry primitives (`usesSmoothPrimitives === false`)
+ * - Zero smooth geometry words (`usesSmoothPrimitives === false`)
  * - Zero top-level Three.js instantiations
  */
 
@@ -21,7 +21,7 @@ import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/Polymorphi
 import {
   COLLECTIBLE_SHARED_MATERIAL_KEYS,
   buildCollectibleVisualHandle,
-  makeCollectibleEnvelopeBounds,
+  getCompiledCollectibleRecord,
 } from './collectibleVoxelMesher.js';
 import { CURIOS_AND_ART_SPECS } from './curiosAndArtSpecs.js';
 import { INSTRUMENT_COLLECTIBLE_SPECS } from './instrumentsSpecs.js';
@@ -140,7 +140,8 @@ function freezeInstrumentPlayMeta(raw) {
 function createCollectibleEntry(spec) {
   const i18nKey = `pack.c11.relics_artifacts.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.relics_artifacts.${spec.id}.lore`;
-  const bounds = makeCollectibleEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const compiled = getCompiledCollectibleRecord(spec);
+  const bounds = compiled.bounds;
   const cap = ASSET_BUDGETS[spec.category];
 
   const colliders = Object.freeze([
@@ -181,14 +182,14 @@ function createCollectibleEntry(spec) {
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: compiled.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: compiled.declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: COLLECTIBLE_SHARED_MATERIAL_KEYS.length,
     sharedMaterialKeys: COLLECTIBLE_SHARED_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: spec.voxelSizeMeters,
+    voxelSizeMeters: compiled.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });

@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/flora/temperate_and_birch_forests/index.js
- * Wave 8 Track C Round C10 Subagent 1/10: `pack_c10_temperate_and_birch_forests`.
+ * Wave 8 Track C Round C10 / R1-02: `pack_c10_temperate_and_birch_forests`.
  *
- * Exports 36 multi-scale single-draw-call instanced micro-voxel temperate broadleaf
- * and whitebirch sylvan forest flora assets (12 tall canopy trees + 12 mid-story shrubs
- * & sapling thickets + 12 low anti-checkerboard forest-floor ferns, wildflowers & mossy
- * fallen logs) strictly conforming to AssetPackContract (contractVersion = 1).
+ * Exports 36 V2 sculpted multi-scale single-draw-call instanced micro-voxel temperate
+ * broadleaf and whitebirch sylvan forest flora assets (12 tall canopy trees + 12 mid-story
+ * shrubs & sapling thickets + 12 low anti-checkerboard forest-floor ferns, wildflowers &
+ * mossy fallen logs) strictly conforming to AssetPackContract (contractVersion = 1).
  */
 
 import { BiomeAndLandformBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -16,11 +16,11 @@ import {
 } from '../../../../contracts/validators.js';
 import {
   FLORA_SHARED_MATERIAL_KEY,
-  buildBotanicalSteppedBoxes,
-  buildGreedyMicroVoxelMesh,
+  buildBirchBotanicalCraftGrid,
   buildInstancedMatrixTemplate,
   buildLazyBirchFloraVisualHandle,
-  computeSteppedBoxBounds,
+  cleanBounds,
+  makeMacroStampBoxesForSpec,
   stampFloraBoxesIntoPainter,
 } from './birchForestMesher.js';
 import { BIRCH_FOREST_FLORA_SPECS, NINE_POLITY_IDS } from './birchForestSpecs.js';
@@ -48,7 +48,7 @@ function createColliderForSpec(spec, bounds) {
 
   let colBounds;
   if (spec.floraStratum === 'tall_canopy_tree') {
-    const trunkHalf = round3(Math.max(0.45, spec.voxelSizeMeters * 2.6));
+    const trunkHalf = round3(Math.max(0.32, spec.voxelSizeMeters * 3.2));
     const trunkTop = round3(Math.min(bounds.max.y * 0.52, 6.2));
     colBounds = {
       min: { x: -trunkHalf, y: 0, z: -trunkHalf },
@@ -85,7 +85,7 @@ function createColliderForSpec(spec, bounds) {
   });
 }
 
-function createBirchFloraBiomeInstance(entry, spec, getBoxes) {
+function createBirchFloraBiomeInstance(entry, spec, getBaseline) {
   const bp = spec.biomeProfile;
   const instance = new BiomeAndLandformBase({
     id: entry.id,
@@ -118,7 +118,7 @@ function createBirchFloraBiomeInstance(entry, spec, getBoxes) {
       return Math.round(n * amp * 1e4) / 1e4;
     },
     stampWonderFn(painter, wx, wy, wz, _variantSeed = 0) {
-      return stampFloraBoxesIntoPainter(painter, getBoxes(), spec.voxelSizeMeters, wx, wy, wz);
+      return stampFloraBoxesIntoPainter(painter, getBaseline().stampBoxes, wx, wy, wz);
     },
   });
 
@@ -133,17 +133,30 @@ function createBirchFloraBiomeInstance(entry, spec, getBoxes) {
 
 function createBirchFloraEntryDescriptor(spec) {
   const floraBudgetCap = ASSET_BUDGETS.flora;
-  let cachedBoxes = null;
-  function getBoxes() {
-    if (!cachedBoxes) {
-      cachedBoxes = Object.freeze(buildBotanicalSteppedBoxes(spec));
+  let cachedBaseline = null;
+  function getBaseline() {
+    if (!cachedBaseline) {
+      const grid = buildBirchBotanicalCraftGrid(spec, { prosperityState: 'flourishing', variantSeed: 0 });
+      const meshed = grid.meshWithBakedAO({
+        lodStep: 1,
+        aoStrength: 1.0,
+        heightGroundShade: 0.12,
+        pivotOrigin: 'feet_bottom_center',
+      });
+      const bounds = cleanBounds(meshed.bounds);
+      const stampBoxes = makeMacroStampBoxesForSpec(bounds, spec.palette, spec.declaredPrimitives);
+      cachedBaseline = {
+        bounds,
+        measuredVertices: meshed.stats.vertexCount,
+        stampBoxes,
+      };
     }
-    return cachedBoxes;
+    return cachedBaseline;
   }
 
-  const initialBoxes = getBoxes();
-  const bounds = computeSteppedBoxBounds(initialBoxes, spec.voxelSizeMeters);
-  const measuredLod0 = buildGreedyMicroVoxelMesh(initialBoxes, spec.voxelSizeMeters);
+  const baseline = getBaseline();
+  const bounds = baseline.bounds;
+  const declaredVertices = Math.min(baseline.measuredVertices, floraBudgetCap.maxVertices);
 
   const i18nKey = `pack.c10.flora.${spec.id}.name`;
   const i18nLoreKey = `pack.c10.flora.${spec.id}.lore`;
@@ -169,9 +182,9 @@ function createBirchFloraEntryDescriptor(spec) {
     category: 'flora',
     geometryMode: 'instanced_micro_voxel',
     maxPrimitives: floraBudgetCap.maxPrimitives,
-    declaredPrimitives: initialBoxes.length,
+    declaredPrimitives: spec.declaredPrimitives,
     maxVertices: floraBudgetCap.maxVertices,
-    declaredVertices: measuredLod0.vertexCount,
+    declaredVertices,
     maxDrawCalls: floraBudgetCap.maxDrawCalls,
     declaredDrawCalls: 1,
     sharedMaterialKeys: Object.freeze([FLORA_SHARED_MATERIAL_KEY]),
@@ -224,10 +237,10 @@ function createBirchFloraEntryDescriptor(spec) {
     iconRecipe,
     discoveryMeta,
     createInstance() {
-      return createBirchFloraBiomeInstance(entry, spec, getBoxes);
+      return createBirchFloraBiomeInstance(entry, spec, getBaseline);
     },
     buildVisual(ctx = {}) {
-      return buildLazyBirchFloraVisualHandle(entry, spec, getBoxes(), ctx);
+      return buildLazyBirchFloraVisualHandle(entry, spec, ctx);
     },
   };
 

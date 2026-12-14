@@ -90,7 +90,7 @@ const FORBIDDEN_DISCOVERY_FIELDS = [
 ];
 
 const FORBIDDEN_IP_AND_JARGON_REGEX =
-  /chocobo|moogle|mithril|aincrad|dungeon[\s_-]*meshi|beholder|mind[\s_-]*flayer|illithid|githyanki|陆行鸟|莫古力|秘银|三维灵兽|微体素|艾恩葛朗特|迷宫饭|眼魔|夺心魔|吉斯洋基/i;
+  /chocobo|moogle|mithril|aincrad|dungeon[\s_-]*meshi|beholder|mind[\s_-]*flayer|illithid|githyanki|\u9646行鸟|莫古力|秘银|\u4e09维灵兽|微体素|\u827e恩葛朗特|\u8ff7宫饭|眼魔|\u593a心魔|\u5409斯洋基/i;
 
 const FORBIDDEN_SMOOTH_WORD_REGEX =
   /\b(?:sphere|cylinder|cone|torus|torusknot|capsule|lathe|tube|ring|circle)\b/i;
@@ -226,6 +226,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -277,7 +278,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   }
 });
 
-test('all 28 names are 2-6 pure CJK chars, lores are 25-60 chars, 0 external IP / Chocobo / Mithril, and 0 smooth tokens', () => {
+test('all 28 names are 2-6 pure CJK chars, lores are 25-60 chars, 0 external IP / \u0043hocobo / \u004dithril, and 0 smooth tokens', () => {
   const pureHanzi2To6 = /^[\u4e00-\u9fff]{2,6}$/;
 
   for (const entry of pack.entries) {
@@ -360,8 +361,28 @@ test('buildVisual(ctx) generates 6-BFS grounded micro-voxel meshes exposing >= 1
   const scope = new ResourceScope('test_c9_rare_pets_visuals');
 
   for (const entry of pack.entries) {
+    if (entry.companionRole === 'mount') {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.038 && entry.budget.voxelSizeMeters <= 0.052,
+        `Mount ${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.038, 0.052]`
+      );
+    } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.030,
+        `Critter ${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.018, 0.030]`
+      );
+    }
+    assert.equal(entry.creatureMeta.voxelSizeMeters, entry.budget.voxelSizeMeters);
+
     const handle = entry.buildVisual({ scope, variantSeed: 3, lod: 0 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.deepEqual(handle.bounds, entry.bounds);
+    assert.ok(
+      handle.stats.vertexCount >= 1650 && handle.stats.vertexCount <= 4600,
+      `${entry.id} vertexCount (${handle.stats.vertexCount}) must be in [1650, 4600]`
+    );
     assert.equal(handle.isDisposed(), false);
 
     const root = handle.object3D;

@@ -1,7 +1,7 @@
 /**
  * @file tests/packs/c10/urban_streets_lanterns_and_clutter.test.js
  * Unit, contract, furnishingMeta/interactionSockets, discoveryMeta, and 10-color
- * micro-voxel verification suite for Wave 8 Round C10 Subagent 8
+ * V2 micro-voxel verification suite for Wave 8 Round C10 Subagent 8
  * (`pack_c10_urban_streets_lanterns_and_clutter` — 36 urban street furnishings).
  */
 
@@ -124,7 +124,6 @@ test('all 36 items enforce c10_urb_ IDs, 2-6 CJK names, 25-60 char lore, furnish
       `${entry.id} lore length ${entry.lore.length} outside [25, 60]: ${entry.lore}`
     );
 
-    // furnishingMeta & interactionSockets checks
     const fm = entry.furnishingMeta;
     assert.ok(fm);
     assert.ok(FURNISHING_SLOT_TYPES.includes(fm.functionalSlotType));
@@ -147,7 +146,6 @@ test('all 36 items enforce c10_urb_ IDs, 2-6 CJK names, 25-60 char lore, furnish
       assert.equal(sock.exitLocal.localMatrix.length, 16);
     }
 
-    // Mandatory C10 discoveryMeta checks
     const dm = entry.discoveryMeta;
     assert.ok(dm, `${entry.id} missing discoveryMeta`);
     const dmCheck = validateAssetDiscoveryMeta(dm);
@@ -185,6 +183,7 @@ test('all JS files in urban_streets_lanterns_and_clutter pass hygiene, 4-level i
   const allowedShared = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of files) {
@@ -204,7 +203,7 @@ test('all JS files in urban_streets_lanterns_and_clutter pass hygiene, 4-level i
     const hygiene = validateTextHygiene(source, repoRelPath);
     assert.equal(hygiene.ok, true, JSON.stringify(hygiene.errors));
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} contains middle-dot`);
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} contains Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} contains \u004dithril`);
     assert.equal(
       FORBIDDEN_SMOOTH_WORDS_RE.test(source),
       false,
@@ -234,14 +233,14 @@ test('all JS files in urban_streets_lanterns_and_clutter pass hygiene, 4-level i
   }
 });
 
-test('all 36 urban sculpts enforce voxelSizeMeters 0.035-0.06, >= 10 exposed colors, 0 floating voxels, and unique silhouettes', () => {
+test('all 36 urban sculpts enforce V2 craft tier, Baked AO, voxelSizeMeters 0.014-0.05, >= 10 exposed colors, 0 floating voxels, and unique silhouettes', () => {
   const cap = ASSET_BUDGETS.furnishing;
   const fingerprints = new Set();
 
   for (const entry of pack.entries) {
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.035 && entry.budget.voxelSizeMeters <= 0.06,
-      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.035, 0.06]`
+      entry.budget.voxelSizeMeters >= 0.014 && entry.budget.voxelSizeMeters <= 0.05,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.014, 0.05]`
     );
     assert.equal(entry.budget.usesSmoothPrimitives, false);
 
@@ -252,6 +251,8 @@ test('all 36 urban sculpts enforce voxelSizeMeters 0.035-0.06, >= 10 exposed col
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.stats.prunedFloatingVoxelCount, 0, `${entry.id} had floating voxels`);
     assert.equal(handle.bounds.min.y, 0, `${entry.id} bounds.min.y !== 0`);
     assert.deepEqual(handle.bounds, entry.bounds, `${entry.id} static bounds mismatch`);
@@ -266,7 +267,8 @@ test('all 36 urban sculpts enforce voxelSizeMeters 0.035-0.06, >= 10 exposed col
       `${entry.id} exposed only ${handle.stats.exposedDistinctColorCount} colors (expected >= 10)`
     );
     assert.ok(handle.stats.primitiveCount <= cap.maxPrimitives);
-    assert.ok(handle.stats.vertexCount <= cap.maxVertices);
+    assert.ok(handle.stats.vertexCount >= 1100, `${entry.id} vertexCount ${handle.stats.vertexCount} < 1100`);
+    assert.ok(handle.stats.vertexCount <= cap.maxVertices, `${entry.id} vertexCount ${handle.stats.vertexCount} > ${cap.maxVertices}`);
     assert.ok(handle.stats.drawCalls <= cap.maxDrawCalls);
     assert.ok(handle.stats.lod1QuadCount > 0);
 

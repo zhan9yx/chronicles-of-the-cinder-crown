@@ -1,15 +1,15 @@
 /**
  * @file src/content/packs/wardrobe/signature_relics_and_garments/index.js
- * Wave 8 Track C Round C9 — Subagent 6/10 Lazy-Loadable Asset Pack:
+ * Wave 8 Track C Round C9 / Resculpt Wave R2-04a Lazy-Loadable Asset Pack:
  * `pack_c9_signature_relics_and_garments` (domain: 'wardrobe').
  *
- * Exports 32 heirloom signature garments & carved relics (`c9_sig_*`):
- *   - 20 Route C v2 Signature Garments (`category: 'garment'`, `rewardCategory: 'signature_appearance'`)
- *   - 12 Carved Heirloom Relics (`category: 'relic'`, `rewardCategory: 'armor_relic'`)
+ * Exports 32 V2-sculpted heirloom signature garments & carved relics (`c9_sig_*`):
+ *   - 20 Route C v2 Signature Garments (`category: 'garment'`, `voxelSizeMeters: 0.018-0.025m`)
+ *   - 12 Carved Heirloom Relics (`category: 'relic'`, `voxelSizeMeters: 0.012-0.013m`)
  *
  * Every entry provides top-level `i18nKey` & `i18nLoreKey`, complete `discoveryMeta`
- * compliant with `validateAssetDiscoveryMeta`, grounded micro-voxel geometry with
- * >= 10 exposed distinct colors and 6-BFS 0 floating voxels.
+ * compliant with `validateAssetDiscoveryMeta`, 26-neighbor Baked Vertex AO via
+ * `VoxelCraftKernel`, >= 10 exposed distinct colors, and 6-BFS 0 floating voxels.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -17,6 +17,7 @@ import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
   SIG_SHARED_MATERIAL_KEYS,
   buildSignatureVisualHandle,
+  measureSignatureLod0,
   parseDyeHex,
 } from './signatureVoxelMesher.js';
 import { SIGNATURE_GARMENT_SPECS } from './sculptorsSignatureGarments.js';
@@ -176,6 +177,7 @@ function createSignatureEntry(spec) {
   const i18nKey = `pack.c9.wardrobe.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.wardrobe.${spec.id}.lore`;
   const discoveryMeta = buildDiscoveryMeta(spec, i18nKey, i18nLoreKey);
+  const measured = measureSignatureLod0(spec);
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,
@@ -196,10 +198,7 @@ function createSignatureEntry(spec) {
     ...(isGarment ? { canonicalBodyProfile: 'human_balanced_v1' } : {}),
   });
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -spec.boundsHalfW, y: 0, z: -spec.boundsHalfD }),
-    max: Object.freeze({ x: spec.boundsHalfW, y: spec.boundsHeight, z: spec.boundsHalfD }),
-  });
+  const bounds = measured.bounds;
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -219,14 +218,14 @@ function createSignatureEntry(spec) {
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: isGarment ? 84 : 72,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: measured.declaredPrimitives,
     maxVertices: isGarment ? 4200 : 3600,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: measured.declaredVertices,
     maxDrawCalls: 2,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: measured.declaredDrawCalls,
     sharedMaterialKeys: SIG_SHARED_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: spec.voxelSizeMeters,
+    voxelSizeMeters: measured.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });

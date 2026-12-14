@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/monsters/mh_monster_ecology_parts/index.js
- * Track C Round C6 — Agent 4 (`pack_c6_mh_monster_ecology_parts`):
+ * Track C Round C6 — Agent 4 (`pack_c6_mh_monster_ecology_parts`, Resculpt Wave R1-05):
  * 24 Original Monster-Hunter-Style Ecological Monsters (`IsekaiMonsterEcologyArchetypeBase`)
  * + 24 Paired Field Tracks & Breakable/Carvable Trophy Parts (`IsekaiRelicAndGuildArtifactBase`),
- * totaling 48 grounded micro-voxel assets under `domain: 'monsters'`.
+ * totaling 48 V2 Baked-AO sculpted micro-voxel assets under `domain: 'monsters'`.
  */
 
 import {
@@ -112,7 +112,7 @@ function makeCreatureSockets(bounds) {
 
 function createMhMonsterEntry(spec) {
   const cap = ASSET_BUDGETS.creature;
-  const bounds = makeEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = makeEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters, spec.exactBounds);
   const colliders = makeColliders(spec.id, bounds, 'mh_monster_hitbox');
   const iconRecipe = makeIconRecipe(spec.id, 38, 25);
 
@@ -124,7 +124,7 @@ function createMhMonsterEntry(spec) {
     maxVertices: cap.maxVertices,
     declaredVertices: spec.declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: 3,
+    declaredDrawCalls: spec.declaredDrawCalls ?? 3,
     sharedMaterialKeys: MONSTER_SHARED_MATERIALS,
     instanced: false,
     voxelSizeMeters: spec.voxelSizeMeters,
@@ -223,7 +223,7 @@ function createMhMonsterEntry(spec) {
 
 function createMhPartOrTrackEntry(spec) {
   const cap = ASSET_BUDGETS[spec.category];
-  const bounds = makeEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = makeEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters, spec.exactBounds);
   const colliders = makeColliders(
     spec.id,
     bounds,
@@ -239,7 +239,7 @@ function createMhPartOrTrackEntry(spec) {
     maxVertices: cap.maxVertices,
     declaredVertices: spec.declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: spec.declaredDrawCalls ?? 2,
     sharedMaterialKeys: PART_TRACK_SHARED_MATERIALS,
     instanced: false,
     voxelSizeMeters: spec.voxelSizeMeters,

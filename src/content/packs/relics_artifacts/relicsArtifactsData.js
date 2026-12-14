@@ -42,7 +42,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'faceted_voxel_orb',
     sculptScale: 1,
     declaredPrimitives: 68,
-    declaredVertices: 2200,
+    declaredVertices: 2650,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '裹满灰垢的半透明碎石块',
       maskedLoreZh: '表层结着迷宫潮湿岩粉，隐约透出微弱冷白荧光，需初步擦拭鉴定方可确认魔石成色。',
@@ -171,7 +171,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'stepped_astrolabe',
     sculptScale: 1,
     declaredPrimitives: 68,
-    declaredVertices: 2400,
+    declaredVertices: 2500,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '铜绿斑驳的残缺刻度盘',
       maskedLoreZh: '八角铜盘被灰白石灰华包裹，指针停在古怪的方位角上。',
@@ -237,7 +237,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'faceted_voxel_orb',
     sculptScale: 1,
     declaredPrimitives: 68,
-    declaredVertices: 2200,
+    declaredVertices: 2650,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '嵌在碎铁片里的褐黄树脂团',
       maskedLoreZh: '形似干涸松脂与锈铁甲片的凝结物，敲击时却发出清脆金石回响。',
@@ -304,7 +304,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'stepped_astrolabe',
     sculptScale: 1,
     declaredPrimitives: 68,
-    declaredVertices: 2400,
+    declaredVertices: 2500,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '附满藤壶的海蚀铜架',
       maskedLoreZh: '被盐壳与钙化珊瑚包裹的航海旧仪器，中央嵌着一颗暗沉圆珠。',
@@ -506,7 +506,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'anvil_crystal_cluster',
     sculptScale: 1,
     declaredPrimitives: 68,
-    declaredVertices: 2400,
+    declaredVertices: 2750,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '温热的黑褐色炉渣石块',
       maskedLoreZh: '外层裹着厚重玄武岩矿渣，隔着手套仍能感受到内部源源不断的暖流。',
@@ -572,7 +572,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'faceted_phial',
     sculptScale: 1,
     declaredPrimitives: 68,
-    declaredVertices: 2300,
+    declaredVertices: 2450,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '缠满干藤苔衣的封蜡玻瓶',
       maskedLoreZh: '瓶身被灰绿树皮苔藓严密包裹，摇晃时内部液体毫无水声却散发清冽林香。',
@@ -911,7 +911,7 @@ export const RELIC_ARTIFACT_SPECS = Object.freeze([
     sculptMotif: 'anvil_crystal_cluster',
     sculptScale: 1.15,
     declaredPrimitives: 70,
-    declaredVertices: 2500,
+    declaredVertices: 2750,
     unidentifiedMask: Object.freeze({
       maskedNameZh: '焦黑熔壳包裹的棱柱矿簇',
       maskedLoreZh: '通体覆着厚重火山玻璃与钙化灰壳，内部偶尔闪过令人心悸的暗红金芒。',

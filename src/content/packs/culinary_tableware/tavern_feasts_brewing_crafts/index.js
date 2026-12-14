@@ -1,18 +1,11 @@
 /**
  * @file src/content/packs/culinary_tableware/tavern_feasts_brewing_crafts/index.js
- * Wave 7 Round C7 Agent 8 Asset Pack: `pack_c7_tavern_feasts_brewing_crafts`
+ * Wave 7 Round C7 Agent 8 Asset Pack (Resculpt Wave R2 V2 Upgrade):
+ * `pack_c7_tavern_feasts_brewing_crafts`
  *
  * Exports 32 regional tavern signature dishes, four-season cask brews, artisan baked pastries,
  * aged cheese/charcuterie boards, and tea/tableware sets (domain: 'culinary_tableware',
  * category: 'dish_tableware', baseClass: 'MonsterCulinaryIngredientAndDishBase').
- *
- * Strictly enforces:
- * - 4-level relative imports to PolymorphicBaseClasses.js and validators.js only.
- * - Stable top-level i18nKey and i18nLoreKey (`pack.c7.culinary_tableware.<id>.name` / `.lore`).
- * - Single vertex-colored draw call (maxDrawCalls: 1, declaredDrawCalls: 1, buffers.length === 1).
- * - maxPrimitives: 48, maxVertices: 2400, usesSmoothPrimitives: false.
- * - Grounded feet_bottom_center pivot (0, 0, 0) with bounds.min.y === 0.
- * - >= 8 distinct RGB color tones and 6-BFS 0 floating voxels per entry.
  */
 
 import { MonsterCulinaryIngredientAndDishBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -80,6 +73,10 @@ function createTavernCraftEntry(spec) {
     throw new Error(`[pack_c7_tavern_feasts_brewing_crafts] Missing sculpt recipe for "${spec.id}"`);
   }
 
+  const voxelSizeMeters = Number(spec.voxelSizeMeters) > 0
+    ? Number(spec.voxelSizeMeters)
+    : TAVERN_VOXEL_SIZE_M;
+
   const bMin = spec.boundsMin || { x: -0.18, z: -0.16 };
   const bMax = spec.boundsMax || { x: 0.18, y: 0.24, z: 0.16 };
   const bounds = Object.freeze({
@@ -96,12 +93,12 @@ function createTavernCraftEntry(spec) {
     maxPrimitives: 48,
     declaredPrimitives: spec.declaredPrimitives ?? 16,
     maxVertices: 2400,
-    declaredVertices: spec.declaredVertices ?? 960,
+    declaredVertices: spec.declaredVertices ?? 1400,
     maxDrawCalls: 1,
     declaredDrawCalls: 1,
     sharedMaterialKeys: TAVERN_SHARED_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: TAVERN_VOXEL_SIZE_M,
+    voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -199,7 +196,7 @@ function createTavernCraftEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildTavernVisualHandle(spec.id, recipeFn, ctx);
+      return buildTavernVisualHandle(spec.id, recipeFn, ctx, voxelSizeMeters);
     },
   });
 }

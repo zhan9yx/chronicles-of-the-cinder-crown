@@ -195,6 +195,7 @@ test('strict 4-level import isolation, auditPackJsSource, and check-copy-and-ip 
   const allowedResolvedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((abs) => path.relative(REPO_ROOT, abs).split(path.sep).join('/')),
   ]);
 

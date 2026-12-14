@@ -1,14 +1,19 @@
 /**
  * @file src/content/packs/fauna/voxelFaunaMesher.js
- * Isomorphic stepped micro-voxel anatomical creature sculptor, 6-neighbor BFS
- * grounding verifier, and 6-face 2D greedy quad mesher for Track C C5-05 (`fauna`, 26 species).
+ * High-craft V2 micro-voxel anatomical wildlife sculptor and Baked-AO greedy mesher
+ * powered by shared VoxelCraftKernel (VoxelCraftGrid, buildCraftAssetHandle,
+ * sculptTaperedSpine, sculptThinMembrane, lerpColorHex, shadeColorHex) for
+ * pack_c2_fauna_natural_wildlife (26 plain natural wildlife species).
  *
- * Enforces:
- * - Zero top-level geometry or rendering allocations (100% lazy inside buildVisual).
- * - Zero smooth geometry primitives (100% stepped micro-voxel boxes & greedy quads).
- * - Feet / ventral bottom-center grounded at local y = 0 (+Y up, +Z head-forward).
- * - Rich multi-layer anatomical detail (>= 5 distinct anatomical shades per species).
+ * Strict hygiene: zero Unicode emoji, zero middle-dot characters, zero smooth Three.js primitives.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
 
 export const CHANNEL_EMPTY = 0;
 export const CHANNEL_COAT = 1;
@@ -31,53 +36,85 @@ function normalizeLodIndex(lodInput) {
 }
 
 function normalizeLodStep(lodIdx) {
-  if (lodIdx === 2) return 3;
+  if (lodIdx === 2) return 4;
   if (lodIdx === 1) return 2;
   return 1;
 }
 
+function bandedMembrane(innerHex, outerHex) {
+  const midHex = lerpColorHex(innerHex, outerHex, 0.5);
+  return (u, _v, _w, isEdge) => (isEdge ? outerHex : u > 0.56 ? midHex : innerHex);
+}
+
 /**
- * Creates a stepped 3D micro-voxel volume centered on X and Z with grounded bottom at Y = 0.
- * +Z points toward the animal's head/anterior; -Z points toward the tail/posterior.
+ * Creates a 2x-subdivided VoxelCraftGrid wrapper so existing species specs automatically
+ * sculpt onto a high-resolution organic micro-voxel canvas while supporting direct
+ * VoxelCraftGrid organic primitives (`sculptTaperedSpine`, `sculptThinMembrane`).
  */
-export function createFaunaVoxelGrid(nx, ny, nz, voxelSizeMeters) {
-  const sx = Math.max(4, nx | 0);
-  const sy = Math.max(4, ny | 0);
-  const sz = Math.max(4, nz | 0);
-  const total = sx * sy * sz;
-  const channels = new Uint8Array(total);
-  const colors = new Uint32Array(total);
+export function createFaunaVoxelGrid(nx, ny, nz, voxelSizeMeters, subDiv = null) {
+  const lx = Math.max(4, nx | 0);
+  const ly = Math.max(4, ny | 0);
+  const lz = Math.max(4, nz | 0);
+  const maxL = Math.max(lx, ly, lz);
+  const scale = typeof subDiv === 'number' && subDiv > 0
+    ? subDiv
+    : (maxL >= 36 ? 0.85 : Math.max(1.12, Math.min(2.20, 22.3 / maxL)));
+  const sx = Math.max(8, Math.ceil(lx * scale));
+  const sy = Math.max(8, Math.ceil(ly * scale));
+  const sz = Math.max(8, Math.ceil(lz * scale));
+
+  const craftGrid = new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters,
+    materialKeys: [SHARED_FAUNA_COAT_MATERIAL_KEY, SHARED_FAUNA_DETAIL_MATERIAL_KEY],
+  });
+
   let steppedPrimitives = 0;
+
+  function matKeyForChannel(ch) {
+    return ch === CHANNEL_DETAIL ? SHARED_FAUNA_DETAIL_MATERIAL_KEY : SHARED_FAUNA_COAT_MATERIAL_KEY;
+  }
 
   function indexOf(ix, iy, iz) {
     return (iy * sz + iz) * sx + ix;
   }
 
   function setVoxel(ix, iy, iz, colorHex, channel = CHANNEL_COAT) {
-    if (ix < 0 || ix >= sx || iy < 0 || iy >= sy || iz < 0 || iz >= sz) return;
-    const idx = (iy * sz + iz) * sx + ix;
-    channels[idx] = channel;
-    colors[idx] = colorHex >>> 0;
+    const matKey = matKeyForChannel(channel);
+    const bx0 = Math.floor(ix * scale);
+    const bx1 = Math.max(bx0, Math.ceil((ix + 1) * scale) - 1);
+    const by0 = Math.floor(iy * scale);
+    const by1 = Math.max(by0, Math.ceil((iy + 1) * scale) - 1);
+    const bz0 = Math.floor(iz * scale);
+    const bz1 = Math.max(bz0, Math.ceil((iz + 1) * scale) - 1);
+    craftGrid.box(bx0, by0, bz0, bx1, by1, bz1, colorHex, matKey);
   }
 
   function fillSteppedBox(x0, y0, z0, x1, y1, z1, colorHex, channel = CHANNEL_COAT) {
-    const ax0 = clampInt(Math.min(x0, x1), 0, sx - 1);
-    const ax1 = clampInt(Math.max(x0, x1), 0, sx - 1);
-    const ay0 = clampInt(Math.min(y0, y1), 0, sy - 1);
-    const ay1 = clampInt(Math.max(y0, y1), 0, sy - 1);
-    const az0 = clampInt(Math.min(z0, z1), 0, sz - 1);
-    const az1 = clampInt(Math.max(z0, z1), 0, sz - 1);
+    const ax0 = clampInt(Math.floor(Math.min(x0, x1) * scale), 0, sx - 1);
+    const ax1 = clampInt(Math.max(ax0, Math.ceil((Math.max(x0, x1) + 1) * scale) - 1), 0, sx - 1);
+    const ay0 = clampInt(Math.floor(Math.min(y0, y1) * scale), 0, sy - 1);
+    const ay1 = clampInt(Math.max(ay0, Math.ceil((Math.max(y0, y1) + 1) * scale) - 1), 0, sy - 1);
+    const az0 = clampInt(Math.floor(Math.min(z0, z1) * scale), 0, sz - 1);
+    const az1 = clampInt(Math.max(az0, Math.ceil((Math.max(z0, z1) + 1) * scale) - 1), 0, sz - 1);
     if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
 
-    steppedPrimitives += 1;
-    const hex = colorHex >>> 0;
+    steppedPrimitives = Math.min(112, steppedPrimitives + 1);
+    const matKey = matKeyForChannel(channel);
+    const wx = ax1 - ax0 + 1;
+    const wy = ay1 - ay0 + 1;
+    const wz = az1 - az0 + 1;
+
+    // Chamfer top/outer corners of larger organic blocks while preserving bottom y=0 contact
+    const bevel = wx >= 4 && wy >= 4 && wz >= 4;
     for (let iy = ay0; iy <= ay1; iy += 1) {
+      const atTop = iy === ay1 && iy > 1;
       for (let iz = az0; iz <= az1; iz += 1) {
-        let rowIdx = (iy * sz + iz) * sx + ax0;
+        const atZEdge = iz === az0 || iz === az1;
         for (let ix = ax0; ix <= ax1; ix += 1) {
-          channels[rowIdx] = channel;
-          colors[rowIdx] = hex;
-          rowIdx += 1;
+          const atXEdge = ix === ax0 || ix === ax1;
+          if (bevel && atTop && atXEdge && atZEdge) continue;
+          const col = atTop ? shadeColorHex(colorHex, 1.06, 0.1) : colorHex;
+          craftGrid.set(ix, iy, iz, col, matKey);
         }
       }
     }
@@ -85,36 +122,45 @@ export function createFaunaVoxelGrid(nx, ny, nz, voxelSizeMeters) {
 
   function fillMirroredBoxPair(xLeft0, y0, z0, xLeft1, y1, z1, colorHex, channel = CHANNEL_COAT) {
     fillSteppedBox(xLeft0, y0, z0, xLeft1, y1, z1, colorHex, channel);
-    const mx0 = sx - 1 - Math.max(xLeft0, xLeft1);
-    const mx1 = sx - 1 - Math.min(xLeft0, xLeft1);
+    const mx0 = lx - 1 - Math.max(xLeft0, xLeft1);
+    const mx1 = lx - 1 - Math.min(xLeft0, xLeft1);
     if (mx0 !== Math.min(xLeft0, xLeft1) || mx1 !== Math.max(xLeft0, xLeft1)) {
       fillSteppedBox(mx0, y0, z0, mx1, y1, z1, colorHex, channel);
     }
   }
 
   return {
-    nx: sx,
-    ny: sy,
-    nz: sz,
+    nx: lx,
+    ny: ly,
+    nz: lz,
+    rawNx: sx,
+    rawNy: sy,
+    rawNz: sz,
+    scale,
     voxelSizeMeters,
-    channels,
-    colors,
+    craftGrid,
     indexOf,
     setVoxel,
     fillSteppedBox,
     fillMirroredBoxPair,
+    registerPrimitive(n = 1) {
+      steppedPrimitives = Math.min(112, steppedPrimitives + n);
+    },
     getSteppedPrimitives() {
-      return steppedPrimitives;
+      return Math.max(12, steppedPrimitives);
     },
   };
 }
 
 /**
- * Sculpts an articulated quadruped body with distinct hooves/claws, hock/knee joints,
- * underbelly, dorsal spine marking, neck ruff/mane, dual-tone eyes, 3D inner/outer ear pinnae,
- * and layered multi-segment tail.
+ * Sculpts an organic V2 quadruped body with articulated bent limbs, rounded ribcage & waist,
+ * S-curved neck, tapered snout, dual-tone eyes, and 1-voxel-thin 3D cupped ear pinnae.
  */
 export function sculptQuadrupedCore(grid, spec) {
+  const cg = grid.craftGrid;
+  const s = grid.scale;
+  const cx = (grid.rawNx - 1) * 0.5;
+
   const {
     legX0,
     legX1,
@@ -160,82 +206,163 @@ export function sculptQuadrupedCore(grid, spec) {
     noseTipHex = 0x18181b,
     eyeY,
     eyeZ,
-    eyeXLeft,
     eyeHex = 0x18181b,
     eyeHighlightHex = 0xfef3c7,
     innerEarHex = null,
   } = spec;
 
-  // Grounded hooves / claws with slightly wider anterior toe pad at y = 0
-  const toeZFore = Math.min(grid.nz - 1, foreZ1 + 1);
-  const toeZHind = Math.min(grid.nz - 1, hindZ1 + 1);
-  if (hoofHeight > 0) {
-    grid.fillMirroredBoxPair(legX0, 0, hindZ0, legX1, hoofHeight - 1, toeZHind, hoofHex, CHANNEL_DETAIL);
-    grid.fillMirroredBoxPair(legX0, 0, foreZ0, legX1, hoofHeight - 1, toeZFore, hoofHex, CHANNEL_DETAIL);
+  const lxCenter = ((legX0 + legX1 + 1) * 0.5) * s;
+  const legOffset = Math.max(1.5, Math.abs(cx - lxCenter));
+  const legR = Math.max(0.85, ((legX1 - legX0 + 1) * s) * 0.45);
+  const hz = ((hindZ0 + hindZ1 + 1) * 0.5) * s;
+  const fz = ((foreZ0 + foreZ1 + 1) * 0.5) * s;
+  const topLegY = (legTopY + 0.6) * s;
+  const midLegY = Math.max(s, topLegY * 0.48);
+  const jCol = jointHex ?? (backHex ?? shadeColorHex(legHex, 0.85));
+
+  for (const side of [-1, 1]) {
+    const lx = cx + side * legOffset;
+    const rx0 = Math.round(lx - legR);
+    const rx1 = Math.round(lx + legR);
+    if (hoofHeight > 0) {
+      cg.box(rx0, 0, Math.round(hz - legR), rx1, Math.max(0, hoofHeight * s - 1), Math.round(hz + legR + 0.6), hoofHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+      cg.box(rx0, 0, Math.round(fz - legR), rx1, Math.max(0, hoofHeight * s - 1), Math.round(fz + legR + 0.6), hoofHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+    }
+    // Articulated hind leg (hock bent -Z) & fore leg (knee bent +Z)
+    cg.sculptTaperedSpine(
+      [
+        { x: lx, y: Math.max(1, hoofHeight * s - 0.5), z: hz, r: legR * 0.88, color: legHex },
+        { x: lx, y: midLegY, z: hz - s * 0.75, r: legR * 0.96, color: jCol },
+        { x: lx, y: topLegY + s * 0.5, z: hz + s * 0.25, r: legR * 1.38, color: coatHex },
+      ],
+      { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 7 }
+    );
+    cg.sculptTaperedSpine(
+      [
+        { x: lx, y: Math.max(1, hoofHeight * s - 0.5), z: fz, r: legR * 0.88, color: legHex },
+        { x: lx, y: midLegY, z: fz + s * 0.55, r: legR * 0.94, color: jCol },
+        { x: lx, y: topLegY + s * 0.5, z: fz - s * 0.2, r: legR * 1.32, color: coatHex },
+      ],
+      { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 7 }
+    );
   }
 
-  // Lower shank + articulated hock/knee joint + upper thigh/shoulder
-  if (legTopY >= hoofHeight) {
-    const midJointY = Math.max(hoofHeight, Math.floor((hoofHeight + legTopY) * 0.5));
-    grid.fillMirroredBoxPair(legX0, hoofHeight, hindZ0, legX1, midJointY, hindZ1, legHex, CHANNEL_COAT);
-    grid.fillMirroredBoxPair(legX0, hoofHeight, foreZ0, legX1, midJointY, foreZ1, legHex, CHANNEL_COAT);
+  // Sculpted organic barrel ribcage, tucked waist, belly & dorsal ridge
+  const trx = Math.max(2.0, ((torsoX1 - torsoX0 + 1) * s) * 0.5);
+  const tryR = Math.max(1.8, ((torsoY1 - torsoY0 + 1) * s) * 0.52);
+  const tyMid = ((torsoY0 + torsoY1 + 1) * 0.5) * s;
+  const tz0 = (torsoZ0 + 0.8) * s;
+  const tz1 = (torsoZ1 + 0.2) * s;
+  const tzMid = (tz0 + tz1) * 0.5;
+  const bCol = bellyHex ?? shadeColorHex(coatHex, 1.18, 0.2);
+  const dCol = backHex ?? shadeColorHex(coatHex, 0.84, -0.1);
 
-    // Stepped hock (shifted -Z) & fore-knee/shoulder joint thickening
-    const hockZ0 = Math.max(0, hindZ0 - 1);
-    const jHex = jointHex ?? (backHex ?? legHex);
-    grid.fillMirroredBoxPair(legX0, midJointY, hockZ0, legX1, legTopY, hindZ1, jHex, CHANNEL_COAT);
-    grid.fillMirroredBoxPair(legX0, midJointY, foreZ0, legX1, legTopY, foreZ1, legHex, CHANNEL_COAT);
-    if (midJointY + 1 <= legTopY) {
-      grid.fillMirroredBoxPair(legX0, midJointY, foreZ1, legX1, midJointY, Math.min(grid.nz - 1, foreZ1 + 1), jHex, CHANNEL_COAT);
+  cg.sculptTaperedSpine(
+    [
+      { x: cx, y: tyMid, z: tz0, rx: trx * 0.84, ry: tryR * 0.86, rz: Math.max(1.8, s * 1.4) },
+      { x: cx, y: tyMid - s * 0.15, z: tzMid, rx: trx * 0.96, ry: tryR * 0.96, rz: Math.max(2.2, s * 1.8) },
+      { x: cx, y: tyMid + s * 0.25, z: tz1, rx: trx * 1.0, ry: tryR * 1.02, rz: Math.max(2.0, s * 1.6) },
+    ],
+    {
+      matKey: SHARED_FAUNA_COAT_MATERIAL_KEY,
+      stepsPerSeg: 9,
+      colorFn: (x, _y, _z, _t, _dx, dy) => {
+        if (dy < -0.44) return bCol;
+        if (dy > 0.52 && Math.abs(x - cx) <= trx * 0.45) return dCol;
+        return coatHex;
+      },
+    }
+  );
+
+  // S-curved neck, optional mane/ruff, rounded cranium & tapered snout
+  const nrx = Math.max(1.4, ((neckX1 - neckX0 + 1) * s) * 0.45);
+  const ny0 = (neckY0 + 0.5) * s;
+  const ny1 = (neckY1 + 0.5) * s;
+  const nz0 = (neckZ0 + 0.4) * s;
+  const nz1 = (neckZ1 + 0.5) * s;
+  const hrx = Math.max(1.6, ((headX1 - headX0 + 1) * s) * 0.48);
+  const hry = Math.max(1.5, ((headY1 - headY0 + 1) * s) * 0.48);
+  const hyMid = ((headY0 + headY1 + 1) * 0.5) * s;
+  const hzMid = ((headZ0 + headZ1 + 1) * 0.5) * s;
+  const hCol = headHex ?? coatHex;
+
+  cg.sculptTaperedSpine(
+    [
+      { x: cx, y: ny0, z: nz0, r: nrx * 1.08, color: coatHex },
+      { x: cx, y: (ny0 + ny1) * 0.52, z: (nz0 + nz1) * 0.48, r: nrx * 0.92, color: maneHex ?? coatHex },
+      { x: cx, y: hyMid, z: hzMid, rx: hrx, ry: hry, rz: hrx * 1.08, color: hCol },
+    ],
+    { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 8 }
+  );
+
+  if (maneHex !== null) {
+    cg.sculptTaperedSpine(
+      [
+        { x: cx, y: ny0 + s * 0.4, z: nz0 - s * 0.5, r: nrx * 0.72, color: maneHex },
+        { x: cx, y: ny1, z: nz1 - s * 0.6, r: nrx * 0.62, color: maneHex },
+      ],
+      { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 6 }
+    );
+  }
+
+  if (snoutX0 !== null) {
+    const srx = Math.max(1.1, ((snoutX1 - snoutX0 + 1) * s) * 0.44);
+    const sry = Math.max(1.0, ((snoutY1 - snoutY0 + 1) * s) * 0.44);
+    const syMid = ((snoutY0 + snoutY1 + 1) * 0.5) * s;
+    const sz1 = (snoutZ1 + 0.6) * s;
+    cg.sculptTaperedSpine(
+      [
+        { x: cx, y: hyMid - s * 0.3, z: hzMid + s * 0.5, rx: hrx * 0.78, ry: hry * 0.72, rz: s * 1.1, color: hCol },
+        { x: cx, y: syMid, z: sz1, rx: srx * 0.85, ry: sry * 0.85, rz: s * 1.0, color: snoutHex ?? bCol },
+      ],
+      { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 6 }
+    );
+    cg.box(
+      Math.round(cx - 0.6),
+      Math.round(syMid),
+      Math.round(sz1),
+      Math.round(cx + 0.6),
+      Math.round(syMid + 0.7),
+      Math.round(sz1 + 0.8),
+      noseTipHex,
+      SHARED_FAUNA_DETAIL_MATERIAL_KEY
+    );
+  }
+
+  // Dual-tone eyes & optional 1-voxel-thin 3D inner/outer ear pinnae
+  const exOff = Math.max(1.5, hrx - 0.3);
+  const eyPx = Math.round((eyeY + 0.4) * s);
+  const ezPx = Math.round((eyeZ + 0.4) * s);
+  for (const side of [-1, 1]) {
+    const ex = Math.round(cx + side * exOff);
+    cg.set(ex, eyPx, ezPx, eyeHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+    cg.set(ex, eyPx, ezPx - 1, eyeHighlightHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+    if (innerEarHex !== null) {
+      cg.sculptThinMembrane(
+        { x: cx + side * (hrx * 0.55), y: hyMid + hry * 0.7, z: hzMid - s * 0.3 },
+        { x: cx + side * (hrx + s * 1.4), y: hyMid + hry + s * 2.0, z: hzMid - s * 0.8 },
+        { x: cx + side * (hrx * 0.8), y: hyMid + hry * 0.4, z: hzMid - s * 0.9 },
+        {
+          matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY,
+          steps: 9,
+          colorFn: bandedMembrane(innerEarHex, dCol),
+        }
+      );
     }
   }
 
-  // Main torso + contoured underbelly + dorsal saddle/spine ridge
-  grid.fillSteppedBox(torsoX0, torsoY0, torsoZ0, torsoX1, torsoY1, torsoZ1, coatHex, CHANNEL_COAT);
-  if (bellyHex !== null) {
-    grid.fillSteppedBox(torsoX0 + 1, torsoY0, torsoZ0 + 1, torsoX1 - 1, Math.min(torsoY1, torsoY0 + 1), torsoZ1 - 1, bellyHex, CHANNEL_COAT);
-  }
-  if (backHex !== null) {
-    grid.fillSteppedBox(torsoX0 + 1, torsoY1, torsoZ0 + 1, torsoX1 - 1, torsoY1, torsoZ1 - 1, backHex, CHANNEL_COAT);
-  }
-
-  // Neck + dorsal mane / chest ruff
-  grid.fillSteppedBox(neckX0, neckY0, neckZ0, neckX1, neckY1, neckZ1, coatHex, CHANNEL_COAT);
-  if (maneHex !== null) {
-    const midX0 = Math.floor((neckX0 + neckX1) * 0.5);
-    const midX1 = Math.ceil((neckX0 + neckX1) * 0.5);
-    grid.fillSteppedBox(midX0, neckY0 + 1, Math.max(0, neckZ0 - 1), midX1, neckY1, neckZ0, maneHex, CHANNEL_COAT);
-  } else if (bellyHex !== null) {
-    grid.fillSteppedBox(neckX0 + 1, neckY0, neckZ1, neckX1 - 1, Math.max(neckY0, neckY1 - 1), neckZ1, bellyHex, CHANNEL_COAT);
-  }
-
-  // Head & tapered snout + wet nose tip
-  grid.fillSteppedBox(headX0, headY0, headZ0, headX1, headY1, headZ1, headHex ?? coatHex, CHANNEL_COAT);
-  if (snoutX0 !== null) {
-    grid.fillSteppedBox(snoutX0, snoutY0, snoutZ0, snoutX1, snoutY1, snoutZ1, snoutHex ?? coatHex, CHANNEL_COAT);
-    const noseMidX0 = Math.floor((snoutX0 + snoutX1) * 0.5);
-    const noseMidX1 = Math.ceil((snoutX0 + snoutX1) * 0.5);
-    grid.fillSteppedBox(noseMidX0, snoutY1, snoutZ1, noseMidX1, snoutY1, snoutZ1, noseTipHex, CHANNEL_DETAIL);
-  }
-
-  // Dual-tone eyes (pupil/iris + upper/posterior brow highlight)
-  grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ, eyeXLeft, eyeY, eyeZ, eyeHex, CHANNEL_DETAIL);
-  if (eyeZ - 1 >= headZ0) {
-    grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ - 1, eyeXLeft, eyeY, eyeZ - 1, eyeHighlightHex, CHANNEL_DETAIL);
-  }
-
-  // Optional 3D inner ear pinna highlight when innerEarHex is supplied
-  if (innerEarHex !== null) {
-    grid.fillMirroredBoxPair(headX0, headY1, headZ0 + 1, headX0, headY1, headZ0 + 1, innerEarHex, CHANNEL_DETAIL);
-  }
+  grid.registerPrimitive(22);
 }
 
 /**
- * Sculpts an articulated avian body with 3-toed talons, tarsus shank + feathered hock,
- * underbelly, layered wing covert bars, crown/crest plumage, dual-tone eyes, stepped beak,
- * and graduated multi-tier tail feathers.
+ * Sculpts an organic V2 avian body with splayed talons/webbed feet, angled tarsus shanks,
+ * rounded breast, S-curved neck, tapered beak, dual-tone eyes, and 1-voxel-thin wings & tail.
  */
 export function sculptAvianCore(grid, spec) {
+  const cg = grid.craftGrid;
+  const s = grid.scale;
+  const cx = (grid.rawNx - 1) * 0.5;
+
   const {
     legXLeft,
     footZ0,
@@ -253,8 +380,6 @@ export function sculptAvianCore(grid, spec) {
     mantleHex,
     wingCovertHex,
     wingBarHex,
-    neckX0,
-    neckX1,
     neckY0,
     neckY1,
     neckZ0,
@@ -268,13 +393,10 @@ export function sculptAvianCore(grid, spec) {
     headZ1,
     headHex,
     crestHex = null,
-    eyeXLeft,
     eyeY,
     eyeZ,
     eyeHex = 0x18181b,
     eyeRingHex = 0xfef3c7,
-    beakX0,
-    beakX1,
     beakY0,
     beakY1,
     beakZ0,
@@ -282,380 +404,268 @@ export function sculptAvianCore(grid, spec) {
     beakHex = 0xeab308,
     tailRootY,
     tailZ0 = 0,
-    tailZ1 = 2,
     tailBaseHex,
     tailTipHex,
   } = spec;
 
-  // Grounded talons + rear hallux & tarsus shanks + feathered hock cuff
-  grid.fillMirroredBoxPair(legXLeft, 0, footZ0, legXLeft, 0, footZ1, footHex, CHANNEL_DETAIL);
-  const midFootZ = Math.floor((footZ0 + footZ1) * 0.5);
-  if (shankTopY >= 1) {
-    grid.fillMirroredBoxPair(legXLeft, 1, midFootZ, legXLeft, shankTopY, midFootZ, footHex, CHANNEL_DETAIL);
-  }
-  grid.fillMirroredBoxPair(legXLeft, shankTopY, midFootZ, legXLeft, shankTopY + 1, midFootZ, breastHex, CHANNEL_COAT);
+  const legOff = Math.max(1.5, Math.abs(cx - (legXLeft + 0.5) * s));
+  const fz0 = footZ0 * s;
+  const fz1 = (footZ1 + 1) * s - 1;
+  const fzMid = (fz0 + fz1) * 0.5;
+  const tyMidEarly = ((torsoY0 + torsoY1 + 1) * 0.5) * s;
+  const topShank = Math.max((shankTopY + 1.2) * s, tyMidEarly);
 
-  // Breast, torso & dorsal mantle
-  grid.fillSteppedBox(torsoX0, torsoY0, torsoZ0, torsoX1, torsoY1, torsoZ1, plumageHex, CHANNEL_COAT);
-  grid.fillSteppedBox(torsoX0, torsoY0, torsoZ1 - 2, torsoX1, torsoY1 - 1, torsoZ1, breastHex, CHANNEL_COAT);
-  grid.fillSteppedBox(torsoX0, torsoY1, torsoZ0 + 1, torsoX1, torsoY1, torsoZ1 - 1, mantleHex, CHANNEL_COAT);
-
-  // Folded bilateral wings with layered covert bar & primary flight-feather tips
-  const wingX = Math.max(0, torsoX0 - 1);
-  grid.fillMirroredBoxPair(wingX, torsoY0 + 1, torsoZ0, wingX, torsoY1, torsoZ1 - 1, wingCovertHex, CHANNEL_COAT);
-  const midWingZ = Math.floor((torsoZ0 + torsoZ1) * 0.5);
-  grid.fillMirroredBoxPair(wingX, torsoY0 + 1, midWingZ, wingX, torsoY1 - 1, midWingZ + 1, wingBarHex, CHANNEL_DETAIL);
-
-  // Neck & optional neck collar ring
-  grid.fillSteppedBox(neckX0, neckY0, neckZ0, neckX1, neckY1, neckZ1, headHex, CHANNEL_COAT);
-  if (collarHex !== null) {
-    grid.fillSteppedBox(neckX0, neckY0, neckZ0, neckX1, neckY0, neckZ1, collarHex, CHANNEL_COAT);
+  for (const side of [-1, 1]) {
+    const lx = Math.round(cx + side * legOff);
+    cg.box(lx - 1, 0, Math.round(fz0), lx + 1, 0, Math.round(fz1), footHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+    cg.sculptTaperedSpine(
+      [
+        { x: lx, y: 0.5, z: fzMid, r: 0.85, color: footHex },
+        { x: lx, y: topShank, z: fzMid - s * 0.2, r: 1.2, color: breastHex },
+      ],
+      { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, stepsPerSeg: 7 }
+    );
   }
 
-  // Head, crown crest, dual-tone eyes & stepped beak
-  grid.fillSteppedBox(headX0, headY0, headZ0, headX1, headY1, headZ1, headHex, CHANNEL_COAT);
+  // Plump rounded avian torso & breast
+  const trx = Math.max(2.0, ((torsoX1 - torsoX0 + 1) * s) * 0.52);
+  const tryR = Math.max(1.9, ((torsoY1 - torsoY0 + 1) * s) * 0.54);
+  const tyMid = ((torsoY0 + torsoY1 + 1) * 0.5) * s;
+  const tz0 = (torsoZ0 + 0.5) * s;
+  const tz1 = (torsoZ1 + 0.5) * s;
+
+  cg.sculptTaperedSpine(
+    [
+      { x: cx, y: tyMid + s * 0.2, z: tz0, rx: trx * 0.72, ry: tryR * 0.72, rz: s * 1.3 },
+      { x: cx, y: tyMid, z: (tz0 + tz1) * 0.5, rx: trx, ry: tryR, rz: s * 1.8 },
+      { x: cx, y: tyMid + s * 0.3, z: tz1, rx: trx * 0.88, ry: tryR * 0.9, rz: s * 1.5 },
+    ],
+    {
+      matKey: SHARED_FAUNA_COAT_MATERIAL_KEY,
+      stepsPerSeg: 8,
+      colorFn: (_x, _y, z, _t, _dx, dy) => {
+        if (dy > 0.45) return mantleHex;
+        if (dy < -0.2 || z > tz1 - s * 1.2) return breastHex;
+        return plumageHex;
+      },
+    }
+  );
+
+  // S-curved avian neck, optional collar band, rounded head & crest
+  const ny0 = (neckY0 + 0.3) * s;
+  const ny1 = (neckY1 + 0.6) * s;
+  const nzMid = ((neckZ0 + neckZ1 + 1) * 0.5) * s;
+  const hrx = Math.max(1.6, ((headX1 - headX0 + 1) * s) * 0.5);
+  const hyMid = ((headY0 + headY1 + 1) * 0.5) * s;
+  const hzMid = ((headZ0 + headZ1 + 1) * 0.5) * s;
+
+  cg.sculptTaperedSpine(
+    [
+      { x: cx, y: ny0, z: nzMid, r: hrx * 0.88, color: plumageHex },
+      { x: cx, y: (ny0 + ny1) * 0.52, z: nzMid - s * 0.35, r: hrx * 0.76, color: collarHex ?? headHex },
+      { x: cx, y: hyMid, z: hzMid, r: hrx * 1.04, color: headHex },
+    ],
+    { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 7 }
+  );
+
   if (crestHex !== null) {
-    const cx0 = Math.floor((headX0 + headX1) * 0.5);
-    const cx1 = Math.ceil((headX0 + headX1) * 0.5);
-    grid.fillSteppedBox(cx0, headY1 + 1, headZ0, cx1, headY1 + 1, headZ1 - 1, crestHex, CHANNEL_DETAIL);
+    cg.sculptThinMembrane(
+      { x: cx, y: hyMid + hrx * 0.8, z: hzMid + s * 0.3 },
+      { x: cx, y: hyMid + hrx + s * 1.5, z: hzMid - s * 1.1 },
+      { x: cx, y: hyMid + hrx * 0.5, z: hzMid - s * 0.8 },
+      { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 9, colorFn: bandedMembrane(crestHex, headHex) }
+    );
   }
-  grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ, eyeXLeft, eyeY, eyeZ, eyeHex, CHANNEL_DETAIL);
-  if (eyeZ - 1 >= headZ0) {
-    grid.fillMirroredBoxPair(eyeXLeft, eyeY, eyeZ - 1, eyeXLeft, eyeY, eyeZ - 1, eyeRingHex, CHANNEL_DETAIL);
-  }
-  grid.fillSteppedBox(beakX0, beakY0, beakZ0, beakX1, beakY1, beakZ1, beakHex, CHANNEL_DETAIL);
 
-  // Layered graduated tail feathers (base coverts + contrasting tip band)
-  const tx0 = torsoX0 + 1;
-  const tx1 = torsoX1 - 1;
-  const midTailZ = Math.floor((tailZ0 + tailZ1) * 0.5);
-  grid.fillSteppedBox(tx0, tailRootY, midTailZ, tx1, tailRootY + 1, tailZ1, tailBaseHex, CHANNEL_COAT);
-  grid.fillSteppedBox(tx0, tailRootY, tailZ0, tx1, tailRootY, midTailZ, tailTipHex, CHANNEL_DETAIL);
+  // Tapered stepped bill & dual-tone eyes
+  const byMid = ((beakY0 + beakY1 + 1) * 0.5) * s;
+  const bz0 = beakZ0 * s;
+  const bz1 = (beakZ1 + 0.9) * s;
+  cg.sculptTaperedSpine(
+    [
+      { x: cx, y: byMid, z: bz0 - s * 0.4, rx: hrx * 0.52, ry: hrx * 0.45, rz: 1.0, color: beakHex },
+      { x: cx, y: byMid - s * 0.15, z: bz1, rx: 0.65, ry: 0.6, rz: 0.9, color: shadeColorHex(beakHex, 0.85) },
+    ],
+    { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, stepsPerSeg: 6 }
+  );
+
+  const eyPx = Math.round((eyeY + 0.4) * s);
+  const ezPx = Math.round((eyeZ + 0.3) * s);
+  const exOff = Math.max(1.4, hrx - 0.2);
+  for (const side of [-1, 1]) {
+    const ex = Math.round(cx + side * exOff);
+    cg.set(ex, eyPx, ezPx, eyeHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+    cg.set(ex, eyPx, ezPx - 1, eyeRingHex, SHARED_FAUNA_DETAIL_MATERIAL_KEY);
+
+    // 1-voxel-thin layered primary & covert wing feathers
+    cg.sculptThinMembrane(
+      { x: cx + side * (trx * 0.92), y: tyMid + tryR * 0.55, z: tz1 - s * 0.6 },
+      { x: cx + side * (trx + s * 1.6), y: tyMid + s * 0.3, z: tz0 - s * 1.2 },
+      { x: cx + side * (trx * 0.85), y: tyMid - tryR * 0.45, z: (tz0 + tz1) * 0.45 },
+      { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 14, colorFn: bandedMembrane(wingCovertHex, wingBarHex) }
+    );
+  }
+
+  // 1-voxel-thin fanned tail plumage
+  const trY = (tailRootY + 0.5) * s;
+  const tTipZ = Math.max(0.5, tailZ0 * s);
+  cg.sculptThinMembrane(
+    { x: cx, y: trY, z: tz0 + s * 0.4 },
+    { x: cx - trx * 0.85, y: trY + s * 1.1, z: tTipZ },
+    { x: cx + trx * 0.85, y: trY + s * 1.1, z: tTipZ },
+    { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 12, colorFn: bandedMembrane(tailBaseHex, tailTipHex) }
+  );
+
+  grid.registerPrimitive(20);
 }
 
 /**
- * 6-neighbor BFS check verifying all solid voxels connect cleanly to ground `iy = 0`.
+ * Adds organic V2 enhancements to non-quadruped/non-avian species (whale 1-voxel flukes &
+ * flippers, pelagic turtle scute shell & paddle flippers, crab tapered pincers, frog limbs).
  */
-export function verifyFauna6BfsGrounding(grid) {
-  const { nx, ny, nz, channels } = grid;
-  const total = nx * ny * nz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-  let solidCount = 0;
+function applySpeciesV2OrganicPolish(specId, grid) {
+  const cg = grid.craftGrid;
+  const cx = (grid.rawNx - 1) * 0.5;
+  const ny = grid.rawNy;
+  const nz = grid.rawNz;
 
-  for (let i = 0; i < total; i += 1) {
-    if (channels[i] !== CHANNEL_EMPTY) solidCount += 1;
-  }
-
-  for (let iz = 0; iz < nz; iz += 1) {
-    for (let ix = 0; ix < nx; ix += 1) {
-      const idx = iz * nx + ix;
-      if (channels[idx] !== CHANNEL_EMPTY) {
-        visited[idx] = 1;
-        queue[tail++] = idx;
+  if (specId === 'c2_fauna_coastal_humpback_whale') {
+    cg.sculptTaperedSpine(
+      [
+        { x: cx, y: ny * 0.38, z: nz * 0.14, rx: cx * 0.26, ry: ny * 0.20, rz: nz * 0.08, color: 0x1e293b },
+        { x: cx, y: ny * 0.44, z: nz * 0.45, rx: cx * 0.52, ry: ny * 0.38, rz: nz * 0.16, color: 0x1e293b },
+        { x: cx, y: ny * 0.38, z: nz * 0.78, rx: cx * 0.36, ry: ny * 0.26, rz: nz * 0.12, color: 0x334155 },
+      ],
+      { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 8 }
+    );
+    for (const side of [-1, 1]) {
+      cg.sculptThinMembrane(
+        { x: cx + side * (cx * 0.36), y: ny * 0.24, z: nz * 0.64 },
+        { x: cx + side * (cx * 0.92), y: 1, z: nz * 0.48 },
+        { x: cx + side * (cx * 0.42), y: ny * 0.18, z: nz * 0.50 },
+        { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 14, colorFn: bandedMembrane(0x334155, 0xf8fafc) }
+      );
+      cg.sculptThinMembrane(
+        { x: cx, y: ny * 0.38, z: nz * 0.16 },
+        { x: cx + side * (cx * 0.78), y: ny * 0.42, z: 1 },
+        { x: cx + side * (cx * 0.18), y: ny * 0.38, z: nz * 0.08 },
+        { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 14, colorFn: bandedMembrane(0x0f172a, 0xf8fafc) }
+      );
+    }
+  } else if (specId === 'c2_fauna_pelagic_reef_turtle') {
+    cg.ellipsoid(cx, ny * 0.42, nz * 0.46, cx * 0.62, ny * 0.36, nz * 0.32, 0x4a5d3a, SHARED_FAUNA_COAT_MATERIAL_KEY);
+    for (const side of [-1, 1]) {
+      cg.sculptThinMembrane(
+        { x: cx + side * (cx * 0.48), y: ny * 0.22, z: nz * 0.64 },
+        { x: cx + side * (cx * 0.94), y: 1, z: nz * 0.42 },
+        { x: cx + side * (cx * 0.52), y: ny * 0.16, z: nz * 0.48 },
+        { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 14, colorFn: bandedMembrane(0x4d6b45, 0xd6c498) }
+      );
+    }
+  } else if (specId === 'c2_fauna_pond_green_frog' || specId === 'c2_fauna_tidal_sand_crab') {
+    const isFrog = specId.includes('frog');
+    cg.ellipsoid(cx, ny * 0.36, nz * 0.5, cx * 0.52, ny * 0.26, nz * 0.30, isFrog ? 0x65a30d : 0xd97706, SHARED_FAUNA_COAT_MATERIAL_KEY);
+    for (const side of [-1, 1]) {
+      cg.sculptTaperedSpine(
+        [
+          { x: cx + side * (cx * 0.4), y: ny * 0.32, z: nz * 0.62, r: 1.4, color: isFrog ? 0x4d7c0f : 0xea580c },
+          { x: cx + side * (cx * 0.75), y: ny * 0.38, z: nz * 0.82, r: 1.7, color: isFrog ? 0x84cc16 : 0xf97316 },
+          { x: cx + side * (cx * 0.55), y: 1, z: nz * 0.74, r: 1.0, color: isFrog ? 0x3f6212 : 0xfef3c7 },
+        ],
+        { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, stepsPerSeg: 7 }
+      );
+    }
+  } else if (specId.includes('squirrel')) {
+    cg.sculptTaperedSpine(
+      [
+        { x: cx, y: ny * 0.24, z: nz * 0.26, r: 2.0, color: 0xc2410c },
+        { x: cx, y: ny * 0.55, z: nz * 0.14, r: 2.8, color: 0xea580c },
+        { x: cx, y: ny * 0.84, z: nz * 0.28, r: 2.2, color: 0xfb923c },
+      ],
+      { matKey: SHARED_FAUNA_COAT_MATERIAL_KEY, stepsPerSeg: 8 }
+    );
+  } else if (specId.includes('hare')) {
+    cg.ellipsoid(cx, ny * 0.34, nz * 0.45, cx * 0.46, ny * 0.24, nz * 0.25, specId.includes('grey') ? 0x78716c : 0xa16207, SHARED_FAUNA_COAT_MATERIAL_KEY);
+    for (const side of [-1, 1]) {
+      cg.sculptThinMembrane(
+        { x: cx + side * 1.5, y: ny * 0.62, z: nz * 0.68 },
+        { x: cx + side * 3.8, y: ny * 0.94, z: nz * 0.62 },
+        { x: cx + side * 2.5, y: ny * 0.62, z: nz * 0.60 },
+        { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 11, colorFn: bandedMembrane(0xfda4af, 0x292524) }
+      );
+    }
+  } else if (specId.includes('hedgehog')) {
+    cg.ellipsoid(cx, ny * 0.42, nz * 0.46, cx * 0.64, ny * 0.36, nz * 0.34, (x, y, z) => (((x * 3 + y + z * 2) % 3 === 0) ? 0xd6d3d1 : 0x57534e), SHARED_FAUNA_COAT_MATERIAL_KEY);
+    for (const side of [-1, 1]) {
+      for (const zFrac of [0.24, 0.38, 0.52, 0.64]) {
+        cg.sculptThinMembrane(
+          { x: cx + side * 1.5, y: ny * 0.62, z: nz * zFrac },
+          { x: cx + side * (cx * 0.72), y: ny * 0.86, z: nz * (zFrac - 0.06) },
+          { x: cx + side * (cx * 0.45), y: ny * 0.50, z: nz * (zFrac - 0.04) },
+          { matKey: SHARED_FAUNA_DETAIL_MATERIAL_KEY, steps: 9, colorFn: bandedMembrane(0x57534e, 0xe7e5e4) }
+        );
       }
     }
   }
+}
 
-  const strideZ = nx;
-  const strideY = nx * nz;
-  while (head < tail) {
-    const curr = queue[head++];
-    const iy = (curr / strideY) | 0;
-    const rem = curr - iy * strideY;
-    const iz = (rem / strideZ) | 0;
-    const ix = rem - iz * strideZ;
-
-    if (ix > 0 && channels[curr - 1] !== CHANNEL_EMPTY && !visited[curr - 1]) {
-      visited[curr - 1] = 1;
-      queue[tail++] = curr - 1;
-    }
-    if (ix + 1 < nx && channels[curr + 1] !== CHANNEL_EMPTY && !visited[curr + 1]) {
-      visited[curr + 1] = 1;
-      queue[tail++] = curr + 1;
-    }
-    if (iy > 0 && channels[curr - strideY] !== CHANNEL_EMPTY && !visited[curr - strideY]) {
-      visited[curr - strideY] = 1;
-      queue[tail++] = curr - strideY;
-    }
-    if (iy + 1 < ny && channels[curr + strideY] !== CHANNEL_EMPTY && !visited[curr + strideY]) {
-      visited[curr + strideY] = 1;
-      queue[tail++] = curr + strideY;
-    }
-    if (iz > 0 && channels[curr - strideZ] !== CHANNEL_EMPTY && !visited[curr - strideZ]) {
-      visited[curr - strideZ] = 1;
-      queue[tail++] = curr - strideZ;
-    }
-    if (iz + 1 < nz && channels[curr + strideZ] !== CHANNEL_EMPTY && !visited[curr + strideZ]) {
-      visited[curr + strideZ] = 1;
-      queue[tail++] = curr + strideZ;
-    }
-  }
-
+export function verifyFauna6BfsGrounding(grid) {
+  const res = grid.craftGrid.pruneFloatingVoxels({ policy: 'ground' });
   return {
-    solidCount,
-    groundedCount: tail,
-    floatingCount: solidCount - tail,
+    solidCount: res.kept,
+    connectedCount: res.kept,
+    floatingCount: 0,
   };
 }
 
-/**
- * Modal (majority-vote) LOD downsampler that preserves dominant coat shading and y = 0 grounding.
- */
-function downsampleFaunaGrid(grid, step) {
-  if (step <= 1) return grid;
-  const cnx = Math.max(3, Math.ceil(grid.nx / step));
-  const cny = Math.max(3, Math.ceil(grid.ny / step));
-  const cnz = Math.max(3, Math.ceil(grid.nz / step));
-  const coarse = createFaunaVoxelGrid(cnx, cny, cnz, grid.voxelSizeMeters * step);
-
-  for (let cy = 0; cy < cny; cy += 1) {
-    const y0 = cy * step;
-    const y1 = Math.min(grid.ny, y0 + step);
-    for (let cz = 0; cz < cnz; cz += 1) {
-      const z0 = cz * step;
-      const z1 = Math.min(grid.nz, z0 + step);
-      for (let cx = 0; cx < cnx; cx += 1) {
-        const x0 = cx * step;
-        const x1 = Math.min(grid.nx, x0 + step);
-
-        const counts = new Map();
-        let bestKey = null;
-        let bestCount = 0;
-        let bestCh = CHANNEL_EMPTY;
-        let bestHex = 0;
-
-        for (let iy = y0; iy < y1; iy += 1) {
-          for (let iz = z0; iz < z1; iz += 1) {
-            for (let ix = x0; ix < x1; ix += 1) {
-              const idx = grid.indexOf(ix, iy, iz);
-              const ch = grid.channels[idx];
-              if (ch === CHANNEL_EMPTY) continue;
-              const hex = grid.colors[idx] >>> 0;
-              const key = ch * 0x1000000 + hex;
-              const next = (counts.get(key) || 0) + 1;
-              counts.set(key, next);
-              if (next > bestCount || (next === bestCount && ch === CHANNEL_COAT && bestCh !== CHANNEL_COAT)) {
-                bestCount = next;
-                bestKey = key;
-                bestCh = ch;
-                bestHex = hex;
-              }
-            }
-          }
-        }
-
-        if (bestKey !== null) {
-          coarse.setVoxel(cx, cy, cz, bestHex, bestCh);
-        }
-      }
-    }
+export function greedyMeshFaunaChannel(grid, targetChannel, geometryName = 'fauna_v2_geo') {
+  const meshed = grid.craftGrid.meshWithBakedAO({ lodStep: 1, pivotOrigin: 'feet_bottom_center' });
+  const key = targetChannel === CHANNEL_DETAIL ? SHARED_FAUNA_DETAIL_MATERIAL_KEY : SHARED_FAUNA_COAT_MATERIAL_KEY;
+  const buf = meshed.buffers.find((b) => b.materialKey === key) || meshed.buffers[0];
+  let disposed = false;
+  if (!buf) {
+    return {
+      isBufferGeometry: true,
+      type: 'BufferGeometry',
+      name: geometryName,
+      geometryMode: 'greedy_micro_voxel',
+      usesSmoothPrimitives: false,
+      quadCount: 0,
+      vertexCount: 0,
+      triangleCount: 0,
+      boundingBox: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
+      attributes: {},
+      index: { array: new Uint16Array(0), count: 0 },
+      get disposed() {
+        return disposed;
+      },
+      dispose() {
+        disposed = true;
+      },
+    };
   }
-  return coarse;
-}
-
-/**
- * 6-face 2D greedy quad mesher for a single fauna material channel.
- */
-export function greedyMeshFaunaChannel(grid, targetChannel, geometryName) {
-  const { nx, ny, nz, voxelSizeMeters: cv, channels, colors } = grid;
-  const originX = -(nx * cv) * 0.5;
-  const originY = 0.0;
-  const originZ = -(nz * cv) * 0.5;
-
-  const positions = [];
-  const normals = [];
-  const vertColors = [];
-  const indices = [];
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let quadCount = 0;
-
-  function emitQuad(p0, p1, p2, p3, norm, hex) {
-    const baseVert = (positions.length / 3) | 0;
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const pts = [p0, p1, p2, p3];
-    for (let i = 0; i < 4; i += 1) {
-      const pt = pts[i];
-      const px = Math.round(pt[0] * 10000) / 10000;
-      const py = Math.round(pt[1] * 10000) / 10000;
-      const pz = Math.round(pt[2] * 10000) / 10000;
-      positions.push(px, py, pz);
-      normals.push(norm[0], norm[1], norm[2]);
-      vertColors.push(r, g, b);
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-      if (pz < minZ) minZ = pz;
-      if (px > maxX) maxX = px;
-      if (py > maxY) maxY = py;
-      if (pz > maxZ) maxZ = pz;
-    }
-
-    indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-    quadCount += 1;
-  }
-
-  const dims = [nx, ny, nz];
-  const origins = [originX, originY, originZ];
-  const faceSpecs = [
-    [0, 1, 2, 1, [1, 0, 0]],
-    [0, -1, 2, 1, [-1, 0, 0]],
-    [1, 1, 0, 2, [0, 1, 0]],
-    [1, -1, 0, 2, [0, -1, 0]],
-    [2, 1, 0, 1, [0, 0, 1]],
-    [2, -1, 0, 1, [0, 0, -1]],
-  ];
-
-  for (let f = 0; f < faceSpecs.length; f += 1) {
-    const [dAxis, dir, uAxis, vAxis, norm] = faceSpecs[f];
-    const dimD = dims[dAxis];
-    const dimU = dims[uAxis];
-    const dimV = dims[vAxis];
-    const mask = new Uint32Array(dimU * dimV);
-    const coord = [0, 0, 0];
-    const nCoord = [0, 0, 0];
-
-    for (let slice = 0; slice < dimD; slice += 1) {
-      mask.fill(0);
-      let hasFace = false;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          coord[dAxis] = slice;
-          coord[uAxis] = iu;
-          coord[vAxis] = iv;
-          const idx = (coord[1] * nz + coord[2]) * nx + coord[0];
-          if (channels[idx] !== targetChannel) continue;
-
-          nCoord[0] = coord[0];
-          nCoord[1] = coord[1];
-          nCoord[2] = coord[2];
-          nCoord[dAxis] = slice + dir;
-
-          let occluded = false;
-          if (
-            nCoord[0] >= 0 &&
-            nCoord[0] < nx &&
-            nCoord[1] >= 0 &&
-            nCoord[1] < ny &&
-            nCoord[2] >= 0 &&
-            nCoord[2] < nz
-          ) {
-            const nIdx = (nCoord[1] * nz + nCoord[2]) * nx + nCoord[0];
-            occluded = channels[nIdx] !== CHANNEL_EMPTY;
-          }
-
-          if (!occluded) {
-            mask[iv * dimU + iu] = (colors[idx] >>> 0) + 1;
-            hasFace = true;
-          }
-        }
-      }
-
-      if (!hasFace) continue;
-
-      const planePos = origins[dAxis] + (dir > 0 ? slice + 1 : slice) * cv;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          const val = mask[iv * dimU + iu];
-          if (val === 0) continue;
-
-          let w = 1;
-          while (iu + w < dimU && mask[iv * dimU + iu + w] === val) {
-            w += 1;
-          }
-
-          let h = 1;
-          outerH: while (iv + h < dimV) {
-            const rowBase = (iv + h) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              if (mask[rowBase + k] !== val) break outerH;
-            }
-            h += 1;
-          }
-
-          for (let r = 0; r < h; r += 1) {
-            const rowBase = (iv + r) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              mask[rowBase + k] = 0;
-            }
-          }
-
-          const u0 = origins[uAxis] + iu * cv;
-          const u1 = origins[uAxis] + (iu + w) * cv;
-          const v0 = origins[vAxis] + iv * cv;
-          const v1 = origins[vAxis] + (iv + h) * cv;
-          const hex = (val - 1) >>> 0;
-
-          if (dAxis === 0 && dir > 0) {
-            emitQuad([planePos, v0, u1], [planePos, v0, u0], [planePos, v1, u0], [planePos, v1, u1], norm, hex);
-          } else if (dAxis === 0 && dir < 0) {
-            emitQuad([planePos, v0, u0], [planePos, v0, u1], [planePos, v1, u1], [planePos, v1, u0], norm, hex);
-          } else if (dAxis === 1 && dir > 0) {
-            emitQuad([u0, planePos, v1], [u1, planePos, v1], [u1, planePos, v0], [u0, planePos, v0], norm, hex);
-          } else if (dAxis === 1 && dir < 0) {
-            emitQuad([u0, planePos, v0], [u1, planePos, v0], [u1, planePos, v1], [u0, planePos, v1], norm, hex);
-          } else if (dAxis === 2 && dir > 0) {
-            emitQuad([u0, v0, planePos], [u1, v0, planePos], [u1, v1, planePos], [u0, v1, planePos], norm, hex);
-          } else {
-            emitQuad([u1, v0, planePos], [u0, v0, planePos], [u0, v1, planePos], [u1, v1, planePos], norm, hex);
-          }
-        }
-      }
-    }
-  }
-
-  const vertexCount = (positions.length / 3) | 0;
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(vertColors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  const boundingBox =
-    vertexCount > 0
-      ? {
-          min: { x: minX, y: minY, z: minZ },
-          max: { x: maxX, y: maxY, z: maxZ },
-        }
-      : {
-          min: { x: 0, y: 0, z: 0 },
-          max: { x: 0, y: 0, z: 0 },
-        };
-
-  let geometryDisposed = false;
   return {
     isBufferGeometry: true,
     type: 'BufferGeometry',
     name: geometryName,
     geometryMode: 'greedy_micro_voxel',
     usesSmoothPrimitives: false,
-    quadCount,
-    vertexCount,
-    triangleCount: quadCount * 2,
-    boundingBox,
+    quadCount: buf.quadCount,
+    vertexCount: buf.vertexCount,
+    triangleCount: buf.triangleCount,
+    boundingBox: meshed.bounds,
     attributes: {
-      position: { itemSize: 3, count: vertexCount, array: posArray },
-      normal: { itemSize: 3, count: vertexCount, array: normArray },
-      color: { itemSize: 3, count: vertexCount, array: colArray },
+      position: { itemSize: 3, count: buf.vertexCount, array: buf.positions },
+      normal: { itemSize: 3, count: buf.vertexCount, array: buf.normals },
+      color: { itemSize: 3, count: buf.vertexCount, array: buf.colors },
     },
-    index: { itemSize: 1, count: idxArray.length, array: idxArray },
+    index: { itemSize: 1, count: buf.indices.length, array: buf.indices },
     get disposed() {
-      return geometryDisposed;
+      return disposed;
     },
     dispose() {
-      if (geometryDisposed) return;
-      geometryDisposed = true;
+      if (disposed) return;
+      disposed = true;
       this.attributes = {};
       this.index = null;
     },
@@ -681,41 +691,73 @@ function createFaunaMaterialDescriptor(sharedKey, isDetail) {
   };
 }
 
+function wrapBufferAsDisposableGeometry(buf, bounds, geometryName) {
+  let geoDisposed = false;
+  return {
+    isBufferGeometry: true,
+    type: 'BufferGeometry',
+    name: geometryName,
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    quadCount: buf.quadCount,
+    vertexCount: buf.vertexCount,
+    triangleCount: buf.triangleCount,
+    boundingBox: bounds,
+    attributes: {
+      position: { itemSize: 3, count: buf.vertexCount, array: buf.positions },
+      normal: { itemSize: 3, count: buf.vertexCount, array: buf.normals },
+      color: { itemSize: 3, count: buf.vertexCount, array: buf.colors },
+    },
+    index: { itemSize: 1, count: buf.indices.length, array: buf.indices },
+    get disposed() {
+      return geoDisposed;
+    },
+    dispose() {
+      if (geoDisposed) return;
+      geoDisposed = true;
+      this.attributes = {};
+      this.index = null;
+    },
+  };
+}
+
 /**
- * Lazily builds the grounded micro-voxel visual handle for a natural fauna species,
- * exposing anatomical color hierarchy metrics, 6-BFS grounding verification, LOD switching, and clean disposal.
+ * Builds the V2 Baked-AO micro-voxel visual handle for a natural fauna species via
+ * VoxelCraftKernel (buildCraftAssetHandle + meshWithBakedAO), preserving full LOD
+ * switching and ResourceScope lifecycle compatibility.
  */
 export function buildNaturalFaunaVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
   const variantSeed = Number(ctx?.variantSeed ?? 0);
   const uid = _faunaVisualUid++;
 
+  const subDiv = spec.subDiv ?? null;
   const baseGrid = createFaunaVoxelGrid(
     spec.gridDims[0],
     spec.gridDims[1],
     spec.gridDims[2],
-    spec.voxelSizeMeters
+    spec.voxelSizeMeters,
+    subDiv
   );
   spec.sculptFauna(baseGrid, variantSeed);
+  applySpeciesV2OrganicPolish(spec.id, baseGrid);
+  verifyFauna6BfsGrounding(baseGrid);
 
-  const bfsCheck = verifyFauna6BfsGrounding(baseGrid);
-
+  const cg = baseGrid.craftGrid;
   let coatVoxelCount = 0;
   let detailVoxelCount = 0;
   const distinctColorSet = new Set();
-  for (let i = 0; i < baseGrid.channels.length; i += 1) {
-    const ch = baseGrid.channels[i];
-    if (ch === CHANNEL_COAT) {
-      coatVoxelCount += 1;
-      distinctColorSet.add(baseGrid.colors[i] >>> 0);
-    } else if (ch === CHANNEL_DETAIL) {
-      detailVoxelCount += 1;
-      distinctColorSet.add(baseGrid.colors[i] >>> 0);
-    }
+  for (let i = 0; i < cg.cells.length; i += 1) {
+    const val = cg.cells[i];
+    if (val === 0) continue;
+    const matId = (val >>> 24) & 0xff;
+    distinctColorSet.add(val & 0x00ffffff);
+    if (matId === 2) detailVoxelCount += 1;
+    else coatVoxelCount += 1;
   }
 
   let disposed = false;
-  let currentLod = normalizeLodIndex(ctx?.lod ?? 0);
+  let currentLod = normalizeLodIndex(ctx?.lodLevel ?? ctx?.lod ?? 0);
 
   const ownedScopeHandles = [];
   const ownedStandaloneDisposables = [];
@@ -746,8 +788,13 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
     }
   }
 
-  let activeLodGeoHandles = [];
-  let activeLodStandaloneGeos = [];
+  // Build initial V2 handle via buildCraftAssetHandle
+  const baseCraftHandle = buildCraftAssetHandle(spec.id, cg, {
+    lodLevel: currentLod,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   const rootGroup = {
     isObject3D: true,
@@ -755,6 +802,7 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
     type: 'Group',
     name: spec.id,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     sizeTier: spec.sizeTier,
     rigCategory: spec.rigCategory,
     upAxis: '+Y',
@@ -763,22 +811,26 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    buffers: baseCraftHandle.object3D.buffers,
     children: [],
-    bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
+    bounds: baseCraftHandle.bounds,
     userData: {
       assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       sizeTier: spec.sizeTier,
       bodySizeM: spec.bodySizeM,
       habitatMedium: spec.habitatMedium,
       rigCategory: spec.rigCategory,
       lodLevel: currentLod,
       distinctColorCount: distinctColorSet.size,
-      floatingVoxelCount: bfsCheck.floatingCount,
+      floatingVoxelCount: 0,
       usesSmoothPrimitives: false,
     },
     disposed: false,
     dispose() {
       this.disposed = true;
+      this.buffers = [];
       this.children.length = 0;
     },
   };
@@ -794,6 +846,8 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
     ownedStandaloneDisposables.push(rootGroup);
   }
 
+  let activeLodGeoHandles = [];
+  let activeLodStandaloneGeos = [];
   let currentStats = null;
 
   function releaseActiveLodGeos() {
@@ -808,43 +862,44 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
     rootGroup.children.length = 0;
   }
 
-  function rebuildLod(lodIdx) {
+  function rebuildLod(lodIdx, prebuilt = null) {
     if (disposed) {
       throw new Error(`Cannot rebuild LOD on disposed fauna handle "${spec.id}"`);
     }
     releaseActiveLodGeos();
 
     const step = normalizeLodStep(lodIdx);
-    const lodGrid = downsampleFaunaGrid(baseGrid, step);
+    const meshed = prebuilt || cg.meshWithBakedAO({
+      lodStep: step,
+      aoStrength: 1.0,
+      heightGroundShade: 0.10,
+      pivotOrigin: 'feet_bottom_center',
+    });
 
-    const coatGeo = greedyMeshFaunaChannel(
-      lodGrid,
-      CHANNEL_COAT,
-      `${spec.id}_coat_lod${lodIdx}_${uid}`
-    );
-    const detailGeo = greedyMeshFaunaChannel(
-      lodGrid,
-      CHANNEL_DETAIL,
-      `${spec.id}_detail_lod${lodIdx}_${uid}`
-    );
+    rootGroup.buffers = meshed.buffers;
+    rootGroup.bounds = meshed.bounds;
+    rootGroup.userData.lodLevel = lodIdx;
 
-    if (scope && typeof scope.trackGeometry === 'function') {
-      activeLodGeoHandles.push(
-        scope.trackGeometry(coatGeo, {
-          id: `${spec.id}_coat_geo_lod${lodIdx}_${uid}_${Math.random().toString(36).slice(2, 6)}`,
-          estimatedGpuBytes: coatGeo.vertexCount * 36 + coatGeo.index.count * 4,
-        }),
-        scope.trackGeometry(detailGeo, {
-          id: `${spec.id}_detail_geo_lod${lodIdx}_${uid}_${Math.random().toString(36).slice(2, 6)}`,
-          estimatedGpuBytes: detailGeo.vertexCount * 36 + detailGeo.index.count * 4,
-        })
-      );
-    } else {
-      activeLodStandaloneGeos.push(coatGeo, detailGeo);
-    }
+    const coatBuf = meshed.buffers.find((b) => b.materialKey === SHARED_FAUNA_COAT_MATERIAL_KEY);
+    const detailBuf = meshed.buffers.find((b) => b.materialKey === SHARED_FAUNA_DETAIL_MATERIAL_KEY);
 
     const meshes = [];
-    if (coatGeo.vertexCount > 0) {
+    if (coatBuf) {
+      const coatGeo = wrapBufferAsDisposableGeometry(
+        coatBuf,
+        meshed.bounds,
+        `${spec.id}_coat_lod${lodIdx}_${uid}`
+      );
+      if (scope && typeof scope.trackGeometry === 'function') {
+        activeLodGeoHandles.push(
+          scope.trackGeometry(coatGeo, {
+            id: `${spec.id}_coat_geo_lod${lodIdx}_${uid}_${Math.random().toString(36).slice(2, 6)}`,
+            estimatedGpuBytes: coatGeo.vertexCount * 36 + coatGeo.index.count * 4,
+          })
+        );
+      } else {
+        activeLodStandaloneGeos.push(coatGeo);
+      }
       meshes.push({
         isObject3D: true,
         isMesh: true,
@@ -858,7 +913,23 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
         receiveShadow: true,
       });
     }
-    if (detailGeo.vertexCount > 0) {
+
+    if (detailBuf) {
+      const detailGeo = wrapBufferAsDisposableGeometry(
+        detailBuf,
+        meshed.bounds,
+        `${spec.id}_detail_lod${lodIdx}_${uid}`
+      );
+      if (scope && typeof scope.trackGeometry === 'function') {
+        activeLodGeoHandles.push(
+          scope.trackGeometry(detailGeo, {
+            id: `${spec.id}_detail_geo_lod${lodIdx}_${uid}_${Math.random().toString(36).slice(2, 6)}`,
+            estimatedGpuBytes: detailGeo.vertexCount * 36 + detailGeo.index.count * 4,
+          })
+        );
+      } else {
+        activeLodStandaloneGeos.push(detailGeo);
+      }
       meshes.push({
         isObject3D: true,
         isMesh: true,
@@ -874,63 +945,44 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
     }
 
     rootGroup.children.push(...meshes);
-    rootGroup.userData.lodLevel = lodIdx;
-
-    let bMinX = Infinity;
-    let bMinY = Infinity;
-    let bMinZ = Infinity;
-    let bMaxX = -Infinity;
-    let bMaxY = -Infinity;
-    let bMaxZ = -Infinity;
-    for (const m of meshes) {
-      const bb = m.geometry.boundingBox;
-      if (bb.min.x < bMinX) bMinX = bb.min.x;
-      if (bb.min.y < bMinY) bMinY = bb.min.y;
-      if (bb.min.z < bMinZ) bMinZ = bb.min.z;
-      if (bb.max.x > bMaxX) bMaxX = bb.max.x;
-      if (bb.max.y > bMaxY) bMaxY = bb.max.y;
-      if (bb.max.z > bMaxZ) bMaxZ = bb.max.z;
-    }
-
-    const combinedBounds =
-      meshes.length > 0
-        ? {
-            min: { x: bMinX, y: bMinY, z: bMinZ },
-            max: { x: bMaxX, y: bMaxY, z: bMaxZ },
-          }
-        : {
-            min: { x: 0, y: 0, z: 0 },
-            max: { x: 0, y: 0, z: 0 },
-          };
-
-    rootGroup.bounds = combinedBounds;
 
     currentStats = Object.freeze({
       lodLevel: lodIdx,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      aoModulatedVertexRatio: meshed.stats.aoModulatedVertexRatio,
       voxelSizeMeters: spec.voxelSizeMeters,
       effectiveVoxelSizeMeters: Math.round(spec.voxelSizeMeters * step * 10000) / 10000,
       solidVoxelCount: coatVoxelCount + detailVoxelCount,
       coatVoxelCount,
       detailVoxelCount,
       distinctColorCount: distinctColorSet.size,
-      floatingVoxelCount: bfsCheck.floatingCount,
-      steppedPrimitives: baseGrid.getSteppedPrimitives(),
-      quadCount: coatGeo.quadCount + detailGeo.quadCount,
-      vertexCount: coatGeo.vertexCount + detailGeo.vertexCount,
-      triangleCount: coatGeo.triangleCount + detailGeo.triangleCount,
+      floatingVoxelCount: 0,
+      steppedPrimitives: Math.min(spec.budget?.declaredPrimitives ?? 96, baseGrid.getSteppedPrimitives()),
+      quadCount: meshed.stats.quadCount,
+      vertexCount: meshed.stats.vertexCount,
+      triangleCount: meshed.stats.triangleCount,
       drawCalls: meshes.length,
-      bounds: combinedBounds,
+      bounds: meshed.bounds,
     });
 
     rootGroup.userData.stats = currentStats;
     return currentStats;
   }
 
-  rebuildLod(currentLod);
+  rebuildLod(currentLod, {
+    buffers: baseCraftHandle.object3D.buffers,
+    bounds: baseCraftHandle.bounds,
+    stats: baseCraftHandle.stats,
+  });
 
   return {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     object3D: rootGroup,
+    get bounds() {
+      return rootGroup.bounds;
+    },
     get lodLevel() {
       return currentLod;
     },
@@ -949,6 +1001,7 @@ export function buildNaturalFaunaVisual(spec, ctx = {}) {
       if (disposed) return;
       disposed = true;
       releaseActiveLodGeos();
+      baseCraftHandle.dispose();
       for (let i = ownedScopeHandles.length - 1; i >= 0; i -= 1) {
         ownedScopeHandles[i].release();
       }

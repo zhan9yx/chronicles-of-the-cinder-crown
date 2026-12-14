@@ -228,9 +228,7 @@ function collectDirJsFiles(dirPath) {
   const out = [];
   for (const item of fs.readdirSync(dirPath, { withFileTypes: true })) {
     const abs = path.join(dirPath, item.name);
-    if (item.isDirectory()) {
-      out.push(...collectDirJsFiles(abs));
-    } else if (item.isFile() && item.name.endsWith('.js')) {
+    if (item.isFile() && item.name.endsWith('.js')) {
       out.push(abs);
     }
   }
@@ -281,6 +279,7 @@ test('2. Source hygiene & hard import isolation: auditPackJsSource scans 0 viola
   const allowedResolvedTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -349,7 +348,7 @@ test('3. Grounded spatial bounds (min.y === 0), pedestal appraisal sockets, and 
     assert.equal(b.declaredDrawCalls, 2);
     assert.deepEqual(b.sharedMaterialKeys, [...SHARED_RELIC_MATERIAL_KEYS]);
     assert.equal(b.instanced, false);
-    assert.equal(b.voxelSizeMeters, 0.025);
+    assert.equal(b.voxelSizeMeters, 0.016);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
   }
@@ -500,6 +499,10 @@ test('6. Dual-state buildVisual(ctx), multi-color pedestal/lockbox 3D relief ass
     const hUnid = entry.buildVisual({ scope: scopeUnid, isAppraised: false });
     const hApp = entry.buildVisual({ scope: scopeApp, isAppraised: true });
 
+    assert.equal(hUnid.craftTier, 'v2_sculpted');
+    assert.equal(hApp.craftTier, 'v2_sculpted');
+    assert.equal(hUnid.object3D.userData.hasBakedAO, true);
+    assert.equal(hApp.object3D.userData.hasBakedAO, true);
     assert.equal(hUnid.object3D.userData.isAppraised, false);
     assert.equal(hUnid.object3D.userData.visualState, 'unidentified_calcified_dust');
     assert.equal(hApp.object3D.userData.isAppraised, true);

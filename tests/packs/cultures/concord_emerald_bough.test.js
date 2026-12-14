@@ -121,6 +121,7 @@ test('all JS files under src/content/packs/cultures/concord_emerald_bough pass a
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {

@@ -1,13 +1,15 @@
 /**
  * @file src/content/packs/settlement_layouts/world_event_and_estate_blueprints/blueprintVoxelEngine.js
- * 10-layer 4-facade relief micro-voxel engine, plot-local PortableBlueprint factory,
- * AssetDiscoveryMeta builder, 6-connected BFS anti-floating verifier, and 3-bucket greedy
- * quad mesher for Wave 8 Round C9 pack_c9_world_event_and_estate_blueprints.
+ * Wave R4 V2 Sculpted Architectural Micro-Voxel Engine (`0.115m`, zero speckle noise,
+ * 26-neighbor 4-corner Baked Vertex AO + AO-aware 2D Greedy Meshing via `VoxelCraftKernel.js`),
+ * plot-local PortableBlueprint factory, AssetDiscoveryMeta builder, and 6-connected BFS
+ * anti-floating verifier for `pack_c9_world_event_and_estate_blueprints`.
  *
  * Strict hygiene & isolation compliance:
- * - Only imports ../../../../registry/PolymorphicBaseClasses.js and ../../../../contracts/validators.js
+ * - Only imports PolymorphicBaseClasses.js, contracts/validators.js, and core/VoxelCraftKernel.js
  * - Zero top-level Three.js instantiation
  * - Zero smooth Three.js primitives (100% stepped micro-voxel greedy quad meshes)
+ * - Zero random wall/roof/plinth speckle noise (clean plaster/masonry planes + Baked AO)
  * - Zero hardcoded world coordinates or live-asset fields in plot_local blueprints
  * - Zero external IP terms, zero Mithril, zero Unicode emoji, zero spaced middle-dots
  */
@@ -25,26 +27,32 @@ import {
   validateAssetDiscoveryMeta,
   validatePlotLocalDocument,
 } from '../../../../contracts/validators.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 const SURFACE_FLAG_WALKABLE = 1;
 const SURFACE_FLAG_INDOOR = 16;
 
-export const BLUEPRINT_VOXEL_SIZE = 0.25;
-export const BLUEPRINT_FOUNDATION_VOXELS = 10; // -2.50m submerged skirt (<= -2.25m anti-float gate)
-export const BLUEPRINT_MIN_Y = -(BLUEPRINT_FOUNDATION_VOXELS * BLUEPRINT_VOXEL_SIZE);
+export const BLUEPRINT_VOXEL_SIZE = 0.115; // <= 0.120m V2 architectural micro-voxel precision
+export const BLUEPRINT_FOUNDATION_VOXELS = 21; // -2.415m smooth submerged foundation skirt (in [-2.50m, -2.25m])
+export const BLUEPRINT_MIN_Y = Math.round(-(BLUEPRINT_FOUNDATION_VOXELS * BLUEPRINT_VOXEL_SIZE) * 1000) / 1000;
 
 export const MAT_MATTE = 0;
 export const MAT_METAL = 1;
 export const MAT_EMISSIVE = 2;
 
-const BLUEPRINT_SHARED_MATERIAL_KEYS = Object.freeze([
+export const BLUEPRINT_SHARED_MATERIAL_KEYS = Object.freeze([
   'c9_blueprint_masonry_matte',
   'c9_blueprint_forged_metal',
   'c9_blueprint_lantern_emissive',
 ]);
 
 export function encodeCell(rgbHex, bucket = MAT_MATTE) {
-  return ((bucket + 1) << 24) | (rgbHex & 0xffffff);
+  return (((bucket + 1) << 24) | (rgbHex & 0xffffff)) >>> 0;
 }
 
 export function decodeBucket(cell) {
@@ -55,63 +63,82 @@ export function decodeHex(cell) {
   return cell & 0xffffff;
 }
 
+export function matKeyOfCell(cell) {
+  const b = decodeBucket(cell);
+  return BLUEPRINT_SHARED_MATERIAL_KEYS[b] || BLUEPRINT_SHARED_MATERIAL_KEYS[0];
+}
+
 /**
- * Dense 3D micro-voxel volume supporting 6-connected BFS ground verification
- * and 3-bucket greedy quad meshing with exposed distinct color counting.
+ * V2 Micro-Voxel Architectural Canvas extending `VoxelCraftGrid` so all V2 sculpting
+ * operators (`sculptPitchedGableRoof`, `sculptRecessedWindow`, `sculptThinMembrane`,
+ * `sculptTaperedSpine`, `ellipsoid`, `meshWithBakedAO`) and packed material-cell helpers
+ * operate seamlessly on the exact same 32-bit cell buffer.
  */
-export class BlueprintVoxelVolume {
+export class BlueprintVoxelVolume extends VoxelCraftGrid {
   constructor(nx, ny, nz, voxelSize = BLUEPRINT_VOXEL_SIZE) {
-    this.nx = nx;
-    this.ny = ny;
-    this.nz = nz;
-    this.voxelSize = voxelSize;
-    this.cells = new Uint32Array(nx * ny * nz);
+    super(nx, ny, nz, {
+      voxelSizeMeters: voxelSize,
+      materialKeys: BLUEPRINT_SHARED_MATERIAL_KEYS,
+    });
+    this.nx = this.dimX;
+    this.ny = this.dimY;
+    this.nz = this.dimZ;
+    this.voxelSize = this.voxelSizeMeters;
   }
 
   idx(x, y, z) {
     return (y * this.nz + z) * this.nx + x;
   }
 
-  inBounds(x, y, z) {
-    return x >= 0 && x < this.nx && y >= 0 && y < this.ny && z >= 0 && z < this.nz;
-  }
-
-  get(x, y, z) {
-    if (!this.inBounds(x, y, z)) return 0;
-    return this.cells[this.idx(x, y, z)];
-  }
-
-  set(x, y, z, cellVal) {
-    if (!this.inBounds(x, y, z)) return;
-    this.cells[this.idx(x, y, z)] = cellVal >>> 0;
-  }
-
-  clear(x, y, z) {
-    if (!this.inBounds(x, y, z)) return;
-    this.cells[this.idx(x, y, z)] = 0;
-  }
-
-  box(x0, y0, z0, x1, y1, z1, cellVal) {
-    const ax0 = Math.max(0, Math.min(x0, x1));
-    const ax1 = Math.min(this.nx - 1, Math.max(x0, x1));
-    const ay0 = Math.max(0, Math.min(y0, y1));
-    const ay1 = Math.min(this.ny - 1, Math.max(y0, y1));
-    const az0 = Math.max(0, Math.min(z0, z1));
-    const az1 = Math.min(this.nz - 1, Math.max(z0, z1));
-    const v = cellVal >>> 0;
-    for (let y = ay0; y <= ay1; y += 1) {
-      for (let z = az0; z <= az1; z += 1) {
-        let i = this.idx(ax0, y, z);
-        for (let x = ax0; x <= ax1; x += 1) {
-          this.cells[i] = v;
-          i += 1;
-        }
+  set(x, y, z, cellOrHex, matKey) {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    if (!this.inBounds(ix, iy, iz)) return;
+    if (matKey === undefined && typeof cellOrHex === 'number') {
+      if (cellOrHex === 0) {
+        this.cells[this._idx(ix, iy, iz)] = 0;
+        return;
+      }
+      if (((cellOrHex >>> 24) & 0xff) > 0) {
+        this.cells[this._idx(ix, iy, iz)] = cellOrHex >>> 0;
+        return;
       }
     }
+    super.set(ix, iy, iz, cellOrHex, matKey ?? 1);
+  }
+
+  box(x0, y0, z0, x1, y1, z1, cellOrHex, matKey) {
+    if (matKey === undefined && typeof cellOrHex === 'number') {
+      if (cellOrHex === 0) {
+        this.clearBox(x0, y0, z0, x1, y1, z1);
+        return;
+      }
+      if (((cellOrHex >>> 24) & 0xff) > 0) {
+        const ax0 = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
+        const ax1 = Math.min(this.nx - 1, Math.max(Math.round(x0), Math.round(x1)));
+        const ay0 = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
+        const ay1 = Math.min(this.ny - 1, Math.max(Math.round(y0), Math.round(y1)));
+        const az0 = Math.max(0, Math.min(Math.round(z0), Math.round(z1)));
+        const az1 = Math.min(this.nz - 1, Math.max(Math.round(z0), Math.round(z1)));
+        const v = cellOrHex >>> 0;
+        for (let y = ay0; y <= ay1; y += 1) {
+          for (let z = az0; z <= az1; z += 1) {
+            let i = this.idx(ax0, y, z);
+            for (let x = ax0; x <= ax1; x += 1) {
+              this.cells[i] = v;
+              i += 1;
+            }
+          }
+        }
+        return;
+      }
+    }
+    super.box(x0, y0, z0, x1, y1, z1, cellOrHex, matKey ?? 1);
   }
 
   carveBox(x0, y0, z0, x1, y1, z1) {
-    this.box(x0, y0, z0, x1, y1, z1, 0);
+    this.clearBox(x0, y0, z0, x1, y1, z1);
   }
 
   solidCount() {
@@ -124,8 +151,7 @@ export class BlueprintVoxelVolume {
 }
 
 /**
- * 6-connected BFS verifier rooted at foundation/ground level (vy <= rootMaxVy).
- * Returns exact unsupported floating voxel count.
+ * 6-connected BFS verifier rooted at foundation/ground level (`vy <= rootMaxVy`).
  */
 export function countUnsupportedFloatingVoxels(vol, rootMaxVy = BLUEPRINT_FOUNDATION_VOXELS) {
   const { nx, ny, nz, cells } = vol;
@@ -216,327 +242,16 @@ export function countUnsupportedFloatingVoxels(vol, rootMaxVy = BLUEPRINT_FOUNDA
 }
 
 export function pruneToGroundConnected(vol, rootMaxVy = BLUEPRINT_FOUNDATION_VOXELS) {
-  const report = countUnsupportedFloatingVoxels(vol, rootMaxVy);
-  let pruned = 0;
-  if (report.floatingVoxels > 0) {
-    for (let i = 0; i < vol.cells.length; i += 1) {
-      if (vol.cells[i] !== 0 && report.visited[i] === 0) {
-        vol.cells[i] = 0;
-        pruned += 1;
-      }
+  const { floatingVoxels, visited } = countUnsupportedFloatingVoxels(vol, rootMaxVy);
+  if (floatingVoxels === 0) return 0;
+  let removed = 0;
+  for (let i = 0; i < vol.cells.length; i += 1) {
+    if (vol.cells[i] !== 0 && !visited[i]) {
+      vol.cells[i] = 0;
+      removed += 1;
     }
   }
-  return pruned;
-}
-
-const FACE_AO = [1.0, 0.94, 0.87, 0.80, 0.68, 0.91];
-
-/**
- * 3-bucket greedy quad mesher producing compact indexed BufferGeometry meshes
- * with vertex colors and counting exposed distinct RGB material colors.
- */
-export function buildGreedyBlueprintMeshes(THREE, vol, scope, originOffset) {
-  const { nx, ny, nz, voxelSize } = vol;
-  const ox = originOffset.x;
-  const oy = originOffset.y;
-  const oz = originOffset.z;
-
-  const buckets = [
-    { pos: [], norm: [], col: [], idx: [], vCount: 0, quads: 0 },
-    { pos: [], norm: [], col: [], idx: [], vCount: 0, quads: 0 },
-    { pos: [], norm: [], col: [], idx: [], vCount: 0, quads: 0 },
-  ];
-
-  const exposedColors = new Set();
-
-  function emitQuad(bIdx, p0, p1, p2, p3, nxv, nyv, nzv, hex, shade) {
-    const b = buckets[bIdx];
-    const r = (((hex >> 16) & 0xff) / 255) * shade;
-    const g = (((hex >> 8) & 0xff) / 255) * shade;
-    const bl = ((hex & 0xff) / 255) * shade;
-    exposedColors.add(hex);
-
-    const base = b.vCount;
-    b.pos.push(
-      ox + p0[0] * voxelSize, oy + p0[1] * voxelSize, oz + p0[2] * voxelSize,
-      ox + p1[0] * voxelSize, oy + p1[1] * voxelSize, oz + p1[2] * voxelSize,
-      ox + p2[0] * voxelSize, oy + p2[1] * voxelSize, oz + p2[2] * voxelSize,
-      ox + p3[0] * voxelSize, oy + p3[1] * voxelSize, oz + p3[2] * voxelSize
-    );
-    for (let k = 0; k < 4; k += 1) {
-      b.norm.push(nxv, nyv, nzv);
-      b.col.push(r, g, bl);
-    }
-    b.idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
-    b.vCount += 4;
-    b.quads += 1;
-  }
-
-  const maxMask = Math.max(nx * ny, ny * nz, nx * nz);
-  const mask = new Uint32Array(maxMask);
-
-  const sweepGreedy = (dimU, dimV, dimW, sampleFace, emitMerged) => {
-    for (let w = 0; w < dimW; w += 1) {
-      let nonZero = 0;
-      for (let v = 0; v < dimV; v += 1) {
-        const rowOff = v * dimU;
-        for (let u = 0; u < dimU; u += 1) {
-          const val = sampleFace(u, v, w);
-          mask[rowOff + u] = val;
-          if (val !== 0) nonZero += 1;
-        }
-      }
-      if (nonZero === 0) continue;
-
-      for (let v = 0; v < dimV; v += 1) {
-        for (let u = 0; u < dimU; ) {
-          const cell = mask[v * dimU + u];
-          if (cell === 0) {
-            u += 1;
-            continue;
-          }
-          let qw = 1;
-          while (u + qw < dimU && mask[v * dimU + u + qw] === cell) qw += 1;
-
-          let qh = 1;
-          outerH: while (v + qh < dimV) {
-            const rOff = (v + qh) * dimU;
-            for (let k = 0; k < qw; k += 1) {
-              if (mask[rOff + u + k] !== cell) break outerH;
-            }
-            qh += 1;
-          }
-
-          emitMerged(u, v, qw, qh, w, cell);
-
-          for (let dv = 0; dv < qh; dv += 1) {
-            const rOff = (v + dv) * dimU;
-            for (let du = 0; du < qw; du += 1) {
-              mask[rOff + u + du] = 0;
-            }
-          }
-          u += qw;
-        }
-      }
-    }
-  };
-
-  sweepGreedy(
-    nx,
-    nz,
-    ny,
-    (x, z, y) => {
-      const c = vol.get(x, y, z);
-      if (c === 0 || vol.get(x, y + 1, z) !== 0) return 0;
-      return c;
-    },
-    (x, z, qw, qh, y, c) => {
-      const y1 = y + 1;
-      emitQuad(
-        decodeBucket(c),
-        [x, y1, z + qh],
-        [x + qw, y1, z + qh],
-        [x + qw, y1, z],
-        [x, y1, z],
-        0, 1, 0,
-        decodeHex(c),
-        FACE_AO[0]
-      );
-    }
-  );
-
-  sweepGreedy(
-    nx,
-    nz,
-    ny,
-    (x, z, y) => {
-      const c = vol.get(x, y, z);
-      if (c === 0 || vol.get(x, y - 1, z) !== 0) return 0;
-      return c;
-    },
-    (x, z, qw, qh, y, c) => {
-      emitQuad(
-        decodeBucket(c),
-        [x, y, z],
-        [x + qw, y, z],
-        [x + qw, y, z + qh],
-        [x, y, z + qh],
-        0, -1, 0,
-        decodeHex(c),
-        FACE_AO[4]
-      );
-    }
-  );
-
-  sweepGreedy(
-    nx,
-    ny,
-    nz,
-    (x, y, z) => {
-      const c = vol.get(x, y, z);
-      if (c === 0 || vol.get(x, y, z + 1) !== 0) return 0;
-      return c;
-    },
-    (x, y, qw, qh, z, c) => {
-      const z1 = z + 1;
-      emitQuad(
-        decodeBucket(c),
-        [x, y, z1],
-        [x + qw, y, z1],
-        [x + qw, y + qh, z1],
-        [x, y + qh, z1],
-        0, 0, 1,
-        decodeHex(c),
-        FACE_AO[1]
-      );
-    }
-  );
-
-  sweepGreedy(
-    nx,
-    ny,
-    nz,
-    (x, y, z) => {
-      const c = vol.get(x, y, z);
-      if (c === 0 || vol.get(x, y, z - 1) !== 0) return 0;
-      return c;
-    },
-    (x, y, qw, qh, z, c) => {
-      emitQuad(
-        decodeBucket(c),
-        [x + qw, y, z],
-        [x, y, z],
-        [x, y + qh, z],
-        [x + qw, y + qh, z],
-        0, 0, -1,
-        decodeHex(c),
-        FACE_AO[3]
-      );
-    }
-  );
-
-  sweepGreedy(
-    nz,
-    ny,
-    nx,
-    (z, y, x) => {
-      const c = vol.get(x, y, z);
-      if (c === 0 || vol.get(x + 1, y, z) !== 0) return 0;
-      return c;
-    },
-    (z, y, qw, qh, x, c) => {
-      const x1 = x + 1;
-      emitQuad(
-        decodeBucket(c),
-        [x1, y, z + qw],
-        [x1, y, z],
-        [x1, y + qh, z],
-        [x1, y + qh, z + qw],
-        1, 0, 0,
-        decodeHex(c),
-        FACE_AO[5]
-      );
-    }
-  );
-
-  sweepGreedy(
-    nz,
-    ny,
-    nx,
-    (z, y, x) => {
-      const c = vol.get(x, y, z);
-      if (c === 0 || vol.get(x - 1, y, z) !== 0) return 0;
-      return c;
-    },
-    (z, y, qw, qh, x, c) => {
-      emitQuad(
-        decodeBucket(c),
-        [x, y, z],
-        [x, y, z + qw],
-        [x, y + qh, z + qw],
-        [x, y + qh, z],
-        -1, 0, 0,
-        decodeHex(c),
-        FACE_AO[2]
-      );
-    }
-  );
-
-  const matDefs = [
-    { roughness: 0.84, metalness: 0.06, emissive: 0x000000, emissiveIntensity: 0.0 },
-    { roughness: 0.34, metalness: 0.78, emissive: 0x000000, emissiveIntensity: 0.0 },
-    { roughness: 0.38, metalness: 0.12, emissive: 0x3b2410, emissiveIntensity: 0.65 },
-  ];
-
-  const meshes = [];
-  const buffers = [];
-  const trackedHandles = [];
-  let totalVerts = 0;
-  let totalQuads = 0;
-
-  for (let bIdx = 0; bIdx < buckets.length; bIdx += 1) {
-    const b = buckets[bIdx];
-    if (b.vCount === 0) continue;
-
-    totalVerts += b.vCount;
-    totalQuads += b.quads;
-
-    if (!THREE) {
-      const headlessGeom = {
-        isBufferGeometry: true,
-        bucketIndex: bIdx,
-        vertexCount: b.vCount,
-        quadCount: b.quads,
-        positions: new Float32Array(b.pos),
-        normals: new Float32Array(b.norm),
-        colors: new Float32Array(b.col),
-        indices: new Uint32Array(b.idx),
-        dispose() {},
-      };
-      if (scope && typeof scope.track === 'function') {
-        trackedHandles.push(scope.track(headlessGeom));
-      }
-      buffers.push(headlessGeom);
-      continue;
-    }
-
-    const geom = new THREE.BufferGeometry();
-    geom.setAttribute('position', new THREE.Float32BufferAttribute(b.pos, 3));
-    geom.setAttribute('normal', new THREE.Float32BufferAttribute(b.norm, 3));
-    geom.setAttribute('color', new THREE.Float32BufferAttribute(b.col, 3));
-    geom.setIndex(b.idx);
-    geom.computeBoundingBox();
-
-    const md = matDefs[bIdx];
-    const mat = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: md.roughness,
-      metalness: md.metalness,
-      emissive: new THREE.Color(md.emissive),
-      emissiveIntensity: md.emissiveIntensity,
-    });
-
-    if (scope && typeof scope.track === 'function') {
-      trackedHandles.push(scope.track(geom));
-      trackedHandles.push(scope.track(mat));
-    }
-
-    const mesh = new THREE.Mesh(geom, mat);
-    mesh.name = `blueprint_voxel_bucket_${bIdx}`;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    meshes.push(mesh);
-  }
-
-  return {
-    meshes,
-    buffers,
-    trackedHandles,
-    totalVerts,
-    totalQuads,
-    drawCalls: THREE ? meshes.length : buffers.length,
-    distinctColors: exposedColors.size,
-  };
+  return removed;
 }
 
 const RAW_PALETTES = Object.freeze({
@@ -843,285 +558,675 @@ export const BLUEPRINT_PALETTES = Object.freeze(
   )
 );
 
+/**
+ * Smooth, zero-speckle stepped submerged foundation skirt (`-2.415m .. 0.0m`)
+ * with battered lower ashlar plinth, upper cut-stone water table, and paved terrace deck.
+ */
 export function stampBlueprintFoundationSkirt(vol, x0, z0, x1, z1, pal) {
   const fTop = BLUEPRINT_FOUNDATION_VOXELS;
-  vol.box(x0 - 1, 0, z0 - 1, x1 + 1, fTop - 4, z1 + 1, pal.plinthA);
-  vol.box(x0, fTop - 3, z0, x1, fTop, z1, pal.plinthB);
+  vol.box(x0 - 2, 0, z0 - 2, x1 + 2, fTop - 8, z1 + 2, pal.plinthA);
+  vol.box(x0 - 1, fTop - 7, z0 - 1, x1 + 1, fTop - 2, z1 + 1, pal.plinthB);
+  vol.box(x0, fTop - 1, z0, x1, fTop, z1, pal.plinthTrim);
 
-  for (let x = x0; x <= x1; x += 1) {
-    for (let z = z0; z <= z1; z += 1) {
-      const onEdge = x === x0 || x === x1 || z === z0 || z === z1;
-      if (onEdge) {
-        vol.set(x, fTop, z, (x + z) % 3 === 0 ? pal.plinthTrim : pal.plinthB);
-        if ((x * 5 + z * 7) % 11 === 0) {
-          vol.set(x, fTop - 1, z, pal.mossHex);
-        }
-      } else {
-        vol.set(x, fTop, z, (x + z) % 2 === 0 ? pal.cobbleA : pal.cobbleB);
-      }
+  if (x1 - x0 >= 6 && z1 - z0 >= 6) {
+    vol.box(x0 + 2, fTop, z0 + 2, x1 - 2, fTop, z1 - 2, pal.cobbleA);
+  }
+  if (x1 - x0 >= 10 && z1 - z0 >= 10) {
+    vol.box(x0 + 4, fTop, z0 + 4, x1 - 4, fTop, z1 - 4, pal.cobbleB);
+  }
+
+  // Contiguous damp-course mossy corner plinth blocks
+  vol.box(x0, fTop - 2, z0, x0 + 2, fTop - 1, z0 + 2, pal.mossHex);
+  vol.box(x1 - 2, fTop - 2, z0, x1, fTop - 1, z0 + 2, pal.mossHex);
+  vol.box(x0, fTop - 2, z1 - 2, x0 + 2, fTop - 1, z1, pal.mossHex);
+  vol.box(x1 - 2, fTop - 2, z1 - 2, x1, fTop - 1, z1, pal.mossHex);
+}
+
+/**
+ * Zero-speckle 4-facade architectural shell (`wallThick >= 3` for real 2-voxel recessed
+ * windows), featuring clean cut-stone dado, stepped corner quoins, belt course,
+ * wide structural half-timber bay framing, and interior floor/ceiling decks.
+ */
+export function stampBlueprintShell4Facade(vol, x0, y0, z0, x1, y1, z1, pal, opts = {}) {
+  const t = Math.max(3, opts.wallThick ?? 3);
+  const useHalfTimber = opts.useHalfTimber !== false;
+  const wainscotH = opts.wainscotH ?? 7;
+  const beltVy = opts.beltVy ?? (y0 + Math.max(14, Math.floor((y1 - y0) * 0.52)));
+  const bayStep = opts.bayStep ?? 16;
+
+  // 1. Watertight solid architectural core (`wallPrimary` ground, `wallPlaster` upper) eliminating hidden cavity faces
+  const lowerTop = Math.min(y1, beltVy);
+  vol.box(x0, y0 + 1, z0, x1, lowerTop, z1, pal.wallPrimary);
+  if (beltVy < y1) {
+    vol.box(x0, beltVy + 1, z0, x1, y1, z1, pal.wallPlaster);
+  }
+
+  // 2. Smooth lower masonry wainscot / dado + continuous weathered drip molding
+  const dadoTop = Math.min(y1 - 2, y0 + wainscotH);
+  vol.box(x0, y0 + 1, z0, x1, dadoTop, z0, pal.wallSecondary);
+  vol.box(x0, y0 + 1, z1, x1, dadoTop, z1, pal.wallSecondary);
+  vol.box(x0, y0 + 1, z0, x0, dadoTop, z1, pal.wallSecondary);
+  vol.box(x1, y0 + 1, z0, x1, dadoTop, z1, pal.wallSecondary);
+
+  vol.box(x0, dadoTop + 1, z0, x1, dadoTop + 1, z0, pal.rainStain);
+  vol.box(x0, dadoTop + 1, z1, x1, dadoTop + 1, z1, pal.rainStain);
+  vol.box(x0, dadoTop + 1, z0, x0, dadoTop + 1, z1, pal.rainStain);
+  vol.box(x1, dadoTop + 1, z0, x1, dadoTop + 1, z1, pal.rainStain);
+
+  // 3. Clean cut-stone corner quoin pilasters with plinth base & upper capital
+  const reach = Math.min(3, Math.max(1, Math.floor((x1 - x0) * 0.06)));
+  vol.box(x0, y0 + 1, z0, Math.min(x1, x0 + reach), y1 - 1, z0, pal.wallQuoin);
+  vol.box(x0, y0 + 1, z0, x0, y1 - 1, Math.min(z1, z0 + reach), pal.wallQuoin);
+  vol.box(Math.max(x0, x1 - reach), y0 + 1, z0, x1, y1 - 1, z0, pal.wallQuoin);
+  vol.box(x1, y0 + 1, z0, x1, y1 - 1, Math.min(z1, z0 + reach), pal.wallQuoin);
+  vol.box(x0, y0 + 1, z1, Math.min(x1, x0 + reach), y1 - 1, z1, pal.wallQuoin);
+  vol.box(x0, y0 + 1, Math.max(z0, z1 - reach), x0, y1 - 1, z1, pal.wallQuoin);
+  vol.box(Math.max(x0, x1 - reach), y0 + 1, z1, x1, y1 - 1, z1, pal.wallQuoin);
+  vol.box(x1, y0 + 1, Math.max(z0, z1 - reach), x1, y1 - 1, z1, pal.wallQuoin);
+
+  // 4. Terracotta inter-story belt course (projecting cornice on front facade, clean ashlar band on flanks)
+  if (beltVy > y0 + 4 && beltVy < y1 - 2) {
+    vol.box(x0, beltVy, z0, x1, beltVy, z0, pal.terracottaTrim);
+    vol.box(x0 - 1, beltVy, z1, x1 + 1, beltVy, z1 + 1, pal.terracottaTrim);
+    vol.box(x0, beltVy, z0, x0, beltVy, z1, pal.terracottaTrim);
+    vol.box(x1, beltVy, z0, x1, beltVy, z1, pal.terracottaTrim);
+  }
+
+  // 5. Structural half-timber framing (wide architectural bay posts + continuous wall plates)
+  if (useHalfTimber && y1 - dadoTop >= 6) {
+    const timberStart = beltVy < y1 - 4 ? beltVy + 1 : dadoTop + 2;
+    vol.box(x0 - 1, y1, z0 - 1, x1 + 1, y1, z0, pal.timberDark);
+    vol.box(x0 - 1, y1, z1, x1 + 1, y1, z1 + 1, pal.timberDark);
+    vol.box(x0 - 1, y1, z0, x0, y1, z1, pal.timberDark);
+    vol.box(x1, y1, z0, x1 + 1, y1, z1, pal.timberDark);
+
+    vol.box(x0, timberStart, z0, x1, timberStart, z0, pal.timberLight);
+    vol.box(x0, timberStart, z1, x1, timberStart, z1, pal.timberLight);
+    vol.box(x0, timberStart, z0, x0, timberStart, z1, pal.timberLight);
+    vol.box(x1, timberStart, z0, x1, timberStart, z1, pal.timberLight);
+
+    for (let x = x0 + bayStep; x <= x1 - bayStep + 2; x += bayStep) {
+      vol.box(x, timberStart, z0, x + 1, y1 - 1, z0, pal.timberDark);
+      vol.box(x, timberStart, z1, x + 1, y1 - 1, z1, pal.timberDark);
     }
+    for (let z = z0 + bayStep; z <= z1 - bayStep + 2; z += bayStep) {
+      vol.box(x0, timberStart, z, x0, y1 - 1, z + 1, pal.timberDark);
+      vol.box(x1, timberStart, z, x1, y1 - 1, z + 1, pal.timberDark);
+    }
+  } else {
+    vol.box(x0 - 1, y1, z0 - 1, x1 + 1, y1, z0, pal.terracottaTrim);
+    vol.box(x0 - 1, y1, z1, x1 + 1, y1, z1 + 1, pal.terracottaTrim);
+    vol.box(x0 - 1, y1, z0, x0, y1, z1, pal.terracottaTrim);
+    vol.box(x1, y1, z0, x1 + 1, y1, z1, pal.terracottaTrim);
+  }
+
+  // 6. Top structural wall-plate deck sealing roof interface
+  if (x0 + t <= x1 - t && z0 + t <= z1 - t) {
+    vol.box(x0 + t, y1, z0 + t, x1 - t, y1, z1 - t, pal.timberDark);
   }
 }
 
-export function stampBlueprintShell4Facade(vol, x0, y0, z0, x1, y1, z1, pal, opts = {}) {
-  const t = opts.wallThick ?? 2;
-  const useHalfTimber = opts.useHalfTimber !== false;
-  const wainscotH = opts.wainscotH ?? 3;
-  const beltVy = y0 + Math.max(4, ((y1 - y0) >> 1));
+/**
+ * V2 Stepped Arched Entrance Portico (`sculptArchway`):
+ * - Unobstructed walkable portal opening (`clearW >= 2.07m`, `clearH >= 3.10m`)
+ * - Arched upper tympanum / soffit with cut-stone voussoir arch & bronze keystone
+ * - Projecting portico piers, stone threshold step, twin wall lanterns, and hanging signboard
+ */
+export function sculptArchway(vol, side, wallCoord, wallThick, centerU, baseVy, pal, opts = {}) {
+  const halfSpan = Math.max(9, opts.halfSpan ?? 9);
+  const clearH = Math.max(26, opts.clearH ?? 27);
+  const t = Math.max(3, wallThick ?? 3);
+  const u0 = centerU - halfSpan + 1;
+  const u1 = centerU + halfSpan;
+  const archRise = 3;
 
-  for (let y = y0; y <= y1; y += 1) {
-    const dy = y - y0;
-    for (let z = z0; z <= z1; z += 1) {
-      for (let x = x0; x <= x1; x += 1) {
-        const onOuter = x < x0 + t || x > x1 - t || z < z0 + t || z > z1 - t;
-        if (!onOuter) continue;
+  const isZ = side === '+z' || side === '-z';
+  const dir = side === '+z' || side === '+x' ? 1 : -1;
 
-        const nearCorner = (x <= x0 + 2 || x >= x1 - 2) && (z <= z0 + 2 || z >= z1 - 2);
-        const onFace = x === x0 || x === x1 || z === z0 || z === z1;
+  const setLocal = (u, y, dOff, cell) => {
+    const w = wallCoord + dOff * dir;
+    if (isZ) vol.set(u, y, w, cell);
+    else vol.set(w, y, u, cell);
+  };
+  const boxLocal = (ua, ya, da, ub, yb, db, cell) => {
+    const wa = wallCoord + da * dir;
+    const wb = wallCoord + db * dir;
+    if (isZ) vol.box(ua, ya, wa, ub, yb, wb, cell);
+    else vol.box(wa, ya, ua, wb, yb, ub, cell);
+  };
+  const carveLocal = (ua, ya, da, ub, yb, db) => {
+    const wa = wallCoord + da * dir;
+    const wb = wallCoord + db * dir;
+    if (isZ) vol.carveBox(ua, ya, wa, ub, yb, wb);
+    else vol.carveBox(wa, ya, ua, wb, yb, ub);
+  };
 
-        let c = (x + y + z) % 5 === 0 ? pal.wallSecondary : pal.wallPrimary;
-        if (dy > wainscotH && (x + z) % 3 === 0) {
-          c = pal.wallPlaster;
-        }
-        if (dy <= wainscotH) {
-          c = (x + z + dy) % 2 === 0 ? pal.plinthTrim : pal.wallQuoin;
-        }
-        if (nearCorner) {
-          c = dy % 2 === 0 ? pal.wallQuoin : pal.plinthB;
-        }
-        if (y === beltVy && onFace) {
-          c = pal.terracottaTrim;
-        }
-        if (useHalfTimber && onFace && dy > wainscotH) {
-          const isBeam = y === y1 || y === beltVy + 1;
-          const isPost = (x - x0) % 5 === 0 || (z - z0) % 5 === 0;
-          const isBrace = ((x + dy) % 7 === 0 || (z + dy) % 7 === 0) && dy > beltVy - y0;
-          if (isBeam || isPost) c = pal.timberDark;
-          else if (isBrace) c = pal.timberLight;
-        }
-        if (onFace && dy === wainscotH + 1 && (x * 3 + z * 5) % 9 === 0) {
-          c = pal.rainStain;
-        }
-        vol.set(x, y, z, c);
-      }
-    }
+  // 1. Carve deep shadowed portico vestibule (or full through-passage) + panelled oak double doors
+  const carveDepth = opts.throughPassage ? (-t - 3) : -3;
+  carveLocal(u0, baseVy + 1, carveDepth, u1, baseVy + clearH, 3);
+  carveLocal(u0 + 2, baseVy + clearH + 1, carveDepth, u1 - 2, baseVy + clearH + 2, 2);
+  carveLocal(u0 + 5, baseVy + clearH + 3, carveDepth, u1 - 5, baseVy + clearH + 3, 2);
+  if (!opts.throughPassage) {
+    boxLocal(u0 - 1, baseVy + 1, -4, u1 + 1, baseVy + clearH + 3, -4, pal.timberLight);
+    boxLocal(centerU, baseVy + 1, -4, centerU + 1, baseVy + clearH + 3, -4, pal.timberDark);
+    setLocal(centerU - 2, baseVy + 13, -4, pal.metalBronze);
+    setLocal(centerU + 3, baseVy + 13, -4, pal.metalBronze);
   }
 
-  const slabs = opts.floorSlabVys || [];
-  for (const sy of slabs) {
-    vol.box(x0 + t, sy, z0 + t, x1 - t, sy, z1 - t, pal.timberLight);
-  }
+  // 2. Stepped stone threshold apron
+  boxLocal(u0 - 3, baseVy, 0, u1 + 3, baseVy, 2, pal.plinthTrim);
 
-  for (let x = x0 + 2; x <= x1 - 2; x += 4) {
-    vol.set(x, y1, z0 - 1, pal.timberDark);
-    vol.set(x, y1, z1 + 1, pal.timberDark);
-  }
-  for (let z = z0 + 2; z <= z1 - 2; z += 4) {
-    vol.set(x0 - 1, y1, z, pal.timberDark);
-    vol.set(x1 + 1, y1, z, pal.timberDark);
+  // 3. Projecting twin portico columns with plinth bases & impost capitals
+  boxLocal(u0 - 2, baseVy + 1, 0, u0 - 1, baseVy + 4, 1, pal.wallQuoin);
+  boxLocal(u1 + 1, baseVy + 1, 0, u1 + 2, baseVy + 4, 1, pal.wallQuoin);
+  boxLocal(u0 - 2, baseVy + 5, 0, u0 - 1, baseVy + clearH + 1, 1, pal.timberDark);
+  boxLocal(u1 + 1, baseVy + 5, 0, u1 + 2, baseVy + clearH + 1, 1, pal.timberDark);
+  boxLocal(u0 - 3, baseVy + clearH, 0, u0 - 1, baseVy + clearH + 1, 2, pal.plinthTrim);
+  boxLocal(u1 + 1, baseVy + clearH, 0, u1 + 3, baseVy + clearH + 1, 2, pal.plinthTrim);
+
+  // 4. Clean stepped cut-stone arch entablature & projecting bronze keystone
+  const archTopY = baseVy + clearH + archRise + 1;
+  boxLocal(u0 - 2, baseVy + clearH + 1, 0, u0 + 1, archTopY, 1, pal.wallQuoin);
+  boxLocal(u1 - 1, baseVy + clearH + 1, 0, u1 + 2, archTopY, 1, pal.wallQuoin);
+  boxLocal(u0 + 2, baseVy + clearH + 3, 0, u0 + 4, archTopY, 1, pal.plinthTrim);
+  boxLocal(u1 - 4, baseVy + clearH + 3, 0, u1 - 2, archTopY, 1, pal.plinthTrim);
+  boxLocal(u0 - 2, archTopY, 0, u1 + 2, archTopY + 1, 1, pal.wallQuoin);
+  boxLocal(centerU - 1, archTopY - 1, 1, centerU + 1, archTopY + 2, 2, pal.metalBronze);
+  boxLocal(u0 - 3, archTopY + 2, 0, u1 + 3, archTopY + 2, 2, pal.terracottaTrim);
+
+  // 5. Flanking wrought-iron carriage & veinsilver beacon lanterns
+  boxLocal(u0 - 3, baseVy + clearH - 3, 0, u0 - 3, baseVy + clearH - 3, 2, pal.metalIron);
+  boxLocal(u0 - 3, baseVy + clearH - 6, 2, u0 - 3, baseVy + clearH - 4, 2, pal.windowGlow);
+
+  boxLocal(u1 + 3, baseVy + clearH - 3, 0, u1 + 3, baseVy + clearH - 3, 2, pal.metalIron);
+  boxLocal(u1 + 3, baseVy + clearH - 6, 2, u1 + 3, baseVy + clearH - 4, 2, pal.veinsilverLamp);
+
+  // 6. Hanging guild / estate heraldic signboard on wrought-iron bracket
+  if (opts.withSignboard !== false) {
+    const su = u1 + 2;
+    boxLocal(su, baseVy + clearH + 3, 0, su, baseVy + clearH + 3, 5, pal.metalIron);
+    boxLocal(su, baseVy + clearH - 1, 2, su, baseVy + clearH + 2, 5, pal.crateWood);
+    setLocal(su, baseVy + clearH + 1, 3, pal.metalBronze);
   }
 }
 
 export function carveBlueprintPortal(vol, side, wallCoord, wallThick, centerU, baseVy, pal, opts = {}) {
-  const halfSpan = Math.max(4, opts.halfSpan ?? 4);
-  const clearH = Math.max(12, opts.clearH ?? 12);
-  const u0 = centerU - halfSpan + 1;
-  const u1 = centerU + halfSpan;
+  sculptArchway(vol, side, wallCoord, wallThick, centerU, baseVy, pal, opts);
+}
 
-  if (side === '+z' || side === '-z') {
-    const dir = side === '+z' ? 1 : -1;
-    const zInner = side === '+z' ? wallCoord - wallThick - 1 : wallCoord + 1;
-    const zOuter = side === '+z' ? wallCoord + 2 : wallCoord - wallThick - 2;
-    vol.carveBox(u0, baseVy + 1, Math.min(zInner, zOuter), u1, baseVy + clearH, Math.max(zInner, zOuter));
+/**
+ * V2 2-Voxel-Deep Recessed Mullion Windows (`vol.sculptRecessedWindow` + deep 2-voxel pocket,
+ * stone reveal, cross-mullions, warm glowing glass, clean shutters, sill flowerbox, and awning).
+ * Engineered for zero single-voxel confetti fragmentation so greedy meshing stays ultra-crisp!
+ */
+export function sculptDeepBlueprintWindows(vol, axis, wallCoord, centers, yLow, yHigh, pal, outDir = 1, opts = {}) {
+  const withAwning = opts.withAwning !== false;
+  const withFlowerbox = opts.withFlowerbox !== false;
+  const winW = Math.max(5, opts.width ?? 5);
+  const winH = Math.max(7, yHigh - yLow + 1);
+  const halfW = Math.floor(winW / 2);
 
-    const zFace = wallCoord;
-    const zFront = wallCoord + dir;
-    vol.box(u0 - 1, baseVy + 1, zFace, u0 - 1, baseVy + clearH + 1, zFront, pal.timberDark);
-    vol.box(u1 + 1, baseVy + 1, zFace, u1 + 1, baseVy + clearH + 1, zFront, pal.timberDark);
-    vol.box(u0 - 1, baseVy + clearH + 1, zFace, u1 + 1, baseVy + clearH + 2, zFront, pal.wallQuoin);
-    vol.box(u0 - 1, baseVy, zFace, u1 + 1, baseVy, zFront + dir, pal.plinthTrim);
-    vol.set(u0 - 2, baseVy + clearH - 1, zFront, pal.metalIron);
-    vol.set(u0 - 2, baseVy + clearH - 2, zFront, pal.windowGlow);
-    vol.set(u1 + 2, baseVy + clearH - 1, zFront, pal.metalBronze);
-    vol.set(u1 + 2, baseVy + clearH - 2, zFront, pal.veinsilverLamp);
-    vol.box(u1 + 2, baseVy + clearH, zFront, u1 + 2, baseVy + clearH, zFront + dir * 2, pal.metalIron);
-    vol.box(u1 + 2, baseVy + clearH - 2, zFront + dir, u1 + 2, baseVy + clearH - 1, zFront + dir * 2, pal.crateWood);
-  } else {
-    const dir = side === '+x' ? 1 : -1;
-    const xInner = side === '+x' ? wallCoord - wallThick - 1 : wallCoord + 1;
-    const xOuter = side === '+x' ? wallCoord + 2 : wallCoord - wallThick - 2;
-    vol.carveBox(Math.min(xInner, xOuter), baseVy + 1, u0, Math.max(xInner, xOuter), baseVy + clearH, u1);
+  const boxW = (ua, ya, da, ub, yb, db, cell) => {
+    const wa = wallCoord + da * outDir;
+    const wb = wallCoord + db * outDir;
+    if (axis === 'z') vol.box(ua, ya, wa, ub, yb, wb, cell);
+    else vol.box(wa, ya, ua, wb, yb, ub, cell);
+  };
+  const clearW = (ua, ya, da, ub, yb, db) => {
+    const wa = wallCoord + da * outDir;
+    const wb = wallCoord + db * outDir;
+    if (axis === 'z') vol.carveBox(ua, ya, wa, ub, yb, wb);
+    else vol.carveBox(wa, ya, ua, wb, yb, ub);
+  };
 
-    const xFace = wallCoord;
-    const xFront = wallCoord + dir;
-    vol.box(xFace, baseVy + 1, u0 - 1, xFront, baseVy + clearH + 1, u0 - 1, pal.timberDark);
-    vol.box(xFace, baseVy + 1, u1 + 1, xFront, baseVy + clearH + 1, u1 + 1, pal.timberDark);
-    vol.box(xFace, baseVy + clearH + 1, u0 - 1, xFront, baseVy + clearH + 2, u1 + 1, pal.wallQuoin);
-    vol.box(xFace, baseVy, u0 - 1, xFront + dir, baseVy, u1 + 1, pal.plinthTrim);
-    vol.set(xFront, baseVy + clearH - 1, u0 - 2, pal.metalIron);
-    vol.set(xFront, baseVy + clearH - 2, u0 - 2, pal.windowGlow);
-    vol.set(xFront, baseVy + clearH - 1, u1 + 2, pal.metalBronze);
-    vol.set(xFront, baseVy + clearH - 2, u1 + 2, pal.veinsilverLamp);
+  for (let i = 0; i < centers.length; i += 1) {
+    const c = centers[i];
+    const u0 = c - halfW;
+    const u1 = u0 + winW - 1;
+    const y0 = yLow;
+    const y1 = yLow + winH - 1;
+    const midY = Math.floor((y0 + y1) / 2);
+
+    const proudFront = opts.proudShutters ?? (withAwning || (axis === 'z' && outDir > 0));
+    if (proudFront) {
+      vol.sculptRecessedWindow({
+        axis,
+        sign: outDir,
+        wallCoord,
+        uCenter: c,
+        yBottom: y0,
+        width: winW,
+        height: winH,
+        frameColor: decodeHex(pal.windowFrame),
+        glassColor: decodeHex(pal.windowGlow),
+        shutterColor: decodeHex(pal.shutterHex),
+        frameMat: matKeyOfCell(pal.windowFrame),
+        glassMat: matKeyOfCell(pal.windowGlow),
+      });
+    } else {
+      boxW(u0 - 1, y0, 0, u0 - 1, y1, 0, pal.shutterHex);
+      boxW(u1 + 1, y0, 0, u1 + 1, y1, 0, pal.shutterHex);
+    }
+
+    // Carve full 2-voxel-deep wall recess (`dOff = 0` & `dOff = -1` open reveal, `dOff = -2` mullioned glass)
+    clearW(u0, y0, -1, u1, y1, 0);
+    boxW(u0 - 1, y0, -2, u0 - 1, y1, -1, pal.wallSecondary);
+    boxW(u1 + 1, y0, -2, u1 + 1, y1, -1, pal.wallSecondary);
+
+    // Inner casement pane (`dOff = -2`) + solid casement backing (`dOff = -3`) + crisp cross-mullions
+    boxW(u0, y0, -2, u1, y1, -2, pal.windowGlow);
+    boxW(u0, y0, -3, u1, y1, -3, pal.windowFrame);
+    boxW(c, y0, -2, c, y1, -2, pal.windowFrame);
+    boxW(u0, midY, -2, u1, midY, -2, pal.windowFrame);
+
+    // Clean stone sill & hood lintel (projecting on street facade, flush ashlar trim on side/rear facades)
+    boxW(u0 - 1, y0 - 1, 0, u1 + 1, y0 - 1, proudFront ? 1 : 0, pal.plinthTrim);
+    boxW(u0 - 1, y1 + 1, 0, u1 + 1, y1 + 1, proudFront ? 1 : 0, pal.wallQuoin);
+
+    // Contiguous timber window flowerbox anchored flush against sill (`dOff = 2` when sill projects, `1` when flush)
+    if (withFlowerbox) {
+      const fbD = proudFront ? 2 : 1;
+      boxW(u0, y0 - 1, fbD, u1, y0 - 1, fbD, pal.crateWood);
+      boxW(u0, y0, fbD, u1, y0, fbD, i % 2 === 0 ? pal.foliageA : pal.foliageB);
+      boxW(c - 1, y0, fbD, c + 1, y0, fbD, i % 2 === 0 ? pal.bloomA : pal.bloomB);
+    }
+
+    // Clean 3-band sloped awning on street-facing ground windows
+    if (withAwning) {
+      boxW(u0 - 1, y1 + 2, 1, u1 + 1, y1 + 2, 1, pal.awningA);
+      boxW(c - 1, y1 + 2, 1, c + 1, y1 + 2, 1, pal.awningB);
+      boxW(u0 - 1, y1 + 1, 2, u1 + 1, y1 + 1, 2, pal.awningA);
+      boxW(c - 1, y1 + 1, 2, c + 1, y1 + 1, 2, pal.awningB);
+    }
   }
 }
 
 export function stampBlueprintWindowsZ(vol, wallZ, centersX, yLow, yHigh, pal, outDir = 1, withAwning = true) {
-  const zOut = wallZ + outDir;
-  for (let i = 0; i < centersX.length; i += 1) {
-    const cx = centersX[i];
-    vol.box(cx - 1, yLow, wallZ, cx + 1, yHigh, wallZ, pal.windowGlow);
-    vol.set(cx, yLow + 1, wallZ, pal.windowFrame);
-    vol.box(cx - 2, yLow, zOut, cx - 2, yHigh, zOut, pal.shutterHex);
-    vol.box(cx + 2, yLow, zOut, cx + 2, yHigh, zOut, pal.shutterHex);
-    vol.box(cx - 2, yLow - 1, zOut, cx + 2, yLow - 1, zOut, pal.crateWood);
-    vol.set(cx - 1, yLow, zOut, pal.foliageA);
-    vol.set(cx, yLow, zOut, i % 2 === 0 ? pal.bloomA : pal.bloomB);
-    vol.set(cx + 1, yLow, zOut, pal.foliageB);
-
-    if (withAwning) {
-      for (let dx = -2; dx <= 2; dx += 1) {
-        const stripe = (dx + 2) % 2 === 0 ? pal.awningA : pal.awningB;
-        vol.set(cx + dx, yHigh + 1, zOut, stripe);
-        vol.set(cx + dx, yHigh, zOut + outDir, stripe);
-      }
-      vol.set(cx - 2, yHigh - 1, zOut, pal.metalIron);
-      vol.set(cx + 2, yHigh - 1, zOut, pal.metalIron);
-    }
-  }
+  sculptDeepBlueprintWindows(vol, 'z', wallZ, centersX, yLow, yHigh, pal, outDir, {
+    withAwning: withAwning && outDir > 0,
+    withFlowerbox: withAwning,
+  });
 }
 
 export function stampBlueprintWindowsX(vol, wallX, centersZ, yLow, yHigh, pal, outDir = 1, withAwning = true) {
-  const xOut = wallX + outDir;
-  for (let i = 0; i < centersZ.length; i += 1) {
-    const cz = centersZ[i];
-    vol.box(wallX, yLow, cz - 1, wallX, yHigh, cz + 1, pal.windowGlow);
-    vol.set(wallX, yLow + 1, cz, pal.windowFrame);
-    vol.box(xOut, yLow, cz - 2, xOut, yHigh, cz - 2, pal.shutterHex);
-    vol.box(xOut, yLow, cz + 2, xOut, yHigh, cz + 2, pal.shutterHex);
-    vol.box(xOut, yLow - 1, cz - 2, xOut, yLow - 1, cz + 2, pal.crateWood);
-    vol.set(xOut, yLow, cz - 1, pal.foliageB);
-    vol.set(xOut, yLow, cz, i % 2 === 0 ? pal.bloomB : pal.bloomA);
-    vol.set(xOut, yLow, cz + 1, pal.foliageA);
+  sculptDeepBlueprintWindows(vol, 'x', wallX, centersZ, yLow, yHigh, pal, outDir, {
+    withAwning: false,
+    withFlowerbox: withAwning,
+  });
+}
 
-    if (withAwning) {
-      for (let dz = -2; dz <= 2; dz += 1) {
-        const stripe = (dz + 2) % 2 === 0 ? pal.awningA : pal.awningB;
-        vol.set(xOut, yHigh + 1, cz + dz, stripe);
-        vol.set(xOut + outDir, yHigh, cz + dz, stripe);
-      }
-      vol.set(xOut, yHigh - 1, cz - 2, pal.metalIron);
-      vol.set(xOut, yHigh - 1, cz + 2, pal.metalIron);
+/**
+ * Sculpts a gabled roof dormer projecting from a roof slope with recessed warm attic window.
+ */
+export function sculptBlueprintDormer(vol, axis, centerU, eaveCoord, baseVy, outDir, pal) {
+  const halfW = 3;
+  const h = 5;
+  if (axis === 'z') {
+    const zFront = eaveCoord;
+    const zBack = eaveCoord - outDir * 5;
+    const za = Math.min(zFront, zBack);
+    const zb = Math.max(zFront, zBack);
+    vol.box(centerU - halfW, baseVy, za, centerU + halfW, baseVy + h, zb, pal.wallPlaster);
+    vol.box(centerU - halfW, baseVy, zFront, centerU - halfW, baseVy + h, zFront, pal.timberDark);
+    vol.box(centerU + halfW, baseVy, zFront, centerU + halfW, baseVy + h, zFront, pal.timberDark);
+    vol.carveBox(centerU - 1, baseVy + 1, zFront, centerU + 1, baseVy + h - 1, zFront);
+    vol.box(centerU - 1, baseVy + 1, zFront - outDir, centerU + 1, baseVy + h - 1, zFront - outDir, pal.windowGlow);
+    vol.set(centerU, baseVy + 3, zFront - outDir, pal.windowFrame);
+    for (let s = 0; s <= halfW; s += 1) {
+      vol.box(
+        centerU - halfW + s,
+        baseVy + h + 1 + s,
+        za,
+        centerU + halfW - s,
+        baseVy + h + 1 + s,
+        zb + 1,
+        s === halfW ? pal.roofRidge : pal.roofWeather
+      );
+    }
+  } else {
+    const xFront = eaveCoord;
+    const xBack = eaveCoord - outDir * 5;
+    const xa = Math.min(xFront, xBack);
+    const xb = Math.max(xFront, xBack);
+    vol.box(xa, baseVy, centerU - halfW, xb, baseVy + h, centerU + halfW, pal.wallPlaster);
+    vol.box(xFront, baseVy, centerU - halfW, xFront, baseVy + h, centerU - halfW, pal.timberDark);
+    vol.box(xFront, baseVy, centerU + halfW, xFront, baseVy + h, centerU + halfW, pal.timberDark);
+    vol.carveBox(xFront, baseVy + 1, centerU - 1, xFront, baseVy + h - 1, centerU + 1);
+    vol.box(xFront - outDir, baseVy + 1, centerU - 1, xFront - outDir, baseVy + h - 1, centerU + 1, pal.windowGlow);
+    vol.set(xFront - outDir, baseVy + 3, centerU, pal.windowFrame);
+    for (let s = 0; s <= halfW; s += 1) {
+      vol.box(
+        xa,
+        baseVy + h + 1 + s,
+        centerU - halfW + s,
+        xb + 1,
+        baseVy + h + 1 + s,
+        centerU + halfW - s,
+        s === halfW ? pal.roofRidge : pal.roofWeather
+      );
     }
   }
 }
 
+/**
+ * Helper filling a full-rise solid pitched gable roof via `vol.sculptPitchedGableRoof` +
+ * complete watertight attic & overhanging eave fill (zero hollow underside stair-tunnels!).
+ */
+function fillWatertightGableRoof(vol, x0, z0, x1, z1, baseVy, overhang, pitchRatio, ridgeAlongZ, pal) {
+  const roofMat = matKeyOfCell(pal.roofMain);
+  const wallMat = matKeyOfCell(pal.wallPlaster);
+  const trimMat = matKeyOfCell(pal.timberDark);
+
+  vol.sculptPitchedGableRoof({
+    x0,
+    x1,
+    yBase: baseVy,
+    z0,
+    z1,
+    overhang,
+    pitchSlope: pitchRatio,
+    ridgeAlongZ,
+    shinglePrimary: decodeHex(pal.roofMain),
+    shingleSecondary: decodeHex(pal.roofAlt),
+    trimColor: decodeHex(pal.timberDark),
+    gableFillColor: decodeHex(pal.wallPlaster),
+    roofMat,
+    wallMat,
+    trimMat,
+  });
+
+  const span = ridgeAlongZ ? (x1 - x0) : (z1 - z0);
+  const halfSpan = Math.ceil(span / 2);
+  const totalRise = Math.max(4, Math.round((halfSpan + overhang) * pitchRatio));
+  let peakVy = baseVy;
+
+  // Watertight solid course fill across full eave span so greedy meshing merges broad clean slopes
+  for (let step = 0; step <= totalRise; step += 1) {
+    const vy = baseVy + step;
+    if (vy >= vol.ny - 2) break;
+    const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+    const shingleCol = step === 0
+      ? pal.roofWeather
+      : (Math.floor(step / 5) % 2 === 0 ? pal.roofMain : pal.roofAlt);
+
+    if (ridgeAlongZ) {
+      const lx = x0 - overhang + inset;
+      const rx = x1 + overhang - inset;
+      if (lx > rx) break;
+      const ez0 = z0 - overhang;
+      const ez1 = z1 + overhang;
+      vol.box(lx, vy, ez0, rx, vy, ez1, shingleCol);
+      vol.box(lx, vy, ez0, rx, vy, ez0, pal.timberDark);
+      vol.box(lx, vy, ez1, rx, vy, ez1, pal.timberDark);
+      if (lx + 2 <= rx - 2 && inset >= overhang) {
+        vol.box(Math.max(x0 + 1, lx + 2), vy, z0, Math.min(x1 - 1, rx - 2), vy, z1, pal.wallPlaster);
+      }
+      peakVy = vy;
+      if (rx - lx <= 2) {
+        vol.box(lx, vy, ez0, rx, vy, ez1, pal.roofRidge);
+        break;
+      }
+    } else {
+      const lz = z0 - overhang + inset;
+      const rz = z1 + overhang - inset;
+      if (lz > rz) break;
+      const ex0 = x0 - overhang;
+      const ex1 = x1 + overhang;
+      vol.box(ex0, vy, lz, ex1, vy, rz, shingleCol);
+      vol.box(ex0, vy, lz, ex0, vy, rz, pal.timberDark);
+      vol.box(ex1, vy, lz, ex1, vy, rz, pal.timberDark);
+      if (lz + 2 <= rz - 2 && inset >= overhang) {
+        vol.box(x0, vy, Math.max(z0 + 1, lz + 2), x1, vy, Math.min(z1 - 1, rz - 2), pal.wallPlaster);
+      }
+      peakVy = vy;
+      if (rz - lz <= 2) {
+        vol.box(ex0, vy, lz, ex1, vy, rz, pal.roofRidge);
+        break;
+      }
+    }
+  }
+
+  // King-post gable vertical timber spine & gilded ridge cap
+  if (ridgeAlongZ) {
+    const midX = (x0 + x1) >> 1;
+    vol.box(midX, Math.min(vol.ny - 2, peakVy + 1), z0 - overhang, midX, Math.min(vol.ny - 2, peakVy + 1), z1 + overhang, pal.roofRidge);
+    vol.box(midX, baseVy + 2, z0, midX, Math.max(baseVy + 2, peakVy - 1), z0, pal.timberDark);
+    vol.box(midX, baseVy + 2, z1, midX, Math.max(baseVy + 2, peakVy - 1), z1, pal.timberDark);
+  } else {
+    const midZ = (z0 + z1) >> 1;
+    vol.box(x0 - overhang, Math.min(vol.ny - 2, peakVy + 1), midZ, x1 + overhang, Math.min(vol.ny - 2, peakVy + 1), midZ, pal.roofRidge);
+    vol.box(x0, baseVy + 2, midZ, x0, Math.max(baseVy + 2, peakVy - 1), midZ, pal.timberDark);
+    vol.box(x1, baseVy + 2, midZ, x1, Math.max(baseVy + 2, peakVy - 1), midZ, pal.timberDark);
+  }
+  return Math.min(vol.ny - 2, peakVy + 1);
+}
+
+/**
+ * Multi-topology V2 Full-Height Roof Suite (`pitched_gable`, `mansard`, `hip_and_gable`, `turret_spire`).
+ * - Zero random roof speckle noise & zero hidden interior underside stair-tunnels
+ * - Supports gabled dormers, carved gable king-post pediments, brick chimneys, and wrought-iron weathervanes
+ */
 export function stampBlueprintPitchedRoof(vol, x0, z0, x1, z1, baseVy, pal, opts = {}) {
+  const roofStyle = opts.roofStyle || 'pitched_gable';
   const ridgeAlongZ = Boolean(opts.ridgeAlongZ);
   const overhang = opts.overhang ?? 2;
-  const rx0 = x0 - overhang;
-  const rx1 = x1 + overhang;
-  const rz0 = z0 - overhang;
-  const rz1 = z1 + overhang;
-  const pitchRatio = opts.pitchRatio ?? 0.72;
+  const pitchRatio = opts.pitchRatio ?? 0.68;
 
   let peakVy = baseVy;
-  if (!ridgeAlongZ) {
-    const halfSpan = Math.max(2, ((rz1 - rz0) >> 1));
-    const steps = Math.max(3, Math.round(halfSpan * pitchRatio));
-    for (let s = 0; s <= steps; s += 1) {
-      const inset = Math.min(halfSpan, Math.floor((s * halfSpan) / steps));
-      const vy = baseVy + s;
+
+  if (roofStyle === 'turret_spire') {
+    const rx0 = x0 - overhang;
+    const rx1 = x1 + overhang;
+    const rz0 = z0 - overhang;
+    const rz1 = z1 + overhang;
+    const halfSpan = Math.max(2, Math.floor(Math.min(rx1 - rx0, rz1 - rz0) / 2));
+    const totalRise = Math.max(10, Math.round(halfSpan * (opts.spireSlope ?? 1.3)));
+
+    for (let step = 0; step <= totalRise; step += 1) {
+      const vy = baseVy + step;
+      if (vy >= vol.ny - 3) break;
+      const inset = Math.min(halfSpan, Math.floor((step / Math.max(1, totalRise)) * halfSpan));
+      const col = step === 0
+        ? pal.roofWeather
+        : (Math.floor(step / 4) % 2 === 0 ? pal.roofMain : pal.roofAlt);
+      vol.box(rx0 + inset, vy, rz0 + inset, rx1 - inset, vy, rz1 - inset, col);
       peakVy = vy;
-      for (let x = rx0; x <= rx1; x += 1) {
-        for (let z = rz0 + inset; z <= rz1 - inset; z += 1) {
-          const isEdge = z === rz0 + inset || z === rz1 - inset || x === rx0 || x === rx1;
-          if (!isEdge && s < steps) continue;
-          let c = (x + s) % 2 === 0 ? pal.roofMain : pal.roofAlt;
-          if ((x * 3 + z * 5) % 11 === 0) c = pal.roofWeather;
-          vol.set(x, vy, z, c);
-          if (s > 0 && isEdge) {
-            vol.set(x, vy - 1, z, pal.timberDark);
-          }
-        }
-      }
-      if (rz0 + inset <= rz1 - inset) {
-        vol.box(x0, vy, rz0 + inset + 1, x0 + 1, vy, rz1 - inset - 1, pal.wallPrimary);
-        vol.box(x1 - 1, vy, rz0 + inset + 1, x1, vy, rz1 - inset - 1, pal.wallPrimary);
-      }
     }
-    const midZ = (rz0 + rz1) >> 1;
-    vol.box(rx0, peakVy + 1, midZ, rx1, peakVy + 1, midZ, pal.roofRidge);
+    const cx = (x0 + x1) >> 1;
+    const cz = (z0 + z1) >> 1;
+    vol.box(cx, peakVy + 1, cz, cx, Math.min(vol.ny - 1, peakVy + 4), cz, pal.roofRidge);
+    if (peakVy + 3 < vol.ny) {
+      vol.box(cx - 2, peakVy + 3, cz, cx + 2, peakVy + 3, cz, pal.metalBronze);
+    }
+    return Math.min(vol.ny - 1, peakVy + 4);
+  }
+
+  if (roofStyle === 'mansard') {
+    const rx0 = x0 - overhang;
+    const rx1 = x1 + overhang;
+    const rz0 = z0 - overhang;
+    const rz1 = z1 + overhang;
+    const curbSteps = Math.max(7, Math.min(10, Math.floor(Math.min(x1 - x0, z1 - z0) * 0.22)));
+    let curInset = 0;
+    for (let s = 0; s < curbSteps; s += 1) {
+      const vy = baseVy + s;
+      if (vy >= vol.ny - 6) break;
+      curInset = Math.floor(s / 2);
+      const col = s === 0 ? pal.roofWeather : (Math.floor(s / 5) % 2 === 0 ? pal.roofMain : pal.roofAlt);
+      vol.box(rx0 + curInset, vy, rz0 + curInset, rx1 - curInset, vy, rz1 - curInset, col);
+      peakVy = vy;
+    }
+    const curbY = peakVy + 1;
+    vol.box(rx0 + curInset, curbY, rz0 + curInset, rx1 - curInset, curbY, rz1 - curInset, pal.terracottaTrim);
+
+    const ux0 = rx0 + curInset + 1;
+    const ux1 = rx1 - curInset - 1;
+    const uz0 = rz0 + curInset + 1;
+    const uz1 = rz1 - curInset - 1;
+    const upperSpan = ridgeAlongZ ? (ux1 - ux0) : (uz1 - uz0);
+    const upperHalf = Math.max(2, Math.ceil(upperSpan / 2));
+    const upperRise = Math.max(4, Math.round(upperHalf * 0.55));
+    for (let s = 0; s <= upperRise; s += 1) {
+      const vy = curbY + 1 + s;
+      if (vy >= vol.ny - 2) break;
+      const ins = Math.min(upperHalf, Math.floor((s / Math.max(1, upperRise)) * upperHalf));
+      const col = Math.floor(s / 5) % 2 === 0 ? pal.roofAlt : pal.roofMain;
+      if (ridgeAlongZ) {
+        if (ux0 + ins > ux1 - ins) break;
+        vol.box(ux0 + ins, vy, uz0, ux1 - ins, vy, uz1, col);
+      } else {
+        if (uz0 + ins > uz1 - ins) break;
+        vol.box(ux0, vy, uz0 + ins, ux1, vy, uz1 - ins, col);
+      }
+      peakVy = vy;
+    }
+    if (ridgeAlongZ) {
+      const midX = (ux0 + ux1) >> 1;
+      vol.box(midX, peakVy + 1, uz0, midX, peakVy + 1, uz1, pal.roofRidge);
+    } else {
+      const midZ = (uz0 + uz1) >> 1;
+      vol.box(ux0, peakVy + 1, midZ, ux1, peakVy + 1, midZ, pal.roofRidge);
+    }
+    peakVy += 1;
+  } else if (roofStyle === 'hip_and_gable') {
+    const rx0 = x0 - overhang;
+    const rx1 = x1 + overhang;
+    const rz0 = z0 - overhang;
+    const rz1 = z1 + overhang;
+    const hipSteps = Math.max(5, Math.min(7, Math.floor(Math.min(x1 - x0, z1 - z0) * 0.16)));
+    let hipIns = 0;
+    for (let s = 0; s < hipSteps; s += 1) {
+      const vy = baseVy + s;
+      if (vy >= vol.ny - 6) break;
+      hipIns = Math.floor((s + 1) / 2) * 2;
+      const col = s === 0 ? pal.roofWeather : (Math.floor(s / 4) % 2 === 0 ? pal.roofMain : pal.roofAlt);
+      vol.box(rx0 + hipIns, vy, rz0 + hipIns, rx1 - hipIns, vy, rz1 - hipIns, col);
+      peakVy = vy;
+    }
+
+    const gx0 = rx0 + hipIns + 1;
+    const gx1 = rx1 - hipIns - 1;
+    const gz0 = rz0 + hipIns + 1;
+    const gz1 = rz1 - hipIns - 1;
+    if (gx1 - gx0 >= 4 && gz1 - gz0 >= 4) {
+      peakVy = fillWatertightGableRoof(vol, gx0, gz0, gx1, gz1, peakVy + 1, 1, 0.65, ridgeAlongZ, pal);
+    }
   } else {
-    const halfSpan = Math.max(2, ((rx1 - rx0) >> 1));
-    const steps = Math.max(3, Math.round(halfSpan * pitchRatio));
-    for (let s = 0; s <= steps; s += 1) {
-      const inset = Math.min(halfSpan, Math.floor((s * halfSpan) / steps));
-      const vy = baseVy + s;
-      peakVy = vy;
-      for (let z = rz0; z <= rz1; z += 1) {
-        for (let x = rx0 + inset; x <= rx1 - inset; x += 1) {
-          const isEdge = x === rx0 + inset || x === rx1 - inset || z === rz0 || z === rz1;
-          if (!isEdge && s < steps) continue;
-          let c = (z + s) % 2 === 0 ? pal.roofMain : pal.roofAlt;
-          if ((x * 5 + z * 3) % 11 === 0) c = pal.roofWeather;
-          vol.set(x, vy, z, c);
-          if (s > 0 && isEdge) {
-            vol.set(x, vy - 1, z, pal.timberDark);
-          }
-        }
-      }
-      if (rx0 + inset <= rx1 - inset) {
-        vol.box(rx0 + inset + 1, vy, z0, rx1 - inset - 1, vy, z0 + 1, pal.wallPrimary);
-        vol.box(rx0 + inset + 1, vy, z1 - 1, rx1 - inset - 1, vy, z1, pal.wallPrimary);
-      }
+    peakVy = fillWatertightGableRoof(vol, x0, z0, x1, z1, baseVy, overhang, pitchRatio, ridgeAlongZ, pal);
+  }
+
+  // Featured gabled attic dormer on front slope
+  if (opts.dormers !== false && (x1 - x0) >= 24 && (z1 - z0) >= 20) {
+    if (!ridgeAlongZ) {
+      const dCenter = (x0 + x1) >> 1;
+      sculptBlueprintDormer(vol, 'z', dCenter, z1 - 1, baseVy + 2, 1, pal);
+    } else {
+      const dCenter = (z0 + z1) >> 1;
+      sculptBlueprintDormer(vol, 'x', dCenter, x1 - 1, baseVy + 2, 1, pal);
     }
-    const midX = (rx0 + rx1) >> 1;
-    vol.box(midX, peakVy + 1, rz0, midX, peakVy + 1, rz1, pal.roofRidge);
   }
 
+  // Tall stepped brick chimney stack with corbeled stone crown & glowing ember core
   if (opts.chimney !== false) {
-    const cx = opts.chimneyX ?? (x0 + 2);
-    const cz = opts.chimneyZ ?? (z0 + 2);
-    vol.box(cx, BLUEPRINT_FOUNDATION_VOXELS, cz, cx + 2, peakVy + 4, cz + 2, pal.chimneyBrick);
-    vol.box(cx - 1, peakVy + 4, cz - 1, cx + 3, peakVy + 4, cz + 3, pal.plinthTrim);
-    vol.set(cx + 1, peakVy + 4, cz + 1, pal.hearthGlow);
+    const cx = opts.chimneyX ?? (x0 + 4);
+    const cz = opts.chimneyZ ?? (z0 + 4);
+    const chTop = Math.min(vol.ny - 2, peakVy + 5);
+    vol.box(cx, BLUEPRINT_FOUNDATION_VOXELS, cz, cx + 4, chTop - 1, cz + 4, pal.chimneyBrick);
+    vol.box(cx - 1, chTop - 1, cz - 1, cx + 5, chTop, cz + 5, pal.plinthTrim);
+    vol.box(cx + 1, chTop, cz + 1, cx + 3, chTop, cz + 3, pal.hearthGlow);
+    if (opts.weathervane !== false && peakVy + 4 < vol.ny) {
+      const wx = (x0 + x1) >> 1;
+      const wz = (z0 + z1) >> 1;
+      vol.box(wx, peakVy - 2, wz, wx, peakVy + 4, wz, pal.metalIron);
+      vol.box(wx - 2, peakVy + 3, wz, wx + 2, peakVy + 3, wz, pal.metalBronze);
+    }
   }
 
-  return peakVy + 1;
+  return peakVy;
 }
 
+/**
+ * 1-voxel-thin heraldic banner, trade pennant, festival ribbon, or canvas sail via
+ * `vol.sculptThinMembrane` using crisp two-tone heraldic trim (zero gradient strip shattering!).
+ */
+export function stampThinBanner(vol, pA, pB, pC, mainCell, edgeCell) {
+  const span = Math.max(
+    Math.abs(pB.x - pA.x) + Math.abs(pB.y - pA.y) + Math.abs(pB.z - pA.z),
+    Math.abs(pC.x - pA.x) + Math.abs(pC.y - pA.y) + Math.abs(pC.z - pA.z),
+    8
+  );
+  const mainHex = decodeHex(mainCell);
+  const edgeHex = edgeCell ? decodeHex(edgeCell) : shadeColorHex(mainHex, 1.15, 0.2);
+  vol.sculptThinMembrane(pA, pB, pC, {
+    thickness: 1,
+    steps: Math.min(80, Math.max(18, Math.ceil(span * 2.2))),
+    color: mainHex,
+    edgeColor: edgeHex,
+    colorFn: (_u, _v, _w, isEdge) => (isEdge ? edgeHex : mainHex),
+    matKey: matKeyOfCell(mainCell),
+  });
+}
+
+/**
+ * Contiguous multi-lobe sculpted foliage & blossom garland cluster (zero floating leaf speckles).
+ */
+export function stampLushFoliageCluster(vol, cx, cy, cz, rx, ry, rz, pal, withBlooms = true) {
+  const ix = Math.round(cx);
+  const iy = Math.round(cy);
+  const iz = Math.round(cz);
+  const hx = Math.max(2, Math.round(rx));
+  const hy = Math.max(1, Math.round(ry));
+  const hz = Math.max(2, Math.round(rz));
+  vol.box(ix - hx, iy - hy + 1, iz - hz, ix + hx, iy, iz + hz, pal.foliageA);
+  vol.box(ix - hx + 1, iy + 1, iz - hz + 1, ix + hx - 1, iy + hy, iz + hz - 1, pal.foliageB);
+  if (withBlooms) {
+    vol.box(ix - 1, iy + hy, iz, ix, iy + hy, iz, pal.bloomA);
+    vol.box(ix + 1, iy + hy, iz - 1, ix + 2, iy + hy, iz - 1, pal.bloomB);
+  }
+}
+
+/**
+ * Courtyard landscape details: cut-stone water trough, banded cargo crate/barrel, and rear planters.
+ */
 export function stampBlueprintCourtyardRelief(vol, px0, pz0, px1, pz1, pal, doorCenterU) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
 
-  if (px0 + 4 < doorCenterU - 5) {
-    vol.box(px0 + 1, bVy + 1, pz1 - 3, px0 + 4, bVy + 2, pz1 - 1, pal.plinthTrim);
-    vol.box(px0 + 2, bVy + 2, pz1 - 2, px0 + 3, bVy + 2, pz1 - 2, pal.waterGlow);
+  if (px0 + 10 < doorCenterU - 11) {
+    vol.box(px0 + 3, bVy + 1, pz1 - 7, px0 + 10, bVy + 4, pz1 - 2, pal.plinthTrim);
+    vol.box(px0 + 4, bVy + 3, pz1 - 6, px0 + 9, bVy + 4, pz1 - 3, pal.waterGlow);
   }
 
-  if (px1 - 4 > doorCenterU + 5) {
-    vol.box(px1 - 4, bVy + 1, pz1 - 3, px1 - 2, bVy + 2, pz1 - 1, pal.crateWood);
-    vol.set(px1 - 3, bVy + 3, pz1 - 2, pal.metalBronze);
+  if (px1 - 10 > doorCenterU + 11) {
+    vol.box(px1 - 10, bVy + 1, pz1 - 7, px1 - 4, bVy + 5, pz1 - 3, pal.crateWood);
+    vol.box(px1 - 10, bVy + 3, pz1 - 7, px1 - 4, bVy + 3, pz1 - 3, pal.metalIron);
+    vol.box(px1 - 3, bVy + 1, pz1 - 3, px1 - 3, bVy + 11, pz1 - 3, pal.metalIron);
+    vol.box(px1 - 3, bVy + 12, pz1 - 3, px1 - 3, bVy + 13, pz1 - 3, pal.windowGlow);
+    vol.set(px1 - 3, bVy + 14, pz1 - 3, pal.metalBronze);
   }
 
-  vol.box(px0 + 1, bVy + 1, pz0 + 1, px0 + 3, bVy + 1, pz0 + 2, pal.crateWood);
-  vol.set(px0 + 1, bVy + 2, pz0 + 1, pal.foliageA);
-  vol.set(px0 + 2, bVy + 2, pz0 + 1, pal.bloomA);
-  vol.set(px0 + 3, bVy + 2, pz0 + 1, pal.foliageB);
+  vol.box(px0 + 2, bVy + 1, pz0 + 2, px0 + 8, bVy + 3, pz0 + 6, pal.crateWood);
+  vol.box(px0 + 3, bVy + 4, pz0 + 3, px0 + 7, bVy + 5, pz0 + 5, pal.foliageA);
+  vol.box(px0 + 4, bVy + 6, pz0 + 3, px0 + 6, bVy + 6, pz0 + 5, pal.bloomA);
 
-  vol.box(px1 - 3, bVy + 1, pz0 + 1, px1 - 1, bVy + 1, pz0 + 2, pal.crateWood);
-  vol.set(px1 - 3, bVy + 2, pz0 + 1, pal.foliageB);
-  vol.set(px1 - 2, bVy + 2, pz0 + 1, pal.bloomB);
-  vol.set(px1 - 1, bVy + 2, pz0 + 1, pal.foliageA);
+  vol.box(px1 - 8, bVy + 1, pz0 + 2, px1 - 2, bVy + 3, pz0 + 6, pal.crateWood);
+  vol.box(px1 - 7, bVy + 4, pz0 + 3, px1 - 3, bVy + 5, pz0 + 5, pal.foliageB);
+  vol.box(px1 - 6, bVy + 6, pz0 + 3, px1 - 4, bVy + 6, pz0 + 5, pal.bloomB);
 }
 
+/**
+ * High-level V2 multi-story hall/manor/branch composer with 4-facade relief, arched portico,
+ * 2-voxel recessed windows, full-height roof, optional side wing, and heraldic gable crest.
+ */
 export function sculptRichBlueprintHall(vol, pal, cfg) {
   const bVy = BLUEPRINT_FOUNDATION_VOXELS;
   stampBlueprintFoundationSkirt(vol, cfg.px0, cfg.pz0, cfg.px1, cfg.pz1, pal);
 
   stampBlueprintShell4Facade(vol, cfg.x0, bVy, cfg.z0, cfg.x1, bVy + cfg.wallH, cfg.z1, pal, {
-    wallThick: 2,
+    wallThick: cfg.wallThick ?? 3,
     useHalfTimber: cfg.useHalfTimber !== false,
-    wainscotH: cfg.wainscotH ?? 3,
+    wainscotH: cfg.wainscotH ?? 7,
+    beltVy: cfg.beltVy,
+    bayStep: cfg.bayStep ?? 16,
     floorSlabVys: cfg.slabs || [],
   });
 
@@ -1134,45 +1239,80 @@ export function sculptRichBlueprintHall(vol, pal, cfg) {
     bVy + cfg.wallH + 1,
     pal,
     {
+      roofStyle: cfg.roofStyle || 'pitched_gable',
       ridgeAlongZ: Boolean(cfg.ridgeAlongZ),
+      overhang: cfg.overhang ?? 2,
       pitchRatio: cfg.pitchRatio ?? 0.68,
+      dormers: cfg.dormers !== false,
       chimney: cfg.chimney !== false,
-      chimneyX: cfg.chimneyX ?? (cfg.x0 + 2),
-      chimneyZ: cfg.chimneyZ ?? (cfg.z0 + 2),
+      chimneyX: cfg.chimneyX ?? (cfg.x0 + 4),
+      chimneyZ: cfg.chimneyZ ?? (cfg.z0 + 4),
+      weathervane: cfg.weathervane !== false,
     }
   );
 
   if (cfg.wing) {
     const w = cfg.wing;
     stampBlueprintShell4Facade(vol, w.x0, bVy, w.z0, w.x1, bVy + w.wallH, w.z1, pal, {
-      wallThick: 2,
+      wallThick: 3,
       useHalfTimber: w.useHalfTimber !== false,
+      wainscotH: w.wainscotH ?? 6,
       floorSlabVys: w.slabs || [],
     });
     stampBlueprintPitchedRoof(vol, w.x0, w.z0, w.x1, w.z1, bVy + w.wallH + 1, pal, {
+      roofStyle: w.roofStyle || 'pitched_gable',
       ridgeAlongZ: Boolean(w.ridgeAlongZ),
+      overhang: w.overhang ?? 2,
       pitchRatio: w.pitchRatio ?? 0.64,
+      dormers: false,
       chimney: Boolean(w.chimney),
+      weathervane: false,
     });
   }
 
   const doorX = cfg.doorX ?? ((cfg.x0 + cfg.x1) >> 1);
-  carveBlueprintPortal(vol, '+z', cfg.z1, 2, doorX, bVy, pal, {
-    halfSpan: cfg.doorHalfSpan ?? 4,
-    clearH: cfg.doorClearVoxels ?? 12,
+  sculptArchway(vol, '+z', cfg.z1, cfg.wallThick ?? 3, doorX, bVy, pal, {
+    halfSpan: cfg.doorHalfSpan ?? 9,
+    clearH: cfg.doorClearVoxels ?? 27,
+    withSignboard: cfg.withSignboard !== false,
   });
 
-  if (cfg.winFrontX) stampBlueprintWindowsZ(vol, cfg.z1, cfg.winFrontX, bVy + 4, bVy + 8, pal, 1, true);
-  if (cfg.winBackX) stampBlueprintWindowsZ(vol, cfg.z0, cfg.winBackX, bVy + 4, bVy + 8, pal, -1, true);
-  if (cfg.winWestZ) stampBlueprintWindowsX(vol, cfg.x0, cfg.winWestZ, bVy + 4, bVy + 8, pal, -1, true);
-  if (cfg.winEastZ) stampBlueprintWindowsX(vol, cfg.x1, cfg.winEastZ, bVy + 4, bVy + 8, pal, 1, true);
+  const winLowY0 = cfg.winLowY0 ?? (bVy + 9);
+  const winLowY1 = cfg.winLowY1 ?? (bVy + 16);
+  if (cfg.winFrontX) stampBlueprintWindowsZ(vol, cfg.z1, cfg.winFrontX, winLowY0, winLowY1, pal, 1, true);
+  if (cfg.winBackX) stampBlueprintWindowsZ(vol, cfg.z0, cfg.winBackX, winLowY0, winLowY1, pal, -1, false);
+  if (cfg.winWestZ) stampBlueprintWindowsX(vol, cfg.x0, cfg.winWestZ, winLowY0, winLowY1, pal, -1, false);
+  if (cfg.winEastZ) stampBlueprintWindowsX(vol, cfg.x1, cfg.winEastZ, winLowY0, winLowY1, pal, 1, false);
 
-  if (cfg.upperWinFrontX && cfg.wallH >= 18) {
-    stampBlueprintWindowsZ(vol, cfg.z1, cfg.upperWinFrontX, bVy + 14, bVy + 17, pal, 1, false);
+  if (cfg.upperWinFrontX && cfg.wallH >= 34) {
+    const uY0 = cfg.winUpperY0 ?? (bVy + 24);
+    const uY1 = cfg.winUpperY1 ?? (bVy + 31);
+    sculptDeepBlueprintWindows(vol, 'z', cfg.z1, cfg.upperWinFrontX, uY0, uY1, pal, 1, {
+      withAwning: false,
+      withFlowerbox: true,
+      width: 5,
+    });
     if (cfg.winBackX) {
-      stampBlueprintWindowsZ(vol, cfg.z0, cfg.winBackX, bVy + 14, bVy + 17, pal, -1, false);
+      const rearUpper = cfg.winBackX.length > 2 ? [cfg.winBackX[0], cfg.winBackX[cfg.winBackX.length - 1]] : cfg.winBackX;
+      sculptDeepBlueprintWindows(vol, 'z', cfg.z0, rearUpper, uY0, uY1, pal, -1, {
+        withAwning: false,
+        withFlowerbox: false,
+        width: 5,
+      });
     }
   }
+
+  if (cfg.thirdWinFrontX && cfg.wallH >= 46) {
+    sculptDeepBlueprintWindows(vol, 'z', cfg.z1, cfg.thirdWinFrontX, bVy + 38, bVy + 44, pal, 1, {
+      withAwning: false,
+      withFlowerbox: false,
+      width: 5,
+    });
+  }
+
+  // Carved house/guild crest medallion above front cornice
+  vol.box(doorX - 2, bVy + cfg.wallH - 3, cfg.z1 + 1, doorX + 2, bVy + cfg.wallH - 1, cfg.z1 + 1, pal.wallQuoin);
+  vol.box(doorX - 1, bVy + cfg.wallH - 2, cfg.z1 + 1, doorX + 1, bVy + cfg.wallH - 2, cfg.z1 + 1, pal.metalBronze);
 
   stampBlueprintCourtyardRelief(vol, cfg.px0, cfg.pz0, cfg.px1, cfg.pz1, pal, doorX);
   return roofTop;
@@ -1436,7 +1576,7 @@ function instantiateBlueprintEntity(spec, nameEn, iconRecipeId, plotBlueprint, d
       primaryWidthM: Math.max(5.5, widthM * 0.78),
       primaryDepthM: Math.max(5.0, depthM * 0.75),
       primaryWallHeightM: Math.max(3.2, stories * 3.1),
-      foundationSkirtDepthM: 2.5,
+      foundationSkirtDepthM: Math.abs(BLUEPRINT_MIN_Y),
       doorSide: '+z',
     });
     inst.plotBlueprint = plotBlueprint;
@@ -1457,11 +1597,32 @@ function instantiateBlueprintEntity(spec, nameEn, iconRecipeId, plotBlueprint, d
   return inst;
 }
 
+const THREE_MATERIAL_DEFS = Object.freeze({
+  c9_blueprint_masonry_matte: Object.freeze({
+    roughness: 0.84,
+    metalness: 0.06,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+  }),
+  c9_blueprint_forged_metal: Object.freeze({
+    roughness: 0.34,
+    metalness: 0.78,
+    emissive: 0x000000,
+    emissiveIntensity: 0.0,
+  }),
+  c9_blueprint_lantern_emissive: Object.freeze({
+    roughness: 0.38,
+    metalness: 0.12,
+    emissive: 0x3b2410,
+    emissiveIntensity: 0.65,
+  }),
+});
+
 let NEXT_OWNER_NUM = 9100;
 
 /**
  * Factory building a frozen AssetEntryDescriptor passing validateAssetPackDescriptor,
- * validateAssetDiscoveryMeta, and validatePlotLocalDocument.
+ * validateAssetDiscoveryMeta, validatePlotLocalDocument, and Wave R4 strict V2 craft gates.
  */
 export function createEstateOrRenewalDescriptor(spec) {
   const ownerNum = NEXT_OWNER_NUM;
@@ -1578,9 +1739,9 @@ export function createEstateOrRenewalDescriptor(spec) {
     category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: category === 'complex' ? 280 : 180,
+    declaredPrimitives: category === 'complex' ? 220 : 150,
     maxVertices: cap.maxVertices,
-    declaredVertices: category === 'complex' ? 16000 : 12000,
+    declaredVertices: category === 'complex' ? 11500 : 9500,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: 3,
     sharedMaterialKeys: BLUEPRINT_SHARED_MATERIAL_KEYS,
@@ -1683,6 +1844,7 @@ export function createEstateOrRenewalDescriptor(spec) {
 
     buildVisual(ctx = {}) {
       const { THREE, scope } = ctx;
+      const lodLevel = Number.isInteger(ctx.lodLevel) ? ctx.lodLevel : 0;
 
       const pal = BLUEPRINT_PALETTES[spec.paletteKey] || BLUEPRINT_PALETTES.vineyard_slate;
       const vol = new BlueprintVoxelVolume(spec.nx, spec.ny, spec.nz, BLUEPRINT_VOXEL_SIZE);
@@ -1693,71 +1855,112 @@ export function createEstateOrRenewalDescriptor(spec) {
       const pruned = pruneToGroundConnected(vol, BLUEPRINT_FOUNDATION_VOXELS);
       const postCheck = countUnsupportedFloatingVoxels(vol, BLUEPRINT_FOUNDATION_VOXELS);
 
-      const originOffset = {
-        x: -halfW,
-        y: BLUEPRINT_MIN_Y,
-        z: -halfD,
+      const craftHandle = buildCraftAssetHandle(spec.id, vol, {
+        lodLevel,
+        aoStrength: 1.0,
+        heightGroundShade: 0.10,
+        pivotOrigin: 'feet_bottom_center',
+      });
+
+      // Shift Y so walkable ground plane sits at y=0 and foundation skirt spans [BLUEPRINT_MIN_Y, 0]
+      for (const buf of craftHandle.object3D.buffers) {
+        const pos = buf.positions;
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += BLUEPRINT_MIN_Y;
+        }
+      }
+      craftHandle.bounds.min.y = +(craftHandle.bounds.min.y + BLUEPRINT_MIN_Y).toFixed(4);
+      craftHandle.bounds.max.y = +(craftHandle.bounds.max.y + BLUEPRINT_MIN_Y).toFixed(4);
+
+      const voxelStats = {
+        voxelSize: BLUEPRINT_VOXEL_SIZE,
+        solidVoxels: postCheck.totalSolid,
+        prePruneFloatingVoxels: preCheck.floatingVoxels,
+        prunedFloatingVoxels: pruned,
+        floatingVoxelsAfterPrune: postCheck.floatingVoxels,
+        greedyQuads: craftHandle.stats.quadCount,
+        totalVertices: craftHandle.stats.vertexCount,
+        drawCalls: craftHandle.stats.drawCalls,
+        distinctColors: craftHandle.stats.distinctColorCount,
+        boundsMinY: Math.round(craftHandle.bounds.min.y * 1000) / 1000,
+        boundsMaxY: Math.round(craftHandle.bounds.max.y * 1000) / 1000,
+        hasBakedAO: true,
+        craftTier: 'v2_sculpted',
       };
 
-      const built = buildGreedyBlueprintMeshes(THREE, vol, scope, originOffset);
       if (!THREE) {
-        return {
-          assetId: spec.id,
+        if (scope && typeof scope.track === 'function') {
+          scope.track(craftHandle);
+        }
+        craftHandle.category = category;
+        craftHandle.blueprintId = plotBlueprint.blueprintId;
+        craftHandle.coordinateSpace = 'plot_local';
+        craftHandle.buffers = craftHandle.object3D.buffers;
+        craftHandle.voxelStats = voxelStats;
+        Object.assign(craftHandle.object3D.userData, {
           category,
           blueprintId: plotBlueprint.blueprintId,
           coordinateSpace: 'plot_local',
-          buffers: built.buffers,
-          voxelStats: {
-            voxelSize: BLUEPRINT_VOXEL_SIZE,
-            solidVoxels: postCheck.totalSolid,
-            prePruneFloatingVoxels: preCheck.floatingVoxels,
-            prunedFloatingVoxels: pruned,
-            floatingVoxelsAfterPrune: postCheck.floatingVoxels,
-            greedyQuads: built.totalQuads,
-            totalVertices: built.totalVerts,
-            drawCalls: built.drawCalls,
-            distinctColors: built.distinctColors,
-            boundsMinY: BLUEPRINT_MIN_Y,
-            boundsMaxY: maxTopY,
-          },
-          dispose() {
-            for (const h of built.trackedHandles) {
-              if (h && typeof h.dispose === 'function') {
-                h.dispose();
-              }
-            }
-          },
-        };
+          voxelStats,
+        });
+        return craftHandle;
       }
 
       const root = new THREE.Group();
       root.name = spec.id;
-      for (const m of built.meshes) {
-        root.add(m);
+      root.craftTier = 'v2_sculpted';
+      root.stats = craftHandle.stats;
+
+      for (let bIdx = 0; bIdx < craftHandle.object3D.buffers.length; bIdx += 1) {
+        const buf = craftHandle.object3D.buffers[bIdx];
+        if (!buf || buf.vertexCount === 0) continue;
+
+        const geom = new THREE.BufferGeometry();
+        geom.setAttribute('position', new THREE.Float32BufferAttribute(buf.positions, 3));
+        geom.setAttribute('normal', new THREE.Float32BufferAttribute(buf.normals, 3));
+        geom.setAttribute('color', new THREE.Float32BufferAttribute(buf.colors, 3));
+        geom.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+        geom.computeBoundingBox();
+
+        const md = THREE_MATERIAL_DEFS[buf.materialKey] || THREE_MATERIAL_DEFS.c9_blueprint_masonry_matte;
+        const mat = new THREE.MeshStandardMaterial({
+          vertexColors: true,
+          roughness: md.roughness,
+          metalness: md.metalness,
+          emissive: new THREE.Color(md.emissive),
+          emissiveIntensity: md.emissiveIntensity,
+        });
+
+        if (scope && typeof scope.track === 'function') {
+          scope.track(geom);
+          scope.track(mat);
+        }
+
+        const mesh = new THREE.Mesh(geom, mat);
+        mesh.name = `blueprint_craft_v2_${buf.materialKey}`;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        root.add(mesh);
       }
 
       const box = new THREE.Box3().setFromObject(root);
+      voxelStats.boundsMinY = Math.round(box.min.y * 1000) / 1000;
+      voxelStats.boundsMaxY = Math.round(box.max.y * 1000) / 1000;
+
       root.userData = {
         assetId: spec.id,
+        craftTier: 'v2_sculpted',
+        hasBakedAO: true,
+        stats: craftHandle.stats,
         category,
         blueprintId: plotBlueprint.blueprintId,
         coordinateSpace: 'plot_local',
-        voxelStats: {
-          voxelSize: BLUEPRINT_VOXEL_SIZE,
-          solidVoxels: postCheck.totalSolid,
-          prePruneFloatingVoxels: preCheck.floatingVoxels,
-          prunedFloatingVoxels: pruned,
-          floatingVoxelsAfterPrune: postCheck.floatingVoxels,
-          greedyQuads: built.totalQuads,
-          totalVertices: built.totalVerts,
-          drawCalls: built.drawCalls,
-          distinctColors: built.distinctColors,
-          boundsMinY: Math.round(box.min.y * 1000) / 1000,
-          boundsMaxY: Math.round(box.max.y * 1000) / 1000,
-        },
+        voxelStats,
       };
 
       return root;
     },
   });
 }
+
+export { lerpColorHex, shadeColorHex };

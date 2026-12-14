@@ -1,10 +1,11 @@
 /**
  * @file src/content/packs/flora/seasonal_crops_orchards_fish/index.js
- * Wave 7 Round C7 Agent 7 (`pack_c7_seasonal_crops_orchards_fish`):
+ * Wave 7 Round C7 Agent 7 — Resculpt Wave R1-01 (`pack_c7_seasonal_crops_orchards_fish`):
  *   - 24 Seasonal Crops & Orchard Trees (`flora` -> `BiomeAndLandformBase`, 3-stage `cropGrowthMeta`)
  *   - 24 Stream, Lake, Coastal & Abyssal Fish / Shellfish (`fauna` -> `NaturalFaunaSizeTierArchetypeBase`)
  *   - 6 Angling & Livestock Husbandry Interactive Props (`prop` -> `IsekaiRelicAndGuildArtifactBase`)
- * Total: 54 entries, all declaring `domain: 'flora'` and stable `i18nKey` / `i18nLoreKey`.
+ * Total: 54 entries, all declaring `domain: 'flora'`, stable `i18nKey` / `i18nLoreKey`,
+ * and V2 Baked-AO micro-voxel geometry (`VoxelCraftKernel.js`).
  */
 
 import {
@@ -25,6 +26,7 @@ import {
   SHARED_SLOW_LIFE_MATERIALS,
   VALID_GROWTH_STAGES,
   buildSlowLifeVisualHandle,
+  measureSlowLifeDefaultLod0,
 } from './voxelSlowLifeMesher.js';
 
 export { VALID_GROWTH_STAGES };
@@ -58,25 +60,9 @@ const ALL_54_SPECS = Object.freeze([
   ...SLOW_LIFE_TOOLS_SPECS,
 ]);
 
-function round3(n) {
-  const r = Math.round(n * 1000) / 1000;
+function round4(n) {
+  const r = Math.round(n * 10000) / 10000;
   return r === 0 ? 0 : r;
-}
-
-function resolveStaticBounds(spec) {
-  if (spec.bounds) {
-    return {
-      min: Object.freeze({ ...spec.bounds.min }),
-      max: Object.freeze({ ...spec.bounds.max }),
-    };
-  }
-  const halfX = round3((spec.grid.sx * spec.voxelSizeMeters) * 0.5);
-  const halfZ = round3((spec.grid.sz * spec.voxelSizeMeters) * 0.5);
-  const maxY = round3(spec.grid.sy * spec.voxelSizeMeters);
-  return {
-    min: Object.freeze({ x: -halfX, y: 0, z: -halfZ }),
-    max: Object.freeze({ x: halfX, y: maxY, z: halfZ }),
-  };
 }
 
 function createPolymorphicSlowLifeInstance(entry, spec) {
@@ -178,7 +164,20 @@ function createSlowLifeEntryDescriptor(spec) {
     throw new Error(`Missing sculptor "${spec.sculptArchetype}" for "${spec.id}"`);
   }
 
-  const staticBounds = resolveStaticBounds(spec);
+  const measured = measureSlowLifeDefaultLod0(spec, sculptFn);
+  const staticBounds = Object.freeze({
+    min: Object.freeze({
+      x: round4(measured.bounds.min.x),
+      y: 0,
+      z: round4(measured.bounds.min.z),
+    }),
+    max: Object.freeze({
+      x: round4(measured.bounds.max.x),
+      y: round4(measured.bounds.max.y),
+      z: round4(measured.bounds.max.z),
+    }),
+  });
+
   const cap = ASSET_BUDGETS[spec.category];
   const sharedMaterials = SHARED_SLOW_LIFE_MATERIALS[spec.category];
   const isFlora = spec.category === 'flora';
@@ -191,29 +190,18 @@ function createSlowLifeEntryDescriptor(spec) {
     ownerId: spec.id,
     floorId: 0,
     revision: 1,
-    bounds: Object.freeze({
-      min: Object.freeze({
-        x: round3(staticBounds.min.x),
-        y: 0,
-        z: round3(staticBounds.min.z),
-      }),
-      max: Object.freeze({
-        x: round3(staticBounds.max.x),
-        y: round3(staticBounds.max.y),
-        z: round3(staticBounds.max.z),
-      }),
-    }),
+    bounds: staticBounds,
   });
 
   const budget = Object.freeze({
     category: spec.category,
     geometryMode: isFlora ? 'instanced_micro_voxel' : 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: measured.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: measured.vertexCount,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: spec.declaredDrawCalls,
+    declaredDrawCalls: measured.drawCalls,
     sharedMaterialKeys: sharedMaterials,
     instanced: isFlora,
     voxelSizeMeters: spec.voxelSizeMeters,
@@ -262,13 +250,14 @@ function createSlowLifeEntryDescriptor(spec) {
     forwardAxis: '+Z',
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-    bounds: Object.freeze(staticBounds),
+    bounds: staticBounds,
     colliders: Object.freeze([collider]),
     budget,
     iconRecipe,
     ...(spec.cropGrowthMeta ? { cropGrowthMeta: spec.cropGrowthMeta } : {}),
     ...(spec.aquaticEcologyMeta ? { aquaticEcologyMeta: spec.aquaticEcologyMeta } : {}),
     ...(spec.toolRoleMeta ? { toolRoleMeta: spec.toolRoleMeta } : {}),
+    ...(spec.discoveryMeta ? { discoveryMeta: spec.discoveryMeta } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
     createInstance() {
       return createPolymorphicSlowLifeInstance(entry, spec);

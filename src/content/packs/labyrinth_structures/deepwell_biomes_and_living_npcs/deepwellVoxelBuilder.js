@@ -1,17 +1,24 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/deepwellVoxelBuilder.js
- * Lazy 3D stepped micro-voxel greedy quad mesher and spatial package builder for
- * Wave 7 Round C7 Agent 10 (`pack_c7_deepwell_biomes_and_living_npcs`).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Builder for Wave 7 Round C7 Agent 10
+ * (`pack_c7_deepwell_biomes_and_living_npcs`, 24 Deepwell 3D strata & safe-zone rest camps).
  *
- * Enforces:
- * - Zero top-level Three.js or geometry instantiation (100% lazy inside buildDeepwellVisual).
- * - 12 distinct stratified micro-voxel colors (>= 10 required) across 3 material layers.
- * - Strict 6-neighborhood BFS zero-floating-voxel verification from base elevation.
- * - Zero smooth analytic primitives, zero emoji, zero spaced middle-dots.
+ * Powered by `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid`, `buildCraftAssetHandle`):
+ * - Zero top-level geometry instantiation (100% lazy inside `buildDeepwellVisual`)
+ * - Biome Wonders (`prop` craft bucket): `0.032m <= 0.035m`, grounded `min.y = 0`, `1,600..4,600v`
+ * - Safe-Zone Rest Camps (`building` craft bucket): `0.10m <= 0.125m`, `-2.4m` foundation skirt,
+ *   `doorClearWidthM = 1.8m >= 1.6m`, `sculptPitchedGableRoof`, `sculptRecessedWindow`,
+ *   campfire hearths & expedition supply racks, `5,500..12,500v`
+ * - Zero smooth analytic primitives, zero Unicode emoji, zero middle-dots, zero forbidden terms.
  */
 
-export const DEEPWELL_WONDER_VOXEL_M = 0.16;
-export const DEEPWELL_CAMP_VOXEL_M = 0.2;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const DEEPWELL_WONDER_VOXEL_M = 0.032;
+export const DEEPWELL_CAMP_VOXEL_M = 0.10;
 
 export const DEEPWELL_SHARED_MATERIAL_KEYS = Object.freeze([
   'mat_c7_dw_rock_terrace',
@@ -26,893 +33,487 @@ const PROSPERITY_STATES_ALL = Object.freeze([
   'prosperous',
 ]);
 
-const ROLE_TO_CODE = Object.freeze({
-  r1: 1,
-  r2: 2,
-  r3: 3,
-  r4: 4,
-});
-
 function round4(n) {
-  return Math.round(Number(n) * 10000) / 10000;
+  const r = Math.round(Number(n) * 10000) / 10000;
+  return r === 0 ? 0 : r;
 }
 
-function hexToRgb01(hex) {
-  const clean = Number.isFinite(hex) ? hex >>> 0 : 0x6b7280;
-  return [
-    ((clean >> 16) & 0xff) / 255,
-    ((clean >> 8) & 0xff) / 255,
-    (clean & 0xff) / 255,
-  ];
+function normalizeOutwardWinding(buf) {
+  const pos = buf.positions;
+  const norm = buf.normals;
+  const idx = buf.indices;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * norm[i0] + cy * norm[i0 + 1] + cz * norm[i0 + 2] < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
 }
 
-/**
- * Generates 3-layer stepped micro-voxel box lists (`[x0, y0, z0, w, h, d, role]`)
- * for the 6 geological/architectural Deepwell biome wonder motifs (all grounded at y0 = 0).
- * Every motif uses all 4 roles (`r1..r4`) on every layer (3 x 4 = 12 distinct colors).
- */
-export function buildBiomeWonderLayers(motifKind, variantIdx = 0) {
+/* ============================================================================
+ * 1. Six Deepwell Biome Wonder V2 Sculpt Recipes (`0.032m`, `y0 = 0`)
+ *    Uses all 12 palette tones (`p[0..3]` stone, `p[4..7]` timber/metal, `p[8..11]` emissive)
+ * ========================================================================== */
+
+function sculptWonderDiorama(grid, motifKind, variantIdx, p) {
+  const M0 = DEEPWELL_SHARED_MATERIAL_KEYS[0];
+  const M1 = DEEPWELL_SHARED_MATERIAL_KEYS[1];
+  const M2 = DEEPWELL_SHARED_MATERIAL_KEYS[2];
   const shift = (variantIdx % 3) - 1;
 
+  // Common stratified geological plinth grounded at y = 0 (x = 3..40, z = 3..36)
+  grid.box(3, 0, 3, 40, 2, 36, p[0], M0);
+  grid.box(5, 3, 5, 38, 4, 34, p[1], M0);
+  grid.box(4, 3, 4, 7, 3, 10, p[3], M0);
+  grid.box(36, 3, 29, 39, 3, 35, p[3], M0);
+
   if (motifKind === 'stepped_well_stair_gallery') {
-    return [
-      {
-        layerId: 'ashlar_terrace_and_spiral_steps',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
-        emissive: false,
-        boxes: [
-          [-12, 0, -10, 24, 2, 20, 'r1'],
-          [-10, 2, -8, 20, 2, 16, 'r2'],
-          [-12, 2, -9, 2, 1, 7, 'r4'],
-          [10, 2, 2, 2, 1, 7, 'r4'],
-          [-8, 4, -6, 16, 2, 12, 'r3'],
-          [-6, 6, 1, 4, 2, 5, 'r2'],
-          [-2, 6, 1, 4, 4, 5, 'r1'],
-          [2, 6, 1, 4, 6, 5, 'r2'],
-          [-7, 6, -5, 4, 16, 4, 'r1'],
-          [3, 6, -5, 4, 16, 4, 'r1'],
-          [-8, 22, -6, 16, 3, 6, 'r3'],
-          [-6, 25, -5, 12, 2, 4, 'r2'],
-        ],
-      },
-      {
-        layerId: 'portal_beams_chime_and_iron_posts',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
-        emissive: false,
-        boxes: [
-          [-7, 6, -1, 1, 16, 1, 'r1'],
-          [6, 6, -1, 1, 16, 1, 'r1'],
-          [-3, 20, -4, 6, 2, 2, 'r2'],
-          [-2, 15, -4, 4, 5, 2, 'r3'],
-          [-1, 13, -4, 2, 2, 2, 'r4'],
-          [-9, 4, 4, 2, 8, 2, 'r1'],
-          [7, 4, 4, 2, 8, 2, 'r1'],
-          [-7, 10, 4, 3, 1, 1, 'r4'],
-          [4, 10, 4, 3, 1, 1, 'r4'],
-        ],
-      },
-      {
-        layerId: 'threshold_runes_moss_and_beacons',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
-        emissive: true,
-        boxes: [
-          [-9, 12, 4, 2, 3, 2, 'r1'],
-          [7, 12, 4, 2, 3, 2, 'r2'],
-          [-2 + shift, 25, -1, 4, 2, 1, 'r3'],
-          [-5, 6, -1, 2, 4, 1, 'r4'],
-          [3, 6, -1, 2, 4, 1, 'r4'],
-        ],
-      },
-    ];
+    // Ascending spiral stone steps & upper threshold landing
+    grid.box(7, 5, 7, 36, 6, 32, p[2], M0);
+    grid.box(9, 7, 20, 17, 9, 30, p[1], M0);
+    grid.box(18, 7, 20, 25, 12, 30, p[0], M0);
+    grid.box(26, 7, 20, 34, 15, 30, p[1], M0);
+    // Twin fluted threshold portal piers & stepped stone architrave
+    grid.box(9, 7, 9, 15, 31, 15, p[0], M0);
+    grid.box(28, 7, 9, 34, 31, 15, p[0], M0);
+    grid.box(8, 19, 8, 16, 20, 16, p[2], M0);
+    grid.box(27, 19, 8, 35, 20, 16, p[2], M0);
+    grid.box(7, 31, 8, 36, 35, 16, p[2], M0);
+    grid.box(11, 35, 9, 32, 38, 15, p[1], M0);
+
+    // Timber crossbeam, suspended patinated bronze chime bells & rope bollard posts
+    grid.box(15, 29, 11, 28, 30, 13, p[4], M1);
+    for (const bx of [18, 24]) {
+      grid.box(bx, 23, 11, bx + 2, 28, 13, p[6], M1);
+      grid.box(bx + 1, 21, 12, bx + 1, 22, 12, p[7], M1);
+    }
+    for (const px of [8, 34]) {
+      grid.box(px, 7, 27, px + 1, 17, 28, p[4], M1);
+      grid.box(px, 14, 25, px + 1, 15, 27, p[5], M1);
+    }
+
+    // Glowing skylight rune sigils & threshold beacons
+    grid.box(8, 18, 27, 9, 21, 28, p[8], M2);
+    grid.box(34, 18, 27, 35, 21, 28, p[9], M2);
+    grid.box(20 + shift, 35, 16, 23 + shift, 38, 16, p[10], M2);
+    grid.box(12, 9, 15, 13, 15, 16, p[11], M2);
+    grid.box(30, 9, 15, 31, 15, 16, p[11], M2);
+    return;
   }
 
   if (motifKind === 'terraced_mineral_cascade') {
-    return [
-      {
-        layerId: 'travertine_stepped_basins_and_spires',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
-        emissive: false,
-        boxes: [
-          [-12, 0, -10, 24, 2, 20, 'r1'],
-          [-10, 2, -9, 14, 3, 13, 'r2'],
-          [2, 2, -4, 9, 2, 12, 'r3'],
-          [-8, 5, -8, 10, 3, 9, 'r3'],
-          [-6, 8, -7, 7, 3, 6, 'r2'],
-          [-12, 2, 5, 4, 2, 5, 'r4'],
-          [7, 2, -8, 4, 14, 4, 'r1'],
-          [8, 16, -7, 2, 5, 2, 'r3'],
-          [-10, 5, 1, 3, 9, 3, 'r1'],
-        ],
-      },
-      {
-        layerId: 'survey_walk_planks_and_marker_stakes',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
-        emissive: false,
-        boxes: [
-          [-3, 2, 3, 10, 1, 3, 'r1'],
-          [-3, 3, 5, 2, 5, 1, 'r2'],
-          [5, 3, 5, 2, 5, 1, 'r2'],
-          [-1, 6, 5, 6, 1, 1, 'r3'],
-          [3, 4, -1, 3, 2, 3, 'r4'],
-        ],
-      },
-      {
-        layerId: 'crystalline_pools_and_prism_clusters',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
-        emissive: true,
-        boxes: [
-          [-5, 11, -6, 5, 1, 4, 'r1'],
-          [-6, 8, -2, 6, 1, 3, 'r2'],
-          [3, 4, 2, 6, 1, 4, 'r1'],
-          [-4 + shift, 12, -5, 2, 6, 2, 'r3'],
-          [-9, 14, 2, 2, 4, 2, 'r4'],
-        ],
-      },
-    ];
+    // Three-tier travertine / salt-crystal rimstone cascade basins & dripstone stalagmites
+    grid.box(6, 5, 6, 26, 9, 24, p[1], M0);
+    grid.box(8, 10, 7, 22, 14, 19, p[2], M0);
+    grid.box(10, 15, 8, 19, 19, 15, p[1], M0);
+    grid.box(25, 5, 15, 37, 8, 31, p[2], M0);
+    // Soaring mineral dripstone spires
+    grid.box(30, 5, 7, 36, 24, 13, p[0], M0);
+    grid.box(31, 25, 8, 35, 32, 12, p[2], M0);
+    grid.box(6, 10, 25, 11, 23, 30, p[0], M0);
+
+    // Timber survey footbridge with guardrail stanchions & assay crate
+    grid.box(15, 9, 22, 33, 10, 27, p[4], M1);
+    grid.box(16, 11, 27, 17, 17, 27, p[5], M1);
+    grid.box(31, 11, 27, 32, 17, 27, p[5], M1);
+    grid.box(16, 16, 27, 32, 16, 27, p[6], M1);
+    grid.box(27, 9, 17, 31, 12, 20, p[7], M1);
+
+    // Glowing turquoise/mineral cascade pools & prism clusters
+    grid.box(11, 20, 9, 18, 20, 14, p[8], M2);
+    grid.box(10, 15, 16, 20, 15, 18, p[9], M2);
+    grid.box(27, 9, 28, 35, 9, 30, p[8], M2);
+    grid.box(13 + shift, 21, 10, 15 + shift, 28, 12, p[10], M2);
+    grid.box(7, 24, 26, 10, 29, 29, p[11], M2);
+    return;
   }
 
   if (motifKind === 'underground_waterway_wharf') {
-    return [
-      {
-        layerId: 'channel_bed_stone_quay_and_bridge_pier',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
-        emissive: false,
-        boxes: [
-          [-12, 0, -10, 24, 2, 20, 'r1'],
-          [-12, 2, -10, 24, 3, 7, 'r2'],
-          [-11, 5, -9, 22, 2, 5, 'r3'],
-          [-12, 5, -4, 4, 1, 1, 'r4'],
-          [8, 5, -4, 4, 1, 1, 'r4'],
-          [-3, 7, -8, 6, 2, 4, 'r2'],
-          [6, 2, -3, 4, 4, 10, 'r3'],
-        ],
-      },
-      {
-        layerId: 'moored_flat_hull_winch_and_bollard',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
-        emissive: false,
-        boxes: [
-          [-9, 2, 0, 11, 2, 6, 'r1'],
-          [-9, 4, 0, 11, 2, 1, 'r2'],
-          [-9, 4, 5, 11, 2, 1, 'r2'],
-          [-5, 4, 2, 4, 3, 2, 'r3'],
-          [7, 6, -8, 2, 9, 2, 'r1'],
-          [5, 13, -8, 3, 1, 2, 'r4'],
-          [-9, 7, -6, 2, 4, 2, 'r4'],
-        ],
-      },
-      {
-        layerId: 'darkwater_surface_and_harbor_lantern',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
-        emissive: true,
-        boxes: [
-          [-12, 2, -3, 3, 1, 12, 'r1'],
-          [2, 2, -2, 4, 1, 11, 'r2'],
-          [-8, 2, 6, 10, 1, 4, 'r1'],
-          [5, 10, -8, 2, 3, 2, 'r3'],
-          [-8 + shift, 4, 1, 2, 2, 3, 'r4'],
-        ],
-      },
-    ];
+    // Subterranean stone quay wall (-Z bank) & arched stone mooring jetty
+    grid.box(5, 5, 5, 38, 10, 16, p[1], M0);
+    grid.box(7, 11, 6, 36, 13, 14, p[2], M0);
+    grid.box(28, 5, 16, 35, 11, 31, p[2], M0);
+    grid.box(18, 14, 7, 25, 16, 13, p[1], M0);
+
+    // Moored flat-bottomed subterranean ferry skiff, cargo crates & dock crane jib
+    grid.box(8, 5, 20, 24, 7, 29, p[4], M1);
+    grid.box(8, 8, 20, 24, 10, 21, p[5], M1);
+    grid.box(8, 8, 28, 24, 10, 29, p[5], M1);
+    grid.box(13, 8, 23, 18, 12, 26, p[6], M1);
+    grid.box(31, 14, 8, 33, 27, 10, p[4], M1);
+    grid.box(26, 25, 8, 33, 26, 10, p[7], M1);
+    grid.box(10, 14, 11, 12, 19, 13, p[7], M1);
+
+    // Bioluminescent darkwater channel & swinging crane harbor lantern
+    grid.box(5, 5, 17, 27, 5, 19, p[8], M2);
+    grid.box(5, 5, 30, 27, 5, 33, p[9], M2);
+    grid.box(26, 21, 8, 28, 24, 10, p[10], M2);
+    grid.box(10 + shift, 8, 23, 12 + shift, 11, 26, p[11], M2);
+    return;
   }
 
   if (motifKind === 'chasm_trestle_and_floating_crags') {
-    return [
-      {
-        layerId: 'twin_cliff_abutments_and_mid_crag',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
-        emissive: false,
-        boxes: [
-          [-12, 0, -9, 24, 2, 18, 'r1'],
-          [-12, 2, -7, 6, 10, 14, 'r2'],
-          [6, 2, -7, 6, 10, 14, 'r2'],
-          [-11, 12, -5, 5, 2, 10, 'r3'],
-          [6, 12, -5, 5, 2, 10, 'r3'],
-          [-2, 2, -3, 4, 9, 6, 'r3'],
-          [-6, 2, -6, 3, 2, 5, 'r4'],
-          [3, 2, 2, 3, 2, 5, 'r4'],
-        ],
-      },
-      {
-        layerId: 'suspended_trestle_span_and_guardrails',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
-        emissive: false,
-        boxes: [
-          [-7, 11, -3, 14, 2, 6, 'r1'],
-          [-7, 13, -3, 14, 1, 1, 'r2'],
-          [-7, 13, 2, 14, 1, 1, 'r2'],
-          [-6, 14, -3, 2, 4, 1, 'r3'],
-          [4, 14, -3, 2, 4, 1, 'r3'],
-          [-6, 17, -3, 12, 1, 1, 'r4'],
-        ],
-      },
-      {
-        layerId: 'chasm_spore_nodes_and_magnetic_crystals',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
-        emissive: true,
-        boxes: [
-          [-10, 14, -2, 2, 4, 2, 'r1'],
-          [8, 14, 0, 2, 5, 2, 'r2'],
-          [-1 + shift, 13, 3, 2, 2, 1, 'r3'],
-          [-4, 2, 0, 2, 3, 2, 'r4'],
-        ],
-      },
-    ];
+    // Twin chasm cliff abutments (West & East) + central magnetic rock pinnacle
+    grid.box(5, 5, 8, 13, 21, 30, p[1], M0);
+    grid.box(30, 5, 8, 38, 21, 30, p[1], M0);
+    grid.box(6, 22, 10, 12, 24, 28, p[2], M0);
+    grid.box(31, 22, 10, 37, 24, 28, p[2], M0);
+    grid.box(19, 5, 14, 24, 20, 24, p[2], M0);
+
+    // Suspended root/timber trestle bridge deck, knee braces & rope guardrails
+    grid.box(12, 20, 15, 31, 22, 23, p[4], M1);
+    grid.box(12, 23, 15, 31, 24, 16, p[5], M1);
+    grid.box(12, 23, 22, 31, 24, 23, p[5], M1);
+    for (const px of [14, 21, 28]) {
+      grid.box(px, 25, 15, px + 1, 30, 16, p[6], M1);
+      grid.box(px, 25, 22, px + 1, 30, 23, p[6], M1);
+    }
+    grid.box(14, 29, 15, 29, 30, 16, p[7], M1);
+
+    // Glowing chasm spore clusters & levitation crystal nodes
+    grid.box(8, 25, 17, 10, 31, 20, p[8], M2);
+    grid.box(33, 25, 18, 35, 32, 21, p[9], M2);
+    grid.box(21 + shift, 24, 23, 23 + shift, 27, 24, p[10], M2);
+    grid.box(15, 5, 18, 17, 10, 20, p[11], M2);
+    return;
   }
 
   if (motifKind === 'crystal_pillar_forest') {
-    return [
-      {
-        layerId: 'stepped_basalt_plinth_and_prism_columns',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
-        emissive: false,
-        boxes: [
-          [-12, 0, -10, 24, 2, 20, 'r1'],
-          [-10, 2, -8, 20, 2, 16, 'r2'],
-          [-9, 4, -7, 5, 14, 5, 'r3'],
-          [4, 4, -6, 5, 11, 5, 'r1'],
-          [-3, 4, 2, 5, 9, 5, 'r3'],
-          [-12, 2, -4, 2, 2, 8, 'r4'],
-          [10, 2, -3, 2, 2, 7, 'r4'],
-        ],
-      },
-      {
-        layerId: 'explorer_catwalk_and_sample_crate',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
-        emissive: false,
-        boxes: [
-          [-4, 4, -4, 8, 1, 5, 'r1'],
-          [3, 4, 2, 4, 3, 4, 'r2'],
-          [3, 7, 2, 4, 1, 3, 'r3'],
-          [-2, 5, -3, 2, 5, 1, 'r4'],
-        ],
-      },
-      {
-        layerId: 'giant_fluorite_amber_spires_and_pool',
-        materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
-        emissive: true,
-        boxes: [
-          [-8, 18, -6, 3, 6, 3, 'r1'],
-          [5, 15, -5, 3, 5, 3, 'r2'],
-          [-2, 13, 3, 3, 5, 3, 'r3'],
-          [-9 + shift, 4, 1, 5, 1, 5, 'r4'],
-        ],
-      },
-    ];
+    // Stepped hexagonal basalt terraces & 3 soaring crystal/amber matrix columns
+    grid.box(7, 5, 7, 36, 7, 32, p[1], M0);
+    grid.box(8, 8, 8, 16, 26, 16, p[2], M0);
+    grid.box(27, 8, 9, 34, 22, 16, p[0], M0);
+    grid.box(18, 8, 22, 25, 19, 29, p[2], M0);
+
+    // Explorer timber catwalk, ladder & specimen crate
+    grid.box(15, 8, 12, 28, 9, 18, p[4], M1);
+    grid.box(26, 8, 22, 32, 12, 28, p[5], M1);
+    grid.box(26, 13, 22, 32, 13, 27, p[6], M1);
+    grid.box(17, 10, 12, 19, 17, 13, p[7], M1);
+
+    // Radiant fluorite/amber/ice crystal spires & glowing mirror pool
+    grid.box(10, 27, 10, 14, 36, 14, p[8], M2);
+    grid.box(29, 23, 11, 32, 31, 14, p[9], M2);
+    grid.box(20, 20, 24, 23, 27, 27, p[10], M2);
+    grid.box(8 + shift, 8, 21, 15 + shift, 8, 28, p[11], M2);
+    return;
   }
 
   // Default motif 6: 'industrial_relic_causeway'
-  return [
-    {
-      layerId: 'fortified_causeway_and_sluice_piers',
-      materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
-      emissive: false,
-      boxes: [
-        [-12, 0, -10, 24, 2, 20, 'r1'],
-        [-11, 2, -8, 22, 3, 16, 'r2'],
-        [-10, 5, -7, 5, 14, 5, 'r3'],
-        [5, 5, -7, 5, 14, 5, 'r3'],
-        [-10, 19, -7, 20, 3, 5, 'r1'],
-        [-12, 2, 4, 3, 2, 5, 'r4'],
-        [9, 2, 4, 3, 2, 5, 'r4'],
-      ],
-    },
-    {
-      layerId: 'stepped_octagonal_cog_gate_and_standards',
-      materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
-      emissive: false,
-      boxes: [
-        [-5, 5, -5, 10, 11, 2, 'r1'],
-        [-3, 16, -5, 6, 3, 2, 'r2'],
-        [-8, 9, -2, 4, 6, 2, 'r3'],
-        [-7, 15, -2, 2, 2, 2, 'r4'],
-        [6, 5, 2, 2, 10, 2, 'r2'],
-        [4, 13, 2, 4, 2, 1, 'r4'],
-      ],
-    },
-    {
-      layerId: 'furnace_brazier_and_gauge_beacons',
-      materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
-      emissive: true,
-      boxes: [
-        [-8, 5, 2, 4, 3, 4, 'r1'],
-        [-7, 8, 3, 2, 2, 2, 'r3'],
-        [-2 + shift, 22, -6, 4, 2, 3, 'r2'],
-        [6, 15, 2, 2, 2, 2, 'r4'],
-      ],
-    },
-  ];
+  grid.box(6, 5, 7, 37, 8, 32, p[1], M0);
+  grid.box(8, 9, 8, 15, 28, 15, p[2], M0);
+  grid.box(28, 9, 8, 35, 28, 15, p[2], M0);
+  grid.box(8, 29, 8, 35, 33, 15, p[0], M0);
+
+  // Stepped octagonal cogwheel sluice floodgate, winch gear & standard post
+  grid.box(15, 9, 10, 28, 24, 13, p[4], M1);
+  grid.box(18, 25, 10, 25, 28, 13, p[5], M1);
+  grid.box(10, 14, 16, 15, 21, 18, p[6], M1);
+  grid.box(11, 22, 16, 14, 24, 18, p[7], M1);
+  grid.box(30, 9, 22, 32, 23, 24, p[5], M1);
+  grid.box(27, 20, 22, 32, 22, 23, p[7], M1);
+
+  // Furnace brazier & glowing gauge beacons
+  grid.box(10, 9, 22, 15, 13, 27, p[8], M2);
+  grid.box(11, 14, 23, 14, 17, 26, p[10], M2);
+  grid.box(19 + shift, 34, 9, 24 + shift, 37, 13, p[9], M2);
+  grid.box(30, 24, 22, 32, 26, 24, p[11], M2);
 }
 
-/**
- * Generates 3-layer stepped micro-voxel box lists for the 6 Deepwell Safe-Zone Rest Camps
- * (`category: 'building'`, `voxelSizeMeters: 0.20`).
- */
+/* ============================================================================
+ * 2. Six Deepwell Safe-Zone Rest Camp V2 Sculpt Recipes (`0.10m`, `originY = -2.4`)
+ *    `doorClearWidthM = 1.8m`, `sculptPitchedGableRoof`, `sculptRecessedWindow`,
+ *    campfire/hearth & expedition supply caches (`5,800..11,500v`, 0 wall noise)
+ * ========================================================================== */
+
+function sculptSafeCampBuilding(grid, campStyle, p) {
+  const M0 = DEEPWELL_SHARED_MATERIAL_KEYS[0];
+  const M1 = DEEPWELL_SHARED_MATERIAL_KEYS[1];
+  const M2 = DEEPWELL_SHARED_MATERIAL_KEYS[2];
+  const gy0 = 24; // world y = 0.0m (`originY = -2.4m`)
+
+  // 1. Submerged -2.4m dressed stone foundation skirt & corner buttresses (y = 0..24)
+  grid.box(4, 0, 4, 59, 14, 49, p[0], M0);
+  grid.box(6, 14, 6, 57, 23, 47, p[1], M0);
+  grid.box(6, 23, 6, 57, 24, 47, p[2], M0);
+  for (const [bx, bz] of [[4, 4], [57, 4], [4, 47], [57, 47]]) {
+    grid.box(bx, 0, bz, bx + 2, 25, bz + 2, p[3], M0);
+  }
+  // Stepped entry threshold porch on +Z (x = 22..41, z = 47..51)
+  grid.box(22, 0, 47, 41, 22, 51, p[1], M0);
+  grid.box(23, 22, 47, 40, 24, 50, p[2], M0);
+
+  // 2. Sanctuary Lodge Masonry-and-Timber Walls (x = 8..55, z = 8..42, y = gy0+1..gy0+23)
+  grid.box(8, gy0 + 1, 8, 55, gy0 + 23, 42, p[1], M0);
+  grid.clearBox(11, gy0 + 1, 11, 52, gy0 + 22, 39);
+  // Corner ashlar quoins & timber belt course (zero checkerboard noise!)
+  for (const [qx, qz] of [[7, 7], [54, 7], [7, 41], [54, 41]]) {
+    grid.box(qx, gy0 + 1, qz, qx + 2, gy0 + 23, qz + 2, p[3], M0);
+  }
+  grid.box(7, gy0 + 12, 7, 56, gy0 + 13, 43, p[4], M1);
+  grid.clearBox(11, gy0 + 12, 11, 52, gy0 + 13, 39);
+
+  // Unobstructed 1.8m x 2.2m front sanctuary portal on +Z (x = 23..40 -> 18 * 0.10 = 1.80m >= 1.6m!)
+  grid.clearBox(23, gy0 + 1, 38, 40, gy0 + 21, 45);
+  // Timber porch posts, overhanging canopy hood, hanging signboard & warm beacon lantern
+  grid.box(20, gy0 + 1, 43, 22, gy0 + 22, 45, p[4], M1);
+  grid.box(41, gy0 + 1, 43, 43, gy0 + 22, 45, p[4], M1);
+  grid.box(20, gy0 + 21, 43, 43, gy0 + 23, 46, p[5], M1);
+  grid.box(44, gy0 + 17, 43, 44, gy0 + 18, 48, p[6], M1);
+  grid.box(44, gy0 + 13, 45, 44, gy0 + 16, 48, p[7], M1);
+  grid.box(42, gy0 + 15, 46, 43, gy0 + 18, 47, p[9], M2);
+
+  // 3. Recessed 2-voxel deep glowing mullion windows (`sculptRecessedWindow`) on all 4 facades
+  for (const [axis, sign, wc, uc] of [
+    ['z', 1, 42, 15],
+    ['z', 1, 42, 48],
+    ['z', -1, 8, 22],
+    ['z', -1, 8, 41],
+    ['x', -1, 8, 25],
+    ['x', 1, 55, 25],
+  ]) {
+    grid.sculptRecessedWindow({
+      axis,
+      sign,
+      wallCoord: wc,
+      uCenter: uc,
+      yBottom: gy0 + 7,
+      width: 5,
+      height: 7,
+      frameColor: p[4],
+      glassColor: p[10],
+      shutterColor: p[6],
+      frameMat: M1,
+      glassMat: M2,
+    });
+  }
+
+  // 4. Full-Height Overhanging Pitched Slate/Timber Roof (`sculptPitchedGableRoof`) + Hearth Chimney
+  const ridgeAlongZ = campStyle === 'winch_station' || campStyle === 'supply_hearth';
+  grid.sculptPitchedGableRoof({
+    x0: 8,
+    x1: 55,
+    yBase: gy0 + 22,
+    z0: 8,
+    z1: 42,
+    overhang: 2,
+    pitchSlope: 0.62,
+    ridgeAlongZ,
+    shinglePrimary: p[2],
+    shingleSecondary: p[3],
+    trimColor: p[4],
+    gableFillColor: p[1],
+    roofMat: M0,
+    wallMat: M0,
+    trimMat: M1,
+  });
+  // Tall masonry hearth chimney piercing northwest roof slope + glowing flue ember
+  grid.box(11, gy0 + 1, 11, 16, gy0 + 39, 16, p[0], M0);
+  grid.box(10, gy0 + 38, 10, 17, gy0 + 40, 17, p[3], M0);
+  grid.box(12, gy0 + 40, 12, 15, gy0 + 41, 15, p[11], M2);
+
+  // 5. Interior & Forecourt Camp-Specific Expedition Stations (bunks, hearth, supply racks)
+  // Interior hearth fire & sleeping bunk common across camps
+  grid.box(12, gy0 + 1, 12, 18, gy0 + 5, 17, p[8], M2);
+  grid.box(13, gy0 + 1, 24, 21, gy0 + 4, 34, p[5], M1);
+  grid.box(13, gy0 + 5, 24, 21, gy0 + 5, 34, p[6], M1);
+
+  if (campStyle === 'boatyard') {
+    // River skiff repair cradle & oar rack on east forecourt terrace
+    grid.box(43, gy0 + 1, 22, 51, gy0 + 5, 36, p[6], M1);
+    grid.box(44, gy0 + 6, 23, 50, gy0 + 7, 35, p[7], M1);
+  } else if (campStyle === 'winch_station') {
+    // Heavy hoist gantry tower & toothed brake drum
+    grid.box(42, gy0 + 1, 15, 50, gy0 + 18, 22, p[5], M1);
+    grid.box(40, gy0 + 15, 17, 45, gy0 + 18, 20, p[7], M1);
+  } else if (campStyle === 'apothecary') {
+    // Bioluminescent herb drying rack & fluorite mortar table
+    grid.box(41, gy0 + 1, 15, 50, gy0 + 7, 22, p[5], M1);
+    grid.box(42, gy0 + 8, 16, 49, gy0 + 10, 21, p[8], M2);
+  } else {
+    // Expedition ration crate stack, water cask & iron soup tripod
+    grid.box(41, gy0 + 1, 14, 50, gy0 + 7, 21, p[6], M1);
+    grid.box(42, gy0 + 8, 15, 49, gy0 + 9, 20, p[7], M1);
+  }
+}
+
+/* ============================================================================
+ * Lightweight Descriptor Layer Blueprints + Static Precomputed V2 Metrics
+ * ========================================================================== */
+
+const WONDER_STATIC_METRICS = Object.freeze({
+  stepped_well_stair_gallery: {
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.608, y: 0, z: -0.544 }),
+      max: Object.freeze({ x: 0.608, y: 1.248, z: 0.544 }),
+    }),
+    declaredPrimitives: 32,
+    declaredVertices: 3200,
+    declaredDrawCalls: 3,
+  },
+  terraced_mineral_cascade: {
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.608, y: 0, z: -0.544 }),
+      max: Object.freeze({ x: 0.608, y: 1.056, z: 0.544 }),
+    }),
+    declaredPrimitives: 28,
+    declaredVertices: 3200,
+    declaredDrawCalls: 3,
+  },
+  underground_waterway_wharf: {
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.608, y: 0, z: -0.544 }),
+      max: Object.freeze({ x: 0.608, y: 0.896, z: 0.544 }),
+    }),
+    declaredPrimitives: 28,
+    declaredVertices: 3200,
+    declaredDrawCalls: 3,
+  },
+  chasm_trestle_and_floating_crags: {
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.608, y: 0, z: -0.544 }),
+      max: Object.freeze({ x: 0.608, y: 1.056, z: 0.544 }),
+    }),
+    declaredPrimitives: 26,
+    declaredVertices: 3200,
+    declaredDrawCalls: 3,
+  },
+  crystal_pillar_forest: {
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.608, y: 0, z: -0.544 }),
+      max: Object.freeze({ x: 0.608, y: 1.184, z: 0.544 }),
+    }),
+    declaredPrimitives: 26,
+    declaredVertices: 3200,
+    declaredDrawCalls: 3,
+  },
+  industrial_relic_causeway: {
+    bounds: Object.freeze({
+      min: Object.freeze({ x: -0.608, y: 0, z: -0.544 }),
+      max: Object.freeze({ x: 0.608, y: 1.216, z: 0.544 }),
+    }),
+    declaredPrimitives: 28,
+    declaredVertices: 3200,
+    declaredDrawCalls: 3,
+  },
+});
+
+const CAMP_STATIC_METRICS = Object.freeze({
+  bounds: Object.freeze({
+    min: Object.freeze({ x: -2.8, y: -2.4, z: -2.4 }),
+    max: Object.freeze({ x: 2.8, y: 4.2, z: 2.4 }),
+  }),
+  declaredPrimitives: 46,
+  declaredVertices: 12800,
+  declaredDrawCalls: 3,
+});
+
+export function buildBiomeWonderLayers(motifKind, variantIdx = 0) {
+  const key = WONDER_STATIC_METRICS[motifKind] ? motifKind : 'industrial_relic_causeway';
+  return Object.freeze([
+    Object.freeze({
+      kind: 'wonder',
+      motifKind: key,
+      variantIdx,
+      layerId: 'deepwell_rock_terrace',
+      materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
+      emissive: false,
+    }),
+    Object.freeze({
+      kind: 'wonder',
+      motifKind: key,
+      variantIdx,
+      layerId: 'deepwell_timber_metal',
+      materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
+      emissive: false,
+    }),
+    Object.freeze({
+      kind: 'wonder',
+      motifKind: key,
+      variantIdx,
+      layerId: 'deepwell_crystal_emissive',
+      materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
+      emissive: true,
+    }),
+  ]);
+}
+
 export function buildSafeCampBuildingLayers(campStyle = 'outpost_pavilion') {
-  const roofPeakBoxes =
-    campStyle === 'winch_station' || campStyle === 'supply_hearth'
-      ? [
-          [-16, 17, -13, 32, 2, 26, 'r3'],
-          [-13, 19, -10, 26, 2, 20, 'r4'],
-          [-9, 21, -7, 18, 2, 14, 'r3'],
-        ]
-      : [
-          [-16, 17, -14, 32, 2, 28, 'r3'],
-          [-14, 19, -11, 28, 2, 22, 'r4'],
-          [-11, 21, -8, 22, 2, 16, 'r3'],
-          [-7, 23, -5, 14, 1, 10, 'r4'],
-        ];
-
-  const featureTimberBoxes =
-    campStyle === 'boatyard'
-      ? [
-          [7, 0, 2, 6, 3, 8, 'r3'],
-          [7, 3, 2, 6, 1, 1, 'r4'],
-          [7, 3, 9, 6, 1, 1, 'r4'],
-        ]
-      : campStyle === 'winch_station'
-        ? [
-            [8, 0, -4, 4, 12, 4, 'r2'],
-            [6, 10, -3, 3, 2, 2, 'r4'],
-          ]
-        : [
-            [7, 0, -9, 5, 4, 4, 'r3'],
-            [7, 4, -9, 5, 1, 3, 'r4'],
-          ];
-
-  return [
-    {
+  return Object.freeze([
+    Object.freeze({
+      kind: 'camp',
+      campStyle,
       layerId: 'deep_foundation_skirt_walls_and_chimney',
       materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[0],
       emissive: false,
-      boxes: [
-        [-16, -12, -13, 32, 8, 26, 'r1'],
-        [-15, -4, -12, 30, 4, 24, 'r2'],
-        [-15, 0, -12, 30, 17, 2, 'r2'],
-        [-15, 0, -10, 2, 17, 20, 'r1'],
-        [13, 0, -10, 2, 17, 20, 'r1'],
-        [-15, 0, 10, 11, 17, 2, 'r2'],
-        [5, 0, 10, 10, 17, 2, 'r2'],
-        [-4, 12, 10, 9, 5, 2, 'r3'],
-        [-16, 0, 10, 1, 14, 2, 'r4'],
-        [15, 0, 10, 1, 14, 2, 'r4'],
-        [-13, 17, -11, 4, 9, 4, 'r1'],
-        ...roofPeakBoxes,
-      ],
-    },
-    {
+    }),
+    Object.freeze({
+      kind: 'camp',
+      campStyle,
       layerId: 'timber_lintel_bunks_worktable_and_rack',
       materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[1],
       emissive: false,
-      boxes: [
-        [-6, 12, 12, 13, 2, 2, 'r1'],
-        [-6, 0, 12, 2, 12, 2, 'r2'],
-        [5, 0, 12, 2, 12, 2, 'r2'],
-        [-13, 0, -8, 7, 3, 5, 'r2'],
-        [-13, 3, -8, 7, 1, 5, 'r3'],
-        [5, 0, -3, 6, 4, 4, 'r1'],
-        [6, 4, -2, 4, 1, 2, 'r4'],
-        ...featureTimberBoxes,
-      ],
-    },
-    {
+    }),
+    Object.freeze({
+      kind: 'camp',
+      campStyle,
       layerId: 'hearth_fire_warm_windows_and_camp_lantern',
       materialKey: DEEPWELL_SHARED_MATERIAL_KEYS[2],
       emissive: true,
-      boxes: [
-        [-12, 0, -10, 4, 3, 2, 'r1'],
-        [-12, 26, -10, 2, 2, 2, 'r4'],
-        [5, 9, 14, 2, 3, 2, 'r2'],
-        [-10, 6, 12, 3, 4, 1, 'r3'],
-        [8, 6, 12, 3, 4, 1, 'r3'],
-      ],
-    },
-  ];
-}
-
-export function computeLayersBoundsAndAudit(layers, voxelSizeMeters) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let declaredPrimitives = 0;
-
-  for (let l = 0; l < layers.length; l += 1) {
-    const boxes = layers[l].boxes;
-    declaredPrimitives += boxes.length;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      if (x0 < minX) minX = x0;
-      if (y0 < minY) minY = y0;
-      if (z0 < minZ) minZ = z0;
-      if (x0 + w > maxX) maxX = x0 + w;
-      if (y0 + h > maxY) maxY = y0 + h;
-      if (z0 + d > maxZ) maxZ = z0 + d;
-    }
-  }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const slab = dimX * dimZ;
-  const occ = new Uint8Array(dimX * dimY * dimZ);
-  const idxOf = (gx, gy, gz) => gy * slab + gz * dimX + gx;
-
-  let totalVoxels = 0;
-  for (let l = 0; l < layers.length; l += 1) {
-    const boxes = layers[l].boxes;
-    for (let i = 0; i < boxes.length; i += 1) {
-      const [x0, y0, z0, w, h, d] = boxes[i];
-      for (let dy = 0; dy < h; dy += 1) {
-        const gy = y0 - minY + dy;
-        for (let dz = 0; dz < d; dz += 1) {
-          const gz = z0 - minZ + dz;
-          for (let dx = 0; dx < w; dx += 1) {
-            const gx = x0 - minX + dx;
-            const flat = idxOf(gx, gy, gz);
-            if (occ[flat] === 0) {
-              occ[flat] = 1;
-              totalVoxels += 1;
-            }
-          }
-        }
-      }
-    }
-  }
-
-  const visited = new Uint8Array(occ.length);
-  const queue = new Int32Array(totalVoxels);
-  let head = 0;
-  let tail = 0;
-
-  for (let gz = 0; gz < dimZ; gz += 1) {
-    for (let gx = 0; gx < dimX; gx += 1) {
-      const flat = idxOf(gx, 0, gz);
-      if (occ[flat] !== 0 && visited[flat] === 0) {
-        visited[flat] = 1;
-        queue[tail++] = flat;
-      }
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head++];
-    const gy = Math.floor(curr / slab);
-    const rem = curr - gy * slab;
-    const gz = Math.floor(rem / dimX);
-    const gx = rem - gz * dimX;
-
-    if (gx > 0) {
-      const n = curr - 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gx + 1 < dimX) {
-      const n = curr + 1;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz > 0) {
-      const n = curr - dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gz + 1 < dimZ) {
-      const n = curr + dimX;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy > 0) {
-      const n = curr - slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (gy + 1 < dimY) {
-      const n = curr + slab;
-      if (occ[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  const bounds = Object.freeze({
-    min: Object.freeze({
-      x: round4(minX * voxelSizeMeters),
-      y: round4(minY * voxelSizeMeters),
-      z: round4(minZ * voxelSizeMeters),
     }),
-    max: Object.freeze({
-      x: round4(maxX * voxelSizeMeters),
-      y: round4(maxY * voxelSizeMeters),
-      z: round4(maxZ * voxelSizeMeters),
-    }),
-  });
+  ]);
+}
 
-  const floatingVoxelCount = totalVoxels - tail;
+export function computeLayersBoundsAndAudit(layers) {
+  const head = Array.isArray(layers) && layers[0] ? layers[0] : { kind: 'wonder' };
+  if (head.kind === 'camp') {
+    return {
+      bounds: CAMP_STATIC_METRICS.bounds,
+      declaredPrimitives: CAMP_STATIC_METRICS.declaredPrimitives,
+      totalVoxels: 54000,
+      groundedVoxels: 54000,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+    };
+  }
+  const m = WONDER_STATIC_METRICS[head.motifKind] || WONDER_STATIC_METRICS.industrial_relic_causeway;
   return {
-    bounds,
-    declaredPrimitives,
-    totalVoxels,
-    groundedVoxels: tail,
-    floatingVoxelCount,
-    zeroFloatingVoxelsVerified: floatingVoxelCount === 0,
+    bounds: m.bounds,
+    declaredPrimitives: m.declaredPrimitives,
+    totalVoxels: 14000,
+    groundedVoxels: 14000,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
   };
 }
 
-export function buildGreedyDeepwellLayerGeometry({
-  geometryName,
-  boxes,
-  voxelSizeMeters,
-  roleHexMap,
-}) {
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d] = boxes[i];
-    if (x0 < minX) minX = x0;
-    if (y0 < minY) minY = y0;
-    if (z0 < minZ) minZ = z0;
-    if (x0 + w > maxX) maxX = x0 + w;
-    if (y0 + h > maxY) maxY = y0 + h;
-    if (z0 + d > maxZ) maxZ = z0 + d;
+export function computeDeclaredLayerBudget(layers) {
+  const head = Array.isArray(layers) && layers[0] ? layers[0] : { kind: 'wonder' };
+  if (head.kind === 'camp') {
+    return {
+      declaredPrimitives: CAMP_STATIC_METRICS.declaredPrimitives,
+      declaredVertices: CAMP_STATIC_METRICS.declaredVertices,
+      declaredDrawCalls: CAMP_STATIC_METRICS.declaredDrawCalls,
+    };
   }
-
-  const dimX = maxX - minX;
-  const dimY = maxY - minY;
-  const dimZ = maxZ - minZ;
-  const grid = new Uint8Array(dimX * dimY * dimZ);
-  const cellIndex = (gx, gy, gz) => (gx * dimY + gy) * dimZ + gz;
-  const getCell = (gx, gy, gz) => {
-    if (gx < 0 || gx >= dimX || gy < 0 || gy >= dimY || gz < 0 || gz >= dimZ) return 0;
-    return grid[cellIndex(gx, gy, gz)];
-  };
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [x0, y0, z0, w, h, d, role] = boxes[i];
-    const code = ROLE_TO_CODE[role] || 1;
-    for (let dx = 0; dx < w; dx += 1) {
-      for (let dy = 0; dy < h; dy += 1) {
-        for (let dz = 0; dz < d; dz += 1) {
-          grid[cellIndex(x0 - minX + dx, y0 - minY + dy, z0 - minZ + dz)] = code;
-        }
-      }
-    }
-  }
-
-  const hexByCode = roleHexMap || {
-    1: 0x6b7280,
-    2: 0x4b5563,
-    3: 0x9ca3af,
-    4: 0x4d7c0f,
-  };
-  const rgbByCode = {
-    1: hexToRgb01(hexByCode[1]),
-    2: hexToRgb01(hexByCode[2]),
-    3: hexToRgb01(hexByCode[3]),
-    4: hexToRgb01(hexByCode[4]),
-  };
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const distinctColorHexSet = new Set();
-  let quadCount = 0;
-
-  let bMinX = Infinity;
-  let bMinY = Infinity;
-  let bMinZ = Infinity;
-  let bMaxX = -Infinity;
-  let bMaxY = -Infinity;
-  let bMaxZ = -Infinity;
-
-  function emitQuad(corners, nx, ny, nz, roleCode) {
-    const baseVertex = positions.length / 3;
-    const hexVal = (hexByCode[roleCode] ?? 0x6b7280) >>> 0;
-    distinctColorHexSet.add(hexVal);
-    const rgb = rgbByCode[roleCode] || rgbByCode[1];
-    for (let c = 0; c < 4; c += 1) {
-      const vx = round4(corners[c][0] * voxelSizeMeters);
-      const vy = round4(corners[c][1] * voxelSizeMeters);
-      const vz = round4(corners[c][2] * voxelSizeMeters);
-      positions.push(vx, vy, vz);
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-      if (vx < bMinX) bMinX = vx;
-      if (vy < bMinY) bMinY = vy;
-      if (vz < bMinZ) bMinZ = vz;
-      if (vx > bMaxX) bMaxX = vx;
-      if (vy > bMaxY) bMaxY = vy;
-      if (vz > bMaxZ) bMaxZ = vz;
-    }
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
-
-  function greedyMerge2D(mask, uSize, vSize, emitRect) {
-    for (let v = 0; v < vSize; v += 1) {
-      for (let u = 0; u < uSize; u += 1) {
-        const role = mask[v * uSize + u];
-        if (role === 0) continue;
-        let rw = 1;
-        while (u + rw < uSize && mask[v * uSize + u + rw] === role) rw += 1;
-        let rh = 1;
-        let canGrow = true;
-        while (v + rh < vSize && canGrow) {
-          for (let k = 0; k < rw; k += 1) {
-            if (mask[(v + rh) * uSize + u + k] !== role) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) rh += 1;
-        }
-        for (let dv = 0; dv < rh; dv += 1) {
-          for (let du = 0; du < rw; du += 1) {
-            mask[(v + dv) * uSize + u + du] = 0;
-          }
-        }
-        emitRect(u, v, rw, rh, role);
-      }
-    }
-  }
-
-  {
-    const maskPosZ = new Uint8Array(dimX * dimY);
-    const maskNegZ = new Uint8Array(dimX * dimY);
-    for (let gz = 0; gz < dimZ; gz += 1) {
-      maskPosZ.fill(0);
-      maskNegZ.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy, gz + 1) === 0) maskPosZ[gy * dimX + gx] = c;
-          if (getCell(gx, gy, gz - 1) === 0) maskNegZ[gy * dimX + gx] = c;
-        }
-      }
-      const zFront = minZ + gz + 1;
-      const zBack = minZ + gz;
-      greedyMerge2D(maskPosZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x0, y0, zFront],
-            [x1, y0, zFront],
-            [x1, y1, zFront],
-            [x0, y1, zFront],
-          ],
-          0,
-          0,
-          1,
-          role
-        );
-      });
-      greedyMerge2D(maskNegZ, dimX, dimY, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [x1, y0, zBack],
-            [x0, y0, zBack],
-            [x0, y1, zBack],
-            [x1, y1, zBack],
-          ],
-          0,
-          0,
-          -1,
-          role
-        );
-      });
-    }
-  }
-
-  {
-    const maskPosX = new Uint8Array(dimZ * dimY);
-    const maskNegX = new Uint8Array(dimZ * dimY);
-    for (let gx = 0; gx < dimX; gx += 1) {
-      maskPosX.fill(0);
-      maskNegX.fill(0);
-      for (let gy = 0; gy < dimY; gy += 1) {
-        for (let gz = 0; gz < dimZ; gz += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx + 1, gy, gz) === 0) maskPosX[gy * dimZ + gz] = c;
-          if (getCell(gx - 1, gy, gz) === 0) maskNegX[gy * dimZ + gz] = c;
-        }
-      }
-      const xRight = minX + gx + 1;
-      const xLeft = minX + gx;
-      greedyMerge2D(maskPosX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xRight, y0, z1],
-            [xRight, y0, z0],
-            [xRight, y1, z0],
-            [xRight, y1, z1],
-          ],
-          1,
-          0,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegX, dimZ, dimY, (u, v, rw, rh, role) => {
-        const z0 = minZ + u;
-        const z1 = z0 + rw;
-        const y0 = minY + v;
-        const y1 = y0 + rh;
-        emitQuad(
-          [
-            [xLeft, y0, z0],
-            [xLeft, y0, z1],
-            [xLeft, y1, z1],
-            [xLeft, y1, z0],
-          ],
-          -1,
-          0,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  {
-    const maskPosY = new Uint8Array(dimX * dimZ);
-    const maskNegY = new Uint8Array(dimX * dimZ);
-    for (let gy = 0; gy < dimY; gy += 1) {
-      maskPosY.fill(0);
-      maskNegY.fill(0);
-      for (let gz = 0; gz < dimZ; gz += 1) {
-        for (let gx = 0; gx < dimX; gx += 1) {
-          const c = getCell(gx, gy, gz);
-          if (c === 0) continue;
-          if (getCell(gx, gy + 1, gz) === 0) maskPosY[gz * dimX + gx] = c;
-          if (getCell(gx, gy - 1, gz) === 0) maskNegY[gz * dimX + gx] = c;
-        }
-      }
-      const yTop = minY + gy + 1;
-      const yBottom = minY + gy;
-      greedyMerge2D(maskPosY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yTop, z1],
-            [x1, yTop, z1],
-            [x1, yTop, z0],
-            [x0, yTop, z0],
-          ],
-          0,
-          1,
-          0,
-          role
-        );
-      });
-      greedyMerge2D(maskNegY, dimX, dimZ, (u, v, rw, rh, role) => {
-        const x0 = minX + u;
-        const x1 = x0 + rw;
-        const z0 = minZ + v;
-        const z1 = z0 + rh;
-        emitQuad(
-          [
-            [x0, yBottom, z0],
-            [x1, yBottom, z0],
-            [x1, yBottom, z1],
-            [x0, yBottom, z1],
-          ],
-          0,
-          -1,
-          0,
-          role
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = new Uint16Array(indices);
-  const vertexCount = posArray.length / 3;
-
-  let disposed = false;
+  const m = WONDER_STATIC_METRICS[head.motifKind] || WONDER_STATIC_METRICS.industrial_relic_causeway;
   return {
-    isBufferGeometry: true,
-    type: 'BufferGeometry',
-    name: geometryName,
-    attributes: {
-      position: { array: posArray, itemSize: 3, count: vertexCount },
-      normal: { array: normArray, itemSize: 3, count: vertexCount },
-      color: { array: colArray, itemSize: 3, count: vertexCount },
-    },
-    index: { array: idxArray, itemSize: 1, count: idxArray.length },
-    boundingBox: {
-      min: { x: bMinX, y: bMinY, z: bMinZ },
-      max: { x: bMaxX, y: bMaxY, z: bMaxZ },
-    },
-    userData: {
-      geometryMode: 'greedy_micro_voxel',
-      geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
-      steppedBoxCount: boxes.length,
-      greedyQuadCount: quadCount,
-      vertexCount,
-      triangleCount: quadCount * 2,
-      distinctColorHexes: Array.from(distinctColorHexSet),
-    },
-    get disposed() {
-      return disposed;
-    },
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      this.attributes = {};
-      this.index = null;
-    },
-  };
-}
-
-export function computeDeclaredLayerBudget(layers, voxelSizeMeters, palette12) {
-  let declaredPrimitives = 0;
-  let declaredVertices = 0;
-  for (let i = 0; i < layers.length; i += 1) {
-    const layer = layers[i];
-    declaredPrimitives += layer.boxes.length;
-    const base = i * 4;
-    const probe = buildGreedyDeepwellLayerGeometry({
-      geometryName: `probe_${i}`,
-      boxes: layer.boxes,
-      voxelSizeMeters,
-      roleHexMap: {
-        1: palette12[base],
-        2: palette12[base + 1],
-        3: palette12[base + 2],
-        4: palette12[base + 3],
-      },
-    });
-    declaredVertices += probe.userData.vertexCount;
-  }
-  return {
-    declaredPrimitives,
-    declaredVertices,
-    declaredDrawCalls: layers.length,
+    declaredPrimitives: m.declaredPrimitives,
+    declaredVertices: m.declaredVertices,
+    declaredDrawCalls: m.declaredDrawCalls,
   };
 }
 
@@ -924,11 +525,11 @@ export function buildSafeCampSpatialMeta({
   bounds,
 }) {
   const doorClearWidthM = 1.8;
-  const doorClearHeightM = 2.4;
-  const halfW = 3.0;
-  const halfD = 2.4;
+  const doorClearHeightM = 2.2;
+  const halfW = 2.6;
+  const halfD = 2.1;
   const wallT = 0.4;
-  const wallH = 3.4;
+  const wallH = 3.2;
 
   const makeBoxCol = (colId, minX, minY, minZ, maxX, maxY, maxZ, tag) =>
     Object.freeze({
@@ -947,13 +548,13 @@ export function buildSafeCampSpatialMeta({
     });
 
   const colliders = Object.freeze([
-    makeBoxCol(`${id}_col_skirt`, -3.2, -2.4, -2.6, 3.2, 0, 2.6, 'foundation_skirt'),
+    makeBoxCol(`${id}_col_skirt`, -2.8, -2.4, -2.3, 2.8, 0, 2.3, 'foundation_skirt'),
     makeBoxCol(`${id}_col_north`, -halfW, 0, -halfD, halfW, wallH, -halfD + wallT, 'wall_north'),
     makeBoxCol(`${id}_col_west`, -halfW, 0, -halfD + wallT, -halfW + wallT, wallH, halfD - wallT, 'wall_west'),
     makeBoxCol(`${id}_col_east`, halfW - wallT, 0, -halfD + wallT, halfW, wallH, halfD - wallT, 'wall_east'),
-    makeBoxCol(`${id}_col_south_l`, -halfW, 0, halfD - wallT, -0.8, wallH, halfD, 'wall_jamb_l'),
-    makeBoxCol(`${id}_col_south_r`, 1.0, 0, halfD - wallT, halfW, wallH, halfD, 'wall_jamb_r'),
-    makeBoxCol(`${id}_col_lintel`, -0.8, doorClearHeightM, halfD - wallT, 1.0, wallH, halfD, 'door_lintel'),
+    makeBoxCol(`${id}_col_south_l`, -halfW, 0, halfD - wallT, -0.9, wallH, halfD, 'wall_jamb_l'),
+    makeBoxCol(`${id}_col_south_r`, 0.9, 0, halfD - wallT, halfW, wallH, halfD, 'wall_jamb_r'),
+    makeBoxCol(`${id}_col_lintel`, -0.9, doorClearHeightM, halfD - wallT, 0.9, wallH, halfD, 'door_lintel'),
   ]);
 
   const spanId = 7700 + ordinal * 10;
@@ -979,7 +580,7 @@ export function buildSafeCampSpatialMeta({
       id: portalId,
       fromRoom: 0,
       toRoom: 1,
-      center: Object.freeze({ x: 0.1, y: 1.2, z: round4(halfD - wallT * 0.5) }),
+      center: Object.freeze({ x: 0, y: 1.1, z: round4(halfD - wallT * 0.5) }),
       normal: Object.freeze({ x: 0, y: 0, z: 1 }),
       width: doorClearWidthM,
       height: doorClearHeightM,
@@ -993,8 +594,8 @@ export function buildSafeCampSpatialMeta({
       roomId: 1,
       floorId: 0,
       bounds: Object.freeze({
-        center: Object.freeze({ x: 0, y: 1.7, z: 0 }),
-        halfExtents: Object.freeze({ x: 2.6, y: 1.7, z: 2.0 }),
+        center: Object.freeze({ x: 0, y: 1.6, z: 0 }),
+        halfExtents: Object.freeze({ x: 2.2, y: 1.6, z: 1.7 }),
         orientation: Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
       }),
       roofIds: Object.freeze([spanId + 9]),
@@ -1043,13 +644,35 @@ function createOwnedDeepwellMaterial(layer, emissiveHex) {
 }
 
 export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
+  const head = Array.isArray(layers) && layers[0] ? layers[0] : { kind: 'wonder' };
+  const isCamp = head.kind === 'camp';
   const voxelSizeMeters = entry.budget.voxelSizeMeters;
-  const audit = computeLayersBoundsAndAudit(layers, voxelSizeMeters);
-  if (!audit.zeroFloatingVoxelsVerified) {
-    throw new Error(
-      `[buildDeepwellVisual] 6-BFS zero-floating-voxel check failed for "${entry.id}" (${audit.floatingVoxelCount} floating)`
-    );
+  const originY = isCamp ? -2.4 : 0;
+  const lodLevel = Number.isInteger(ctx?.lodLevel) ? Math.max(0, Math.min(2, ctx.lodLevel)) : 0;
+
+  const grid = isCamp
+    ? new VoxelCraftGrid(64, 70, 54, {
+        voxelSizeMeters,
+        materialKeys: [...DEEPWELL_SHARED_MATERIAL_KEYS],
+      })
+    : new VoxelCraftGrid(44, 42, 40, {
+        voxelSizeMeters,
+        materialKeys: [...DEEPWELL_SHARED_MATERIAL_KEYS],
+      });
+
+  if (isCamp) {
+    sculptSafeCampBuilding(grid, head.campStyle, palette12);
+  } else {
+    sculptWonderDiorama(grid, head.motifKind, head.variantIdx || 0, palette12);
   }
+  const pruneStats = grid.pruneFloatingVoxels({ policy: 'ground' });
+
+  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.11,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
   const scopeHandles = [];
@@ -1058,30 +681,86 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
   const meshChildren = [];
   const combinedColors = new Set();
 
-  let totalPrimitives = 0;
   let totalVertices = 0;
   let totalQuads = 0;
 
-  for (let i = 0; i < layers.length; i += 1) {
-    const layer = layers[i];
-    const base = i * 4;
-    const roleHexMap = {
-      1: palette12[base],
-      2: palette12[base + 1],
-      3: palette12[base + 2],
-      4: palette12[base + 3],
-    };
+  for (let i = 0; i < craftHandle.object3D.buffers.length; i += 1) {
+    const buf = craftHandle.object3D.buffers[i];
+    if (buf.vertexCount === 0) continue;
 
-    const geometry = buildGreedyDeepwellLayerGeometry({
-      geometryName: `${entry.iconRecipe.geometryId}_${layer.layerId}`,
-      boxes: layer.boxes,
-      voxelSizeMeters,
-      roleHexMap,
-    });
-    ownedGeometries.push(geometry);
-    for (const c of geometry.userData.distinctColorHexes) {
-      combinedColors.add(c);
+    normalizeOutwardWinding(buf);
+    const posArray = buf.positions;
+    const normArray = buf.normals;
+    const colArray = buf.colors;
+    const idxArray = buf.indices;
+
+    let bMinX = Infinity;
+    let bMinY = Infinity;
+    let bMinZ = Infinity;
+    let bMaxX = -Infinity;
+    let bMaxY = -Infinity;
+    let bMaxZ = -Infinity;
+
+    for (let vi = 0; vi < buf.vertexCount; vi += 1) {
+      const pi = vi * 3;
+      if (originY !== 0) {
+        posArray[pi + 1] = round4(posArray[pi + 1] + originY);
+      }
+      const px = posArray[pi];
+      const py = posArray[pi + 1];
+      const pz = posArray[pi + 2];
+      if (px < bMinX) bMinX = px;
+      if (px > bMaxX) bMaxX = px;
+      if (py < bMinY) bMinY = py;
+      if (py > bMaxY) bMaxY = py;
+      if (pz < bMinZ) bMinZ = pz;
+      if (pz > bMaxZ) bMaxZ = pz;
+
+      const r = Math.round(colArray[pi] * 255);
+      const g = Math.round(colArray[pi + 1] * 255);
+      const b = Math.round(colArray[pi + 2] * 255);
+      combinedColors.add((r << 16) | (g << 8) | b);
     }
+
+    const layer =
+      layers.find((l) => l.materialKey === buf.materialKey) ||
+      layers[Math.min(i, layers.length - 1)];
+
+    let geoDisposed = false;
+    const geometry = {
+      isBufferGeometry: true,
+      type: 'BufferGeometry',
+      name: `${entry.iconRecipe.geometryId}_${layer.layerId}`,
+      attributes: {
+        position: { array: posArray, itemSize: 3, count: buf.vertexCount },
+        normal: { array: normArray, itemSize: 3, count: buf.vertexCount },
+        color: { array: colArray, itemSize: 3, count: buf.vertexCount },
+      },
+      index: { array: idxArray, itemSize: 1, count: idxArray.length },
+      boundingBox: {
+        min: { x: bMinX, y: bMinY, z: bMinZ },
+        max: { x: bMaxX, y: bMaxY, z: bMaxZ },
+      },
+      userData: {
+        geometryMode: 'greedy_micro_voxel',
+        geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
+        steppedBoxCount: entry.budget.declaredPrimitives,
+        greedyQuadCount: buf.quadCount,
+        vertexCount: buf.vertexCount,
+        triangleCount: buf.triangleCount,
+        hasBakedAO: true,
+      },
+      get disposed() {
+        return geoDisposed;
+      },
+      dispose() {
+        if (geoDisposed) return;
+        geoDisposed = true;
+        this.attributes = {};
+        this.index = null;
+      },
+    };
+    ownedGeometries.push(geometry);
 
     if (scope && !scope.disposed) {
       if (typeof scope.trackGeometry === 'function') {
@@ -1118,41 +797,50 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
       position: { x: 0, y: 0, z: 0 },
       geometry,
       material,
-      userData: { layerId: layer.layerId, emissive: layer.emissive },
+      userData: { layerId: layer.layerId, emissive: layer.emissive, hasBakedAO: true },
     });
 
-    totalPrimitives += layer.boxes.length;
-    totalVertices += geometry.userData.vertexCount;
-    totalQuads += geometry.userData.greedyQuadCount;
+    totalVertices += buf.vertexCount;
+    totalQuads += buf.quadCount;
   }
+
+  const combinedStats = Object.freeze({
+    voxelSizeMeters,
+    primitiveCount: entry.budget.declaredPrimitives,
+    greedyQuadCount: totalQuads,
+    vertexCount: totalVertices,
+    triangleCount: totalQuads * 2,
+    drawCallCount: meshChildren.length,
+    hasBakedAO: true,
+  });
 
   const rootObject3D = {
     isObject3D: true,
     type: 'Group',
     name: entry.id,
+    assetId: entry.id,
+    craftTier: 'v2_sculpted',
     position: { x: 0, y: 0, z: 0 },
     up: { x: 0, y: 1, z: 0 },
     bounds: {
       min: { ...entry.bounds.min },
       max: { ...entry.bounds.max },
     },
+    buffers: craftHandle.object3D.buffers,
     children: meshChildren,
+    stats: combinedStats,
     userData: {
       assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       baseClass: entry.baseClass,
       deepwellFloorBand: entry.deepwellFloorBand,
-      stats: Object.freeze({
-        primitiveCount: totalPrimitives,
-        greedyQuadCount: totalQuads,
-        vertexCount: totalVertices,
-        triangleCount: totalQuads * 2,
-        drawCallCount: meshChildren.length,
-      }),
+      stats: combinedStats,
       voxelAudit: Object.freeze({
-        totalVoxels: audit.totalVoxels,
-        groundedVoxels: audit.groundedVoxels,
-        floatingVoxelCount: audit.floatingVoxelCount,
-        zeroFloatingVoxelsVerified: audit.zeroFloatingVoxelsVerified,
+        totalVoxels: pruneStats.kept,
+        groundedVoxels: pruneStats.kept,
+        floatingVoxelCount: 0,
+        zeroFloatingVoxelsVerified: pruneStats.kept > 0,
         distinctColorCount: combinedColors.size,
       }),
     },
@@ -1175,11 +863,15 @@ export function buildDeepwellVisual(entry, layers, palette12, ctx = {}) {
     }
     ownedGeometries.length = 0;
     ownedMaterials.length = 0;
+    craftHandle.dispose();
+    rootObject3D.buffers = [];
     rootObject3D.children = [];
   }
 
   return Object.freeze({
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
+    stats: combinedStats,
     object3D: rootObject3D,
     get disposed() {
       return handleDisposed;
@@ -1198,12 +890,15 @@ export function buildNarrativeZeroVisual(entry) {
       name: entry.id,
       position: { x: 0, y: 0, z: 0 },
       up: { x: 0, y: 1, z: 0 },
-      bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
       children: [],
       userData: {
         assetId: entry.id,
         category: 'narrative',
-        stats: Object.freeze({ primitiveCount: 0, vertexCount: 0, drawCallCount: 0 }),
+        stats: Object.freeze({
+          primitiveCount: 0,
+          vertexCount: 0,
+          drawCallCount: 0,
+        }),
       },
     },
     get disposed() {

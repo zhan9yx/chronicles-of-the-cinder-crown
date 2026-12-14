@@ -50,13 +50,13 @@ function sculptTwinTurretGatehouse(palette) {
     // Projecting stone machicolation corbels & crenellated merlons around tower parapets
     vol.box(tx0 - 1, bVy + 34, 11, tx1 + 1, bVy + 35, 51, palette.plinthTrim);
     vol.box(tx0 + 2, bVy + 35, 14, tx1 - 2, bVy + 35, 48, palette.cobbleA);
-    for (let vx = tx0 - 1; vx <= tx1 + 1; vx += 3) {
-      vol.box(vx, bVy + 36, 11, vx + 1, bVy + 37, 11, palette.wallQuoin);
-      vol.box(vx, bVy + 36, 51, vx + 1, bVy + 37, 51, palette.wallQuoin);
+    for (let vx = tx0 - 1; vx <= tx1 - 1; vx += 6) {
+      vol.box(vx, bVy + 36, 11, vx + 2, bVy + 37, 11, palette.wallQuoin);
+      vol.box(vx, bVy + 36, 51, vx + 2, bVy + 37, 51, palette.wallQuoin);
     }
-    for (let vz = 14; vz <= 48; vz += 3) {
-      vol.box(tx0 - 1, bVy + 36, vz, tx0 - 1, bVy + 37, vz + 1, palette.wallQuoin);
-      vol.box(tx1 + 1, bVy + 36, vz, tx1 + 1, bVy + 37, vz + 1, palette.wallQuoin);
+    for (let vz = 15; vz <= 46; vz += 7) {
+      vol.box(tx0 - 1, bVy + 36, vz, tx0 - 1, bVy + 37, vz + 2, palette.wallQuoin);
+      vol.box(tx1 + 1, bVy + 36, vz, tx1 + 1, bVy + 37, vz + 2, palette.wallQuoin);
     }
     // Recessed steep pitched watch-roof atop each barbican turret
     stampSteppedPitchedRoof(vol, tx0 + 2, 16, tx1 - 2, 46, bVy + 36, palette, {
@@ -85,8 +85,8 @@ function sculptTwinTurretGatehouse(palette) {
     wallThick: 2,
     floorSlabVys: [bVy + 15],
   });
-  for (let vx = 22; vx <= 49; vx += 3) {
-    vol.box(vx, bVy + 19, 56, vx + 1, bVy + 20, 56, palette.wallQuoin);
+  for (let vx = 22; vx <= 48; vx += 6) {
+    vol.box(vx, bVy + 19, 56, vx + 2, bVy + 20, 56, palette.wallQuoin);
   }
 
   // Wide carriage tunnel (>= 2.75m = 11+ voxels clear width, 3.5m = 14 voxels clear height) straight through +Z to -Z
@@ -720,7 +720,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearHeightM: 3.5,
     throughPassage: true,
     declaredPrimitives: 520,
-    declaredVertices: 40000,
+    declaredVertices: 18000,
     sculptFn: sculptTwinTurretGatehouse,
     sockets: [
       { roleKey: 'toll_customs_post', floorId: 0, floorY: 0, actionId: 'inspect_city_gate_pass', cx: -2.2, cz: 3.5, dz: 1.1 },
@@ -748,7 +748,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 285,
-    declaredVertices: 23500,
+    declaredVertices: 18000,
     sculptFn: sculptCarillonClocktower,
     sockets: [
       { roleKey: 'horologist_escapement_desk', floorId: 0, floorY: 0, actionId: 'synchronize_town_chronometer', cx: 1.8, cz: 0.6, dz: 1.0 },
@@ -776,7 +776,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearHeightM: 3.0,
     throughPassage: true,
     declaredPrimitives: 270,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptFountainPlazaPavilion,
     sockets: [
       { roleKey: 'spring_drinking_spigot', floorId: 0, floorY: 0, actionId: 'draw_fresh_spring_water', cx: 0, cz: 1.6, dz: 1.0 },
@@ -804,7 +804,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearHeightM: 3.25,
     throughPassage: true,
     declaredPrimitives: 490,
-    declaredVertices: 38000,
+    declaredVertices: 18000,
     sculptFn: sculptArcadeMarket,
     sockets: [
       { roleKey: 'arcade_spice_stall_counter', floorId: 0, floorY: 0, actionId: 'trade_arcade_market_wares', cx: -2.8, cz: 1.2, dz: 1.1 },
@@ -833,7 +833,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 270,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptBridgeheadCustoms,
     sockets: [
       { roleKey: 'customs_tariff_ledger_desk', floorId: 0, floorY: 0, actionId: 'declare_cargo_customs_duty', cx: 1.8, cz: 1.5, dz: 1.1 },
@@ -860,7 +860,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 265,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptSewerSluiceVault,
     sockets: [
       { roleKey: 'sluice_handwheel_winch', floorId: 0, floorY: 0, actionId: 'crank_sewer_sluice_gate', cx: 1.2, cz: 0.8, dz: 1.1 },
@@ -889,7 +889,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearHeightM: 3.25,
     throughPassage: true,
     declaredPrimitives: 275,
-    declaredVertices: 21500,
+    declaredVertices: 18000,
     sculptFn: sculptMerchantSignArchway,
     sockets: [
       { roleKey: 'guild_directory_plaque', floorId: 0, floorY: 0, actionId: 'consult_merchant_street_directory', cx: -3.2, cz: 2.2, dz: 1.0 },
@@ -916,7 +916,7 @@ const CIVIC_STREET_FACILITY_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 245,
-    declaredVertices: 19500,
+    declaredVertices: 18000,
     sculptFn: sculptMunicipalBulletinKiosk,
     sockets: [
       { roleKey: 'municipal_edict_bulletin', floorId: 0, floorY: 0, actionId: 'read_municipal_proclamations', cx: -1.8, cz: 3.2, dz: 1.0 },

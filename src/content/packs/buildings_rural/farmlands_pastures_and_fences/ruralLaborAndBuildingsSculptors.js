@@ -1,27 +1,33 @@
 /**
  * @file src/content/packs/buildings_rural/farmlands_pastures_and_fences/ruralLaborAndBuildingsSculptors.js
- * Group 3 (11 rural farmstead labor & creekside assets) for Round C10 `pack_c10_farmlands_pastures_and_fences`:
- *   - 9 grounded farmstead labor/creekside props (`category: 'prop'`, `bounds.min.y === 0`, `>= 12` colors)
- *   - 2 full rural structures (`category: 'building'`, `ArchitecturalBuildingBase`, `-2.25m` foundation skirt,
- *     `doorClearWidthM >= 1.6`, 10-layer 4-facade relief, `>= 24` exposed colors)
+ * V2 Sculpted Group 3 (11 rural farmstead labor & creekside assets) for Round C10
+ * `pack_c10_farmlands_pastures_and_fences`:
+ *   - 9 grounded farmstead labor/creekside props (`category: 'prop'`, `0.055m`, `bounds.min.y === 0`, `>= 12` colors)
+ *   - 2 full rural structures (`category: 'building'`, `0.1125m`, `ArchitecturalBuildingBase`, `-2.25m` foundation skirt,
+ *     `doorClearWidthM >= 1.6`, 10-layer 4-facade relief, `>= 24` exposed colors, zero random wall noise)
  */
 
 import { RuralFarmlandVoxelVolume } from './farmlandVoxelEngine.js';
 
 export const RURAL_BUILDING_FOUNDATION_MIN_Y = -2.25;
-export const RURAL_BUILDING_VOXEL_SIZE = 0.25;
+export const RURAL_BUILDING_VOXEL_SIZE = 0.125;
 
 const RURAL_BUILDING_PALETTE = Object.freeze({
-  foundation: [0x4b5563, 0x57534e, 0x64748b, 0x3f3f46],
+  foundationDeep: 0x3b424c,
+  foundationMid: 0x525a66,
   plinthTrim: 0x78716c,
-  wallStone: [0x8a8175, 0x9c9284, 0x756d63, 0xa89f91],
-  plasterInfill: [0xe5d9c3, 0xd6c7ad, 0xf0e6d2],
+  wallStoneA: 0x8a8175,
+  wallStoneB: 0x9c9284,
+  plasterInfill: 0xe7dcc7,
   quoinStone: 0x52525b,
   timberDark: 0x3f2718,
-  timberWarm: [0x6e472b, 0x825534, 0x593820],
-  thatchRoof: [0xb4823c, 0xc89648, 0x9a6b2d, 0xd9a856],
+  timberWarm: 0x6e472b,
+  timberLight: 0x8c5c38,
+  thatchGold: 0xc89648,
+  thatchBrown: 0x9a6b2d,
   roofRidge: 0x4a321f,
-  sailCanvas: [0xf5efe2, 0xe2d6bf],
+  sailCanvas: 0xf5efe2,
+  sailShade: 0xd8cbb2,
   waterBlue: 0x0284c7,
   waterFoam: 0xbae6fd,
   ironDark: 0x334155,
@@ -33,183 +39,218 @@ const RURAL_BUILDING_PALETTE = Object.freeze({
   flowerRed: 0xe11d48,
 });
 
+function stampFarmsteadApron(vol, { earthA, earthB, turfA, stoneA, density = 'rich' }) {
+  const maxX = vol.sx - 1;
+  const maxZ = vol.sz - 1;
+  vol.box(1, 0, 1, maxX - 1, 0, maxZ - 1, earthA, 1);
+  vol.box(2, 1, 2, maxX - 2, 1, maxZ - 2, earthB, 1);
+  const stepX = density === 'compact' ? 8 : 4;
+  for (let vx = 3; vx <= maxX - 5; vx += stepX) {
+    vol.box(vx, 2, 2, vx + 1, 2, 3, stoneA, 1);
+    vol.box(vx + 1, 2, maxZ - 3, vx + 2, 2, maxZ - 2, turfA, 1);
+  }
+  if (density !== 'compact') {
+    for (let vz = 5; vz <= maxZ - 6; vz += 5) {
+      vol.box(2, 2, vz, 3, 2, vz + 1, turfA, 1);
+      vol.box(maxX - 3, 2, vz, maxX - 2, 2, vz + 1, stoneA, 1);
+    }
+    for (let vx = 5; vx <= maxX - 6; vx += 4) {
+      vol.box(vx, 2, 4, vx + 1, 2, 5, turfA, 1);
+      vol.box(vx + 1, 2, maxZ - 5, vx + 2, 2, maxZ - 4, stoneA, 1);
+    }
+  }
+  for (const [cx, cz] of [
+    [2, 2],
+    [maxX - 3, 2],
+    [2, maxZ - 3],
+    [maxX - 3, maxZ - 3],
+  ]) {
+    vol.box(cx, 1, cz, cx + 1, 3, cz + 1, stoneA, 1);
+  }
+}
+
 /**
  * Sculpts the 2 ten-layer 4-facade relief rural buildings (`木翼提水风车` & `农具茅草棚`)
- * with -2.25m submerged stone foundation skirts, >= 24 exposed colors, and unobstructed >= 1.75m doorways.
+ * at 0.1125m V2 voxel resolution with -2.25m (20-voxel) submerged stone foundation skirts,
+ * >= 24 exposed colors, zero random noise, and unobstructed >= 1.80m doorways.
  */
 export function sculptRuralLaborBuilding(spec) {
   const halfW = spec.halfW;
   const halfD = spec.halfD;
-  const wallH = spec.wallHeightM;
-  const maxTopY = spec.maxTopY;
   const vs = RURAL_BUILDING_VOXEL_SIZE;
   const sx = Math.round((halfW * 2) / vs);
-  const sy = Math.round((maxTopY - RURAL_BUILDING_FOUNDATION_MIN_Y) / vs);
+  const sy = Math.round((spec.maxTopY - RURAL_BUILDING_FOUNDATION_MIN_Y) / vs);
   const sz = Math.round((halfD * 2) / vs);
 
   const vol = new RuralFarmlandVoxelVolume(sx, sy, sz, vs, 3, RURAL_BUILDING_FOUNDATION_MIN_Y);
   const pal = RURAL_BUILDING_PALETTE;
+  const bVy = Math.round(-RURAL_BUILDING_FOUNDATION_MIN_Y / vs); // 20 voxels = -2.25m exact
+  const wallTopVy = bVy + Math.round(spec.wallHeightM / vs);
 
-  // 1. Submerged -2.25m dry-stone foundation skirt (-2.25m .. 0.00m)
-  vol.worldBox(-halfW, RURAL_BUILDING_FOUNDATION_MIN_Y, -halfD, halfW, -1.0, halfD, pal.foundation, 1, 1);
-  vol.worldBox(-halfW + 0.25, -1.0, -halfD + 0.25, halfW - 0.25, 0.0, halfD - 0.25, pal.foundation, 1, 2);
-  vol.worldBox(-halfW, -0.25, -halfD, halfW, 0.0, halfD, pal.plinthTrim, 1, 3);
+  // 1. Submerged -2.25m battered dry-stone foundation skirt (vy = 0..bVy)
+  vol.box(0, 0, 0, sx - 1, 7, sz - 1, pal.foundationDeep, 1);
+  vol.box(1, 8, 1, sx - 2, 10, sz - 2, pal.mossGreen, 1);
+  vol.box(2, 11, 2, sx - 3, bVy - 1, sz - 3, pal.foundationMid, 1);
+  vol.box(1, bVy - 1, 1, sx - 2, bVy, sz - 2, pal.plinthTrim, 1);
 
-  // 2. Corner buttresses + moss pads + ashlar quoins (Layers 1, 2, 3)
-  for (const sxSign of [-1, 1]) {
-    for (const szSign of [-1, 1]) {
-      const bx0 = sxSign < 0 ? -halfW : halfW - 0.75;
-      const bx1 = sxSign < 0 ? -halfW + 0.75 : halfW;
-      const bz0 = szSign < 0 ? -halfD : halfD - 0.75;
-      const bz1 = szSign < 0 ? -halfD + 0.75 : halfD;
-      vol.worldBox(bx0, 0.0, bz0, bx1, 1.75, bz1, pal.foundation, 1, 4);
-      vol.worldBox(
-        sxSign < 0 ? -halfW + 0.25 : halfW - 0.75,
-        1.75,
-        szSign < 0 ? -halfD + 0.25 : halfD - 0.75,
-        sxSign < 0 ? -halfW + 0.75 : halfW - 0.25,
-        wallH,
-        szSign < 0 ? -halfD + 0.75 : halfD - 0.25,
-        pal.quoinStone,
-        1,
-        5
-      );
+  // 2. Stepped 10-layer 4-facade relief exterior courses (Layers 1..8 across x = 0..8 and z = 0..8)
+  // Corner battered buttresses & ashlar quoins
+  for (const [qx, qz] of [
+    [1, 1],
+    [sx - 6, 1],
+    [1, sz - 6],
+    [sx - 6, sz - 6],
+  ]) {
+    vol.box(qx, bVy + 1, qz, qx + 4, bVy + 10, qz + 4, pal.foundationMid, 1);
+    vol.box(qx + 1, bVy + 11, qz + 1, qx + 3, wallTopVy, qz + 3, pal.quoinStone, 1);
+  }
+  vol.box(0, bVy + 1, sz - 5, 6, bVy + 3, sz - 1, pal.mossGreen, 1);
+  vol.box(sx - 7, bVy + 1, 0, sx - 1, bVy + 3, 4, pal.vineGreen, 1);
+
+  // Stepped stone dado, lower stone masonry & upper warm half-timbered plaster walls
+  vol.box(2, bVy + 1, 2, sx - 3, bVy + 4, sz - 3, pal.foundationMid, 1);
+  vol.box(3, bVy + 5, 3, sx - 4, bVy + 9, sz - 4, pal.wallStoneA, 1);
+  vol.box(4, bVy + 10, 4, sx - 5, bVy + 16, sz - 5, pal.wallStoneB, 1);
+  vol.box(5, bVy + 17, 5, sx - 6, wallTopVy, sz - 6, pal.plasterInfill, 1);
+
+  // Hollow walkable interior + plank ground floor + loft floor + timber stairs
+  vol.clearBox(8, bVy + 2, 8, sx - 9, wallTopVy, sz - 9);
+  vol.box(8, bVy + 1, 8, sx - 9, bVy + 1, sz - 9, pal.timberWarm, 1);
+  const loftVy = bVy + Math.round(spec.floorElevationsM[1] / vs);
+  vol.box(8, loftVy - 1, 8, sx - 9, loftVy, sz - 9, pal.timberLight, 1);
+  vol.clearBox(9, loftVy - 1, 9, 15, loftVy + 1, 21);
+  for (let s = 0; s < 10; s += 1) {
+    vol.box(9, bVy + 2, 9 + s, 14, Math.min(loftVy - 1, bVy + 3 + s * 2), 10 + s, pal.timberDark, 1);
+  }
+
+  // Horizontal timber belt courses & vertical pilasters + forged iron tie-anchors on all 4 facades
+  vol.box(3, loftVy, 3, sx - 4, loftVy + 1, sz - 4, pal.timberDark, 1);
+  vol.clearBox(8, loftVy, 8, sx - 9, loftVy + 1, sz - 9);
+  const midX = sx >> 1;
+  const midZ = sz >> 1;
+  for (const off of [-10, 10]) {
+    vol.box(midX + off - 1, bVy + 5, 3, midX + off + 1, wallTopVy, 4, pal.timberDark, 1);
+    vol.box(midX + off - 1, bVy + 5, sz - 5, midX + off + 1, wallTopVy, sz - 4, pal.timberDark, 1);
+    vol.box(3, bVy + 5, midZ + off - 1, 4, wallTopVy, midZ + off + 1, pal.timberDark, 1);
+    vol.box(sx - 5, bVy + 5, midZ + off - 1, sx - 4, wallTopVy, midZ + off + 1, pal.timberDark, 1);
+
+    vol.box(midX + off, bVy + 19, sz - 3, midX + off + 1, bVy + 21, sz - 2, pal.ironDark, 2);
+    vol.box(midX + off, bVy + 19, 1, midX + off + 1, bVy + 21, 2, pal.ironDark, 2);
+    vol.box(1, bVy + 19, midZ + off, 2, bVy + 21, midZ + off + 1, pal.ironDark, 2);
+    vol.box(sx - 3, bVy + 19, midZ + off, sx - 2, bVy + 21, midZ + off + 1, pal.ironDark, 2);
+  }
+
+  // Recessed mullioned glowing windows + projecting flower/tool window sills on all 4 facades
+  for (const off of [-13, 13]) {
+    for (const [zWall, zGlass, zSill] of [
+      [sz - 6, sz - 7, sz - 4],
+      [5, 6, 3],
+    ]) {
+      vol.clearBox(midX + off - 2, bVy + 13, Math.min(zWall, zSill), midX + off + 2, bVy + 21, Math.max(zWall, zSill));
+      vol.box(midX + off - 2, bVy + 13, zGlass, midX + off + 2, bVy + 21, zGlass, pal.lanternGlow, 3);
+      vol.box(midX + off, bVy + 13, zGlass, midX + off, bVy + 21, zGlass, pal.timberDark, 1);
+      vol.box(midX + off - 3, bVy + 11, zSill, midX + off + 3, bVy + 12, zSill, pal.plinthTrim, 1);
+      vol.set(midX + off - 1, bVy + 13, zSill, pal.flowerRed, 1);
+    }
+    for (const [xWall, xGlass, xSill] of [
+      [5, 6, 3],
+      [sx - 6, sx - 7, sx - 4],
+    ]) {
+      vol.clearBox(Math.min(xWall, xSill), bVy + 13, midZ + off - 2, Math.max(xWall, xSill), bVy + 21, midZ + off + 2);
+      vol.box(xGlass, bVy + 13, midZ + off - 2, xGlass, bVy + 21, midZ + off + 2, pal.lanternGlow, 3);
+      vol.box(xGlass, bVy + 13, midZ + off, xGlass, bVy + 21, midZ + off, pal.timberDark, 1);
+      vol.box(xSill, bVy + 11, midZ + off - 3, xSill, bVy + 12, midZ + off + 3, pal.plinthTrim, 1);
+      vol.set(xSill, bVy + 13, midZ + off + 1, pal.flowerRed, 1);
     }
   }
-  vol.worldBox(-halfW, 0.0, halfD - 0.5, -halfW + 1.0, 0.5, halfD, pal.mossGreen, 1, 6);
-  vol.worldBox(halfW - 1.0, 0.0, -halfD, halfW, 0.5, -halfD + 0.5, pal.vineGreen, 1, 7);
 
-  // 3. Stepped stone dado + coursed half-timber/stone exterior walls (Layers 3, 4, 5)
-  vol.worldBox(-halfW + 0.25, 0.0, -halfD + 0.25, halfW - 0.25, 0.5, halfD - 0.25, pal.foundation, 1, 8);
-  vol.worldBox(-halfW + 0.5, 0.5, -halfD + 0.5, halfW - 0.5, 1.0, halfD - 0.5, pal.wallStone, 1, 9);
-  vol.worldBox(-halfW + 0.75, 1.0, -halfD + 0.75, halfW - 0.75, wallH, halfD - 0.75, pal.wallStone, 1, 10);
-
-  // Hollow walkable interior + plank ground floor + second story loft floor + timber stairs
-  const inW = halfW - 1.5;
-  const inD = halfD - 1.5;
-  vol.clearWorldBox(-inW, 0.25, -inD, inW, wallH - 0.25, inD);
-  vol.worldBox(-inW, 0.0, -inD, inW, 0.25, inD, pal.timberWarm, 1, 11);
-
-  const loftY = spec.floorElevationsM[1];
-  vol.worldBox(-inW, loftY - 0.25, -inD, inW, loftY, inD, pal.timberWarm, 1, 12);
-  vol.clearWorldBox(-inW + 0.25, loftY - 0.25, -inD + 0.25, -inW + 1.25, loftY + 0.25, -inD + 2.25);
-  for (let s = 0; s < 11; s += 1) {
-    const sy0 = s * 0.25;
-    const sz0 = -inD + 0.25 + Math.min(2.0, s * 0.2);
-    vol.worldBox(-inW + 0.25, 0.25, sz0, -inW + 1.25, sy0 + 0.25, sz0 + 0.25, pal.timberDark, 1, 13);
+  // Projecting eave rafter tails + V2 pitched golden thatched roof + 4 cardinal dormers
+  for (let gx = 4; gx <= sx - 6; gx += 6) {
+    vol.box(gx, wallTopVy - 2, 0, gx + 1, wallTopVy - 1, 5, pal.timberDark, 1);
+    vol.box(gx, wallTopVy - 2, sz - 6, gx + 1, wallTopVy - 1, sz - 1, pal.timberDark, 1);
+  }
+  for (let gz = 4; gz <= sz - 6; gz += 6) {
+    vol.box(0, wallTopVy - 2, gz, 5, wallTopVy - 1, gz + 1, pal.timberDark, 1);
+    vol.box(sx - 6, wallTopVy - 2, gz, sx - 1, wallTopVy - 1, gz + 1, pal.timberDark, 1);
   }
 
-  // 4. Timber belt courses, facade pilasters, iron tie-anchors & flower/tool ledges on all 4 sides (Layers 2..6)
-  vol.worldBox(-halfW + 0.5, 2.75, -halfD + 0.5, halfW - 0.5, 3.0, halfD - 0.5, pal.timberDark, 1, 14);
-  for (const off of [-1.5, 1.5]) {
-    vol.worldBox(off - 0.25, 0.5, -halfD + 0.5, off + 0.25, wallH, -halfD + 0.75, pal.timberDark, 1, 15);
-    vol.worldBox(off - 0.25, 0.5, halfD - 0.75, off + 0.25, wallH, halfD - 0.5, pal.timberDark, 1, 16);
-    vol.worldBox(-halfW + 0.5, 0.5, off - 0.25, -halfW + 0.75, wallH, off + 0.25, pal.timberDark, 1, 17);
-    vol.worldBox(halfW - 0.75, 0.5, off - 0.25, halfW - 0.5, wallH, off + 0.25, pal.timberDark, 1, 18);
+  vol.sculptSolidThatchGable({
+    x0: 5,
+    x1: sx - 6,
+    yBase: wallTopVy + 1,
+    z0: 5,
+    z1: sz - 6,
+    overhang: 3,
+    pitchSlope: 0.56,
+    ridgeAlongZ: false,
+    shinglePrimary: pal.thatchGold,
+    shingleSecondary: pal.thatchBrown,
+    trimColor: pal.roofRidge,
+    gableFillColor: pal.timberWarm,
+    eaveTimberColor: pal.timberDark,
+  });
 
-    vol.worldBox(off - 0.25, 2.25, halfD - 0.5, off, 2.5, halfD - 0.25, pal.ironDark, 2, 19);
-    vol.worldBox(off - 0.25, 2.25, -halfD + 0.25, off, 2.5, -halfD + 0.5, pal.ironDark, 2, 20);
-  }
+  // Cardinal attic dormers on all 4 slopes
+  const dormY = wallTopVy + 3;
+  vol.box(midX - 3, dormY, sz - 8, midX + 3, dormY + 5, sz - 3, pal.timberDark, 1);
+  vol.box(midX - 1, dormY + 1, sz - 3, midX + 1, dormY + 3, sz - 3, pal.lanternCore, 3);
+  vol.box(midX - 3, dormY, 2, midX + 3, dormY + 5, 7, pal.timberDark, 1);
+  vol.box(2, dormY, midZ - 3, 7, dormY + 5, midZ + 3, pal.timberDark, 1);
+  vol.box(sx - 8, dormY, midZ - 3, sx - 3, dormY + 5, midZ + 3, pal.timberDark, 1);
 
-  // 5. Recessed plaster infill panels & mullioned glowing windows + sills on all 4 facades (Layers 6, 7, 8)
-  for (const wc of [-2.0, 2.0]) {
-    // +Z & -Z windows
-    vol.clearWorldBox(wc - 0.5, 1.5, halfD - 1.25, wc + 0.5, 2.5, halfD - 0.75);
-    vol.worldBox(wc - 0.5, 1.5, halfD - 1.5, wc + 0.5, 2.5, halfD - 1.25, pal.lanternGlow, 3, 21);
-    vol.worldBox(wc - 0.75, 1.25, halfD - 0.75, wc + 0.75, 1.5, halfD - 0.25, pal.plasterInfill, 1, 22);
-    vol.worldBox(wc - 0.5, 1.5, halfD - 0.5, wc - 0.25, 1.75, halfD - 0.25, pal.flowerRed, 1, 23);
-
-    vol.clearWorldBox(wc - 0.5, 1.5, -halfD + 0.75, wc + 0.5, 2.5, -halfD + 1.25);
-    vol.worldBox(wc - 0.5, 1.5, -halfD + 1.25, wc + 0.5, 2.5, -halfD + 1.5, pal.lanternGlow, 3, 24);
-    vol.worldBox(wc - 0.75, 1.25, -halfD + 0.25, wc + 0.75, 1.5, -halfD + 0.75, pal.plasterInfill, 1, 25);
-
-    // -X & +X windows
-    vol.clearWorldBox(-halfW + 0.75, 1.5, wc - 0.5, -halfW + 1.25, 2.5, wc + 0.5);
-    vol.worldBox(-halfW + 1.25, 1.5, wc - 0.5, -halfW + 1.5, 2.5, wc + 0.5, pal.lanternGlow, 3, 26);
-    vol.worldBox(-halfW + 0.25, 1.25, wc - 0.75, -halfW + 0.75, 1.5, wc + 0.75, pal.plasterInfill, 1, 27);
-
-    vol.clearWorldBox(halfW - 1.25, 1.5, wc - 0.5, halfW - 0.75, 2.5, wc + 0.5);
-    vol.worldBox(halfW - 1.5, 1.5, wc - 0.5, halfW - 1.25, 2.5, wc + 0.5, pal.lanternGlow, 3, 28);
-    vol.worldBox(halfW - 0.75, 1.25, wc - 0.75, halfW - 0.25, 1.5, wc + 0.75, pal.plasterInfill, 1, 29);
-  }
-
-  // 6. Overhanging rafter tails + stepped golden-brown thatched roof + 4-way dormers (Layers 9 & 10)
-  for (let gx = -halfW + 0.5; gx <= halfW - 0.75; gx += 1.0) {
-    vol.worldBox(gx, wallH - 0.5, -halfD, gx + 0.25, wallH, -halfD + 0.75, pal.timberDark, 1, 30);
-    vol.worldBox(gx, wallH - 0.5, halfD - 0.75, gx + 0.25, wallH, halfD, pal.timberDark, 1, 31);
-  }
-  for (let gz = -halfD + 0.5; gz <= halfD - 0.75; gz += 1.0) {
-    vol.worldBox(-halfW, wallH - 0.5, gz, -halfW + 0.75, wallH, gz + 0.25, pal.timberDark, 1, 32);
-    vol.worldBox(halfW - 0.75, wallH - 0.5, gz, halfW, wallH, gz + 0.25, pal.timberDark, 1, 33);
-  }
-
-  const roofTiers = Math.max(4, Math.round((spec.roofPeakY - wallH) / 0.25));
-  for (let t = 0; t < roofTiers; t += 1) {
-    const ry0 = wallH + t * 0.25;
-    const inset = Math.min(halfW - 0.75, Math.min(halfD - 0.75, t * 0.25));
-    vol.worldBox(
-      -halfW + inset,
-      ry0,
-      -halfD + inset,
-      halfW - inset,
-      ry0 + 0.25,
-      halfD - inset,
-      t === roofTiers - 1 ? pal.roofRidge : pal.thatchRoof,
-      1,
-      40 + t
-    );
-  }
-
-  // Cardinal dormers
-  const dy = wallH + 0.25;
-  vol.worldBox(-0.75, dy, halfD - 1.0, 0.75, dy + 0.75, halfD - 0.25, pal.timberDark, 1, 50);
-  vol.worldBox(-0.25, dy + 0.25, halfD - 0.5, 0.25, dy + 0.5, halfD - 0.25, pal.lanternCore, 3, 51);
-  vol.worldBox(-0.75, dy, -halfD + 0.25, 0.75, dy + 0.75, -halfD + 1.0, pal.timberDark, 1, 52);
-  vol.worldBox(-halfW + 0.25, dy, -0.75, -halfW + 1.0, dy + 0.75, 0.75, pal.timberDark, 1, 53);
-  vol.worldBox(halfW - 1.0, dy, -0.75, halfW - 0.25, dy + 0.75, 0.75, pal.timberDark, 1, 54);
-
-  // Bespoke rural identity
   if (spec.id === 'c10_frm_timber_water_windmill') {
-    // Upper wooden turret cap + horizontal wind-shaft + 4 canvas-sailed timber windmill blades + water flume trough
-    vol.worldBox(-1.25, spec.roofPeakY - 0.5, -1.25, 1.25, spec.roofPeakY + 0.75, 1.25, pal.timberWarm, 1, 60);
-    vol.worldBox(-0.25, spec.roofPeakY, 0.5, 0.25, spec.roofPeakY + 0.5, halfD - 0.5, pal.ironDark, 2, 61);
-    // 4 stepped orthogonal canvas-and-timber wind sails within bounds
-    const hubZ = halfD - 0.75;
-    const hubY = spec.roofPeakY + 0.25;
-    vol.worldBox(-0.25, hubY - 2.25, hubZ, 0.25, maxTopY, hubZ + 0.25, pal.timberDark, 1, 62);
-    vol.worldBox(-2.75, hubY - 0.25, hubZ, 2.75, hubY + 0.25, hubZ + 0.25, pal.timberDark, 1, 63);
-    vol.worldBox(0.25, hubY + 0.5, hubZ, 1.0, maxTopY - 0.25, hubZ + 0.25, pal.sailCanvas, 1, 64);
-    vol.worldBox(-1.0, hubY - 2.0, hubZ, -0.25, hubY - 0.5, hubZ + 0.25, pal.sailCanvas, 1, 65);
-    vol.worldBox(0.5, hubY - 1.0, hubZ, 2.5, hubY - 0.25, hubZ + 0.25, pal.sailCanvas, 1, 66);
-    vol.worldBox(-2.5, hubY + 0.25, hubZ, -0.5, hubY + 1.0, hubZ + 0.25, pal.sailCanvas, 1, 67);
-    // Side irrigation flume trough with flowing blue water
-    vol.worldBox(-halfW, 0.0, -1.5, -halfW + 0.75, 0.75, 1.5, pal.timberDark, 1, 68);
-    vol.worldBox(-halfW + 0.25, 0.5, -1.25, -halfW + 0.5, 0.75, 1.25, [pal.waterBlue, pal.waterFoam], 2, 69);
+    // Octagonal wooden wind-cap turret + horizontal forged iron wind-shaft + 4 canvas-sailed timber blades + irrigation flume
+    const peakVy = bVy + Math.round(spec.roofPeakY / vs);
+    vol.octagonalStack(midX, midZ, 8, peakVy - 4, peakVy + 5, [pal.timberWarm, pal.timberLight], 1);
+    vol.box(midX - 1, peakVy + 1, midZ + 4, midX + 1, peakVy + 3, sz - 3, pal.ironDark, 2);
+    const hubZ = sz - 3;
+    const hubY = peakVy + 2;
+    // Vertical & horizontal oak sail spars + 4 lattice-framed cream canvas wind sails
+    vol.box(midX - 1, hubY - 16, hubZ, midX, sy - 1, hubZ + 1, pal.timberDark, 1);
+    vol.box(midX - 18, hubY - 1, hubZ, midX + 17, hubY, hubZ + 1, pal.timberDark, 1);
+    vol.box(midX + 1, hubY + 3, hubZ, midX + 7, sy - 2, hubZ + 1, [pal.sailCanvas, pal.sailShade], 1);
+    vol.box(midX - 8, hubY - 15, hubZ, midX - 2, hubY - 3, hubZ + 1, [pal.sailCanvas, pal.sailShade], 1);
+    vol.box(midX + 3, hubY - 8, hubZ, midX + 16, hubY - 2, hubZ + 1, [pal.sailCanvas, pal.sailShade], 1);
+    vol.box(midX - 17, hubY + 1, hubZ, midX - 3, hubY + 7, hubZ + 1, [pal.sailCanvas, pal.sailShade], 1);
+    // West side wooden water-lifting flume trough
+    vol.box(0, bVy + 1, midZ - 9, 4, bVy + 6, midZ + 9, pal.timberDark, 1);
+    vol.box(1, bVy + 4, midZ - 8, 3, bVy + 6, midZ + 8, [pal.waterFoam, pal.waterBlue], 2);
   } else {
-    // 'c10_frm_tool_thatch_shed': hanging iron hoes/sickles, wooden wheelbarrow, seed sacks & brass lantern
-    vol.worldBox(-2.0, 0.25, -1.25, -0.5, 1.0, -0.25, pal.sailCanvas, 1, 70);
-    vol.worldBox(0.75, 0.25, -1.25, 2.25, 0.75, 0.0, pal.timberWarm, 1, 71);
-    vol.worldBox(1.25, 0.25, 0.0, 1.75, 0.75, 0.5, pal.ironDark, 2, 72);
-    vol.worldBox(-halfW + 0.25, 1.0, 1.25, -halfW + 0.5, 2.25, 1.5, pal.brassAccent, 2, 73);
-    vol.worldBox(-0.5, spec.roofPeakY - 0.25, -0.5, 0.5, maxTopY, 0.5, pal.roofRidge, 1, 74);
-    vol.worldBox(-halfW, 0.0, -1.0, -halfW + 0.5, 0.5, 0.0, [pal.waterBlue, pal.waterFoam], 2, 75);
+    // 'c10_frm_tool_thatch_shed': hanging iron hoes/sickles, wooden wheelbarrow, seed sacks & rainwater trough
+    vol.box(11, bVy + 2, 11, 20, bVy + 8, 17, [pal.sailCanvas, pal.sailShade], 1);
+    vol.box(sx - 22, bVy + 2, 11, sx - 13, bVy + 6, 18, pal.timberWarm, 1);
+    vol.box(sx - 18, bVy + 2, 18, sx - 15, bVy + 6, 21, pal.ironDark, 2);
+    vol.box(3, bVy + 9, midZ - 2, 4, bVy + 16, midZ + 1, pal.brassAccent, 2);
+    vol.box(0, bVy + 1, midZ - 6, 3, bVy + 4, midZ + 2, [pal.waterBlue, pal.waterFoam], 2);
   }
 
-  // Entrance porch posts, brass lintel bracket, doorway lanterns, and unobstructed portal carve
-  const halfDoor = spec.doorClearWidthM * 0.5;
-  vol.worldBox(-halfDoor - 0.5, 0.0, halfD - 0.5, -halfDoor, spec.doorClearHeightM + 0.25, halfD, pal.timberDark, 1, 80);
-  vol.worldBox(halfDoor, 0.0, halfD - 0.5, halfDoor + 0.5, spec.doorClearHeightM + 0.25, halfD, pal.timberDark, 1, 81);
-  vol.worldBox(-halfDoor - 0.5, spec.doorClearHeightM, halfD - 0.5, halfDoor + 0.5, spec.doorClearHeightM + 0.25, halfD, pal.brassAccent, 2, 82);
-  vol.worldBox(-halfDoor - 0.5, 2.0, halfD - 0.25, -halfDoor - 0.25, 2.25, halfD, pal.lanternCore, 3, 83);
+  // Front (+Z) & East (+X) unobstructed portals matching index.js colliders (`doorClearWidthM = 1.8m` = 16 voxels, `2.75m` = 25 voxels)
+  const halfDoorVox = Math.ceil((spec.doorClearWidthM * 0.5) / vs);
+  const doorHeightVox = Math.ceil(spec.doorClearHeightM / vs);
+  vol.box(midX - halfDoorVox - 2, bVy + 1, sz - 4, midX - halfDoorVox - 1, bVy + doorHeightVox + 2, sz - 1, pal.timberDark, 1);
+  vol.box(midX + halfDoorVox + 1, bVy + 1, sz - 4, midX + halfDoorVox + 2, bVy + doorHeightVox + 2, sz - 1, pal.timberDark, 1);
+  vol.box(
+    midX - halfDoorVox - 2,
+    bVy + doorHeightVox + 1,
+    sz - 4,
+    midX + halfDoorVox + 2,
+    bVy + doorHeightVox + 2,
+    sz - 1,
+    pal.brassAccent,
+    2
+  );
+  vol.box(midX - halfDoorVox - 2, bVy + 16, sz - 1, midX - halfDoorVox - 1, bVy + 18, sz - 1, pal.lanternCore, 3);
 
-  vol.clearWorldBox(-halfDoor, 0.25, halfD - 1.75, halfDoor, spec.doorClearHeightM, halfD + 0.25);
-  vol.clearWorldBox(halfW - 1.75, 0.25, -0.875, halfW + 0.25, 2.75, 0.875);
+  vol.clearBox(midX - halfDoorVox, bVy + 2, sz - 12, midX + halfDoorVox, bVy + doorHeightVox, sz - 1);
+  const sideHalfVox = Math.ceil(0.875 / vs);
+  const sideHeightVox = Math.ceil(2.75 / vs);
+  vol.clearBox(sx - 12, bVy + 2, midZ - sideHalfVox, sx - 1, bVy + sideHeightVox, midZ + sideHalfVox);
 
   return vol;
 }
 
 /**
- * Sculpts the 9 grounded rural labor & creekside micro-scenes (`category: 'prop'`).
+ * Sculpts the 9 grounded rural labor & creekside micro-scenes (`category: 'prop'`, `0.055m`).
  */
 export function sculptRuralLaborProp(spec) {
   const vol = new RuralFarmlandVoxelVolume(
@@ -228,131 +269,207 @@ export function sculptRuralLaborProp(spec) {
   const id = spec.id;
 
   if (id === 'c10_frm_domed_tall_haystack') {
-    // Timber pallet & turf base + central fir pole + 4 layered golden straw tiers + leaning wooden ladder & iron pitchfork
-    vol.box(1, 0, 1, maxX - 1, 1, maxZ - 1, [p.turfA, p.earthBase, p.palletWood], 1, 1);
-    vol.octagonalStack(cx, cz, 6, 2, 6, [p.strawDark, p.strawMid, p.strawGold], 1, 2);
-    vol.octagonalStack(cx, cz, 5, 7, 11, [p.strawMid, p.strawGold, p.strawBright], 1, 3);
-    vol.octagonalStack(cx, cz, 4, 12, 14, [p.strawGold, p.strawBright], 1, 4);
-    vol.octagonalStack(cx, cz, 2, 15, 16, [p.strawBright, p.ropeBind], 1, 5);
-    vol.box(cx, 2, cz, cx, 18, cz, p.poleFir, 1, 6);
-    // Leaning wooden ladder + iron pitchfork resting against haystack
-    vol.box(cx + 4, 1, cz - 2, cx + 5, 12, cz + 2, p.ladderWood, 1, 7);
-    vol.box(cx - 5, 1, cz + 3, cx - 5, 9, cz + 3, p.poleFir, 1, 8);
-    vol.box(cx - 6, 9, cz + 3, cx - 4, 11, cz + 3, p.ironFork, 2, 9);
-    vol.set(2, 2, 2, p.wildRed, 1);
+    stampFarmsteadApron(vol, {
+      density: 'compact',
+      earthA: p.earthBase,
+      earthB: p.turfA,
+      turfA: p.turfA,
+      stoneA: p.palletWood,
+    });
+    // Raised slatted timber pallet + 5 stepped golden harvest straw tiers around central fir pole
+    vol.box(6, 2, 6, maxX - 6, 3, maxZ - 6, p.palletWood, 1);
+    vol.octagonalStack(cx, cz, 9, 4, 8, [p.strawDark, p.strawMid], 1);
+    vol.octagonalStack(cx, cz, 8, 9, 13, [p.strawMid, p.strawGold], 1);
+    vol.octagonalStack(cx, cz, 6, 14, 18, [p.strawGold, p.strawBright], 1);
+    vol.octagonalStack(cx, cz, 4, 19, 21, [p.strawBright, p.ropeBind], 1);
+    vol.octagonalStack(cx, cz, 2, 22, 23, p.ropeBind, 1);
+    vol.box(cx, 4, cz, cx + 1, 25, cz + 1, p.poleFir, 1);
+    // Leaning timber harvest ladder & forged-iron 3-tine pitchfork
+    vol.box(cx + 6, 2, cz - 3, cx + 7, 17, cz - 2, p.ladderWood, 1);
+    vol.box(cx + 6, 2, cz + 2, cx + 7, 17, cz + 3, p.ladderWood, 1);
+    for (let ry = 5; ry <= 15; ry += 3) {
+      vol.box(cx + 6, ry, cz - 2, cx + 7, ry, cz + 2, p.palletWood, 1);
+    }
+    vol.box(cx - 8, 2, cz + 4, cx - 8, 13, cz + 4, p.poleFir, 1);
+    vol.box(cx - 9, 13, cz + 4, cx - 7, 16, cz + 4, p.ironFork, 2);
+    vol.set(5, 2, 5, p.wildRed, 1);
   } else if (id === 'c10_frm_creekside_wash_steps') {
-    // Grassy creek bank + 3 wide bluestone steps descending into clear shallow water + mallet, basket & soapbox
-    vol.box(0, 0, 0, maxX, 1, maxZ, [p.creekBed, p.cobbleA], 1, 1);
-    vol.box(0, 1, 8, maxX, 2, maxZ, [p.waterDeep, p.waterMid, p.waterFoam], 2, 2);
-    vol.box(1, 2, 0, maxX - 1, 6, 3, [p.bankEarth, p.mossGreen, p.slateDark], 1, 3);
-    vol.box(1, 2, 3, maxX - 1, 4, 6, [p.slateMid, p.slateLight], 1, 4);
-    vol.box(1, 2, 6, maxX - 1, 3, 9, [p.slateLight, p.slateMid], 1, 5);
-    // Bamboo laundry basket with linen + wooden laundry mallet + soapberry box
-    vol.box(3, 5, 4, 6, 7, 5, [p.basketBamboo, p.clothWhite, p.clothBlue], 1, 6);
-    vol.box(11, 4, 7, 13, 5, 8, p.malletWood, 1, 7);
-    vol.box(13, 7, 1, 15, 8, 2, p.soapBoxIron, 2, 8);
+    stampFarmsteadApron(vol, {
+      density: 'rich',
+      earthA: p.creekBed,
+      earthB: p.cobbleA,
+      turfA: p.mossGreen,
+      stoneA: p.slateDark,
+    });
+    vol.box(3, 2, 15, maxX - 3, 3, maxZ - 3, [p.waterMid, p.waterDeep, p.waterFoam], 2);
+    vol.box(4, 2, 3, maxX - 4, 10, 7, [p.mossGreen, p.bankEarth, p.slateDark], 1);
+    vol.box(5, 2, 7, maxX - 5, 8, 11, [p.slateMid, p.slateDark], 1);
+    vol.box(5, 2, 11, maxX - 5, 6, 15, [p.slateLight, p.slateMid], 1);
+    for (let sx = 5; sx <= maxX - 7; sx += 5) {
+      vol.box(sx, 11, 4, sx + 2, 12, 5, p.cobbleA, 1);
+      vol.box(sx + 1, 4, 16, sx + 2, 4, 18, p.slateLight, 1);
+    }
+    vol.box(7, 9, 8, 13, 13, 10, [p.basketBamboo, p.clothWhite, p.clothBlue], 1);
+    vol.box(18, 7, 12, 22, 8, 14, p.malletWood, 1);
+    vol.box(21, 11, 4, 25, 13, 6, p.soapBoxIron, 2);
   } else if (id === 'c10_frm_split_firewood_stack') {
-    // Raised timber sleepers + tightly corded split logs + birch-bark roof + chopping stump & iron axe
-    vol.box(0, 0, 1, maxX, 1, maxZ - 1, [p.earthBase, p.turfA, p.stoneFoot], 1, 1);
-    vol.box(1, 1, 3, maxX - 6, 2, maxZ - 3, p.sleeperOak, 1, 2);
-    vol.box(2, 3, 3, maxX - 7, 9, maxZ - 3, [p.heartPine, p.splitOak, p.barkDark, p.heartLight], 1, 3);
-    vol.box(1, 2, 3, 1, 10, maxZ - 3, p.sleeperOak, 1, 4);
-    vol.box(maxX - 6, 2, 3, maxX - 6, 10, maxZ - 3, p.sleeperOak, 1, 5);
-    vol.box(1, 10, 2, maxX - 6, 11, maxZ - 2, [p.birchCover, p.barkDark], 1, 6);
-    // Adjacent chopping stump + embedded forged iron axe with ash handle
-    vol.octagonalStack(maxX - 3, cz, 2, 1, 5, [p.barkDark, p.heartLight], 1, 7);
-    vol.box(maxX - 3, 6, cz, maxX - 2, 7, cz, p.axeSteel, 2, 8);
-    vol.box(maxX - 2, 7, cz, maxX - 1, 10, cz, p.handleAsh, 1, 9);
-    vol.set(3, 1, 2, p.mossGreen, 1);
+    stampFarmsteadApron(vol, {
+      earthA: p.earthBase,
+      earthB: p.turfA,
+      turfA: p.mossGreen,
+      stoneA: p.stoneFoot,
+    });
+    // Raised oak sleepers + end cribbing + tightly corded split pine/oak logs + overhanging birch-bark rain hood
+    vol.box(4, 2, 6, maxX - 11, 3, maxZ - 6, p.sleeperOak, 1);
+    vol.box(4, 4, 6, 5, 16, maxZ - 6, p.sleeperOak, 1);
+    vol.box(maxX - 12, 4, 6, maxX - 11, 16, maxZ - 6, p.sleeperOak, 1);
+    vol.box(6, 4, 7, maxX - 13, 15, maxZ - 7, [p.heartLight, p.heartPine, p.splitOak, p.barkDark], 1);
+    vol.box(3, 16, 5, maxX - 10, 17, maxZ - 5, [p.birchCover, p.barkDark], 1);
+    // Adjacent chopping stump + embedded steel splitting axe with ash handle
+    vol.octagonalStack(maxX - 6, cz, 3, 2, 8, [p.heartLight, p.barkDark], 1);
+    vol.box(maxX - 7, 9, cz, maxX - 5, 11, cz + 1, p.axeSteel, 2);
+    vol.box(maxX - 5, 11, cz, maxX - 3, 16, cz + 1, p.handleAsh, 1);
   } else if (id === 'c10_frm_castiron_lever_pump_well') {
-    // Coursed blue-brick well curb + deep-green cast-iron pump column + long lever, brass rod, spout & wooden bucket
-    vol.box(1, 0, 1, maxX - 1, 2, maxZ - 1, [p.brickBlue, p.brickDark, p.mossGreen], 1, 1);
-    vol.box(3, 3, 3, maxX - 3, 3, maxZ - 3, [p.slateCap, p.brickBlue], 1, 2);
-    // Green cast-iron pump column + spout + curved iron lever handle + brass piston
-    vol.box(cx - 1, 4, cz - 1, cx + 1, 11, cz + 1, [p.pumpGreen, p.pumpDeep], 2, 3);
-    vol.box(cx - 2, 11, cz - 2, cx + 2, 12, cz + 2, p.pumpGreen, 2, 4);
-    vol.box(cx, 12, cz, cx, 14, cz, p.brassRod, 2, 5);
-    vol.box(cx - 5, 8, cz, cx, 13, cz, p.ironLever, 2, 6);
-    vol.clearBox(cx - 4, 8, cz, cx - 1, 11, cz);
-    vol.box(cx - 5, 7, cz, cx - 4, 12, cz, p.ironLever, 2, 7);
-    vol.box(cx + 1, 8, cz, cx + 4, 9, cz, p.pumpDeep, 2, 8);
-    // Wooden catch bucket filled with clear cold well water
-    vol.box(cx + 2, 4, cz - 1, cx + 5, 7, cz + 1, [p.bucketOak, p.hoopIron], 1, 9);
-    vol.set(cx + 3, 7, cz, p.waterClear, 2);
-    vol.set(cx + 3, 8, cz, p.waterFoam, 2);
+    stampFarmsteadApron(vol, {
+      earthA: p.brickDark,
+      earthB: p.brickBlue,
+      turfA: p.mossGreen,
+      stoneA: p.slateCap,
+    });
+    // Stepped blue-brick well platform + deep-green cast-iron pitcher pump + curved lever, brass piston & oak bucket
+    vol.box(5, 2, 5, maxX - 5, 5, maxZ - 5, [p.brickBlue, p.brickDark], 1);
+    vol.box(7, 6, 7, maxX - 7, 6, maxZ - 7, p.slateCap, 1);
+    vol.box(cx - 2, 7, cz - 2, cx + 1, 17, cz + 1, [p.pumpGreen, p.pumpDeep], 2);
+    vol.box(cx - 3, 17, cz - 3, cx + 2, 19, cz + 2, p.pumpGreen, 2);
+    vol.box(cx - 1, 20, cz - 1, cx, 22, cz, p.brassRod, 2);
+    // Stepped 6-connected cast-iron pump handle & pouring spout
+    vol.box(cx - 6, 19, cz - 1, cx - 1, 20, cz, p.ironLever, 2);
+    vol.box(cx - 8, 12, cz - 1, cx - 6, 19, cz, p.ironLever, 2);
+    vol.box(cx + 2, 13, cz - 1, cx + 6, 14, cz, p.pumpDeep, 2);
+    // Iron-hooped oak water bucket beneath spout
+    vol.box(cx + 4, 7, cz - 2, cx + 8, 11, cz + 2, [p.bucketOak, p.hoopIron], 1);
+    vol.box(cx + 5, 11, cz - 1, cx + 7, 11, cz + 1, p.waterClear, 2);
+    vol.set(cx + 6, 12, cz, p.waterFoam, 2);
   } else if (id === 'c10_frm_thatched_beehive_rack') {
-    // Clover meadow base + raised timber stand + 4 woven straw skeps + pitched thatch shelter roof
-    vol.box(0, 0, 1, maxX, 1, maxZ - 1, [p.cloverGreen, p.turfDark, p.flowerWhite], 1, 1);
+    stampFarmsteadApron(vol, {
+      density: 'compact',
+      earthA: p.turfDark,
+      earthB: p.cloverGreen,
+      turfA: p.cloverGreen,
+      stoneA: p.flowerWhite,
+    });
+    // Raised 4-post timber apiary stand + 4 woven golden-straw skep beehives + pitched thatch rain canopy
     for (const [px, pz] of [
-      [2, 2],
-      [maxX - 3, 2],
-      [2, maxZ - 3],
-      [maxX - 3, maxZ - 3],
+      [5, 5],
+      [maxX - 7, 5],
+      [5, maxZ - 7],
+      [maxX - 7, maxZ - 7],
     ]) {
-      vol.box(px, 1, pz, px + 1, 11, pz + 1, p.standTimber, 1, 2);
+      vol.box(px, 2, pz, px + 1, 17, pz + 1, p.standTimber, 1);
     }
-    vol.box(2, 4, 2, maxX - 2, 5, maxZ - 2, [p.plankWarm, p.standTimber], 1, 3);
-    // 4 golden straw skep beehives with dark entrance slots & honey drips
-    for (const hx of [4, 8, 12, 15]) {
-      vol.box(hx, 5, cz - 2, hx + 2, 8, cz + 2, [p.skepStraw, p.skepGold], 1, hx);
-      vol.set(hx + 1, 9, cz, p.honeyAmber, 2);
-      vol.set(hx + 1, 6, cz + 2, p.slotDark, 1);
+    vol.box(5, 7, 5, maxX - 6, 8, maxZ - 6, [p.plankWarm, p.standTimber], 1);
+    for (const hx of [8, 16, 24]) {
+      vol.box(hx - 1, 9, cz - 2, hx + 2, 12, cz + 2, [p.skepGold, p.skepStraw], 1);
+      vol.box(hx, 13, cz - 1, hx + 1, 14, cz + 1, p.skepGold, 1);
+      vol.set(hx, 10, cz + 2, p.slotDark, 1);
+      vol.set(hx + 1, 14, cz, p.honeyAmber, 2);
     }
-    vol.box(1, 11, 1, maxX - 1, 12, maxZ - 1, [p.thatchA, p.thatchB], 1, 20);
-    vol.box(2, 13, 3, maxX - 2, 14, maxZ - 3, [p.thatchB, p.ridgeWood], 1, 21);
+    vol.sculptSolidThatchGable({
+      x0: 5,
+      x1: maxX - 6,
+      yBase: 18,
+      z0: 5,
+      z1: maxZ - 6,
+      overhang: 2,
+      pitchSlope: 0.55,
+      ridgeAlongZ: false,
+      shinglePrimary: p.thatchB,
+      shingleSecondary: p.thatchA,
+      trimColor: p.ridgeWood,
+      gableFillColor: p.plankWarm,
+      eaveTimberColor: p.standTimber,
+    });
   } else if (id === 'c10_frm_stone_roller_thresh_yard') {
-    // Tamped lime-earth threshing floor + scattered golden sheaves + grooved bluestone roller in timber yoke + wooden shovel
-    vol.box(0, 0, 0, maxX, 1, maxZ, [p.limeEarthA, p.limeEarthB, p.stoneEdge], 1, 1);
-    vol.box(2, 2, 2, maxX - 2, 2, maxZ - 2, [p.wheatGold, p.wheatBright, p.chaffTan], 1, 2);
-    // Grooved bluestone threshing roller + iron axle pins + oak yoke frame
-    vol.box(5, 2, cz - 2, 11, 6, cz + 2, [p.rollerStoneA, p.rollerStoneB], 1, 3);
-    vol.box(4, 4, cz, 12, 4, cz, p.ironAxle, 2, 4);
-    vol.box(4, 4, cz - 3, 12, 5, cz - 2, p.yokeOak, 1, 5);
-    vol.box(7, 4, 1, 8, 5, cz - 3, p.yokeOak, 1, 6);
-    // Wooden winnowing shovel & grain basket
-    vol.box(14, 2, 9, 16, 5, 11, [p.basketReed, p.wheatBright], 1, 7);
-    vol.box(14, 2, 4, 14, 10, 5, p.shovelWood, 1, 8);
+    stampFarmsteadApron(vol, {
+      earthA: p.stoneEdge,
+      earthB: p.limeEarthB,
+      turfA: p.chaffTan,
+      stoneA: p.limeEarthA,
+    });
+    // Tamped lime-earth threshing floor + spread golden sheaves + grooved bluestone roller in oak yoke + shovel & basket
+    vol.box(4, 2, 4, maxX - 4, 2, maxZ - 4, p.limeEarthA, 1);
+    vol.box(6, 3, 6, maxX - 9, 3, maxZ - 6, [p.wheatBright, p.wheatGold, p.chaffTan], 1);
+    vol.box(9, 4, cz - 3, 19, 9, cz + 3, [p.rollerStoneA, p.rollerStoneB], 1);
+    vol.box(7, 6, cz, 21, 7, cz + 1, p.ironAxle, 2);
+    vol.box(7, 6, cz - 5, 21, 7, cz - 4, p.yokeOak, 1);
+    vol.box(7, 6, cz - 4, 8, 7, cz, p.yokeOak, 1);
+    vol.box(20, 6, cz - 4, 21, 7, cz, p.yokeOak, 1);
+    vol.box(13, 2, 4, 15, 6, cz - 5, p.yokeOak, 1);
+    for (const [bx, bz] of [[6, 7], [6, 16], [14, 17], [20, 17]]) {
+      vol.box(bx, 4, bz, bx + 2, 6, bz + 2, [p.wheatBright, p.wheatGold], 1);
+    }
+    vol.box(maxX - 8, 3, 13, maxX - 5, 8, 17, [p.basketReed, p.wheatBright], 1);
+    vol.box(maxX - 7, 3, 6, maxX - 6, 16, 8, p.shovelWood, 1);
   } else if (id === 'c10_frm_clay_rainwater_cistern') {
-    // Blue-brick base + big-bellied terracotta rainwater jar + clear brim water + bamboo downspout & wooden ladle
-    vol.box(1, 0, 1, maxX - 1, 2, maxZ - 1, [p.brickA, p.brickB, p.mossGreen], 1, 1);
-    vol.octagonalStack(cx, cz, 4, 2, 4, [p.clayDark, p.clayTerra], 1, 2);
-    vol.octagonalStack(cx, cz, 5, 5, 9, [p.clayTerra, p.clayGlaze], 1, 3);
-    vol.octagonalStack(cx, cz, 4, 10, 11, [p.rimBrown, p.waterBlue, p.waterGlint], 2, 4);
-    // Vertical bamboo gutter stand + tilted bamboo spout + wooden ladle
-    vol.box(2, 2, cz, 3, 14, cz + 1, [p.bambooGreen, p.bambooGold], 1, 5);
-    vol.box(3, 12, cz, cx, 13, cz + 1, p.bambooGold, 1, 6);
-    vol.box(cx + 3, 10, cz + 1, cx + 5, 11, cz + 2, p.ladleWood, 1, 7);
-    vol.set(2, 8, cz + 1, p.ironClamp, 2);
+    stampFarmsteadApron(vol, {
+      density: 'compact',
+      earthA: p.brickA,
+      earthB: p.brickB,
+      turfA: p.mossGreen,
+      stoneA: p.brickA,
+    });
+    // Stepped blue-brick plinth + wide-bellied glazed terracotta rainwater vat + bamboo gutter spout & wooden ladle
+    vol.octagonalStack(cx, cz, 8, 2, 4, [p.brickB, p.brickA], 1);
+    vol.octagonalStack(cx, cz, 6, 5, 8, [p.clayTerra, p.clayDark], 1);
+    vol.octagonalStack(cx, cz, 7, 9, 15, [p.clayGlaze, p.clayTerra], 1);
+    vol.octagonalStack(cx, cz, 6, 16, 17, [p.rimBrown, p.waterBlue, p.waterGlint], 2);
+    // Upright bamboo downspout post + angled bamboo leader pouring into vat + long-handled ladle
+    vol.box(4, 2, cz - 1, 5, 22, cz + 1, [p.bambooGold, p.bambooGreen], 1);
+    vol.box(5, 19, cz - 1, cx, 20, cz + 1, p.bambooGold, 1);
+    vol.box(cx + 4, 16, cz + 1, cx + 8, 17, cz + 2, p.ladleWood, 1);
+    vol.box(4, 12, cz + 1, 6, 13, cz + 2, p.ironClamp, 2);
   } else if (id === 'c10_frm_stone_mill_grinding_deck') {
-    // Octagonal bluestone platform + flour catch trough + twin grooved granite millstones + push-bar & bamboo broom
-    vol.octagonalStack(cx, cz, 7, 0, 2, [p.deckStoneA, p.deckStoneB, p.mossGreen], 1, 1);
-    vol.octagonalStack(cx, cz, 5, 3, 4, [p.troughSlate, p.flourWhite, p.flourCream], 1, 2);
-    vol.octagonalStack(cx, cz, 4, 5, 7, [p.millGraniteA, p.millGraniteB], 1, 3);
-    vol.octagonalStack(cx, cz, 3, 8, 10, [p.millGraniteB, p.grainHopper], 1, 4);
-    vol.set(cx, 11, cz, p.ironPivot, 2);
-    // Horizontal oak push-bar + hanging bamboo broom & flour sack
-    vol.box(cx, 8, cz, maxX - 1, 9, cz + 1, p.pushOak, 1, 5);
-    vol.box(2, 3, cz - 2, 4, 7, cz + 1, p.sackLinen, 1, 6);
-    vol.box(maxX - 3, 3, 3, maxX - 2, 8, 4, p.broomBamboo, 1, 7);
+    stampFarmsteadApron(vol, {
+      density: 'compact',
+      earthA: p.deckStoneA,
+      earthB: p.deckStoneB,
+      turfA: p.mossGreen,
+      stoneA: p.troughSlate,
+    });
+    // Octagonal bluestone grinding deck + flour catch channel + twin grooved granite millstones + oak push-bar & sack
+    vol.octagonalStack(cx, cz, 10, 2, 4, [p.deckStoneB, p.deckStoneA], 1);
+    vol.octagonalStack(cx, cz, 8, 5, 6, [p.troughSlate, p.flourWhite, p.flourCream], 1);
+    vol.octagonalStack(cx, cz, 6, 7, 10, [p.millGraniteA, p.millGraniteB], 1);
+    vol.octagonalStack(cx, cz, 5, 11, 14, [p.millGraniteB, p.grainHopper], 1);
+    vol.box(cx, 15, cz, cx + 1, 16, cz + 1, p.ironPivot, 2);
+    vol.box(cx + 4, 12, cz, maxX - 4, 13, cz + 1, p.pushOak, 1);
+    vol.box(maxX - 5, 2, cz, maxX - 4, 12, cz + 1, p.pushOak, 1);
+    vol.box(4, 2, cz - 3, 8, 9, cz + 2, p.sackLinen, 1);
+    vol.box(maxX - 7, 2, 5, maxX - 6, 11, 6, p.broomBamboo, 1);
   } else {
     // 'c10_frm_fieldside_waterjar_stand'
-    // Flagstone pad + 4 bamboo awning poles + woven bamboo sunshade + wooden table with 2 herbal-tea clay jars & bowls
-    vol.box(1, 0, 1, maxX - 1, 1, maxZ - 1, [p.stonePadA, p.stonePadB, p.turfGreen], 1, 1);
+    stampFarmsteadApron(vol, {
+      earthA: p.stonePadA,
+      earthB: p.stonePadB,
+      turfA: p.turfGreen,
+      stoneA: p.stonePadA,
+    });
+    // Four bamboo shade posts + woven bamboo sun-mat canopy + wooden table holding 2 herbal-tea clay jars & bowls
     for (const [px, pz] of [
-      [2, 2],
-      [maxX - 3, 2],
-      [2, maxZ - 3],
-      [maxX - 3, maxZ - 3],
+      [5, 5],
+      [maxX - 6, 5],
+      [5, maxZ - 6],
+      [maxX - 6, maxZ - 6],
     ]) {
-      vol.box(px, 1, pz, px, 12, pz, p.bambooPole, 1, 2);
+      vol.box(px, 2, pz, px + 1, 19, pz + 1, p.bambooPole, 1);
     }
-    vol.box(1, 12, 1, maxX - 1, 13, maxZ - 1, [p.matBambooA, p.matBambooB], 1, 3);
-    vol.box(3, 1, 4, maxX - 4, 5, maxZ - 5, [p.tableWoodA, p.tableWoodB], 1, 4);
-    // Twin herbal-tea clay jars with red cloth covers + coarse porcelain bowls
-    vol.box(4, 6, 5, 6, 9, 7, p.jarClay, 1, 5);
-    vol.box(4, 10, 5, 6, 10, 7, p.clothRed, 1, 6);
-    vol.box(8, 6, 5, 10, 9, 7, p.jarDark, 1, 7);
-    vol.box(11, 6, 5, 12, 7, 7, [p.bowlWhite, p.teaAmber], 2, 8);
+    vol.box(4, 20, 4, maxX - 4, 21, maxZ - 4, [p.matBambooB, p.matBambooA], 1);
+    vol.box(6, 22, 6, maxX - 6, 22, maxZ - 6, p.matBambooA, 1);
+    vol.box(7, 2, 8, maxX - 7, 8, maxZ - 8, [p.tableWoodB, p.tableWoodA], 1);
+    vol.box(8, 9, 9, 13, 14, 14, p.jarClay, 1);
+    vol.box(8, 15, 9, 13, 15, 14, p.clothRed, 1);
+    vol.box(15, 9, 9, 19, 14, 14, p.jarDark, 1);
+    vol.box(21, 9, 10, 23, 11, 13, [p.bowlWhite, p.teaAmber], 2);
   }
 
   return vol;
@@ -374,10 +491,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_harvest_yard',
     variantId: 'var_tall_haystack',
     appearanceSignature: 'sig_c10_pole_layered_haystack',
-    voxelSizeMeters: 0.12,
-    grid: { sx: 16, sy: 20, sz: 16 },
-    declaredPrimitives: 22,
-    declaredVertices: 1950,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 30, sy: 27, sz: 28 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'haystack', 'autumn_harvest', 'slow_life'],
     palette: {
       turfA: 0x4d7c0f,
@@ -408,17 +525,17 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_rural_workbuilding',
     variantId: 'var_water_windmill',
     appearanceSignature: 'sig_c10_foursail_water_windmill',
-    halfW: 4.0,
-    halfD: 4.0,
-    wallHeightM: 5.5,
-    roofPeakY: 7.25,
-    maxTopY: 10.0,
+    halfW: 3.0,
+    halfD: 3.0,
+    wallHeightM: 4.25,
+    roofPeakY: 5.75,
+    maxTopY: 8.0,
     stories: 2,
-    floorElevationsM: [0, 3.0],
-    doorClearWidthM: 1.75,
-    doorClearHeightM: 2.75,
-    declaredPrimitives: 210,
-    declaredVertices: 16000,
+    floorElevationsM: [0, 2.5],
+    doorClearWidthM: 1.8,
+    doorClearHeightM: 2.7,
+    declaredPrimitives: 240,
+    declaredVertices: 17500,
     tags: ['c10', 'rural_building', 'water_windmill', 'irrigation', 'slow_life'],
   },
   {
@@ -432,10 +549,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_creekside_life',
     variantId: 'var_creek_wash_steps',
     appearanceSignature: 'sig_c10_bluestone_wash_steps',
-    voxelSizeMeters: 0.1,
-    grid: { sx: 18, sy: 10, sz: 14 },
-    declaredPrimitives: 18,
-    declaredVertices: 1650,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 32, sy: 16, sz: 24 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'creek_steps', 'village_laundry', 'slow_life'],
     palette: {
       creekBed: 0x334155,
@@ -467,10 +584,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_homestead_fuel',
     variantId: 'var_split_firewood',
     appearanceSignature: 'sig_c10_corded_firewood_axe',
-    voxelSizeMeters: 0.08,
-    grid: { sx: 20, sy: 13, sz: 12 },
-    declaredPrimitives: 22,
-    declaredVertices: 1750,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 34, sy: 20, sz: 22 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'firewood_stack', 'chopping_stump', 'slow_life'],
     palette: {
       earthBase: 0x3f2d20,
@@ -499,10 +616,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_water_supply',
     variantId: 'var_lever_pump_well',
     appearanceSignature: 'sig_c10_green_castiron_pump',
-    voxelSizeMeters: 0.08,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1700,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 30, sy: 25, sz: 26 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'pump_well', 'cast_iron', 'slow_life'],
     palette: {
       brickBlue: 0x475569,
@@ -531,10 +648,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_apiary_craft',
     variantId: 'var_thatched_beehives',
     appearanceSignature: 'sig_c10_four_skep_thatch_rack',
-    voxelSizeMeters: 0.08,
-    grid: { sx: 20, sy: 16, sz: 12 },
-    declaredPrimitives: 24,
-    declaredVertices: 1750,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 34, sy: 26, sz: 22 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'beehive_rack', 'apiary', 'slow_life'],
     palette: {
       cloverGreen: 0x16a34a,
@@ -563,10 +680,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_harvest_yard',
     variantId: 'var_stone_roller_yard',
     appearanceSignature: 'sig_c10_stone_roller_threshing',
-    voxelSizeMeters: 0.1,
-    grid: { sx: 18, sy: 12, sz: 14 },
-    declaredPrimitives: 20,
-    declaredVertices: 1650,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 34, sy: 20, sz: 24 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'threshing_yard', 'stone_roller', 'slow_life'],
     palette: {
       limeEarthA: 0xa89f91,
@@ -597,17 +714,17 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_rural_workbuilding',
     variantId: 'var_tool_thatch_shed',
     appearanceSignature: 'sig_c10_thatched_tool_shed',
-    halfW: 4.25,
-    halfD: 3.75,
-    wallHeightM: 5.25,
-    roofPeakY: 7.0,
-    maxTopY: 7.75,
+    halfW: 3.125,
+    halfD: 2.75,
+    wallHeightM: 3.875,
+    roofPeakY: 5.375,
+    maxTopY: 6.25,
     stories: 2,
-    floorElevationsM: [0, 2.75],
-    doorClearWidthM: 1.75,
-    doorClearHeightM: 2.75,
-    declaredPrimitives: 200,
-    declaredVertices: 15500,
+    floorElevationsM: [0, 2.375],
+    doorClearWidthM: 1.8,
+    doorClearHeightM: 2.7,
+    declaredPrimitives: 230,
+    declaredVertices: 16500,
     tags: ['c10', 'rural_building', 'tool_shed', 'thatch_roof', 'slow_life'],
   },
   {
@@ -622,10 +739,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_water_supply',
     variantId: 'var_clay_rain_cistern',
     appearanceSignature: 'sig_c10_terracotta_bamboo_cistern',
-    voxelSizeMeters: 0.08,
-    grid: { sx: 16, sy: 16, sz: 14 },
-    declaredPrimitives: 20,
-    declaredVertices: 1750,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 30, sy: 25, sz: 26 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'rain_cistern', 'clay_vat', 'slow_life'],
     palette: {
       brickA: 0x475569,
@@ -655,10 +772,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_harvest_yard',
     variantId: 'var_stone_mill_deck',
     appearanceSignature: 'sig_c10_octagonal_stone_mill',
-    voxelSizeMeters: 0.09,
-    grid: { sx: 18, sy: 13, sz: 18 },
-    declaredPrimitives: 20,
-    declaredVertices: 1950,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 32, sy: 20, sz: 30 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'stone_mill', 'grain_grinding', 'slow_life'],
     palette: {
       deckStoneA: 0x475569,
@@ -688,10 +805,10 @@ export const RURAL_LABOR_AND_BUILDINGS_SPECS = Object.freeze([
     familyId: 'fam_c10_field_rest',
     variantId: 'var_waterjar_stand',
     appearanceSignature: 'sig_c10_bamboo_tea_jar_stand',
-    voxelSizeMeters: 0.08,
-    grid: { sx: 16, sy: 15, sz: 14 },
-    declaredPrimitives: 22,
-    declaredVertices: 1650,
+    voxelSizeMeters: 0.055,
+    grid: { sx: 30, sy: 25, sz: 24 },
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['c10', 'rural_labor', 'tea_jar_stand', 'field_rest', 'slow_life'],
     palette: {
       stonePadA: 0x64748b,

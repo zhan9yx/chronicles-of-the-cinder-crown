@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/furnishings/urban_streets_lanterns_and_clutter/urbanSculptors.js
- * 36 bespoke 3D stepped micro-voxel sculptors for Wave 8 Round C10 Subagent 8
- * (`pack_c10_urban_streets_lanterns_and_clutter`).
+ * 36 V2 sculpted micro-voxel builders for Wave 8 Round C10 Subagent 8
+ * (`pack_c10_urban_streets_lanterns_and_clutter`), powered by `VoxelCraftKernel`.
  *
  * Every sculptor starts strictly on ground plane vy === 0, maintains 100% 6-connected
- * voxel support (`prunedFloatingVoxelCount === 0`), utilizes both material buckets,
- * and exposes 10-11 distinct color gradations on visible outer faces.
+ * voxel support (`prunedFloatingVoxelCount === 0`), eliminates 1-voxel checkerboard
+ * wall noise, utilizes both material buckets, and exposes >= 10 distinct colors.
  */
 
 /* ============================================================================
@@ -17,81 +17,158 @@ function sculptTwinarmIronLamppost(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Stepped bluestone plinth with corner moss accents & wooden wedge blocks
-  vol.box(cx - 3, 0, cz - 3, cx + 3, 3, cz + 3, (vx, vy, vz) => {
-    if (vy === 0 && Math.abs(vx - cx) === 3) return p.glowOrLeaf;
-    return ((vx + vz) & 1) === 0 ? p.stoneMain : p.stoneLight;
-  }, 0);
-  vol.box(cx - 2, 4, cz - 2, cx + 2, 6, cz + 2, (vx, vy) =>
-    vy === 6 ? p.woodMain : p.woodDark,
-  0);
+  // Octagonal beveled bluestone plinth with mossy ground corners & timber collar
+  vol.sculptDisc(cx, cz, 0, 3, 5, 5, p.stoneMain, p.stoneLight, 0);
+  vol.set(cx - 4, 0, cz - 3, p.glowOrLeaf, 0);
+  vol.set(cx + 3, 0, cz + 3, p.glowOrLeaf, 0);
+  vol.sculptDisc(cx, cz, 4, 6, 4, 4, p.stoneLight, p.stoneMain, 0);
+  vol.sculptBevelBox(cx - 3, 7, cz - 3, cx + 2, 9, cz + 2, 1, p.woodDark, p.woodMain, 0);
 
-  // Fluted cast-iron column with brass bands & top finial
-  vol.box(cx - 1, 7, cz - 1, cx + 1, 46, cz + 1, (vx, vy) => {
-    if (vy === 16 || vy === 30 || vy === 41) return p.brassGold;
-    if (vy === 17 || vy === 42) return p.brassDeep;
-    return ((vx + vy) & 1) === 0 ? p.ironDark : p.ironMid;
-  }, 1);
-  vol.box(cx, 47, cz, cx, 49, cz, p.brassGold, 1);
+  // Fluted cast-iron column with stepped brass moldings & spire finial
+  vol.box(cx - 2, 10, cz - 2, cx + 1, 15, cz + 1, p.ironDark, 1);
+  vol.box(cx - 2, 16, cz - 2, cx + 1, 17, cz + 1, p.brassDeep, 1);
+  vol.box(cx - 1, 18, cz - 1, cx, 60, cz, p.ironMid, 1);
+  vol.box(cx - 2, 28, cz - 2, cx + 1, 29, cz + 1, p.brassGold, 1);
+  vol.box(cx - 2, 44, cz - 2, cx + 1, 45, cz + 1, p.brassDeep, 1);
+  vol.box(cx - 2, 57, cz - 2, cx + 1, 58, cz + 1, p.brassGold, 1);
+  vol.box(cx - 1, 61, cz - 1, cx, 63, cz, p.ironDark, 1);
+  vol.box(cx - 1, 64, cz - 1, cx, 66, cz, p.brassGold, 1);
 
-  // Twin scrollwork cross-arms & two hanging brass-and-amber glass oil lanterns
-  vol.box(cx - 8, 42, cz, cx + 8, 43, cz, p.ironDark, 1);
-  vol.symBox(2, 39, cz, 5, 41, cz, p.ironMid, 1);
-  vol.symBox(7, 34, cz - 1, 9, 41, cz + 1, (vx, vy) => {
-    if (vy === 41 || vy === 34) return p.brassDeep;
-    if (vy === 40 || vy === 35) return p.brassGold;
-    return vy === 38 ? p.accentA : p.accentB;
-  }, 1);
+  // Twin curved wrought-iron scrollwork cross-arms & hanging brass hexagonal oil lanterns
+  vol.box(cx - 12, 56, cz - 1, cx + 11, 57, cz, p.ironDark, 1);
+  for (const dir of [-1, 1]) {
+    const ax = dir > 0 ? cx : cx - 1;
+    vol.sculptSpine(
+      [
+        { x: ax + dir * 1, y: 49, z: cz - 0.5, r: 1.05, color: p.ironMid },
+        { x: ax + dir * 5, y: 52, z: cz - 0.5, r: 1.05, color: p.ironMid },
+        { x: ax + dir * 9, y: 56, z: cz - 0.5, r: 1.05, color: p.brassDeep },
+      ],
+      1,
+      8
+    );
+    const lx = dir > 0 ? cx + 10 : cx - 11;
+    vol.box(lx, 53, cz - 1, lx, 55, cz, p.brassDeep, 1);
+    vol.sculptBevelBox(lx - 2, 51, cz - 3, lx + 2, 52, cz + 2, 1, p.brassGold, p.brassDeep, 1);
+    vol.sculptBevelBox(lx - 2, 45, cz - 3, lx + 2, 50, cz + 2, 1, p.accentA, p.ironDark, 1);
+    vol.box(lx - 1, 46, cz - 2, lx + 1, 48, cz + 1, p.accentB, 1);
+    vol.box(lx - 1, 43, cz - 2, lx + 1, 44, cz + 1, p.brassDeep, 1);
+    vol.set(lx, 42, cz - 1, p.brassGold, 1);
+  }
 }
 
 function sculptGooseneckWallSconce(vol, spec) {
   const p = spec.palette;
   const cx = vol.centerX;
 
-  // Grounded stone corner pilaster & timber backing stile (z=1..4)
-  vol.box(cx - 3, 0, 1, cx + 3, 34, 4, (vx, vy, vz) => {
-    if (vy <= 2 && vz === 4) return p.glowOrLeaf;
-    if (Math.abs(vx - cx) === 3) return vy & 1 ? p.woodMain : p.woodDark;
-    return ((vx + vy) % 3 === 0) ? p.stoneLight : p.stoneMain;
+  // Ashlar bluestone corner pilaster with mortar courses, timber quoins & mossy footing
+  vol.sculptBevelBox(cx - 5, 0, 1, cx + 5, 4, 7, 1, p.stoneMain, p.stoneLight, 0);
+  vol.box(cx - 4, 0, 7, cx - 2, 1, 7, p.glowOrLeaf, 0);
+  vol.box(cx - 4, 5, 1, cx + 4, 47, 6, (vx, vy, vz) => {
+    if (Math.abs(vx - cx) === 4) return vy % 8 === 0 ? p.woodDark : p.woodMain;
+    if (vy % 6 === 0) return p.woodDark;
+    return vz === 6 && Math.abs(vx - cx) <= 2 ? p.stoneLight : p.stoneMain;
   }, 0);
+  vol.sculptBevelBox(cx - 5, 47, 1, cx + 5, 49, 7, 1, p.stoneLight, p.stoneMain, 0);
 
-  // Wrought-iron wall bracket, curved gooseneck arm, wide umbrella hood, and glowing lamp
-  vol.box(cx - 1, 20, 5, cx + 1, 29, 6, p.ironDark, 1);
-  vol.box(cx - 1, 28, 6, cx + 1, 31, 12, p.ironMid, 1);
-  vol.box(cx - 1, 25, 10, cx + 1, 28, 12, p.brassDeep, 1);
-  vol.box(cx - 3, 24, 8, cx + 3, 25, 14, (vx, vy, vz) =>
-    (Math.abs(vx - cx) === 3 || vz === 14) ? p.brassGold : p.ironDark,
-  1);
-  vol.box(cx - 2, 18, 9, cx + 2, 23, 13, (vx, vy) => {
-    if (vy === 18) return p.brassDeep;
-    return vy >= 21 ? p.accentA : p.accentB;
-  }, 1);
+  // Riveted wrought-iron backplate, S-scroll lower strut & arched gooseneck arm
+  vol.box(cx - 2, 24, 7, cx + 2, 39, 8, p.ironDark, 1);
+  vol.set(cx - 1, 26, 8, p.brassGold, 1);
+  vol.set(cx + 1, 37, 8, p.brassGold, 1);
+  vol.sculptSpine(
+    [
+      { x: cx, y: 36, z: 8, r: 1.15, color: p.ironDark },
+      { x: cx, y: 42, z: 12, r: 1.15, color: p.ironMid },
+      { x: cx, y: 41, z: 16, r: 1.1, color: p.ironMid },
+      { x: cx, y: 36, z: 16, r: 1.1, color: p.brassDeep },
+    ],
+    1,
+    8
+  );
+  vol.sculptSpine(
+    [
+      { x: cx, y: 27, z: 8, r: 1.05, color: p.ironMid },
+      { x: cx, y: 31, z: 11, r: 1.05, color: p.ironMid },
+      { x: cx, y: 36, z: 13, r: 1.05, color: p.ironDark },
+    ],
+    1,
+    7
+  );
+
+  // Scalloped umbrella reflector hood & glowing amber glass lamp cage
+  vol.sculptDisc(cx, 16, 34, 35, 5, 5, p.ironDark, p.brassGold, 1);
+  vol.sculptDisc(cx, 16, 36, 36, 3, 3, p.brassDeep, p.brassGold, 1);
+  vol.sculptBevelBox(cx - 2, 26, 14, cx + 2, 33, 18, 1, p.accentA, p.ironMid, 1);
+  vol.box(cx - 1, 27, 15, cx + 1, 29, 17, p.accentB, 1);
+  vol.box(cx - 1, 24, 15, cx + 1, 25, 17, p.brassDeep, 1);
 }
 
 function sculptWroughtHangingBasket(vol, spec) {
   const p = spec.palette;
   const cx = vol.centerX;
 
-  // Grounded stone base & tall wrought-iron shepherd hook post
-  vol.box(cx - 3, 0, 1, cx + 3, 3, 6, p.stoneMain, 0);
-  vol.box(cx - 1, 3, 2, cx + 1, 35, 3, (vx, vy) =>
-    (vy % 7 === 0 ? p.brassGold : ((vy & 1) === 0 ? p.ironDark : p.ironMid)),
+  // Beveled stone plinth & wrought-iron stand post with brass collars
+  vol.sculptBevelBox(cx - 4, 0, 1, cx + 4, 4, 8, 1, p.stoneMain, p.ironMid, 0);
+  vol.box(cx - 1, 5, 3, cx + 1, 47, 5, (_vx, vy) =>
+    vy % 11 === 0 ? p.brassGold : p.ironDark,
   1);
-  vol.box(cx - 1, 34, 3, cx + 1, 36, 11, p.ironDark, 1);
-  vol.box(cx, 28, 9, cx, 34, 10, p.brassDeep, 1);
 
-  // Coco-lined wire basket overflowing with scarlet petunias, gold daisies & trailing ivy
-  vol.box(cx - 4, 21, 5, cx + 4, 25, 13, (vx, vy) =>
-    vy === 25 ? p.ironMid : ((vx + vy) & 1 ? p.woodMain : p.woodDark),
-  0);
-  vol.box(cx - 5, 25, 4, cx + 5, 30, 14, (vx, vy, vz) => {
-    const h = (vx * 3 + vy * 5 + vz * 7) % 5;
-    if (h === 0) return p.accentA;
-    if (h === 1) return p.accentB;
-    return (h === 2) ? p.glowOrLeaf : p.stoneLight;
-  }, 0);
-  // Cascading ivy vines hanging down basket front & sides (6-connected)
-  vol.symBox(4, 15, 8, 4, 21, 10, (vx, vy) => (vy & 1 ? p.glowOrLeaf : p.stoneLight), 0);
+  // Shepherd-hook scroll arch & decorative lower scroll brace
+  vol.sculptSpine(
+    [
+      { x: cx, y: 45, z: 4, r: 1.15, color: p.ironDark },
+      { x: cx, y: 49, z: 9, r: 1.15, color: p.ironMid },
+      { x: cx, y: 48, z: 14, r: 1.1, color: p.ironMid },
+      { x: cx, y: 43, z: 14, r: 1.05, color: p.brassGold },
+    ],
+    1,
+    8
+  );
+  vol.sculptSpine(
+    [
+      { x: cx, y: 35, z: 5, r: 1.05, color: p.ironMid },
+      { x: cx, y: 40, z: 8, r: 1.05, color: p.ironMid },
+      { x: cx, y: 46, z: 10, r: 1.05, color: p.brassDeep },
+    ],
+    1,
+    7
+  );
+  vol.box(cx, 36, 13, cx, 43, 14, p.brassDeep, 1);
+
+  // Coco-lined wire basket vessel brimming with petunias, golden daisies & cascading ivy
+  vol.sculptHollowVessel({
+    cx,
+    cz: 14,
+    y0: 27,
+    yRim: 34,
+    rxFoot: 3,
+    rzFoot: 3,
+    rxBelly: 5,
+    rzBelly: 5,
+    rxRim: 6,
+    rzRim: 6,
+    wallThickness: 2,
+    bodyHex: p.woodMain,
+    rimHex: p.ironMid,
+    bandHex: p.woodDark,
+    bandYs: [29, 32],
+    liquidY: 33,
+    liquidHex: p.woodDark,
+    liquidAltHex: p.stoneLight,
+    bodyBucket: 0,
+    bandBucket: 1,
+    liquidBucket: 0,
+  });
+
+  vol.sculptBush(cx, 36, 14, 5.6, 3.8, 5.6, p.glowOrLeaf, p.stoneLight, p.accentA, p.accentB, 0);
+  vol.sculptMound(cx - 3, 38, 13, 2.2, 1.8, 2.2, p.accentA, p.accentB, 1);
+  vol.sculptMound(cx + 3, 37, 15, 2.2, 1.8, 2.2, p.accentB, p.accentA, 1);
+
+  // Cascading 6-connected ivy vines hanging over basket sides
+  vol.box(cx - 5, 20, 13, cx - 5, 31, 14, p.stoneLight, 0);
+  vol.box(cx - 5, 18, 14, cx - 5, 22, 14, p.glowOrLeaf, 0);
+  vol.box(cx + 5, 21, 14, cx + 5, 31, 15, p.glowOrLeaf, 0);
+  vol.box(cx, 22, 19, cx + 1, 31, 19, p.stoneLight, 0);
 }
 
 function sculptClaypotGeraniumBox(vol, spec) {
@@ -99,26 +176,26 @@ function sculptClaypotGeraniumBox(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Bluestone low feet & ribbed terracotta window trough
-  vol.symBox(6, 0, cz - 3, 8, 2, cz + 3, p.stoneMain, 0);
-  vol.box(cx - 9, 2, cz - 3, cx + 9, 8, cz + 3, (vx, vy) => {
-    if (vy === 8) return p.woodMain;
-    if (vy === 2) return p.woodDark;
-    return ((vx + vy) & 1) === 0 ? p.brassGold : p.brassDeep;
-  }, 0);
-  // Dark garden soil bed
-  vol.box(cx - 8, 8, cz - 2, cx + 8, 9, cz + 2, (vx) =>
-    (vx & 1) === 0 ? p.ironDark : p.ironMid,
+  // Carved bluestone lion-paw trough blocks
+  vol.symBox(8, 0, cz - 4, 11, 3, cz + 3, p.stoneMain, 0);
+
+  // Flared ribbed terracotta window planter trough with rolled lip & dark garden soil
+  vol.sculptBevelBox(cx - 12, 3, cz - 4, cx + 11, 6, cz + 3, 1, p.brassDeep, p.woodDark, 0);
+  vol.sculptBevelBox(cx - 13, 7, cz - 5, cx + 12, 10, cz + 4, 1, p.brassGold, p.brassDeep, 0);
+  vol.sculptBevelBox(cx - 14, 11, cz - 5, cx + 13, 12, cz + 4, 1, p.woodMain, p.brassGold, 0);
+  vol.box(cx - 12, 12, cz - 3, cx + 11, 13, cz + 2, (vx) =>
+    (vx & 2) === 0 ? p.ironDark : p.ironMid,
   0);
 
-  // Lush rounded geranium foliage studded with scarlet & blush-pink flower clusters (soil peeks at ends)
-  vol.box(cx - 7, 9, cz - 3, cx + 7, 14, cz + 3, (vx, vy, vz) => {
-    if (vy >= 13 && ((vx + vz) % 3 === 0)) return p.accentA;
-    if (vy >= 12 && ((vx * 2 + vz) % 4 === 0)) return p.accentB;
-    return ((vx + vy + vz) & 1) === 0 ? p.glowOrLeaf : p.stoneLight;
-  }, 1);
-  vol.symBox(4, 14, cz - 1, 6, 15, cz + 1, p.accentA, 1);
-  vol.box(cx - 1, 14, cz - 1, cx + 1, 15, cz + 1, p.accentB, 1);
+  // Three rounded geranium foliage clusters & scarlet/blush flower umbels
+  const moundXs = [cx - 8, cx, cx + 7];
+  for (let i = 0; i < moundXs.length; i += 1) {
+    const mx = moundXs[i];
+    const bloomA = (i & 1) === 0 ? p.accentA : p.accentB;
+    const bloomB = (i & 1) === 0 ? p.accentB : p.accentA;
+    vol.sculptBush(mx, 16, cz, 4.4, 3.6, 4.4, p.glowOrLeaf, p.stoneLight, bloomA, bloomB, 0);
+    vol.sculptMound(mx, 20, cz, 2.2, 1.8, 2.2, bloomA, bloomB, 1);
+  }
 }
 
 function sculptStoneStepPlanterPair(vol, spec) {
@@ -126,82 +203,129 @@ function sculptStoneStepPlanterPair(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Two-step stone porch threshold slab connecting twin carved stone urns
-  vol.box(cx - 10, 0, cz - 4, cx + 10, 2, cz + 4, (vx, vy, vz) =>
-    vz === cz + 4 ? p.woodMain : p.stoneMain,
-  0);
-  vol.box(cx - 10, 2, cz - 4, cx + 10, 4, cz, p.woodDark, 0);
+  // Two-step beveled bluestone porch threshold connecting twin stone urns
+  vol.sculptBevelBox(cx - 13, 0, cz - 6, cx + 12, 2, cz + 5, 1, p.woodMain, p.woodDark, 0);
+  vol.sculptBevelBox(cx - 13, 3, cz - 6, cx + 12, 4, cz + 1, 1, p.woodDark, p.stoneMain, 0);
+  vol.box(cx - 2, 0, cz + 5, cx + 1, 1, cz + 5, p.brassDeep, 0);
 
-  // Twin carved stone square planters on -X and +X with trimmed boxwood & marigolds
+  // Twin carved octagonal stone urns with trimmed two-tier boxwood & marigold blooms
   for (const dir of [-1, 1]) {
-    const ux = cx + dir * 6;
-    vol.box(ux - 3, 2, cz - 3, ux + 3, 10, cz + 3, (vx, vy) => {
-      if (vy === 10) return p.brassGold;
-      if (vy === 3) return p.brassDeep;
-      return ((vx + vy) & 1) === 0 ? p.stoneMain : p.ironMid;
-    }, 1);
-    vol.box(ux - 2, 10, cz - 2, ux + 2, 11, cz + 2, p.ironDark, 0);
-    vol.box(ux - 3, 11, cz - 3, ux + 3, 17, cz + 3, (vx, vy, vz) => {
-      if (vy === 17 && ((vx + vz) & 1) === 0) return p.accentA;
-      if (vy === 15 && Math.abs(vx - ux) === 3) return p.accentB;
-      return ((vx + vy + vz) & 1) === 0 ? p.glowOrLeaf : p.stoneLight;
-    }, 0);
-    vol.box(ux - 2, 18, cz - 2, ux + 2, 19, cz + 2, p.glowOrLeaf, 0);
+    const ux = cx + dir * 7;
+    vol.sculptHollowVessel({
+      cx: ux,
+      cz: cz - 1,
+      y0: 3,
+      yRim: 12,
+      rxFoot: 3,
+      rzFoot: 3,
+      rxBelly: 4,
+      rzBelly: 4,
+      rxRim: 5,
+      rzRim: 5,
+      wallThickness: 2,
+      bodyHex: p.stoneMain,
+      rimHex: p.brassGold,
+      bandHex: p.ironMid,
+      bandYs: [5, 10],
+      liquidY: 12,
+      liquidHex: p.ironDark,
+      liquidAltHex: p.brassDeep,
+      bodyBucket: 0,
+      bandBucket: 1,
+      liquidBucket: 0,
+    });
+
+    vol.sculptBush(ux, 14, cz - 1, 4.2, 3.2, 4.2, p.glowOrLeaf, p.stoneLight, p.accentA, p.accentB, 0);
+    vol.sculptMound(ux, 18, cz - 1, 2.8, 2.4, 2.8, p.stoneLight, p.glowOrLeaf, 0);
+    vol.box(ux - 1, 20, cz - 2, ux + 1, 21, cz, dir < 0 ? p.accentA : p.accentB, 1);
   }
 }
 
 function sculptStripedMarketAwning(vol, spec) {
   const p = spec.palette;
 
-  // Rear stone & timber shopfront posts + wrought-iron diagonal awning struts
-  vol.symBox(9, 0, 1, 10, 3, 3, p.stoneMain, 0);
-  vol.symBox(9, 4, 1, 10, 34, 2, (vx, vy) => (vy & 1 ? p.woodMain : p.woodDark), 0);
-  vol.box(2, 33, 1, 21, 35, 3, p.woodDark, 0);
-  vol.symBox(9, 22, 3, 9, 25, 8, p.ironDark, 1);
-  vol.symBox(9, 25, 8, 9, 28, 13, p.ironMid, 1);
+  // Grounded stone shoes, chamfered shopfront timber posts & carved lintel beam
+  vol.symBox(12, 0, 1, 14, 4, 5, p.stoneMain, 0);
+  vol.symBox(12, 5, 2, 13, 47, 4, (_vx, vy) =>
+    vy % 12 === 0 ? p.brassDeep : p.woodDark,
+  0);
+  vol.box(2, 46, 1, 29, 49, 4, p.woodMain, 0);
 
-  // Stepped sloped red-and-cream striped canvas canopy with gold scalloped valance
-  const slopeSteps = [
-    [34, 36, 2, 6],
-    [31, 34, 5, 10],
-    [28, 31, 9, 14],
+  // Curved wrought-iron diagonal wall struts with brass boss plates
+  for (const sx of [3, 28]) {
+    vol.box(sx, 29, 4, sx, 34, 5, p.brassGold, 1);
+    vol.sculptSpine(
+      [
+        { x: sx, y: 31, z: 5, r: 1.15, color: p.ironDark },
+        { x: sx, y: 35, z: 12, r: 1.1, color: p.ironMid },
+        { x: sx, y: 39, z: 19, r: 1.1, color: p.ironDark },
+      ],
+      1,
+      8
+    );
+  }
+
+  // Smooth 5-band sloped crimson-and-cream striped canvas canopy
+  const steps = [
+    [47, 49, 3, 7],
+    [45, 47, 6, 10],
+    [43, 45, 9, 13],
+    [41, 43, 12, 16],
+    [39, 41, 15, 20],
   ];
-  for (let i = 0; i < slopeSteps.length; i += 1) {
-    const [y0, y1, z0, z1] = slopeSteps[i];
-    vol.box(1, y0, z0, 22, y1, z1, (vx, vy) => {
-      const band = ((vx / 3) | 0) & 1;
-      if (band === 0) return vy === y0 ? p.accentB : p.accentA;
+  for (let i = 0; i < steps.length; i += 1) {
+    const [y0, y1, z0, z1] = steps[i];
+    vol.box(1, y0, z0, 30, y1, z1, (vx, vy) => {
+      const stripe = ((vx / 4) | 0) & 1;
+      if (stripe === 0) return vy === y0 ? p.accentB : p.accentA;
       return vy === y0 ? p.glowOrLeaf : p.stoneLight;
     }, 0);
   }
-  vol.box(1, 26, 13, 22, 28, 14, (vx, vy) =>
-    vy === 26 ? ((vx & 1) ? p.brassGold : p.brassDeep) : p.accentA,
-  1);
+
+  // Scalloped front valance with golden fringe tassels
+  vol.box(1, 36, 19, 30, 39, 20, (vx, vy) => {
+    if (vy === 36) return ((vx >> 1) & 1) === 0 ? p.brassGold : p.brassDeep;
+    return (((vx / 4) | 0) & 1) === 0 ? p.accentA : p.stoneLight;
+  }, 1);
 }
 
 function sculptBambooShadeCanopy(vol, spec) {
   const p = spec.palette;
 
-  // Four grounded stone blocks & green bamboo corner poles lashed with hemp cord
-  vol.symBox(9, 0, 2, 10, 2, 3, p.stoneMain, 0);
-  vol.symBox(9, 0, 12, 10, 2, 13, p.stoneMain, 0);
-  vol.symBox(9, 2, 2, 10, 31, 3, (vx, vy) =>
-    (vy % 6 === 0 ? p.ironMid : (vy & 1 ? p.woodMain : p.woodDark)),
+  // Four stone column shoes & segmented green bamboo corner poles with hemp lashings
+  vol.symBox(12, 0, 2, 14, 3, 5, p.stoneMain, 0);
+  vol.symBox(12, 0, 16, 14, 3, 19, p.stoneMain, 0);
+  vol.symBox(12, 4, 3, 13, 43, 4, (_vx, vy) =>
+    vy % 8 === 0 ? p.ironMid : p.woodMain,
   0);
-  vol.symBox(9, 2, 12, 10, 27, 13, (vx, vy) =>
-    (vy % 6 === 0 ? p.ironDark : (vy & 1 ? p.woodMain : p.glowOrLeaf)),
+  vol.symBox(12, 4, 17, 13, 37, 18, (_vx, vy) =>
+    vy % 8 === 0 ? p.ironDark : p.glowOrLeaf,
   0);
 
-  // Sloped woven golden bamboo-slat roof mat + teal cloth valance & dried gourds
-  vol.box(1, 30, 1, 22, 33, 8, (vx, vy, vz) =>
-    ((vx + vz) & 1) === 0 ? p.brassGold : p.stoneLight,
-  0);
-  vol.box(1, 27, 7, 22, 30, 14, (vx, vy, vz) =>
-    ((vx + vz) & 1) === 0 ? p.brassDeep : p.brassGold,
-  0);
-  vol.box(2, 24, 13, 21, 27, 13, p.accentA, 1);
-  vol.box(5, 22, 12, 6, 26, 13, p.accentB, 1);
-  vol.box(17, 22, 12, 18, 26, 13, p.accentB, 1);
+  // Bamboo perimeter purlins & diagonal corner braces
+  vol.box(2, 42, 3, 29, 43, 4, p.woodDark, 0);
+  vol.box(2, 36, 17, 29, 37, 18, p.woodDark, 0);
+  vol.symBox(12, 31, 4, 13, 33, 7, p.ironMid, 0);
+
+  // 4-step sloped golden bamboo-slat woven roof mat
+  const mats = [
+    [44, 46, 2, 7, p.stoneLight, p.brassGold],
+    [42, 44, 6, 11, p.brassGold, p.stoneLight],
+    [40, 42, 10, 15, p.brassGold, p.brassDeep],
+    [38, 40, 14, 20, p.brassDeep, p.brassGold],
+  ];
+  for (let i = 0; i < mats.length; i += 1) {
+    const [y0, y1, z0, z1, c0, c1] = mats[i];
+    vol.box(1, y0, z0, 30, y1, z1, (vx) => (((vx / 4) | 0) & 1 ? c0 : c1), 0);
+  }
+
+  // Teal cloth front valance & twin double-bulb dried bottle gourds
+  vol.box(3, 33, 18, 28, 36, 18, p.accentA, 1);
+  for (const gx of [7, 24]) {
+    vol.box(gx, 33, 17, gx, 37, 17, p.ironDark, 1);
+    vol.sculptMound(gx, 31, 17, 1.6, 1.8, 1.6, p.accentB, p.brassGold, 1);
+    vol.sculptMound(gx, 27, 17, 2.3, 2.5, 2.3, p.accentB, p.brassDeep, 1);
+  }
 }
 
 function sculptBluestoneLowBollard(vol, spec) {
@@ -209,29 +333,30 @@ function sculptBluestoneLowBollard(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Carved lotus-petal bluestone base with mossy corners
-  vol.box(cx - 4, 0, cz - 4, cx + 4, 3, cz + 4, (vx, vy, vz) => {
-    if (vy === 0 && Math.abs(vx - cx) === 4 && Math.abs(vz - cz) === 4) return p.glowOrLeaf;
-    return vy === 3 ? p.stoneLight : p.woodMain;
-  }, 0);
-  vol.box(cx - 2, 4, cz - 2, cx + 2, 12, cz + 2, (vx, vy) =>
-    ((vx + vy) & 1) === 0 ? p.woodDark : p.stoneMain,
-  0);
+  // Carved octagonal lotus bluestone base with corner moss tufts
+  vol.sculptDisc(cx, cz, 0, 3, 7, 7, p.woodMain, p.stoneMain, 0);
+  vol.box(cx - 6, 0, cz - 5, cx - 5, 1, cz - 4, p.glowOrLeaf, 0);
+  vol.box(cx + 4, 0, cz + 4, cx + 5, 1, cz + 5, p.glowOrLeaf, 0);
+  vol.sculptDisc(cx, cz, 4, 6, 5, 5, p.stoneLight, p.woodDark, 0);
 
-  // Pierced iron-framed lantern chamber with warm tallow flame core
-  vol.box(cx - 3, 13, cz - 3, cx + 3, 19, cz + 3, (vx, vy, vz) => {
-    const isCorner = Math.abs(vx - cx) >= 2 && Math.abs(vz - cz) >= 2;
-    if (vy === 13 || vy === 19) return p.brassDeep;
-    if (isCorner) return (vy & 1) ? p.ironDark : p.ironMid;
-    return vy >= 16 ? p.accentA : p.accentB;
+  // Waisted stone pedestal shaft
+  vol.sculptDisc(cx, cz, 7, 18, 3, 3, p.woodDark, p.stoneMain, 0);
+  vol.sculptDisc(cx, cz, 19, 20, 5, 5, p.stoneMain, p.brassDeep, 0);
+
+  // Pierced iron-framed lantern chamber with warm tallow candle flame
+  vol.box(cx - 4, 21, cz - 4, cx + 3, 29, cz + 3, (vx, vy, vz) => {
+    const ax = Math.min(vx - (cx - 4), cx + 3 - vx);
+    const az = Math.min(vz - (cz - 4), cz + 3 - vz);
+    if (ax === 0 && az === 0) return p.ironDark;
+    if (vy === 21 || vy === 29) return p.ironMid;
+    return vy >= 25 ? p.accentA : p.accentB;
   }, 1);
 
-  // Moss-flecked stepped pagoda stone cap & brass finial
-  vol.box(cx - 5, 20, cz - 5, cx + 5, 21, cz + 5, (vx, vy, vz) =>
-    (Math.abs(vx - cx) === 5 ? p.glowOrLeaf : p.stoneMain),
-  0);
-  vol.box(cx - 3, 22, cz - 3, cx + 3, 23, cz + 3, p.stoneLight, 0);
-  vol.box(cx - 1, 24, cz - 1, cx + 1, 25, cz + 1, p.brassGold, 1);
+  // Two-tier mossy pagoda stone eaves & brass lotus finial
+  vol.sculptBevelBox(cx - 7, 30, cz - 7, cx + 6, 32, cz + 6, 2, p.stoneMain, p.glowOrLeaf, 0);
+  vol.sculptBevelBox(cx - 5, 33, cz - 5, cx + 4, 35, cz + 4, 1, p.stoneLight, p.stoneMain, 0);
+  vol.box(cx - 2, 36, cz - 2, cx + 1, 37, cz + 1, p.brassDeep, 1);
+  vol.box(cx - 1, 38, cz - 1, cx, 39, cz, p.brassGold, 1);
 }
 
 function sculptVineWoodTrellis(vol, spec) {
@@ -239,32 +364,42 @@ function sculptVineWoodTrellis(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Pine planter trough base filled with dark soil
-  vol.box(cx - 9, 0, cz - 3, cx + 9, 5, cz + 3, (vx, vy) => {
-    if (vy === 0 || vy === 5) return p.brassGold;
-    return ((vx + vy) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
-  vol.box(cx - 8, 5, cz - 2, cx + 8, 6, cz + 2, (vx) =>
-    (vx & 1) ? p.ironDark : p.ironMid,
+  // Beveled pine planter trough on stone shoes with brass corner straps & soil
+  vol.symBox(9, 0, cz - 3, 12, 1, cz + 2, p.ironMid, 0);
+  vol.sculptBevelBox(cx - 13, 2, cz - 3, cx + 12, 7, cz + 2, 1, p.woodMain, p.woodDark, 0);
+  vol.symBox(11, 3, cz - 3, 12, 6, cz + 2, p.brassGold, 1);
+  vol.box(cx - 11, 7, cz - 2, cx + 10, 8, cz + 1, p.ironDark, 0);
+
+  // Mortised pine trellis posts, cornice cap & clean wide-grid lattice screen
+  vol.symBox(11, 8, cz - 1, 12, 42, cz, p.woodDark, 0);
+  vol.sculptBevelBox(cx - 14, 42, cz - 2, cx + 13, 44, cz + 1, 1, p.brassDeep, p.brassGold, 0);
+  vol.box(cx - 10, 9, cz, cx + 9, 41, cz, (vx, vy) =>
+    vx % 6 === 0 || vy % 8 === 0 ? p.woodMain : 0,
   0);
 
-  // Upright pine frame & criss-cross lattice screen
-  vol.symBox(8, 6, cz - 1, 9, 32, cz + 1, p.woodDark, 0);
-  vol.box(cx - 9, 31, cz - 1, cx + 9, 33, cz + 1, p.brassDeep, 0);
-  vol.box(cx - 7, 6, cz, cx + 7, 30, cz, (vx, vy) =>
-    ((vx % 3 === 0) || (vy % 4 === 0)) ? p.woodMain : 0,
-  0);
-
-  // Climbing green vines studded with violet & rose morning-glory blooms (6-connected from y=6)
-  vol.box(cx - 7, 6, cz - 1, cx + 7, 29, cz + 1, (vx, vy, vz) => {
-    if (vz === cz) return ((vx % 3 === 0) || (vy % 4 === 0)) ? p.woodMain : p.stoneMain;
-    const bx = vx >> 1;
-    const by = vy >> 1;
-    if (((bx + by) % 3) !== 0 && vy > 8) return 0;
-    if ((bx + by) % 4 === 0) return p.accentA;
-    if ((bx + by) % 5 === 0) return p.accentB;
-    return (by & 1) === 0 ? p.glowOrLeaf : p.stoneLight;
-  }, 1);
+  // Two winding morning-glory vine stems with foliage clusters & violet/rose blooms
+  for (const offset of [-5, 4]) {
+    vol.sculptSpine(
+      [
+        { x: cx + offset, y: 8, z: cz - 0.5, r: 1.15, color: p.stoneMain },
+        { x: cx + offset + 2, y: 20, z: cz - 0.5, r: 1.15, color: p.stoneLight },
+        { x: cx + offset - 2, y: 31, z: cz - 0.5, r: 1.1, color: p.glowOrLeaf },
+        { x: cx + offset + 1, y: 40, z: cz - 0.5, r: 1.05, color: p.stoneLight },
+      ],
+      0,
+      7
+    );
+  }
+  const blooms = [
+    [cx - 4, 18, p.accentA, p.accentB],
+    [cx + 5, 22, p.accentB, p.accentA],
+    [cx - 6, 32, p.accentB, p.accentA],
+    [cx + 3, 35, p.accentA, p.accentB],
+  ];
+  for (let i = 0; i < blooms.length; i += 1) {
+    const [bx, by, cA, cB] = blooms[i];
+    vol.sculptBush(bx, by, cz, 2.6, 2.2, 2.0, p.glowOrLeaf, p.stoneMain, cA, cB, 1);
+  }
 }
 
 function sculptBeamPaperLanternRow(vol, spec) {
@@ -272,27 +407,32 @@ function sculptBeamPaperLanternRow(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Twin stone plinths, dark lacquered posts, and carved crossbeam
-  vol.symBox(10, 0, cz - 3, 11, 3, cz + 3, (vx, vy) =>
-    vy === 3 ? p.stoneLight : p.stoneMain,
+  // Twin beveled bluestone plinths, lacquered posts, bracket corbels & stepped crossbeam
+  vol.symBox(14, 0, cz - 4, 16, 4, cz + 3, p.stoneMain, 0);
+  vol.symBox(14, 4, cz - 3, 16, 5, cz + 2, p.stoneLight, 0);
+  vol.symBox(14, 6, cz - 1, 15, 52, cz, (_vx, vy) =>
+    vy % 13 === 0 ? p.brassGold : p.woodDark,
   0);
-  vol.symBox(10, 4, cz - 1, 11, 38, cz + 1, (vx, vy) =>
-    (vy % 9 === 0 ? p.brassGold : (vy & 1 ? p.woodMain : p.woodDark)),
-  0);
-  vol.box(1, 37, cz - 1, 24, 40, cz + 1, (vx, vy) =>
-    vy === 40 ? p.ironDark : p.woodMain,
-  0);
+  vol.symBox(11, 48, cz - 1, 13, 51, cz, p.woodMain, 0);
+  vol.sculptBevelBox(1, 52, cz - 2, 34, 55, cz + 1, 1, p.woodMain, p.woodDark, 0);
+  vol.box(2, 56, cz - 1, 33, 56, cz, p.ironDark, 0);
 
-  // Three festive crimson & apricot oiled-paper lanterns with black hoops & golden tassels
-  for (const lx of [cx - 6, cx, cx + 6]) {
-    vol.box(lx, 34, cz, lx, 36, cz, p.ironMid, 1);
-    vol.box(lx - 2, 26, cz - 2, lx + 2, 33, cz + 2, (vx, vy) => {
-      if (vy === 33 || vy === 26) return p.ironDark;
-      if (vy === 30) return p.glowOrLeaf;
-      return lx === cx ? p.accentB : p.accentA;
-    }, 1);
-    vol.box(lx, 22, cz, lx, 25, cz, (vx, vy) =>
-      vy === 25 ? p.brassDeep : p.brassGold,
+  // Three plump octagonal crimson & apricot oiled-paper lanterns with black hoops & gold tassels
+  const lanterns = [
+    [cx - 8, p.accentA, p.accentB],
+    [cx, p.accentB, p.glowOrLeaf],
+    [cx + 8, p.accentA, p.glowOrLeaf],
+  ];
+  for (let i = 0; i < lanterns.length; i += 1) {
+    const [lx, bodyCol, glowCol] = lanterns[i];
+    vol.box(lx - 1, 48, cz - 1, lx, 51, cz, p.ironMid, 1);
+    vol.sculptDisc(lx, cz, 46, 47, 2, 2, p.ironDark, p.brassDeep, 1);
+    vol.sculptDisc(lx, cz, 43, 45, 3, 3, bodyCol, bodyCol, 1);
+    vol.sculptDisc(lx, cz, 39, 42, 4, 4, glowCol, bodyCol, 1);
+    vol.sculptDisc(lx, cz, 36, 38, 3, 3, bodyCol, bodyCol, 1);
+    vol.sculptDisc(lx, cz, 34, 35, 2, 2, p.ironDark, p.brassGold, 1);
+    vol.box(lx - 1, 29, cz - 1, lx, 33, cz, (_vx, vy) =>
+      vy >= 32 ? p.brassDeep : p.brassGold,
     1);
   }
 }
@@ -302,50 +442,57 @@ function sculptBrassWindproofLamp(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Stone curb footing & sturdy chamfered oak corner post with iron bands
-  vol.box(cx - 3, 0, cz - 3, cx + 3, 4, cz + 3, (vx, vy) =>
-    vy === 4 ? p.stoneLight : p.stoneMain,
-  0);
-  vol.box(cx - 2, 5, cz - 2, cx + 2, 23, cz + 2, (vx, vy) => {
-    if (vy === 11 || vy === 21) return p.ironMid;
-    return ((vx + vy) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
+  // Beveled bluestone curb plinth & chamfered oak post with iron bands
+  vol.sculptBevelBox(cx - 5, 0, cz - 5, cx + 4, 5, cz + 4, 1, p.stoneMain, p.stoneLight, 0);
+  vol.sculptBevelBox(cx - 3, 6, cz - 3, cx + 2, 32, cz + 2, 1, p.woodMain, p.woodDark, 0);
+  vol.sculptBevelBox(cx - 3, 14, cz - 3, cx + 2, 15, cz + 2, 1, p.ironMid, p.ironDark, 1);
+  vol.sculptBevelBox(cx - 3, 27, cz - 3, cx + 2, 28, cz + 2, 1, p.ironMid, p.brassGold, 1);
 
-  // Caged storm lantern with teal-tinted glass corners, bright flame, and double brass chimney
-  vol.box(cx - 3, 24, cz - 3, cx + 3, 25, cz + 3, p.brassDeep, 1);
-  vol.box(cx - 3, 26, cz - 3, cx + 3, 32, cz + 3, (vx, vy, vz) => {
-    const isCorner = Math.abs(vx - cx) === 3 && Math.abs(vz - cz) === 3;
-    if (isCorner) return p.ironDark;
-    if (vy === 29 && (Math.abs(vx - cx) === 3 || Math.abs(vz - cz) === 3)) return p.glowOrLeaf;
-    return vy >= 29 ? p.accentA : p.accentB;
+  // Brass gallery tray, caged storm-glass lantern chamber & double windproof chimney hood
+  vol.sculptDisc(cx, cz, 33, 34, 5, 5, p.brassDeep, p.brassGold, 1);
+  vol.box(cx - 4, 35, cz - 4, cx + 3, 44, cz + 3, (vx, vy, vz) => {
+    const onX = vx === cx - 4 || vx === cx + 3;
+    const onZ = vz === cz - 4 || vz === cz + 3;
+    if (onX && onZ) return p.ironDark;
+    if (vy === 39 && (onX || onZ)) return p.ironMid;
+    if ((onX || onZ) && (vy === 35 || vy === 44)) return p.glowOrLeaf;
+    return vy >= 40 ? p.accentA : p.accentB;
   }, 1);
-  vol.box(cx - 4, 33, cz - 4, cx + 4, 34, cz + 4, p.brassGold, 1);
-  vol.box(cx - 2, 35, cz - 2, cx + 2, 37, cz + 2, p.brassDeep, 1);
+  vol.sculptDisc(cx, cz, 45, 46, 6, 6, p.brassGold, p.brassDeep, 1);
+  vol.sculptDisc(cx, cz, 47, 49, 4, 4, p.brassDeep, p.brassGold, 1);
+  vol.sculptDisc(cx, cz, 50, 52, 2, 2, p.ironDark, p.brassGold, 1);
 }
 
 function sculptArchwayBuntingBanner(vol, spec) {
   const p = spec.palette;
   const cz = vol.centerZ;
 
-  // Twin stone bases, pine gateway posts, side shop signboards, and top cross-lintel
-  vol.symBox(10, 0, cz - 2, 11, 3, cz + 2, p.stoneMain, 0);
-  vol.symBox(10, 4, cz - 1, 11, 37, cz + 1, (vx, vy) =>
-    (vy % 8 === 0 ? p.ironDark : (vy & 1 ? p.woodMain : p.woodDark)),
+  // Stepped stone bases, mortised pine archway posts, knee braces & top cross-lintel
+  vol.symBox(15, 0, cz - 3, 17, 4, cz + 2, p.stoneMain, 0);
+  vol.symBox(15, 5, cz - 1, 16, 53, cz, (_vx, vy) =>
+    vy % 12 === 0 ? p.ironDark : p.woodDark,
   0);
-  vol.box(1, 36, cz - 1, 24, 39, cz + 1, (vx, vy) =>
-    vy === 39 ? p.ironMid : p.woodDark,
-  0);
-  // Flanking merchant wooden placards
-  vol.box(0, 20, cz, 1, 28, cz, p.brassDeep, 0);
-  vol.box(24, 20, cz, 25, 28, cz, p.brassDeep, 0);
+  vol.symBox(12, 47, cz - 1, 14, 51, cz, p.woodMain, 0);
+  vol.sculptBevelBox(2, 52, cz - 2, 35, 55, cz + 1, 1, p.woodMain, p.ironMid, 0);
+  vol.box(3, 56, cz - 1, 34, 56, cz, p.brassDeep, 0);
 
-  // Festive row of colorful stepped triangular cloth pennants hanging beneath lintel
-  const pennantColors = [p.accentA, p.brassGold, p.accentB, p.glowOrLeaf, p.stoneLight];
-  for (let i = 0; i < 5; i += 1) {
-    const px = 4 + i * 4;
-    const col = pennantColors[i % pennantColors.length];
-    vol.box(px - 1, 31, cz, px + 1, 35, cz, col, 1);
-    vol.box(px, 28, cz, px, 30, cz, col, 1);
+  // Flanking merchant wooden placards hung from side iron brackets
+  vol.box(0, 30, cz - 1, 2, 41, cz, (vx, vy) =>
+    vy === 41 ? p.ironDark : vx === 0 ? p.brassGold : p.brassDeep,
+  0);
+  vol.box(35, 30, cz - 1, 37, 41, cz, (vx, vy) =>
+    vy === 41 ? p.ironDark : vx === 37 ? p.brassGold : p.brassDeep,
+  0);
+
+  // Braided rope line & 6 stepped triangular cloth bunting pennants
+  vol.box(4, 50, cz - 1, 33, 51, cz, p.stoneLight, 1);
+  const pennantCols = [p.accentA, p.brassGold, p.accentB, p.glowOrLeaf, p.stoneLight, p.accentA];
+  for (let i = 0; i < 6; i += 1) {
+    const px = 6 + i * 5;
+    const col = pennantCols[i];
+    vol.box(px - 2, 47, cz - 1, px + 2, 49, cz, col, 1);
+    vol.box(px - 1, 43, cz - 1, px + 1, 46, cz, col, 1);
+    vol.box(px, 40, cz - 1, px, 42, cz, p.brassGold, 1);
   }
 }
 
@@ -355,303 +502,497 @@ function sculptArchwayBuntingBanner(vol, spec) {
 
 function sculptOakAleCaskStack(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
 
-  // Timber skid chocks on ground
-  vol.box(2, 0, 2, 19, 2, 11, (vx, vy) =>
-    vy === 0 ? p.glowOrLeaf : p.woodDark,
-  0);
+  // Timber skid chock frame resting on stone damp-pads
+  vol.box(3, 0, 3, 28, 1, 16, p.glowOrLeaf, 0);
+  vol.box(3, 2, 4, 28, 3, 6, p.woodDark, 0);
+  vol.box(3, 2, 13, 28, 3, 15, p.woodDark, 0);
 
-  // Two bottom iron-hooped white-oak ale casks + one top centered cask
+  // Two bottom bulging iron-hooped white-oak ale casks + one top centered cask
   const casks = [
-    [2, 7, 2, 11],
-    [11, 16, 2, 11],
-    [6, 12, 11, 20],
+    { cx: 9, cy: 9 },
+    { cx: 22, cy: 9 },
+    { cx: 15, cy: 20 },
   ];
   for (let i = 0; i < casks.length; i += 1) {
-    const [x0, x1, y0, y1] = casks[i];
-    vol.box(x0, y0, 2, x1, y1, 11, (vx, vy, vz) => {
-      if (vz === 3 || vz === 10) return (vy & 1) ? p.ironDark : p.ironMid;
-      if (vz === 2 || vz === 11) return p.stoneMain;
-      return ((vx + vy) & 1) === 0 ? p.woodMain : p.woodDark;
-    }, 0);
-    const midX = (x0 + x1) >> 1;
-    const midY = (y0 + y1) >> 1;
-    vol.set(midX, midY, 12, p.brassGold, 1);
-    vol.set(midX, midY - 1, 12, p.brassDeep, 1);
-    vol.set(midX + 1, midY + 1, 11, p.accentA, 1);
+    const { cx, cy } = casks[i];
+    vol.sculptBarrel({
+      cx,
+      cy,
+      z0: 3,
+      z1: 16,
+      rEnd: 5,
+      rMid: 6,
+      woodHex: p.woodMain,
+      woodAltHex: p.woodDark,
+      headHex: p.stoneMain,
+      hoopHex: p.ironDark,
+    });
+    // Brass tap spigot & red brewery bung seal on front head
+    vol.box(cx - 1, cy - 1, 17, cx, cy, 18, p.brassGold, 1);
+    vol.set(cx, cy - 2, 18, p.brassDeep, 1);
+    vol.set(cx + 1, cy + 2, 16, p.accentA, 1);
   }
-  // Hanging pewter tasting mug & straw rope coil
-  vol.box(17, 6, 6, 18, 9, 8, p.stoneLight, 1);
-  vol.box(17, 2, 9, 19, 4, 11, p.accentB, 0);
+  // Bridge chocks supporting upper barrel + pewter tasting tankard & hemp rope coil
+  vol.box(12, 13, 6, 18, 15, 13, p.ironMid, 0);
+  vol.sculptHollowVessel({
+    cx: 27,
+    cz: 9,
+    y0: 4,
+    yRim: 9,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 2,
+    rzBelly: 2,
+    rxRim: 2,
+    rzRim: 2,
+    wallThickness: 1,
+    bodyHex: p.stoneLight,
+    rimHex: p.ironMid,
+    liquidY: 8,
+    liquidHex: p.accentB,
+    bodyBucket: 1,
+    liquidBucket: 1,
+  });
+  vol.sculptDisc(4, 15, 4, 5, 2, 2, p.accentB, p.brassDeep, 0);
 }
 
 function sculptRopedCargoCratePile(vol, spec) {
   const p = spec.palette;
 
-  // Large bottom pine crates with black-iron corner brackets & customs wax seals
-  vol.box(1, 0, 2, 11, 10, 12, (vx, vy, vz) => {
-    const onCorner = (vx === 1 || vx === 11) && (vz === 2 || vz === 12);
-    if (onCorner) return (vy & 1) ? p.ironDark : p.ironMid;
-    if (vy === 5 || vx === 6) return p.brassGold;
-    return ((vx + vy) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
-  vol.box(12, 0, 3, 20, 9, 14, (vx, vy, vz) => {
-    if (vy === 4 || vz === 8) return p.brassDeep;
-    return ((vx + vz) & 1) === 0 ? p.stoneMain : p.woodMain;
-  }, 0);
-  vol.box(8, 6, 12, 9, 8, 12, p.accentA, 1);
-  vol.box(15, 5, 14, 17, 7, 14, p.accentB, 1);
+  // Slatted pallet skids on ground
+  vol.box(2, 0, 3, 29, 2, 20, (_vx, vy, vz) =>
+    vy === 0 && (vz < 5 || vz > 18) ? p.woodDark : p.woodMain,
+  0);
 
-  // Upper stacked crate + waterproof green tarpaulin bundle tied in hemp rope
-  vol.box(4, 11, 4, 13, 19, 12, (vx, vy) => {
-    if (vx === 8 || vy === 15) return p.brassGold;
-    return ((vx + vy) & 1) === 0 ? p.stoneLight : p.stoneMain;
+  // Left heavy framed pine crate with recessed panels, iron corner brackets, rope & red seal
+  vol.box(2, 3, 3, 15, 15, 16, (vx, vy, vz) => {
+    const ex = vx === 2 || vx === 15;
+    const ey = vy === 3 || vy === 15;
+    const ez = vz === 3 || vz === 16;
+    if (ex && ey && ez) return p.ironDark;
+    if ((ex && ez) || (ey && (ex || ez))) return p.woodDark;
+    if (vx === 8 || vy === 9) return p.brassGold;
+    return p.woodMain;
   }, 0);
-  vol.box(13, 10, 5, 19, 15, 12, (vx, vy) =>
-    vy === 13 ? p.brassDeep : p.glowOrLeaf,
-  1);
+  vol.box(11, 10, 16, 13, 12, 17, p.accentA, 1);
+
+  // Right merchant crate with diagonal batten, hemp binding & blue port customs tag
+  vol.box(16, 3, 5, 28, 13, 19, (vx, vy, vz) => {
+    const ex = vx === 16 || vx === 28;
+    const ez = vz === 5 || vz === 19;
+    if (ex && ez) return p.ironMid;
+    if (vy === 8 || vz === 12) return p.brassDeep;
+    return vy === 13 ? p.woodMain : p.stoneMain;
+  }, 0);
+  vol.box(21, 9, 19, 23, 11, 20, p.accentB, 1);
+
+  // Upper stacked stencil crate + rounded waterproof green tarpaulin bundle lashed in rope
+  vol.sculptBevelBox(5, 16, 5, 17, 26, 15, 1, p.stoneLight, p.stoneMain, 0);
+  vol.box(11, 16, 4, 12, 27, 16, p.brassGold, 1);
+  vol.sculptBevelBox(18, 14, 7, 27, 21, 17, 2, p.glowOrLeaf, p.ironMid, 1);
+  vol.box(22, 14, 6, 23, 22, 18, p.brassDeep, 1);
 }
 
 function sculptSlantedVeggieStall(vol, spec) {
   const p = spec.palette;
 
-  // Four pine stall legs, cross-aprons, and two slanted wet-burlap produce trays
-  vol.symBox(9, 0, 2, 10, 16, 3, p.woodDark, 0);
-  vol.symBox(9, 0, 12, 10, 10, 13, p.woodDark, 0);
-  vol.box(2, 6, 2, 21, 9, 13, p.woodMain, 0);
-  vol.box(2, 9, 8, 21, 12, 14, (vx) => (vx & 1 ? p.stoneMain : p.brassDeep), 0);
-  vol.box(2, 13, 2, 21, 17, 8, (vx) => (vx & 1 ? p.ironMid : p.woodMain), 0);
+  // Four sturdy pine stall legs, cross-stretchers, and two slanted divided burlap trays
+  vol.symBox(11, 0, 3, 13, 23, 5, p.woodDark, 0);
+  vol.symBox(11, 0, 14, 13, 14, 16, p.woodDark, 0);
+  vol.box(3, 5, 4, 26, 7, 15, p.woodMain, 0);
 
-  // Lower tray compartments: bright orange carrots, purple eggplants, leafy green cabbages
-  vol.box(3, 12, 9, 8, 15, 13, (vx, vy) => (vy === 15 ? p.glowOrLeaf : p.accentA), 1);
-  vol.box(9, 12, 9, 14, 15, 13, (vx, vy) => (vy === 15 ? p.stoneLight : p.accentB), 1);
-  vol.box(15, 12, 9, 20, 16, 13, (vx, vy) => ((vx + vy) & 1 ? p.glowOrLeaf : p.stoneLight), 0);
+  // Lower front tray (y=11..14, z=10..17) with timber dividers
+  vol.sculptBevelBox(2, 11, 10, 27, 14, 17, 1, p.woodMain, p.woodDark, 0);
+  vol.box(3, 14, 11, 26, 15, 16, p.stoneMain, 0);
+  vol.box(10, 14, 10, 11, 17, 17, p.woodDark, 0);
+  vol.box(18, 14, 10, 19, 17, 17, p.woodDark, 0);
 
-  // Upper tray: golden ribbed pumpkins & dark iron scale weight + overhead price board
-  vol.box(4, 17, 3, 11, 21, 7, (vx, vy) => (vy === 21 ? p.stoneLight : p.brassGold), 1);
-  vol.box(13, 17, 3, 19, 20, 7, (vx) => (vx & 1 ? p.accentA : p.brassGold), 1);
-  vol.box(20, 17, 3, 21, 24, 4, p.ironDark, 1);
+  // Upper rear tray (y=18..21, z=3..10)
+  vol.sculptBevelBox(2, 18, 3, 27, 21, 10, 1, p.ironMid, p.woodDark, 0);
+  vol.box(3, 21, 4, 26, 22, 9, p.brassDeep, 0);
+
+  // Sculpted produce mounds: orange carrots, purple eggplants & green cabbages
+  vol.sculptMound(6, 17, 14, 3.0, 2.2, 2.4, p.accentA, p.accentA, 1);
+  vol.box(5, 17, 12, 8, 18, 13, p.glowOrLeaf, 0);
+  vol.sculptMound(15, 17, 14, 2.8, 2.2, 2.4, p.accentB, p.accentB, 1);
+  vol.box(14, 19, 13, 16, 19, 14, p.stoneLight, 0);
+  vol.sculptBush(23, 17, 14, 3.0, 2.4, 2.4, p.glowOrLeaf, p.stoneLight, null, null, 0);
+
+  // Upper tray: two ribbed golden pumpkins & upright chalk price board
+  vol.sculptMound(8, 24, 6, 3.4, 2.8, 2.6, p.brassDeep, p.brassGold, 1);
+  vol.set(8, 27, 6, p.stoneLight, 0);
+  vol.sculptMound(16, 24, 6, 2.8, 2.4, 2.4, p.accentA, p.brassGold, 1);
+  vol.box(22, 22, 4, 24, 31, 5, p.ironDark, 1);
+  vol.box(20, 27, 4, 26, 32, 5, p.ironDark, 1);
 }
 
 function sculptBambooRedfruitStand(vol, spec) {
   const p = spec.palette;
 
-  // Crossed timber trestle legs & slatted tabletop
-  vol.symBox(8, 0, 3, 9, 11, 12, (vx, vy) => (vy & 1 ? p.woodMain : p.ironMid), 0);
-  vol.box(2, 11, 2, 21, 13, 13, p.woodMain, 0);
+  // Crossed timber trestle legs & slatted display deck
+  vol.symBox(11, 0, 4, 13, 15, 6, p.ironMid, 0);
+  vol.symBox(11, 0, 15, 13, 15, 17, p.ironMid, 0);
+  vol.symBox(11, 7, 6, 13, 10, 15, p.woodMain, 0);
+  vol.sculptBevelBox(2, 15, 2, 31, 17, 19, 1, p.woodMain, p.ironMid, 0);
 
-  // Four woven golden-bamboo shallow fruit baskets filled with apples, oranges, pears & leaves
-  const baskets = [
-    [3, 10, 3, 7, p.accentA, p.stoneLight],
-    [13, 20, 3, 7, p.glowOrLeaf, p.stoneLight],
-    [3, 10, 8, 12, p.accentB, p.accentA],
-    [13, 20, 8, 12, p.accentA, p.glowOrLeaf],
+  // Four round woven golden-bamboo fruit trays heaped with apples, pears & oranges
+  const trays = [
+    { cx: 9, cz: 7, c0: p.accentA, c1: p.stoneLight },
+    { cx: 24, cz: 7, c0: p.glowOrLeaf, c1: p.stoneLight },
+    { cx: 9, cz: 14, c0: p.accentB, c1: p.accentA },
+    { cx: 24, cz: 14, c0: p.accentA, c1: p.glowOrLeaf },
   ];
-  for (let i = 0; i < baskets.length; i += 1) {
-    const [x0, x1, z0, z1, cMain, cAlt] = baskets[i];
-    vol.box(x0, 13, z0, x1, 15, z1, (vx, vy, vz) =>
-      (vx === x0 || vx === x1 || vz === z0 || vz === z1) ? p.brassGold : p.brassDeep,
-    0);
-    vol.box(x0 + 1, 15, z0 + 1, x1 - 1, 18, z1 - 1, (vx, vy, vz) =>
-      ((vx + vy + vz) % 3 === 0) ? cAlt : cMain,
-    1);
+  for (let i = 0; i < trays.length; i += 1) {
+    const t = trays[i];
+    vol.sculptDisc(t.cx, t.cz, 18, 19, 6, 4, p.brassDeep, p.brassGold, 0);
+    vol.sculptDisc(t.cx, t.cz, 20, 20, 6, 4, p.brassGold, p.woodDark, 0);
+    vol.sculptMound(t.cx - 1, 22, t.cz, 3.8, 2.8, 2.6, t.c0, t.c0, 1);
+    vol.sculptMound(t.cx + 2, 22, t.cz, 2.8, 2.6, 2.4, t.c1, t.c0, 1);
   }
-  // Chalked wooden price placard upright at back
-  vol.box(11, 13, 2, 12, 22, 3, p.ironDark, 0);
-  vol.box(9, 19, 2, 14, 23, 3, (vx, vy) => (vy === 19 ? p.woodDark : p.stoneMain), 1);
+
+  // Upright chalked wooden price placard at rear center
+  vol.box(16, 18, 3, 17, 30, 4, p.ironDark, 0);
+  vol.sculptBevelBox(13, 26, 3, 20, 32, 4, 1, p.stoneMain, p.ironDark, 1);
 }
 
 function sculptTwowheelPlankHandcart(vol, spec) {
   const p = spec.palette;
   const cx = vol.centerX;
 
-  // Twin iron-rimmed wooden wheels grounded at y=0..10 + front rest legs at z=20
-  vol.symBox(8, 0, 6, 9, 10, 14, (vx, vy, vz) => {
-    const onRim = vy === 0 || vy === 10 || vz === 6 || vz === 14;
-    if (onRim) return (vy + vz) & 1 ? p.ironDark : p.ironMid;
-    if (vy === 5 && vz === 10) return p.brassGold;
-    return p.woodDark;
-  }, 1);
-  vol.symBox(5, 0, 20, 6, 7, 21, p.woodDark, 0);
+  // Twin 4-spoke iron-rimmed cart wheels grounded at vy === 0 + iron axle
+  vol.sculptSpokedWheel(cx - 8, 5, 10, 5, 'x', p.ironDark, p.woodDark, p.brassGold);
+  vol.sculptSpokedWheel(cx + 7, 5, 10, 5, 'x', p.ironDark, p.woodDark, p.brassGold);
+  vol.box(cx - 8, 4, 9, cx + 7, 6, 11, p.ironMid, 1);
 
-  // Elm plank cart bed, side rails, and forward push handles
-  vol.box(cx - 7, 7, 3, cx + 7, 9, 21, (vx, vy, vz) =>
-    ((vx + vz) & 1) === 0 ? p.woodMain : p.woodDark,
-  0);
-  vol.symBox(6, 9, 3, 7, 13, 18, p.brassDeep, 0);
-  vol.symBox(5, 8, 21, 6, 10, 25, p.woodMain, 0);
+  // Front timber support legs grounded at vy === 0
+  vol.symBox(4, 0, 21, 5, 7, 22, p.woodDark, 0);
 
-  // Cart cargo: burlap grain sack, terracotta wine jar, and crate of apples & greens
-  vol.box(cx - 5, 9, 4, cx, 15, 10, p.stoneMain, 0);
-  vol.box(cx + 1, 9, 4, cx + 5, 16, 9, p.stoneLight, 1);
-  vol.box(cx - 5, 9, 11, cx + 5, 14, 17, (vx, vy, vz) => {
-    if (vy <= 11) return p.brassGold;
-    if ((vx + vz) % 3 === 0) return p.accentA;
-    return (vx & 1) ? p.accentB : p.glowOrLeaf;
-  }, 1);
+  // Elm plank cart bed, side rail boards, headboard & forward push handles
+  vol.sculptBevelBox(cx - 6, 7, 3, cx + 5, 9, 22, 1, p.woodMain, p.woodDark, 0);
+  vol.symBox(5, 10, 4, 6, 13, 5, p.brassDeep, 0);
+  vol.symBox(5, 10, 19, 6, 13, 20, p.brassDeep, 0);
+  vol.symBox(5, 13, 3, 6, 14, 20, p.brassDeep, 0);
+  vol.box(cx - 6, 10, 3, cx + 5, 14, 4, p.woodDark, 0);
+  vol.symBox(4, 8, 22, 5, 10, 28, p.woodMain, 0);
+
+  // Loaded cargo: plump burlap grain sack, glazed wine jar & produce crate
+  vol.sculptMound(cx - 3, 13, 8, 3.0, 3.2, 3.0, p.stoneMain, p.brassGold, 0);
+  vol.sculptHollowVessel({
+    cx: cx + 2,
+    cz: 8,
+    y0: 10,
+    yRim: 17,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 2,
+    rzRim: 2,
+    wallThickness: 1,
+    bodyHex: p.stoneLight,
+    rimHex: p.brassGold,
+    bandHex: p.ironDark,
+    bandYs: [13],
+    liquidY: 16,
+    liquidHex: p.accentA,
+    bodyBucket: 1,
+    bandBucket: 1,
+    liquidBucket: 1,
+  });
+  vol.sculptBevelBox(cx - 4, 10, 14, cx + 3, 13, 19, 1, p.brassDeep, p.brassGold, 0);
+  vol.sculptMound(cx - 2, 15, 16, 2.2, 1.8, 2.2, p.accentA, p.glowOrLeaf, 1);
+  vol.sculptMound(cx + 1, 15, 17, 2.2, 1.8, 2.2, p.accentB, p.glowOrLeaf, 1);
 }
 
 function sculptSaltedFishDryingRack(vol, spec) {
+  // NOTE: voxelSizeMeters = 0.016m ('fish' craft bucket <= 0.018m, longestDim <= 0.68m)
   const p = spec.palette;
 
-  // Cedar A-frame legs & twin horizontal drying poles
-  vol.symBox(9, 0, 2, 10, 14, 4, p.woodDark, 0);
-  vol.symBox(9, 0, 9, 10, 14, 11, p.woodDark, 0);
-  vol.symBox(9, 13, 4, 10, 27, 9, p.woodMain, 0);
-  vol.box(1, 26, 6, 22, 28, 7, p.brassDeep, 0);
-  vol.box(2, 18, 5, 21, 19, 8, p.woodMain, 0);
+  // Stepped mortised cedar A-frame end trestles & twin horizontal drying poles
+  const legSteps = [
+    [0, 12, 3, 5, 13, 15],
+    [11, 24, 5, 7, 11, 13],
+    [23, 37, 7, 9, 9, 11],
+  ];
+  for (const sx of [4, 32]) {
+    for (let i = 0; i < legSteps.length; i += 1) {
+      const [y0, y1, fz0, fz1, bz0, bz1] = legSteps[i];
+      vol.box(sx, y0, fz0, sx + 1, y1, fz1, p.woodDark, 0);
+      vol.box(sx, y0, bz0, sx + 1, y1, bz1, p.woodDark, 0);
+    }
+    vol.box(sx, 13, 5, sx + 1, 15, 13, p.woodMain, 0);
+    vol.box(sx, 35, 8, sx + 1, 38, 10, p.woodMain, 0);
+  }
+  vol.box(2, 36, 8, 35, 38, 9, p.brassDeep, 0);
+  vol.box(3, 23, 6, 34, 24, 7, p.woodMain, 0);
 
-  // Hanging silver salted fish & orange-red dried squid rows (6-connected to top/mid poles)
-  for (let x = 4; x <= 19; x += 3) {
-    const isSquid = (x & 1) === 1;
-    vol.box(x, 19, 6, x + 1, 26, 7, (vx, vy) => {
-      if (vy === 26) return p.brassGold;
-      if (isSquid) return vy <= 21 ? p.glowOrLeaf : p.accentA;
-      return vy === 20 ? p.ironMid : ((vy & 1) ? p.stoneLight : p.stoneMain);
-    }, 1);
+  // Upper row: 3 sculpted silver salted fish with 6-connected forked tails & dorsal shading
+  for (let i = 0; i < 3; i += 1) {
+    const fx = 10 + i * 8;
+    vol.box(fx, 34, 8, fx, 36, 9, p.brassGold, 1);
+    vol.box(fx - 1, 28, 8, fx + 1, 33, 9, (vx, vy) =>
+      vy >= 32 ? p.ironMid : vx === fx - 1 ? p.stoneMain : p.stoneLight,
+    1);
+    vol.box(fx - 1, 27, 8, fx + 1, 27, 8, p.stoneMain, 1);
+    vol.set(fx - 1, 26, 8, p.stoneLight, 1);
+    vol.set(fx + 1, 26, 8, p.stoneLight, 1);
   }
 
-  // Woven fish creel basket & coarse-salt wooden tub underneath on ground
-  vol.box(4, 0, 4, 10, 6, 9, (vx, vy) => (vy === 6 ? p.stoneLight : p.brassGold), 0);
-  vol.box(13, 0, 4, 19, 5, 9, (vx, vy) =>
-    vy === 5 ? p.accentB : (vy === 2 ? p.ironDark : p.woodDark),
-  1);
+  // Lower row: 3 dried orange-red squid mantles with 6-connected hanging tentacles
+  for (let i = 0; i < 3; i += 1) {
+    const qx = 11 + i * 7;
+    vol.box(qx, 21, 6, qx, 23, 7, p.brassGold, 1);
+    vol.box(qx - 1, 16, 6, qx + 1, 20, 7, p.accentA, 1);
+    vol.box(qx - 1, 14, 6, qx - 1, 15, 6, p.glowOrLeaf, 1);
+    vol.box(qx + 1, 14, 6, qx + 1, 15, 6, p.glowOrLeaf, 1);
+  }
+
+  // Woven bamboo fish creel & iron-banded coarse-salt wooden tub on ground
+  vol.sculptHollowVessel({
+    cx: 12,
+    cz: 9,
+    y0: 0,
+    yRim: 9,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 5,
+    rzBelly: 4,
+    rxRim: 4,
+    rzRim: 4,
+    wallThickness: 2,
+    bodyHex: p.brassGold,
+    rimHex: p.brassDeep,
+    liquidY: 7,
+    liquidHex: p.stoneMain,
+    liquidAltHex: p.stoneLight,
+    bodyBucket: 0,
+    liquidBucket: 1,
+  });
+  vol.sculptHollowVessel({
+    cx: 25,
+    cz: 9,
+    y0: 0,
+    yRim: 8,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 5,
+    rzBelly: 4,
+    rxRim: 5,
+    rzRim: 4,
+    wallThickness: 2,
+    bodyHex: p.woodMain,
+    rimHex: p.woodDark,
+    bandHex: p.ironDark,
+    bandYs: [3, 6],
+    liquidY: 7,
+    liquidHex: p.accentB,
+    liquidAltHex: p.stoneLight,
+    bodyBucket: 0,
+    bandBucket: 1,
+    liquidBucket: 1,
+  });
 }
 
 function sculptClayjarPickleCounter(vol, spec) {
   const p = spec.palette;
 
-  // Thick elm vendor table with front apron & lower shelf
-  vol.box(2, 0, 2, 21, 12, 11, (vx, vy, vz) => {
-    if (vy === 11 || vy === 12) return p.woodMain;
-    if (vz === 11 && vy >= 4) return (vx & 1) ? p.woodDark : p.woodMain;
-    return p.woodDark;
-  }, 0);
+  // Joinery elm vendor counter with corner legs, lower shelf, recessed apron & thick top
+  vol.symBox(13, 0, 3, 15, 16, 15, p.woodDark, 0);
+  vol.box(3, 3, 4, 30, 4, 14, p.woodDark, 0);
+  vol.box(4, 6, 4, 29, 15, 14, (_vx, vy, vz) =>
+    vz === 14 && vy >= 8 && vy <= 13 ? p.woodMain : p.woodDark,
+  0);
+  vol.sculptBevelBox(2, 16, 2, 31, 18, 16, 1, p.woodMain, p.woodDark, 0);
 
-  // Brown-glazed & celadon-glazed wide-belly pickle jars sealed with red cloth & hemp twine
-  const jarXs = [5, 11, 17];
-  for (let i = 0; i < jarXs.length; i += 1) {
-    const jx = jarXs[i];
-    const bodyCol = i === 1 ? p.stoneMain : p.ironMid;
-    vol.box(jx - 2, 13, 4, jx + 2, 19, 9, (vx, vy) =>
-      vy === 13 ? p.ironDark : bodyCol,
-    1);
-    vol.box(jx - 1, 20, 5, jx + 1, 22, 8, (vx, vy) =>
-      vy === 20 ? p.brassGold : p.accentA,
-    1);
+  // Three wide-bellied glazed stoneware pickle crocks sealed with red cloth & hemp cord
+  const jars = [
+    { cx: 8, glaze: p.ironMid },
+    { cx: 17, glaze: p.stoneMain },
+    { cx: 26, glaze: p.ironMid },
+  ];
+  for (let i = 0; i < jars.length; i += 1) {
+    const j = jars[i];
+    vol.sculptHollowVessel({
+      cx: j.cx,
+      cz: 8,
+      y0: 19,
+      yRim: 28,
+      rxFoot: 3,
+      rzFoot: 3,
+      rxBelly: 4,
+      rzBelly: 4,
+      rxRim: 3,
+      rzRim: 3,
+      wallThickness: 1,
+      bodyHex: j.glaze,
+      rimHex: p.brassGold,
+      bandHex: p.ironDark,
+      bandYs: [20, 27],
+      liquidY: 27,
+      liquidHex: p.ironDark,
+      bodyBucket: 1,
+      bandBucket: 1,
+      liquidBucket: 1,
+    });
+    vol.sculptDisc(j.cx, 8, 29, 30, 3, 3, p.accentA, p.brassGold, 1);
+    vol.sculptDisc(j.cx, 8, 31, 31, 2, 2, p.accentA, p.accentA, 1);
   }
 
-  // Tasting saucer of spiced orange/green radish cubes & brass steelyard scale at front
-  vol.box(7, 13, 10, 10, 14, 11, (vx, vy) =>
-    vy === 13 ? p.stoneLight : ((vx & 1) ? p.accentB : p.glowOrLeaf),
-  1);
-  vol.box(14, 13, 10, 16, 14, 11, p.brassDeep, 1);
+  // Porcelain tasting saucer of spiced radish cubes & brass steelyard scale in front
+  vol.sculptDisc(12, 14, 19, 19, 3, 2, p.stoneLight, p.stoneLight, 1);
+  vol.box(11, 20, 13, 13, 20, 14, (vx) => (vx & 1 ? p.accentB : p.glowOrLeaf), 1);
+  vol.box(20, 19, 13, 25, 19, 14, p.brassGold, 1);
+  vol.box(21, 19, 14, 22, 20, 15, p.brassDeep, 1);
 }
 
 function sculptClothBoltUprightRack(vol, spec) {
   const p = spec.palette;
 
-  // Stepped beechwood upright display frame with brass tailor shears & yardstick
-  vol.symBox(8, 0, 2, 9, 3, 11, p.woodDark, 0);
-  vol.symBox(8, 3, 4, 9, 28, 7, (vx, vy) => (vy & 1 ? p.woodMain : p.ironMid), 0);
-  vol.box(2, 27, 4, 19, 29, 7, p.woodDark, 0);
-  vol.box(19, 14, 5, 20, 23, 6, (vx, vy) => (vy >= 20 ? p.ironDark : p.brassGold), 1);
+  // Stepped A-frame beechwood upright display frame with top cornice
+  vol.symBox(11, 0, 3, 13, 4, 14, p.woodDark, 0);
+  vol.symBox(11, 5, 6, 12, 39, 11, (_vx, vy) =>
+    vy % 9 === 0 ? p.ironMid : p.woodMain,
+  0);
+  vol.sculptBevelBox(2, 38, 5, 27, 40, 12, 1, p.woodDark, p.woodMain, 0);
 
-  // Four horizontal tiers of vibrant dyed fabric bolts (indigo, crimson, marigold, emerald)
+  // Four horizontal rolled dyed-fabric bolts with cream cores & draped front swatches
   const bolts = [
-    [6, 10, p.stoneLight, p.stoneMain],
-    [12, 16, p.accentA, p.brassDeep],
-    [18, 21, p.accentB, p.stoneMain],
-    [23, 26, p.glowOrLeaf, p.brassGold],
+    { cy: 10, main: p.stoneLight, core: p.stoneMain, dx: 6 },
+    { cy: 18, main: p.accentA, core: p.brassDeep, dx: 14 },
+    { cy: 26, main: p.accentB, core: p.stoneMain, dx: 9 },
+    { cy: 34, main: p.glowOrLeaf, core: p.brassGold, dx: 16 },
   ];
   for (let i = 0; i < bolts.length; i += 1) {
-    const [y0, y1, mainCol, coreCol] = bolts[i];
-    vol.box(3, y0, 3, 18, y1, 8, (vx, vy, vz) => {
-      if (vx === 3 || vx === 18) return coreCol;
-      if (vz === 8 && vx >= 13) return mainCol;
-      return mainCol;
-    }, 1);
+    const b = bolts[i];
+    vol.sculptHorizontalRoll(4, 25, b.cy, 8, 3, b.main, b.core, 1);
+    vol.box(b.dx, b.cy - 4, 11, b.dx + 4, b.cy, 11, b.main, 1);
   }
+
+  // Hanging brass tailor yardstick & dark iron shears on right upright
+  vol.box(27, 16, 8, 27, 32, 9, (_vx, vy) =>
+    vy >= 27 ? p.ironDark : p.brassGold,
+  1);
 }
 
 function sculptTinbucketYokeSet(vol, spec) {
   const p = spec.palette;
   const cz = vol.centerZ;
 
-  // Bluestone paving pad under twin iron-banded cedar water buckets filled with clear well water
-  vol.box(2, 0, cz - 4, 19, 1, cz + 4, (vx) => (vx & 1 ? p.stoneMain : p.stoneLight), 0);
+  // Beveled bluestone paving slab under twin iron-hooped cedar water buckets
+  vol.sculptBevelBox(2, 0, cz - 6, 31, 2, cz + 5, 1, p.stoneMain, p.stoneLight, 0);
 
-  for (const bx of [5, 16]) {
-    vol.box(bx - 3, 2, cz - 3, bx + 3, 10, cz + 3, (vx, vy, vz) => {
-      const onRim = Math.abs(vx - bx) === 3 || Math.abs(vz - cz) === 3;
-      if (!onRim && vy >= 9) return ((vx + vz) & 1) ? p.accentB : p.accentA;
-      if (vy === 4 || vy === 8) return (vx & 1) ? p.ironDark : p.ironMid;
-      return (vy & 1) ? p.woodMain : p.woodDark;
-    }, 1);
-    // Iron bail handle arch
-    vol.symBox(0, 11, cz, 0, 12, cz, p.ironDark, 1);
-    vol.box(bx - 2, 11, cz, bx + 2, 12, cz, p.ironMid, 1);
+  for (const bx of [8, 25]) {
+    vol.sculptHollowVessel({
+      cx: bx,
+      cz,
+      y0: 3,
+      yRim: 15,
+      rxFoot: 4,
+      rzFoot: 4,
+      rxBelly: 5,
+      rzBelly: 5,
+      rxRim: 5,
+      rzRim: 5,
+      wallThickness: 1,
+      bodyHex: p.woodMain,
+      rimHex: p.woodDark,
+      bandHex: p.ironDark,
+      bandYs: [5, 12],
+      liquidY: 14,
+      liquidHex: p.accentA,
+      liquidAltHex: p.accentB,
+      bodyBucket: 0,
+      bandBucket: 1,
+      liquidBucket: 1,
+    });
+    vol.box(bx - 4, 16, cz - 1, bx - 4, 19, cz, p.ironMid, 1);
+    vol.box(bx + 3, 16, cz - 1, bx + 3, 19, cz, p.ironMid, 1);
+    vol.box(bx - 4, 19, cz - 1, bx + 3, 19, cz, p.ironDark, 1);
   }
 
-  // Curved mulberry shoulder yoke pole resting across both bails + wooden water ladle
-  vol.box(2, 13, cz - 1, 19, 14, cz + 1, (vx) =>
-    (vx === 5 || vx === 16) ? p.brassGold : p.glowOrLeaf,
-  0);
-  vol.box(8, 10, cz + 1, 11, 12, cz + 3, p.brassDeep, 0);
+  // Arched mulberry-wood shoulder carrying yoke with brass end hooks & wooden dipper
+  vol.sculptSpine(
+    [
+      { x: 3, y: 19, z: cz - 0.5, r: 1.15, color: p.brassGold },
+      { x: 16, y: 22, z: cz - 0.5, r: 1.35, color: p.glowOrLeaf },
+      { x: 30, y: 19, z: cz - 0.5, r: 1.15, color: p.brassGold },
+    ],
+    0,
+    12
+  );
+  vol.box(11, 15, cz + 1, 16, 16, cz + 3, p.brassDeep, 0);
 }
 
 function sculptBurlapGrainPallet(vol, spec) {
   const p = spec.palette;
 
-  // Slatted pine moisture-barrier pallet grounded on 3 runners
-  vol.box(1, 0, 1, 18, 3, 16, (vx, vy) =>
-    vy <= 1 ? p.woodDark : ((vx & 1) ? p.woodMain : p.ironMid),
-  0);
+  // Heavy pine pallet runners & gapped deck slats
+  for (const rx of [3, 14, 25]) {
+    vol.box(rx, 0, 2, rx + 2, 2, 23, p.woodDark, 0);
+  }
+  for (let z = 2; z <= 22; z += 4) {
+    vol.box(2, 3, z, 27, 4, z + 2, p.woodMain, 0);
+  }
 
-  // Plump stacked burlap grain sacks with red mill stencil & one open sack showing golden wheat
-  vol.box(2, 4, 2, 10, 11, 9, (vx, vy) => {
-    if (vy === 8 && vx >= 5 && vx <= 7) return p.accentA;
-    return ((vx + vy) & 1) === 0 ? p.stoneMain : p.accentB;
-  }, 0);
-  vol.box(11, 4, 3, 17, 10, 10, (vx, vy) =>
-    ((vx + vy) & 1) === 0 ? p.stoneLight : p.stoneMain,
-  0);
-  vol.box(4, 11, 4, 13, 16, 10, (vx, vy) =>
-    vy === 16 ? p.ironDark : p.stoneLight,
-  0);
+  // Plump stacked burlap grain sacks with tied corners & red mill stencils
+  vol.sculptBevelBox(3, 5, 3, 15, 13, 13, 2, p.stoneMain, p.accentB, 0);
+  vol.box(7, 9, 13, 10, 11, 13, p.accentA, 1);
+  vol.sculptBevelBox(15, 5, 4, 26, 13, 14, 2, p.stoneLight, p.stoneMain, 0);
+  vol.sculptBevelBox(6, 14, 4, 19, 21, 13, 2, p.stoneLight, p.accentB, 0);
+  vol.box(11, 21, 7, 14, 23, 9, p.ironDark, 0);
 
-  // Open sack at front brimming with golden wheat kernels, wooden scoop & tally tag
-  vol.box(6, 4, 10, 15, 11, 15, (vx, vy, vz) => {
-    const onWall = vx === 6 || vx === 15 || vz === 10 || vz === 15;
-    if (!onWall && vy >= 9) return ((vx + vz) & 1) ? p.brassGold : p.brassDeep;
-    return p.stoneMain;
-  }, 1);
-  vol.box(15, 11, 12, 17, 13, 13, p.glowOrLeaf, 1);
+  // Open burlap sack at front brimming with golden wheat kernels, scoop & tally tag
+  vol.sculptHollowVessel({
+    cx: 15,
+    cz: 18,
+    y0: 5,
+    yRim: 15,
+    rxFoot: 5,
+    rzFoot: 4,
+    rxBelly: 6,
+    rzBelly: 5,
+    rxRim: 5,
+    rzRim: 4,
+    wallThickness: 2,
+    bodyHex: p.stoneMain,
+    rimHex: p.ironMid,
+    liquidY: 14,
+    liquidHex: p.brassGold,
+    liquidAltHex: p.brassDeep,
+    bodyBucket: 0,
+    liquidBucket: 1,
+  });
+  vol.box(19, 14, 18, 23, 16, 19, p.glowOrLeaf, 1);
 }
 
 function sculptCobblerRepairKitbox(vol, spec) {
   const p = spec.palette;
 
-  // Multi-drawer locust-wood cobbler toolbox with brass pulls & carry bar
-  vol.box(2, 0, 3, 12, 8, 11, (vx, vy, vz) => {
-    if (vz === 11 && (vy === 3 || vy === 6) && vx === 7) return p.brassGold;
-    if (vy === 8) return p.stoneMain;
-    return ((vx + vy) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
-  // Waxed thread spools, leather mallet & bristle brush laid out on lid
-  vol.box(3, 9, 5, 5, 11, 7, p.stoneLight, 1);
-  vol.box(6, 9, 5, 8, 11, 7, p.accentA, 1);
-  vol.box(9, 9, 5, 11, 10, 8, p.glowOrLeaf, 0);
+  // Multi-drawer locust-wood cobbler toolbox with brass pulls & arched handle
+  vol.sculptBevelBox(2, 0, 4, 17, 12, 16, 1, p.woodMain, p.woodDark, 0);
+  vol.box(4, 3, 16, 15, 4, 16, p.woodDark, 0);
+  vol.box(4, 8, 16, 15, 9, 16, p.woodDark, 0);
+  vol.set(9, 4, 17, p.brassGold, 1);
+  vol.set(9, 9, 17, p.brassGold, 1);
+  vol.box(3, 12, 5, 16, 13, 15, p.stoneMain, 0);
+  vol.box(4, 13, 10, 4, 18, 11, p.woodDark, 0);
+  vol.box(15, 13, 10, 15, 18, 11, p.woodDark, 0);
+  vol.box(4, 18, 10, 15, 19, 11, p.brassDeep, 0);
 
-  // Cast-iron cobbler shoe-last anvil on oak block + folding leather camp stool
-  vol.box(14, 0, 2, 18, 4, 6, p.woodDark, 0);
-  vol.box(15, 5, 3, 17, 11, 5, p.ironDark, 1);
-  vol.box(14, 11, 2, 19, 13, 6, p.ironMid, 1);
+  // Waxed thread spools, tack saucer & bristle brush on lid
+  vol.box(5, 13, 6, 7, 16, 8, p.stoneLight, 1);
+  vol.box(8, 13, 6, 10, 16, 8, p.accentA, 1);
+  vol.box(11, 13, 12, 14, 14, 14, p.glowOrLeaf, 1);
 
-  vol.box(14, 0, 8, 19, 6, 12, (vx, vy) =>
-    vy >= 5 ? p.accentB : p.brassDeep,
-  0);
+  // Oak anvil block supporting cast-iron shoe-last anvil + leather camp stool
+  vol.sculptDisc(24, 6, 0, 7, 4, 4, p.woodDark, p.woodMain, 0);
+  vol.box(23, 8, 5, 25, 16, 7, p.ironDark, 1);
+  vol.box(21, 16, 4, 28, 18, 7, p.ironMid, 1);
+  vol.box(26, 18, 5, 28, 19, 6, p.ironDark, 1);
+
+  vol.sculptBevelBox(20, 0, 11, 29, 8, 18, 1, p.brassDeep, p.woodDark, 0);
+  vol.box(20, 8, 11, 29, 9, 18, p.accentB, 1);
 }
 
 function sculptWickerFlowerBasket(vol, spec) {
@@ -659,25 +1000,50 @@ function sculptWickerFlowerBasket(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Folding pine display stool grounded at y=0..6
-  vol.symBox(4, 0, cz - 3, 5, 6, cz + 3, p.ironMid, 0);
-  vol.box(cx - 6, 6, cz - 4, cx + 6, 7, cz + 4, p.ironDark, 0);
+  // Folding pine display stool grounded at vy === 0
+  vol.symBox(6, 0, cz - 5, 8, 9, cz + 4, p.ironMid, 0);
+  vol.sculptBevelBox(cx - 9, 9, cz - 6, cx + 8, 10, cz + 5, 1, p.ironDark, p.ironMid, 0);
 
-  // Peeled-willow woven basket with high arched carry handle & twine shears
-  vol.box(cx - 6, 8, cz - 4, cx + 6, 14, cz + 4, (vx, vy, vz) => {
-    if (vy === 14) return p.brassGold;
-    return ((vx + vy + vz) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
-  vol.symBox(5, 15, cz, 6, 19, cz, p.brassDeep, 0);
-  vol.box(cx - 5, 20, cz, cx + 5, 21, cz, p.brassGold, 0);
+  // Flared woven peeled-willow basket with high braided overarching handle
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 11,
+    yRim: 21,
+    rxFoot: 6,
+    rzFoot: 5,
+    rxBelly: 8,
+    rzBelly: 6,
+    rxRim: 9,
+    rzRim: 7,
+    wallThickness: 2,
+    bodyHex: p.woodMain,
+    rimHex: p.brassGold,
+    bandHex: p.woodDark,
+    bandYs: [14, 18],
+    liquidY: 19,
+    liquidHex: p.stoneMain,
+    liquidAltHex: p.stoneLight,
+    bodyBucket: 0,
+    bandBucket: 0,
+    liquidBucket: 0,
+  });
 
-  // Damp moss bed packed with golden sunflowers, crimson roses & violet lavender spikes
-  vol.box(cx - 5, 14, cz - 3, cx + 5, 18, cz + 3, (vx, vy, vz) => {
-    if (vx <= cx - 2 && vy >= 16) return ((vx + vz) & 1) ? p.accentB : p.ironDark;
-    if (vx >= cx + 2 && vy >= 16) return p.glowOrLeaf;
-    if (vy >= 16) return p.accentA;
-    return ((vx + vz) & 1) ? p.stoneLight : p.stoneMain;
-  }, 1);
+  vol.sculptSpine(
+    [
+      { x: cx - 8, y: 21, z: cz, r: 1.15, color: p.brassDeep },
+      { x: cx - 5, y: 30, z: cz, r: 1.15, color: p.brassGold },
+      { x: cx + 4, y: 30, z: cz, r: 1.15, color: p.brassGold },
+      { x: cx + 7, y: 21, z: cz, r: 1.15, color: p.brassDeep },
+    ],
+    0,
+    8
+  );
+
+  // Sunflowers, crimson roses & violet lavender spikes nestled in damp moss
+  vol.sculptBush(cx - 4, 23, cz, 3.6, 3.0, 3.6, p.stoneLight, p.stoneMain, p.accentB, p.ironDark, 1);
+  vol.sculptBush(cx + 1, 24, cz + 1, 3.6, 3.2, 3.4, p.stoneLight, p.stoneMain, p.accentA, p.accentB, 1);
+  vol.sculptBush(cx + 4, 24, cz - 1, 3.2, 3.6, 3.2, p.glowOrLeaf, p.stoneMain, p.glowOrLeaf, p.accentA, 1);
 }
 
 /* ============================================================================
@@ -689,35 +1055,86 @@ function sculptWindlassStreetWell(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Chamfered bluestone well curb with moss joints & glistening deep water surface inside
-  vol.box(cx - 7, 0, cz - 7, cx + 7, 11, cz + 7, (vx, vy, vz) => {
-    const dx = Math.abs(vx - cx);
-    const dz = Math.abs(vz - cz);
-    if (dx === 7 && dz === 7) return 0;
-    const isInside = dx <= 4 && dz <= 4;
-    if (isInside) {
-      if (vy > 7) return 0;
-      return ((vx + vz) & 1) === 0 ? p.accentA : p.accentB;
-    }
-    if (vy <= 1 && (((vx >> 1) + (vz >> 1)) % 3 === 0)) return p.glowOrLeaf;
-    return (((vx >> 1) + (vy >> 1) + (vz >> 1)) & 1) === 0 ? p.stoneMain : p.stoneLight;
-  }, 1);
+  // Octagonal bluestone wellhead curb with mossy base & glistening deep water inside
+  vol.sculptDisc(cx, cz, 0, 1, 8, 8, p.stoneMain, p.glowOrLeaf, 0);
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 2,
+    yRim: 12,
+    rxFoot: 7,
+    rzFoot: 7,
+    rxBelly: 7,
+    rzBelly: 7,
+    rxRim: 8,
+    rzRim: 8,
+    wallThickness: 2,
+    bodyHex: p.stoneMain,
+    rimHex: p.stoneLight,
+    bandHex: p.ironMid,
+    bandYs: [7],
+    liquidY: 9,
+    liquidHex: p.accentA,
+    liquidAltHex: p.accentB,
+    bodyBucket: 0,
+    bandBucket: 1,
+    liquidBucket: 1,
+  });
 
-  // Twin oak uprights, wooden windlass drum, iron hand-crank, hemp rope & hanging bucket
-  vol.symBox(5, 12, cz - 1, 6, 30, cz + 1, (vx, vy) => (vy & 1 ? p.woodMain : p.woodDark), 0);
-  vol.box(cx - 5, 23, cz, cx + 5, 25, cz, (vx) =>
-    Math.abs(vx - cx) <= 2 ? p.brassGold : p.woodDark,
+  // Twin mortised oak uprights, windlass drum, iron crank, hemp rope & draw bucket
+  vol.box(cx - 7, 13, cz - 1, cx - 6, 33, cz, (_vx, vy) =>
+    vy % 8 === 0 ? p.ironDark : p.woodDark,
   0);
-  vol.box(cx + 7, 21, cz, cx + 8, 25, cz, p.ironDark, 1);
-  vol.box(cx, 17, cz, cx, 23, cz, p.brassGold, 1);
-  vol.box(cx - 2, 13, cz - 2, cx + 2, 17, cz + 2, (vx, vy) =>
-    vy === 15 ? p.ironMid : p.woodMain,
-  1);
+  vol.box(cx + 5, 13, cz - 1, cx + 6, 33, cz, (_vx, vy) =>
+    vy % 8 === 0 ? p.ironDark : p.woodDark,
+  0);
+  vol.sculptHorizontalRoll(cx - 5, cx + 4, 26, cz, 2, p.woodMain, p.ironDark, 0);
+  vol.box(cx - 2, 24, cz - 2, cx + 1, 27, cz + 1, p.brassGold, 1);
+  vol.box(cx + 7, 23, cz - 1, cx + 8, 27, cz, p.ironDark, 1);
+  vol.box(cx + 8, 23, cz - 1, cx + 9, 24, cz, p.ironMid, 1);
 
-  // Pitched terracotta-shingle well canopy roof
-  vol.box(cx - 8, 30, cz - 6, cx + 8, 32, cz + 6, p.brassDeep, 0);
-  vol.box(cx - 7, 32, cz - 4, cx + 7, 35, cz + 4, p.brassDeep, 0);
-  vol.box(cx - 6, 35, cz - 2, cx + 6, 37, cz + 2, p.ironDark, 1);
+  // Hemp rope & iron bail arch supporting suspended draw bucket
+  vol.box(cx - 1, 19, cz - 1, cx, 24, cz, p.brassGold, 1);
+  vol.box(cx - 3, 19, cz - 1, cx + 2, 19, cz, p.ironDark, 1);
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 13,
+    yRim: 18,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 3,
+    rzRim: 3,
+    wallThickness: 1,
+    bodyHex: p.woodMain,
+    rimHex: p.ironDark,
+    liquidY: 17,
+    liquidHex: p.accentB,
+    bodyBucket: 0,
+    liquidBucket: 1,
+  });
+
+  // Pitched terracotta-shingle gable well canopy roof
+  vol.box(cx - 8, 33, cz - 6, cx + 7, 34, cz + 5, p.woodDark, 0);
+  vol.sculptGableRoof({
+    x0: cx - 8,
+    x1: cx + 7,
+    yBase: 35,
+    z0: cz - 6,
+    z1: cz + 5,
+    overhang: 0,
+    pitchSlope: 0.72,
+    ridgeAlongZ: false,
+    shinglePrimary: p.brassDeep,
+    shingleSecondary: p.woodMain,
+    trimColor: p.ironDark,
+    gableFillColor: p.woodDark,
+    roofBucket: 0,
+    wallBucket: 0,
+    trimBucket: 1,
+  });
 }
 
 function sculptOctagonalWaterBasin(vol, spec) {
@@ -725,29 +1142,45 @@ function sculptOctagonalWaterBasin(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Octagonal bluestone plaza basin brimming with clear spring water
-  vol.box(cx - 8, 0, cz - 8, cx + 8, 9, cz + 8, (vx, vy, vz) => {
-    const dx = Math.abs(vx - cx);
-    const dz = Math.abs(vz - cz);
-    if (dx + dz >= 13) return 0;
-    if (dx <= 5 && dz <= 5 && dx + dz <= 8 && vy >= 3) {
-      if (vy > 7) return 0;
-      return ((vx + vz) & 1) === 0 ? p.accentA : p.accentB;
-    }
-    if (vy === 0 && ((vx + vz) % 5 === 0)) return p.glowOrLeaf;
-    if (vy === 9) return p.stoneLight;
-    return ((vx + vy) & 1) === 0 ? p.stoneMain : p.woodDark;
-  }, 1);
+  // Wide octagonal bluestone plaza fountain basin brimming with spring water
+  vol.sculptDisc(cx, cz, 0, 1, 11, 11, p.woodMain, p.glowOrLeaf, 0);
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 2,
+    yRim: 11,
+    rxFoot: 10,
+    rzFoot: 10,
+    rxBelly: 11,
+    rzBelly: 11,
+    rxRim: 11,
+    rzRim: 11,
+    wallThickness: 2,
+    bodyHex: p.stoneMain,
+    rimHex: p.stoneLight,
+    bandHex: p.woodDark,
+    bandYs: [6],
+    liquidY: 9,
+    liquidHex: p.accentA,
+    liquidAltHex: p.accentB,
+    bodyBucket: 0,
+    bandBucket: 0,
+    liquidBucket: 1,
+  });
 
-  // Central carved stone pedestal with brass lion-spout fountain finial & falling water stream
-  vol.box(cx - 2, 3, cz - 2, cx + 2, 19, cz + 2, (vx, vy) => {
-    if (vy === 12) return p.ironMid;
-    return (vy & 1) ? p.woodMain : p.ironDark;
-  }, 0);
-  vol.box(cx - 2, 19, cz - 2, cx + 2, 23, cz + 2, (vx, vy) =>
-    vy >= 22 ? p.brassGold : p.brassDeep,
-  1);
-  vol.box(cx, 8, cz + 3, cx, 20, cz + 3, p.accentB, 1);
+  // Central carved octagonal fountain column, brass beast-head spouts & water jets
+  vol.sculptDisc(cx, cz, 8, 24, 3, 3, p.woodMain, p.ironMid, 0);
+  vol.sculptDisc(cx, cz, 16, 17, 4, 4, p.ironDark, p.stoneLight, 1);
+  vol.sculptDisc(cx, cz, 25, 28, 3, 3, p.brassDeep, p.brassGold, 1);
+  vol.sculptDisc(cx, cz, 29, 31, 2, 2, p.brassGold, p.brassGold, 1);
+
+  for (const dir of [-1, 1]) {
+    const sz = dir > 0 ? cz + 3 : cz - 4;
+    const jz = dir > 0 ? cz + 4 : cz - 5;
+    vol.box(cx - 1, 26, Math.min(sz, jz), cx, 27, Math.max(sz, jz), p.brassGold, 1);
+    vol.box(cx - 1, 9, jz, cx, 26, jz, p.accentB, 1);
+    vol.sculptDisc(cx, jz, 9, 9, 2, 2, p.accentB, p.stoneLight, 1);
+  }
 }
 
 function sculptSteppedCapNoticePillar(vol, spec) {
@@ -755,29 +1188,34 @@ function sculptSteppedCapNoticePillar(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Stepped bluestone base & sturdy octagonal oak notice kiosk column
-  vol.box(cx - 5, 0, cz - 5, cx + 5, 4, cz + 5, (vx, vy) =>
-    vy === 4 ? p.ironDark : p.stoneMain,
-  0);
-  vol.box(cx - 4, 5, cz - 4, cx + 4, 30, cz + 4, (vx, vy, vz) => {
-    const dx = Math.abs(vx - cx);
-    const dz = Math.abs(vz - cz);
-    if (dx === 4 && dz === 4) return 0;
-    // Pinned guild bounty bills, wax seals & blue market edicts on all 4 faces
-    if ((dx === 4 || dz === 4) && vy >= 9 && vy <= 26) {
-      if (vy === 17 || vy === 26) return p.woodDark;
-      if ((vx + vy + vz) % 7 === 0) return p.accentA;
-      if ((vx + vy + vz) % 6 === 0) return p.accentB;
-      return ((vy >> 2) & 1) === 0 ? p.stoneLight : p.glowOrLeaf;
-    }
-    return (vy & 1) ? p.woodMain : p.woodDark;
-  }, 0);
+  // Two-tier beveled bluestone plinth
+  vol.sculptDisc(cx, cz, 0, 3, 8, 8, p.stoneMain, p.ironDark, 0);
+  vol.sculptDisc(cx, cz, 4, 6, 7, 7, p.ironDark, p.stoneMain, 0);
 
-  // Patinated verdigris-bronze stepped pyramidal rain roof & brass finial
-  vol.box(cx - 6, 30, cz - 6, cx + 6, 32, cz + 6, p.brassDeep, 1);
-  vol.box(cx - 4, 33, cz - 4, cx + 4, 36, cz + 4, p.ironMid, 1);
-  vol.box(cx - 2, 37, cz - 2, cx + 2, 38, cz + 2, p.brassDeep, 1);
-  vol.set(cx, 39, cz, p.brassGold, 1);
+  // Octagonal oak notice kiosk column with timber trim bands
+  vol.sculptDisc(cx, cz, 7, 42, 6, 6, p.woodMain, p.woodDark, 0);
+  vol.sculptDisc(cx, cz, 12, 13, 6, 6, p.woodDark, p.brassGold, 0);
+  vol.sculptDisc(cx, cz, 39, 40, 6, 6, p.woodDark, p.brassGold, 0);
+
+  // Layered guild bounty notices, blue market edicts & red wax seals on all 4 faces
+  vol.box(cx - 3, 16, cz + 5, cx + 2, 36, cz + 6, (_vx, vy) =>
+    vy === 26 ? p.woodDark : vy > 26 ? p.stoneLight : p.glowOrLeaf,
+  1);
+  vol.box(cx + 1, 18, cz + 6, cx + 2, 19, cz + 6, p.accentA, 1);
+  vol.box(cx - 2, 29, cz + 6, cx - 1, 30, cz + 6, p.accentA, 1);
+
+  vol.box(cx - 3, 17, cz - 7, cx + 2, 35, cz - 6, (_vx, vy) =>
+    vy >= 25 ? p.accentB : p.stoneLight,
+  1);
+  vol.box(cx + 5, 18, cz - 3, cx + 6, 34, cz + 2, p.glowOrLeaf, 1);
+  vol.box(cx + 6, 21, cz, cx + 6, 22, cz + 1, p.accentA, 1);
+  vol.box(cx - 7, 18, cz - 3, cx - 6, 34, cz + 2, p.accentB, 1);
+
+  // Three-tier overhanging patinated verdigris-bronze pyramidal roof & brass finial
+  vol.sculptDisc(cx, cz, 43, 45, 9, 9, p.brassDeep, p.ironMid, 1);
+  vol.sculptDisc(cx, cz, 46, 49, 7, 7, p.ironMid, p.brassDeep, 1);
+  vol.sculptDisc(cx, cz, 50, 52, 4, 4, p.brassDeep, p.brassGold, 1);
+  vol.box(cx - 1, 53, cz - 1, cx, 55, cz, p.brassGold, 1);
 }
 
 function sculptIronbandStreetBin(vol, spec) {
@@ -785,51 +1223,62 @@ function sculptIronbandStreetBin(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Stone footing & cedar-stave street waste barrel bound with twin wrought-iron hoops
-  vol.box(cx - 4, 0, cz - 4, cx + 4, 1, cz + 4, p.stoneMain, 0);
-  vol.box(cx - 4, 2, cz - 4, cx + 4, 17, cz + 4, (vx, vy, vz) => {
-    const dx = Math.abs(vx - cx);
-    const dz = Math.abs(vz - cz);
-    if (dx === 4 && dz === 4) return 0;
-    if (dx <= 2 && dz <= 2 && vy >= 15) {
-      return ((vx + vz) & 1) ? p.accentB : p.accentA;
-    }
-    if (vy === 5 || vy === 13) return (vx & 1) ? p.ironDark : p.ironMid;
-    return ((vx + vz) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 1);
+  // Beveled bluestone pad & flared cedar-stave waste barrel bound with wrought-iron hoops
+  vol.sculptDisc(cx, cz, 0, 2, 7, 7, p.stoneMain, p.ironMid, 0);
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 3,
+    yRim: 25,
+    rxFoot: 5,
+    rzFoot: 5,
+    rxBelly: 6,
+    rzBelly: 6,
+    rxRim: 7,
+    rzRim: 7,
+    wallThickness: 2,
+    bodyHex: p.woodMain,
+    rimHex: p.woodDark,
+    bandHex: p.ironDark,
+    bandYs: [7, 15, 22],
+    liquidY: 22,
+    liquidHex: p.accentB,
+    liquidAltHex: p.accentA,
+    bodyBucket: 0,
+    bandBucket: 1,
+    liquidBucket: 0,
+  });
 
-  // Side wrought-iron lug handles, brass hinge & angled half-hood rain cover
-  vol.symBox(5, 11, cz - 1, 5, 13, cz + 1, p.ironDark, 1);
-  vol.box(cx - 4, 18, cz - 4, cx + 4, 20, cz + 1, (vx, vy) =>
-    vy === 20 ? p.glowOrLeaf : p.stoneLight,
-  0);
-  vol.box(cx - 1, 20, cz - 2, cx + 1, 21, cz, p.brassGold, 1);
-  vol.set(cx, 18, cz - 4, p.brassDeep, 1);
+  // 6-connected side wrought-iron lug handles & hinged angled half-hood rain cover
+  vol.box(cx - 7, 16, cz - 2, cx - 6, 20, cz + 1, p.ironMid, 1);
+  vol.box(cx + 5, 16, cz - 2, cx + 6, 20, cz + 1, p.ironMid, 1);
+  vol.sculptBevelBox(cx - 6, 26, cz - 7, cx + 5, 28, cz + 1, 1, p.stoneLight, p.ironDark, 0);
+  vol.sculptBevelBox(cx - 5, 29, cz - 6, cx + 4, 31, cz - 1, 1, p.glowOrLeaf, p.brassDeep, 0);
+  vol.box(cx - 2, 32, cz - 4, cx + 1, 33, cz - 2, p.brassGold, 1);
 }
 
 function sculptStoneslabAlleyBench(vol, spec) {
   const p = spec.palette;
   const cz = vol.centerZ;
 
-  // Twin carved lion-paw bluestone pedestals with mossy base trim
-  vol.symBox(7, 0, cz - 3, 10, 8, cz + 3, (vx, vy) => {
-    if (vy === 0) return (vx & 1) ? p.glowOrLeaf : p.ironDark;
-    return (vy & 1) ? p.woodMain : p.ironMid;
-  }, 0);
-
-  // Thick polished bluestone bench slab
-  vol.box(1, 8, cz - 4, 24, 10, cz + 4, (vx, vy) =>
-    vy === 10 ? p.stoneMain : p.woodDark,
+  // Twin sculpted lion-paw bluestone pedestals with mossy base trim
+  vol.symBox(10, 0, cz - 6, 15, 2, cz + 5, (vx) =>
+    (vx & 2) === 0 ? p.ironDark : p.glowOrLeaf,
+  0);
+  vol.symBox(11, 3, cz - 5, 14, 12, cz + 4, (_vx, vy) =>
+    vy === 7 ? p.ironMid : p.woodMain,
   0);
 
-  // Indigo-printed cotton seat cushion with red corner tassels & woven palm-leaf fan on top
-  vol.box(4, 11, cz - 3, 12, 12, cz + 3, (vx, vy, vz) => {
-    if (vx === 4 || vx === 12) return p.accentB;
-    return ((vx + vz) & 1) === 0 ? p.accentA : p.stoneLight;
-  }, 1);
-  vol.box(15, 11, cz - 2, 19, 11, cz + 2, (vx) =>
-    vx === 19 ? p.brassDeep : p.brassGold,
-  1);
+  // Thick beveled bluestone seat slab with carved apron molding
+  vol.sculptBevelBox(2, 12, cz - 6, 35, 13, cz + 5, 1, p.woodDark, p.ironMid, 0);
+  vol.sculptBevelBox(1, 14, cz - 7, 36, 16, cz + 6, 2, p.stoneMain, p.woodDark, 0);
+
+  // Quilted indigo-and-cream cotton seat cushion with crimson corner tassels & palm fan
+  vol.sculptBevelBox(6, 17, cz - 5, 19, 18, cz + 4, 1, p.accentA, p.stoneLight, 1);
+  vol.box(6, 16, cz + 5, 7, 17, cz + 5, p.accentB, 1);
+  vol.box(18, 16, cz + 5, 19, 17, cz + 5, p.accentB, 1);
+  vol.sculptDisc(26, cz, 17, 17, 4, 3, p.brassGold, p.brassDeep, 1);
+  vol.box(29, 17, cz - 1, 32, 17, cz, p.brassDeep, 1);
 }
 
 function sculptAlleyHitchingBollard(vol, spec) {
@@ -837,28 +1286,24 @@ function sculptAlleyHitchingBollard(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Heavy bevel-edged corner stone wheel-guard base
-  vol.box(cx - 4, 0, cz - 4, cx + 4, 5, cz + 4, (vx, vy, vz) => {
-    if (vy === 0 && Math.abs(vx - cx) === 4) return p.glowOrLeaf;
-    return vy === 5 ? p.accentA : p.stoneMain;
-  }, 0);
+  // Heavy chamfered corner wheel-guard stone base with moss accents
+  vol.sculptDisc(cx, cz, 0, 5, 7, 7, p.stoneMain, p.stoneLight, 0);
+  vol.box(cx - 6, 0, cz - 4, cx - 5, 1, cz - 3, p.glowOrLeaf, 0);
+  vol.sculptDisc(cx, cz, 6, 8, 5, 5, p.stoneLight, p.accentA, 0);
 
-  // Fluted stone post, wrought-iron tie cleat, coiled hemp tether rope, and carved beast finial
-  vol.box(cx - 2, 6, cz - 2, cx + 2, 19, cz + 2, (vx, vy) => {
-    if (vy >= 11 && vy <= 13) return (vx & 1) ? p.woodMain : p.woodDark;
-    return (vy & 1) ? p.stoneLight : p.stoneMain;
-  }, 0);
-  vol.box(cx - 3, 14, cz - 1, cx + 3, 15, cz + 1, (vx) =>
-    Math.abs(vx - cx) === 3 ? p.brassGold : p.ironDark,
+  // Fluted stone shaft wrapped in hemp rope coils & forged iron hitching crossbar
+  vol.sculptDisc(cx, cz, 9, 29, 4, 4, p.stoneMain, p.stoneLight, 0);
+  vol.sculptDisc(cx, cz, 16, 20, 5, 5, p.woodMain, p.woodDark, 0);
+  vol.box(cx - 6, 21, cz - 1, cx + 5, 23, cz, (vx) =>
+    vx <= cx - 5 || vx >= cx + 4 ? p.brassGold : p.ironDark,
   1);
-  // Hanging hemp tether end
-  vol.box(cx + 2, 6, cz + 2, cx + 3, 11, cz + 2, p.brassDeep, 0);
+  // Trailing hemp tether rope hanging down side
+  vol.box(cx + 4, 9, cz + 1, cx + 5, 17, cz + 2, p.brassDeep, 0);
 
-  // Carved crouching stone guardian beast finial on top with red collar ribbon
-  vol.box(cx - 3, 20, cz - 3, cx + 3, 21, cz + 3, p.accentB, 1);
-  vol.box(cx - 2, 22, cz - 2, cx + 2, 25, cz + 3, (vx, vy) =>
-    vy === 25 ? p.accentA : p.ironMid,
-  1);
+  // Auspicious crimson collar band & carved crouching guardian beast finial
+  vol.sculptDisc(cx, cz, 30, 31, 5, 5, p.accentB, p.brassGold, 1);
+  vol.sculptBevelBox(cx - 3, 32, cz - 3, cx + 2, 36, cz + 3, 1, p.ironMid, p.stoneLight, 1);
+  vol.sculptBevelBox(cx - 2, 37, cz - 1, cx + 1, 39, cz + 3, 1, p.accentA, p.ironMid, 1);
 }
 
 function sculptRainwaterCopperVat(vol, spec) {
@@ -866,67 +1311,93 @@ function sculptRainwaterCopperVat(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Carved bluestone plinth grounded at y=0..3
-  vol.box(cx - 6, 0, cz - 6, cx + 6, 3, cz + 6, (vx, vy, vz) => {
-    if (Math.abs(vx - cx) === 6 && Math.abs(vz - cz) === 6) return 0;
-    return vy === 3 ? p.glowOrLeaf : p.stoneMain;
-  }, 0);
+  // Carved octagonal bluestone pedestal base
+  vol.sculptDisc(cx, cz, 0, 4, 9, 9, p.stoneMain, p.glowOrLeaf, 0);
 
-  // Wide-bellied patinated purple-copper rainwater & fire-safety vat brimming with water
-  vol.box(cx - 7, 4, cz - 7, cx + 7, 19, cz + 7, (vx, vy, vz) => {
-    const dx = Math.abs(vx - cx);
-    const dz = Math.abs(vz - cz);
-    if (dx + dz >= 11) return 0;
-    if (dx <= 4 && dz <= 4 && dx + dz <= 6 && vy >= 7) {
-      if (vy > 17) return 0;
-      return ((vx + vz) & 1) === 0 ? p.accentA : p.accentB;
-    }
-    if (vy === 19) return p.brassGold;
-    if ((vx + vy + vz) % 4 === 0) return p.stoneLight;
-    if ((vx + vy) % 5 === 0) return p.woodDark;
-    return (vy & 1) ? p.woodMain : p.brassDeep;
-  }, 1);
+  // Wide-bellied patinated purple-copper fire-safety rainwater vat brimming with water
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 5,
+    yRim: 28,
+    rxFoot: 8,
+    rzFoot: 8,
+    rxBelly: 11,
+    rzBelly: 11,
+    rxRim: 10,
+    rzRim: 10,
+    wallThickness: 2,
+    bodyHex: p.woodMain,
+    rimHex: p.brassGold,
+    bandHex: p.stoneLight,
+    bandYs: [9, 16, 23],
+    liquidY: 26,
+    liquidHex: p.accentA,
+    liquidAltHex: p.accentB,
+    bodyBucket: 1,
+    bandBucket: 1,
+    liquidBucket: 1,
+  });
+  vol.sculptDisc(cx, cz, 12, 13, 11, 11, p.woodDark, p.brassDeep, 1);
 
-  // Twin cast-brass beast-mask lug handles on flanks + wooden water dipper on rim
-  vol.symBox(7, 12, cz - 1, 8, 15, cz + 1, (vx, vy) =>
-    vy === 15 ? p.brassGold : p.ironDark,
+  // Twin cast-brass beast-mask flank handles & wooden dipper across rim
+  vol.symBox(10, 18, cz - 2, 12, 22, cz + 1, (_vx, vy) =>
+    vy === 22 ? p.brassGold : p.ironDark,
   1);
-  vol.box(cx + 1, 19, cz + 3, cx + 4, 20, cz + 5, p.ironMid, 0);
+  vol.box(cx + 1, 29, cz + 3, cx + 7, 30, cz + 6, p.ironMid, 0);
 }
 
 function sculptLeaningWallLadder(vol, spec) {
   const p = spec.palette;
   const cx = vol.centerX;
 
-  // Grounded stone & timber trestle prop at back (z=2..5) + stack of spare red bricks
-  vol.box(cx - 5, 0, 2, cx + 5, 2, 6, p.stoneMain, 0);
-  vol.symBox(4, 2, 2, 5, 34, 3, p.woodDark, 0);
-  vol.box(cx - 5, 33, 2, cx + 5, 35, 4, p.woodDark, 0);
-  vol.box(cx - 4, 2, 3, cx, 6, 6, (vx, vy) => ((vx + vy) & 1 ? p.accentA : p.accentB), 0);
+  // Grounded stone & timber mason wall-buck prop at rear + bonded stack of spare red bricks
+  vol.sculptBevelBox(cx - 7, 0, 2, cx + 6, 3, 8, 1, p.stoneMain, p.ironMid, 0);
+  vol.symBox(5, 4, 3, 6, 41, 4, p.woodDark, 0);
+  vol.box(cx - 7, 40, 2, cx + 6, 43, 5, p.woodDark, 0);
+  vol.box(cx - 4, 4, 4, cx + 1, 9, 8, (vx, vy) =>
+    vy % 3 === 0 ? p.stoneLight : (vx >> 1) & 1 ? p.accentA : p.accentB,
+  0);
 
-  // Slanted ash-wood two-rail 7-rung repair ladder leaning from z=14 (y=0) up to z=4 (y=36)
-  const ladderSteps = [
-    [0, 6, 13, 15],
-    [5, 12, 11, 13],
-    [11, 18, 9, 11],
-    [17, 24, 7, 9],
-    [23, 30, 5, 7],
-    [29, 36, 3, 5],
+  // Slanted ash-wood twin-rail 7-rung repair ladder leaning from z=19 (y=0) up to z=4 (y=44)
+  const ladderSegs = [
+    [0, 7, 17, 19],
+    [6, 13, 15, 17],
+    [12, 19, 13, 15],
+    [18, 25, 11, 13],
+    [24, 31, 9, 11],
+    [30, 37, 7, 9],
+    [36, 44, 4, 7],
   ];
-  for (let i = 0; i < ladderSteps.length; i += 1) {
-    const [y0, y1, z0, z1] = ladderSteps[i];
-    vol.symBox(3, y0, z0, 4, y1, z1, p.woodMain, 0);
-    vol.box(cx - 3, y0 + 2, z0, cx + 3, y0 + 2, z1, p.brassGold, 0);
+  for (let i = 0; i < ladderSegs.length; i += 1) {
+    const [y0, y1, z0, z1] = ladderSegs[i];
+    vol.symBox(4, y0, z0, 5, y1, z1, y0 === 0 ? p.ironDark : p.woodMain, 0);
+    vol.box(cx - 4, y0 + 3, z0, cx + 4, y0 + 4, z1, p.brassGold, 0);
   }
 
-  // Hanging iron pail of white lime mortar, mason trowel & blue rag on mid rung
-  vol.box(cx - 1, 15, 11, cx + 2, 20, 13, (vx, vy) => {
-    if (vy === 20) return p.stoneLight;
-    if (vy === 18) return p.ironDark;
-    return p.ironMid;
-  }, 1);
-  vol.box(cx - 3, 18, 11, cx - 2, 21, 12, p.glowOrLeaf, 1);
-  vol.set(cx + 2, 20, 12, p.brassDeep, 1);
+  // Hooked iron pail of white lime mortar, mason trowel & blue rag on mid rung (y=21, z=11..13)
+  vol.sculptHollowVessel({
+    cx: cx + 1,
+    cz: 14,
+    y0: 19,
+    yRim: 25,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 3,
+    rzRim: 3,
+    wallThickness: 1,
+    bodyHex: p.ironMid,
+    rimHex: p.ironDark,
+    liquidY: 24,
+    liquidHex: p.stoneLight,
+    bodyBucket: 1,
+    liquidBucket: 1,
+  });
+  vol.box(cx, 25, 12, cx + 1, 26, 14, p.ironDark, 1);
+  vol.box(cx - 3, 21, 12, cx - 2, 24, 14, p.glowOrLeaf, 1);
+  vol.box(cx + 2, 25, 14, cx + 3, 27, 15, p.brassDeep, 1);
 }
 
 function sculptBootblackFootrest(vol, spec) {
@@ -934,47 +1405,48 @@ function sculptBootblackFootrest(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Walnut shoeshine box with brass corner bindings & side polish trays
-  vol.box(cx - 6, 0, cz - 4, cx + 6, 6, cz + 4, (vx, vy, vz) => {
-    const isCorner = Math.abs(vx - cx) === 6 && Math.abs(vz - cz) === 4;
-    if (isCorner) return (vy & 1) ? p.brassGold : p.brassDeep;
-    if (vy === 6 && Math.abs(vx - cx) >= 3) return p.stoneMain;
-    return ((vx + vy) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
+  // Dovetail walnut shoeshine chest with bracket feet, brass corners & recessed polish trays
+  vol.symBox(7, 0, cz - 6, 9, 2, cz + 5, p.woodDark, 0);
+  vol.sculptBevelBox(cx - 9, 2, cz - 6, cx + 8, 10, cz + 5, 1, p.woodMain, p.woodDark, 0);
+  vol.symBox(8, 3, cz - 6, 9, 9, cz - 5, p.brassGold, 1);
+  vol.symBox(8, 3, cz + 4, 9, 9, cz + 5, p.brassGold, 1);
+  vol.symBox(4, 10, cz - 4, 7, 11, cz + 3, p.stoneMain, 0);
 
-  // Angled cast-iron boot sole footrest pedestal in center
-  vol.box(cx - 1, 6, cz - 1, cx + 1, 10, cz + 1, p.ironDark, 1);
-  vol.box(cx - 2, 10, cz - 3, cx + 2, 11, cz + 2, p.ironMid, 1);
-  vol.box(cx - 2, 11, cz + 1, cx + 2, 12, cz + 3, p.ironDark, 1);
+  // Sculpted cast-iron center pedestal & angled heel-and-sole boot plate
+  vol.box(cx - 2, 10, cz - 2, cx + 1, 16, cz + 1, p.ironDark, 1);
+  vol.sculptBevelBox(cx - 3, 16, cz - 5, cx + 2, 18, cz + 3, 1, p.ironMid, p.ironDark, 1);
+  vol.sculptBevelBox(cx - 3, 18, cz + 1, cx + 2, 20, cz + 4, 1, p.ironDark, p.brassDeep, 1);
 
-  // Red & blue beeswax polish tins, horsehair brush, and folded buffing cloth
-  vol.box(cx - 5, 7, cz - 2, cx - 4, 8, cz - 1, p.accentA, 1);
-  vol.box(cx - 5, 7, cz + 1, cx - 4, 8, cz + 2, p.accentB, 1);
-  vol.box(cx + 3, 7, cz - 2, cx + 5, 8, cz, p.glowOrLeaf, 0);
-  vol.box(cx + 3, 7, cz + 1, cx + 5, 8, cz + 3, p.stoneLight, 1);
+  // Round beeswax polish tins, wooden horsehair brush & folded cream buffing cloth
+  vol.box(cx - 7, 11, cz - 3, cx - 5, 13, cz - 1, p.accentA, 1);
+  vol.box(cx - 7, 11, cz + 1, cx - 5, 13, cz + 3, p.accentB, 1);
+  vol.box(cx + 4, 11, cz - 4, cx + 6, 13, cz - 1, p.glowOrLeaf, 0);
+  vol.box(cx + 4, 11, cz + 1, cx + 6, 13, cz + 3, p.stoneLight, 1);
 }
 
 function sculptIrongrateStormDrain(vol, spec) {
   const p = spec.palette;
 
-  // Raised bluestone sidewalk curb & arched catch-basin throat at rear (y=0..8, height=0.32m >= 0.25m)
-  vol.box(1, 0, 1, 20, 8, 5, (vx, vy) => {
-    if (vy === 0 && (vx % 5 === 0)) return p.glowOrLeaf;
-    if (vy >= 7) return p.stoneLight;
-    if (vy <= 3 && vx >= 7 && vx <= 14) return p.ironDark;
-    return ((vx + vy) & 1) === 0 ? p.stoneMain : p.woodDark;
-  }, 0);
-  vol.box(9, 8, 2, 12, 8, 4, p.brassGold, 1);
+  // Raised beveled bluestone sidewalk curb with catch-basin throat & brass survey plaque
+  vol.sculptBevelBox(1, 0, 1, 32, 13, 8, 1, p.stoneMain, p.stoneLight, 0);
+  vol.carveBox(10, 2, 5, 23, 6, 8);
+  vol.box(10, 1, 5, 23, 5, 6, p.ironDark, 1);
+  vol.box(2, 0, 8, 5, 1, 8, p.glowOrLeaf, 0);
+  vol.box(14, 13, 3, 19, 13, 5, p.brassGold, 1);
 
-  // Heavy slotted cast-iron storm grate set into street stone rim with trickling water & autumn leaves
-  vol.box(1, 0, 6, 20, 3, 12, (vx, vy, vz) => {
-    if (vx <= 2 || vx >= 19 || vz === 12) return p.woodMain;
-    if (vy <= 1) return ((vx + vz) & 1) ? p.accentB : p.ironDark;
-    return (vx & 1) === 0 ? p.ironMid : p.ironDark;
+  // Sunken bluestone gutter surround & heavy slotted cast-iron bar storm grate over water
+  vol.sculptBevelBox(1, 0, 8, 32, 5, 20, 1, p.woodMain, p.woodDark, 0);
+  vol.box(4, 1, 10, 29, 2, 18, (vx, _vy, vz) =>
+    ((vx + vz) & 2) === 0 ? p.accentB : p.ironDark,
+  1);
+  vol.box(4, 3, 10, 29, 5, 18, (vx, _vy, vz) => {
+    if (vz === 10 || vz === 18) return p.ironDark;
+    return vx % 3 === 0 ? 0 : p.ironMid;
   }, 1);
-  // Fallen amber leaves & brass inspection bolt caught on grate edge
-  vol.box(4, 3, 8, 5, 3, 9, p.accentA, 0);
-  vol.set(17, 3, 10, p.brassDeep, 1);
+
+  // Fallen autumn leaves & brass inspection bolt caught on grate bars
+  vol.box(7, 5, 13, 9, 6, 15, p.accentA, 0);
+  vol.box(24, 5, 15, 26, 5, 17, p.brassDeep, 1);
 }
 
 function sculptVentedBreadHamper(vol, spec) {
@@ -982,27 +1454,56 @@ function sculptVentedBreadHamper(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Four damp-proof wooden feet & open-weave rattan bakery hamper lined in crisp white linen
-  vol.symBox(4, 0, cz - 3, 5, 2, cz - 2, p.ironDark, 0);
-  vol.symBox(4, 0, cz + 2, 5, 2, cz + 3, p.ironDark, 0);
-  vol.box(cx - 5, 2, cz - 4, cx + 5, 15, cz + 4, (vx, vy, vz) => {
-    if (vy >= 13) return ((vx + vz) & 1) ? p.stoneMain : p.stoneLight;
-    return ((vx + vy + vz) & 1) === 0 ? p.woodMain : p.woodDark;
-  }, 0);
-  // Red gingham ribbon band & wheat-crest wooden badge on front
-  vol.box(cx - 5, 9, cz + 4, cx + 5, 10, cz + 4, p.accentB, 1);
-  vol.box(cx - 1, 6, cz + 4, cx + 1, 8, cz + 4, p.ironMid, 0);
+  // Four dark hardwood feet & flared open-weave rattan bakery hamper lined in white linen
+  vol.symBox(6, 0, cz - 5, 8, 3, cz - 3, p.ironDark, 0);
+  vol.symBox(6, 0, cz + 2, 8, 3, cz + 4, p.ironDark, 0);
+  vol.sculptHollowVessel({
+    cx,
+    cz,
+    y0: 3,
+    yRim: 22,
+    rxFoot: 7,
+    rzFoot: 6,
+    rxBelly: 8,
+    rzBelly: 7,
+    rxRim: 9,
+    rzRim: 8,
+    wallThickness: 2,
+    bodyHex: p.woodMain,
+    rimHex: p.stoneMain,
+    bandHex: p.woodDark,
+    bandYs: [7, 13, 18],
+    liquidY: 20,
+    liquidHex: p.stoneLight,
+    liquidAltHex: p.stoneMain,
+    bodyBucket: 0,
+    bandBucket: 0,
+    liquidBucket: 0,
+  });
 
-  // Crusty golden baguettes & sesame round loaves standing tall out of linen liner
-  vol.box(cx - 4, 15, cz - 2, cx - 2, 22, cz, (vx, vy) =>
-    (vy & 1) ? p.brassGold : p.accentA,
-  1);
-  vol.box(cx - 1, 15, cz - 1, cx + 1, 23, cz + 1, (vx, vy) =>
-    vy === 23 ? p.glowOrLeaf : p.brassGold,
-  1);
-  vol.box(cx + 2, 15, cz - 2, cx + 4, 19, cz + 2, (vx, vy) =>
-    vy >= 18 ? p.glowOrLeaf : p.brassDeep,
-  1);
+  // Crimson gingham ribbon band & carved wheat-sheaf badge on front face
+  vol.box(cx - 7, 14, cz + 6, cx + 6, 15, cz + 7, p.accentB, 1);
+  vol.box(cx - 2, 10, cz + 6, cx + 1, 13, cz + 7, p.ironMid, 0);
+
+  // Three golden-crust scored baguettes & two sesame boule loaves protruding from linen
+  const baguettes = [
+    [cx - 4, cz - 2, 34],
+    [cx, cz - 1, 35],
+    [cx - 2, cz + 2, 31],
+  ];
+  for (let i = 0; i < baguettes.length; i += 1) {
+    const [bx, bz, topY] = baguettes[i];
+    vol.sculptSpine(
+      [
+        { x: bx, y: 19, z: bz, r: 1.55, color: p.brassDeep },
+        { x: bx - 0.5, y: 26, z: bz, r: 1.5, color: p.brassGold },
+        { x: bx - 1, y: topY, z: bz, r: 1.2, color: p.glowOrLeaf },
+      ],
+      1,
+      8
+    );
+  }
+  vol.sculptMound(cx + 4, 24, cz + 1, 3.0, 3.6, 3.0, p.accentA, p.glowOrLeaf, 1);
 }
 
 function sculptNightwatchBrassGong(vol, spec) {
@@ -1010,32 +1511,36 @@ function sculptNightwatchBrassGong(vol, spec) {
   const cx = vol.centerX;
   const cz = vol.centerZ;
 
-  // Bluestone shoe-blocks & red-lacquered mortise-and-tenon pine gong frame
-  vol.symBox(6, 0, cz - 3, 8, 2, cz + 3, p.stoneMain, 0);
-  vol.symBox(6, 3, cz - 1, 7, 28, cz + 1, (vx, vy) =>
-    (vy % 8 === 0 ? p.ironDark : (vy & 1 ? p.woodMain : p.woodDark)),
+  // Twin carved bluestone drum-bases & red-lacquered mortise-and-tenon pine gong frame
+  vol.symBox(9, 0, cz - 4, 12, 4, cz + 3, p.stoneMain, 0);
+  vol.symBox(10, 5, cz - 1, 11, 41, cz, (_vx, vy) =>
+    vy % 11 === 0 ? p.ironDark : p.woodMain,
   0);
-  vol.box(cx - 8, 27, cz - 1, cx + 8, 30, cz + 1, (vx, vy) =>
-    vy === 30 ? p.ironMid : p.woodMain,
-  0);
+  vol.symBox(7, 36, cz - 1, 9, 39, cz, p.woodDark, 0);
+  vol.sculptBevelBox(cx - 13, 40, cz - 2, cx + 12, 43, cz + 1, 1, p.woodMain, p.woodDark, 0);
+  vol.symBox(12, 44, cz - 1, 13, 45, cz, p.ironMid, 0);
 
-  // Heavy hammered brass gong suspended by crimson silk cords
-  vol.symBox(2, 23, cz, 2, 26, cz, p.accentA, 1);
-  vol.box(cx - 4, 12, cz, cx + 4, 22, cz, (vx, vy) => {
-    const dx = Math.abs(vx - cx);
-    const dy = Math.abs(vy - 17);
-    if (dx === 4 && (dy >= 4)) return 0;
-    if (dx <= 1 && dy <= 1) return p.accentB;
-    if (dx === 4 || dy === 5) return p.brassDeep;
+  // Heavy hammered-brass round gong with raised central boss + crimson silk suspension cords
+  const gr = 7;
+  const gy = 25;
+  vol.box(cx - gr, gy - gr, cz - 1, cx + gr, gy + gr, cz, (vx, vy) => {
+    const d = Math.hypot(vx - cx, vy - gy);
+    if (d > gr + 0.3) return 0;
+    if (d <= 2.2) return p.accentB;
+    if (d >= gr - 1.35) return p.brassDeep;
     return p.brassGold;
   }, 1);
+  vol.box(cx - 1, gy - 1, cz + 1, cx + 1, gy + 1, cz + 1, p.accentA, 1);
+  vol.symBox(3, 30, cz - 1, 4, 39, cz, p.accentA, 1);
 
-  // Padded striker mallet & small nightwatchman oil lantern hooked on side post
-  vol.box(cx + 8, 15, cz, cx + 8, 22, cz, (vx, vy) =>
-    vy <= 17 ? p.stoneLight : p.woodDark,
+  // 6-connected cloth-padded wooden striker mallet & miniature nightwatch oil lantern on side posts
+  vol.box(cx + 11, 31, cz - 1, cx + 12, 32, cz, p.ironDark, 1);
+  vol.box(cx + 12, 22, cz - 1, cx + 12, 31, cz, (_vx, vy) =>
+    vy <= 25 ? p.stoneLight : p.woodDark,
   0);
-  vol.box(cx - 9, 17, cz - 1, cx - 8, 22, cz + 1, (vx, vy) =>
-    (vy === 22 || vy === 17) ? p.ironDark : p.glowOrLeaf,
+  vol.box(cx - 12, 31, cz - 1, cx - 11, 32, cz, p.ironDark, 1);
+  vol.box(cx - 13, 25, cz - 2, cx - 12, 32, cz + 1, (_vx, vy) =>
+    vy === 25 || vy === 32 ? p.ironDark : p.glowOrLeaf,
   1);
 }
 

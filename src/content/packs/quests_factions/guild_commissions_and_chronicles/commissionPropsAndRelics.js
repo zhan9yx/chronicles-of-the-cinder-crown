@@ -1,7 +1,8 @@
 /**
  * @file src/content/packs/quests_factions/guild_commissions_and_chronicles/commissionPropsAndRelics.js
- * Part 1: 12 grounded 3D micro-voxel guild charter signing desks, four-realm chronicle
- * racks, market ticker boards, caravan pass caskets, workshop assay scales, and steles
+ * Part 1: 12 V2 sculpted grounded 3D micro-voxel guild charter signing desks, four-realm chronicle
+ * racks, market ticker boards, caravan pass caskets (0.014m), workshop assay scales (0.015m),
+ * octagonal bronze fishery tide chimes (0.016m, fish-bucket compliant <= 0.018m), and steles
  * (`category: 'prop' | 'relic'`, `domain: 'quests_factions'`).
  */
 
@@ -14,7 +15,6 @@ import {
 import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
 import {
   CHRONICLE_BLUEPRINTS,
-  CHRONICLE_VOXEL_M,
   buildChronicleVisual,
   computeChronicleBoundsAndAudit,
   getChronicleDeclaredBudget,
@@ -24,11 +24,13 @@ function createChroniclePropOrRelicEntry(spec) {
   const category = spec.category || 'prop';
   const cap = ASSET_BUDGETS[category];
   const blueprint = CHRONICLE_BLUEPRINTS[spec.blueprintKey];
-  const { bounds } = computeChronicleBoundsAndAudit(spec.blueprintKey);
-  const { declaredPrimitives, declaredVertices, declaredDrawCalls } = getChronicleDeclaredBudget(
-    spec.blueprintKey,
-    spec.palette8
-  );
+  const { bounds } = computeChronicleBoundsAndAudit(spec.blueprintKey, spec.id, spec.palette8);
+  const {
+    voxelSizeMeters,
+    declaredPrimitives,
+    declaredVertices,
+    declaredDrawCalls,
+  } = getChronicleDeclaredBudget(spec.blueprintKey, spec.palette8, spec.id);
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -54,7 +56,7 @@ function createChroniclePropOrRelicEntry(spec) {
     declaredDrawCalls,
     sharedMaterialKeys: blueprint.sharedMaterialKeys,
     instanced: false,
-    voxelSizeMeters: CHRONICLE_VOXEL_M,
+    voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -368,7 +370,7 @@ const RAW_COMMISSION_PROP_SPECS = Object.freeze([
     ],
   },
 
-  // 04. 行商路引匣
+  // 04. 行商路引匣 (0.014m tabletop relic casket)
   {
     id: 'c8_chr_caravan_pass_casket',
     name: '行商路引匣',
@@ -388,7 +390,7 @@ const RAW_COMMISSION_PROP_SPECS = Object.freeze([
     buildInstance: buildChronicleRelicInstance,
   },
 
-  // 05. 工坊验货秤
+  // 05. 工坊验货秤 (0.015m tabletop brass balance scale)
   {
     id: 'c8_chr_workshop_assay_scale',
     name: '工坊验货秤',
@@ -425,7 +427,7 @@ const RAW_COMMISSION_PROP_SPECS = Object.freeze([
     buildInstance: buildPropSagaInstance,
   },
 
-  // 07. 渔汛报潮钟
+  // 07. 渔汛报潮钟 (Dedicated 0.016m octagonal bronze tide chime blueprint, fish-bucket <= 0.018m)
   {
     id: 'c8_chr_tidal_fishery_chime',
     name: '渔汛报潮钟',
@@ -433,7 +435,7 @@ const RAW_COMMISSION_PROP_SPECS = Object.freeze([
     lore: '海港渔会悬在石梁架上的八角青铜报潮钟，钟腹刻着大潮鱼群洄游节律，钟鸣三响便是开海吉时。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    blueprintKey: 'guild_assay_steelyard',
+    blueprintKey: 'tidal_fishery_chime',
     plateRank: 'C',
     appraisalDc: 15,
     buyPriceGp: 250,

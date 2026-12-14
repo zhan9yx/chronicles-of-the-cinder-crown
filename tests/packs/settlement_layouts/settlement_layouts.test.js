@@ -278,12 +278,17 @@ test('all 20 entries build greedy micro-voxel meshes within budgets across prosp
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must report v2_sculpted craftTier`);
+    assert.equal(handle.stats?.hasBakedAO, true, `${entry.id} must enable VoxelCraftKernel 26-neighbor Baked AO`);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.125, `${entry.id} voxelSizeMeters must be <= 0.125m`);
     const group = handle.object3D;
     assert.ok(group && group.isObject3D === true);
+    assert.equal(group.userData.craftTier, 'v2_sculpted');
+    assert.equal(group.userData.hasBakedAO, true);
     assert.ok(group.children.length >= 1, `Expected >= 1 greedy voxel mesh child for ${entry.id}`);
     assert.ok(group.userData.solidVoxelCount > 0);
     assert.ok(group.userData.quadCount > 0);
-    assert.ok(group.userData.vertexCount > 0);
+    assert.ok(group.userData.vertexCount >= 2400, `${entry.id} vertexCount ${group.userData.vertexCount} below building craft floor 2400`);
 
     // Budget verification against declared and frozen category limits
     assert.ok(

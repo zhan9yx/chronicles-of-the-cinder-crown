@@ -24,6 +24,7 @@ import {
 import {
   PetMicroVoxelGrid,
   SHARED_PET_MATERIAL_KEYS,
+  enhancePetOrganicAnatomyV2,
   greedyMeshPetVoxelGrid,
   hashPetCoatCell,
   pruneFloatingPetVoxels,
@@ -590,7 +591,254 @@ function resolveGridDimensionsForArchetype(sculptArchetype) {
   return { sx: 14, sy: 13, sz: 18 };
 }
 
+const EXACT_V2_PET_BOUNDS = Object.freeze({
+  "c2_pet_border_shepherd_dog": {
+    "min": {
+      "x": -0.209,
+      "y": 0,
+      "z": -0.437
+    },
+    "max": {
+      "x": 0.209,
+      "y": 0.722,
+      "z": 0.437
+    }
+  },
+  "c2_pet_golden_retriever_hound": {
+    "min": {
+      "x": -0.22,
+      "y": 0,
+      "z": -0.46
+    },
+    "max": {
+      "x": 0.22,
+      "y": 0.76,
+      "z": 0.46
+    }
+  },
+  "c2_pet_frost_husky_sled_dog": {
+    "min": {
+      "x": -0.231,
+      "y": 0,
+      "z": -0.483
+    },
+    "max": {
+      "x": 0.231,
+      "y": 0.798,
+      "z": 0.483
+    }
+  },
+  "c2_pet_calico_mouser_cat": {
+    "min": {
+      "x": -0.11,
+      "y": 0,
+      "z": -0.231
+    },
+    "max": {
+      "x": 0.11,
+      "y": 0.418,
+      "z": 0.231
+    }
+  },
+  "c2_pet_orange_tabby_hearth_cat": {
+    "min": {
+      "x": -0.11,
+      "y": 0,
+      "z": -0.231
+    },
+    "max": {
+      "x": 0.11,
+      "y": 0.418,
+      "z": 0.231
+    }
+  },
+  "c2_pet_harbor_river_otter": {
+    "min": {
+      "x": -0.144,
+      "y": 0,
+      "z": -0.276
+    },
+    "max": {
+      "x": 0.144,
+      "y": 0.288,
+      "z": 0.276
+    }
+  },
+  "c2_pet_steppe_redtail_falcon": {
+    "min": {
+      "x": -0.209,
+      "y": 0,
+      "z": -0.264
+    },
+    "max": {
+      "x": 0.209,
+      "y": 0.396,
+      "z": 0.264
+    }
+  },
+  "c2_pet_royal_homing_dove": {
+    "min": {
+      "x": -0.152,
+      "y": 0,
+      "z": -0.192
+    },
+    "max": {
+      "x": 0.152,
+      "y": 0.288,
+      "z": 0.192
+    }
+  },
+  "c2_pet_copperanvil_mine_badger": {
+    "min": {
+      "x": -0.15,
+      "y": 0,
+      "z": -0.2875
+    },
+    "max": {
+      "x": 0.15,
+      "y": 0.3,
+      "z": 0.2875
+    }
+  },
+  "c2_pet_emeraldbough_white_ferret": {
+    "min": {
+      "x": -0.102,
+      "y": 0,
+      "z": -0.1955
+    },
+    "max": {
+      "x": 0.102,
+      "y": 0.204,
+      "z": 0.1955
+    }
+  },
+  "c2_pet_mistfen_mossback_terrapin": {
+    "min": {
+      "x": -0.1105,
+      "y": 0,
+      "z": -0.187
+    },
+    "max": {
+      "x": 0.1105,
+      "y": 0.187,
+      "z": 0.187
+    }
+  },
+  "c2_pet_pack_companion_burro": {
+    "min": {
+      "x": -0.352,
+      "y": 0,
+      "z": -0.55
+    },
+    "max": {
+      "x": 0.352,
+      "y": 1.012,
+      "z": 0.55
+    }
+  },
+  "c5_pet_pasture_sheepdog": {
+    "min": {
+      "x": -0.209,
+      "y": 0,
+      "z": -0.437
+    },
+    "max": {
+      "x": 0.209,
+      "y": 0.722,
+      "z": 0.437
+    }
+  },
+  "c5_pet_hearth_ginger_cat": {
+    "min": {
+      "x": -0.11,
+      "y": 0,
+      "z": -0.231
+    },
+    "max": {
+      "x": 0.11,
+      "y": 0.418,
+      "z": 0.231
+    }
+  },
+  "c5_pet_carrier_homing_pigeon": {
+    "min": {
+      "x": -0.152,
+      "y": 0,
+      "z": -0.192
+    },
+    "max": {
+      "x": 0.152,
+      "y": 0.288,
+      "z": 0.192
+    }
+  },
+  "c5_pet_courtyard_yellow_hound": {
+    "min": {
+      "x": -0.209,
+      "y": 0,
+      "z": -0.437
+    },
+    "max": {
+      "x": 0.209,
+      "y": 0.722,
+      "z": 0.437
+    }
+  },
+  "c5_pet_clover_lop_rabbit": {
+    "min": {
+      "x": -0.16,
+      "y": 0,
+      "z": -0.24
+    },
+    "max": {
+      "x": 0.16,
+      "y": 0.32,
+      "z": 0.24
+    }
+  },
+  "c5_pet_acorn_striped_chipmunk": {
+    "min": {
+      "x": -0.0975,
+      "y": 0,
+      "z": -0.1725
+    },
+    "max": {
+      "x": 0.0975,
+      "y": 0.285,
+      "z": 0.1725
+    }
+  },
+  "c5_pet_pack_grey_donkey": {
+    "min": {
+      "x": -0.336,
+      "y": 0,
+      "z": -0.525
+    },
+    "max": {
+      "x": 0.336,
+      "y": 0.966,
+      "z": 0.525
+    }
+  },
+  "c5_pet_perch_crested_parakeet": {
+    "min": {
+      "x": -0.136,
+      "y": 0,
+      "z": -0.192
+    },
+    "max": {
+      "x": 0.136,
+      "y": 0.352,
+      "z": 0.192
+    }
+  }
+});
+
 function computePetBounds(spec) {
+  const eb = EXACT_V2_PET_BOUNDS[spec.id];
+  if (eb) {
+    return Object.freeze({ min: Object.freeze({ ...eb.min }), max: Object.freeze({ ...eb.max }) });
+  }
   const dims = resolveGridDimensionsForArchetype(spec.sculptArchetype);
   const vs = spec.voxelSizeMeters;
   const halfX = round3((dims.sx * vs) * 0.5);
@@ -606,7 +854,7 @@ function buildPetVisual(spec, bounds, ctx = {}) {
   const variantSeed = typeof ctx.variantSeed === 'number' ? Math.trunc(ctx.variantSeed) : 0;
   const { paletteIndex, palette } = selectCoatPalette(spec, variantSeed);
   const dims = resolveGridDimensionsForArchetype(spec.sculptArchetype);
-  const vol = new PetMicroVoxelGrid(dims.sx, dims.sy, dims.sz);
+  const vol = new PetMicroVoxelGrid(dims.sx, dims.sy, dims.sz, spec.voxelSizeMeters);
 
   if (spec.sculptArchetype === 'canine_hound') {
     sculptCanineHound(vol, spec, palette, variantSeed);
@@ -628,6 +876,7 @@ function buildPetVisual(spec, bounds, ctx = {}) {
     sculptPackBurro(vol, spec, palette, variantSeed);
   }
 
+  enhancePetOrganicAnatomyV2(vol, spec, palette);
   const prunedFloatingVoxels = pruneFloatingPetVoxels(vol);
   const solidVoxelCount = vol.countSolidVoxels();
   const distinctColorCount = vol.countDistinctColors();
@@ -640,15 +889,22 @@ function buildPetVisual(spec, bounds, ctx = {}) {
     z: round3(-(dims.sz * vs) * 0.5),
   };
 
+  const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0) || 0;
   const meshData = greedyMeshPetVoxelGrid(vol, {
+    assetId: spec.id,
+    lodLevel,
     voxelSizeMeters: vs,
     origin,
   });
+  const craftHandle = meshData.craftHandle;
 
   let disposed = false;
   const object3D = {
+    isObject3D: true,
+    type: 'Group',
     name: spec.id,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     category: 'pet',
     domain: 'pets',
     polityId: typeof ctx.polityId === 'string' ? ctx.polityId : spec.polityId,
@@ -658,9 +914,13 @@ function buildPetVisual(spec, bounds, ctx = {}) {
     rigCategory: spec.rigCategory,
     sizeTier: spec.sizeTier,
     position: { x: 0, y: 0, z: 0 },
-    bounds,
+    bounds: craftHandle.bounds,
+    buffers: craftHandle.object3D.buffers,
+    children: craftHandle.object3D.children,
+    stats: craftHandle.stats,
+    userData: craftHandle.object3D.userData,
     voxelStats: {
-      gridDimensions: { ...dims },
+      gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
       voxelSizeMeters: vs,
       solidVoxelCount,
       distinctColorCount,
@@ -674,6 +934,7 @@ function buildPetVisual(spec, bounds, ctx = {}) {
       if (disposed) return;
       disposed = true;
       meshData.subMeshes.length = 0;
+      craftHandle.dispose();
     },
     get disposed() {
       return disposed;
@@ -682,7 +943,16 @@ function buildPetVisual(spec, bounds, ctx = {}) {
 
   const handle = {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
+    stats: craftHandle.stats,
     object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
     dispose() {
       object3D.dispose();
     },

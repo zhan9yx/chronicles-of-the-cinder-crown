@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/index.js
- * Wave 8 Track C Round C9 Subagent 1: `pack_c9_grand_freeport_landmarks`
+ * Wave 8 Track C Round C9 Subagent 1 (Resculpt Wave R4-01 V2): `pack_c9_grand_freeport_landmarks`
  * 24 Monumental Multi-Story Landmarks & Plaza Structures for Greysail Grand Freeport
  * (`hub_grand_freeport`, 220m x 180m 3-Terrace 9-District Harbor Metropolis).
  */
@@ -20,9 +20,7 @@ import {
   FREEPORT_FOUNDATION_MIN_Y,
   FREEPORT_SHARED_MATERIALS,
   FREEPORT_VOXEL_M,
-  greedyMeshFreeportVolume,
-  sculptFreeportLandmarkVolume,
-  sweepFreeportFloatingVoxels,
+  buildFreeportCraftLandmarkHandle,
 } from './freeportVoxelEngine.js';
 
 const PACK_ID = 'pack_c9_grand_freeport_landmarks';
@@ -249,97 +247,39 @@ function createFreeportPolymorphicInstance(spec, floors) {
   });
 }
 
-function buildFreeportLandmarkVisual(spec, bounds, ctx = {}) {
+function buildFreeportLandmarkVisual(spec, ctx = {}) {
   const variantSeed = Number.isFinite(ctx.variantSeed) ? Math.trunc(ctx.variantSeed) : 909;
   const pal =
     FREEPORT_DISTRICT_PALETTES[spec.paletteKey] ||
     FREEPORT_DISTRICT_PALETTES.harbor_limestone_bronze;
 
-  const vol = sculptFreeportLandmarkVolume(spec, pal, bounds, variantSeed);
-  const prunedFloatingVoxels = sweepFreeportFloatingVoxels(vol, true);
-  const remainingFloatingVoxels = sweepFreeportFloatingVoxels(vol, false);
-  const solidVoxelCount = vol.countSolidVoxels();
-  const meshData = greedyMeshFreeportVolume(vol, FREEPORT_VOXEL_M);
+  const craftHandle = buildFreeportCraftLandmarkHandle(spec, pal, {
+    lodLevel: ctx.lodLevel ?? 0,
+    variantSeed,
+  });
 
-  let disposed = false;
   let scopedResourceHandle = null;
-
-  const object3D = {
-    name: spec.id,
-    assetId: spec.id,
-    category: spec.category,
-    domain: PACK_DOMAIN,
-    hubId: 'hub_grand_freeport',
-    districtId: spec.districtId,
-    position: { x: 0, y: 0, z: 0 },
-    bounds,
-    userData: {
-      voxelStats: {
-        gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
-        voxelSizeMeters: FREEPORT_VOXEL_M,
-        solidVoxelCount,
-        prunedFloatingVoxels,
-        floatingVoxelCount: remainingFloatingVoxels,
-        zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
-        vertexCount: meshData.vertexCount,
-        distinctColors: meshData.distinctColors,
-      },
-    },
-    voxelStats: {
-      gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
-      voxelSizeMeters: FREEPORT_VOXEL_M,
-      solidVoxelCount,
-      prunedFloatingVoxels,
-      floatingVoxelCount: remainingFloatingVoxels,
-      zeroFloatingVoxelsVerified: remainingFloatingVoxels === 0,
-    },
-    facadeStats: {
-      distinctColors: meshData.distinctColors,
-      xDepthPlanes: meshData.xDepthPlanes,
-      zDepthPlanes: meshData.zDepthPlanes,
-      yElevationPlanes: meshData.yElevationPlanes,
-      oversizedFlatWallQuads: meshData.oversizedFlatWallQuads,
-    },
-    mesh: meshData,
-    sharedMaterialKeys: [...FREEPORT_SHARED_MATERIALS],
-    dispose() {
-      if (disposed) return;
-      disposed = true;
-      meshData.subMeshes.length = 0;
-    },
-    get disposed() {
-      return disposed;
-    },
-  };
-
-  const handle = {
-    assetId: spec.id,
-    object3D,
-    mesh: meshData,
-    vertexCount: meshData.vertexCount,
-    distinctColors: meshData.distinctColors,
-    xDepthPlanes: meshData.xDepthPlanes,
-    zDepthPlanes: meshData.zDepthPlanes,
-    yElevationPlanes: meshData.yElevationPlanes,
-    dispose() {
-      object3D.dispose();
-      if (scopedResourceHandle && !scopedResourceHandle.disposed) {
-        scopedResourceHandle.dispose();
-      }
-    },
+  const rawDispose = craftHandle.dispose.bind(craftHandle);
+  craftHandle.dispose = () => {
+    rawDispose();
+    const sh = scopedResourceHandle;
+    scopedResourceHandle = null;
+    if (sh && !sh.disposed && typeof sh.dispose === 'function') {
+      sh.dispose();
+    }
   };
 
   if (ctx && ctx.scope) {
     _freeportVisualSeq += 1;
     const handleId = `visual_${spec.id}_${variantSeed}_${_freeportVisualSeq}`;
     if (typeof ctx.scope.trackDisposable === 'function') {
-      scopedResourceHandle = ctx.scope.trackDisposable(object3D, {
+      scopedResourceHandle = ctx.scope.trackDisposable(craftHandle.object3D, {
         id: handleId,
         kind: 'mesh',
         category: 'mesh',
       });
     } else if (typeof ctx.scope.track === 'function') {
-      scopedResourceHandle = ctx.scope.track(object3D, {
+      scopedResourceHandle = ctx.scope.track(craftHandle.object3D, {
         id: handleId,
         kind: 'mesh',
         category: 'mesh',
@@ -347,7 +287,7 @@ function buildFreeportLandmarkVisual(spec, bounds, ctx = {}) {
     }
   }
 
-  return handle;
+  return craftHandle;
 }
 
 function createFreeportLandmarkEntry(spec) {
@@ -355,22 +295,23 @@ function createFreeportLandmarkEntry(spec) {
   const i18nKey = `pack.c9.buildings_civic.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.buildings_civic.${spec.id}.lore`;
 
-  const halfW = round2(spec.footprintW * 0.5 + 1.5);
-  const halfD = round2(spec.footprintD * 0.5 + 1.5);
-  const maxY = round2(spec.wallHeightM + 4.5);
-
-  const bounds = Object.freeze({
-    min: Object.freeze({
-      x: -halfW,
-      y: FREEPORT_FOUNDATION_MIN_Y,
-      z: -halfD,
-    }),
-    max: Object.freeze({
-      x: halfW,
-      y: maxY,
-      z: halfD,
-    }),
-  });
+  const bounds = spec.v2Bounds
+    ? Object.freeze({
+        min: Object.freeze({ ...spec.v2Bounds.min }),
+        max: Object.freeze({ ...spec.v2Bounds.max }),
+      })
+    : Object.freeze({
+        min: Object.freeze({
+          x: -round2(spec.footprintW * 0.5 + 1.5),
+          y: FREEPORT_FOUNDATION_MIN_Y,
+          z: -round2(spec.footprintD * 0.5 + 1.5),
+        }),
+        max: Object.freeze({
+          x: round2(spec.footprintW * 0.5 + 1.5),
+          y: round2(spec.wallHeightM + 4.5),
+          z: round2(spec.footprintD * 0.5 + 1.5),
+        }),
+      });
 
   const floors = buildWalkableFloorsForLandmark(spec, round2(spec.footprintW * 0.5), round2(spec.footprintD * 0.5));
   const colliders = buildSplitPortalWallColliders(spec, round2(spec.footprintW * 0.5), round2(spec.footprintD * 0.5));
@@ -397,14 +338,15 @@ function createFreeportLandmarkEntry(spec) {
     }),
   ]);
 
+  const declaredVertices = spec.declaredVertices || 13800;
   const budget = isComplex
     ? Object.freeze({
         category: 'complex',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 640,
-        declaredPrimitives: 460,
+        declaredPrimitives: 180,
         maxVertices: 48000,
-        declaredVertices: 42000,
+        declaredVertices,
         maxDrawCalls: 12,
         declaredDrawCalls: 4,
         sharedMaterialKeys: FREEPORT_SHARED_MATERIALS,
@@ -417,9 +359,9 @@ function createFreeportLandmarkEntry(spec) {
         category: 'building',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 320,
-        declaredPrimitives: 276,
+        declaredPrimitives: 140,
         maxVertices: 24000,
-        declaredVertices: 23200,
+        declaredVertices,
         maxDrawCalls: 6,
         declaredDrawCalls: 4,
         sharedMaterialKeys: FREEPORT_SHARED_MATERIALS,
@@ -519,7 +461,7 @@ function createFreeportLandmarkEntry(spec) {
       return createFreeportPolymorphicInstance(spec, floors);
     },
     buildVisual(ctx = {}) {
-      return buildFreeportLandmarkVisual(spec, bounds, ctx);
+      return buildFreeportLandmarkVisual(spec, ctx);
     },
   });
 }

@@ -114,7 +114,8 @@ test('pack_c1_subterranean_six_strata passes validateAssetPackDescriptor and sat
       'voxel_subterranean_emissive_shared',
     ]);
     assert.equal(b.instanced, false);
-    assert.equal(b.voxelSizeMeters, 0.22);
+    assert.equal(b.voxelSizeMeters, 0.034);
+    assert.ok(b.voxelSizeMeters <= 0.035);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, [
       'greedy_voxel_quads',
@@ -143,6 +144,7 @@ test('all JS source files under src/content/packs/subterranean pass auditPackJsS
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -273,7 +275,10 @@ test('buildVisual(ctx) constructs grounded greedy micro-voxel rock + emissive me
     assert.equal(root.children.length, 2, `${entry.id} should emit rock + emissive greedy mesh layers`);
 
     const statsLod0 = handle.stats;
-    assert.equal(statsLod0.voxelSizeMeters, 0.22);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(statsLod0.hasBakedAO, true);
+    assert.equal(statsLod0.voxelSizeMeters, 0.034);
+    assert.ok(statsLod0.vertexCount >= 420 && statsLod0.vertexCount <= 6000);
     assert.ok(statsLod0.rockVoxelCount > 0, `${entry.id} must contain rock voxels`);
     assert.ok(statsLod0.emissiveVoxelCount > 0, `${entry.id} must contain emissive voxels`);
     assert.ok(

@@ -181,6 +181,7 @@ test('Source Hygiene & Hard Import Isolation Gate: auditPackJsSource reports 0 v
   const allowedExternalImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of files) {
@@ -502,12 +503,15 @@ test('3D Micro-Voxel Prop Visuals & Lifecycle Gate: multi-color stratification, 
     assert.equal(root.isObject3D, true);
     assert.deepEqual(root.position, { x: 0, y: 0, z: 0 });
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.ok(entry.budget.voxelSizeMeters >= 0.015 && entry.budget.voxelSizeMeters <= 0.028);
     const stats = root.userData.stats;
     assert.equal(stats.primitiveCount, entry.budget.declaredPrimitives);
     assert.equal(stats.vertexCount, entry.budget.declaredVertices);
     assert.equal(stats.drawCallCount, entry.budget.declaredDrawCalls);
     assert.ok(stats.primitiveCount <= 64);
-    assert.ok(stats.vertexCount <= 3200);
+    assert.ok(stats.vertexCount >= 750 && stats.vertexCount <= 2600);
     assert.ok(stats.drawCallCount <= 2);
 
     // Verify 6-BFS 0 floating voxels, >= 5 stratified micro-voxel colors & 3D stepped base/frame relief

@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/maritime/carriages_ships_and_airships/index.js
- * Wave 8 Track C Round C11 Subagent 5/10: `pack_c11_carriages_ships_and_airships`
+ * Wave 8 Track C Round C11 + Resculpt Wave R2-08: `pack_c11_carriages_ships_and_airships`
  *
  * 28 open-world land, sea, and sky transportation vehicles & trade-caravan assets
  * (domain: 'maritime', ID prefix `c11_veh_`, iconRecipe prefix `icon_c11_veh_`):
@@ -9,7 +9,7 @@
  *   3. 8 Small Magitech Airships, Hot-Air Aerostats, Gliders & Vertical Hoist Cabins
  *
  * Strict hygiene:
- * - Only 4-level relative imports to PolymorphicBaseClasses.js and validators.js plus local ./ modules.
+ * - Only 4-level relative imports to PolymorphicBaseClasses.js, validators.js, and local ./ modules.
  * - Zero Unicode emoji, zero middle-dot characters, zero smooth primitives, zero banned IP/jargon terms,
  *   and zero top-level object3D/geometry allocations.
  */
@@ -152,10 +152,11 @@ function createVehicleEntry(spec, realmGroup) {
   const sharedMats = SHARED_VEHICLE_MATERIALS[spec.category];
   const vs = spec.voxelSizeMeters;
   const isSubmergedWatercraft = realmGroup === 'seafaring';
+  const visualDraft = spec.visualDraftM ?? spec.draftDepthM;
 
   const halfX = round4(spec.grid.sx * vs * 0.5);
   const halfZ = round4(spec.grid.sz * vs * 0.5);
-  const minY = isSubmergedWatercraft ? round4(-spec.draftDepthM) : 0;
+  const minY = isSubmergedWatercraft ? round4(-visualDraft) : 0;
   const maxY = round4(minY + spec.grid.sy * vs);
 
   const bounds = Object.freeze({
@@ -180,7 +181,7 @@ function createVehicleEntry(spec, realmGroup) {
     }),
   ]);
 
-  const deckY = isSubmergedWatercraft ? 0.85 : 0.75;
+  const deckY = isSubmergedWatercraft ? Math.min(0.85, round4(maxY * 0.45)) : 0.75;
   const interactionSockets = buildVehicleInteractionSockets(
     spec.id,
     halfX,

@@ -259,6 +259,8 @@ test('buildVisual produces 0-floating-voxel greedy micro-voxel meshes within bud
   for (const entry of pack.entries) {
     const handle = entry.buildVisual({ scope, variantSeed: 11 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.voxelStats.hasBakedAO, true);
     assert.equal(handle.object3D.voxelStats.floatingVoxelCount, 0);
     assert.equal(handle.object3D.voxelStats.zeroFloatingVoxelsVerified, true);
     assert.equal(handle.object3D.mesh.usesSmoothPrimitives, false);

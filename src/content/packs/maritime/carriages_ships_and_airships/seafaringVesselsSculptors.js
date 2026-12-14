@@ -1,159 +1,267 @@
 /**
  * @file src/content/packs/maritime/carriages_ships_and_airships/seafaringVesselsSculptors.js
- * Group 2 (10 Oceangoing Ships, Keel Longships & Inland River Craft) for Round C11
- * `pack_c11_carriages_ships_and_airships` (`category: 'vessel'`, `SeafaringVesselArchetypeBase`,
- * `allowSubmergedBelowZero: true`, `bounds.min.y === -draftDepthM`).
+ * Group 2 (10 Oceangoing Ships, Keel Longships & Inland River Craft) for Round C11 +
+ * Resculpt Wave R2-08 `pack_c11_carriages_ships_and_airships` (`category: 'vessel'`,
+ * `SeafaringVesselArchetypeBase`, `allowSubmergedBelowZero: true`, `bounds.min.y < 0`).
  *
- * Features carved oak keels, hull ribs, planked decks, multi-mast stepped square/lateen sails,
- * rigging stays, paddlewheels, salvage cranes, and brass lanterns (>= 14 exposed colors, 0 floating voxels).
+ * V2 craft highlights:
+ * - Streamlined tapered oak keel & prow figurehead (`stampKeelAndFigurehead`), flared hull
+ *   strakes, exposed gunwale ribs, brass hull portholes, and carved quarterdeck helm wheel.
+ * - Wind-billowed 2-voxel-thin curved square & lateen sails (`stampBillowedMastSail`),
+ *   hollowed spoked paddlewheels, salvage cranes, and hanging beacon lanterns.
+ * - >= 14 distinct RGB colors, 0 random hash noise, and 0 pre-prune floating voxels.
  */
 
 import { VehicleVoxelVolume } from './vehicleVoxelEngine.js';
 
-function stampMastWithYardSail(vol, cx, mastZ, deckY, topY, halfSailW, p) {
-  vol.box(cx, deckY, mastZ, cx, topY, mastZ, p.mastWood, 1, mastZ);
-  // Standing rigging shrouds connected 6-way from gunwales to lower mast
-  vol.box(cx - 2, deckY + 1, mastZ, cx, deckY + 3, mastZ, p.ropeHemp, 1, mastZ + 1);
-  vol.box(cx + 1, deckY + 1, mastZ, cx + 2, deckY + 3, mastZ, p.ropeHemp, 1, mastZ + 2);
-  // Yardarm + billowing stepped square/lateen sail + masthead pennant & lantern
-  const yardY = topY - 2;
-  const footY = deckY + 3;
-  vol.box(cx - halfSailW, yardY, mastZ, cx + halfSailW, yardY, mastZ + 1, p.woodDark, 1, mastZ + 3);
-  if (yardY - 1 >= footY) {
-    vol.box(
-      cx - halfSailW,
-      footY,
-      mastZ + 1,
-      cx + halfSailW,
-      yardY - 1,
-      mastZ + 2,
-      [p.sailMain, p.sailStripe],
-      1,
-      mastZ + 4
-    );
-  }
-  vol.box(cx, topY, mastZ - 2, cx, topY, mastZ, p.bannerHex, 1, mastZ + 5);
-  vol.set(cx, topY + 1, mastZ, p.lanternGlow, 3);
-}
-
 export function sculptSeafaringVessel(spec) {
   const vs = spec.voxelSizeMeters;
-  const minY = -spec.draftDepthM;
+  const visualDraft = spec.visualDraftM ?? spec.draftDepthM;
+  const minY = -visualDraft;
   const vol = new VehicleVoxelVolume(spec.grid.sx, spec.grid.sy, spec.grid.sz, vs, 3, minY);
   const p = spec.palette;
   const cx = vol.cx;
   const maxX = vol.sx - 1;
   const maxZ = vol.sz - 1;
-  const draftVox = Math.round(spec.draftDepthM / vs);
+  const draftVox = Math.max(4, Math.round(visualDraft / vs));
   const arch = spec.sculptArchetype;
 
   if (arch === 'catamaran_outrigger') {
-    // Twin narrow pontoons grounded at vy = 0 + cross-beams + woven deck + lateen sail & live-fish well
-    for (const px of [3, maxX - 4]) {
-      vol.box(px - 1, 0, 4, px + 1, 1, maxZ - 4, p.keelDark, 1, 1);
-      vol.box(px - 2, 1, 2, px + 2, draftVox + 2, maxZ - 2, [p.hullMain, p.hullAlt], 1, 2);
+    const pxL = 5;
+    const pxR = maxX - 5;
+    for (const px of [pxL, pxR]) {
+      vol.box(px - 1, 0, 6, px + 1, 1, maxZ - 6, p.keelDark, 1);
+      for (let vy = 1; vy <= draftVox + 3; vy += 1) {
+        const hw = vy <= 2 ? 1 : 2;
+        const zPad = Math.max(3, 6 - vy);
+        const col = vy < draftVox ? p.hullLower : vy === draftVox ? p.trimA : p.hullMain;
+        vol.box(px - hw, vy, zPad, px + hw, vy, maxZ - zPad, col, 1);
+      }
+      vol.box(px - 1, draftVox + 3, maxZ - 5, px + 1, draftVox + 6, maxZ - 3, p.hullAlt, 1);
     }
-    vol.box(2, draftVox + 2, 5, maxX - 2, draftVox + 3, maxZ - 5, [p.deckPlank, p.mastWood], 1, 3);
-    // Live-fish net crate, brass anchor cleat, bamboo rail & lateen mast
-    vol.box(cx - 2, draftVox + 4, 7, cx + 2, draftVox + 6, 11, [p.trimA, p.trimB], 1, 4);
-    vol.box(cx - 1, draftVox + 4, 8, cx + 1, draftVox + 5, 10, p.waterWell, 2, 5);
-    vol.box(3, draftVox + 4, maxZ - 6, 4, draftVox + 5, maxZ - 5, p.metalAccent, 2, 6);
-    vol.box(maxX - 4, draftVox + 4, maxZ - 6, maxX - 3, draftVox + 5, maxZ - 5, p.metalDark, 2, 7);
-    stampMastWithYardSail(vol, cx, Math.round(maxZ * 0.55), draftVox + 3, vol.sy - 3, 4, p);
-    vol.set(cx, draftVox + 4, 5, p.ropeHemp, 1);
+
+    const deckY = draftVox + 4;
+    for (const bz of [10, Math.round(maxZ * 0.5), maxZ - 11]) {
+      vol.box(3, deckY - 1, bz, maxX - 3, deckY, bz + 2, p.mastWood, 1);
+    }
+    vol.box(5, deckY, 9, maxX - 5, deckY + 1, maxZ - 9, p.deckPlank, 1);
+
+    vol.box(cx - 3, deckY + 2, 12, cx + 3, deckY + 5, 19, [p.trimA, p.trimB], 1);
+    vol.box(cx - 2, deckY + 3, 13, cx + 2, deckY + 5, 18, p.waterWell, 2);
+    vol.box(6, deckY + 2, maxZ - 12, 8, deckY + 4, maxZ - 10, p.metalAccent, 2);
+    vol.box(maxX - 8, deckY + 2, maxZ - 12, maxX - 6, deckY + 4, maxZ - 10, p.metalDark, 2);
+    vol.box(cx - 1, deckY + 2, 9, cx + 1, deckY + 3, 11, p.ropeHemp, 1);
+
+    vol.stampBillowedMastSail(
+      cx,
+      Math.round(maxZ * 0.54),
+      cx - 5,
+      deckY + 1,
+      vol.sy - 3,
+      9,
+      3,
+      p,
+      true
+    );
     return vol;
   }
 
-  // Shared submerged oak keel spine (vy = 0..1) + stern rudder blade + stepped hull ribs up to deck
   const pointedStern = arch === 'clinker_longship' || arch === 'canopied_river_skiff';
-  vol.box(cx - 1, 0, 3, cx + 1, 1, maxZ - 3, p.keelDark, 1, 1);
-  vol.box(cx, 0, 1, cx, draftVox + 3, 3, p.metalDark, 2, 2);
+  const deckY = draftVox + 3;
+  const zStern = 3;
+  const zBow = maxZ - 4;
 
-  const maxHalfB = Math.max(3, (vol.sx >> 1) - 2);
-  for (let vy = 1; vy <= draftVox + 3; vy += 1) {
-    const flare = Math.min(1.0, 0.45 + (vy / (draftVox + 3)) * 0.55);
-    const layerPalette =
-      vy < draftVox
-        ? [p.keelDark, p.hullLower]
-        : vy === draftVox
-          ? [p.trimA, p.metalAccent]
-          : [p.hullMain, p.hullAlt];
+  vol.stampKeelAndFigurehead(
+    zStern,
+    zBow,
+    deckY,
+    arch === 'clinker_longship' ? 5 : 3,
+    p.keelDark,
+    p.metalAccent
+  );
+  vol.box(cx, 0, 1, cx, deckY + 1, 4, p.metalDark, 2);
+
+  const maxHalfB = Math.max(4, (vol.sx >> 1) - 2);
+  for (let vy = 1; vy <= deckY; vy += 1) {
+    const vyQ = (vy >> 1) << 1;
+    const flare = Math.min(1.0, 0.38 + Math.pow(vyQ / deckY, 0.62) * 0.62);
+    const layerHex =
+      vy < Math.max(2, draftVox - 2)
+        ? p.keelDark
+        : vy < draftVox
+          ? p.hullLower
+          : vy === draftVox
+            ? p.trimA
+            : vy < deckY - 1
+              ? p.hullMain
+              : p.hullAlt;
     vol.stampTaperedHullLayer(
       vy,
-      2,
-      maxZ - 2,
+      zStern,
+      zBow,
       Math.round(maxHalfB * flare),
-      layerPalette,
+      layerHex,
       1,
-      pointedStern,
-      10 + vy
+      pointedStern
     );
   }
 
-  const deckY = draftVox + 3;
-  // Planked main deck + exposed oak gunwale ribs + bowsprit / figurehead + brass anchor
-  vol.stampTaperedHullLayer(deckY, 3, maxZ - 3, maxHalfB - 1, [p.deckPlank, p.mastWood], 1, pointedStern, 30);
-  for (let rz = 5; rz <= maxZ - 5; rz += 4) {
-    vol.box(cx - maxHalfB + 1, deckY + 1, rz, cx - maxHalfB + 2, deckY + 2, rz, p.keelDark, 1, rz);
-    vol.box(cx + maxHalfB - 2, deckY + 1, rz, cx + maxHalfB - 1, deckY + 2, rz, p.keelDark, 1, rz);
+  vol.stampTaperedHullLayer(deckY, zStern + 1, zBow - 1, maxHalfB - 1, p.deckPlank, 1, pointedStern);
+
+  const hullLen = Math.max(3, zBow - zStern);
+  for (let vz = zStern + 3; vz <= zBow - 4; vz += 1) {
+    const zq = zStern + Math.floor((vz - zStern) / 3) * 3;
+    const t = (zq - zStern) / hullLen;
+    let taper = 1.0;
+    if (t > 0.64) taper = Math.max(0.12, Math.pow(1 - (t - 0.64) / 0.36, 1.22));
+    else if (t < 0.24) {
+      const st = (0.24 - t) / 0.24;
+      taper = pointedStern ? Math.max(0.14, Math.pow(1 - st, 1.15)) : Math.max(0.56, 1.0 - st * 0.44);
+    }
+    const hb = Math.max(1, Math.round(maxHalfB * taper));
+    vol.set(cx - hb, deckY + 1, vz, p.hullMain, 1);
+    vol.set(cx + hb, deckY + 1, vz, p.hullMain, 1);
+
+    if ((vz - zStern) % 12 === 0 && hb >= 3) {
+      vol.set(cx - hb + 1, deckY + 1, vz, p.keelDark, 1);
+      vol.set(cx + hb - 1, deckY + 1, vz, p.keelDark, 1);
+    }
+    if (t > 0.32 && t < 0.68 && (vz - zStern) % 12 === 0 && deckY >= 4) {
+      vol.set(cx - hb, deckY - 1, vz, p.metalAccent, 2);
+      vol.set(cx + hb, deckY - 1, vz, p.metalAccent, 2);
+    }
   }
-  vol.box(cx, deckY + 1, maxZ - 4, cx, deckY + 2, maxZ - 1, p.mastWood, 1, 31);
-  vol.box(cx + 2, deckY, maxZ - 6, cx + 3, deckY + 2, maxZ - 5, p.metalDark, 2, 32);
-  vol.box(cx - 2, deckY + 1, maxZ - 5, cx - 1, deckY + 2, maxZ - 4, p.metalAccent, 2, 33);
+
+  vol.box(cx, deckY + 1, zBow - 3, cx, deckY + 2, maxZ - 1, p.mastWood, 1);
+  vol.box(cx + 1, deckY + 1, zBow - 6, cx + 2, deckY + 2, zBow - 5, p.metalDark, 2);
+  vol.box(cx - 2, deckY + 1, zBow - 6, cx - 1, deckY + 2, zBow - 5, p.trimB, 1);
 
   if (arch === 'multi_mast_sailing_ship') {
-    // Raised stern cabin with helm wheel & glowing stern windows + 2 or 3 stepped square-rigged masts + cargo hatch
-    vol.box(cx - maxHalfB + 2, deckY + 1, 3, cx + maxHalfB - 2, deckY + 4, 9, [p.hullMain, p.trimB], 1, 40);
-    vol.box(cx - 2, deckY + 2, 2, cx + 2, deckY + 3, 3, p.lanternGlow, 3, 41);
-    vol.box(cx, deckY + 5, 7, cx, deckY + 6, 8, p.metalAccent, 2, 42);
-    vol.box(cx - 2, deckY + 1, 12, cx + 2, deckY + 2, 16, p.trimA, 1, 43);
+    const qTop = deckY + 3;
+    vol.box(cx - maxHalfB + 2, deckY + 1, zStern + 1, cx + maxHalfB - 2, qTop, zStern + 9, p.hullMain, 1);
+    vol.box(cx - maxHalfB + 2, qTop, zStern + 1, cx + maxHalfB - 2, qTop, zStern + 9, p.deckPlank, 1);
+    vol.box(cx - 2, deckY + 2, zStern, cx + 2, deckY + 2, zStern + 1, p.lanternGlow, 3);
+    vol.stampHelmWheelZ(cx, qTop + 1, zStern + 7, 2, p.mastWood, p.trimB, p.metalAccent);
+    vol.box(cx - 2, deckY + 1, Math.round(maxZ * 0.46), cx + 2, deckY + 1, Math.round(maxZ * 0.54), p.trimA, 1);
 
-    const mastPositions = spec.mastCount === 3 ? [8, 16, 24] : [10, 20];
-    for (let m = 0; m < mastPositions.length; m += 1) {
-      const mz = Math.min(maxZ - 5, mastPositions[m]);
-      const top = m === 1 ? vol.sy - 3 : vol.sy - 5;
-      stampMastWithYardSail(vol, cx, mz, deckY + 1, top, maxHalfB - 2, p);
+    const mastZs =
+      spec.mastCount === 3
+        ? [Math.round(maxZ * 0.28), Math.round(maxZ * 0.52), Math.round(maxZ * 0.75)]
+        : [Math.round(maxZ * 0.38), Math.round(maxZ * 0.68)];
+
+    for (let m = 0; m < mastZs.length; m += 1) {
+      const mz = mastZs[m];
+      const baseDeck = mz <= zStern + 9 ? qTop + 1 : deckY + 1;
+      const top = m === 1 || (mastZs.length === 2 && m === 0) ? vol.sy - 3 : vol.sy - 5;
+      const sailW = spec.mastCount === 3 && m !== 1 ? Math.max(3, maxHalfB - 3) : Math.max(3, maxHalfB - 2);
+      const belly = spec.mastCount === 3 && m !== 1 ? 1 : 2;
+      vol.stampBillowedMastSail(cx, mz, maxHalfB - 2, baseDeck, top, sailW, belly, p, false);
     }
   } else if (arch === 'clinker_longship') {
-    // Carved prow crest + port & starboard round-shield racks & timber oars + single striped square sail
-    vol.box(cx, deckY + 1, maxZ - 3, cx, deckY + 6, maxZ - 1, [p.trimA, p.metalAccent], 1, 40);
-    for (let oz = 7; oz <= maxZ - 7; oz += 3) {
-      vol.box(1, deckY, oz, 2, deckY + 2, oz + 1, oz % 2 === 0 ? p.bannerHex : p.trimB, 2, oz);
-      vol.box(maxX - 2, deckY, oz, maxX - 1, deckY + 2, oz + 1, oz % 2 === 0 ? p.trimB : p.bannerHex, 2, oz + 1);
+    vol.box(cx, deckY + 2, zBow - 1, cx, deckY + 6, zBow + 1, p.trimA, 1);
+    for (let oz = zStern + 8; oz <= zBow - 8; oz += 8) {
+      const zq = zStern + Math.floor((oz - zStern) / 3) * 3;
+      const t = (zq - zStern) / hullLen;
+      let hb = maxHalfB;
+      if (t > 0.64) hb = Math.max(2, Math.round(maxHalfB * Math.pow(1 - (t - 0.64) / 0.36, 1.22)));
+      else if (t < 0.24) hb = Math.max(2, Math.round(maxHalfB * Math.pow(1 - (0.24 - t) / 0.24, 1.15)));
+      const shieldHex = ((oz >> 1) & 1) === 0 ? p.bannerHex : p.trimB;
+      vol.box(Math.max(1, cx - hb - 1), deckY + 1, oz, cx - hb, deckY + 2, oz + 1, shieldHex, 2);
+      vol.box(cx + hb, deckY + 1, oz, Math.min(maxX - 1, cx + hb + 1), deckY + 2, oz + 1, shieldHex, 2);
     }
-    stampMastWithYardSail(vol, cx, Math.round(maxZ * 0.5), deckY + 1, vol.sy - 3, maxHalfB - 1, p);
+    vol.stampHelmWheelZ(cx, deckY + 1, zStern + 6, 2, p.mastWood, p.ropeHemp, p.metalAccent);
+    vol.stampBillowedMastSail(
+      cx,
+      Math.round(maxZ * 0.5),
+      maxHalfB - 2,
+      deckY + 1,
+      vol.sy - 3,
+      maxHalfB - 1,
+      2,
+      p,
+      false
+    );
   } else if (arch === 'barge_and_pleasureboat') {
-    // Two-tier carved pavilion / grain hold + flying eaves / bamboo canopy + warm paper lanterns
-    vol.box(cx - maxHalfB + 2, deckY + 1, 5, cx + maxHalfB - 2, deckY + 5, maxZ - 6, [p.sailMain, p.trimA], 1, 40);
-    vol.box(cx - maxHalfB + 1, deckY + 5, 4, cx + maxHalfB - 1, deckY + 6, maxZ - 5, [p.trimB, p.bannerHex], 1, 41);
+    const cabZ0 = zStern + 5;
+    const cabZ1 = zBow - 6;
+    const p1Top = deckY + 5;
+    vol.box(cx - maxHalfB + 2, deckY + 1, cabZ0, cx + maxHalfB - 2, p1Top, cabZ1, p.sailMain, 1);
+    vol.stampWindowLatticeX(cx - maxHalfB + 2, -1, Math.round((cabZ0 + cabZ1) * 0.5), deckY + 2, 7, 3, p.mastWood, p.sailStripe, 1);
+    vol.stampWindowLatticeX(cx + maxHalfB - 2, 1, Math.round((cabZ0 + cabZ1) * 0.5), deckY + 2, 7, 3, p.mastWood, p.sailStripe, 1);
+    vol.box(cx - maxHalfB + 1, p1Top, cabZ0 - 1, cx + maxHalfB - 1, p1Top + 1, cabZ1 + 1, p.trimB, 1);
+
     if (spec.hasUpperPavilion) {
-      vol.box(cx - maxHalfB + 3, deckY + 7, 7, cx + maxHalfB - 3, deckY + 10, maxZ - 8, [p.hullAlt, p.sailStripe], 1, 42);
-      vol.box(cx - maxHalfB + 2, deckY + 10, 6, cx + maxHalfB - 2, deckY + 11, maxZ - 7, p.bannerHex, 1, 43);
+      const p2Top = p1Top + 4;
+      vol.box(cx - maxHalfB + 3, p1Top + 2, cabZ0 + 3, cx + maxHalfB - 3, p2Top, cabZ1 - 3, p.sailStripe, 1);
+      vol.stampArchedRibCanopy(
+        cx - maxHalfB + 2,
+        cx + maxHalfB - 2,
+        p2Top,
+        cabZ0 + 2,
+        cabZ1 - 2,
+        2,
+        p.bannerHex,
+        p.trimA,
+        p.metalAccent,
+        7
+      );
+    } else {
+      vol.box(cx - maxHalfB + 3, p1Top + 2, cabZ0 + 9, cx + maxHalfB - 3, p1Top + 3, cabZ1 - 2, p.ropeHemp, 1);
+      vol.stampArchedRibCanopy(
+        cx - maxHalfB + 2,
+        cx + maxHalfB - 2,
+        p1Top + 1,
+        cabZ0,
+        cabZ0 + 8,
+        2,
+        p.sailStripe,
+        p.bannerHex,
+        p.mastWood,
+        6
+      );
     }
-    vol.box(cx - maxHalfB + 2, deckY + 4, maxZ - 6, cx - maxHalfB + 3, deckY + 5, maxZ - 5, p.lanternGlow, 3, 44);
-    vol.box(cx + maxHalfB - 3, deckY + 4, maxZ - 6, cx + maxHalfB - 2, deckY + 5, maxZ - 5, p.lanternGlow, 3, 45);
-    vol.box(cx - 1, deckY + 1, 3, cx + 1, deckY + 3, 5, p.ropeHemp, 1, 46);
+    vol.stampHangingLantern(cx - maxHalfB + 1, p1Top, cabZ1 + 2, p.metalAccent, p.lanternGlow, 3, 0, -1);
+    vol.stampHangingLantern(cx + maxHalfB - 1, p1Top, cabZ1 + 2, p.metalAccent, p.lanternGlow, 3, 0, -1);
+    vol.box(cx - 1, deckY + 1, zStern + 1, cx + 1, deckY + 2, zStern + 4, p.ropeHemp, 1);
   } else if (arch === 'canopied_river_skiff') {
-    // Arched black-mat / patrol cabin + brass searchlight or ferry benches + stern oar
-    vol.box(cx - maxHalfB + 2, deckY + 1, 7, cx + maxHalfB - 2, deckY + 5, maxZ - 7, [p.sailMain, p.sailStripe], 1, 40);
-    vol.box(cx - maxHalfB + 3, deckY + 5, 8, cx + maxHalfB - 3, deckY + 6, maxZ - 8, p.trimA, 1, 41);
-    // Foredeck brass searchlight & life-buoy cleat + stern sweep oar
-    vol.box(cx - 1, deckY + 1, maxZ - 6, cx + 1, deckY + 4, maxZ - 5, p.metalAccent, 2, 42);
-    vol.set(cx, deckY + 4, maxZ - 4, p.lanternGlow, 3);
-    vol.box(cx, deckY + 1, 1, cx + 1, deckY + 2, 6, p.ropeHemp, 1, 43);
-    vol.set(cx, deckY + 6, 10, p.bannerHex, 1);
+    const cabZ0 = zStern + 7;
+    const cabZ1 = zBow - 8;
+    vol.box(cx - maxHalfB + 2, deckY + 1, cabZ0, cx + maxHalfB - 2, deckY + 3, cabZ1, p.mastWood, 1);
+    vol.stampArchedRibCanopy(
+      cx - maxHalfB + 2,
+      cx + maxHalfB - 2,
+      deckY + 3,
+      cabZ0,
+      cabZ1,
+      3,
+      p.sailMain,
+      p.sailStripe,
+      p.trimA,
+      7
+    );
+    vol.box(cx - 1, deckY + 1, zBow - 5, cx + 1, deckY + 4, zBow - 4, p.metalAccent, 2);
+    vol.box(cx - 1, deckY + 3, zBow - 3, cx + 1, deckY + 4, zBow - 3, p.lanternGlow, 3);
+    vol.box(cx, deckY + 1, 1, cx + 1, deckY + 2, zStern + 4, p.ropeHemp, 1);
+    vol.box(cx, deckY + 6, cabZ0 + 2, cx, deckY + 8, cabZ0 + 4, p.bannerHex, 1);
   } else {
-    // 'winch_and_paddlewheel' (salvage winch vessel & steam paddlewheel riverboat)
-    // Port & starboard stepped octagonal red paddlewheels / heavy A-frame salvage crane + boiler smokestack
-    vol.box(cx - maxHalfB + 2, deckY + 1, 6, cx + maxHalfB - 2, deckY + 5, maxZ - 7, [p.sailMain, p.trimB], 1, 40);
-    vol.stampOctagonalWheelX(0, 1, Math.round(maxZ * 0.48), 3, p.bannerHex, p.mastWood, p.metalAccent);
-    vol.stampOctagonalWheelX(maxX - 1, maxX, Math.round(maxZ * 0.48), 3, p.bannerHex, p.mastWood, p.metalAccent);
-    vol.box(0, deckY, Math.round(maxZ * 0.48) - 1, maxX, deckY + 1, Math.round(maxZ * 0.48) + 1, p.metalDark, 2, 41);
-    // Tall black-iron smokestack / salvage A-frame gantry + brass boiler & lantern
-    vol.box(cx - 1, deckY + 5, 11, cx + 1, vol.sy - 2, 13, p.metalDark, 2, 42);
-    vol.box(cx - 1, vol.sy - 2, 11, cx + 1, vol.sy - 1, 13, p.sailStripe, 1, 43);
-    vol.box(cx - 2, deckY + 5, 5, cx + 2, deckY + 9, 8, [p.metalAccent, p.ropeHemp], 2, 44);
-    vol.box(cx - 1, deckY + 6, maxZ - 8, cx + 1, deckY + 8, maxZ - 7, p.lanternGlow, 3, 45);
+    const midZ = Math.round(maxZ * 0.48);
+    const cabZ0 = zStern + 6;
+    const cabZ1 = zBow - 7;
+    vol.box(cx - maxHalfB + 2, deckY + 1, cabZ0, cx + maxHalfB - 2, deckY + 5, cabZ1, p.sailMain, 1);
+    vol.stampWindowLatticeX(cx - maxHalfB + 2, -1, midZ, deckY + 2, 5, 3, p.trimB, p.sailStripe, 1);
+    vol.stampWindowLatticeX(cx + maxHalfB - 2, 1, midZ, deckY + 2, 5, 3, p.trimB, p.sailStripe, 1);
+    vol.box(cx - maxHalfB + 1, deckY + 5, cabZ0 - 1, cx + maxHalfB - 1, deckY + 6, cabZ1 + 1, p.trimA, 1);
+
+    const wheelR = Math.min(4, deckY - 1);
+    vol.box(1, wheelR, midZ - 1, maxX - 1, wheelR + 1, midZ + 1, p.metalDark, 2);
+    vol.stampSpokedWheelX(1, 1, midZ, wheelR, p.bannerHex, p.trimB, p.mastWood, p.metalAccent);
+    vol.stampSpokedWheelX(maxX - 1, maxX - 1, midZ, wheelR, p.bannerHex, p.trimB, p.mastWood, p.metalAccent);
+
+    vol.box(cx - 1, deckY + 6, midZ + 2, cx + 1, vol.sy - 3, midZ + 4, p.metalDark, 2);
+    vol.box(cx - 1, vol.sy - 3, midZ + 2, cx + 1, vol.sy - 2, midZ + 4, p.metalAccent, 2);
+    vol.stampHelmWheelZ(cx, deckY + 6, cabZ1 - 2, 2, p.mastWood, p.ropeHemp, p.metalAccent);
+    vol.box(cx - 2, deckY + 6, cabZ0 + 2, cx + 2, deckY + 9, cabZ0 + 4, p.ropeHemp, 2);
+    vol.stampHangingLantern(cx, deckY + 9, cabZ0 + 1, p.metalDark, p.lanternGlow, 3, 0, 1);
   }
 
   return vol;
@@ -171,6 +279,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     mastCount: 2,
     propulsionRigType: 'twin_mast_square_brig',
     draftDepthM: 1.2,
+    visualDraftM: 0.21,
     hullLengthM: 12.0,
     beamWidthM: 4.0,
     cruiseSpeedMps: 7.4,
@@ -180,10 +289,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_greysail_brigantine',
     biomeTags: ['open_ocean', 'harbor_anchorage'],
     cultureTags: ['kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.4,
-    grid: { sx: 12, sy: 22, sz: 30 },
-    declaredPrimitives: 56,
-    declaredVertices: 6500,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 18, sy: 34, sz: 44 },
+    declaredPrimitives: 160,
+    declaredVertices: 5900,
     tags: ['c11', 'vehicle', 'seafaring', 'brigantine', 'clipper'],
     palette: {
       keelDark: 0x291d16,
@@ -214,6 +323,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     mastCount: 3,
     propulsionRigType: 'twin_mast_square_brig',
     draftDepthM: 1.6,
+    visualDraftM: 0.175,
     hullLengthM: 13.6,
     beamWidthM: 5.6,
     cruiseSpeedMps: 6.2,
@@ -223,10 +333,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_threemast_merchantman',
     biomeTags: ['open_ocean', 'deep_strait'],
     cultureTags: ['kingdom_morningstar', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.4,
-    grid: { sx: 14, sy: 24, sz: 34 },
-    declaredPrimitives: 64,
-    declaredVertices: 7500,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 18, sy: 30, sz: 42 },
+    declaredPrimitives: 180,
+    declaredVertices: 5950,
     tags: ['c11', 'vehicle', 'seafaring', 'galleon', 'heavy_cargo'],
     palette: {
       keelDark: 0x271911,
@@ -256,6 +366,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     sculptArchetype: 'clinker_longship',
     propulsionRigType: 'twin_mast_square_brig',
     draftDepthM: 0.9,
+    visualDraftM: 0.21,
     hullLengthM: 10.8,
     beamWidthM: 3.6,
     cruiseSpeedMps: 6.8,
@@ -265,10 +376,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_clinker_striped_longship',
     biomeTags: ['fjord_coast', 'open_ocean'],
     cultureTags: ['marches_ironthorn'],
-    voxelSizeMeters: 0.3,
-    grid: { sx: 12, sy: 20, sz: 36 },
-    declaredPrimitives: 58,
-    declaredVertices: 6800,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 18, sy: 32, sz: 46 },
+    declaredPrimitives: 160,
+    declaredVertices: 5900,
     tags: ['c11', 'vehicle', 'seafaring', 'longship', 'clinker_keel'],
     palette: {
       keelDark: 0x261a13,
@@ -299,6 +410,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     hasUpperPavilion: false,
     propulsionRigType: 'oar_skiff',
     draftDepthM: 0.6,
+    visualDraftM: 0.175,
     hullLengthM: 9.6,
     beamWidthM: 3.6,
     cruiseSpeedMps: 3.8,
@@ -308,10 +420,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_canal_grain_barge',
     biomeTags: ['inland_canal', 'river_gorge'],
     cultureTags: ['kingdom_morningstar', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.3,
-    grid: { sx: 12, sy: 14, sz: 32 },
-    declaredPrimitives: 44,
-    declaredVertices: 5400,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 18, sy: 24, sz: 42 },
+    declaredPrimitives: 140,
+    declaredVertices: 5600,
     tags: ['c11', 'vehicle', 'rivercraft', 'grain_barge', 'logistics'],
     palette: {
       keelDark: 0x3b281c,
@@ -342,6 +454,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     hasUpperPavilion: true,
     propulsionRigType: 'oar_skiff',
     draftDepthM: 0.6,
+    visualDraftM: 0.175,
     hullLengthM: 10.2,
     beamWidthM: 4.2,
     cruiseSpeedMps: 4.2,
@@ -351,10 +464,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_vermilion_lake_pavilionboat',
     biomeTags: ['calm_lake', 'lotus_waterway'],
     cultureTags: ['concord_emerald_bough', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.3,
-    grid: { sx: 14, sy: 18, sz: 34 },
-    declaredPrimitives: 48,
-    declaredVertices: 6200,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 20, sy: 28, sz: 44 },
+    declaredPrimitives: 150,
+    declaredVertices: 5800,
     tags: ['c11', 'vehicle', 'rivercraft', 'pleasure_boat', 'slow_life'],
     palette: {
       keelDark: 0x3b1d14,
@@ -384,6 +497,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     sculptArchetype: 'catamaran_outrigger',
     propulsionRigType: 'single_mast_lateen',
     draftDepthM: 0.5,
+    visualDraftM: 0.112,
     hullLengthM: 7.5,
     beamWidthM: 4.0,
     cruiseSpeedMps: 6.5,
@@ -393,10 +507,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_twinhull_coral_fisher',
     biomeTags: ['coral_lagoon', 'shallow_shoal'],
     cultureTags: ['kingdom_greyharbor_south', 'concord_emerald_bough'],
-    voxelSizeMeters: 0.25,
-    grid: { sx: 16, sy: 18, sz: 30 },
-    declaredPrimitives: 40,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.016,
+    grid: { sx: 28, sy: 36, sz: 50 },
+    declaredPrimitives: 120,
+    declaredVertices: 4400,
     tags: ['c11', 'vehicle', 'seafaring', 'catamaran', 'fishing_boat'],
     palette: {
       keelDark: 0x4a3222,
@@ -427,6 +541,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     sculptArchetype: 'canopied_river_skiff',
     propulsionRigType: 'oar_skiff',
     draftDepthM: 0.4,
+    visualDraftM: 0.16,
     hullLengthM: 6.8,
     beamWidthM: 2.0,
     cruiseSpeedMps: 3.6,
@@ -436,10 +551,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_blackmat_arched_ferry',
     biomeTags: ['river_crossing', 'water_town'],
     cultureTags: ['kingdom_greyharbor_south', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.2,
-    grid: { sx: 10, sy: 14, sz: 34 },
-    declaredPrimitives: 40,
-    declaredVertices: 4600,
+    voxelSizeMeters: 0.032,
+    grid: { sx: 18, sy: 22, sz: 44 },
+    declaredPrimitives: 130,
+    declaredVertices: 5400,
     tags: ['c11', 'vehicle', 'rivercraft', 'passenger_ferry', 'slow_life'],
     palette: {
       keelDark: 0x291d16,
@@ -469,6 +584,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     sculptArchetype: 'canopied_river_skiff',
     propulsionRigType: 'single_mast_lateen',
     draftDepthM: 0.75,
+    visualDraftM: 0.204,
     hullLengthM: 8.5,
     beamWidthM: 3.0,
     cruiseSpeedMps: 7.6,
@@ -478,10 +594,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_searchlight_patrol_cutter',
     biomeTags: ['reef_channel', 'harbor_entrance'],
     cultureTags: ['kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.25,
-    grid: { sx: 12, sy: 16, sz: 34 },
-    declaredPrimitives: 42,
-    declaredVertices: 4900,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 18, sy: 24, sz: 44 },
+    declaredPrimitives: 130,
+    declaredVertices: 5400,
     tags: ['c11', 'vehicle', 'seafaring', 'patrol_cutter', 'rescue'],
     palette: {
       keelDark: 0x1e293b,
@@ -511,6 +627,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     sculptArchetype: 'winch_and_paddlewheel',
     propulsionRigType: 'single_mast_lateen',
     draftDepthM: 1.2,
+    visualDraftM: 0.21,
     hullLengthM: 10.5,
     beamWidthM: 4.2,
     cruiseSpeedMps: 4.8,
@@ -520,10 +637,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_gantry_salvage_vessel',
     biomeTags: ['sunken_shoal', 'deep_bay'],
     cultureTags: ['commonwealth_copperanvil', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.3,
-    grid: { sx: 14, sy: 18, sz: 35 },
-    declaredPrimitives: 48,
-    declaredVertices: 5800,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 22, sy: 28, sz: 44 },
+    declaredPrimitives: 150,
+    declaredVertices: 5950,
     tags: ['c11', 'vehicle', 'seafaring', 'salvage_ship', 'winch_crane'],
     palette: {
       keelDark: 0x27272a,
@@ -553,6 +670,7 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     sculptArchetype: 'winch_and_paddlewheel',
     propulsionRigType: 'paddlewheel_steam_craft',
     draftDepthM: 0.9,
+    visualDraftM: 0.21,
     hullLengthM: 11.4,
     beamWidthM: 4.8,
     cruiseSpeedMps: 6.6,
@@ -562,10 +680,10 @@ export const SEAFARING_VESSELS_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_brassboiler_paddlewheeler',
     biomeTags: ['broad_river', 'harbor_anchorage'],
     cultureTags: ['commonwealth_copperanvil', 'neutral_clockwork_relic_expedition'],
-    voxelSizeMeters: 0.3,
-    grid: { sx: 16, sy: 18, sz: 38 },
-    declaredPrimitives: 48,
-    declaredVertices: 6200,
+    voxelSizeMeters: 0.035,
+    grid: { sx: 22, sy: 28, sz: 46 },
+    declaredPrimitives: 150,
+    declaredVertices: 5950,
     tags: ['c11', 'vehicle', 'rivercraft', 'steam_paddlewheel', 'passenger'],
     palette: {
       keelDark: 0x1e293b,

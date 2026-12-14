@@ -1,12 +1,12 @@
 /**
  * @file src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/banquetDishSculptors.js
- * 36 dedicated two-tier tableware + dish plating 3D micro-voxel sculptors for
+ * 36 V2 sculpted two-tier tableware + dish plating 3D micro-voxel sculptors for
  * Wave 8 Round C11 Subagent 8 (`pack_c11_tavern_banquets_and_regional_snacks`).
  *
  * Every sculptor starts strictly on ground plane vy === 0, maintains 100% 6-connected
- * voxel adjacency (`prunedFloatingVoxelCount === 0`), exposes 10-11 distinct color
- * gradations (`exposedDistinctColorCount >= 10`), and stays cleanly within the frozen
- * `dish_tableware` budget (`<= 48` primitives, `<= 2400` vertices, `1` draw call).
+ * voxel adjacency (`prunedFloatingVoxelCount === 0`), exposes >= 10 distinct color
+ * gradations with 26-neighbor Baked Vertex AO, and stays cleanly within the frozen
+ * `dish_tableware` budget (`<= 48` primitives, `950..2350` vertices, `1` draw call).
  */
 
 /* ============================================================================
@@ -16,263 +16,613 @@
 function sculptCharcoalCuminSkewers(vol, spec) {
   const p = spec.palette;
 
-  // Rectangular wooden serving tray with raised handles & parchment liner
-  vol.box(2, 0, 2, 17, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 17 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-  vol.box(4, 2, 3, 15, 2, 10, p.vesselLight);
+  // Chamfered wooden serving tray with twin side grip bars & greaseproof liner
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 22,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.trayDark,
+  });
+  vol.box(1, 1, 6, 2, 2, 11, p.trayDark);
+  vol.box(23, 1, 6, 24, 2, 11, p.trayDark);
+  vol.box(5, 2, 5, 19, 2, 12, p.vesselLight);
 
-  // Four iron skewers projecting left-to-right loaded with seared lamb, fat & cumin crust
-  for (const sz of [4, 6, 8, 10]) {
-    vol.box(1, 3, sz, 18, 3, sz, p.vesselRim);
-    vol.box(5, 3, sz, 15, 5, sz, (vx, vy) => {
-      if (vx === 8 || vx === 12) return p.accentCream;
-      if (vy === 5 && vx === 6) return p.spiceRed;
-      if (vy === 5 && vx === 10) return p.garnishGreen;
-      if (vy === 5 && vx === 14) return p.glazeTop;
-      return ((vx >> 1) & 1) === 0 ? p.foodBase : p.foodMid;
+  // Four flat iron skewers loaded with seared lamb chunks, crisp fat & cumin crust
+  const rows = [5, 7, 10, 12];
+  for (let r = 0; r < rows.length; r += 1) {
+    const sz = rows[r];
+    vol.box(1, 3, sz, 24, 3, sz, p.vesselRim);
+    const shift = r & 1;
+    vol.box(7 + shift, 3, sz, 17 + shift, 5, sz, (vx, vy) => {
+      const seg = ((vx - shift) / 4) | 0;
+      if (seg === 3) return vy === 5 ? p.glazeTop : p.accentCream;
+      if (vy === 5 && vx === 9 + shift) return p.foodCrisp;
+      return (seg & 1) === 0 ? p.foodBase : p.foodMid;
     });
-    vol.set(7, 5, sz, p.foodCrisp);
+    vol.box(9 + shift, 4, sz - 1, 14 + shift, 4, sz + 1, p.foodBase);
   }
+
+  // Corner dry-spice pinch & crushed cumin/chili/cilantro garnish dabs
+  vol.box(19, 2, 11, 20, 3, 12, (vx, vy) => (vy === 3 && vx === 20 ? p.spiceRed : p.glazeTop));
+  vol.dabList([
+    [9, 6, 5, p.spiceRed],
+    [13, 6, 5, p.garnishGreen],
+    [10, 6, 7, p.glazeTop],
+    [14, 6, 7, p.spiceRed],
+    [9, 6, 10, p.garnishGreen],
+    [13, 6, 10, p.accentCream],
+    [11, 6, 12, p.spiceRed],
+    [15, 6, 12, p.garnishGreen],
+  ]);
 }
 
 function sculptCrispyOnionMeatpie(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Carved walnut board with parchment paper & brass corner tack
-  vol.box(2, 0, 2, 15, 1, 13, (vx, vy, vz) =>
-    (vx === 2 || vx === 15 || vz === 2 || vz === 13) ? p.trayDark : p.trayMain,
+  // Beveled walnut round board with brass corner tack, grip tab & parchment sheet
+  vol.sculptDisc(0, 1, 11, 10, 9, 8, p.trayMain, p.trayDark);
+  vol.box(20, 0, 8, 22, 1, 11, p.trayDark);
+  vol.set(21, 2, 9, p.vesselRim);
+  vol.sculptDisc(2, 2, 10, 10, 7, 6, p.vesselLight, p.accentCream);
+
+  // Flaky golden-crust meat pie with crimped rim and open cut wedge showing beef & onion
+  vol.sculptDisc(3, 6, 9, 10, 6, 5, p.foodBase, p.foodMid);
+  vol.sculptMound(9, 6, 10, 5.2, 2.6, 4.4, p.foodMid, p.accentCream);
+  vol.dabList([
+    [3, 6, 9, p.foodCrisp],
+    [4, 6, 6, p.foodCrisp],
+    [7, 6, 5, p.foodCrisp],
+    [11, 6, 5, p.foodCrisp],
+    [4, 6, 13, p.foodCrisp],
+    [7, 6, 14, p.foodCrisp],
+  ]);
+
+  // Cut slice cavity & savory braised beef + purple-onion cross-section
+  vol.carveBox(10, 4, 10, 15, 9, 15);
+  vol.box(9, 3, 10, 13, 6, 10, (vx, vy) =>
+    vy === 6 ? p.foodCrisp : ((vx & 1) === 0 ? p.glazeTop : p.spiceRed)
   );
-  vol.set(3, 1, 3, p.vesselRim);
-  vol.box(3, 2, 3, 13, 2, 11, p.vesselLight);
+  vol.box(9, 3, 10, 9, 6, 14, (_vx, vy, vz) =>
+    vy === 6 ? p.foodCrisp : ((vz & 1) === 0 ? p.spiceRed : p.glazeTop)
+  );
 
-  // Domed flaky golden-crust meat pie with cut wedge revealing juicy beef & red-onion filling
-  vol.box(cx - 5, 3, cz - 4, cx + 2, 6, cz + 3, (vx, vy, vz) => {
-    const onCrustEdge = vx === cx - 5 || vz === cz - 4 || vz === cz + 3;
-    if (vx === cx + 2 && vy <= 5) {
-      return (vz & 1) === 0 ? p.glazeTop : p.spiceRed;
-    }
-    if (onCrustEdge && vy === 6) return p.foodCrisp;
-    return vy === 6 ? p.foodMid : p.foodBase;
+  // Detached warm pie slice & fanned pickled green gherkins on right side
+  vol.sculptShingledSlice({
+    xStart: 13,
+    yBase: 3,
+    zStart: 11,
+    lenX: 4,
+    widthZ: 4,
+    thicknessY: 3,
+    skewXPerZ: 0.3,
+    archY: 0.9,
+    mainHex: p.foodMid,
+    edgeHex: p.glazeTop,
+    marbleHex: p.spiceRed,
   });
-  vol.box(cx - 3, 7, cz - 2, cx, 7, cz + 1, (vx) =>
-    vx === cx - 1 ? p.accentCream : p.foodMid,
-  );
-
-  // Sliced green pickled gherkins & herb sprig beside pie
-  vol.box(cx + 4, 2, cz - 2, cx + 5, 3, cz + 2, p.garnishGreen);
+  vol.sculptShingledSlice({
+    xStart: 16,
+    yBase: 2,
+    zStart: 6,
+    lenX: 3,
+    widthZ: 4,
+    thicknessY: 2,
+    skewXPerZ: 0.25,
+    archY: 0.6,
+    mainHex: p.garnishGreen,
+    edgeHex: p.trayDark,
+  });
 }
 
 function sculptHarborFishPotatowedge(vol, spec) {
   const p = spec.palette;
 
-  // Wooden harbor basket lined with greaseproof parchment sheets
-  vol.box(2, 0, 2, 15, 3, 11, (vx, vy, vz) => {
-    const onWall = vx === 2 || vx === 15 || vz === 2 || vz === 11;
-    if (!onWall && vy >= 2) return (vx & 1) ? p.vesselLight : p.vesselRim;
-    return vy === 3 ? p.trayDark : p.trayMain;
+  // Chamfered wooden harbor basket with folded greaseproof parchment liner
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 2,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.trayDark,
+  });
+  vol.box(4, 2, 4, 19, 2, 13, (vx, _vy, vz) =>
+    ((vx + vz) & 1) === 0 ? p.vesselLight : p.vesselRim
+  );
+  vol.box(3, 3, 3, 6, 4, 5, p.vesselLight);
+  vol.box(3, 3, 12, 5, 4, 14, p.vesselRim);
+
+  // Two arched golden beer-battered cod fillets with snow-white flaky interior peek
+  vol.sculptShingledSlice({
+    xStart: 5,
+    yBase: 3,
+    zStart: 4,
+    lenX: 8,
+    widthZ: 4,
+    thicknessY: 3,
+    skewXPerZ: 0.35,
+    archY: 1.6,
+    mainHex: p.foodBase,
+    edgeHex: p.foodCrisp,
+    marbleHex: p.foodMid,
+  });
+  vol.box(12, 4, 5, 13, 6, 7, p.accentCream);
+
+  vol.sculptShingledSlice({
+    xStart: 6,
+    yBase: 3,
+    zStart: 8,
+    lenX: 8,
+    widthZ: 4,
+    thicknessY: 3,
+    skewXPerZ: -0.3,
+    archY: 1.4,
+    mainHex: p.foodMid,
+    edgeHex: p.foodBase,
+    marbleHex: p.foodCrisp,
   });
 
-  // Two golden battered cod fillets (snow-white flaky core peek) + thick skin-on potato wedges
-  vol.box(3, 4, 3, 10, 7, 6, (vx, vy) => {
-    if (vx === 10 && vy <= 6) return p.accentCream;
-    return vy === 7 ? p.foodMid : p.foodBase;
-  });
-  vol.box(4, 4, 7, 11, 6, 10, (vx, vy) =>
-    (vx >= 9 ? p.foodCrisp : (vy === 6 ? p.foodMid : p.foodBase)),
-  );
+  // Thick skin-on roasted potato wedges along front-left
+  for (let w = 0; w < 3; w += 1) {
+    vol.sculptShingledSlice({
+      xStart: 5 + w * 3,
+      yBase: 3,
+      zStart: 11,
+      lenX: 2,
+      widthZ: 3,
+      thicknessY: 2,
+      skewXPerZ: 0.3,
+      archY: 0.8,
+      mainHex: p.foodMid,
+      edgeHex: p.foodCrisp,
+    });
+  }
 
-  // Tartar white dip cup with parsley & bright yellow lemon wedge + paprika dust
-  vol.box(12, 4, 3, 14, 6, 6, (vx, vy) =>
-    vy === 6 ? (vx === 13 ? p.garnishGreen : p.accentCream) : p.vesselRim,
+  // Hollow tartar-sauce cup + segmented yellow lemon wedge & paprika/parsley garnish
+  vol.sculptHollowVessel({
+    cx: 17,
+    cz: 6,
+    y0: 3,
+    yRim: 7,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 2,
+    rzBelly: 2,
+    rxRim: 2,
+    rzRim: 2,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 6,
+    liquidHex: p.accentCream,
+    liquidSwirlHex: p.garnishGreen,
+  });
+  vol.box(16, 3, 10, 19, 5, 12, (vx, vy) =>
+    vy === 5 && vx === 17 ? p.accentCream : p.glazeTop
   );
-  vol.box(12, 4, 8, 14, 6, 10, p.glazeTop);
-  vol.set(7, 8, 5, p.spiceRed);
+  vol.dabList([
+    [8, 8, 6, p.spiceRed],
+    [10, 8, 9, p.garnishGreen],
+    [17, 7, 6, p.garnishGreen],
+    [9, 7, 12, p.spiceRed],
+  ]);
 }
 
 function sculptGriddleOysterOmelet(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden heat-shield underplate + twin-handled sizzling cast-iron griddle pan
-  vol.box(3, 0, 2, 16, 1, 13, p.vesselLight);
-  vol.box(1, 2, cz - 1, 18, 3, cz + 1, p.trayDark);
-  vol.box(3, 2, 2, 16, 3, 13, (vx, vy, vz) =>
-    (vx === 3 || vx === 16 || vz === 2 || vz === 13) ? p.trayMain : p.foodCrisp,
-  );
-
-  // Crisp amber starch-and-egg omelet studded with plump pale oysters, scallions & chili sauce
-  vol.box(4, 4, 3, 15, 5, 11, (vx, vy, vz) => {
-    if (vx === 4 || vx === 15 || vz === 3 || vz === 11) return p.foodCrisp;
-    return ((vx >> 1) & 1) === 0 ? p.foodBase : p.foodMid;
+  // Beveled wooden heat-shield underplate + twin-handled cast-iron sizzling skillet
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 22,
+    z0: 3,
+    z1: 16,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 0,
+    chamfer: 1,
+    deckHex: p.vesselLight,
+    rimHex: p.vesselLight,
   });
-  vol.box(6, 6, 5, 8, 6, 6, p.glazeTop);
-  vol.box(11, 6, 8, 13, 6, 9, p.accentCream);
-  vol.box(8, 6, 7, 10, 6, 9, p.garnishGreen);
-  // Small porcelain sweet-chili dip saucer on corner
-  vol.box(cx + 4, 4, 3, cx + 6, 5, 5, (vx, vy) =>
-    vy === 5 ? p.spiceRed : p.vesselRim,
-  );
+  vol.sculptHollowVessel({
+    cx: 12,
+    cz: 10,
+    y0: 2,
+    yRim: 5,
+    rxFoot: 7,
+    rzFoot: 6,
+    rxBelly: 8,
+    rzBelly: 7,
+    rxRim: 8,
+    rzRim: 7,
+    footHex: p.trayMain,
+    bodyHex: p.trayMain,
+    rimHex: p.trayDark,
+    liquidY: 4,
+    liquidHex: p.foodCrisp,
+  });
+  vol.box(2, 3, 8, 4, 4, 11, p.trayDark);
+  vol.box(20, 3, 8, 22, 4, 11, p.trayDark);
+
+  // Crisp lacy amber starch-and-egg omelet with plump oysters & scallion greens
+  vol.sculptDisc(4, 5, 12, 10, 7, 5, p.foodBase, p.foodMid);
+  vol.dabList([
+    [5, 5, 8, p.foodCrisp],
+    [5, 5, 11, p.foodCrisp],
+    [18, 5, 9, p.foodCrisp],
+    [11, 5, 5, p.foodCrisp],
+    [13, 5, 14, p.foodCrisp],
+  ]);
+  const oysters = [
+    [8, 6, 8],
+    [11, 6, 7],
+    [14, 6, 8],
+    [9, 6, 11],
+    [13, 6, 12],
+  ];
+  for (let i = 0; i < oysters.length; i += 1) {
+    const [ox, oy, oz] = oysters[i];
+    vol.sculptMound(ox, oy, oz, 1.6, 1.3, 1.4, p.glazeTop, p.accentCream);
+  }
+
+  // Small porcelain sweet-chili dip dish & scattered cilantro/chili sauce
+  vol.box(17, 2, 12, 20, 4, 15, (vx, vy, vz) => {
+    if (vy === 4 && vx >= 18 && vx <= 19 && vz >= 13 && vz <= 14) return p.spiceRed;
+    return p.vesselRim;
+  });
+  vol.dabList([
+    [10, 7, 9, p.garnishGreen],
+    [12, 7, 10, p.garnishGreen],
+    [11, 7, 11, p.spiceRed],
+    [15, 6, 10, p.garnishGreen],
+    [8, 7, 9, p.spiceRed],
+  ]);
 }
 
 function sculptCheesyBakedMashbowl(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Dark wood trivet + twin-eared terracotta gratin baking bowl
-  vol.box(2, 0, 2, 13, 1, 11, (vx) => (vx === 2 || vx === 13 ? p.trayDark : p.trayMain));
-  vol.box(1, 4, cz - 1, 14, 5, cz + 1, p.vesselRim);
-  vol.box(3, 2, 2, 12, 6, 11, (vx, vy, vz) =>
-    (vy === 6) ? p.vesselRim : p.vesselLight,
-  );
-
-  // Domed creamy potato mash covered in blistered cheddar crust, bacon bits & parsley
-  vol.box(4, 6, 3, 11, 8, 10, (vx, vy, vz) => {
-    if (vy === 6) return p.accentCream;
-    if ((vx + vz) % 5 === 0) return p.foodCrisp;
-    return ((vx >> 1) & 1) === 0 ? p.foodBase : p.foodMid;
+  // Chamfered dark-wood trivet + footed twin-eared terracotta gratin bowl
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 18,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 0,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(5, 9, 5, 10, 9, 8, p.glazeTop);
-  vol.box(6, 10, 6, 7, 10, 7, p.spiceRed);
-  vol.box(8, 10, 6, 9, 10, 7, p.garnishGreen);
+  vol.sculptHollowVessel({
+    cx: 11,
+    cz: 9,
+    y0: 2,
+    yRim: 8,
+    rxFoot: 5,
+    rzFoot: 4,
+    rxBelly: 7,
+    rzBelly: 6,
+    rxRim: 7,
+    rzRim: 6,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 7,
+    liquidHex: p.accentCream,
+  });
+  vol.box(2, 6, 8, 4, 7, 10, p.vesselRim);
+  vol.box(18, 6, 8, 19, 7, 10, p.vesselRim);
+
+  // Domed potato mash blanketed in broiled cheddar crust, bacon bits & parsley
+  vol.sculptMound(11, 8, 9, 6.0, 2.8, 4.8, p.foodBase, p.foodMid);
+  vol.sculptMound(11, 10, 9, 3.6, 1.5, 2.8, p.foodMid, p.glazeTop);
+  vol.dabList([
+    [8, 9, 7, p.foodCrisp],
+    [13, 9, 7, p.foodCrisp],
+    [9, 9, 11, p.foodCrisp],
+    [14, 9, 10, p.foodCrisp],
+    [10, 11, 8, p.spiceRed],
+    [12, 11, 10, p.spiceRed],
+    [9, 10, 9, p.spiceRed],
+    [11, 11, 9, p.garnishGreen],
+    [13, 10, 9, p.garnishGreen],
+    [10, 10, 10, p.accentCream],
+    [7, 8, 12, p.glazeTop],
+  ]);
 }
 
 function sculptCandiedHawthornSticks(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden base stand + celadon ceramic skewer holder pot
-  vol.box(2, 0, 2, 11, 1, 9, (vx) => (vx === 2 || vx === 11 ? p.trayDark : p.trayMain));
-  vol.box(cx - 3, 2, cz - 3, cx + 3, 7, cz + 3, (vx, vy) =>
-    vy === 7 ? p.vesselRim : p.vesselLight,
-  );
+  // Beveled walnut stand + footed celadon ceramic skewer holder pot
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 14,
+    z0: 3,
+    z1: 12,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+  });
+  vol.sculptHollowVessel({
+    cx: 9,
+    cz: 8,
+    y0: 2,
+    yRim: 9,
+    rxFoot: 3,
+    rzFoot: 3,
+    rxBelly: 4,
+    rzBelly: 4,
+    rxRim: 4,
+    rzRim: 4,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselLight,
+    liquidY: 8,
+    liquidHex: p.trayDark,
+  });
 
-  // Four bamboo skewers topped with glossy candied red hawthorns, mandarin segments & sesame
+  // Four bamboo skewers threaded with glossy candied hawthorns & mandarin segments
   const sticks = [
-    [cx - 2, cz - 1, p.foodBase],
-    [cx + 1, cz - 1, p.foodMid],
-    [cx - 1, cz + 1, p.spiceRed],
-    [cx + 2, cz + 1, p.foodBase],
+    { sx: 7, sz: 6, topY: 19, colA: p.foodBase, colB: p.foodMid },
+    { sx: 10, sz: 6, topY: 20, colA: p.foodMid, colB: p.spiceRed },
+    { sx: 7, sz: 9, topY: 20, colA: p.foodBase, colB: p.foodCrisp },
+    { sx: 10, sz: 9, topY: 18, colA: p.foodMid, colB: p.foodBase },
   ];
   for (let i = 0; i < sticks.length; i += 1) {
-    const [sx, sz, berryCol] = sticks[i];
-    vol.box(sx, 7, sz, sx, 16, sz, p.garnishGreen);
-    vol.box(sx - 1, 9 + (i & 1), sz, sx, 15, sz, (vx, vy) => {
-      if (vy === 15) return p.glazeTop;
-      if (vy === 12 && i === 0) return p.accentCream;
-      if (vy === 11 && i === 2) return p.foodCrisp;
-      return berryCol;
+    const st = sticks[i];
+    vol.box(st.sx, 7, st.sz, st.sx, st.topY, st.sz, p.garnishGreen);
+    vol.box(st.sx - 1, 10 + (i & 1), st.sz, st.sx + 1, 16 + (i & 1), st.sz + 1, (vx, vy) => {
+      if (vy === 13) return st.colB;
+      if (vx === st.sx + 1 && vy >= 15) return p.glazeTop;
+      return st.colA;
     });
+    vol.dab(st.sx, st.topY - 2, st.sz, p.accentCream);
   }
+  // Hardened amber spun-sugar glaze drip on tray front
+  vol.box(8, 2, 10, 10, 2, 11, p.glazeTop);
 }
 
 function sculptSesameNaanMeatpocket(vol, spec) {
   const p = spec.palette;
 
-  // Carved wooden paddle board with parchment sheet
-  vol.box(1, 0, 3, 15, 1, 10, (vx) => (vx <= 2 ? p.trayDark : p.trayMain));
-  vol.box(4, 2, 3, 14, 2, 10, (vx) => (vx === 4 ? p.vesselRim : p.vesselLight));
-
-  // Thick tandoor-blistered sesame flatbread pocket stuffed with spiced beef, green pepper & red onion
-  vol.box(5, 3, 4, 13, 5, 9, (vx, vy) =>
-    ((vx + vy) % 4 === 0 ? p.accentCream : p.foodBase),
-  );
-  // Stuffed savory meat & pepper filling protruding along front mouth (z=9..10)
-  vol.box(6, 5, 8, 12, 7, 10, (vx, vy) => {
-    if (vx === 7 || vx === 11) return p.garnishGreen;
-    if (vx === 9 && vy === 7) return p.spiceRed;
-    return (vx & 1) ? p.glazeTop : p.foodCrisp;
+  // Carved wooden paddle board with handle & parchment liner
+  vol.sculptPlatter({
+    x0: 5,
+    x1: 22,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  // Upper sesame-crusted flatbread flap resting over filling
-  vol.box(6, 7, 4, 12, 8, 8, (vx, vz) =>
-    ((vx + vz) % 3 === 0 ? p.accentCream : p.foodMid),
+  vol.box(1, 0, 7, 5, 1, 10, (vx) => (vx <= 2 ? p.trayDark : p.trayMain));
+  vol.box(7, 2, 4, 20, 2, 13, (vx) => (vx === 7 ? p.vesselRim : p.vesselLight));
+
+  // Tandoor-baked sesame flatbread lower pocket + generous braised beef & pepper stuffing
+  vol.sculptDisc(3, 5, 13, 8, 6, 4, p.foodBase, p.foodMid);
+  for (let k = 0; k < 4; k += 1) {
+    vol.sculptShingledSlice({
+      xStart: 8 + k * 2,
+      yBase: 5,
+      zStart: 8,
+      lenX: 3,
+      widthZ: 5,
+      thicknessY: 3,
+      skewXPerZ: 0.3,
+      archY: 1.0,
+      mainHex: (k & 1) === 0 ? p.glazeTop : p.foodCrisp,
+      edgeHex: p.spiceRed,
+      marbleHex: p.garnishGreen,
+    });
+  }
+  // Arched sesame-crusted upper flatbread flap resting over filling
+  vol.sculptMound(13, 8, 7, 5.4, 1.8, 3.6, p.foodMid, p.foodBase);
+  vol.dabList([
+    [10, 9, 6, p.accentCream],
+    [12, 9, 7, p.accentCream],
+    [15, 9, 6, p.accentCream],
+    [14, 9, 8, p.foodCrisp],
+    [11, 9, 8, p.foodCrisp],
+    [9, 7, 12, p.garnishGreen],
+    [12, 7, 12, p.spiceRed],
+    [15, 7, 12, p.garnishGreen],
+  ]);
+
+  // Small side herb-yogurt dip cup on paddle corner
+  vol.box(18, 3, 4, 20, 5, 6, (vx, vy, vz) =>
+    vy === 5 && vx === 19 && vz === 5 ? p.garnishGreen : (vy === 5 ? p.accentCream : p.vesselRim)
   );
 }
 
 function sculptBraisedTofuClaypot(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Woven golden straw insulating trivet + dark glazed claypot with twin loop ears
-  vol.box(3, 0, 3, 12, 1, 12, (vx, vy, vz) =>
-    (vx === 3 || vx === 12 || vz === 3 || vz === 12) ? p.trayDark : p.trayMain,
-  );
-  vol.box(1, 5, cz - 1, 14, 6, cz + 1, p.vesselRim);
-  vol.box(3, 2, 3, 12, 7, 12, (vx, vy) => (vy === 7 ? p.vesselRim : p.vesselLight));
+  // Woven golden straw trivet + dark glazed bellied claypot with twin loop ears
+  vol.sculptDisc(0, 1, 11, 10, 7, 7, p.trayMain, p.trayDark);
+  vol.sculptHollowVessel({
+    cx: 11,
+    cz: 10,
+    y0: 2,
+    yRim: 9,
+    rxFoot: 5,
+    rzFoot: 5,
+    rxBelly: 7,
+    rzBelly: 7,
+    rxRim: 7,
+    rzRim: 7,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselRim,
+    liquidY: 8,
+    liquidHex: p.glazeTop,
+    liquidSwirlHex: p.foodBase,
+  });
+  vol.box(2, 6, 9, 4, 8, 11, p.vesselRim);
+  vol.box(18, 6, 9, 19, 8, 11, p.vesselRim);
 
-  // Simmering amber broth, golden honeycomb tofu cubes, dark shiitake, halved soft-boiled egg & greens
-  vol.box(4, 7, 4, 11, 8, 11, p.glazeTop);
-  vol.box(4, 8, 5, 7, 10, 8, (vx, vy) => (vy === 10 ? p.foodMid : p.foodBase));
-  vol.box(8, 8, 5, 10, 9, 7, p.foodCrisp);
-  vol.box(8, 8, 8, 10, 10, 10, (vx) => (vx === 9 ? p.spiceRed : p.accentCream));
-  vol.box(5, 9, 9, 7, 10, 10, p.garnishGreen);
+  // Angled golden honeycomb tofu blocks, scored dark shiitake cap & halved soft-boiled egg
+  vol.sculptShingledSlice({
+    xStart: 6,
+    yBase: 8,
+    zStart: 6,
+    lenX: 4,
+    widthZ: 4,
+    thicknessY: 3,
+    skewXPerZ: 0.25,
+    archY: 0.8,
+    mainHex: p.foodBase,
+    edgeHex: p.foodMid,
+  });
+  vol.sculptShingledSlice({
+    xStart: 7,
+    yBase: 8,
+    zStart: 10,
+    lenX: 4,
+    widthZ: 4,
+    thicknessY: 3,
+    skewXPerZ: -0.25,
+    archY: 0.9,
+    mainHex: p.foodMid,
+    edgeHex: p.foodBase,
+  });
+  vol.sculptMound(13, 9, 7, 2.2, 1.6, 2.2, p.foodCrisp, p.foodBase);
+  vol.sculptMound(13, 9, 12, 2.2, 1.6, 2.0, p.accentCream, p.spiceRed);
+  vol.dabList([
+    [10, 10, 9, p.garnishGreen],
+    [11, 10, 10, p.garnishGreen],
+    [9, 11, 8, p.spiceRed],
+    [12, 10, 9, p.spiceRed],
+  ]);
 }
 
 function sculptGarlicButterPrawns(vol, spec) {
   const p = spec.palette;
 
-  // Chamfered dark slate platter with copper side handles
-  vol.box(1, 0, 2, 18, 1, 11, (vx, vy, vz) => {
-    if (vx === 1 || vx === 18) return p.vesselRim;
-    if (vz === 2 || vz === 11) return p.trayDark;
-    return p.trayMain;
+  // Chamfered dark slate grill platter with twin hammered copper handles
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 23,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.vesselLight,
   });
-  vol.box(3, 2, 3, 16, 2, 10, p.vesselLight);
+  vol.box(1, 1, 6, 2, 3, 11, p.vesselRim);
+  vol.box(23, 1, 6, 24, 3, 11, p.vesselRim);
+  vol.box(4, 2, 4, 21, 2, 13, p.vesselLight);
 
-  // Three large split grilled coral prawns topped with golden garlic butter, chili & lime
-  for (const px of [4, 9, 14]) {
-    vol.box(px, 3, 4, px + 2, 5, 9, (vx, vy, vz) => {
-      if (vz === 9) return p.foodMid;
-      if (vy === 5 && vx === px + 1) return p.glazeTop;
-      if (vy === 4 && vx === px + 1) return p.foodCrisp;
-      return p.foodBase;
-    });
-    vol.set(px + 1, 6, 6, p.accentCream);
+  // Three large C-curved split grilled coral prawns topped with golden garlic butter
+  const prawnX = [5, 11, 17];
+  for (let i = 0; i < prawnX.length; i += 1) {
+    const px = prawnX[i];
+    vol.sculptArch(
+      [
+        { x: px + 1, y: 4, z: 5, rx: 1.5, ry: 1.4, rz: 1.5, color: p.foodMid },
+        { x: px, y: 4.4, z: 8, rx: 1.7, ry: 1.5, rz: 1.6, color: p.foodBase },
+        { x: px + 1, y: 4, z: 11, rx: 1.3, ry: 1.2, rz: 1.3, color: p.foodMid },
+      ],
+      2
+    );
+    vol.dab(px, 6, 8, p.foodCrisp);
+    vol.dab(px, 6, 7, p.glazeTop);
+    vol.dab(px + 1, 6, 9, p.accentCream);
   }
-  vol.box(7, 3, 8, 8, 4, 9, p.garnishGreen);
-  vol.box(12, 3, 4, 13, 4, 5, p.spiceRed);
+
+  // Lime wedges, roasted chili slices & parsley sprigs
+  vol.box(9, 3, 11, 10, 4, 12, p.garnishGreen);
+  vol.box(15, 3, 5, 16, 4, 6, p.garnishGreen);
+  vol.dabList([
+    [6, 6, 8, p.spiceRed],
+    [12, 6, 8, p.garnishGreen],
+    [17, 6, 8, p.spiceRed],
+  ]);
 }
 
 function sculptSteamingBambooPorkbuns(vol, spec) {
   const p = spec.palette;
 
-  // Round-chamfered woven bamboo steamer basket + side celadon chili-vinegar dip dish
-  vol.box(2, 0, 2, 13, 4, 13, (vx, vy, vz) => {
-    if ((vx === 2 || vx === 13) && (vz === 2 || vz === 13)) return 0;
-    const onWall = vx === 2 || vx === 13 || vz === 2 || vz === 13;
-    if (!onWall && vy >= 3) return p.garnishGreen;
-    if (vy === 2) return p.trayDark;
-    return vy === 4 ? p.vesselLight : p.trayMain;
+  // Woven round-beveled bamboo steamer basket with dark binding strips & pine-needle mat
+  vol.sculptHollowVessel({
+    cx: 9,
+    cz: 10,
+    y0: 0,
+    yRim: 6,
+    rxFoot: 7,
+    rzFoot: 7,
+    rxBelly: 7,
+    rzBelly: 7,
+    rxRim: 7,
+    rzRim: 7,
+    footHex: p.trayDark,
+    bodyHex: p.trayMain,
+    bandHex: p.trayDark,
+    rimHex: p.vesselLight,
+    liquidY: 4,
+    liquidHex: p.garnishGreen,
   });
 
   // Four plump pleated snow-white steamed pork buns inside steamer
-  const bunCenters = [
-    [4, 4],
-    [9, 4],
-    [4, 9],
-    [9, 9],
+  const buns = [
+    [6.5, 7.5],
+    [11.5, 7.5],
+    [6.5, 12.5],
+    [11.5, 12.5],
   ];
-  for (let i = 0; i < bunCenters.length; i += 1) {
-    const [bx, bz] = bunCenters[i];
-    vol.box(bx, 4, bz, bx + 2, 7, bz + 2, (vx, vy, vz) => {
-      if (vy === 7 && vx === bx + 1 && vz === bz + 1) return p.accentCream;
-      return vy === 4 ? p.foodMid : p.foodBase;
-    });
+  for (let i = 0; i < buns.length; i += 1) {
+    const [bx, bz] = buns[i];
+    vol.sculptMound(bx, 5, bz, 2.4, 2.5, 2.4, p.foodMid, p.foodBase);
+    vol.dab(Math.round(bx), 8, Math.round(bz), p.accentCream);
   }
 
-  // Side celadon saucer of dark aged vinegar with chili oil swirl
-  vol.box(15, 0, 5, 18, 2, 9, (vx, vy, vz) => {
-    if (vy === 2 && vx >= 16 && vx <= 17 && vz >= 6 && vz <= 8) {
-      return vz === 7 ? p.glazeTop : p.foodCrisp;
-    }
-    return vy === 0 ? p.spiceRed : p.vesselRim;
+  // Side celadon chili-vinegar dipping dish + resting bamboo chopsticks bridge
+  vol.sculptHollowVessel({
+    cx: 20,
+    cz: 10,
+    y0: 0,
+    yRim: 3,
+    rxFoot: 2,
+    rzFoot: 3,
+    rxBelly: 3,
+    rzBelly: 4,
+    rxRim: 3,
+    rzRim: 4,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselRim,
+    rimHex: p.vesselLight,
+    liquidY: 2,
+    liquidHex: p.foodCrisp,
+    liquidSwirlHex: p.glazeTop,
   });
+  vol.dab(20, 2, 10, p.spiceRed);
+  vol.box(16, 0, 10, 17, 1, 10, p.trayDark);
 }
 
 /* ============================================================================
@@ -282,201 +632,487 @@ function sculptSteamingBambooPorkbuns(vol, spec) {
 function sculptWaxsealedSmokedJerky(vol, spec) {
   const p = spec.palette;
 
-  // Trail wooden board + waxed canvas cloth sheet
-  vol.box(2, 0, 2, 15, 1, 11, (vx) => (vx === 2 || vx === 15 ? p.trayDark : p.trayMain));
-  vol.box(3, 2, 3, 14, 2, 10, p.vesselLight);
-
-  // Stacked dark-mahogany smoked beef jerky strips lashed with hemp twine + rosemary sprig
-  vol.box(4, 3, 4, 10, 6, 9, (vx, vy, vz) => {
-    if (vx === 7) return p.vesselRim;
-    if (vy === 6 && vz === 6) return p.garnishGreen;
-    if (vy === 3) return p.foodCrisp;
-    return (vz & 1) === 0 ? p.foodBase : p.foodMid;
+  // Chamfered trail oak board draped with waxed canvas ration cloth
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-
-  // Small stoneware spice pot sealed with crimson beeswax & amber fat tallow pat
-  vol.box(11, 3, 4, 13, 6, 7, (vx, vy) =>
-    vy >= 5 ? p.glazeTop : p.accentCream,
+  vol.box(4, 2, 4, 19, 2, 13, (vx, _vy, vz) =>
+    ((vx + vz) % 6 === 0 ? p.accentCream : p.vesselLight)
   );
-  vol.box(11, 3, 8, 13, 4, 9, p.spiceRed);
+
+  // Shingled applewood-smoked beef jerky strips bound with hemp twine
+  for (let s = 0; s < 4; s += 1) {
+    vol.sculptShingledSlice({
+      xStart: 5 + s * 2,
+      yBase: 3,
+      zStart: 4,
+      lenX: 3,
+      widthZ: 9,
+      thicknessY: 2 + (s & 1),
+      skewXPerZ: 0.25,
+      archY: 1.0,
+      mainHex: (s & 1) === 0 ? p.foodBase : p.foodMid,
+      edgeHex: p.foodCrisp,
+    });
+  }
+  vol.box(8, 3, 8, 13, 6, 9, p.vesselRim);
+
+  // Footed stoneware spice crock sealed with dripping crimson beeswax + tallow pat
+  vol.sculptHollowVessel({
+    cx: 17,
+    cz: 7,
+    y0: 3,
+    yRim: 8,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 2,
+    rzRim: 2,
+    footHex: p.accentCream,
+    bodyHex: p.accentCream,
+    rimHex: p.glazeTop,
+    liquidY: 7,
+    liquidHex: p.glazeTop,
+  });
+  vol.box(15, 3, 11, 18, 4, 13, p.spiceRed);
+  vol.dabList([
+    [9, 7, 7, p.garnishGreen],
+    [10, 7, 8, p.garnishGreen],
+    [11, 7, 9, p.garnishGreen],
+    [17, 8, 7, p.glazeTop],
+  ]);
 }
 
 function sculptHoneyOatTrailcake(vol, spec) {
   const p = spec.palette;
 
-  // Birchwood trail dish with folded cream parchment wrapper
-  vol.box(2, 0, 2, 15, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 15 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-  vol.box(3, 2, 3, 14, 2, 10, (vx) => (vx <= 5 ? p.vesselRim : p.vesselLight));
+  // Beveled birchwood trail dish with folded cream parchment wrapper
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+  });
+  vol.box(4, 2, 4, 19, 2, 13, (vx) => (vx <= 7 ? p.vesselRim : p.vesselLight));
 
-  // Stacked golden honey-oat energy squares studded with green pumpkin seeds, cranberries & honey glaze
-  vol.box(4, 3, 4, 9, 5, 9, (vx, vy, vz) => {
-    if (vy === 5 && vx === 4 && vz === 5) return p.garnishGreen;
-    if (vy === 5 && vx === 5 && vz === 8) return p.spiceRed;
-    return vy === 3 ? p.foodCrisp : p.foodBase;
+  // Two base golden honey-oat energy squares + angled upper cake drizzled with wildflower honey
+  vol.box(5, 3, 5, 11, 5, 11, (vx, vy, vz) => {
+    if ((vx === 5 || vx === 11) && (vz === 5 || vz === 11)) return 0;
+    if (vy === 3) return p.foodCrisp;
+    return ((vx + vz) & 1) === 0 ? p.foodBase : p.foodMid;
   });
-  vol.box(6, 6, 5, 11, 8, 8, (vx, vy) => {
-    if (vy === 8 && vx === 9) return p.glazeTop;
-    if (vy === 8 && vx === 7) return p.accentCream;
-    return p.foodMid;
+  vol.box(12, 3, 6, 18, 5, 12, (vx, vy, vz) => {
+    if ((vx === 12 || vx === 18) && (vz === 6 || vz === 12)) return 0;
+    if (vy === 3) return p.foodCrisp;
+    return ((vx + vz) & 1) === 0 ? p.foodMid : p.foodBase;
   });
+  vol.sculptShingledSlice({
+    xStart: 8,
+    yBase: 6,
+    zStart: 6,
+    lenX: 6,
+    widthZ: 6,
+    thicknessY: 3,
+    skewXPerZ: 0.28,
+    archY: 0.9,
+    mainHex: p.foodMid,
+    edgeHex: p.foodCrisp,
+    marbleHex: p.glazeTop,
+  });
+
+  // Pumpkin seeds, dried cranberries, roasted buckwheat & honey glaze pool
+  vol.dabList([
+    [9, 9, 8, p.glazeTop],
+    [10, 9, 9, p.glazeTop],
+    [11, 9, 7, p.garnishGreen],
+    [13, 9, 9, p.spiceRed],
+    [8, 9, 10, p.accentCream],
+    [6, 6, 7, p.garnishGreen],
+    [15, 6, 8, p.spiceRed],
+    [16, 6, 10, p.glazeTop],
+    [14, 6, 11, p.accentCream],
+  ]);
 }
 
 function sculptOilherbFishPreserve(vol, spec) {
   const p = spec.palette;
 
-  // Oiled timber tray
-  vol.box(2, 0, 2, 15, 1, 11, (vx) => (vx === 2 || vx === 15 ? p.trayDark : p.trayMain));
-
-  // Thick white ceramic preserve crock with iron wire clasp, golden olive oil, smoked fish & rosemary
-  vol.box(3, 2, 3, 10, 8, 10, (vx, vy, vz) => {
-    const onWall = vx === 3 || vx === 10 || vz === 3 || vz === 10;
-    if (!onWall && vy >= 6) {
-      if (vx >= 5 && vx <= 8 && vz >= 5 && vz <= 7) return p.foodMid;
-      return p.glazeTop;
-    }
-    if (vy === 5 && (vx === 3 || vx === 10)) return p.vesselRim;
-    return p.vesselLight;
+  // Chamfered oiled timber tray
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(5, 8, 5, 7, 9, 6, p.garnishGreen);
-  vol.set(8, 8, 8, p.spiceRed);
 
-  // Side toasted sourdough bread slices & cork lid resting on board
-  vol.box(11, 2, 4, 14, 4, 9, (vx, vy) =>
-    vy === 4 ? p.foodBase : p.foodCrisp,
-  );
-  vol.box(12, 5, 5, 13, 6, 7, p.accentCream);
+  // Thick white ceramic preserve crock with iron wire clasp & golden olive-oil bath
+  vol.sculptHollowVessel({
+    cx: 8,
+    cz: 9,
+    y0: 2,
+    yRim: 9,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 5,
+    rzBelly: 5,
+    rxRim: 5,
+    rzRim: 5,
+    footHex: p.vesselLight,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselLight,
+    liquidY: 8,
+    liquidHex: p.glazeTop,
+    liquidSwirlHex: p.foodMid,
+  });
+
+  // Shingled smoked sea-fish fillets emerging from herb oil + rosemary & red peppercorn
+  vol.sculptShingledSlice({
+    xStart: 6,
+    yBase: 7,
+    zStart: 7,
+    lenX: 4,
+    widthZ: 4,
+    thicknessY: 2,
+    skewXPerZ: 0.3,
+    archY: 0.8,
+    mainHex: p.foodBase,
+    edgeHex: p.foodMid,
+  });
+  vol.dabList([
+    [7, 10, 8, p.garnishGreen],
+    [8, 10, 9, p.garnishGreen],
+    [10, 9, 10, p.spiceRed],
+  ]);
+
+  // Shingled toasted sourdough slices & cork lid resting on right side of tray
+  for (let t = 0; t < 2; t += 1) {
+    vol.sculptShingledSlice({
+      xStart: 14 + t * 2,
+      yBase: 2,
+      zStart: 5 + t * 2,
+      lenX: 4,
+      widthZ: 5,
+      thicknessY: 2,
+      skewXPerZ: 0.25,
+      archY: 0.8,
+      mainHex: p.foodMid,
+      edgeHex: p.foodCrisp,
+    });
+  }
+  vol.sculptDisc(2, 4, 16, 12, 2, 2, p.accentCream, p.vesselRim);
 }
 
 function sculptSaltcuredDucklegPack(vol, spec) {
   const p = spec.palette;
 
-  // Carved wooden platter lined with lotus leaf & parchment
-  vol.box(2, 0, 2, 17, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 17 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-  vol.box(4, 2, 3, 15, 2, 10, (vx) => (vx <= 11 ? p.garnishGreen : p.vesselLight));
+  // Carved wooden platter lined with green lotus leaf & parchment
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 23,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+  });
+  vol.sculptDisc(2, 2, 10, 9, 7, 5, p.garnishGreen, p.trayDark);
+  vol.box(15, 2, 4, 21, 2, 13, p.vesselLight);
 
-  // Twin glossy amber salt-cured duck legs with hemp-wrapped bone ends
-  for (const dz of [4, 8]) {
-    vol.box(4, 3, dz, 10, 6, dz + 2, (vx, vy) => {
-      if (vy === 6 && vx >= 6 && vx <= 8) return p.glazeTop;
-      if (vy === 3) return p.foodCrisp;
-      return vx <= 6 ? p.foodBase : p.foodMid;
-    });
-    vol.box(10, 4, dz + 1, 13, 5, dz + 1, (vx) =>
-      vx === 11 ? p.vesselRim : p.accentCream,
+  // Twin curved amber salt-cured duck legs with plump thighs & hemp-wrapped bone tips
+  for (const dz of [6, 11]) {
+    vol.sculptMound(8, 4, dz, 3.4, 2.2, 2.0, p.foodBase, p.foodMid);
+    vol.sculptArch(
+      [
+        { x: 10, y: 4.5, z: dz, rx: 1.8, ry: 1.6, rz: 1.6, color: p.foodMid },
+        { x: 13, y: 4.0, z: dz, rx: 1.3, ry: 1.2, rz: 1.3, color: p.foodCrisp },
+        { x: 16, y: 3.5, z: dz, rx: 1.1, ry: 1.0, rz: 1.1, color: p.accentCream },
+      ],
+      3
     );
+    vol.box(14, 3, dz, 15, 5, dz, p.vesselRim);
+    vol.dab(8, 6, dz, p.glazeTop);
+    vol.dab(9, 6, dz, p.glazeTop);
   }
-  // Coarse sea-salt & red Sichuan peppercorn dipping pinch at corner
-  vol.box(14, 3, 5, 15, 4, 7, (vx) => (vx === 14 ? p.spiceRed : p.accentCream));
+
+  // Corner sea-salt & roasted Sichuan peppercorn pinch dish
+  vol.box(18, 3, 7, 21, 5, 10, (vx, vy, vz) => {
+    if (vy === 5 && vx >= 19 && vx <= 20 && vz >= 8 && vz <= 9) {
+      return vx === 19 ? p.spiceRed : p.accentCream;
+    }
+    return p.vesselLight;
+  });
 }
 
 function sculptLotusleafStickyRolls(vol, spec) {
   const p = spec.palette;
 
-  // Woven golden-bamboo tray
-  vol.box(2, 0, 2, 15, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 15 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-  vol.box(3, 2, 3, 14, 2, 10, p.vesselLight);
-
-  // Left parcel: tightly tied olive-green lotus-leaf square bound in straw cord
-  vol.box(4, 3, 4, 8, 7, 9, (vx, vy, vz) => {
-    if (vx === 6 || vz === 6) return p.garnishGreen;
-    return vy === 3 ? p.vesselRim : p.foodBase;
+  // Woven golden-bamboo tray with pale bamboo slat floor
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.vesselLight,
   });
+  vol.box(4, 2, 4, 19, 2, 13, (vx) => ((vx & 1) === 0 ? p.vesselLight : p.trayMain));
 
-  // Right parcel: unfolded lotus leaf revealing savory sticky rice, braised chicken, salted egg yolk & goji
-  vol.box(9, 3, 4, 13, 5, 9, p.foodMid);
-  vol.box(10, 5, 5, 12, 8, 8, (vx, vy, vz) => {
-    if (vy === 8 && vx === 11 && vz === 6) return p.glazeTop;
-    if (vy === 8 && vx === 10 && vz === 7) return p.spiceRed;
-    if (vy === 7 && vx === 12) return p.foodCrisp;
-    return p.accentCream;
+  // Left parcel: plump olive-green wrapped lotus-leaf pillow cross-bound with straw cord
+  vol.box(4, 3, 5, 10, 7, 12, (vx, vy, vz) => {
+    if ((vx === 4 || vx === 10) && (vz === 5 || vz === 12)) return 0;
+    if (vx === 7 || vz === 8) return p.garnishGreen;
+    return vy <= 4 ? p.vesselRim : p.foodBase;
   });
+  vol.sculptMound(7, 7, 8.5, 2.8, 1.5, 3.0, p.foodBase, p.garnishGreen);
+
+  // Right parcel: unfolded lotus leaf petals cradling sticky rice, chicken, salted yolk & goji
+  vol.sculptDisc(3, 4, 15, 9, 4, 4, p.vesselRim, p.foodMid);
+  vol.sculptMound(15, 6, 9, 3.2, 2.6, 3.2, p.accentCream, p.accentCream);
+  vol.sculptMound(15, 8, 8.5, 1.6, 1.3, 1.6, p.glazeTop, p.glazeTop);
+  vol.dabList([
+    [14, 8, 10, p.foodCrisp],
+    [16, 8, 10, p.foodCrisp],
+    [15, 9, 10, p.spiceRed],
+    [13, 7, 8, p.spiceRed],
+    [17, 5, 12, p.foodMid],
+  ]);
 }
 
 function sculptNutCranberryPemmican(vol, spec) {
   const p = spec.palette;
 
-  // Pale birchbark ration box with dark bark stitching & pine-needle garnish
-  vol.box(2, 0, 2, 13, 4, 11, (vx, vy, vz) => {
-    const onWall = vx === 2 || vx === 13 || vz === 2 || vz === 11;
-    if (onWall && vy === 2 && ((vx + vz) % 4 === 0)) return p.trayDark;
-    if (vy === 4 && onWall) return p.vesselRim;
-    return onWall ? p.trayMain : p.vesselLight;
+  // Stitched pale birchbark ration box with warm wood inner collar & parchment liner
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 3,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayMain,
   });
+  vol.box(4, 2, 4, 17, 2, 13, p.vesselLight);
+  vol.dabList([
+    [2, 3, 5, p.trayDark],
+    [2, 3, 11, p.trayDark],
+    [19, 3, 5, p.trayDark],
+    [19, 3, 11, p.trayDark],
+    [8, 4, 2, p.vesselRim],
+    [13, 4, 2, p.vesselRim],
+    [8, 4, 15, p.vesselRim],
+    [13, 4, 15, p.vesselRim],
+  ]);
 
-  // Four thick maple-glazed nut & ruby-cranberry energy blocks inside box
+  // Four thick maple-glazed nut & cranberry energy blocks
   const blocks = [
-    [4, 6, 4, 6],
-    [8, 11, 4, 6],
-    [4, 6, 7, 9],
-    [8, 11, 7, 9],
+    [4, 9, 4, 8, p.foodBase],
+    [12, 17, 4, 8, p.foodMid],
+    [4, 9, 9, 13, p.foodMid],
+    [12, 17, 9, 13, p.foodBase],
   ];
   for (let i = 0; i < blocks.length; i += 1) {
-    const [x0, x1, z0, z1] = blocks[i];
+    const [x0, x1, z0, z1, col] = blocks[i];
     vol.box(x0, 3, z0, x1, 7, z1, (vx, vy, vz) => {
-      if (vy === 7 && vx === x0 && vz === z0) return p.spiceRed;
-      if (vy === 7 && vx === x1 && vz === z1) return p.glazeTop;
-      if (vy === 6 && i === 1) return p.accentCream;
-      return vy <= 4 ? p.foodCrisp : (i & 1 ? p.foodMid : p.foodBase);
+      if (vy === 3) return p.foodCrisp;
+      if (vy === 7 && ((vx + vz) % 3 === 0)) return p.glazeTop;
+      return col;
     });
   }
-  vol.box(7, 5, 6, 7, 7, 7, p.garnishGreen);
+  vol.dabList([
+    [6, 8, 6, p.spiceRed],
+    [8, 8, 7, p.accentCream],
+    [14, 8, 6, p.spiceRed],
+    [15, 8, 7, p.glazeTop],
+    [6, 8, 11, p.accentCream],
+    [7, 8, 10, p.spiceRed],
+    [14, 8, 11, p.spiceRed],
+    [16, 8, 10, p.accentCream],
+    [10, 5, 8, p.garnishGreen],
+    [11, 6, 9, p.garnishGreen],
+  ]);
 }
 
 function sculptDwarvenRyeHardtack(vol, spec) {
   const p = spec.palette;
 
-  // Iron-rimmed heavy oak miner ration board
-  vol.box(2, 0, 2, 15, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 15 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-
-  // Two thick stamped dark-rye hardtack biscuits with docking holes
-  vol.box(3, 2, 3, 9, 4, 9, (vx, vy, vz) => {
-    if (vy === 4 && ((vx - 3) % 2 === 1) && ((vz - 3) % 2 === 1)) return p.foodCrisp;
-    return vy === 2 ? p.foodBase : p.foodMid;
+  // Heavy iron-rimmed oak miner ration board with brass corner rivets
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(4, 5, 4, 9, 6, 8, (vx, vy) => (vy === 6 && vx === 6 ? p.foodCrisp : p.foodBase));
+  vol.dabList([
+    [3, 3, 3, p.vesselRim],
+    [20, 3, 3, p.vesselRim],
+    [3, 3, 14, p.vesselRim],
+    [20, 3, 14, p.vesselRim],
+  ]);
 
-  // Red-wax-rind aged yellow cheese wedge, herb sprig & pewter malt-paste tin
-  vol.box(10, 2, 3, 14, 5, 6, (vx, vy, vz) => {
-    if (vz === 3 || vx === 14) return p.spiceRed;
-    return vy === 5 ? p.accentCream : p.glazeTop;
+  // Two stacked thick stamped dark-rye hardtack biscuits with docked pinholes
+  vol.sculptDisc(2, 4, 8, 9, 5, 5, p.foodBase, p.foodMid);
+  vol.sculptDisc(5, 7, 9, 8, 4, 4, p.foodMid, p.foodBase);
+  vol.dabList([
+    [7, 8, 7, p.foodCrisp],
+    [9, 8, 7, p.foodCrisp],
+    [11, 8, 7, p.foodCrisp],
+    [7, 8, 9, p.foodCrisp],
+    [9, 8, 9, p.foodCrisp],
+    [11, 8, 9, p.foodCrisp],
+  ]);
+
+  // Red-wax-rind aged yellow cheese wedge + lidded pewter malt-paste tin & thyme
+  vol.sculptShingledSlice({
+    xStart: 14,
+    yBase: 2,
+    zStart: 4,
+    lenX: 5,
+    widthZ: 4,
+    thicknessY: 4,
+    skewXPerZ: -0.35,
+    archY: 0.6,
+    mainHex: p.glazeTop,
+    edgeHex: p.spiceRed,
+    marbleHex: p.accentCream,
   });
-  vol.box(11, 2, 7, 14, 5, 10, (vx, vy) =>
-    vy === 5 ? p.vesselRim : p.vesselLight,
+  vol.box(17, 2, 4, 19, 5, 7, (vx, vy) =>
+    vx === 19 ? p.spiceRed : (vy === 5 ? p.accentCream : p.glazeTop)
   );
-  vol.set(10, 2, 9, p.garnishGreen);
+  vol.sculptHollowVessel({
+    cx: 17,
+    cz: 11,
+    y0: 2,
+    yRim: 7,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 3,
+    rzRim: 3,
+    footHex: p.trayDark,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 6,
+    liquidHex: p.foodCrisp,
+  });
+  vol.dabList([
+    [13, 3, 11, p.garnishGreen],
+    [13, 3, 12, p.garnishGreen],
+  ]);
 }
 
 function sculptHunterSpicedSausage(vol, spec) {
   const p = spec.palette;
 
-  // Heavy oak chopping board with iron hang-tab
-  vol.box(2, 0, 2, 15, 1, 13, (vx, vy, vz) => {
-    if (vx === 2 && vz >= 6 && vz <= 8) return p.vesselRim;
-    return (vx === 2 || vx === 15 || vz === 2 || vz === 13) ? p.trayDark : p.trayMain;
+  // Heavy oak butcher chopping board with forged iron hang-handle on left
+  vol.sculptPlatter({
+    x0: 4,
+    x1: 22,
+    z0: 2,
+    z1: 17,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 0,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.trayDark,
   });
+  vol.box(1, 0, 8, 4, 1, 11, p.vesselRim);
 
-  // U-shaped smoked chili sausage link + angled marbled slices + rosemary & mustard pot
-  vol.box(4, 2, 4, 11, 4, 6, (vx, vy) => (vy === 4 ? p.foodMid : p.foodBase));
-  vol.box(4, 2, 6, 6, 4, 11, p.foodBase);
-  vol.box(6, 2, 9, 10, 4, 11, (vx) => (vx === 10 ? p.foodCrisp : p.foodMid));
-  // Bias-cut sausage medallions showing white fat marbling & chili flecks
-  vol.box(11, 2, 8, 13, 3, 11, (vx, vy, vz) =>
-    (vx === 12 && vz === 9) ? p.accentCream : ((vz === 10) ? p.spiceRed : p.foodMid),
+  // Plump horseshoe-curved smoked chili sausage coil + bias-cut marbled medallions
+  vol.sculptArch(
+    [
+      { x: 13, y: 3.5, z: 5, rx: 1.8, ry: 1.7, rz: 1.8, color: p.foodCrisp },
+      { x: 8, y: 3.6, z: 5, rx: 2.0, ry: 1.8, rz: 2.0, color: p.foodBase },
+      { x: 6, y: 3.6, z: 9, rx: 2.0, ry: 1.8, rz: 2.0, color: p.foodMid },
+      { x: 8, y: 3.6, z: 13, rx: 2.0, ry: 1.8, rz: 2.0, color: p.foodBase },
+      { x: 12, y: 3.4, z: 14, rx: 1.8, ry: 1.7, rz: 1.8, color: p.foodMid },
+    ],
+    4
   );
+  for (let m = 0; m < 3; m += 1) {
+    vol.sculptShingledSlice({
+      xStart: 14 + m * 2,
+      yBase: 2,
+      zStart: 11 + (m & 1),
+      lenX: 2,
+      widthZ: 3,
+      thicknessY: 2,
+      skewXPerZ: 0.3,
+      archY: 0.7,
+      mainHex: p.foodMid,
+      edgeHex: p.foodCrisp,
+      marbleHex: p.accentCream,
+    });
+  }
 
-  // Small ceramic yellow-mustard pot & fresh rosemary sprig
-  vol.box(12, 2, 4, 14, 5, 6, (vx, vy) =>
-    vy === 5 ? p.glazeTop : p.vesselLight,
-  );
-  vol.box(8, 2, 7, 10, 3, 8, p.garnishGreen);
+  // Stoneware grain-mustard pot + rosemary sprigs & red chili flecks
+  vol.sculptHollowVessel({
+    cx: 18,
+    cz: 6,
+    y0: 2,
+    yRim: 7,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 3,
+    rzRim: 3,
+    footHex: p.vesselLight,
+    bodyHex: p.vesselLight,
+    rimHex: p.trayDark,
+    liquidY: 6,
+    liquidHex: p.glazeTop,
+  });
+  vol.dabList([
+    [10, 3, 9, p.garnishGreen],
+    [11, 3, 10, p.garnishGreen],
+    [12, 3, 9, p.garnishGreen],
+    [15, 4, 12, p.spiceRed],
+    [17, 4, 13, p.spiceRed],
+    [16, 4, 12, p.accentCream],
+  ]);
 }
 
 /* ============================================================================
@@ -485,266 +1121,549 @@ function sculptHunterSpicedSausage(vol, spec) {
 
 function sculptCreamyClamChowder(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden tavern under-charger + wooden soup spoon resting at side
-  vol.box(2, 0, 2, 15, 1, 13, (vx) => (vx === 2 || vx === 15 ? p.trayDark : p.trayMain));
-  vol.box(14, 2, 4, 15, 2, 11, p.foodCrisp);
-
-  // Hollowed golden-crusted round sourdough bread bowl brimming with creamy clam chowder
-  vol.box(cx - 5, 2, cz - 5, cx + 3, 8, cz + 4, (vx, vy, vz) => {
-    const onCorner = (vx === cx - 5 || vx === cx + 3) && (vz === cz - 5 || vz === cz + 4);
-    if (onCorner) return 0;
-    const isInside = vx >= cx - 3 && vx <= cx + 1 && vz >= cz - 3 && vz <= cz + 2;
-    if (isInside && vy >= 6) {
-      return ((vx + vz) & 1) === 0 ? p.foodBase : p.foodMid;
-    }
-    return vy >= 7 ? p.vesselRim : p.vesselLight;
+  // Beveled wooden tavern charger + carved wooden soup spoon on right
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 17,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
+  vol.box(19, 2, 5, 20, 3, 14, (_vx, _vy, vz) => (vz <= 7 ? p.vesselLight : p.foodCrisp));
 
-  // Open silver-grey clam shells, melted butter pool, crispy bacon bits & thyme on soup top
-  vol.box(cx - 2, 9, cz - 2, cx - 1, 10, cz - 1, p.accentCream);
-  vol.box(cx, 9, cz, cx + 1, 10, cz + 1, p.accentCream);
-  vol.set(cx - 1, 9, cz + 1, p.glazeTop);
-  vol.set(cx - 2, 9, cz + 1, p.spiceRed);
-  vol.set(cx, 9, cz - 2, p.garnishGreen);
+  // Hollowed golden sourdough bread boule brimming with creamy clam chowder
+  vol.sculptHollowVessel({
+    cx: 11,
+    cz: 10,
+    y0: 2,
+    yRim: 10,
+    rxFoot: 5,
+    rzFoot: 5,
+    rxBelly: 7,
+    rzBelly: 7,
+    rxRim: 6,
+    rzRim: 6,
+    wallThickness: 2,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 9,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+  vol.sculptMound(4, 4, 10, 2.0, 2.2, 3.0, p.vesselLight, p.vesselRim);
+
+  // Open silver-grey clam shells, melted butter pool, bacon bits & thyme on chowder
+  vol.sculptMound(9, 9.5, 8, 1.6, 1.4, 1.4, p.accentCream, p.foodBase);
+  vol.sculptMound(13, 9.5, 11, 1.6, 1.4, 1.4, p.accentCream, p.foodMid);
+  vol.dabList([
+    [11, 9, 10, p.glazeTop],
+    [10, 9, 11, p.glazeTop],
+    [12, 9, 8, p.spiceRed],
+    [9, 9, 11, p.spiceRed],
+    [11, 9, 9, p.garnishGreen],
+    [12, 9, 10, p.garnishGreen],
+  ]);
 }
 
 function sculptWholeCrispySuckling(vol, spec) {
   const p = spec.palette;
-  const cz = vol.centerZ;
 
-  // Grand embossed silver banquet platter with gilt handles & bed of pine herbs
-  vol.box(1, 0, 2, 20, 1, 11, (vx, vy, vz) => {
-    if (vx === 1 || vx === 20) return p.vesselRim;
-    if (vz === 2 || vz === 11) return p.trayDark;
-    return p.trayMain;
+  // Grand embossed silver banquet platter with gilt side handles & fragrant pine bed
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 24,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.vesselLight,
   });
-  vol.box(3, 2, 3, 18, 2, 10, (vx, vy, vz) =>
-    (vx === 3 || vx === 18 || vz === 3 || vz === 10) ? p.garnishGreen : p.vesselLight,
-  );
+  vol.box(1, 1, 6, 2, 3, 11, p.vesselRim);
+  vol.box(25, 1, 6, 26, 3, 11, p.vesselRim);
+  vol.sculptDisc(2, 2, 13, 9, 9, 4, p.garnishGreen, p.vesselLight);
 
-  // Whole amber-glazed crispy roast suckling pig with crackling spine, folded trotters & red apple in mouth
-  vol.box(5, 3, 4, 15, 8, 9, (vx, vy, vz) => {
-    if (vy === 8 && vz >= 6 && vz <= 7) return p.glazeTop;
-    if (vy === 3) return p.foodCrisp;
-    return ((vx >> 1) & 1) === 0 ? p.foodBase : p.foodMid;
-  });
-  vol.box(15, 3, 5, 18, 7, 8, (vx, vy) =>
-    vy >= 6 ? p.foodMid : p.foodBase,
-  );
-  // Bright red festival apple held in snout + ivory garlic cloves
-  vol.box(18, 4, 6, 19, 5, 7, p.spiceRed);
-  vol.set(4, 3, 6, p.accentCream);
+  // Sculpted whole amber-glazed crispy roast suckling pig with tucked trotters & head
+  vol.sculptMound(12.5, 5.5, 8.5, 6.2, 3.2, 3.4, p.foodBase, p.foodMid);
+  vol.sculptMound(19.5, 5.0, 8.5, 2.5, 2.3, 2.4, p.foodMid, p.foodBase);
+  vol.box(7, 3, 5, 10, 4, 12, p.foodCrisp);
+  vol.box(16, 3, 5, 18, 4, 12, p.foodCrisp);
+  vol.box(10, 8, 8, 16, 8, 9, p.glazeTop);
+
+  // Crimson festival apple held in snout + roasted garlic bulbs along platter
+  vol.box(22, 3, 8, 23, 5, 9, p.spiceRed);
+  vol.dabList([
+    [5, 3, 6, p.accentCream],
+    [5, 3, 11, p.accentCream],
+    [13, 3, 4, p.accentCream],
+    [13, 3, 13, p.accentCream],
+    [19, 7, 7, p.foodCrisp],
+    [19, 7, 10, p.foodCrisp],
+  ]);
 }
 
 function sculptIronpotTundraLambstew(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Thick timber hearth trivet + heavy twin-handled black cast-iron cauldron
-  vol.box(3, 0, 3, 14, 1, 14, p.trayMain);
-  vol.box(1, 6, cz - 1, 16, 7, cz + 1, p.vesselRim);
-  vol.box(2, 2, 2, 15, 8, 15, (vx, vy, vz) => {
-    if ((vx === 2 || vx === 15) && (vz === 2 || vz === 15)) return 0;
-    const isInside = vx >= 4 && vx <= 13 && vz >= 4 && vz <= 13;
-    if (isInside && vy >= 6) return p.foodBase;
-    return vy === 8 ? p.vesselLight : p.trayDark;
+  // Thick timber hearth trivet + wide bellied black cast-iron cauldron with brass ears
+  vol.sculptPlatter({
+    x0: 4,
+    x1: 19,
+    z0: 4,
+    z1: 17,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 0,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayMain,
   });
+  vol.sculptHollowVessel({
+    cx: 12,
+    cz: 11,
+    y0: 2,
+    yRim: 10,
+    rxFoot: 6,
+    rzFoot: 6,
+    rxBelly: 8,
+    rzBelly: 7,
+    rxRim: 8,
+    rzRim: 7,
+    footHex: p.trayDark,
+    bodyHex: p.trayDark,
+    bandHex: p.vesselLight,
+    rimHex: p.vesselLight,
+    liquidY: 9,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+  vol.box(2, 7, 9, 4, 9, 12, p.vesselRim);
+  vol.box(20, 7, 9, 21, 9, 12, p.vesselRim);
 
-  // Golden cornbread flatbreads stuck around upper inner rim + lamb ribs, white radish, carrot & greens
-  vol.symBox(5, 8, 5, 6, 9, 12, p.glazeTop);
-  vol.box(6, 8, 6, 11, 10, 10, (vx, vy, vz) => {
-    if (vy === 10 && vx >= 8 && vx <= 9) return p.foodCrisp;
-    if (vx === 6 && vz === 7) return p.spiceRed;
-    if (vx === 11 && vz === 9) return p.accentCream;
-    return p.foodMid;
-  });
-  vol.box(8, 9, 11, 9, 10, 12, p.garnishGreen);
+  // Golden cornbread cakes pressed around inner rim + arched lamb ribs, radish & carrot
+  const breads = [
+    [7, 7],
+    [7, 14],
+    [16, 7],
+    [16, 14],
+  ];
+  for (let i = 0; i < breads.length; i += 1) {
+    const [bx, bz] = breads[i];
+    vol.sculptMound(bx, 9.5, bz, 1.7, 1.4, 1.9, p.glazeTop, p.foodCrisp);
+  }
+  vol.sculptArch(
+    [
+      { x: 9, y: 9, z: 9, rx: 1.7, ry: 1.5, rz: 1.7, color: p.foodMid },
+      { x: 12, y: 11, z: 10, rx: 1.8, ry: 1.6, rz: 1.8, color: p.foodMid },
+      { x: 14, y: 12, z: 11, rx: 1.2, ry: 1.2, rz: 1.2, color: p.accentCream },
+    ],
+    2
+  );
+  vol.dabList([
+    [10, 10, 12, p.spiceRed],
+    [11, 10, 12, p.spiceRed],
+    [13, 10, 8, p.accentCream],
+    [14, 10, 9, p.foodCrisp],
+    [11, 11, 11, p.garnishGreen],
+    [12, 12, 10, p.garnishGreen],
+  ]);
 }
 
 function sculptBirchWildmushroomHotpot(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden base, dark charcoal vent pedestal, and purple-copper hotpot basin
-  vol.box(2, 0, 2, 15, 1, 13, p.trayMain);
-  vol.box(cx - 4, 2, cz - 4, cx + 2, 4, cz + 3, p.trayDark);
-  vol.box(cx - 6, 4, cz - 5, cx + 4, 8, cz + 4, (vx, vy, vz) => {
-    const isInside = vx >= cx - 5 && vx <= cx + 3 && vz >= cz - 4 && vz <= cz + 3;
-    if (isInside && vy >= 6) return p.foodBase;
-    return vy === 8 ? p.vesselRim : p.vesselLight;
+  // Timber base + dark charcoal vent pedestal + flared purple-copper hotpot basin
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 17,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+  });
+  vol.sculptDisc(2, 4, 10, 10, 5, 5, p.trayDark, p.vesselRim);
+  vol.sculptHollowVessel({
+    cx: 10,
+    cz: 10,
+    y0: 4,
+    yRim: 10,
+    rxFoot: 6,
+    rzFoot: 6,
+    rxBelly: 8,
+    rzBelly: 8,
+    rxRim: 8,
+    rzRim: 8,
+    footHex: p.vesselLight,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 9,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.glazeTop,
   });
 
-  // Central tall tapered brass charcoal chimney rising through the broth
-  vol.box(cx - 2, 6, cz - 1, cx, 14, cz + 1, (vx, vy) =>
-    vy >= 13 ? p.vesselLight : p.vesselRim,
-  );
-  vol.set(cx - 1, 15, cz, p.spiceRed);
+  // Central tapered brass charcoal chimney rising through the simmering mushroom broth
+  vol.sculptDisc(8, 12, 10, 10, 2, 2, p.vesselRim, p.vesselLight);
+  vol.box(9, 12, 9, 10, 16, 10, (_vx, vy) => (vy >= 15 ? p.vesselLight : p.vesselRim));
+  vol.set(9, 17, 9, p.spiceRed);
 
-  // Porcini caps, golden ear fungus, white bamboo-pith, venison rolls & side wild-chive dip saucer
-  vol.box(cx - 4, 8, cz - 3, cx - 3, 9, cz - 1, p.foodMid);
-  vol.box(cx + 1, 8, cz - 3, cx + 2, 9, cz - 1, p.glazeTop);
-  vol.box(cx - 4, 8, cz + 1, cx - 3, 9, cz + 2, p.accentCream);
-  vol.box(cx + 1, 8, cz + 1, cx + 2, 9, cz + 2, p.foodCrisp);
-  vol.box(16, 0, 5, 18, 2, 8, (vx, vy) => (vy === 2 ? p.garnishGreen : p.accentCream));
+  // Porcini caps, golden ear fungus, white bamboo-pith, venison rolls & chive dip dish
+  vol.sculptMound(6, 9.5, 7, 1.8, 1.5, 1.8, p.foodMid, p.foodCrisp);
+  vol.sculptMound(13, 9.5, 7, 1.8, 1.5, 1.8, p.glazeTop, p.accentCream);
+  vol.sculptMound(6, 9.5, 12, 1.8, 1.4, 1.8, p.accentCream, p.foodBase);
+  vol.sculptMound(13, 9.5, 12, 1.8, 1.5, 1.8, p.foodCrisp, p.spiceRed);
+  vol.dab(10, 10, 6, p.garnishGreen);
+  vol.dab(10, 10, 13, p.garnishGreen);
+
+  vol.box(18, 2, 8, 20, 4, 11, (vx, vy, vz) =>
+    vy === 4 && vx === 19 && vz >= 9 && vz <= 10 ? p.garnishGreen : p.accentCream
+  );
 }
 
 function sculptClaretBraisedOxtail(vol, spec) {
   const p = spec.palette;
-  const cz = vol.centerZ;
 
-  // Oak trivet + crimson-enameled cast-iron oval casserole with brass handles
-  vol.box(2, 0, 2, 15, 1, 13, p.trayMain);
-  vol.box(1, 5, cz - 1, 16, 6, cz + 1, p.vesselRim);
-  vol.box(2, 2, 3, 15, 7, 12, (vx, vy, vz) => {
-    const isInside = vx >= 4 && vx <= 13 && vz >= 4 && vz <= 11;
-    if (isInside && vy >= 5) return p.glazeTop;
-    return vy === 7 ? p.trayDark : p.vesselLight;
+  // Oak trivet + crimson-enameled oval cast-iron casserole with brass handles
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 20,
+    z0: 3,
+    z1: 16,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 0,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayMain,
   });
+  vol.sculptHollowVessel({
+    cx: 12,
+    cz: 10,
+    y0: 2,
+    yRim: 9,
+    rxFoot: 7,
+    rzFoot: 5,
+    rxBelly: 8,
+    rzBelly: 6,
+    rxRim: 8,
+    rzRim: 6,
+    footHex: p.vesselLight,
+    bodyHex: p.vesselLight,
+    rimHex: p.trayDark,
+    liquidY: 8,
+    liquidHex: p.glazeTop,
+    liquidSwirlHex: p.foodBase,
+  });
+  vol.box(2, 6, 9, 4, 8, 11, p.vesselRim);
+  vol.box(20, 6, 9, 21, 8, 11, p.vesselRim);
 
-  // Creamy mashed potato bed, thick claret-glazed oxtail medallions with marrow bone, carrots & parsley
-  vol.box(5, 7, 5, 12, 8, 10, p.foodCrisp);
-  vol.box(5, 8, 5, 8, 10, 8, (vx, vy) => (vy === 10 && vx === 6 ? p.accentCream : p.foodBase));
-  vol.box(9, 8, 6, 12, 10, 9, (vx, vy) => (vy === 10 && vx === 10 ? p.accentCream : p.foodMid));
-  vol.box(6, 8, 9, 7, 9, 10, p.spiceRed);
-  vol.box(10, 8, 5, 11, 9, 5, p.garnishGreen);
+  // Creamy potato mash bed + 3 thick claret-glazed oxtail medallions with ivory marrow centers
+  vol.sculptDisc(8, 8, 12, 10, 5, 3, p.foodCrisp, p.accentCream);
+  const medallions = [
+    [9, 9.5, 9],
+    [13, 9.8, 8.5],
+    [14, 9.5, 11.5],
+  ];
+  for (let i = 0; i < medallions.length; i += 1) {
+    const [mx, my, mz] = medallions[i];
+    vol.sculptMound(mx, my, mz, 2.2, 1.8, 2.0, p.foodBase, p.foodMid);
+    vol.dab(mx, Math.round(my) + 2, Math.round(mz), p.accentCream);
+  }
+  vol.dabList([
+    [8, 9, 11, p.spiceRed],
+    [9, 9, 12, p.spiceRed],
+    [11, 10, 10, p.garnishGreen],
+    [12, 10, 11, p.garnishGreen],
+  ]);
 }
 
 function sculptStoutRoastPorkknuckle(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Heavy oak tavern trencher board
-  vol.box(2, 0, 2, 17, 1, 13, (vx, vy, vz) =>
-    (vx === 2 || vx === 17 || vz === 2 || vz === 13) ? p.trayDark : p.trayMain,
-  );
-
-  // Golden sauerkraut bed, towering blistered dark-stout pork knuckle & bone tip
-  vol.box(4, 2, 4, 13, 3, 11, (vx) => (vx === 5 ? p.garnishGreen : p.glazeTop));
-  vol.box(cx - 3, 3, cz - 3, cx + 2, 9, cz + 2, (vx, vy) => {
-    if (vy === 3) return p.foodCrisp;
-    return ((vx >> 1) & 1) === 0 ? p.foodBase : p.foodMid;
+  // Heavy chamfered oak tavern trencher board
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 23,
+    z0: 2,
+    z1: 17,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(cx - 1, 9, cz - 1, cx, 11, cz, p.accentCream);
 
-  // Upright steel carving knife plunged into knuckle + pewter stout-gravy boat & radish
-  vol.box(cx + 1, 8, cz + 1, cx + 1, 13, cz + 1, (vx, vy) =>
-    vy >= 12 ? p.vesselRim : p.vesselLight,
-  );
-  vol.box(14, 2, 5, 16, 4, 9, (vx, vy) => (vy === 4 ? p.foodCrisp : p.vesselLight));
-  vol.set(5, 4, 10, p.spiceRed);
+  // Golden braised sauerkraut bed + towering blistered dark-stout pork knuckle & bone shank
+  vol.sculptDisc(2, 3, 10, 10, 6, 5, p.glazeTop, p.garnishGreen);
+  vol.sculptMound(10, 6.5, 10, 4.4, 3.8, 4.0, p.foodBase, p.foodMid);
+  vol.sculptMound(10, 9.5, 10, 3.0, 2.4, 2.8, p.foodMid, p.foodCrisp);
+  vol.box(9, 11, 9, 10, 13, 10, p.accentCream);
+
+  // Upright steel carving knife plunged into knuckle + pewter stout-gravy boat & radishes
+  vol.box(12, 9, 11, 12, 15, 11, (_vx, vy) => (vy >= 13 ? p.vesselRim : p.vesselLight));
+  vol.sculptHollowVessel({
+    cx: 19,
+    cz: 10,
+    y0: 2,
+    yRim: 6,
+    rxFoot: 2,
+    rzFoot: 3,
+    rxBelly: 3,
+    rzBelly: 4,
+    rxRim: 3,
+    rzRim: 4,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselLight,
+    liquidY: 5,
+    liquidHex: p.foodCrisp,
+  });
+  vol.dabList([
+    [6, 4, 13, p.spiceRed],
+    [7, 4, 13, p.spiceRed],
+    [14, 4, 7, p.garnishGreen],
+    [8, 10, 8, p.foodCrisp],
+  ]);
 }
 
 function sculptSaffronSeafoodRicepan(vol, spec) {
   const p = spec.palette;
-  const cz = vol.centerZ;
 
-  // Wood trivet + wide low twin-handled black-iron paella pan with brass rivets
-  vol.box(3, 0, 3, 18, 1, 14, p.vesselLight);
-  vol.box(1, 3, cz - 1, 20, 4, cz + 1, (vx) =>
-    (vx === 3 || vx === 18) ? p.vesselRim : p.trayDark,
-  );
-  vol.box(3, 2, 2, 18, 4, 15, (vx, vy, vz) => {
-    const onRim = vx === 3 || vx === 18 || vz === 2 || vz === 15;
-    if (onRim) return p.trayMain;
-    return ((vx >> 1) & 1) === 0 ? p.foodBase : p.foodMid;
+  // Beveled wood trivet + wide low twin-handled black-iron paella skillet
+  vol.sculptDisc(0, 1, 13, 11, 8, 7, p.vesselLight, p.trayDark);
+  vol.sculptHollowVessel({
+    cx: 13,
+    cz: 11,
+    y0: 2,
+    yRim: 6,
+    rxFoot: 8,
+    rzFoot: 7,
+    rxBelly: 9,
+    rzBelly: 8,
+    rxRim: 9,
+    rzRim: 8,
+    footHex: p.trayMain,
+    bodyHex: p.trayMain,
+    rimHex: p.trayDark,
+    liquidY: 5,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
   });
+  vol.box(2, 4, 9, 4, 5, 12, (vx) => (vx === 4 ? p.vesselRim : p.trayDark));
+  vol.box(22, 4, 9, 23, 5, 12, (vx) => (vx === 22 ? p.vesselRim : p.trayDark));
 
-  // Scarlet prawns, dark-blue standing mussel shells, white clams, green peas & bright lemon wedges
-  vol.box(5, 5, 5, 8, 6, 6, p.spiceRed);
-  vol.box(13, 5, 10, 16, 6, 11, p.spiceRed);
-  vol.box(6, 5, 10, 7, 7, 12, p.foodCrisp);
-  vol.box(14, 5, 5, 15, 7, 7, p.foodCrisp);
-  vol.box(10, 5, 6, 11, 5, 7, p.accentCream);
-  vol.box(9, 5, 9, 12, 5, 11, p.garnishGreen);
-  vol.box(10, 5, 12, 11, 6, 13, p.glazeTop);
+  // Scarlet prawns, upright dark-blue mussel shells, white clams, peas & lemon crown
+  const prawnSpots = [
+    [9, 8],
+    [16, 8],
+    [9, 13],
+    [16, 13],
+  ];
+  for (let i = 0; i < prawnSpots.length; i += 1) {
+    const [px, pz] = prawnSpots[i];
+    vol.box(px - 1, 5, pz, px + 1, 6, pz + 1, p.spiceRed);
+  }
+  vol.box(12, 5, 6, 13, 8, 7, p.foodCrisp);
+  vol.box(12, 5, 15, 13, 8, 16, p.foodCrisp);
+  vol.box(7, 5, 10, 8, 8, 11, p.foodCrisp);
+  vol.box(18, 5, 10, 19, 8, 11, p.foodCrisp);
+  vol.sculptMound(13, 6, 11, 1.8, 1.4, 1.8, p.glazeTop, p.accentCream);
+  vol.dabList([
+    [10, 5, 11, p.garnishGreen],
+    [15, 5, 11, p.garnishGreen],
+    [13, 5, 8, p.accentCream],
+    [13, 5, 14, p.accentCream],
+    [11, 5, 12, p.garnishGreen],
+    [15, 5, 9, p.glazeTop],
+  ]);
 }
 
 function sculptHerbroastWholePoussin(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden mat + blue-and-white oval porcelain roast platter
-  vol.box(3, 0, 3, 16, 0, 12, p.vesselRim);
-  vol.box(2, 1, 2, 17, 2, 13, (vx, vy, vz) => {
-    const onRim = vx === 2 || vx === 17 || vz === 2 || vz === 13;
-    if (onRim) return vy === 2 ? p.trayDark : p.vesselLight;
-    return p.trayMain;
+  // Wooden mat + cobalt-rimmed white oval porcelain roast platter
+  vol.sculptDisc(0, 0, 12, 10, 8, 6, p.vesselRim, p.vesselRim);
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 21,
+    z0: 2,
+    z1: 17,
+    y0: 1,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.vesselLight,
   });
 
-  // Plump honey-butter roast whole spring chicken with paper-frilled drumsticks
-  vol.box(cx - 4, 3, cz - 3, cx + 3, 8, cz + 3, (vx, vy) => {
-    if (vy === 8) return p.foodMid;
-    if (vy === 3) return p.foodCrisp;
-    return p.foodBase;
-  });
-  vol.symBox(0, 5, cz - 3, 0, 7, cz + 3, p.foodMid);
-  vol.box(cx + 3, 5, cz - 2, cx + 5, 7, cz - 1, p.foodMid);
-  vol.box(cx + 3, 5, cz + 1, cx + 5, 7, cz + 2, p.foodMid);
-  vol.set(cx + 6, 6, cz - 1, p.accentCream);
-  vol.set(cx + 6, 6, cz + 1, p.accentCream);
+  // Plump honey-butter roast whole spring chicken with tucked wings & paper-frilled drumsticks
+  vol.sculptMound(11, 6.2, 10, 5.0, 3.6, 4.0, p.foodBase, p.foodMid);
+  vol.box(8, 3, 7, 14, 4, 13, p.foodCrisp);
+  vol.sculptArch(
+    [
+      { x: 14, y: 6.5, z: 7.5, rx: 1.8, ry: 1.7, rz: 1.6, color: p.foodMid },
+      { x: 17, y: 5.8, z: 7.5, rx: 1.2, ry: 1.2, rz: 1.2, color: p.foodBase },
+      { x: 18, y: 5.5, z: 7.5, rx: 1.1, ry: 1.1, rz: 1.1, color: p.accentCream },
+    ],
+    2
+  );
+  vol.sculptArch(
+    [
+      { x: 14, y: 6.5, z: 12.5, rx: 1.8, ry: 1.7, rz: 1.6, color: p.foodMid },
+      { x: 17, y: 5.8, z: 12.5, rx: 1.2, ry: 1.2, rz: 1.2, color: p.foodBase },
+      { x: 18, y: 5.5, z: 12.5, rx: 1.1, ry: 1.1, rz: 1.1, color: p.accentCream },
+    ],
+    2
+  );
 
-  // Roasted golden baby potatoes, cherry tomatoes & rosemary around platter
-  vol.box(4, 3, 4, 5, 4, 6, p.glazeTop);
-  vol.box(4, 3, 9, 5, 4, 10, p.spiceRed);
-  vol.box(14, 3, 4, 15, 4, 5, p.spiceRed);
-  vol.box(7, 3, 11, 11, 3, 11, p.garnishGreen);
+  // Roasted golden baby potatoes, cherry tomatoes & rosemary sprigs around platter
+  vol.sculptMound(5, 4, 6, 1.5, 1.3, 1.5, p.glazeTop, p.foodMid);
+  vol.sculptMound(5, 4, 13, 1.5, 1.3, 1.5, p.spiceRed, p.spiceRed);
+  vol.sculptMound(17, 4, 5, 1.4, 1.2, 1.4, p.spiceRed, p.glazeTop);
+  vol.sculptMound(17, 4, 14, 1.4, 1.2, 1.4, p.glazeTop, p.foodMid);
+  vol.dabList([
+    [9, 3, 4, p.garnishGreen],
+    [10, 3, 4, p.garnishGreen],
+    [11, 3, 15, p.garnishGreen],
+    [12, 3, 15, p.garnishGreen],
+  ]);
 }
 
 function sculptSauerkrautSausageSkillet(vol, spec) {
   const p = spec.palette;
-  const cz = vol.centerZ;
 
-  // Oak trivet + brown-glazed earthenware braising skillet with iron handles
-  vol.box(2, 0, 2, 15, 1, 13, (vx) => (vx === 2 || vx === 15 ? p.trayDark : p.trayMain));
-  vol.box(1, 4, cz - 1, 16, 5, cz + 1, p.vesselRim);
-  vol.box(3, 2, 3, 14, 5, 12, p.vesselLight);
+  // Oak trivet + brown-glazed earthenware braising casserole with forged iron handles
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 20,
+    z0: 3,
+    z1: 16,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 0,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+  });
+  vol.sculptHollowVessel({
+    cx: 12,
+    cz: 10,
+    y0: 2,
+    yRim: 7,
+    rxFoot: 7,
+    rzFoot: 5,
+    rxBelly: 8,
+    rzBelly: 6,
+    rxRim: 8,
+    rzRim: 6,
+    footHex: p.vesselLight,
+    bodyHex: p.vesselLight,
+    rimHex: p.trayDark,
+    liquidY: 6,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+  vol.box(1, 5, 9, 3, 6, 11, p.vesselRim);
+  vol.box(20, 5, 9, 22, 6, 11, p.vesselRim);
 
-  // Bed of golden braised sauerkraut topped with red smoked kielbasa, white bratwurst & pork belly
-  vol.box(4, 5, 4, 13, 6, 11, (vx) => ((vx >> 1) & 1 ? p.foodBase : p.foodMid));
-  vol.box(5, 7, 5, 12, 8, 6, (vx) => (vx === 8 ? p.spiceRed : p.foodCrisp));
-  vol.box(5, 7, 8, 12, 8, 9, p.glazeTop);
-  vol.box(6, 7, 10, 9, 8, 10, p.spiceRed);
-  vol.box(10, 7, 7, 12, 7, 7, p.garnishGreen);
-  vol.set(11, 7, 10, p.accentCream);
+  // Curved scored red smoked kielbasa, plump white bratwurst & braised pork belly slices
+  vol.sculptArch(
+    [
+      { x: 7, y: 7, z: 8, rx: 1.5, ry: 1.4, rz: 1.5, color: p.foodCrisp },
+      { x: 12, y: 7.4, z: 7, rx: 1.6, ry: 1.5, rz: 1.5, color: p.spiceRed },
+      { x: 16, y: 7, z: 8, rx: 1.5, ry: 1.4, rz: 1.5, color: p.foodCrisp },
+    ],
+    3
+  );
+  vol.sculptArch(
+    [
+      { x: 7, y: 7, z: 11, rx: 1.5, ry: 1.4, rz: 1.5, color: p.glazeTop },
+      { x: 12, y: 7.4, z: 12, rx: 1.6, ry: 1.5, rz: 1.5, color: p.glazeTop },
+      { x: 16, y: 7, z: 11, rx: 1.5, ry: 1.4, rz: 1.5, color: p.foodMid },
+    ],
+    3
+  );
+  vol.sculptShingledSlice({
+    xStart: 9,
+    yBase: 6,
+    zStart: 9,
+    lenX: 5,
+    widthZ: 2,
+    thicknessY: 2,
+    skewXPerZ: 0.3,
+    archY: 0.7,
+    mainHex: p.spiceRed,
+    edgeHex: p.foodCrisp,
+  });
+  vol.dabList([
+    [14, 7, 10, p.accentCream],
+    [8, 7, 10, p.garnishGreen],
+    [11, 9, 9, p.garnishGreen],
+  ]);
 }
 
 function sculptHarvestEighttreasurePlatter(vol, spec) {
   const p = spec.palette;
 
-  // Red-lacquered gilt-trimmed square divided banquet box (outer walls & inner cross dividers)
-  vol.box(2, 0, 2, 17, 1, 17, p.trayDark);
-  vol.box(2, 2, 2, 17, 5, 17, (vx, vy, vz) => {
-    const onOuter = vx === 2 || vx === 17 || vz === 2 || vz === 17;
-    const onGrid = vx === 7 || vx === 12 || vz === 7 || vz === 12;
-    if (onOuter) return vy === 5 ? p.vesselLight : p.trayMain;
-    if (onGrid) return p.vesselRim;
-    return p.trayDark;
+  // Red-lacquered gilt-trimmed square divided banquet box with 3x3 carved lattice
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 19,
+    y0: 0,
+    thickness: 3,
+    rimHeight: 2,
+    chamfer: 1,
+    deckHex: p.trayDark,
+    rimHex: p.trayMain,
   });
+  for (let i = 3; i <= 18; i += 1) {
+    vol.set(i, 4, 2, p.vesselLight, false);
+    vol.set(i, 4, 19, p.vesselLight, false);
+    vol.set(2, 4, i, p.vesselLight, false);
+    vol.set(19, 4, i, p.vesselLight, false);
+  }
+  vol.box(7, 3, 3, 7, 4, 18, p.vesselRim);
+  vol.box(14, 3, 3, 14, 4, 18, p.vesselRim);
+  vol.box(3, 3, 7, 18, 4, 7, p.vesselRim);
+  vol.box(3, 3, 14, 18, 4, 14, p.vesselRim);
 
-  // Nine colorful festival delicacies filling the 3x3 compartments
+  // Nine colorful festival delicacies plated inside the 3x3 compartments
   const cells = [
-    [3, 6, 3, 6, p.foodCrisp],
-    [8, 11, 3, 6, p.foodMid],
-    [13, 16, 3, 6, p.foodBase],
-    [3, 6, 8, 11, p.garnishGreen],
-    [8, 11, 8, 11, p.glazeTop],
-    [13, 16, 8, 11, p.spiceRed],
-    [3, 6, 13, 16, p.accentCream],
-    [8, 11, 13, 16, p.foodBase],
-    [13, 16, 13, 16, p.foodMid],
+    [3, 6, 3, 6, p.foodCrisp, p.foodMid],
+    [8, 13, 3, 6, p.foodMid, p.glazeTop],
+    [15, 18, 3, 6, p.foodBase, p.spiceRed],
+    [3, 6, 8, 13, p.garnishGreen, p.accentCream],
+    [8, 13, 8, 13, p.glazeTop, p.foodBase],
+    [15, 18, 8, 13, p.spiceRed, p.accentCream],
+    [3, 6, 15, 18, p.accentCream, p.glazeTop],
+    [8, 13, 15, 18, p.foodBase, p.foodCrisp],
+    [15, 18, 15, 18, p.foodMid, p.garnishGreen],
   ];
   for (let i = 0; i < cells.length; i += 1) {
-    const [x0, x1, z0, z1, col] = cells[i];
-    vol.box(x0, 4, z0, x1, 7, z1, col);
+    const [x0, x1, z0, z1, cBase, cTop] = cells[i];
+    const topH = i === 4 ? 7 : 6;
+    vol.box(x0, 3, z0, x1, topH, z1, (vx, vy, vz) => {
+      if (vy === topH && (vx === x0 || vx === x1 || vz === z0 || vz === z1)) return 0;
+      return vy === topH ? cTop : cBase;
+    });
   }
-  vol.box(9, 8, 9, 10, 8, 10, p.foodBase);
 }
 
 /* ============================================================================
@@ -753,223 +1672,419 @@ function sculptHarvestEighttreasurePlatter(vol, spec) {
 
 function sculptCaramelCustardRamekin(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden dessert coaster + brass tasting spoon on right
-  vol.box(2, 0, 2, 15, 1, 11, (vx) => (vx === 2 || vx === 15 ? p.trayDark : p.trayMain));
-  vol.box(13, 2, 4, 14, 2, 9, p.glazeTop);
-
-  // Fluted white porcelain ramekin filled with vanilla custard & cracked amber caramel crust
-  vol.box(cx - 5, 2, cz - 4, cx + 2, 7, cz + 3, (vx, vy, vz) => {
-    const onWall = vx === cx - 5 || vx === cx + 2 || vz === cz - 4 || vz === cz + 3;
-    if (onWall) return (vx & 1) ? p.vesselLight : p.vesselRim;
-    return vy <= 5 ? p.foodBase : p.accentCream;
+  // Chamfered walnut dessert coaster + brass tasting spoon on right
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(cx - 4, 7, cz - 3, cx + 1, 7, cz + 2, (vx, vz) =>
-    ((vx + vz) % 3 === 0) ? p.foodCrisp : ((vx & 1) ? p.foodMid : p.foodBase),
-  );
+  vol.box(17, 2, 5, 18, 3, 12, p.glazeTop);
 
-  // Fresh red raspberries, whipped cream dollop & mint leaf on caramel top
-  vol.box(cx - 2, 8, cz - 1, cx - 1, 9, cz, p.spiceRed);
-  vol.set(cx, 8, cz, p.accentCream);
-  vol.set(cx - 3, 8, cz + 1, p.garnishGreen);
+  // Fluted white porcelain ramekin filled with vanilla custard & cracked caramel crust
+  vol.sculptHollowVessel({
+    cx: 9,
+    cz: 9,
+    y0: 2,
+    yRim: 8,
+    rxFoot: 5,
+    rzFoot: 5,
+    rxBelly: 6,
+    rzBelly: 6,
+    rxRim: 6,
+    rzRim: 6,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselLight,
+    liquidY: 7,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+  vol.sculptDisc(7, 7, 9, 9, 4, 4, p.foodMid, p.foodCrisp);
+  vol.sculptMound(9, 8.8, 9, 1.8, 1.6, 1.8, p.spiceRed, p.spiceRed);
+  vol.dabList([
+    [11, 8, 8, p.accentCream],
+    [11, 9, 8, p.accentCream],
+    [7, 8, 10, p.garnishGreen],
+    [8, 8, 11, p.garnishGreen],
+    [7, 7, 7, p.foodCrisp],
+    [11, 7, 10, p.foodBase],
+  ]);
 }
 
 function sculptBerryMillefeuilleTart(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Gilt-rimmed celadon afternoon-tea plate on wooden mat
-  vol.box(3, 0, 3, 14, 0, 12, p.vesselRim);
-  vol.box(2, 1, 2, 15, 2, 13, (vx, vy, vz) => {
-    const onRim = vx === 2 || vx === 15 || vz === 2 || vz === 13;
-    if (onRim) return vy === 2 ? p.vesselLight : p.trayDark;
-    return p.trayMain;
+  // Footed wooden tea mat + gilt-trimmed celadon afternoon-tea plate
+  vol.sculptDisc(0, 0, 11, 9, 7, 5, p.vesselRim, p.vesselRim);
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 15,
+    y0: 1,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.vesselLight,
   });
+  vol.set(2, 3, 8, p.vesselLight, false);
+  vol.set(19, 3, 8, p.vesselLight, false);
 
-  // Three crisp puff-pastry layers interleaved with vanilla custard & pastry cream
-  vol.box(cx - 4, 3, cz - 2, cx + 4, 3, cz + 2, p.foodMid);
-  vol.box(cx - 4, 4, cz - 2, cx + 4, 5, cz + 2, p.accentCream);
-  vol.box(cx - 4, 6, cz - 2, cx + 4, 6, cz + 2, p.foodBase);
-  vol.box(cx - 4, 7, cz - 2, cx + 4, 8, cz + 2, p.glazeTop);
-  vol.box(cx - 4, 9, cz - 2, cx + 4, 9, cz + 2, p.foodBase);
+  // Three flaky golden puff-pastry tiers interleaved with piped vanilla custard cream
+  vol.box(6, 3, 6, 15, 3, 11, (vx) => ((vx & 1) === 0 ? p.foodBase : p.foodMid));
+  vol.box(6, 4, 6, 15, 5, 11, (vx, _vy, vz) =>
+    ((vx + vz) & 1) === 0 ? p.glazeTop : p.accentCream
+  );
+  vol.box(6, 6, 6, 15, 6, 11, (vx) => ((vx & 1) === 0 ? p.foodMid : p.foodBase));
+  vol.box(6, 7, 6, 15, 8, 11, (vx, _vy, vz) =>
+    ((vx + vz) & 1) === 0 ? p.accentCream : p.glazeTop
+  );
+  vol.box(6, 9, 6, 15, 9, 11, (vx) => ((vx & 1) === 0 ? p.foodBase : p.foodMid));
 
-  // Crowned with ruby strawberry halves, indigo blueberries & mint leaves
-  vol.box(cx - 3, 10, cz - 1, cx - 1, 11, cz + 1, p.spiceRed);
-  vol.box(cx + 1, 10, cz - 1, cx + 3, 11, cz, p.foodCrisp);
-  vol.box(cx, 10, cz, cx, 11, cz + 1, p.garnishGreen);
+  // Crowned with halved ruby strawberries, indigo blueberries, mint & berry coulis drops
+  vol.sculptMound(8, 10.5, 8.5, 1.8, 1.6, 1.8, p.spiceRed, p.glazeTop);
+  vol.sculptMound(13, 10.5, 8.5, 1.8, 1.6, 1.8, p.foodCrisp, p.foodCrisp);
+  vol.dabList([
+    [10, 10, 8, p.garnishGreen],
+    [11, 11, 9, p.garnishGreen],
+    [11, 10, 7, p.spiceRed],
+    [4, 3, 12, p.spiceRed],
+    [17, 3, 5, p.foodCrisp],
+  ]);
 }
 
 function sculptBirchsapClearCarafe(vol, spec) {
   const p = spec.palette;
 
-  // Pale birchbark coaster tray
-  vol.box(2, 0, 2, 15, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 15 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-
-  // Tall pale-green glass carafe filled with clear birch sap, ice cubes, lemon slice & elderflower
-  vol.box(3, 2, 3, 9, 11, 9, (vx, vy, vz) => {
-    const onGlass = vx === 3 || vx === 9 || vz === 3 || vz === 9;
-    if (!onGlass) {
-      if (vy >= 9 && vx === 6) return p.accentCream;
-      if (vy === 8 && vz === 6) return p.glazeTop;
-      return p.foodBase;
-    }
-    return vy === 11 ? p.vesselRim : p.vesselLight;
+  // Pale birchbark serving tray
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(4, 12, 4, 8, 14, 8, (vx, vy) => (vy === 14 ? p.vesselRim : p.vesselLight));
-  // Glass handle, lemon wheel & mint leaf at spout
-  vol.box(2, 6, 6, 3, 11, 6, p.vesselRim);
-  vol.set(6, 15, 6, p.garnishGreen);
-  vol.set(8, 15, 6, p.glazeTop);
 
-  // Carved birchwood drinking cup with floating ice cube + honey dipper stick
-  vol.box(11, 2, 4, 14, 7, 8, (vx, vy, vz) =>
-    vy === 7 ? (vx === 12 && vz === 5 ? p.accentCream : p.foodBase) : (vy <= 3 ? p.foodCrisp : p.foodMid),
-  );
-  vol.box(12, 7, 6, 14, 9, 6, p.spiceRed);
+  // Tall bellied pale-green glass carafe with continuous tapered neck & side loop handle
+  vol.sculptHollowVessel({
+    cx: 8,
+    cz: 9,
+    y0: 2,
+    yRim: 12,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 5,
+    rzBelly: 5,
+    rxRim: 3,
+    rzRim: 3,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 11,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.accentCream,
+  });
+  vol.sculptHollowVessel({
+    cx: 8,
+    cz: 9,
+    y0: 11,
+    yRim: 16,
+    rxFoot: 3,
+    rzFoot: 3,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 3,
+    rzRim: 3,
+    footHex: p.vesselLight,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    wellFloorY: 12,
+  });
+  vol.box(3, 6, 8, 4, 11, 9, p.vesselRim);
+  vol.box(9, 15, 8, 10, 16, 9, p.glazeTop);
+  vol.dab(7, 16, 8, p.garnishGreen);
+
+  // Carved birchwood drinking cup on right with floating ice & honey stirrer stick
+  vol.sculptHollowVessel({
+    cx: 16,
+    cz: 9,
+    y0: 2,
+    yRim: 8,
+    rxFoot: 2,
+    rzFoot: 2,
+    rxBelly: 3,
+    rzBelly: 3,
+    rxRim: 3,
+    rzRim: 3,
+    footHex: p.foodCrisp,
+    bodyHex: p.foodMid,
+    rimHex: p.foodCrisp,
+    liquidY: 7,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.accentCream,
+  });
+  vol.box(17, 7, 9, 17, 10, 9, p.spiceRed);
 }
 
 function sculptOsmanthusIcedPlumtea(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Dark walnut tea tray + lotus-leaf coaster & bamboo ladle
-  vol.box(2, 0, 2, 15, 1, 13, (vx) => (vx === 2 || vx === 15 ? p.trayDark : p.trayMain));
-  vol.box(4, 2, 4, 13, 2, 11, p.garnishGreen);
+  // Dark walnut tea tray + fresh green lotus-leaf coaster
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 15,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+  });
+  vol.sculptDisc(2, 2, 10, 9, 7, 5, p.garnishGreen, p.trayDark);
 
   // Blue-and-white porcelain ice bowl filled with deep ruby smoked-plum brew
-  vol.box(cx - 5, 3, cz - 4, cx + 3, 9, cz + 4, (vx, vy, vz) => {
-    const onCorner = (vx === cx - 5 || vx === cx + 3) && (vz === cz - 4 || vz === cz + 4);
-    if (onCorner) return 0;
-    const isInside = vx >= cx - 3 && vx <= cx + 1 && vz >= cz - 2 && vz <= cz + 2;
-    if (isInside && vy >= 6) {
-      return ((vx + vz) & 1) === 0 ? p.foodBase : p.foodMid;
-    }
-    return (vy === 5 || vy === 8) ? p.vesselRim : p.vesselLight;
+  vol.sculptHollowVessel({
+    cx: 10,
+    cz: 9,
+    y0: 3,
+    yRim: 10,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 6,
+    rzBelly: 6,
+    rxRim: 7,
+    rzRim: 6,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselRim,
+    liquidY: 9,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
   });
 
-  // Floating crushed ice cubes, golden osmanthus blossoms, hawthorn slice & resting ladle
-  vol.box(cx - 2, 10, cz - 1, cx - 1, 10, cz, p.accentCream);
-  vol.box(cx, 10, cz, cx + 1, 10, cz + 1, p.glazeTop);
-  vol.set(cx - 2, 10, cz + 1, p.spiceRed);
-  vol.box(cx + 2, 9, cz, cx + 5, 11, cz, p.foodCrisp);
+  // Crushed ice crystals, golden osmanthus blossoms, candied hawthorn & bamboo ladle
+  vol.sculptMound(9, 9.5, 8.5, 1.6, 1.3, 1.6, p.accentCream, p.accentCream);
+  vol.box(13, 9, 9, 18, 11, 9, p.foodCrisp);
+  vol.dabList([
+    [11, 9, 8, p.glazeTop],
+    [10, 9, 10, p.glazeTop],
+    [8, 9, 10, p.glazeTop],
+    [11, 9, 10, p.spiceRed],
+    [12, 9, 7, p.accentCream],
+  ]);
 }
 
 function sculptMulledClaretCinnamon(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Hammered brass saucer grounded at y=0..1
-  vol.box(2, 0, 2, 13, 1, 11, (vx, vy, vz) =>
-    (vx === 2 || vx === 13 || vz === 2 || vz === 11) ? p.trayDark : p.trayMain,
-  );
-
-  // Plump brown stoneware mug with side ear handle filled with steaming ruby mulled wine
-  vol.box(cx - 4, 2, cz - 3, cx + 2, 10, cz + 3, (vx, vy, vz) => {
-    const onWall = vx === cx - 4 || vx === cx + 2 || vz === cz - 3 || vz === cz + 3;
-    if (!onWall && vy >= 8) return (vx & 1) ? p.foodBase : p.foodMid;
-    return vy <= 4 ? p.vesselRim : p.vesselLight;
+  // Hammered brass saucer with sugar cube & clove accent
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 17,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(cx + 3, 4, cz, cx + 4, 8, cz, p.vesselRim);
+  vol.box(4, 2, 11, 5, 3, 12, p.accentCream);
 
-  // Projecting Ceylon cinnamon stick, sweet orange wheel, star anise, clove & rosemary
-  vol.box(cx - 2, 9, cz, cx - 1, 14, cz, p.foodCrisp);
-  vol.box(cx, 10, cz + 1, cx + 2, 12, cz + 2, (vx, vy) =>
-    vy === 12 ? p.spiceRed : p.glazeTop,
+  // Plump glazed brown stoneware tavern mug with sculpted D-ear handle
+  vol.sculptHollowVessel({
+    cx: 9,
+    cz: 9,
+    y0: 2,
+    yRim: 11,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 5,
+    rzBelly: 5,
+    rxRim: 5,
+    rzRim: 5,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselLight,
+    liquidY: 10,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+  vol.box(14, 4, 8, 16, 9, 9, (vx, vy) =>
+    vx === 14 && vy >= 6 && vy <= 7 ? 0 : p.vesselRim
   );
-  vol.set(cx - 3, 10, cz - 1, p.garnishGreen);
-  vol.set(cx, 2, cz + 4, p.accentCream);
+
+  // Projecting Ceylon cinnamon stick, sweet orange slice on rim & rosemary sprig
+  vol.box(7, 9, 8, 8, 15, 8, p.foodCrisp);
+  vol.box(11, 10, 10, 13, 13, 11, (_vx, vy) => (vy === 13 ? p.spiceRed : p.glazeTop));
+  vol.dabList([
+    [7, 10, 10, p.garnishGreen],
+    [8, 11, 10, p.garnishGreen],
+    [10, 10, 8, p.spiceRed],
+  ]);
 }
 
 function sculptMintLemonSparkler(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Carved walnut coaster
-  vol.box(3, 0, 3, 10, 1, 10, (vx) => (vx === 3 || vx === 10 ? p.trayDark : p.trayMain));
-
-  // Stemmed faceted crystal goblet
-  vol.box(cx - 2, 2, cz - 2, cx + 2, 3, cz + 2, p.vesselRim);
-  vol.box(cx, 4, cz, cx, 7, cz, p.vesselLight);
-  vol.box(cx - 3, 8, cz - 3, cx + 3, 15, cz + 3, (vx, vy, vz) => {
-    const onWall = Math.abs(vx - cx) === 3 || Math.abs(vz - cz) === 3;
-    if (!onWall) {
-      if (vy >= 13 && vx === cx) return p.accentCream;
-      return vy >= 11 ? p.foodBase : p.foodMid;
-    }
-    return vy === 15 ? p.vesselLight : p.vesselRim;
+  // Carved walnut drink coaster
+  vol.sculptPlatter({
+    x0: 3,
+    x1: 14,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
 
-  // Bright yellow lemon wheel perched on rim, fresh green mint sprig & red sipping straw
-  vol.box(cx + 2, 14, cz, cx + 4, 16, cz + 1, (vx) =>
-    vx === cx + 4 ? p.foodCrisp : p.glazeTop,
-  );
-  vol.box(cx - 2, 15, cz - 1, cx - 1, 17, cz, p.garnishGreen);
-  vol.box(cx, 14, cz + 1, cx, 17, cz + 1, p.spiceRed);
+  // Faceted crystal goblet foot, baluster stem & sparkling lemon-mint chalice
+  vol.sculptDisc(2, 3, 9, 9, 4, 4, p.vesselRim, p.vesselLight);
+  vol.box(8, 4, 8, 9, 7, 9, (_vx, vy) => (vy === 5 ? p.vesselRim : p.vesselLight));
+  vol.sculptHollowVessel({
+    cx: 9,
+    cz: 9,
+    y0: 8,
+    yRim: 16,
+    rxFoot: 3,
+    rzFoot: 3,
+    rxBelly: 5,
+    rzBelly: 5,
+    rxRim: 5,
+    rzRim: 5,
+    footHex: p.vesselRim,
+    bodyHex: p.vesselLight,
+    bandHex: p.vesselRim,
+    rimHex: p.vesselLight,
+    liquidY: 14,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+
+  // Sparkling ice cubes, yellow citrus wheel perched on rim, mint leaves & red straw
+  vol.box(12, 14, 8, 14, 17, 10, (vx) => (vx === 14 ? p.foodCrisp : p.glazeTop));
+  vol.box(7, 14, 7, 8, 18, 8, p.garnishGreen);
+  vol.box(9, 13, 10, 9, 18, 10, p.spiceRed);
+  vol.dabList([
+    [9, 14, 8, p.accentCream],
+    [10, 14, 9, p.accentCream],
+  ]);
 }
 
 function sculptToastedMallowCocoa(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Warm oak saucer + cookie crumbles
-  vol.box(2, 0, 2, 13, 1, 11, (vx) => (vx === 2 || vx === 13 ? p.trayDark : p.trayMain));
-
-  // Crimson & cream glazed ceramic mug with loop handle filled with dark hot chocolate
-  vol.box(cx - 4, 2, cz - 3, cx + 2, 10, cz + 3, (vx, vy, vz) => {
-    const onWall = vx === cx - 4 || vx === cx + 2 || vz === cz - 3 || vz === cz + 3;
-    if (!onWall && vy >= 8) return (vx & 1) ? p.foodBase : p.foodMid;
-    if (vy === 10) return p.vesselRim;
-    return vy <= 3 ? p.spiceRed : p.vesselLight;
+  // Warm oak saucer + mini butter shortbread biscuit on side
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 17,
+    z0: 3,
+    z1: 14,
+    y0: 0,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
   });
-  vol.box(cx + 3, 4, cz, cx + 4, 8, cz, p.vesselLight);
+  vol.box(3, 2, 5, 4, 3, 8, (_vx, vy) => (vy === 3 ? p.glazeTop : p.foodCrisp));
 
-  // Plump white marshmallows toasted golden-brown on top + diagonal rolled wafer stick & mint
-  vol.box(cx - 3, 10, cz - 2, cx - 2, 12, cz - 1, (vx, vy) =>
-    vy === 12 ? p.glazeTop : p.accentCream,
+  // Plump crimson & cream glazed ceramic mug with loop handle
+  vol.sculptHollowVessel({
+    cx: 9,
+    cz: 9,
+    y0: 2,
+    yRim: 11,
+    rxFoot: 4,
+    rzFoot: 4,
+    rxBelly: 5,
+    rzBelly: 5,
+    rxRim: 5,
+    rzRim: 5,
+    footHex: p.spiceRed,
+    bodyHex: p.vesselLight,
+    rimHex: p.vesselRim,
+    liquidY: 10,
+    liquidHex: p.foodBase,
+    liquidSwirlHex: p.foodMid,
+  });
+  vol.box(14, 4, 8, 16, 9, 9, (vx, vy) =>
+    vx === 14 && vy >= 6 && vy <= 7 ? 0 : p.vesselLight
   );
-  vol.box(cx, 10, cz, cx + 1, 12, cz + 1, (vx, vy) =>
-    vy === 12 ? p.foodCrisp : p.accentCream,
-  );
-  vol.box(cx - 1, 10, cz - 1, cx - 1, 14, cz - 1, p.foodCrisp);
-  vol.set(cx - 3, 11, cz + 1, p.garnishGreen);
+
+  // Plump toasted marshmallows, rolled chocolate wafer stick & mint sprig
+  vol.box(7, 10, 7, 8, 12, 8, (_vx, vy) => (vy === 12 ? p.glazeTop : p.accentCream));
+  vol.box(10, 10, 9, 11, 12, 10, (_vx, vy) => (vy === 12 ? p.foodCrisp : p.accentCream));
+  vol.box(8, 10, 10, 9, 11, 11, p.accentCream);
+  vol.box(9, 10, 7, 10, 15, 7, p.foodCrisp);
+  vol.dab(7, 11, 10, p.garnishGreen);
 }
 
 function sculptAlmondHoneyWaffles(vol, spec) {
   const p = spec.palette;
-  const cx = vol.centerX;
-  const cz = vol.centerZ;
 
-  // Wooden mat + white porcelain breakfast plate with gilt rim accent
-  vol.box(3, 0, 3, 14, 0, 14, p.vesselLight);
-  vol.box(2, 1, 2, 15, 2, 15, (vx, vy, vz) => {
-    const onRim = vx === 2 || vx === 15 || vz === 2 || vz === 15;
-    if (onRim) return (vx === 2 && vz === 8) ? p.vesselRim : p.trayDark;
-    return p.trayMain;
+  // Wooden mat + gilt-accented white porcelain round breakfast plate
+  vol.sculptDisc(0, 0, 11, 11, 8, 8, p.vesselLight, p.vesselLight);
+  vol.sculptPlatter({
+    x0: 2,
+    x1: 19,
+    z0: 2,
+    z1: 19,
+    y0: 1,
+    thickness: 2,
+    rimHeight: 1,
+    chamfer: 1,
+    deckHex: p.trayMain,
+    rimHex: p.trayDark,
+    grainHex: p.vesselRim,
   });
 
-  // Two stacked golden grid-stamped waffles pooled with linden honey
-  vol.box(4, 3, 4, 12, 4, 12, (vx, vy, vz) =>
-    (vy === 4 && (vx & 1) === 1 && (vz & 1) === 1) ? p.foodCrisp : p.foodBase,
-  );
-  vol.box(5, 5, 5, 13, 6, 13, (vx, vy, vz) =>
-    (vy === 6 && (vx & 1) === 0 && (vz & 1) === 0) ? p.vesselRim : p.foodMid,
-  );
+  // Two offset stacked golden grid-stamped waffles pooled with linden honey
+  vol.box(5, 3, 5, 14, 5, 14, (vx, vy, vz) => {
+    if ((vx === 5 || vx === 14) && (vz === 5 || vz === 14)) return 0;
+    if (vy === 5 && (vx & 1) === 1 && (vz & 1) === 1) return p.foodCrisp;
+    return p.foodBase;
+  });
+  vol.box(7, 6, 7, 16, 8, 16, (vx, vy, vz) => {
+    if ((vx === 7 || vx === 16) && (vz === 7 || vz === 16)) return 0;
+    if (vy === 8 && (vx & 1) === 0 && (vz & 1) === 0) return p.vesselRim;
+    return p.foodMid;
+  });
 
-  // Melting yellow butter square, toasted almond flakes, fresh red strawberries & mint
-  vol.box(cx - 1, 7, cz - 1, cx + 1, 8, cz + 1, p.glazeTop);
-  vol.box(6, 7, 6, 7, 8, 7, p.spiceRed);
-  vol.box(11, 7, 10, 12, 8, 11, p.spiceRed);
-  vol.box(10, 7, 6, 11, 7, 7, p.accentCream);
-  vol.set(7, 7, 11, p.garnishGreen);
+  // Melting yellow butter pat, halved ruby strawberries, toasted almonds & mint
+  vol.box(10, 9, 10, 12, 10, 12, p.glazeTop);
+  vol.sculptMound(8.5, 9.5, 9, 1.5, 1.3, 1.5, p.spiceRed, p.spiceRed);
+  vol.sculptMound(14, 9.5, 13.5, 1.5, 1.3, 1.5, p.spiceRed, p.glazeTop);
+  vol.dabList([
+    [13, 9, 9, p.accentCream],
+    [9, 9, 14, p.accentCream],
+    [12, 9, 14, p.garnishGreen],
+    [11, 11, 11, p.garnishGreen],
+  ]);
 }
 
 export const BANQUET_DISH_SCULPTORS = Object.freeze({

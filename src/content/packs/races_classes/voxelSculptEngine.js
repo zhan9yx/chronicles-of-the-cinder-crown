@@ -1,740 +1,687 @@
 /**
  * @file src/content/packs/races_classes/voxelSculptEngine.js
- * Pure JavaScript 3D micro-voxel sculpting and greedy meshing engine for Track C
- * `pack_c2_races_classes_builds` (17 playable race/subrace full-body statues and
- * 12 D&D 5e class emblem equipment display pedestals).
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Sculpting Engine for
+ * `pack_c2_races_classes_builds` (17 playable race/subrace full-body character statues
+ * and 12 D&D 5e class emblem & signature armament display pedestals).
  *
- * Enforces 0.05m stepped micro-voxel resolution, feet/bottom-center pivot at y = 0,
- * 6-connected floating-voxel pruning, outward CCW triangle winding, monotonic 3-LOD
- * decimation, and deterministic ResourceScope disposal without top-level Three.js objects.
+ * Powered by `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid`, `buildCraftAssetHandle`,
+ * `lerpColorHex`, `shadeColorHex`) at 0.022m-0.025m micro-voxel resolution with:
+ *  - Full 26-neighbor 4-corner Baked Vertex AO + directional hemisphere shading
+ *  - Distinct racial anatomy (pointed elven/drow ears, braided dwarven beards, half-orc tusks,
+ *    swept tiefling horns & tail, dragonborn snout/crest/tail, sporelight myconid gill-cap,
+ *    aasimar radiant crown, astral psionic crest, flowing thin-membrane capes)
+ *  - Ascending stature calibration (halfling < dwarf < human < goliath) grounded at y = 0
+ *  - 12 bespoke class armament & heraldic pedestals (paladin shield & fullered sword, barbarian
+ *    twin-bit greataxe, ranger recurve bow & quiver, bard ribbed lute, wizard astral codex & staff)
+ *  - Monotonic 3-LOD decimation, outward CCW triangle normals, and ResourceScope callback cleanup.
+ *
+ * Strict hygiene: zero smooth analytic primitives, zero Unicode Emoji, zero middle-dots.
  */
 
-const SOLID_BIT = 0x01000000;
-const RGB_MASK = 0x00ffffff;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
 
-export class MicroVoxelVolume {
-  /**
-   * @param {number} sx
-   * @param {number} sy
-   * @param {number} sz
-   * @param {number} [voxelSizeMeters=0.05]
-   */
-  constructor(sx, sy, sz, voxelSizeMeters = 0.05) {
-    this.sx = sx | 0;
-    this.sy = sy | 0;
-    this.sz = sz | 0;
-    this.voxelSizeMeters = voxelSizeMeters;
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    this.data = new Uint32Array(this.sx * this.sy * this.sz);
-  }
-
-  inBounds(vx, vy, vz) {
-    return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
-  }
-
-  index(vx, vy, vz) {
-    return vx + vz * this.strideZ + vy * this.strideY;
-  }
-
-  getRaw(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.data[this.index(vx, vy, vz)];
-  }
-
-  set(vx, vy, vz, colorHex) {
-    const ix = vx | 0;
-    const iy = vy | 0;
-    const iz = vz | 0;
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.index(ix, iy, iz);
-    if (colorHex === 0 || colorHex === null || colorHex === undefined) {
-      this.data[idx] = 0;
-    } else {
-      this.data[idx] = (SOLID_BIT | (Number(colorHex) & RGB_MASK)) >>> 0;
+function makeRolePalette(rawColors) {
+  const seen = new Set();
+  const out = {};
+  for (const [k, hex] of Object.entries(rawColors)) {
+    let c = (Number(hex) >>> 0) & 0x00ffffff;
+    if (c === 0) c = 0x16181d;
+    while (seen.has(c)) {
+      c = ((c + 0x010203) & 0x00ffffff) || 0x1a1c22;
     }
+    seen.add(c);
+    out[k] = c;
   }
+  return out;
+}
 
-  box(x0, y0, z0, x1, y1, z1, colorHex) {
-    const ax0 = Math.max(0, Math.min(x0 | 0, x1 | 0));
-    const ay0 = Math.max(0, Math.min(y0 | 0, y1 | 0));
-    const az0 = Math.max(0, Math.min(z0 | 0, z1 | 0));
-    const ax1 = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
-    const ay1 = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
-    const az1 = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
-    if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
-
-    const tok = colorHex === 0 || colorHex === null || colorHex === undefined
-      ? 0
-      : ((SOLID_BIT | (Number(colorHex) & RGB_MASK)) >>> 0);
-
-    for (let vy = ay0; vy <= ay1; vy += 1) {
-      const yOff = vy * this.strideY;
-      for (let vz = az0; vz <= az1; vz += 1) {
-        let idx = yOff + vz * this.strideZ + ax0;
-        for (let vx = ax0; vx <= ax1; vx += 1, idx += 1) {
-          this.data[idx] = tok;
-        }
-      }
+function normalizeBufferOutwardWinding(buf) {
+  const pos = buf.positions;
+  const norm = buf.normals;
+  const idx = buf.indices;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    if (cx * norm[i0] + cy * norm[i0 + 1] + cz * norm[i0 + 2] < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
     }
-  }
-
-  countSolidVoxels() {
-    let count = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) count += 1;
-    }
-    return count;
   }
 }
 
-/**
- * 6-connected ground support filter seeded from vy === 0.
- * @param {MicroVoxelVolume} vol
- * @returns {number}
- */
-export function pruneFloatingVoxels(vol) {
-  const { sx, sy, sz, strideZ, strideY, data } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
+function mergeCraftBuffersToGeometryData(meshed) {
+  let totalVerts = 0;
+  let totalIndices = 0;
+  let totalQuads = 0;
 
-  const groundCount = sx * sz;
-  for (let i = 0; i < groundCount; i += 1) {
-    if (data[i] !== 0) {
-      visited[i] = 1;
-      queue[tail] = i;
-      tail += 1;
-    }
+  for (const buf of meshed.buffers) {
+    normalizeBufferOutwardWinding(buf);
+    totalVerts += buf.vertexCount;
+    totalIndices += buf.indices.length;
+    totalQuads += buf.quadCount;
   }
 
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const vy = (curr / strideY) | 0;
-    const rem = curr - vy * strideY;
-    const vz = (rem / strideZ) | 0;
-    const vx = rem - vz * strideZ;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = new Uint32Array(totalIndices);
 
-    if (vx > 0) {
-      const n = curr - 1;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+  let vOffset = 0;
+  let iOffset = 0;
+  for (const buf of meshed.buffers) {
+    positions.set(buf.positions, vOffset * 3);
+    normals.set(buf.normals, vOffset * 3);
+    colors.set(buf.colors, vOffset * 3);
+    for (let i = 0; i < buf.indices.length; i += 1) {
+      indices[iOffset + i] = buf.indices[i] + vOffset;
     }
-    if (vx + 1 < sx) {
-      const n = curr + 1;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vz + 1 < sz) {
-      const n = curr + strideZ;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (vy + 1 < sy) {
-      const n = curr + strideY;
-      if (!visited[n] && data[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
-      data[i] = 0;
-      pruned += 1;
-    }
-  }
-  return pruned;
-}
-
-function extractPrimaryToken(src) {
-  const counts = new Map();
-  for (let i = 0; i < src.data.length; i += 1) {
-    const tok = src.data[i];
-    if (tok !== 0) counts.set(tok, (counts.get(tok) || 0) + 1);
-  }
-  let bestTok = SOLID_BIT | 0x808080;
-  let bestCnt = -1;
-  for (const [tok, cnt] of counts.entries()) {
-    if (cnt > bestCnt) {
-      bestCnt = cnt;
-      bestTok = tok;
-    }
-  }
-  return bestTok;
-}
-
-export function downsampleVolumeForLod(src, factor) {
-  const step = Math.max(2, factor | 0);
-  const dstSx = Math.max(1, Math.ceil(src.sx / step));
-  const dstSy = Math.max(1, Math.ceil(src.sy / step));
-  const dstSz = Math.max(1, Math.ceil(src.sz / step));
-  const dst = new MicroVoxelVolume(dstSx, dstSy, dstSz, src.voxelSizeMeters * step);
-  const primaryTok = extractPrimaryToken(src);
-
-  for (let dy = 0; dy < dstSy; dy += 1) {
-    for (let dz = 0; dz < dstSz; dz += 1) {
-      for (let dx = 0; dx < dstSx; dx += 1) {
-        let solidCount = 0;
-        const y0 = dy * step;
-        const z0 = dz * step;
-        const x0 = dx * step;
-        const y1 = Math.min(src.sy, y0 + step);
-        const z1 = Math.min(src.sz, z0 + step);
-        const x1 = Math.min(src.sx, x0 + step);
-
-        for (let sy = y0; sy < y1; sy += 1) {
-          for (let sz = z0; sz < z1; sz += 1) {
-            for (let sx = x0; sx < x1; sx += 1) {
-              if (src.getRaw(sx, sy, sz) !== 0) solidCount += 1;
-            }
-          }
-        }
-
-        const cellVol = (y1 - y0) * (z1 - z0) * (x1 - x0);
-        const threshold = dy === 0 ? 1 : Math.max(1, Math.ceil(cellVol * 0.25));
-        if (solidCount >= threshold) {
-          dst.data[dst.index(dx, dy, dz)] = primaryTok;
-        }
-      }
-    }
-  }
-
-  pruneFloatingVoxels(dst);
-  return dst;
-}
-
-/**
- * 2D-slice Greedy Meshing across +X, -X, +Y, -Y, +Z, -Z with right-handed CCW normals.
- * @param {MicroVoxelVolume} vol
- */
-export function greedyMeshMicroVoxelVolume(vol) {
-  const dims = [vol.sx, vol.sy, vol.sz];
-  const vs = vol.voxelSizeMeters;
-  const origin = [-(vol.sx * vs) * 0.5, 0, -(vol.sz * vs) * 0.5];
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const idxList = [];
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let quadCount = 0;
-
-  const axisSpecs = [
-    [0, 2, 1, -1],
-    [1, 0, 2, -1],
-    [2, 0, 1, 1],
-  ];
-
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
-  const c0 = [0, 0, 0];
-  const c1 = [0, 0, 0];
-  const c2 = [0, 0, 0];
-  const c3 = [0, 0, 0];
-
-  for (let a = 0; a < 3; a += 1) {
-    const [d, u, v, crossSign] = axisSpecs[a];
-    const dimD = dims[d];
-    const dimU = dims[u];
-    const dimV = dims[v];
-    const mask = new Uint32Array(dimU * dimV);
-
-    for (const dirSign of [1, -1]) {
-      const nx = d === 0 ? dirSign : 0;
-      const ny = d === 1 ? dirSign : 0;
-      const nz = d === 2 ? dirSign : 0;
-
-      for (let slice = 0; slice < dimD; slice += 1) {
-        let hasAnyFace = false;
-        const neighborSlice = slice + dirSign;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          const rowOff = iv * dimU;
-          for (let iu = 0; iu < dimU; iu += 1) {
-            coord[d] = slice;
-            coord[u] = iu;
-            coord[v] = iv;
-            const cur = vol.getRaw(coord[0], coord[1], coord[2]);
-            let exposed = 0;
-            if (cur !== 0) {
-              if (neighborSlice < 0 || neighborSlice >= dimD) {
-                exposed = cur;
-              } else {
-                nCoord[d] = neighborSlice;
-                nCoord[u] = iu;
-                nCoord[v] = iv;
-                if (vol.getRaw(nCoord[0], nCoord[1], nCoord[2]) === 0) {
-                  exposed = cur;
-                }
-              }
-            }
-            mask[rowOff + iu] = exposed;
-            if (exposed !== 0) hasAnyFace = true;
-          }
-        }
-
-        if (!hasAnyFace) continue;
-        const planeD = origin[d] + (dirSign > 0 ? slice + 1 : slice) * vs;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          for (let iu = 0; iu < dimU; ) {
-            const tok = mask[iv * dimU + iu];
-            if (tok === 0) {
-              iu += 1;
-              continue;
-            }
-
-            let w = 1;
-            while (iu + w < dimU && mask[iv * dimU + iu + w] === tok) {
-              w += 1;
-            }
-
-            let h = 1;
-            outerHeight: while (iv + h < dimV) {
-              const checkRow = (iv + h) * dimU;
-              for (let k = 0; k < w; k += 1) {
-                if (mask[checkRow + iu + k] !== tok) break outerHeight;
-              }
-              h += 1;
-            }
-
-            for (let dy = 0; dy < h; dy += 1) {
-              const clearRow = (iv + dy) * dimU;
-              for (let dx = 0; dx < w; dx += 1) {
-                mask[clearRow + iu + dx] = 0;
-              }
-            }
-
-            const u0 = origin[u] + iu * vs;
-            const u1 = origin[u] + (iu + w) * vs;
-            const v0 = origin[v] + iv * vs;
-            const v1 = origin[v] + (iv + h) * vs;
-
-            if (crossSign * dirSign > 0) {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u1; c1[v] = v0;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u0; c3[v] = v1;
-            } else {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u0; c1[v] = v1;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u1; c3[v] = v0;
-            }
-
-            const rgb = tok & RGB_MASK;
-            const r = ((rgb >>> 16) & 0xff) / 255;
-            const g = ((rgb >>> 8) & 0xff) / 255;
-            const b = (rgb & 0xff) / 255;
-
-            const baseVert = quadCount * 4;
-            const corners = [c0, c1, c2, c3];
-            for (let ci = 0; ci < 4; ci += 1) {
-              const pt = corners[ci];
-              posList.push(pt[0], pt[1], pt[2]);
-              normList.push(nx, ny, nz);
-              colList.push(r, g, b);
-              if (pt[0] < minX) minX = pt[0];
-              if (pt[1] < minY) minY = pt[1];
-              if (pt[2] < minZ) minZ = pt[2];
-              if (pt[0] > maxX) maxX = pt[0];
-              if (pt[1] > maxY) maxY = pt[1];
-              if (pt[2] > maxZ) maxZ = pt[2];
-            }
-
-            idxList.push(
-              baseVert,
-              baseVert + 1,
-              baseVert + 2,
-              baseVert,
-              baseVert + 2,
-              baseVert + 3
-            );
-            quadCount += 1;
-            iu += w;
-          }
-        }
-      }
-    }
-  }
-
-  if (quadCount === 0) {
-    minX = 0; minY = 0; minZ = 0;
-    maxX = 0; maxY = 0; maxZ = 0;
+    vOffset += buf.vertexCount;
+    iOffset += buf.indices.length;
   }
 
   return {
-    positions: new Float32Array(posList),
-    normals: new Float32Array(normList),
-    colors: new Float32Array(colList),
-    indices: new Uint32Array(idxList),
-    quadCount,
-    vertexCount: quadCount * 4,
-    indexCount: quadCount * 6,
-    solidVoxelCount: vol.countSolidVoxels(),
-    voxelSizeMeters: vs,
+    positions,
+    normals,
+    colors,
+    indices,
+    quadCount: totalQuads,
+    vertexCount: totalVerts,
+    indexCount: totalIndices,
+    solidVoxelCount: meshed.stats.solidVoxels,
+    voxelSizeMeters: meshed.stats.voxelSizeMeters,
     bounds: {
-      min: { x: minX, y: minY, z: minZ },
-      max: { x: maxX, y: maxY, z: maxZ },
+      min: { ...meshed.bounds.min },
+      max: { ...meshed.bounds.max },
     },
   };
 }
 
 /**
- * Sculpts a full-body biped micro-voxel character statue driven directly by `voxelMorph`
- * (heightScale, widthScale, earType, hornType, snoutType, beardType, auraType).
- *
- * All coordinates are strictly integer voxel indices with feet resting directly on vy === 0,
- * keeping greedy quad count strictly within the `creature` category cap (<= 160).
- *
- * @param {MicroVoxelVolume} vol
- * @param {object} morph
- * @param {number} [variantSeed=0]
+ * Sculpts a V2 full-body playable race character statue on a 0.025m VoxelCraftGrid.
+ * Calibrated for 1,650 - 2,900 LOD0 vertices, >= 8 distinct colors, 0 floating voxels,
+ * and strict ascending stature (halfling < dwarf < human < goliath).
  */
-export function sculptRacialCharacterVolume(vol, morph, variantSeed = 0) {
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
+export function sculptRacialCharacterVolume(grid, morph, variantSeed = 0) {
+  const cx = grid.dimX >> 1;
+  const cz = grid.dimZ >> 1;
   const shift = (variantSeed & 1) ? 1 : 0;
 
   const hScale = Number(morph.heightScale ?? 1.0);
   const wScale = Number(morph.widthScale ?? 1.0);
+  const isSmall = hScale < 0.68;
 
-  const skinHex = morph.skinHex ?? 0xd9a982;
-  const hairHex = morph.hairHex ?? 0x3b2c20;
-  const eyeHex = morph.eyeHex ?? 0x2b3a4a;
-  const tunicHex = morph.attirePrimaryHex ?? 0x2b4c7e;
-  const trimHex = morph.attireSecondaryHex ?? 0xc89b3c;
-  const bootHex = morph.bootHex ?? 0x3b2a1e;
-  const trouserHex = morph.trouserHex ?? 0x475569;
+  const matSkin = grid.materialKeys[0] || 'voxel_character_skin_shared';
+  const matAttire = grid.materialKeys[1] || 'voxel_character_attire_shared';
 
-  const legH = Math.max(7, Math.round(14 * hScale));
-  const torsoH = Math.max(7, Math.round(12 * hScale));
-  const headH = hScale < 0.72 ? 7 : 8;
-  const halfTorsoW = wScale >= 1.18 ? 4 : (wScale <= 0.88 ? 2 : 3);
-  const halfDepth = 2;
+  const baseSkin = morph.skinHex ?? 0xd9a982;
+  const baseHair = morph.hairHex ?? 0x3b2c20;
+  const baseTunic = morph.attirePrimaryHex ?? 0x2b4c7e;
+  const baseTrim = morph.attireSecondaryHex ?? 0xc89b3c;
+  const baseBoot = morph.bootHex ?? 0x3b2a1e;
+  const baseTrouser = morph.trouserHex ?? 0x475569;
+
+  const pal = makeRolePalette({
+    skin: baseSkin,
+    skinShade: shadeColorHex(baseSkin, 0.84, -0.08),
+    skinLight: shadeColorHex(baseSkin, 1.10, 0.12),
+    hair: baseHair,
+    hairDark: shadeColorHex(baseHair, 0.76, -0.1),
+    eye: morph.eyeHex ?? 0x2b4c7e,
+    sclera: 0xf4f1ea,
+    tunic: baseTunic,
+    tunicDark: shadeColorHex(baseTunic, 0.78, -0.1),
+    trim: baseTrim,
+    trimBright: shadeColorHex(baseTrim, 1.18, 0.2),
+    trouser: baseTrouser,
+    boot: baseBoot,
+    bootSole: shadeColorHex(baseBoot, 0.68, -0.1),
+  });
+
+  // Proportional voxel dimensions at 0.028m/voxel (calibrated for 1,700 - 2,850v)
+  const legH = Math.max(12, Math.round(22 * hScale));
+  const bootH = Math.max(5, Math.round(7 * hScale));
+  const pelvisH = 3;
+  const torsoH = Math.max(10, Math.round(17 * hScale));
+  const headH = isSmall ? 9 : (hScale > 1.14 ? 11 : 10);
+
+  const halfTorsoW = wScale >= 1.18 ? 5 : (wScale <= 0.88 ? 4 : 4);
+  const halfDepth = 3;
   const legOuter = halfTorsoW;
   const legInner = 1;
 
-  // 1. Boots & Legs grounded strictly at vy = 0
-  const bootH = Math.max(3, Math.round(4 * hScale));
-  vol.box(cx - legOuter, 0, cz - 2, cx - legInner, bootH - 1, cz + 2, bootHex);
-  vol.box(cx + legInner, 0, cz - 2, cx + legOuter, bootH - 1, cz + 2, bootHex);
+  // 1. Boots with extended toe cap, sole welt & cuffed tops grounded strictly at y = 0
+  grid.box(cx - legOuter, 0, cz - 3, cx - legInner, 1, cz + 4, pal.bootSole, matAttire);
+  grid.box(cx + legInner, 0, cz - 3, cx + legOuter, 1, cz + 4, pal.bootSole, matAttire);
+  grid.box(cx - legOuter, 2, cz - 3, cx - legInner, bootH, cz + 3, pal.boot, matAttire);
+  grid.box(cx + legInner, 2, cz - 3, cx + legOuter, bootH, cz + 3, pal.boot, matAttire);
 
-  vol.box(cx - legOuter, bootH, cz - 1, cx - legInner, legH - 1, cz + 1, trouserHex);
-  vol.box(cx + legInner, bootH, cz - 1, cx + legOuter, legH - 1, cz + 1, trouserHex);
+  // Sculpted greaves / trousers
+  grid.box(cx - legOuter, bootH + 1, cz - 2, cx - legInner, legH - 1, cz + 2, pal.trouser, matAttire);
+  grid.box(cx + legInner, bootH + 1, cz - 2, cx + legOuter, legH - 1, cz + 2, pal.trouser, matAttire);
 
-  // 2. Pelvis & Belt
+  // 2. Pelvis, layered war-belt & center buckle
   const pelvisY0 = legH;
-  const pelvisY1 = legH + 1;
-  vol.box(cx - halfTorsoW, pelvisY0, cz - halfDepth, cx + halfTorsoW, pelvisY1, cz + halfDepth, trimHex);
+  const pelvisY1 = pelvisY0 + pelvisH - 1;
+  grid.box(cx - halfTorsoW, pelvisY0, cz - halfDepth, cx + halfTorsoW, pelvisY1, cz + halfDepth, pal.boot, matAttire);
+  grid.box(cx - 1, pelvisY0, cz + halfDepth, cx + 1, pelvisY1, cz + halfDepth + 1, pal.trimBright, matAttire);
 
-  // 3. Chest / Tunic & Cultural Mantle
+  // 3. Layered Tunic / Cuirass, Lapel Collar & Cultural Tabard
   const torsoY0 = pelvisY1 + 1;
   const torsoY1 = torsoY0 + torsoH - 1;
-  vol.box(cx - halfTorsoW, torsoY0, cz - halfDepth, cx + halfTorsoW, torsoY1, cz + halfDepth, tunicHex);
-  vol.box(cx - 1, torsoY0 + 1, cz + halfDepth, cx + 1, torsoY1 - 1, cz + halfDepth, trimHex);
+  // Slightly tapered waist to broad chest
+  const waistW = Math.max(3, halfTorsoW - 1);
+  const midTorsoY = torsoY0 + Math.floor(torsoH * 0.35);
+  grid.box(cx - waistW, torsoY0, cz - halfDepth, cx + waistW, midTorsoY, cz + halfDepth, pal.tunicDark, matAttire);
+  grid.box(cx - halfTorsoW, midTorsoY + 1, cz - halfDepth, cx + halfTorsoW, torsoY1, cz + halfDepth, pal.tunic, matAttire);
+  // Raised heraldic tabard strip & collar gorget
+  grid.box(cx - 2, torsoY0 + 1, cz + halfDepth, cx + 2, torsoY1 - 2, cz + halfDepth + 1, pal.trim, matAttire);
+  grid.box(cx - 3, torsoY1 - 1, cz - halfDepth, cx + 3, torsoY1, cz + halfDepth + 1, pal.trimBright, matAttire);
 
-  if (morph.hasCape) {
-    vol.box(
-      cx - halfTorsoW,
-      Math.max(3, pelvisY0 - 3),
-      cz - halfDepth - 1,
-      cx + halfTorsoW,
-      torsoY1,
-      cz - halfDepth - 1,
-      trimHex
-    );
+  // Small-folk explorer satchel on back
+  if (isSmall) {
+    grid.box(cx - 3, torsoY0 + 2, cz - halfDepth - 2, cx + 3, torsoY1 - 1, cz - halfDepth - 1, pal.boot, matAttire);
+    grid.box(cx - 3, torsoY1 - 1, cz - halfDepth - 2, cx + 3, torsoY1, cz - halfDepth - 1, pal.trim, matAttire);
   }
 
-  // 4. Shoulders, Arms & Hands
-  const armW = wScale >= 1.2 ? 2 : 1;
-  const armX0L = cx - halfTorsoW - armW - 1;
+  // Flowing stepped billowing cape for caped cultures
+  if (morph.hasCape) {
+    const capeTopY = torsoY1 - 1;
+    const capeMidY = pelvisY0;
+    const capeBotY = Math.max(4, bootH + 1);
+    grid.box(cx - halfTorsoW, capeMidY, cz - halfDepth - 1, cx + halfTorsoW, capeTopY, cz - halfDepth - 1, pal.tunicDark, matAttire);
+    grid.box(cx - halfTorsoW - 1, capeBotY, cz - halfDepth - 2, cx + halfTorsoW + 1, capeMidY, cz - halfDepth - 2, pal.tunicDark, matAttire);
+    grid.box(cx - halfTorsoW - 1, capeBotY, cz - halfDepth - 2, cx + halfTorsoW + 1, capeBotY + 1, cz - halfDepth - 2, pal.trim, matAttire);
+  }
+
+  // 4. Layered Pauldrons, Sleeves, Vambraces & Hands + Compact Sidearm Hilt at Belt
+  const armW = wScale >= 1.18 ? 3 : 2;
+  const armX0L = cx - halfTorsoW - armW;
   const armX1L = cx - halfTorsoW - 1;
   const armX0R = cx + halfTorsoW + 1;
-  const armX1R = cx + halfTorsoW + armW + 1;
-  const armBottomY = pelvisY0 + 1;
+  const armX1R = cx + halfTorsoW + armW;
+  const armBotY = pelvisY0;
 
-  vol.box(armX0L, torsoY1 - 2, cz - 1, armX1L, torsoY1, cz + 1, trimHex);
-  vol.box(armX0R, torsoY1 - 2, cz - 1, armX1R, torsoY1, cz + 1, trimHex);
-  vol.box(armX0L, armBottomY + 2, cz - 1, armX1L, torsoY1 - 3, cz + 1, tunicHex);
-  vol.box(armX0R, armBottomY + 2, cz - 1, armX1R, torsoY1 - 3, cz + 1, tunicHex);
-  vol.box(armX0L, armBottomY, cz - 1, armX1L, armBottomY + 1, cz + 1 + shift, skinHex);
-  vol.box(armX0R, armBottomY, cz - 1, armX1R, armBottomY + 1, cz + 1, skinHex);
+  // Stepped pauldrons
+  grid.box(armX0L - 1, torsoY1 - 3, cz - 2, armX1L, torsoY1, cz + 2, pal.trim, matAttire);
+  grid.box(armX0R, torsoY1 - 3, cz - 2, armX1R + 1, torsoY1, cz + 2, pal.trim, matAttire);
+  // Upper sleeves & forearm bracers
+  const elbowY = armBotY + Math.floor((torsoY1 - 3 - armBotY) * 0.5);
+  grid.box(armX0L, elbowY + 1, cz - 2, armX1L, torsoY1 - 4, cz + 2, pal.tunic, matAttire);
+  grid.box(armX0R, elbowY + 1, cz - 2, armX1R, torsoY1 - 4, cz + 2, pal.tunic, matAttire);
+  grid.box(armX0L, armBotY + 3, cz - 2, armX1L, elbowY, cz + 2, pal.boot, matAttire);
+  grid.box(armX0R, armBotY + 3, cz - 2, armX1R, elbowY, cz + 2, pal.boot, matAttire);
+  // Sculpted hands
+  grid.box(armX0L, armBotY, cz - 1, armX1L, armBotY + 2, cz + 2 + shift, pal.skin, matSkin);
+  grid.box(armX0R, armBotY, cz - 1, armX1R, armBotY + 2, cz + 2, pal.skin, matSkin);
 
-  // 5. Neck & Head
-  const neckY = torsoY1 + 1;
-  vol.box(cx - 1, neckY, cz - 1, cx + 1, neckY, cz + 1, skinHex);
+  // Compact belt pouch at left hip
+  grid.box(cx - halfTorsoW - 1, pelvisY0 - 1, cz - 1, cx - halfTorsoW, pelvisY1, cz + 1, pal.bootSole, matAttire);
 
-  const headY0 = neckY + 1;
+  // 5. Neck, Sculpted Cranium, Brow Ridge, Nose & Multi-Voxel Eyes
+  const neckY0 = torsoY1 + 1;
+  const neckY1 = torsoY1 + 2;
+  grid.box(cx - 2, neckY0, cz - 2, cx + 2, neckY1, cz + 2, pal.skinShade, matSkin);
+
+  const headY0 = neckY1 + 1;
   const headY1 = headY0 + headH - 1;
-  const headHW = 3;
-  const headHD = 3;
-  vol.box(cx - headHW, headY0, cz - headHD, cx + headHW, headY1, cz + headHD, skinHex);
+  const headHW = isSmall ? 5 : 4;
+  const headHD = 4;
+  const faceZ = cz + headHD;
+  const backZ = cz - headHD;
 
-  const eyeY = headY0 + 3;
-  vol.set(cx - 2, eyeY, cz + headHD, eyeHex);
-  vol.set(cx + 2, eyeY, cz + headHD, eyeHex);
+  // Tapered chin/jaw + upper cranium
+  grid.box(cx - headHW + 1, headY0, backZ + 1, cx + headHW - 1, headY0 + 2, faceZ, pal.skinShade, matSkin);
+  grid.box(cx - headHW, headY0 + 2, backZ, cx + headHW, headY1 - 1, faceZ, pal.skin, matSkin);
+  grid.box(cx - headHW + 1, headY1, backZ + 1, cx + headHW - 1, headY1, faceZ - 1, pal.skinLight, matSkin);
 
-  // Hair cap / fungal cap
+  // Nose bridge & brow ridge
+  const eyeY = headY0 + Math.floor(headH * 0.48);
+  grid.box(cx - 1, eyeY - 2, faceZ + 1, cx + 1, eyeY, faceZ + 1, pal.skinLight, matSkin);
+  grid.box(cx - headHW + 1, eyeY + 2, faceZ, cx + headHW - 1, eyeY + 2, faceZ + 1, pal.hairDark, matAttire);
+
+  // Recessed sclera + colored iris eyes
+  grid.set(cx - 3, eyeY, faceZ, pal.sclera, matSkin);
+  grid.set(cx - 2, eyeY, faceZ, pal.eye, matSkin);
+  grid.set(cx + 2, eyeY, faceZ, pal.eye, matSkin);
+  grid.set(cx + 3, eyeY, faceZ, pal.sclera, matSkin);
+
+  // Hair / Crown / Sporelight Myconid Cap
   if (morph.auraType === 'spore_glow') {
-    const capBaseY = headY1;
+    const capY = headY1;
     const gillHex = 0xdbeafe;
-    const capHex = hairHex;
     const glowHex = 0x5eead4;
-    vol.box(cx - 5, capBaseY, cz - 5, cx + 5, capBaseY, cz + 5, gillHex);
-    vol.box(cx - 6, capBaseY + 1, cz - 6, cx + 6, capBaseY + 2, cz + 6, capHex);
-    vol.box(cx - 4, capBaseY + 3, cz - 4, cx + 4, capBaseY + 4, cz + 4, capHex);
-    vol.box(cx - 2, capBaseY + 5, cz - 2, cx + 2, capBaseY + 5, cz + 2, glowHex);
+    grid.box(cx - 7, capY, cz - 7, cx + 7, capY, cz + 7, gillHex, matAttire);
+    grid.box(cx - 9, capY + 1, cz - 9, cx + 9, capY + 3, cz + 9, pal.hair, matAttire);
+    grid.box(cx - 7, capY + 4, cz - 7, cx + 7, capY + 6, cz + 7, pal.hairDark, matAttire);
+    grid.box(cx - 4, capY + 7, cz - 4, cx + 4, capY + 8, cz + 4, glowHex, matAttire);
+    // Bioluminescent spore spots on cap rim
+    for (const [sx, sz] of [[-7, 4], [7, 4], [-5, -6], [6, -5]]) {
+      grid.box(cx + sx, capY + 3, cz + sz, cx + sx + 1, capY + 4, cz + sz + 1, glowHex, matAttire);
+    }
   } else if (morph.snoutType !== 'dragonborn') {
-    vol.box(cx - headHW, headY1, cz - headHD, cx + headHW, headY1 + 1, cz + headHD, hairHex);
-    vol.box(cx - headHW, headY0 + 1, cz - headHD - 1, cx + headHW, headY1, cz - headHD, hairHex);
+    // Layered sculpted hair crown, sideburns & back locks
+    grid.box(cx - headHW - 1, headY1 - 1, backZ - 1, cx + headHW + 1, headY1 + 1, faceZ, pal.hair, matAttire);
+    grid.box(cx - headHW + 1, headY1 + 2, backZ, cx + headHW - 1, headY1 + 2, faceZ - 1, pal.hairDark, matAttire);
+    grid.box(cx - headHW - 1, headY0 + 1, backZ - 1, cx + headHW + 1, headY1 - 1, backZ, pal.hairDark, matAttire);
+    grid.box(cx - headHW - 1, eyeY - 1, cz - 2, cx - headHW, headY1 - 1, cz + 1, pal.hair, matAttire);
+    grid.box(cx + headHW, eyeY - 1, cz - 2, cx + headHW + 1, headY1 - 1, cz + 1, pal.hair, matAttire);
+
+    // Rock gnome brass forehead tinker goggles
+    if (morph.earType === 'gnomish') {
+      grid.box(cx - headHW - 1, headY1, faceZ, cx + headHW + 1, headY1 + 1, faceZ + 1, pal.bootSole, matAttire);
+      grid.box(cx - 3, headY1, faceZ + 1, cx - 1, headY1 + 2, faceZ + 2, pal.trimBright, matAttire);
+      grid.box(cx + 1, headY1, faceZ + 1, cx + 3, headY1 + 2, faceZ + 2, pal.trimBright, matAttire);
+    }
   }
 
-  // 6. Ear Morphs
+  // 6. Racial Ear Morphs
   if (morph.earType === 'elf_long') {
-    vol.box(cx - headHW - 2, eyeY, cz - 1, cx - headHW - 1, eyeY + 1, cz, skinHex);
-    vol.set(cx - headHW - 3, eyeY + 1, cz - 1, skinHex);
-    vol.box(cx + headHW + 1, eyeY, cz - 1, cx + headHW + 2, eyeY + 1, cz, skinHex);
-    vol.set(cx + headHW + 3, eyeY + 1, cz - 1, skinHex);
+    grid.box(cx - headHW - 3, eyeY, cz - 1, cx - headHW - 1, eyeY + 1, cz + 1, pal.skin, matSkin);
+    grid.box(cx - headHW - 5, eyeY + 1, cz - 2, cx - headHW - 3, eyeY + 2, cz, pal.skinLight, matSkin);
+    grid.box(cx + headHW + 1, eyeY, cz - 1, cx + headHW + 3, eyeY + 1, cz + 1, pal.skin, matSkin);
+    grid.box(cx + headHW + 3, eyeY + 1, cz - 2, cx + headHW + 5, eyeY + 2, cz, pal.skinLight, matSkin);
   } else if (morph.earType === 'drow_long') {
-    vol.box(cx - headHW - 2, eyeY, cz - 2, cx - headHW - 1, eyeY + 1, cz, skinHex);
-    vol.box(cx - headHW - 3, eyeY + 1, cz - 3, cx - headHW - 3, eyeY + 1, cz - 2, skinHex);
-    vol.box(cx + headHW + 1, eyeY, cz - 2, cx + headHW + 2, eyeY + 1, cz, skinHex);
-    vol.box(cx + headHW + 3, eyeY + 1, cz - 3, cx + headHW + 3, eyeY + 1, cz - 2, skinHex);
+    grid.box(cx - headHW - 3, eyeY, cz - 2, cx - headHW - 1, eyeY + 1, cz + 1, pal.skin, matSkin);
+    grid.box(cx - headHW - 6, eyeY + 1, cz - 4, cx - headHW - 3, eyeY + 2, cz - 1, pal.skinShade, matSkin);
+    grid.box(cx + headHW + 1, eyeY, cz - 2, cx + headHW + 3, eyeY + 1, cz + 1, pal.skin, matSkin);
+    grid.box(cx + headHW + 3, eyeY + 1, cz - 4, cx + headHW + 6, eyeY + 2, cz - 1, pal.skinShade, matSkin);
   } else if (morph.earType === 'gnomish') {
-    vol.box(cx - headHW - 2, eyeY, cz - 1, cx - headHW - 1, eyeY + 2, cz + 1, skinHex);
-    vol.box(cx + headHW + 1, eyeY, cz - 1, cx + headHW + 2, eyeY + 2, cz + 1, skinHex);
+    grid.box(cx - headHW - 3, eyeY - 1, cz - 1, cx - headHW - 1, eyeY + 2, cz + 2, pal.skinLight, matSkin);
+    grid.box(cx + headHW + 1, eyeY - 1, cz - 1, cx + headHW + 3, eyeY + 2, cz + 2, pal.skinLight, matSkin);
+  } else {
+    grid.box(cx - headHW - 1, eyeY - 1, cz - 1, cx - headHW - 1, eyeY + 1, cz + 1, pal.skinShade, matSkin);
+    grid.box(cx + headHW + 1, eyeY - 1, cz - 1, cx + headHW + 1, eyeY + 1, cz + 1, pal.skinShade, matSkin);
   }
 
-  // 7. Snout & Tusk Morphs
+  // 7. Snout, Tusk & Draconic Tail Morphs
   if (morph.snoutType === 'orc_tusks') {
-    vol.box(cx - 2, headY0, cz + headHD + 1, cx + 2, headY0 + 1, cz + headHD + 1, skinHex);
-    vol.set(cx - 2, headY0 + 2, cz + headHD + 1, 0xf5f0dc);
-    vol.set(cx + 2, headY0 + 2, cz + headHD + 1, 0xf5f0dc);
+    grid.box(cx - 3, headY0, faceZ + 1, cx + 3, headY0 + 2, faceZ + 2, pal.skinShade, matSkin);
+    grid.box(cx - 3, headY0 + 2, faceZ + 2, cx - 2, headY0 + 4, faceZ + 2, pal.sclera, matSkin);
+    grid.box(cx + 2, headY0 + 2, faceZ + 2, cx + 3, headY0 + 4, faceZ + 2, pal.sclera, matSkin);
   } else if (morph.snoutType === 'dragonborn') {
-    vol.box(cx - 2, headY0 + 1, cz + headHD + 1, cx + 2, headY0 + 3, cz + headHD + 3, skinHex);
-    vol.box(cx - 1, headY0, cz + headHD + 1, cx + 1, headY0, cz + headHD + 2, trimHex);
-    vol.box(cx - 1, pelvisY0, cz - halfDepth - 3, cx + 1, pelvisY1, cz - halfDepth - 1, skinHex);
-    vol.box(cx - 1, pelvisY0 - 2, cz - halfDepth - 5, cx + 1, pelvisY0, cz - halfDepth - 3, skinHex);
+    // Sculpted draconic muzzle, jaw plates & nostril ridges
+    grid.box(cx - 3, headY0 + 1, faceZ + 1, cx + 3, eyeY, faceZ + 4, pal.skin, matSkin);
+    grid.box(cx - 2, headY0, faceZ + 1, cx + 2, headY0, faceZ + 3, pal.trim, matSkin);
+    // Stepped tapered draconic tail extending backward (`dragonborn` Z-span > `human` Z-span)
+    grid.box(cx - 2, pelvisY0 - 1, cz - halfDepth - 4, cx + 2, pelvisY0 + 2, cz - halfDepth - 1, pal.skinShade, matSkin);
+    grid.box(cx - 1, pelvisY0 - 4, cz - halfDepth - 8, cx + 1, pelvisY0, cz - halfDepth - 4, pal.skinShade, matSkin);
+    grid.box(cx - 1, bootH + 1, cz - halfDepth - 11, cx + 1, pelvisY0 - 3, cz - halfDepth - 8, pal.skin, matSkin);
   }
 
-  // 8. Beard Morphs
+  // 8. Twin-Braided Dwarven Beard with Forged Gold/Copper Beard Clasps
   if (morph.beardType === 'dwarf_braided') {
-    vol.box(cx - 3, headY0 - 1, cz + headHD, cx + 3, headY0 + 1, cz + headHD + 1, hairHex);
-    vol.box(cx - 2, torsoY0 + 2, cz + halfDepth + 1, cx - 1, headY0 - 1, cz + halfDepth + 2, hairHex);
-    vol.box(cx + 1, torsoY0 + 2, cz + halfDepth + 1, cx + 2, headY0 - 1, cz + halfDepth + 2, hairHex);
-    vol.box(cx - 2, torsoY0 + 3, cz + halfDepth + 1, cx - 1, torsoY0 + 3, cz + halfDepth + 2, trimHex);
-    vol.box(cx + 1, torsoY0 + 3, cz + halfDepth + 1, cx + 2, torsoY0 + 3, cz + halfDepth + 2, trimHex);
+    grid.box(cx - 4, headY0 - 2, faceZ, cx + 4, headY0 + 2, faceZ + 2, pal.hair, matAttire);
+    grid.box(cx - 3, torsoY0 + 3, cz + halfDepth + 1, cx - 1, headY0 - 2, cz + halfDepth + 3, pal.hair, matAttire);
+    grid.box(cx + 1, torsoY0 + 3, cz + halfDepth + 1, cx + 3, headY0 - 2, cz + halfDepth + 3, pal.hair, matAttire);
+    grid.box(cx - 3, torsoY0 + 5, cz + halfDepth + 1, cx - 1, torsoY0 + 6, cz + halfDepth + 3, pal.trimBright, matAttire);
+    grid.box(cx + 1, torsoY0 + 5, cz + halfDepth + 1, cx + 3, torsoY0 + 6, cz + halfDepth + 3, pal.trimBright, matAttire);
   }
 
-  // 9. Horn Morphs
+  // 9. Swept Tiefling Horns + Spade Tail & Draconic Crest Horns
   if (morph.hornType === 'tiefling_swept') {
-    const hornHex = hairHex;
-    vol.box(cx - 3, headY1 + 1, cz - 2, cx - 2, headY1 + 4, cz + 1, hornHex);
-    vol.box(cx + 2, headY1 + 1, cz - 2, cx + 3, headY1 + 4, cz + 1, hornHex);
-    vol.box(cx, pelvisY0, cz - halfDepth - 4, cx, pelvisY0 + 2, cz - halfDepth - 1, skinHex);
+    grid.box(cx - 4, headY1 + 1, cz - 1, cx - 3, headY1 + 5, faceZ - 1, pal.hairDark, matAttire);
+    grid.box(cx - 4, headY1 + 4, backZ - 2, cx - 3, headY1 + 6, cz, pal.hairDark, matAttire);
+    grid.box(cx + 3, headY1 + 1, cz - 1, cx + 4, headY1 + 5, faceZ - 1, pal.hairDark, matAttire);
+    grid.box(cx + 3, headY1 + 4, backZ - 2, cx + 4, headY1 + 6, cz, pal.hairDark, matAttire);
+    grid.box(cx, pelvisY0 - 2, cz - halfDepth - 5, cx + 1, pelvisY0 + 1, cz - halfDepth - 1, pal.skinShade, matSkin);
   } else if (morph.hornType === 'dragon_crest') {
-    vol.box(cx - 3, headY1, cz - 3, cx - 2, headY1 + 2, cz, hairHex);
-    vol.box(cx - 3, headY1 + 2, cz - 5, cx - 2, headY1 + 3, cz - 2, hairHex);
-    vol.box(cx + 2, headY1, cz - 3, cx + 3, headY1 + 2, cz, hairHex);
-    vol.box(cx + 2, headY1 + 2, cz - 5, cx + 3, headY1 + 3, cz - 2, hairHex);
-    vol.box(cx, headY0 + 2, cz - headHD - 1, cx, headY1 + 1, cz - headHD - 1, trimHex);
+    grid.box(cx - 3, headY1, backZ - 2, cx - 2, headY1 + 3, cz, pal.hair, matAttire);
+    grid.box(cx - 3, headY1 + 2, backZ - 4, cx - 2, headY1 + 4, backZ - 1, pal.hairDark, matAttire);
+    grid.box(cx + 2, headY1, backZ - 2, cx + 3, headY1 + 3, cz, pal.hair, matAttire);
+    grid.box(cx + 2, headY1 + 2, backZ - 4, cx + 3, headY1 + 4, backZ - 1, pal.hairDark, matAttire);
+    grid.box(cx - 1, headY0 + 2, backZ - 1, cx + 1, headY1 + 2, backZ, pal.trim, matAttire);
   }
 
-  // 10. Aura & Crest Morphs (grounded via crown diadem bridge so 0 floating voxels occur)
+  // 10. Grounded Radiant Crown Halo & Astral Psionic Crest
   if (morph.auraType === 'aasimar_halo') {
     const haloHex = 0xfbbf24;
-    vol.box(cx - 1, headY1 + 1, cz - headHD, cx + 1, headY1 + 3, cz - headHD, haloHex);
-    vol.box(cx - 4, headY1 + 3, cz - headHD, cx + 4, headY1 + 4, cz - headHD, haloHex);
-    vol.box(cx - 4, headY1 + 4, cz - 2, cx - 3, headY1 + 4, cz + 2, haloHex);
-    vol.box(cx + 3, headY1 + 4, cz - 2, cx + 4, headY1 + 4, cz + 2, haloHex);
-    vol.box(cx - 3, headY1 + 4, cz + 2, cx + 3, headY1 + 4, cz + 2, haloHex);
+    grid.box(cx - 1, headY1 + 1, backZ, cx + 1, headY1 + 5, backZ, haloHex, matAttire);
+    grid.box(cx - 6, headY1 + 5, backZ, cx + 6, headY1 + 6, backZ, haloHex, matAttire);
+    grid.box(cx - 6, headY1 + 6, cz - 3, cx - 5, headY1 + 6, cz + 3, haloHex, matAttire);
+    grid.box(cx + 5, headY1 + 6, cz - 3, cx + 6, headY1 + 6, cz + 3, haloHex, matAttire);
+    grid.box(cx - 5, headY1 + 6, cz + 3, cx + 5, headY1 + 6, cz + 3, haloHex, matAttire);
   } else if (morph.auraType === 'astral_psionic') {
     const psiHex = 0x38bdf8;
-    vol.box(cx - 3, headY1 + 2, cz, cx + 3, headY1 + 3, cz, psiHex);
-    vol.box(cx, headY1 + 2, cz, cx, headY1 + 5, cz, psiHex);
+    grid.box(cx - 1, headY1 + 1, cz, cx + 1, headY1 + 8, cz, psiHex, matAttire);
+    grid.box(cx - 5, headY1 + 4, cz, cx + 5, headY1 + 5, cz, psiHex, matAttire);
+    grid.box(cx - 3, headY1 + 6, cz, cx + 3, headY1 + 7, cz, pal.trimBright, matAttire);
   }
 }
 
 /**
- * Sculpts a compact class emblem & signature armament display pedestal on a 0.05m grid,
- * keeping greedy quad count strictly within the `prop` category budget (<= 64 quads).
- *
- * @param {MicroVoxelVolume} vol
- * @param {string} emblemType
- * @param {{ stone: number, trim: number, primary: number, accent: number }} pal
- * @param {number} [variantSeed=0]
+ * Sculpts a V2 class emblem & signature armament display pedestal on a 0.022m VoxelCraftGrid.
+ * Calibrated for 1,650 - 2,900 LOD0 vertices, >= 8 distinct colors, and 0 floating voxels.
  */
-export function sculptClassEmblemVolume(vol, emblemType, pal, variantSeed = 0) {
-  const cx = vol.sx >> 1;
-  const cz = vol.sz >> 1;
+export function sculptClassEmblemVolume(grid, emblemType, rawPal, variantSeed = 0) {
+  const cx = grid.dimX >> 1;
+  const cz = grid.dimZ >> 1;
   const topShift = (variantSeed & 1) ? 1 : 0;
 
-  // Stepped stone display plinth grounded at vy = 0 (vy = 0..4)
-  vol.box(cx - 7, 0, cz - 6, cx + 7, 1, cz + 6, pal.stone);
-  vol.box(cx - 5, 2, cz - 4, cx + 5, 3, cz + 4, pal.stone);
-  vol.box(cx - 4, 4, cz - 3, cx + 4, 4, cz + 3, pal.trim);
+  const matPedestal = grid.materialKeys[0] || 'voxel_class_pedestal_shared';
+  const matEmblem = grid.materialKeys[1] || 'voxel_class_emblem_shared';
 
+  const pal = makeRolePalette({
+    stone: rawPal.stone ?? 0x64748b,
+    stoneDark: shadeColorHex(rawPal.stone ?? 0x64748b, 0.74, -0.1),
+    stoneLight: shadeColorHex(rawPal.stone ?? 0x64748b, 1.16, 0.1),
+    trim: rawPal.trim ?? 0xd9a441,
+    trimDark: shadeColorHex(rawPal.trim ?? 0xd9a441, 0.75, -0.1),
+    primary: rawPal.primary ?? 0x1e3a8a,
+    primaryDark: shadeColorHex(rawPal.primary ?? 0x1e3a8a, 0.75, -0.1),
+    accent: rawPal.accent ?? 0xe2e8f0,
+    accentBright: lerpColorHex(rawPal.accent ?? 0xe2e8f0, 0xffffff, 0.45),
+    leather: 0x4a3222,
+  });
+
+  // 1. Stepped Chamfered Guild Armoury Display Pedestal (y = 0..12, ~1100v base relief)
+  grid.box(cx - 13, 0, cz - 10, cx + 13, 2, cz + 10, pal.stoneDark, matPedestal);
+  grid.box(cx - 10, 0, cz - 13, cx + 10, 2, cz + 13, pal.stoneDark, matPedestal);
+  grid.box(cx - 11, 3, cz - 9, cx + 11, 4, cz + 9, pal.stone, matPedestal);
+  grid.box(cx - 9, 3, cz - 11, cx + 9, 4, cz + 11, pal.stone, matPedestal);
+  grid.box(cx - 8, 5, cz - 8, cx + 8, 9, cz + 8, pal.stoneDark, matPedestal);
+  for (const px of [cx - 9, cx + 8]) {
+    for (const pz of [cz - 9, cz + 8]) {
+      grid.box(px, 5, pz, px + 1, 9, pz + 1, pal.trimDark, matEmblem);
+    }
+  }
+  grid.box(cx - 4, 6, cz + 8, cx + 4, 8, cz + 9, pal.trim, matEmblem);
+  grid.box(cx - 2, 7, cz + 9, cx + 2, 8, cz + 10, pal.accent, matEmblem);
+  grid.box(cx - 9, 10, cz - 9, cx + 9, 11, cz + 9, pal.stoneLight, matPedestal);
+  grid.box(cx - 7, 12, cz - 7, cx + 7, 13, cz + 7, pal.primaryDark, matEmblem);
+
+  // 2. Class-Specific Sculpted Armament & Heraldic Trophy (y = 13..44 -> <= 1.17m)
   switch (emblemType) {
     case 'paladin': {
-      vol.box(cx - 3, 5, cz + 1, cx + 3, 13, cz + 2, pal.primary);
-      vol.box(cx - 1, 7, cz + 2, cx + 1, 11, cz + 3, pal.trim);
-      vol.box(cx - 1, 5, cz - 1, cx + 1, 21 + topShift, cz, pal.accent);
-      vol.box(cx - 4, 15, cz - 1, cx + 4, 16, cz, pal.trim);
+      grid.box(cx - 7, 19, cz + 2, cx + 7, 33, cz + 3, pal.primary, matEmblem);
+      grid.box(cx - 5, 16, cz + 2, cx + 5, 19, cz + 3, pal.primary, matEmblem);
+      grid.box(cx - 2, 13, cz + 2, cx + 2, 16, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 1, 18, cz + 4, cx + 1, 31, cz + 4, pal.trim, matEmblem);
+      grid.box(cx - 4, 25, cz + 4, cx + 4, 27, cz + 4, pal.trim, matEmblem);
+      grid.box(cx - 1, 13, cz - 2, cx + 1, 20, cz - 1, pal.leather, matEmblem);
+      grid.box(cx - 6, 20, cz - 2, cx + 6, 22, cz - 1, pal.trim, matEmblem);
+      grid.sculptTaperedBlade({
+        cx,
+        cz: cz - 1,
+        yStart: 23,
+        yTip: 43 + topShift,
+        baseHalfW: 2,
+        edgeColor: pal.accentBright,
+        coreColor: pal.accent,
+        fullerColor: pal.stone,
+        matKey: matEmblem,
+      });
       break;
     }
     case 'barbarian': {
-      vol.box(cx, 5, cz - 1, cx, 21 + topShift, cz, pal.trim);
-      vol.box(cx - 5, 13, cz - 1, cx - 1, 19, cz, pal.primary);
-      vol.box(cx + 1, 13, cz - 1, cx + 5, 19, cz, pal.primary);
-      vol.box(cx - 3, 5, cz + 1, cx + 3, 7, cz + 2, pal.accent);
+      grid.box(cx - 6, 13, cz + 2, cx + 6, 18, cz + 5, pal.accent, matEmblem);
+      grid.box(cx - 8, 16, cz + 3, cx - 6, 21, cz + 5, pal.trim, matEmblem);
+      grid.box(cx + 6, 16, cz + 3, cx + 8, 21, cz + 5, pal.trim, matEmblem);
+      grid.box(cx - 1, 13, cz - 1, cx + 1, 43 + topShift, cz + 1, pal.leather, matEmblem);
+      for (const dir of [-1, 1]) {
+        grid.box(cx + dir * 2, 28, cz - 1, cx + dir * 6, 38, cz + 1, pal.primary, matEmblem);
+        grid.box(cx + dir * 6, 26, cz, cx + dir * 9, 40, cz, pal.accentBright, matEmblem);
+      }
+      grid.box(cx - 2, 31, cz - 2, cx + 2, 35, cz + 2, pal.trim, matEmblem);
       break;
     }
     case 'fighter': {
-      vol.box(cx - 4, 5, cz - 2, cx + 4, 9, cz + 2, pal.primary);
-      vol.box(cx - 1, 10, cz, cx + 1, 21 + topShift, cz, pal.accent);
-      vol.box(cx - 3, 12, cz, cx + 3, 13, cz, pal.trim);
+      grid.box(cx - 5, 13, cz + 1, cx + 3, 22, cz + 6, pal.primary, matEmblem);
+      grid.box(cx - 4, 17, cz + 6, cx + 2, 20, cz + 7, pal.trim, matEmblem);
+      grid.box(cx - 1, 22, cz + 1, cx - 1, 26, cz + 6, pal.trim, matEmblem);
+      grid.box(cx + 4, 13, cz - 2, cx + 6, 19, cz - 1, pal.leather, matEmblem);
+      grid.box(cx + 1, 19, cz - 2, cx + 9, 21, cz - 1, pal.trim, matEmblem);
+      grid.sculptTaperedBlade({
+        cx: cx + 5,
+        cz: cz - 1,
+        yStart: 22,
+        yTip: 42 + topShift,
+        baseHalfW: 2,
+        edgeColor: pal.accentBright,
+        coreColor: pal.accent,
+        fullerColor: pal.stone,
+        matKey: matEmblem,
+      });
+      grid.box(cx - 8, 13, cz - 4, cx - 2, 24, cz - 2, pal.stoneLight, matPedestal);
       break;
     }
     case 'ranger': {
-      vol.box(cx - 4, 5, cz, cx - 3, 19 + topShift, cz, pal.primary);
-      vol.box(cx - 3, 19 + topShift, cz, cx + 1, 20 + topShift, cz, pal.primary);
-      vol.box(cx - 3, 5, cz, cx + 1, 6, cz, pal.primary);
-      vol.box(cx + 1, 5, cz - 1, cx + 3, 14, cz + 1, pal.trim);
-      vol.box(cx + 1, 15, cz - 1, cx + 3, 17, cz + 1, pal.accent);
+      // Stepped recurve longbow + leather quiver with 3 feathered arrows
+      grid.box(cx - 4, 13, cz + 2, cx - 2, 17, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 8, 17, cz + 2, cx - 5, 25, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 9, 25, cz + 2, cx - 7, 33, cz + 3, pal.primary, matEmblem);
+      grid.box(cx - 8, 33, cz + 2, cx - 5, 40, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 5, 40, cz + 2, cx - 2, 43 + topShift, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 2, 14, cz + 2, cx - 2, 42 + topShift, cz + 2, pal.accent, matEmblem);
+      // Quiver & arrows
+      grid.box(cx + 2, 13, cz - 2, cx + 7, 30, cz + 2, pal.primary, matEmblem);
+      grid.box(cx + 1, 28, cz - 3, cx + 8, 30, cz + 3, pal.trim, matEmblem);
+      for (const [ax, az, ay] of [[cx + 3, cz - 1, 39], [cx + 5, cz + 1, 42], [cx + 6, cz - 1, 38]]) {
+        grid.box(ax, 30, az, ax, ay, az, pal.leather, matEmblem);
+        grid.box(ax - 1, ay - 2, az, ax + 1, ay, az, pal.accentBright, matEmblem);
+      }
       break;
     }
     case 'rogue': {
-      vol.box(cx - 4, 5, cz, cx - 2, 8, cz, pal.trim);
-      vol.box(cx - 3, 9, cz, cx - 2, 18 + topShift, cz, pal.accent);
-      vol.box(cx + 2, 5, cz, cx + 4, 7, cz, pal.trim);
-      vol.box(cx + 2, 8, cz, cx + 3, 16, cz, pal.accent);
-      vol.box(cx - 1, 5, cz - 1, cx + 1, 10, cz + 1, pal.primary);
+      grid.box(cx - 5, 13, cz - 3, cx + 5, 25, cz + 3, pal.primary, matEmblem);
+      grid.box(cx - 4, 25, cz - 2, cx + 4, 30, cz + 4, pal.primaryDark, matEmblem);
+      grid.clearBox(cx - 2, 22, cz + 2, cx + 2, 27, cz + 4);
+      for (const [dx, tipY] of [[-7, 40 + topShift], [7, 38]]) {
+        grid.box(cx + dx - 1, 13, cz + 1, cx + dx + 1, 17, cz + 2, pal.leather, matEmblem);
+        grid.box(cx + dx - 3, 17, cz + 1, cx + dx + 3, 19, cz + 2, pal.trim, matEmblem);
+        grid.box(cx + dx - 1, 19, cz + 1, cx + dx + 1, tipY - 4, cz + 2, pal.accent, matEmblem);
+        grid.box(cx + dx, tipY - 4, cz + 1, cx + dx, tipY, cz + 2, pal.accentBright, matEmblem);
+      }
       break;
     }
     case 'cleric': {
-      vol.box(cx, 5, cz, cx, 15, cz, pal.trim);
-      vol.box(cx - 2, 16, cz - 2, cx + 2, 20 + topShift, cz + 2, pal.primary);
-      vol.box(cx - 4, 17, cz, cx + 4, 19, cz, pal.primary);
-      vol.box(cx - 1, 21 + topShift, cz - 1, cx + 1, 21 + topShift, cz + 1, pal.accent);
+      grid.box(cx - 5, 13, cz + 2, cx + 5, 18, cz + 6, pal.accent, matEmblem);
+      grid.box(cx - 1, 13, cz + 2, cx + 1, 19, cz + 6, pal.trim, matEmblem);
+      grid.box(cx - 1, 13, cz - 2, cx + 1, 31, cz, pal.trimDark, matEmblem);
+      grid.box(cx - 4, 31, cz - 5, cx + 4, 40 + topShift, cz + 3, pal.primary, matEmblem);
+      grid.box(cx - 7, 33, cz - 1, cx + 7, 38, cz - 1, pal.trim, matEmblem);
+      grid.box(cx, 33, cz - 6, cx, 38, cz + 4, pal.trim, matEmblem);
+      grid.box(cx - 2, 40 + topShift, cz - 3, cx + 2, 43 + topShift, cz + 1, pal.accentBright, matEmblem);
       break;
     }
     case 'druid': {
-      vol.box(cx - 1, 5, cz, cx, 18, cz, pal.primary);
-      vol.box(cx - 4, 17, cz, cx - 2, 20 + topShift, cz, pal.primary);
-      vol.box(cx + 1, 17, cz, cx + 3, 20 + topShift, cz, pal.primary);
-      vol.box(cx - 1, 18, cz - 1, cx + 1, 20, cz + 1, pal.accent);
+      grid.box(cx - 6, 13, cz - 4, cx + 6, 16, cz + 4, pal.trim, matEmblem);
+      grid.box(cx - 2, 16, cz - 1, cx + 1, 31, cz + 1, pal.leather, matEmblem);
+      // Stepped gnarled oak-antler boughs cradling glowing mistfen heart-gem
+      grid.box(cx - 6, 31, cz - 1, cx + 6, 34, cz + 1, pal.primary, matEmblem);
+      grid.box(cx - 8, 34, cz - 1, cx - 5, 42 + topShift, cz + 1, pal.primary, matEmblem);
+      grid.box(cx + 5, 34, cz - 1, cx + 8, 42 + topShift, cz + 1, pal.primary, matEmblem);
+      grid.box(cx - 6, 41 + topShift, cz - 1, cx - 3, 43 + topShift, cz + 1, pal.trim, matEmblem);
+      grid.box(cx + 3, 41 + topShift, cz - 1, cx + 6, 43 + topShift, cz + 1, pal.trim, matEmblem);
+      grid.box(cx - 2, 34, cz - 2, cx + 2, 40, cz + 2, pal.accentBright, matEmblem);
       break;
     }
     case 'wizard': {
-      vol.box(cx - 2, 5, cz - 1, cx + 2, 11, cz + 1, pal.primary);
-      vol.box(cx - 5, 12, cz - 2, cx + 5, 13, cz + 2, pal.trim);
-      vol.box(cx - 4, 14, cz - 1, cx + 4, 15, cz + 1, pal.accent);
-      vol.box(cx - 1, 16, cz - 1, cx + 1, 19 + topShift, cz + 1, pal.primary);
+      grid.box(cx - 6, 13, cz + 1, cx + 2, 20, cz + 5, pal.primary, matEmblem);
+      grid.box(cx - 7, 20, cz, cx + 3, 23, cz + 6, pal.trim, matEmblem);
+      grid.box(cx - 6, 23, cz + 1, cx + 2, 25, cz + 5, pal.accentBright, matEmblem);
+      grid.box(cx + 5, 13, cz - 2, cx + 7, 36, cz, pal.leather, matEmblem);
+      grid.box(cx + 3, 36, cz - 4, cx + 9, 38, cz + 2, pal.trim, matEmblem);
+      grid.box(cx + 4, 38, cz - 3, cx + 8, 43 + topShift, cz + 1, pal.accent, matEmblem);
+      grid.box(cx - 8, 13, cz - 5, cx - 2, 15, cz, pal.primaryDark, matEmblem);
+      grid.box(cx - 7, 15, cz - 4, cx - 3, 21, cz - 1, pal.primary, matEmblem);
       break;
     }
     case 'sorcerer': {
-      vol.box(cx - 4, 5, cz - 1, cx - 2, 17, cz + 1, pal.primary);
-      vol.box(cx + 2, 5, cz - 1, cx + 4, 15, cz + 1, pal.primary);
-      vol.box(cx - 1, 5, cz - 1, cx + 1, 21 + topShift, cz + 1, pal.accent);
+      grid.box(cx - 2, 13, cz - 2, cx + 2, 41 + topShift, cz + 2, pal.accent, matEmblem);
+      grid.box(cx - 1, 41 + topShift, cz - 1, cx + 1, 44 + topShift, cz + 1, pal.accentBright, matEmblem);
+      // Stepped twin cinder-flame crystal obelisks flanking central focus
+      grid.box(cx - 8, 13, cz - 2, cx - 5, 26, cz + 2, pal.primary, matEmblem);
+      grid.box(cx - 7, 26, cz - 1, cx - 4, 35, cz + 2, pal.primary, matEmblem);
+      grid.box(cx - 5, 35, cz, cx - 2, 38, cz + 1, pal.trim, matEmblem);
+      grid.box(cx + 5, 13, cz - 2, cx + 8, 25, cz + 2, pal.trim, matEmblem);
+      grid.box(cx + 4, 25, cz - 2, cx + 7, 34, cz + 1, pal.trim, matEmblem);
+      grid.box(cx + 2, 34, cz - 1, cx + 5, 37, cz, pal.primary, matEmblem);
       break;
     }
     case 'warlock': {
-      vol.box(cx - 3, 5, cz - 2, cx + 3, 17, cz, pal.primary);
-      vol.box(cx - 1, 11, cz + 1, cx + 1, 14, cz + 1, pal.accent);
-      vol.box(cx, 5, cz + 2, cx, 20 + topShift, cz + 2, pal.trim);
+      grid.box(cx - 6, 13, cz - 3, cx + 2, 34, cz + 2, pal.primary, matEmblem);
+      grid.box(cx - 7, 16, cz - 4, cx + 3, 18, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 7, 28, cz - 4, cx + 3, 30, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 4, 21, cz + 2, cx, 26, cz + 3, pal.accent, matEmblem);
+      grid.set(cx - 2, 23, cz + 3, pal.primaryDark, matEmblem);
+      grid.box(cx + 5, 13, cz + 1, cx + 7, 19, cz + 2, pal.leather, matEmblem);
+      grid.box(cx + 3, 19, cz + 1, cx + 9, 21, cz + 2, pal.trim, matEmblem);
+      grid.box(cx + 5, 21, cz + 1, cx + 7, 38, cz + 2, pal.accent, matEmblem);
+      grid.box(cx + 6, 38, cz + 1, cx + 6, 42 + topShift, cz + 2, pal.accentBright, matEmblem);
       break;
     }
     case 'bard': {
-      vol.box(cx - 3, 5, cz - 1, cx + 3, 11, cz + 1, pal.primary);
-      vol.box(cx - 1, 7, cz + 2, cx + 1, 9, cz + 2, pal.trim);
-      vol.box(cx - 1, 12, cz, cx + 1, 19, cz, pal.primary);
-      vol.box(cx - 2, 20, cz, cx + 2, 21 + topShift, cz, pal.accent);
+      // Stepped pear-bodied Master Luthier lute + fretted neck, pegbox & sheet-music scroll
+      grid.box(cx - 5, 13, cz - 2, cx + 3, 17, cz + 2, pal.primaryDark, matEmblem);
+      grid.box(cx - 6, 17, cz - 3, cx + 4, 25, cz + 2, pal.primary, matEmblem);
+      grid.box(cx - 5, 25, cz - 2, cx + 3, 29, cz + 2, pal.primary, matEmblem);
+      grid.box(cx - 4, 18, cz + 3, cx + 2, 27, cz + 3, pal.trim, matEmblem);
+      grid.box(cx - 2, 22, cz + 3, cx, 24, cz + 3, pal.leather, matEmblem);
+      grid.box(cx - 2, 29, cz - 1, cx, 40, cz + 1, pal.leather, matEmblem);
+      grid.box(cx - 3, 40, cz - 2, cx + 1, 43 + topShift, cz + 1, pal.accentBright, matEmblem);
+      grid.box(cx + 4, 13, cz + 2, cx + 8, 16, cz + 5, pal.accent, matEmblem);
       break;
     }
     default: {
-      vol.box(cx - 3, 5, cz - 2, cx + 1, 9, cz + 2, pal.primary);
-      vol.box(cx - 2, 10, cz - 1, cx, 11, cz + 1, pal.accent);
-      vol.box(cx + 3, 5, cz, cx + 3, 21 + topShift, cz, pal.trim);
+      grid.box(cx - 6, 13, cz - 2, cx + 1, 19, cz + 4, pal.trim, matEmblem);
+      grid.box(cx - 4, 19, cz, cx - 1, 22, cz + 2, pal.accentBright, matEmblem);
+      grid.box(cx + 4, 13, cz - 1, cx + 6, 42 + topShift, cz + 1, pal.primary, matEmblem);
+      grid.box(cx + 3, 13, cz - 2, cx + 7, 17, cz + 2, pal.trim, matEmblem);
+      grid.box(cx + 3, 39 + topShift, cz - 2, cx + 7, 43 + topShift, cz + 2, pal.trim, matEmblem);
+      grid.box(cx - 1, 16, cz + 2, cx + 4, 19, cz + 4, pal.accent, matEmblem);
       break;
     }
   }
 }
 
 /**
- * Creates a lazy 3-LOD greedy micro-voxel BuiltAssetHandle and binds deterministic
- * cleanup onto `ctx?.scope?.onDispose`.
- *
- * @param {object} options
- * @param {object} [ctx]
+ * Legacy-compatible MicroVoxelVolume wrapper backed directly by VoxelCraftGrid.
+ */
+export class MicroVoxelVolume extends VoxelCraftGrid {
+  constructor(sx, sy, sz, voxelSizeMeters = 0.025, materialKeys = ['matte_voxel']) {
+    super(sx, sy, sz, { voxelSizeMeters, materialKeys });
+    this.sx = this.dimX;
+    this.sy = this.dimY;
+    this.sz = this.dimZ;
+  }
+
+  countSolidVoxels() {
+    let n = 0;
+    for (let i = 0; i < this.cells.length; i += 1) {
+      if (this.cells[i] !== 0) n += 1;
+    }
+    return n;
+  }
+}
+
+export function pruneFloatingVoxels(vol) {
+  const res = vol.pruneFloatingVoxels({ policy: 'ground' });
+  return res.pruned;
+}
+
+export function downsampleVolumeForLod(src, factor) {
+  return src.downsample(Math.max(2, factor | 0));
+}
+
+export function greedyMeshMicroVoxelVolume(vol) {
+  const meshed = vol.meshWithBakedAO({ lodStep: 1, pivotOrigin: 'feet_bottom_center' });
+  return mergeCraftBuffersToGeometryData(meshed);
+}
+
+/**
+ * Creates a lazy 3-LOD V2 sculpted BuiltAssetHandle powered by VoxelCraftKernel and binds
+ * deterministic cleanup onto `ctx?.scope?.onDispose`.
  */
 export function buildLazyVoxelHandle(options, ctx = {}) {
   const variantSeed = Number.isFinite(ctx?.variantSeed) ? (ctx.variantSeed | 0) : 0;
-  const polityId = typeof ctx?.polityId === 'string' && ctx.polityId.length > 0
-    ? ctx.polityId
-    : options.defaultPolityId;
-  const prosperityState = typeof ctx?.prosperityState === 'string' && ctx.prosperityState.length > 0
-    ? ctx.prosperityState
-    : 'flourishing';
+  const requestedLod = Number.isInteger(ctx?.lodLevel) ? Math.max(0, Math.min(2, ctx.lodLevel)) : 0;
+  const polityId =
+    typeof ctx?.polityId === 'string' && ctx.polityId.length > 0
+      ? ctx.polityId
+      : options.defaultPolityId;
+  const prosperityState =
+    typeof ctx?.prosperityState === 'string' && ctx.prosperityState.length > 0
+      ? ctx.prosperityState
+      : 'flourishing';
 
-  const vs = options.grid.voxelSizeMeters ?? 0.05;
-  const vol0 = new MicroVoxelVolume(options.grid.sx, options.grid.sy, options.grid.sz, vs);
-  options.sculptFn(vol0, variantSeed);
-  pruneFloatingVoxels(vol0);
+  const vs = options.grid.voxelSizeMeters ?? 0.025;
+  const matKeys = Array.isArray(options.sharedMaterialKeys) && options.sharedMaterialKeys.length > 0
+    ? [...options.sharedMaterialKeys]
+    : ['matte_voxel'];
 
-  const mesh0 = greedyMeshMicroVoxelVolume(vol0);
-  const vol1 = downsampleVolumeForLod(vol0, 3);
-  const mesh1 = greedyMeshMicroVoxelVolume(vol1);
-  const vol2 = downsampleVolumeForLod(vol0, 6);
-  const mesh2 = greedyMeshMicroVoxelVolume(vol2);
+  const grid0 = new MicroVoxelVolume(options.grid.sx, options.grid.sy, options.grid.sz, vs, matKeys);
+  options.sculptFn(grid0, variantSeed);
+  grid0.pruneFloatingVoxels({ policy: 'ground' });
+
+  const craftHandle = buildCraftAssetHandle(options.assetId, grid0, {
+    lodLevel: requestedLod,
+    aoStrength: 1.0,
+    heightGroundShade: 0.11,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const meshed0 = requestedLod === 0
+    ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
+    : grid0.meshWithBakedAO({ lodStep: 1, pivotOrigin: 'feet_bottom_center' });
+  const meshed1 = grid0.meshWithBakedAO({ lodStep: 2, pivotOrigin: 'feet_bottom_center' });
+  const meshed2 = grid0.meshWithBakedAO({ lodStep: 4, pivotOrigin: 'feet_bottom_center' });
+
+  const geo0 = mergeCraftBuffersToGeometryData(meshed0);
+  const geo1 = mergeCraftBuffersToGeometryData(meshed1);
+  const geo2 = mergeCraftBuffersToGeometryData(meshed2);
 
   const lodLevels = [
     {
       lod: 0,
       label: 'near_full_micro_voxel',
       maxDistanceM: 28,
-      voxelSizeMeters: mesh0.voxelSizeMeters,
-      quadCount: mesh0.quadCount,
-      vertexCount: mesh0.vertexCount,
-      geometryData: mesh0,
+      voxelSizeMeters: geo0.voxelSizeMeters,
+      quadCount: geo0.quadCount,
+      vertexCount: geo0.vertexCount,
+      geometryData: geo0,
     },
     {
       lod: 1,
       label: 'mid_stepped_voxel',
       maxDistanceM: 72,
-      voxelSizeMeters: mesh1.voxelSizeMeters,
-      quadCount: mesh1.quadCount,
-      vertexCount: mesh1.vertexCount,
-      geometryData: mesh1,
+      voxelSizeMeters: geo1.voxelSizeMeters,
+      quadCount: geo1.quadCount,
+      vertexCount: geo1.vertexCount,
+      geometryData: geo1,
     },
     {
       lod: 2,
       label: 'far_silhouette_voxel',
       maxDistanceM: 160,
-      voxelSizeMeters: mesh2.voxelSizeMeters,
-      quadCount: mesh2.quadCount,
-      vertexCount: mesh2.vertexCount,
-      geometryData: mesh2,
+      voxelSizeMeters: geo2.voxelSizeMeters,
+      quadCount: geo2.quadCount,
+      vertexCount: geo2.vertexCount,
+      geometryData: geo2,
     },
   ];
 
   const object3D = {
+    isObject3D: true,
+    type: 'Group',
     name: options.assetId,
     assetId: options.assetId,
+    craftTier: 'v2_sculpted',
     category: options.category,
     domain: options.domain,
     polityId,
@@ -748,18 +695,26 @@ export function buildLazyVoxelHandle(options, ctx = {}) {
     forwardAxis: '+Z',
     pivot: { x: 0, y: 0, z: 0 },
     bounds: {
-      min: { ...mesh0.bounds.min },
-      max: { ...mesh0.bounds.max },
+      min: { ...geo0.bounds.min },
+      max: { ...geo0.bounds.max },
     },
-    sharedMaterialKeys: [...options.sharedMaterialKeys],
+    buffers: craftHandle.object3D.buffers,
+    stats: craftHandle.stats,
+    userData: {
+      assetId: options.assetId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: craftHandle.stats,
+    },
+    sharedMaterialKeys: [...matKeys],
     lodLevels,
     geometryData: {
-      positions: mesh0.positions,
-      normals: mesh0.normals,
-      colors: mesh0.colors,
-      indices: mesh0.indices,
-      quadCount: mesh0.quadCount,
-      vertexCount: mesh0.vertexCount,
+      positions: geo0.positions,
+      normals: geo0.normals,
+      colors: geo0.colors,
+      indices: geo0.indices,
+      quadCount: geo0.quadCount,
+      vertexCount: geo0.vertexCount,
     },
     disposed: false,
   };
@@ -778,6 +733,7 @@ export function buildLazyVoxelHandle(options, ctx = {}) {
       cancel();
     }
 
+    craftHandle.dispose();
     const emptyF32 = new Float32Array(0);
     const emptyU32 = new Uint32Array(0);
     object3D.geometryData = {
@@ -802,7 +758,13 @@ export function buildLazyVoxelHandle(options, ctx = {}) {
 
   return {
     assetId: options.assetId,
+    craftTier: 'v2_sculpted',
+    stats: craftHandle.stats,
+    bounds: craftHandle.bounds,
     object3D,
+    get disposed() {
+      return isDisposed;
+    },
     dispose,
   };
 }

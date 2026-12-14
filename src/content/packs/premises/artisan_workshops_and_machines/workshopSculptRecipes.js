@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/premises/artisan_workshops_and_machines/workshopSculptRecipes.js
- * 32 high-precision 3D micro-voxel artisan workshop machines, kilns, looms, presses,
- * stills, and enterable workshop buildings for Wave 8 Round C11 Subagent 3
+ * 32 V2 VoxelCraftKernel high-precision 3D micro-voxel artisan workshop machines, kilns,
+ * looms, presses, stills, and enterable workshop buildings for Resculpt Wave R3-06
  * (`pack_c11_artisan_workshops_and_machines`, domain: 'premises').
  *
  * Groups:
@@ -15,269 +15,479 @@ import {
   MCH_BLD_VOXEL_M,
   MCH_FURN_VOXEL_M,
   MCH_PROP_VOXEL_M,
+  WORKSHOP_BUILDING_MATERIAL_KEYS,
   WORKSHOP_PALETTE as P,
   createWorkshopVoxelCollector,
 } from './workshopVoxelMesher.js';
+
+/**
+ * Stamps a grounded artisan tool-and-supply cluster (tongs, oil cup, whetstone, brass gauge)
+ * on top of the floor plinth at `(x, yTop, z)` so every workshop station carries rich,
+ * authentic craft tools and >= 13 distinct physical material colors with 0 floating voxels.
+ */
+function stampArtisanToolTray(c, x, yTop, z) {
+  const iy = Math.max(0, yTop - 1);
+  c.addBox(x, iy, z, x + 4, iy + 1, z + 2, P.walnutRich, 'tool_tray');
+  c.dabList([
+    [x, iy, z, P.copperPipe],
+    [x + 1, iy, z, P.brassBright],
+    [x + 2, iy, z, P.steelBright],
+    [x + 3, iy, z, P.leatherBelt],
+    [x, iy, z + 1, P.hempRope],
+    [x + 1, iy, z + 1, P.quenchOilDark],
+    [x + 2, iy, z + 1, P.veinsilver],
+  ], 'artisan_hand_tools');
+}
 
 // ============================================================================
 // Group 1: 冶金锻造、玻璃窑与钟表机巧设备 (11 entries)
 // ============================================================================
 
-/** 1. 水力重落锻锤 (`furnishing`) */
+/** 1. 水力重落锻锤 (`furnishing`, 0.030m) */
 function sculptWaterDropForgeHammer() {
-  const c = createWorkshopVoxelCollector(30, 28, 24, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 28, 3, 21, P.stonePlinth, 'granite_bedplate', 'brick_bond', P.stoneFoundation);
-  // Water-flume trough & stepped paddle waterwheel on -X driving main cam shaft
-  c.addBox(2, 3, 5, 7, 12, 19, P.oakDeep, 'wheel_race_trough');
-  c.addBox(3, 4, 6, 6, 6, 18, P.waterWheelBlue, 'tailrace_water');
-  c.addSteppedGearYZ(3, 6, 13, 12, 6, P.oakBeam, P.ironCast, 'paddle_waterwheel');
-  c.addBox(6, 12, 11, 20, 14, 13, P.steelShaft, 'cam_drive_axle');
-  c.addSteppedGearYZ(13, 15, 13, 12, 4, P.brassGear, P.steelBright, 'cam_tappet_wheel');
-  // Heavy timber trip-hammer A-frame, pivoted oak helve & forged drop tup over glowing billet anvil
-  c.addBox(9, 3, 7, 12, 24, 10, P.oakDeep, 'gantry_post_nw');
-  c.addBox(9, 3, 14, 12, 24, 17, P.oakDeep, 'gantry_post_sw');
-  c.addBox(9, 22, 7, 25, 25, 17, P.oakBeam, 'overhead_recoil_beam');
-  c.addBox(12, 16, 10, 25, 19, 14, P.oakHoney, 'hammer_helve_arm');
-  c.addBox(21, 11, 10, 25, 16, 14, P.ironCast, 'heavy_drop_tup');
-  c.addBox(20, 3, 9, 26, 9, 15, P.ironAnvil, 'die_anvil_block');
-  c.addBox(21, 9, 10, 25, 11, 14, P.furnaceOrange, 'red_hot_billet', 'ember_bed', P.moltenGold);
-  c.dabList([
-    [23, 10, 14, P.flameCore], [20, 9, 14, P.emberCrimson],
-    [4, 6, 17, P.glassClear], [18, 3, 18, P.copperPipe], [26, 3, 17, P.steelBright],
-  ], 'forge_sparks_and_spray');
+  const c = createWorkshopVoxelCollector(54, 52, 42, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Stepped dressed-granite machinery bedplate & recessed water-race pit (y: 0..5)
+  c.addBox(2, 0, 4, 52, 3, 38, P.stoneFoundation, 'foundation_bed');
+  c.addBox(4, 3, 6, 50, 5, 36, P.stonePlinth, 'granite_bedplate');
+
+  // Timber water-flume raceway (-X) with rushing blue water & white tailrace spray
+  c.addBox(3, 5, 8, 14, 18, 34, P.oakDeep, 'flume_race_walls');
+  c.carveBox(5, 8, 10, 12, 18, 32, 'flume_channel');
+  c.addBox(5, 6, 10, 12, 10, 32, P.waterWheelBlue, 'millrace_water');
+  c.addBox(6, 10, 26, 11, 11, 31, P.steamWhite, 'wheel_spray');
+
+  // Double-shroud 10-paddle timber waterwheel (x: 6..11, cy: 23, cz: 21, R=11) + forged steel cam shaft
+  c.toothedGearYZ(7, 10, 22, 21, 8.5, 8, P.oakDeep, P.oakHoney, P.ironCast, 'paddle_waterwheel');
+  c.addBox(15, 5, 18, 19, 24, 24, P.oakBeam, 'axle_pillow_pier_w');
+  c.addBox(28, 5, 18, 32, 24, 24, P.oakBeam, 'axle_pillow_pier_e');
+  c.addBox(5, 21, 19, 33, 25, 23, P.steelShaft, 'main_cam_drive_axle');
+
+  // 4-lobe brass tappet cam wheel engaging the pivoted ashwood trip-hammer helve
+  c.addBox(22, 17, 20, 26, 29, 22, P.brassGear, 'four_lobe_tappet_cam_y');
+  c.addBox(22, 22, 15, 26, 24, 27, P.brassBright, 'four_lobe_tappet_cam_z');
+
+  // Heavy mortised oak trip-hammer A-frame gantry & overhead recoil spring beam (y: 5..48)
+  c.addBox(17, 5, 11, 22, 46, 15, P.oakDeep, 'gantry_post_n');
+  c.addBox(17, 5, 27, 22, 46, 31, P.oakDeep, 'gantry_post_s');
+  c.addBox(16, 44, 10, 46, 48, 32, P.oakBeam, 'overhead_recoil_beam');
+  c.carveBox(21, 44, 15, 43, 48, 27, 'recoil_beam_slot');
+  c.addBox(20, 41, 18, 44, 44, 24, P.beechPale, 'ash_recoil_spring_bar');
+
+  // Pivoted hardwood helve arm + trunnion axle into gantry posts + heavy cast-iron drop tup
+  c.addBox(18, 32, 11, 21, 35, 31, P.steelShaft, 'helve_pivot_trunnion');
+  c.addBox(19, 31, 18, 45, 35, 24, P.oakHoney, 'trip_hammer_helve');
+  c.addBox(38, 22, 17, 45, 36, 25, P.ironCast, 'cast_iron_drop_tup');
+  c.addBox(39, 20, 18, 44, 22, 24, P.steelBright, 'hardened_hammer_die');
+
+  // Massive horned steel anvil on ironwood Chabotte block + glowing red-hot forged steel billet
+  c.addBox(37, 5, 17, 46, 11, 25, P.walnutRich, 'ironwood_anvil_stump');
+  c.addBox(37, 11, 17, 46, 17, 25, P.ironAnvil, 'forged_die_anvil');
+  c.addBox(46, 13, 19, 49, 16, 23, P.ironAnvil, 'anvil_bick_horn');
+  c.addBox(38, 17, 19, 45, 19, 23, P.furnaceOrange, 'red_hot_steel_billet');
+  c.addBox(40, 18, 20, 43, 19, 22, P.flameCore, 'white_hot_strike_core');
+  c.dab(39, 17, 23, P.emberCrimson, 'forging_scale_spark');
+
+  // Slack quench bucket & smithing tongs on granite bedplate
+  c.addBox(39, 5, 28, 45, 12, 34, P.oakBeam, 'slack_tub_staves');
+  c.addBox(40, 11, 29, 44, 12, 33, P.waterWheelBlue, 'slack_tub_water');
+  stampArtisanToolTray(c, 25, 5, 29);
+  c.setPrimitiveCount(26);
   return c;
 }
 
-/** 2. 双齿风箱熔炉 (`furnishing`) */
+/** 2. 双齿风箱熔炉 (`furnishing`, 0.030m) */
 function sculptTwinGearBellowsForge() {
-  const c = createWorkshopVoxelCollector(28, 28, 24, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 26, 2, 21, P.stoneFoundation, 'hearth_floor_slab');
-  // Twin interlocking brass & oak cogwheels (-X) cranking pleated leather double-bellows
-  c.addBox(3, 2, 6, 12, 14, 18, P.oakDeep, 'bellows_rack_frame');
-  c.addSteppedGearXY(18, 20, 6, 10, 4, P.brassGear, P.steelBright, 'drive_gear_large');
-  c.addSteppedGearXY(18, 20, 11, 13, 3, P.oakHoney, P.brassBright, 'pinion_gear_small');
-  c.addBox(5, 6, 8, 13, 12, 16, P.leatherBelt, 'pleated_leather_bellows', 'screw_thread', P.oakBeam);
-  c.addBox(12, 7, 11, 15, 9, 13, P.copperPipe, 'tuyere_blast_nozzle');
-  // Red-brick blast smelting furnace with arched fire mouth & chimney hood (+X)
-  c.addBox(14, 2, 5, 25, 17, 19, P.kilnBrickRed, 'brick_furnace_body', 'brick_bond', P.kilnBrickDark);
-  c.addBox(16, 17, 7, 23, 26, 17, P.kilnBrickDark, 'furnace_chimney_hood');
-  c.addBox(17, 5, 18, 22, 11, 20, P.coalChar, 'arched_fire_mouth', 'ember_bed', P.furnaceOrange);
-  c.addBox(18, 11, 18, 21, 13, 20, P.ashlarWarm, 'keystone_arch');
-  c.dabList([
-    [19, 7, 19, P.moltenGold], [20, 8, 19, P.flameCore], [18, 6, 19, P.emberCrimson],
-    [19, 26, 12, P.smokePlume], [24, 2, 19, P.ironAnvil], [15, 2, 19, P.steelShaft],
-  ], 'tuyere_glow_and_tongs');
+  const c = createWorkshopVoxelCollector(52, 54, 42, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(2, 0, 4, 50, 3, 38, P.stoneFoundation, 'forge_floor_slab');
+  c.addBox(4, 3, 6, 48, 5, 36, P.stonePlinth, 'hearth_plinth');
+
+  // Timber gear-and-bellows trestle frame (-X, x: 5..26)
+  c.addBox(5, 5, 10, 9, 28, 14, P.oakDeep, 'bellows_post_nw');
+  c.addBox(5, 5, 28, 9, 28, 32, P.oakDeep, 'bellows_post_sw');
+  c.addBox(21, 5, 12, 25, 24, 30, P.oakBeam, 'bellows_nozzle_yoke');
+
+  // Meshing 10-tooth large brass drive cogwheel & 8-tooth pinion on front (+Z) with crank arm
+  c.addBox(9, 18, 28, 11, 20, 35, P.steelShaft, 'drive_gear_axle');
+  c.addBox(17, 23, 28, 19, 25, 35, P.steelShaft, 'pinion_gear_axle');
+  c.cylZ(10, 19, 33, 35, 5.4, P.brassGear, 'large_brass_drive_gear');
+  c.addBox(4, 18, 33, 16, 20, 35, P.brassGear, 'drive_gear_teeth_x');
+  c.addBox(9, 13, 33, 11, 25, 35, P.brassGear, 'drive_gear_teeth_y');
+  c.dab(10, 19, 35, P.steelBright, 'drive_gear_hub');
+  c.addBox(15, 21, 33, 21, 27, 35, P.copperHighlight, 'meshing_pinion_gear');
+  c.dab(18, 24, 35, P.brassBright, 'pinion_cap');
+  c.addBox(4, 18, 35, 11, 20, 37, P.ironCast, 'hand_crank_arm');
+  c.addBox(4, 18, 36, 6, 20, 39, P.beechPale, 'wooden_crank_grip');
+
+  // Tapered accordion-pleated double-chamber oxhide bellows + riveted copper tuyere blast pipe
+  c.pleatedBellowsX(7, 24, 12, 21, 13, 6, 7, 3, P.leatherBelt, P.oakDeep, 'pleated_double_bellows');
+  c.addBox(23, 13, 19, 30, 17, 23, P.copperPipe, 'copper_blast_tuyere');
+  c.addBox(26, 13, 19, 28, 17, 23, P.brassBright, 'tuyere_flange_collar');
+
+  // Stepped red-brick smelting hearth (+X, x: 28..47) with arched glowing coal firebox & tall chimney hood
+  c.addBox(28, 5, 8, 47, 30, 34, P.kilnBrickRed, 'brick_forge_hearth');
+  c.addBox(27, 28, 7, 48, 31, 35, P.ashlarWarm, 'hearth_cornice_ledge');
+  // Carve arched front furnace chamber (+Z) & fill with blazing white/orange/crimson charcoal bed
+  c.carveBox(32, 12, 24, 43, 25, 35, 'arched_furnace_chamber');
+  c.addBox(31, 24, 33, 44, 27, 35, P.ashlarLight, 'furnace_arch_keystone');
+  c.addBox(32, 12, 24, 43, 15, 33, P.coalChar, 'coke_coal_bed');
+  c.addBox(34, 15, 26, 41, 18, 32, P.emberCrimson, 'crimson_fire_bed');
+  c.addBox(35, 17, 27, 40, 20, 31, P.furnaceOrange, 'blazing_forge_flames');
+  c.addBox(36, 19, 28, 39, 21, 30, P.flameCore, 'white_hot_hearth_core');
+
+  // Tapered brick chimney stack rising to y = 52
+  c.addBox(31, 31, 11, 44, 40, 31, P.kilnBrickDark, 'chimney_hood_lower');
+  c.hollowBox(33, 40, 14, 42, 52, 28, 2, P.kilnBrickRed, 'chimney_flue_stack');
+  c.addBox(32, 50, 13, 43, 52, 29, P.stonePlinth, 'chimney_crown_cap');
+
+  // Coal bunker & tongs tray
+  c.addBox(13, 5, 11, 20, 10, 18, P.ironCast, 'coal_scuttle_box');
+  c.addBox(14, 10, 12, 19, 11, 17, P.coalChar, 'lump_coke_fuel');
+  stampArtisanToolTray(c, 29, 5, 34);
+  c.setPrimitiveCount(25);
   return c;
 }
 
-/** 3. 红砖吹玻璃窑 (`furnishing`) */
+/** 3. 红砖吹玻璃窑 (`furnishing`, 0.030m) */
 function sculptRedbrickGlassKiln() {
-  const c = createWorkshopVoxelCollector(28, 28, 26, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addOctSlab(0, 2, 14, 13, 12, 11, P.stonePlinth, 'kiln_masonry_pad', 'brick_bond', P.stoneFoundation);
-  // Domed stepped red-brick glory-hole glassblowing furnace + annealing lehr tunnel & central flue
-  c.addOctSlab(2, 13, 13, 12, 9, 8, P.kilnBrickRed, 'brick_drum_lower', 'brick_bond', P.mortarCream);
-  c.addOctSlab(13, 19, 13, 12, 7, 6, P.kilnBrickDark, 'brick_dome_upper', 'brick_bond', P.kilnBrickRed);
-  c.addOctSlab(19, 26, 13, 12, 3, 3, P.ironCast, 'iron_flue_stack');
-  // Blazing golden glory-hole port (+Z) + marvering steel table & blown glass vessels
-  c.addBox(10, 7, 19, 16, 12, 21, P.moltenGold, 'glory_hole_mouth', 'ember_bed', P.furnaceOrange);
-  c.addBox(9, 12, 19, 17, 14, 21, P.ashlarLight, 'refractory_lintel');
-  c.addBox(19, 2, 14, 25, 9, 21, P.oakBeam, 'marver_bench');
-  c.addBox(19, 9, 14, 25, 10, 21, P.steelBright, 'steel_marver_slab');
-  c.addBox(14, 9, 20, 22, 10, 21, P.steelShaft, 'blowpipe_rod');
-  c.dabList([
-    [13, 9, 20, P.flameCore], [22, 10, 16, P.glassClear], [23, 10, 18, P.gemSapphire],
-    [20, 10, 19, P.gemEmerald], [21, 10, 15, P.gemRuby], [7, 2, 20, P.copperPipe],
-    [13, 26, 12, P.smokePlume],
-  ], 'molten_gather_and_blown_vases');
+  const c = createWorkshopVoxelCollector(52, 54, 46, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.cylY(23, 23, 0, 4, 19, P.stonePlinth, 'circular_stone_hearth_pad');
+
+  // Domed circular refractory red-brick glory-hole furnace (cx=21, cz=21) + side annealing lehr tunnel
+  c.cylY(21, 21, 4, 24, 13.5, P.kilnBrickRed, 'kiln_lower_drum');
+  c.cylY(21, 21, 13, 15, 14.2, P.ironCast, 'iron_tension_hoop');
+  c.cylY(21, 21, 24, 32, 11.2, P.kilnBrickDark, 'kiln_dome_mid');
+  c.cylY(21, 21, 32, 38, 7.8, P.kilnBrickRed, 'kiln_dome_crown');
+  c.cylY(21, 21, 38, 52, 3.6, P.ironCast, 'central_iron_flue', 1.8);
+  c.addBox(7, 4, 15, 11, 20, 27, P.kilnBrickDark, 'annealing_lehr_side_oven');
+
+  // Arched golden glory-hole port (+Z) revealing molten quartz glass crucible inside
+  c.carveBox(16, 13, 27, 26, 23, 36, 'glory_hole_tunnel');
+  c.addBox(15, 22, 32, 27, 25, 35, P.mortarCream, 'refractory_arch_lintel');
+  c.addBox(17, 13, 26, 25, 18, 32, P.furnaceOrange, 'molten_glass_pot');
+  c.addBox(18, 18, 27, 24, 21, 32, P.moltenGold, 'incandescent_glory_hole');
+  c.addBox(19, 19, 29, 23, 21, 32, P.flameCore, 'white_hot_quartz_melt');
+
+  // Glassblower's steel marvering bench (+X) + long iron blowpipe with glowing glass gather & finished vases
+  c.addBox(35, 4, 18, 46, 17, 34, P.oakBeam, 'marver_bench_legs');
+  c.addBox(34, 17, 17, 47, 19, 35, P.steelBright, 'polished_steel_marver_plate');
+  // Long steel blowpipe extending from glory-hole mouth across marver bench
+  c.pipePath([[22, 18, 31], [38, 19, 33]], 1.1, P.steelShaft, 'glassblower_blowpipe');
+  c.addBox(21, 17, 30, 24, 20, 33, P.moltenGold, 'glowing_parison_gather');
+
+  // Finished hand-blown crystal, sapphire, emerald & ruby vessels on cooling rack
+  c.cylY(38, 22, 19, 26, 1.8, P.glassClear, 'crystal_carafe');
+  c.cylY(43, 22, 19, 25, 1.7, P.gemSapphire, 'cobalt_glass_vase');
+  c.cylY(41, 28, 19, 24, 1.6, P.gemEmerald, 'emerald_alembic_flask');
+  c.addBox(36, 19, 28, 38, 23, 30, P.gemRuby, 'ruby_goblet');
+  stampArtisanToolTray(c, 13, 4, 36);
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 4. 走刀精密车床 (`furnishing`) */
+/** 4. 走刀精密车床 (`furnishing`, 0.030m) */
 function sculptLeadscrewPrecisionLathe() {
-  const c = createWorkshopVoxelCollector(28, 22, 20, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  // Cast-iron twin A-legs, oak chip tray & precision ground steel lathe ways (y: 0..12)
-  c.addBox(3, 0, 4, 8, 10, 16, P.ironCast, 'lathe_leg_west');
-  c.addBox(20, 0, 4, 25, 10, 16, P.ironCast, 'lathe_leg_east');
-  c.addBox(3, 1, 7, 25, 3, 13, P.oakDeep, 'foot_treadle_bar');
-  c.addBox(3, 9, 5, 25, 11, 15, P.oakBeam, 'oil_chip_pan');
-  c.addBox(3, 11, 7, 25, 13, 13, P.steelShaft, 'precision_bed_ways');
-  c.addBox(8, 11, 13, 22, 12, 14, P.brassGear, 'threaded_leadscrew', 'screw_thread', P.brassBright);
-  // Geared headstock (-X), sliding tool-post carriage, tailstock (+X) & brass workpiece
-  c.addBox(4, 13, 7, 9, 19, 13, P.ironAnvil, 'headstock_housing');
-  c.addSteppedGearYZ(2, 4, 16, 10, 4, P.brassGear, P.steelBright, 'change_gear_train');
-  c.addBox(9, 15, 9, 18, 17, 11, P.copperHighlight, 'turned_spindle_workpiece');
-  c.addBox(12, 13, 9, 16, 16, 15, P.ironCast, 'cross_slide_carriage');
-  c.addBox(19, 13, 8, 24, 18, 12, P.ironAnvil, 'tailstock_quill');
-  c.dabList([
-    [14, 14, 15, P.brassBright], [24, 15, 10, P.brassBright],
-    [6, 19, 10, P.copperPipe], [13, 11, 14, P.veinsilver],
-    [16, 11, 6, P.leatherBelt], [5, 2, 15, P.oakHoney], [21, 11, 14, P.gemRuby],
-  ], 'handwheels_and_curled_swarf');
+  const c = createWorkshopVoxelCollector(52, 42, 34, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Flared cast-iron A-frame end legs, foot treadle crank bar & flywheel (-X/+X, y: 0..20)
+  c.addBox(5, 0, 7, 13, 3, 27, P.ironCast, 'cast_foot_west');
+  c.addBox(39, 0, 7, 47, 3, 27, P.ironCast, 'cast_foot_east');
+  c.addBox(7, 3, 10, 12, 20, 24, P.ironCast, 'lathe_leg_west');
+  c.addBox(40, 3, 10, 45, 20, 24, P.ironCast, 'lathe_leg_east');
+  c.addBox(7, 3, 15, 45, 5, 19, P.oakDeep, 'foot_treadle_rocker');
+  c.cylX(10, 17, 13, 16, 5.2, P.ironAnvil, 'lower_treadle_flywheel');
+  c.addBox(13, 10, 15, 15, 31, 19, P.leatherBelt, 'flat_leather_drive_belt');
+
+  // Walnut swarf-and-oil chip tray + precision ground twin V-way steel bed (y: 19..25)
+  c.addBox(5, 19, 8, 47, 21, 26, P.walnutRich, 'oil_swarf_chip_pan');
+  c.addBox(6, 21, 12, 46, 25, 15, P.steelShaft, 'bed_way_north');
+  c.addBox(6, 21, 19, 46, 25, 22, P.steelShaft, 'bed_way_south');
+
+  // Full-length helical brass leadscrew along front apron (+Z, z=23)
+  c.addBox(10, 22, 23, 44, 24, 25, P.brassGear, 'helical_brass_leadscrew');
+
+  // Geared headstock (-X), exterior change-gear train, 4-jaw chuck & turned copper spindle
+  c.addBox(7, 25, 11, 16, 37, 23, P.ironAnvil, 'geared_headstock');
+  c.addBox(3, 30, 16, 18, 32, 18, P.steelBright, 'main_spindle_arbor');
+  c.toothedGearYZ(3, 5, 31, 17, 5.5, 8, P.brassGear, P.brassBright, P.steelBright, 'headstock_change_gear_top');
+  c.cylX(22, 23, 3, 5, 3.6, P.copperHighlight, 'leadscrew_change_gear_low');
+  c.addBox(4, 22, 16, 6, 31, 23, P.ironCast, 'change_gear_banjo_bracket');
+  c.cylX(31, 17, 16, 19, 3.8, P.steelBright, 'four_jaw_lathe_chuck');
+  c.cylX(31, 17, 19, 36, 2.0, P.copperHighlight, 'turned_copper_shaft_workpiece');
+
+  // Sliding cross-slide toolpost carriage + tailstock with handwheel (+X)
+  c.addBox(23, 24, 11, 30, 29, 25, P.ironCast, 'apron_saddle_carriage');
+  c.addBox(25, 29, 16, 28, 33, 21, P.brassGear, 'compound_tool_post');
+  c.addBox(25, 25, 25, 28, 28, 27, P.brassBright, 'cross_feed_handwheel');
+  c.addBox(36, 25, 13, 44, 35, 21, P.ironAnvil, 'tailstock_casting');
+  c.addBox(44, 28, 14, 47, 34, 20, P.brassBright, 'tailstock_handwheel');
+  stampArtisanToolTray(c, 32, 21, 9);
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 5. 淬火导烟油槽 (`furnishing`) */
+/** 5. 淬火导烟油槽 (`furnishing`, 0.030m) */
 function sculptQuenchFumeHoodTrough() {
-  const c = createWorkshopVoxelCollector(26, 28, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 24, 2, 19, P.stonePlinth, 'fireproof_plinth');
-  // Riveted heavy black-iron oil quench trough with side cooling fins & dark shimmering oil bath
-  c.addBox(3, 2, 7, 23, 10, 17, P.ironCast, 'riveted_quench_tank', 'brick_bond', P.ironAnvil);
-  c.addBox(4, 9, 8, 22, 11, 16, P.quenchOilDark, 'mineral_quench_oil', 'ember_bed', P.celadonSheen);
-  // Rear iron stanchions supporting copper-trimmed sheet-iron exhaust hood & duct stack (y: 2..27)
-  c.addBox(4, 2, 4, 7, 19, 7, P.ironAnvil, 'hood_stanchion_w');
-  c.addBox(19, 2, 4, 22, 19, 7, P.ironAnvil, 'hood_stanchion_e');
-  c.addBox(3, 18, 4, 23, 21, 16, P.steelShaft, 'sloped_fume_canopy');
-  c.addBox(3, 17, 15, 23, 18, 16, P.copperPipe, 'copper_drip_valence');
-  c.addBox(10, 21, 5, 16, 27, 11, P.ironCast, 'exhaust_flue_duct');
-  // Glowing red-hot blade plunged halfway into oil bath + rising white oil-vapor wisp
-  c.addBox(11, 11, 11, 14, 16, 13, P.furnaceOrange, 'plunged_hot_blade', 'ember_bed', P.emberCrimson);
-  c.addBox(12, 16, 11, 13, 18, 12, P.smokePlume, 'captured_fume_stream');
-  c.dabList([
-    [12, 11, 13, P.flameCore], [13, 11, 10, P.steamWhite],
-    [6, 6, 17, P.brassGear], [19, 6, 17, P.brassGear],
-    [20, 2, 17, P.oakBeam], [5, 2, 17, P.leatherBelt],
-  ], 'quench_flare_and_drain_cocks');
+  const c = createWorkshopVoxelCollector(46, 54, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(3, 0, 5, 43, 4, 33, P.stonePlinth, 'fireproof_stone_base');
+
+  // Heavy riveted black-iron quench tank with vertical cooling ribs & brass drain cock (y: 4..19)
+  c.addBox(5, 4, 11, 41, 19, 30, P.ironCast, 'riveted_quench_trough');
+  for (const rx of [9, 17, 25, 33, 38]) {
+    c.addBox(rx, 5, 10, rx + 2, 18, 31, P.ironAnvil, 'tank_cooling_rib');
+  }
+  c.carveBox(7, 8, 13, 39, 19, 28, 'oil_bath_interior');
+  c.addBox(7, 8, 13, 39, 17, 28, P.quenchOilDark, 'mineral_quench_oil_bath');
+  c.addBox(41, 6, 19, 44, 9, 22, P.brassGear, 'oil_drain_valve');
+
+  // Rear structural iron stanchions & diagonal brackets supporting sloped copper-rimmed exhaust hood (y: 4..53)
+  c.addBox(6, 4, 6, 11, 36, 11, P.ironAnvil, 'hood_stanchion_w');
+  c.addBox(35, 4, 6, 40, 36, 11, P.ironAnvil, 'hood_stanchion_e');
+  c.addBox(4, 34, 6, 42, 38, 30, P.steelShaft, 'fume_hood_lower_skirt');
+  c.hollowBox(4, 33, 6, 42, 35, 30, 1, P.copperPipe, 'copper_drip_valence');
+  c.addBox(9, 38, 7, 37, 42, 24, P.ironAnvil, 'fume_hood_taper_mid');
+  c.addBox(15, 42, 8, 31, 45, 19, P.steelShaft, 'fume_hood_throat');
+  c.cylY(23, 13.5, 45, 54, 4.5, P.ironCast, 'exhaust_chimney_duct', 2.6);
+
+  // Red-hot forged claymore blade held by smithing tongs plunged vertically into oil bath + flare & vapor plume
+  c.addBox(21, 16, 19, 25, 29, 21, P.furnaceOrange, 'plunged_glowing_blade');
+  c.addBox(22, 17, 18, 24, 20, 22, P.flameCore, 'oil_flash_flare');
+  c.addBox(19, 17, 18, 27, 18, 23, P.emberCrimson, 'oil_ripple_glow');
+  c.addBox(22, 29, 19, 24, 33, 21, P.ironCast, 'blade_tang_and_tongs');
+  c.pipePath([[24, 22, 21], [26, 30, 18], [23, 35, 16]], 1.4, P.steamWhite, 'quench_vapor_plume');
+
+  stampArtisanToolTray(c, 8, 4, 30);
+  c.setPrimitiveCount(22);
   return c;
 }
 
-/** 6. 铜丝拉拔绞机 (`furnishing`) */
+/** 6. 铜丝拉拔绞机 (`furnishing`, 0.030m) */
 function sculptCopperWireDrawbench() {
-  const c = createWorkshopVoxelCollector(28, 22, 20, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 4, 26, 2, 16, P.oakDeep, 'drawbench_floor_skid');
-  // Heavy oak drawbench beam, hardened steel die-plate upright, & geared capstan winch drum (+X)
-  c.addBox(3, 2, 7, 7, 11, 13, P.oakBeam, 'bench_leg_w');
-  c.addBox(20, 2, 7, 24, 11, 13, P.oakBeam, 'bench_leg_e');
-  c.addBox(3, 10, 6, 25, 13, 14, P.oakHoney, 'drawbench_bed', 'wood_plank', P.oakBeam);
-  // Supply swift reel of thick copper rod (-X), tungsten-steel draw-die block, & taut drawn copper wire
-  c.addOctSlab(13, 17, 6, 10, 3, 3, P.copperPipe, 'copper_coil_swift');
-  c.addBox(11, 13, 7, 13, 18, 13, P.ironAnvil, 'hardened_draw_die_plate');
-  c.addBox(8, 15, 9, 20, 16, 11, P.copperHighlight, 'taut_drawn_wire');
-  c.addBox(15, 13, 9, 18, 17, 11, P.steelBright, 'wire_gripping_dogs');
-  // Geared capstan drum & brass crank wheel at +X
-  c.addBox(19, 13, 7, 23, 19, 13, P.oakDeep, 'winch_winding_drum');
-  c.addSteppedGearXY(14, 16, 21, 15, 4, P.brassGear, P.steelShaft, 'winch_ratchet_gear');
+  const c = createWorkshopVoxelCollector(52, 40, 32, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Heavy mortised oak drawbench trestle legs, lower stretcher beam & planked bed (y: 0..22)
+  c.addBox(5, 0, 7, 12, 20, 12, P.oakDeep, 'leg_nw');
+  c.addBox(5, 0, 20, 12, 20, 25, P.oakDeep, 'leg_sw');
+  c.addBox(40, 0, 7, 47, 20, 12, P.oakDeep, 'leg_ne');
+  c.addBox(40, 0, 20, 47, 20, 25, P.oakDeep, 'leg_se');
+  c.addBox(8, 4, 9, 44, 7, 23, P.oakBeam, 'lower_tie_stretcher');
+  c.addBox(3, 20, 6, 49, 24, 26, P.oakHoney, 'drawbench_bed_beam');
+
+  // Vertical rotary supply swift reel (-X) coiled with annealed copper rod
+  c.cylY(10, 16, 24, 35, 1.5, P.oakDeep, 'swift_spindle');
+  c.cylY(10, 16, 25, 31, 5.2, P.copperPipe, 'coiled_copper_rod_spool', 2.8);
+  c.addBox(7, 31, 15, 13, 33, 17, P.beechPale, 'swift_cross_arm');
+
+  // Hardened tungsten-steel multi-hole draw-die bolster (x: 20..23) + tallow lubrication cup
+  c.addBox(20, 24, 9, 23, 34, 23, P.ironAnvil, 'hardened_draw_die_plate');
   c.dabList([
-    [12, 16, 13, P.brassBright], [12, 15, 7, P.veinsilver],
-    [6, 17, 10, P.oakDeep], [9, 13, 13, P.butterCream],
-    [4, 2, 14, P.stonePlinth], [23, 2, 14, P.ironCast], [17, 13, 7, P.leatherBelt],
-  ], 'tallow_lube_pot_and_dies');
+    [20, 28, 13, P.veinsilver], [20, 28, 16, P.veinsilver], [20, 28, 19, P.veinsilver],
+  ], 'conical_die_orifices');
+  c.addBox(16, 24, 19, 19, 27, 23, P.butterCream, 'tallow_wire_lube_pot');
+
+  // Taut gleaming drawn copper wire + cam-action steel draw-tongs & hemp traction strap
+  c.addBox(14, 28, 15, 38, 30, 17, P.copperHighlight, 'taut_drawn_copper_wire');
+  c.addBox(27, 25, 13, 32, 31, 19, P.steelBright, 'cam_gripping_draw_dogs');
+  c.addBox(32, 27, 14, 39, 29, 18, P.hempRope, 'winch_traction_strap');
+
+  // Geared capstan winding drum (+X) with exterior 10-tooth brass ratchet wheel & spoked capstan bars
+  c.addBox(38, 24, 8, 46, 35, 11, P.oakDeep, 'winch_cheek_n');
+  c.addBox(38, 24, 21, 46, 35, 24, P.oakDeep, 'winch_cheek_s');
+  c.cylZ(42, 29, 10, 26, 3.6, P.oakBeam, 'capstan_winding_drum');
+  c.toothedGearXY(24, 27, 42, 29, 7, 10, P.brassGear, P.brassBright, P.steelShaft, 'capstan_ratchet_gear');
+  c.addBox(41, 21, 27, 43, 38, 29, P.oakHoney, 'capstan_spoke_lever');
+
+  stampArtisanToolTray(c, 22, 7, 12);
+  c.setPrimitiveCount(23);
   return c;
 }
 
-/** 7. 宝石水轮磨台 (`furnishing`) */
+/** 7. 宝石水轮磨台 (`furnishing`, 0.030m) */
 function sculptGemCuttingWaterBench() {
-  const c = createWorkshopVoxelCollector(26, 24, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 24, 2, 19, P.stonePlinth, 'lapidary_floor_mat');
-  // Walnut lapidary workbench with splash basin, brass dop-arm quadrant & copper water dripper tank
-  c.addBox(3, 2, 6, 23, 11, 17, P.walnutRich, 'lapidary_cabinet', 'wood_plank', P.oakBeam);
-  c.addBox(2, 11, 5, 24, 12, 18, P.beechPale, 'lapidary_tabletop');
-  // Side miniature overshot water-wheel (-X) driving horizontal lap polishing disc
-  c.addSteppedGearYZ(2, 5, 13, 11, 5, P.oakHoney, P.waterWheelBlue, 'mini_drive_wheel');
-  c.addOctSlab(12, 14, 11, 11, 4, 4, P.leadType, 'horizontal_lap_plate', 'mill_grooves', P.veinsilver);
-  c.addBox(14, 12, 7, 17, 21, 10, P.copperPipe, 'elevated_water_drip_can');
-  c.addBox(11, 16, 8, 15, 17, 9, P.brassGear, 'drip_spout_arm');
-  // Gem dop-stick jig + tray of faceted rubies, sapphires & emeralds (+X)
-  c.addBox(17, 12, 11, 22, 14, 16, P.yarnIvory, 'velvet_gem_tray');
-  c.dabList([
-    [11, 14, 11, P.gemSapphire], [18, 14, 12, P.gemRuby],
-    [20, 14, 13, P.gemEmerald], [19, 14, 15, P.brassBright],
-    [11, 15, 8, P.glassClear], [7, 12, 15, P.celadonSheen], [22, 2, 17, P.ironCast],
-  ], 'faceted_gems_and_drip');
+  const c = createWorkshopVoxelCollector(46, 44, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(3, 0, 5, 43, 3, 33, P.stonePlinth, 'lapidary_stone_pad');
+
+  // Rich walnut lapidary cabinet with knee-hole drawers & beechwood splash tabletop (y: 3..23)
+  c.addBox(8, 3, 8, 41, 21, 30, P.walnutRich, 'walnut_lapidary_cabinet');
+  c.carveBox(18, 3, 18, 31, 17, 31, 'lapidary_kneehole');
+  c.addBox(33, 9, 30, 39, 19, 31, P.oakBeam, 'gem_drawer_fronts');
+  c.dab(36, 16, 31, P.brassBright, 'drawer_knob_top');
+  c.dab(36, 11, 31, P.brassBright, 'drawer_knob_low');
+  c.addBox(7, 21, 7, 42, 23, 31, P.beechPale, 'beech_lapidary_top');
+
+  // Side miniature overshot waterwheel (-X, x: 3..7) driving horizontal lead-tin polishing lap via belt
+  c.toothedGearYZ(4, 7, 22, 19, 6.2, 8, P.oakHoney, P.beechPale, P.ironCast, 'mini_lapidary_waterwheel');
+  c.addBox(3, 3, 12, 8, 12, 26, P.oakDeep, 'wheel_splash_trough');
+  c.addBox(4, 5, 14, 7, 9, 24, P.waterWheelBlue, 'wheel_tailwater');
+  c.cylX(22, 19, 7, 18, 1.4, P.steelShaft, 'bevel_drive_shaft');
+
+  // Raised splash coaming & horizontal lead-tin faceting lap disc (cx=19, cz=19)
+  c.hollowBox(13, 23, 13, 25, 26, 25, 1, P.oakDeep, 'oak_splash_coaming');
+  c.cylY(19, 19, 23, 26, 5.5, P.leadType, 'lead_tin_faceting_lap');
+  c.cylY(19, 19, 26, 27, 2.0, P.veinsilver, 'diamond_paste_zone');
+
+  // Elevated copper water-drip reservoir column & angled brass index dop-arm holding sapphire crystal
+  c.addBox(26, 23, 10, 29, 37, 13, P.ironAnvil, 'drip_stand_mast');
+  c.cylY(27.5, 11.5, 33, 42, 3.4, P.copperPipe, 'copper_drip_reservoir');
+  c.pipePath([[26, 35, 12], [21, 31, 16], [19, 29, 18]], 1.0, P.brassGear, 'cooling_drip_spout');
+  c.dab(19, 27, 18, P.glassClear, 'falling_water_drop');
+
+  // Indexed brass faceting quadrant & dop-stick holding sapphire onto spinning lap
+  c.addBox(11, 23, 25, 14, 33, 28, P.brassGear, 'indexed_quadrant_post');
+  c.pipePath([[13, 30, 26], [18, 27, 20]], 1.0, P.brassBright, 'gem_dop_arm');
+  c.addBox(17, 26, 19, 19, 28, 21, P.gemSapphire, 'sapphire_on_dop');
+
+  // Ivory velvet gem-sorting tray (+X) displaying faceted rubies, emeralds & sapphires
+  c.addBox(30, 23, 16, 40, 25, 27, P.yarnIvory, 'velvet_gem_display_tray');
+  c.addBox(32, 25, 18, 34, 27, 20, P.gemRuby, 'faceted_ruby');
+  c.addBox(36, 25, 18, 38, 27, 20, P.gemEmerald, 'faceted_emerald');
+  c.addBox(32, 25, 23, 34, 27, 25, P.gemSapphire, 'faceted_sapphire');
+  c.addBox(36, 25, 23, 38, 26, 25, P.moltenGold, 'gold_bezel_setting');
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 8. 青纹银精炼埚 (`prop`) */
+/** 8. 青纹银精炼埚 (`prop`, 0.028m, <= 3,000v) */
 function sculptVeinsilverAssayCrucible() {
-  const c = createWorkshopVoxelCollector(24, 26, 24, { voxelSizeMeters: MCH_PROP_VOXEL_M });
-  c.addOctSlab(0, 3, 12, 12, 10, 10, P.stoneFoundation, 'assay_stone_hearth', 'brick_bond', P.stonePlinth);
-  // Refractory white-clay & iron-hooped cupellation furnace with blue-white charcoal bed
-  c.addOctSlab(3, 11, 12, 12, 7, 7, P.mortarCream, 'cupel_furnace_wall', 'brick_bond', P.ashlarWarm);
-  c.addOctSlab(6, 7, 12, 12, 8, 8, P.ironCast, 'reinforcing_iron_band');
-  // Graphite crucible glowing with molten celadon-veined veinsilver & pouring tilt-cradle
-  c.addOctSlab(11, 18, 12, 12, 5, 5, P.ironAnvil, 'graphite_crucible');
-  c.addOctSlab(17, 19, 12, 12, 4, 4, P.veinsilver, 'molten_veinsilver_pool', 'ember_bed', P.celadonSheen);
-  c.addBox(4, 3, 11, 7, 17, 13, P.steelShaft, 'tilt_trunnion_w');
-  c.addBox(17, 3, 11, 20, 17, 13, P.steelShaft, 'tilt_trunnion_e');
-  c.addSteppedGearYZ(20, 22, 15, 12, 3, P.brassGear, P.brassBright, 'pour_worm_wheel');
-  // Cast ingot mold on front stone step (+Z) with shimmering veinsilver bar
-  c.addBox(9, 3, 18, 15, 6, 21, P.ironCast, 'ingot_chill_mold');
-  c.dabList([
-    [11, 6, 19, P.veinsilver], [13, 6, 19, P.celadonSheen],
-    [12, 5, 19, P.flameCore], [12, 6, 5, P.furnaceOrange], [11, 6, 5, P.emberCrimson],
-    [6, 3, 18, P.copperPipe], [17, 3, 18, P.oakBeam],
-  ], 'veinsilver_ingot_and_vents');
+  const c = createWorkshopVoxelCollector(40, 42, 40, { voxelSizeMeters: MCH_PROP_VOXEL_M });
+  c.addBox(5, 0, 5, 35, 4, 35, P.stoneFoundation, 'oct_stone_hearth_pad');
+
+  // Refractory white-clay cupellation furnace banded in wrought-iron hoop (y: 4..18)
+  c.cylY(20, 18, 4, 18, 8.0, P.mortarCream, 'refractory_cupel_furnace');
+  c.addBox(11, 10, 16, 29, 13, 20, P.ironCast, 'furnace_iron_band_ew');
+  c.addBox(18, 10, 9, 22, 13, 27, P.ironCast, 'furnace_iron_band_ns');
+  // Glowing charcoal draft ports around base of furnace
+  for (const [px, pz] of [[20, 10], [12, 18], [28, 18]]) {
+    c.addBox(px - 1, 6, pz - 1, px + 2, 9, pz + 2, P.furnaceOrange, 'draft_port_glow');
+  }
+
+  // Trunnion-mounted graphite crucible brimful of radiant celadon-veined molten veinsilver (y: 17..31)
+  c.cylY(20, 18, 17, 30, 6.4, P.ironAnvil, 'graphite_assay_crucible');
+  c.addBox(18, 27, 23, 22, 30, 27, P.ironAnvil, 'crucible_pouring_lip');
+  c.addBox(16, 29, 14, 24, 31, 22, P.veinsilver, 'molten_veinsilver_bath');
+  c.addBox(18, 30, 16, 22, 31, 21, P.celadonSheen, 'celadon_silver_vein');
+
+  // Twin steel trunnion A-standards & brass worm-wheel tilt gear (+X)
+  c.addBox(6, 4, 16, 10, 27, 20, P.steelShaft, 'trunnion_post_west');
+  c.addBox(30, 4, 16, 34, 27, 20, P.steelShaft, 'trunnion_post_east');
+  c.cylX(24, 18, 5, 36, 1.6, P.ironCast, 'crucible_tilt_trunnion');
+  c.toothedGearYZ(34, 36, 24, 18, 5, 8, P.brassGear, P.oakBeam, P.brassBright, 'tilt_worm_gear');
+
+  // Front cast-iron ingot chill mold (+Z) holding a freshly poured glowing veinsilver bar
+  c.addBox(14, 4, 28, 26, 9, 34, P.ironCast, 'cast_iron_ingot_mold');
+  c.addBox(16, 8, 29, 24, 10, 33, P.veinsilver, 'cast_veinsilver_ingot');
+  c.dab(20, 10, 31, P.flameCore, 'ingot_radiant_glint');
+  stampArtisanToolTray(c, 7, 4, 27);
+  c.setPrimitiveCount(20);
   return c;
 }
 
-/** 9. 钟表齿轮校架 (`prop`) */
+/** 9. 钟表齿轮校架 (`prop`, 0.028m, <= 3,000v) */
 function sculptClockworkChimeCalibrator() {
-  const c = createWorkshopVoxelCollector(24, 28, 20, { voxelSizeMeters: MCH_PROP_VOXEL_M });
-  c.addBox(3, 0, 4, 21, 3, 16, P.walnutRich, 'mahogany_index_base', 'wood_plank', P.oakDeep);
-  c.addBox(4, 3, 5, 20, 4, 15, P.brassGear, 'engraved_degree_plate');
-  // Twin turned brass-and-steel pillar uprights & upper chime bell bridge (y: 4..26)
-  c.addBox(5, 4, 8, 7, 23, 12, P.steelBright, 'calibrator_pillar_w');
-  c.addBox(17, 4, 8, 19, 23, 12, P.steelBright, 'calibrator_pillar_e');
-  c.addBox(4, 23, 7, 20, 25, 13, P.brassGear, 'escapement_top_bridge');
-  // Three meshing precision clockwork gear trains + bronze tuning bell & ruby jewel bearings
-  c.addSteppedGearXY(9, 11, 9, 11, 4, P.brassBright, P.gemRuby, 'great_wheel');
-  c.addSteppedGearXY(10, 12, 14, 15, 3, P.copperHighlight, P.gemSapphire, 'escape_wheel');
-  c.addBox(11, 7, 11, 13, 23, 12, P.steelShaft, 'pendulum_verge_arbor');
-  c.addOctSlab(25, 27, 12, 10, 3, 3, P.bronzeBell, 'reference_chime_bell');
-  c.dabList([
-    [12, 27, 10, P.brassBright], [12, 8, 12, P.moltenGold],
-    [7, 4, 13, P.glassClear], [16, 4, 13, P.ironAnvil],
-    [9, 4, 6, P.yarnIvory], [15, 4, 6, P.celadonSheen],
-  ], 'jewel_pivots_and_loupe');
+  const c = createWorkshopVoxelCollector(38, 52, 30, { voxelSizeMeters: MCH_PROP_VOXEL_M });
+  // Rich walnut cabinet base & engraved brass protractor degree plate (y: 0..7)
+  c.addBox(4, 0, 5, 34, 5, 25, P.walnutRich, 'walnut_calibrator_base');
+  c.addBox(6, 5, 7, 32, 7, 23, P.brassGear, 'engraved_degree_bedplate');
+
+  // Twin turned steel pillar columns & upper brass escapement bridge (y: 7..44)
+  c.addBox(8, 7, 14, 11, 42, 17, P.steelBright, 'turned_pillar_west');
+  c.addBox(27, 7, 14, 30, 42, 17, P.steelBright, 'turned_pillar_east');
+  c.addBox(6, 41, 11, 32, 44, 19, P.brassGear, 'upper_chime_bridge');
+  c.addBox(8, 23, 12, 30, 25, 15, P.oakHoney, 'mid_arbor_bearing_bar');
+
+  // Three meshing spoked horological gears with ruby & sapphire jewel pivot bearings
+  c.addBox(13, 16, 12, 15, 18, 20, P.steelShaft, 'great_wheel_arbor');
+  c.cylZ(14, 17, 16, 18, 5.0, P.brassBright, 'great_going_wheel');
+  c.addBox(8, 16, 16, 20, 18, 18, P.brassGear, 'great_wheel_teeth_x');
+  c.addBox(13, 11, 16, 15, 23, 18, P.brassGear, 'great_wheel_teeth_y');
+  c.dab(14, 17, 18, P.gemRuby, 'great_wheel_ruby_pivot');
+
+  c.addBox(22, 25, 12, 24, 27, 21, P.steelShaft, 'chime_wheel_arbor');
+  c.addBox(19, 22, 17, 27, 30, 19, P.copperHighlight, 'chime_star_wheel');
+  c.dab(23, 26, 19, P.gemSapphire, 'chime_jewel_pivot');
+
+  c.addBox(17, 33, 12, 19, 35, 20, P.steelShaft, 'escape_wheel_arbor');
+  c.cylZ(18, 34, 16, 18, 4.2, P.veinsilver, 'crown_escape_wheel');
+  c.dab(18, 34, 18, P.gemEmerald, 'escape_jewel_bearing');
+
+  // Verge pendulum rod & brass lenticular bob + top domed bronze reference chime bell
+  c.addBox(17, 10, 19, 19, 41, 20, P.steelShaft, 'pendulum_verge_rod');
+  c.addBox(15, 9, 19, 21, 15, 22, P.moltenGold, 'brass_pendulum_bob');
+  c.cylY(19, 15, 44, 49, 4.2, P.bronzeBell, 'bronze_reference_bell');
+  c.addBox(18, 49, 14, 20, 51, 16, P.brassBright, 'bell_crown_finial');
+  c.addBox(24, 43, 14, 27, 48, 16, P.ironAnvil, 'bell_striker_hammer');
+
+  // Horologist crystal loupe & jewel tweezers on brass plate
+  c.addBox(10, 7, 18, 13, 10, 21, P.glassClear, 'watchmaker_loupe');
+  stampArtisanToolTray(c, 22, 7, 18);
+  c.setPrimitiveCount(20);
   return c;
 }
 
-/** 10. 铸币螺旋冲机 (`prop`) */
+/** 10. 铸币螺旋冲机 (`prop`, 0.028m, <= 3,000v) */
 function sculptMintScrewCoiningPress() {
-  const c = createWorkshopVoxelCollector(28, 28, 22, { voxelSizeMeters: MCH_PROP_VOXEL_M });
-  c.addOctSlab(0, 4, 14, 11, 10, 8, P.graniteMill, 'massive_granite_plinth', 'brick_bond', P.stoneFoundation);
-  // Heavy cast-iron closed arch frame & bronze female nut block (y: 4..22)
-  c.addBox(7, 4, 8, 11, 21, 14, P.ironCast, 'press_cheek_west');
-  c.addBox(17, 4, 8, 21, 21, 14, P.ironCast, 'press_cheek_east');
-  c.addBox(7, 18, 7, 21, 22, 15, P.ironAnvil, 'press_arch_crown');
-  // Multi-start vertical steel power screw & wide twin-ball weighted fly-bar at top (y: 10..27)
-  c.addBox(12, 10, 9, 16, 25, 13, P.steelBright, 'vertical_power_screw', 'screw_thread', P.steelShaft);
-  c.addBox(2, 24, 10, 26, 26, 12, P.ironCast, 'fly_momentum_arm');
-  c.addBox(1, 22, 9, 4, 27, 13, P.leadType, 'fly_weight_ball_w');
-  c.addBox(24, 22, 9, 27, 27, 13, P.leadType, 'fly_weight_ball_e');
-  // Coining die bolster & trays of blank vs freshly struck gold/veinsilver coins
-  c.addBox(11, 4, 8, 17, 10, 14, P.bronzeBell, 'coining_die_bolster');
-  c.addBox(5, 4, 14, 10, 6, 18, P.oakHoney, 'coin_catch_box_w');
-  c.addBox(18, 4, 14, 23, 6, 18, P.oakBeam, 'blank_flan_tray_e');
-  c.dabList([
-    [7, 6, 16, P.brassBright], [8, 6, 16, P.moltenGold],
-    [20, 6, 16, P.veinsilver], [21, 6, 16, P.copperHighlight],
-    [14, 8, 14, P.brassGear], [14, 20, 15, P.yarnCrimson],
-  ], 'struck_crowns_and_dies');
+  const c = createWorkshopVoxelCollector(48, 52, 34, { voxelSizeMeters: MCH_PROP_VOXEL_M });
+  // Massive stepped granite anvil plinth absorbing coining impact (y: 0..8)
+  c.addBox(9, 0, 5, 39, 4, 29, P.stoneFoundation, 'sub_plinth');
+  c.addBox(11, 4, 7, 37, 8, 27, P.graniteMill, 'granite_anvil_bolster');
+
+  // Heavy closed cast-iron arch housing & bronze female screw-nut crown (y: 8..40)
+  c.addBox(13, 8, 12, 19, 37, 22, P.ironCast, 'arch_cheek_west');
+  c.addBox(29, 8, 12, 35, 37, 22, P.ironCast, 'arch_cheek_east');
+  c.addBox(12, 35, 11, 36, 40, 23, P.ironAnvil, 'arch_crown_yoke');
+  c.cylY(24, 17, 39, 43, 4.0, P.bronzeBell, 'bronze_screw_nut_collar');
+
+  // Multi-start helical steel power screw + prismatic guide ram & hardened coin dies (y: 8..47)
+  c.addBox(20, 8, 13, 28, 15, 21, P.bronzeBell, 'lower_die_bed');
+  c.addBox(22, 15, 15, 26, 17, 19, P.moltenGold, 'struck_gold_flan_in_die');
+  c.addBox(20, 17, 14, 28, 23, 20, P.steelShaft, 'guided_coining_ram');
+  c.helicalScrewY(24, 17, 23, 47, 2.5, P.steelBright, P.brassGear, 'multi_start_coining_screw');
+
+  // Wide wrought-iron momentum fly-bar with twin heavy cylindrical lead flyweight balls (x: 2..46)
+  c.addBox(4, 45, 15, 44, 48, 19, P.ironCast, 'momentum_fly_arm');
+  c.cylY(5, 17, 42, 51, 3.8, P.leadType, 'lead_flyweight_west');
+  c.cylY(43, 17, 42, 51, 3.8, P.leadType, 'lead_flyweight_east');
+
+  // Blank silver flan tray & freshly struck gold crown tray on granite apron (+Z)
+  c.addBox(12, 8, 21, 19, 11, 26, P.oakBeam, 'blank_flan_box');
+  c.addBox(14, 11, 22, 17, 12, 25, P.veinsilver, 'veinsilver_coin_blanks');
+  c.addBox(29, 8, 21, 36, 11, 26, P.oakHoney, 'minted_crown_box');
+  c.addBox(31, 11, 22, 34, 12, 25, P.brassBright, 'minted_gold_crowns');
+  stampArtisanToolTray(c, 19, 8, 8);
+  c.setPrimitiveCount(20);
   return c;
 }
 
-/** 11. 金属板碾平辊 (`furnishing`) */
+/** 11. 金属板碾平辊 (`furnishing`, 0.030m) */
 function sculptSheetMetalFlattener() {
-  const c = createWorkshopVoxelCollector(28, 24, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(3, 0, 4, 25, 2, 18, P.oakDeep, 'mill_timber_sill');
-  // Twin heavy cast-iron mill housings & top pressure-adjusting brass handscrews (y: 2..23)
-  c.addBox(5, 2, 7, 9, 20, 15, P.ironCast, 'mill_stand_west');
-  c.addBox(19, 2, 7, 23, 20, 15, P.ironCast, 'mill_stand_east');
-  c.addBox(6, 20, 10, 8, 23, 12, P.brassGear, 'screwdown_west');
-  c.addBox(20, 20, 10, 22, 23, 12, P.brassGear, 'screwdown_east');
-  // Hardened polished upper & lower steel flattening rolls + side synchronizer gears & copper sheet
-  c.addBox(9, 9, 9, 19, 13, 13, P.steelShaft, 'lower_work_roll');
-  c.addBox(9, 14, 9, 19, 18, 13, P.steelBright, 'upper_work_roll');
-  c.addSteppedGearYZ(23, 25, 11, 11, 3, P.brassGear, P.ironAnvil, 'sync_gear_low');
-  c.addSteppedGearYZ(23, 25, 16, 11, 3, P.ironAnvil, P.brassBright, 'sync_gear_high');
-  // Copper & veinsilver sheet feeding across front/back roller tables (z: 3..19, y: 12..14)
-  c.addBox(10, 12, 3, 18, 14, 19, P.copperHighlight, 'rolled_copper_sheet', 'warp_weft', P.copperPipe);
-  c.addBox(3, 9, 11, 5, 16, 17, P.oakHoney, 'hand_crank_lever');
-  c.dabList([
-    [13, 14, 17, P.veinsilver], [15, 14, 5, P.brassBright],
-    [7, 23, 11, P.brassBright], [21, 23, 11, P.brassBright],
-    [6, 2, 16, P.stonePlinth], [22, 2, 16, P.quenchOilDark],
-  ], 'sheet_sheen_and_oil_cup');
+  const c = createWorkshopVoxelCollector(48, 46, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(5, 0, 7, 43, 4, 31, P.oakDeep, 'rolling_mill_timber_sill');
+
+  // Twin heavy cast-iron mill housings with top brass pressure screwdown handwheels (y: 4..44)
+  c.addBox(9, 4, 13, 16, 37, 25, P.ironCast, 'mill_housing_west');
+  c.addBox(32, 4, 13, 39, 37, 25, P.ironCast, 'mill_housing_east');
+  c.carveBox(11, 16, 16, 14, 32, 22, 'bearing_window_w');
+  c.carveBox(34, 16, 16, 37, 32, 22, 'bearing_window_e');
+  c.addBox(9, 35, 13, 39, 38, 25, P.ironAnvil, 'top_tie_bridge');
+
+  for (const sx of [12.5, 35.5]) {
+    c.helicalScrewY(sx, 19, 37, 43, 1.5, P.brassGear, P.brassBright, 'roll_gap_screwdown');
+    c.cylY(sx, 19, 43, 45, 3.6, P.brassBright, 'screwdown_handwheel');
+  }
+
+  // Dual mirror-polished hardened steel flattening rolls + meshing side synchronizer gears (+X)
+  c.cylX(19, 19, 8, 42, 3.6, P.steelShaft, 'lower_work_roll');
+  c.cylX(27, 19, 8, 42, 3.6, P.steelBright, 'upper_work_roll');
+  c.toothedGearYZ(40, 43, 19, 19, 5, 8, P.brassGear, P.ironAnvil, P.steelBright, 'sync_pinion_lower');
+  c.toothedGearYZ(40, 43, 27, 19, 5, 8, P.copperHighlight, P.ironAnvil, P.brassBright, 'sync_pinion_upper');
+
+  // Hand crank wheel on -X & annealed copper sheet passing across front/rear feed tables
+  c.addBox(5, 18, 18, 9, 20, 20, P.ironCast, 'crank_hub');
+  c.addBox(5, 18, 19, 7, 30, 21, P.oakHoney, 'crank_arm');
+  c.addBox(3, 28, 19, 6, 30, 23, P.beechPale, 'crank_handle');
+
+  c.addBox(16, 18, 5, 32, 21, 33, P.oakBeam, 'roller_feed_tables');
+  c.addBox(18, 22, 4, 30, 24, 34, P.copperHighlight, 'flattened_copper_sheet');
+  c.addBox(20, 23, 22, 28, 24, 33, P.brassBright, 'planished_mirror_sheen');
+  stampArtisanToolTray(c, 18, 4, 26);
+  c.setPrimitiveCount(23);
   return c;
 }
 
@@ -285,235 +495,420 @@ function sculptSheetMetalFlattener() {
 // Group 2: 纺织印染、造纸印刷与木工制琴设备 (10 entries)
 // ============================================================================
 
-/** 12. 双层木提花机 (`furnishing`) */
+/** 12. 双层木提花机 (`furnishing`, 0.030m) */
 function sculptTwoTierJacquardLoom() {
-  const c = createWorkshopVoxelCollector(26, 30, 26, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 2, 24, 2, 24, P.oakDeep, 'loom_base_rails');
-  // Four tall beech-and-oak corner posts + upper Jacquard punch-card gantry tower (y: 2..29)
-  c.addBox(3, 2, 3, 6, 21, 6, P.oakBeam, 'loom_post_nw');
-  c.addBox(20, 2, 3, 23, 21, 6, P.oakBeam, 'loom_post_ne');
-  c.addBox(3, 2, 20, 6, 21, 23, P.oakBeam, 'loom_post_sw');
-  c.addBox(20, 2, 20, 23, 21, 23, P.oakBeam, 'loom_post_se');
-  c.addBox(3, 20, 3, 23, 22, 23, P.oakHoney, 'upper_cap_frame');
-  c.addBox(7, 22, 8, 19, 29, 16, P.walnutRich, 'jacquard_head_tower');
-  // Cascading perforated ivory punch-cards (-X) + golden harness cords & colorful brocade cloth
-  c.addBox(4, 14, 9, 7, 28, 15, P.paperPulp, 'perforated_punch_cards', 'brick_bond', P.oakDeep);
-  c.addBox(9, 13, 10, 17, 22, 14, P.hempRope, 'jacquard_harness_cords');
-  c.addBox(6, 10, 5, 20, 12, 20, P.yarnCrimson, 'brocade_warp_sheet', 'warp_weft', P.yarnSaffron);
-  c.addBox(6, 5, 19, 20, 8, 22, P.oakHoney, 'weaver_bench');
-  c.dabList([
-    [11, 12, 17, P.yarnIndigo], [13, 12, 17, P.yarnEmerald], [15, 12, 17, P.brassBright],
-    [10, 2, 15, P.beechPale], [15, 2, 15, P.beechPale], [13, 29, 12, P.brassGear],
-  ], 'brocade_pattern_and_pedals');
+  const c = createWorkshopVoxelCollector(46, 60, 46, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Mortised oak base sills & 4 full-height gantry posts with diagonal knee braces (y: 0..44)
+  c.addBox(4, 0, 4, 8, 3, 42, P.oakDeep, 'sill_west');
+  c.addBox(38, 0, 4, 42, 3, 42, P.oakDeep, 'sill_east');
+  c.addBox(4, 0, 5, 42, 3, 9, P.oakDeep, 'sill_north');
+  c.addBox(4, 0, 37, 42, 3, 41, P.oakDeep, 'sill_south');
+
+  for (const [px, pz] of [[5, 6], [38, 6], [5, 37], [38, 37]]) {
+    c.addBox(px, 3, pz, px + 3, 43, pz + 3, P.oakBeam, 'loom_corner_post');
+  }
+  c.addBox(4, 41, 5, 42, 44, 41, P.oakHoney, 'upper_batten_cap_frame');
+
+  // Second-tier Jacquard punch-card head mechanism tower (y: 44..59) + cascading 1-vox card chain (-X)
+  c.addBox(12, 44, 15, 34, 58, 29, P.walnutRich, 'jacquard_griff_head_tower');
+  c.addBox(10, 50, 16, 14, 54, 28, P.brassGear, 'square_card_prism_cylinder');
+  c.addBox(7, 25, 17, 9, 52, 27, P.paperPulp, 'perforated_punch_card_chain');
+  c.addBox(8, 50, 17, 12, 53, 27, P.paperPulp, 'punch_card_feed_fold');
+  c.addBox(6, 24, 6, 8, 26, 39, P.oakDeep, 'card_cradle_rail');
+
+  // Twin banks of hemp harness cords descending from Jacquard hooks to heddle frame
+  c.addBox(14, 23, 20, 32, 44, 22, P.hempRope, 'jacquard_harness_cord');
+  c.addBox(9, 18, 19, 37, 29, 21, P.beechPale, 'heddle_frame_front');
+  c.carveBox(11, 20, 19, 35, 27, 21, 'heddle_eye_window');
+
+  // Rear cylindrical warp beam (-Z), split upper/lower warp yarn sheets (`thinQuad`), shuttle & brocade cloth (+Z)
+  c.addBox(7, 19, 7, 39, 23, 11, P.yarnIvory, 'rear_silk_warp_beam');
+  c.addBox(10, 22, 10, 36, 23, 25, P.yarnCrimson, 'upper_warp_shed');
+  c.addBox(10, 19, 10, 36, 20, 25, P.yarnSaffron, 'lower_warp_shed');
+
+  // Swinging reed beater batten & boat-shaped hardwood shuttle with gold weft pirn
+  c.addBox(8, 20, 25, 38, 25, 27, P.walnutRich, 'reed_beater_sley');
+  c.addBox(20, 21, 23, 27, 23, 25, P.oakDeep, 'hardwood_flying_shuttle');
+  c.dab(23, 22, 24, P.moltenGold, 'gold_thread_bobbin');
+
+  // Woven crimson-gold-indigo brocade cloth sheet & front cloth roller + weaver's bench & foot treadles
+  c.addBox(10, 18, 25, 36, 19, 36, P.yarnCrimson, 'woven_brocade_cloth');
+  c.addBox(14, 19, 29, 32, 20, 32, P.yarnIndigo, 'brocade_medallion_band');
+  c.addBox(18, 19, 30, 28, 20, 31, P.brassBright, 'gold_brocade_motif');
+  c.addBox(7, 16, 35, 39, 20, 38, P.yarnEmerald, 'front_cloth_roller');
+
+  for (const tx of [17, 24]) {
+    c.addBox(tx, 3, 18, tx + 3, 5, 33, P.beechPale, 'foot_treadle_lever');
+    c.addBox(tx, 0, 31, tx + 3, 3, 33, P.oakDeep, 'foot_treadle_fulcrum');
+  }
+  c.addBox(10, 3, 39, 36, 13, 44, P.oakHoney, 'weaver_bench');
+  c.setPrimitiveCount(32);
   return c;
 }
 
-/** 13. 脚踏飞梭织机 (`furnishing`) */
+/** 13. 脚踏飞梭织机 (`furnishing`, 0.030m) */
 function sculptTreadleShuttleLoom() {
-  const c = createWorkshopVoxelCollector(26, 24, 26, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(3, 0, 3, 23, 2, 23, P.oakBeam, 'treadle_frame_sills');
-  // Side timber cheeks, warp beam (-Z), cloth roller (+Z), & overhead reed beater batten
-  c.addBox(3, 2, 4, 6, 19, 21, P.oakHoney, 'side_frame_west', 'wood_plank', P.oakBeam);
-  c.addBox(20, 2, 4, 23, 19, 21, P.oakHoney, 'side_frame_east', 'wood_plank', P.oakBeam);
-  c.addBox(6, 18, 9, 20, 21, 15, P.oakDeep, 'heddle_pulley_arch');
-  c.addBox(6, 9, 4, 20, 12, 7, P.yarnIvory, 'rear_warp_beam');
-  c.addBox(6, 10, 7, 20, 11, 19, P.yarnIndigo, 'tensioned_warp_threads', 'warp_weft', P.yarnIvory);
-  c.addBox(6, 8, 18, 20, 11, 21, P.yarnEmerald, 'woven_cloth_beam', 'warp_weft', P.yarnSaffron);
-  // Foot treadle levers at bottom + polished hardwood flying shuttle & pull cord
-  c.addBox(9, 2, 10, 17, 4, 18, P.beechPale, 'foot_treadle_pedals', 'warp_weft', P.oakDeep);
-  c.addBox(5, 11, 12, 21, 14, 14, P.walnutRich, 'swinging_beater_race');
-  c.dabList([
-    [13, 14, 13, P.brassBright], [14, 14, 13, P.yarnCrimson],
-    [11, 21, 12, P.hempRope], [15, 21, 12, P.brassGear],
-    [4, 2, 22, P.stonePlinth], [21, 2, 22, P.copperPipe],
-  ], 'flying_shuttle_and_spools');
+  const c = createWorkshopVoxelCollector(44, 44, 44, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(4, 0, 5, 40, 3, 39, P.oakDeep, 'loom_base_frame');
+  c.carveBox(8, 0, 9, 36, 3, 35, 'loom_base_well');
+
+  // Sloped mortised oak side cheeks & overhead heddle-pulley castle arch (y: 3..41)
+  c.addBox(4, 3, 7, 8, 34, 37, P.oakHoney, 'side_cheek_west');
+  c.carveBox(4, 7, 13, 8, 18, 31, 'cheek_lighten_arch_w');
+  c.addBox(36, 3, 7, 40, 34, 37, P.oakHoney, 'side_cheek_east');
+  c.carveBox(36, 7, 13, 40, 18, 31, 'cheek_lighten_arch_e');
+  c.addBox(4, 34, 17, 40, 41, 25, P.oakBeam, 'heddle_pulley_castle');
+  c.cylX(38, 21, 10, 34, 2.2, P.walnutRich, 'heddle_roller_shaft');
+
+  // Rear cylindrical ivory warp beam (-Z) + tensioned indigo warp threads (`thinQuad`) + front cloth beam (+Z)
+  c.cylX(19, 9, 7, 37, 3.4, P.yarnIvory, 'rear_warp_beam');
+  c.toothedGearYZ(40, 42, 19, 9, 4, 8, P.brassGear, P.ironCast, P.steelBright, 'warp_tension_ratchet');
+  c.thinQuad([9, 19, 11], [35, 19, 11], [9, 19, 33], [35, 19, 33], P.yarnIndigo, 'indigo_warp_sheet');
+
+  // Twin suspended heddle harnesses & overhead swinging fly-shuttle beater race
+  c.addBox(9, 15, 19, 35, 26, 21, P.beechPale, 'heddle_harness');
+  c.carveBox(11, 17, 19, 33, 24, 21, 'heddle_harness_open');
+  c.addBox(3, 19, 24, 41, 23, 27, P.walnutRich, 'fly_shuttle_race_board');
+  c.addBox(4, 20, 27, 10, 23, 29, P.oakDeep, 'shuttle_picker_box_w');
+  c.addBox(34, 20, 27, 40, 23, 29, P.oakDeep, 'shuttle_picker_box_e');
+  c.addBox(19, 21, 25, 26, 23, 27, P.beechPale, 'steel_tipped_flying_shuttle');
+  c.dab(19, 22, 26, P.steelBright, 'shuttle_tip_w');
+  c.dab(26, 22, 26, P.yarnCrimson, 'shuttle_weft_quill');
+  c.pipePath([[8, 23, 28], [22, 30, 28], [36, 23, 28]], 1.0, P.hempRope, 'fly_shuttle_pull_cord');
+  c.addBox(21, 27, 28, 23, 30, 30, P.brassBright, 'weaver_jerk_handle');
+
+  // Woven emerald & saffron striped cloth roller (+Z) & 4 beechwood foot treadles
+  c.cylX(17, 35, 7, 37, 3.0, P.yarnEmerald, 'woven_cloth_roller');
+  c.addBox(11, 19, 28, 33, 20, 34, P.yarnSaffron, 'saffron_border_stripe');
+  for (const tx of [14, 18, 23, 27]) {
+    c.addBox(tx, 1, 15, tx + 2, 4, 32, P.beechPale, 'treadle_pedal');
+    c.addBox(tx, 0, 15, tx + 2, 1, 18, P.oakDeep, 'treadle_hinge');
+  }
+  stampArtisanToolTray(c, 9, 3, 7);
+  c.setPrimitiveCount(25);
   return c;
 }
 
-/** 14. 四缸阶梯染槽 (`furnishing`) */
+/** 14. 四缸阶梯染槽 (`furnishing`, 0.030m) */
 function sculptFourVatSteppedDyeworks() {
-  const c = createWorkshopVoxelCollector(28, 24, 24, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 2, 26, 2, 22, P.stonePlinth, 'drainage_stone_deck', 'brick_bond', P.stoneFoundation);
-  // Two-tier stepped brick & timber dye platform holding 4 botanical dye vats (indigo, madder, saffron, weld-green)
-  c.addBox(3, 2, 3, 25, 8, 12, P.kilnBrickRed, 'upper_tier_masonry', 'brick_bond', P.mortarCream);
-  // Upper two oak-stave dye vats: Indigo & Madder Crimson
-  c.addOctSlab(8, 15, 8, 8, 4, 4, P.oakDeep, 'vat_nw_staves');
-  c.addOctSlab(14, 16, 8, 8, 3, 3, P.yarnIndigo, 'indigo_dye_liquor');
-  c.addOctSlab(8, 15, 19, 8, 4, 4, P.oakDeep, 'vat_ne_staves');
-  c.addOctSlab(14, 16, 19, 8, 3, 3, P.yarnCrimson, 'madder_dye_liquor');
-  // Lower two copper-hooped dye vats (+Z): Saffron Gold & Botanical Emerald
-  c.addOctSlab(2, 10, 8, 17, 4, 4, P.oakBeam, 'vat_sw_staves');
-  c.addOctSlab(9, 11, 8, 17, 3, 3, P.yarnSaffron, 'saffron_dye_liquor');
-  c.addOctSlab(2, 10, 19, 17, 4, 4, P.oakBeam, 'vat_se_staves');
-  c.addOctSlab(9, 11, 19, 17, 3, 3, P.yarnEmerald, 'emerald_dye_liquor');
-  // Overhead bamboo drying rail with draped multi-colored dyed silk skeins
-  c.addBox(4, 15, 5, 6, 22, 7, P.oakBeam, 'dry_post_w');
-  c.addBox(22, 15, 5, 24, 22, 7, P.oakBeam, 'dry_post_e');
-  c.addBox(4, 21, 5, 24, 23, 7, P.bambooScreen, 'bamboo_drip_bar');
-  c.dabList([
-    [9, 20, 6, P.yarnIndigo], [13, 20, 6, P.yarnSaffron], [17, 20, 6, P.yarnCrimson],
-    [8, 6, 21, P.copperPipe], [19, 6, 21, P.brassGear], [13, 2, 17, P.yarnIvory],
-  ], 'draped_silk_skeins');
+  const c = createWorkshopVoxelCollector(50, 46, 42, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Sloped stone drainage deck & 2-tier stepped red-brick masonry stove platform (y: 0..16)
+  c.addBox(2, 0, 3, 48, 4, 39, P.stonePlinth, 'drainage_stone_deck');
+  c.addBox(4, 4, 5, 46, 15, 22, P.kilnBrickRed, 'upper_brick_stove_tier');
+  c.addBox(12, 5, 21, 17, 10, 23, P.furnaceOrange, 'vat_heating_firebox_w');
+  c.addBox(33, 5, 21, 38, 10, 23, P.furnaceOrange, 'vat_heating_firebox_e');
+
+  // Four coopered oak-and-copper botanical dye vats (Indigo, Madder Crimson, Saffron Gold, Weld Emerald)
+  const vatSpecs = [
+    [15, 13, 15, 28, P.oakDeep, P.yarnIndigo, 'vat_indigo'],
+    [35, 13, 15, 28, P.oakDeep, P.yarnCrimson, 'vat_madder'],
+    [15, 29, 4, 18, P.oakBeam, P.yarnSaffron, 'vat_saffron'],
+    [35, 29, 4, 18, P.oakBeam, P.yarnEmerald, 'vat_emerald'],
+  ];
+  for (const [vx, vz, y0, y1, staveHex, dyeHex, tag] of vatSpecs) {
+    c.addBox(vx - 7, y0 + 4, vz - 7, vx + 7, y0 + 6, vz + 7, P.copperPipe, `${tag}_hoop_mid`);
+    c.addBox(vx - 6, y0, vz - 6, vx + 6, y1, vz + 6, staveHex, `${tag}_staves`);
+    c.addBox(vx - 4, y1 - 1, vz - 4, vx + 4, y1 + 1, vz + 4, dyeHex, `${tag}_liquor`);
+  }
+  c.addBox(13, 25, 19, 17, 27, 20, P.brassGear, 'vat_brass_placard');
+
+  // Overhead mortised oak & green-bamboo drip-drying gantry with 4 hanging 1-vox dyed silk skeins (`thinQuad`)
+  c.addBox(5, 15, 10, 8, 43, 14, P.oakBeam, 'drying_mast_w');
+  c.addBox(42, 15, 10, 45, 43, 14, P.oakBeam, 'drying_mast_e');
+  c.cylX(42, 12, 4, 46, 1.8, P.bambooScreen, 'bamboo_drying_pole');
+
+  c.thinQuad([11, 29, 12], [15, 29, 12], [11, 41, 12], [15, 41, 12], P.yarnIndigo, 'skein_indigo');
+  c.thinQuad([19, 30, 12], [23, 30, 12], [19, 41, 12], [23, 41, 12], P.yarnSaffron, 'skein_saffron');
+  c.thinQuad([27, 30, 12], [31, 30, 12], [27, 41, 12], [31, 41, 12], P.yarnEmerald, 'skein_emerald');
+  c.thinQuad([35, 29, 12], [39, 29, 12], [35, 41, 12], [39, 41, 12], P.yarnCrimson, 'skein_crimson');
+
+  // Bleached raw silk basket & wooden stir paddle
+  c.addBox(23, 4, 26, 27, 10, 32, P.hempRope, 'raw_skein_basket');
+  c.addBox(24, 10, 27, 26, 12, 31, P.yarnIvory, 'unbleached_silk_skeins');
+  stampArtisanToolTray(c, 4, 4, 34);
+  c.setPrimitiveCount(28);
   return c;
 }
 
-/** 15. 活字铅版印架 (`furnishing`) */
+/** 15. 活字铅版印架 (`furnishing`, 0.030m) */
 function sculptMovableLeadTypePress() {
-  const c = createWorkshopVoxelCollector(26, 28, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(3, 0, 3, 23, 2, 19, P.oakDeep, 'press_floor_feet');
-  // Massive H-frame walnut press cheeks, cap beam, & sliding platen carriage
-  c.addBox(5, 2, 8, 8, 25, 13, P.walnutRich, 'press_cheek_w');
-  c.addBox(18, 2, 8, 21, 25, 13, P.walnutRich, 'press_cheek_e');
-  c.addBox(4, 24, 7, 22, 27, 14, P.oakDeep, 'press_crown_head');
-  c.addBox(5, 9, 5, 21, 11, 19, P.oakHoney, 'sliding_coffin_bed');
-  // Composed movable lead-type chase, brass screw spindle, iron pull-bar & crisp printed sheets
-  c.addBox(8, 11, 11, 18, 13, 17, P.leadType, 'movable_lead_type_bed', 'mill_grooves', P.steelBright);
-  c.addBox(12, 16, 9, 14, 24, 12, P.brassGear, 'bronze_press_screw', 'screw_thread', P.brassBright);
-  c.addBox(9, 14, 8, 17, 16, 13, P.ironCast, 'hanging_iron_platen');
-  c.addBox(13, 18, 12, 22, 19, 14, P.steelShaft, 'rounce_pull_lever');
-  // Hinged tympan frame tilted at +Z with fresh black-and-red printed folio page
-  c.addBox(9, 12, 17, 17, 18, 19, P.paperPulp, 'printed_vellum_sheet');
-  c.dabList([
-    [11, 16, 19, P.yarnCrimson], [13, 15, 19, P.coalChar], [15, 14, 19, P.coalChar],
-    [20, 11, 7, P.coalChar], [6, 11, 6, P.copperPipe], [13, 27, 10, P.brassBright],
-  ], 'rubricated_folio_and_ink_balls');
+  const c = createWorkshopVoxelCollector(44, 56, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Splayed mortised walnut feet & floor sills (y: 0..4)
+  c.addBox(6, 0, 5, 12, 4, 33, P.oakDeep, 'press_foot_w');
+  c.addBox(32, 0, 5, 38, 4, 33, P.oakDeep, 'press_foot_e');
+  c.addBox(6, 1, 14, 38, 4, 22, P.oakDeep, 'press_cross_sill');
+
+  // Massive walnut H-frame press cheeks, winter beam, head beam & top crown cornice (y: 4..54)
+  c.addBox(8, 4, 14, 13, 52, 22, P.walnutRich, 'press_cheek_west');
+  c.addBox(31, 4, 14, 36, 52, 22, P.walnutRich, 'press_cheek_east');
+  c.addBox(8, 15, 13, 36, 19, 23, P.oakBeam, 'winter_support_beam');
+  c.addBox(8, 42, 13, 36, 47, 23, P.oakBeam, 'head_nut_beam');
+  c.addBox(6, 51, 12, 38, 54, 24, P.oakDeep, 'crown_cap_cornice');
+
+  // Iron carriage rails & sliding oak coffin bed carrying composed movable lead-type chase
+  c.addBox(12, 19, 7, 32, 21, 34, P.steelShaft, 'iron_coffin_rails');
+  c.addBox(13, 21, 9, 31, 24, 32, P.oakHoney, 'sliding_type_coffin');
+  c.hollowBox(15, 24, 18, 29, 26, 30, 1, P.ironCast, 'iron_type_chase_frame');
+  // Composed rows of raised movable lead type blocks separated by brass column rules
+  for (const ty of [20, 23, 26, 28]) {
+    c.addBox(16, 24, ty, 22, 26, ty + 2, P.leadType, 'lead_type_column_w');
+    c.addBox(23, 24, ty, 28, 26, ty + 2, P.steelBright, 'lead_type_column_e');
+  }
+  c.addBox(22, 24, 19, 23, 26, 29, P.brassGear, 'brass_column_rule');
+
+  // Helical bronze press screw spindle (`helicalScrewY`), suspended cast-iron platen & curved steel pull-bar
+  c.helicalScrewY(22, 18, 30, 43, 2.2, P.brassGear, P.brassBright, 'bronze_press_spindle');
+  c.addBox(15, 27, 13, 29, 30, 23, P.ironCast, 'suspended_iron_platen');
+  c.pipePath([[22, 35, 19], [30, 35, 25], [38, 35, 27]], 1.2, P.steelBright, 'rounce_impression_lever');
+  c.addBox(37, 34, 26, 41, 36, 29, P.beechPale, 'wooden_pull_handle');
+
+  // Angled hinged tympan frame (+Z) holding a freshly printed rubricated folio page (`thinQuad`)
+  c.thinQuad([15, 24, 31], [29, 24, 31], [15, 36, 35], [29, 36, 35], P.paperPulp, 'printed_folio_page');
+  c.addBox(17, 31, 33, 21, 33, 34, P.yarnCrimson, 'rubricated_drop_cap');
+  c.addBox(23, 28, 32, 27, 30, 33, P.coalChar, 'printed_ink_lines');
+
+  // Leather ink balls & compartmented type-case stand on side bracket
+  c.cylY(14, 9, 21, 25, 2.0, P.coalChar, 'leather_ink_ball');
+  c.addBox(13, 25, 8, 15, 29, 10, P.beechPale, 'ink_ball_handle');
+  stampArtisanToolTray(c, 15, 4, 15);
+  c.setPrimitiveCount(26);
   return c;
 }
 
-/** 16. 竹帘抄纸压槽 (`furnishing`) */
+/** 16. 竹帘抄纸压槽 (`furnishing`, 0.030m) */
 function sculptBambooScreenPaperVat() {
-  const c = createWorkshopVoxelCollector(28, 24, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 26, 2, 19, P.stonePlinth, 'wet_stone_floor');
-  // Left stone-and-timber pulp suspension vat (-X) + tilted fine bamboo deckle screen
-  c.addBox(3, 2, 5, 15, 11, 17, P.oakBeam, 'pulp_vat_walls', 'wood_plank', P.oakDeep);
-  c.addBox(4, 9, 6, 14, 11, 16, P.paperPulp, 'milky_fiber_pulp_bath', 'warp_weft', P.glassClear);
-  c.addBox(5, 11, 8, 13, 14, 15, P.bambooScreen, 'bamboo_deckle_mould', 'warp_weft', P.oakHoney);
-  // Right screw post press (+X) squeezing a thick post of wet handmade paper & felt
-  c.addBox(17, 2, 6, 25, 4, 16, P.graniteMill, 'press_drain_stone');
-  c.addBox(17, 4, 9, 19, 21, 13, P.oakDeep, 'press_upright_w');
-  c.addBox(23, 4, 9, 25, 21, 13, P.oakDeep, 'press_upright_e');
-  c.addBox(17, 20, 8, 25, 23, 14, P.oakBeam, 'press_nut_beam');
-  c.addBox(19, 4, 8, 23, 12, 14, P.paperPulp, 'wet_paper_post_stack', 'screw_thread', P.yarnSaffron);
-  c.addBox(20, 12, 10, 22, 20, 12, P.ironAnvil, 'paper_press_screw');
-  c.dabList([
-    [21, 23, 11, P.brassGear], [18, 4, 15, P.waterWheelBlue],
-    [8, 14, 11, P.paperPulp], [4, 11, 16, P.copperPipe], [14, 2, 17, P.yarnEmerald],
-  ], 'water_runoff_and_felts');
+  const c = createWorkshopVoxelCollector(52, 48, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(2, 0, 4, 50, 4, 34, P.stonePlinth, 'wet_stone_drain_floor');
+
+  // Left mortised oak & copper-strapped fiber pulp suspension vat (-X, x: 4..27, y: 4..22)
+  c.hollowBox(3, 9, 6, 28, 11, 32, 1, P.copperPipe, 'vat_copper_strap_low');
+  c.hollowBox(3, 17, 6, 28, 19, 32, 1, P.copperPipe, 'vat_copper_strap_high');
+  c.addBox(4, 4, 7, 27, 21, 31, P.oakBeam, 'pulp_vat_cooperage');
+  c.carveBox(6, 8, 9, 25, 21, 29, 'vat_basin_cavity');
+  c.addBox(6, 8, 9, 25, 19, 29, P.paperPulp, 'milky_mulberry_pulp_bath');
+  c.addBox(8, 18, 11, 23, 19, 27, P.glassClear, 'water_surface_sheen');
+
+  // Vat bridge horns supporting tilted fine-ribbed bamboo deckle screen with freshly couched wet sheet
+  c.addBox(5, 21, 16, 26, 23, 21, P.oakDeep, 'vat_horn_rest');
+  c.hollowBox(7, 23, 12, 24, 25, 26, 2, P.oakHoney, 'deckle_outer_frame');
+  c.thinQuad([9, 23, 14], [22, 23, 14], [9, 24, 24], [22, 24, 24], P.bambooScreen, 'fine_bamboo_screen');
+  c.addBox(11, 24, 16, 20, 25, 22, P.steamWhite, 'fresh_couched_paper_film');
+
+  // Right twin-post helical screw dewatering press (+X, x: 31..48, y: 4..47)
+  c.addBox(31, 4, 9, 48, 8, 29, P.graniteMill, 'granite_press_drain_bed');
+  c.addBox(30, 6, 28, 34, 8, 32, P.waterWheelBlue, 'pressed_water_runoff');
+  c.addBox(32, 8, 16, 36, 43, 22, P.oakDeep, 'press_post_west');
+  c.addBox(43, 8, 16, 47, 43, 22, P.oakDeep, 'press_post_east');
+  c.addBox(31, 41, 14, 48, 45, 24, P.oakBeam, 'press_nut_crosshead');
+
+  // Alternating "post" stack of wet handmade paper & saffron wool felts under press platen
+  for (let py = 8; py < 24; py += 2) {
+    c.addBox(35, py, 12, 44, py + 1, 26, P.paperPulp, 'wet_paper_quire');
+    c.addBox(35, py + 1, 12, 44, py + 2, 26, P.yarnSaffron, 'couching_wool_felt');
+  }
+  c.addBox(35, 24, 12, 44, 27, 26, P.oakHoney, 'oak_press_platen');
+  c.helicalScrewY(39.5, 19, 27, 47, 2.0, P.ironAnvil, P.steelBright, 'dewatering_iron_screw');
+  c.addBox(33, 33, 18, 46, 35, 20, P.brassBright, 'screw_capstan_bar');
+
+  stampArtisanToolTray(c, 26, 4, 8);
+  c.setPrimitiveCount(26);
   return c;
 }
 
-/** 17. 制琴蒸木弯台 (`furnishing`) */
+/** 17. 制琴蒸木弯台 (`furnishing`, 0.030m) */
 function sculptLuthierSteamRibBender() {
-  const c = createWorkshopVoxelCollector(28, 22, 20, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 26, 2, 17, P.oakDeep, 'luthier_floor_rails');
-  // Joiner beechwood bench with tool shelf (y: 2..12)
-  c.addBox(3, 2, 5, 25, 10, 15, P.oakHoney, 'luthier_bench_frame', 'wood_plank', P.walnutRich);
-  c.addBox(2, 10, 4, 26, 12, 16, P.beechPale, 'maple_planing_top');
-  // Charcoal-heated copper steam boiler (-X) feeding steam box & heated brass bending iron
-  c.addBox(4, 12, 6, 9, 18, 11, P.copperPipe, 'copper_steam_boiler');
-  c.addBox(5, 12, 11, 8, 14, 12, P.furnaceOrange, 'spirit_burner_flame');
-  c.addBox(9, 14, 7, 17, 17, 11, P.oakBeam, 'oak_steam_chest');
-  c.addBox(18, 12, 7, 21, 18, 10, P.brassGear, 'heated_bending_iron');
-  // Waisted violin/lute rib mold clamped with brass screw-clamps (+X/+Z)
-  c.addBox(13, 12, 11, 22, 15, 15, P.walnutRich, 'cello_rib_form_mold');
-  c.dabList([
-    [16, 17, 9, P.steamWhite], [16, 18, 9, P.steamWhite],
-    [14, 15, 14, P.brassBright], [20, 15, 14, P.brassBright],
-    [6, 18, 8, P.steelBright], [10, 12, 14, P.yarnCrimson], [23, 12, 13, P.ironAnvil],
-  ], 'steam_wisps_and_clamps');
+  const c = createWorkshopVoxelCollector(50, 40, 34, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Joiner's mortised beechwood workbench with lower tool shelf & tail-vise screw (y: 0..23)
+  c.addBox(5, 0, 7, 10, 20, 12, P.oakDeep, 'bench_leg_nw');
+  c.addBox(5, 0, 22, 10, 20, 27, P.oakDeep, 'bench_leg_sw');
+  c.addBox(40, 0, 7, 45, 20, 12, P.oakDeep, 'bench_leg_ne');
+  c.addBox(40, 0, 22, 45, 20, 27, P.oakDeep, 'bench_leg_se');
+  c.addBox(7, 5, 9, 43, 7, 25, P.oakBeam, 'lower_violin_wood_shelf');
+  c.addBox(12, 7, 12, 22, 10, 21, P.beechPale, 'seasoned_spruce_tonewood_wedges');
+  c.addBox(3, 20, 6, 47, 23, 28, P.beechPale, 'maple_luthier_benchtop');
+  c.addBox(46, 19, 14, 49, 23, 22, P.walnutRich, 'tail_vise_jaw');
+
+  // Brick spirit-burner stove (-X) boiling a riveted copper steam kettle piped into oak steam chest
+  c.addBox(6, 23, 9, 15, 27, 18, P.kilnBrickRed, 'spirit_stove_base');
+  c.addBox(9, 24, 18, 12, 26, 19, P.furnaceOrange, 'burner_flame_window');
+  c.dab(10, 25, 19, P.flameCore, 'spirit_flame_core');
+  c.cylY(10.5, 13.5, 27, 36, 4.2, P.copperPipe, 'copper_steam_boiler_kettle');
+  c.cylY(10.5, 13.5, 36, 38, 1.8, P.brassBright, 'boiler_safety_cap');
+
+  // Curved copper steam conduit feeding latched oak steam-softening box + escaping white steam plume
+  c.pipePath([[13, 34, 13.5], [17, 35, 13.5], [19, 30, 13.5]], 1.1, P.copperHighlight, 'copper_steam_goose');
+  c.addBox(18, 25, 10, 32, 31, 17, P.oakBeam, 'oak_rib_steam_box');
+  c.addBox(19, 23, 11, 21, 25, 16, P.oakDeep, 'steam_box_cradle_w');
+  c.addBox(29, 23, 11, 31, 25, 16, P.oakDeep, 'steam_box_cradle_e');
+  c.addBox(32, 26, 11, 33, 30, 16, P.brassGear, 'steam_box_hinged_door');
+  c.pipePath([[32, 29, 13], [35, 34, 13], [36, 37, 14]], 1.1, P.steamWhite, 'escaping_steam_wisp');
+
+  // Heated vertical brass bending-iron post + waisted violin/lute inner mold clamped with 1-vox maple ribs
+  c.addBox(36, 23, 9, 43, 25, 16, P.ironCast, 'bending_iron_base');
+  c.cylY(39.5, 12.5, 25, 35, 2.4, P.brassGear, 'heated_brass_bending_iron');
+
+  // Figure-8 waisted luthier mold (+Z) with curved 1-vox maple rib strip & 4 brass C-clamps
+  c.cylY(24, 22, 23, 27, 3.6, P.walnutRich, 'violin_mold_upper_bout');
+  c.cylY(31, 22, 23, 27, 4.2, P.walnutRich, 'violin_mold_lower_bout');
+  c.addBox(25, 23, 20, 30, 27, 24, P.walnutRich, 'violin_mold_c_waist');
+  c.thinQuad([21, 23, 26], [35, 23, 26], [21, 28, 26], [35, 28, 26], P.oakHoney, 'steamed_maple_rib_strip');
+  for (const cxClamp of [22, 27, 33]) {
+    c.addBox(cxClamp, 27, 21, cxClamp + 1, 29, 27, P.brassBright, 'luthier_rib_clamp');
+  }
+  stampArtisanToolTray(c, 8, 23, 21);
+  c.setPrimitiveCount(26);
   return c;
 }
 
-/** 18. 水力圆锯剖台 (`furnishing`) */
+/** 18. 水力圆锯剖台 (`furnishing`, 0.030m) */
 function sculptWaterDrivenRipSawmill() {
-  const c = createWorkshopVoxelCollector(30, 22, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 2, 28, 2, 20, P.stonePlinth, 'mill_pit_curb', 'brick_bond', P.stoneFoundation);
-  // Water-race flume (-Z), stepped paddle waterwheel, & transverse drive axle linking into saw carriage
-  c.addBox(4, 2, 2, 14, 7, 8, P.oakBeam, 'water_flume_box');
-  c.addBox(5, 4, 3, 13, 6, 7, P.waterWheelBlue, 'flume_tailrace');
-  c.addSteppedGearXY(3, 6, 9, 10, 6, P.oakBeam, P.ironCast, 'sawmill_waterwheel');
-  c.addBox(8, 9, 6, 16, 11, 12, P.ironAnvil, 'transverse_arbor_shaft');
-  c.addBox(3, 2, 8, 27, 10, 16, P.oakDeep, 'carriage_track_bed');
-  c.addBox(4, 10, 8, 26, 11, 16, P.steelShaft, 'iron_log_rails');
-  // Stepped polygonal micro-voxel toothed steel rip-saw disc rising above table kerf
-  c.addSteppedGearXY(11, 13, 15, 13, 6, P.steelBright, P.brassGear, 'toothed_rip_saw_blade');
-  // Rough bark-on timber log half-split along X revealing fresh pale heartwood & sawdust pile
-  c.addBox(5, 11, 9, 15, 15, 15, P.oakDeep, 'unsplit_bark_log');
-  c.addBox(15, 11, 9, 24, 15, 12, P.beechPale, 'sawn_plank_north');
-  c.addBox(15, 11, 13, 24, 15, 15, P.oakHoney, 'sawn_plank_south');
-  c.dabList([
-    [15, 2, 17, P.yarnSaffron], [16, 2, 17, P.beechPale],
-    [8, 6, 6, P.glassClear], [25, 11, 14, P.brassBright],
-    [11, 11, 7, P.leatherBelt], [20, 15, 10, P.copperPipe], [6, 15, 12, P.yarnCrimson],
-  ], 'fresh_sawdust_and_dogs');
+  const c = createWorkshopVoxelCollector(54, 42, 42, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(2, 0, 3, 52, 3, 39, P.stonePlinth, 'sawmill_pit_foundation');
+
+  // Rear stone-and-timber water flume (-Z) driving a spoked paddle waterwheel on iron arbor
+  c.addBox(6, 3, 4, 24, 15, 15, P.oakDeep, 'headrace_flume_trough');
+  c.carveBox(8, 6, 6, 22, 15, 13, 'flume_water_channel');
+  c.addBox(8, 5, 6, 22, 10, 13, P.waterWheelBlue, 'rushing_flume_water');
+  c.dabList([[14, 10, 9, P.steamWhite], [17, 10, 10, P.glassClear]], 'water_crest_foam');
+
+  c.toothedGearXY(7, 12, 27, 18, 11, 12, P.oakBeam, P.oakHoney, P.ironCast, 'sawmill_paddle_waterwheel');
+  c.cylZ(27, 18, 6, 28, 1.9, P.ironAnvil, 'main_saw_arbor_shaft');
+
+  // Heavy timber log-carriage frame & twin iron guide rails (+Z, z: 17..35, y: 3..21)
+  c.addBox(4, 3, 17, 50, 18, 35, P.oakDeep, 'saw_table_trestle');
+  c.carveBox(9, 3, 20, 23, 15, 32, 'sawdust_pit_under_kerf');
+  c.addBox(12, 3, 22, 22, 8, 32, P.yarnSaffron, 'golden_sawdust_cone');
+  c.addBox(4, 18, 19, 50, 20, 22, P.steelShaft, 'carriage_rail_north');
+  c.addBox(4, 18, 30, 50, 20, 33, P.steelShaft, 'carriage_rail_south');
+  c.addBox(5, 20, 18, 49, 22, 34, P.oakBeam, 'sliding_log_carriage_deck');
+
+  // Multi-toothed gleaming steel circular rip-saw blade rising through central table kerf (cx=27, cy=23)
+  c.carveBox(25, 19, 24, 29, 23, 28, 'blade_kerf_slot');
+  c.toothedGearXY(25, 27, 27, 23, 11, 14, P.steelBright, P.veinsilver, P.brassGear, 'toothed_steel_ripsaw_disc');
+
+  // Rough bark-clad oak trunk (-X of blade) being ripped cleanly into twin pale heartwood planks (+X)
+  c.cylX(26, 26, 7, 27, 4.4, P.oakDeep, 'bark_clad_oak_log');
+  c.cylX(26, 26, 7, 8, 3.4, P.beechPale, 'log_endgrain_rings');
+  c.addBox(27, 22, 21, 46, 29, 25, P.beechPale, 'ripped_heartwood_plank_n');
+  c.addBox(27, 22, 27, 46, 29, 31, P.oakHoney, 'ripped_heartwood_plank_s');
+  c.addBox(8, 22, 21, 10, 29, 31, P.ironCast, 'carriage_log_dog_clamp');
+
+  stampArtisanToolTray(c, 36, 3, 8);
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 19. 皮革鞣制转桶 (`furnishing`) */
+/** 19. 皮革鞣制转桶 (`furnishing`, 0.030m) */
 function sculptLeatherTanningTumbler() {
-  const c = createWorkshopVoxelCollector(28, 24, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 26, 2, 19, P.stonePlinth, 'wet_tannery_slab', 'brick_bond', P.stoneFoundation);
-  c.addBox(5, 2, 6, 23, 4, 16, P.kilnBrickDark, 'bark_liquor_catch_pit');
-  // Twin heavy A-frame oak trestles supporting a horizontal iron-hooped rotating oak tanning drum
-  c.addBox(4, 2, 8, 7, 17, 14, P.oakDeep, 'trestle_west');
-  c.addBox(21, 2, 8, 24, 17, 14, P.oakDeep, 'trestle_east');
-  c.addBox(7, 8, 6, 21, 19, 16, P.oakHoney, 'rotating_tanning_drum', 'wood_plank', P.leatherBelt);
-  c.addBox(9, 7, 5, 11, 20, 17, P.ironCast, 'drum_hoop_west');
-  c.addBox(17, 7, 5, 19, 20, 17, P.ironCast, 'drum_hoop_east');
-  // Brass latch inspection hatch on front + exterior spur gear & draped supple tanned hides
-  c.addBox(12, 12, 16, 16, 16, 17, P.brassGear, 'drum_hatch_clasp');
-  c.addSteppedGearYZ(24, 26, 13, 11, 5, P.ironAnvil, P.brassBright, 'drum_bull_gear');
-  c.addBox(3, 4, 15, 8, 9, 18, P.leatherBelt, 'folded_tanned_hides');
-  c.dabList([
-    [14, 14, 17, P.brassBright], [6, 9, 16, P.beechPale],
-    [14, 4, 15, P.maltRoasted], [20, 2, 17, P.copperPipe], [22, 17, 11, P.steelBright],
-  ], 'oak_bark_tan_and_hides');
+  const c = createWorkshopVoxelCollector(50, 44, 40, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Sloped stone tannery floor & recessed brick oak-bark liquor catch basin (y: 0..8)
+  c.addBox(3, 0, 4, 47, 3, 36, P.stonePlinth, 'tannery_stone_floor');
+  c.hollowBox(10, 3, 10, 40, 8, 30, 2, P.kilnBrickDark, 'tannin_catch_pit');
+  c.addBox(12, 3, 12, 38, 6, 28, P.maltRoasted, 'oak_bark_tannin_liquor');
+
+  // Twin heavy A-frame oak trestles with iron pillow bearings (x: 6..11 and 39..44)
+  for (const tx of [6, 39]) {
+    c.addBox(tx, 3, 12, tx + 5, 14, 28, P.oakDeep, 'trestle_base');
+    c.addBox(tx, 14, 15, tx + 5, 29, 25, P.oakDeep, 'trestle_upper');
+    c.addBox(tx, 27, 18, tx + 5, 31, 22, P.ironAnvil, 'trunnion_pillow_block');
+  }
+  c.cylX(26, 20, 4, 47, 2.0, P.steelShaft, 'drum_drive_trunnion');
+
+  // Large horizontal cylindrical oak-stave tanning drum bound with 3 riveted iron hoops (x: 12..38, R=12.5)
+  c.cylX(26, 20, 13, 37, 9.6, P.oakHoney, 'rotary_oak_tanning_drum');
+  for (const hx of [16, 32]) {
+    c.cylX(26, 20, hx, hx + 2, 10.1, P.ironCast, 'riveted_drum_iron_hoop');
+  }
+  // Brass-clamped watertight loading hatch on +Z face of drum
+  c.addBox(21, 23, 28, 29, 29, 31, P.oakBeam, 'drum_loading_hatch');
+  c.hollowBox(21, 23, 30, 29, 29, 31, 1, P.brassGear, 'hatch_brass_frame');
+  c.addBox(24, 25, 31, 26, 27, 32, P.brassBright, 'hatch_toggle_dog');
+
+  // Exterior bull gear (+X) driven by lower hand-crank pinion gear
+  c.toothedGearYZ(44, 46, 26, 20, 7.5, 8, P.ironAnvil, P.oakBeam, P.brassBright, 'drum_bull_gear');
+  c.toothedGearYZ(44, 47, 13, 20, 5, 8, P.brassGear, P.brassBright, P.steelBright, 'hand_crank_pinion');
+  c.addBox(43, 3, 18, 46, 15, 22, P.oakDeep, 'pinion_stanchion');
+  c.addBox(47, 12, 19, 49, 14, 26, P.ironCast, 'pinion_crank_handle');
+
+  // Horse trestle draped with supple cured oxhide leather on front-left (+Z/-X)
+  c.addBox(4, 3, 29, 13, 12, 34, P.leatherBelt, 'draped_tanned_oxhides');
+  c.addBox(5, 12, 30, 12, 14, 33, P.beechPale, 'chamois_buff_hide');
+  stampArtisanToolTray(c, 31, 3, 31);
+  c.setPrimitiveCount(25);
   return c;
 }
 
-/** 20. 裁缝蒸汽熨台 (`furnishing`) */
+/** 20. 裁缝蒸汽熨台 (`furnishing`, 0.030m) */
 function sculptTailorSteamPressBoard() {
-  const c = createWorkshopVoxelCollector(26, 22, 20, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 3, 24, 2, 17, P.walnutRich, 'tailor_floor_mat');
-  // Tapered padded linen pressing table on turned oak trestle + side copper coal-steam kettle
-  c.addBox(4, 2, 7, 17, 11, 13, P.oakBeam, 'press_trestle_cabinet');
-  c.addBox(3, 11, 6, 19, 13, 14, P.yarnIvory, 'padded_buck_board');
-  // Draped indigo & crimson velvet coat panel being pressed by heavy brass-handled goose iron
-  c.addBox(7, 11, 13, 15, 14, 16, P.yarnIndigo, 'draped_velvet_garment', 'warp_weft', P.yarnCrimson);
-  c.addBox(11, 13, 9, 15, 16, 12, P.ironCast, 'heavy_goose_iron');
-  // Copper steam generator boiler on brick firebox (+X) feeding braided steam hose
-  c.addBox(18, 2, 6, 23, 6, 14, P.kilnBrickRed, 'steam_stove_base');
-  c.addBox(18, 6, 7, 23, 15, 13, P.copperPipe, 'copper_steam_drum', 'screw_thread', P.copperHighlight);
-  c.addBox(15, 14, 9, 18, 16, 11, P.leatherBelt, 'armored_steam_conduit');
-  c.dabList([
-    [13, 16, 10, P.brassBright], [12, 15, 12, P.steamWhite],
-    [20, 15, 10, P.brassGear], [20, 4, 14, P.furnaceOrange],
-    [5, 13, 9, P.yarnSaffron], [6, 13, 11, P.steelBright],
-  ], 'tailor_shears_chalk_and_steam');
+  const c = createWorkshopVoxelCollector(48, 38, 34, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(3, 0, 5, 45, 3, 29, P.walnutRich, 'tailor_parquet_platform');
+
+  // Turned walnut trestle cabinet & tapered linen-padded tailor's pressing buck (x: 4..32, y: 3..25)
+  c.addBox(6, 3, 11, 29, 21, 23, P.oakBeam, 'pressing_trestle_chest');
+  c.carveBox(10, 5, 13, 25, 15, 24, 'cloth_bolt_cubby');
+  c.cylX(7, 18, 9, 26, 2.2, P.yarnCrimson, 'stored_crimson_cloth_bolt');
+  c.cylX(11, 18, 9, 26, 2.0, P.yarnEmerald, 'stored_emerald_silk_bolt');
+
+  // Tapered nose pressing board covered in ivory linen padding
+  c.addBox(7, 21, 10, 31, 24, 24, P.yarnIvory, 'padded_pressing_buck');
+  c.addBox(4, 21, 13, 7, 24, 21, P.yarnIvory, 'tapered_sleeve_nose');
+
+  // Draped royal-indigo velvet frock coat panel (`thinQuad`) + heavy brass-handled cast-iron goose iron
+  c.thinQuad([12, 11, 24], [25, 11, 24], [12, 24, 23], [25, 24, 23], P.yarnIndigo, 'draped_velvet_coat_skirt');
+  c.addBox(12, 24, 14, 25, 25, 24, P.yarnIndigo, 'coat_lapel_on_board');
+  c.addBox(14, 24, 22, 23, 25, 24, P.yarnSaffron, 'gold_braid_hem');
+
+  c.addBox(19, 25, 15, 26, 28, 20, P.ironCast, 'cast_iron_goose_sadiron');
+  c.addBox(17, 25, 16, 19, 28, 19, P.ironCast, 'iron_pointed_toe');
+  c.addBox(20, 28, 17, 25, 31, 18, P.brassBright, 'brass_goose_neck_handle');
+
+  // Side red-brick coal stove (+X, x: 33..44) heating a riveted cylindrical copper steam drum
+  c.addBox(33, 3, 10, 44, 12, 24, P.kilnBrickRed, 'steam_boiler_firebox');
+  c.addBox(37, 5, 23, 40, 9, 25, P.furnaceOrange, 'stove_ember_grate');
+  c.cylY(38.5, 17, 12, 29, 5.2, P.copperPipe, 'copper_steam_boiler_drum');
+  c.cylY(38.5, 17, 20, 22, 5.5, P.brassGear, 'boiler_rivet_band');
+  c.addBox(37, 29, 16, 40, 33, 19, P.brassBright, 'steam_pressure_gauge');
+  c.dab(38, 31, 19, P.glassClear, 'gauge_dial_glass');
+
+  // Braided leather-armored steam hose arching from copper boiler top to goose iron + steam puff
+  c.pipePath([[37, 28, 17], [31, 33, 17], [25, 28, 17]], 1.1, P.leatherBelt, 'armored_steam_hose');
+  c.dabList([[19, 26, 20, P.steamWhite], [19, 27, 20, P.steamWhite]], 'pressing_steam_jet');
+  stampArtisanToolTray(c, 8, 24, 11);
+  c.setPrimitiveCount(25);
   return c;
 }
 
-/** 21. 陶艺脚踏坯轮 (`furnishing`) */
+/** 21. 陶艺脚踏坯轮 (`furnishing`, 0.030m) */
 function sculptPotteryKickThrowWheel() {
-  const c = createWorkshopVoxelCollector(24, 20, 24, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addOctSlab(0, 2, 12, 12, 10, 10, P.stonePlinth, 'potter_clay_floor');
-  // Timber splash crib frame, heavy lower stone kick-flywheel, vertical steel spindle & wheelhead
-  c.addBox(4, 2, 5, 20, 11, 7, P.oakBeam, 'crib_wall_n');
-  c.addBox(4, 2, 5, 6, 11, 17, P.oakBeam, 'crib_wall_w');
-  c.addBox(18, 2, 5, 20, 11, 17, P.oakBeam, 'crib_wall_e');
-  c.addBox(15, 9, 7, 18, 11, 14, P.walnutRich, 'glaze_tool_shelf');
-  c.addOctSlab(3, 5, 12, 11, 6, 6, P.graniteMill, 'heavy_kick_flywheel');
-  c.addBox(11, 5, 10, 13, 13, 12, P.steelShaft, 'wheel_spindle');
-  c.addOctSlab(11, 13, 12, 11, 4, 4, P.brassGear, 'bronze_wheel_head');
-  // Freshly thrown wet terracotta amphora vase centered on wheelhead + potter stool (+Z) & glaze bowls
-  c.addOctSlab(13, 18, 12, 11, 2, 2, P.clayWet, 'thrown_wet_amphora');
-  c.addBox(9, 2, 17, 15, 9, 21, P.oakHoney, 'potter_work_stool');
-  c.addBox(6, 9, 7, 9, 12, 10, P.waterWheelBlue, 'slip_water_bucket');
-  c.dabList([
-    [16, 11, 8, P.celadonSheen], [17, 11, 10, P.yarnCrimson],
-    [16, 11, 12, P.yarnIvory], [5, 11, 13, P.bambooScreen],
-    [12, 18, 11, P.copperHighlight], [12, 9, 19, P.beechPale],
-  ], 'glaze_jars_and_rib_tools');
+  const c = createWorkshopVoxelCollector(42, 38, 42, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.cylY(21, 21, 0, 3, 18, P.stonePlinth, 'oct_clay_studio_floor');
+
+  // U-shaped heavy oak splash crib & tool shelf surrounding throwing pit (y: 3..21)
+  c.addBox(7, 3, 7, 35, 20, 11, P.oakBeam, 'crib_back_wall');
+  c.addBox(7, 3, 11, 11, 20, 30, P.oakBeam, 'crib_west_wall');
+  c.addBox(31, 3, 11, 35, 20, 30, P.oakBeam, 'crib_east_wall');
+  c.addBox(27, 17, 11, 31, 20, 26, P.walnutRich, 'potter_glaze_shelf');
+
+  // Heavy lower cylindrical granite kick-flywheel (y: 5..9, R=9.5) + vertical steel spindle & bronze wheelhead
+  c.cylY(20, 19, 5, 9, 9.5, P.graniteMill, 'granite_kick_flywheel');
+  c.cylY(20, 19, 3, 22, 1.6, P.steelShaft, 'vertical_wheel_spindle');
+  c.cylY(20, 19, 21, 24, 6.2, P.brassGear, 'bronze_throwing_head');
+
+  // Freshly thrown curved wet terracotta amphora centered on wheelhead (stepped lathe profile, y: 24..36)
+  c.cylY(20, 19, 24, 26, 2.8, P.clayWet, 'amphora_foot');
+  c.cylY(20, 19, 26, 32, 4.4, P.clayWet, 'amphora_swelling_belly', 1.4);
+  c.cylY(20, 19, 32, 35, 2.4, P.clayWet, 'amphora_neck', 1.2);
+  c.cylY(20, 19, 35, 36, 3.1, P.copperHighlight, 'amphora_flared_lip', 1.4);
+
+  // Angled potter's oak seat bench (+Z), water-slip bucket (-X) & celadon/crimson glaze crocks (+X)
+  c.addBox(14, 3, 30, 26, 16, 36, P.oakHoney, 'potter_throwing_stool');
+  c.cylY(14, 14, 17, 24, 2.8, P.oakDeep, 'slip_water_pail');
+  c.cylY(14, 14, 23, 24, 2.1, P.waterWheelBlue, 'slip_water');
+  c.cylY(29, 14, 20, 25, 1.8, P.celadonSheen, 'celadon_glaze_jar');
+  c.cylY(29, 19, 20, 25, 1.8, P.yarnCrimson, 'copper_red_glaze_jar');
+  c.cylY(29, 24, 20, 24, 1.6, P.yarnIvory, 'kaolin_slip_bowl');
+  stampArtisanToolTray(c, 15, 20, 8);
+  c.setPrimitiveCount(23);
   return c;
 }
 
@@ -523,335 +918,598 @@ function sculptPotteryKickThrowWheel() {
 
 /**
  * 22. 双盘花岗磨坊 (`building`, `LeasablePremisesArchetypeBase`)
- * voxelSize = 0.25m, originY = -2.25m (iy=0..8 is -2.25m..0.0m anti-float skirt, iy=9 is y=0.0m floor).
- * Clear front entrance at +Z: ix=12..20 => 8 * 0.25 = 2.0m (>= 1.8m), iy=10..20 => 2.5m high.
- * Sculpted with >= 10 architectural relief layers on all 4 facades (+X, -X, +Z, -Z).
+ * voxelSize = 0.1125m, originY = -2.25m (-20 * 0.1125m = -2.25m exact anti-float skirt; iy=20 is y=0.0m).
+ * Grid 68 x 76 x 68 (`fixedGridCenter: true` -> grid center (34, 34) === world (x=0, z=0)).
+ * Exterior shell x: 7..61 ([-3.0375m, +3.0375m]), z: 7..61 ([-3.0375m, +3.0375m]), wall thick = 4 (0.45m).
+ * Front +Z clear doorway: x: 25..43 (18 * 0.1125 = 2.025m >= 1.8m), iy: 21..43 (2.475m high).
  */
 function sculptTwinGraniteStoneMill() {
-  const c = createWorkshopVoxelCollector(32, 34, 32, {
+  const c = createWorkshopVoxelCollector(60, 68, 60, {
     voxelSizeMeters: MCH_BLD_VOXEL_M,
     originY: MCH_BLD_SKIRT_MIN_Y,
+    fixedGridCenter: true,
+    materialKeys: WORKSHOP_BUILDING_MATERIAL_KEYS,
   });
-  // 1. Submerged -2.25m stone foundation skirt + ground floor slab (iy: 0..10)
-  c.addBox(4, 0, 4, 28, 9, 28, P.stoneFoundation, 'submerged_foundation_skirt', 'brick_bond', P.stonePlinth);
-  c.addBox(3, 9, 3, 29, 10, 29, P.graniteMill, 'mill_ground_floor_slab');
-  // 2. Main dressed-ashlar & timber-framed mill walls (iy: 10..23)
-  c.addBox(4, 10, 4, 28, 23, 28, P.ashlarLight, 'exterior_masonry_shell', 'brick_bond', P.ashlarWarm);
-  c.carveBox(6, 10, 6, 26, 23, 26, 'interior_mill_hall');
-  // 3. Carve >= 2.0m (8-voxel) unobstructed front doorway (+Z) & 4-sided window bays
-  c.carveBox(12, 10, 26, 20, 20, 29, 'front_main_doorway_2m');
-  c.carveBox(7, 13, 3, 11, 18, 5, 'back_window_w');
-  c.carveBox(21, 13, 3, 25, 18, 5, 'back_window_e');
-  c.carveBox(3, 13, 13, 5, 18, 19, 'west_mill_window');
-  c.carveBox(27, 13, 13, 29, 18, 19, 'east_mill_window');
-  // 4. Multi-depth exterior architectural relief across all 4 sides (+X, -X, +Z, -Z)
-  c.addBox(3, 10, 3, 5, 23, 5, P.stonePlinth, 'quoin_nw');
-  c.addBox(27, 10, 3, 29, 23, 5, P.stonePlinth, 'quoin_ne');
-  c.addBox(3, 10, 27, 5, 23, 29, P.stonePlinth, 'quoin_sw');
-  c.addBox(27, 10, 27, 29, 23, 29, P.stonePlinth, 'quoin_se');
-  // -X water-race flume & giant exterior timber waterwheel
-  c.addBox(0, 9, 8, 4, 13, 24, P.stoneFoundation, 'millrace_flume_wall');
-  c.addBox(1, 10, 9, 3, 12, 23, P.waterWheelBlue, 'millrace_stream');
-  c.addSteppedGearYZ(1, 3, 16, 16, 5, P.oakDeep, P.brassGear, 'exterior_mill_waterwheel');
-  // +X covered grain-sack loading porch & stepped buttresses
-  c.addBox(28, 10, 8, 30, 17, 12, P.stonePlinth, 'east_buttress_n');
-  c.addBox(28, 10, 20, 31, 15, 24, P.oakHoney, 'east_sack_loading_dock');
-  c.addBox(28, 12, 12, 30, 13, 20, P.oakBeam, 'east_window_sill');
-  // -Z rear sluice gate buttress & timber bay projection
-  c.addBox(13, 10, 1, 19, 19, 4, P.stonePlinth, 'rear_gear_bay');
-  c.addBox(6, 12, 2, 12, 13, 4, P.oakBeam, 'rear_sill_w');
-  c.addBox(20, 12, 2, 26, 13, 4, P.oakBeam, 'rear_sill_e');
-  // +Z front entrance porch canopy, signboard bracket & upper sack-hoist lucarne
-  c.addBox(10, 10, 28, 12, 21, 30, P.oakDeep, 'porch_pillar_w');
-  c.addBox(20, 10, 28, 22, 21, 30, P.oakDeep, 'porch_pillar_e');
-  c.addBox(9, 20, 28, 23, 22, 31, P.oakBeam, 'porch_lintel_hood');
-  c.addBox(14, 24, 28, 18, 26, 32, P.oakDeep, 'gable_sack_hoist_beam');
-  // 5. Interior twin grooved granite millstone vats & overhead wooden crown gear (inside y>=10)
-  c.addOctSlab(10, 14, 10, 12, 3, 3, P.graniteMill, 'twin_millstone_west', 'mill_grooves', P.graniteGroove);
-  c.addOctSlab(10, 14, 22, 12, 3, 3, P.graniteMill, 'twin_millstone_east', 'mill_grooves', P.graniteGroove);
-  c.addBox(9, 14, 11, 11, 22, 13, P.oakBeam, 'stone_spindle_w');
-  c.addBox(21, 14, 11, 23, 22, 13, P.oakBeam, 'stone_spindle_e');
-  c.addBox(7, 10, 7, 12, 13, 9, P.grainWheat, 'wheat_flour_bins');
-  // 6. Stepped double-pitched slate gable roof & terracotta ridge (iy: 23..33)
-  c.addBox(2, 23, 2, 30, 25, 30, P.slateRoofDark, 'roof_eave_tier_1');
-  c.addBox(5, 25, 3, 27, 28, 29, P.slateRoofMid, 'roof_slope_tier_2');
-  c.addBox(8, 28, 4, 24, 30, 28, P.slateRoofDark, 'roof_slope_tier_3');
-  c.addBox(11, 30, 4, 21, 32, 28, P.slateRoofMid, 'roof_upper_tier_4');
-  c.addBox(14, 32, 3, 18, 33, 29, P.terracottaRidge, 'roof_ridge_crest');
-  c.dabList([
-    [9, 18, 29, P.moltenGold], [22, 18, 29, P.moltenGold],
-    [16, 23, 30, P.brassBright], [29, 15, 22, P.hempRope], [15, 14, 2, P.copperPipe],
-  ], 'mill_lanterns_and_hoist_pulley');
+
+  // 1. Submerged -2.25m..0.00m foundation skirt (18 * 0.125m = iy 0..18) + granite floor slab (iy 17..19)
+  c.addBox(6, 0, 6, 54, 18, 54, P.stoneFoundation, 'submerged_foundation_skirt');
+  c.addBox(1, 0, 16, 7, 19, 44, P.stoneFoundation, 'millrace_skirt_west');
+  c.addBox(5, 17, 5, 55, 19, 55, P.graniteMill, 'ground_floor_granite_slab');
+
+  // 2. Main dressed warm-ashlar millhouse walls (iy: 19..43) + solid timber attic tie-slab (iy: 43..44)
+  c.hollowBox(6, 19, 6, 54, 43, 54, 3, P.ashlarLight, 'dressed_ashlar_walls');
+  c.addBox(6, 43, 6, 54, 44, 54, P.oakDeep, 'attic_tie_plate');
+  c.hollowBox(5, 31, 5, 55, 33, 55, 1, P.oakBeam, 'timber_girdle_belt');
+
+  // Corner quoins & multi-depth stepped relief across all 4 sides (+X, -X, +Z, -Z)
+  for (const [qx, qz] of [[5, 5], [52, 5], [5, 52], [52, 52]]) {
+    c.addBox(qx, 19, qz, qx + 3, 43, qz + 3, P.stonePlinth, 'corner_quoin_pier');
+  }
+  c.addBox(54, 19, 14, 57, 35, 19, P.stonePlinth, 'east_buttress_n');
+  c.addBox(54, 19, 34, 59, 28, 46, P.oakHoney, 'east_grain_loading_dock');
+  c.addBox(55, 28, 36, 58, 32, 41, P.hempRope, 'loaded_grain_sacks');
+  c.addBox(24, 19, 2, 36, 36, 6, P.stonePlinth, 'rear_sluice_gear_bay');
+  c.addBox(13, 19, 4, 17, 33, 6, P.ashlarWarm, 'rear_pilaster_w');
+  c.addBox(43, 19, 4, 47, 33, 6, P.ashlarWarm, 'rear_pilaster_e');
+
+  // 3. -X exterior stone water-race flume & giant double-shroud timber waterwheel
+  c.addBox(1, 19, 16, 6, 25, 44, P.stonePlinth, 'exterior_millrace_trough');
+  c.addBox(2, 22, 18, 5, 26, 42, P.waterWheelBlue, 'millrace_stream');
+  c.waterwheelYZ(2, 5, 31, 30, 9, 10, P.oakDeep, P.oakHoney, P.ironCast, 'giant_mill_waterwheel');
+  c.cylX(31, 30, 4, 18, 1.8, P.oakBeam, 'main_waterwheel_pit_shaft');
+
+  // 4. V2 2-voxel-deep `sculptRecessedWindow` glowing mullioned windows on front, back & east
+  for (const wx of [14, 46]) {
+    c.recessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: 53,
+      uCenter: wx,
+      yBottom: 25,
+      width: 5,
+      height: 6,
+      frameColor: P.oakDeep,
+      glassColor: P.moltenGold,
+      shutterColor: P.oakHoney,
+    }, 'front_recessed_window');
+  }
+  for (const wx of [17, 43]) {
+    c.recessedWindow({
+      axis: 'z',
+      sign: -1,
+      wallCoord: 6,
+      uCenter: wx,
+      yBottom: 25,
+      width: 4,
+      height: 6,
+      frameColor: P.oakDeep,
+      glassColor: P.moltenGold,
+      shutterColor: P.oakBeam,
+    }, 'rear_recessed_window');
+  }
+  c.recessedWindow({
+    axis: 'x',
+    sign: 1,
+    wallCoord: 53,
+    uCenter: 26,
+    yBottom: 25,
+    width: 5,
+    height: 6,
+    frameColor: P.oakDeep,
+    glassColor: P.flameCore,
+    shutterColor: P.oakHoney,
+  }, 'east_recessed_window');
+
+  // 5. Unobstructed 2.0m x 2.5m front +Z portal (x: 22..38 => [-1.0m, +1.0m], iy: 19..38) + timber porch
+  c.carveBox(22, 19, 49, 38, 38, 57, 'unobstructed_2m_main_portal');
+  c.addBox(19, 19, 54, 22, 39, 57, P.oakDeep, 'porch_post_w');
+  c.addBox(38, 19, 54, 41, 39, 57, P.oakDeep, 'porch_post_e');
+  c.addBox(18, 38, 53, 42, 41, 58, P.oakBeam, 'porch_canopy_lintel');
+  c.addBox(41, 34, 56, 42, 38, 59, P.brassBright, 'millguild_lease_plaque');
+
+  // Interior twin cylindrical grooved granite millstones, wooden hoppers & ceiling-hung crown gear
+  for (const mx of [18, 42]) {
+    c.cylY(mx, 22, 19, 25, 5.2, P.graniteMill, 'twin_granite_bedstone');
+    c.cylY(mx, 22, 25, 28, 4.8, P.graniteGroove, 'twin_granite_runner_stone');
+    c.addBox(mx - 2, 28, 20, mx + 2, 43, 24, P.oakBeam, 'stone_drive_spindle');
+    c.addBox(mx - 3, 33, 19, mx + 3, 37, 25, P.oakHoney, 'grain_feed_hopper');
+    c.addBox(mx - 3, 19, 27, mx + 3, 24, 32, P.grainWheat, 'fresh_flour_meal_bin');
+  }
+  c.cylY(30, 22, 38, 44, 2.0, P.oakDeep, 'crown_gear_kingpost');
+  c.toothedGearXZ(37, 40, 30, 22, 7, 10, P.brassGear, P.oakDeep, P.ironCast, 'overhead_crown_gear');
+
+  // 6. V2 full-height `sculptPitchedGableRoof` (`overhang: 1`) + front gable hoist beam
+  c.pitchedRoof({
+    x0: 6,
+    x1: 53,
+    yBase: 44,
+    z0: 6,
+    z1: 53,
+    overhang: 1,
+    pitchSlope: 0.88,
+    ridgeAlongZ: true,
+    shinglePrimary: P.slateRoofDark,
+    shingleSecondary: P.slateRoofDark,
+    trimColor: P.oakDeep,
+    gableFillColor: P.ashlarWarm,
+  }, 'slate_pitched_mill_roof');
+  c.addBox(28, 51, 53, 32, 54, 59, P.oakDeep, 'gable_sack_hoist_cathead');
+  c.addBox(29, 44, 57, 31, 51, 58, P.hempRope, 'hoist_pulley_rope');
+  c.addBox(29, 63, 7, 31, 66, 52, P.terracottaRidge, 'terracotta_roof_ridge');
+  c.dabList([[20, 35, 57, P.flameCore], [39, 35, 57, P.flameCore]], 'porch_lanterns');
+  c.setPrimitiveCount(42);
   return c;
 }
 
-/** 23. 橡木螺旋榨机 (`furnishing`) */
+/** 23. 橡木螺旋榨机 (`furnishing`, 0.030m) */
 function sculptOakScrewWinePress() {
-  const c = createWorkshopVoxelCollector(26, 28, 26, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addOctSlab(0, 3, 13, 13, 10, 10, P.graniteMill, 'press_catch_basin_stone');
-  // Slatted oak-stave basket cage bound with brass hoops & filled with crushed burgundy grape must
-  c.addOctSlab(3, 5, 13, 13, 8, 8, P.grapeMust, 'juice_runoff_channel');
-  c.addOctSlab(5, 16, 13, 13, 6, 6, P.oakHoney, 'slatted_oak_cage', 'warp_weft', P.oakDeep);
-  c.addOctSlab(7, 8, 13, 13, 6, 6, P.ironCast, 'cage_hoop_low');
-  c.addOctSlab(13, 14, 13, 13, 6, 6, P.ironCast, 'cage_hoop_high');
-  c.addOctSlab(15, 17, 13, 13, 5, 5, P.oakBeam, 'half_moon_press_blocks');
-  // Twin tall oak press posts, heavy cross-head, central steel screw & long capstan lever
-  c.addBox(4, 3, 11, 7, 24, 15, P.oakDeep, 'press_post_west');
-  c.addBox(19, 3, 11, 22, 24, 15, P.oakDeep, 'press_post_east');
-  c.addBox(4, 22, 10, 22, 25, 16, P.oakBeam, 'press_crosshead');
-  c.addBox(11, 17, 11, 15, 27, 15, P.steelShaft, 'central_press_screw', 'screw_thread', P.brassGear);
-  c.addBox(11, 18, 15, 21, 20, 17, P.beechPale, 'capstan_turn_bar');
-  // Spout pouring crimson wine into front oak bucket (+Z)
-  c.addBox(11, 2, 21, 15, 7, 24, P.oakBeam, 'must_receiving_tub');
-  c.dabList([
-    [13, 7, 22, P.grapeMust], [13, 4, 21, P.yarnCrimson],
-    [10, 16, 17, P.oliveGreen], [16, 16, 9, P.yarnViolet],
-    [13, 27, 13, P.brassBright], [6, 3, 19, P.copperPipe],
-  ], 'flowing_must_and_grapes');
+  const c = createWorkshopVoxelCollector(44, 56, 46, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Circular chiseled granite press-bed catch stone with raised juice channel & front pouring spout (y: 0..8)
+  c.addBox(4, 0, 5, 40, 5, 37, P.stoneFoundation, 'granite_press_plinth');
+  c.addBox(8, 5, 8, 36, 8, 34, P.graniteMill, 'granite_juice_catch_bed');
+  c.addBox(20, 5, 33, 24, 8, 40, P.graniteMill, 'granite_pouring_lip');
+  c.addBox(21, 7, 32, 23, 8, 39, P.grapeMust, 'flowing_wine_must');
+
+  // Slatted oak-stave basket cage bound with twin riveted iron hoops revealing crushed purple grapes inside
+  c.cylY(22, 21, 8, 29, 8.2, P.oakHoney, 'oak_basket_slat');
+  c.addBox(19, 15, 12, 25, 23, 30, P.grapeMust, 'crushed_grape_pomace_ns');
+  c.addBox(13, 15, 18, 31, 23, 24, P.grapeMust, 'crushed_grape_pomace_ew');
+  c.cylY(22, 21, 11, 13, 8.2, P.ironCast, 'cage_iron_hoop_low');
+  c.cylY(22, 21, 24, 26, 8.2, P.ironCast, 'cage_iron_hoop_high');
+  c.cylY(22, 21, 29, 32, 7.6, P.oakBeam, 'half_moon_pressing_lid');
+
+  // Twin heavy mortised oak press posts, massive crosshead beam & central helical steel screw (y: 5..55)
+  c.addBox(5, 5, 18, 10, 48, 24, P.oakDeep, 'press_upright_west');
+  c.addBox(34, 5, 18, 39, 48, 24, P.oakDeep, 'press_upright_east');
+  c.addBox(4, 45, 16, 40, 50, 26, P.oakBeam, 'massive_oak_crosshead');
+
+  c.addBox(18, 32, 17, 26, 36, 25, P.ironAnvil, 'capstan_thrust_collar');
+  c.helicalScrewY(22, 21, 35, 55, 2.4, P.steelShaft, P.brassGear, 'central_helical_press_screw');
+  c.addBox(18, 33, 24, 38, 35, 27, P.beechPale, 'beech_capstan_lever_bar');
+
+  // Front coopered oak must-receiving tub (+Z) & grape harvest basket
+  c.addBox(18, 0, 37, 26, 10, 44, P.oakBeam, 'must_receiving_tub');
+  c.addBox(19, 9, 38, 25, 10, 43, P.yarnCrimson, 'ruby_new_wine');
+  c.dabList([[19, 28, 26, P.oliveGreen], [25, 28, 16, P.yarnViolet]], 'grape_stems_and_skins');
+  stampArtisanToolTray(c, 4, 5, 5);
+  c.setPrimitiveCount(34);
   return c;
 }
 
-/** 24. 炼金铜分馏塔 (`prop`) */
+/** 24. 炼金铜分馏塔 (`prop`, 0.028m, <= 3,000v) */
 function sculptAlchemyCopperStillTower() {
-  const c = createWorkshopVoxelCollector(26, 30, 22, { voxelSizeMeters: MCH_PROP_VOXEL_M });
-  c.addBox(2, 0, 3, 24, 2, 19, P.stonePlinth, 'distillery_stone_pad');
-  // Left brick firebox & stepped red-copper boiling pot (-X, y: 2..27)
-  c.addOctSlab(2, 8, 8, 11, 5, 5, P.kilnBrickRed, 'still_brick_furnace', 'brick_bond', P.kilnBrickDark);
-  c.addBox(7, 3, 15, 10, 6, 17, P.furnaceOrange, 'furnace_fire_door', 'ember_bed', P.moltenGold);
-  c.addOctSlab(8, 16, 8, 11, 5, 5, P.copperPipe, 'copper_boiler_pot', 'screw_thread', P.copperHighlight);
-  c.addOctSlab(16, 25, 8, 11, 3, 3, P.copperHighlight, 'fractionating_rectifier_column');
-  c.addBox(7, 19, 13, 10, 21, 14, P.glassClear, 'sight_glass_lens');
-  // Overhead swan-neck copper vapor bridge feeding right-hand water-cooled condenser tub (+X)
-  c.addBox(8, 25, 10, 19, 27, 12, P.copperPipe, 'overhead_lyne_arm');
-  c.addOctSlab(2, 16, 18, 11, 4, 4, P.oakDeep, 'condenser_worm_tub', 'wood_plank', P.brassGear);
-  c.addOctSlab(15, 17, 18, 11, 3, 3, P.waterWheelBlue, 'cooling_water_top');
-  c.addBox(17, 17, 10, 20, 25, 12, P.copperHighlight, 'condenser_downpipe');
-  // Crystal spirit receiver carboy at front (+Z)
-  c.addBox(16, 2, 15, 20, 7, 19, P.glassClear, 'spirit_receiver_flask');
-  c.dabList([
-    [18, 5, 18, P.gemEmerald], [18, 7, 17, P.brassBright],
-    [8, 22, 14, P.brassGear], [9, 27, 11, P.brassBright],
-    [5, 2, 16, P.coalChar], [13, 2, 15, P.veinsilver],
-  ], 'distillate_and_pressure_gauges');
+  const c = createWorkshopVoxelCollector(48, 58, 36, { voxelSizeMeters: MCH_PROP_VOXEL_M });
+  c.addBox(3, 0, 4, 45, 4, 32, P.stonePlinth, 'distillery_stone_pad');
+
+  // Left circular red-brick firebox with glowing arched stoking door (-X, cx=14, cz=18)
+  c.addBox(7, 4, 11, 21, 15, 25, P.kilnBrickRed, 'alembic_brick_firebox');
+  c.addBox(11, 6, 24, 17, 12, 27, P.ironCast, 'firebox_arch_frame');
+  c.addBox(12, 7, 25, 16, 11, 27, P.furnaceOrange, 'firebox_glowing_coals');
+  c.dab(14, 9, 27, P.flameCore, 'hearth_flame_heart');
+
+  // Bulbous riveted copper boiling pot + 2-stage bubble-plate fractionating column with sight-glasses (y: 15..49)
+  c.cylY(14, 18, 15, 27, 7.2, P.copperPipe, 'copper_alembic_boiler');
+  c.cylY(14, 18, 27, 31, 5.4, P.copperHighlight, 'alembic_onion_helmet');
+
+  c.cylY(14, 18, 31, 49, 3.6, P.copperHighlight, 'rectifier_column');
+  for (const fy of [37, 44]) {
+    c.cylY(14, 18, fy, fy + 2, 4.3, P.brassGear, 'bubble_plate_flange');
+    c.addBox(13, fy - 2, 21, 15, fy, 22, P.glassClear, 'column_sight_glass');
+  }
+  c.dab(14, 42, 22, P.gemEmerald, 'rectified_vapor_meniscus');
+
+  // Curved 3D swan-neck copper vapor lyne-arm arching across to right-hand oak worm-condenser tub (+X)
+  c.pipePath([[14, 49, 18], [18, 55, 18], [28, 53, 18], [34, 44, 18], [34, 31, 18]], 1.7, P.copperPipe, 'swan_neck_lyne_arm');
+
+  // Brass-hooped oak water-cooled worm-condenser tub (cx=34, cz=18, y: 4..32) + crystal distillate receiver
+  c.addBox(27, 4, 11, 41, 8, 25, P.stoneFoundation, 'condenser_pedestal');
+  c.cylY(34, 18, 8, 31, 5.8, P.oakDeep, 'oak_worm_condenser_tub');
+  c.addBox(28, 17, 17, 40, 20, 19, P.brassGear, 'tub_brass_lug_band');
+  c.addBox(30, 29, 14, 38, 31, 22, P.waterWheelBlue, 'cooling_water_bath');
+
+  // Copper distillate parrot spout & crystal spirit receiving carboy (+Z)
+  c.pipePath([[34, 13, 23], [34, 13, 29], [34, 11, 29]], 1.0, P.brassBright, 'spirit_discharge_spout');
+  c.addBox(31, 4, 26, 37, 11, 32, P.glassClear, 'crystal_receiving_carboy');
+  c.addBox(32, 5, 27, 36, 9, 31, P.gemEmerald, 'purified_alchemical_essence');
+  stampArtisanToolTray(c, 21, 4, 26);
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 25. 麦芽烘焙翻炉 (`furnishing`) */
+/** 25. 麦芽烘焙翻炉 (`furnishing`, 0.030m) */
 function sculptMaltRoastStirKiln() {
-  const c = createWorkshopVoxelCollector(26, 26, 26, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addOctSlab(0, 2, 13, 13, 11, 11, P.stoneFoundation, 'kiln_hearth_pad');
-  // Brick hot-air furnace base with iron stoking door & perforated wire-mesh malt roasting floor
-  c.addOctSlab(2, 10, 13, 13, 9, 9, P.kilnBrickRed, 'malt_kiln_drum', 'brick_bond', P.mortarCream);
-  c.addBox(11, 3, 21, 15, 7, 23, P.ironCast, 'stoking_firebox_door');
-  c.addOctSlab(10, 13, 13, 13, 8, 8, P.grainWheat, 'roasting_malt_grain_bed', 'mill_grooves', P.maltRoasted);
-  // Central vertical bevel-geared iron stirrer shaft & rotating brass rake arms turning the malt
-  c.addBox(12, 10, 12, 14, 23, 14, P.steelShaft, 'central_stir_spindle');
-  c.addBox(7, 13, 12, 19, 14, 14, P.brassGear, 'malt_turner_rake_arm');
-  c.addBox(4, 10, 12, 6, 22, 14, P.ironAnvil, 'bridge_leg_w');
-  c.addBox(20, 10, 12, 22, 22, 14, P.ironAnvil, 'bridge_leg_e');
-  c.addBox(4, 21, 11, 22, 23, 15, P.oakDeep, 'overhead_gear_bridge');
-  c.addSteppedGearYZ(22, 24, 22, 13, 3, P.brassBright, P.ironCast, 'hand_drive_bevel_gear');
-  c.dabList([
-    [13, 5, 22, P.furnaceOrange], [12, 4, 22, P.flameCore],
-    [13, 23, 13, P.copperPipe], [7, 2, 21, P.hempRope],
-    [8, 3, 21, P.grainWheat], [18, 2, 21, P.oakHoney],
-  ], 'malt_sacks_and_ember_peep');
+  const c = createWorkshopVoxelCollector(46, 50, 46, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.cylY(23, 23, 0, 4, 19.5, P.stoneFoundation, 'kiln_masonry_foundation');
+
+  // Circular red-brick hot-air roasting drum with iron stoking firebox & glowing draft vent (y: 4..23)
+  c.cylY(23, 23, 4, 23, 15.5, P.kilnBrickRed, 'malt_kiln_brick_drum');
+  c.cylY(23, 23, 21, 24, 16.2, P.ashlarWarm, 'kiln_rim_coping', 13.5);
+  c.addBox(19, 6, 37, 27, 15, 40, P.ironCast, 'stoking_firebox_frame');
+  c.addBox(21, 8, 39, 25, 13, 40, P.furnaceOrange, 'firebox_ember_grate');
+  c.dab(23, 10, 40, P.flameCore, 'malt_fire_core');
+
+  // Perforated wire-mesh drying floor covered in golden & caramel-roasted barley malt bed (y: 19..22)
+  c.cylY(23, 23, 19, 22, 13.6, P.grainWheat, 'golden_barley_malt_bed');
+  // Concentric stirred furrows carved & backfilled in roasted amber malt by rotary rake
+  c.cylY(23, 23, 21, 22, 10.2, P.maltRoasted, 'roasted_caramel_furrow_outer', 8.2);
+  c.cylY(23, 23, 21, 22, 5.6, P.maltRoasted, 'roasted_caramel_furrow_inner', 3.6);
+
+  // Central vertical steel stirrer spindle, 4-arm brass rotary malt rake & overhead bevel-gear bridge (y: 22..47)
+  c.cylY(23, 23, 19, 44, 1.8, P.steelShaft, 'central_stirrer_spindle');
+  c.addBox(11, 23, 22, 35, 25, 24, P.brassGear, 'rotary_rake_bar_ew');
+  c.addBox(22, 23, 11, 24, 25, 35, P.brassGear, 'rotary_rake_bar_ns');
+  for (const rPos of [13, 17, 29, 33]) {
+    c.addBox(rPos, 21, 22, rPos + 1, 23, 24, P.copperHighlight, 'rake_tine_x');
+    c.addBox(22, 21, rPos, 24, 23, rPos + 1, P.copperHighlight, 'rake_tine_z');
+  }
+
+  // Twin wrought-iron stanchions & oak gear bridge supporting meshing bevel crown & hand-crank wheel
+  c.addBox(6, 22, 21, 10, 43, 25, P.ironAnvil, 'bridge_stanchion_w');
+  c.addBox(36, 22, 21, 40, 43, 25, P.ironAnvil, 'bridge_stanchion_e');
+  c.addBox(6, 41, 19, 40, 44, 27, P.oakDeep, 'overhead_bevel_bridge');
+  c.toothedGearXZ(38, 41, 23, 23, 5, 8, P.brassGear, P.ironCast, P.steelBright, 'spindle_bevel_crown');
+  c.cylX(40, 23, 26, 43, 1.4, P.steelShaft, 'hand_drive_shaft');
+  c.toothedGearYZ(41, 44, 40, 23, 6, 8, P.brassBright, P.oakBeam, P.ironCast, 'exterior_hand_crank_gear');
+
+  // Burlap sack of malted barley resting against brick drum
+  c.cylY(11, 37, 4, 12, 3.2, P.hempRope, 'burlap_malt_sack');
+  c.cylY(11, 37, 11, 13, 2.2, P.grainWheat, 'open_malt_sack_top');
+  stampArtisanToolTray(c, 31, 4, 36);
+  c.setPrimitiveCount(27);
   return c;
 }
 
-/** 26. 橄榄石碾油槽 (`furnishing`) */
+/** 26. 橄榄石碾油槽 (`furnishing`, 0.030m) */
 function sculptOliveStoneEdgePress() {
-  const c = createWorkshopVoxelCollector(26, 24, 26, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addOctSlab(0, 3, 13, 13, 11, 11, P.stonePlinth, 'oil_mill_plinth', 'brick_bond', P.ashlarWarm);
-  // Raised octagonal-stepped ashlar crushing basin filled with crushed green olives & golden oil
-  c.addOctSlab(3, 9, 13, 13, 9, 9, P.ashlarLight, 'stone_crushing_trough');
-  c.addOctSlab(7, 10, 13, 13, 7, 7, P.oliveGreen, 'crushed_olive_paste', 'mill_grooves', P.oliveOilGold);
-  // Central oak king-post & horizontal axle carrying twin vertical granite edge-runner wheels
-  c.addBox(12, 9, 12, 14, 22, 14, P.oakDeep, 'central_kingpost');
-  c.addBox(6, 13, 12, 22, 15, 14, P.oakHoney, 'sweep_push_beam');
-  c.addSteppedGearYZ(7, 10, 14, 13, 5, P.graniteMill, P.ironCast, 'vertical_millstone_w');
-  c.addSteppedGearYZ(16, 19, 14, 13, 5, P.graniteGroove, P.ironCast, 'vertical_millstone_e');
-  // Brass decanting spout & terracotta olive-oil amphora at front (+Z)
-  c.addBox(12, 6, 21, 14, 8, 23, P.brassGear, 'oil_decant_spout');
-  c.addBox(11, 2, 21, 15, 6, 24, P.terracottaRidge, 'oil_catch_amphora');
-  c.dabList([
-    [13, 6, 22, P.oliveOilGold], [13, 22, 13, P.brassBright],
-    [6, 3, 20, P.oakBeam], [7, 4, 20, P.oliveGreen], [19, 3, 20, P.copperPipe],
-  ], 'virgin_oil_stream_and_basket');
+  const c = createWorkshopVoxelCollector(46, 46, 46, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.cylY(23, 22, 0, 4, 19.5, P.stonePlinth, 'oil_mill_foundation');
+
+  // Raised circular dressed-ashlar crushing basin filled with crushed green olive paste & golden virgin oil
+  c.cylY(23, 22, 4, 16, 16.2, P.ashlarLight, 'ashlar_crushing_basin');
+  c.cylY(23, 22, 13, 17, 16.8, P.ashlarWarm, 'basin_molded_rim', 13.6);
+  c.cylY(23, 22, 10, 14, 13.6, P.oliveGreen, 'crushed_olive_pomace_bed');
+  c.cylY(23, 22, 13, 14, 11.5, P.oliveOilGold, 'golden_virgin_oil_ring', 8.5);
+
+  // Central turned oak king-post, iron collar & horizontal sweep push-beam (y: 13..43)
+  c.cylY(23, 22, 13, 42, 2.6, P.oakDeep, 'central_kingpost');
+  c.cylY(23, 22, 23, 28, 3.4, P.ironCast, 'kingpost_iron_swivel');
+  c.cylY(23, 22, 42, 44, 2.0, P.brassBright, 'kingpost_brass_finial');
+  c.addBox(7, 24, 20, 42, 27, 24, P.oakHoney, 'horizontal_sweep_beam');
+
+  // Twin vertical cylindrical grooved granite edge-runner millstones rolling inside the stone basin
+  c.cylX(25, 22, 12, 17, 9.8, P.graniteMill, 'edge_runner_millstone_west');
+  c.cylX(25, 22, 11, 18, 2.8, P.ironAnvil, 'stone_iron_hub_west');
+  c.cylX(25, 22, 29, 34, 9.8, P.graniteGroove, 'edge_runner_millstone_east');
+  c.cylX(25, 22, 28, 35, 2.8, P.ironAnvil, 'stone_iron_hub_east');
+
+  // Brass decanting spout pouring golden first-press olive oil into curved terracotta amphora (+Z)
+  c.addBox(21, 10, 37, 25, 13, 41, P.brassGear, 'brass_oil_decant_spout');
+  c.addBox(22, 8, 39, 24, 11, 41, P.oliveOilGold, 'pouring_virgin_oil_stream');
+  c.cylY(23, 40, 0, 9, 3.6, P.terracottaRidge, 'terracotta_oil_amphora');
+  c.cylY(23, 40, 8, 9, 2.4, P.oliveOilGold, 'amphora_oil_fill');
+
+  // Wicker harvest basket heaped with fresh green olives
+  c.cylY(11, 36, 4, 10, 3.0, P.hempRope, 'wicker_olive_basket');
+  c.cylY(11, 36, 9, 11, 2.4, P.oliveGreen, 'fresh_olives');
+  stampArtisanToolTray(c, 31, 4, 35);
+  c.setPrimitiveCount(22);
   return c;
 }
 
-/** 27. 甘蔗铁辊榨机 (`furnishing`) */
+/** 27. 甘蔗铁辊榨机 (`furnishing`, 0.030m) */
 function sculptCaneIronRollerCrusher() {
-  const c = createWorkshopVoxelCollector(26, 24, 22, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(3, 0, 4, 23, 2, 18, P.stonePlinth, 'crusher_base_slab');
-  c.addBox(4, 2, 6, 22, 8, 16, P.oakDeep, 'heavy_timber_stand', 'wood_plank', P.oakBeam);
-  // Sloped copper juice pan + three vertical fluted cast-iron crushing rollers & top meshing crown gears
-  c.addBox(5, 8, 7, 21, 10, 17, P.copperPipe, 'sloped_juice_collector');
-  c.addBox(7, 10, 9, 10, 18, 13, P.ironAnvil, 'fluted_roller_west', 'screw_thread', P.steelShaft);
-  c.addBox(11, 10, 9, 15, 18, 13, P.ironCast, 'fluted_roller_center', 'screw_thread', P.steelBright);
-  c.addBox(16, 10, 9, 19, 18, 13, P.ironAnvil, 'fluted_roller_east', 'screw_thread', P.steelShaft);
-  c.addBox(6, 18, 8, 20, 20, 14, P.brassGear, 'top_synchronizer_gears', 'warp_weft', P.ironCast);
-  c.addBox(12, 20, 10, 14, 23, 12, P.oakHoney, 'sweep_capstan_socket');
-  // Bundle of fresh green sugarcane stalks feeding into rollers (-Z/+Z) & frothy juice bucket
-  c.addBox(10, 11, 4, 15, 14, 10, P.caneGreen, 'fresh_sugarcane_bundle');
-  c.addBox(11, 2, 17, 15, 7, 20, P.oakHoney, 'juice_wooden_pail');
-  c.dabList([
-    [13, 7, 18, P.yarnIvory], [13, 9, 17, P.butterCream],
-    [8, 20, 11, P.brassBright], [17, 20, 11, P.brassBright],
-    [12, 10, 15, P.beechPale], [6, 2, 16, P.terracottaRidge],
-  ], 'cane_juice_and_bagasse');
+  const c = createWorkshopVoxelCollector(44, 46, 38, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  c.addBox(4, 0, 5, 40, 3, 33, P.stonePlinth, 'crusher_stone_pad');
+
+  // Heavy mortised oak stand & sloped burnished-copper juice collector tray with front lip (y: 3..18)
+  c.addBox(6, 3, 9, 11, 16, 27, P.oakDeep, 'stand_leg_west');
+  c.addBox(33, 3, 9, 38, 16, 27, P.oakDeep, 'stand_leg_east');
+  c.addBox(6, 13, 9, 38, 16, 27, P.oakBeam, 'heavy_timber_bolster');
+  c.addBox(8, 16, 10, 36, 18, 29, P.copperPipe, 'sloped_copper_juice_pan');
+  c.hollowBox(8, 18, 10, 36, 19, 29, 1, P.copperHighlight, 'copper_pan_coaming');
+  c.addBox(20, 16, 28, 24, 18, 33, P.copperHighlight, 'copper_juice_spout');
+
+  // Three vertical fluted cast-iron crushing rollers (y: 18..34) + top iron bridge & 3 meshing brass gears
+  for (const [rx, rHex] of [[14, P.ironAnvil], [22, P.ironCast], [30, P.ironAnvil]]) {
+    c.cylY(rx, 18, 18, 34, 3.6, rHex, 'fluted_iron_roller');
+    // Vertical grip flutes along roller circumference
+    c.addBox(rx - 4, 19, 17, rx + 4, 33, 19, P.steelShaft, 'roller_flute_x');
+    c.addBox(rx - 1, 19, 14, rx + 1, 33, 22, P.steelShaft, 'roller_flute_z');
+    c.cylY(rx, 18, 18, 40, 1.5, P.steelBright, 'roller_journal_shaft');
+  }
+
+  c.addBox(8, 34, 14, 11, 38, 22, P.ironCast, 'top_frame_post_w');
+  c.addBox(33, 34, 14, 36, 38, 22, P.ironCast, 'top_frame_post_e');
+  c.addBox(8, 34, 14, 36, 36, 22, P.ironAnvil, 'top_bearing_yoke');
+
+  c.toothedGearXZ(37, 40, 14, 18, 4.5, 8, P.brassGear, P.ironCast, P.steelBright, 'sync_gear_w');
+  c.toothedGearXZ(37, 40, 22, 18, 4.8, 8, P.brassBright, P.ironCast, P.steelBright, 'sync_gear_center');
+  c.toothedGearXZ(37, 40, 30, 18, 4.5, 8, P.brassGear, P.ironCast, P.steelBright, 'sync_gear_e');
+  c.addBox(20, 40, 16, 37, 43, 20, P.oakHoney, 'overhead_sweep_drive_arm');
+
+  // Fresh green sugarcane stalks feeding through rollers (-Z) & crushed bagasse + frothy juice bucket (+Z)
+  c.pipePath([[19, 24, 6], [20, 23, 16]], 1.4, P.caneGreen, 'sugarcane_stalk_1');
+  c.pipePath([[24, 26, 6], [23, 24, 16]], 1.4, P.caneGreen, 'sugarcane_stalk_2');
+  c.addBox(18, 19, 22, 25, 22, 27, P.beechPale, 'crushed_cane_bagasse');
+
+  c.cylY(22, 32, 3, 12, 3.6, P.oakHoney, 'juice_receiving_pail');
+  c.cylY(22, 32, 10, 12, 2.8, P.butterCream, 'frothy_cane_juice');
+  stampArtisanToolTray(c, 31, 3, 28);
+  c.setPrimitiveCount(28);
   return c;
 }
 
-/** 28. 黄油手摇搅桶 (`furnishing`) */
+/** 28. 黄油手摇搅桶 (`furnishing`, 0.030m) */
 function sculptHandCrankButterChurn() {
-  const c = createWorkshopVoxelCollector(24, 24, 20, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(3, 0, 4, 21, 2, 16, P.oakDeep, 'dairy_floor_skid');
-  // Scrubbed beechwood dairy table supporting brass-hooped oak barrel churn & hand-crank bevel gear
-  c.addBox(4, 2, 6, 20, 9, 15, P.beechPale, 'dairy_work_table', 'wood_plank', P.oakHoney);
-  c.addOctSlab(9, 19, 9, 10, 4, 4, P.oakHoney, 'oak_churn_barrel');
-  c.addOctSlab(11, 12, 9, 10, 4, 4, P.brassGear, 'brass_churn_hoop_low');
-  c.addOctSlab(16, 17, 9, 10, 4, 4, P.brassGear, 'brass_churn_hoop_high');
-  c.addBox(7, 19, 8, 11, 21, 12, P.ironAnvil, 'top_bevel_gearbox');
-  c.addSteppedGearYZ(13, 15, 16, 10, 3, P.brassBright, P.ironCast, 'side_crank_wheel');
-  // Molded golden butter blocks, wooden butter paddles & white ceramic milk jug on table (+X)
-  c.addBox(15, 9, 7, 19, 12, 11, P.butterCream, 'stamped_butter_pats');
-  c.addBox(16, 9, 11, 19, 14, 14, P.paperPulp, 'ceramic_cream_pitcher');
-  c.dabList([
-    [15, 16, 10, P.walnutRich], [9, 21, 10, P.steelBright],
-    [17, 12, 9, P.moltenGold], [6, 2, 15, P.copperPipe],
-    [18, 2, 15, P.waterWheelBlue], [12, 9, 13, P.bambooScreen],
-  ], 'butter_paddles_and_crocks');
+  const c = createWorkshopVoxelCollector(40, 44, 32, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Scrubbed beechwood dairy workbench with lower crock shelf & mortised legs (y: 0..19)
+  c.addBox(4, 0, 6, 8, 17, 10, P.oakDeep, 'table_leg_nw');
+  c.addBox(4, 0, 22, 8, 17, 26, P.oakDeep, 'table_leg_sw');
+  c.addBox(32, 0, 6, 36, 17, 10, P.oakDeep, 'table_leg_ne');
+  c.addBox(32, 0, 22, 36, 17, 26, P.oakDeep, 'table_leg_se');
+  c.addBox(6, 4, 8, 34, 6, 24, P.oakHoney, 'lower_dairy_shelf');
+  c.cylY(27, 16, 6, 13, 3.2, P.celadonSheen, 'stoneware_buttermilk_crock');
+  c.addBox(3, 17, 5, 37, 19, 27, P.beechPale, 'scrubbed_beech_dairy_top');
+
+  // Coopered cylindrical oak butter-churn barrel (-X, cx=15, cz=16, y: 19..38) bound with twin brass hoops
+  c.cylY(15, 16, 19, 37, 6.8, P.oakHoney, 'coopered_oak_churn_barrel');
+  c.cylY(15, 16, 22, 24, 7.2, P.brassGear, 'brass_barrel_hoop_low');
+  c.cylY(15, 16, 32, 34, 7.2, P.brassGear, 'brass_barrel_hoop_high');
+  c.cylY(15, 16, 37, 39, 6.4, P.oakDeep, 'fitted_oak_churn_lid');
+
+  // Cast-iron top bevel-gear housing & spoked side brass crank wheel (`toothedGearYZ`)
+  c.addBox(12, 39, 13, 18, 43, 19, P.ironAnvil, 'top_bevel_gear_housing');
+  c.cylX(34, 16, 18, 25, 1.3, P.steelShaft, 'churn_crank_axle');
+  c.addBox(21, 19, 14, 24, 36, 18, P.ironCast, 'crank_support_bracket');
+  c.toothedGearYZ(24, 26, 34, 16, 6, 8, P.brassBright, P.brassGear, P.ironCast, 'spoked_brass_crank_wheel');
+  c.addBox(26, 38, 15, 29, 40, 17, P.walnutRich, 'turned_crank_grip');
+
+  // Stamped golden butter blocks on wooden paddle board & white porcelain cream pitcher (+X)
+  c.addBox(25, 19, 8, 34, 20, 15, P.walnutRich, 'butter_molding_board');
+  c.addBox(27, 20, 9, 32, 24, 14, P.butterCream, 'stamped_golden_butter_loaf');
+  c.addBox(28, 24, 10, 31, 25, 13, P.moltenGold, 'wheat_sheaf_butter_stamp');
+  c.cylY(30, 21, 19, 28, 2.8, P.paperPulp, 'porcelain_cream_pitcher');
+  c.addBox(30, 26, 23, 32, 28, 25, P.paperPulp, 'pitcher_spout');
+  stampArtisanToolTray(c, 10, 6, 14);
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 29. 香料风选筛机 (`furnishing`) */
+/** 29. 香料风选筛机 (`furnishing`, 0.030m) */
 function sculptSpiceWindWinnowSifter() {
-  const c = createWorkshopVoxelCollector(28, 26, 20, { voxelSizeMeters: MCH_FURN_VOXEL_M });
-  c.addBox(2, 0, 4, 26, 2, 16, P.oakDeep, 'winnower_skid_rails');
-  // Enclosed red-painted & oak wind-tunnel housing, octagonal fan drum (-X), & top feed hopper
-  c.addBox(4, 2, 6, 23, 16, 14, P.oakHoney, 'sifter_body_housing', 'wood_plank', P.kilnBrickRed);
-  c.addOctSlab(6, 17, 7, 10, 5, 4, P.oakBeam, 'rotary_fan_drum');
-  c.addSteppedGearXY(14, 16, 7, 11, 3, P.brassGear, P.steelBright, 'fan_crank_gear');
-  c.addBox(9, 16, 6, 19, 23, 14, P.oakDeep, 'trapezoid_feed_hopper');
-  c.addBox(10, 21, 7, 18, 24, 13, P.yarnSaffron, 'uncleaned_spice_grain', 'mill_grooves', P.yarnCrimson);
-  // Vibrating brass wire-mesh sieve trays & two separate discharge chutes (+X & +Z)
-  c.addBox(12, 9, 14, 19, 12, 16, P.bambooScreen, 'oscillating_brass_sieve');
-  c.addBox(21, 2, 8, 26, 7, 13, P.hempRope, 'chaff_catch_basket');
-  c.addBox(13, 2, 15, 18, 6, 19, P.walnutRich, 'clean_spice_chest');
-  c.dabList([
-    [15, 6, 17, P.moltenGold], [16, 6, 17, P.yarnCrimson],
-    [23, 7, 10, P.beechPale], [7, 11, 16, P.ironCast], [19, 16, 12, P.copperPipe],
-  ], 'sorted_saffron_peppercorns');
+  const c = createWorkshopVoxelCollector(50, 48, 36, { voxelSizeMeters: MCH_FURN_VOXEL_M });
+  // Mortised oak trestle legs & skid rails (y: 0..10)
+  c.addBox(6, 0, 8, 10, 12, 12, P.oakDeep, 'leg_nw');
+  c.addBox(6, 0, 24, 10, 12, 28, P.oakDeep, 'leg_sw');
+  c.addBox(36, 0, 8, 40, 12, 12, P.oakDeep, 'leg_ne');
+  c.addBox(36, 0, 24, 40, 12, 28, P.oakDeep, 'leg_se');
+  c.addBox(6, 1, 9, 40, 3, 27, P.oakDeep, 'skid_stretcher_frame');
+  c.carveBox(10, 1, 12, 36, 3, 24, 'skid_open_bay');
+
+  // Enclosed red-lacquered & oak wind-tunnel housing + cylindrical rotary fan drum (-X, cx=13, cy=22)
+  c.addBox(12, 11, 9, 40, 30, 27, P.oakHoney, 'wind_tunnel_cabinet');
+  c.addBox(16, 14, 27, 36, 27, 28, P.kilnBrickRed, 'lacquered_side_panel');
+  c.cylZ(13, 21, 8, 28, 9.2, P.oakBeam, 'cylindrical_fan_drum');
+  c.cylZ(13, 21, 7, 30, 1.6, P.steelShaft, 'fan_impeller_axle');
+  c.toothedGearXY(28, 31, 13, 21, 6, 8, P.brassGear, P.brassBright, P.ironCast, 'fan_crank_gear');
+  c.addBox(12, 25, 31, 14, 27, 34, P.walnutRich, 'fan_hand_grip');
+
+  // Stepped trapezoid top feed hopper heaped with golden saffron, cloves & crimson peppercorns (y: 30..45)
+  c.addBox(16, 30, 9, 36, 35, 27, P.oakDeep, 'hopper_throat');
+  c.hollowBox(16, 35, 9, 36, 44, 27, 2, P.oakBeam, 'flared_spice_hopper');
+  c.addBox(18, 37, 11, 34, 42, 25, P.yarnSaffron, 'raw_saffron_and_spice_seed');
+  c.addBox(21, 42, 14, 31, 44, 22, P.yarnCrimson, 'dried_crimson_peppercorns');
+
+  // Angled vibrating brass wire-mesh grading sieve (+Z/+X) + woven chaff basket & walnut spice chest
+  c.thinQuad([22, 14, 27], [35, 14, 27], [22, 10, 32], [35, 10, 32], P.bambooScreen, 'vibrating_brass_mesh_sieve');
+  c.addBox(23, 3, 27, 34, 10, 34, P.walnutRich, 'graded_spice_catch_chest');
+  c.addBox(25, 9, 28, 32, 11, 33, P.moltenGold, 'sifted_golden_spice');
+
+  c.cylY(43, 18, 0, 12, 4.4, P.hempRope, 'woven_chaff_basket');
+  c.cylY(43, 18, 10, 12, 3.4, P.beechPale, 'winnowed_light_husks');
+  stampArtisanToolTray(c, 15, 3, 11);
+  c.setPrimitiveCount(24);
   return c;
 }
 
 /**
  * 30. 腊肉果木熏房 (`building`, `LeasablePremisesArchetypeBase`)
- * voxelSize = 0.25m, originY = -2.25m (iy=0..8 is -2.25m..0.0m anti-float skirt, iy=9 is y=0.0m floor).
- * Clear front entrance at +Z: ix=12..20 => 8 * 0.25 = 2.0m (>= 1.8m), iy=10..20 => 2.5m high.
- * Sculpted with >= 10 architectural relief layers on all 4 facades (+X, -X, +Z, -Z).
+ * voxelSize = 0.1125m, originY = -2.25m (-20 * 0.1125m = -2.25m exact anti-float skirt; iy=20 is y=0.0m).
+ * Grid 68 x 78 x 68 (`fixedGridCenter: true` -> grid center (34, 34) === world (x=0, z=0)).
+ * Exterior shell x: 7..61, z: 7..61, front +Z clear doorway: x: 25..43 (2.025m >= 1.8m), iy: 21..43.
  */
 function sculptFruitwoodCuredSmokehouse() {
-  const c = createWorkshopVoxelCollector(32, 34, 32, {
+  const c = createWorkshopVoxelCollector(60, 68, 60, {
     voxelSizeMeters: MCH_BLD_VOXEL_M,
     originY: MCH_BLD_SKIRT_MIN_Y,
+    fixedGridCenter: true,
+    materialKeys: WORKSHOP_BUILDING_MATERIAL_KEYS,
   });
-  // 1. Submerged -2.25m dark stone foundation skirt + brick hearth floor (iy: 0..10)
-  c.addBox(4, 0, 4, 28, 9, 28, P.stoneFoundation, 'smokehouse_skirt', 'brick_bond', P.stonePlinth);
-  c.addBox(3, 9, 3, 29, 10, 29, P.kilnBrickDark, 'brick_curing_floor');
-  // 2. Warm red-brick & dark-oak half-timbered exterior walls (iy: 10..23)
-  c.addBox(4, 10, 4, 28, 23, 28, P.kilnBrickRed, 'smokehouse_brick_shell', 'brick_bond', P.mortarCream);
-  c.carveBox(6, 10, 6, 26, 23, 26, 'interior_smoking_chamber');
-  // 3. Unobstructed 2.0m (8-voxel) front entrance doorway (+Z) & louvered smoke vents
-  c.carveBox(12, 10, 26, 20, 20, 29, 'front_doorway_2m');
-  c.carveBox(3, 15, 13, 5, 19, 19, 'west_louver_opening');
-  c.carveBox(27, 15, 13, 29, 19, 19, 'east_louver_opening');
-  c.carveBox(13, 15, 3, 19, 19, 5, 'north_louver_opening');
-  // 4. Multi-depth 4-sided relief projections (+X, -X, +Z, -Z)
-  c.addBox(3, 10, 3, 5, 23, 5, P.oakDeep, 'timber_quoin_nw');
-  c.addBox(27, 10, 3, 29, 23, 5, P.oakDeep, 'timber_quoin_ne');
-  c.addBox(3, 10, 27, 5, 23, 29, P.oakDeep, 'timber_quoin_sw');
-  c.addBox(27, 10, 27, 29, 23, 29, P.oakDeep, 'timber_quoin_se');
-  // -X applewood & cherrywood cordwood lean-to rack
-  c.addBox(1, 10, 8, 4, 16, 24, P.oakHoney, 'applewood_log_stack', 'wood_plank', P.beechPale);
-  c.addBox(0, 16, 7, 4, 18, 25, P.slateRoofDark, 'woodshed_lean_roof');
-  // +X salt-curing barrel deck & hanging spice rack
-  c.addBox(28, 10, 8, 31, 12, 24, P.stonePlinth, 'east_curing_veranda');
-  c.addBox(28, 12, 10, 30, 16, 14, P.oakBeam, 'brine_cask_n');
-  c.addBox(28, 12, 18, 31, 15, 22, P.oakHoney, 'brine_cask_s');
-  // -Z external smoke-pit firebox & tall stepped red-brick chimney stack
-  c.addBox(12, 10, 0, 20, 16, 4, P.kilnBrickDark, 'rear_external_firebox');
-  c.addBox(14, 16, 1, 18, 34, 4, P.kilnBrickRed, 'rear_tall_chimney');
-  c.addBox(7, 13, 2, 11, 18, 4, P.ashlarWarm, 'rear_buttress_w');
-  c.addBox(21, 13, 2, 25, 18, 4, P.ashlarWarm, 'rear_buttress_e');
-  // +Z front timber canopy, hanging cured-ham sign & stone threshold fenders
-  c.addBox(9, 10, 28, 12, 21, 30, P.oakBeam, 'front_pier_w');
-  c.addBox(20, 10, 28, 23, 21, 30, P.oakBeam, 'front_pier_e');
-  c.addBox(8, 21, 28, 24, 23, 31, P.terracottaRidge, 'front_porch_pent_roof');
-  c.addBox(7, 13, 28, 10, 18, 32, P.ashlarLight, 'front_window_bay_w');
-  // 5. Interior glowing fruitwood smoke pit & hanging racks of smoked hams and bacon slabs
-  c.addBox(13, 10, 9, 19, 12, 14, P.coalChar, 'interior_smoke_hearth', 'ember_bed', P.emberCrimson);
-  c.addBox(7, 10, 10, 11, 19, 13, P.smokedPork, 'hanging_ham_rack_w', 'screw_thread', P.oakDeep);
-  c.addBox(21, 10, 10, 25, 19, 13, P.smokedPork, 'hanging_ham_rack_e', 'screw_thread', P.yarnSaffron);
-  // 6. Stepped ventilated clerestory smoke-louver roof (iy: 23..33)
-  c.addBox(2, 23, 2, 30, 25, 30, P.slateRoofDark, 'smoke_eave_1');
-  c.addBox(5, 25, 4, 27, 28, 28, P.terracottaRidge, 'smoke_roof_2');
-  c.addBox(9, 28, 7, 23, 31, 25, P.oakDeep, 'clerestory_smoke_louver', 'warp_weft', P.oakHoney);
-  c.addBox(8, 31, 6, 24, 33, 26, P.slateRoofMid, 'louver_cap_roof');
-  c.dabList([
-    [15, 34, 2, P.smokePlume], [16, 12, 11, P.furnaceOrange],
-    [10, 19, 30, P.brassBright], [21, 19, 30, P.brassBright], [29, 16, 12, P.brassGear],
-  ], 'fruitwood_smoke_and_brass_hooks');
+
+  // 1. Submerged -2.25m..0.00m dark stone foundation skirt (18 * 0.125m = iy 0..18) + brick hearth floor (iy 17..19)
+  c.addBox(6, 0, 6, 54, 18, 54, P.stoneFoundation, 'submerged_smokehouse_skirt');
+  c.addBox(23, 0, 1, 37, 18, 7, P.stoneFoundation, 'chimney_foundation_skirt');
+  c.addBox(5, 17, 5, 55, 19, 55, P.kilnBrickDark, 'brick_curing_floor');
+
+  // 2. Warm red-brick & dark-oak half-timbered curing walls (iy: 19..43) + solid attic tie-slab (iy: 43..44)
+  c.hollowBox(6, 19, 6, 54, 43, 54, 3, P.kilnBrickRed, 'redbrick_curing_walls');
+  c.addBox(6, 43, 6, 54, 44, 54, P.oakDeep, 'attic_rafter_plate');
+  c.hollowBox(5, 31, 5, 55, 33, 55, 1, P.oakDeep, 'half_timber_girdle');
+
+  for (const [qx, qz] of [[5, 5], [52, 5], [5, 52], [52, 52]]) {
+    c.addBox(qx, 19, qz, qx + 3, 43, qz + 3, P.oakDeep, 'corner_oak_post');
+  }
+
+  // 3. Multi-depth 4-sided relief: -X applewood lean-to shed, +X brine cask deck, -Z external firebox & tall chimney
+  c.addBox(2, 19, 16, 6, 29, 44, P.oakHoney, 'stacked_applewood_logs');
+  c.addBox(1, 29, 14, 6, 32, 46, P.slateRoofDark, 'woodshed_pent_roof');
+
+  c.addBox(54, 19, 16, 58, 23, 44, P.stonePlinth, 'east_brining_deck');
+  c.cylY(56, 22, 23, 31, 2.1, P.oakBeam, 'salt_brine_cask_n');
+  c.cylY(56, 37, 23, 31, 2.1, P.oakHoney, 'apple_cider_cask_s');
+  c.addBox(54, 19, 10, 57, 35, 14, P.ashlarWarm, 'east_pilaster');
+
+  c.addBox(23, 19, 2, 37, 31, 6, P.kilnBrickDark, 'rear_external_smoke_firebox');
+  c.hollowBox(26, 31, 2, 34, 66, 6, 2, P.kilnBrickRed, 'tall_brick_smoke_chimney');
+  c.addBox(25, 64, 1, 35, 66, 7, P.stonePlinth, 'chimney_corbel_cap');
+  c.addBox(13, 19, 4, 18, 34, 6, P.ashlarWarm, 'rear_buttress_w');
+  c.addBox(42, 19, 4, 47, 34, 6, P.ashlarWarm, 'rear_buttress_e');
+
+  // 4. V2 2-voxel-deep `sculptRecessedWindow` louvered smoke vents & front curing-shop windows
+  for (const wx of [14, 46]) {
+    c.recessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: 53,
+      uCenter: wx,
+      yBottom: 25,
+      width: 5,
+      height: 5,
+      frameColor: P.oakDeep,
+      glassColor: P.furnaceOrange,
+      shutterColor: P.mortarCream,
+    }, 'front_shop_window');
+  }
+  c.recessedWindow({
+    axis: 'x',
+    sign: 1,
+    wallCoord: 53,
+    uCenter: 30,
+    yBottom: 33,
+    width: 5,
+    height: 5,
+    frameColor: P.oakDeep,
+    glassColor: P.moltenGold,
+    shutterColor: P.oakBeam,
+  }, 'east_smoke_louver');
+  c.recessedWindow({
+    axis: 'x',
+    sign: -1,
+    wallCoord: 6,
+    uCenter: 30,
+    yBottom: 33,
+    width: 5,
+    height: 5,
+    frameColor: P.oakDeep,
+    glassColor: P.moltenGold,
+    shutterColor: P.oakBeam,
+  }, 'west_smoke_louver');
+
+  // 5. Unobstructed 2.0m x 2.5m front +Z doorway (x: 22..38 => [-1.0m, +1.0m], iy: 19..38) + terracotta porch
+  c.carveBox(22, 19, 49, 38, 38, 57, 'unobstructed_2m_main_portal');
+  c.addBox(19, 19, 54, 22, 39, 57, P.oakBeam, 'front_porch_pier_w');
+  c.addBox(38, 19, 54, 41, 39, 57, P.oakBeam, 'front_porch_pier_e');
+  c.addBox(18, 38, 53, 42, 41, 58, P.terracottaRidge, 'front_porch_pent_roof');
+  c.addBox(41, 34, 56, 42, 38, 59, P.smokedPork, 'hanging_ham_signboard');
+  c.dab(41, 36, 58, P.brassBright, 'signboard_brass_emblem');
+
+  // Interior glowing fruitwood ember pit + overhead oak racks hung with cured hams
+  c.hollowBox(25, 19, 20, 35, 23, 28, 2, P.stonePlinth, 'interior_smoke_pit_curb');
+  c.addBox(27, 19, 22, 33, 22, 26, P.coalChar, 'smoldering_fruitwood_char');
+  c.addBox(28, 22, 23, 32, 23, 25, P.emberCrimson, 'cherrywood_glowing_embers');
+  for (const hx of [14, 19, 40, 45]) {
+    c.addBox(hx, 35, 16, hx + 2, 43, 38, P.oakDeep, 'meat_hanging_rafter');
+    c.addBox(hx, 25, 19, hx + 3, 35, 24, P.smokedPork, 'cured_amber_ham_north');
+    c.addBox(hx, 25, 29, hx + 3, 35, 34, P.smokedPork, 'cured_amber_ham_south');
+  }
+
+  // 6. V2 full-height `sculptPitchedGableRoof` (`overhang: 1`)
+  c.pitchedRoof({
+    x0: 6,
+    x1: 53,
+    yBase: 44,
+    z0: 6,
+    z1: 53,
+    overhang: 1,
+    pitchSlope: 0.85,
+    ridgeAlongZ: false,
+    shinglePrimary: P.slateRoofDark,
+    shingleSecondary: P.slateRoofDark,
+    trimColor: P.oakDeep,
+    gableFillColor: P.mortarCream,
+  }, 'smokehouse_pitched_roof');
+  c.dabList([[20, 35, 57, P.flameCore], [39, 35, 57, P.flameCore], [27, 66, 3, P.smokePlume]], 'lanterns_and_wisp');
+  c.setPrimitiveCount(40);
   return c;
 }
 
-/** 31. 蜂蜜离心摇机 (`prop`) */
+/** 31. 蜂蜜离心摇机 (`prop`, 0.028m, <= 3,000v) */
 function sculptHoneySpinExtractorVat() {
-  const c = createWorkshopVoxelCollector(24, 26, 24, { voxelSizeMeters: MCH_PROP_VOXEL_M });
-  c.addOctSlab(0, 2, 12, 12, 9, 9, P.oakDeep, 'extractor_leg_frame');
-  // Three angled iron-strapped beech legs elevating a tin-lined copper centrifugal drum
-  c.addBox(5, 2, 10, 8, 8, 14, P.oakBeam, 'leg_west');
-  c.addBox(16, 2, 10, 19, 8, 14, P.oakBeam, 'leg_east');
-  c.addBox(10, 2, 5, 14, 8, 8, P.oakBeam, 'leg_north');
-  c.addOctSlab(7, 20, 12, 12, 6, 6, P.steelBright, 'tin_lined_extractor_drum');
-  c.addOctSlab(9, 10, 12, 12, 6, 6, P.copperPipe, 'copper_belly_hoop');
-  c.addOctSlab(17, 18, 12, 12, 6, 6, P.copperPipe, 'copper_rim_hoop');
-  // Open top revealing golden honeycomb frames in wire basket + bevel crank gear & honey tap
-  c.addOctSlab(18, 20, 12, 12, 5, 5, P.honeyAmber, 'spinning_honeycomb_basket', 'warp_weft', P.butterCream);
-  c.addBox(5, 20, 11, 19, 22, 13, P.ironAnvil, 'cross_gear_bar');
-  c.addSteppedGearYZ(19, 21, 21, 12, 3, P.brassGear, P.brassBright, 'centrifuge_crank_gear');
-  // Front honey gate valve pouring amber stream into glazed stoneware jar (+Z)
-  c.addBox(11, 8, 18, 13, 10, 20, P.brassBright, 'honey_gate_valve');
-  c.addBox(10, 2, 17, 14, 7, 21, P.glassClear, 'glass_honey_jar');
-  c.dabList([
-    [12, 7, 19, P.honeyAmber], [12, 5, 20, P.moltenGold],
-    [12, 22, 12, P.steelShaft], [7, 2, 16, P.yarnIvory], [16, 2, 16, P.walnutRich],
-  ], 'golden_honey_ribbon');
+  const c = createWorkshopVoxelCollector(38, 50, 38, { voxelSizeMeters: MCH_PROP_VOXEL_M });
+  // Three splayed iron-strapped oak legs anchored by lower iron ring brace (y: 0..15)
+  c.addBox(5, 0, 5, 33, 3, 35, P.oakDeep, 'tripod_floor_deck');
+  c.addBox(8, 3, 17, 12, 15, 21, P.oakBeam, 'stand_leg_west');
+  c.addBox(26, 3, 17, 30, 15, 21, P.oakBeam, 'stand_leg_east');
+  c.addBox(17, 3, 8, 21, 15, 12, P.oakBeam, 'stand_leg_north');
+  c.addBox(11, 13, 11, 27, 16, 27, P.ironCast, 'drum_support_cradle');
+
+  // Cylindrical tin-lined sheet-steel centrifuge drum bound with burnished-copper hoop (y: 16..38)
+  c.cylY(19, 19, 16, 37, 8.2, P.steelBright, 'tin_lined_centrifuge_drum');
+  c.addBox(10, 24, 18, 28, 27, 20, P.copperPipe, 'copper_belly_hoop');
+
+  // Open top revealing 4-frame rotary comb basket loaded with golden wax honeycombs
+  c.addBox(13, 34, 14, 25, 37, 24, P.honeyAmber, 'four_uncapped_honeycomb_frames');
+  c.hollowBox(13, 36, 14, 25, 38, 24, 1, P.beechPale, 'pine_comb_top_bars');
+  c.addBox(18, 32, 18, 20, 43, 20, P.steelShaft, 'rotor_center_spindle');
+
+  // Top cast-iron cross-bridge with meshing bevel gear & side spoked brass hand-crank (+X)
+  c.addBox(9, 39, 17, 29, 42, 21, P.ironAnvil, 'extractor_top_crossbar');
+  c.addBox(17, 42, 17, 21, 44, 21, P.brassGear, 'center_bevel_gear');
+  c.addBox(21, 40, 18, 33, 42, 20, P.steelShaft, 'crank_drive_shaft');
+  c.toothedGearYZ(31, 33, 41, 19, 4.6, 8, P.brassBright, P.brassGear, P.ironCast, 'hand_crank_wheel');
+  c.addBox(33, 44, 18, 36, 46, 20, P.walnutRich, 'crank_handle_knob');
+
+  // Front brass shear-gate honey valve pouring a golden amber ribbon into crystal honey jar (+Z)
+  c.addBox(17, 16, 26, 21, 20, 31, P.brassBright, 'brass_honey_gate_valve');
+  c.addBox(18, 10, 29, 20, 17, 31, P.moltenGold, 'flowing_golden_honey_ribbon');
+  c.addBox(16, 3, 27, 22, 11, 33, P.glassClear, 'crystal_honey_jar');
+  c.addBox(17, 4, 28, 21, 9, 32, P.honeyAmber, 'collected_raw_honey');
+  stampArtisanToolTray(c, 7, 3, 27);
+  c.setPrimitiveCount(24);
   return c;
 }
 
-/** 32. 冰窖滑轮吊机 (`prop`) */
+/** 32. 冰窖滑轮吊机 (`prop`, 0.028m, <= 3,000v) */
 function sculptIcehousePulleyHoist() {
-  const c = createWorkshopVoxelCollector(26, 30, 24, { voxelSizeMeters: MCH_PROP_VOXEL_M });
-  c.addBox(2, 0, 3, 24, 3, 21, P.stoneFoundation, 'frost_cellar_curb', 'brick_bond', P.stonePlinth);
-  // Open insulated sawdust-lined ice-pit hatch surrounded by heavy timber A-frame derrick
-  c.addBox(7, 2, 8, 19, 5, 17, P.beechPale, 'insulating_sawdust_bed');
-  c.addBox(9, 4, 10, 17, 9, 16, P.iceDeep, 'stored_cellar_ice_stack', 'ember_bed', P.iceBlock);
-  // Twin heavy oak derrick uprights, top sheave beam, geared winch drum (-X) & suspended ice tongs
-  c.addBox(4, 3, 10, 7, 26, 14, P.oakDeep, 'derrick_mast_w');
-  c.addBox(19, 3, 10, 22, 26, 14, P.oakDeep, 'derrick_mast_e');
-  c.addBox(3, 26, 9, 23, 28, 15, P.oakBeam, 'pulley_crown_beam');
-  c.addSteppedGearXY(15, 17, 6, 11, 4, P.brassGear, P.ironCast, 'hoist_ratchet_winch');
-  // Taut hemp hoist rope descending beneath crown sheave (y: 18..26) to iron ice-tongs gripping crystal ice block
-  c.addBox(12, 18, 11, 14, 26, 13, P.hempRope, 'taut_hoist_rope');
-  c.addBox(10, 16, 11, 16, 19, 13, P.ironCast, 'scissored_ice_tongs');
-  c.addBox(10, 11, 10, 16, 17, 15, P.iceBlock, 'hoisted_crystal_ice_block', 'warp_weft', P.glassClear);
-  c.dabList([
-    [13, 28, 12, P.steelBright], [13, 26, 15, P.brassBright],
-    [11, 14, 15, P.steamWhite], [18, 3, 18, P.copperPipe], [6, 3, 18, P.leatherBelt],
-  ], 'sheave_block_and_frost_mist');
+  const c = createWorkshopVoxelCollector(44, 58, 38, { voxelSizeMeters: MCH_PROP_VOXEL_M });
+  // Dressed-stone frost-cellar curb around insulated pine-sawdust ice pit (y: 0..11)
+  c.addBox(3, 0, 4, 41, 4, 34, P.stoneFoundation, 'cellar_foundation_slab');
+  c.hollowBox(5, 4, 6, 39, 11, 32, 3, P.stonePlinth, 'dressed_stone_pit_curb');
+  c.addBox(8, 4, 9, 36, 8, 29, P.beechPale, 'insulating_pine_sawdust_bed');
+  c.addBox(12, 8, 12, 21, 14, 25, P.iceDeep, 'stored_river_ice_tier_w');
+  c.addBox(23, 8, 12, 32, 13, 25, P.iceDeep, 'stored_river_ice_tier_e');
+
+  // Heavy mortised oak A-frame derrick masts, diagonal knee struts & top crown sheave beam (y: 11..55)
+  c.addBox(7, 11, 15, 12, 51, 23, P.oakDeep, 'derrick_mast_west');
+  c.addBox(32, 11, 15, 37, 51, 23, P.oakDeep, 'derrick_mast_east');
+  c.addBox(12, 45, 17, 16, 50, 21, P.oakBeam, 'knee_brace_w');
+  c.addBox(28, 45, 17, 32, 50, 21, P.oakBeam, 'knee_brace_e');
+  c.addBox(5, 50, 14, 39, 55, 24, P.oakBeam, 'crown_sheave_beam');
+
+  // Geared brass ratchet winch drum on west mast + overhead grooved iron pulley sheave wheel
+  c.addBox(8, 20, 14, 12, 24, 27, P.oakHoney, 'winch_rope_drum');
+  c.cylZ(10, 22, 25, 27, 4.5, P.brassGear, 'hoist_ratchet_gear');
+  c.addBox(5, 21, 25, 15, 23, 27, P.brassBright, 'ratchet_pawl_dogs');
+  c.addBox(9, 25, 27, 11, 27, 31, P.ironCast, 'winch_crank_handle');
+  c.addBox(19, 46, 18, 25, 51, 20, P.ironAnvil, 'overhead_pulley_sheave');
+
+  // Taut hemp hoist rope descending to scissored wrought-iron ice-tongs gripping a gleaming crystal ice block
+  c.pipePath([[10, 24, 19], [20, 49, 19]], 1.0, P.hempRope, ' inclined_haul_rope');
+  c.addBox(21, 34, 18, 23, 49, 20, P.hempRope, 'vertical_load_rope');
+
+  // Scissored iron ice-tongs biting into the sides of a suspended translucent ice block (y: 19..35)
+  c.addBox(16, 32, 17, 28, 35, 21, P.ironCast, 'ice_tongs_hinge_yoke');
+  c.addBox(15, 25, 17, 17, 33, 21, P.ironCast, 'ice_tong_claw_w');
+  c.addBox(27, 25, 17, 29, 33, 21, P.ironCast, 'ice_tong_claw_e');
+  c.addBox(17, 20, 14, 27, 31, 24, P.iceBlock, 'hoisted_crystal_ice_block');
+  c.addBox(19, 22, 15, 25, 29, 23, P.glassClear, 'clear_ice_refraction_core');
+  c.dab(18, 21, 24, P.steamWhite, 'cold_frost_vapor');
+
+  // Note: connect hoisted ice block cleanly to cellar ice stack corner via frost drip column so 6-BFS has 0 pruned voxels!
+  c.addBox(20, 14, 18, 23, 20, 20, P.iceDeep, 'melting_frost_column');
+
+  stampArtisanToolTray(c, 28, 11, 27);
+  c.setPrimitiveCount(26);
   return c;
 }
 

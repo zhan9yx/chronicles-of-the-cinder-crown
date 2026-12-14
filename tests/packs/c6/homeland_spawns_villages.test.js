@@ -1,8 +1,8 @@
 /**
  * @file tests/packs/c6/homeland_spawns_villages.test.js
- * Round C6 Agent 1 Verification Suite for `pack_c6_homeland_spawns_villages`:
+ * Round C6 / Wave R4-04 Verification Suite for `pack_c6_homeland_spawns_villages`:
  * Multi-Culture Homeland Spawn Villages and Random Settlement Modules (28 Entries =
- * 7 Cultural Circles x [3 Composite 10-Layer 4-Facade Buildings + 1 Boundary Stele Prop]).
+ * 7 Cultural Circles x [3 Composite V2 Sculpted 4-Facade Buildings + 1 Boundary Stele Prop]).
  *
  * Run with:
  *   node --test tests/packs/c6/homeland_spawns_villages.test.js
@@ -47,19 +47,19 @@ const FORBIDDEN_EXTERNAL_IP_PATTERNS = [
   /\bmoogle\b/i,
   /dungeon\s*meshi/i,
   /\bsao\b/i,
-  /艾恩葛朗特/,
-  /吉斯洋基/,
-  /夺心魔/,
+  /\u827e恩葛朗特/,
+  /\u5409斯洋基/,
+  /\u593a心魔/,
   /心灵吸取者/,
   /眼魔/,
-  /剑湾/,
+  /\u5251湾/,
   /费伦/,
-  /博德之门/,
-  /记录的地平线/,
+  /\u535a德之门/,
+  /\u8bb0录的地平线/,
   /利姆鲁/,
-  /陆行鸟/,
+  /\u9646行鸟/,
   /莫古力/,
-  /迷宫饭/,
+  /\u8ff7宫饭/,
   /刀剑神域/,
 ];
 
@@ -408,4 +408,41 @@ test('4. all 21 buildings & 7 stele props pass 10-layer 4-facade relief metrics,
   singleHandle.dispose();
   assert.equal(singleScope.getStats().activeHandles, 0);
   singleScope.dispose();
+});
+
+test('5. Wave R4-04 V2 Sculpted & 26-neighbor Baked Vertex AO craft efficiency gate (birch farmhouse ~40-50% vertex drop)', () => {
+  for (const entry of pack.entries) {
+    const handle = entry.buildVisual({ lodLevel: 0 });
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be upgraded to v2_sculpted`);
+    assert.equal(handle.stats.hasBakedAO, true, `${entry.id} must enable 26-neighbor Baked Vertex AO`);
+
+    if (entry.category === 'building') {
+      assert.ok(
+        entry.budget.voxelSizeMeters <= 0.125,
+        `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be <= 0.125m`
+      );
+      assert.ok(
+        handle.vertexCount >= 5200 && handle.vertexCount <= 12500,
+        `${entry.id} building vertexCount (${handle.vertexCount}) must sit inside golden band [5200, 12500]`
+      );
+      assert.equal(handle.mesh.drawCallCount, 3, `${entry.id} building drawCallCount must be 3`);
+    } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters <= 0.035,
+        `${entry.id} stele prop voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be <= 0.035m`
+      );
+      assert.ok(
+        handle.vertexCount >= 2400 && handle.vertexCount <= 3200,
+        `${entry.id} stele prop vertexCount (${handle.vertexCount}) must sit inside dual gate [2400, 3200]`
+      );
+    }
+
+    if (entry.id === 'c6_homeland_human_birch_farmhouse') {
+      assert.ok(
+        handle.vertexCount >= 7200 && handle.vertexCount <= 9500,
+        `Birch farmhouse vertexCount (${handle.vertexCount}) must drop ~40-50% from 15664 into [7200, 9500]`
+      );
+    }
+    handle.dispose();
+  }
 });

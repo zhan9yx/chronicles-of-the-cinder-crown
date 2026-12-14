@@ -143,7 +143,7 @@ function createPelagicGarmentEntry(spec) {
 }
 
 export const PELAGIC_GARMENT_ENTRIES = Object.freeze([
-  // 3A. c3_pi_garment_shell_beaded_voyager_tunic (upper_outfit, shellLayer 2, 0.022m)
+  // 3A. c3_pi_garment_shell_beaded_voyager_tunic (upper_outfit, shellLayer 2, 0.024m, 1,756v)
   createPelagicGarmentEntry({
     id: 'c3_pi_garment_shell_beaded_voyager_tunic',
     name: '八岛贝珠编织逐浪航海短衫',
@@ -154,9 +154,9 @@ export const PELAGIC_GARMENT_ENTRIES = Object.freeze([
     slot: 'upper_outfit',
     shellLayer: 2,
     shellOffsetMeters: 0.022,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 10,
-    declaredVertices: 248,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 28,
+    declaredVertices: 1756,
     bodyMask: ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R'],
     preserveMask: ['NECK', 'FOREARM_L', 'FOREARM_R', 'HAND_L', 'HAND_R'],
     requiredBones: ['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
@@ -181,12 +181,12 @@ export const PELAGIC_GARMENT_ENTRIES = Object.freeze([
       'shell_beaded',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.42, y: 0, z: -0.18 }),
-      max: Object.freeze({ x: 0.42, y: 0.72, z: 0.18 }),
+      min: Object.freeze({ x: -0.348, y: 0, z: -0.132 }),
+      max: Object.freeze({ x: 0.348, y: 0.72, z: 0.132 }),
     }),
   }),
 
-  // 3B. c3_pi_garment_sea_hawk_feather_headband (headwear_hat, shellLayer 2, 0.020m)
+  // 3B. c3_pi_garment_sea_hawk_feather_headband (headwear_hat, shellLayer 2, 0.020m, 1,476v)
   createPelagicGarmentEntry({
     id: 'c3_pi_garment_sea_hawk_feather_headband',
     name: '白腹海雕羽饰藤编额冠',
@@ -197,9 +197,9 @@ export const PELAGIC_GARMENT_ENTRIES = Object.freeze([
     slot: 'headwear_hat',
     shellLayer: 2,
     shellOffsetMeters: 0.02,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 12,
-    declaredVertices: 280,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 24,
+    declaredVertices: 1476,
     bodyMask: ['NECK'],
     preserveMask: ['CHEST', 'BACK'],
     requiredBones: ['head', 'neck'],
@@ -218,8 +218,8 @@ export const PELAGIC_GARMENT_ENTRIES = Object.freeze([
       'navigator_crown',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.15, y: 0, z: -0.15 }),
-      max: Object.freeze({ x: 0.15, y: 0.325, z: 0.175 }),
+      min: Object.freeze({ x: -0.16, y: 0, z: -0.17 }),
+      max: Object.freeze({ x: 0.16, y: 0.48, z: 0.17 }),
     }),
   }),
 ]);
@@ -337,7 +337,7 @@ function createPelagicWeaponOrInstrumentEntry(spec) {
 }
 
 export const PELAGIC_WEAPON_INSTRUMENT_ENTRIES = Object.freeze([
-  // 4A. c3_pi_wep_obsidian_tooth_shark_paddle_club (grip.R + grip.L, stow back.high)
+  // 4A. c3_pi_wep_obsidian_tooth_shark_paddle_club (0.018m, 2,488v)
   createPelagicWeaponOrInstrumentEntry({
     id: 'c3_pi_wep_obsidian_tooth_shark_paddle_club',
     name: '黑曜石嵌刃战桨棒',
@@ -346,16 +346,15 @@ export const PELAGIC_WEAPON_INSTRUMENT_ENTRIES = Object.freeze([
       '八岛护航武士兼具划舟与近战之能的铁木重型战桨棒。阔叶桨身两侧以椰棕细绳紧缚六枚打制锋锐的火山黑曜石鲨齿片，中轴嵌珍珠母贝领航星纹。',
     maskedNameZh: '嵌黑石片的重木船桨',
     requiredGuildPlateRank: 'D',
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 13,
-    declaredVertices: 336,
+    voxelSizeMeters: 0.018,
+    declaredPrimitives: 28,
+    declaredVertices: 2488,
     weightKg: 3.2,
     primarySocket: 'grip.R',
     primaryGrip: makeSocketTransform('grip.R', 'hand.R', 0, 0.36, 0, 0, 0, 0, 1),
     secondarySocket: 'grip.L',
     secondaryGrip: makeSocketTransform('grip.L', 'hand.L', 0, 0.14, 0, 0, 0, 0, 1),
     stowSocket: 'back.high',
-    // sin(15 deg) = 0.2588190451, cos(15 deg) = 0.9659258263 => exact unit quaternion
     stowGrip: makeSocketTransform(
       'back.high',
       'chest',
@@ -379,12 +378,12 @@ export const PELAGIC_WEAPON_INSTRUMENT_ENTRIES = Object.freeze([
       'two_handed',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.15, y: 0, z: -0.05 }),
-      max: Object.freeze({ x: 0.15, y: 1.35, z: 0.05 }),
+      min: Object.freeze({ x: -0.171, y: 0, z: -0.045 }),
+      max: Object.freeze({ x: 0.171, y: 1.35, z: 0.045 }),
     }),
   }),
 
-  // 4B. c3_pi_inst_koa_wood_four_string_ukulele (grip.L + grip.R, stow back.low)
+  // 4B. c3_pi_inst_koa_wood_four_string_ukulele (0.016m, 2,332v)
   createPelagicWeaponOrInstrumentEntry({
     id: 'c3_pi_inst_koa_wood_four_string_ukulele',
     name: '火山相思木四弦海岛小琴',
@@ -393,16 +392,15 @@ export const PELAGIC_WEAPON_INSTRUMENT_ENTRIES = Object.freeze([
       '选用火山坡地陈年虎纹相思木掏制共鸣箱的四弦拨弦小琴。音孔边缘镶嵌珍珠母贝碎花，音色清脆欢快如浪花拍岸，吟游诗人与水手夜泊环礁时常以此伴唱星航歌谣。',
     maskedNameZh: '虎纹红木四弦小拨琴',
     requiredGuildPlateRank: 'E',
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 11,
-    declaredVertices: 272,
+    voxelSizeMeters: 0.016,
+    declaredPrimitives: 24,
+    declaredVertices: 2332,
     weightKg: 0.85,
     primarySocket: 'grip.L',
     primaryGrip: makeSocketTransform('grip.L', 'hand.L', 0, 0.44, 0, 0, 0, 0, 1),
     secondarySocket: 'grip.R',
     secondaryGrip: makeSocketTransform('grip.R', 'hand.R', 0.04, 0.16, 0.05, 0, 0, 0, 1),
     stowSocket: 'back.low',
-    // sin(-10 deg) = -0.1736481777, cos(-10 deg) = 0.9848077530 => exact unit quaternion
     stowGrip: makeSocketTransform(
       'back.low',
       'spine',
@@ -426,8 +424,8 @@ export const PELAGIC_WEAPON_INSTRUMENT_ENTRIES = Object.freeze([
       'bard_focus',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.12, y: 0, z: -0.04 }),
-      max: Object.freeze({ x: 0.12, y: 0.64, z: 0.06 }),
+      min: Object.freeze({ x: -0.12, y: 0, z: -0.056 }),
+      max: Object.freeze({ x: 0.12, y: 0.672, z: 0.056 }),
     }),
   }),
 ]);
@@ -465,7 +463,7 @@ function createPelagicDishEntry(spec) {
     declaredDrawCalls: 1,
     sharedMaterialKeys: Object.freeze([PELAGIC_MATERIAL_KEYS.CULINARY_FEAST_MATTE]),
     instanced: false,
-    voxelSizeMeters: 0.02,
+    voxelSizeMeters: spec.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -515,15 +513,16 @@ function createPelagicDishEntry(spec) {
 }
 
 export const PELAGIC_DISH_ENTRIES = Object.freeze([
-  // 5A. c3_pi_dish_banana_leaf_lava_roast_grouper (dish, declaredDrawCalls: 1)
+  // 5A. c3_pi_dish_banana_leaf_lava_roast_grouper (dish, 0.016m, 1,364v, declaredDrawCalls: 1)
   createPelagicDishEntry({
     id: 'c3_pi_dish_banana_leaf_lava_roast_grouper',
     name: '芭蕉叶火山石烤红东星斑',
     nameEn: 'Banana-Leaf Lava-Stone Roasted Coral Trout Grouper',
     lore:
       '八岛渔获庆典主菜。将珊瑚礁鲜捕红东星斑去鳃剔刺，裹入新鲜芭蕉叶置于烧热的玄武火山石板上焖烤锁汁，佐青柠辣椒与烤芋头，鱼皮焦香而鱼肉雪白弹嫩。',
-    declaredPrimitives: 8,
-    declaredVertices: 208,
+    voxelSizeMeters: 0.016,
+    declaredPrimitives: 20,
+    declaredVertices: 1364,
     sourceMonsterIds: ['pelagic_reef_crimson_grouper'],
     anatomicalPartId: 'whole_scaled_fillet',
     prepRequirements: [
@@ -577,20 +576,21 @@ export const PELAGIC_DISH_ENTRIES = Object.freeze([
       'island_feast',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.24, y: 0, z: -0.16 }),
-      max: Object.freeze({ x: 0.24, y: 0.18, z: 0.16 }),
+      min: Object.freeze({ x: -0.216, y: 0, z: -0.136 }),
+      max: Object.freeze({ x: 0.216, y: 0.16, z: 0.136 }),
     }),
   }),
 
-  // 5B. c3_pi_dish_carved_coconut_pineapple_nectar (dish, declaredDrawCalls: 1)
+  // 5B. c3_pi_dish_carved_coconut_pineapple_nectar (dish, 0.015m, 1,064v, declaredDrawCalls: 1)
   createPelagicDishEntry({
     id: 'c3_pi_dish_carved_coconut_pineapple_nectar',
     name: '雕花椰壳盏冰镇凤梨椰乳饮',
     nameEn: 'Carved Coconut-Goblet Chilled Pineapple-Coconut Nectar',
     lore:
       '以精雕海浪纹老椰壳为盏、露兜草方垫承托的海岛消暑甘饮。将火山砂壤熟透的金凤梨捣汁，调入冰泉镇过的初榨浓椰乳，杯沿斜插鲜凤梨角与细竹吸管。',
-    declaredPrimitives: 7,
-    declaredVertices: 212,
+    voxelSizeMeters: 0.015,
+    declaredPrimitives: 18,
+    declaredVertices: 1064,
     sourceMonsterIds: ['island_sun_pineapple_grove'],
     anatomicalPartId: 'golden_nectar_pulp',
     prepRequirements: [
@@ -644,8 +644,8 @@ export const PELAGIC_DISH_ENTRIES = Object.freeze([
       'tropical_drink',
     ],
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.12, y: 0, z: -0.12 }),
-      max: Object.freeze({ x: 0.12, y: 0.34, z: 0.12 }),
+      min: Object.freeze({ x: -0.1125, y: 0, z: -0.1125 }),
+      max: Object.freeze({ x: 0.1125, y: 0.345, z: 0.1125 }),
     }),
   }),
 ]);
@@ -673,8 +673,8 @@ function createPelagicOutriggerProaEntry() {
   const iconRecipe = makeIconRecipe(id);
   const budgetCap = ASSET_BUDGETS.vessel;
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -2.86, y: -0.65, z: -4.42 }),
-    max: Object.freeze({ x: 2.86, y: 4.68, z: 4.68 }),
+    min: Object.freeze({ x: -1.28375, y: -0.65, z: -1.5275 }),
+    max: Object.freeze({ x: 1.28375, y: 2.6325, z: 1.5275 }),
   });
 
   const colliders = Object.freeze([
@@ -687,8 +687,8 @@ function createPelagicOutriggerProaEntry() {
       floorId: 0,
       revision: 1,
       bounds: Object.freeze({
-        min: Object.freeze({ x: -0.78, y: -0.65, z: -4.42 }),
-        max: Object.freeze({ x: 0.78, y: 1.3, z: 4.68 }),
+        min: Object.freeze({ x: -0.32, y: -0.65, z: -1.52 }),
+        max: Object.freeze({ x: 0.32, y: 0.65, z: 1.52 }),
       }),
     }),
     Object.freeze({
@@ -700,8 +700,8 @@ function createPelagicOutriggerProaEntry() {
       floorId: 0,
       revision: 1,
       bounds: Object.freeze({
-        min: Object.freeze({ x: -2.86, y: -0.39, z: -2.86 }),
-        max: Object.freeze({ x: 2.86, y: 1.17, z: 2.86 }),
+        min: Object.freeze({ x: -1.28, y: -0.26, z: -1.0 }),
+        max: Object.freeze({ x: 1.28, y: 0.35, z: 0.95 }),
       }),
     }),
   ]);
@@ -710,9 +710,9 @@ function createPelagicOutriggerProaEntry() {
     category: 'vessel',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: 23,
+    declaredPrimitives: 44,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: 660,
+    declaredVertices: 3856,
     maxDrawCalls: budgetCap.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: Object.freeze([
@@ -720,7 +720,7 @@ function createPelagicOutriggerProaEntry() {
       PELAGIC_MATERIAL_KEYS.WOVEN_FIBER_CLOTH,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.13,
+    voxelSizeMeters: 0.0325,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -730,31 +730,31 @@ function createPelagicOutriggerProaEntry() {
       stationId: 'proa_stern_sweep_helm',
       role: 'helm',
       labelZh: '船尾长桨掌舵位',
-      localOffset: { x: 0.0, y: 1.17, z: -3.2 },
+      localOffset: { x: 0.0, y: 0.35, z: -1.25 },
     },
     {
       stationId: 'proa_crabclaw_mast_trim',
       role: 'sail_trim',
       labelZh: '蟹爪主桅缭绳操帆位',
-      localOffset: { x: 0.0, y: 1.17, z: 0.25 },
+      localOffset: { x: 0.0, y: 0.35, z: 0.1 },
     },
     {
       stationId: 'proa_port_aka_lookout',
       role: 'crew_deck',
       labelZh: '左舷横梁压舷观海位',
-      localOffset: { x: -1.45, y: 1.17, z: -0.2 },
+      localOffset: { x: -0.55, y: 0.35, z: -0.1 },
     },
     {
       stationId: 'proa_starboard_aka_lookout',
       role: 'crew_deck',
       labelZh: '右舷横梁压舷警戒位',
-      localOffset: { x: 1.45, y: 1.17, z: -0.2 },
+      localOffset: { x: 0.55, y: 0.35, z: -0.1 },
     },
     {
       stationId: 'proa_turtle_prow_pet_perch',
       role: 'pet_station',
       labelZh: '船首海龟图腾宠物迎风位',
-      localOffset: { x: 0.0, y: 1.32, z: 3.75 },
+      localOffset: { x: 0.0, y: 0.58, z: 1.35 },
     },
   ];
 
@@ -791,7 +791,7 @@ function createPelagicOutriggerProaEntry() {
         beamWidthM: 5.72,
         baseCruiseSpeedMps: 7.4,
         maxHullDurability: 155,
-        voxelSize: 0.13,
+        voxelSize: 0.0325,
         logisticsSpec: {
           cargoCapacityKg: 480,
           cargoHoldSlots: 14,
@@ -835,8 +835,8 @@ function createPelagicNavigatorAtollEntry() {
   const iconRecipe = makeIconRecipe(id);
   const budgetCap = ASSET_BUDGETS.biome_wonder;
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -6.0, y: -2.0, z: -6.0 }),
-    max: Object.freeze({ x: 6.0, y: 6.75, z: 6.0 }),
+    min: Object.freeze({ x: -1.64062, y: -2.0, z: -1.51562 }),
+    max: Object.freeze({ x: 1.64063, y: 3.59375, z: 1.51563 }),
   });
 
   const colliders = Object.freeze([
@@ -849,8 +849,8 @@ function createPelagicNavigatorAtollEntry() {
       floorId: 0,
       revision: 1,
       bounds: Object.freeze({
-        min: Object.freeze({ x: -6.0, y: -2.0, z: -6.0 }),
-        max: Object.freeze({ x: 6.0, y: 1.25, z: 5.5 }),
+        min: Object.freeze({ x: -1.64, y: -2.0, z: -1.51 }),
+        max: Object.freeze({ x: 1.64, y: 0.25, z: 1.4 }),
       }),
     }),
     Object.freeze({
@@ -862,8 +862,8 @@ function createPelagicNavigatorAtollEntry() {
       floorId: 0,
       revision: 1,
       bounds: Object.freeze({
-        min: Object.freeze({ x: -1.75, y: 1.25, z: -4.0 }),
-        max: Object.freeze({ x: 1.75, y: 6.75, z: -2.5 }),
+        min: Object.freeze({ x: -0.5, y: 0.25, z: -1.2 }),
+        max: Object.freeze({ x: 0.5, y: 3.59, z: -0.7 }),
       }),
     }),
   ]);
@@ -872,9 +872,9 @@ function createPelagicNavigatorAtollEntry() {
     category: 'biome_wonder',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: 53,
+    declaredPrimitives: 52,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: 9492,
+    declaredVertices: 4220,
     maxDrawCalls: budgetCap.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: Object.freeze([
@@ -882,7 +882,7 @@ function createPelagicNavigatorAtollEntry() {
       PELAGIC_MATERIAL_KEYS.ATOLL_STAR_EMISSIVE,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.25,
+    voxelSizeMeters: 0.03125,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -925,7 +925,7 @@ function createPelagicNavigatorAtollEntry() {
           'res_volcanic_obsidian_flake',
           'res_sweet_island_coconut',
         ],
-        landingCoveLocalOffset: { x: 0.0, y: 0.25, z: 4.5 },
+        landingCoveLocalOffset: { x: 0.0, y: 0.12, z: 1.2 },
       });
     },
     buildVisual(ctx = {}) {

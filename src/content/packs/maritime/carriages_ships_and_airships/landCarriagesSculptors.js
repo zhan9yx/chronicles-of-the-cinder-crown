@@ -1,10 +1,14 @@
 /**
  * @file src/content/packs/maritime/carriages_ships_and_airships/landCarriagesSculptors.js
  * Group 1 (10 Land Merchant Wagons, Noble Carriages, Stagecoaches & Mountain Sleds)
- * for Round C11 `pack_c11_carriages_ships_and_airships`.
+ * for Round C11 + Resculpt Wave R2-08 `pack_c11_carriages_ships_and_airships`.
  *
- * Every carriage/sled uses stepped octagonal spoked wheels or brass-shod runners
- * grounded flush at y = 0, exposes >= 13 distinct RGB colors, and has 0 floating voxels.
+ * V2 craft highlights:
+ * - Hollowed open-quadrant spoked wood-and-iron wheels or curved brass-shod runners
+ *   grounded flush at y = 0 (voxelSizeMeters 0.030-0.034m).
+ * - Curved bentwood-rib tarpaulin canopies with raised folds, carved recessed cabin window
+ *   lattices, front hanging coach lanterns, and forward draft shafts.
+ * - >= 13 distinct RGB colors, 0 random hash noise, and 0 pre-prune floating voxels.
  */
 
 import { VehicleVoxelVolume } from './vehicleVoxelEngine.js';
@@ -27,112 +31,207 @@ export function sculptLandCarriageOrSled(spec) {
   const arch = spec.sculptArchetype;
 
   if (arch === 'runner_dog_sled') {
-    // Twin curved hardwood runners with brass bottom shoeing grounded on y = 0
-    vol.box(2, 0, 2, 3, 0, maxZ - 3, p.metalAccent, 2, 1);
-    vol.box(maxX - 3, 0, 2, maxX - 2, 0, maxZ - 3, p.metalAccent, 2, 2);
-    vol.box(2, 1, 2, 3, 2, maxZ - 2, p.woodDark, 1, 3);
-    vol.box(maxX - 3, 1, 2, maxX - 2, 2, maxZ - 2, p.woodDark, 1, 4);
-    // Upturned prow runner tips + vertical mortise struts + slatted cargo bed
-    vol.box(2, 2, maxZ - 3, 3, 5, maxZ - 1, p.woodWarm, 1, 5);
-    vol.box(maxX - 3, 2, maxZ - 3, maxX - 2, 5, maxZ - 1, p.woodWarm, 1, 6);
-    for (const sz of [4, 10, 16, 21]) {
-      vol.box(2, 2, sz, maxX - 2, 4, sz + 1, p.woodMid, 1, sz);
+    const rxL0 = 3;
+    const rxL1 = 4;
+    const rxR0 = maxX - 4;
+    const rxR1 = maxX - 3;
+    vol.box(rxL0, 0, 3, rxL1, 0, maxZ - 6, p.metalAccent, 2);
+    vol.box(rxR0, 0, 3, rxR1, 0, maxZ - 6, p.metalAccent, 2);
+    vol.box(rxL0, 1, 2, rxL1, 2, maxZ - 5, p.woodDark, 1);
+    vol.box(rxR0, 1, 2, rxR1, 2, maxZ - 5, p.woodDark, 1);
+
+    for (let s = 0; s < 4; s += 1) {
+      const sy = 2 + s * 2;
+      const sz = maxZ - 5 + s;
+      vol.box(rxL0, sy, sz, rxL1, sy + 2, sz, p.woodWarm, 1);
+      vol.box(rxR0, sy, sz, rxR1, sy + 2, sz, p.woodWarm, 1);
     }
-    vol.box(2, 4, 3, maxX - 2, 5, maxZ - 4, [p.woodLight, p.woodWarm], 1, 10);
-    // Fur-lined cargo & passenger basket + rear driver handlebar + supplies + lantern
-    vol.box(3, 6, 6, maxX - 3, 8, maxZ - 6, [p.trimA, p.trimB, p.canopyA], 1, 11);
-    vol.box(3, 6, 3, 3, 11, 6, p.woodDark, 1, 12);
-    vol.box(maxX - 3, 6, 3, maxX - 3, 11, 6, p.woodDark, 1, 13);
-    vol.box(2, 10, 3, maxX - 2, 11, 4, p.metalDark, 2, 14);
-    vol.box(4, 8, 13, cx, 10, 18, p.canopyB, 1, 15);
-    vol.box(cx + 1, 8, 13, maxX - 4, 10, 18, p.cargoSack, 1, 16);
-    vol.box(maxX - 3, 6, maxZ - 5, maxX - 2, 9, maxZ - 4, p.lanternGlow, maxChan, 17);
-    vol.set(cx, 6, maxZ - 4, p.bannerRed, 1);
+    vol.box(rxL0, 9, maxZ - 2, rxR1, 10, maxZ - 1, p.metalDark, 2);
+
+    for (const sz of [6, 14, 22, 30, 37]) {
+      if (sz < maxZ - 7) {
+        vol.box(rxL0, 3, sz, rxL1, 6, sz + 1, p.woodMid, 1);
+        vol.box(rxR0, 3, sz, rxR1, 6, sz + 1, p.woodMid, 1);
+        vol.box(rxL0, 5, sz, rxR1, 6, sz + 1, p.woodMid, 1);
+      }
+    }
+    vol.box(rxL0, 6, 4, rxR1, 6, maxZ - 5, p.woodLight, 1);
+    vol.box(rxL0, 7, 4, rxR1, 7, maxZ - 5, p.woodWarm, 1);
+
+    vol.box(rxL0, 8, 8, rxL0, 11, maxZ - 6, p.woodWarm, 1);
+    vol.box(rxR1, 8, 8, rxR1, 11, maxZ - 6, p.woodWarm, 1);
+    vol.box(rxL0 + 1, 8, 9, rxR1 - 1, 10, 22, p.canopyA, 1);
+    vol.box(rxL0 + 1, 11, 11, cx, 13, 21, p.canopyB, 1);
+    vol.box(cx + 1, 11, 11, rxR1 - 1, 12, 21, p.trimB, 1);
+    vol.box(cx + 1, 8, 23, rxR1 - 1, 12, 34, p.cargoSack, 1);
+    vol.box(rxL0 + 1, 8, 23, cx, 11, 34, p.trimA, 1);
+
+    vol.box(rxL0, 8, 4, rxL1, 16, 5, p.woodDark, 1);
+    vol.box(rxR0, 8, 4, rxR1, 16, 5, p.woodDark, 1);
+    vol.box(rxL0, 15, 4, rxR1, 16, 5, p.metalDark, 2);
+    vol.stampHangingLantern(rxR1 + 1, 11, maxZ - 7, p.metalDark, p.lanternGlow, maxChan, -1, 0);
+    vol.box(rxL0, 12, 6, rxL0, 14, 8, p.bannerRed, 1);
     return vol;
   }
 
   if (arch === 'two_wheel_mail_gig') {
-    // Tall single-axle octagonal wheels + iron axle + light mail box + driver bench + brass post horn
     const r = 5;
-    vol.stampOctagonalWheelX(1, 2, cz, r, p.metalDark, p.woodWarm, p.metalAccent);
-    vol.stampOctagonalWheelX(maxX - 2, maxX - 1, cz, r, p.metalDark, p.woodWarm, p.metalAccent);
-    vol.box(1, r, cz - 1, maxX - 1, r + 1, cz + 1, p.metalDark, 2, 1);
-    // Carriage bed + twin forward horse shafts supported by front rest prop grounded to y=0
-    vol.box(3, r + 1, 4, maxX - 3, r + 2, maxZ - 6, [p.woodDark, p.woodMid], 1, 2);
-    vol.box(3, r + 1, maxZ - 6, 4, r + 2, maxZ - 1, p.woodWarm, 1, 3);
-    vol.box(maxX - 4, r + 1, maxZ - 6, maxX - 3, r + 2, maxZ - 1, p.woodWarm, 1, 4);
-    // Waxed rear mail chest with brass lock + cushioned driver seat + post horn & lantern
-    vol.box(3, r + 3, 4, maxX - 3, r + 7, cz, [p.canopyA, p.canopyB], 1, 5);
-    vol.box(cx - 1, r + 5, 3, cx + 1, r + 6, 4, p.metalAccent, 2, 6);
-    vol.box(3, r + 3, cz + 1, maxX - 3, r + 5, cz + 5, [p.trimA, p.trimB], 1, 7);
-    vol.box(3, r + 5, cz + 1, maxX - 3, r + 8, cz + 2, p.woodLight, 1, 8);
-    vol.box(2, r + 6, cz + 3, 3, r + 8, cz + 4, p.lanternGlow, maxChan, 9);
-    vol.box(maxX - 3, r + 6, cz + 2, maxX - 2, r + 7, cz + 4, p.bannerRed, 1, 10);
-    vol.set(cx, r + 8, 6, p.cargoSack, 1);
+    vol.stampSpokedWheelX(2, 2, cz - 2, r, p.metalDark, p.woodDark, p.woodWarm, p.metalAccent);
+    vol.stampSpokedWheelX(maxX - 2, maxX - 2, cz - 2, r, p.metalDark, p.woodDark, p.woodWarm, p.metalAccent);
+    vol.box(2, r, cz - 3, maxX - 2, r + 1, cz - 1, p.metalDark, 2);
+
+    const bedY = r + 1;
+    vol.box(4, bedY, 5, maxX - 4, bedY + 1, maxZ - 8, p.woodMid, 1);
+    vol.box(4, bedY, 5, maxX - 4, bedY, 8, p.woodDark, 1);
+    vol.box(5, bedY, maxZ - 8, 6, bedY + 1, maxZ - 2, p.woodWarm, 1);
+    vol.box(maxX - 6, bedY, maxZ - 8, maxX - 5, bedY + 1, maxZ - 2, p.woodWarm, 1);
+    vol.box(cx - 1, 0, maxZ - 9, cx, bedY, maxZ - 8, p.metalDark, 2);
+
+    vol.box(5, bedY + 2, 6, maxX - 5, bedY + 5, cz - 1, p.canopyA, 1);
+    vol.box(5, bedY + 6, 6, maxX - 5, bedY + 6, cz - 1, p.canopyB, 1);
+    vol.box(cx - 1, bedY + 3, 5, cx + 1, bedY + 5, 6, p.metalAccent, 2);
+
+    vol.box(5, bedY + 2, cz, maxX - 5, bedY + 3, cz + 4, p.trimA, 1);
+    vol.box(5, bedY + 4, cz, maxX - 5, bedY + 4, cz + 4, p.trimB, 1);
+    vol.box(5, bedY + 5, cz, maxX - 5, bedY + 7, cz + 1, p.woodLight, 1);
+    vol.box(maxX - 5, bedY + 4, cz + 2, maxX - 4, bedY + 5, cz + 4, p.metalAccent, 2);
+    vol.box(6, bedY + 7, 7, cx + 1, bedY + 8, 10, p.cargoSack, 1);
+    vol.box(4, bedY + 4, 7, 4, bedY + 6, 9, p.bannerRed, 1);
+    vol.stampHangingLantern(4, bedY + 5, cz + 1, p.metalDark, p.lanternGlow, maxChan, 1, 0);
     return vol;
   }
 
-  // Four-wheeled wagons, coaches, armored ore cart, potion cart & painted caravan
-  const rRear = arch === 'noble_gilded_coach' ? 4 : 3;
-  const rFront = 3;
-  const zRear = 6;
-  const zFront = maxZ - 7;
+  // Four-wheeled wagons, gilded noble coach, armored ore cart, outing cart, potion wagon & troupe caravan
+  const isCompactProp = spec.category === 'prop';
+  const rRear = isCompactProp ? 4 : arch === 'noble_gilded_coach' ? 6 : 5;
+  const rFront = isCompactProp ? 4 : 5;
+  const zRear = isCompactProp ? 7 : 9;
+  const zFront = isCompactProp ? maxZ - 8 : maxZ - 11;
+  const wThick = isCompactProp ? 0 : 1;
 
-  vol.stampOctagonalWheelX(1, 2, zRear, rRear, p.metalDark, p.woodWarm, p.metalAccent);
-  vol.stampOctagonalWheelX(maxX - 2, maxX - 1, zRear, rRear, p.metalDark, p.woodWarm, p.metalAccent);
-  vol.stampOctagonalWheelX(1, 2, zFront, rFront, p.metalDark, p.woodWarm, p.metalAccent);
-  vol.stampOctagonalWheelX(maxX - 2, maxX - 1, zFront, rFront, p.metalDark, p.woodWarm, p.metalAccent);
+  vol.stampSpokedWheelX(2, 2 + wThick, zRear, rRear, p.metalDark, p.woodDark, p.woodWarm, p.metalAccent);
+  vol.stampSpokedWheelX(maxX - 2 - wThick, maxX - 2, zRear, rRear, p.metalDark, p.woodDark, p.woodWarm, p.metalAccent);
+  vol.stampSpokedWheelX(2, 2 + wThick, zFront, rFront, p.metalDark, p.woodDark, p.woodWarm, p.metalAccent);
+  vol.stampSpokedWheelX(maxX - 2 - wThick, maxX - 2, zFront, rFront, p.metalDark, p.woodDark, p.woodWarm, p.metalAccent);
 
-  // Leaf-spring axles & main timber/iron chassis deck
-  vol.box(1, rRear, zRear - 1, maxX - 1, rRear + 1, zRear + 1, p.metalDark, 2, 1);
-  vol.box(1, rFront, zFront - 1, maxX - 1, rFront + 1, zFront + 1, p.metalDark, 2, 2);
+  vol.box(2, rRear, zRear - 1, maxX - 2, rRear + 1, zRear + 1, p.metalDark, 2);
+  vol.box(2, rFront, zFront - 1, maxX - 2, rFront + 1, zFront + 1, p.metalDark, 2);
   const deckY = Math.max(rRear, rFront) + 1;
-  vol.box(3, rFront + 1, zRear - 2, maxX - 3, deckY + 1, zFront + 2, [p.woodDark, p.woodMid], 1, 3);
+  vol.box(4, rFront + 1, zRear - 2, maxX - 4, deckY + 1, zFront + 2, p.woodMid, 1);
+  vol.box(4, deckY, 4, maxX - 4, deckY + 1, 7, p.woodDark, 1);
 
-  // Front draft shafts & driver footboard
-  vol.box(4, deckY, zFront + 2, 5, deckY + 1, maxZ - 1, p.woodWarm, 1, 4);
-  vol.box(maxX - 5, deckY, zFront + 2, maxX - 4, deckY + 1, maxZ - 1, p.woodWarm, 1, 5);
-  vol.box(3, deckY + 2, zFront - 1, maxX - 3, deckY + 4, zFront + 2, [p.trimA, p.woodLight], 1, 6);
+  const shaftIn = isCompactProp ? 5 : 7;
+  vol.box(shaftIn, deckY, zFront + 2, shaftIn + 1, deckY + 1, maxZ - 2, p.woodWarm, 1);
+  vol.box(maxX - shaftIn - 1, deckY, zFront + 2, maxX - shaftIn, deckY + 1, maxZ - 2, p.woodWarm, 1);
+  vol.box(shaftIn, deckY, zFront + 3, maxX - shaftIn, deckY + 1, zFront + 4, p.metalDark, 2);
+  vol.box(4, deckY + 2, zFront - 1, maxX - 4, deckY + 4, zFront + 2, p.woodLight, 1);
+  vol.box(5, deckY + 4, zFront, maxX - 5, deckY + 4, zFront + 2, p.trimA, 1);
 
   if (arch === 'arched_canvas_wagon') {
-    // Timber sideboards + cargo crates + ribbed arched oilcloth canopy + rear spare wheel & storm lamp
-    vol.box(3, deckY + 2, 3, maxX - 3, deckY + 5, zFront - 2, [p.woodWarm, p.woodLight], 1, 7);
-    vol.box(4, deckY + 5, 5, maxX - 4, deckY + 7, zFront - 4, [p.cargoSack, p.trimB], 1, 8);
-    vol.box(3, deckY + 5, 3, maxX - 3, deckY + 10, zFront - 2, [p.canopyA, p.canopyB], 1, 9);
-    vol.box(4, deckY + 10, 4, maxX - 4, deckY + 11, zFront - 3, [p.canopyB, p.trimA], 1, 10);
-    vol.box(2, deckY + 4, zFront, 3, deckY + 6, zFront + 1, p.lanternGlow, maxChan, 11);
-    vol.box(cx - 2, deckY + 3, 2, cx + 2, deckY + 6, 3, p.bannerRed, 1, 12);
-    vol.box(2, deckY + 3, 8, 3, deckY + 5, 11, p.trimB, 1, 13);
-    vol.box(maxX - 3, deckY + 3, 8, maxX - 2, deckY + 5, 11, p.cargoSack, 1, 14);
-    vol.box(3, deckY + 6, 6, maxX - 3, deckY + 7, 7, p.metalAccent, 2, 15);
+    vol.box(4, deckY + 2, 4, maxX - 4, deckY + 5, zFront - 2, p.woodWarm, 1);
+    vol.box(5, deckY + 5, 4, cx - 1, deckY + 7, 8, p.cargoSack, 1);
+    vol.box(cx, deckY + 5, 4, maxX - 5, deckY + 7, 8, p.trimB, 1);
+
+    vol.stampArchedRibCanopy(
+      4,
+      maxX - 4,
+      deckY + 5,
+      6,
+      zFront - 2,
+      6,
+      p.canopyA,
+      p.canopyB,
+      p.woodDark,
+      7
+    );
+    vol.box(3, deckY + 3, 12, 3, deckY + 4, 18, p.metalAccent, 2);
+    vol.box(maxX - 3, deckY + 3, 12, maxX - 3, deckY + 4, 18, p.bannerRed, 1);
+    vol.stampHangingLantern(3, deckY + 5, zFront, p.metalDark, p.lanternGlow, maxChan, 1, 0);
   } else if (arch === 'noble_gilded_coach') {
-    // Lacquered ebony cabin + crystal side windows + gilded brass corner scrolls + roof luggage trunk
-    vol.box(3, deckY + 2, 5, maxX - 3, deckY + 10, zFront - 3, [p.canopyA, p.woodDark], 1, 7);
-    vol.box(3, deckY + 5, 8, maxX - 3, deckY + 8, 12, p.trimB, 2, 8);
-    vol.box(3, deckY + 2, 5, 4, deckY + 10, 6, p.metalAccent, 2, 9);
-    vol.box(maxX - 4, deckY + 2, 5, maxX - 3, deckY + 10, 6, p.metalAccent, 2, 10);
-    vol.box(4, deckY + 10, 6, maxX - 4, deckY + 11, zFront - 4, p.canopyB, 1, 11);
-    vol.box(5, deckY + 11, 7, maxX - 5, deckY + 13, 12, [p.cargoSack, p.bannerRed], 1, 12);
-    vol.box(2, deckY + 7, zFront - 3, 3, deckY + 9, zFront - 2, p.lanternGlow, maxChan, 13);
-    vol.box(maxX - 3, deckY + 7, zFront - 3, maxX - 2, deckY + 9, zFront - 2, p.lanternGlow, maxChan, 14);
+    const cabZ0 = 6;
+    const cabZ1 = zFront - 3;
+    const cabTop = deckY + 10;
+    vol.box(4, deckY + 2, cabZ0, maxX - 4, cabTop, cabZ1, p.canopyA, 1);
+    vol.box(4, deckY + 2, cabZ0, maxX - 4, deckY + 3, cabZ1, p.woodDark, 1);
+
+    const winMidZ = Math.round((cabZ0 + cabZ1) * 0.5);
+    vol.stampWindowLatticeX(4, -1, winMidZ, deckY + 4, 5, 5, p.metalAccent, p.trimB, 2);
+    vol.stampWindowLatticeX(maxX - 4, 1, winMidZ, deckY + 4, 5, 5, p.metalAccent, p.trimB, 2);
+
+    for (const [px, pz] of [
+      [4, cabZ0],
+      [maxX - 4, cabZ0],
+      [4, cabZ1],
+      [maxX - 4, cabZ1],
+    ]) {
+      vol.box(px, deckY + 2, pz, px, cabTop + 1, pz, p.metalAccent, 2);
+    }
+    vol.box(3, cabTop, cabZ0 - 1, maxX - 3, cabTop + 1, cabZ1 + 1, p.canopyB, 1);
+    vol.box(6, cabTop + 2, cabZ0 + 2, maxX - 6, cabTop + 3, cabZ0 + 8, p.cargoSack, 1);
+    vol.box(6, cabTop + 2, cabZ0 + 9, maxX - 6, cabTop + 3, cabZ1 - 2, p.trimA, 1);
+    vol.box(cx - 2, deckY + 5, cabZ0 - 1, cx + 2, deckY + 7, cabZ0 - 1, p.bannerRed, 1);
+
+    vol.stampHangingLantern(3, deckY + 8, cabZ1, p.metalAccent, p.lanternGlow, maxChan, 1, 0);
+    vol.stampHangingLantern(maxX - 3, deckY + 8, cabZ1, p.metalAccent, p.lanternGlow, maxChan, -1, 0);
   } else if (arch === 'armored_ore_cart') {
-    // Riveted forged-iron hopper + gleaming ore chunks & crystals + double rear latch pins
-    vol.box(3, deckY + 2, 3, maxX - 3, deckY + 7, zFront - 1, [p.canopyA, p.metalDark], 2, 7);
-    vol.box(4, deckY + 6, 5, maxX - 4, deckY + 9, zFront - 3, [p.trimA, p.trimB, p.cargoSack], 1, 8);
-    vol.box(5, deckY + 8, 7, maxX - 5, deckY + 10, 11, [p.canopyB, p.bannerRed], 2, 9);
-    vol.box(3, deckY + 4, 2, maxX - 3, deckY + 5, 3, p.metalAccent, 2, 10);
-    vol.box(2, deckY + 5, zFront, 3, deckY + 7, zFront + 1, p.lanternGlow, maxChan, 11);
+    vol.box(4, deckY + 2, 4, maxX - 4, deckY + 6, zFront - 2, p.canopyA, 2);
+    vol.box(3, deckY + 5, 4, maxX - 3, deckY + 6, zFront - 2, p.metalDark, 2);
+    vol.box(5, deckY + 3, 3, maxX - 5, deckY + 4, 4, p.metalAccent, 2);
+    vol.box(5, deckY + 7, 5, maxX - 5, deckY + 8, zFront - 3, p.trimA, 1);
+    vol.box(6, deckY + 9, 7, cx, deckY + 9, zFront - 5, p.trimB, 1);
+    vol.box(cx + 1, deckY + 9, 7, maxX - 6, deckY + 9, zFront - 5, p.cargoSack, 1);
+    vol.box(7, deckY + 10, 8, cx, deckY + 11, 12, p.canopyB, 2);
+    vol.box(cx + 1, deckY + 10, 8, maxX - 7, deckY + 10, 12, p.bannerRed, 1);
+    vol.stampHangingLantern(3, deckY + 5, zFront, p.metalAccent, p.lanternGlow, maxChan, 1, 0);
+  } else if (isCompactProp) {
+    // 'birch_carved_outing_cart' compact open-air phaeton
+    const cabZ0 = 4;
+    const cabZ1 = zFront - 2;
+    vol.box(4, deckY + 2, cabZ0, maxX - 4, deckY + 4, cabZ1, p.woodWarm, 1);
+    vol.box(5, deckY + 5, cabZ0 + 2, cx, deckY + 6, cabZ0 + 6, p.trimB, 1);
+    vol.box(cx + 1, deckY + 5, cabZ0 + 2, maxX - 5, deckY + 6, cabZ0 + 6, p.cargoSack, 1);
+    for (const [px, pz] of [
+      [4, cabZ0 + 1],
+      [maxX - 4, cabZ0 + 1],
+      [4, cabZ1 - 1],
+      [maxX - 4, cabZ1 - 1],
+    ]) {
+      vol.box(px, deckY + 5, pz, px, deckY + 9, pz, p.woodMid, 1);
+    }
+    vol.box(3, deckY + 9, cabZ0, maxX - 3, deckY + 10, cabZ1, p.canopyA, 1);
+    vol.box(5, deckY + 11, cabZ0 + 1, maxX - 5, deckY + 11, cabZ1 - 1, p.canopyB, 1);
+    vol.box(3, deckY + 3, cabZ0 + 2, 3, deckY + 4, cabZ0 + 6, p.bannerRed, 1);
+    vol.stampHangingLantern(3, deckY + 8, cabZ1 - 1, p.metalAccent, p.lanternGlow, maxChan, 1, 0);
   } else {
-    // 'vending_and_troupe_caravan' (stagecoach, outing cart, potion vending wagon, painted troupe caravan)
-    vol.box(3, deckY + 2, 4, maxX - 3, deckY + 9, zFront - 2, [p.canopyA, p.canopyB, p.woodLight], 1, 7);
-    // Side awning / bottle display shelf / painted arched window + rear step-ladder
-    vol.box(2, deckY + 5, 7, 3, deckY + 8, 13, [p.trimA, p.trimB, p.bannerRed], 1, 8);
-    vol.box(maxX - 3, deckY + 5, 7, maxX - 2, deckY + 8, 13, [p.trimB, p.metalAccent], 2, 9);
-    vol.box(4, deckY + 9, 4, maxX - 4, deckY + 11, zFront - 2, [p.woodWarm, p.canopyB], 1, 10);
-    vol.box(5, deckY + 11, 6, 6, deckY + 13, 7, p.metalDark, 2, 11);
-    vol.box(cx - 2, 1, 2, cx + 2, deckY + 2, 4, p.woodDark, 1, 12);
-    vol.box(2, deckY + 7, zFront - 2, 3, deckY + 9, zFront - 1, p.lanternGlow, maxChan, 13);
-    vol.box(5, deckY + 9, 10, maxX - 5, deckY + 11, 14, p.cargoSack, 1, 14);
+    // 'vending_and_troupe_caravan' (stagecoach, potion vending wagon, painted troupe vardo)
+    const cabZ0 = 5;
+    const cabZ1 = zFront - 2;
+    const wallTop = deckY + 9;
+    vol.box(4, deckY + 2, cabZ0, maxX - 4, wallTop, cabZ1, p.canopyA, 1);
+    vol.box(4, deckY + 2, cabZ0, maxX - 4, deckY + 3, cabZ1, p.woodDark, 1);
+
+    const midCabZ = Math.round((cabZ0 + cabZ1) * 0.5);
+    vol.stampWindowLatticeX(4, -1, midCabZ, deckY + 4, 5, 5, p.metalAccent, p.trimB, 2);
+    vol.box(maxX - 3, deckY + 4, midCabZ - 4, maxX - 3, deckY + 5, midCabZ + 4, p.woodWarm, 1);
+    vol.box(maxX - 3, deckY + 6, midCabZ - 3, maxX - 3, deckY + 7, midCabZ - 1, p.trimA, 1);
+    vol.box(maxX - 3, deckY + 6, midCabZ + 1, maxX - 3, deckY + 7, midCabZ + 3, p.bannerRed, 1);
+
+    vol.stampArchedRibCanopy(
+      3,
+      maxX - 3,
+      wallTop,
+      cabZ0 - 1,
+      cabZ1 + 1,
+      3,
+      p.canopyB,
+      p.canopyA,
+      p.woodDark,
+      7
+    );
+    vol.box(6, wallTop + 2, cabZ0 + 2, 7, wallTop + 5, cabZ0 + 3, p.metalDark, 2);
+    vol.box(8, wallTop + 3, midCabZ - 2, maxX - 8, wallTop + 4, midCabZ + 2, p.cargoSack, 1);
+    vol.box(cx - 2, 1, 3, cx + 2, deckY + 1, cabZ0, p.woodDark, 1);
+    vol.stampHangingLantern(3, deckY + 8, cabZ1, p.metalAccent, p.lanternGlow, maxChan, 1, 0);
   }
 
   return vol;
@@ -154,10 +253,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_oilcloth_merchant_wagon',
     biomeTags: ['trade_highway', 'pastoral_plain'],
     cultureTags: ['kingdom_morningstar', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.14,
-    grid: { sx: 18, sy: 18, sz: 28 },
-    declaredPrimitives: 42,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 24, sy: 26, sz: 38 },
+    declaredPrimitives: 120,
+    declaredVertices: 6000,
     tags: ['c11', 'vehicle', 'land_carriage', 'merchant_wagon', 'caravan'],
     palette: {
       woodDark: 0x4a2e1b,
@@ -190,10 +289,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_ebony_gilded_coach',
     biomeTags: ['capital_boulevard', 'royal_estate'],
     cultureTags: ['kingdom_morningstar'],
-    voxelSizeMeters: 0.14,
-    grid: { sx: 18, sy: 20, sz: 28 },
-    declaredPrimitives: 44,
-    declaredVertices: 5000,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 24, sy: 28, sz: 40 },
+    declaredPrimitives: 120,
+    declaredVertices: 6000,
     tags: ['c11', 'vehicle', 'land_carriage', 'noble_coach', 'royal'],
     palette: {
       woodDark: 0x1c1917,
@@ -226,10 +325,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_twinbench_stagecoach',
     biomeTags: ['trade_highway', 'crossroad_inn'],
     cultureTags: ['kingdom_morningstar', 'commonwealth_copperanvil'],
-    voxelSizeMeters: 0.14,
-    grid: { sx: 18, sy: 19, sz: 28 },
-    declaredPrimitives: 44,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 24, sy: 28, sz: 38 },
+    declaredPrimitives: 120,
+    declaredVertices: 6000,
     tags: ['c11', 'vehicle', 'land_carriage', 'stagecoach', 'passenger'],
     palette: {
       woodDark: 0x451a03,
@@ -262,10 +361,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_riveted_iron_orecart',
     biomeTags: ['quarry_road', 'forge_highland'],
     cultureTags: ['commonwealth_copperanvil'],
-    voxelSizeMeters: 0.13,
-    grid: { sx: 16, sy: 16, sz: 24 },
-    declaredPrimitives: 38,
-    declaredVertices: 2800,
+    voxelSizeMeters: 0.03,
+    grid: { sx: 18, sy: 20, sz: 28 },
+    declaredPrimitives: 56,
+    declaredVertices: 3150,
     tags: ['c11', 'vehicle', 'land_carriage', 'ore_wagon', 'dwarven_forge'],
     palette: {
       woodDark: 0x3b281c,
@@ -298,10 +397,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_birch_canopy_phaeton',
     biomeTags: ['birch_woodland', 'meadow_lane'],
     cultureTags: ['concord_emerald_bough', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.13,
-    grid: { sx: 16, sy: 18, sz: 24 },
-    declaredPrimitives: 40,
-    declaredVertices: 2900,
+    voxelSizeMeters: 0.03,
+    grid: { sx: 18, sy: 20, sz: 28 },
+    declaredPrimitives: 56,
+    declaredVertices: 3150,
     tags: ['c11', 'vehicle', 'land_carriage', 'outing_cart', 'slow_life'],
     palette: {
       woodDark: 0x5c4033,
@@ -334,10 +433,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_brassrunner_dogsled',
     biomeTags: ['snowfield_pass', 'pine_taiga'],
     cultureTags: ['marches_ironthorn'],
-    voxelSizeMeters: 0.11,
-    grid: { sx: 14, sy: 13, sz: 26 },
-    declaredPrimitives: 32,
-    declaredVertices: 2400,
+    voxelSizeMeters: 0.028,
+    grid: { sx: 26, sy: 22, sz: 46 },
+    declaredPrimitives: 56,
+    declaredVertices: 3150,
     tags: ['c11', 'vehicle', 'winter_sled', 'dog_sled', 'northland'],
     palette: {
       woodDark: 0x4a2e1b,
@@ -370,10 +469,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_ironbound_supply_caisson',
     biomeTags: ['frontier_march', 'mud_gorge'],
     cultureTags: ['marches_ironthorn', 'commonwealth_copperanvil'],
-    voxelSizeMeters: 0.14,
-    grid: { sx: 18, sy: 18, sz: 28 },
-    declaredPrimitives: 42,
-    declaredVertices: 4800,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 24, sy: 26, sz: 38 },
+    declaredPrimitives: 120,
+    declaredVertices: 6000,
     tags: ['c11', 'vehicle', 'land_carriage', 'heavy_caisson', 'logistics'],
     palette: {
       woodDark: 0x3b2416,
@@ -406,10 +505,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_apothecary_bottle_wagon',
     biomeTags: ['market_square', 'herbal_fen'],
     cultureTags: ['neutral_mistfen_apothecary_coven', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.14,
-    grid: { sx: 18, sy: 19, sz: 28 },
-    declaredPrimitives: 44,
-    declaredVertices: 4900,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 24, sy: 28, sz: 38 },
+    declaredPrimitives: 120,
+    declaredVertices: 6000,
     tags: ['c11', 'vehicle', 'land_carriage', 'potion_wagon', 'merchant'],
     palette: {
       woodDark: 0x3b281c,
@@ -442,10 +541,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_starmoon_painted_vardo',
     biomeTags: ['festival_meadow', 'river_road'],
     cultureTags: ['neutral_steppe_nomad_khanate', 'kingdom_morningstar'],
-    voxelSizeMeters: 0.14,
-    grid: { sx: 18, sy: 19, sz: 28 },
-    declaredPrimitives: 44,
-    declaredVertices: 4900,
+    voxelSizeMeters: 0.034,
+    grid: { sx: 24, sy: 28, sz: 38 },
+    declaredPrimitives: 120,
+    declaredVertices: 6000,
     tags: ['c11', 'vehicle', 'land_carriage', 'troupe_caravan', 'camp_wagon'],
     palette: {
       woodDark: 0x451a03,
@@ -478,10 +577,10 @@ export const LAND_CARRIAGES_SPECS = Object.freeze([
     appearanceSignature: 'sig_c11_singleaxle_post_gig',
     biomeTags: ['country_lane', 'trade_highway'],
     cultureTags: ['kingdom_morningstar', 'kingdom_greyharbor_south'],
-    voxelSizeMeters: 0.12,
-    grid: { sx: 16, sy: 16, sz: 22 },
-    declaredPrimitives: 32,
-    declaredVertices: 2600,
+    voxelSizeMeters: 0.03,
+    grid: { sx: 18, sy: 18, sz: 28 },
+    declaredPrimitives: 56,
+    declaredVertices: 3150,
     tags: ['c11', 'vehicle', 'land_carriage', 'mail_gig', 'courier'],
     palette: {
       woodDark: 0x4a2e1b,

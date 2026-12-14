@@ -1,22 +1,28 @@
 /**
  * @file src/content/packs/subterranean/voxelSubterraneanMesher.js
- * Isomorphic stepped micro-voxel volume builder and 6-face 2D greedy quad mesher
- * for Track C Subterranean Six Strata biome wonder assets (C1-03).
+ * V2 Sculpted Micro-Voxel Volume Builder & VoxelCraftKernel 26-Neighbor Baked-AO Mesher
+ * for Track C Subterranean Six Strata biome wonder assets (`pack_c1_subterranean_six_strata`).
  *
  * Enforces:
  * - Zero top-level geometry or rendering allocations (100% lazy inside buildVisual).
- * - Zero smooth geometry primitives (100% stepped micro-voxel boxes & greedy quads).
+ * - Zero smooth geometry primitives (100% stepped micro-voxel boxes & AO greedy quads).
  * - Grounded bottom-center pivot at y = 0 (bounds.min.y === 0).
- * - Dual shared material channels (rock + emissive) with LOD coarsening & clean disposal.
+ * - Dual shared material channels (rock + emissive) with LOD coarsening & zero-leak disposal.
  */
 
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
 import {
   deterministicRoll01,
   hashSeedString32,
   sampleDeterministicFbm2D,
 } from '../../../registry/PolymorphicBaseClasses.js';
 
-export const SUBTERRANEAN_VOXEL_SIZE_M = 0.22;
+export const SUBTERRANEAN_VOXEL_SIZE_M = 0.034;
 
 export const CHANNEL_EMPTY = 0;
 export const CHANNEL_ROCK = 1;
@@ -24,6 +30,11 @@ export const CHANNEL_EMISSIVE = 2;
 
 export const SHARED_ROCK_MATERIAL_KEY = 'voxel_subterranean_rock_shared';
 export const SHARED_EMISSIVE_MATERIAL_KEY = 'voxel_subterranean_emissive_shared';
+
+const SUBTERRANEAN_MATERIAL_KEYS = Object.freeze([
+  SHARED_ROCK_MATERIAL_KEY,
+  SHARED_EMISSIVE_MATERIAL_KEY,
+]);
 
 let _visualInstanceCounter = 1;
 
@@ -79,10 +90,6 @@ export function createSteppedVoxelGrid(nx, ny, nz, voxelSizeMeters = SUBTERRANEA
     return channels[(iy * sz + iz) * sx + ix];
   }
 
-  /**
-   * Fills an axis-aligned stepped micro-voxel box [x0..x1, y0..y1, z0..z1] inclusive
-   * and increments the stepped primitive counter for budget tracking.
-   */
   function fillSteppedBox(x0, y0, z0, x1, y1, z1, colorHex, channel = CHANNEL_ROCK) {
     const ax0 = clampInt(Math.min(x0, x1), 0, sx - 1);
     const ax1 = clampInt(Math.max(x0, x1), 0, sx - 1);
@@ -106,9 +113,6 @@ export function createSteppedVoxelGrid(nx, ny, nz, voxelSizeMeters = SUBTERRANEA
     }
   }
 
-  /**
-   * Carves an empty box region [x0..x1, y0..y1, z0..z1] inclusive while preserving y = 0 floor if needed.
-   */
   function carveSteppedBox(x0, y0, z0, x1, y1, z1) {
     const ax0 = clampInt(Math.min(x0, x1), 0, sx - 1);
     const ax1 = clampInt(Math.max(x0, x1), 0, sx - 1);
@@ -149,7 +153,7 @@ export function createSteppedVoxelGrid(nx, ny, nz, voxelSizeMeters = SUBTERRANEA
 
 /**
  * Sculpts a continuous grounded subterranean terrace slab from y = 0 upward,
- * optionally carving a meandering underground river or molten magma rift channel.
+ * with bevelled strata ledges and meandering river, lake, or molten magma channels.
  */
 export function sculptKarstTerraceBase(grid, options = {}) {
   const {
@@ -159,7 +163,7 @@ export function sculptKarstTerraceBase(grid, options = {}) {
     terraceStepVoxels = 2,
     rockPalette = [0x58534e, 0x6b655e, 0x7a736b],
     topPalette = [0x4f772d, 0x5c8a28, 0x6a994e],
-    channelMode = 'none', // 'none' | 'river' | 'lake' | 'lava'
+    channelMode = 'none',
     channelHalfWidth = 4,
     fluidLevelVoxel = 2,
     fluidPalette = [0x38bdf8, 0x22d3ee],
@@ -167,10 +171,9 @@ export function sculptKarstTerraceBase(grid, options = {}) {
   } = options;
 
   const seedInt = hashSeedString32(String(seed));
-  // Grounded bedrock plinth slab at y = 0..1 (counts as 1 stepped primitive)
-  grid.fillSteppedBox(0, 0, 0, grid.nx - 1, 1, grid.nz - 1, rockPalette[0], CHANNEL_ROCK);
+  const deepBaseHex = shadeColorHex(rockPalette[0], 0.86);
+  grid.fillSteppedBox(0, 0, 0, grid.nx - 1, 1, grid.nz - 1, deepBaseHex, CHANNEL_ROCK);
 
-  // Quartered terrace blocks & heightfield modulation
   const bandStep = 3;
   for (let bz = 0; bz < grid.nz; bz += bandStep) {
     for (let bx = 0; bx < grid.nx; bx += bandStep) {
@@ -183,7 +186,7 @@ export function sculptKarstTerraceBase(grid, options = {}) {
         Math.round(rawH / Math.max(1, terraceStepVoxels)) * Math.max(1, terraceStepVoxels)
       );
 
-      let spineX = Math.floor(grid.nx * 0.5 + Math.sin(cz * 0.14 + (seedInt & 15) * 0.2) * 4.2);
+      const spineX = Math.floor(grid.nx * 0.5 + Math.sin(cz * 0.14 + (seedInt & 15) * 0.2) * 4.2);
       const distRiver = Math.abs(cx - spineX);
       const radCenter = Math.max(Math.abs(cx - grid.nx * 0.5), Math.abs(cz - grid.nz * 0.5));
 
@@ -205,9 +208,10 @@ export function sculptKarstTerraceBase(grid, options = {}) {
 
       if (localTop >= 2) {
         for (let iy = 2; iy < localTop; iy += 1) {
+          const strataCol = iy === 2 ? shadeColorHex(rockHex, 0.92) : rockHex;
           for (let iz = bz; iz <= zEnd; iz += 1) {
             for (let ix = bx; ix <= xEnd; ix += 1) {
-              grid.setVoxel(ix, iy, iz, rockHex, CHANNEL_ROCK);
+              grid.setVoxel(ix, iy, iz, strataCol, CHANNEL_ROCK);
             }
           }
         }
@@ -235,7 +239,8 @@ export function sculptKarstTerraceBase(grid, options = {}) {
 }
 
 /**
- * Sculpts a stepped square/cruciform stalagmite rising upward from baseY.
+ * Sculpts a bevelled fluted stalagmite rising upward from baseY (carving corner edges on wider tiers
+ * so stalagmites read as organic karst pillars rather than plain stacked cubes).
  */
 export function sculptSteppedStalagmite(grid, cx, baseY, cz, heightVoxels, baseHalfSpan, palette, tipEmissiveHex = null) {
   const tiers = Math.max(2, Math.min(5, baseHalfSpan + 1));
@@ -246,6 +251,14 @@ export function sculptSteppedStalagmite(grid, cx, baseY, cz, heightVoxels, baseH
     const nextY = t === tiers - 1 ? baseY + heightVoxels - 1 : curY + segH - 1;
     const hex = palette[t % palette.length];
     grid.fillSteppedBox(cx - span, curY, cz - span, cx + span, nextY, cz + span, hex, CHANNEL_ROCK);
+    if (span >= 2) {
+      for (let iy = curY; iy <= nextY; iy += 1) {
+        grid.clearVoxel(cx - span, iy, cz - span);
+        grid.clearVoxel(cx + span, iy, cz - span);
+        grid.clearVoxel(cx - span, iy, cz + span);
+        grid.clearVoxel(cx + span, iy, cz + span);
+      }
+    }
     curY = nextY + 1;
   }
   if (tipEmissiveHex !== null) {
@@ -254,8 +267,7 @@ export function sculptSteppedStalagmite(grid, cx, baseY, cz, heightVoxels, baseH
 }
 
 /**
- * Sculpts a grounded karst arch or cavern rib with hanging stepped stalactites or glowworm threads
- * so zero voxels float disconnected from y = 0.
+ * Sculpts a grounded karst arch or cavern rib with bevelled intrados and hanging stalactites / glowworm threads.
  */
 export function sculptGroundedCavernArchWithStalactites(grid, options = {}) {
   const {
@@ -274,18 +286,14 @@ export function sculptGroundedCavernArchWithStalactites(grid, options = {}) {
   const z1 = Math.min(grid.nz - 1, zCenter + zHalfThickness);
   const topY = Math.min(grid.ny - 2, archTopY);
 
-  // Left & right grounded buttress pillars from y = 1..topY
   grid.fillSteppedBox(1, 1, z0, 1 + pillarWidth, topY - 4, z1, rockPalette[0], CHANNEL_ROCK);
   grid.fillSteppedBox(grid.nx - 2 - pillarWidth, 1, z0, grid.nx - 2, topY - 4, z1, rockPalette[0], CHANNEL_ROCK);
 
-  // Stepped corbel shoulders
   grid.fillSteppedBox(1, topY - 6, z0, 4 + pillarWidth, topY - 2, z1, rockPalette[1], CHANNEL_ROCK);
   grid.fillSteppedBox(grid.nx - 5 - pillarWidth, topY - 6, z0, grid.nx - 2, topY - 2, z1, rockPalette[1], CHANNEL_ROCK);
 
-  // Top karst arch beam spanning across
   grid.fillSteppedBox(2, topY - 3, z0, grid.nx - 3, topY, z1, rockPalette[2 % rockPalette.length], CHANNEL_ROCK);
 
-  // Hanging stepped stalactites anchored directly under the top arch beam
   const usableSpan = grid.nx - 10;
   for (let i = 0; i < stalactiteCount; i += 1) {
     const t = stalactiteCount <= 1 ? 0.5 : i / (stalactiteCount - 1);
@@ -303,8 +311,8 @@ export function sculptGroundedCavernArchWithStalactites(grid, options = {}) {
 }
 
 /**
- * Sculpts a stepped giant bioluminescent umbrella mushroom with grounded stipe,
- * glowing gill layer, and multi-stepped terraced cap.
+ * Sculpts a bevelled-dome giant bioluminescent umbrella mushroom with grounded stipe,
+ * glowing gill layer, and rounded octagonal umbrella cap silhouette.
  */
 export function sculptSteppedGiantMushroom(grid, options = {}) {
   const {
@@ -321,11 +329,9 @@ export function sculptSteppedGiantMushroom(grid, options = {}) {
   } = options;
 
   const topStemY = Math.min(grid.ny - 6, baseY + stemHeight);
-  // Root buttress & main stepped stipe
-  grid.fillSteppedBox(cx - stemHalfW - 1, baseY, cz - stemHalfW - 1, cx + stemHalfW + 1, baseY + 2, cz + stemHalfW + 1, stemHex, CHANNEL_ROCK);
+  grid.fillSteppedBox(cx - stemHalfW - 1, baseY, cz - stemHalfW - 1, cx + stemHalfW + 1, baseY + 2, cz + stemHalfW + 1, shadeColorHex(stemHex, 0.88), CHANNEL_ROCK);
   grid.fillSteppedBox(cx - stemHalfW, baseY + 2, cz - stemHalfW, cx + stemHalfW, topStemY, cz + stemHalfW, stemHex, CHANNEL_ROCK);
 
-  // Bioluminescent gill underside plate
   grid.fillSteppedBox(
     cx - capHalfSpan + 1,
     topStemY,
@@ -337,7 +343,6 @@ export function sculptSteppedGiantMushroom(grid, options = {}) {
     CHANNEL_EMISSIVE
   );
 
-  // Three stepped umbrella cap tiers + glowing spore spots
   grid.fillSteppedBox(
     cx - capHalfSpan,
     topStemY + 1,
@@ -348,6 +353,16 @@ export function sculptSteppedGiantMushroom(grid, options = {}) {
     capPrimaryHex,
     CHANNEL_ROCK
   );
+  // Carve extreme square corners of umbrella skirt for organic octagonal mushroom dome
+  if (capHalfSpan >= 3) {
+    for (let iy = topStemY; iy <= topStemY + 2; iy += 1) {
+      for (const dx of [-capHalfSpan, capHalfSpan]) {
+        for (const dz of [-capHalfSpan, capHalfSpan]) {
+          grid.clearVoxel(cx + dx, iy, cz + dz);
+        }
+      }
+    }
+  }
   const midSpan = Math.max(2, capHalfSpan - 2);
   grid.fillSteppedBox(
     cx - midSpan,
@@ -356,7 +371,7 @@ export function sculptSteppedGiantMushroom(grid, options = {}) {
     cx + midSpan,
     topStemY + 3,
     cz + midSpan,
-    capPrimaryHex,
+    lerpColorHex(capPrimaryHex, capAccentHex, 0.25),
     CHANNEL_ROCK
   );
   const crownSpan = Math.max(1, capHalfSpan - 4);
@@ -373,7 +388,7 @@ export function sculptSteppedGiantMushroom(grid, options = {}) {
 }
 
 /**
- * Sculpts an angular stepped prismatic crystal spire (100% stepped boxes) rising diagonally.
+ * Sculpts an angular bevelled prismatic crystal spire rising diagonally with radiant inner core.
  */
 export function sculptSteppedPrismaticCrystal(grid, options = {}) {
   const {
@@ -397,6 +412,12 @@ export function sculptSteppedPrismaticCrystal(grid, options = {}) {
     const span = s >= segments - 2 ? Math.max(0, halfSpan - 1) : halfSpan;
     if (s < segments - 1) {
       grid.fillSteppedBox(cx - span, y0, cz - span, cx + span, y1, cz + span, outerIceHex, CHANNEL_ROCK);
+      if (span >= 2) {
+        for (let iy = y0; iy <= y1; iy += 1) {
+          grid.clearVoxel(cx - span, iy, cz - span);
+          grid.clearVoxel(cx + span, iy, cz + span);
+        }
+      }
     }
     grid.fillSteppedBox(
       cx - Math.max(0, span - 1),
@@ -412,7 +433,7 @@ export function sculptSteppedPrismaticCrystal(grid, options = {}) {
 }
 
 /**
- * Sculpts a stepped volcanic hydrothermal vent chimney with glowing magma throat.
+ * Sculpts a bevelled volcanic hydrothermal vent chimney with sulfur rim and glowing magma throat.
  */
 export function sculptHydrothermalChimney(grid, options = {}) {
   const {
@@ -430,15 +451,23 @@ export function sculptHydrothermalChimney(grid, options = {}) {
   const midH = Math.floor(heightVoxels * 0.55);
   const topY = Math.min(grid.ny - 2, baseY + heightVoxels);
   grid.fillSteppedBox(cx - baseHalfW, baseY, cz - baseHalfW, cx + baseHalfW, baseY + midH, cz + baseHalfW, basaltHex, CHANNEL_ROCK);
+  if (baseHalfW >= 2) {
+    for (let iy = baseY; iy <= baseY + midH; iy += 1) {
+      grid.clearVoxel(cx - baseHalfW, iy, cz - baseHalfW);
+      grid.clearVoxel(cx + baseHalfW, iy, cz - baseHalfW);
+      grid.clearVoxel(cx - baseHalfW, iy, cz + baseHalfW);
+      grid.clearVoxel(cx + baseHalfW, iy, cz + baseHalfW);
+    }
+  }
   const upperW = Math.max(2, baseHalfW - 1);
   grid.fillSteppedBox(cx - upperW, baseY + midH + 1, cz - upperW, cx + upperW, topY - 1, cz + upperW, obsidianHex, CHANNEL_ROCK);
   grid.fillSteppedBox(cx - upperW, topY, cz - upperW, cx + upperW, topY, cz + upperW, sulfurRimHex, CHANNEL_ROCK);
-  // Glowing internal magma throat & vent crown
   grid.fillSteppedBox(cx - 1, baseY + 2, cz - 1, cx + 1, topY + 1, cz + 1, magmaEmissiveHex, CHANNEL_EMISSIVE);
 }
 
 /**
- * Downsamples a stepped voxel grid for LOD 1 / LOD 2 while strictly preserving y = 0 grounding.
+ * Downsamples a stepped voxel grid for LOD 1 / LOD 2 while strictly preserving y = 0 grounding
+ * and both rock + emissive channels.
  */
 function downsampleVoxelGrid(grid, step) {
   if (step <= 1) return grid;
@@ -493,19 +522,44 @@ function downsampleVoxelGrid(grid, step) {
 }
 
 /**
- * Runs 6-face 2D greedy quad merging for a single channel of a stepped micro-voxel grid.
- * Returns BufferGeometry-compatible typed-array buffers and exact quad/vertex metrics.
+ * Converts a dual-channel stepped grid into a VoxelCraftGrid and compiles Baked-AO buffers.
  */
-export function greedyMeshVoxelChannel(grid, targetChannel, geometryName) {
-  const { nx, ny, nz, voxelSizeMeters: cv, channels, colors } = grid;
-  const originX = -(nx * cv) * 0.5;
-  const originY = 0.0;
-  const originZ = -(nz * cv) * 0.5;
+function buildCraftMeshesFromSteppedGrid(assetId, steppedGrid) {
+  const craftGrid = new VoxelCraftGrid(steppedGrid.nx, steppedGrid.ny, steppedGrid.nz, {
+    voxelSizeMeters: steppedGrid.voxelSizeMeters,
+    materialKeys: SUBTERRANEAN_MATERIAL_KEYS,
+  });
 
-  const positions = [];
-  const normals = [];
-  const vertColors = [];
-  const indices = [];
+  for (let iy = 0; iy < steppedGrid.ny; iy += 1) {
+    for (let iz = 0; iz < steppedGrid.nz; iz += 1) {
+      for (let ix = 0; ix < steppedGrid.nx; ix += 1) {
+        const idx = steppedGrid.indexOf(ix, iy, iz);
+        const ch = steppedGrid.channels[idx];
+        if (ch === CHANNEL_EMPTY) continue;
+        const matKey = ch === CHANNEL_EMISSIVE ? SHARED_EMISSIVE_MATERIAL_KEY : SHARED_ROCK_MATERIAL_KEY;
+        craftGrid.set(ix, iy, iz, steppedGrid.colors[idx], matKey);
+      }
+    }
+  }
+
+  craftGrid.pruneFloatingVoxels({ policy: 'ground' });
+  return buildCraftAssetHandle(assetId, craftGrid, {
+    lodLevel: 0,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
+}
+
+function wrapCraftBufferAsDisposableGeometry(batch, geometryName) {
+  const emptyFloat = new Float32Array(0);
+  const emptyIndex = new Uint16Array(0);
+  const posArray = batch ? batch.positions : emptyFloat;
+  const normArray = batch ? batch.normals : emptyFloat;
+  const colArray = batch ? batch.colors : emptyFloat;
+  const idxArray = batch ? batch.indices : emptyIndex;
+  const vertexCount = batch ? batch.vertexCount : 0;
+  const quadCount = batch ? batch.quadCount : 0;
 
   let minX = Infinity;
   let minY = Infinity;
@@ -513,160 +567,23 @@ export function greedyMeshVoxelChannel(grid, targetChannel, geometryName) {
   let maxX = -Infinity;
   let maxY = -Infinity;
   let maxZ = -Infinity;
-  let quadCount = 0;
-
-  function emitQuad(p0, p1, p2, p3, norm, hex) {
-    const baseVert = (positions.length / 3) | 0;
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const pts = [p0, p1, p2, p3];
-    for (let i = 0; i < 4; i += 1) {
-      const pt = pts[i];
-      const px = Math.round(pt[0] * 10000) / 10000;
-      const py = Math.round(pt[1] * 10000) / 10000;
-      const pz = Math.round(pt[2] * 10000) / 10000;
-      positions.push(px, py, pz);
-      normals.push(norm[0], norm[1], norm[2]);
-      vertColors.push(r, g, b);
-      if (px < minX) minX = px;
-      if (py < minY) minY = py;
-      if (pz < minZ) minZ = pz;
-      if (px > maxX) maxX = px;
-      if (py > maxY) maxY = py;
-      if (pz > maxZ) maxZ = pz;
-    }
-
-    indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-    quadCount += 1;
+  for (let i = 0; i < posArray.length; i += 3) {
+    const px = posArray[i];
+    const py = posArray[i + 1];
+    const pz = posArray[i + 2];
+    if (px < minX) minX = px;
+    if (py < minY) minY = py;
+    if (pz < minZ) minZ = pz;
+    if (px > maxX) maxX = px;
+    if (py > maxY) maxY = py;
+    if (pz > maxZ) maxZ = pz;
   }
-
-  const dims = [nx, ny, nz];
-  const origins = [originX, originY, originZ];
-
-  // 6 axis-aligned face directions: [axis, sign, uAxis, vAxis, normal]
-  const faceSpecs = [
-    [0, 1, 2, 1, [1, 0, 0]],
-    [0, -1, 2, 1, [-1, 0, 0]],
-    [1, 1, 0, 2, [0, 1, 0]],
-    [1, -1, 0, 2, [0, -1, 0]],
-    [2, 1, 0, 1, [0, 0, 1]],
-    [2, -1, 0, 1, [0, 0, -1]],
-  ];
-
-  for (let f = 0; f < faceSpecs.length; f += 1) {
-    const [dAxis, dir, uAxis, vAxis, norm] = faceSpecs[f];
-    const dimD = dims[dAxis];
-    const dimU = dims[uAxis];
-    const dimV = dims[vAxis];
-    const mask = new Uint32Array(dimU * dimV);
-    const coord = [0, 0, 0];
-    const nCoord = [0, 0, 0];
-
-    for (let slice = 0; slice < dimD; slice += 1) {
-      mask.fill(0);
-      let hasFaceInSlice = false;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          coord[dAxis] = slice;
-          coord[uAxis] = iu;
-          coord[vAxis] = iv;
-          const idx = (coord[1] * nz + coord[2]) * nx + coord[0];
-          if (channels[idx] !== targetChannel) continue;
-
-          nCoord[0] = coord[0];
-          nCoord[1] = coord[1];
-          nCoord[2] = coord[2];
-          nCoord[dAxis] = slice + dir;
-
-          let neighborOccupied = false;
-          if (
-            nCoord[0] >= 0 &&
-            nCoord[0] < nx &&
-            nCoord[1] >= 0 &&
-            nCoord[1] < ny &&
-            nCoord[2] >= 0 &&
-            nCoord[2] < nz
-          ) {
-            const nIdx = (nCoord[1] * nz + nCoord[2]) * nx + nCoord[0];
-            // Cull internal co-material faces and rock faces completely buried behind emissive blocks
-            neighborOccupied = channels[nIdx] !== CHANNEL_EMPTY && (channels[nIdx] === targetChannel || targetChannel === CHANNEL_ROCK);
-          }
-
-          if (!neighborOccupied) {
-            mask[iv * dimU + iu] = (colors[idx] >>> 0) + 1;
-            hasFaceInSlice = true;
-          }
-        }
-      }
-
-      if (!hasFaceInSlice) continue;
-
-      const planePos = origins[dAxis] + (dir > 0 ? slice + 1 : slice) * cv;
-
-      for (let iv = 0; iv < dimV; iv += 1) {
-        for (let iu = 0; iu < dimU; iu += 1) {
-          const val = mask[iv * dimU + iu];
-          if (val === 0) continue;
-
-          let w = 1;
-          while (iu + w < dimU && mask[iv * dimU + iu + w] === val) {
-            w += 1;
-          }
-
-          let h = 1;
-          outerHeight: while (iv + h < dimV) {
-            const rowOffset = (iv + h) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              if (mask[rowOffset + k] !== val) break outerHeight;
-            }
-            h += 1;
-          }
-
-          for (let r = 0; r < h; r += 1) {
-            const rowOffset = (iv + r) * dimU + iu;
-            for (let k = 0; k < w; k += 1) {
-              mask[rowOffset + k] = 0;
-            }
-          }
-
-          const u0 = origins[uAxis] + iu * cv;
-          const u1 = origins[uAxis] + (iu + w) * cv;
-          const v0 = origins[vAxis] + iv * cv;
-          const v1 = origins[vAxis] + (iv + h) * cv;
-          const hex = (val - 1) >>> 0;
-
-          if (dAxis === 0 && dir > 0) {
-            emitQuad([planePos, v0, u1], [planePos, v0, u0], [planePos, v1, u0], [planePos, v1, u1], norm, hex);
-          } else if (dAxis === 0 && dir < 0) {
-            emitQuad([planePos, v0, u0], [planePos, v0, u1], [planePos, v1, u1], [planePos, v1, u0], norm, hex);
-          } else if (dAxis === 1 && dir > 0) {
-            emitQuad([u0, planePos, v1], [u1, planePos, v1], [u1, planePos, v0], [u0, planePos, v0], norm, hex);
-          } else if (dAxis === 1 && dir < 0) {
-            emitQuad([u0, planePos, v0], [u1, planePos, v0], [u1, planePos, v1], [u0, planePos, v1], norm, hex);
-          } else if (dAxis === 2 && dir > 0) {
-            emitQuad([u0, v0, planePos], [u1, v0, planePos], [u1, v1, planePos], [u0, v1, planePos], norm, hex);
-          } else {
-            emitQuad([u1, v0, planePos], [u0, v0, planePos], [u0, v1, planePos], [u1, v1, planePos], norm, hex);
-          }
-        }
-      }
-    }
-  }
-
-  const vertexCount = (positions.length / 3) | 0;
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(vertColors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
 
   const boundingBox =
     vertexCount > 0
       ? {
-          min: { x: minX, y: minY, z: minZ },
-          max: { x: maxX, y: maxY, z: maxZ },
+          min: { x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) },
+          max: { x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) },
         }
       : {
           min: { x: 0, y: 0, z: 0 },
@@ -674,7 +591,7 @@ export function greedyMeshVoxelChannel(grid, targetChannel, geometryName) {
         };
 
   let geometryDisposed = false;
-  const geometry = {
+  return {
     isBufferGeometry: true,
     type: 'BufferGeometry',
     name: geometryName,
@@ -700,8 +617,16 @@ export function greedyMeshVoxelChannel(grid, targetChannel, geometryName) {
       this.index = null;
     },
   };
+}
 
-  return geometry;
+/**
+ * Legacy helper retained for backward export compatibility; compiles single channel via VoxelCraftKernel AO.
+ */
+export function greedyMeshVoxelChannel(grid, targetChannel, geometryName) {
+  const matKey = targetChannel === CHANNEL_EMISSIVE ? SHARED_EMISSIVE_MATERIAL_KEY : SHARED_ROCK_MATERIAL_KEY;
+  const craftHandle = buildCraftMeshesFromSteppedGrid(geometryName, grid);
+  const batch = craftHandle.object3D.buffers.find((b) => b.materialKey === matKey) || null;
+  return wrapCraftBufferAsDisposableGeometry(batch, geometryName);
 }
 
 function createScopedMaterialDescriptor(key, isEmissive, dominantHex) {
@@ -726,15 +651,15 @@ function createScopedMaterialDescriptor(key, isEmissive, dominantHex) {
 }
 
 /**
- * Builds the lazy 3D greedy micro-voxel visual handle for a subterranean wonder entry,
- * with full LOD switching (`0`/`'high'`, `1`/`'medium'`, `2`/`'low'`) and ResourceScope cleanup.
+ * Builds the lazy V2 3D greedy micro-voxel visual handle for a subterranean wonder entry,
+ * powered by VoxelCraftKernel 26-neighbor Baked Vertex AO with full LOD switching (`0`, `1`, `2`/`'low'`)
+ * and deterministic zero-leak ResourceScope cleanup.
  */
 export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
   const scope = ctx && typeof ctx === 'object' ? ctx.scope || null : null;
   const variantSeed = Number(ctx?.variantSeed ?? 0);
   const uid = _visualInstanceCounter++;
 
-  // Lazily sculpt base micro-voxel grid once inside buildVisual
   const baseGrid = createSteppedVoxelGrid(
     entrySpec.gridDims[0],
     entrySpec.gridDims[1],
@@ -751,9 +676,8 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
   }
 
   let disposed = false;
-  let currentLod = normalizeLodIndex(ctx?.lod ?? 0);
+  let currentLod = normalizeLodIndex(ctx?.lod ?? ctx?.lodLevel ?? 0);
 
-  // Resolve materials (external sharedMaterials take priority and are not owned/disposed by this handle)
   const externalRockMat = ctx?.sharedMaterials?.[SHARED_ROCK_MATERIAL_KEY] || null;
   const externalEmissiveMat = ctx?.sharedMaterials?.[SHARED_EMISSIVE_MATERIAL_KEY] || null;
 
@@ -778,9 +702,10 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
 
   let emissiveMaterial = externalEmissiveMat;
   if (!emissiveMaterial) {
-    const dominantGlow = entrySpec.lightingProfile?.magmaUpglowHex && entrySpec.lightingProfile?.mode === 'magma_upglow'
-      ? entrySpec.lightingProfile.magmaUpglowHex
-      : (entrySpec.lightingProfile?.bioColdPrimaryHex ?? 0x4fd1c5);
+    const dominantGlow =
+      entrySpec.lightingProfile?.magmaUpglowHex && entrySpec.lightingProfile?.mode === 'magma_upglow'
+        ? entrySpec.lightingProfile.magmaUpglowHex
+        : (entrySpec.lightingProfile?.bioColdPrimaryHex ?? 0x4fd1c5);
     const createdEmissiveMat = createScopedMaterialDescriptor(SHARED_EMISSIVE_MATERIAL_KEY, true, dominantGlow);
     if (scope && typeof scope.retain === 'function') {
       const h = scope.retain(createdEmissiveMat, {
@@ -804,6 +729,7 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
     type: 'Group',
     name: entrySpec.id,
     assetId: entrySpec.id,
+    craftTier: 'v2_sculpted',
     stratumIndex: entrySpec.stratumIndex,
     upAxis: '+Y',
     forwardAxis: '+Z',
@@ -811,10 +737,14 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    buffers: [],
     children: [],
     bounds: { min: { x: 0, y: 0, z: 0 }, max: { x: 0, y: 0, z: 0 } },
+    stats: null,
     userData: {
       assetId: entrySpec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       stratumIndex: entrySpec.stratumIndex,
       hasLavaRift: Boolean(entrySpec.terrainMorphology?.hasLavaRift),
       lodLevel: currentLod,
@@ -824,6 +754,7 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
     disposed: false,
     dispose() {
       this.disposed = true;
+      this.buffers.length = 0;
       this.children.length = 0;
     },
   };
@@ -861,15 +792,22 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
 
     const step = normalizeLodStep(lodIdx);
     const lodGrid = downsampleVoxelGrid(baseGrid, step);
+    const craftHandle = buildCraftMeshesFromSteppedGrid(
+      `${entrySpec.id}_lod${lodIdx}_${uid}`,
+      lodGrid
+    );
 
-    const rockGeo = greedyMeshVoxelChannel(
-      lodGrid,
-      CHANNEL_ROCK,
+    const rockBatch =
+      craftHandle.object3D.buffers.find((b) => b.materialKey === SHARED_ROCK_MATERIAL_KEY) || null;
+    const emissiveBatch =
+      craftHandle.object3D.buffers.find((b) => b.materialKey === SHARED_EMISSIVE_MATERIAL_KEY) || null;
+
+    const rockGeo = wrapCraftBufferAsDisposableGeometry(
+      rockBatch,
       `${entrySpec.id}_rock_lod${lodIdx}_${uid}`
     );
-    const emissiveGeo = greedyMeshVoxelChannel(
-      lodGrid,
-      CHANNEL_EMISSIVE,
+    const emissiveGeo = wrapCraftBufferAsDisposableGeometry(
+      emissiveBatch,
       `${entrySpec.id}_emissive_lod${lodIdx}_${uid}`
     );
 
@@ -898,6 +836,7 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
         type: 'Mesh',
         name: `${entrySpec.id}_rock_mesh`,
         layer: 'rock_strata',
+        materialKey: SHARED_ROCK_MATERIAL_KEY,
         sharedMaterialKey: SHARED_ROCK_MATERIAL_KEY,
         geometry: rockGeo,
         material: rockMaterial,
@@ -912,6 +851,7 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
         type: 'Mesh',
         name: `${entrySpec.id}_emissive_mesh`,
         layer: 'biolum_or_thermal_emissive',
+        materialKey: SHARED_EMISSIVE_MATERIAL_KEY,
         sharedMaterialKey: SHARED_EMISSIVE_MATERIAL_KEY,
         geometry: emissiveGeo,
         material: emissiveMaterial,
@@ -920,46 +860,24 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
       });
     }
 
+    rootGroup.buffers = craftHandle.object3D.buffers;
     rootGroup.children.push(...meshes);
     rootGroup.userData.lodLevel = lodIdx;
 
-    // Compute exact combined bounds from greedy meshes
-    let bMinX = Infinity;
-    let bMinY = Infinity;
-    let bMinZ = Infinity;
-    let bMaxX = -Infinity;
-    let bMaxY = -Infinity;
-    let bMaxZ = -Infinity;
-    for (const m of meshes) {
-      const bb = m.geometry.boundingBox;
-      if (bb.min.x < bMinX) bMinX = bb.min.x;
-      if (bb.min.y < bMinY) bMinY = bb.min.y;
-      if (bb.min.z < bMinZ) bMinZ = bb.min.z;
-      if (bb.max.x > bMaxX) bMaxX = bb.max.x;
-      if (bb.max.y > bMaxY) bMaxY = bb.max.y;
-      if (bb.max.z > bMaxZ) bMaxZ = bb.max.z;
-    }
-
-    const combinedBounds =
-      meshes.length > 0
-        ? {
-            min: { x: bMinX, y: bMinY, z: bMinZ },
-            max: { x: bMaxX, y: bMaxY, z: bMaxZ },
-          }
-        : {
-            min: { x: 0, y: 0, z: 0 },
-            max: { x: 0, y: 0, z: 0 },
-          };
-
+    const combinedBounds = craftHandle.bounds;
     rootGroup.bounds = combinedBounds;
 
     currentStats = Object.freeze({
       lodLevel: lodIdx,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       voxelSizeMeters: SUBTERRANEAN_VOXEL_SIZE_M,
       effectiveVoxelSizeMeters: Math.round(SUBTERRANEAN_VOXEL_SIZE_M * step * 1000) / 1000,
       solidVoxelCount: rockVoxelCount + emissiveVoxelCount,
       rockVoxelCount,
       emissiveVoxelCount,
+      distinctColorCount: craftHandle.stats.distinctColorCount,
+      aoModulatedVertexRatio: craftHandle.stats.aoModulatedVertexRatio,
       steppedPrimitives: baseGrid.getSteppedPrimitives(),
       quadCount: rockGeo.quadCount + emissiveGeo.quadCount,
       vertexCount: rockGeo.vertexCount + emissiveGeo.vertexCount,
@@ -968,6 +886,7 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
       bounds: combinedBounds,
     });
 
+    rootGroup.stats = currentStats;
     rootGroup.userData.stats = currentStats;
     return currentStats;
   }
@@ -976,7 +895,11 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
 
   return {
     assetId: entrySpec.id,
+    craftTier: 'v2_sculpted',
     object3D: rootGroup,
+    get bounds() {
+      return rootGroup.bounds;
+    },
     get lodLevel() {
       return currentLod;
     },
@@ -1008,10 +931,6 @@ export function buildSubterraneanWonderVisual(entrySpec, ctx = {}) {
   };
 }
 
-/**
- * Creates a deterministic world-painter wonder stamper (`stampWonderFn`) compatible
- * with `SubterraneanStratumBiomeBase.stampGeologicalWonder(painter, wx, wy, wz, variantSeed)`.
- */
 export function createSubterraneanWonderStamper(entrySpec) {
   return function stampWonderFn(painter, wx = 0, wy = 0, wz = 0, variantSeed = 0) {
     if (!painter) return 0;
@@ -1029,7 +948,6 @@ export function createSubterraneanWonderStamper(entrySpec) {
     const oz = Number(wz) - (grid.nz * v) * 0.5;
     let stamped = 0;
 
-    // Sample surface/emissive voxels into world painter
     for (let iy = 0; iy < grid.ny; iy += 2) {
       for (let iz = 0; iz < grid.nz; iz += 2) {
         for (let ix = 0; ix < grid.nx; ix += 2) {

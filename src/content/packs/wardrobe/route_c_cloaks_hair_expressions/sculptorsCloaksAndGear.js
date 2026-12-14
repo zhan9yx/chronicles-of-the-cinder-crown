@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/wardrobe/route_c_cloaks_hair_expressions/sculptorsCloaksAndGear.js
- * 20 bespoke 3D micro-voxel sculptors & Route C specifications for Groups 1-3:
- * - Group 1: 8 Cloaks & Mantles
- * - Group 2: 6 Scarves & Robe Hems
- * - Group 3: 6 Pauldrons, Travel Hats & Backpacks
+ * 20 V2 Sculpted 3D micro-voxel sculptors & Route C specifications for Groups 1-3:
+ * - Group 1: 8 Cloaks & Mantles (1-voxel-thin multi-panel fluted drapes, 0.022-0.024m)
+ * - Group 2: 6 Scarves, Gorget & Robe Hems (1-voxel-thin ribbons & box-pleated skirts, 0.020-0.022m)
+ * - Group 3: 6 Pauldrons, Travel Hats & Backpacks (contoured lames, brims & packs, 0.020-0.022m)
  */
 
 import {
@@ -29,318 +29,514 @@ const FULL_FACE_EXPRESSIONS = ['neutral', 'warm_smile', 'combat_glare', 'blink_s
 const FULL_FACE_SLOTS = ['brow', 'eyelid', 'mouth'];
 
 /* ============================================================================
- * Group 1: Cloaks & Mantles (8 sculptors)
+ * Group 1: Cloaks & Mantles (8 1-Voxel Fluted Membrane Sculptors)
  * ========================================================================== */
 
-function sculptAshWoolCloak() {
-  const g = new RouteCVoxelGrid(22, 28, 16, 0.035);
-  g.octagonalShellBand(11, 8, 22, 26, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
-  g.box(8, 22, 9, 14, 26, 14, CH_EMPTY);
-  for (let vy = 1; vy <= 22; vy += 1) {
-    const flare = Math.round((22 - vy) * 0.14);
-    const zB = Math.max(2, 5 - Math.round((22 - vy) * 0.1));
-    const sh = ((vy >> 2) & 1) === 0 ? SHADE_BASE : SHADE_DARK;
-    g.box(Math.max(2, 4 - flare), vy, zB, Math.min(19, 17 + flare), vy, zB + 1, CH_PRIMARY, sh);
-  }
-  g.box(2, 0, 2, 19, 1, 4, CH_SECONDARY, SHADE_LIGHT);
-  g.box(7, 22, 12, 14, 23, 13, CH_FIXED, HW_AGED_BRASS);
+function sculptAshWoolCloak(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 42, 10, opts.voxelSize || 0.024, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 36,
+    topHalfW: 6,
+    bottomHalfW: 11,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 0,
+  });
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 36,
+    y1: 39,
+    rx: 6,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_BASE,
+    openFrontDeg: 84,
+    frontSign: 1,
+  });
+  g.fillBox(8, 36, 7, 20, 37, 7, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptOilskinCape() {
-  const g = new RouteCVoxelGrid(24, 28, 16, 0.035);
-  g.octagonalShellBand(12, 8, 23, 26, 6, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(9, 23, 9, 15, 26, 14, CH_EMPTY);
-  g.octagonalShellBand(12, 7, 17, 23, 8, 6, 2, CH_SECONDARY, SHADE_BASE);
-  g.box(8, 17, 8, 16, 23, 14, CH_EMPTY);
-  for (let vy = 0; vy <= 18; vy += 1) {
-    const flare = Math.round((18 - vy) * 0.15);
-    const zB = Math.max(2, 4 - Math.round((18 - vy) * 0.1));
-    g.box(Math.max(2, 4 - flare), vy, zB, Math.min(21, 20 + flare), vy, zB + 1, CH_PRIMARY, SHADE_BASE);
-  }
-  g.box(9, 22, 12, 15, 23, 13, CH_FIXED, HW_AGED_BRASS);
-  g.setFixed(5, 1, 2, HW_AGED_BRASS);
-  g.setFixed(19, 1, 2, HW_AGED_BRASS);
+function sculptOilskinCape(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 42, 10, opts.voxelSize || 0.024, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 35,
+    topHalfW: 6,
+    bottomHalfW: 12,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 0,
+  });
+  g.sculptPlanarMembraneRect(6, 25, 22, 35, 5, CH_SECONDARY, SHADE_BASE);
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 35,
+    y1: 38,
+    rx: 6,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_DARK,
+    openFrontDeg: 84,
+    frontSign: 1,
+  });
+  g.fillBox(8, 35, 7, 20, 36, 7, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptFurCollarMantle() {
-  const g = new RouteCVoxelGrid(24, 30, 18, 0.035);
-  // Thick stepped wolf-fur collar wrap around shoulders & neck (CH_SECONDARY)
-  g.octagonalShellBand(12, 9, 22, 28, 8, 6, 3, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 22, 11, 16, 28, 16, CH_EMPTY);
-  for (let vy = 1; vy <= 22; vy += 1) {
-    const flare = Math.round((22 - vy) * 0.14);
-    const zB = Math.max(2, 5 - Math.round((22 - vy) * 0.1));
-    const sh = (vy & 2) === 0 ? SHADE_BASE : SHADE_DARK;
-    g.box(Math.max(2, 4 - flare), vy, zB, Math.min(21, 20 + flare), vy, zB + 2, CH_PRIMARY, sh);
-  }
-  g.box(2, 0, 2, 21, 1, 4, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 21, 13, 10, 23, 14, CH_FIXED, HW_DARK_IRON);
-  g.box(14, 21, 13, 16, 23, 14, CH_FIXED, HW_DARK_IRON);
-  g.box(10, 22, 13, 14, 22, 14, CH_FIXED, HW_AGED_BRASS);
+function sculptFurCollarMantle(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 44, 10, opts.voxelSize || 0.024, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 37,
+    topHalfW: 6,
+    bottomHalfW: 12,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 1,
+  });
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 37,
+    y1: 41,
+    rx: 6,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+    openFrontDeg: 78,
+    frontSign: 1,
+  });
+  g.fillBox(8, 37, 7, 10, 39, 7, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(18, 37, 7, 20, 39, 7, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(10, 38, 7, 18, 38, 7, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptShortHuntCape() {
-  const g = new RouteCVoxelGrid(22, 20, 16, 0.032);
-  g.octagonalShellBand(11, 8, 14, 18, 6, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 14, 9, 14, 18, 14, CH_EMPTY);
-  // Asymmetric waist-length hunter half-cape keeping bow arm free
-  for (let vy = 1; vy <= 14; vy += 1) {
-    const zB = Math.max(2, 5 - Math.round((14 - vy) * 0.14));
-    const sh = (vy & 1) === 0 ? SHADE_BASE : SHADE_DARK;
-    g.box(3, vy, zB, 17, vy, zB + 1, CH_PRIMARY, sh);
-  }
-  g.box(3, 0, 2, 17, 1, 4, CH_SECONDARY, SHADE_LIGHT);
-  g.box(7, 14, 12, 10, 16, 13, CH_FIXED, HW_BONE_TOGGLE);
+function sculptShortHuntCape(opts = {}) {
+  const g = new RouteCVoxelGrid(26, 30, 10, opts.voxelSize || 0.022, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 13,
+    y0: 0,
+    y1: 25,
+    topHalfW: 5,
+    bottomHalfW: 10,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 1,
+    asymmetricCut: { x0: 18, y0: 0, x1: 25, y1: 10 },
+  });
+  g.sculptEllipticalBand({
+    cx: 13,
+    cz: 5,
+    y0: 25,
+    y1: 28,
+    rx: 5,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_DARK,
+    openFrontDeg: 84,
+    frontSign: 1,
+  });
+  g.fillBox(8, 25, 6, 11, 27, 7, CH_FIXED, HW_BONE_TOGGLE);
   return g;
 }
 
-function sculptStarweaveMageCloak() {
-  const g = new RouteCVoxelGrid(24, 30, 16, 0.035);
-  g.octagonalShellBand(12, 8, 24, 28, 7, 5, 1, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 24, 9, 16, 28, 14, CH_EMPTY);
-  for (let vy = 0; vy <= 24; vy += 1) {
-    const flare = Math.round((24 - vy) * 0.13);
-    const zB = Math.max(2, 4 - Math.round((24 - vy) * 0.08));
-    g.box(Math.max(2, 4 - flare), vy, zB, Math.min(21, 20 + flare), vy, zB + 1, CH_PRIMARY, SHADE_BASE);
+function sculptStarweaveMageCloak(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 44, 10, opts.voxelSize || 0.024, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 38,
+    topHalfW: 6,
+    bottomHalfW: 12,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 0,
+    dorsalStripe: true,
+  });
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 38,
+    y1: 41,
+    rx: 6,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+    openFrontDeg: 84,
+    frontSign: 1,
+  });
+  for (const sy of [9, 17, 27, 34]) {
+    const sz = sy > 20 ? 3 : 2;
+    g.setFixed(14, sy, sz, HW_STAR_GOLD);
   }
-  g.box(11, 4, 2, 13, 23, 3, CH_SECONDARY, SHADE_LIGHT);
-  for (const sy of [6, 11, 16, 21]) {
-    g.setFixed(12, sy, 2, HW_STAR_GOLD);
-  }
-  g.box(8, 23, 11, 16, 24, 12, CH_FIXED, HW_STERLING_SILVER);
+  g.fillBox(8, 38, 7, 20, 39, 7, CH_FIXED, HW_STERLING_SILVER);
   return g;
 }
 
-function sculptIronclaspTravelCape() {
-  const g = new RouteCVoxelGrid(22, 28, 16, 0.035);
-  g.octagonalShellBand(11, 8, 21, 26, 7, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.box(8, 21, 9, 14, 26, 14, CH_EMPTY);
-  for (let vy = 1; vy <= 21; vy += 1) {
-    const flare = Math.round((21 - vy) * 0.14);
-    const zB = Math.max(2, 5 - Math.round((21 - vy) * 0.1));
-    g.box(Math.max(2, 4 - flare), vy, zB, Math.min(19, 18 + flare), vy, zB + 1, CH_PRIMARY, SHADE_BASE);
-  }
-  g.box(2, 0, 2, 19, 2, 4, CH_SECONDARY, SHADE_DARK);
-  g.box(7, 21, 12, 15, 23, 13, CH_FIXED, HW_DARK_IRON);
+function sculptIronclaspTravelCape(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 42, 10, opts.voxelSize || 0.024, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 35,
+    topHalfW: 6,
+    bottomHalfW: 11,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 1,
+  });
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 35,
+    y1: 38,
+    rx: 6,
+    rz: 2,
+    channel: CH_PRIMARY,
+    shade: SHADE_DARK,
+    openFrontDeg: 82,
+    frontSign: 1,
+  });
+  g.fillBox(8, 35, 7, 20, 37, 7, CH_FIXED, HW_DARK_IRON);
   return g;
 }
 
-function sculptDoubleCapelet() {
-  const g = new RouteCVoxelGrid(24, 22, 16, 0.032);
-  // Upper shorter shoulder tier (CH_SECONDARY) overhanging lower mid-back tier (CH_PRIMARY)
-  g.octagonalShellBand(12, 8, 15, 20, 8, 6, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 15, 9, 16, 20, 14, CH_EMPTY);
-  for (let vy = 1; vy <= 15; vy += 1) {
-    const zB = Math.max(2, 4 - Math.round((15 - vy) * 0.12));
-    g.box(3, vy, zB, 21, vy, zB + 1, CH_PRIMARY, (vy & 1) === 0 ? SHADE_BASE : SHADE_DARK);
-  }
-  g.box(3, 0, 2, 21, 1, 4, CH_SECONDARY, SHADE_BASE);
-  g.box(9, 17, 12, 15, 19, 13, CH_FIXED, HW_AGED_BRASS);
+function sculptDoubleCapelet(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 34, 10, opts.voxelSize || 0.022, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 27,
+    topHalfW: 6,
+    bottomHalfW: 11,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 2,
+    sideTrimCols: 0,
+  });
+  g.sculptPlanarMembraneRect(5, 17, 23, 27, 5, CH_SECONDARY, SHADE_LIGHT);
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 27,
+    y1: 30,
+    rx: 6,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_BASE,
+    openFrontDeg: 84,
+    frontSign: 1,
+  });
+  g.fillBox(8, 27, 7, 20, 29, 7, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptSnowguardGreatcloak() {
-  const g = new RouteCVoxelGrid(24, 30, 18, 0.035);
-  g.octagonalShellBand(12, 9, 23, 28, 7, 6, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.box(9, 23, 11, 15, 28, 16, CH_EMPTY);
-  for (let vy = 2; vy <= 23; vy += 1) {
-    const flare = Math.round((23 - vy) * 0.14);
-    const zB = Math.max(2, 5 - Math.round((23 - vy) * 0.1));
-    g.box(Math.max(2, 4 - flare), vy, zB, Math.min(21, 20 + flare), vy, zB + 2, CH_PRIMARY, SHADE_BASE);
-  }
-  g.box(2, 0, 2, 21, 2, 5, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 22, 13, 16, 24, 14, CH_FIXED, HW_DARK_IRON);
+function sculptSnowguardGreatcloak(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 44, 10, opts.voxelSize || 0.024, opts);
+  g.sculptFlutedCapeDrape({
+    cx: 14,
+    y0: 0,
+    y1: 37,
+    topHalfW: 6,
+    bottomHalfW: 12,
+    zShoulder: 4,
+    zMid: 3,
+    hemRows: 3,
+    sideTrimCols: 1,
+  });
+  g.sculptEllipticalBand({
+    cx: 14,
+    cz: 5,
+    y0: 37,
+    y1: 41,
+    rx: 6,
+    rz: 2,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+    openFrontDeg: 78,
+    frontSign: 1,
+  });
+  g.fillBox(8, 37, 7, 20, 39, 7, CH_FIXED, HW_DARK_IRON);
   return g;
 }
 
 /* ============================================================================
- * Group 2: Scarves & Robe Hems (6 sculptors)
+ * Group 2: Scarves, Gorget & Robe Hems (6 1-Voxel Membrane Sculptors)
  * ========================================================================== */
 
-function sculptPlaidWrapScarf() {
-  const g = new RouteCVoxelGrid(18, 16, 18, 0.024);
-  // Thick coiled neck wrap with alternating plaid check voxels (CH_PRIMARY + CH_SECONDARY)
-  for (let vy = 9; vy <= 14; vy += 1) {
-    const ch = (vy & 1) === 0 ? CH_PRIMARY : CH_SECONDARY;
-    g.octagonalShellBand(9, 9, vy, vy, 6, 6, 2, ch, SHADE_BASE);
-  }
-  // Draped front scarf tail hanging down chest to vy = 0 with fringe & brass pin
-  for (let vy = 1; vy <= 9; vy += 1) {
-    const ch = (vy & 1) === 0 ? CH_PRIMARY : CH_SECONDARY;
-    g.box(6, vy, 13, 10, vy, 15, ch, SHADE_LIGHT);
-  }
-  g.box(6, 0, 13, 10, 1, 15, CH_SECONDARY, SHADE_DARK);
-  g.box(9, 9, 14, 11, 10, 15, CH_FIXED, HW_AGED_BRASS);
+function sculptPlaidWrapScarf(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 20, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({ cx: 10, cz: 9, y0: 12, y1: 13, rx: 5, rz: 4.5, channel: CH_PRIMARY, shade: SHADE_DARK });
+  g.sculptEllipticalBand({ cx: 10, cz: 9, y0: 14, y1: 15, rx: 5, rz: 4.5, channel: CH_SECONDARY, shade: SHADE_LIGHT });
+  g.sculptEllipticalBand({ cx: 10, cz: 9, y0: 16, y1: 17, rx: 5, rz: 4.5, channel: CH_PRIMARY, shade: SHADE_BASE });
+  g.sculptRibbonStrip(
+    [
+      { x: 8.5, y: 12, z: 13.5, halfW: 1.8 },
+      { x: 8.2, y: 8, z: 14.2, halfW: 1.9 },
+      { x: 8.0, y: 4, z: 13.6, halfW: 1.9 },
+      { x: 8.0, y: 0, z: 14.2, halfW: 1.8 },
+    ],
+    { alternatePlaid: true, tipSecondarySegs: 1 }
+  );
+  g.fillBox(10, 12, 13, 12, 14, 14, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptChunkyWoolMuffler() {
-  const g = new RouteCVoxelGrid(18, 18, 18, 0.024);
-  g.octagonalShellBand(9, 9, 11, 16, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.pipingBorderBand(9, 9, 16, 6, 6, CH_SECONDARY);
-  // Front & rear long knitted tails reaching vy = 0
-  g.box(10, 1, 13, 13, 11, 15, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 3, 2, 9, 11, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(10, 0, 13, 13, 1, 15, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 11, 14, 10, 12, 15, CH_FIXED, HW_BONE_TOGGLE);
+function sculptChunkyWoolMuffler(opts = {}) {
+  const g = new RouteCVoxelGrid(20, 22, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({ cx: 10, cz: 9, y0: 14, y1: 15, rx: 5, rz: 4.5, channel: CH_PRIMARY, shade: SHADE_DARK });
+  g.sculptEllipticalBand({ cx: 10, cz: 9, y0: 16, y1: 18, rx: 5, rz: 4.5, channel: CH_PRIMARY, shade: SHADE_BASE });
+  g.sculptEllipticalBand({ cx: 10, cz: 9, y0: 19, y1: 19, rx: 5, rz: 4.5, channel: CH_SECONDARY, shade: SHADE_LIGHT });
+  g.sculptRibbonStrip(
+    [
+      { x: 11.5, y: 14, z: 13.5, halfW: 1.6 },
+      { x: 11.8, y: 7, z: 14.3, halfW: 1.8 },
+      { x: 12.0, y: 0, z: 13.8, halfW: 1.7 },
+    ],
+    { tipSecondarySegs: 1 }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 8.5, y: 14, z: 4.5, halfW: 1.6 },
+      { x: 8.2, y: 8, z: 3.7, halfW: 1.7 },
+      { x: 8.0, y: 2, z: 4.2, halfW: 1.6 },
+    ],
+    { tipSecondarySegs: 1 }
+  );
+  g.fillBox(9, 13, 13, 11, 15, 14, CH_FIXED, HW_BONE_TOGGLE);
   return g;
 }
 
-function sculptLeatherGorget() {
-  const g = new RouteCVoxelGrid(20, 12, 18, 0.024);
-  // Moulded boiled-leather neck & upper collarbone guard (CH_PRIMARY + CH_SECONDARY trim)
-  g.octagonalShellBand(10, 9, 0, 4, 8, 7, 2, CH_PRIMARY, SHADE_DARK);
-  g.pipingBorderBand(10, 9, 0, 8, 7, CH_SECONDARY);
-  g.octagonalShellBand(10, 9, 4, 9, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 9, 9, 10, 5, 5, 1, CH_SECONDARY, SHADE_LIGHT);
-  // Iron throat rivets & side strap buckles (CH_FIXED)
-  g.box(4, 3, 9, 4, 5, 10, CH_FIXED, HW_DARK_IRON);
-  g.box(16, 3, 9, 16, 5, 10, CH_FIXED, HW_DARK_IRON);
-  g.setFixed(10, 3, 15, HW_AGED_BRASS);
+function sculptLeatherGorget(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 16, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({ cx: 11, cz: 9, y0: 0, y1: 2, rx: 7, rz: 6, channel: CH_SECONDARY, shade: SHADE_BASE });
+  g.sculptEllipticalBand({ cx: 11, cz: 9, y0: 2, y1: 5, rx: 6.5, rz: 5.5, channel: CH_PRIMARY, shade: SHADE_DARK });
+  g.sculptEllipticalBand({ cx: 11, cz: 9, y0: 5, y1: 10, rx: 5, rz: 4.5, channel: CH_PRIMARY, shade: SHADE_BASE });
+  g.sculptEllipticalBand({ cx: 11, cz: 9, y0: 11, y1: 12, rx: 5, rz: 4.5, channel: CH_SECONDARY, shade: SHADE_LIGHT });
+  g.fillBox(5, 5, 4, 17, 5, 5, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(5, 5, 13, 17, 5, 14, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(5, 5, 5, 6, 5, 13, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(16, 5, 5, 17, 5, 13, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(4, 3, 8, 5, 5, 10, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(17, 3, 8, 18, 5, 10, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(10, 3, 14, 12, 4, 15, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptSlitRobeHem() {
-  const g = new RouteCVoxelGrid(22, 24, 20, 0.03);
-  g.octagonalShellBand(11, 10, 19, 22, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(11, 10, 10, 19, 8, 7, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(11, 10, 1, 10, 9, 8, 2, CH_PRIMARY, SHADE_DARK);
-  g.pipingBorderBand(11, 10, 0, 9, 8, CH_SECONDARY);
-  g.box(7, 0, 6, 15, 21, 14, CH_EMPTY);
-  // Deep left & right riding slits for combat stride
-  g.box(1, 0, 8, 4, 11, 12, CH_EMPTY);
-  g.box(18, 0, 8, 21, 11, 12, CH_EMPTY);
-  g.box(10, 20, 15, 12, 22, 16, CH_FIXED, HW_AGED_BRASS);
+function sculptSlitRobeHem(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 30, 18, opts.voxelSize || 0.022, opts);
+  g.sculptFlutedSkirtShell({
+    cx: 11,
+    cz: 9,
+    y0: 0,
+    y1: 24,
+    topRx: 5,
+    topRz: 4,
+    bottomRx: 7,
+    bottomRz: 6,
+    hemRows: 2,
+    sideSlits: true,
+  });
+  g.sculptEllipticalBand({ cx: 11, cz: 9, y0: 24, y1: 27, rx: 5, rz: 4, channel: CH_SECONDARY, shade: SHADE_BASE });
+  g.fillBox(10, 24, 13, 12, 27, 14, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptPleatedBattleKilt() {
-  const g = new RouteCVoxelGrid(22, 18, 18, 0.03);
-  g.octagonalShellBand(11, 9, 13, 16, 7, 6, 2, CH_SECONDARY, SHADE_DARK);
-  // Thick pleated battle tasset skirt panels with vertical dark/light ridges
-  g.octagonalShellBand(11, 9, 1, 13, 8, 7, 2, CH_PRIMARY, SHADE_BASE);
-  for (let vx = 4; vx <= 18; vx += 3) {
-    g.box(vx, 1, 15, vx, 12, 16, CH_PRIMARY, SHADE_DARK);
-    g.box(vx, 1, 2, vx, 12, 3, CH_PRIMARY, SHADE_DARK);
-  }
-  g.pipingBorderBand(11, 9, 0, 8, 7, CH_SECONDARY);
-  g.box(7, 0, 5, 15, 15, 13, CH_EMPTY);
-  // Front iron belt buckle & riveted tasset studs (CH_FIXED)
-  g.box(10, 13, 15, 12, 16, 16, CH_FIXED, HW_DARK_IRON);
-  g.setFixed(7, 12, 15, HW_AGED_BRASS);
-  g.setFixed(15, 12, 15, HW_AGED_BRASS);
+function sculptPleatedBattleKilt(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 20, 16, opts.voxelSize || 0.022, opts);
+  g.sculptFlutedSkirtShell({
+    cx: 11,
+    cz: 8,
+    y0: 0,
+    y1: 15,
+    topRx: 5,
+    topRz: 4,
+    bottomRx: 7,
+    bottomRz: 5,
+    hemRows: 2,
+    sideSlits: false,
+  });
+  g.sculptEllipticalBand({ cx: 11, cz: 8, y0: 15, y1: 18, rx: 5, rz: 4, channel: CH_SECONDARY, shade: SHADE_DARK });
+  g.fillBox(10, 15, 12, 12, 18, 13, CH_FIXED, HW_DARK_IRON);
+  g.setFixed(10, 16, 13, HW_AGED_BRASS);
+  g.setFixed(12, 16, 13, HW_AGED_BRASS);
   return g;
 }
 
-function sculptTrimmedWaistTabard() {
-  const g = new RouteCVoxelGrid(20, 18, 16, 0.028);
-  g.octagonalShellBand(10, 8, 13, 16, 7, 5, 2, CH_SECONDARY, SHADE_BASE);
-  // Long front & rear embroidered waist tabard panels dropping to vy = 0
-  g.box(7, 1, 13, 13, 13, 14, CH_PRIMARY, SHADE_BASE);
-  g.box(7, 1, 2, 13, 13, 3, CH_PRIMARY, SHADE_DARK);
-  g.box(6, 0, 13, 14, 2, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(6, 0, 2, 14, 2, 3, CH_SECONDARY, SHADE_LIGHT);
-  g.box(9, 13, 13, 11, 16, 15, CH_FIXED, HW_STAR_GOLD);
+function sculptTrimmedWaistTabard(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 26, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({ cx: 11, cz: 9, y0: 19, y1: 22, rx: 6, rz: 4.5, channel: CH_SECONDARY, shade: SHADE_BASE });
+  g.sculptPlanarMembraneRect(8, 2, 14, 19, 14, CH_PRIMARY, SHADE_BASE);
+  g.sculptPlanarMembraneRect(7, 0, 15, 2, 14, CH_SECONDARY, SHADE_LIGHT);
+  g.sculptPlanarMembraneRect(8, 2, 14, 19, 4, CH_PRIMARY, SHADE_DARK);
+  g.sculptPlanarMembraneRect(7, 0, 15, 2, 4, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(10, 19, 13, 12, 22, 15, CH_FIXED, HW_STAR_GOLD);
   return g;
 }
 
 /* ============================================================================
- * Group 3: Pauldrons, Travel Hats & Backpacks (6 sculptors)
+ * Group 3: Pauldrons, Travel Hats & Backpacks (6 Contoured Craft Sculptors)
  * ========================================================================== */
 
-function sculptSingleIronPauldron() {
-  const g = new RouteCVoxelGrid(24, 16, 16, 0.03);
-  // Diagonal leather chest harness strap across torso (CH_PRIMARY + CH_SECONDARY)
-  for (let s = 0; s < 12; s += 1) {
-    g.box(5 + s, 12 - (s >> 1), 5, 7 + s, 13 - (s >> 1), 11, CH_SECONDARY, SHADE_DARK);
+function sculptSingleIronPauldron(opts = {}) {
+  const g = new RouteCVoxelGrid(26, 20, 16, opts.voxelSize || 0.022, opts);
+  g.sculptRibbonStrip(
+    [
+      { x: 7, y: 15, z: 11, halfW: 1.3 },
+      { x: 14, y: 10, z: 11, halfW: 1.3 },
+      { x: 21, y: 5, z: 11, halfW: 1.3 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 7, y: 15, z: 5, halfW: 1.3 },
+      { x: 14, y: 10, z: 5, halfW: 1.3 },
+      { x: 21, y: 5, z: 5, halfW: 1.3 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  g.fillBox(20, 4, 5, 22, 6, 11, CH_SECONDARY, SHADE_DARK);
+  g.sculptLateralMembraneRect(3, 0, 5, 10, 11, CH_SECONDARY, SHADE_BASE);
+  g.sculptHorizontalMembraneRect(3, 4, 9, 12, 11, CH_PRIMARY, SHADE_BASE);
+  g.sculptLateralMembraneRect(3, 7, 4, 11, 12, CH_PRIMARY, SHADE_DARK);
+  g.sculptHorizontalMembraneRect(2, 4, 8, 12, 13, CH_FIXED, HW_DARK_IRON);
+  g.sculptHorizontalMembraneRect(3, 5, 9, 11, 15, CH_FIXED, HW_DARK_IRON);
+  g.sculptLateralMembraneRect(2, 9, 4, 13, 12, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(3, 11, 5, 8, 15, 11, CH_PRIMARY, SHADE_BASE);
+  g.fillBox(13, 9, 11, 15, 11, 12, CH_FIXED, HW_AGED_BRASS);
+  return g;
+}
+
+function sculptHidePauldronMantle(opts = {}) {
+  const g = new RouteCVoxelGrid(28, 18, 16, opts.voxelSize || 0.022, opts);
+  g.sculptEllipticalBand({ cx: 14, cz: 8, y0: 9, y1: 12, rx: 7, rz: 4.5, channel: CH_SECONDARY, shade: SHADE_DARK });
+  for (const [xIn, xOut] of [
+    [8, 2],
+    [20, 26],
+  ]) {
+    const xa = Math.min(xIn, xOut);
+    const xb = Math.max(xIn, xOut);
+    g.sculptHorizontalMembraneRect(xa, 4, xb, 12, 13, CH_PRIMARY, SHADE_LIGHT);
+    g.sculptPlanarMembraneRect(xa, 3, xb, 13, 4, CH_PRIMARY, SHADE_DARK);
+    g.sculptPlanarMembraneRect(xa, 3, xb, 13, 12, CH_PRIMARY, SHADE_BASE);
+    g.sculptLateralMembraneRect(xOut, 3, 4, 13, 12, CH_PRIMARY, SHADE_BASE);
+    g.sculptLateralMembraneRect(xOut, 0, 5, 3, 11, CH_SECONDARY, SHADE_LIGHT);
   }
-  g.box(7, 5, 6, 17, 13, 10, CH_EMPTY);
-  // Stepped 3-lame dark-iron left shoulder pauldron with padded arming liner
-  g.box(2, 6, 4, 8, 13, 12, CH_PRIMARY, SHADE_BASE);
-  g.box(1, 9, 4, 7, 14, 12, CH_FIXED, HW_DARK_IRON);
-  g.box(2, 0, 5, 5, 8, 11, CH_SECONDARY, SHADE_BASE);
-  g.box(11, 8, 11, 13, 10, 12, CH_FIXED, HW_AGED_BRASS);
+  g.fillBox(13, 9, 12, 15, 12, 13, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(6, 12, 12, 7, 14, 13, CH_FIXED, HW_BONE_TOGGLE);
+  g.fillBox(21, 12, 12, 22, 14, 13, CH_FIXED, HW_BONE_TOGGLE);
   return g;
 }
 
-function sculptHidePauldronMantle() {
-  const g = new RouteCVoxelGrid(26, 14, 16, 0.03);
-  // Twin layered beast-hide shoulder guards joined by laced leather collar strap
-  g.octagonalShellBand(13, 8, 6, 11, 8, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(8, 6, 6, 18, 11, 10, CH_EMPTY);
-  g.box(2, 2, 4, 8, 12, 12, CH_PRIMARY, SHADE_BASE);
-  g.box(18, 2, 4, 24, 12, 12, CH_PRIMARY, SHADE_BASE);
-  g.box(2, 0, 5, 7, 3, 11, CH_SECONDARY, SHADE_LIGHT);
-  g.box(19, 0, 5, 24, 3, 11, CH_SECONDARY, SHADE_LIGHT);
-  // Bone fang toggles & iron chest buckle (CH_FIXED)
-  g.box(12, 7, 13, 14, 10, 14, CH_FIXED, HW_DARK_IRON);
-  g.setFixed(5, 11, 12, HW_BONE_TOGGLE);
-  g.setFixed(21, 11, 12, HW_BONE_TOGGLE);
-  return g;
-}
-
-function sculptWidebrimTravelHat() {
-  const g = new RouteCVoxelGrid(24, 12, 24, 0.025);
-  // Broad sun-and-rain travel brim grounded at vy = 0..1 with piped rim
-  g.octagonalShellBand(12, 12, 0, 1, 10, 10, 5, CH_PRIMARY, SHADE_DARK);
-  g.pipingBorderBand(12, 12, 1, 10, 10, CH_SECONDARY);
-  // Stepped pinched travel crown & buckled hatband
-  g.octagonalShellBand(12, 12, 2, 3, 6, 6, 2, CH_SECONDARY, SHADE_LIGHT);
-  g.octagonalShellBand(12, 12, 4, 8, 6, 6, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(12, 12, 8, 9, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(8, 0, 8, 16, 4, 16, CH_EMPTY);
-  g.box(11, 2, 18, 13, 4, 19, CH_FIXED, HW_AGED_BRASS);
-  return g;
-}
-
-function sculptFeatheredHunterHat() {
-  const g = new RouteCVoxelGrid(20, 14, 22, 0.025);
-  // Angled alpine hunter felt brim upturned on left side
-  g.octagonalShellBand(10, 11, 0, 1, 7, 8, 3, CH_PRIMARY, SHADE_DARK);
-  g.box(2, 1, 7, 4, 5, 15, CH_PRIMARY, SHADE_BASE);
-  g.octagonalShellBand(10, 11, 2, 3, 6, 6, 2, CH_SECONDARY, SHADE_BASE);
-  g.octagonalShellBand(10, 11, 4, 8, 5, 6, 5, CH_PRIMARY, SHADE_BASE);
-  g.box(6, 0, 7, 14, 3, 15, CH_EMPTY);
-  // Brass badge & tall angled white-tipped hawk feather on left crown (CH_FIXED)
-  g.box(3, 3, 11, 4, 5, 12, CH_FIXED, HW_AGED_BRASS);
-  for (let f = 0; f < 6; f += 1) {
-    g.box(3, 5 + f, 11 - (f >> 1), 4, 6 + f, 12 - (f >> 1), CH_FIXED, HW_WHITE_FEATHER);
+function sculptWidebrimTravelHat(opts = {}) {
+  const g = new RouteCVoxelGrid(26, 14, 26, opts.voxelSize || 0.022, opts);
+  // Crisp octagonal-chamfered 1-voxel-thin felt sun-and-rain brim with piped outer border
+  for (let vz = 3; vz <= 23; vz += 1) {
+    for (let vx = 3; vx <= 23; vx += 1) {
+      const adx = Math.abs(vx - 13);
+      const adz = Math.abs(vz - 13);
+      if (adx > 10 || adz > 10 || adx + adz > 15) continue;
+      if (adx <= 4 && adz <= 4) continue;
+      const onRim = adx === 10 || adz === 10 || adx + adz === 15;
+      if (onRim) g.setSecondary(vx, 0, vz, SHADE_LIGHT);
+      else g.setPrimary(vx, 0, vz, SHADE_DARK);
+    }
   }
+  // Contoured ochre hatband + pinched felt travel crown with clean planar inner head socket
+  g.sculptEllipticalBand({ cx: 13, cz: 13, y0: 1, y1: 3, rx: 5, rz: 5.5, channel: CH_SECONDARY, shade: SHADE_BASE });
+  g.fillBox(8, 4, 8, 18, 9, 18, CH_PRIMARY, SHADE_BASE);
+  g.fillBox(9, 10, 9, 17, 11, 17, CH_PRIMARY, SHADE_LIGHT);
+  g.fillBox(12, 11, 10, 14, 11, 16, CH_PRIMARY, SHADE_DARK);
+  g.fillBox(9, 1, 9, 17, 8, 17, CH_EMPTY);
+  g.fillBox(12, 1, 19, 14, 3, 20, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptOxhideRucksack() {
-  const g = new RouteCVoxelGrid(20, 22, 16, 0.03);
-  // Shoulder harness straps wrapping forward (+Z) & main oxhide pack body on back (-Z)
-  g.box(4, 6, 8, 6, 19, 13, CH_SECONDARY, SHADE_DARK);
-  g.box(14, 6, 8, 16, 19, 13, CH_SECONDARY, SHADE_DARK);
-  g.box(4, 0, 2, 16, 17, 8, CH_PRIMARY, SHADE_BASE);
-  // Top weather flap & twin vertical buckle straps (CH_SECONDARY + CH_FIXED)
-  g.box(4, 14, 2, 16, 19, 9, CH_SECONDARY, SHADE_LIGHT);
-  g.box(6, 3, 1, 7, 18, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(13, 3, 1, 14, 18, 2, CH_SECONDARY, SHADE_DARK);
-  g.setFixed(6, 11, 1, HW_AGED_BRASS);
-  g.setFixed(13, 11, 1, HW_AGED_BRASS);
-  // Side canteen pocket
-  g.box(2, 2, 3, 4, 9, 7, CH_FIXED, HW_SADDLE_FIXED);
+function sculptFeatheredHunterHat(opts = {}) {
+  const g = new RouteCVoxelGrid(24, 18, 26, opts.voxelSize || 0.020, opts);
+  for (let vz = 4; vz <= 21; vz += 1) {
+    for (let vx = 4; vx <= 19; vx += 1) {
+      const dx = (vx - 12) / 7.5;
+      const dz = (vz - 13) / 8.8;
+      if (dx * dx + dz * dz > 1.0) continue;
+      if (Math.abs(vx - 12) <= 3.8 && Math.abs(vz - 13) <= 4.2) continue;
+      const vy = vx <= 6 ? 1 : 0;
+      g.setPrimary(vx, vy, vz, SHADE_DARK);
+    }
+  }
+  g.sculptLateralMembraneRect(4, 1, 8, 6, 18, CH_PRIMARY, SHADE_BASE);
+  g.sculptEllipticalBand({ cx: 12, cz: 13, y0: 1, y1: 3, rx: 5, rz: 5.5, channel: CH_SECONDARY, shade: SHADE_BASE });
+  g.fillBox(8, 4, 8, 16, 9, 18, CH_PRIMARY, SHADE_BASE);
+  g.fillBox(9, 10, 9, 15, 10, 17, CH_PRIMARY, SHADE_LIGHT);
+  g.fillBox(9, 1, 9, 15, 7, 17, CH_EMPTY);
+  g.fillBox(5, 3, 12, 6, 5, 14, CH_FIXED, HW_AGED_BRASS);
+  g.sculptClothMembrane(
+    { x: 5, y: 5, z: 13 },
+    { x: 5, y: 7, z: 15 },
+    { x: 5, y: 16, z: 8 },
+    { channel: CH_FIXED, fixedHex: HW_WHITE_FEATHER, steps: 16 }
+  );
+  g.sealThinShell6Connected();
   return g;
 }
 
-function sculptMarchBedrollPack() {
-  const g = new RouteCVoxelGrid(22, 20, 16, 0.03);
-  // Crossed march shoulder straps & compact canvas field pack
-  g.box(5, 5, 8, 7, 17, 13, CH_SECONDARY, SHADE_DARK);
-  g.box(15, 5, 8, 17, 17, 13, CH_SECONDARY, SHADE_DARK);
-  g.box(5, 0, 3, 17, 13, 8, CH_PRIMARY, SHADE_BASE);
-  // Upper strapped wool blanket roll (stepped rectangular prism, zero smooth shapes)
-  g.box(3, 13, 2, 19, 18, 8, CH_SECONDARY, SHADE_LIGHT);
-  g.box(7, 13, 1, 8, 18, 8, CH_FIXED, HW_SADDLE_FIXED);
-  g.box(14, 13, 1, 15, 18, 8, CH_FIXED, HW_SADDLE_FIXED);
-  g.setFixed(7, 15, 1, HW_DARK_IRON);
-  g.setFixed(14, 15, 1, HW_DARK_IRON);
+function sculptOxhideRucksack(opts = {}) {
+  const g = new RouteCVoxelGrid(22, 26, 18, opts.voxelSize || 0.022, opts);
+  g.fillBox(5, 6, 10, 7, 22, 11, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(15, 6, 10, 17, 22, 11, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(5, 21, 9, 7, 22, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(15, 21, 9, 17, 22, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(5, 6, 9, 7, 7, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(15, 6, 9, 17, 7, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(5, 0, 3, 17, 20, 10, CH_PRIMARY, SHADE_BASE);
+  g.fillBox(6, 2, 4, 16, 18, 9, CH_EMPTY);
+  g.fillBox(5, 17, 2, 17, 23, 10, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(6, 17, 4, 16, 21, 9, CH_EMPTY);
+  g.fillBox(7, 4, 2, 8, 22, 2, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(14, 4, 2, 15, 22, 2, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(7, 13, 1, 8, 15, 2, CH_FIXED, HW_AGED_BRASS);
+  g.fillBox(14, 13, 1, 15, 15, 2, CH_FIXED, HW_AGED_BRASS);
+  g.fillBox(3, 2, 4, 4, 10, 8, CH_FIXED, HW_SADDLE_FIXED);
+  return g;
+}
+
+function sculptMarchBedrollPack(opts = {}) {
+  const g = new RouteCVoxelGrid(24, 24, 18, opts.voxelSize || 0.022, opts);
+  g.fillBox(6, 5, 10, 8, 19, 11, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(16, 5, 10, 18, 19, 11, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(6, 18, 9, 8, 19, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(16, 18, 9, 18, 19, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(6, 5, 9, 8, 6, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(16, 5, 9, 18, 6, 14, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(6, 0, 4, 18, 16, 10, CH_PRIMARY, SHADE_BASE);
+  g.fillBox(7, 2, 5, 17, 14, 9, CH_EMPTY);
+  g.sculptDyeSpine(
+    [
+      { x: 4, y: 18.5, z: 7, rx: 1.6, ry: 2.3, rz: 2.5 },
+      { x: 12, y: 18.5, z: 7, rx: 1.8, ry: 2.3, rz: 2.5 },
+      { x: 20, y: 18.5, z: 7, rx: 1.6, ry: 2.3, rz: 2.5 },
+    ],
+    { channel: CH_SECONDARY, shade: SHADE_LIGHT }
+  );
+  g.fillBox(8, 16, 4, 9, 21, 10, CH_FIXED, HW_SADDLE_FIXED);
+  g.fillBox(15, 16, 4, 16, 21, 10, CH_FIXED, HW_SADDLE_FIXED);
+  g.fillBox(8, 18, 3, 9, 19, 4, CH_FIXED, HW_DARK_IRON);
+  g.fillBox(15, 18, 3, 16, 19, 4, CH_FIXED, HW_DARK_IRON);
   return g;
 }
 
@@ -367,12 +563,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'wool_cloak', 'wayfarer'],
-    boundsHalfW: 0.38,
-    boundsHalfD: 0.28,
+    boundsHalfW: 0.28,
+    boundsHalfD: 0.072,
     boundsHeight: 0.96,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 48,
-    declaredVertices: 2500,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 36,
+    declaredVertices: 1750,
     sculptFn: sculptAshWoolCloak,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -414,12 +610,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'oilskin', 'rainproof'],
-    boundsHalfW: 0.42,
-    boundsHalfD: 0.28,
-    boundsHeight: 0.96,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 52,
-    declaredVertices: 2650,
+    boundsHalfW: 0.30,
+    boundsHalfD: 0.072,
+    boundsHeight: 0.94,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 38,
+    declaredVertices: 1850,
     sculptFn: sculptOilskinCape,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -461,12 +657,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'fur_collar', 'winter_mantle'],
-    boundsHalfW: 0.42,
-    boundsHalfD: 0.32,
-    boundsHeight: 1.02,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 58,
-    declaredVertices: 2950,
+    boundsHalfW: 0.30,
+    boundsHalfD: 0.072,
+    boundsHeight: 1.01,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 38,
+    declaredVertices: 1850,
     sculptFn: sculptFurCollarMantle,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -508,12 +704,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'short_cape', 'hunter'],
-    boundsHalfW: 0.35,
-    boundsHalfD: 0.25,
+    boundsHalfW: 0.23,
+    boundsHalfD: 0.066,
     boundsHeight: 0.64,
-    voxelSizeMeters: 0.032,
-    declaredPrimitives: 42,
-    declaredVertices: 2100,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 34,
+    declaredVertices: 1550,
     sculptFn: sculptShortHuntCape,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -555,12 +751,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'starweave', 'mage_cloak'],
-    boundsHalfW: 0.42,
-    boundsHalfD: 0.28,
-    boundsHeight: 1.02,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 52,
-    declaredVertices: 2650,
+    boundsHalfW: 0.30,
+    boundsHalfD: 0.072,
+    boundsHeight: 1.01,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 40,
+    declaredVertices: 1950,
     sculptFn: sculptStarweaveMageCloak,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -602,12 +798,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'ironclasp', 'mercenary'],
-    boundsHalfW: 0.38,
-    boundsHalfD: 0.28,
-    boundsHeight: 0.95,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 48,
-    declaredVertices: 2450,
+    boundsHalfW: 0.28,
+    boundsHalfD: 0.072,
+    boundsHeight: 0.94,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 36,
+    declaredVertices: 1750,
     sculptFn: sculptIronclaspTravelCape,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -649,12 +845,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'double_capelet', 'rider'],
-    boundsHalfW: 0.38,
-    boundsHalfD: 0.26,
-    boundsHeight: 0.70,
-    voxelSizeMeters: 0.032,
-    declaredPrimitives: 46,
-    declaredVertices: 2350,
+    boundsHalfW: 0.25,
+    boundsHalfD: 0.066,
+    boundsHeight: 0.68,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 36,
+    declaredVertices: 1750,
     sculptFn: sculptDoubleCapelet,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -704,12 +900,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['oversized_siege_frame'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'snowguard', 'alpine'],
-    boundsHalfW: 0.42,
-    boundsHalfD: 0.32,
-    boundsHeight: 1.02,
-    voxelSizeMeters: 0.035,
-    declaredPrimitives: 54,
-    declaredVertices: 2800,
+    boundsHalfW: 0.30,
+    boundsHalfD: 0.072,
+    boundsHeight: 1.01,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 38,
+    declaredVertices: 1850,
     sculptFn: sculptSnowguardGreatcloak,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -753,12 +949,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest'],
     incompatibleTags: ['sealed_gorget_helm'],
     tags: ['wardrobe', 'upper_outfit', 'route_c', 'plaid_scarf', 'neckwear'],
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.38,
-    voxelSizeMeters: 0.024,
-    declaredPrimitives: 40,
-    declaredVertices: 1950,
+    boundsHalfW: 0.12,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.36,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 32,
+    declaredVertices: 1350,
     sculptFn: sculptPlaidWrapScarf,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -800,12 +996,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine'],
     incompatibleTags: ['sealed_gorget_helm'],
     tags: ['wardrobe', 'upper_outfit', 'route_c', 'wool_muffler', 'winter'],
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.42,
-    voxelSizeMeters: 0.024,
-    declaredPrimitives: 42,
-    declaredVertices: 2050,
+    boundsHalfW: 0.13,
+    boundsHalfD: 0.12,
+    boundsHeight: 0.40,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 34,
+    declaredVertices: 1450,
     sculptFn: sculptChunkyWoolMuffler,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -855,12 +1051,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['neck', 'chest', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['sealed_gorget_helm'],
     tags: ['wardrobe', 'upper_outfit', 'route_c', 'leather_gorget', 'armor_trim'],
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.28,
-    voxelSizeMeters: 0.024,
-    declaredPrimitives: 38,
-    declaredVertices: 1850,
+    boundsHalfW: 0.15,
+    boundsHalfD: 0.13,
+    boundsHeight: 0.26,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 36,
+    declaredVertices: 1950,
     sculptFn: sculptLeatherGorget,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -893,12 +1089,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: ['full_plate_greaves_cuisses'],
     tags: ['wardrobe', 'lower_outfit', 'route_c', 'slit_robe_hem', 'caster'],
-    boundsHalfW: 0.33,
-    boundsHalfD: 0.30,
-    boundsHeight: 0.69,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 54,
-    declaredVertices: 2800,
+    boundsHalfW: 0.15,
+    boundsHalfD: 0.17,
+    boundsHeight: 0.62,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 38,
+    declaredVertices: 2050,
     sculptFn: sculptSlitRobeHem,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -940,12 +1136,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['full_plate_greaves_cuisses'],
     tags: ['wardrobe', 'lower_outfit', 'route_c', 'battle_kilt', 'pleated'],
-    boundsHalfW: 0.33,
-    boundsHalfD: 0.27,
-    boundsHeight: 0.51,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 52,
-    declaredVertices: 2700,
+    boundsHalfW: 0.17,
+    boundsHalfD: 0.15,
+    boundsHeight: 0.42,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 38,
+    declaredVertices: 2080,
     sculptFn: sculptPleatedBattleKilt,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -987,12 +1183,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['pelvis', 'spine', 'thigh.L', 'thigh.R'],
     incompatibleTags: ['bulky_siege_ammo_bandolier'],
     tags: ['wardrobe', 'waist_ornament', 'route_c', 'trimmed_hem', 'tabard'],
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.48,
-    voxelSizeMeters: 0.028,
-    declaredPrimitives: 40,
-    declaredVertices: 1950,
+    boundsHalfW: 0.13,
+    boundsHalfD: 0.12,
+    boundsHeight: 0.46,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 34,
+    declaredVertices: 1350,
     sculptFn: sculptTrimmedWaistTabard,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -1036,12 +1232,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['chest', 'shoulder.L', 'upperArm.L'],
     incompatibleTags: ['heavy_plate_cuirass_overcoat'],
     tags: ['wardrobe', 'upper_outfit', 'route_c', 'single_pauldron', 'iron_armor'],
-    boundsHalfW: 0.36,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.45,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 42,
-    declaredVertices: 2000,
+    boundsHalfW: 0.23,
+    boundsHalfD: 0.10,
+    boundsHeight: 0.35,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 36,
+    declaredVertices: 1650,
     sculptFn: sculptSingleIronPauldron,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -1074,12 +1270,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
     incompatibleTags: ['heavy_plate_cuirass_overcoat'],
     tags: ['wardrobe', 'upper_outfit', 'route_c', 'hide_pauldron', 'hunter'],
-    boundsHalfW: 0.39,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.40,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 46,
-    declaredVertices: 2200,
+    boundsHalfW: 0.28,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.33,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 38,
+    declaredVertices: 1750,
     sculptFn: sculptHidePauldronMantle,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -1121,12 +1317,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'widebrim_hat', 'traveler'],
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.30,
+    boundsHalfW: 0.23,
+    boundsHalfD: 0.23,
     boundsHeight: 0.26,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 44,
-    declaredVertices: 2200,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 38,
+    declaredVertices: 1950,
     sculptFn: sculptWidebrimTravelHat,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -1168,11 +1364,11 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_closed_visor_helm'],
     tags: ['wardrobe', 'headwear_hat', 'route_c', 'hunter_hat', 'feather'],
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.28,
-    boundsHeight: 0.32,
-    voxelSizeMeters: 0.025,
-    declaredPrimitives: 40,
+    boundsHalfW: 0.16,
+    boundsHalfD: 0.18,
+    boundsHeight: 0.34,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 36,
     declaredVertices: 1850,
     sculptFn: sculptFeatheredHunterHat,
     hybridRenderHints: {
@@ -1215,12 +1411,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['spine', 'chest', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['court_feather_train_mantle'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'rucksack', 'backpack'],
-    boundsHalfW: 0.30,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.62,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 44,
-    declaredVertices: 1950,
+    boundsHalfW: 0.17,
+    boundsHalfD: 0.16,
+    boundsHeight: 0.53,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 36,
+    declaredVertices: 1550,
     sculptFn: sculptOxhideRucksack,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',
@@ -1262,12 +1458,12 @@ export const CLOAKS_AND_GEAR_SPECS = [
     requiredBones: ['spine', 'chest', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['court_feather_train_mantle'],
     tags: ['wardrobe', 'cloak_backpiece', 'route_c', 'march_pack', 'bedroll'],
-    boundsHalfW: 0.33,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.58,
-    voxelSizeMeters: 0.03,
-    declaredPrimitives: 42,
-    declaredVertices: 1900,
+    boundsHalfW: 0.21,
+    boundsHalfD: 0.14,
+    boundsHeight: 0.48,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 36,
+    declaredVertices: 1850,
     sculptFn: sculptMarchBedrollPack,
     hybridRenderHints: {
       routeVersion: 'route_c_v1',

@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/pets/wow_mounts_caravans_companions/index.js
- * Round C6 Agent 8 (`pack_c6_wow_mounts_caravans_companions`):
+ * Round C6 Agent 8 / Resculpt Wave R1-07 (`pack_c6_wow_mounts_caravans_companions`):
  * 24 Multi-Style Mounts, Merchant Caravan Wagons, Airborne Sky Skiff & Ecological Companions.
  *
- * Domain: `'pets'` across pack and all 24 entries.
+ * Domain: `'pets'` across pack and all 24 entries (`craftTier: 'v2_sculpted'`).
  * Polymorphic Base Classes Used:
  * - `NaturalFaunaSizeTierArchetypeBase` (6 natural mounts & pack beasts, `category: 'fauna'`)
  * - `TameablePetArchetypeBase` (6 natural companion pets, `category: 'pet'`)
@@ -46,8 +46,8 @@ const ALLOWED_GEOMETRY_PRIMITIVES = Object.freeze([
   'stepped_micro_voxel_boxes',
 ]);
 
-function round3(n) {
-  const r = Math.round(n * 1000) / 1000;
+function round4(n) {
+  const r = Math.round(n * 10000) / 10000;
   return r === 0 ? 0 : r;
 }
 
@@ -173,17 +173,42 @@ function buildCreatureMetaIfRequired(spec) {
 function resolveStaticBounds(spec) {
   if (spec.bounds) {
     return {
-      min: Object.freeze({ ...spec.bounds.min }),
-      max: Object.freeze({ ...spec.bounds.max }),
+      min: Object.freeze({
+        x: round4(spec.bounds.min.x),
+        y: round4(spec.bounds.min.y),
+        z: round4(spec.bounds.min.z),
+      }),
+      max: Object.freeze({
+        x: round4(spec.bounds.max.x),
+        y: round4(spec.bounds.max.y),
+        z: round4(spec.bounds.max.z),
+      }),
     };
   }
-  const halfX = round3((spec.grid.sx * spec.voxelSizeMeters) * 0.5);
-  const halfZ = round3((spec.grid.sz * spec.voxelSizeMeters) * 0.5);
-  const maxY = round3(spec.grid.sy * spec.voxelSizeMeters);
+  const halfX = round4((spec.grid.sx * spec.voxelSizeMeters) * 0.5);
+  const halfZ = round4((spec.grid.sz * spec.voxelSizeMeters) * 0.5);
+  const maxY = round4(spec.grid.sy * spec.voxelSizeMeters);
   return {
     min: Object.freeze({ x: -halfX, y: 0, z: -halfZ }),
     max: Object.freeze({ x: halfX, y: maxY, z: halfZ }),
   };
+}
+
+function freezeInteractionSockets(sockets = []) {
+  return Object.freeze(
+    sockets.map((s) =>
+      Object.freeze({
+        socketId: s.socketId,
+        socketType: s.socketType,
+        localPosition: Object.freeze({
+          x: round4(s.localPosition.x),
+          y: round4(s.localPosition.y),
+          z: round4(s.localPosition.z),
+        }),
+        forward: Object.freeze({ x: 0, y: 0, z: 1 }),
+      })
+    )
+  );
 }
 
 function createMountCaravanEntryDescriptor(spec) {
@@ -206,14 +231,14 @@ function createMountCaravanEntryDescriptor(spec) {
     revision: 1,
     bounds: Object.freeze({
       min: Object.freeze({
-        x: round3(staticBounds.min.x),
+        x: round4(staticBounds.min.x),
         y: 0,
-        z: round3(staticBounds.min.z),
+        z: round4(staticBounds.min.z),
       }),
       max: Object.freeze({
-        x: round3(staticBounds.max.x),
-        y: round3(staticBounds.max.y),
-        z: round3(staticBounds.max.z),
+        x: round4(staticBounds.max.x),
+        y: round4(staticBounds.max.y),
+        z: round4(staticBounds.max.z),
       }),
     }),
   });
@@ -250,6 +275,7 @@ function createMountCaravanEntryDescriptor(spec) {
   });
 
   const creatureMeta = buildCreatureMetaIfRequired(spec);
+  const interactionSockets = freezeInteractionSockets(spec.interactionSockets || []);
 
   const entry = {
     id: spec.id,
@@ -267,6 +293,7 @@ function createMountCaravanEntryDescriptor(spec) {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze(staticBounds),
     colliders: Object.freeze([collider]),
+    interactionSockets,
     budget,
     iconRecipe,
     ...(creatureMeta ? { creatureMeta } : {}),
@@ -292,6 +319,7 @@ export const pack = Object.freeze({
   packId: 'pack_c6_wow_mounts_caravans_companions',
   packVersion: '1.0.0',
   domain: 'pets',
+  craftTier: 'v2_sculpted',
   polityIds: NINE_POLITY_IDS,
   baseClassesUsed: PACK_BASE_CLASSES_USED,
   lazyLoadable: true,

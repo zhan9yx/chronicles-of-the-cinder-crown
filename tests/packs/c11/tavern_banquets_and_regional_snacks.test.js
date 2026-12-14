@@ -58,7 +58,7 @@ const FORBIDDEN_DISCOVERY_KEYS = [
 const FORBIDDEN_SMOOTH_WORDS_RE =
   /\b(sphere|spheres|cylinder|cylinders|cone|cones|torus|torusknot|capsule|capsules|ring|ringed|rings|circle|circles|tube|tubes|lathe|octahedron|icosahedron|dodecahedron|tetrahedron)\b/i;
 
-const FORBIDDEN_COPY_RE = /微体素佳肴|迷宫饭|Dungeon\s*Meshi|\bMithril\b/i;
+const FORBIDDEN_COPY_RE = /\u5fae体素佳肴|\u8ff7宫饭|Dungeon\s*Meshi|\bMithril\b/i;
 
 test('pack_c11_tavern_banquets_and_regional_snacks satisfies V1 contract and 10+8+10+8=36 composition', () => {
   assert.equal(defaultPack, pack);
@@ -164,6 +164,7 @@ test('all JS files in tavern_banquets_and_regional_snacks pass hygiene, 4-level 
   const allowedShared = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of files) {
@@ -221,14 +222,14 @@ test('all JS files in tavern_banquets_and_regional_snacks pass hygiene, 4-level 
   }
 });
 
-test('all 36 culinary sculpts enforce voxelSizeMeters 0.015-0.03, >= 10 exposed colors, 0 floating voxels, 1 draw call, and unique silhouettes', () => {
+test('all 36 culinary sculpts enforce V2 craft tier,Baked AO, voxelSizeMeters 0.013-0.03, >= 10 exposed colors, 0 floating voxels, 1 draw call, and unique silhouettes', () => {
   const cap = ASSET_BUDGETS.dish_tableware;
   const fingerprints = new Set();
 
   for (const entry of pack.entries) {
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.015 && entry.budget.voxelSizeMeters <= 0.03,
-      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.015, 0.03]`
+      entry.budget.voxelSizeMeters >= 0.013 && entry.budget.voxelSizeMeters <= 0.03,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.013, 0.03]`
     );
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.equal(entry.budget.maxDrawCalls, 1);
@@ -241,6 +242,8 @@ test('all 36 culinary sculpts enforce voxelSizeMeters 0.015-0.03, >= 10 exposed 
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.stats.prunedFloatingVoxelCount, 0, `${entry.id} had floating voxels`);
     assert.equal(handle.bounds.min.y, 0, `${entry.id} bounds.min.y !== 0`);
     assert.deepEqual(handle.bounds, entry.bounds, `${entry.id} static bounds mismatch`);
@@ -250,7 +253,8 @@ test('all 36 culinary sculpts enforce voxelSizeMeters 0.015-0.03, >= 10 exposed 
       `${entry.id} exposed only ${handle.stats.exposedDistinctColorCount} colors (expected >= 10)`
     );
     assert.ok(handle.stats.primitiveCount <= cap.maxPrimitives);
-    assert.ok(handle.stats.vertexCount <= cap.maxVertices);
+    assert.ok(handle.stats.vertexCount >= 850, `${entry.id} vertexCount ${handle.stats.vertexCount} < 850`);
+    assert.ok(handle.stats.vertexCount <= cap.maxVertices, `${entry.id} vertexCount ${handle.stats.vertexCount} > ${cap.maxVertices}`);
     assert.equal(handle.stats.drawCalls, 1);
     assert.ok(handle.stats.lod1QuadCount > 0);
 

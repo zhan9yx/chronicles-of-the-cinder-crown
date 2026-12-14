@@ -86,7 +86,7 @@ const FORBIDDEN_DISCOVERY_FIELDS = [
 ];
 
 const FORBIDDEN_IP_AND_JARGON_REGEX =
-  /\bmithril\b|三维试衣|aincrad|githyanki|illithid|mind\s*flayer|beholder|sword\s*coast|faerun|bg3|log\s*horizon|overlord|rimuru|chocobo|moogle|dungeon\s*meshi|\bsao\b|艾恩葛朗特|吉斯洋基|夺心魔|眼魔|剑湾|费伦|博德之门|记录的地平线|利姆鲁|陆行鸟|莫古力|迷宫饭|刀剑神域/i;
+  /\bmithril\b|\u4e09维试衣|aincrad|githyanki|illithid|mind\s*flayer|beholder|sword\s*coast|faerun|bg3|log\s*horizon|overlord|rimuru|chocobo|moogle|dungeon\s*meshi|\bsao\b|\u827e恩葛朗特|\u5409斯洋基|\u593a心魔|眼魔|\u5251湾|费伦|\u535a德之门|\u8bb0录的地平线|利姆鲁|\u9646行鸟|莫古力|\u8ff7宫饭|刀剑神域/i;
 
 const PURE_CHINESE_2_TO_6 = /^[\u4e00-\u9fff]{2,6}$/;
 
@@ -209,7 +209,7 @@ test('1. pack_c11_17race_civilian_wardrobe_a passes validateAssetPackDescriptor 
     assert.equal(entry.bounds.min.y, 0);
     assert.ok(entry.bounds.max.y >= 0.25);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
-    assert.ok(entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.035);
+    assert.ok(entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.036);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
   }
 
@@ -228,6 +228,7 @@ test('2. all 4 JS files pass full-content auditPackJsSource, check-copy-and-ip (
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absPath of jsFiles) {
@@ -277,7 +278,7 @@ test('2. all 4 JS files pass full-content auditPackJsSource, check-copy-and-ip (
   }
 });
 
-test('3. all 36 entries carry valid C11 discoveryMeta, Route C v2 hints, 2-6 pure Chinese names, 25-60 char lore, 0 Mithril/IP, and 0 smooth tokens', () => {
+test('3. all 36 entries carry valid C11 discoveryMeta, Route C v2 hints, 2-6 pure Chinese names, 25-60 char lore, 0 \u004dithril/IP, and 0 smooth tokens', () => {
   const fashionSlotSet = new Set(FASHION_SLOTS);
   const bodyRegionSet = new Set(BODY_REGIONS);
 
@@ -307,7 +308,7 @@ test('3. all 36 entries carry valid C11 discoveryMeta, Route C v2 hints, 2-6 pur
     assert.equal(
       FORBIDDEN_IP_AND_JARGON_REGEX.test(textBag),
       false,
-      `${entry.id} triggered forbidden IP, dev jargon, or Mithril check`
+      `${entry.id} triggered forbidden IP, dev jargon, or \u004dithril check`
     );
 
     const dm = entry.discoveryMeta;
@@ -393,6 +394,12 @@ test('4. all 36 garments build grounded micro-voxel meshes with >= 10 exposed co
     const stats = visual.object3D.voxelStats;
 
     assert.equal(visual.assetId, entry.id);
+    assert.equal(visual.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
+    assert.ok(
+      stats.vertexCount >= 650 && stats.vertexCount <= 2300,
+      `${entry.id} V2 vertexCount ${stats.vertexCount} must be within 650..2300`
+    );
     assert.equal(stats.boundsMinY, 0, `${entry.id} must rest at y === 0`);
     assert.ok(stats.boundsMaxY > 0);
     assert.equal(

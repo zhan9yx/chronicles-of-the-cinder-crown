@@ -9,6 +9,8 @@ import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { MONSTER_FORGED_ARMOR_SPECS } from './armorSpecs.js';
 import {
+  MONSTER_GARMENT_MATERIAL_KEYS,
+  MONSTER_WEAPON_MATERIAL_KEYS,
   NINE_CANONICAL_POLITY_IDS,
   buildMonsterGarmentMeta,
   buildMonsterWeaponAttachment,
@@ -18,7 +20,10 @@ import {
   createMonsterGearVoxelBudget,
   makeGearAabbCollider,
 } from './monsterForgeHelpers.js';
-import { buildMonsterForgedGearVisual } from './monsterVoxelMesher.js';
+import {
+  buildMonsterForgedGearVisual,
+  measureMonsterForgedGearSculpt,
+} from './monsterVoxelMesher.js';
 import { MONSTER_FORGED_WEAPON_SPECS } from './weaponSpecs.js';
 
 export const PACK_ID = 'pack_c6_mh_monster_forged_gear';
@@ -45,15 +50,17 @@ export const TWENTY_FOUR_SOURCE_MONSTERS = Object.freeze(
 );
 
 function materializeMonsterGearEntry(spec) {
-  const bounds = Object.freeze({
-    min: Object.freeze({ ...spec.bounds.min }),
-    max: Object.freeze({ ...spec.bounds.max }),
-  });
+  const sharedMaterialKeys =
+    spec.category === 'garment'
+      ? MONSTER_GARMENT_MATERIAL_KEYS
+      : MONSTER_WEAPON_MATERIAL_KEYS;
+  const measured = measureMonsterForgedGearSculpt(spec, sharedMaterialKeys);
+  const bounds = measured.bounds;
 
   const budget = createMonsterGearVoxelBudget({
     category: spec.category,
-    declaredPrimitives: spec.declaredPrimitives,
-    declaredVertices: spec.declaredVertices,
+    declaredPrimitives: measured.primitiveCount,
+    declaredVertices: measured.vertexCount,
     voxelSizeMeters: spec.voxelSizeMeters,
   });
 
@@ -140,6 +147,8 @@ function materializeMonsterGearEntry(spec) {
     category: spec.category,
     polityId: spec.polityId,
     sculptKind: spec.sculptKind,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    sharedMaterialKeys,
     palette: Object.freeze({ ...spec.palette }),
     budget,
     monsterForgeMeta: spec.monsterForgeMeta,

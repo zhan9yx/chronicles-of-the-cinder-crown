@@ -1,12 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/route_c_soft_cloth_parts/sculptorsScarvesAndHair.js
- * Procedural 3D micro-voxel sculptors & Route C v2 soft-cloth specs for:
+ * V2 Sculpted 3D micro-voxel sculptors & Route C v2 soft-cloth specs for:
  *   - Group 3 (8 items): Scarves, Shawls & Waist Sashes (`scarf_sash`)
  *   - Group 4 (8 items): Long Hair, Ponytails & Twin Braids (`hair_cluster`)
+ *
+ * Uses 1-voxel-thin `sculptThinMembrane` ribbons, scarves, and hair curtains paired
+ * with anatomically contoured cranial hair caps at fine 0.018-0.020m resolution.
  */
 
 import {
-  CH_EMPTY,
   CH_FIXED,
   CH_PRIMARY,
   CH_SECONDARY,
@@ -25,293 +27,495 @@ import {
 } from './softClothVoxelMesher.js';
 
 // ============================================================================
-// Group 3 Sculptors: 8 Scarves, Shawls & Waist Sashes
+// Group 3 Sculptors: 8 Scarves, Shawls & Waist Sashes (1-Voxel Flowing Ribbons)
 // ============================================================================
 
-function sculptLongWoolScarf() {
-  const g = new SoftClothVoxelGrid(20, 20, 18, 0.024);
-  // Double-looped knit wool neck coil
-  g.octagonalWrapBand(10, 9, 14, 18, 5, 5, 2, CH_PRIMARY, SHADE_LIGHT);
-  g.pipingHemBand(10, 9, 16, 5, 5, CH_SECONDARY);
-  // Front chest drape tail + rear back drape tail with tassel tips at vy = 0
-  g.box(6, 2, 13, 9, 14, 14, CH_PRIMARY, SHADE_BASE);
-  g.box(6, 0, 13, 9, 2, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(10, 3, 3, 13, 14, 4, CH_PRIMARY, SHADE_DARK);
-  g.box(10, 1, 3, 13, 3, 4, CH_SECONDARY, SHADE_BASE);
-  // Brass scarf pin on outer front collar
-  g.box(10, 14, 14, 11, 16, 15, CH_FIXED, HW_AGED_BRASS);
+function sculptLongWoolScarf(opts = {}) {
+  const g = new SoftClothVoxelGrid(22, 26, 20, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({
+    cx: 11,
+    cz: 10,
+    y0: 17,
+    y1: 22,
+    rx: 5.6,
+    rz: 5.0,
+    channel: CH_PRIMARY,
+    shade: SHADE_LIGHT,
+  });
+  g.sculptEllipticalBand({
+    cx: 11,
+    cz: 10,
+    y0: 19,
+    y1: 19,
+    rx: 5.8,
+    rz: 5.2,
+    channel: CH_SECONDARY,
+    shade: SHADE_BASE,
+  });
+  g.sculptRibbonStrip(
+    [
+      { x: 9, y: 18, z: 14.5, halfW: 1.6 },
+      { x: 8.5, y: 12, z: 15.3, halfW: 1.8 },
+      { x: 8.2, y: 6, z: 14.6, halfW: 1.9 },
+      { x: 8.0, y: 0, z: 15.2, halfW: 2.0 },
+    ],
+    { tipSecondarySegs: 1 }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 13, y: 18, z: 5.5, halfW: 1.6 },
+      { x: 13.4, y: 12, z: 4.5, halfW: 1.8 },
+      { x: 13.6, y: 6, z: 5.2, halfW: 1.8 },
+      { x: 13.8, y: 2, z: 4.4, halfW: 1.9 },
+    ],
+    { tipSecondarySegs: 1 }
+  );
+  g.fillBox(11, 17, 15, 12, 19, 16, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptTwinWaistRibbons() {
-  const g = new SoftClothVoxelGrid(20, 22, 16, 0.024);
-  // Slim waist sash girdle + pair of long silk ribbons trailing from side-back hips
-  g.octagonalWrapBand(10, 8, 18, 20, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
-  for (const sx of [3, 15]) {
-    for (let vy = 2; vy <= 18; vy += 1) {
-      const zShift = Math.floor((18 - vy) / 6);
-      const sh = (vy & 1) === 0 ? SHADE_LIGHT : SHADE_BASE;
-      g.box(sx, vy, 5 - zShift, sx + 2, vy, 6 - zShift, CH_PRIMARY, sh);
-    }
-    g.box(sx, 0, 2, sx + 2, 2, 3, CH_SECONDARY, SHADE_LIGHT);
+function sculptTwinWaistRibbons(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 28, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({
+    cx: 12,
+    cz: 10,
+    y0: 22,
+    y1: 24,
+    rx: 6.4,
+    rz: 4.8,
+    channel: CH_SECONDARY,
+    shade: SHADE_BASE,
+  });
+  for (const sign of [-1, 1]) {
+    const xBase = 12 + sign * 5.2;
+    g.sculptRibbonStrip(
+      [
+        { x: xBase, y: 22, z: 7.0, halfW: 1.4 },
+        { x: xBase + sign * 1.1, y: 15, z: 5.2, halfW: 1.7 },
+        { x: xBase + sign * 1.8, y: 8, z: 4.0, halfW: 1.8 },
+        { x: xBase + sign * 2.2, y: 0, z: 2.8, halfW: 1.5 },
+      ],
+      { tipSecondarySegs: 1, borderEdge: true }
+    );
+    const bx = Math.round(xBase);
+    g.fillBox(bx - 1, 22, 6, bx, 24, 7, CH_FIXED, HW_AGED_BRASS);
   }
-  // Carved brass hip suspension buckles
-  g.box(4, 18, 2, 5, 20, 3, CH_FIXED, HW_AGED_BRASS);
-  g.box(15, 18, 2, 16, 20, 3, CH_FIXED, HW_AGED_BRASS);
   return g;
 }
 
-function sculptHempSandwrapScarf() {
-  const g = new SoftClothVoxelGrid(20, 18, 18, 0.025);
-  // Wide breathable desert hemp cowl + draped rear shoulder shawl
-  g.octagonalWrapBand(10, 9, 12, 17, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.drapeCurtainPanel({
-    cx: 10,
+function sculptHempSandwrapScarf(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 24, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({
+    cx: 12,
+    cz: 10,
+    y0: 15,
+    y1: 20,
+    rx: 6.0,
+    rz: 5.0,
+    channel: CH_PRIMARY,
+    shade: SHADE_BASE,
+  });
+  g.sculptFlutedCapeDrape({
+    cx: 12,
     y0: 0,
-    y1: 12,
-    topHalfW: 5,
-    bottomHalfW: 7,
-    topZ: 5,
-    flareBackSteps: 2,
-    thick: 2,
-    pleatPeriod: 3,
+    y1: 16,
+    topHalfW: 5.5,
+    bottomHalfW: 9.0,
+    zShoulder: 5.5,
+    zMid: 4.0,
     hemRows: 2,
     sideTrimCols: 1,
   });
-  // Front-gathered folds held by a polished bone slider clasp
-  g.box(8, 7, 13, 12, 12, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(9, 10, 15, 11, 12, 16, CH_FIXED, HW_BONE_SLIDER);
+  g.sculptClothMembrane(
+    { x: 8, y: 16, z: 14.5 },
+    { x: 16, y: 16, z: 14.5 },
+    { x: 12, y: 8, z: 15.5 },
+    { channel: CH_SECONDARY, shade: SHADE_LIGHT, steps: 16 }
+  );
+  g.sealThinShell6Connected();
+  g.fillBox(11, 13, 15, 13, 15, 16, CH_FIXED, HW_BONE_SLIDER);
   return g;
 }
 
-function sculptKnightShoulderBaldric() {
-  const g = new SoftClothVoxelGrid(20, 22, 16, 0.025);
-  // Diagonal two-tone ceremonial sash from right shoulder to left hip
-  for (let step = 0; step <= 10; step += 1) {
-    const vx = 15 - step;
-    const vy = 19 - step;
-    g.box(vx - 1, vy - 1, 10, vx + 1, vy, 11, CH_PRIMARY, SHADE_LIGHT);
-    g.box(vx - 1, vy - 1, 5, vx + 1, vy, 6, CH_PRIMARY, SHADE_DARK);
-    g.setSecondary(vx, vy, 11, SHADE_BASE);
-  }
-  // Swallowtail streamer hanging from left hip down to vy = 0
-  g.box(4, 2, 6, 6, 9, 10, CH_PRIMARY, SHADE_BASE);
-  g.box(4, 0, 6, 6, 2, 7, CH_SECONDARY, SHADE_LIGHT);
-  g.box(4, 0, 9, 6, 2, 10, CH_SECONDARY, SHADE_LIGHT);
-  // Veinsilver star brooch pinned to right shoulder crest
-  g.box(15, 18, 11, 17, 20, 12, CH_FIXED, HW_VEINSILVER);
+function sculptKnightShoulderBaldric(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 28, 16, opts.voxelSize || 0.020, opts);
+  g.sculptRibbonStrip(
+    [
+      { x: 18, y: 25, z: 10, halfW: 1.6 },
+      { x: 12, y: 19, z: 11.5, halfW: 1.8 },
+      { x: 6, y: 12, z: 10, halfW: 1.7 },
+    ],
+    { borderEdge: true }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 18, y: 25, z: 6, halfW: 1.6 },
+      { x: 12, y: 19, z: 4.5, halfW: 1.8 },
+      { x: 6, y: 12, z: 6, halfW: 1.7 },
+    ],
+    { borderEdge: true }
+  );
+  g.fillBox(17, 24, 6, 19, 25, 10, CH_PRIMARY, SHADE_LIGHT);
+  g.fillBox(5, 11, 6, 7, 13, 10, CH_SECONDARY, SHADE_LIGHT);
+  g.sculptRibbonStrip(
+    [
+      { x: 5.5, y: 12, z: 9.5, halfW: 1.2 },
+      { x: 5.0, y: 6, z: 10.4, halfW: 1.4 },
+      { x: 4.8, y: 0, z: 11.0, halfW: 1.1 },
+    ],
+    { tipSecondarySegs: 1 }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 5.5, y: 12, z: 6.5, halfW: 1.2 },
+      { x: 5.0, y: 6, z: 5.6, halfW: 1.4 },
+      { x: 4.8, y: 0, z: 5.0, halfW: 1.1 },
+    ],
+    { tipSecondarySegs: 1 }
+  );
+  g.fillBox(17, 24, 10, 19, 26, 11, CH_FIXED, HW_VEINSILVER);
+  g.setFixed(18, 25, 12, HW_STAR_GOLD);
   return g;
 }
 
-function sculptPlaidNeckwarmer() {
-  const g = new SoftClothVoxelGrid(18, 14, 18, 0.022);
-  // Folded flannel plaid collar wrap + triangular chest kerchief point
-  g.octagonalWrapBand(9, 9, 8, 12, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  for (let vy = 0; vy <= 8; vy += 1) {
-    const halfW = Math.min(4, Math.floor(vy / 2) + 1);
-    for (let dx = -halfW; dx <= halfW; dx += 1) {
-      const isCheck = ((dx + vy) & 1) === 0;
-      if (isCheck) g.box(9 + dx, vy, 13, 9 + dx, vy, 14, CH_PRIMARY, SHADE_LIGHT);
-      else g.box(9 + dx, vy, 13, 9 + dx, vy, 14, CH_SECONDARY, SHADE_BASE);
+function sculptPlaidNeckwarmer(opts = {}) {
+  const g = new SoftClothVoxelGrid(20, 18, 18, opts.voxelSize || 0.018, opts);
+  g.sculptEllipticalBand({
+    cx: 10,
+    cz: 9,
+    y0: 10,
+    y1: 14,
+    rx: 5.4,
+    rz: 4.8,
+    channel: CH_PRIMARY,
+    shade: SHADE_BASE,
+  });
+  g.sculptEllipticalBand({
+    cx: 10,
+    cz: 9,
+    y0: 12,
+    y1: 12,
+    rx: 5.5,
+    rz: 4.9,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+  });
+  g.sculptClothMembrane(
+    { x: 5, y: 11, z: 13.2 },
+    { x: 15, y: 11, z: 13.2 },
+    { x: 10, y: 0, z: 14.6 },
+    {
+      channel: CH_PRIMARY,
+      shade: SHADE_LIGHT,
+      edgeChannel: CH_SECONDARY,
+      edgeShade: SHADE_BASE,
+      borderU: 0.16,
+      borderV: 0.16,
+      steps: 20,
     }
-  }
-  // Polished wooden button on outer left fold
-  g.box(3, 9, 11, 4, 11, 13, CH_FIXED, HW_CARVED_WOOD);
+  );
+  g.sealThinShell6Connected();
+  g.fillBox(5, 11, 12, 6, 13, 14, CH_FIXED, HW_CARVED_WOOD);
   return g;
 }
 
-function sculptBeltedLongStreamers() {
-  const g = new SoftClothVoxelGrid(20, 24, 16, 0.024);
-  // Martial wide waist cummerbund + twin lightweight ramie rear streamers
-  g.octagonalWrapBand(10, 9, 19, 22, 6, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.pipingHemBand(10, 9, 22, 6, 5, CH_PRIMARY);
-  for (const bx of [6, 12]) {
-    for (let vy = 1; vy <= 19; vy += 1) {
-      const vz = 4 - Math.floor((19 - vy) / 7);
-      g.box(bx, vy, vz, bx + 2, vy, vz + 1, CH_PRIMARY, (vy & 1) === 0 ? SHADE_LIGHT : SHADE_BASE);
-    }
-    // Small bronze pendant weights stitched at streamer tips (vy = 0..1)
-    g.box(bx, 0, 1, bx + 2, 1, 2, CH_FIXED, HW_BRONZE_CLASP);
+function sculptBeltedLongStreamers(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 30, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({
+    cx: 12,
+    cz: 10,
+    y0: 23,
+    y1: 27,
+    rx: 6.4,
+    rz: 4.8,
+    channel: CH_SECONDARY,
+    shade: SHADE_DARK,
+  });
+  g.sculptEllipticalBand({
+    cx: 12,
+    cz: 10,
+    y0: 27,
+    y1: 27,
+    rx: 6.5,
+    rz: 4.9,
+    channel: CH_PRIMARY,
+    shade: SHADE_LIGHT,
+  });
+  for (const sx of [8.5, 15.5]) {
+    g.sculptRibbonStrip([
+      { x: sx, y: 23, z: 5.5, halfW: 1.4 },
+      { x: sx, y: 16, z: 4.2, halfW: 1.6 },
+      { x: sx, y: 8, z: 3.2, halfW: 1.6 },
+      { x: sx, y: 1, z: 2.2, halfW: 1.3 },
+    ]);
+    const bx = Math.round(sx);
+    g.fillBox(bx - 1, 0, 2, bx + 1, 1, 2, CH_FIXED, HW_BRONZE_CLASP);
   }
   return g;
 }
 
-function sculptApothecarySleeveTies() {
-  const g = new SoftClothVoxelGrid(20, 20, 16, 0.024);
-  // Crossed cotton-linen sleeve-binding harness across upper back + bow knot & twin tails
-  for (let s = 0; s <= 7; s += 1) {
-    g.box(4 + s, 12 + s, 5, 5 + s, 13 + s, 6, CH_PRIMARY, SHADE_BASE);
-    g.box(15 - s, 12 + s, 5, 16 - s, 13 + s, 6, CH_PRIMARY, SHADE_BASE);
-  }
-  // Rear bow knot + brass cinch clasp + dyed trailing ribbon ends
-  g.box(7, 11, 3, 13, 13, 5, CH_SECONDARY, SHADE_LIGHT);
-  g.box(9, 11, 2, 11, 13, 3, CH_FIXED, HW_AGED_BRASS);
-  g.box(7, 0, 3, 8, 11, 4, CH_SECONDARY, SHADE_BASE);
-  g.box(12, 0, 3, 13, 11, 4, CH_PRIMARY, SHADE_LIGHT);
+function sculptApothecarySleeveTies(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 26, 16, opts.voxelSize || 0.019, opts);
+  g.sculptRibbonStrip([
+    { x: 5, y: 22, z: 7, halfW: 1.0 },
+    { x: 12, y: 16, z: 5.2, halfW: 1.0 },
+    { x: 19, y: 22, z: 7, halfW: 1.0 },
+  ]);
+  g.sculptRibbonStrip([
+    { x: 5, y: 13, z: 7, halfW: 1.0 },
+    { x: 12, y: 16, z: 5.2, halfW: 1.0 },
+    { x: 19, y: 13, z: 7, halfW: 1.0 },
+  ]);
+  g.sculptClothMembrane(
+    { x: 12, y: 16, z: 4.5 },
+    { x: 7, y: 18, z: 3.8 },
+    { x: 8, y: 14, z: 3.8 },
+    { channel: CH_SECONDARY, shade: SHADE_LIGHT, steps: 14 }
+  );
+  g.sculptClothMembrane(
+    { x: 12, y: 16, z: 4.5 },
+    { x: 17, y: 18, z: 3.8 },
+    { x: 16, y: 14, z: 3.8 },
+    { channel: CH_SECONDARY, shade: SHADE_LIGHT, steps: 14 }
+  );
+  g.fillBox(11, 15, 4, 13, 17, 5, CH_FIXED, HW_AGED_BRASS);
+  g.sculptRibbonStrip(
+    [
+      { x: 10.5, y: 15, z: 4.2, halfW: 0.9 },
+      { x: 9.2, y: 7, z: 3.3, halfW: 1.1 },
+      { x: 8.6, y: 0, z: 2.8, halfW: 1.0 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  g.sculptRibbonStrip([
+    { x: 13.5, y: 15, z: 4.2, halfW: 0.9 },
+    { x: 14.8, y: 7, z: 3.3, halfW: 1.1 },
+    { x: 15.4, y: 0, z: 2.8, halfW: 1.0 },
+  ]);
   return g;
 }
 
-function sculptDrapedBlessingStole() {
-  const g = new SoftClothVoxelGrid(20, 20, 18, 0.025);
-  // Embroidered festival waist stole hanging in twin front-side panels
-  g.octagonalWrapBand(10, 9, 17, 19, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
-  for (const sx of [4, 13]) {
-    for (let vy = 0; vy <= 17; vy += 1) {
-      const useMotif = vy % 3 === 0;
-      if (useMotif) {
-        g.box(sx, vy, 13, sx + 3, vy, 14, CH_SECONDARY, SHADE_LIGHT);
-      } else {
-        g.box(sx, vy, 13, sx + 3, vy, 14, CH_PRIMARY, SHADE_LIGHT);
-      }
-    }
+function sculptDrapedBlessingStole(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 26, 18, opts.voxelSize || 0.020, opts);
+  g.sculptEllipticalBand({
+    cx: 12,
+    cz: 9,
+    y0: 21,
+    y1: 23,
+    rx: 6.4,
+    rz: 4.8,
+    channel: CH_SECONDARY,
+    shade: SHADE_BASE,
+  });
+  for (const sx of [7.5, 16.5]) {
+    g.sculptRibbonStrip(
+      [
+        { x: sx, y: 21, z: 13.2, halfW: 1.8 },
+        { x: sx, y: 14, z: 14.0, halfW: 1.9 },
+        { x: sx, y: 7, z: 13.5, halfW: 2.0 },
+        { x: sx, y: 0, z: 14.2, halfW: 1.8 },
+      ],
+      { tipSecondarySegs: 1, borderEdge: true }
+    );
+    const bx = Math.round(sx);
+    g.fillBox(bx - 1, 20, 13, bx + 1, 22, 14, CH_FIXED, HW_STAR_GOLD);
   }
-  // Golden-bronze square clasps securing stole tops
-  g.box(5, 16, 15, 7, 18, 16, CH_FIXED, HW_STAR_GOLD);
-  g.box(13, 16, 15, 15, 18, 16, CH_FIXED, HW_STAR_GOLD);
   return g;
 }
 
 // ============================================================================
-// Group 4 Sculptors: 8 Long Hair, Ponytails & Twin Braids
+// Group 4 Sculptors: 8 Long Hair, Ponytails & Twin Braids (Contoured Caps + Thin Locks)
 // ============================================================================
 
-function sculptHighLongPonytail() {
-  const g = new SoftClothVoxelGrid(18, 22, 20, 0.022);
-  // Fitted crown hair cap with open face cavity
-  g.octagonalWrapBand(9, 11, 12, 18, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(9, 11, 18, 20, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 12, 10, 12, 16, 17, CH_EMPTY);
-  // High cloth wrap tie + brass hair cuff + cascading tapered ponytail down to vy = 0
-  g.box(7, 16, 4, 11, 18, 6, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 17, 3, 10, 19, 4, CH_FIXED, HW_AGED_BRASS);
-  for (let vy = 0; vy <= 16; vy += 1) {
-    const zBase = 2 + Math.floor(vy / 7);
-    const halfW = vy < 3 ? 1 : 2;
-    const sh = (vy & 1) === 0 ? SHADE_LIGHT : SHADE_DARK;
-    g.box(9 - halfW, vy, zBase, 9 + halfW, vy, zBase + 1, CH_PRIMARY, sh);
+function sculptHighLongPonytail(opts = {}) {
+  const g = new SoftClothVoxelGrid(22, 26, 24, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 14, yBase: 14, yCrown: 23, rx: 5.5, rz: 5.8, partStyle: 'center' });
+  g.fillBox(9, 19, 7, 13, 21, 9, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(10, 20, 6, 12, 22, 7, CH_FIXED, HW_AGED_BRASS);
+  g.sculptRibbonStrip([
+    { x: 11, y: 21, z: 6.5, halfW: 1.8 },
+    { x: 11, y: 16, z: 4.2, halfW: 2.4 },
+    { x: 11, y: 9, z: 3.0, halfW: 2.2 },
+    { x: 11, y: 3, z: 3.6, halfW: 1.5 },
+    { x: 11, y: 0, z: 4.2, halfW: 0.8 },
+  ]);
+  return g;
+}
+
+function sculptShoulderTwinBraids(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 24, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 10, yBase: 13, yCrown: 22, rx: 5.6, rz: 5.6, partStyle: 'center' });
+  for (const sign of [-1, 1]) {
+    const bx = 12 + sign * 5.8;
+    g.sculptDyeSpine(
+      [
+        { x: 12 + sign * 5.0, y: 14, z: 9.5, rx: 1.35, ry: 1.2, rz: 1.35 },
+        { x: bx, y: 9, z: 10.4, rx: 1.3, ry: 1.2, rz: 1.3 },
+        { x: bx + sign * 0.4, y: 3, z: 11.2, rx: 1.05, ry: 1.1, rz: 1.05 },
+        { x: bx + sign * 0.4, y: 0, z: 11.4, rx: 0.75, ry: 0.8, rz: 0.75 },
+      ],
+      { channel: CH_PRIMARY, shade: SHADE_BASE }
+    );
+    const ix = Math.round(bx + sign * 0.4);
+    g.fillBox(ix - 1, 2, 10, ix + 1, 3, 12, CH_SECONDARY, SHADE_LIGHT);
+    g.fillBox(ix, 3, 12, ix, 4, 13, CH_FIXED, HW_VEINSILVER);
   }
   return g;
 }
 
-function sculptShoulderTwinBraids() {
-  const g = new SoftClothVoxelGrid(20, 20, 18, 0.022);
-  // Parted crown hair base
-  g.octagonalWrapBand(10, 9, 11, 17, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(10, 9, 17, 19, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 11, 8, 13, 15, 15, CH_EMPTY);
-  // Symmetric three-strand thick plaits hanging over left and right shoulders
-  for (const bx of [2, 16]) {
-    for (let vy = 2; vy <= 13; vy += 1) {
-      const sh = (vy & 1) === 0 ? SHADE_LIGHT : SHADE_DARK;
-      g.box(bx, vy, 7, bx + 2, vy, 9, CH_PRIMARY, sh);
-    }
-    g.box(bx, 1, 7, bx + 2, 2, 9, CH_SECONDARY, SHADE_LIGHT);
-    g.box(bx, 0, 7, bx + 2, 0, 9, CH_PRIMARY, SHADE_BASE);
-    const beadX = bx < 10 ? 1 : 19;
-    g.box(beadX, 2, 7, beadX, 3, 9, CH_FIXED, HW_VEINSILVER);
+function sculptStraightBackLongHair(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 26, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 11, yBase: 15, yCrown: 24, rx: 5.4, rz: 5.6, partStyle: 'center' });
+  // Sleek 1-voxel-thin 3-flute straight waist-length hair curtain + lavender tie & wood barrette
+  g.sculptPlanarMembraneRect(10, 0, 14, 17, 4, CH_PRIMARY, SHADE_LIGHT);
+  g.sculptPlanarMembraneRect(7, 0, 9, 17, 5, CH_PRIMARY, SHADE_BASE);
+  g.sculptPlanarMembraneRect(15, 0, 17, 17, 5, CH_PRIMARY, SHADE_BASE);
+  g.sealLateralPleatSeams(0, 17);
+  g.fillBox(7, 15, 4, 17, 16, 5, CH_SECONDARY, SHADE_LIGHT);
+  g.fillBox(10, 15, 3, 14, 16, 4, CH_FIXED, HW_CARVED_WOOD);
+  return g;
+}
+
+function sculptWavyFlowingLocks(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 26, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 11, yBase: 15, yCrown: 24, rx: 5.6, rz: 5.8, partStyle: 'side' });
+  for (const xOff of [-4.2, 0, 4.2]) {
+    g.sculptRibbonStrip([
+      { x: 12 + xOff * 0.85, y: 18, z: 5.8, halfW: 2.2 },
+      { x: 12 + xOff, y: 13, z: 4.2, halfW: 2.4 },
+      { x: 12 + xOff * 1.05, y: 7, z: 5.2, halfW: 2.3 },
+      { x: 12 + xOff, y: 0, z: 3.8, halfW: 1.8 },
+    ]);
+  }
+  g.sculptEllipticalBand({
+    cx: 12,
+    cz: 11,
+    y0: 21,
+    y1: 22,
+    rx: 5.4,
+    rz: 5.6,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+    openFrontDeg: 110,
+    frontSign: -1,
+  });
+  g.fillBox(6, 19, 13, 7, 21, 15, CH_FIXED, HW_AGED_BRASS);
+  return g;
+}
+
+function sculptBraidedSilkPlait(opts = {}) {
+  const g = new SoftClothVoxelGrid(22, 24, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 11, yBase: 14, yCrown: 22, rx: 5.4, rz: 5.6, partStyle: 'center' });
+  g.fillBox(10, 14, 4, 12, 16, 5, CH_FIXED, HW_STAR_GOLD);
+  g.sculptDyeSpine(
+    [
+      { x: 11, y: 15, z: 5.2, rx: 1.5, ry: 1.2, rz: 1.3 },
+      { x: 11, y: 9, z: 4.0, rx: 1.35, ry: 1.2, rz: 1.2 },
+      { x: 11, y: 3, z: 3.2, rx: 1.0, ry: 1.0, rz: 1.0 },
+    ],
+    { channel: CH_PRIMARY, shade: SHADE_BASE, stripePeriod: 3 }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 9.8, y: 4, z: 3.2, halfW: 0.7 },
+      { x: 8.8, y: 0, z: 2.4, halfW: 0.8 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  g.sculptRibbonStrip(
+    [
+      { x: 12.2, y: 4, z: 3.2, halfW: 0.7 },
+      { x: 13.2, y: 0, z: 2.4, halfW: 0.8 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  return g;
+}
+
+function sculptHighSwordsmanTopknot(opts = {}) {
+  const g = new SoftClothVoxelGrid(22, 28, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 11, cz: 11, yBase: 13, yCrown: 21, rx: 5.4, rz: 5.6, partStyle: 'center' });
+  g.ellipsoid(11, 23, 9.5, 2.2, 2.6, 2.2, g.primaryColor(SHADE_DARK));
+  g.sculptEllipticalBand({
+    cx: 11,
+    cz: 9.5,
+    y0: 21,
+    y1: 22,
+    rx: 2.4,
+    rz: 2.4,
+    channel: CH_SECONDARY,
+    shade: SHADE_LIGHT,
+  });
+  g.fillBox(6, 23, 9, 16, 23, 10, CH_FIXED, HW_CARVED_WOOD);
+  g.sculptRibbonStrip([
+    { x: 11, y: 21, z: 7.5, halfW: 1.6 },
+    { x: 11, y: 13, z: 4.8, halfW: 1.9 },
+    { x: 11, y: 5, z: 3.6, halfW: 1.6 },
+    { x: 11, y: 0, z: 3.0, halfW: 1.0 },
+  ]);
+  g.sculptRibbonStrip(
+    [
+      { x: 9.2, y: 21, z: 8.0, halfW: 0.7 },
+      { x: 8.2, y: 11, z: 4.4, halfW: 0.8 },
+      { x: 7.8, y: 4, z: 3.4, halfW: 0.7 },
+    ],
+    { channel: CH_SECONDARY }
+  );
+  return g;
+}
+
+function sculptTwinLoopEarPlaits(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 24, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 10, yBase: 13, yCrown: 22, rx: 5.6, rz: 5.6, partStyle: 'center' });
+  for (const sign of [-1, 1]) {
+    const lx = 12 + sign * 5.8;
+    g.sculptEllipticalBand({
+      cx: lx,
+      cz: 11.5,
+      y0: 12,
+      y1: 15,
+      rx: 1.4,
+      rz: 2.0,
+      channel: CH_PRIMARY,
+      shade: SHADE_LIGHT,
+    });
+    const ix = Math.round(lx);
+    g.fillBox(ix - 1, 11, 11, ix + 1, 12, 13, CH_SECONDARY, SHADE_LIGHT);
+    const pinX = sign < 0 ? ix - 1 : ix + 1;
+    g.fillBox(pinX, 13, 11, pinX, 14, 13, CH_FIXED, HW_CYAN_CRYSTAL);
+    g.sculptRibbonStrip(
+      [
+        { x: lx, y: 12, z: 12.2, halfW: 0.9 },
+        { x: lx + sign * 0.3, y: 6, z: 12.8, halfW: 0.9 },
+        { x: lx + sign * 0.4, y: 0, z: 13.2, halfW: 0.7 },
+      ],
+      { widthAxis: 'z' }
+    );
   }
   return g;
 }
 
-function sculptStraightBackLongHair() {
-  const g = new SoftClothVoxelGrid(20, 22, 18, 0.022);
-  g.octagonalWrapBand(10, 10, 13, 19, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(10, 10, 19, 21, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 13, 9, 13, 17, 16, CH_EMPTY);
-  // Sleek waist-length straight hair curtain + side-swept ear locks + wooden barrette
-  for (let vy = 0; vy <= 15; vy += 1) {
-    const sh = vy % 3 === 0 ? SHADE_LIGHT : SHADE_BASE;
-    g.box(4, vy, 3, 16, vy, 4, CH_PRIMARY, sh);
+function sculptChoppyBangsLongHair(opts = {}) {
+  const g = new SoftClothVoxelGrid(24, 26, 20, opts.voxelSize || 0.019, opts);
+  g.sculptCranialHairCap({ cx: 12, cz: 10, yBase: 14, yCrown: 23, rx: 5.6, rz: 5.6, partStyle: 'side' });
+  for (const fx of [9, 11, 13, 15]) {
+    const drop = fx % 4 === 1 ? 15 : 16;
+    g.fillBox(fx, drop, 15, fx, 19, 15, CH_PRIMARY, SHADE_LIGHT);
   }
-  g.box(5, 14, 2, 15, 15, 3, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 14, 1, 12, 15, 2, CH_FIXED, HW_CARVED_WOOD);
-  return g;
-}
-
-function sculptWavyFlowingLocks() {
-  const g = new SoftClothVoxelGrid(20, 22, 18, 0.022);
-  g.octagonalWrapBand(10, 10, 13, 19, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(10, 10, 19, 21, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 13, 9, 13, 17, 16, CH_EMPTY);
-  // Layered S-wave back & shoulder locks + ribbon headband & brass temple pin
-  for (let vy = 0; vy <= 15; vy += 1) {
-    const waveZ = (Math.floor(vy / 3) & 1) === 0 ? 3 : 2;
-    const sh = (Math.floor(vy / 3) & 1) === 0 ? SHADE_LIGHT : SHADE_DARK;
-    g.box(4, vy, waveZ, 16, vy, waveZ + 1, CH_PRIMARY, sh);
-  }
-  g.box(6, 18, 12, 14, 19, 14, CH_SECONDARY, SHADE_LIGHT);
-  g.box(3, 16, 13, 4, 18, 15, CH_FIXED, HW_AGED_BRASS);
-  return g;
-}
-
-function sculptBraidedSilkPlait() {
-  const g = new SoftClothVoxelGrid(18, 20, 18, 0.022);
-  g.octagonalWrapBand(9, 10, 12, 17, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(9, 10, 17, 19, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(6, 12, 9, 12, 16, 16, CH_EMPTY);
-  // Single occipital plait interwoven with colored silk cord + gold nape clasp
-  g.box(8, 12, 1, 11, 13, 2, CH_FIXED, HW_STAR_GOLD);
-  for (let vy = 2; vy <= 13; vy += 1) {
-    if (vy % 3 === 0) {
-      g.box(7, vy, 2, 11, vy, 4, CH_SECONDARY, SHADE_LIGHT);
-    } else {
-      g.box(7, vy, 2, 11, vy, 4, CH_PRIMARY, (vy & 1) === 0 ? SHADE_BASE : SHADE_DARK);
-    }
-  }
-  // Trailing silk ribbon tails & hair tip at vy = 0..1
-  g.box(6, 0, 2, 7, 2, 3, CH_SECONDARY, SHADE_LIGHT);
-  g.box(11, 0, 2, 12, 2, 3, CH_SECONDARY, SHADE_LIGHT);
-  g.box(8, 0, 2, 10, 2, 4, CH_PRIMARY, SHADE_BASE);
-  return g;
-}
-
-function sculptHighSwordsmanTopknot() {
-  const g = new SoftClothVoxelGrid(18, 24, 18, 0.022);
-  g.octagonalWrapBand(9, 10, 11, 17, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.box(6, 11, 9, 12, 15, 16, CH_EMPTY);
-  // High swordsman chignon knot wrapped in cloth + ebony hairpin + brisk back tail
-  g.box(7, 17, 7, 11, 22, 11, CH_PRIMARY, SHADE_DARK);
-  g.box(7, 18, 7, 11, 19, 11, CH_SECONDARY, SHADE_LIGHT);
-  g.box(3, 20, 8, 15, 21, 9, CH_FIXED, HW_CARVED_WOOD);
-  for (let vy = 0; vy <= 17; vy += 1) {
-    const vz = 3 + Math.floor(vy / 8);
-    g.box(7, vy, vz, 11, vy, vz + 1, CH_PRIMARY, (vy & 1) === 0 ? SHADE_LIGHT : SHADE_BASE);
-  }
-  g.box(6, 3, 2, 7, 17, 3, CH_SECONDARY, SHADE_BASE);
-  return g;
-}
-
-function sculptTwinLoopEarPlaits() {
-  const g = new SoftClothVoxelGrid(20, 20, 18, 0.022);
-  g.octagonalWrapBand(10, 9, 12, 17, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(10, 9, 17, 19, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 12, 8, 13, 15, 15, CH_EMPTY);
-  // Coiled side-temple hair loops locked by cyan-crystal clasps + chest-length thin plaits
-  for (const lx of [2, 16]) {
-    g.box(lx, 10, 9, lx + 2, 14, 13, CH_PRIMARY, SHADE_LIGHT);
-    g.box(lx, 9, 10, lx + 2, 10, 12, CH_SECONDARY, SHADE_LIGHT);
-    const pinX = lx < 10 ? 1 : 19;
-    g.box(pinX, 11, 10, pinX, 13, 12, CH_FIXED, HW_CYAN_CRYSTAL);
-    g.box(lx + 1, 0, 11, lx + 2, 9, 12, CH_PRIMARY, SHADE_DARK);
-  }
-  return g;
-}
-
-function sculptChoppyBangsLongHair() {
-  const g = new SoftClothVoxelGrid(20, 22, 18, 0.022);
-  g.octagonalWrapBand(10, 9, 12, 18, 5, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalWrapBand(10, 9, 18, 20, 4, 4, 4, CH_PRIMARY, SHADE_LIGHT);
-  g.box(7, 12, 8, 13, 16, 14, CH_EMPTY);
-  // Airy choppy forehead bangs across z = 14..15
-  for (const fx of [6, 8, 10, 12, 14]) {
-    g.box(fx, 13, 14, fx, 17, 15, CH_PRIMARY, SHADE_LIGHT);
-  }
-  // Layered long back hair loosely bound mid-way with leather cord & dark-iron clasp
-  g.box(5, 8, 2, 15, 14, 4, CH_PRIMARY, SHADE_BASE);
-  g.box(7, 8, 2, 13, 9, 4, CH_SECONDARY, SHADE_DARK);
-  g.box(9, 8, 1, 11, 9, 2, CH_FIXED, HW_DARK_IRON);
-  g.box(5, 0, 2, 9, 8, 3, CH_PRIMARY, SHADE_DARK);
-  g.box(11, 0, 2, 15, 8, 3, CH_PRIMARY, SHADE_DARK);
+  g.sculptRibbonStrip([
+    { x: 12, y: 17, z: 5.2, halfW: 4.2 },
+    { x: 12, y: 10, z: 4.0, halfW: 3.0 },
+  ]);
+  g.fillBox(9, 9, 3, 15, 10, 5, CH_SECONDARY, SHADE_DARK);
+  g.fillBox(11, 9, 2, 13, 10, 3, CH_FIXED, HW_DARK_IRON);
+  g.sculptRibbonStrip([
+    { x: 10.2, y: 9, z: 3.8, halfW: 1.6 },
+    { x: 9.0, y: 0, z: 3.0, halfW: 1.4 },
+  ]);
+  g.sculptRibbonStrip([
+    { x: 13.8, y: 9, z: 3.8, halfW: 1.6 },
+    { x: 15.0, y: 0, z: 3.0, halfW: 1.4 },
+  ]);
   return g;
 }
 
@@ -342,12 +546,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'winter'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.48,
-    declaredPrimitives: 36,
-    declaredVertices: 1320,
+    voxelSizeMeters: 0.020,
+    boundsHalfW: 0.13,
+    boundsHalfD: 0.13,
+    boundsHeight: 0.46,
+    declaredPrimitives: 34,
+    declaredVertices: 1250,
     sculptFn: sculptLongWoolScarf,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -413,12 +617,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'duelist'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.52,
-    declaredPrimitives: 38,
-    declaredVertices: 1280,
+    voxelSizeMeters: 0.020,
+    boundsHalfW: 0.20,
+    boundsHalfD: 0.13,
+    boundsHeight: 0.50,
+    declaredPrimitives: 34,
+    declaredVertices: 1450,
     sculptFn: sculptTwinWaistRibbons,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -484,12 +688,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['neck', 'chest', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'desert'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.45,
-    declaredPrimitives: 38,
-    declaredVertices: 1360,
+    voxelSizeMeters: 0.020,
+    boundsHalfW: 0.19,
+    boundsHalfD: 0.14,
+    boundsHeight: 0.42,
+    declaredPrimitives: 36,
+    declaredVertices: 1950,
     sculptFn: sculptHempSandwrapScarf,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -545,12 +749,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'chivalry'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.20,
+    voxelSizeMeters: 0.020,
+    boundsHalfW: 0.17,
+    boundsHalfD: 0.09,
     boundsHeight: 0.54,
-    declaredPrimitives: 40,
-    declaredVertices: 1240,
+    declaredPrimitives: 36,
+    declaredVertices: 1950,
     sculptFn: sculptKnightShoulderBaldric,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -606,12 +810,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['neck', 'chest'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'plaid'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.32,
-    declaredPrimitives: 34,
-    declaredVertices: 1180,
+    voxelSizeMeters: 0.018,
+    boundsHalfW: 0.11,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.27,
+    declaredPrimitives: 30,
+    declaredVertices: 1150,
     sculptFn: sculptPlaidNeckwarmer,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -667,12 +871,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'monastic'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.58,
-    declaredPrimitives: 38,
-    declaredVertices: 1300,
+    voxelSizeMeters: 0.020,
+    boundsHalfW: 0.15,
+    boundsHalfD: 0.14,
+    boundsHeight: 0.56,
+    declaredPrimitives: 34,
+    declaredVertices: 1550,
     sculptFn: sculptBeltedLongStreamers,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -738,12 +942,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'apothecary'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.19,
-    boundsHeight: 0.48,
-    declaredPrimitives: 36,
-    declaredVertices: 1120,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.16,
+    boundsHalfD: 0.06,
+    boundsHeight: 0.44,
+    declaredPrimitives: 32,
+    declaredVertices: 1450,
     sculptFn: sculptApothecarySleeveTies,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -799,12 +1003,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'scarf_sash', 'festival'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.50,
-    declaredPrimitives: 38,
-    declaredVertices: 1260,
+    voxelSizeMeters: 0.020,
+    boundsHalfW: 0.14,
+    boundsHalfD: 0.11,
+    boundsHeight: 0.48,
+    declaredPrimitives: 34,
+    declaredVertices: 1150,
     sculptFn: sculptDrapedBlessingStole,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -862,12 +1066,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'ponytail'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.48,
-    declaredPrimitives: 38,
-    declaredVertices: 1180,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.11,
+    boundsHalfD: 0.17,
+    boundsHeight: 0.46,
+    declaredPrimitives: 34,
+    declaredVertices: 1650,
     sculptFn: sculptHighLongPonytail,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -933,12 +1137,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'twin_braids'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.15,
+    boundsHalfD: 0.12,
     boundsHeight: 0.44,
-    declaredPrimitives: 40,
-    declaredVertices: 1240,
+    declaredPrimitives: 36,
+    declaredVertices: 2100,
     sculptFn: sculptShoulderTwinBraids,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -1004,12 +1208,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck', 'chest'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'long_straight'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.13,
+    boundsHalfD: 0.14,
     boundsHeight: 0.48,
-    declaredPrimitives: 38,
-    declaredVertices: 1220,
+    declaredPrimitives: 34,
+    declaredVertices: 1750,
     sculptFn: sculptStraightBackLongHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -1075,12 +1279,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck', 'chest'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'wavy_long'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.14,
+    boundsHalfD: 0.14,
     boundsHeight: 0.48,
-    declaredPrimitives: 40,
-    declaredVertices: 1300,
+    declaredPrimitives: 36,
+    declaredVertices: 2050,
     sculptFn: sculptWavyFlowingLocks,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -1136,12 +1340,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'silk_plait'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.11,
+    boundsHalfD: 0.15,
     boundsHeight: 0.44,
-    declaredPrimitives: 38,
-    declaredVertices: 1160,
+    declaredPrimitives: 34,
+    declaredVertices: 1700,
     sculptFn: sculptBraidedSilkPlait,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -1207,12 +1411,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'swordsman_topknot'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.52,
-    declaredPrimitives: 40,
-    declaredVertices: 1200,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.11,
+    boundsHalfD: 0.14,
+    boundsHeight: 0.50,
+    declaredPrimitives: 36,
+    declaredVertices: 1950,
     sculptFn: sculptHighSwordsmanTopknot,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -1268,12 +1472,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'ear_plaits'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.15,
+    boundsHalfD: 0.12,
     boundsHeight: 0.44,
-    declaredPrimitives: 40,
-    declaredVertices: 1220,
+    declaredPrimitives: 36,
+    declaredVertices: 1900,
     sculptFn: sculptTwinLoopEarPlaits,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',
@@ -1339,12 +1543,12 @@ export const SCARVES_AND_HAIR_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'route_c_v2', 'soft_cloth', 'hair_cluster', 'choppy_bangs'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.48,
-    declaredPrimitives: 42,
-    declaredVertices: 1280,
+    voxelSizeMeters: 0.019,
+    boundsHalfW: 0.14,
+    boundsHalfD: 0.14,
+    boundsHeight: 0.46,
+    declaredPrimitives: 36,
+    declaredVertices: 1600,
     sculptFn: sculptChoppyBangsLongHair,
     hybridRenderHints: {
       routeVersion: 'route_c_v2',

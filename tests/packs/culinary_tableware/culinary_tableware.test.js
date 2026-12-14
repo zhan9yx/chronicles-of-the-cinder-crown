@@ -206,6 +206,7 @@ test('all 26 entries match exact IDs, dish_tableware single-draw-call budget, an
     assert.equal(b.declaredDrawCalls, 1);
     assert.deepEqual(b.sharedMaterialKeys, ['voxel_culinary_tableware_shared']);
     assert.equal(b.instanced, false);
+    assert.equal(b.voxelSizeMeters, 0.016);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, [
       'greedy_voxel_quads',
@@ -344,7 +345,9 @@ test('buildVisual(ctx) builds 26 single-draw-call 6-BFS zero-floating lower tabl
     assert.ok(handle.object3D && handle.object3D.isObject3D === true);
     assert.equal(handle.object3D.bounds.min.y, 0, `${entry.id}: bounds.min.y must sit at y = 0`);
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
     const stats = handle.object3D.stats;
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(stats.usesSmoothPrimitives, false);
     assert.equal(stats.floatingVoxelsPruned, 0, `${entry.id}: must have 0 floating voxels before/after 6-BFS`);
     assert.equal(stats.zeroFloatingVoxelsVerified, true);
@@ -354,7 +357,7 @@ test('buildVisual(ctx) builds 26 single-draw-call 6-BFS zero-floating lower tabl
     assert.ok(stats.foodPrimitiveCount >= 4, `${entry.id} must sculpt upper 3D food/beverage`);
     assert.equal(stats.vesselPrimitiveCount + stats.foodPrimitiveCount, stats.primitiveCount);
     assert.ok(stats.vertexCount > 0 && stats.vertexCount <= entry.budget.declaredVertices);
-    assert.ok(stats.vertexCount <= 2400);
+    assert.ok(stats.vertexCount >= 750 && stats.vertexCount <= 2200, `${entry.id}: expected 750..2200v, got ${stats.vertexCount}`);
 
     assert.equal(stats.drawCalls, 1);
     assert.equal(handle.object3D.children.length, 1);

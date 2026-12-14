@@ -126,6 +126,7 @@ test('auditPackJsSource and 4-level relative import isolation pass with 0 violat
   const allowedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((f) => `src/content/packs/cultures/commonwealth_copperanvil/${f}`),
   ]);
 

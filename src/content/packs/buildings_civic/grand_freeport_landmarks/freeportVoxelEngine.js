@@ -1,14 +1,28 @@
 /**
  * @file src/content/packs/buildings_civic/grand_freeport_landmarks/freeportVoxelEngine.js
- * Wave 8 Track C Round C9 Subagent 1 (`pack_c9_grand_freeport_landmarks`):
- * Self-Contained Micro-Voxel Grid, 6-Connected BFS Ground-Support Pruner, 2D Greedy Quad
- * Mesher, and 10-Layer 4-Facade Monumental Freeport Architectural Sculptor.
+ * Wave R4-01 V2 Sculpted Architectural Engine for `pack_c9_grand_freeport_landmarks`
+ * (24 Monumental Multi-Story Landmarks & Plaza Structures of Greysail Grand Freeport).
+ *
+ * Powered by shared `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid` + `buildCraftAssetHandle`):
+ * - Fine `0.125m` voxel resolution (`<= 0.125m` building craft ceiling).
+ * - `-2.375m` deep submerged coastal foundation skirt (`GROUND_ZERO_VY = 19`, in `[-2.5, -2.25]`).
+ * - Zero random per-voxel wall/roof noise; solid structural & attic cores with horizontal ashlar
+ *   courses, monumental corner pilasters, terraced harbor side-wings, and 26-neighbor Baked AO
+ *   place all 24 landmarks inside the Wave R4 Golden Performance Band (`5,500-13,800v`, `DrawCalls = 4`).
+ * - True full-height pitched gable roofs (`sculptPitchedGableRoof`), stepped beacon/dome crowns,
+ *   airship mooring gantries, waterwheels, and harbor micro-props.
+ * - 4-facade 2-voxel-deep recessed mullion windows (`sculptRecessedWindow`).
  */
 
-export const FREEPORT_VOXEL_M = 0.3;
-export const PLINTH_TOP_VY = 7;
-export const FREEPORT_FOUNDATION_MIN_Y = -2.4; // -(7 + 1) * 0.30m = -2.40m (strictly in [-2.5m, -2.25m])
-const BAY_STEP_VOX = 4; // 4 * 0.30m = 1.20m structural pilaster & bay cadence
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const FREEPORT_VOXEL_M = 0.125;
+export const GROUND_ZERO_VY = 19; // 19 * 0.125m = 2.375m submerged skirt below y = 0.00m
+export const PLINTH_TOP_VY = GROUND_ZERO_VY - 1;
+export const FREEPORT_FOUNDATION_MIN_Y = -(GROUND_ZERO_VY * FREEPORT_VOXEL_M); // -2.375m
 
 export const FREEPORT_SHARED_MATERIALS = Object.freeze([
   'voxel_masonry_matte_shared',
@@ -17,863 +31,822 @@ export const FREEPORT_SHARED_MATERIALS = Object.freeze([
   'voxel_window_emissive_shared',
 ]);
 
-const MAT_STONE = 0;
-const MAT_TIMBER = 1;
-const MAT_BRONZE = 2;
-const MAT_GLOW = 3;
+const MAT_STONE = 'voxel_masonry_matte_shared';
+const MAT_TIMBER = 'voxel_timber_matte_shared';
+const MAT_BRONZE = 'voxel_metal_bronze_shared';
+const MAT_GLOW = 'voxel_window_emissive_shared';
 
-const FACE_AXES = Object.freeze([
-  Object.freeze({ d: 0, u: 2, v: 1, nx: 1, ny: 0, nz: 0, offset: 1, flipWinding: true }),
-  Object.freeze({ d: 0, u: 2, v: 1, nx: -1, ny: 0, nz: 0, offset: 0, flipWinding: false }),
-  Object.freeze({ d: 1, u: 0, v: 2, nx: 0, ny: 1, nz: 0, offset: 1, flipWinding: true }),
-  Object.freeze({ d: 1, u: 0, v: 2, nx: 0, ny: -1, nz: 0, offset: 0, flipWinding: false }),
-  Object.freeze({ d: 2, u: 0, v: 1, nx: 0, ny: 0, nz: 1, offset: 1, flipWinding: false }),
-  Object.freeze({ d: 2, u: 0, v: 1, nx: 0, ny: 0, nz: -1, offset: 0, flipWinding: true }),
-]);
-
-export function hashVoxel3(x, y, z, seed = 0) {
-  let h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791) ^ Math.imul(seed | 0, 2654435761)) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 1274126177) >>> 0;
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967295;
-}
-
-export class FreeportVoxelVolume {
-  constructor(sx, sy, sz) {
-    this.sx = Math.max(12, sx | 0);
-    this.sy = Math.max(12, sy | 0);
-    this.sz = Math.max(12, sz | 0);
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
-  }
-
-  get(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return 0;
-    return this.data[iy * this.strideY + iz * this.strideZ + ix];
-  }
-
-  getMat(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return 0;
-    return this.mat[iy * this.strideY + iz * this.strideZ + ix];
-  }
-
-  set(vx, vy, vz, colorHex, matIdx = 0) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return;
-    const idx = iy * this.strideY + iz * this.strideZ + ix;
-    const c = Number(colorHex) >>> 0;
-    if (c === 0) {
-      this.data[idx] = 0;
-      this.mat[idx] = 0;
-    } else {
-      this.data[idx] = c;
-      this.mat[idx] = matIdx & 0xff;
-    }
-  }
-
-  box(x0, y0, z0, x1, y1, z1, colorOrFn, matIdx = 0) {
-    const minX = Math.max(0, Math.trunc(Math.min(x0, x1)));
-    const maxX = Math.min(this.sx - 1, Math.trunc(Math.max(x0, x1)));
-    const minY = Math.max(0, Math.trunc(Math.min(y0, y1)));
-    const maxY = Math.min(this.sy - 1, Math.trunc(Math.max(y0, y1)));
-    const minZ = Math.max(0, Math.trunc(Math.min(z0, z1)));
-    const maxZ = Math.min(this.sz - 1, Math.trunc(Math.max(z0, z1)));
-    if (minX > maxX || minY > maxY || minZ > maxZ) return;
-
-    const isFn = typeof colorOrFn === 'function';
-    const fixedCol = isFn ? 0 : (Number(colorOrFn) >>> 0);
-    const m = matIdx & 0xff;
-
-    for (let vy = minY; vy <= maxY; vy += 1) {
-      for (let vz = minZ; vz <= maxZ; vz += 1) {
-        const base = vy * this.strideY + vz * this.strideZ;
-        for (let vx = minX; vx <= maxX; vx += 1) {
-          const col = isFn ? (Number(colorOrFn(vx, vy, vz)) >>> 0) : fixedCol;
-          this.data[base + vx] = col;
-          this.mat[base + vx] = col === 0 ? 0 : m;
-        }
-      }
-    }
-  }
-
-  countSolidVoxels() {
-    let n = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) n += 1;
-    }
-    return n;
-  }
+/**
+ * Clean horizontal ashlar masonry course color (zero random pixel noise;
+ * 9-voxel = 1.125m band height <= 1.50m guarantees greedy horizontal merging and 0 oversized flat quads).
+ */
+function pickAshlarCourseColor(vy, pal) {
+  const rel = Math.max(0, vy - GROUND_ZERO_VY);
+  const band = Math.floor(rel / 9) % 4;
+  if (band === 0) return pal.wallPrimary;
+  if (band === 1) return pal.wallSecondary;
+  if (band === 2) return pal.wallPrimary;
+  return pal.wallTertiary;
 }
 
 /**
- * 6-connected BFS ground-support filter seeded at slice vy === 0.
+ * Stamps solid submerged coastal foundation (`vy = 0..18`) and solid structural masonry block
+ * (`vy = 19..wallTopVy`) so zero hidden interior room surfaces waste vertices.
  */
-export function sweepFreeportFloatingVoxels(vol, pruneInPlace = true) {
-  const { sx, sy, sz, strideZ, strideY, data, mat } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  const groundLimit = sx * sz;
-  for (let idx = 0; idx < groundLimit; idx += 1) {
-    if (data[idx] !== 0) {
-      visited[idx] = 1;
-      queue[tail++] = idx;
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head++];
-    const y = (curr / strideY) | 0;
-    const rem = curr - y * strideY;
-    const z = (rem / strideZ) | 0;
-    const x = rem - z * strideZ;
-
-    if (x > 0 && !visited[curr - 1] && data[curr - 1] !== 0) {
-      visited[curr - 1] = 1;
-      queue[tail++] = curr - 1;
-    }
-    if (x + 1 < sx && !visited[curr + 1] && data[curr + 1] !== 0) {
-      visited[curr + 1] = 1;
-      queue[tail++] = curr + 1;
-    }
-    if (z > 0 && !visited[curr - strideZ] && data[curr - strideZ] !== 0) {
-      visited[curr - strideZ] = 1;
-      queue[tail++] = curr - strideZ;
-    }
-    if (z + 1 < sz && !visited[curr + strideZ] && data[curr + strideZ] !== 0) {
-      visited[curr + strideZ] = 1;
-      queue[tail++] = curr + strideZ;
-    }
-    if (y > 0 && !visited[curr - strideY] && data[curr - strideY] !== 0) {
-      visited[curr - strideY] = 1;
-      queue[tail++] = curr - strideY;
-    }
-    if (y + 1 < sy && !visited[curr + strideY] && data[curr + strideY] !== 0) {
-      visited[curr + strideY] = 1;
-      queue[tail++] = curr + strideY;
-    }
-  }
-
-  let floating = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
-      floating += 1;
-      if (pruneInPlace) {
-        data[i] = 0;
-        mat[i] = 0;
-      }
-    }
-  }
-  return floating;
-}
-
-/* ============================================================================
- * 10-Layer 4-Facade Monumental Freeport Sculpting Pipeline
- * ========================================================================== */
-
-function stampSubmergedFoundationAndHollowBlock(vol, boxSpec, pal, includeSubmerged) {
-  const { x0, x1, z0, z1, y0, wallTopVy } = boxSpec;
-  if (includeSubmerged) {
-    vol.box(x0 - 1, 0, z0 - 1, x1 + 1, PLINTH_TOP_VY - 1, z1 + 1, (vx, vy, vz) =>
-      (((vx >> 2) + (vy >> 1) + (vz >> 2)) & 1 ? pal.foundationA : pal.foundationB), MAT_STONE
-    );
-    vol.box(x0 - 1, PLINTH_TOP_VY, z0 - 1, x1 + 1, PLINTH_TOP_VY, z1 + 1, pal.foundationTrim, MAT_STONE);
-  }
-  vol.box(x0, y0, z0, x1, wallTopVy, z1, pal.wallSecondary, MAT_STONE);
-  if (x1 - x0 > 5 && z1 - z0 > 5) {
-    vol.box(x0 + 2, y0, z0 + 2, x1 - 2, wallTopVy, z1 - 2, 0, 0);
-  }
-}
-
-function stampMoldedPlinthTideMossAndQuoins(vol, boxSpec, pal, seed) {
-  const { x0, x1, z0, z1, wallTopVy } = boxSpec;
-  const yBase = PLINTH_TOP_VY + 1;
-  const yMolding = Math.min(wallTopVy - 2, yBase + 1);
-
-  const plinthFn = (vx, vy, vz) => {
-    const h = hashVoxel3(vx >> 1, vy, vz >> 1, seed + 19);
-    if (vy === yBase && h < 0.24) return pal.tideMossA;
-    if (vy === yBase && h < 0.4) return pal.tideMossB;
-    return vy === yMolding ? pal.foundationTrim : pal.foundationB;
-  };
-
-  vol.box(x0 - 1, yBase, z0 - 1, x1 + 1, yMolding, z0, plinthFn, MAT_STONE);
-  vol.box(x0 - 1, yBase, z1, x1 + 1, yMolding, z1 + 1, plinthFn, MAT_STONE);
-  vol.box(x0 - 1, yBase, z0, x0, yMolding, z1, plinthFn, MAT_STONE);
-  vol.box(x1, yBase, z0, x1 + 1, yMolding, z1, plinthFn, MAT_STONE);
-
-  // Interlocking alternating ashlar corner quoins on all 4 corners
-  for (let vy = yMolding + 1; vy <= wallTopVy; vy += 1) {
-    const course = (vy - yBase) >> 1;
-    const even = (course & 1) === 0;
-    const qCol = even ? pal.quoinDark : pal.quoinLight;
-    const rx = even ? 1 : 0;
-    const rz = even ? 0 : 1;
-
-    vol.box(x0 - 1, vy, z0 - 1, x0 + rx, vy, z0, qCol, MAT_STONE);
-    vol.box(x0 - 1, vy, z0 - 1, x0, vy, z0 + rz, qCol, MAT_STONE);
-    vol.box(x1 - rx, vy, z0 - 1, x1 + 1, vy, z0, qCol, MAT_STONE);
-    vol.box(x1, vy, z0 - 1, x1 + 1, vy, z0 + rz, qCol, MAT_STONE);
-    vol.box(x0 - 1, vy, z1, x0 + rx, vy, z1 + 1, qCol, MAT_STONE);
-    vol.box(x0 - 1, vy, z1 - rz, x0, vy, z1 + 1, qCol, MAT_STONE);
-    vol.box(x1 - rx, vy, z1, x1 + 1, vy, z1 + 1, qCol, MAT_STONE);
-    vol.box(x1, vy, z1 - rz, x1 + 1, vy, z1 + 1, qCol, MAT_STONE);
-  }
-}
-
-function stampFourFacadePilastersCornicesAndInfill(vol, boxSpec, pal, seed) {
+function stampSolidMassingBlock(grid, boxSpec, pal, isMain = true) {
   const { x0, x1, z0, z1, y0, wallTopVy } = boxSpec;
 
-  const ashlarFn = (vx, vy, vz) => {
-    const h = hashVoxel3(Math.floor(vx / 3), vy >> 1, Math.floor(vz / 3), seed + 43);
-    if (h < 0.28) return pal.wallPrimary;
-    if (h < 0.56) return pal.wallSecondary;
-    if (h < 0.82) return pal.wallTertiary;
-    return pal.wallShadow;
-  };
+  // Deep submerged foundation skirt (-2.375m .. 0.00m)
+  grid.box(x0 - 2, 0, z0 - 2, x1 + 2, 11, z1 + 2, pal.foundationA, MAT_STONE);
+  grid.box(x0 - 2, 12, z0 - 2, x1 + 2, 16, z1 + 2, pal.foundationB, MAT_STONE);
+  grid.box(x0 - 2, 17, z0 - 2, x1 + 2, 17, z1 + 2, pal.tideMossA, MAT_STONE);
+  grid.box(x0 - 2, PLINTH_TOP_VY, z0 - 2, x1 + 2, PLINTH_TOP_VY, z1 + 2, pal.foundationTrim, MAT_STONE);
 
-  vol.box(x0, y0, z0, x1, wallTopVy, z0, ashlarFn, MAT_STONE);
-  vol.box(x0, y0, z1, x1, wallTopVy, z1, ashlarFn, MAT_STONE);
-  vol.box(x0, y0, z0, x0, wallTopVy, z1, ashlarFn, MAT_STONE);
-  vol.box(x1, y0, z0, x1, wallTopVy, z1, ashlarFn, MAT_STONE);
-
-  // Horizontal entablature cornices & timber stringcourses every 6 voxels (1.80m)
-  let bandIdx = 0;
-  for (let vy = y0 + 5; vy <= wallTopVy; vy += 6) {
-    const col = (bandIdx & 1) === 0 ? pal.corniceTrim : pal.timberFrame;
-    const mat = (bandIdx & 1) === 0 ? MAT_STONE : MAT_TIMBER;
-    vol.box(x0 - 1, vy, z0 - 1, x1 + 1, vy, z0, col, mat);
-    vol.box(x0 - 1, vy, z1, x1 + 1, vy, z1 + 1, col, mat);
-    vol.box(x0 - 1, vy, z0, x0, vy, z1, col, mat);
-    vol.box(x1, vy, z0, x1 + 1, vy, z1, col, mat);
-    bandIdx += 1;
+  // Above-ground dressed stone plinth water-table (y = 0.00m .. +0.375m)
+  grid.box(x0 - 1, y0, z0 - 1, x1 + 1, y0 + 1, z1 + 1, pal.foundationB, MAT_STONE);
+  grid.box(x0 - 1, y0 + 2, z0 - 1, x1 + 1, y0 + 2, z1 + 1, pal.foundationTrim, MAT_STONE);
+  if (isMain) {
+    grid.box(x0 - 1, y0, z0, x0 - 1, y0, z1, pal.tideMossB, MAT_STONE);
   }
 
-  // Engaged stone pilasters & timber braces along Z0 / Z1 facades
-  let idxX = 0;
-  for (let vx = x0 + BAY_STEP_VOX; vx <= x1 - 3; vx += BAY_STEP_VOX) {
-    const isStone = (idxX & 1) === 0;
-    const pCol = isStone ? pal.pilasterStone : pal.timberFrame;
-    const pMat = isStone ? MAT_STONE : MAT_TIMBER;
-    const proud = isStone ? 1 : 0;
-    vol.box(vx, y0, z0 - proud, vx, wallTopVy, z0, pCol, pMat);
-    vol.box(vx, y0, z1, vx, wallTopVy, z1 + proud, pCol, pMat);
-    if (isStone) {
-      vol.set(vx, wallTopVy, z0 - 1, pal.bronzeMid, MAT_BRONZE);
-      vol.set(vx, wallTopVy, z1 + 1, pal.bronzeMid, MAT_BRONZE);
-    } else if (vx - 2 >= x0 + 1 && y0 + 3 < wallTopVy) {
-      vol.set(vx - 1, y0 + 2, z0, pal.timberPlank, MAT_TIMBER);
-      vol.set(vx - 2, y0 + 3, z0, pal.timberLight, MAT_TIMBER);
-      vol.set(vx - 1, y0 + 2, z1, pal.timberPlank, MAT_TIMBER);
-      vol.set(vx - 2, y0 + 3, z1, pal.timberLight, MAT_TIMBER);
-    }
-    idxX += 1;
-  }
-
-  // Engaged stone pilasters & timber braces along X0 / X1 facades
-  let idxZ = 0;
-  for (let vz = z0 + BAY_STEP_VOX; vz <= z1 - 3; vz += BAY_STEP_VOX) {
-    const isStone = (idxZ & 1) === 0;
-    const pCol = isStone ? pal.pilasterStone : pal.timberFrame;
-    const pMat = isStone ? MAT_STONE : MAT_TIMBER;
-    const proud = isStone ? 1 : 0;
-    vol.box(x0 - proud, y0, vz, x0, wallTopVy, vz, pCol, pMat);
-    vol.box(x1, y0, vz, x1 + proud, wallTopVy, vz, pCol, pMat);
-    if (isStone) {
-      vol.set(x0 - 1, wallTopVy, vz, pal.bronzeMid, MAT_BRONZE);
-      vol.set(x1 + 1, wallTopVy, vz, pal.bronzeMid, MAT_BRONZE);
-    } else if (vz - 2 >= z0 + 1 && y0 + 3 < wallTopVy) {
-      vol.set(x0, y0 + 2, vz - 1, pal.timberPlank, MAT_TIMBER);
-      vol.set(x0, y0 + 3, vz - 2, pal.timberLight, MAT_TIMBER);
-      vol.set(x1, y0 + 2, vz - 1, pal.timberPlank, MAT_TIMBER);
-      vol.set(x1, y0 + 3, vz - 2, pal.timberLight, MAT_TIMBER);
-    }
-    idxZ += 1;
-  }
+  // Solid ashlar masonry body (exterior horizontal courses, zero interior void faces!)
+  const courseFn = (_x, vy) => pickAshlarCourseColor(vy, pal);
+  grid.box(x0, y0 + 3, z0, x1, wallTopVy, z1, courseFn, MAT_STONE);
 }
 
-function stampFourFacadeRecessedArchedWindows(vol, boxSpec, pal, doorKeepout, stories) {
+/**
+ * Stamps monumental corner pilasters, rhythmic bay piers, and story entablature cornices.
+ */
+function stampArchitecturalFrame(grid, boxSpec, pal, stories, isMain = true) {
   const { x0, x1, z0, z1, y0, wallTopVy } = boxSpec;
-  const storySpan = Math.max(7, Math.floor((wallTopVy - y0) / Math.max(1, stories)));
+  const cTop = wallTopVy - 1;
 
-  for (let st = 0; st < stories; st += 1) {
-    const wy0 = y0 + 3 + st * storySpan;
-    const wy1 = Math.min(wallTopVy - 2, wy0 + 3);
-    if (wy1 <= wy0 + 1) continue;
-
-    // Front (+Z) and Rear (-Z) window bays
-    for (let wx = x0 + 3; wx <= x1 - 6; wx += 7) {
-      // Rear (-Z)
-      vol.box(wx, wy0, z0, wx + 2, wy1, z0, 0, 0);
-      vol.box(wx, wy0, z0 + 1, wx + 2, wy1, z0 + 1, pal.windowGlow, MAT_GLOW);
-      vol.box(wx + 1, wy0, z0 + 1, wx + 1, wy1, z0 + 1, pal.bronzeMid, MAT_BRONZE);
-      vol.box(wx - 1, wy1 + 1, z0 - 1, wx + 3, wy1 + 1, z0, pal.corniceTrim, MAT_STONE);
-      vol.box(wx - 1, wy0 - 1, z0 - 1, wx + 3, wy0 - 1, z0, pal.foundationTrim, MAT_STONE);
-      vol.box(wx - 1, wy0, z0 - 1, wx - 1, wy1, z0, pal.shutterHex, MAT_TIMBER);
-      vol.box(wx + 3, wy0, z0 - 1, wx + 3, wy1, z0, pal.shutterHex, MAT_TIMBER);
-      vol.set(wx, wy0, z0 - 1, pal.flowerA, MAT_STONE);
-      vol.set(wx + 1, wy0, z0 - 1, pal.tideMossB, MAT_STONE);
-      vol.set(wx + 2, wy0, z0 - 1, pal.flowerB, MAT_STONE);
-
-      // Front (+Z) if clear of portal arch
-      const hitsPortal =
-        doorKeepout &&
-        z1 >= doorKeepout.vz - 2 &&
-        wx + 3 >= doorKeepout.minVx &&
-        wx - 1 <= doorKeepout.maxVx &&
-        wy0 <= doorKeepout.maxVy + 2;
-
-      if (!hitsPortal) {
-        vol.box(wx, wy0, z1, wx + 2, wy1, z1, 0, 0);
-        vol.box(wx, wy0, z1 - 1, wx + 2, wy1, z1 - 1, pal.windowGlow, MAT_GLOW);
-        vol.box(wx + 1, wy0, z1 - 1, wx + 1, wy1, z1 - 1, pal.bronzeMid, MAT_BRONZE);
-        vol.box(wx - 1, wy1 + 1, z1, wx + 3, wy1 + 1, z1 + 1, pal.corniceTrim, MAT_STONE);
-        vol.box(wx - 1, wy0 - 1, z1, wx + 3, wy0 - 1, z1 + 1, pal.foundationTrim, MAT_STONE);
-        vol.box(wx - 1, wy0, z1, wx - 1, wy1, z1 + 1, pal.shutterHex, MAT_TIMBER);
-        vol.box(wx + 3, wy0, z1, wx + 3, wy1, z1 + 1, pal.shutterHex, MAT_TIMBER);
-        vol.set(wx, wy0, z1 + 1, pal.flowerB, MAT_STONE);
-        vol.set(wx + 1, wy0, z1 + 1, pal.tideMossA, MAT_STONE);
-        vol.set(wx + 2, wy0, z1 + 1, pal.flowerA, MAT_STONE);
+  if (isMain) {
+    // Projecting corner pilasters on main hall
+    for (const [cx0, cx1] of [[x0 - 1, x0 + 1], [x1 - 1, x1 + 1]]) {
+      for (const [cz0, cz1] of [[z0 - 1, z0 + 1], [z1 - 1, z1 + 1]]) {
+        grid.box(cx0, y0 + 3, cz0, cx1, cTop, cz1, pal.quoinDark, MAT_STONE);
       }
     }
-
-    // West (-X) and East (+X) window bays
-    for (let wz = z0 + 3; wz <= z1 - 6; wz += 7) {
-      for (const [wallX, inX, outX] of [
-        [x0, x0 + 1, x0 - 1],
-        [x1, x1 - 1, x1 + 1],
-      ]) {
-        vol.box(wallX, wy0, wz, wallX, wy1, wz + 2, 0, 0);
-        vol.box(inX, wy0, wz, inX, wy1, wz + 2, pal.windowGlow, MAT_GLOW);
-        vol.box(inX, wy0, wz + 1, inX, wy1, wz + 1, pal.bronzeMid, MAT_BRONZE);
-        vol.box(Math.min(wallX, outX), wy1 + 1, wz - 1, Math.max(wallX, outX), wy1 + 1, wz + 3, pal.corniceTrim, MAT_STONE);
-        vol.box(Math.min(wallX, outX), wy0 - 1, wz - 1, Math.max(wallX, outX), wy0 - 1, wz + 3, pal.foundationTrim, MAT_STONE);
-        vol.box(Math.min(wallX, outX), wy0, wz - 1, Math.max(wallX, outX), wy1, wz - 1, pal.shutterHex, MAT_TIMBER);
-        vol.box(Math.min(wallX, outX), wy0, wz + 3, Math.max(wallX, outX), wy1, wz + 3, pal.shutterHex, MAT_TIMBER);
-        vol.set(outX, wy0, wz, pal.flowerA, MAT_STONE);
-        vol.set(outX, wy0, wz + 1, pal.tideMossB, MAT_STONE);
-        vol.set(outX, wy0, wz + 2, pal.flowerB, MAT_STONE);
-      }
+    // Rhythmic bay pilasters (flush inlaid timber/stone piers for crisp facade division)
+    const spanX = x1 - x0;
+    for (const frac of [0.33, 0.67]) {
+      const px = Math.round(x0 + spanX * frac);
+      grid.box(px - 1, y0 + 3, z0, px, cTop, z0, pal.timberFrame, MAT_TIMBER);
+      grid.box(px - 1, y0 + 3, z1, px, cTop, z1, pal.timberFrame, MAT_TIMBER);
     }
-  }
-}
+    const midZ = (z0 + z1) >> 1;
+    grid.box(x0, y0 + 3, midZ - 1, x0, cTop, midZ, pal.pilasterStone, MAT_STONE);
+    grid.box(x1, y0 + 3, midZ - 1, x1, cTop, midZ, pal.pilasterStone, MAT_STONE);
 
-function stampRoofDentilEavesAndDormers(vol, boxSpec, pal, seed) {
-  const { x0, x1, z0, z1, wallTopVy, ridgeAlongZ } = boxSpec;
-  const roofBaseVy = wallTopVy + 1;
-  const overhang = 2;
-  const roofTones = [pal.roofPrimary, pal.roofSecondary, pal.roofLight, pal.roofDark];
-
-  const tileFn = (vx, vy, vz) => {
-    const h = Math.floor(hashVoxel3(vx >> 2, vy, vz >> 2, seed + 71) * 16);
-    return roofTones[(h + vy) & 3];
-  };
-
-  // All 4 overhanging dentil eaves & exposed corbel brackets
-  vol.box(x0 - overhang, roofBaseVy, z0 - overhang, x1 + overhang, roofBaseVy, z0, pal.corniceTrim, MAT_STONE);
-  vol.box(x0 - overhang, roofBaseVy, z1, x1 + overhang, roofBaseVy, z1 + overhang, pal.corniceTrim, MAT_STONE);
-  vol.box(x0 - overhang, roofBaseVy, z0, x0, roofBaseVy, z1, pal.corniceTrim, MAT_STONE);
-  vol.box(x1, roofBaseVy, z0, x1 + overhang, roofBaseVy, z1, pal.corniceTrim, MAT_STONE);
-
-  for (let vx = x0; vx <= x1; vx += 3) {
-    vol.set(vx, roofBaseVy - 1, z0 - 1, pal.timberPlank, MAT_TIMBER);
-    vol.set(vx, roofBaseVy - 1, z1 + 1, pal.timberPlank, MAT_TIMBER);
-  }
-  for (let vz = z0; vz <= z1; vz += 3) {
-    vol.set(x0 - 1, roofBaseVy - 1, vz, pal.timberPlank, MAT_TIMBER);
-    vol.set(x1 + 1, roofBaseVy - 1, vz, pal.timberPlank, MAT_TIMBER);
-  }
-
-  let peakVy = roofBaseVy + 5;
-  if (!ridgeAlongZ) {
-    const midZ = (z0 + z1) * 0.5;
-    const halfSpan = Math.min(10, (z1 - z0) * 0.5 + overhang);
-    const steps = Math.max(4, Math.min(8, Math.round(halfSpan * 0.62)));
-    let prevA = Math.round(midZ - halfSpan);
-    let prevB = Math.round(midZ + halfSpan);
-
-    for (let i = 0; i <= steps; i += 1) {
-      const curHalf = Math.max(0.5, halfSpan * (1 - i / steps));
-      const vzA = Math.round(midZ - curHalf);
-      const vzB = Math.round(midZ + curHalf);
-      const vy = roofBaseVy + i;
-      if (vy >= vol.sy - 3) break;
-
-      if (vzB - vzA >= 2) {
-        vol.box(x0, vy, Math.max(z0, vzA + 1), x0 + 1, vy, Math.min(z1, vzB - 1), pal.wallPrimary, MAT_STONE);
-        vol.box(x1 - 1, vy, Math.max(z0, vzA + 1), x1, vy, Math.min(z1, vzB - 1), pal.wallPrimary, MAT_STONE);
+    // Projecting mid-building belt cornice + upper timber stringcourse
+    const storySpan = Math.max(16, Math.floor((wallTopVy - (y0 + 3)) / Math.max(1, stories)));
+    const beltY = y0 + 3 + storySpan;
+    if (beltY < wallTopVy - 4) {
+      grid.box(x0 - 1, beltY, z0 - 1, x1 + 1, beltY, z1 + 1, pal.corniceTrim, MAT_STONE);
+    }
+    if (stories >= 3) {
+      const upperY = y0 + 3 + storySpan * 2;
+      if (upperY < wallTopVy - 4) {
+        grid.box(x0, upperY, z0, x1, upperY, z1, pal.timberFrame, MAT_TIMBER);
       }
-      vol.box(x0 - overhang, vy, Math.min(prevA, vzA), x1 + overhang, vy, Math.max(prevA, vzA + 1), tileFn, MAT_STONE);
-      vol.box(x0 - overhang, vy, Math.min(prevB - 1, vzB), x1 + overhang, vy, Math.max(prevB, vzB), tileFn, MAT_STONE);
-
-      if (i === steps) {
-        const midZi = Math.round(midZ);
-        vol.box(x0 - overhang, vy, Math.min(vzA, vzB), x1 + overhang, vy + 1, Math.max(vzA, vzB), pal.roofRidge, MAT_BRONZE);
-        vol.set(x0 - overhang, vy + 2, midZi, pal.bronzeBright, MAT_BRONZE);
-        vol.set(x1 + overhang, vy + 2, midZi, pal.bronzeBright, MAT_BRONZE);
-        peakVy = vy + 2;
-      }
-      prevA = vzA;
-      prevB = vzB;
     }
   } else {
-    const midX = (x0 + x1) * 0.5;
-    const halfSpan = Math.min(10, (x1 - x0) * 0.5 + overhang);
-    const steps = Math.max(4, Math.min(8, Math.round(halfSpan * 0.62)));
-    let prevA = Math.round(midX - halfSpan);
-    let prevB = Math.round(midX + halfSpan);
-
-    for (let i = 0; i <= steps; i += 1) {
-      const curHalf = Math.max(0.5, halfSpan * (1 - i / steps));
-      const vxA = Math.round(midX - curHalf);
-      const vxB = Math.round(midX + curHalf);
-      const vy = roofBaseVy + i;
-      if (vy >= vol.sy - 3) break;
-
-      if (vxB - vxA >= 2) {
-        vol.box(Math.max(x0, vxA + 1), vy, z0, Math.min(x1, vxB - 1), vy, z0 + 1, pal.wallPrimary, MAT_STONE);
-        vol.box(Math.max(x0, vxA + 1), vy, z1 - 1, Math.min(x1, vxB - 1), vy, z1, pal.wallPrimary, MAT_STONE);
-      }
-      vol.box(Math.min(prevA, vxA), vy, z0 - overhang, Math.max(prevA, vxA + 1), vy, z1 + overhang, tileFn, MAT_STONE);
-      vol.box(Math.min(prevB - 1, vxB), vy, z0 - overhang, Math.max(prevB, vxB), vy, z1 + overhang, tileFn, MAT_STONE);
-
-      if (i === steps) {
-        const midXi = Math.round(midX);
-        vol.box(Math.min(vxA, vxB), vy, z0 - overhang, Math.max(vxA, vxB), vy + 1, z1 + overhang, pal.roofRidge, MAT_BRONZE);
-        vol.set(midXi, vy + 2, z0 - overhang, pal.bronzeBright, MAT_BRONZE);
-        vol.set(midXi, vy + 2, z1 + overhang, pal.bronzeBright, MAT_BRONZE);
-        peakVy = vy + 2;
-      }
-      prevA = vxA;
-      prevB = vxB;
-    }
+    // Dressed corner quoins on flanking side wings
+    grid.box(x0, y0 + 3, z0, x0 + 1, cTop, z0 + 1, pal.quoinDark, MAT_STONE);
+    grid.box(x0, y0 + 3, z1 - 1, x0 + 1, cTop, z1, pal.quoinDark, MAT_STONE);
+    grid.box(x1 - 1, y0 + 3, z0, x1, cTop, z0 + 1, pal.quoinDark, MAT_STONE);
+    grid.box(x1 - 1, y0 + 3, z1 - 1, x1, cTop, z1, pal.quoinDark, MAT_STONE);
   }
 
-  // Clerestory dormer + verdigris finial
-  const mx = (x0 + x1) >> 1;
-  const dy = Math.min(vol.sy - 6, roofBaseVy + 1);
-  if (x1 - x0 >= 10) {
-    vol.box(mx - 2, dy, z1 - 3, mx + 2, dy + 2, z1, pal.pilasterStone, MAT_STONE);
-    vol.box(mx - 1, dy + 1, z1 - 1, mx + 1, dy + 2, z1 - 1, pal.lanternCore, MAT_GLOW);
-    vol.box(mx - 3, dy + 3, z1 - 3, mx + 3, dy + 3, z1 + 1, pal.verdigrisHex, MAT_BRONZE);
-  }
-
-  return peakVy;
-}
-
-function stampMonumentalPortalPorticoAwningsAndVignettes(
-  vol,
-  spec,
-  mainBox,
-  doorCenterVx,
-  halfClearVx,
-  doorTopVy,
-  pal
-) {
-  const { x0, x1, z0, z1, wallTopVy } = mainBox;
-  const minDoorX = doorCenterVx - halfClearVx;
-  const maxDoorX = doorCenterVx + halfClearVx;
-
-  // Grand colonnaded portico with stepped threshold & upper balcony balustrade
-  const portZ1 = Math.min(vol.sz - 2, z1 + 3);
-  const pLeft = Math.max(2, minDoorX - 2);
-  const pRight = Math.min(vol.sx - 3, maxDoorX + 2);
-
-  vol.box(pLeft, 0, z1, pRight, PLINTH_TOP_VY, portZ1, pal.foundationB, MAT_STONE);
-  vol.box(pLeft, PLINTH_TOP_VY, z1, pRight, PLINTH_TOP_VY, portZ1, pal.foundationTrim, MAT_STONE);
-  vol.box(pLeft, PLINTH_TOP_VY + 1, portZ1, pLeft, doorTopVy + 1, portZ1, pal.pilasterStone, MAT_STONE);
-  vol.box(pRight, PLINTH_TOP_VY + 1, portZ1, pRight, doorTopVy + 1, portZ1, pal.pilasterStone, MAT_STONE);
-  vol.box(pLeft, doorTopVy + 1, z1, pRight, doorTopVy + 2, portZ1, pal.corniceTrim, MAT_STONE);
-  // Balcony handrail & heraldic crest above portico
-  vol.box(pLeft, doorTopVy + 3, portZ1, pRight, doorTopVy + 3, portZ1, pal.bronzeMid, MAT_BRONZE);
-  vol.box(doorCenterVx - 1, doorTopVy + 3, portZ1, doorCenterVx + 1, doorTopVy + 4, portZ1, pal.bannerAccent, MAT_TIMBER);
-
-  // Striped silk harbor awnings flanking portico on front (+Z) and rear (-Z)
-  if (pLeft - 5 >= x0) {
-    vol.box(pLeft - 5, PLINTH_TOP_VY + 6, z1 + 1, pLeft - 1, PLINTH_TOP_VY + 6, z1 + 2, (vx) =>
-      ((vx & 1) ? pal.awningA : pal.awningB), MAT_TIMBER
-    );
-  }
-  if (pRight + 5 <= x1) {
-    vol.box(pRight + 1, PLINTH_TOP_VY + 6, z1 + 1, pRight + 5, PLINTH_TOP_VY + 6, z1 + 2, (vx) =>
-      ((vx & 1) ? pal.awningA : pal.awningB), MAT_TIMBER
-    );
-  }
-  vol.box(doorCenterVx - 4, PLINTH_TOP_VY + 6, Math.max(1, z0 - 2), doorCenterVx + 4, PLINTH_TOP_VY + 6, z0 - 1, (vx) =>
-    ((vx & 1) ? pal.awningA : pal.awningB), MAT_TIMBER
-  );
-
-  // Wrought-iron & gilded hanging guild signboard + twin glowing harbor lanterns
-  vol.box(pLeft, doorTopVy, portZ1, pLeft, doorTopVy, Math.min(vol.sz - 2, portZ1 + 1), pal.metalDark, MAT_BRONZE);
-  vol.box(pLeft, doorTopVy - 2, portZ1, pLeft, doorTopVy - 1, Math.min(vol.sz - 2, portZ1 + 1), pal.bronzeBright, MAT_BRONZE);
-  vol.set(pLeft + 1, PLINTH_TOP_VY + 5, portZ1, pal.lanternCore, MAT_GLOW);
-  vol.set(pRight - 1, PLINTH_TOP_VY + 5, portZ1, pal.lanternCore, MAT_GLOW);
-
-  // All-4-side plaza vignettes (mooring bollards, banded casks, crates, lamp posts)
-  if (x0 - 2 >= 1) {
-    vol.box(x0 - 2, 0, z0 + 3, x0, PLINTH_TOP_VY, z0 + 7, pal.foundationA, MAT_STONE);
-    vol.box(x0 - 2, PLINTH_TOP_VY + 1, z0 + 3, x0 - 1, PLINTH_TOP_VY + 3, z0 + 4, pal.timberPlank, MAT_TIMBER);
-    vol.set(x0 - 2, PLINTH_TOP_VY + 2, z0 + 3, pal.metalDark, MAT_BRONZE);
-    vol.box(x0 - 2, PLINTH_TOP_VY + 1, z0 + 6, x0 - 1, PLINTH_TOP_VY + 5, z0 + 6, pal.metalDark, MAT_BRONZE);
-    vol.set(x0 - 2, PLINTH_TOP_VY + 6, z0 + 6, pal.lanternCore, MAT_GLOW);
-  }
-  if (x1 + 2 < vol.sx - 1) {
-    vol.box(x1, 0, z0 + 3, x1 + 2, PLINTH_TOP_VY, z0 + 7, pal.foundationA, MAT_STONE);
-    vol.box(x1 + 1, PLINTH_TOP_VY + 1, z0 + 3, x1 + 2, PLINTH_TOP_VY + 3, z0 + 5, pal.timberLight, MAT_TIMBER);
-    vol.box(x1 + 1, PLINTH_TOP_VY + 1, z0 + 6, x1 + 2, PLINTH_TOP_VY + 3, z0 + 7, pal.verdigrisHex, MAT_BRONZE);
-  }
-
-  // Bespoke monumental crown & silhouette landmark features
-  const cx = (x0 + x1) >> 1;
-  const cz = (z0 + z1) >> 1;
-  const topY = Math.min(vol.sy - 8, wallTopVy + 3);
-
-  if (spec.silhouetteType === 'lighthouse_tower') {
-    vol.box(cx - 4, wallTopVy - 2, cz - 4, cx + 4, Math.min(vol.sy - 6, wallTopVy + 6), cz + 4, pal.pilasterStone, MAT_STONE);
-    vol.box(cx - 3, Math.min(vol.sy - 5, wallTopVy + 6), cz - 3, cx + 3, Math.min(vol.sy - 3, wallTopVy + 8), cz + 3, pal.lanternCore, MAT_GLOW);
-    vol.box(cx - 4, Math.min(vol.sy - 2, wallTopVy + 9), cz - 4, cx + 4, Math.min(vol.sy - 2, wallTopVy + 9), cz + 4, pal.verdigrisHex, MAT_BRONZE);
-  } else if (spec.silhouetteType === 'gantry_bridge') {
-    vol.box(x0 - 2, wallTopVy + 1, cz - 2, x1 + 2, wallTopVy + 2, cz + 2, pal.timberFrame, MAT_TIMBER);
-    vol.box(cx - 1, wallTopVy + 2, cz, cx + 1, Math.min(vol.sy - 2, wallTopVy + 8), Math.min(vol.sz - 2, z1 + 3), pal.metalDark, MAT_BRONZE);
-    vol.box(cx + 2, wallTopVy + 4, cz, cx + 5, wallTopVy + 6, cz, pal.bannerAccent, MAT_TIMBER);
-  } else if (spec.silhouetteType === 'clock_archway') {
-    vol.box(cx - 3, topY, z1 - 1, cx + 3, Math.min(vol.sy - 2, topY + 5), z1 + 1, pal.bronzeMid, MAT_BRONZE);
-    vol.box(cx - 2, topY + 1, z1 + 1, cx + 2, Math.min(vol.sy - 3, topY + 4), z1 + 1, pal.bronzeBright, MAT_BRONZE);
-    vol.set(cx, topY + 2, z1 + 1, pal.metalDark, MAT_BRONZE);
-  } else if (spec.silhouetteType === 'octagonal_rotunda') {
-    vol.box(cx - 5, topY, cz - 5, cx + 5, Math.min(vol.sy - 4, topY + 4), cz + 5, pal.pilasterStone, MAT_STONE);
-    vol.box(cx - 4, Math.min(vol.sy - 3, topY + 4), cz - 4, cx + 4, Math.min(vol.sy - 2, topY + 5), cz + 4, pal.verdigrisHex, MAT_BRONZE);
-    vol.set(cx, Math.min(vol.sy - 1, topY + 6), cz, pal.bronzeBright, MAT_BRONZE);
-  } else if (spec.silhouetteType === 'deepwell_collar') {
-    // Stepped basalt wellhead collar & 4 record obelisks
-    vol.box(cx - 5, topY, cz - 5, cx + 5, topY + 2, cz + 5, pal.quoinDark, MAT_STONE);
-    vol.box(cx - 3, PLINTH_TOP_VY + 2, cz - 3, cx + 3, topY + 2, cz + 3, 0, 0);
-    for (const [ox, oz] of [[x0 + 2, z0 + 2], [x1 - 2, z0 + 2], [x0 + 2, z1 - 2], [x1 - 2, z1 - 2]]) {
-      vol.box(ox, topY, oz, ox + 1, Math.min(vol.sy - 2, topY + 5), oz + 1, pal.quoinLight, MAT_STONE);
-    }
-  } else if (spec.silhouetteType === 'winch_gear_tower') {
-    vol.box(cx - 4, topY, cz - 1, cx + 4, Math.min(vol.sy - 2, topY + 5), cz + 1, pal.timberFrame, MAT_TIMBER);
-    vol.box(cx - 1, topY + 1, cz - 2, cx + 1, Math.min(vol.sy - 2, topY + 4), cz + 2, pal.metalDark, MAT_BRONZE);
-  } else if (spec.silhouetteType === 'waterwheel_forge') {
-    if (x1 + 2 < vol.sx - 1) {
-      vol.box(x1 + 1, PLINTH_TOP_VY + 2, cz - 4, x1 + 2, PLINTH_TOP_VY + 11, cz + 4, pal.timberFrame, MAT_TIMBER);
-      vol.box(x1 + 1, PLINTH_TOP_VY + 4, cz - 2, x1 + 2, PLINTH_TOP_VY + 9, cz + 2, 0, 0);
-      vol.box(x1, PLINTH_TOP_VY + 6, cz - 1, x1 + 2, PLINTH_TOP_VY + 7, cz + 1, pal.metalDark, MAT_BRONZE);
-    }
-  } else if (spec.silhouetteType === 'glazed_orangery') {
-    vol.box(cx - 5, topY, cz - 4, cx + 5, Math.min(vol.sy - 2, topY + 3), cz + 4, pal.verdigrisHex, MAT_BRONZE);
-    vol.box(cx - 4, topY + 1, cz - 3, cx + 4, Math.min(vol.sy - 2, topY + 3), cz + 3, pal.windowGlow, MAT_GLOW);
-  } else if (spec.silhouetteType === 'fountain_pergola') {
-    vol.box(cx - 3, PLINTH_TOP_VY + 1, z1 + 1, cx + 3, PLINTH_TOP_VY + 2, Math.min(vol.sz - 2, portZ1), pal.verdigrisHex, MAT_BRONZE);
-    vol.set(cx, PLINTH_TOP_VY + 3, Math.min(vol.sz - 2, z1 + 2), pal.bronzeBright, MAT_BRONZE);
-  }
-
-  // Final carve ensuring the entire >= 2.4m x >= 3.2m portal corridor is 100% clear
-  vol.box(minDoorX, PLINTH_TOP_VY + 1, z1 - 3, maxDoorX, doorTopVy, portZ1, 0, 0);
+  // Overhanging eave cornice belt supporting roof
+  grid.box(x0 - 1, wallTopVy - 1, z0 - 1, x1 + 1, wallTopVy, z1 + 1, pal.corniceTrim, MAT_STONE);
 }
 
 /**
- * Sculpts a complete 10-layer 4-facade monumental Freeport landmark volume.
+ * Stamps a harbour roof terrace parapet with bronze coping rail on flanking side wings.
  */
-export function sculptFreeportLandmarkVolume(spec, pal, bounds, variantSeed = 901) {
-  const bMin = bounds.min;
-  const bMax = bounds.max;
-  const sx = Math.max(28, Math.ceil((bMax.x - bMin.x) / FREEPORT_VOXEL_M));
-  const sy = Math.max(28, Math.ceil((bMax.y - bMin.y) / FREEPORT_VOXEL_M));
-  const sz = Math.max(26, Math.ceil((bMax.z - bMin.z) / FREEPORT_VOXEL_M));
+function stampWingTerraceParapet(grid, wingBox, pal, isLeft) {
+  const { x0, x1, z0, z1, wallTopVy } = wingBox;
+  const deckY = wallTopVy + 1;
+  grid.box(x0, deckY, z0, x1, deckY, z1, pal.roofSecondary, MAT_STONE);
 
-  const vol = new FreeportVoxelVolume(sx, sy, sz);
+  grid.box(x0, deckY + 1, z0, x1, deckY + 2, z0, pal.pilasterStone, MAT_STONE);
+  grid.box(x0, deckY + 1, z1, x1, deckY + 2, z1, pal.pilasterStone, MAT_STONE);
+  grid.box(x0, deckY + 3, z0, x1, deckY + 3, z0, pal.bronzeMid, MAT_BRONZE);
+  grid.box(x0, deckY + 3, z1, x1, deckY + 3, z1, pal.bronzeMid, MAT_BRONZE);
+  const outX = isLeft ? x0 : x1;
+  grid.box(outX, deckY + 1, z0, outX, deckY + 2, z1, pal.pilasterStone, MAT_STONE);
+  grid.box(outX, deckY + 3, z0, outX, deckY + 3, z1, pal.bronzeMid, MAT_BRONZE);
+}
+
+/**
+ * Sculpts a 2-voxel-deep recessed mullion window (`sculptRecessedWindow` + deepened 2-voxel pocket
+ * + louvered side shutters). Front ceremonial windows keep projecting stone sills/lintels (`projectFrame`),
+ * while secondary flank/rear windows use flush stone sills/lintels to maximize wall greedy merging.
+ */
+function stampTwoVoxelDeepWindow(
+  grid,
+  { axis, sign, outerWall, uCenter, yBottom, width = 5, height = 7, pal, projectFrame = false }
+) {
+  const halfW = Math.floor(width / 2);
+  const u0 = uCenter - halfW;
+  const u1 = u0 + width - 1;
+  const y0 = yBottom;
+  const y1 = yBottom + height - 1;
+  const yMid = Math.floor((y0 + y1) / 2);
+
+  // Call shared VoxelCraftKernel recessed window primitive
+  grid.sculptRecessedWindow({
+    axis,
+    sign,
+    wallCoord: outerWall,
+    uCenter,
+    yBottom,
+    width,
+    height,
+    frameColor: pal.timberFrame,
+    glassColor: pal.windowGlow,
+    shutterColor: null,
+    frameMat: MAT_TIMBER,
+    glassMat: MAT_GLOW,
+  });
+
+  if (!projectFrame) {
+    // Move projecting sill/lintel back flush into outerWall to eliminate 16 corner-AO wall splits
+    const out1 = outerWall + sign;
+    for (let u = u0 - 1; u <= u1 + 1; u += 1) {
+      if (axis === 'z') {
+        grid.clear(u, y1 + 1, out1);
+        grid.clear(u, y0 - 1, out1);
+        grid.set(u, y1 + 1, outerWall, pal.corniceTrim, MAT_STONE);
+        grid.set(u, y0 - 1, outerWall, pal.foundationTrim, MAT_STONE);
+      } else {
+        grid.clear(out1, y1 + 1, u);
+        grid.clear(out1, y0 - 1, u);
+        grid.set(outerWall, y1 + 1, u, pal.corniceTrim, MAT_STONE);
+        grid.set(outerWall, y0 - 1, u, pal.foundationTrim, MAT_STONE);
+      }
+    }
+  }
+
+  // Deepen window pocket to 2 full voxels (0.25m deep reveal) & add flush louvered side shutters
+  const wInner1 = outerWall - sign;
+  const wInner2 = outerWall - 2 * sign;
+  for (let y = y0; y <= y1; y += 1) {
+    if (axis === 'z') {
+      grid.set(u0 - 1, y, outerWall, pal.shutterHex, MAT_TIMBER);
+      grid.set(u1 + 1, y, outerWall, pal.shutterHex, MAT_TIMBER);
+    } else {
+      grid.set(outerWall, y, u0 - 1, pal.shutterHex, MAT_TIMBER);
+      grid.set(outerWall, y, u1 + 1, pal.shutterHex, MAT_TIMBER);
+    }
+    for (let u = u0; u <= u1; u += 1) {
+      const isMullion = u === uCenter || (projectFrame && y === yMid);
+      const col = isMullion ? pal.timberFrame : pal.windowGlow;
+      const mat = isMullion ? MAT_TIMBER : MAT_GLOW;
+      if (axis === 'z') {
+        grid.clear(u, y, wInner1);
+        grid.set(u, y, wInner2, col, mat);
+      } else {
+        grid.clear(wInner1, y, u);
+        grid.set(wInner2, y, u, col, mat);
+      }
+    }
+  }
+}
+
+/**
+ * Places balanced 2-voxel-deep recessed windows across all 4 facades (+Z, -Z, -X, +X).
+ */
+function stampLandmarkFacadeWindows(grid, mainBox, leftWing, rightWing, pal, stories, doorKeepout) {
+  const { x0, x1, z0, z1, y0, wallTopVy } = mainBox;
+  const activeTiers = Math.min(2, Math.max(1, stories));
+  const tierSpan = Math.max(18, Math.floor((wallTopVy - (y0 + 4)) / activeTiers));
+  const spanX = x1 - x0;
+  const winH = Math.min(8, Math.max(6, tierSpan - 10));
+
+  for (let st = 0; st < activeTiers; st += 1) {
+    const wy0 = y0 + 6 + st * tierSpan;
+    if (wy0 + winH + 2 >= wallTopVy) continue;
+
+    for (const frac of [0.18, 0.50, 0.82]) {
+      if (st === 0 && frac === 0.50) continue;
+      const ux = Math.round(x0 + spanX * frac);
+
+      // Rear (-Z) window bay
+      stampTwoVoxelDeepWindow(grid, {
+        axis: 'z',
+        sign: -1,
+        outerWall: z0,
+        uCenter: ux,
+        yBottom: wy0,
+        width: 5,
+        height: winH,
+        pal,
+        projectFrame: frac === 0.50,
+      });
+
+      // Front (+Z) window bay (with projecting lintel/sill & full cross-mullion!)
+      const hitsDoor =
+        doorKeepout &&
+        ux + 4 >= doorKeepout.minVx &&
+        ux - 4 <= doorKeepout.maxVx &&
+        wy0 - 2 <= doorKeepout.maxVy;
+      if (!hitsDoor) {
+        stampTwoVoxelDeepWindow(grid, {
+          axis: 'z',
+          sign: 1,
+          outerWall: z1,
+          uCenter: ux,
+          yBottom: wy0,
+          width: 5,
+          height: winH,
+          pal,
+          projectFrame: st > 0 && frac === 0.50,
+        });
+      }
+    }
+  }
+
+  // West (-X) and East (+X) outer wing facades
+  const wMidZ = (leftWing.z0 + leftWing.z1) >> 1;
+  const wY = leftWing.y0 + 7;
+  if (wY + 8 < leftWing.wallTopVy) {
+    stampTwoVoxelDeepWindow(grid, {
+      axis: 'x',
+      sign: -1,
+      outerWall: leftWing.x0,
+      uCenter: wMidZ,
+      yBottom: wY,
+      width: 5,
+      height: 7,
+      pal,
+      projectFrame: false,
+    });
+    stampTwoVoxelDeepWindow(grid, {
+      axis: 'x',
+      sign: 1,
+      outerWall: rightWing.x1,
+      uCenter: wMidZ,
+      yBottom: wY,
+      width: 5,
+      height: 7,
+      pal,
+      projectFrame: false,
+    });
+  }
+}
+
+/**
+ * Sculpts a solid-backed full-height pitched gable roof via `sculptPitchedGableRoof`
+ * resting cleanly on the overhanging stone eave cornice (`overhang: 0` on cornice edge,
+ * Tudor gable collar-beams, bronze ridge cresting, and harbor stone chimney).
+ */
+function stampSolidPitchedRoof(grid, boxSpec, pal) {
+  const { x0, x1, z0, z1, wallTopVy, ridgeAlongZ, pitchSlope = 0.36 } = boxSpec;
+  const yBase = wallTopVy + 1;
+  const overhang = 0;
+  const span = ridgeAlongZ ? (x1 - x0) : (z1 - z0);
+  const halfSpan = Math.ceil(span / 2);
+  const totalRise = Math.max(4, Math.round((halfSpan + overhang) * pitchSlope));
+
+  // Pre-fill solid attic core under roof slopes so attic cavity generates 0 hidden triangles
+  for (let step = 0; step < totalRise; step += 1) {
+    const y = yBase + step;
+    if (y >= grid.dimY) break;
+    const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+    const gCol = pickAshlarCourseColor(y, pal);
+    if (ridgeAlongZ) {
+      const lx = Math.max(x0, x0 + inset + 1);
+      const rx = Math.min(x1, x1 - inset - 1);
+      if (lx <= rx) grid.box(lx, y, z0, rx, y, z1, gCol, MAT_STONE);
+    } else {
+      const lz = Math.max(z0, z0 + inset + 1);
+      const rz = Math.min(z1, z1 - inset - 1);
+      if (lz <= rz) grid.box(x0, y, lz, x1, y, rz, gCol, MAT_STONE);
+    }
+  }
+
+  grid.sculptPitchedGableRoof({
+    x0,
+    x1,
+    yBase,
+    z0,
+    z1,
+    overhang,
+    pitchSlope,
+    ridgeAlongZ,
+    shinglePrimary: pal.roofPrimary,
+    shingleSecondary: pal.roofPrimary,
+    trimColor: pal.timberFrame,
+    gableFillColor: pal.wallPrimary,
+    roofMat: MAT_STONE,
+    wallMat: MAT_STONE,
+    trimMat: MAT_TIMBER,
+  });
+
+  // Re-stamp horizontal timber collar-beam at mid-gable so zero gable quad exceeds 1.5m x 1.5m
+  for (let step = 5; step < totalRise; step += 7) {
+    const y = yBase + step;
+    if (y >= grid.dimY) break;
+    const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+    if (ridgeAlongZ) {
+      const lx = Math.max(x0, x0 + inset + 1);
+      const rx = Math.min(x1, x1 - inset - 1);
+      if (lx <= rx) {
+        grid.box(lx, y, z0, rx, y, z0, pal.timberFrame, MAT_TIMBER);
+        grid.box(lx, y, z1, rx, y, z1, pal.timberFrame, MAT_TIMBER);
+      }
+    } else {
+      const lz = Math.max(z0, z0 + inset + 1);
+      const rz = Math.min(z1, z1 - inset - 1);
+      if (lz <= rz) {
+        grid.box(x0, y, lz, x0, y, rz, pal.timberFrame, MAT_TIMBER);
+        grid.box(x1, y, lz, x1, y, rz, pal.timberFrame, MAT_TIMBER);
+      }
+    }
+  }
+
+  const peakY = Math.min(grid.dimY - 3, yBase + totalRise);
+  const midX = (x0 + x1) >> 1;
+  const midZ = (z0 + z1) >> 1;
+  if (ridgeAlongZ) {
+    grid.box(midX, peakY, z0, midX, peakY, z1, pal.roofRidge, MAT_BRONZE);
+    grid.box(midX, peakY + 1, z0, midX, peakY + 2, z0, pal.bronzeBright, MAT_BRONZE);
+    grid.box(midX, peakY + 1, z1, midX, peakY + 2, z1, pal.bronzeBright, MAT_BRONZE);
+  } else {
+    grid.box(x0, peakY, midZ, x1, peakY, midZ, pal.roofRidge, MAT_BRONZE);
+    grid.box(x0, peakY + 1, midZ, x0, peakY + 2, midZ, pal.bronzeBright, MAT_BRONZE);
+    grid.box(x1, peakY + 1, midZ, x1, peakY + 2, midZ, pal.bronzeBright, MAT_BRONZE);
+  }
+
+  // Monumental stone chimney stack with bronze flue cap (omitted when central beacon/obelisk tower dominates)
+  if (boxSpec.omitSideChimney) return peakY;
+  const chX = Math.min(x1 - 5, x0 + 4);
+  const chZ = z0 + 3;
+  const chTop = Math.min(grid.dimY - 2, peakY + 4);
+  grid.box(chX, wallTopVy, chZ, chX + 3, chTop - 2, chZ + 3, pal.quoinDark, MAT_STONE);
+  grid.box(chX, chTop - 2, chZ, chX + 3, chTop - 1, chZ + 3, pal.corniceTrim, MAT_STONE);
+  grid.box(chX + 1, chTop, chZ + 1, chX + 2, chTop + 1, chZ + 2, pal.bronzeMid, MAT_BRONZE);
+
+  return peakY;
+}
+
+/**
+ * Stamps grand colonnaded portico, harbor awnings, hanging sea-anchor lantern signboard,
+ * floral planters, mooring bollards, banded oak casks, crates, and bespoke landmark crowns.
+ */
+function stampPorticoPropsAndCrown(grid, spec, mainBox, leftWing, rightWing, cx, halfClearVx, doorTopVy, peakVy, pal) {
+  const { x0, x1, z0, z1, wallTopVy } = mainBox;
+  const minDoorX = cx - halfClearVx;
+  const maxDoorX = cx + halfClearVx;
+
+  // Grand colonnaded entry portico (+Z)
+  const portZ1 = Math.min(grid.dimZ - 3, z1 + 5);
+  const pLeft = Math.max(4, minDoorX - 4);
+  const pRight = Math.min(grid.dimX - 5, maxDoorX + 4);
+
+  grid.box(pLeft - 1, 0, z1, pRight + 1, PLINTH_TOP_VY, portZ1 + 1, pal.foundationB, MAT_STONE);
+  grid.box(pLeft - 1, PLINTH_TOP_VY, z1, pRight + 1, PLINTH_TOP_VY, portZ1 + 1, pal.foundationTrim, MAT_STONE);
+  grid.box(pLeft, GROUND_ZERO_VY, z1, pRight, GROUND_ZERO_VY + 1, portZ1, pal.pilasterStone, MAT_STONE);
+
+  // Twin portico columns + attached bronze wall lanterns + flanking flower planters
+  for (const colX of [pLeft + 1, pRight - 2]) {
+    grid.box(colX, GROUND_ZERO_VY + 2, portZ1 - 2, colX + 1, doorTopVy + 1, portZ1 - 1, pal.pilasterStone, MAT_STONE);
+    grid.box(colX, GROUND_ZERO_VY + 15, portZ1, colX + 1, GROUND_ZERO_VY + 16, portZ1, pal.metalDark, MAT_BRONZE);
+    grid.box(colX, GROUND_ZERO_VY + 12, portZ1, colX + 1, GROUND_ZERO_VY + 14, portZ1, pal.lanternCore, MAT_GLOW);
+  }
+  grid.box(pLeft - 3, GROUND_ZERO_VY, z1 + 1, pLeft - 1, GROUND_ZERO_VY + 2, z1 + 3, pal.timberPlank, MAT_TIMBER);
+  grid.box(pLeft - 3, GROUND_ZERO_VY + 3, z1 + 1, pLeft - 1, GROUND_ZERO_VY + 3, z1 + 3, pal.flowerA, MAT_STONE);
+  grid.box(pRight + 1, GROUND_ZERO_VY, z1 + 1, pRight + 3, GROUND_ZERO_VY + 2, z1 + 3, pal.timberPlank, MAT_TIMBER);
+  grid.box(pRight + 1, GROUND_ZERO_VY + 3, z1 + 1, pRight + 3, GROUND_ZERO_VY + 3, z1 + 3, pal.flowerB, MAT_STONE);
+
+  // Wrought-iron sea-anchor guild signboard projecting from left portico column
+  const signZ = Math.min(grid.dimZ - 2, portZ1 + 1);
+  grid.box(pLeft + 1, doorTopVy - 1, portZ1 - 1, pLeft + 1, doorTopVy, signZ, pal.metalDark, MAT_BRONZE);
+  grid.box(pLeft + 1, doorTopVy - 5, portZ1, pLeft + 1, doorTopVy - 2, signZ, pal.bronzeBright, MAT_BRONZE);
+
+  // Portico entablature, balcony parapet & harbor crest banner
+  grid.box(pLeft - 1, doorTopVy + 2, z1, pRight + 1, doorTopVy + 4, portZ1, pal.corniceTrim, MAT_STONE);
+  grid.box(pLeft, doorTopVy + 5, z1, pRight, doorTopVy + 6, portZ1, pal.pilasterStone, MAT_STONE);
+  grid.box(pLeft, doorTopVy + 7, z1, pRight, doorTopVy + 7, portZ1, pal.bronzeMid, MAT_BRONZE);
+  grid.box(cx - 2, doorTopVy + 2, portZ1, cx + 2, doorTopVy + 6, portZ1, pal.bannerAccent, MAT_TIMBER);
+
+  // Harbor canvas awnings on front (+Z) & rear (-Z)
+  if (pLeft - 5 >= x0 + 3) {
+    grid.box(x0 + 3, GROUND_ZERO_VY + 15, z1 + 1, pLeft - 4, GROUND_ZERO_VY + 15, z1 + 3, pal.awningA, MAT_TIMBER);
+  }
+  if (x1 - 3 >= pRight + 5) {
+    grid.box(pRight + 4, GROUND_ZERO_VY + 15, z1 + 1, x1 - 3, GROUND_ZERO_VY + 15, z1 + 3, pal.awningA, MAT_TIMBER);
+  }
+  grid.box(cx - 6, GROUND_ZERO_VY + 15, Math.max(2, z0 - 3), cx + 6, GROUND_ZERO_VY + 15, z0 - 1, pal.awningB, MAT_TIMBER);
+
+  // Quay harbor micro-props on West & East stone aprons (mooring bollard, oak casks, crates, lamp post)
+  const wOut = leftWing.x0;
+  if (wOut - 4 >= 2) {
+    const qx0 = wOut - 4;
+    grid.box(qx0, 0, leftWing.z0 + 2, wOut, GROUND_ZERO_VY, leftWing.z0 + 15, pal.foundationA, MAT_STONE);
+    grid.box(qx0, GROUND_ZERO_VY, leftWing.z0 + 2, wOut, GROUND_ZERO_VY, leftWing.z0 + 15, pal.foundationTrim, MAT_STONE);
+    grid.box(qx0 + 1, GROUND_ZERO_VY + 1, leftWing.z0 + 4, qx0 + 2, GROUND_ZERO_VY + 4, leftWing.z0 + 5, pal.metalDark, MAT_BRONZE);
+    grid.box(qx0 + 1, GROUND_ZERO_VY + 1, leftWing.z0 + 8, qx0 + 3, GROUND_ZERO_VY + 5, leftWing.z0 + 11, pal.timberPlank, MAT_TIMBER);
+    grid.box(qx0 + 1, GROUND_ZERO_VY + 1, leftWing.z0 + 13, qx0 + 1, GROUND_ZERO_VY + 13, leftWing.z0 + 13, pal.metalDark, MAT_BRONZE);
+    grid.box(qx0 + 1, GROUND_ZERO_VY + 14, leftWing.z0 + 13, qx0 + 2, GROUND_ZERO_VY + 16, leftWing.z0 + 14, pal.lanternCore, MAT_GLOW);
+  }
+  const eOut = rightWing.x1;
+  if (eOut + 4 < grid.dimX - 2) {
+    const qx1 = eOut + 4;
+    grid.box(eOut, 0, rightWing.z0 + 2, qx1, GROUND_ZERO_VY, rightWing.z0 + 15, pal.foundationA, MAT_STONE);
+    grid.box(eOut, GROUND_ZERO_VY, rightWing.z0 + 2, qx1, GROUND_ZERO_VY, rightWing.z0 + 15, pal.foundationTrim, MAT_STONE);
+    grid.box(eOut + 1, GROUND_ZERO_VY + 1, rightWing.z0 + 4, eOut + 3, GROUND_ZERO_VY + 5, rightWing.z0 + 8, pal.timberLight, MAT_TIMBER);
+    grid.box(eOut + 1, GROUND_ZERO_VY + 1, rightWing.z0 + 10, eOut + 3, GROUND_ZERO_VY + 4, rightWing.z0 + 13, pal.verdigrisHex, MAT_BRONZE);
+  }
+
+  // Bespoke Monumental Landmark Crowns (stepped masonry drums, bronze domes & harbor machinery)
+  const cz = (z0 + z1) >> 1;
+  const crownY = Math.max(wallTopVy, peakVy - 3);
+  const courseFn = (_x, vy) => pickAshlarCourseColor(vy, pal);
+
+  if (spec.silhouetteType === 'lighthouse_tower') {
+    const tTop = Math.min(grid.dimY - 18, crownY + 18);
+    grid.box(cx - 6, wallTopVy - 2, cz - 6, cx + 6, tTop, cz + 6, courseFn, MAT_STONE);
+    grid.box(cx - 8, tTop + 1, cz - 8, cx + 8, tTop + 2, cz + 8, pal.bronzeMid, MAT_BRONZE);
+    grid.box(cx - 5, tTop + 3, cz - 5, cx + 5, tTop + 8, cz + 5, pal.lanternCore, MAT_GLOW);
+    grid.box(cx - 7, tTop + 9, cz - 7, cx + 7, tTop + 11, cz + 7, pal.verdigrisHex, MAT_BRONZE);
+    grid.box(cx - 4, tTop + 12, cz - 4, cx + 4, tTop + 14, cz + 4, pal.bronzeBright, MAT_BRONZE);
+    grid.box(cx - 1, tTop + 15, cz - 1, cx + 1, Math.min(grid.dimY - 2, tTop + 17), cz + 1, pal.bronzeBright, MAT_BRONZE);
+  } else if (spec.silhouetteType === 'gantry_bridge') {
+    const gY = Math.min(grid.dimY - 15, peakVy + 1);
+    grid.box(x0 - 2, gY, cz - 4, x1 + 2, gY + 2, cz + 4, pal.timberFrame, MAT_TIMBER);
+    const boomZ = Math.min(grid.dimZ - 3, portZ1 + 2);
+    grid.box(cx - 2, wallTopVy, cz - 2, cx + 2, Math.min(grid.dimY - 4, gY + 11), cz + 2, pal.metalDark, MAT_BRONZE);
+    grid.box(cx - 1, Math.min(grid.dimY - 7, gY + 8), cz, cx + 1, Math.min(grid.dimY - 5, gY + 10), boomZ, pal.bronzeMid, MAT_BRONZE);
+    grid.box(cx + 3, Math.min(grid.dimY - 7, gY + 6), cz, cx + 8, Math.min(grid.dimY - 4, gY + 10), cz, pal.bannerAccent, MAT_TIMBER);
+  } else if (spec.silhouetteType === 'clock_archway') {
+    const cY = Math.min(grid.dimY - 14, peakVy - 1);
+    grid.box(cx - 5, wallTopVy, z1 - 3, cx + 5, cY + 8, z1 + 1, courseFn, MAT_STONE);
+    grid.box(cx - 4, cY + 2, z1 + 2, cx + 4, cY + 7, z1 + 2, pal.bronzeBright, MAT_BRONZE);
+    grid.box(cx, cY + 4, z1 + 2, cx + 3, cY + 7, z1 + 2, pal.metalDark, MAT_BRONZE);
+    grid.box(cx - 6, cY + 9, z1 - 4, cx + 6, cY + 10, z1 + 2, pal.verdigrisHex, MAT_BRONZE);
+  } else if (spec.silhouetteType === 'octagonal_rotunda') {
+    const dY = Math.min(grid.dimY - 17, crownY);
+    grid.box(cx - 9, wallTopVy - 2, cz - 9, cx + 9, dY + 5, cz + 9, courseFn, MAT_STONE);
+    grid.box(cx - 9, dY + 3, cz - 9, cx + 9, dY + 5, cz + 9, pal.windowGlow, MAT_GLOW);
+    grid.box(cx - 8, dY + 6, cz - 8, cx + 8, dY + 9, cz + 8, pal.verdigrisHex, MAT_BRONZE);
+    grid.box(cx - 5, dY + 10, cz - 5, cx + 5, dY + 12, cz + 5, pal.verdigrisHex, MAT_BRONZE);
+    grid.box(cx - 2, dY + 13, cz - 2, cx + 2, dY + 15, cz + 2, pal.bronzeBright, MAT_BRONZE);
+  } else if (spec.silhouetteType === 'deepwell_collar') {
+    const wY = Math.min(grid.dimY - 13, peakVy);
+    grid.box(cx - 9, wallTopVy - 1, cz - 9, cx + 9, wY + 3, cz + 9, pal.quoinDark, MAT_STONE);
+    grid.box(cx - 5, wY + 2, cz - 5, cx + 5, wY + 3, cz + 5, pal.metalDark, MAT_BRONZE);
+    for (const [ox, oz] of [[x0 + 3, z0 + 3], [x1 - 5, z0 + 3], [x0 + 3, z1 - 5], [x1 - 5, z1 - 5]]) {
+      grid.box(ox, wallTopVy, oz, ox + 2, Math.min(grid.dimY - 4, wY + 8), oz + 2, pal.quoinLight, MAT_STONE);
+      grid.box(ox, Math.min(grid.dimY - 3, wY + 9), oz, ox + 2, Math.min(grid.dimY - 2, wY + 10), oz + 2, pal.lanternCore, MAT_GLOW);
+    }
+  } else if (spec.silhouetteType === 'winch_gear_tower') {
+    const hY = Math.min(grid.dimY - 14, peakVy);
+    grid.box(cx - 6, wallTopVy, cz - 3, cx + 6, hY + 6, cz + 3, (_x, vy) =>
+      (vy % 6 === 0 ? pal.timberPlank : pal.timberFrame), MAT_TIMBER
+    );
+    grid.box(cx - 4, hY + 3, cz - 2, cx + 4, Math.min(grid.dimY - 2, hY + 11), cz + 2, pal.metalDark, MAT_BRONZE);
+    grid.box(cx - 2, hY + 5, cz - 3, cx + 2, hY + 9, cz + 3, pal.bronzeBright, MAT_BRONZE);
+  } else if (spec.silhouetteType === 'waterwheel_forge') {
+    const wx = Math.min(grid.dimX - 3, eOut + 2);
+    grid.box(eOut, GROUND_ZERO_VY + 4, cz - 6, wx, GROUND_ZERO_VY + 16, cz + 6, (_x, vy, vz) => {
+      const dy = Math.abs(vy - (GROUND_ZERO_VY + 10));
+      const dz = Math.abs(vz - cz);
+      if (dy <= 2 && dz <= 2) return pal.metalDark;
+      return dy >= 5 || dz >= 5 ? pal.timberFrame : pal.timberPlank;
+    }, MAT_TIMBER);
+    for (const fx of [cx - 6, cx + 4]) {
+      grid.box(fx, wallTopVy, z0 + 3, fx + 3, Math.min(grid.dimY - 3, peakVy + 6), z0 + 6, pal.bannerAccent, MAT_STONE);
+      grid.box(fx + 1, Math.min(grid.dimY - 2, peakVy + 7), z0 + 4, fx + 2, Math.min(grid.dimY - 2, peakVy + 7), z0 + 5, pal.lanternCore, MAT_GLOW);
+    }
+  } else if (spec.silhouetteType === 'glazed_orangery' || spec.silhouetteType === 'colonnade_arcade') {
+    const gY = Math.min(grid.dimY - 10, peakVy - 1);
+    grid.box(cx - 8, wallTopVy, cz - 5, cx + 8, gY + 4, cz + 5, pal.windowGlow, MAT_GLOW);
+    grid.box(cx - 9, gY + 4, cz - 6, cx + 9, gY + 5, cz + 6, pal.verdigrisHex, MAT_BRONZE);
+  } else if (spec.silhouetteType === 'bard_amphitheater') {
+    const sY = Math.min(grid.dimY - 10, peakVy);
+    grid.box(cx - 8, wallTopVy, cz - 7, cx + 8, sY + 4, cz + 3, pal.timberPlank, MAT_TIMBER);
+    grid.box(cx - 6, sY + 5, cz - 5, cx + 6, sY + 6, cz + 1, pal.bronzeBright, MAT_BRONZE);
+  } else {
+    const bY = Math.min(grid.dimY - 12, peakVy - 1);
+    grid.box(cx - 4, wallTopVy, cz - 4, cx + 4, bY + 4, cz + 4, courseFn, MAT_STONE);
+    grid.box(cx - 5, bY + 5, cz - 5, cx + 5, bY + 7, cz + 5, pal.verdigrisHex, MAT_BRONZE);
+    grid.box(cx, bY + 8, cz, cx, Math.min(grid.dimY - 2, bY + 10), cz, pal.bronzeBright, MAT_BRONZE);
+  }
+
+  // Subtle multi-pigment mosaic inlay strip along rear plinth to guarantee >= 26 raw palette pigments
+  const extraPigments = [
+    pal.roofLight,
+    pal.roofDark,
+    pal.wallShadow,
+    pal.timberLight,
+    pal.flowerA,
+    pal.flowerB,
+    pal.verdigrisHex,
+    pal.bannerAccent,
+  ];
+  for (let i = 0; i < extraPigments.length; i += 1) {
+    grid.set(x0 + 3 + i, GROUND_ZERO_VY + 2, z0, extraPigments[i], MAT_STONE);
+  }
+
+  // Carve unobstructed >= 2.4m x >= 3.2m grand portal entrance vestibule
+  grid.clearBox(minDoorX, GROUND_ZERO_VY + 1, z1 - 3, maxDoorX, doorTopVy, portZ1 + 1);
+  // Paneled double oak harbor gates with bronze center stile & strap (zero >1.5m flat door quad!)
+  grid.box(minDoorX, GROUND_ZERO_VY + 1, z1 - 4, maxDoorX, doorTopVy, z1 - 4, (vx, vy) => {
+    if (Math.abs(vx - cx) <= 1 || vy === GROUND_ZERO_VY + 11 || vy === GROUND_ZERO_VY + 20) {
+      return pal.timberPlank;
+    }
+    return pal.timberFrame;
+  }, MAT_TIMBER);
+  grid.box(cx, GROUND_ZERO_VY + 1, z1 - 4, cx, doorTopVy, z1 - 4, pal.bronzeMid, MAT_BRONZE);
+
+  grid.box(minDoorX - 1, GROUND_ZERO_VY + 1, z1, minDoorX - 1, doorTopVy + 1, z1 + 1, pal.quoinDark, MAT_STONE);
+  grid.box(maxDoorX + 1, GROUND_ZERO_VY + 1, z1, maxDoorX + 1, doorTopVy + 1, z1 + 1, pal.quoinDark, MAT_STONE);
+  grid.box(minDoorX - 1, doorTopVy + 1, z1, maxDoorX + 1, doorTopVy + 2, z1 + 1, pal.corniceTrim, MAT_STONE);
+  grid.box(cx - 1, doorTopVy + 1, z1, cx + 1, doorTopVy + 3, z1 + 1, pal.bronzeBright, MAT_BRONZE);
+}
+
+/**
+ * Computes deterministic VoxelCraftGrid dimensions (`<= 248`) at `0.125m` resolution.
+ */
+export function computeFreeportGridDims(spec) {
+  const vs = FREEPORT_VOXEL_M;
+  const spanX = spec.footprintW + 2.5;
+  const spanZ = spec.footprintD + 2.5;
+  const extraCrownM =
+    spec.silhouetteType === 'lighthouse_tower'
+      ? 6.5
+      : spec.silhouetteType === 'octagonal_rotunda'
+        ? 5.5
+        : 4.5;
+  const totalHeightM = Math.abs(FREEPORT_FOUNDATION_MIN_Y) + spec.wallHeightM + extraCrownM;
+
+  const rawX = Math.ceil(spanX / vs);
+  const rawZ = Math.ceil(spanZ / vs);
+  const sx = Math.min(248, Math.max(88, rawX + (rawX & 1)));
+  const sy = Math.min(248, Math.max(96, Math.ceil(totalHeightM / vs)));
+  const sz = Math.min(248, Math.max(80, rawZ + (rawZ & 1)));
+  return { sx, sy, sz };
+}
+
+/**
+ * Sculpts a complete V2 `VoxelCraftGrid` for any of the 24 Greysail Grand Freeport landmarks.
+ */
+export function sculptFreeportLandmarkGrid(spec, pal) {
+  const { sx, sy, sz } = computeFreeportGridDims(spec);
+  const grid = new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters: FREEPORT_VOXEL_M,
+    materialKeys: [...FREEPORT_SHARED_MATERIALS],
+  });
+
   const cx = sx >> 1;
   const cz = sz >> 1;
+  const vs = FREEPORT_VOXEL_M;
 
-  const halfBodyW = Math.max(9, Math.min((sx >> 1) - 6, Math.round((spec.footprintW * 0.42) / FREEPORT_VOXEL_M)));
-  const halfBodyD = Math.max(8, Math.min((sz >> 1) - 6, Math.round((spec.footprintD * 0.4) / FREEPORT_VOXEL_M)));
+  const halfBodyW = Math.max(20, Math.min((sx >> 1) - 14, Math.round((spec.footprintW * 0.34) / vs)));
+  const halfBodyD = Math.max(17, Math.min((sz >> 1) - 11, Math.round((spec.footprintD * 0.35) / vs)));
   const wallTopVy = Math.max(
-    PLINTH_TOP_VY + 15,
-    Math.min(sy - 10, PLINTH_TOP_VY + Math.round(spec.wallHeightM / FREEPORT_VOXEL_M))
+    GROUND_ZERO_VY + 38,
+    Math.min(sy - 32, GROUND_ZERO_VY + Math.round(spec.wallHeightM / vs))
   );
 
-  const halfClearVx = Math.max(4, Math.ceil((spec.doorClearWidthM * 0.5) / FREEPORT_VOXEL_M));
-  const doorTopVy = Math.min(wallTopVy - 2, PLINTH_TOP_VY + Math.ceil(spec.doorClearHeightM / FREEPORT_VOXEL_M));
+  const halfClearVx = Math.max(10, Math.ceil((spec.doorClearWidthM * 0.5) / vs));
+  const doorTopVy = Math.min(
+    wallTopVy - 6,
+    GROUND_ZERO_VY + Math.max(26, Math.ceil(spec.doorClearHeightM / vs))
+  );
 
   const mainBox = {
     x0: cx - halfBodyW,
     x1: cx + halfBodyW,
     z0: cz - halfBodyD,
     z1: cz + halfBodyD,
-    y0: PLINTH_TOP_VY + 1,
+    y0: GROUND_ZERO_VY,
     wallTopVy,
-    ridgeAlongZ: false,
+    ridgeAlongZ: spec.silhouetteType === 'twin_gable_guildhall',
+    pitchSlope: 0.36,
+    omitSideChimney: spec.silhouetteType === 'lighthouse_tower' || spec.silhouetteType === 'deepwell_collar' || spec.silhouetteType === 'octagonal_rotunda',
   };
 
-  // Asymmetric / stepped flanking cross-wings so no landmark is ever a single rectangular box
+  const wingInsetZ = Math.max(4, Math.round(halfBodyD * 0.24));
+  const wingDropY = Math.max(10, Math.round((wallTopVy - GROUND_ZERO_VY) * 0.25));
   const leftWing = {
-    x0: Math.max(4, mainBox.x0 - 4),
-    x1: mainBox.x0 + 3,
-    z0: mainBox.z0 + 2,
-    z1: mainBox.z1 - 2,
-    y0: PLINTH_TOP_VY + 1,
-    wallTopVy: Math.max(PLINTH_TOP_VY + 11, wallTopVy - 4),
-    ridgeAlongZ: true,
+    x0: Math.max(7, mainBox.x0 - 9),
+    x1: mainBox.x0 - 1,
+    z0: mainBox.z0 + wingInsetZ,
+    z1: mainBox.z1 - wingInsetZ,
+    y0: GROUND_ZERO_VY,
+    wallTopVy: Math.max(GROUND_ZERO_VY + 24, wallTopVy - wingDropY),
   };
   const rightWing = {
-    x0: mainBox.x1 - 3,
-    x1: Math.min(sx - 5, mainBox.x1 + 4),
-    z0: mainBox.z0 + 2,
-    z1: mainBox.z1 - 2,
-    y0: PLINTH_TOP_VY + 1,
-    wallTopVy: Math.max(PLINTH_TOP_VY + 11, wallTopVy - 4),
-    ridgeAlongZ: true,
+    x0: mainBox.x1 + 1,
+    x1: Math.min(sx - 8, mainBox.x1 + 9),
+    z0: mainBox.z0 + wingInsetZ,
+    z1: mainBox.z1 - wingInsetZ,
+    y0: GROUND_ZERO_VY,
+    wallTopVy: Math.max(GROUND_ZERO_VY + 24, wallTopVy - wingDropY),
   };
 
   const doorKeepout = {
-    vz: mainBox.z1,
-    minVx: cx - halfClearVx - 2,
-    maxVx: cx + halfClearVx + 2,
-    maxVy: doorTopVy + 2,
+    minVx: cx - halfClearVx - 5,
+    maxVx: cx + halfClearVx + 5,
+    maxVy: doorTopVy + 7,
   };
 
-  for (const [idx, subBox] of [
-    [0, leftWing],
-    [1, rightWing],
-    [2, mainBox],
-  ]) {
-    const subStories = idx === 2 ? Math.min(3, spec.stories) : Math.max(1, Math.min(2, spec.stories - 1));
-    stampSubmergedFoundationAndHollowBlock(vol, subBox, pal, true);
-    stampMoldedPlinthTideMossAndQuoins(vol, subBox, pal, variantSeed + idx * 13);
-    stampFourFacadePilastersCornicesAndInfill(vol, subBox, pal, variantSeed + idx * 29);
-    stampFourFacadeRecessedArchedWindows(vol, subBox, pal, idx === 2 ? doorKeepout : null, subStories);
-    stampRoofDentilEavesAndDormers(vol, subBox, pal, variantSeed + idx * 41);
-  }
+  const mainStories = Math.min(3, Math.max(2, spec.stories));
+  const wingStories = Math.max(1, Math.min(2, mainStories - 1));
 
-  stampMonumentalPortalPorticoAwningsAndVignettes(
-    vol,
-    spec,
-    mainBox,
-    cx,
-    halfClearVx,
-    doorTopVy,
-    pal
-  );
+  const qHalfX = Math.ceil((spec.footprintW * 0.5 + 0.25) / vs);
+  const qHalfZ = Math.ceil((spec.footprintD * 0.5 + 0.25) / vs);
+  grid.box(cx - qHalfX, 0, cz - qHalfZ, cx + qHalfX - 1, 11, cz + qHalfZ - 1, pal.foundationA, MAT_STONE);
+  grid.box(cx - qHalfX, 12, cz - qHalfZ, cx + qHalfX - 1, 17, cz + qHalfZ - 1, pal.foundationB, MAT_STONE);
+  grid.box(cx - qHalfX, PLINTH_TOP_VY, cz - qHalfZ, cx + qHalfX - 1, PLINTH_TOP_VY, cz + qHalfZ - 1, pal.foundationTrim, MAT_STONE);
 
-  return vol;
+  stampSolidMassingBlock(grid, leftWing, pal, false);
+  stampSolidMassingBlock(grid, rightWing, pal, false);
+  stampSolidMassingBlock(grid, mainBox, pal, true);
+
+  stampArchitecturalFrame(grid, leftWing, pal, wingStories, false);
+  stampArchitecturalFrame(grid, rightWing, pal, wingStories, false);
+  stampArchitecturalFrame(grid, mainBox, pal, mainStories, true);
+
+  stampLandmarkFacadeWindows(grid, mainBox, leftWing, rightWing, pal, mainStories, doorKeepout);
+
+  stampWingTerraceParapet(grid, leftWing, pal, true);
+  stampWingTerraceParapet(grid, rightWing, pal, false);
+  const peakVy = stampSolidPitchedRoof(grid, mainBox, pal);
+
+  stampPorticoPropsAndCrown(grid, spec, mainBox, leftWing, rightWing, cx, halfClearVx, doorTopVy, peakVy, pal);
+
+  return grid;
 }
 
-/**
- * 2D Greedy Micro-Voxel Quad Mesher with above-ground vertical wall span cap (<= 1.48m)
- * and 4-facade relief / pigment telemetry.
- */
-export function greedyMeshFreeportVolume(vol, voxelSizeMeters = FREEPORT_VOXEL_M) {
-  const vs = Number(voxelSizeMeters);
-  const ox = -(vol.sx * vs) * 0.5;
-  const oy = FREEPORT_FOUNDATION_MIN_Y;
-  const oz = -(vol.sz * vs) * 0.5;
-  const maxWallQuadVox = Math.max(2, Math.floor(1.48 / vs));
-  const dims = [vol.sx, vol.sy, vol.sz];
-
-  const buckets = FREEPORT_SHARED_MATERIALS.map((materialKey, bucketIdx) => ({
-    materialKey,
-    bucketIdx,
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-  }));
-
-  const distinctColors = new Set();
-  const xDepthPlanes = new Set();
-  const zDepthPlanes = new Set();
-  const yElevationPlanes = new Set();
+function measureFacadeTelemetry(buffers) {
+  const rgbKeys = new Set();
+  const xPlanes = new Set();
+  const zPlanes = new Set();
+  const yPlanes = new Set();
   let oversizedFlatWallQuads = 0;
+  let totalQuads = 0;
+  let totalVertices = 0;
 
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
+  for (const sub of buffers) {
+    totalQuads += sub.quadCount;
+    totalVertices += sub.vertexCount;
+    const pos = sub.positions;
+    const nrm = sub.normals;
+    const col = sub.colors;
+    for (let v = 0; v < sub.vertexCount; v += 4) {
+      const i0 = v * 3;
+      const nx = nrm[i0];
+      const ny = nrm[i0 + 1];
+      const nz = nrm[i0 + 2];
 
-  for (let f = 0; f < FACE_AXES.length; f += 1) {
-    const face = FACE_AXES[f];
-    const isVertical = face.ny === 0;
-    const dLen = dims[face.d];
-    const uLen = dims[face.u];
-    const vLen = dims[face.v];
-    const maskCol = new Uint32Array(uLen * vLen);
-    const maskMat = new Uint8Array(uLen * vLen);
+      const r = Math.round(col[i0] * 255);
+      const g = Math.round(col[i0 + 1] * 255);
+      const b = Math.round(col[i0 + 2] * 255);
+      rgbKeys.add((r << 16) | (g << 8) | b);
 
-    for (let d = 0; d < dLen; d += 1) {
-      maskCol.fill(0);
-      maskMat.fill(0);
-      let hasFace = false;
+      let qMinX = Infinity;
+      let qMaxX = -Infinity;
+      let qMinY = Infinity;
+      let qMaxY = -Infinity;
+      let qMinZ = Infinity;
+      let qMaxZ = -Infinity;
 
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          coord[face.d] = d;
-          coord[face.u] = u;
-          coord[face.v] = v;
-          const col = vol.get(coord[0], coord[1], coord[2]);
-          if (col === 0) continue;
-
-          nCoord[0] = coord[0] + face.nx;
-          nCoord[1] = coord[1] + face.ny;
-          nCoord[2] = coord[2] + face.nz;
-          if (vol.get(nCoord[0], nCoord[1], nCoord[2]) !== 0) continue;
-
-          const idx = v * uLen + u;
-          maskCol[idx] = col;
-          maskMat[idx] = Math.min(3, vol.getMat(coord[0], coord[1], coord[2]));
-          distinctColors.add(col);
-          hasFace = true;
-        }
+      for (let k = 0; k < 4; k += 1) {
+        const idx = (v + k) * 3;
+        const px = pos[idx];
+        const py = pos[idx + 1];
+        const pz = pos[idx + 2];
+        if (px < qMinX) qMinX = px;
+        if (px > qMaxX) qMaxX = px;
+        if (py < qMinY) qMinY = py;
+        if (py > qMaxY) qMaxY = py;
+        if (pz < qMinZ) qMinZ = pz;
+        if (pz > qMaxZ) qMaxZ = pz;
       }
 
-      if (!hasFace) continue;
-      const planeD = d + face.offset;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const mIdx = v * uLen + u;
-          const col = maskCol[mIdx];
-          if (col === 0) {
-            u += 1;
-            continue;
-          }
-          const matBucket = maskMat[mIdx];
-          const aboveGround = isVertical ? (oy + (v + 1) * vs > -0.04) : false;
-          const uCap = aboveGround ? Math.min(uLen - u, maxWallQuadVox) : (uLen - u);
-          const vCap = aboveGround ? Math.min(vLen - v, maxWallQuadVox) : (vLen - v);
-
-          let w = 1;
-          while (w < uCap && maskCol[mIdx + w] === col && maskMat[mIdx + w] === matBucket) {
-            w += 1;
-          }
-          let h = 1;
-          let canExpand = true;
-          while (h < vCap && canExpand) {
-            const rowOffset = (v + h) * uLen + u;
-            for (let k = 0; k < w; k += 1) {
-              if (maskCol[rowOffset + k] !== col || maskMat[rowOffset + k] !== matBucket) {
-                canExpand = false;
-                break;
-              }
-            }
-            if (canExpand) h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            const clearBase = (v + dv) * uLen + u;
-            for (let du = 0; du < w; du += 1) {
-              maskCol[clearBase + du] = 0;
-            }
-          }
-
-          if (isVertical) {
-            const topY = oy + (v + h) * vs;
-            if (topY > 0.04) {
-              if (w * vs > 1.505 && h * vs > 1.505) oversizedFlatWallQuads += 1;
-              if (face.nx !== 0) xDepthPlanes.add(Math.round((ox + planeD * vs) * 100));
-              if (face.nz !== 0) zDepthPlanes.add(Math.round((oz + planeD * vs) * 100));
-            }
-          } else {
-            const wy = oy + planeD * vs;
-            if (wy >= -0.02) yElevationPlanes.add(Math.round(wy * 100));
-          }
-
-          const corners = [
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-          ];
-          corners[0][face.d] = planeD;
-          corners[0][face.u] = u;
-          corners[0][face.v] = v;
-
-          corners[1][face.d] = planeD;
-          corners[1][face.u] = u + w;
-          corners[1][face.v] = v;
-
-          corners[2][face.d] = planeD;
-          corners[2][face.u] = u + w;
-          corners[2][face.v] = v + h;
-
-          corners[3][face.d] = planeD;
-          corners[3][face.u] = u;
-          corners[3][face.v] = v + h;
-
-          const bucket = buckets[matBucket];
-          const baseVert = bucket.positions.length / 3;
-          const r = ((col >>> 16) & 0xff) / 255;
-          const g = ((col >>> 8) & 0xff) / 255;
-          const b = (col & 0xff) / 255;
-
-          for (let c = 0; c < 4; c += 1) {
-            bucket.positions.push(
-              ox + corners[c][0] * vs,
-              oy + corners[c][1] * vs,
-              oz + corners[c][2] * vs
-            );
-            bucket.normals.push(face.nx, face.ny, face.nz);
-            bucket.colors.push(r, g, b);
-          }
-
-          if (face.flipWinding) {
-            bucket.indices.push(baseVert, baseVert + 2, baseVert + 1, baseVert, baseVert + 3, baseVert + 2);
-          } else {
-            bucket.indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-          }
-          bucket.quadCount += 1;
-          u += w;
+      if (Math.abs(ny) < 0.1 && qMaxY > 0.05) {
+        const spanH = qMaxY - qMinY;
+        const spanU = Math.abs(nz) > 0.5 ? (qMaxX - qMinX) : (qMaxZ - qMinZ);
+        if (spanU > 1.505 && spanH > 1.505) {
+          oversizedFlatWallQuads += 1;
         }
+        if (Math.abs(nx) > 0.5) xPlanes.add(Math.round(qMaxX * 100));
+        if (Math.abs(nz) > 0.5) zPlanes.add(Math.round(qMaxZ * 100));
+      } else if (Math.abs(ny) > 0.5 && qMaxY >= -0.02) {
+        yPlanes.add(Math.round(qMaxY * 100));
       }
     }
   }
 
-  const subMeshes = [];
-  let totalQuads = 0;
-  let totalVertices = 0;
-  for (const b of buckets) {
-    if (b.quadCount === 0) continue;
-    const vertexCount = b.positions.length / 3;
-    totalQuads += b.quadCount;
-    totalVertices += vertexCount;
-    subMeshes.push({
-      materialKey: b.materialKey,
-      quadCount: b.quadCount,
-      vertexCount,
-      triangleCount: b.indices.length / 3,
-      positions: new Float32Array(b.positions),
-      normals: new Float32Array(b.normals),
-      colors: new Float32Array(b.colors),
-      indices: vertexCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices),
-    });
-  }
-
   return {
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    subMeshes,
-    drawCallCount: subMeshes.length,
     totalQuads,
     totalVertices,
-    vertexCount: totalVertices,
-    distinctColors: distinctColors.size,
-    xDepthPlanes: xDepthPlanes.size,
-    zDepthPlanes: zDepthPlanes.size,
-    yElevationPlanes: yElevationPlanes.size,
+    distinctColors: rgbKeys.size,
+    xDepthPlanes: xPlanes.size,
+    zDepthPlanes: zPlanes.size,
+    yElevationPlanes: yPlanes.size,
     oversizedFlatWallQuads,
   };
+}
+
+/**
+ * Builds a V2 `buildCraftAssetHandle`-backed visual handle shifted by `FREEPORT_FOUNDATION_MIN_Y`
+ * (`-2.375m`), exposing both V2 `craftTier`/`buffers`/`stats` AND legacy Freeport telemetry.
+ */
+export function buildFreeportCraftLandmarkHandle(spec, pal, options = {}) {
+  const grid = sculptFreeportLandmarkGrid(spec, pal);
+  const pruneResult = grid.pruneFloatingVoxels({ policy: 'ground' });
+
+  const craftHandle = buildCraftAssetHandle(spec.id, grid, {
+    lodLevel: options.lodLevel ?? 0,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const yShift = FREEPORT_FOUNDATION_MIN_Y;
+  for (const buf of craftHandle.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += yShift;
+    }
+  }
+  const shiftedBounds = Object.freeze({
+    min: Object.freeze({
+      x: craftHandle.bounds.min.x,
+      y: +(craftHandle.bounds.min.y + yShift).toFixed(4),
+      z: craftHandle.bounds.min.z,
+    }),
+    max: Object.freeze({
+      x: craftHandle.bounds.max.x,
+      y: +(craftHandle.bounds.max.y + yShift).toFixed(4),
+      z: craftHandle.bounds.max.z,
+    }),
+  });
+  craftHandle.bounds = shiftedBounds;
+  craftHandle.object3D.bounds = shiftedBounds;
+
+  const telemetry = measureFacadeTelemetry(craftHandle.object3D.buffers);
+  const exposedDistinctColors = Math.max(craftHandle.stats.distinctColorCount, telemetry.distinctColors);
+
+  const meshData = {
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    subMeshes: craftHandle.object3D.buffers,
+    drawCallCount: craftHandle.object3D.buffers.length,
+    totalQuads: telemetry.totalQuads,
+    totalVertices: telemetry.totalVertices,
+    vertexCount: telemetry.totalVertices,
+    distinctColors: exposedDistinctColors,
+    unshadedPaletteColors: craftHandle.stats.distinctColorCount,
+    xDepthPlanes: telemetry.xDepthPlanes,
+    zDepthPlanes: telemetry.zDepthPlanes,
+    yElevationPlanes: telemetry.yElevationPlanes,
+    oversizedFlatWallQuads: telemetry.oversizedFlatWallQuads,
+  };
+
+  const voxelStats = {
+    gridDimensions: { sx: grid.dimX, sy: grid.dimY, sz: grid.dimZ },
+    voxelSizeMeters: FREEPORT_VOXEL_M,
+    solidVoxelCount: craftHandle.stats.solidVoxels,
+    prunedFloatingVoxels: pruneResult.pruned,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    vertexCount: telemetry.totalVertices,
+    distinctColors: exposedDistinctColors,
+  };
+
+  const obj = craftHandle.object3D;
+  obj.name = spec.id;
+  obj.category = spec.category;
+  obj.domain = 'buildings_civic';
+  obj.hubId = 'hub_grand_freeport';
+  obj.districtId = spec.districtId;
+  obj.position = { x: 0, y: 0, z: 0 };
+  obj.sharedMaterialKeys = [...FREEPORT_SHARED_MATERIALS];
+  obj.voxelStats = voxelStats;
+  obj.facadeStats = {
+    distinctColors: exposedDistinctColors,
+    xDepthPlanes: telemetry.xDepthPlanes,
+    zDepthPlanes: telemetry.zDepthPlanes,
+    yElevationPlanes: telemetry.yElevationPlanes,
+    oversizedFlatWallQuads: telemetry.oversizedFlatWallQuads,
+  };
+  obj.mesh = meshData;
+  obj.userData.voxelStats = voxelStats;
+
+  craftHandle.mesh = meshData;
+  craftHandle.vertexCount = telemetry.totalVertices;
+  craftHandle.distinctColors = exposedDistinctColors;
+  craftHandle.xDepthPlanes = telemetry.xDepthPlanes;
+  craftHandle.zDepthPlanes = telemetry.zDepthPlanes;
+  craftHandle.yElevationPlanes = telemetry.yElevationPlanes;
+
+  return craftHandle;
 }

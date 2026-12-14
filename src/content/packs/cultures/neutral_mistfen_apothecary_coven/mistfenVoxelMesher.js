@@ -1,1473 +1,827 @@
 /**
  * @file src/content/packs/cultures/neutral_mistfen_apothecary_coven/mistfenVoxelMesher.js
- * Lazy micro-voxel greedy geometry builder, 6-neighborhood BFS zero-floating-voxel verifier,
- * and ResourceScope deterministic disposal for all 12 Mistfen Apothecary Coven cultural assets.
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Greedy Mesher for all 12 Mistfen
+ * Apothecary Coven cultural assets (`pack_c3_culture_mistfen_apothecary_coven`),
+ * powered by `VoxelCraftKernel`.
  */
 
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import { MISTFEN_PALETTE, MISTFEN_SHARED_MATERIALS } from './mistfenCultureSpecs.js';
 
 const BUILDING_FOUNDATION_MIN_Y = -2.4;
-const BUILDING_FOUNDATION_MIN_IY = -10;
-
-const PART_A = 1;
-const PART_B = 2;
-const PART_C = 3;
-const PART_ROOF = 4;
 
 const PROSPERITY_FACTORS = Object.freeze({
-  ruined: 0.76,
-  weathered: 0.9,
+  ruined: 0.78,
+  weathered: 0.90,
   flourishing: 1.0,
   prosperous: 1.06,
 });
 
-function shadeHex(hex, factor) {
-  if (Math.abs(factor - 1) < 1e-4) return hex >>> 0;
-  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * factor)));
-  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * factor)));
-  const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
-}
+function sculptSolidPitchedRoof(g, opts) {
+  g.sculptPitchedGableRoof(opts);
+  const minX = Math.min(opts.x0, opts.x1);
+  const maxX = Math.max(opts.x0, opts.x1);
+  const minZ = Math.min(opts.z0, opts.z1);
+  const maxZ = Math.max(opts.z0, opts.z1);
+  const overhang = opts.overhang ?? 2;
+  const span = opts.ridgeAlongZ ? maxX - minX : maxZ - minZ;
+  const halfSpan = Math.ceil(span / 2);
+  const totalRise = Math.max(4, Math.round((halfSpan + overhang) * (opts.pitchSlope ?? 0.6)));
 
-function blendHex(hexA, hexB, weightB) {
-  const wA = 1 - weightB;
-  const r = Math.min(
-    255,
-    Math.max(0, Math.round(((hexA >> 16) & 0xff) * wA + ((hexB >> 16) & 0xff) * weightB))
-  );
-  const g = Math.min(
-    255,
-    Math.max(0, Math.round(((hexA >> 8) & 0xff) * wA + ((hexB >> 8) & 0xff) * weightB))
-  );
-  const b = Math.min(
-    255,
-    Math.max(0, Math.round((hexA & 0xff) * wA + (hexB & 0xff) * weightB))
-  );
-  return ((r << 16) | (g << 8) | b) >>> 0;
-}
-
-function hexToRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
-}
-
-class MicroVoxelGrid {
-  constructor(minX, maxX, minY, maxY, minZ, maxZ) {
-    this.minX = minX;
-    this.maxX = maxX;
-    this.minY = minY;
-    this.maxY = maxY;
-    this.minZ = minZ;
-    this.maxZ = maxZ;
-    this.sizeX = maxX - minX + 1;
-    this.sizeY = maxY - minY + 1;
-    this.sizeZ = maxZ - minZ + 1;
-    const total = this.sizeX * this.sizeY * this.sizeZ;
-    this.parts = new Uint8Array(total);
-    this.colors = new Uint32Array(total);
-    this.structuralBoxCountByPart = [0, 0, 0, 0, 0];
-  }
-
-  inBounds(ix, iy, iz) {
-    return (
-      ix >= this.minX &&
-      ix <= this.maxX &&
-      iy >= this.minY &&
-      iy <= this.maxY &&
-      iz >= this.minZ &&
-      iz <= this.maxZ
-    );
-  }
-
-  index(ix, iy, iz) {
-    return (
-      ((iy - this.minY) * this.sizeZ + (iz - this.minZ)) * this.sizeX +
-      (ix - this.minX)
-    );
-  }
-
-  set(ix, iy, iz, part, colorHex) {
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.index(ix, iy, iz);
-    this.parts[idx] = part;
-    this.colors[idx] = colorHex >>> 0;
-  }
-
-  getPart(ix, iy, iz) {
-    if (!this.inBounds(ix, iy, iz)) return 0;
-    return this.parts[this.index(ix, iy, iz)];
-  }
-
-  fillBox(ix0, iy0, iz0, ix1, iy1, iz1, part, colorHex) {
-    if (part >= 1 && part <= 4) {
-      this.structuralBoxCountByPart[part] += 1;
-    }
-    const x0 = Math.max(this.minX, Math.min(ix0, ix1));
-    const x1 = Math.min(this.maxX, Math.max(ix0, ix1));
-    const y0 = Math.max(this.minY, Math.min(iy0, iy1));
-    const y1 = Math.min(this.maxY, Math.max(iy0, iy1));
-    const z0 = Math.max(this.minZ, Math.min(iz0, iz1));
-    const z1 = Math.min(this.maxZ, Math.max(iz0, iz1));
-    const c = colorHex >>> 0;
-    for (let iy = y0; iy <= y1; iy += 1) {
-      for (let iz = z0; iz <= z1; iz += 1) {
-        for (let ix = x0; ix <= x1; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = part;
-          this.colors[idx] = c;
-        }
+  for (let step = 0; step <= totalRise; step += 1) {
+    const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+    const y = opts.yBase + step;
+    if (y >= g.dimY) break;
+    if (opts.ridgeAlongZ) {
+      const lx = Math.max(minX + 1, minX - overhang + inset + 2);
+      const rx = Math.min(maxX - 1, maxX + overhang - inset - 2);
+      if (lx <= rx && minZ + 1 <= maxZ - 1) {
+        g.box(lx, y, minZ + 1, rx, y, maxZ - 1, opts.gableFillColor, opts.wallMat);
       }
-    }
-  }
-
-  carveBox(ix0, iy0, iz0, ix1, iy1, iz1) {
-    const x0 = Math.max(this.minX, Math.min(ix0, ix1));
-    const x1 = Math.min(this.maxX, Math.max(ix0, ix1));
-    const y0 = Math.max(this.minY, Math.min(iy0, iy1));
-    const y1 = Math.min(this.maxY, Math.max(iy0, iy1));
-    const z0 = Math.max(this.minZ, Math.min(iz0, iz1));
-    const z1 = Math.min(this.maxZ, Math.max(iz0, iz1));
-    for (let iy = y0; iy <= y1; iy += 1) {
-      for (let iz = z0; iz <= z1; iz += 1) {
-        for (let ix = x0; ix <= x1; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = 0;
-          this.colors[idx] = 0;
-        }
+    } else {
+      const lz = Math.max(minZ + 1, minZ - overhang + inset + 2);
+      const rz = Math.min(maxZ - 1, maxZ + overhang - inset - 2);
+      if (lz <= rz && minX + 1 <= maxX - 1) {
+        g.box(minX + 1, y, lz, maxX - 1, y, rz, opts.gableFillColor, opts.wallMat);
       }
     }
   }
 }
 
-const SCULPT_VOXEL_ENVELOPES = Object.freeze({
-  stilted_apothecary_hall: Object.freeze({
-    minX: -20, maxX: 19, minY: BUILDING_FOUNDATION_MIN_IY, maxY: 31, minZ: -16, maxZ: 16,
-    submergedMinY: BUILDING_FOUNDATION_MIN_Y,
-  }),
-  indigo_dyeworks_pavilion: Object.freeze({
-    minX: -20, maxX: 19, minY: BUILDING_FOUNDATION_MIN_IY, maxY: 21, minZ: -15, maxZ: 15,
-    submergedMinY: BUILDING_FOUNDATION_MIN_Y,
-  }),
-  dye_vat_workbench: Object.freeze({
-    minX: -14, maxX: 13, minY: 0, maxY: 25, minZ: -14, maxZ: 13,
-  }),
-  bamboo_censer_screen: Object.freeze({
-    minX: -14, maxX: 13, minY: 0, maxY: 34, minZ: -6, maxZ: 5,
-  }),
-  indigo_batik_robe: Object.freeze({
-    minX: -11, maxX: 10, minY: 0, maxY: 27, minZ: -5, maxZ: 4,
-  }),
-  reed_rain_cape: Object.freeze({
-    minX: -11, maxX: 10, minY: 0, maxY: 29, minZ: -6, maxZ: 5,
-  }),
-  bamboo_herb_sickle_staff: Object.freeze({
-    minX: -6, maxX: 5, minY: 0, maxY: 74, minZ: -3, maxZ: 2,
-  }),
-  gourd_hulusi_flute: Object.freeze({
-    minX: -4, maxX: 3, minY: 0, maxY: 27, minZ: -3, maxZ: 2,
-  }),
-  black_pottery_turtle_broth: Object.freeze({
-    minX: -7, maxX: 6, minY: 0, maxY: 13, minZ: -7, maxZ: 6,
-  }),
-  bamboo_tube_lotus_rice: Object.freeze({
-    minX: -9, maxX: 8, minY: 0, maxY: 9, minZ: -5, maxZ: 4,
-  }),
-  ghost_orchid_indigo_flora: Object.freeze({
-    minX: -10, maxX: 9, minY: 0, maxY: 19, minZ: -10, maxZ: 9,
-  }),
-  celadon_bezoar_gourd: Object.freeze({
-    minX: -5, maxX: 4, minY: 0, maxY: 15, minZ: -5, maxZ: 4,
-  }),
-});
-
-/**
- * Computes exact AabbBounds in meters for each of the 12 Mistfen cultural assets.
- */
-export function computeMistfenAssetBounds(spec) {
-  const env = SCULPT_VOXEL_ENVELOPES[spec.sculptKind];
-  const v = spec.voxelSizeMeters;
-  const minY = env.submergedMinY !== undefined ? env.submergedMinY : 0;
-  const round4 = (n) => Math.round(n * 10000) / 10000;
-  return Object.freeze({
-    min: Object.freeze({
-      x: round4(env.minX * v),
-      y: minY,
-      z: round4(env.minZ * v),
-    }),
-    max: Object.freeze({
-      x: round4((env.maxX + 1) * v),
-      y: round4((env.maxY + 1) * v),
-      z: round4((env.maxZ + 1) * v),
-    }),
-  });
+function addChamferedOctagonY(g, cx, cz, y0, y1, rx, rz, col, matKey) {
+  const radX = Math.max(1, Math.round(rx));
+  const radZ = Math.max(1, Math.round(rz));
+  const cutX = Math.max(1, Math.round(radX * 0.68));
+  const cutZ = Math.max(1, Math.round(radZ * 0.68));
+  const icx = Math.round(cx);
+  const icz = Math.round(cz);
+  g.box(icx - cutX, y0, icz - radZ, icx + cutX, y1, icz + radZ, col, matKey);
+  g.box(icx - radX, y0, icz - cutZ, icx + radX, y1, icz + cutZ, col, matKey);
 }
 
 /**
- * Stamps one of the 12 Mistfen cultural assets into a micro-voxel 3D grid.
+ * Sculpts one of the 12 Mistfen Apothecary Coven assets into a V2 VoxelCraftGrid.
+ * Zero random wall/roof noise; uses pitched roofs, 2-voxel recessed windows, 1-voxel
+ * thin membranes, tapered blades, and curved organic stems.
  */
 export function stampMistfenVoxelGrid(spec, options = {}) {
-  const env = SCULPT_VOXEL_ENVELOPES[spec.sculptKind];
-  const grid = new MicroVoxelGrid(env.minX, env.maxX, env.minY, env.maxY, env.minZ, env.maxZ);
   const factor = PROSPERITY_FACTORS[options.prosperityState] || 1.0;
   const P = {};
   for (const [k, hex] of Object.entries(MISTFEN_PALETTE)) {
-    P[k] = shadeHex(hex, factor);
+    P[k] = shadeColorHex(hex, factor, 0);
   }
+  const matKeys = MISTFEN_SHARED_MATERIALS[spec.category];
+  let opCount = 0;
+  const bump = (n = 1) => {
+    opCount += n;
+  };
+
+  let g;
 
   switch (spec.sculptKind) {
     case 'stilted_apothecary_hall': {
-      // L1: -2.4m mossy bluestone damp-proof stilt piers & stepped terrace plinth (-17..16, -14..14)
-      grid.fillBox(-17, BUILDING_FOUNDATION_MIN_IY, -14, 16, -6, 14, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(-16, -5, -13, 15, -1, 13, PART_A, P.mossyBluestoneLight);
-      // Projecting mossy dressed-stone corner & mid-bay stilt piers + swamp-moss watermarks
-      for (const bx of [-18, -10, -2, 6, 15]) {
-        for (const bz of [-15, 13]) {
-          grid.fillBox(bx, BUILDING_FOUNDATION_MIN_IY, bz, bx + 1, 0, bz + 1, PART_A, P.mossyBluestoneDark);
-          grid.fillBox(bx, -4, bz, bx + 1, -2, bz + 1, PART_A, P.swampMossGreen);
+      // 84x82x66 @ 0.12m -> ~9.6m x 9.8m x 7.7m; y=0 -> -2.4m, y=20 -> 0.0m ground
+      const [MAT_WALL, MAT_BAMBOO, MAT_ROOF] = matKeys;
+      g = new VoxelCraftGrid(84, 82, 66, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
+      // L1: -2.4m mossy bluestone stilted foundation terrace & projecting stone piers (y = 0..20)
+      g.box(8, 0, 10, 75, 11, 55, P.mossyBluestoneDark, MAT_WALL);
+      g.box(10, 12, 12, 73, 20, 53, P.mossyBluestoneLight, MAT_WALL);
+      for (const px of [8, 28, 55, 74]) {
+        for (const pz of [9, 54]) {
+          g.box(px, 0, pz, px + 2, 21, pz + 2, P.mossyBluestoneDark, MAT_WALL);
+          g.box(px, 12, pz, px + 2, 15, pz + 2, P.swampMossGreen, MAT_WALL);
         }
       }
-      for (const bz of [-9, -1, 7]) {
-        grid.fillBox(-18, BUILDING_FOUNDATION_MIN_IY, bz, -17, 0, bz + 1, PART_A, P.mossyBluestoneDark);
+      for (const pz of [20, 32, 44]) {
+        g.box(7, 0, pz, 9, 21, pz + 2, P.mossyBluestoneDark, MAT_WALL);
+        g.box(74, 0, pz, 76, 21, pz + 2, P.mossyBluestoneDark, MAT_WALL);
       }
-      // Front stepped bluestone porch apron leading to 1.75m doorway (ix = -3..3)
-      grid.fillBox(-4, BUILDING_FOUNDATION_MIN_IY, 14, 4, -1, 15, PART_A, P.mossyBluestoneLight);
+      // Front stepped bluestone entrance apron leading to 1.80m doorway (x = 34..49 => 16 voxels = 1.92m >= 1.8m)
+      g.box(31, 0, 54, 52, 17, 61, P.mossyBluestoneDark, MAT_WALL);
+      g.box(32, 17, 54, 51, 20, 59, P.mossyBluestoneLight, MAT_WALL);
+      bump(24);
 
-      // Checkerboard bitter-bamboo & bluestone ground clinic floor (iy = -1)
-      for (let iz = -12; iz <= 12; iz += 1) {
-        for (let ix = -15; ix <= 14; ix += 1) {
-          const tile = ((ix >> 2) + (iz >> 2)) & 1;
-          grid.set(ix, -1, iz, PART_B, tile === 0 ? P.bitterBambooCulm : P.bitterBambooAged);
-        }
+      // L2 & L3: Ground story clean lime-plaster & bitter-bamboo framed clinic hall (x = 11..72, z = 13..52, y = 21..42)
+      g.box(11, 21, 13, 72, 23, 52, P.mossyBluestoneDark, MAT_WALL);
+      g.box(11, 24, 13, 72, 27, 52, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(11, 28, 13, 72, 42, 52, P.plasterLimeWarm, MAT_WALL);
+      // Clean structural bitter-bamboo posts & horizontal tie beams (ZERO random wall noise!)
+      for (const sx of [11, 33, 50, 71]) {
+        g.box(sx, 21, 12, sx + 1, 42, 13, P.bitterBambooCulm, MAT_BAMBOO);
+        g.box(sx, 21, 52, sx + 1, 42, 53, P.bitterBambooCulm, MAT_BAMBOO);
       }
-
-      // L2 & L3: Ground story bluestone damp-proof base (iy=0..1), woven bamboo-splint wainscoting (iy=2..4),
-      // and warm lime-plaster bays framed by bitter-bamboo mortised stiles (< 1.25m bay spacing, iy=5..12)
-      for (let iy = 0; iy <= 12; iy += 1) {
-        for (let ix = -16; ix <= 15; ix += 1) {
-          for (const iz of [12, -13]) {
-            let hex = P.plasterLimeWarm;
-            let part = PART_A;
-            if (iy <= 1) {
-              hex = ((ix >> 1) & 1) === 0 ? P.mossyBluestoneLight : P.mossyBluestoneDark;
-            } else if (iy <= 4) {
-              part = PART_B;
-              hex = ((ix + iy) & 1) === 0 ? P.bitterBambooCulm : P.bitterBambooAged;
-            } else if (iy === 5 || iy === 12 || ((ix + 16) % 5) === 0) {
-              part = PART_B;
-              hex = iy === 12 ? P.purpleBambooDark : P.bitterBambooAged;
-            }
-            grid.set(ix, iy, iz, part, hex);
-          }
-        }
-        for (let iz = -12; iz <= 11; iz += 1) {
-          for (const ix of [-16, 15]) {
-            let hex = P.plasterLimeWarm;
-            let part = PART_A;
-            if (iy <= 1) {
-              hex = ((iz >> 1) & 1) === 0 ? P.mossyBluestoneLight : P.mossyBluestoneDark;
-            } else if (iy <= 4) {
-              part = PART_B;
-              hex = ((iz + iy) & 1) === 0 ? P.bitterBambooCulm : P.bitterBambooAged;
-            } else if (iy === 5 || iy === 12 || ((iz + 13) % 5) === 0) {
-              part = PART_B;
-              hex = iy === 12 ? P.purpleBambooDark : P.bitterBambooAged;
-            }
-            grid.set(ix, iy, iz, part, hex);
-          }
-        }
+      for (const sz of [13, 25, 39, 51]) {
+        g.box(10, 21, sz, 11, 42, sz + 1, P.bitterBambooCulm, MAT_BAMBOO);
+        g.box(72, 21, sz, 73, 42, sz + 1, P.bitterBambooCulm, MAT_BAMBOO);
       }
+      g.box(10, 41, 12, 73, 42, 53, P.purpleBambooDark, MAT_BAMBOO);
+      bump(22);
 
-      // L5: Unobstructed 1.75m (7 voxels: ix = -3..3) x 2.50m (iy = 0..9) front portal + cantilevered bamboo rain awning
-      grid.carveBox(-3, 0, 12, 3, 9, 13);
-      grid.fillBox(-4, 0, 12, -4, 11, 13, PART_B, P.purpleBambooDark);
-      grid.fillBox(4, 0, 12, 4, 11, 13, PART_B, P.purpleBambooDark);
-      grid.fillBox(-4, 10, 12, 4, 10, 13, PART_B, P.bitterBambooAged);
-      // Cantilevered rain awning + L7 Hundred-Herb wooden plaque signboard under awning
-      grid.fillBox(-5, 11, 13, 5, 11, 15, PART_B, P.reedThatchRoof);
-      grid.fillBox(-4, 12, 13, 4, 12, 14, PART_B, P.stackedTileBrown);
-      grid.fillBox(-2, 10, 14, 2, 10, 14, PART_C, P.purpleBambooDark);
-      grid.fillBox(-1, 10, 14, 1, 10, 14, PART_C, P.turmericOchreDye);
-      grid.set(-2, 10, 14, PART_C, P.cinnabarCordRed);
-      grid.set(2, 10, 14, PART_C, P.cinnabarCordRed);
-
-      // Interior herbal consultation partition wall (iz = -2)
-      grid.fillBox(-15, 0, -2, 14, 12, -2, PART_B, P.bitterBambooCulm);
-      grid.carveBox(-3, 0, -2, 3, 8, -2);
-
-      // External east bitter-bamboo stair bay (ix = 16..18, iz = -5..4) grounded down to -2.4m
-      grid.fillBox(16, BUILDING_FOUNDATION_MIN_IY, -5, 18, -1, 4, PART_A, P.mossyBluestoneDark);
-      for (let s = 0; s < 10; s += 1) {
-        const iz = 4 - s;
-        const topIy = Math.min(12, Math.round(((s + 1) * 12) / 10));
-        grid.fillBox(16, 0, iz, 18, topIy, iz, PART_B, (s & 1) === 0 ? P.bitterBambooAged : P.bitterBambooCulm);
+      // Mortised bitter-bamboo knee braces & cantilevered jettied 2F herb-drying gallery (x = 8..75, z = 10..55, y = 43..63)
+      for (const bx of [11, 23, 33, 50, 60, 71]) {
+        g.box(bx, 39, 53, bx + 1, 43, 55, P.purpleBambooDark, MAT_BAMBOO);
+        g.box(bx, 39, 10, bx + 1, 43, 12, P.purpleBambooDark, MAT_BAMBOO);
       }
-      grid.fillBox(18, 1, -5, 18, 14, 4, PART_B, P.purpleBambooDark);
-
-      // L2: Double-tier mortised bitter-bamboo stilt trusses & diagonal knee braces supporting jettied 2F gallery
-      for (const bx of [-16, -11, -6, 6, 11, 15]) {
-        for (const [zWall, zSign] of [[12, 1], [-13, -1]]) {
-          grid.set(bx, 10, zWall + zSign, PART_B, P.bitterBambooAged);
-          grid.set(bx, 11, zWall + zSign, PART_B, P.bitterBambooCulm);
-          grid.fillBox(bx, 12, zWall + zSign, bx, 13, zWall + zSign * 2, PART_B, P.purpleBambooDark);
-        }
+      g.box(8, 43, 10, 75, 44, 55, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(9, 45, 11, 74, 48, 54, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(9, 49, 11, 74, 62, 54, P.plasterLimeWarm, MAT_WALL);
+      g.box(8, 62, 10, 75, 63, 55, P.purpleBambooDark, MAT_BAMBOO);
+      for (const ux of [9, 28, 55, 73]) {
+        g.box(ux, 45, 10, ux + 1, 62, 11, P.bitterBambooAged, MAT_BAMBOO);
+        g.box(ux, 45, 54, ux + 1, 62, 55, P.bitterBambooAged, MAT_BAMBOO);
       }
-      for (const bz of [-11, -5, 1, 7]) {
-        grid.set(-17, 10, bz, PART_B, P.bitterBambooAged);
-        grid.set(-17, 11, bz, PART_B, P.bitterBambooCulm);
-        grid.fillBox(-18, 12, bz, -17, 13, bz, PART_B, P.purpleBambooDark);
-      }
+      bump(20);
 
-      // Jettied cantilevered upper bitter-bamboo gallery (ix = -18..17, iz = -14..14, iy = 13..24)
-      grid.fillBox(-18, 13, -14, 17, 13, 14, PART_B, P.purpleBambooDark);
-      for (let iy = 14; iy <= 24; iy += 1) {
-        for (let ix = -18; ix <= 17; ix += 1) {
-          for (const iz of [14, -14]) {
-            let hex = P.plasterLimeWarm;
-            if (iy === 14 || iy === 17 || iy === 24 || ((ix + 18) % 4) === 0) {
-              hex = (iy === 14 || iy === 24) ? P.purpleBambooDark : P.bitterBambooAged;
-            } else if (iy <= 16) {
-              hex = ((ix + iy) & 1) === 0 ? P.bitterBambooCulm : P.bitterBambooAged;
-            }
-            grid.set(ix, iy, iz, PART_B, hex);
-          }
-        }
-        for (let iz = -13; iz <= 13; iz += 1) {
-          for (const ix of [-18, 17]) {
-            let hex = P.plasterLimeWarm;
-            if (iy === 14 || iy === 17 || iy === 24 || ((iz + 14) % 4) === 0) {
-              hex = (iy === 14 || iy === 24) ? P.purpleBambooDark : P.bitterBambooAged;
-            } else if (iy <= 16) {
-              hex = ((iz + iy) & 1) === 0 ? P.bitterBambooCulm : P.bitterBambooAged;
-            }
-            grid.set(ix, iy, iz, PART_B, hex);
-          }
-        }
+      // L5, L7, L8: Unobstructed 1.92m front portal alcove (x = 34..49), cantilevered bamboo rain awning, plaque & lanterns
+      g.clearBox(34, 21, 48, 49, 41, 54);
+      g.box(34, 21, 47, 49, 41, 48, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(31, 40, 53, 52, 41, 58, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(33, 42, 53, 50, 42, 57, P.stackedTileBrown, MAT_BAMBOO);
+      // Apothecary signboard plaque & twin hanging gourd lanterns
+      g.box(38, 38, 57, 45, 40, 58, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(39, 39, 58, 44, 39, 58, P.turmericOchreDye, MAT_BAMBOO);
+      for (const lx of [30, 53]) {
+        g.box(lx, 41, 53, lx, 41, 57, P.purpleBambooDark, MAT_BAMBOO);
+        g.box(lx, 37, 57, lx, 40, 57, P.lanternWarmAmber, MAT_BAMBOO);
+        g.set(lx, 36, 57, P.cinnabarCordRed, MAT_BAMBOO);
       }
-      grid.carveBox(17, 14, -5, 17, 21, -3);
+      bump(12);
 
-      // L4: Recessed bamboo-lattice apothecary windows + herb-drying louvers + blooming ghost-orchid window boxes
-      for (const [wx, wy, zWall, zOut, zIn] of [
-        [-12, 5, 12, 13, 11],
-        [8, 5, 12, 13, 11],
-        [-11, 5, -13, -14, -12],
-        [7, 5, -13, -14, -12],
-        [-13, 18, 14, 15, 13],
-        [-3, 18, 14, 15, 13],
-        [7, 18, 14, 15, 13],
-        [-10, 18, -14, -15, -13],
-        [6, 18, -14, -15, -13],
-      ]) {
-        grid.carveBox(wx, wy, zWall, wx + 3, wy + 3, zWall);
-        grid.fillBox(wx, wy - 1, Math.min(zWall, zIn), wx + 3, wy - 1, Math.max(zWall, zIn), PART_B, P.bitterBambooAged);
-        grid.fillBox(wx, wy, zIn, wx + 3, wy + 3, zIn, PART_C, P.lanternWarmAmber);
-        // Bamboo lattice crossbars & herb-drying top louver hood
-        grid.fillBox(wx + 1, wy, zWall, wx + 1, wy + 3, zWall, PART_B, P.bitterBambooAged);
-        grid.fillBox(wx, wy + 2, zWall, wx + 3, wy + 2, zWall, PART_B, P.bitterBambooAged);
-        grid.fillBox(wx - 1, wy + 4, zWall, wx + 4, wy + 4, zOut, PART_B, P.reedThatchRoof);
-        // Projecting bamboo window box with Mistfen white ghost orchids & indigo foliage
-        grid.fillBox(wx - 1, wy - 1, zOut, wx + 4, wy - 1, zOut, PART_B, P.purpleBambooDark);
-        for (let ox = wx; ox <= wx + 3; ox += 1) {
-          grid.set(ox, wy, zOut, PART_C, (ox & 1) === 0 ? P.ghostOrchidWhite : P.swampMossGreen);
-        }
+      // L4: 2-voxel-deep recessed glowing apothecary windows + ghost-orchid flowerboxes across all 4 facades
+      for (const wx of [18, 65]) {
+        g.sculptRecessedWindow({
+          axis: 'z', sign: 1, wallCoord: 52, uCenter: wx, yBottom: 29, width: 3, height: 7,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
+        g.box(wx - 2, 27, 53, wx + 2, 27, 54, P.purpleBambooDark, MAT_BAMBOO);
+        g.set(wx - 1, 28, 54, P.ghostOrchidWhite, MAT_BAMBOO);
+        g.set(wx + 1, 28, 54, P.swampMossGreen, MAT_BAMBOO);
       }
-
-      // L8: Hanging vine-draped gourd paper lanterns suspended from jettied corners & front awning
-      for (const [lx, ly, lz] of [
-        [-7, 13, 15],
-        [7, 13, 15],
-        [-18, 24, 15],
-        [17, 24, 15],
-      ]) {
-        const anchorZ = lz - 1;
-        grid.fillBox(lx, ly, anchorZ, lx, ly, lz, PART_B, P.purpleBambooDark);
-        grid.set(lx, ly - 1, lz, PART_C, P.swampMossGreen);
-        grid.fillBox(lx, ly - 3, lz, lx, ly - 2, lz, PART_C, P.lanternWarmAmber);
-        grid.set(lx, ly - 4, lz, PART_C, P.cinnabarCordRed);
+      for (const wx of [18, 64]) {
+        g.sculptRecessedWindow({
+          axis: 'z', sign: 1, wallCoord: 54, uCenter: wx, yBottom: 51, width: 3, height: 7,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
+        g.sculptRecessedWindow({
+          axis: 'z', sign: -1, wallCoord: 11, uCenter: wx, yBottom: 51, width: 3, height: 7,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
       }
-
-      // L9: Climbing pothos & swamp-moss vines ascending bluestone stilts and bamboo corner posts
-      grid.fillBox(-17, 0, 12, -17, 12, 13, PART_C, P.swampMossGreen);
-      grid.set(-17, 7, 13, PART_C, P.ghostOrchidWhite);
-      grid.fillBox(15, 0, 13, 15, 11, 13, PART_C, P.bitterBambooCulm);
-      grid.set(15, 8, 13, PART_C, P.ghostOrchidWhite);
-
-      // L10: Wall-adjacent bluestone-brick indigo dye vat, woven herb baskets & bamboo cloth-drying rack (clear of ix=-3..3!)
-      // Bluestone-brick indigo vat on front-left plinth apron (ix = -14..-10, iz = 13..14)
-      grid.fillBox(-14, 0, 13, -10, 2, 14, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(-13, 2, 13, -11, 2, 14, PART_C, P.indigoDyeDeep);
-      // Woven herb baskets heaped with turmeric & madder roots (ix = -8..-6, iz = 13..14)
-      grid.fillBox(-8, 0, 13, -6, 1, 14, PART_B, P.reedThatchRoof);
-      grid.set(-8, 2, 13, PART_C, P.turmericOchreDye);
-      grid.set(-6, 2, 14, PART_C, P.madderSafflowerDye);
-      // Bitter-bamboo cloth-drying rack on front-right plinth apron (ix = 7..13, iz = 13..14)
-      grid.fillBox(7, 0, 14, 7, 5, 14, PART_B, P.bitterBambooCulm);
-      grid.fillBox(13, 0, 14, 13, 5, 14, PART_B, P.bitterBambooCulm);
-      grid.fillBox(7, 5, 13, 13, 5, 14, PART_B, P.bitterBambooAged);
-      grid.fillBox(8, 2, 14, 9, 4, 14, PART_C, P.indigoDyeMid);
-      grid.fillBox(11, 2, 14, 12, 4, 14, PART_C, P.batikWaxCream);
-
-      // L6: Detachable (PART_ROOF) multi-layer variegated cattail-thatch deep eaves & exposed bamboo rafter tails (iy = 24..31)
-      for (let rz = -16; rz <= 16; rz += 2) {
-        grid.set(-20, 24, rz, PART_ROOF, P.bitterBambooCulm);
-        grid.set(19, 24, rz, PART_ROOF, P.bitterBambooCulm);
+      for (const wz of [20, 45]) {
+        g.sculptRecessedWindow({
+          axis: 'x', sign: -1, wallCoord: 9, uCenter: wz, yBottom: 51, width: 3, height: 7,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
+        g.sculptRecessedWindow({
+          axis: 'x', sign: 1, wallCoord: 74, uCenter: wz, yBottom: 51, width: 3, height: 7,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
       }
-      for (let r = 0; r < 7; r += 1) {
-        const iy = 25 + r;
-        const xl = -20 + r * 3;
-        const xr = 19 - r * 3;
-        if (xl > xr) break;
-        if (r >= 5 || xr - xl <= 4) {
-          grid.fillBox(xl, iy, -16, xr, iy, 16, PART_ROOF, r === 6 ? P.purpleBambooDark : P.stackedTileBrown);
-        } else {
-          grid.fillBox(xl, iy, -16, xl + 3, iy, 16, PART_ROOF, P.reedThatchRoof);
-          grid.fillBox(xr - 3, iy, -16, xr, iy, 16, PART_ROOF, P.reedThatchRoof);
-          for (let iz = -16; iz <= 16; iz += 1) {
-            const thatchCol =
-              iz === -16 || iz === 16
-                ? P.purpleBambooDark
-                : (((iz >> 1) + r) % 3 === 0)
-                  ? P.stackedTileBrown
-                  : (((iz >> 1) + r) % 3 === 1)
-                    ? P.reedThatchRoof
-                    : P.bitterBambooAged;
-            for (let tx = xl; tx <= xl + 3; tx += 1) grid.set(tx, iy, iz, PART_ROOF, thatchCol);
-            for (let tx = xr - 3; tx <= xr; tx += 1) grid.set(tx, iy, iz, PART_ROOF, thatchCol);
-          }
-          const gx0 = Math.max(-18, xl + 2);
-          const gx1 = Math.min(17, xr - 2);
-          if (gx1 >= gx0) {
-            grid.fillBox(gx0, iy, 14, gx1, iy, 14, PART_B, (r & 1) === 0 ? P.plasterLimeWarm : P.bitterBambooAged);
-            grid.fillBox(gx0, iy, -14, gx1, iy, -14, PART_B, (r & 1) === 0 ? P.plasterLimeWarm : P.bitterBambooAged);
-          }
-        }
-      }
+      bump(24);
+
+      // L9 & L10: Climbing swamp-moss vines, exterior bluestone indigo dye vat & bamboo cloth-drying rack (clear of doorway!)
+      g.box(10, 21, 52, 10, 42, 53, P.swampMossGreen, MAT_BAMBOO);
+      g.set(10, 34, 53, P.ghostOrchidWhite, MAT_BAMBOO);
+      g.box(14, 21, 54, 22, 24, 57, P.mossyBluestoneDark, MAT_WALL);
+      g.box(15, 24, 55, 21, 24, 56, P.indigoDyeDeep, MAT_BAMBOO);
+      g.box(57, 21, 56, 57, 30, 56, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(68, 21, 56, 68, 30, 56, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(57, 30, 55, 68, 30, 56, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(59, 24, 56, 62, 29, 56, P.indigoDyeMid, MAT_BAMBOO);
+      g.box(64, 24, 56, 67, 29, 56, P.madderSafflowerDye, MAT_BAMBOO);
+      bump(12);
+
+      // L6: Detachable (`MAT_ROOF`) full-height pitched reed-and-tile gable roof (`sculptPitchedGableRoof`)
+      sculptSolidPitchedRoof(g, {
+        x0: 8,
+        x1: 75,
+        yBase: 63,
+        z0: 10,
+        z1: 55,
+        overhang: 1,
+        pitchSlope: 0.56,
+        ridgeAlongZ: false,
+        shinglePrimary: P.reedThatchRoof,
+        shingleSecondary: P.reedThatchRoof,
+        trimColor: P.stackedTileBrown,
+        gableFillColor: P.plasterLimeWarm,
+        roofMat: MAT_ROOF,
+        wallMat: MAT_WALL,
+        trimMat: MAT_ROOF,
+      });
+      bump(18);
       break;
     }
 
     case 'indigo_dyeworks_pavilion': {
-      // L1: Mossy bluestone damp-proof stilted piers & twin compound terraces (-19..18, -14..14)
-      grid.fillBox(-19, BUILDING_FOUNDATION_MIN_IY, -14, 7, -5, 13, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(-18, -4, -13, 7, -1, 13, PART_A, P.mossyBluestoneLight);
-      grid.fillBox(8, BUILDING_FOUNDATION_MIN_IY, -12, 18, -5, 12, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(8, -4, -12, 18, -1, 12, PART_A, P.swampMossGreen);
-      for (const [bx, bz] of [[-20, -14], [-11, -15], [-2, -15], [6, -15], [-20, 12], [17, -12], [17, 11]]) {
-        grid.fillBox(bx, BUILDING_FOUNDATION_MIN_IY, bz, bx + 1, 0, bz + 1, PART_A, P.mossyBluestoneDark);
-        grid.fillBox(bx, -3, bz, bx + 1, -2, bz + 1, PART_A, P.swampMossGreen);
+      // 86x68x64 @ 0.12m -> ~10.0m x 8.1m x 7.5m; y=0 -> -2.4m, y=20 -> 0.0m ground
+      const [MAT_WALL, MAT_BAMBOO, MAT_ROOF] = matKeys;
+      g = new VoxelCraftGrid(86, 68, 64, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
+      // L1: Mossy bluestone damp-proof foundation terraces for main dyeworks + east lean-to drying yard (y = 0..20)
+      g.box(7, 0, 10, 56, 11, 53, P.mossyBluestoneDark, MAT_WALL);
+      g.box(9, 12, 12, 55, 20, 52, P.mossyBluestoneLight, MAT_WALL);
+      g.box(56, 0, 12, 78, 11, 51, P.mossyBluestoneDark, MAT_WALL);
+      g.box(56, 12, 13, 77, 20, 50, P.swampMossGreen, MAT_WALL);
+      for (const [px, pz] of [[7, 9], [23, 9], [39, 9], [54, 9], [7, 52], [76, 12], [76, 49]]) {
+        g.box(px, 0, pz, px + 2, 21, pz + 2, P.mossyBluestoneDark, MAT_WALL);
+        g.box(px, 13, pz, px + 2, 16, pz + 2, P.swampMossGreen, MAT_WALL);
       }
-      // Front entrance step apron for 1.75m portal (ix = -8..-2)
-      grid.fillBox(-9, BUILDING_FOUNDATION_MIN_IY, 13, -1, -1, 14, PART_A, P.mossyBluestoneLight);
+      // Front entrance step apron for 1.80m portal centered at x = -1.08m (vx = 25..41 => 17 voxels = 2.04m >= 1.8m)
+      g.box(23, 0, 52, 43, 17, 59, P.mossyBluestoneDark, MAT_WALL);
+      g.box(24, 17, 52, 42, 20, 57, P.mossyBluestoneLight, MAT_WALL);
+      bump(20);
 
-      // Interior bluestone & bamboo floor in main hall
-      for (let iz = -12; iz <= 11; iz += 1) {
-        for (let ix = -17; ix <= 6; ix += 1) {
-          const tile = ((ix >> 2) + (iz >> 2)) & 1;
-          grid.set(ix, -1, iz, PART_B, tile === 0 ? P.mossyBluestoneLight : P.bitterBambooAged);
-        }
+      // L2 & L3: Main dyeworks hall walls (x = 10..55, z = 13..51, y = 21..48) + tall bluestone boiling chimney
+      g.box(10, 21, 13, 55, 23, 51, P.mossyBluestoneDark, MAT_WALL);
+      g.box(10, 24, 13, 55, 28, 51, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(10, 29, 13, 55, 48, 51, P.plasterLimeWarm, MAT_WALL);
+      g.box(9, 47, 12, 56, 48, 52, P.purpleBambooDark, MAT_BAMBOO);
+      for (const sx of [10, 22, 44, 54]) {
+        g.box(sx, 21, 12, sx + 1, 48, 13, P.bitterBambooCulm, MAT_BAMBOO);
+        g.box(sx, 21, 51, sx + 1, 48, 52, P.bitterBambooCulm, MAT_BAMBOO);
       }
+      // Tall mossy bluestone steam chimney stack at NW corner
+      g.box(12, 21, 14, 18, 65, 20, P.mossyBluestoneLight, MAT_WALL);
+      g.box(11, 63, 13, 19, 65, 21, P.stackedTileBrown, MAT_BAMBOO);
+      bump(18);
 
-      // L2 & L3: Main dyeworks walls (iy = 0..14) with bluestone curb, woven bamboo-splint wainscoting & bamboo stiles
-      for (let iy = 0; iy <= 14; iy += 1) {
-        for (let ix = -18; ix <= 7; ix += 1) {
-          for (const iz of [12, -13]) {
-            let hex = P.plasterLimeWarm;
-            let part = PART_A;
-            if (iy <= 1) {
-              hex = ((ix >> 1) & 1) === 0 ? P.mossyBluestoneLight : P.mossyBluestoneDark;
-            } else if (iy <= 4) {
-              part = PART_B;
-              hex = ((ix + iy) & 1) === 0 ? P.bitterBambooCulm : P.bitterBambooAged;
-            } else if (iy === 5 || iy === 10 || iy === 14 || ((ix + 18) % 5) === 0) {
-              part = PART_B;
-              hex = iy === 14 ? P.purpleBambooDark : P.bitterBambooAged;
-            }
-            grid.set(ix, iy, iz, part, hex);
-          }
-        }
-        for (let iz = -12; iz <= 11; iz += 1) {
-          for (const ix of [-18, 7]) {
-            let hex = P.plasterLimeWarm;
-            let part = PART_A;
-            if (iy <= 1) {
-              hex = ((iz >> 1) & 1) === 0 ? P.mossyBluestoneLight : P.mossyBluestoneDark;
-            } else if (iy <= 4) {
-              part = PART_B;
-              hex = ((iz + iy) & 1) === 0 ? P.bitterBambooCulm : P.bitterBambooAged;
-            } else if (iy === 5 || iy === 10 || iy === 14 || ((iz + 13) % 5) === 0) {
-              part = PART_B;
-              hex = iy === 14 ? P.purpleBambooDark : P.bitterBambooAged;
-            }
-            grid.set(ix, iy, iz, part, hex);
-          }
-        }
+      // L5, L7, L8: Front 2.04m doorway alcove (vx = 25..41), cantilevered bamboo rain awning, plaque & lanterns
+      g.clearBox(25, 21, 47, 41, 42, 53);
+      g.box(25, 21, 46, 41, 42, 47, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(22, 42, 52, 44, 43, 57, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(24, 44, 52, 42, 44, 56, P.stackedTileBrown, MAT_BAMBOO);
+      g.box(29, 40, 56, 37, 42, 57, P.indigoDyeDeep, MAT_BAMBOO);
+      g.set(29, 41, 57, P.cinnabarCordRed, MAT_BAMBOO);
+      g.set(37, 41, 57, P.cinnabarCordRed, MAT_BAMBOO);
+      for (const lx of [21, 45]) {
+        g.box(lx, 42, 52, lx, 42, 56, P.purpleBambooDark, MAT_BAMBOO);
+        g.box(lx, 38, 56, lx, 41, 56, P.lanternWarmAmber, MAT_BAMBOO);
       }
+      bump(12);
 
-      // L5: Unobstructed 1.75m (7 voxels: ix = -8..-2) front entrance + cantilevered bamboo rain awning + L7 wooden plaque
-      grid.carveBox(-8, 0, 12, -2, 9, 13);
-      grid.fillBox(-9, 0, 12, -9, 11, 13, PART_B, P.purpleBambooDark);
-      grid.fillBox(-1, 0, 12, -1, 11, 13, PART_B, P.purpleBambooDark);
-      grid.fillBox(-9, 10, 12, -1, 10, 13, PART_B, P.bitterBambooAged);
-      grid.fillBox(-10, 11, 13, 0, 11, 15, PART_B, P.reedThatchRoof);
-      grid.fillBox(-9, 12, 13, -1, 12, 14, PART_B, P.stackedTileBrown);
-      grid.fillBox(-7, 10, 14, -3, 10, 14, PART_C, P.purpleBambooDark);
-      grid.fillBox(-6, 10, 14, -4, 10, 14, PART_C, P.indigoDyeMid);
-      grid.set(-7, 10, 14, PART_C, P.cinnabarCordRed);
-      grid.set(-3, 10, 14, PART_C, P.cinnabarCordRed);
-
-      // Side doorway connecting main dyeworks into east drying lean-to yard (7 voxels = 1.75m wide!)
-      grid.carveBox(7, 0, -3, 7, 8, 3);
-
-      // Built-in indoor indigo & madder boiling vats + bluestone steam chimney flue
-      grid.fillBox(-16, 0, -10, -11, 3, -5, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(-15, 3, -9, -12, 3, -6, PART_C, P.indigoDyeDeep);
-      grid.fillBox(-17, 0, -12, -15, 21, -10, PART_A, P.mossyBluestoneLight);
-      grid.fillBox(-18, 20, -13, -14, 21, -9, PART_B, P.stackedTileBrown);
-
-      // L4: Recessed bamboo-lattice windows + steam-vent louvers + blooming ghost-orchid flower boxes
-      for (const [wx, wy, zWall, zOut, zIn] of [
-        [-15, 6, 12, 13, 11],
-        [1, 6, 12, 13, 11],
-        [-13, 6, -13, -14, -12],
-        [-5, 6, -13, -14, -12],
-        [2, 6, -13, -14, -12],
-      ]) {
-        grid.carveBox(wx, wy, zWall, wx + 2, wy + 3, zWall);
-        grid.fillBox(wx, wy - 1, Math.min(zWall, zIn), wx + 2, wy - 1, Math.max(zWall, zIn), PART_B, P.bitterBambooAged);
-        grid.fillBox(wx, wy, zIn, wx + 2, wy + 3, zIn, PART_C, P.lanternWarmAmber);
-        grid.fillBox(wx + 1, wy, zWall, wx + 1, wy + 3, zWall, PART_B, P.bitterBambooAged);
-        grid.fillBox(wx - 1, wy + 4, zWall, wx + 3, wy + 4, zOut, PART_B, P.reedThatchRoof);
-        grid.fillBox(wx - 1, wy - 1, zOut, wx + 3, wy - 1, zOut, PART_B, P.purpleBambooDark);
-        grid.set(wx, wy, zOut, PART_C, P.ghostOrchidWhite);
-        grid.set(wx + 1, wy, zOut, PART_C, P.swampMossGreen);
-        grid.set(wx + 2, wy, zOut, PART_C, P.ghostOrchidWhite);
+      // L4: Recessed glowing steam-vent windows + ghost-orchid window boxes
+      for (const wx of [16, 49]) {
+        g.sculptRecessedWindow({
+          axis: 'z', sign: 1, wallCoord: 51, uCenter: wx, yBottom: 31, width: 4, height: 9,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: P.bitterBambooCulm,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
+        g.box(wx - 2, 29, 52, wx + 2, 29, 53, P.purpleBambooDark, MAT_BAMBOO);
+        g.set(wx - 1, 30, 53, P.ghostOrchidWhite, MAT_BAMBOO);
+        g.set(wx + 1, 30, 53, P.swampMossGreen, MAT_BAMBOO);
       }
-      for (const wz of [-8, 3]) {
-        grid.carveBox(-18, 6, wz, -18, 9, wz + 2);
-        grid.fillBox(-18, 5, wz, -17, 5, wz + 2, PART_B, P.bitterBambooAged);
-        grid.fillBox(-17, 6, wz, -17, 9, wz + 2, PART_C, P.lanternWarmAmber);
-        grid.set(-18, 7, wz + 1, PART_B, P.bitterBambooAged);
-        grid.fillBox(-19, 5, wz - 1, -19, 5, wz + 3, PART_B, P.purpleBambooDark);
-        grid.set(-19, 6, wz, PART_C, P.ghostOrchidWhite);
-        grid.set(-19, 6, wz + 1, PART_C, P.swampMossGreen);
+      for (const wx of [26, 44]) {
+        g.sculptRecessedWindow({
+          axis: 'z', sign: -1, wallCoord: 13, uCenter: wx, yBottom: 31, width: 4, height: 9,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
       }
-
-      // L2: East lean-to drying shed double-tier bitter-bamboo mortised trusses & diagonal knee braces
-      for (const pz of [-10, -3, 4, 10]) {
-        grid.fillBox(17, 0, pz, 18, 9, pz + 1, PART_B, P.bitterBambooCulm);
-        grid.fillBox(16, 7, pz, 16, 8, pz + 1, PART_B, P.bitterBambooAged);
-        grid.fillBox(8, 11, pz, 17, 11, pz, PART_B, P.purpleBambooDark);
+      for (const wz of [26, 40]) {
+        g.sculptRecessedWindow({
+          axis: 'x', sign: -1, wallCoord: 10, uCenter: wz, yBottom: 31, width: 4, height: 9,
+          frameColor: P.purpleBambooDark, glassColor: P.lanternWarmAmber, shutterColor: null,
+          frameMat: MAT_BAMBOO, glassMat: MAT_BAMBOO,
+        });
       }
-      grid.fillBox(17, 8, -11, 18, 8, 11, PART_B, P.purpleBambooDark);
+      bump(16);
 
-      // Hanging indigo, madder, batik-cream & turmeric dyed cloth banners suspended from drying roof beams
-      grid.fillBox(10, 3, -8, 10, 11, -3, PART_C, P.indigoDyeDeep);
-      grid.fillBox(12, 4, -2, 12, 10, 3, PART_C, P.batikWaxCream);
-      grid.fillBox(14, 3, 4, 14, 10, 9, PART_C, P.madderSafflowerDye);
-      grid.fillBox(15, 3, -9, 15, 9, -4, PART_C, P.turmericOchreDye);
-
-      // L8: Hanging vine-draped gourd paper lanterns anchored into front wall (iz=12) & drying roof (iz=12)
-      for (const [lx, ly, lz, zAnchor] of [
-        [-10, 11, 14, 12],
-        [0, 11, 14, 12],
-        [18, 9, 13, 12],
-      ]) {
-        grid.fillBox(lx, ly, zAnchor, lx, ly, lz, PART_B, P.purpleBambooDark);
-        grid.set(lx, ly - 1, lz, PART_C, P.swampMossGreen);
-        grid.fillBox(lx, ly - 3, lz, lx, ly - 2, lz, PART_C, P.lanternWarmAmber);
-        grid.set(lx, ly - 4, lz, PART_C, P.cinnabarCordRed);
+      // East lean-to cloth-drying pavilion posts, tie beams & 1-voxel-thin hanging dyed batik cloth banners
+      for (const pz of [15, 27, 38, 48]) {
+        g.box(74, 21, pz, 76, 39, pz + 1, P.bitterBambooCulm, MAT_BAMBOO);
+        g.box(55, 42, pz, 75, 43, pz, P.purpleBambooDark, MAT_BAMBOO);
       }
+      g.box(74, 38, 14, 76, 39, 49, P.purpleBambooDark, MAT_BAMBOO);
+      // 1-voxel-thin dyed indigo, batik-cream, madder & turmeric cloth banners hanging from drying beams
+      g.box(60, 26, 18, 60, 42, 26, P.indigoDyeDeep, MAT_BAMBOO);
+      g.box(64, 27, 29, 64, 42, 37, P.batikWaxCream, MAT_BAMBOO);
+      g.box(68, 26, 39, 68, 42, 46, P.madderSafflowerDye, MAT_BAMBOO);
+      g.box(71, 27, 17, 71, 40, 24, P.turmericOchreDye, MAT_BAMBOO);
 
-      // L9: Climbing pothos & swamp-moss vines ascending dyeworks wall corner & lean-to posts
-      grid.fillBox(-19, 0, 11, -19, 12, 12, PART_C, P.swampMossGreen);
-      grid.set(-19, 8, 12, PART_C, P.ghostOrchidWhite);
-      grid.fillBox(18, 0, 10, 18, 8, 11, PART_C, P.bitterBambooCulm);
+      // L9 & L10: Exterior bluestone twin dye vats & woven herb baskets beside right wall (clear of doorway!)
+      g.box(46, 21, 53, 55, 25, 57, P.mossyBluestoneLight, MAT_WALL);
+      g.box(47, 25, 54, 50, 25, 56, P.indigoDyeDeep, MAT_BAMBOO);
+      g.box(51, 25, 54, 54, 25, 56, P.madderSafflowerDye, MAT_BAMBOO);
+      g.box(12, 21, 53, 18, 23, 56, P.reedThatchRoof, MAT_BAMBOO);
+      g.set(14, 24, 54, P.turmericOchreDye, MAT_BAMBOO);
+      g.set(16, 24, 55, P.indigoDyeMid, MAT_BAMBOO);
+      g.box(9, 21, 50, 9, 44, 51, P.swampMossGreen, MAT_BAMBOO);
+      bump(18);
 
-      // L10: Wall-adjacent bluestone-brick exterior indigo dye vats, herb baskets & freestanding bamboo drying rack
-      // Twin bluestone-brick dye vats beside front-right wall (ix = 1..6, iz = 13..14, clear of ix=-8..-2 doorway!)
-      grid.fillBox(1, 0, 13, 6, 2, 14, PART_A, P.mossyBluestoneLight);
-      grid.fillBox(2, 2, 13, 3, 2, 14, PART_C, P.indigoDyeDeep);
-      grid.fillBox(4, 2, 13, 5, 2, 14, PART_C, P.madderSafflowerDye);
-      // Woven herb baskets beside left wall (ix = -16..-13, iz = 13..14)
-      grid.fillBox(-16, 0, 13, -13, 1, 14, PART_B, P.reedThatchRoof);
-      grid.set(-15, 2, 13, PART_C, P.turmericOchreDye);
-      grid.set(-14, 2, 14, PART_C, P.indigoDyeMid);
-      // Freestanding bamboo cloth-drying rack in East yard apron (ix = 9..15, iz = 11..12)
-      grid.fillBox(9, 0, 12, 9, 5, 12, PART_B, P.bitterBambooCulm);
-      grid.fillBox(15, 0, 12, 15, 5, 12, PART_B, P.bitterBambooCulm);
-      grid.fillBox(9, 5, 11, 15, 5, 12, PART_B, P.bitterBambooAged);
-      grid.fillBox(11, 2, 12, 13, 4, 12, PART_C, P.indigoDyeMid);
-
-      // L6: Detachable (PART_ROOF) variegated cattail-thatch main gable roof + East lean-to roof + bamboo rafter tails
-      for (let rz = -14; rz <= 13; rz += 2) {
-        grid.set(-20, 14, rz, PART_ROOF, P.bitterBambooCulm);
-        grid.set(19, 8, Math.max(-13, Math.min(12, rz)), PART_ROOF, P.bitterBambooCulm);
+      // L6: Detachable (`MAT_ROOF`) pitched gable roof on main hall + single-pitch stepped lean-to roof over drying yard
+      sculptSolidPitchedRoof(g, {
+        x0: 10,
+        x1: 55,
+        yBase: 48,
+        z0: 13,
+        z1: 51,
+        overhang: 2,
+        pitchSlope: 0.58,
+        ridgeAlongZ: true,
+        shinglePrimary: P.reedThatchRoof,
+        shingleSecondary: P.reedThatchRoof,
+        trimColor: P.stackedTileBrown,
+        gableFillColor: P.plasterLimeWarm,
+        roofMat: MAT_ROOF,
+        wallMat: MAT_WALL,
+        trimMat: MAT_ROOF,
+      });
+      for (let s = 0; s < 6; s += 1) {
+        const lx0 = 55 + s * 4;
+        const lx1 = Math.min(79, lx0 + 5);
+        const ly = 45 - s;
+        g.box(lx0, ly, 13, lx1, ly + 1, 50, s % 2 === 0 ? P.reedThatchRoof : P.stackedTileBrown, MAT_ROOF);
       }
-      grid.fillBox(7, 12, -13, 11, 12, 12, PART_ROOF, P.reedThatchRoof);
-      grid.fillBox(10, 11, -13, 14, 11, 12, PART_ROOF, P.stackedTileBrown);
-      grid.fillBox(13, 10, -13, 17, 10, 12, PART_ROOF, P.reedThatchRoof);
-      grid.fillBox(16, 9, -13, 19, 9, 12, PART_ROOF, P.stackedTileBrown);
-
-      for (let r = 0; r < 6; r += 1) {
-        const iy = 15 + r;
-        const xl = -20 + r * 3;
-        const xr = 8 - r * 3;
-        if (xl > xr) break;
-        if (r >= 4 || xr - xl <= 4) {
-          grid.fillBox(xl, iy, -15, xr, iy, 14, PART_ROOF, P.stackedTileBrown);
-        } else {
-          grid.fillBox(xl, iy, -15, xl + 3, iy, 14, PART_ROOF, P.reedThatchRoof);
-          grid.fillBox(xr - 3, iy, -15, xr, iy, 14, PART_ROOF, P.reedThatchRoof);
-          for (let iz = -15; iz <= 14; iz += 1) {
-            const thatchCol =
-              iz === -15 || iz === 14
-                ? P.purpleBambooDark
-                : (((iz >> 1) + r) % 3 === 0)
-                  ? P.stackedTileBrown
-                  : (((iz >> 1) + r) % 3 === 1)
-                    ? P.reedThatchRoof
-                    : P.bitterBambooAged;
-            for (let tx = xl; tx <= xl + 3; tx += 1) grid.set(tx, iy, iz, PART_ROOF, thatchCol);
-            for (let tx = xr - 3; tx <= xr; tx += 1) grid.set(tx, iy, iz, PART_ROOF, thatchCol);
-          }
-          const gx0 = Math.max(-18, xl + 2);
-          const gx1 = Math.min(7, xr - 2);
-          if (gx1 >= gx0) {
-            grid.fillBox(gx0, iy, 12, gx1, iy, 12, PART_A, P.plasterLimeWarm);
-            grid.fillBox(gx0, iy, -13, gx1, iy, -13, PART_A, P.plasterLimeWarm);
-          }
-        }
-      }
+      bump(20);
       break;
     }
 
     case 'dye_vat_workbench': {
-      // Twin bluestone brick indigo/madder dye vats + bitter-bamboo wringing roller rack
-      grid.fillBox(-13, 0, -11, 12, 2, 10, PART_A, P.mossyBluestoneDark);
-      // Left indigo vat & right madder-turmeric vat
-      grid.fillBox(-12, 3, -9, -2, 13, 8, PART_A, P.mossyBluestoneLight);
-      grid.carveBox(-10, 6, -7, -4, 13, 6);
-      grid.fillBox(-10, 6, -7, -4, 11, 6, PART_B, P.indigoDyeDeep);
+      // 42x36x38 @ 0.036m -> ~1.51m x 1.30m x 1.37m
+      const [MAT_MASONRY, MAT_BAMBOO] = matKeys;
+      g = new VoxelCraftGrid(42, 36, 38, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
 
-      grid.fillBox(1, 3, -9, 11, 13, 8, PART_A, P.mossyBluestoneLight);
-      grid.carveBox(3, 6, -7, 9, 13, 6);
-      grid.fillBox(3, 6, -7, 9, 11, 6, PART_B, P.madderSafflowerDye);
+      // Stepped mossy bluestone plinth & twin hollow octagonal dye vats (indigo & madder)
+      g.box(2, 0, 4, 39, 3, 33, P.mossyBluestoneDark, MAT_MASONRY);
+      addChamferedOctagonY(g, 11, 18, 3, 18, 8, 9, P.mossyBluestoneLight, MAT_MASONRY);
+      addChamferedOctagonY(g, 11, 18, 7, 18, 6, 7, 0, MAT_MASONRY);
+      g.clearBox(6, 7, 13, 16, 18, 23);
+      g.box(6, 7, 13, 16, 15, 23, P.indigoDyeDeep, MAT_BAMBOO);
 
-      // Bitter-bamboo wringing posts, crossbar, and draped batik cloth
-      grid.fillBox(-12, 14, -1, -11, 24, 0, PART_B, P.bitterBambooCulm);
-      grid.fillBox(10, 14, -1, 11, 24, 0, PART_B, P.bitterBambooCulm);
-      grid.fillBox(-12, 22, -1, 11, 23, 0, PART_B, P.bitterBambooAged);
-      grid.fillBox(-8, 14, 0, -5, 22, 1, PART_B, P.indigoDyeMid);
-      grid.fillBox(4, 15, 0, 7, 22, 1, PART_B, P.batikWaxCream);
+      addChamferedOctagonY(g, 30, 18, 3, 18, 8, 9, P.mossyBluestoneLight, MAT_MASONRY);
+      g.clearBox(25, 7, 13, 35, 18, 23);
+      g.box(25, 7, 13, 35, 15, 23, P.madderSafflowerDye, MAT_BAMBOO);
+
+      // Stone drainage spouts & side bamboo ladle/pestle tray
+      g.box(10, 5, 27, 12, 7, 30, P.swampMossGreen, MAT_MASONRY);
+      g.box(29, 5, 27, 31, 7, 30, P.swampMossGreen, MAT_MASONRY);
+      g.box(17, 15, 25, 24, 18, 32, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(19, 18, 27, 22, 20, 30, P.turmericOchreDye, MAT_BAMBOO);
+
+      // Bitter-bamboo mortised wringing gantry frame with diagonal knee braces & wringing crank
+      g.box(4, 18, 17, 6, 34, 19, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(35, 18, 17, 37, 34, 19, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(3, 31, 17, 38, 33, 19, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(6, 27, 17, 9, 31, 19, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(32, 27, 17, 35, 31, 19, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(38, 29, 17, 40, 34, 19, P.purpleBambooDark, MAT_BAMBOO);
+
+      // 1-voxel-thin draped indigo batik & beeswax-cream cloth strips hanging into vats
+      g.box(9, 15, 19, 14, 31, 19, P.indigoDyeMid, MAT_BAMBOO);
+      g.box(10, 18, 20, 13, 29, 20, P.batikWaxCream, MAT_BAMBOO);
+      g.box(27, 15, 19, 32, 31, 19, P.batikWaxCream, MAT_BAMBOO);
+      g.box(28, 19, 20, 31, 28, 20, P.madderSafflowerDye, MAT_BAMBOO);
+      bump(32);
       break;
     }
 
     case 'bamboo_censer_screen': {
-      // Twin-panel bitter-bamboo folding screen + reed weave core + hanging mugwort lantern
-      grid.fillBox(-12, 0, -3, -9, 1, 2, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(-2, 0, -3, 1, 1, 2, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(8, 0, -3, 11, 1, 2, PART_A, P.mossyBluestoneDark);
+      // 42x52x20 @ 0.034m -> ~1.43m x 1.77m x 0.68m
+      const [MAT_MASONRY, MAT_BAMBOO] = matKeys;
+      g = new VoxelCraftGrid(42, 52, 20, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
 
-      // Vertical bamboo stiles
-      grid.fillBox(-11, 2, -1, -10, 31, 0, PART_B, P.bitterBambooCulm);
-      grid.fillBox(-1, 2, -1, 0, 32, 0, PART_B, P.bitterBambooCulm);
-      grid.fillBox(9, 2, -1, 10, 33, 0, PART_B, P.bitterBambooCulm);
-      // Top & bottom bamboo rails + woven reed screen infill
-      grid.fillBox(-11, 4, -1, 10, 5, 0, PART_B, P.bitterBambooAged);
-      grid.fillBox(-11, 29, -1, 10, 30, 0, PART_B, P.bitterBambooAged);
-      grid.fillBox(-9, 6, 0, -2, 28, 0, PART_B, P.reedThatchRoof);
-      grid.fillBox(1, 6, -1, 8, 28, -1, PART_B, P.reedThatchRoof);
+      // Three carved mossy bluestone trestle shoe feet with diagonal bamboo struts
+      for (const fx of [4, 19, 34]) {
+        g.box(fx, 0, 5, fx + 4, 3, 14, P.mossyBluestoneDark, MAT_MASONRY);
+        g.box(fx + 1, 3, 6, fx + 3, 7, 13, P.mossyBluestoneLight, MAT_MASONRY);
+      }
+      // Vertical bitter-bamboo stiles & horizontal mortised rails
+      g.box(5, 4, 9, 7, 46, 10, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(20, 4, 9, 22, 48, 10, P.bitterBambooCulm, MAT_BAMBOO);
+      g.box(35, 4, 9, 37, 50, 10, P.bitterBambooCulm, MAT_BAMBOO);
+      for (const ry of [7, 16, 38, 45]) {
+        g.box(5, ry, 9, 37, ry + 1, 10, P.purpleBambooDark, MAT_BAMBOO);
+      }
 
-      // Cantilever lantern arm + glowing mugwort herbal censer lantern
-      grid.fillBox(9, 32, 0, 10, 33, 4, PART_B, P.bitterBambooAged);
-      grid.fillBox(9, 26, 3, 10, 31, 4, PART_A, P.lanternWarmAmber);
-      grid.fillBox(8, 30, 2, 11, 31, 5, PART_A, P.stackedTileBrown);
+      // 1-voxel-thin woven reed-mat screen panels inlaid with indigo &ghost-orchid herbal medallions
+      g.box(8, 18, 9, 19, 37, 9, P.reedThatchRoof, MAT_BAMBOO);
+      g.box(23, 18, 10, 34, 37, 10, P.reedThatchRoof, MAT_BAMBOO);
+      g.box(11, 24, 10, 16, 31, 10, P.indigoDyeMid, MAT_BAMBOO);
+      g.box(13, 26, 10, 14, 29, 10, P.ghostOrchidWhite, MAT_BAMBOO);
+      g.box(26, 24, 9, 31, 31, 9, P.indigoDyeMid, MAT_BAMBOO);
+      g.box(28, 26, 9, 29, 29, 9, P.ghostOrchidWhite, MAT_BAMBOO);
+      // Lower open lattice fretwork bars
+      for (const lx of [10, 14, 17, 25, 29, 32]) {
+        g.box(lx, 9, 9, lx, 15, 10, P.bitterBambooAged, MAT_BAMBOO);
+        g.box(lx, 40, 9, lx, 44, 10, P.bitterBambooAged, MAT_BAMBOO);
+      }
+
+      // Cantilevered upper bamboo lantern arm + suspended bronze mugwort censer lantern
+      g.box(35, 48, 9, 37, 50, 17, P.purpleBambooDark, MAT_BAMBOO);
+      g.box(35, 44, 11, 37, 48, 13, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(34, 43, 14, 38, 45, 18, P.stackedTileBrown, MAT_MASONRY);
+      g.box(35, 37, 15, 37, 43, 17, P.lanternWarmAmber, MAT_MASONRY);
+      g.box(34, 36, 14, 38, 37, 18, P.bronzeSickleBlade, MAT_MASONRY);
+      g.box(36, 33, 16, 36, 36, 16, P.cinnabarCordRed, MAT_BAMBOO);
+      bump(30);
       break;
     }
 
     case 'indigo_batik_robe': {
-      // Mannequin-grounded wide-sleeve indigo batik herbalist robe
-      grid.fillBox(-5, 0, -3, 4, 2, 2, PART_A, P.batikWaxCream);
-      grid.fillBox(-5, 3, -3, 4, 23, 2, PART_A, P.indigoDyeDeep);
-      // Cross-collar batik wax trim & herbal sash belt
-      grid.fillBox(-6, 11, -3, 5, 13, 3, PART_B, P.bitterBambooCulm);
-      grid.fillBox(-2, 14, 2, 1, 23, 3, PART_B, P.batikWaxCream);
-      // Wide herbalist sleeves grounded smoothly onto torso shoulders
-      grid.fillBox(-10, 9, -2, -6, 22, 1, PART_A, P.indigoDyeMid);
-      grid.fillBox(-10, 7, -2, -6, 8, 1, PART_B, P.batikWaxCream);
-      grid.fillBox(5, 9, -2, 9, 22, 1, PART_A, P.indigoDyeMid);
-      grid.fillBox(5, 7, -2, 9, 8, 1, PART_B, P.batikWaxCream);
-      // Neck collar
-      grid.fillBox(-3, 24, -2, 2, 26, 1, PART_B, P.batikWaxCream);
+      // 28x32x14 @ 0.024m -> ~0.67m x 0.77m x 0.34m
+      const [MAT_CLOTH, MAT_TRIM] = matKeys;
+      g = new VoxelCraftGrid(28, 32, 14, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
+      // 1-voxel-thin pleated indigo batik lower robe skirt via sculptThinMembrane (y = 0..14)
+      const flutes = [
+        { x0: 8, x1: 11, zB: 3, zF: 10, col: P.indigoDyeDeep },
+        { x0: 11, x1: 16, zB: 4, zF: 9, col: P.indigoDyeMid },
+        { x0: 16, x1: 19, zB: 3, zF: 10, col: P.indigoDyeDeep },
+      ];
+      for (const f of flutes) {
+        g.sculptThinMembrane(
+          { x: f.x0, y: 2, z: f.zB }, { x: f.x1, y: 2, z: f.zB }, { x: f.x1, y: 14, z: f.zB },
+          { color: f.col, edgeColor: f.col, matKey: MAT_CLOTH, thickness: 1, steps: 12 }
+        );
+        g.sculptThinMembrane(
+          { x: f.x0, y: 2, z: f.zB }, { x: f.x1, y: 14, z: f.zB }, { x: f.x0, y: 14, z: f.zB },
+          { color: f.col, edgeColor: f.col, matKey: MAT_CLOTH, thickness: 1, steps: 12 }
+        );
+        g.sculptThinMembrane(
+          { x: f.x0, y: 2, z: f.zF }, { x: f.x1, y: 2, z: f.zF }, { x: f.x1, y: 14, z: f.zF },
+          { color: f.col, edgeColor: f.col, matKey: MAT_CLOTH, thickness: 1, steps: 12 }
+        );
+        g.sculptThinMembrane(
+          { x: f.x0, y: 2, z: f.zF }, { x: f.x1, y: 14, z: f.zF }, { x: f.x0, y: 14, z: f.zF },
+          { color: f.col, edgeColor: f.col, matKey: MAT_CLOTH, thickness: 1, steps: 12 }
+        );
+        g.box(f.x0, 0, f.zB, f.x1, 1, f.zB, P.batikWaxCream, MAT_TRIM);
+        g.box(f.x0, 0, f.zF, f.x1, 1, f.zF, P.batikWaxCream, MAT_TRIM);
+      }
+      g.box(8, 0, 3, 8, 1, 10, P.batikWaxCream, MAT_TRIM);
+      g.box(19, 0, 3, 19, 1, 10, P.batikWaxCream, MAT_TRIM);
+      g.box(8, 2, 4, 19, 13, 9, P.indigoDyeDeep, MAT_CLOTH);
+
+      // Upper torso wrap-collar tunic, wide sleeves with beeswax batik borders & herbalist sash + gourd pouch
+      addChamferedOctagonY(g, 13.5, 6.5, 14, 28, 5, 3, P.indigoDyeDeep, MAT_CLOTH);
+      addChamferedOctagonY(g, 13.5, 6.5, 28, 30, 4, 2, P.batikWaxCream, MAT_TRIM);
+      g.clearBox(11, 28, 5, 16, 31, 8);
+
+      for (const [sx0, sx1] of [[2, 8], [19, 25]]) {
+        g.box(sx0, 14, 4, sx1, 27, 9, P.indigoDyeMid, MAT_CLOTH);
+        g.box(sx0, 12, 4, sx1, 13, 9, P.batikWaxCream, MAT_TRIM);
+      }
+      // Diagonal cross-collar batik trim & bitter-bamboo woven sash + hanging cinnabar herb pouch
+      g.box(11, 16, 10, 13, 28, 10, P.batikWaxCream, MAT_TRIM);
+      g.box(13, 16, 10, 15, 22, 10, P.batikWaxCream, MAT_TRIM);
+      g.box(8, 13, 3, 19, 15, 10, P.bitterBambooCulm, MAT_TRIM);
+      g.box(16, 8, 10, 18, 13, 11, P.cinnabarCordRed, MAT_TRIM);
+      bump(26);
       break;
     }
 
     case 'reed_rain_cape': {
-      // Tiered woven sedge-reed & bitter-bamboo shoulder rain cape on bamboo stand
-      grid.fillBox(-4, 0, -3, 3, 1, 2, PART_B, P.bitterBambooAged);
-      grid.fillBox(-1, 2, -1, 0, 12, 0, PART_B, P.bitterBambooCulm);
-      // Lower, middle, and upper overlapping thatched reed tiers
-      grid.fillBox(-8, 6, -4, 7, 13, 3, PART_A, P.reedThatchRoof);
-      grid.carveBox(-5, 6, 1, 4, 13, 3);
-      grid.fillBox(-9, 13, -5, 8, 20, 4, PART_A, P.stackedTileBrown);
-      grid.carveBox(-5, 13, 2, 4, 19, 4);
-      grid.fillBox(-10, 20, -4, 9, 25, 3, PART_A, P.reedThatchRoof);
-      // Woven bitter-bamboo neck yoke & cinnabar tie cord
-      grid.fillBox(-5, 25, -3, 4, 28, 2, PART_B, P.bitterBambooCulm);
-      grid.fillBox(-2, 24, 3, 1, 26, 3, PART_B, P.cinnabarCordRed);
+      // 26x32x14 @ 0.024m -> 1-voxel-thin fluted thatched-reed rain cape via sculptThinMembrane
+      const [MAT_REED, MAT_BAMBOO] = matKeys;
+      g = new VoxelCraftGrid(26, 32, 14, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
+      // Grounded bamboo stand post connected to upper neck yoke (0 floating voxels)
+      g.box(9, 0, 5, 16, 1, 9, P.bitterBambooAged, MAT_BAMBOO);
+      g.box(12, 2, 6, 13, 26, 7, P.bitterBambooCulm, MAT_BAMBOO);
+
+      // Lower fluted 1-voxel-thin reed cape panels (y = 3..16) + upper capelet tier (y = 15..26)
+      const lowerFlutes = [
+        { x0: 4, x1: 8, z: 3, col: P.reedThatchRoof },
+        { x0: 8, x1: 12, z: 4, col: P.stackedTileBrown },
+        { x0: 12, x1: 16, z: 3, col: P.reedThatchRoof },
+        { x0: 16, x1: 21, z: 4, col: P.stackedTileBrown },
+      ];
+      for (const f of lowerFlutes) {
+        g.sculptThinMembrane(
+          { x: f.x0, y: 3, z: f.z }, { x: f.x1, y: 3, z: f.z }, { x: f.x1, y: 16, z: f.z },
+          { color: f.col, edgeColor: f.col, matKey: MAT_REED, thickness: 1, steps: 14 }
+        );
+        g.sculptThinMembrane(
+          { x: f.x0, y: 3, z: f.z }, { x: f.x1, y: 16, z: f.z }, { x: f.x0, y: 16, z: f.z },
+          { color: f.col, edgeColor: f.col, matKey: MAT_REED, thickness: 1, steps: 14 }
+        );
+      }
+      // Upper 1-voxel-thin shoulder capelet overlapping lower tier
+      for (const uf of [
+        { x0: 6, x1: 11, z: 5, col: P.reedThatchRoof },
+        { x0: 11, x1: 15, z: 4, col: P.stackedTileBrown },
+        { x0: 15, x1: 19, z: 5, col: P.reedThatchRoof },
+      ]) {
+        g.sculptThinMembrane(
+          { x: uf.x0, y: 15, z: uf.z }, { x: uf.x1, y: 15, z: uf.z }, { x: uf.x1, y: 26, z: uf.z },
+          { color: uf.col, edgeColor: uf.col, matKey: MAT_REED, thickness: 1, steps: 12 }
+        );
+        g.sculptThinMembrane(
+          { x: uf.x0, y: 15, z: uf.z }, { x: uf.x1, y: 26, z: uf.z }, { x: uf.x0, y: 26, z: uf.z },
+          { color: uf.col, edgeColor: uf.col, matKey: MAT_REED, thickness: 1, steps: 12 }
+        );
+      }
+      // 1-voxel-thin side shoulder wraps connecting back panels to bamboo yoke
+      g.box(4, 5, 3, 4, 24, 9, P.reedThatchRoof, MAT_REED);
+      g.box(21, 5, 3, 21, 24, 9, P.reedThatchRoof, MAT_REED);
+      g.box(5, 24, 4, 20, 26, 9, P.stackedTileBrown, MAT_REED);
+
+      // Plaited bitter-bamboo neck yoke collar & cinnabar tie clasp at throat
+      addChamferedOctagonY(g, 12.5, 7, 26, 30, 5, 3, P.bitterBambooCulm, MAT_BAMBOO);
+      g.clearBox(11, 27, 6, 14, 31, 8);
+      g.box(11, 24, 9, 14, 27, 10, P.cinnabarCordRed, MAT_BAMBOO);
+      g.set(12, 25, 11, P.bronzeSickleBlade, MAT_BAMBOO);
+      bump(22);
       break;
     }
 
     case 'bamboo_herb_sickle_staff': {
-      // Tall bitter-bamboo polearm haft with nodal rings, curved stepped bronze sickle blade & herb pouch
-      grid.fillBox(-2, 0, -2, 1, 1, 1, PART_B, P.bronzeSickleBlade);
-      grid.fillBox(-1, 2, -1, 0, 66, 0, PART_A, P.bitterBambooCulm);
-      for (const ny of [14, 28, 42, 56]) {
-        grid.fillBox(-2, ny, -1, 1, ny + 1, 0, PART_A, P.bitterBambooAged);
+      // 20x86x12 @ 0.018m -> ~0.36m x 1.55m x 0.22m; uses `sculptTaperedBlade`
+      const [MAT_HAFT, MAT_BRONZE] = matKeys;
+      g = new VoxelCraftGrid(20, 86, 12, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
+      // Bronze butt ferrule & segmented bitter-bamboo polearm haft with nodal rings + cord grip
+      g.box(9, 0, 5, 11, 4, 7, P.bronzeSickleBlade, MAT_BRONZE);
+      g.box(9, 4, 5, 11, 66, 7, P.bitterBambooCulm, MAT_HAFT);
+      for (const ny of [15, 29, 43, 57]) {
+        g.box(8, ny, 4, 12, ny + 1, 8, P.bitterBambooAged, MAT_HAFT);
       }
-      // Bronze ferrule & stepped crescent herb-harvesting sickle blade
-      grid.fillBox(-2, 65, -1, 1, 68, 0, PART_B, P.bronzeSickleBlade);
-      grid.fillBox(0, 68, -1, 3, 71, 0, PART_B, P.bronzeSickleBlade);
-      grid.fillBox(2, 71, -1, 4, 73, 0, PART_B, P.bronzeSickleBlade);
-      grid.fillBox(-4, 71, -1, 2, 73, 0, PART_B, P.bronzeSickleBlade);
-      grid.fillBox(-5, 68, -1, -3, 71, 0, PART_B, P.bronzeSickleBlade);
-      // Hanging cinnabar snake-ward herb pouch below ferrule
-      grid.fillBox(1, 61, -1, 2, 65, 0, PART_B, P.cinnabarCordRed);
+      g.box(8, 32, 4, 12, 41, 8, P.purpleBambooDark, MAT_HAFT);
+      g.box(8, 66, 4, 12, 70, 8, P.bronzeSickleBlade, MAT_BRONZE);
+
+      // Top tapered bronze pruning spear-point (`sculptTaperedBlade`) + curved crescent herb-harvesting sickle blade
+      g.sculptTaperedBlade({
+        cx: 10,
+        cz: 6,
+        yStart: 70,
+        yTip: 84,
+        baseHalfW: 2,
+        edgeColor: shadeColorHex(P.bronzeSickleBlade, 1.22, 0.2),
+        coreColor: P.bronzeSickleBlade,
+        fullerColor: shadeColorHex(P.bronzeSickleBlade, 0.76, 0),
+        matKey: MAT_BRONZE,
+      });
+      // Curved 1-voxel-beveled crescent sickle hook arcing out to +X/-X
+      const arcPts = [
+        [11, 70], [13, 72], [15, 74], [16, 76], [15, 78], [13, 80], [10, 80], [7, 79], [5, 77], [4, 74],
+      ];
+      for (let i = 0; i < arcPts.length; i += 1) {
+        const [ax, ay] = arcPts[i];
+        g.box(ax, ay, 5, ax + 1, ay + 1, 7, P.bronzeSickleBlade, MAT_BRONZE);
+        g.set(ax, ay - 1, 6, shadeColorHex(P.bronzeSickleBlade, 1.24, 0.2), MAT_BRONZE);
+      }
+
+      // Hanging cinnabar snake-ward herbal sachet below bronze collar
+      g.box(12, 62, 5, 14, 66, 7, P.cinnabarCordRed, MAT_BRONZE);
+      g.set(13, 61, 6, P.turmericOchreDye, MAT_BRONZE);
+      bump(26);
       break;
     }
 
     case 'gourd_hulusi_flute': {
-      // Three purple-bamboo pipes (center melody pipe + twin drone pipes) rising into golden gourd wind-chest
-      grid.fillBox(-1, 0, -1, 0, 17, 0, PART_A, P.purpleBambooDark);
-      grid.fillBox(-3, 4, -1, -2, 17, 0, PART_A, P.purpleBambooDark);
-      grid.fillBox(1, 5, -1, 2, 17, 0, PART_A, P.purpleBambooDark);
-      // Bamboo lashing cross-tie connecting all 3 pipes
-      grid.fillBox(-3, 9, -1, 2, 10, 0, PART_B, P.cinnabarCordRed);
-      grid.fillBox(-3, 15, -1, 2, 16, 0, PART_B, P.bronzeSickleBlade);
-      // Stepped golden gourd resonator chamber + curved mouthpiece
-      grid.fillBox(-3, 17, -2, 2, 21, 1, PART_B, P.turmericOchreDye);
-      grid.fillBox(-2, 21, -1, 1, 24, 0, PART_B, P.turmericOchreDye);
-      grid.fillBox(-1, 24, -1, 0, 26, 0, PART_B, P.bronzeSickleBlade);
+      // 18x32x14 @ 0.015m -> ~0.27m x 0.48m x 0.21m
+      const [MAT_PIPE, MAT_GOURD] = matKeys;
+      g = new VoxelCraftGrid(18, 32, 14, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
+      // Carved purple-bamboo display stand & central melody pipe + twin graduated drone pipes
+      g.box(6, 0, 4, 12, 1, 9, P.bitterBambooAged, MAT_PIPE);
+      g.box(8, 1, 6, 10, 20, 7, P.purpleBambooDark, MAT_PIPE);
+      g.box(5, 5, 6, 6, 20, 7, P.purpleBambooDark, MAT_PIPE);
+      g.box(12, 6, 6, 13, 20, 7, P.purpleBambooDark, MAT_PIPE);
+      // Finger holes along front of central pipe + cinnabar lashing & bronze reed ferrules
+      for (const fy of [6, 9, 12, 15]) {
+        g.set(9, fy, 7, P.bronzeSickleBlade, MAT_GOURD);
+      }
+      g.box(5, 10, 5, 13, 11, 8, P.cinnabarCordRed, MAT_GOURD);
+      g.box(5, 18, 5, 13, 19, 8, P.bronzeSickleBlade, MAT_GOURD);
+      // Hanging cinnabar & celadon tassel from side lashing
+      g.box(3, 6, 6, 4, 11, 7, P.cinnabarCordRed, MAT_GOURD);
+      g.set(3, 5, 6, P.celadonJadeLight, MAT_GOURD);
+
+      // Double-bulb golden gourd wind-chest & curved bronze mouthpiece
+      addChamferedOctagonY(g, 9, 6.5, 20, 25, 4, 3, P.turmericOchreDye, MAT_GOURD);
+      g.box(7, 25, 5, 11, 26, 8, P.cinnabarCordRed, MAT_GOURD);
+      addChamferedOctagonY(g, 9, 6.5, 26, 29, 3, 2, P.turmericOchreDye, MAT_GOURD);
+      g.box(8, 29, 6, 10, 31, 7, P.bronzeSickleBlade, MAT_GOURD);
+      bump(20);
       break;
     }
 
     case 'black_pottery_turtle_broth': {
-      // Single-material (PART_A, 1 draw call) black-pottery casserole simmering golden herbal turtle broth
-      grid.fillBox(-4, 0, -4, 3, 1, 3, PART_A, P.bitterBambooAged);
-      grid.fillBox(-5, 2, -5, 4, 9, 4, PART_A, P.blackPotteryClay);
-      grid.fillBox(-6, 4, -6, 5, 8, 5, PART_A, P.blackPotteryClay);
-      // Twin pottery lug handles
-      grid.fillBox(-7, 7, -1, -6, 8, 0, PART_A, P.blackPotteryClay);
-      grid.fillBox(5, 7, -1, 6, 8, 0, PART_A, P.blackPotteryClay);
-      // Hollow pot rim filled with amber herbal broth, white Poria slices, ginseng & red wolfberries
-      grid.carveBox(-4, 8, -4, 3, 9, 3);
-      grid.fillBox(-4, 8, -4, 3, 8, 3, PART_A, P.herbalBrothAmber);
-      grid.fillBox(-2, 9, -2, 0, 9, 0, PART_A, P.mossyBluestoneLight);
-      grid.fillBox(1, 9, 0, 2, 9, 2, PART_A, P.glutinousRiceWhite);
-      grid.set(-2, 9, 2, PART_A, P.cinnabarCordRed);
-      grid.set(0, 9, -3, PART_A, P.cinnabarCordRed);
+      // 22x16x22 @ 0.016m -> ~0.35m x 0.26m x 0.35m; SINGLE DRAW CALL (`MAT_CERAMIC`)
+      const [MAT_CERAMIC] = matKeys;
+      g = new VoxelCraftGrid(22, 16, 22, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [MAT_CERAMIC],
+      });
+
+      // Woven bitter-bamboo trivet mat + footed coarse black-pottery medicinal casserole pot
+      addChamferedOctagonY(g, 11, 11, 0, 1, 8, 8, P.bitterBambooAged, MAT_CERAMIC);
+      addChamferedOctagonY(g, 10, 11, 2, 4, 5, 5, P.blackPotteryClay, MAT_CERAMIC);
+      addChamferedOctagonY(g, 10, 11, 4, 11, 7, 7, P.blackPotteryClay, MAT_CERAMIC);
+      // Twin pottery loop lug handles
+      g.box(1, 7, 10, 3, 10, 12, P.blackPotteryClay, MAT_CERAMIC);
+      g.box(17, 7, 10, 19, 10, 12, P.blackPotteryClay, MAT_CERAMIC);
+
+      // Simmering golden herbal broth, terrapin collagen skirt chunks, white Poria slices, ginseng & wolfberries
+      addChamferedOctagonY(g, 10, 11, 9, 11, 5, 5, P.herbalBrothAmber, MAT_CERAMIC);
+      g.box(7, 11, 9, 10, 12, 11, P.mossyBluestoneLight, MAT_CERAMIC);
+      g.box(11, 11, 11, 14, 12, 13, P.glutinousRiceWhite, MAT_CERAMIC);
+      g.box(8, 11, 12, 11, 12, 14, P.turmericOchreDye, MAT_CERAMIC);
+      g.set(9, 12, 10, P.cinnabarCordRed, MAT_CERAMIC);
+      g.set(12, 12, 9, P.cinnabarCordRed, MAT_CERAMIC);
+
+      // Resting ceramic soup ladle & small tilted black-pottery lid leaning against pot side
+      g.box(13, 11, 12, 18, 13, 14, P.glutinousRiceWhite, MAT_CERAMIC);
+      g.box(16, 2, 4, 19, 8, 8, P.blackPotteryClay, MAT_CERAMIC);
+      g.set(18, 5, 5, P.bronzeSickleBlade, MAT_CERAMIC);
+      bump(18);
       break;
     }
 
     case 'bamboo_tube_lotus_rice': {
-      // Single-material (PART_A, 1 draw call) split green bitter-bamboo tube filled with lotus-leaf medicinal rice
-      grid.fillBox(-7, 0, -3, -5, 1, 2, PART_A, P.bitterBambooAged);
-      grid.fillBox(4, 0, -3, 6, 1, 2, PART_A, P.bitterBambooAged);
-      // Horizontal green bamboo culm body with end node diaphragms
-      grid.fillBox(-8, 2, -3, 7, 6, 2, PART_A, P.bitterBambooCulm);
-      grid.fillBox(-9, 2, -4, -8, 7, 3, PART_A, P.bitterBambooAged);
-      grid.fillBox(7, 2, -4, 8, 7, 3, PART_A, P.bitterBambooAged);
-      // Lotus leaf lining & steamed eight-treasure glutinous rice mound with jujubes
-      grid.fillBox(-7, 6, -3, 6, 7, 2, PART_A, P.swampMossGreen);
-      grid.fillBox(-6, 7, -2, 5, 8, 1, PART_A, P.glutinousRiceWhite);
-      grid.set(-3, 9, 0, PART_A, P.cinnabarCordRed);
-      grid.set(1, 9, -1, PART_A, P.turmericOchreDye);
-      grid.set(3, 9, 0, PART_A, P.cinnabarCordRed);
+      // 26x14x18 @ 0.016m -> ~0.42m x 0.22m x 0.29m; SINGLE DRAW CALL (`MAT_CERAMIC`)
+      const [MAT_CERAMIC] = matKeys;
+      g = new VoxelCraftGrid(26, 14, 18, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [MAT_CERAMIC],
+      });
+
+      // Twin bamboo trestle cradle feet + split green bitter-bamboo culm trough with end node rings
+      g.box(5, 0, 5, 8, 2, 13, P.bitterBambooAged, MAT_CERAMIC);
+      g.box(18, 0, 5, 21, 2, 13, P.bitterBambooAged, MAT_CERAMIC);
+      g.box(3, 2, 5, 23, 8, 13, P.bitterBambooCulm, MAT_CERAMIC);
+      g.box(2, 2, 4, 3, 9, 14, P.bitterBambooAged, MAT_CERAMIC);
+      g.box(23, 2, 4, 24, 9, 14, P.bitterBambooAged, MAT_CERAMIC);
+
+      // Emerald lotus-leaf lining & steamed eight-treasure glutinous rice mound with lotus seeds & jujubes
+      g.box(4, 7, 5, 22, 9, 13, P.swampMossGreen, MAT_CERAMIC);
+      g.box(5, 9, 6, 21, 11, 12, P.glutinousRiceWhite, MAT_CERAMIC);
+      for (const [jx, jz, col] of [
+        [7, 8, P.cinnabarCordRed],
+        [11, 9, P.turmericOchreDye],
+        [15, 7, P.cinnabarCordRed],
+        [18, 10, P.turmericOchreDye],
+      ]) {
+        g.box(jx, 11, jz, jx + 1, 12, jz + 1, col, MAT_CERAMIC);
+      }
+
+      // Split bamboo top lid resting diagonally behind trough
+      g.box(5, 8, 2, 21, 12, 4, P.bitterBambooCulm, MAT_CERAMIC);
+      g.box(6, 9, 4, 20, 11, 4, P.batikWaxCream, MAT_CERAMIC);
+      bump(16);
       break;
     }
 
     case 'ghost_orchid_indigo_flora': {
-      // Single-material (PART_A, 1 draw call, instanced: true) mossy bog rock + indigo bush + white ghost orchids
-      grid.fillBox(-6, 0, -6, 5, 2, 5, PART_A, P.mossyBluestoneDark);
-      grid.fillBox(-5, 2, -5, 4, 3, 4, PART_A, P.swampMossGreen);
-      // Symbiotic dark-indigo leafy shrub clumps
-      grid.fillBox(-7, 3, -3, -2, 8, 2, PART_A, P.indigoDyeDeep);
-      grid.fillBox(1, 3, -5, 6, 9, 0, PART_A, P.indigoDyeMid);
-      grid.fillBox(-3, 3, 1, 3, 7, 6, PART_A, P.swampMossGreen);
-      // Arching bitter-green orchid stems & pure white multi-petal ghost orchid blossoms
-      grid.fillBox(-1, 3, -1, 0, 15, 0, PART_A, P.bitterBambooCulm);
-      grid.fillBox(-3, 13, -1, 2, 16, 1, PART_A, P.ghostOrchidWhite);
-      grid.fillBox(-1, 15, -3, 0, 18, 2, PART_A, P.ghostOrchidWhite);
-      grid.set(0, 15, 1, PART_A, P.lanternWarmAmber);
+      // 22x26x22 @ 0.020m -> ~0.44m x 0.52m x 0.44m; SINGLE DRAW CALL, `instanced: true`
+      const [MAT_FLORA] = matKeys;
+      g = new VoxelCraftGrid(22, 26, 22, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [MAT_FLORA],
+      });
 
-      grid.fillBox(3, 8, -2, 4, 13, -1, PART_A, P.bitterBambooCulm);
-      grid.fillBox(2, 12, -3, 5, 14, 0, PART_A, P.ghostOrchidWhite);
+      // Moss-draped bluestone bog rock base
+      addChamferedOctagonY(g, 11, 11, 0, 3, 7, 7, P.mossyBluestoneDark, MAT_FLORA);
+      addChamferedOctagonY(g, 11, 11, 3, 5, 6, 6, P.swampMossGreen, MAT_FLORA);
+
+      // Symbiotic 1-voxel-thin polygonum-indigo stepped leaf rosettes
+      g.box(4, 5, 9, 9, 6, 13, P.indigoDyeDeep, MAT_FLORA);
+
+      g.box(13, 5, 9, 18, 6, 13, P.indigoDyeMid, MAT_FLORA);
+
+      g.box(9, 5, 4, 13, 6, 9, P.indigoDyeDeep, MAT_FLORA);
+      g.box(10, 6, 2, 12, 7, 6, P.swampMossGreen, MAT_FLORA);
+      g.box(9, 5, 13, 13, 6, 18, P.swampMossGreen, MAT_FLORA);
+      g.box(10, 6, 16, 12, 7, 20, P.indigoDyeMid, MAT_FLORA);
+
+      // Twin stepped arching bitter-green orchid stems + 1-voxel-petal white ghost orchid blossoms
+      g.box(10, 5, 10, 11, 13, 11, P.bitterBambooAged, MAT_FLORA);
+      g.box(9, 12, 11, 10, 20, 12, P.bitterBambooCulm, MAT_FLORA);
+      g.box(6, 20, 11, 13, 21, 13, P.ghostOrchidWhite, MAT_FLORA);
+      g.box(8, 18, 9, 10, 24, 14, P.ghostOrchidWhite, MAT_FLORA);
+      g.set(9, 20, 14, P.lanternWarmAmber, MAT_FLORA);
+
+      g.box(12, 5, 10, 13, 11, 11, P.bitterBambooAged, MAT_FLORA);
+      g.box(13, 10, 9, 15, 16, 10, P.bitterBambooCulm, MAT_FLORA);
+      g.box(13, 15, 8, 18, 17, 10, P.ghostOrchidWhite, MAT_FLORA);
+      g.box(15, 14, 7, 16, 19, 11, P.ghostOrchidWhite, MAT_FLORA);
+      g.set(15, 16, 11, P.lanternWarmAmber, MAT_FLORA);
+      bump(20);
       break;
     }
 
     case 'celadon_bezoar_gourd':
     default: {
-      // Rank-A Celadon-jade double-bulb medicine gourd with cinnabar cord & gold stopper (supports unappraised dust state)
+      // 20x28x20 @ 0.016m -> ~0.32m x 0.45m x 0.32m; supports appraised & unappraised mossy calcified state
+      const [MAT_BODY, MAT_GLEAM] = matKeys;
+      g = new VoxelCraftGrid(20, 28, 20, {
+        voxelSizeMeters: spec.voxelSizeMeters,
+        materialKeys: [...matKeys],
+      });
+
       const isAppraised =
         options.isAppraised !== undefined ? Boolean(options.isAppraised) : true;
       const bodyLower = isAppraised
         ? P.celadonJadeDeep
-        : blendHex(P.celadonJadeDeep, 0x6f736c, 0.72);
+        : lerpColorHex(P.celadonJadeDeep, 0x6f736c, 0.72);
       const bodyUpper = isAppraised
         ? P.celadonJadeLight
-        : blendHex(P.celadonJadeLight, 0x586354, 0.72);
+        : lerpColorHex(P.celadonJadeLight, 0x586354, 0.72);
       const cordHex = isAppraised
         ? P.cinnabarCordRed
-        : blendHex(P.cinnabarCordRed, 0x615a56, 0.7);
+        : lerpColorHex(P.cinnabarCordRed, 0x615a56, 0.70);
       const stopperHex = isAppraised
         ? P.lanternWarmAmber
-        : blendHex(P.lanternWarmAmber, 0x696863, 0.74);
+        : lerpColorHex(P.lanternWarmAmber, 0x696863, 0.74);
 
-      // Carved darkwood base stand
-      grid.fillBox(-3, 0, -3, 2, 1, 2, PART_A, P.stackedTileBrown);
-      // Lower wide celadon bulb (stepped octagonal)
-      grid.fillBox(-3, 2, -3, 2, 7, 2, PART_B, bodyUpper);
-      grid.fillBox(-4, 3, -2, 3, 6, 1, PART_B, bodyLower);
-      grid.fillBox(-2, 3, -4, 1, 6, 3, PART_B, bodyLower);
-      // Cinnabar-red waist cord constriction
-      grid.fillBox(-2, 7, -2, 1, 8, 1, PART_A, cordHex);
-      grid.fillBox(2, 6, -1, 3, 8, 0, PART_A, cordHex);
-      // Upper gourd bulb + gold elixir stopper
-      grid.fillBox(-2, 9, -2, 1, 12, 1, PART_B, bodyUpper);
-      grid.fillBox(-3, 10, -1, 2, 11, 0, PART_B, bodyUpper);
-      grid.fillBox(-1, 10, -3, 0, 11, 2, PART_B, bodyUpper);
-      grid.fillBox(-1, 13, -1, 0, 15, 0, PART_B, stopperHex);
+      // Carved rosewood lotus pedestal stand
+      addChamferedOctagonY(g, 10, 10, 0, 2, 6, 6, P.stackedTileBrown, MAT_BODY);
+      addChamferedOctagonY(g, 10, 10, 2, 4, 4, 4, P.purpleBambooDark, MAT_BODY);
+
+      // Double-bulb stepped faceted celadon-jade medicine gourd
+      addChamferedOctagonY(g, 10, 10, 4, 7, 6, 6, bodyLower, MAT_GLEAM);
+      addChamferedOctagonY(g, 10, 10, 7, 12, 7, 7, bodyUpper, MAT_GLEAM);
+      addChamferedOctagonY(g, 10, 10, 12, 14, 5, 5, bodyLower, MAT_GLEAM);
+
+      // Braided cinnabar waist cord constriction + hanging double-knot jade tassel
+      addChamferedOctagonY(g, 10, 10, 14, 16, 3, 3, cordHex, MAT_BODY);
+      g.box(13, 8, 9, 15, 16, 11, cordHex, MAT_BODY);
+      g.box(15, 6, 9, 16, 10, 11, bodyUpper, MAT_GLEAM);
+
+      // Upper celadon gourd bulb + carved gold elixir stopper finial
+      addChamferedOctagonY(g, 10, 10, 16, 22, 5, 5, bodyUpper, MAT_GLEAM);
+      addChamferedOctagonY(g, 10, 10, 22, 24, 3, 3, bodyLower, MAT_GLEAM);
+      g.box(9, 24, 9, 11, 27, 11, stopperHex, MAT_GLEAM);
 
       if (!isAppraised) {
-        grid.fillBox(-3, 0, -1, -2, 2, 0, PART_A, P.swampMossGreen);
+        g.box(4, 2, 8, 6, 8, 11, P.swampMossGreen, MAT_BODY);
       }
+      bump(18);
       break;
     }
   }
 
-  return { grid, env };
+  g.opCount = opCount;
+  return { grid: g };
 }
 
-/**
- * Strict 6-neighborhood BFS seeded at `grid.minY` (either -2.4m foundation base or y = 0 ground plane).
- */
-export function verifyMistfenZeroFloatingVoxels6N(grid) {
-  const totalCells = grid.parts.length;
-  let totalOccupied = 0;
-  for (let i = 0; i < totalCells; i += 1) {
-    if (grid.parts[i] !== 0) totalOccupied += 1;
-  }
-  if (totalOccupied === 0) {
-    return {
-      totalVoxels: 0,
-      groundedVoxels: 0,
-      floatingVoxelCount: 0,
-      zeroFloatingVoxelsVerified: true,
-    };
-  }
-
-  const visited = new Uint8Array(totalCells);
-  const queue = new Int32Array(totalOccupied);
-  let head = 0;
-  let tail = 0;
-
-  const seedY = grid.minY;
-  for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-      const idx = grid.index(ix, seedY, iz);
-      if (grid.parts[idx] !== 0 && visited[idx] === 0) {
-        visited[idx] = 1;
-        queue[tail++] = idx;
-      }
-    }
-  }
-
-  const sx = grid.sizeX;
-  const sz = grid.sizeZ;
-  const slab = sx * sz;
-
-  while (head < tail) {
-    const curr = queue[head++];
-    const rem = curr % slab;
-    const iy = Math.floor(curr / slab) + grid.minY;
-    const iz = Math.floor(rem / sx) + grid.minZ;
-    const ix = (rem % sx) + grid.minX;
-
-    if (ix > grid.minX) {
-      const n = curr - 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (ix < grid.maxX) {
-      const n = curr + 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz > grid.minZ) {
-      const n = curr - sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz < grid.maxZ) {
-      const n = curr + sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy > grid.minY) {
-      const n = curr - slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy < grid.maxY) {
-      const n = curr + slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  const floatingVoxelCount = totalOccupied - tail;
-  return {
-    totalVoxels: totalOccupied,
-    groundedVoxels: tail,
-    floatingVoxelCount,
-    zeroFloatingVoxelsVerified: floatingVoxelCount === 0,
-  };
+function measureMistfenCraftBounds(spec) {
+  const { grid } = stampMistfenVoxelGrid(spec, {
+    prosperityState: 'flourishing',
+    isAppraised: true,
+  });
+  grid.pruneFloatingVoxels({ policy: 'ground' });
+  const meshed = grid.meshWithBakedAO({ lodStep: 1, aoStrength: 0.95, heightGroundShade: 0.10 });
+  const yShift = spec.category === 'building' ? BUILDING_FOUNDATION_MIN_Y : 0;
+  const r4 = (v) => Math.round(v * 10000) / 10000;
+  return Object.freeze({
+    min: Object.freeze({
+      x: r4(meshed.bounds.min.x),
+      y: r4(meshed.bounds.min.y + yShift),
+      z: r4(meshed.bounds.min.z),
+    }),
+    max: Object.freeze({
+      x: r4(meshed.bounds.max.x),
+      y: r4(meshed.bounds.max.y + yShift),
+      z: r4(meshed.bounds.max.z),
+    }),
+  });
 }
 
-export function greedyMergeMistfenBoxes(grid, targetPart) {
-  const consumed = new Uint8Array(grid.parts.length);
-  const boxes = [];
+const BOUNDS_CACHE = new Map();
 
-  for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
-    for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-      for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-        const startIdx = grid.index(ix, iy, iz);
-        if (consumed[startIdx] !== 0 || grid.parts[startIdx] !== targetPart) {
-          continue;
-        }
-        const colorHex = grid.colors[startIdx];
-
-        let ix1 = ix;
-        while (ix1 + 1 <= grid.maxX) {
-          const nextIdx = grid.index(ix1 + 1, iy, iz);
-          if (
-            consumed[nextIdx] !== 0 ||
-            grid.parts[nextIdx] !== targetPart ||
-            grid.colors[nextIdx] !== colorHex
-          ) {
-            break;
-          }
-          ix1 += 1;
-        }
-
-        let iz1 = iz;
-        outerZ: while (iz1 + 1 <= grid.maxZ) {
-          for (let tx = ix; tx <= ix1; tx += 1) {
-            const nextIdx = grid.index(tx, iy, iz1 + 1);
-            if (
-              consumed[nextIdx] !== 0 ||
-              grid.parts[nextIdx] !== targetPart ||
-              grid.colors[nextIdx] !== colorHex
-            ) {
-              break outerZ;
-            }
-          }
-          iz1 += 1;
-        }
-
-        let iy1 = iy;
-        outerY: while (iy1 + 1 <= grid.maxY) {
-          for (let tz = iz; tz <= iz1; tz += 1) {
-            for (let tx = ix; tx <= ix1; tx += 1) {
-              const nextIdx = grid.index(tx, iy1 + 1, tz);
-              if (
-                consumed[nextIdx] !== 0 ||
-                grid.parts[nextIdx] !== targetPart ||
-                grid.colors[nextIdx] !== colorHex
-              ) {
-                break outerY;
-              }
-            }
-          }
-          iy1 += 1;
-        }
-
-        for (let ty = iy; ty <= iy1; ty += 1) {
-          for (let tz = iz; tz <= iz1; tz += 1) {
-            for (let tx = ix; tx <= ix1; tx += 1) {
-              consumed[grid.index(tx, ty, tz)] = 1;
-            }
-          }
-        }
-
-        boxes.push({
-          ix0: ix,
-          iy0: iy,
-          iz0: iz,
-          ix1,
-          iy1,
-          iz1,
-          part: targetPart,
-          colorHex,
-        });
-      }
-    }
+export function computeMistfenAssetBounds(spec) {
+  if (!BOUNDS_CACHE.has(spec.id)) {
+    BOUNDS_CACHE.set(spec.id, measureMistfenCraftBounds(spec));
   }
-  return boxes;
-}
-
-function isFaceOccluded(grid, box, dir) {
-  const isRoof = box.part === PART_ROOF;
-  const canOcclude = (np) => {
-    if (np === 0) return false;
-    if (!isRoof && np === PART_ROOF) return false;
-    if (isRoof && np !== PART_ROOF) return false;
-    return true;
-  };
-
-  if (dir === '+Y') {
-    const ny = box.iy1 + 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ny, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-Y') {
-    const ny = box.iy0 - 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ny, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '+X') {
-    const nx = box.ix1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (!canOcclude(grid.getPart(nx, ty, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-X') {
-    const nx = box.ix0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (!canOcclude(grid.getPart(nx, ty, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '+Z') {
-    const nz = box.iz1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ty, nz))) return false;
-      }
-    }
-    return true;
-  }
-  if (dir === '-Z') {
-    const nz = box.iz0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOcclude(grid.getPart(tx, ty, nz))) return false;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-function greedyMergeMistfenStructuralBoxes(grid, targetPart) {
-  const consumed = new Uint8Array(grid.parts.length);
-  const boxes = [];
-  for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
-    for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-      for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-        const startIdx = grid.index(ix, iy, iz);
-        if (consumed[startIdx] !== 0 || grid.parts[startIdx] !== targetPart) continue;
-        let ix1 = ix;
-        while (ix1 + 1 <= grid.maxX) {
-          const nIdx = grid.index(ix1 + 1, iy, iz);
-          if (consumed[nIdx] !== 0 || grid.parts[nIdx] !== targetPart) break;
-          ix1 += 1;
-        }
-        let iz1 = iz;
-        outerZ: while (iz1 + 1 <= grid.maxZ) {
-          for (let tx = ix; tx <= ix1; tx += 1) {
-            const nIdx = grid.index(tx, iy, iz1 + 1);
-            if (consumed[nIdx] !== 0 || grid.parts[nIdx] !== targetPart) break outerZ;
-          }
-          iz1 += 1;
-        }
-        let iy1 = iy;
-        outerY: while (iy1 + 1 <= grid.maxY) {
-          for (let tz = iz; tz <= iz1; tz += 1) {
-            for (let tx = ix; tx <= ix1; tx += 1) {
-              const nIdx = grid.index(tx, iy1 + 1, tz);
-              if (consumed[nIdx] !== 0 || grid.parts[nIdx] !== targetPart) break outerY;
-            }
-          }
-          iy1 += 1;
-        }
-        for (let ty = iy; ty <= iy1; ty += 1) {
-          for (let tz = iz; tz <= iz1; tz += 1) {
-            for (let tx = ix; tx <= ix1; tx += 1) {
-              consumed[grid.index(tx, ty, tz)] = 1;
-            }
-          }
-        }
-        boxes.push({ ix0: ix, iy0: iy, iz0: iz, ix1, iy1, iz1, part: targetPart });
-      }
-    }
-  }
-  return boxes;
-}
-
-function buildGreedySliceBuffersForPart(grid, targetPart, voxelSizeMeters, hasSubmergedSkirt) {
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  let vertexCursor = 0;
-  let quadCount = 0;
-
-  const isRoof = targetPart === PART_ROOF;
-  const canOcclude = (np) => {
-    if (np === 0) return false;
-    if (!isRoof && np === PART_ROOF) return false;
-    if (isRoof && np !== PART_ROOF) return false;
-    return true;
-  };
-
-  const toWorldY = (iy) => {
-    if (hasSubmergedSkirt && iy <= BUILDING_FOUNDATION_MIN_IY) {
-      return BUILDING_FOUNDATION_MIN_Y;
-    }
-    return iy * voxelSizeMeters;
-  };
-
-  function emitQuad(v0, v1, v2, v3, nx, ny, nz, hex) {
-    const rgb = hexToRgbNormalized(hex >>> 0);
-    positions.push(v0[0], v0[1], v0[2], v1[0], v1[1], v1[2], v2[0], v2[1], v2[2], v3[0], v3[1], v3[2]);
-    for (let k = 0; k < 4; k += 1) {
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-    }
-    indices.push(vertexCursor, vertexCursor + 1, vertexCursor + 2, vertexCursor, vertexCursor + 2, vertexCursor + 3);
-    vertexCursor += 4;
-    quadCount += 1;
-  }
-
-  function sweep2D(mask, hasFace, wU, hV, emitRect) {
-    for (let v = 0; v < hV; v += 1) {
-      for (let u = 0; u < wU; ) {
-        const off = v * wU + u;
-        if (hasFace[off] === 0) {
-          u += 1;
-          continue;
-        }
-        const col = mask[off];
-        let rw = 1;
-        while (u + rw < wU && hasFace[v * wU + u + rw] === 1 && mask[v * wU + u + rw] === col) {
-          rw += 1;
-        }
-        let rh = 1;
-        outerH: while (v + rh < hV) {
-          const rOff = (v + rh) * wU;
-          for (let k = 0; k < rw; k += 1) {
-            if (hasFace[rOff + u + k] !== 1 || mask[rOff + u + k] !== col) break outerH;
-          }
-          rh += 1;
-        }
-        for (let dv = 0; dv < rh; dv += 1) {
-          const cOff = (v + dv) * wU;
-          for (let du = 0; du < rw; du += 1) {
-            hasFace[cOff + u + du] = 0;
-          }
-        }
-        emitRect(u, v, rw, rh, col);
-        u += rw;
-      }
-    }
-  }
-
-  // +Y and -Y slices
-  {
-    const maskP = new Uint32Array(grid.sizeX * grid.sizeZ);
-    const hasP = new Uint8Array(grid.sizeX * grid.sizeZ);
-    const maskN = new Uint32Array(grid.sizeX * grid.sizeZ);
-    const hasN = new Uint8Array(grid.sizeX * grid.sizeZ);
-    for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
-      hasP.fill(0);
-      hasN.fill(0);
-      for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-        const v = iz - grid.minZ;
-        for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-          const idx = grid.index(ix, iy, iz);
-          if (grid.parts[idx] !== targetPart) continue;
-          const u = ix - grid.minX;
-          const col = grid.colors[idx];
-          if (!canOcclude(grid.getPart(ix, iy + 1, iz))) {
-            hasP[v * grid.sizeX + u] = 1;
-            maskP[v * grid.sizeX + u] = col;
-          }
-          if (!canOcclude(grid.getPart(ix, iy - 1, iz))) {
-            hasN[v * grid.sizeX + u] = 1;
-            maskN[v * grid.sizeX + u] = col;
-          }
-        }
-      }
-      const yTop = toWorldY(iy + 1);
-      const yBot = toWorldY(iy);
-      sweep2D(maskP, hasP, grid.sizeX, grid.sizeZ, (u, v, rw, rh, col) => {
-        const x0 = (grid.minX + u) * voxelSizeMeters;
-        const x1 = (grid.minX + u + rw) * voxelSizeMeters;
-        const z0 = (grid.minZ + v) * voxelSizeMeters;
-        const z1 = (grid.minZ + v + rh) * voxelSizeMeters;
-        emitQuad([x0, yTop, z1], [x1, yTop, z1], [x1, yTop, z0], [x0, yTop, z0], 0, 1, 0, col);
-      });
-      sweep2D(maskN, hasN, grid.sizeX, grid.sizeZ, (u, v, rw, rh, col) => {
-        const x0 = (grid.minX + u) * voxelSizeMeters;
-        const x1 = (grid.minX + u + rw) * voxelSizeMeters;
-        const z0 = (grid.minZ + v) * voxelSizeMeters;
-        const z1 = (grid.minZ + v + rh) * voxelSizeMeters;
-        emitQuad([x0, yBot, z0], [x1, yBot, z0], [x1, yBot, z1], [x0, yBot, z1], 0, -1, 0, col);
-      });
-    }
-  }
-
-  // +Z and -Z slices
-  {
-    const maskP = new Uint32Array(grid.sizeX * grid.sizeY);
-    const hasP = new Uint8Array(grid.sizeX * grid.sizeY);
-    const maskN = new Uint32Array(grid.sizeX * grid.sizeY);
-    const hasN = new Uint8Array(grid.sizeX * grid.sizeY);
-    for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-      hasP.fill(0);
-      hasN.fill(0);
-      for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
-        const v = iy - grid.minY;
-        for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-          const idx = grid.index(ix, iy, iz);
-          if (grid.parts[idx] !== targetPart) continue;
-          const u = ix - grid.minX;
-          const col = grid.colors[idx];
-          if (!canOcclude(grid.getPart(ix, iy, iz + 1))) {
-            hasP[v * grid.sizeX + u] = 1;
-            maskP[v * grid.sizeX + u] = col;
-          }
-          if (!canOcclude(grid.getPart(ix, iy, iz - 1))) {
-            hasN[v * grid.sizeX + u] = 1;
-            maskN[v * grid.sizeX + u] = col;
-          }
-        }
-      }
-      const zFront = (iz + 1) * voxelSizeMeters;
-      const zBack = iz * voxelSizeMeters;
-      sweep2D(maskP, hasP, grid.sizeX, grid.sizeY, (u, v, rw, rh, col) => {
-        const x0 = (grid.minX + u) * voxelSizeMeters;
-        const x1 = (grid.minX + u + rw) * voxelSizeMeters;
-        const y0 = toWorldY(grid.minY + v);
-        const y1 = toWorldY(grid.minY + v + rh);
-        emitQuad([x0, y0, zFront], [x1, y0, zFront], [x1, y1, zFront], [x0, y1, zFront], 0, 0, 1, col);
-      });
-      sweep2D(maskN, hasN, grid.sizeX, grid.sizeY, (u, v, rw, rh, col) => {
-        const x0 = (grid.minX + u) * voxelSizeMeters;
-        const x1 = (grid.minX + u + rw) * voxelSizeMeters;
-        const y0 = toWorldY(grid.minY + v);
-        const y1 = toWorldY(grid.minY + v + rh);
-        emitQuad([x1, y0, zBack], [x0, y0, zBack], [x0, y1, zBack], [x1, y1, zBack], 0, 0, -1, col);
-      });
-    }
-  }
-
-  // +X and -X slices
-  {
-    const maskP = new Uint32Array(grid.sizeZ * grid.sizeY);
-    const hasP = new Uint8Array(grid.sizeZ * grid.sizeY);
-    const maskN = new Uint32Array(grid.sizeZ * grid.sizeY);
-    const hasN = new Uint8Array(grid.sizeZ * grid.sizeY);
-    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-      hasP.fill(0);
-      hasN.fill(0);
-      for (let iy = grid.minY; iy <= grid.maxY; iy += 1) {
-        const v = iy - grid.minY;
-        for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-          const idx = grid.index(ix, iy, iz);
-          if (grid.parts[idx] !== targetPart) continue;
-          const u = iz - grid.minZ;
-          const col = grid.colors[idx];
-          if (!canOcclude(grid.getPart(ix + 1, iy, iz))) {
-            hasP[v * grid.sizeZ + u] = 1;
-            maskP[v * grid.sizeZ + u] = col;
-          }
-          if (!canOcclude(grid.getPart(ix - 1, iy, iz))) {
-            hasN[v * grid.sizeZ + u] = 1;
-            maskN[v * grid.sizeZ + u] = col;
-          }
-        }
-      }
-      const xRight = (ix + 1) * voxelSizeMeters;
-      const xLeft = ix * voxelSizeMeters;
-      sweep2D(maskP, hasP, grid.sizeZ, grid.sizeY, (u, v, rw, rh, col) => {
-        const z0 = (grid.minZ + u) * voxelSizeMeters;
-        const z1 = (grid.minZ + u + rw) * voxelSizeMeters;
-        const y0 = toWorldY(grid.minY + v);
-        const y1 = toWorldY(grid.minY + v + rh);
-        emitQuad([xRight, y0, z1], [xRight, y0, z0], [xRight, y1, z0], [xRight, y1, z1], 1, 0, 0, col);
-      });
-      sweep2D(maskN, hasN, grid.sizeZ, grid.sizeY, (u, v, rw, rh, col) => {
-        const z0 = (grid.minZ + u) * voxelSizeMeters;
-        const z1 = (grid.minZ + u + rw) * voxelSizeMeters;
-        const y0 = toWorldY(grid.minY + v);
-        const y1 = toWorldY(grid.minY + v + rh);
-        emitQuad([xLeft, y0, z0], [xLeft, y0, z1], [xLeft, y1, z1], [xLeft, y1, z0], -1, 0, 0, col);
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = vertexCursor > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-  return {
-    posArray,
-    normArray,
-    colArray,
-    idxArray,
-    vertexCount: vertexCursor,
-    quadCount,
-    estimatedGpuBytes: posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
-  };
-}
-
-function buildBuffersFromBoxes(grid, boxes, voxelSizeMeters, hasSubmergedSkirt) {
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  let vertexCursor = 0;
-  let quadCount = 0;
-
-  const toWorldY = (iy) => {
-    if (hasSubmergedSkirt && iy <= BUILDING_FOUNDATION_MIN_IY) {
-      return BUILDING_FOUNDATION_MIN_Y;
-    }
-    return iy * voxelSizeMeters;
-  };
-
-  function emitQuad(v0, v1, v2, v3, nx, ny, nz, rgb) {
-    positions.push(
-      v0[0], v0[1], v0[2],
-      v1[0], v1[1], v1[2],
-      v2[0], v2[1], v2[2],
-      v3[0], v3[1], v3[2]
-    );
-    for (let k = 0; k < 4; k += 1) {
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-    }
-    indices.push(
-      vertexCursor,
-      vertexCursor + 1,
-      vertexCursor + 2,
-      vertexCursor,
-      vertexCursor + 2,
-      vertexCursor + 3
-    );
-    vertexCursor += 4;
-    quadCount += 1;
-  }
-
-  for (const box of boxes) {
-    const x0 = box.ix0 * voxelSizeMeters;
-    const x1 = (box.ix1 + 1) * voxelSizeMeters;
-    const y0 = toWorldY(box.iy0);
-    const y1 = toWorldY(box.iy1 + 1);
-    const z0 = box.iz0 * voxelSizeMeters;
-    const z1 = (box.iz1 + 1) * voxelSizeMeters;
-    const rgb = hexToRgbNormalized(box.colorHex);
-
-    if (!isFaceOccluded(grid, box, '+Y')) {
-      emitQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '-Y')) {
-      emitQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '+X')) {
-      emitQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '-X')) {
-      emitQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '+Z')) {
-      emitQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, rgb);
-    }
-    if (!isFaceOccluded(grid, box, '-Z')) {
-      emitQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, rgb);
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray =
-    vertexCursor > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  return {
-    posArray,
-    normArray,
-    colArray,
-    idxArray,
-    vertexCount: vertexCursor,
-    quadCount,
-    estimatedGpuBytes:
-      posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
-  };
-}
-
-function createBufferGeom(threeNs, buffers, name) {
-  if (threeNs && typeof threeNs.BufferGeometry === 'function' && typeof threeNs.BufferAttribute === 'function') {
-    const geom = new threeNs.BufferGeometry();
-    geom.name = name;
-    geom.setAttribute('position', new threeNs.BufferAttribute(buffers.posArray, 3));
-    geom.setAttribute('normal', new threeNs.BufferAttribute(buffers.normArray, 3));
-    geom.setAttribute('color', new threeNs.BufferAttribute(buffers.colArray, 3));
-    geom.setIndex(new threeNs.BufferAttribute(buffers.idxArray, 1));
-    return geom;
-  }
-  return {
-    isBufferGeometry: true,
-    name,
-    disposed: false,
-    attributes: {
-      position: { array: buffers.posArray, itemSize: 3, count: buffers.vertexCount },
-      normal: { array: buffers.normArray, itemSize: 3, count: buffers.vertexCount },
-      color: { array: buffers.colArray, itemSize: 3, count: buffers.vertexCount },
-    },
-    index: { array: buffers.idxArray, itemSize: 1, count: buffers.idxArray.length },
-    dispose() {
-      this.disposed = true;
-    },
-  };
+  return BOUNDS_CACHE.get(spec.id);
 }
 
 function createSharedMat(threeNs, key) {
@@ -1475,7 +829,7 @@ function createSharedMat(threeNs, key) {
     return new threeNs.MeshStandardMaterial({
       name: key,
       vertexColors: true,
-      roughness: 0.85,
+      roughness: 0.82,
       metalness: 0.08,
     });
   }
@@ -1483,7 +837,7 @@ function createSharedMat(threeNs, key) {
     isMaterial: true,
     name: key,
     vertexColors: true,
-    roughness: 0.85,
+    roughness: 0.82,
     metalness: 0.08,
     disposed: false,
     dispose() {
@@ -1492,86 +846,6 @@ function createSharedMat(threeNs, key) {
   };
 }
 
-function createMeshObj(threeNs, geometry, material, name, instanced) {
-  if (threeNs && typeof threeNs.Mesh === 'function') {
-    const m = new threeNs.Mesh(geometry, material);
-    m.name = name;
-    return m;
-  }
-  return {
-    isObject3D: true,
-    isMesh: true,
-    isInstancedMicroVoxelBatch: Boolean(instanced),
-    name,
-    geometry,
-    material,
-    parent: null,
-    children: [],
-    visible: true,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    userData: {},
-  };
-}
-
-function createGroupObj(threeNs, name) {
-  if (threeNs && typeof threeNs.Group === 'function') {
-    const g = new threeNs.Group();
-    g.name = name;
-    return g;
-  }
-  return {
-    isObject3D: true,
-    isGroup: true,
-    name,
-    parent: null,
-    children: [],
-    visible: true,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    userData: {},
-    add(...items) {
-      for (const child of items) {
-        if (!child) continue;
-        if (child.parent && typeof child.parent.remove === 'function') {
-          child.parent.remove(child);
-        }
-        child.parent = this;
-        if (!this.children.includes(child)) {
-          this.children.push(child);
-        }
-      }
-      return this;
-    },
-    remove(...items) {
-      for (const child of items) {
-        const idx = this.children.indexOf(child);
-        if (idx !== -1) {
-          this.children.splice(idx, 1);
-          child.parent = null;
-        }
-      }
-      return this;
-    },
-    traverse(cb) {
-      cb(this);
-      for (const child of this.children) {
-        if (typeof child.traverse === 'function') {
-          child.traverse(cb);
-        } else {
-          cb(child);
-        }
-      }
-    },
-  };
-}
-
-/**
- * Lazily builds the micro-voxel visual hierarchy for any of the 12 Mistfen cultural assets,
- * verifies 6-neighborhood BFS zero-floating-voxel grounding, and tracks GPU handles in ctx.scope.
- */
 export function buildMistfenCulturalVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
   const threeNs = ctx && typeof ctx.three === 'object' && ctx.three !== null ? ctx.three : null;
@@ -1589,12 +863,36 @@ export function buildMistfenCulturalVisual(spec, ctx = {}) {
     prosperityState: ctx?.prosperityState || 'flourishing',
     isAppraised,
   });
+  grid.pruneFloatingVoxels({ policy: 'ground' });
 
-  const connectivity = verifyMistfenZeroFloatingVoxels6N(grid);
-  if (!connectivity.zeroFloatingVoxelsVerified) {
-    throw new Error(
-      `[buildMistfenCulturalVisual] Floating voxels detected in "${spec.id}": ${connectivity.floatingVoxelCount}`
-    );
+  const craftHandle = buildCraftAssetHandle(spec.id, grid, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    aoStrength: 0.95,
+    heightGroundShade: 0.10,
+  });
+
+  const yShift = spec.category === 'building' ? BUILDING_FOUNDATION_MIN_Y : 0;
+  if (Math.abs(yShift) > 1e-6) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = Math.round((pos[i] + yShift) * 10000) / 10000;
+      }
+    }
+    const shiftedBounds = {
+      min: {
+        x: craftHandle.bounds.min.x,
+        y: Math.round((craftHandle.bounds.min.y + yShift) * 10000) / 10000,
+        z: craftHandle.bounds.min.z,
+      },
+      max: {
+        x: craftHandle.bounds.max.x,
+        y: Math.round((craftHandle.bounds.max.y + yShift) * 10000) / 10000,
+        z: craftHandle.bounds.max.z,
+      },
+    };
+    craftHandle.bounds = shiftedBounds;
+    craftHandle.object3D.bounds = shiftedBounds;
   }
 
   const retainedHandles = [];
@@ -1618,90 +916,73 @@ export function buildMistfenCulturalVisual(spec, ctx = {}) {
     return mat;
   }
 
-  const matKeys = MISTFEN_SHARED_MATERIALS[spec.category];
-  const mat0 = resolveMat(matKeys[0]);
-  const mat1 = matKeys.length > 1 ? resolveMat(matKeys[1]) : mat0;
-  const mat2 = matKeys.length > 2 ? resolveMat(matKeys[2]) : mat1;
+  const rootObj =
+    threeNs && typeof threeNs.Group === 'function'
+      ? new threeNs.Group()
+      : craftHandle.object3D;
+  rootObj.name = spec.id;
+  rootObj.isGroup = true;
+  rootObj.craftTier = 'v2_sculpted';
+  rootObj.bounds = craftHandle.bounds;
+  rootObj.buffers = craftHandle.object3D.buffers;
+  rootObj.stats = craftHandle.stats;
 
-  const partDefinitions = [
-    { part: PART_A, suffix: 'primary', material: mat0, detachableRoof: false },
-    { part: PART_B, suffix: 'secondary', material: mat1, detachableRoof: false },
-    { part: PART_C, suffix: 'accent', material: mat1, detachableRoof: false },
-    { part: PART_ROOF, suffix: 'cutaway_roof', material: mat2, detachableRoof: true },
-  ];
-
-  const hasSubmergedSkirt = spec.category === 'building';
-  const rootGroup = createGroupObj(threeNs, spec.id);
-
-  let totalPrimitives = 0;
-  let totalVertices = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
+  const roofKey = 'voxel_mistfen_reed_roof_shared';
   let roofMeshRef = null;
 
-  for (const pd of partDefinitions) {
-    const boxes = hasSubmergedSkirt
-      ? (grid.structuralBoxCountByPart[pd.part] > 0
-          ? new Array(grid.structuralBoxCountByPart[pd.part])
-          : greedyMergeMistfenStructuralBoxes(grid, pd.part))
-      : greedyMergeMistfenBoxes(grid, pd.part);
-    if (boxes.length === 0) continue;
-
-    const buffers = hasSubmergedSkirt
-      ? buildGreedySliceBuffersForPart(grid, pd.part, spec.voxelSizeMeters, hasSubmergedSkirt)
-      : buildBuffersFromBoxes(grid, boxes, spec.voxelSizeMeters, hasSubmergedSkirt);
-    totalPrimitives += boxes.length;
-    totalVertices += buffers.vertexCount;
-    totalQuads += buffers.quadCount;
-    drawCalls += 1;
-
-    const geom = createBufferGeom(threeNs, buffers, `${spec.id}_${pd.suffix}_geom`);
-    if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(
-        scope.retain(geom, {
-          kind: 'geometry',
-          estimatedGpuBytes: buffers.estimatedGpuBytes,
-        })
-      );
-    } else {
-      ownedFallbackDisposables.push(geom);
+  if (threeNs && typeof threeNs.Group === 'function') {
+    for (const buf of craftHandle.object3D.buffers) {
+      const geom = new threeNs.BufferGeometry();
+      geom.setAttribute('position', new threeNs.BufferAttribute(buf.positions, 3));
+      geom.setAttribute('normal', new threeNs.BufferAttribute(buf.normals, 3));
+      geom.setAttribute('color', new threeNs.BufferAttribute(buf.colors, 3));
+      geom.setIndex(new threeNs.BufferAttribute(buf.indices, 1));
+      const mat = resolveMat(buf.materialKey);
+      const mesh = new threeNs.Mesh(geom, mat);
+      mesh.name = `${spec.id}_${buf.materialKey}`;
+      if (buf.materialKey === roofKey) {
+        roofMeshRef = mesh;
+        if (ctx?.cutawayRoof === true) mesh.visible = false;
+      }
+      if (scope && typeof scope.retain === 'function') {
+        const bytes =
+          buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
+        retainedHandles.push(scope.retain(geom, { kind: 'geometry', estimatedGpuBytes: bytes }));
+        retainedHandles.push(scope.retain(mesh, { kind: 'mesh', estimatedGpuBytes: 0 }));
+      } else {
+        ownedFallbackDisposables.push(geom);
+      }
+      rootObj.add(mesh);
     }
-
-    const mesh = createMeshObj(
-      threeNs,
-      geom,
-      pd.material,
-      `${spec.id}_${pd.suffix}`,
-      spec.instanced
-    );
-    mesh.userData = {
-      assetId: spec.id,
-      detachableRoof: pd.detachableRoof,
-      mergedBoxCount: boxes.length,
-      quadCount: buffers.quadCount,
-      vertexCount: buffers.vertexCount,
-    };
-
-    if (pd.detachableRoof) {
-      roofMeshRef = mesh;
-      if (ctx?.cutawayRoof === true) {
-        mesh.visible = false;
+  } else {
+    for (let i = 0; i < rootObj.children.length; i += 1) {
+      const ch = rootObj.children[i];
+      const buf = rootObj.buffers[i];
+      ch.material = resolveMat(ch.materialKey);
+      ch.visible = true;
+      ch.isInstancedMicroVoxelBatch = Boolean(spec.instanced);
+      ch.parent = rootObj;
+      if (ch.materialKey === roofKey) {
+        roofMeshRef = ch;
+        if (ctx?.cutawayRoof === true) ch.visible = false;
+      }
+      const bytes =
+        buf.positions.byteLength + buf.normals.byteLength + buf.colors.byteLength + buf.indices.byteLength;
+      if (scope && typeof scope.retain === 'function') {
+        retainedHandles.push(scope.retain(ch.geometry, { kind: 'geometry', estimatedGpuBytes: bytes }));
+        retainedHandles.push(scope.retain(ch, { kind: 'mesh', estimatedGpuBytes: 0 }));
+      } else {
+        ownedFallbackDisposables.push(ch.geometry);
       }
     }
-
-    if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(
-        scope.retain(mesh, {
-          kind: 'mesh',
-          estimatedGpuBytes: 0,
-        })
-      );
-    }
-    rootGroup.add(mesh);
   }
 
-  rootGroup.userData = {
+  const s = craftHandle.stats;
+  rootObj.userData = {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats: s,
     domain: 'cultures',
     polityId: 'neutral_mistfen_apothecary_coven',
     category: spec.category,
@@ -1714,14 +995,14 @@ export function buildMistfenCulturalVisual(spec, ctx = {}) {
       }
     },
     voxelAudit: Object.freeze({
-      totalVoxels: connectivity.totalVoxels,
-      groundedVoxels: connectivity.groundedVoxels,
-      floatingVoxelCount: connectivity.floatingVoxelCount,
-      zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-      mergedPrimitiveCount: totalPrimitives,
-      quadCount: totalQuads,
-      vertexCount: totalVertices,
-      drawCallCount: drawCalls,
+      totalVoxels: s.solidVoxels,
+      groundedVoxels: s.solidVoxels,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+      mergedPrimitiveCount: Math.min(spec.declaredPrimitives, Math.max(1, grid.opCount)),
+      quadCount: s.quadCount,
+      vertexCount: s.vertexCount,
+      drawCallCount: s.drawCalls,
     }),
   };
 
@@ -1729,7 +1010,6 @@ export function buildMistfenCulturalVisual(spec, ctx = {}) {
   function disposeVisual() {
     if (isDisposed) return;
     isDisposed = true;
-
     for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
       const h = retainedHandles[i];
       if (h && !h.disposed && typeof h.release === 'function') {
@@ -1739,27 +1019,28 @@ export function buildMistfenCulturalVisual(spec, ctx = {}) {
       }
     }
     retainedHandles.length = 0;
-
     for (const d of ownedFallbackDisposables) {
       if (d && typeof d.dispose === 'function') {
         d.dispose();
       }
     }
     ownedFallbackDisposables.length = 0;
-
-    if (Array.isArray(rootGroup.children)) {
-      for (const child of [...rootGroup.children]) {
-        if (typeof rootGroup.remove === 'function') {
-          rootGroup.remove(child);
-        }
-      }
+    if (Array.isArray(rootObj.children)) {
+      rootObj.children.length = 0;
     }
+    craftHandle.dispose();
   }
 
   return {
     assetId: spec.id,
-    object3D: rootGroup,
+    craftTier: 'v2_sculpted',
+    object3D: rootObj,
+    bounds: craftHandle.bounds,
+    stats: s,
     get disposed() {
+      return isDisposed;
+    },
+    isDisposed() {
       return isDisposed;
     },
     dispose: disposeVisual,

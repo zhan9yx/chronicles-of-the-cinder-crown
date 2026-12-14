@@ -1,13 +1,13 @@
 /**
  * @file src/content/packs/settlement_layouts/territory_town_building_kits/index.js
- * Wave 7 Round C7 Agent 6 Isolated Lazy Asset Pack:
+ * Wave 7 Round C7 Agent 6 Isolated Lazy Asset Pack (Resculpt Wave R4-06 V2 Upgrade):
  * pack_c7_territory_town_building_kits
  * 30 modular territory buildings and Tier 1-to-3 upgrade variants for land purchase,
  * town building, fortification, commerce, and resident recruitment.
  *
  * Strict isolation & hygiene compliance:
  * - Zero Unicode emoji, zero spaced middle-dot strings, zero external IP names, zero Mithril
- * - Zero smooth Three.js primitives (100% stepped micro-voxel greedy quad meshes)
+ * - Zero smooth Three.js primitives (100% stepped micro-voxel greedy quad meshes with V2 Baked AO)
  * - Zero top-level Three.js instantiation
  */
 
@@ -45,6 +45,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
+  craftTier: 'v2_sculpted',
   domain: PACK_DOMAIN,
   polityIds: PACK_POLITY_IDS,
   baseClassesUsed: PACK_BASE_CLASSES_USED,

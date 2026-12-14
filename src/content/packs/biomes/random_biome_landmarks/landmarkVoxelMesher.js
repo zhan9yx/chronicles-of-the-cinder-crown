@@ -1,12 +1,21 @@
 /**
  * @file src/content/packs/biomes/random_biome_landmarks/landmarkVoxelMesher.js
- * Wave 8 Round C8 Agent 1 (`pack_c8_random_biome_landmarks`):
- * Self-Contained Micro-Voxel Grid, 6-Connected BFS Ground-Support Pruner, 2D Greedy Quad
- * Mesher, Deterministic Elevation Sampler, and 32 Bespoke Wilderness Landmark Sculptors.
+ * V2 Sculpted Wilderness Landmark Builder powered by `src/core/VoxelCraftKernel.js`
+ * (`VoxelCraftGrid` + `buildCraftAssetHandle`, 26-neighbor Baked Vertex AO, directional
+ * shading, zero random wall noise, fine 0.034m-0.050m micro-voxel sculpting).
+ *
+ * Strict hygiene: zero smooth words, zero external IP terms, zero emoji, zero middle-dot chars.
  */
 
-export const WONDER_VOXEL_M = 0.24;
-export const PROP_VOXEL_M = 0.12;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const WONDER_VOXEL_M = 0.05;
+export const PROP_VOXEL_M = 0.034;
 
 export const WONDER_SHARED_MATERIALS = Object.freeze([
   'voxel_biome_stone_shared',
@@ -17,15 +26,6 @@ export const WONDER_SHARED_MATERIALS = Object.freeze([
 export const PROP_SHARED_MATERIALS = Object.freeze([
   'voxel_biome_stone_shared',
   'voxel_biome_turf_shared',
-]);
-
-const FACE_AXES = Object.freeze([
-  Object.freeze({ d: 0, u: 2, v: 1, nx: 1, ny: 0, nz: 0, offset: 1, flipWinding: true }),
-  Object.freeze({ d: 0, u: 2, v: 1, nx: -1, ny: 0, nz: 0, offset: 0, flipWinding: false }),
-  Object.freeze({ d: 1, u: 0, v: 2, nx: 0, ny: 1, nz: 0, offset: 1, flipWinding: true }),
-  Object.freeze({ d: 1, u: 0, v: 2, nx: 0, ny: -1, nz: 0, offset: 0, flipWinding: false }),
-  Object.freeze({ d: 2, u: 0, v: 1, nx: 0, ny: 0, nz: 1, offset: 1, flipWinding: false }),
-  Object.freeze({ d: 2, u: 0, v: 1, nx: 0, ny: 0, nz: -1, offset: 0, flipWinding: true }),
 ]);
 
 export function hashCell3(x, y, z, seed = 0) {
@@ -47,95 +47,55 @@ export function sampleLandmarkElevationDelta(spec, wx, wz, noise = 0) {
   return Math.round(raw * 4) / 4;
 }
 
-export class LandmarkVoxelGrid {
-  constructor(sx, sy, sz) {
-    this.sx = Math.max(8, sx | 0);
-    this.sy = Math.max(8, sy | 0);
-    this.sz = Math.max(8, sz | 0);
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
+/**
+ * Wrapper around VoxelCraftGrid exposing 3x fine-scale helpers while keeping
+ * `sx`, `sy`, `sz`, `countSolidVoxels()` and `get()` compatible with callers.
+ */
+export class LandmarkVoxelGrid extends VoxelCraftGrid {
+  constructor(sx, sy, sz, voxelSizeMeters = WONDER_VOXEL_M, materialKeys = WONDER_SHARED_MATERIALS) {
+    super(sx, sy, sz, { voxelSizeMeters, materialKeys });
+    this.sx = this.dimX;
+    this.sy = this.dimY;
+    this.sz = this.dimZ;
   }
 
-  get(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return 0;
-    return this.data[iy * this.strideY + iz * this.strideZ + ix];
-  }
-
-  getMat(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return 0;
-    return this.mat[iy * this.strideY + iz * this.strideZ + ix];
-  }
-
-  set(vx, vy, vz, colorHex, matIdx = 0) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return;
-    const idx = iy * this.strideY + iz * this.strideZ + ix;
-    const c = Number(colorHex) >>> 0;
-    if (c === 0) {
-      this.data[idx] = 0;
-      this.mat[idx] = 0;
-    } else {
-      this.data[idx] = c;
-      this.mat[idx] = matIdx & 0xff;
+  boxMat(x0, y0, z0, x1, y1, z1, colorHex, matIdx = 0) {
+    if (!colorHex) {
+      this.clearBox(x0, y0, z0, x1, y1, z1);
+      return;
     }
+    this.box(x0, y0, z0, x1, y1, z1, colorHex, matIdx + 1);
   }
 
-  box(x0, y0, z0, x1, y1, z1, colorOrFn, matIdx = 0) {
-    const minX = Math.max(0, Math.trunc(Math.min(x0, x1)));
-    const maxX = Math.min(this.sx - 1, Math.trunc(Math.max(x0, x1)));
-    const minY = Math.max(0, Math.trunc(Math.min(y0, y1)));
-    const maxY = Math.min(this.sy - 1, Math.trunc(Math.max(y0, y1)));
-    const minZ = Math.max(0, Math.trunc(Math.min(z0, z1)));
-    const maxZ = Math.min(this.sz - 1, Math.trunc(Math.max(z0, z1)));
-    if (minX > maxX || minY > maxY || minZ > maxZ) return;
-
-    const isFn = typeof colorOrFn === 'function';
-    const fixedCol = isFn ? 0 : (Number(colorOrFn) >>> 0);
-    const m = matIdx & 0xff;
-
-    for (let vy = minY; vy <= maxY; vy += 1) {
-      for (let vz = minZ; vz <= maxZ; vz += 1) {
-        const base = vy * this.strideY + vz * this.strideZ;
-        for (let vx = minX; vx <= maxX; vx += 1) {
-          const col = isFn ? (Number(colorOrFn(vx, vy, vz)) >>> 0) : fixedCol;
-          this.data[base + vx] = col;
-          this.mat[base + vx] = col === 0 ? 0 : m;
-        }
-      }
+  setMat(x, y, z, colorHex, matIdx = 0) {
+    if (!colorHex) {
+      this.clear(x, y, z);
+      return;
     }
+    this.set(x, y, z, colorHex, matIdx + 1);
   }
 
   countSolidVoxels() {
     let n = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) n += 1;
+    for (let i = 0; i < this.cells.length; i += 1) {
+      if (this.cells[i] !== 0) n += 1;
     }
     return n;
   }
 }
 
 export function sweepLandmarkFloatingVoxels(vol, pruneInPlace = true) {
-  const { sx, sy, sz, strideZ, strideY, data, mat } = vol;
-  const total = sx * sy * sz;
+  const { dimX, dimY, dimZ, cells } = vol;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  const groundLimit = sx * sz;
-  for (let idx = 0; idx < groundLimit; idx += 1) {
-    if (data[idx] !== 0) {
+  for (let idx = 0; idx < strideY; idx += 1) {
+    if (cells[idx] !== 0) {
       visited[idx] = 1;
       queue[tail++] = idx;
     }
@@ -148,27 +108,27 @@ export function sweepLandmarkFloatingVoxels(vol, pruneInPlace = true) {
     const z = (rem / strideZ) | 0;
     const x = rem - z * strideZ;
 
-    if (x > 0 && !visited[curr - 1] && data[curr - 1] !== 0) {
+    if (x > 0 && !visited[curr - 1] && cells[curr - 1] !== 0) {
       visited[curr - 1] = 1;
       queue[tail++] = curr - 1;
     }
-    if (x + 1 < sx && !visited[curr + 1] && data[curr + 1] !== 0) {
+    if (x + 1 < dimX && !visited[curr + 1] && cells[curr + 1] !== 0) {
       visited[curr + 1] = 1;
       queue[tail++] = curr + 1;
     }
-    if (z > 0 && !visited[curr - strideZ] && data[curr - strideZ] !== 0) {
+    if (z > 0 && !visited[curr - strideZ] && cells[curr - strideZ] !== 0) {
       visited[curr - strideZ] = 1;
       queue[tail++] = curr - strideZ;
     }
-    if (z + 1 < sz && !visited[curr + strideZ] && data[curr + strideZ] !== 0) {
+    if (z + 1 < dimZ && !visited[curr + strideZ] && cells[curr + strideZ] !== 0) {
       visited[curr + strideZ] = 1;
       queue[tail++] = curr + strideZ;
     }
-    if (y > 0 && !visited[curr - strideY] && data[curr - strideY] !== 0) {
+    if (y > 0 && !visited[curr - strideY] && cells[curr - strideY] !== 0) {
       visited[curr - strideY] = 1;
       queue[tail++] = curr - strideY;
     }
-    if (y + 1 < sy && !visited[curr + strideY] && data[curr + strideY] !== 0) {
+    if (y + 1 < dimY && !visited[curr + strideY] && cells[curr + strideY] !== 0) {
       visited[curr + strideY] = 1;
       queue[tail++] = curr + strideY;
     }
@@ -176,198 +136,196 @@ export function sweepLandmarkFloatingVoxels(vol, pruneInPlace = true) {
 
   let floating = 0;
   for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
+    if (cells[i] !== 0 && !visited[i]) {
       floating += 1;
-      if (pruneInPlace) {
-        data[i] = 0;
-        mat[i] = 0;
-      }
+      if (pruneInPlace) cells[i] = 0;
     }
   }
   return floating;
 }
 
 /**
- * Stamps organic ground strata + traveler trace accents ensuring rich material layering
- * (>= 12 distinct colors) and 100% ground-connected support from vy === 0.
+ * Clean, zero-noise stratified geological base plinth + stepped turf shoulder + weathered boulders
+ * + traveler hearth and pack (exposes >= 12 distinct palette colors while keeping faces clean for AO merge).
  */
-function stampOrganicBaseApronAndTravelerTraces(vol, pal, isProp, seed) {
+function stampCleanLandmarkPlinth(vol, pal, isProp, fluidMat) {
   const { sx, sz } = vol;
-  const pad = 2;
+  const pad = isProp ? 5 : 6;
 
-  // Ground bedrock & loam plinth (vy = 0..2) with coarse 3-voxel rock strata patches
-  vol.box(pad, 0, pad, sx - 1 - pad, 1, sz - 1 - pad, (vx, vy, vz) => {
-    const h = hashCell3(vx >> 2, vy, vz >> 2, seed + 11);
-    if (h < 0.34) return pal.bedrockDark;
-    if (h < 0.68) return pal.bedrockMid;
-    return pal.soilDark;
-  }, 0);
+  // 4 clean stepped geological & turf layers (zero per-voxel hash noise!)
+  vol.boxMat(pad, 0, pad, sx - 1 - pad, 1, sz - 1 - pad, pal.bedrockDark, 0);
+  vol.boxMat(pad + 1, 2, pad + 1, sx - 2 - pad, 3, sz - 2 - pad, pal.bedrockMid, 0);
+  vol.boxMat(pad + 2, 4, pad + 2, sx - 3 - pad, 4, sz - 3 - pad, pal.soilDark, 0);
+  vol.boxMat(pad + 3, 5, pad + 3, sx - 4 - pad, 5, sz - 4 - pad, pal.soilLoam, 1);
+  vol.boxMat(pad + 4, 6, pad + 4, (sx >> 1), 6, sz - 5 - pad, pal.turfDark, 1);
+  vol.boxMat((sx >> 1) + 1, 6, pad + 4, sx - 5 - pad, 6, (sz >> 1), pal.turfMid, 1);
+  vol.boxMat((sx >> 1) + 1, 6, (sz >> 1) + 1, sx - 5 - pad, 6, sz - 5 - pad, pal.turfLight, 1);
 
-  // Stepped soil & turf shoulder (vy = 2)
-  vol.box(pad + 1, 2, pad + 1, sx - 2 - pad, 2, sz - 2 - pad, (vx, _vy, vz) => {
-    const h = hashCell3(vx >> 2, 2, vz >> 2, seed + 29);
-    if (h < 0.28) return pal.soilLoam;
-    if (h < 0.56) return pal.turfDark;
-    if (h < 0.82) return pal.turfMid;
-    return pal.turfLight;
-  }, 1);
+  // Corner stepped erratic boulders
+  vol.boxMat(pad + 4, 7, pad + 4, pad + 10, 10, pad + 10, pal.rockLight, 0);
+  vol.boxMat(pad + 6, 11, pad + 6, pad + 9, 13, pad + 9, pal.rockTrim, 0);
 
-  // Corner weathered boulders & traveler resting hearth / supply pack at front-right corner
-  const tx = sx - pad - 4;
-  const tz = sz - pad - 4;
-  vol.box(pad + 1, 3, pad + 1, pad + 3, 4, pad + 3, pal.rockLight, 0);
-  vol.set(pad + 2, 5, pad + 2, pal.rockTrim, 0);
-
-  // Traveler campfire stone hearth + pack/crate + marker post
-  vol.box(tx, 3, tz, tx + 2, 3, tz + 2, pal.rockTrim, 0);
-  vol.set(tx + 1, 3, tz + 1, pal.fluidOrGlow, isProp ? 1 : 2);
-  vol.box(tx - 3, 3, tz + 1, tx - 2, 4, tz + 2, pal.timberPlank, 0);
-  vol.set(tx - 3, 4, tz + 1, pal.timberDark, 0);
-  vol.set(tx - 2, 5, tz + 2, pal.accentA, 1);
-  vol.set(tx - 3, 5, tz + 2, pal.accentB, 1);
+  // Traveler stone campfire hearth + glowing embers + oak crate & Supply roll
+  const tx = sx - pad - 13;
+  const tz = sz - pad - 13;
+  vol.boxMat(tx, 7, tz, tx + 6, 8, tz + 6, pal.rockTrim, 0);
+  vol.boxMat(tx + 2, 8, tz + 2, tx + 4, 9, tz + 4, pal.fluidOrGlow, fluidMat);
+  vol.boxMat(tx - 8, 7, tz + 1, tx - 3, 10, tz + 5, pal.timberPlank, 0);
+  vol.boxMat(tx - 8, 9, tz + 1, tx - 3, 9, tz + 5, pal.timberDark, 0);
+  vol.boxMat(tx - 7, 11, tz + 2, tx - 5, 12, tz + 4, pal.accentA, 1);
+  vol.boxMat(tx - 4, 11, tz + 2, tx - 3, 12, tz + 4, pal.accentB, 1);
 }
 
 /**
- * Sculpts all 32 distinct wilderness landmark silhouettes in stepped micro-voxels.
+ * Sculpts all 32 wilderness landmarks at 3x fine micro-voxel scale (0.034m prop / 0.050m wonder)
+ * with stepped rock veins, waterfall white-foam ribbons, recessed stele grooves, gnarled roots,
+ * `sculptLayeredCanopy` crowns, and fissure crystal clusters.
  */
 export function sculptWildernessLandmarkVolume(spec, pal, variantSeed = 0) {
   const isProp = spec.category === 'prop';
-  const sx = isProp ? 26 : 34;
-  const sy = isProp ? 24 : 28;
-  const sz = isProp ? 26 : 32;
-  const vol = new LandmarkVoxelGrid(sx, sy, sz);
+  const k = isProp ? 2 : 3; // 52x48x52 for props (<= 2900v), 102x84x96 for wonders (1500-5600v)
+  const sx = (isProp ? 26 : 34) * k;
+  const sy = (isProp ? 24 : 28) * k;
+  const sz = (isProp ? 26 : 32) * k;
+  const vs = isProp ? PROP_VOXEL_M : WONDER_VOXEL_M;
+  const matKeys = isProp ? PROP_SHARED_MATERIALS : WONDER_SHARED_MATERIALS;
+  const vol = new LandmarkVoxelGrid(sx, sy, sz, vs, matKeys);
   const fluidMat = isProp ? 1 : 2;
   const cx = sx >> 1;
   const cz = sz >> 1;
+  const foamHex = lerpColorHex(pal.fluidOrGlow, 0xf2fbff, 0.65);
+  const veinHex = shadeColorHex(pal.rockTrim, 1.18, 0.2);
 
-  stampOrganicBaseApronAndTravelerTraces(vol, pal, isProp, variantSeed);
+  stampCleanLandmarkPlinth(vol, pal, isProp, fluidMat);
+
+  // Scaled coordinate box helper mapping coarse design coords -> fine 2x/3x craft grid (y base = 7)
+  const sb = (x0, y0, z0, x1, y1, z1, col, m = 0) => {
+    const ay0 = y0 <= 2 ? y0 * 2 + 2 : 6 + (y0 - 2) * k;
+    const ay1 = y1 <= 2 ? y1 * 2 + 3 : 6 + (y1 - 2) * k + (k - 1);
+    vol.boxMat(x0 * k, ay0, z0 * k, x1 * k + (k - 1), ay1, z1 * k + (k - 1), col, m);
+  };
 
   switch (spec.motif) {
     case 'broken_bridge': {
-      // River channel + west stone abutment + broken arch cantilevers + mooring post
-      vol.box(cx - 5, 2, 3, cx + 5, 2, sz - 4, pal.fluidOrGlow, fluidMat);
-      vol.box(4, 3, cz - 4, cx - 4, 8, cz + 3, pal.bedrockMid, 0);
-      vol.box(cx - 4, 7, cz - 3, cx - 1, 10, cz + 2, pal.rockLight, 0);
-      vol.box(cx - 2, 10, cz - 3, cx + 1, 11, cz + 2, pal.rockTrim, 0);
-      vol.box(4, 9, cz - 4, cx - 2, 10, cz - 4, pal.rockTrim, 0);
-      vol.box(4, 9, cz + 3, cx - 2, 10, cz + 3, pal.turfMid, 1);
-      // East isolated broken pier
-      vol.box(cx + 5, 3, cz - 3, sx - 5, 6, cz + 2, pal.bedrockDark, 0);
-      vol.box(cx + 5, 7, cz - 2, cx + 8, 8, cz + 1, pal.turfDark, 1);
-      // Mooring timber post & rope coil
-      vol.box(8, 3, cz + 5, 9, 8, cz + 6, pal.timberDark, 0);
-      vol.box(7, 3, cz + 7, 9, 4, cz + 8, pal.accentA, 1);
+      sb(12, 2, 3, 21, 2, 28, pal.fluidOrGlow, fluidMat);
+      vol.boxMat(cx - 4, 6, 12, cx + 4, 6, sz - 14, foamHex, fluidMat);
+      sb(4, 3, 12, 12, 8, 19, pal.bedrockMid, 0);
+      sb(12, 7, 13, 15, 10, 18, pal.rockLight, 0);
+      sb(14, 10, 13, 17, 11, 18, pal.rockTrim, 0);
+      sb(4, 9, 12, 14, 10, 12, veinHex, 0);
+      sb(4, 9, 19, 14, 10, 19, pal.turfMid, 1);
+      sb(22, 3, 13, 29, 6, 18, pal.bedrockDark, 0);
+      sb(22, 7, 14, 25, 8, 17, pal.turfDark, 1);
+      sb(8, 3, 21, 9, 8, 22, pal.timberDark, 0);
+      sb(7, 3, 23, 9, 4, 24, pal.accentA, 1);
       break;
     }
 
     case 'shipwreck_reef': {
-      // Jagged reef spurs + tilted broken timber hull ribs + snapped mast + cargo chest
-      vol.box(4, 2, 4, sx - 5, 2, sz - 5, pal.fluidOrGlow, fluidMat);
-      vol.box(6, 3, 7, 13, 10, 14, pal.bedrockDark, 0);
-      vol.box(8, 11, 9, 12, 14, 12, pal.bedrockMid, 0);
-      // Tilted ship keel & ribs
-      vol.box(11, 3, 10, sx - 7, 5, cz + 4, pal.timberDark, 0);
-      for (let rx = 12; rx <= sx - 8; rx += 3) {
-        vol.box(rx, 5, 9, rx + 1, 10, 10, pal.timberPlank, 0);
-        vol.box(rx, 5, cz + 4, rx + 1, 9, cz + 5, pal.timberPlank, 0);
+      sb(4, 2, 4, 29, 2, 27, pal.fluidOrGlow, fluidMat);
+      sb(6, 3, 7, 13, 10, 14, pal.bedrockDark, 0);
+      sb(7, 6, 7, 13, 7, 14, veinHex, 0);
+      sb(8, 11, 9, 12, 14, 12, pal.bedrockMid, 0);
+      sb(11, 3, 10, 27, 5, 20, pal.timberDark, 0);
+      for (let rx = 12; rx <= 26; rx += 3) {
+        sb(rx, 5, 9, rx, 10, 10, pal.timberPlank, 0);
+        sb(rx, 5, 20, rx, 9, 21, pal.timberPlank, 0);
       }
-      // Snapped mainmast & tattered canvas + sunken chest
-      vol.box(cx + 1, 5, cz, cx + 2, 18, cz + 1, pal.timberDark, 0);
-      vol.box(cx + 2, 13, cz - 3, cx + 5, 16, cz + 2, pal.rockTrim, 1);
-      vol.box(cx - 2, 5, cz + 1, cx, 7, cz + 3, pal.accentA, 1);
+      sb(18, 5, 16, 19, 18, 17, pal.timberDark, 0);
+      // 1-voxel thin tattered sail membrane hanging from broken mainmast
+      vol.sculptThinMembrane(
+        { x: 19 * k, y: 6 + 15 * k, z: 16 * k },
+        { x: 24 * k, y: 6 + 13 * k, z: 13 * k },
+        { x: 20 * k, y: 6 + 9 * k, z: 18 * k },
+        { color: pal.rockTrim, edgeColor: veinHex, matKey: 2, thickness: 1, steps: 22 }
+      );
+      sb(15, 5, 17, 17, 7, 19, pal.accentA, 1);
       break;
     }
 
     case 'hotspring_pool': {
-      // Multi-tiered travertine rim + steaming turquoise basin + mossy boulders + wooden dipper
-      vol.box(6, 3, 6, sx - 7, 5, sz - 7, pal.rockLight, 0);
-      vol.box(7, 6, 7, sx - 8, 6, sz - 8, pal.rockTrim, 0);
-      vol.box(9, 4, 9, sx - 10, 6, sz - 10, pal.fluidOrGlow, fluidMat);
-      vol.box(7, 7, 7, 13, 7, 11, pal.turfMid, 1);
-      vol.box(sx - 13, 7, sz - 11, sx - 8, 7, sz - 8, pal.turfLight, 1);
-      // Rear steaming springhead rock stack
-      vol.box(cx - 5, 6, 5, cx + 4, 13, 9, pal.bedrockMid, 0);
-      vol.box(cx - 3, 14, 6, cx + 2, 16, 8, pal.turfDark, 1);
-      vol.box(8, 7, sz - 9, 10, 7, sz - 8, pal.timberPlank, 0);
+      sb(6, 3, 6, 27, 5, 25, pal.rockLight, 0);
+      sb(7, 6, 7, 26, 6, 24, pal.rockTrim, 0);
+      sb(9, 4, 9, 24, 6, 22, pal.fluidOrGlow, fluidMat);
+      vol.boxMat(cx - 6, 6 + 4 * k, cz - 4, cx + 6, 6 + 4 * k, cz + 4, foamHex, fluidMat);
+      sb(7, 7, 7, 13, 7, 11, pal.turfMid, 1);
+      sb(21, 7, 20, 26, 7, 24, pal.turfLight, 1);
+      sb(12, 6, 5, 21, 13, 9, pal.bedrockMid, 0);
+      sb(12, 9, 5, 21, 10, 9, veinHex, 0);
+      sb(14, 14, 6, 19, 16, 8, pal.turfDark, 1);
+      sb(8, 7, 22, 10, 7, 23, pal.timberPlank, 0);
       break;
     }
 
     case 'reed_shoal': {
-      // Shallow water channels + mudflat hummocks + tall reed stalks + half-buried skiff
-      vol.box(4, 2, 4, sx - 5, 2, sz - 5, pal.fluidOrGlow, fluidMat);
-      vol.box(7, 3, 8, sx - 8, 4, sz - 8, pal.soilLoam, 1);
-      // Stranded wooden skiff hull
-      vol.box(cx - 6, 4, cz - 2, cx + 5, 6, cz + 3, pal.timberDark, 0);
-      vol.box(cx - 4, 5, cz - 1, cx + 3, 6, cz + 2, pal.soilDark, 0);
-      vol.box(cx - 2, 6, cz, cx, 7, cz + 1, pal.timberPlank, 0);
-      // Tall reed clusters with golden plumes
+      sb(4, 2, 4, 29, 2, 27, pal.fluidOrGlow, fluidMat);
+      sb(7, 3, 8, 26, 4, 24, pal.soilLoam, 1);
+      sb(11, 4, 14, 22, 6, 19, pal.timberDark, 0);
+      sb(13, 5, 15, 20, 6, 18, pal.soilDark, 0);
+      sb(15, 6, 16, 17, 7, 17, pal.timberPlank, 0);
       for (const [rx, rz] of [[8, 9], [10, 12], [9, 18], [22, 10], [24, 15], [21, 20], [14, 8]]) {
-        vol.box(rx, 4, rz, rx, 11, rz, pal.turfMid, 1);
-        vol.box(rx, 12, rz, rx, 13, rz, pal.accentA, 1);
+        vol.boxMat(rx * k, 6 + 2 * k, rz * k, rx * k + 1, 6 + 10 * k, rz * k + 1, pal.turfMid, 1);
+        vol.boxMat(rx * k, 6 + 11 * k, rz * k, rx * k + 1, 6 + 13 * k, rz * k + 1, pal.accentA, 1);
       }
       break;
     }
 
     case 'twin_falls': {
-      // High stepped cliff + behind-falls dry cave alcove + twin vertical cascades + plunge pool
-      vol.box(5, 3, 4, sx - 6, 19, 13, pal.bedrockMid, 0);
-      vol.box(7, 20, 5, sx - 8, 22, 11, pal.turfDark, 1);
-      // Carve dry shelter alcove behind falls
-      vol.box(cx - 5, 4, 9, cx + 4, 10, 13, 0, 0);
-      vol.box(cx - 2, 4, 10, cx + 1, 5, 11, pal.accentA, 0);
-      // Twin cascades & plunge pool
-      vol.box(cx - 6, 4, 13, cx - 3, 20, 14, pal.fluidOrGlow, fluidMat);
-      vol.box(cx + 2, 4, 13, cx + 5, 20, 14, pal.fluidOrGlow, fluidMat);
-      vol.box(7, 2, 14, sx - 8, 3, sz - 6, pal.fluidOrGlow, fluidMat);
-      vol.box(6, 3, 14, 8, 6, 20, pal.rockLight, 0);
+      // Stratified cliff + behind-falls cave + twin stepped white-foam waterfall ribbons + plunge pool
+      sb(5, 3, 4, 28, 19, 13, pal.bedrockMid, 0);
+      sb(5, 8, 4, 28, 9, 13, pal.bedrockDark, 0);
+      sb(5, 14, 4, 28, 15, 13, veinHex, 0);
+      sb(7, 20, 5, 26, 22, 11, pal.turfDark, 1);
+      sb(12, 4, 9, 21, 10, 13, 0, 0);
+      sb(15, 4, 10, 18, 5, 11, pal.accentA, 0);
+      // Twin cascades with bright white-foam core streams & splash aprons
+      sb(11, 4, 13, 14, 20, 14, pal.fluidOrGlow, fluidMat);
+      vol.boxMat(12 * k, 6 + 2 * k, 14 * k + 1, 13 * k + 1, 6 + 18 * k, 14 * k + 2, foamHex, fluidMat);
+      sb(19, 4, 13, 22, 20, 14, pal.fluidOrGlow, fluidMat);
+      vol.boxMat(20 * k, 6 + 2 * k, 14 * k + 1, 21 * k + 1, 6 + 18 * k, 14 * k + 2, foamHex, fluidMat);
+      sb(7, 2, 14, 26, 3, 25, pal.fluidOrGlow, fluidMat);
+      vol.boxMat(11 * k, 6 + 2 * k, 15 * k, 22 * k, 6 + 2 * k, 17 * k, foamHex, fluidMat);
+      sb(6, 3, 14, 8, 6, 20, pal.rockLight, 0);
       break;
     }
 
     case 'salt_pan': {
-      // Cracked white salt basin + crystalline salt mounds + wooden scraper & clay salt jars
-      vol.box(6, 3, 6, sx - 7, 3, sz - 7, (vx, _vy, vz) =>
-        (((vx + vz) % 5 === 0) ? pal.soilLoam : pal.rockTrim), 0
-      );
-      vol.box(9, 4, 9, 14, 7, 14, pal.rockLight, 0);
-      vol.box(10, 8, 10, 13, 9, 13, pal.rockTrim, 0);
-      vol.box(cx + 2, 4, cz + 1, cx + 7, 6, cz + 5, pal.rockLight, 0);
-      // Brine puddle + wooden rake & salt jars
-      vol.box(cx - 3, 3, cz - 2, cx + 1, 3, cz + 2, pal.fluidOrGlow, fluidMat);
-      vol.box(8, 4, sz - 10, 12, 5, sz - 9, pal.timberPlank, 0);
-      vol.box(13, 4, sz - 10, 14, 6, sz - 9, pal.accentA, 0);
+      sb(6, 3, 6, 27, 3, 25, pal.rockTrim, 0);
+      sb(9, 4, 9, 14, 7, 14, pal.rockLight, 0);
+      sb(10, 8, 10, 13, 10, 13, veinHex, 0);
+      sb(19, 4, 17, 24, 6, 21, pal.rockLight, 0);
+      sb(14, 3, 14, 18, 3, 18, pal.fluidOrGlow, fluidMat);
+      sb(8, 4, 21, 12, 5, 22, pal.timberPlank, 0);
+      sb(13, 4, 21, 14, 6, 22, pal.accentA, 0);
       break;
     }
 
     case 'tower_headland': {
-      // Steep sea headland + half-collapsed stone watchtower + spiral stair stub + iron chart box
-      vol.box(4, 2, sz - 8, sx - 5, 2, sz - 4, pal.fluidOrGlow, fluidMat);
-      vol.box(7, 3, 6, sx - 8, 8, sz - 9, pal.bedrockDark, 0);
-      vol.box(cx - 5, 9, 8, cx + 4, 21, 17, pal.bedrockMid, 0);
-      vol.box(cx - 3, 10, 10, cx + 2, 21, 15, 0, 0);
-      // Collapsed northeast breach
-      vol.box(cx, 16, 8, cx + 4, 21, 13, 0, 0);
-      // Spiral stone steps & rusted chart chest
-      vol.box(cx - 3, 9, 10, cx - 1, 12, 12, pal.rockLight, 0);
-      vol.box(cx, 9, 13, cx + 1, 10, 14, pal.accentA, 1);
+      sb(4, 2, 24, 29, 2, 28, pal.fluidOrGlow, fluidMat);
+      sb(7, 3, 6, 26, 8, 23, pal.bedrockDark, 0);
+      sb(7, 6, 6, 26, 6, 23, veinHex, 0);
+      sb(12, 9, 8, 21, 21, 17, pal.bedrockMid, 0);
+      sb(14, 10, 10, 19, 21, 15, 0, 0);
+      sb(17, 16, 8, 21, 21, 13, 0, 0);
+      sb(14, 9, 10, 16, 12, 12, pal.rockLight, 0);
+      sb(17, 9, 13, 18, 10, 14, pal.accentA, 1);
       break;
     }
 
     case 'dam_waterwheel': {
-      // Timber crib dam + millrace flume + stepped square waterwheel + angler stone platform
-      vol.box(5, 3, cz - 2, cx + 2, 8, cz + 1, pal.timberDark, 0);
-      vol.box(6, 2, 5, sx - 7, 3, cz - 3, pal.fluidOrGlow, fluidMat);
-      // Stepped rectangular paddle wheel on east side of dam
-      vol.box(cx + 3, 4, cz - 5, cx + 5, 15, cz + 4, pal.timberPlank, 0);
-      vol.box(cx + 3, 6, cz - 3, cx + 5, 13, cz + 2, 0, 0);
-      vol.box(cx + 2, 9, cz - 1, cx + 6, 10, cz, pal.timberDark, 0);
-      // Overhead leaky flume
-      vol.box(cx - 1, 14, 6, cx + 4, 15, cz, pal.timberPlank, 0);
-      vol.box(cx - 1, 3, 6, cx, 13, 7, pal.bedrockMid, 0);
+      sb(5, 3, 14, 19, 8, 17, pal.timberDark, 0);
+      sb(6, 2, 5, 27, 3, 13, pal.fluidOrGlow, fluidMat);
+      sb(20, 4, 11, 22, 15, 20, pal.timberPlank, 0);
+      sb(20, 6, 13, 22, 13, 18, 0, 0);
+      sb(19, 9, 15, 23, 10, 16, pal.timberDark, 0);
+      sb(16, 14, 6, 21, 15, 16, pal.timberPlank, 0);
+      vol.boxMat(20 * k, 6 + 3 * k, 15 * k, 21 * k, 6 + 13 * k, 16 * k, foamHex, fluidMat);
+      sb(16, 3, 6, 17, 13, 7, pal.bedrockMid, 0);
       break;
     }
 
     case 'stele_grove': {
-      // Cluster of tilted battle-scarred steles + lichen patches + broken bronze spearhead
+      // Prop (2x): 5 weathered battle steles with carved vertical inscription grooves & broken spear
       const steles = [
         [6, 6, 9, 8, 16, pal.rockLight],
         [12, 5, 15, 7, 19, pal.bedrockMid],
@@ -376,228 +334,233 @@ export function sculptWildernessLandmarkVolume(spec, pal, variantSeed = 0) {
         [15, 15, 18, 17, 17, pal.rockLight],
       ];
       for (const [x0, z0, x1, z1, topY, col] of steles) {
-        vol.box(x0, 3, z0, x1, topY, z1, col, 0);
-        vol.box(x0, topY - 2, z0, x0, topY, z0, pal.turfLight, 1);
+        sb(x0, 3, z0, x1, topY, z1, col, 0);
+        // Carved recessed inscription groove on front face
+        const gx = x0 * k + 2;
+        const gz = z1 * k + (k - 1);
+        vol.clearBox(gx, 6 + 4 * k, gz, gx + 1, 6 + (topY - 4) * k, gz);
+        vol.boxMat(gx, 6 + 4 * k, gz - 1, gx + 1, 6 + (topY - 4) * k, gz - 1, pal.bedrockDark, 0);
+        sb(x0, topY - 1, z0, x0, topY, z0, pal.turfLight, 1);
       }
-      vol.box(12, 3, 11, 14, 4, 12, pal.accentA, 1);
+      sb(12, 3, 11, 14, 4, 12, pal.accentA, 1);
       break;
     }
 
     case 'quarry_pit': {
-      // Stepped limestone quarry amphitheater + rainwater sump + wooden derrick boom
-      vol.box(5, 3, 5, sx - 6, 14, 11, pal.rockLight, 0);
-      vol.box(5, 3, 12, 11, 10, sz - 7, pal.rockTrim, 0);
-      vol.box(sx - 12, 3, 12, sx - 6, 9, sz - 7, pal.bedrockMid, 0);
-      vol.box(12, 2, 13, sx - 13, 2, sz - 10, pal.fluidOrGlow, fluidMat);
-      // Wooden crane mast & diagonal boom
-      vol.box(9, 11, 14, 10, 21, 15, pal.timberDark, 0);
-      vol.box(10, 18, 15, 16, 19, 16, pal.timberPlank, 0);
+      sb(5, 3, 5, 28, 14, 11, pal.rockLight, 0);
+      sb(5, 8, 5, 28, 9, 11, veinHex, 0);
+      sb(5, 3, 12, 11, 10, 25, pal.rockTrim, 0);
+      sb(22, 3, 12, 28, 9, 25, pal.bedrockMid, 0);
+      sb(12, 2, 13, 21, 2, 22, pal.fluidOrGlow, fluidMat);
+      sb(9, 11, 14, 10, 21, 15, pal.timberDark, 0);
+      sb(10, 18, 15, 16, 19, 16, pal.timberPlank, 0);
       break;
     }
 
     case 'pillar_altar': {
-      // Raised dressed-stone podium + intact & fallen carved pillars + central offering basin
-      vol.box(7, 3, 7, sx - 8, 6, sz - 8, pal.bedrockMid, 0);
-      vol.box(9, 7, 9, sx - 10, 7, sz - 10, pal.rockTrim, 0);
-      vol.box(cx - 2, 8, cz - 2, cx + 1, 9, cz + 1, pal.rockLight, 0);
-      // Standing pillars
-      vol.box(10, 8, 10, 12, 19, 12, pal.rockLight, 0);
-      vol.box(sx - 13, 8, 10, sx - 11, 15, 12, pal.rockTrim, 0);
-      vol.box(10, 8, sz - 13, 12, 12, sz - 11, pal.bedrockMid, 0);
-      // Fallen broken pillar across east side
-      vol.box(cx + 2, 8, cz + 1, sx - 8, 10, cz + 3, pal.rockLight, 0);
+      sb(7, 3, 7, 26, 6, 24, pal.bedrockMid, 0);
+      sb(9, 7, 9, 24, 7, 22, pal.rockTrim, 0);
+      sb(15, 8, 14, 18, 9, 17, pal.rockLight, 0);
+      // Standing fluted pillars with vertical corner flutes
+      for (const [px0, pz0, px1, pz1, py] of [
+        [10, 10, 12, 12, 19],
+        [21, 10, 23, 12, 15],
+        [10, 19, 12, 21, 12],
+      ]) {
+        sb(px0, 8, pz0, px1, py, pz1, pal.rockLight, 0);
+        sb(px0, py, pz0, px1, py, pz1, veinHex, 0);
+      }
+      sb(19, 8, 17, 26, 10, 19, pal.rockLight, 0);
       break;
     }
 
     case 'siege_frame': {
-      // A-frame timber siege ram + half-sunken square iron-rimmed wheels + suspended ram log
-      vol.box(6, 3, 7, 8, 8, 11, pal.timberDark, 0);
-      vol.box(sx - 9, 3, 7, sx - 7, 8, 11, pal.timberDark, 0);
-      vol.box(6, 3, sz - 11, 8, 7, sz - 7, pal.timberDark, 0);
-      // Timber gantry beams
-      vol.box(7, 3, 9, 9, 16, 10, pal.timberPlank, 0);
-      vol.box(sx - 10, 3, 9, sx - 8, 16, 10, pal.timberPlank, 0);
-      vol.box(7, 15, 9, sx - 8, 17, sz - 9, pal.timberDark, 0);
-      // Hanging battering beam connected via front post + vine drape
-      vol.box(cx - 1, 3, sz - 9, cx + 1, 15, sz - 8, pal.timberDark, 0);
-      vol.box(cx - 2, 7, 8, cx + 1, 9, sz - 7, pal.timberPlank, 0);
-      vol.box(8, 17, 10, 12, 18, 14, pal.turfMid, 1);
+      sb(6, 3, 7, 8, 8, 11, pal.timberDark, 0);
+      sb(17, 3, 7, 19, 8, 11, pal.timberDark, 0);
+      sb(6, 3, 15, 8, 7, 19, pal.timberDark, 0);
+      sb(7, 3, 9, 9, 16, 10, pal.timberPlank, 0);
+      sb(16, 3, 9, 18, 16, 10, pal.timberPlank, 0);
+      sb(7, 15, 9, 18, 17, 17, pal.timberDark, 0);
+      sb(12, 3, 17, 14, 15, 18, pal.timberDark, 0);
+      sb(11, 7, 8, 14, 9, 19, pal.timberPlank, 0);
+      sb(8, 17, 10, 12, 18, 14, pal.turfMid, 1);
       break;
     }
 
     case 'beacon_mound': {
-      // Battered rammed-earth & brick tower mound + ground vault shelter + charred top brazier
-      vol.box(7, 3, 7, sx - 8, 10, sz - 8, pal.soilLoam, 0);
-      vol.box(9, 11, 9, sx - 10, 18, sz - 10, pal.bedrockMid, 0);
-      // Carve ground shelter vault opening on +Z
-      vol.box(cx - 3, 3, cz - 1, cx + 2, 8, sz - 8, 0, 0);
-      // Collapsed NE corner
-      vol.box(cx + 1, 14, 9, sx - 10, 18, cz, 0, 0);
-      // Signal brazier basin atop mound
-      vol.box(cx - 3, 19, cz - 2, cx, 20, cz + 1, pal.bedrockDark, 0);
-      vol.box(cx - 2, 20, cz - 1, cx - 1, 21, cz, pal.fluidOrGlow, fluidMat);
+      sb(7, 3, 7, 26, 10, 24, pal.soilLoam, 0);
+      sb(9, 11, 9, 24, 18, 22, pal.bedrockMid, 0);
+      sb(9, 14, 9, 24, 15, 22, veinHex, 0);
+      sb(14, 3, 15, 19, 8, 24, 0, 0);
+      sb(18, 14, 9, 24, 18, 16, 0, 0);
+      sb(14, 19, 14, 17, 20, 17, pal.bedrockDark, 0);
+      sb(15, 20, 15, 16, 21, 16, pal.fluidOrGlow, fluidMat);
       break;
     }
 
     case 'stone_colossus': {
-      // Half-buried mossy guardian torso, helmeted head, broad pauldrons & open stone palm
-      vol.box(8, 3, 7, sx - 9, 12, 17, pal.bedrockMid, 0);
-      vol.box(6, 8, 8, 10, 14, 15, pal.rockLight, 0);
-      vol.box(sx - 11, 8, 8, sx - 7, 14, 15, pal.rockLight, 0);
-      // Helmeted colossal head
-      vol.box(cx - 4, 13, 8, cx + 3, 22, 15, pal.rockTrim, 0);
-      vol.box(cx - 3, 17, 15, cx + 2, 18, 15, pal.bedrockDark, 0);
-      vol.box(cx - 4, 22, 8, cx + 3, 23, 14, pal.turfMid, 1);
-      // Outstretched forearm & open upturned palm on ground
-      vol.box(cx + 3, 3, 16, cx + 8, 6, sz - 7, pal.rockLight, 0);
-      vol.box(cx + 4, 7, sz - 10, cx + 7, 7, sz - 8, pal.accentA, 1);
+      sb(8, 3, 7, 25, 12, 17, pal.bedrockMid, 0);
+      sb(11, 7, 17, 22, 11, 18, veinHex, 0); // carved breastplate relief band
+      sb(6, 8, 8, 10, 14, 15, pal.rockLight, 0);
+      sb(23, 8, 8, 27, 14, 15, pal.rockLight, 0);
+      sb(13, 13, 8, 20, 22, 15, pal.rockTrim, 0);
+      sb(14, 17, 15, 19, 18, 15, pal.bedrockDark, 0);
+      sb(13, 22, 8, 20, 23, 14, pal.turfMid, 1);
+      sb(20, 3, 16, 25, 6, 25, pal.rockLight, 0);
+      sb(21, 7, 22, 24, 7, 24, pal.accentA, 1);
       break;
     }
 
     case 'boundary_kiosk': {
-      // 4-column stone-roofed roadside pavilion + central stele + stone benches + grass tufts
-      vol.box(7, 3, 7, sx - 8, 4, sz - 8, pal.bedrockMid, 0);
-      for (const [px, pz] of [[8, 8], [sx - 10, 8], [8, sz - 10], [sx - 10, sz - 10]]) {
-        vol.box(px, 5, pz, px + 1, 14, pz + 1, pal.rockLight, 0);
+      sb(7, 3, 7, 26, 4, 24, pal.bedrockMid, 0);
+      for (const [px, pz] of [[8, 8], [24, 8], [8, 22], [24, 22]]) {
+        sb(px, 5, pz, px + 1, 14, pz + 1, pal.rockLight, 0);
       }
-      // Stone benches & central boundary tablet
-      vol.box(8, 5, 11, 9, 6, sz - 12, pal.rockTrim, 0);
-      vol.box(cx - 2, 5, cz - 1, cx + 1, 12, cz, pal.bedrockDark, 0);
-      // Overhanging stepped stone roof with wild grass tufts
-      vol.box(6, 15, 6, sx - 7, 16, sz - 7, pal.bedrockMid, 0);
-      vol.box(9, 17, 9, sx - 10, 18, sz - 10, pal.rockLight, 0);
-      vol.box(10, 19, 10, 13, 20, 12, pal.turfLight, 1);
+      sb(8, 5, 11, 9, 6, 20, pal.rockTrim, 0);
+      sb(15, 5, 15, 18, 12, 16, pal.bedrockDark, 0);
+      vol.clearBox(16 * k, 6 + 5 * k, 16 * k + 2, 17 * k, 6 + 9 * k, 16 * k + 2);
+      sb(6, 15, 6, 27, 16, 25, pal.bedrockMid, 0);
+      sb(9, 17, 9, 24, 18, 22, pal.rockLight, 0);
+      sb(10, 19, 10, 14, 20, 13, pal.turfLight, 1);
       break;
     }
 
     case 'bronze_bell': {
-      // Tilted half-buried patinated bronze temple bell + top suspension yoke + oilcloth bundle
-      vol.box(7, 3, 7, sx - 8, 9, sz - 8, pal.accentA, 0);
-      vol.box(8, 10, 8, sx - 9, 15, sz - 9, pal.turfDark, 0);
-      vol.box(10, 16, 10, sx - 11, 18, sz - 11, pal.accentA, 0);
-      vol.box(cx - 2, 19, cz - 1, cx + 1, 21, cz, pal.bedrockDark, 0);
-      // Carve dry hollow mouth on +Z revealing oilcloth packet
-      vol.box(cx - 3, 3, cz, cx + 2, 7, sz - 8, 0, 0);
-      vol.box(cx - 1, 3, cz + 1, cx, 4, cz + 2, pal.accentB, 1);
+      sb(7, 3, 7, 18, 9, 18, pal.accentA, 0);
+      sb(7, 6, 7, 18, 6, 18, veinHex, 0);
+      sb(8, 10, 8, 17, 15, 17, pal.turfDark, 0);
+      sb(10, 16, 10, 15, 18, 15, pal.accentA, 0);
+      sb(11, 19, 12, 14, 21, 13, pal.bedrockDark, 0);
+      sb(10, 3, 13, 15, 7, 18, 0, 0);
+      sb(12, 3, 14, 13, 4, 15, pal.accentB, 1);
       break;
     }
 
     case 'natural_arch': {
-      // Twin red-sandstone canyon buttresses + sweeping wind-carved natural rock bridge
-      vol.box(4, 3, cz - 5, 11, 16, cz + 4, pal.bedrockDark, 0);
-      vol.box(sx - 12, 3, cz - 5, sx - 5, 16, cz + 4, pal.bedrockDark, 0);
-      vol.box(7, 14, cz - 4, 14, 19, cz + 3, pal.bedrockMid, 0);
-      vol.box(sx - 15, 14, cz - 4, sx - 8, 19, cz + 3, pal.bedrockMid, 0);
-      vol.box(11, 18, cz - 3, sx - 12, 22, cz + 2, pal.rockLight, 0);
-      vol.box(13, 23, cz - 2, sx - 14, 23, cz + 1, pal.rockTrim, 0);
+      // Wind-carved red sandstone arch with stratified veins & glowing fissure crystal cluster
+      sb(4, 3, 11, 11, 16, 20, pal.bedrockDark, 0);
+      sb(22, 3, 11, 29, 16, 20, pal.bedrockDark, 0);
+      sb(7, 14, 12, 14, 19, 19, pal.bedrockMid, 0);
+      sb(19, 14, 12, 26, 19, 19, pal.bedrockMid, 0);
+      sb(11, 18, 13, 22, 22, 18, pal.rockLight, 0);
+      sb(13, 23, 14, 20, 23, 17, pal.rockTrim, 0);
+      // Fissure glimmering crystal cluster under west arch abutment
+      sb(10, 7, 15, 12, 10, 17, pal.fluidOrGlow, fluidMat);
+      sb(21, 8, 14, 22, 11, 16, foamHex, fluidMat);
       break;
     }
 
     case 'crow_roost_tree': {
-      // Gnarled bleached oak snag + root hollow with shiny trinket + 3 twig crow nests
-      vol.box(cx - 3, 3, cz - 3, cx + 2, 7, cz + 2, pal.rockTrim, 0);
-      vol.box(cx - 1, 3, cz + 2, cx, 5, cz + 2, 0, 0);
-      vol.set(cx - 1, 3, cz + 1, pal.fluidOrGlow, 1);
-      vol.box(cx - 2, 8, cz - 2, cx + 1, 16, cz + 1, pal.rockLight, 0);
-      // Crooked limbs & dark twig nests
-      vol.box(cx - 7, 15, cz - 1, cx - 2, 16, cz, pal.rockTrim, 0);
-      vol.box(cx - 8, 17, cz - 2, cx - 5, 18, cz + 1, pal.timberDark, 1);
-      vol.box(cx + 1, 14, cz, cx + 6, 15, cz + 1, pal.rockTrim, 0);
-      vol.box(cx + 4, 16, cz - 1, cx + 7, 17, cz + 2, pal.timberDark, 1);
+      // Gnarled bleached oak snag with stepped buttress roots, hollow knot, crooked limbs & twig crow nests
+      sb(9, 3, 9, 16, 7, 16, pal.rockTrim, 0);
+      sb(7, 3, 11, 9, 5, 14, pal.timberDark, 0);
+      sb(16, 3, 11, 18, 5, 14, pal.timberDark, 0);
+      sb(10, 7, 10, 15, 15, 15, pal.rockLight, 0);
+      sb(11, 10, 15, 13, 13, 15, pal.bedrockDark, 0);
+      sb(11, 15, 11, 14, 21, 14, pal.rockTrim, 0);
+      sb(6, 16, 11, 11, 18, 13, pal.rockLight, 0);
+      sb(4, 18, 10, 7, 20, 13, pal.rockTrim, 0);
+      sb(14, 15, 12, 19, 17, 14, pal.rockLight, 0);
+      sb(18, 17, 12, 21, 19, 15, pal.rockTrim, 0);
+      sb(3, 20, 9, 7, 22, 13, pal.timberDark, 1);
+      sb(18, 19, 11, 22, 21, 15, pal.timberDark, 1);
+      sb(12, 4, 16, 13, 5, 17, pal.fluidOrGlow, 1);
       break;
     }
 
     case 'hunter_lean_to': {
-      // Forked pine-pole lean-to shelter + slanted birch-bark roof + firewood stack & hanging pot
-      vol.box(8, 3, 8, 9, 14, 9, pal.timberDark, 0);
-      vol.box(sx - 10, 3, 8, sx - 9, 14, 9, pal.timberDark, 0);
-      vol.box(8, 3, sz - 11, 9, 7, sz - 10, pal.timberDark, 0);
-      vol.box(sx - 10, 3, sz - 11, sx - 9, 7, sz - 10, pal.timberDark, 0);
+      sb(8, 3, 8, 9, 14, 9, pal.timberDark, 0);
+      sb(24, 3, 8, 25, 14, 9, pal.timberDark, 0);
+      sb(8, 3, 21, 9, 7, 22, pal.timberDark, 0);
+      sb(24, 3, 21, 25, 7, 22, pal.timberDark, 0);
       for (let step = 0; step <= 7; step += 1) {
         const ry = 14 - step;
         const rz = 8 + step * 2;
-        vol.box(7, ry, rz, sx - 8, ry + 1, Math.min(sz - 8, rz + 2), pal.timberPlank, 0);
+        sb(7, ry, rz, 26, ry + 1, Math.min(24, rz + 2), pal.timberPlank, 0);
       }
-      vol.box(10, 3, 10, 14, 6, 12, pal.accentB, 0);
-      vol.box(cx, 3, 14, cx + 2, 5, 16, pal.accentA, 1);
+      sb(10, 3, 10, 14, 6, 12, pal.accentB, 0);
+      sb(17, 3, 14, 19, 5, 16, pal.accentA, 1);
       break;
     }
 
     case 'megabeast_ribs': {
-      // Sun-bleached rib-cage arcade rising from grassy slope
+      // Half-buried fossilized megabeast spine vertebrae + 4 stepped ivory rib arches
+      sb(15, 3, 6, 18, 5, 25, pal.rockTrim, 0);
       for (let r = 0; r < 4; r += 1) {
-        const rz = 7 + r * 5;
-        vol.box(7, 3, rz, 9, 12, rz + 1, pal.accentA, 0);
-        vol.box(sx - 10, 3, rz, sx - 8, 12, rz + 1, pal.accentA, 0);
-        vol.box(9, 12, rz, 12, 17, rz + 1, pal.accentA, 0);
-        vol.box(sx - 13, 12, rz, sx - 10, 17, rz + 1, pal.accentA, 0);
-        vol.box(12, 17, rz, sx - 13, 18, rz + 1, pal.rockTrim, 0);
+        const z0 = 7 + r * 5;
+        const z1 = z0 + 1;
+        sb(7, 3, z0, 9, 10, z1, pal.accentA, 0);
+        sb(9, 9, z0, 12, 15, z1, pal.accentA, 0);
+        sb(12, 14, z0, 21, 17, z1, pal.rockLight, 0);
+        sb(21, 9, z0, 24, 15, z1, pal.accentA, 0);
+        sb(24, 3, z0, 26, 10, z1, pal.accentA, 0);
+        sb(15, 5, z0, 18, 7, z1, pal.accentB, 1);
       }
+      sb(11, 3, 13, 14, 5, 16, pal.fluidOrGlow, fluidMat);
       break;
     }
 
     case 'cliff_beehive': {
-      // Limestone crag overhang + tiered golden wild honeycomb + climbing pegs
-      vol.box(5, 3, 4, sx - 6, 18, 11, pal.rockLight, 0);
-      vol.box(6, 16, 11, sx - 7, 20, 17, pal.rockTrim, 0);
-      // Hanging golden wax combs anchored under overhang
-      vol.box(cx - 3, 11, 13, cx + 2, 15, 16, pal.accentA, 1);
-      vol.box(cx - 2, 9, 14, cx + 1, 10, 15, pal.fluidOrGlow, 1);
-      // Wooden climbing pegs hammered into rock face
-      vol.set(8, 6, 12, pal.timberDark, 0);
-      vol.set(9, 9, 12, pal.timberDark, 0);
+      sb(5, 3, 4, 20, 18, 11, pal.rockLight, 0);
+      sb(6, 16, 11, 19, 20, 17, pal.rockTrim, 0);
+      sb(10, 11, 13, 15, 15, 16, pal.accentA, 1);
+      sb(11, 9, 14, 14, 10, 15, pal.fluidOrGlow, 1);
+      sb(8, 6, 12, 8, 6, 12, pal.timberDark, 0);
+      sb(9, 9, 12, 9, 9, 12, pal.timberDark, 0);
       break;
     }
 
     case 'hollow_camphor': {
-      // Massive split hollow camphor trunk + charred lightning scar + sprouting green canopy bough
-      vol.box(8, 3, 8, sx - 9, 18, sz - 9, pal.timberPlank, 0);
-      vol.box(11, 3, 11, sx - 12, 18, sz - 7, 0, 0);
-      vol.box(10, 3, 10, 11, 17, 13, pal.bedrockDark, 0);
-      // Living side branch & lush green foliage crown
-      vol.box(6, 15, 7, 12, 19, 12, pal.timberDark, 0);
-      vol.box(4, 19, 5, 17, 24, 16, pal.turfMid, 1);
-      vol.box(6, 25, 7, 14, 25, 14, pal.turfLight, 1);
+      // Split hollow ancient camphor trunk + charred lightning scar + airy `sculptLayeredCanopy` crown
+      sb(8, 3, 8, 25, 18, 23, pal.timberPlank, 0);
+      sb(11, 3, 11, 22, 18, 25, 0, 0);
+      sb(10, 3, 10, 11, 17, 13, pal.bedrockDark, 0);
+      sb(6, 15, 7, 12, 19, 12, pal.timberDark, 0);
+      vol.sculptLayeredCanopy(11 * k, 6 + 21 * k, 11 * k, 20, 10, 18, {
+        matKey: 2,
+        baseColor: pal.turfMid,
+        highlightColor: pal.turfLight,
+        shadowColor: pal.turfDark,
+        clusters: 6,
+        seed: 2201,
+      });
       break;
     }
 
     case 'hermit_grotto': {
-      // Sandstone bluff grotto + hanging ivy curtain + stone apothecary table & mortar
-      vol.box(5, 3, 5, sx - 6, 18, sz - 9, pal.bedrockMid, 0);
-      vol.box(7, 19, 6, sx - 8, 20, sz - 11, pal.turfDark, 1);
-      vol.box(9, 3, 10, sx - 10, 13, sz - 9, 0, 0);
-      // Hanging vine strands at cave mouth
-      for (let vx = 10; vx <= sx - 11; vx += 3) {
-        vol.box(vx, 10, sz - 9, vx, 15, sz - 9, pal.turfLight, 1);
+      sb(5, 3, 5, 28, 18, 23, pal.bedrockMid, 0);
+      sb(5, 10, 5, 28, 11, 23, veinHex, 0);
+      sb(7, 19, 6, 26, 20, 21, pal.turfDark, 1);
+      sb(9, 3, 10, 24, 13, 23, 0, 0);
+      for (let vx = 10; vx <= 23; vx += 3) {
+        sb(vx, 10, 23, vx, 15, 23, pal.turfLight, 1);
       }
-      // Interior stone bench, herb jars & candle
-      vol.box(11, 3, 12, 16, 6, 14, pal.rockLight, 0);
-      vol.set(12, 7, 13, pal.accentA, 1);
-      vol.set(15, 7, 13, pal.fluidOrGlow, fluidMat);
+      sb(11, 3, 12, 16, 6, 14, pal.rockLight, 0);
+      sb(12, 7, 13, 12, 7, 13, pal.accentA, 1);
+      sb(15, 7, 13, 15, 7, 13, pal.fluidOrGlow, fluidMat);
       break;
     }
 
     case 'boulder_hollow': {
-      // Cluster of leaning giant boulders creating a sheltered windbreak hollow
-      vol.box(5, 3, 5, 15, 15, 13, pal.bedrockDark, 0);
-      vol.box(15, 3, 6, sx - 6, 17, 14, pal.bedrockMid, 0);
-      vol.box(5, 3, 14, 11, 13, sz - 7, pal.rockLight, 0);
-      vol.box(sx - 12, 3, 14, sx - 6, 12, sz - 8, pal.bedrockMid, 0);
-      vol.box(10, 14, 9, 20, 18, 16, pal.rockTrim, 0);
+      sb(5, 3, 5, 15, 15, 13, pal.bedrockDark, 0);
+      sb(15, 3, 6, 28, 17, 14, pal.bedrockMid, 0);
+      sb(5, 3, 14, 11, 13, 25, pal.rockLight, 0);
+      sb(22, 3, 14, 28, 12, 24, pal.bedrockMid, 0);
+      sb(10, 14, 9, 20, 18, 16, pal.rockTrim, 0);
+      sb(13, 5, 15, 15, 8, 17, pal.fluidOrGlow, fluidMat);
       break;
     }
 
     case 'blue_ice_cave': {
-      // Translucent stepped blue-ice glacier wall + snow roof + birch sled lean
-      vol.box(5, 3, 5, sx - 6, 19, sz - 9, pal.fluidOrGlow, fluidMat);
-      vol.box(6, 19, 6, sx - 7, 22, sz - 10, pal.turfLight, 1);
-      vol.box(10, 3, 10, sx - 11, 14, sz - 9, 0, 0);
-      vol.box(8, 3, sz - 9, 9, 10, sz - 8, pal.timberPlank, 0);
+      sb(5, 3, 5, 28, 19, 23, pal.fluidOrGlow, fluidMat);
+      sb(5, 11, 5, 28, 12, 23, foamHex, fluidMat);
+      sb(6, 19, 6, 27, 22, 22, pal.turfLight, 1);
+      sb(10, 3, 10, 23, 14, 23, 0, 0);
+      sb(8, 3, 23, 9, 10, 24, pal.timberPlank, 0);
       break;
     }
 
     case 'basalt_pillars': {
-      // Cluster of stepped multi-height dark basalt columns with frost caps
       const cols = [
         [6, 6, 11, 11, 14],
         [12, 5, 18, 11, 23],
@@ -608,73 +571,65 @@ export function sculptWildernessLandmarkVolume(spec, pal, variantSeed = 0) {
       ];
       for (let i = 0; i < cols.length; i += 1) {
         const [x0, z0, x1, z1, topY] = cols[i];
-        vol.box(x0, 3, z0, x1, topY - 1, z1, (i & 1) ? pal.bedrockDark : pal.bedrockMid, 0);
-        vol.box(x0 + 1, topY, z0 + 1, x1 - 1, topY, z1 - 1, pal.rockTrim, 1);
+        sb(x0, 3, z0, x1, topY - 1, z1, (i & 1) ? pal.bedrockDark : pal.bedrockMid, 0);
+        sb(x0 + 1, topY, z0 + 1, x1 - 1, topY, z1 - 1, pal.rockTrim, 1);
       }
       break;
     }
 
     case 'sulfur_vent': {
-      // Volcanic cinder mound + yellow sulfur crust throat + glowing thermal fissure
-      vol.box(7, 3, 7, sx - 8, 8, sz - 8, pal.bedrockMid, 0);
-      vol.box(10, 9, 10, sx - 11, 13, sz - 11, pal.rockLight, 0);
-      vol.box(12, 13, 12, sx - 13, 15, sz - 13, pal.accentA, 1);
-      vol.box(cx - 2, 10, cz - 2, cx + 1, 15, cz + 1, pal.fluidOrGlow, fluidMat);
+      sb(7, 3, 7, 18, 8, 18, pal.bedrockMid, 0);
+      sb(9, 9, 9, 16, 13, 16, pal.rockLight, 0);
+      sb(10, 13, 10, 15, 15, 15, pal.accentA, 1);
+      sb(11, 10, 11, 14, 16, 14, pal.fluidOrGlow, fluidMat);
       break;
     }
 
     case 'snow_cairn': {
-      // Stacked slate cairn + larch marker pole + red cloth pennant
-      vol.box(7, 3, 7, sx - 8, 6, sz - 8, pal.bedrockMid, 0);
-      vol.box(9, 7, 9, sx - 10, 11, sz - 10, pal.rockLight, 0);
-      vol.box(11, 12, 11, sx - 12, 14, sz - 12, pal.rockTrim, 0);
-      vol.box(cx, 15, cz, cx, 22, cz, pal.timberDark, 0);
-      vol.box(cx + 1, 19, cz, cx + 5, 21, cz, pal.accentA, 1);
+      sb(7, 3, 7, 18, 6, 18, pal.bedrockMid, 0);
+      sb(9, 7, 9, 16, 11, 16, pal.rockLight, 0);
+      sb(10, 12, 10, 15, 14, 15, pal.rockTrim, 0);
+      sb(12, 15, 12, 13, 22, 13, pal.timberDark, 0);
+      sb(14, 19, 12, 18, 21, 12, pal.accentA, 1);
       break;
     }
 
     case 'frozen_ice_hole': {
-      // Thick snow-rimmed ice sheet + square dark-blue water hole + ice chisel & creel stool
-      vol.box(4, 3, 4, sx - 5, 4, sz - 5, pal.turfLight, 1);
-      vol.box(cx - 4, 3, cz - 4, cx + 3, 4, cz + 3, pal.turfMid, 1);
-      vol.box(cx - 2, 2, cz - 2, cx + 1, 3, cz + 1, pal.fluidOrGlow, fluidMat);
-      // Angler wooden stool, basket & upright chisel
-      vol.box(6, 5, cz - 1, 8, 6, cz + 1, pal.timberPlank, 0);
-      vol.box(6, 5, cz + 3, 7, 9, cz + 3, pal.timberDark, 0);
+      sb(4, 3, 4, 29, 4, 27, pal.turfLight, 1);
+      sb(13, 3, 12, 20, 4, 19, pal.turfMid, 1);
+      sb(15, 2, 14, 18, 3, 17, pal.fluidOrGlow, fluidMat);
+      sb(6, 5, 15, 8, 6, 17, pal.timberPlank, 0);
+      sb(6, 5, 19, 7, 9, 19, pal.timberDark, 0);
       break;
     }
 
     case 'obsidian_scree': {
-      // Diagonal talus slope of glossy dark obsidian slabs & fractured glass shards
       for (let step = 0; step < 6; step += 1) {
-        vol.box(5, 3 + step * 2, 5, sx - 6, 4 + step * 2, sz - 7 - step * 3, pal.bedrockDark, 0);
+        sb(5, 3 + step * 2, 5, 28, 4 + step * 2, 25 - step * 3, pal.bedrockDark, 0);
       }
-      vol.box(9, 13, 7, 14, 19, 11, pal.bedrockMid, 0);
-      vol.box(17, 11, 9, 23, 17, 13, pal.rockLight, 0);
-      vol.box(12, 7, 16, 16, 11, 19, pal.rockTrim, 0);
+      sb(9, 13, 7, 14, 19, 11, pal.bedrockMid, 0);
+      sb(17, 11, 9, 23, 17, 13, pal.rockLight, 0);
+      sb(12, 7, 16, 16, 11, 19, pal.fluidOrGlow, fluidMat);
       break;
     }
 
     case 'shepherd_fold': {
-      // U-shaped dry-stone alpine sheepfold wall + corner slate stove & straw bunk
-      vol.box(5, 3, 5, sx - 6, 9, 7, pal.bedrockMid, 0);
-      vol.box(5, 3, 7, 7, 8, sz - 6, pal.rockLight, 0);
-      vol.box(sx - 8, 3, 7, sx - 6, 8, sz - 9, pal.bedrockMid, 0);
-      vol.box(8, 3, 8, 13, 4, 12, pal.accentB, 1);
-      vol.box(sx - 12, 3, 8, sx - 9, 5, 11, pal.bedrockDark, 0);
+      sb(5, 3, 5, 28, 9, 7, pal.bedrockMid, 0);
+      sb(5, 3, 7, 7, 8, 26, pal.rockLight, 0);
+      sb(26, 3, 7, 28, 8, 23, pal.bedrockMid, 0);
+      sb(8, 3, 8, 13, 4, 12, pal.accentB, 1);
+      sb(22, 3, 8, 25, 5, 11, pal.bedrockDark, 0);
       break;
     }
 
     case 'meteor_crater':
     default: {
-      // Turned-up scorched impact rim + sunken pit + glowing metallic star-iron core
-      vol.box(5, 3, 5, sx - 6, 7, 9, pal.bedrockMid, 0);
-      vol.box(5, 3, sz - 10, sx - 6, 6, sz - 6, pal.bedrockMid, 0);
-      vol.box(5, 3, 9, 9, 7, sz - 10, pal.bedrockDark, 0);
-      vol.box(sx - 10, 3, 9, sx - 6, 7, sz - 10, pal.bedrockDark, 0);
-      // Central metallic meteor core with warm fissure glow
-      vol.box(cx - 3, 3, cz - 3, cx + 2, 9, cz + 2, pal.rockTrim, 0);
-      vol.box(cx - 1, 9, cz - 1, cx, 10, cz, pal.fluidOrGlow, fluidMat);
+      sb(5, 3, 5, 28, 7, 9, pal.bedrockMid, 0);
+      sb(5, 3, 22, 28, 6, 26, pal.bedrockMid, 0);
+      sb(5, 3, 9, 9, 7, 22, pal.bedrockDark, 0);
+      sb(24, 3, 9, 28, 7, 22, pal.bedrockDark, 0);
+      sb(14, 3, 13, 19, 9, 18, pal.rockTrim, 0);
+      sb(16, 9, 15, 17, 11, 16, pal.fluidOrGlow, fluidMat);
       break;
     }
   }
@@ -682,10 +637,6 @@ export function sculptWildernessLandmarkVolume(spec, pal, variantSeed = 0) {
   return vol;
 }
 
-/**
- * Adapter allowing `BiomeAndLandformBase.stampGeologicalWonder(painter, wx, wy, wz, seed)`
- * to stamp the landmark directly onto any external `{ setVoxel(x,y,z,hex) }` or `{ box(...) }` painter.
- */
 export function stampLandmarkOntoPainter(spec, pal, painter, wx, wy, wz, variantSeed = 0) {
   if (!painter) return;
   const vol = sculptWildernessLandmarkVolume(spec, pal, variantSeed);
@@ -705,185 +656,34 @@ export function stampLandmarkOntoPainter(spec, pal, painter, wx, wy, wz, variant
   for (let vy = 0; vy < vol.sy; vy += 1) {
     for (let vz = 0; vz < vol.sz; vz += 1) {
       for (let vx = 0; vx < vol.sx; vx += 1) {
-        const col = vol.get(vx, vy, vz);
-        if (col !== 0) {
-          setFn(ox + vx, oy + vy, oz + vz, col);
+        const raw = vol.get(vx, vy, vz);
+        if (raw !== 0) {
+          setFn(ox + vx, oy + vy, oz + vz, raw & 0x00ffffff);
         }
       }
     }
   }
 }
 
-export function greedyMeshLandmarkGrid(vol, voxelSizeMeters, materialKeys) {
-  const vs = Number(voxelSizeMeters);
-  const ox = -(vol.sx * vs) * 0.5;
-  const oy = 0;
-  const oz = -(vol.sz * vs) * 0.5;
-  const maxMat = materialKeys.length - 1;
-  const dims = [vol.sx, vol.sy, vol.sz];
-
-  const buckets = materialKeys.map((materialKey, bucketIdx) => ({
-    materialKey,
-    bucketIdx,
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-  }));
-
-  const distinctColors = new Set();
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
-
-  for (let f = 0; f < FACE_AXES.length; f += 1) {
-    const face = FACE_AXES[f];
-    const dLen = dims[face.d];
-    const uLen = dims[face.u];
-    const vLen = dims[face.v];
-    const maskCol = new Uint32Array(uLen * vLen);
-    const maskMat = new Uint8Array(uLen * vLen);
-
-    for (let d = 0; d < dLen; d += 1) {
-      maskCol.fill(0);
-      maskMat.fill(0);
-      let hasFace = false;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          coord[face.d] = d;
-          coord[face.u] = u;
-          coord[face.v] = v;
-          const col = vol.get(coord[0], coord[1], coord[2]);
-          if (col === 0) continue;
-
-          nCoord[0] = coord[0] + face.nx;
-          nCoord[1] = coord[1] + face.ny;
-          nCoord[2] = coord[2] + face.nz;
-          if (vol.get(nCoord[0], nCoord[1], nCoord[2]) !== 0) continue;
-
-          const idx = v * uLen + u;
-          maskCol[idx] = col;
-          maskMat[idx] = Math.min(maxMat, vol.getMat(coord[0], coord[1], coord[2]));
-          distinctColors.add(col);
-          hasFace = true;
-        }
-      }
-
-      if (!hasFace) continue;
-      const planeD = d + face.offset;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const mIdx = v * uLen + u;
-          const col = maskCol[mIdx];
-          if (col === 0) {
-            u += 1;
-            continue;
-          }
-          const matBucket = maskMat[mIdx];
-          let w = 1;
-          while (u + w < uLen && maskCol[mIdx + w] === col && maskMat[mIdx + w] === matBucket) {
-            w += 1;
-          }
-          let h = 1;
-          let canExpand = true;
-          while (v + h < vLen && canExpand) {
-            const rowOffset = (v + h) * uLen + u;
-            for (let k = 0; k < w; k += 1) {
-              if (maskCol[rowOffset + k] !== col || maskMat[rowOffset + k] !== matBucket) {
-                canExpand = false;
-                break;
-              }
-            }
-            if (canExpand) h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            const clearRow = (v + dv) * uLen + u;
-            for (let du = 0; du < w; du += 1) {
-              maskCol[clearRow + du] = 0;
-            }
-          }
-
-          const corners = [
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-          ];
-          corners[0][face.d] = planeD;
-          corners[0][face.u] = u;
-          corners[0][face.v] = v;
-
-          corners[1][face.d] = planeD;
-          corners[1][face.u] = u + w;
-          corners[1][face.v] = v;
-
-          corners[2][face.d] = planeD;
-          corners[2][face.u] = u + w;
-          corners[2][face.v] = v + h;
-
-          corners[3][face.d] = planeD;
-          corners[3][face.u] = u;
-          corners[3][face.v] = v + h;
-
-          const bucket = buckets[matBucket];
-          const baseVert = bucket.positions.length / 3;
-          const r = ((col >>> 16) & 0xff) / 255;
-          const g = ((col >>> 8) & 0xff) / 255;
-          const b = (col & 0xff) / 255;
-
-          for (let c = 0; c < 4; c += 1) {
-            bucket.positions.push(
-              ox + corners[c][0] * vs,
-              oy + corners[c][1] * vs,
-              oz + corners[c][2] * vs
-            );
-            bucket.normals.push(face.nx, face.ny, face.nz);
-            bucket.colors.push(r, g, b);
-          }
-
-          if (face.flipWinding) {
-            bucket.indices.push(baseVert, baseVert + 2, baseVert + 1, baseVert, baseVert + 3, baseVert + 2);
-          } else {
-            bucket.indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-          }
-          bucket.quadCount += 1;
-          u += w;
-        }
-      }
-    }
-  }
-
-  const subMeshes = [];
-  let totalQuads = 0;
-  let totalVertices = 0;
-  for (const b of buckets) {
-    if (b.quadCount === 0) continue;
-    const vertexCount = b.positions.length / 3;
-    totalQuads += b.quadCount;
-    totalVertices += vertexCount;
-    subMeshes.push({
-      materialKey: b.materialKey,
-      quadCount: b.quadCount,
-      vertexCount,
-      triangleCount: b.indices.length / 3,
-      positions: new Float32Array(b.positions),
-      normals: new Float32Array(b.normals),
-      colors: new Float32Array(b.colors),
-      indices: vertexCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices),
-    });
-  }
-
+/**
+ * Meshes a LandmarkVoxelGrid through `buildCraftAssetHandle` (`VoxelCraftKernel` 26-neighbor
+ * Baked AO + directional shading) and returns both V2 craft buffers and legacy `subMeshes`.
+ */
+export function greedyMeshLandmarkGrid(vol, _voxelSizeMeters, _materialKeys, assetId = 'c8_landmark', lodLevel = 0) {
+  const craftHandle = buildCraftAssetHandle(assetId, vol, {
+    lodLevel,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const subMeshes = [...craftHandle.object3D.buffers];
   return {
     geometryMode: 'greedy_micro_voxel',
     usesSmoothPrimitives: false,
+    craftHandle,
     subMeshes,
     drawCallCount: subMeshes.length,
-    totalQuads,
-    totalVertices,
-    vertexCount: totalVertices,
-    distinctColors: distinctColors.size,
+    totalQuads: craftHandle.stats.quadCount,
+    totalVertices: craftHandle.stats.vertexCount,
+    vertexCount: craftHandle.stats.vertexCount,
+    distinctColors: craftHandle.stats.distinctColorCount,
   };
 }

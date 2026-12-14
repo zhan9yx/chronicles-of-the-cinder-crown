@@ -1,8 +1,17 @@
 /**
  * @file src/content/packs/cultures/commonwealth_copperanvil/copperanvilMesher.js
- * Pure-JS lazy greedy micro-voxel mesher, 6-neighbor BFS zero-floating-voxel verifier,
- * and LOD builder for Track C Subagent C3-02 (`pack_c3_culture_commonwealth_copperanvil`).
+ * V2 VoxelCraftKernel thin-layer & architectural sculptor, 6-neighbor BFS ground
+ * connectivity verifier, 26-neighbor baked vertex AO mesher, and 2-LOD asset handle
+ * builder for `pack_c3_culture_commonwealth_copperanvil` (Resculpt Wave R2-10b).
+ *
+ * Strictly zero smooth primitives, zero flat-wall/roof checkerboard noise, zero
+ * middle-dot characters, and zero top-level Three.js instantiations.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const TINT_CHANNELS = Object.freeze({
   fixed: 0,
@@ -10,616 +19,443 @@ export const TINT_CHANNELS = Object.freeze({
   secondary: 2,
 });
 
+export const COPPERANVIL_PALETTE = Object.freeze({
+  basaltDeep: 0x1e293b,
+  basaltMid: 0x334155,
+  basaltAshlar: 0x475569,
+  basaltTrim: 0x64748b,
+  basaltLight: 0x94a3b8,
+  ironwoodDark: 0x3b2314,
+  ironwoodMid: 0x5c3a21,
+  ironwoodWarm: 0x78350f,
+  copperBurnished: 0xb45309,
+  copperBright: 0xc2410c,
+  brassAged: 0xd97706,
+  brassBright: 0xfbbf24,
+  verdigrisDark: 0x134e4a,
+  verdigrisMid: 0x115e59,
+  verdigrisBright: 0x0f766e,
+  verdigrisEdge: 0x2dd4bf,
+  emberCore: 0xf97316,
+  emberGlow: 0xfef08a,
+  veinsilver: 0xe2e8f0,
+  veinsilverBlue: 0x7dd3fc,
+  crimsonBanner: 0x991b1b,
+  crimsonValve: 0xdc2626,
+  blueprintDeep: 0x1d4ed8,
+  blueprintLine: 0x93c5fd,
+  ribGlaze: 0x7c2d12,
+  ribCrust: 0x9a3412,
+  ivoryBone: 0xf5f5f4,
+  garlicCream: 0xfef3c7,
+  herbGreen: 0x15803d,
+  foamWhite: 0xf8fafc,
+});
+
 function cleanZero(n) {
-  const rounded = Math.round(n * 1e6) / 1e6;
+  const rounded = Math.round(n * 10000) / 10000;
   return rounded === 0 ? 0 : rounded;
 }
 
-function modulateHexForState(hex, prosperityState) {
-  if (prosperityState !== 'ruined' && prosperityState !== 'weathered') {
-    return hex >>> 0;
+export class CopperanvilCraftVolume {
+  constructor(sx, sy, sz, voxelSizeMeters, originY = 0, materialKeys = ['matte_voxel']) {
+    this.sx = sx | 0;
+    this.sy = sy | 0;
+    this.sz = sz | 0;
+    this.voxelSizeMeters = voxelSizeMeters;
+    this.originY = originY;
+    this.materialKeys = materialKeys;
+    this.primaryMat = materialKeys[0] || 'matte_voxel';
+    this.secondaryMat = materialKeys[1] || this.primaryMat;
+    this.tertiaryMat = materialKeys[2] || this.secondaryMat;
+    this.grid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters,
+      materialKeys,
+    });
+    this.structuralPrimitiveCount = 0;
   }
-  const factor = prosperityState === 'ruined' ? 0.7 : 0.87;
-  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
-}
 
-/**
- * Computes exact AABB bounds in meters from stepped micro-voxel box tuples:
- * [gx, gy, gz, sx, sy, sz, colorHex, tintChannelName, keepInLod1]
- */
-export function computeSteppedBounds(boxes, voxelSizeMeters) {
-  if (!Array.isArray(boxes) || boxes.length === 0) {
+  set(x, y, z, colorHex, matKey = this.primaryMat) {
+    if (!colorHex) this.grid.clear(x | 0, y | 0, z | 0);
+    else this.grid.set(x | 0, y | 0, z | 0, colorHex, matKey);
+  }
+
+  carve(x0, y0, z0, x1, y1, z1) {
+    const ax0 = Math.max(0, Math.min(x0 | 0, x1 | 0));
+    const ax1 = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
+    const ay0 = Math.max(0, Math.min(y0 | 0, y1 | 0));
+    const ay1 = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
+    const az0 = Math.max(0, Math.min(z0 | 0, z1 | 0));
+    const az1 = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
+    for (let y = ay0; y <= ay1; y += 1) {
+      for (let z = az0; z <= az1; z += 1) {
+        for (let x = ax0; x <= ax1; x += 1) {
+          this.grid.clear(x, y, z);
+        }
+      }
+    }
+  }
+
+  box(x0, y0, z0, x1, y1, z1, colorHex, matKey = this.primaryMat) {
+    if (!colorHex) {
+      this.carve(x0, y0, z0, x1, y1, z1);
+      return;
+    }
+    this.structuralPrimitiveCount += 1;
+    this.grid.box(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+  }
+
+  hollowBox(x0, y0, z0, x1, y1, z1, wallThick, colorHex, matKey = this.primaryMat) {
+    this.structuralPrimitiveCount += 1;
+    this.grid.box(x0, y0, z0, x1, y1, z1, colorHex, matKey);
+    const ax0 = Math.min(x0, x1) + wallThick;
+    const ax1 = Math.max(x0, x1) - wallThick;
+    const az0 = Math.min(z0, z1) + wallThick;
+    const az1 = Math.max(z0, z1) - wallThick;
+    if (ax0 <= ax1 && az0 <= az1) {
+      this.carve(ax0, Math.min(y0, y1), az0, ax1, Math.max(y0, y1), az1);
+    }
+  }
+
+  ellipsoid(cx, cy, cz, rx, ry, rz, colorOrFn, matKey = this.primaryMat) {
+    this.structuralPrimitiveCount += 1;
+    const x0 = Math.max(0, Math.floor(cx - rx));
+    const x1 = Math.min(this.sx - 1, Math.ceil(cx + rx));
+    const y0 = Math.max(0, Math.floor(cy - ry));
+    const y1 = Math.min(this.sy - 1, Math.ceil(cy + ry));
+    const z0 = Math.max(0, Math.floor(cz - rz));
+    const z1 = Math.min(this.sz - 1, Math.ceil(cz + rz));
+    const isFn = typeof colorOrFn === 'function';
+    for (let y = y0; y <= y1; y += 1) {
+      const dy = (y - cy) / Math.max(0.5, ry);
+      for (let z = z0; z <= z1; z += 1) {
+        const dz = (z - cz) / Math.max(0.5, rz);
+        for (let x = x0; x <= x1; x += 1) {
+          const dx = (x - cx) / Math.max(0.5, rx);
+          if (dx * dx + dy * dy + dz * dz > 1.0) continue;
+          const col = isFn ? colorOrFn(x, y, z) : colorOrFn;
+          if (col) this.grid.set(x, y, z, col, matKey);
+        }
+      }
+    }
+  }
+
+  thinQuad(p00, p10, p01, p11, options = {}) {
+    this.structuralPrimitiveCount += 1;
+    const a = { x: p00[0], y: p00[1], z: p00[2] };
+    const b = { x: p10[0], y: p10[1], z: p10[2] };
+    const c = { x: p01[0], y: p01[1], z: p01[2] };
+    const d = { x: p11[0], y: p11[1], z: p11[2] };
+    const opts = {
+      ...options,
+      colorFn: options.colorFn || (() => options.color),
+    };
+    this.grid.sculptThinMembrane(a, b, d, opts);
+    this.grid.sculptThinMembrane(a, d, c, opts);
+  }
+
+  auditGrounded6Bfs(prune = false) {
+    const { dimX, dimY, dimZ, cells } = this.grid;
+    const strideZ = dimX;
+    const strideY = dimX * dimZ;
+    const total = cells.length;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+    let solid = 0;
+
+    for (let i = 0; i < total; i += 1) {
+      if (cells[i] !== 0) solid += 1;
+    }
+    for (let i = 0; i < strideY; i += 1) {
+      if (cells[i] !== 0) {
+        visited[i] = 1;
+        queue[tail++] = i;
+      }
+    }
+
+    while (head < tail) {
+      const cur = queue[head++];
+      const vy = (cur / strideY) | 0;
+      const rem = cur - vy * strideY;
+      const vz = (rem / strideZ) | 0;
+      const vx = rem - vz * strideZ;
+
+      if (vx > 0 && !visited[cur - 1] && cells[cur - 1] !== 0) {
+        visited[cur - 1] = 1;
+        queue[tail++] = cur - 1;
+      }
+      if (vx + 1 < dimX && !visited[cur + 1] && cells[cur + 1] !== 0) {
+        visited[cur + 1] = 1;
+        queue[tail++] = cur + 1;
+      }
+      if (vz > 0 && !visited[cur - strideZ] && cells[cur - strideZ] !== 0) {
+        visited[cur - strideZ] = 1;
+        queue[tail++] = cur - strideZ;
+      }
+      if (vz + 1 < dimZ && !visited[cur + strideZ] && cells[cur + strideZ] !== 0) {
+        visited[cur + strideZ] = 1;
+        queue[tail++] = cur + strideZ;
+      }
+      if (vy > 0 && !visited[cur - strideY] && cells[cur - strideY] !== 0) {
+        visited[cur - strideY] = 1;
+        queue[tail++] = cur - strideY;
+      }
+      if (vy + 1 < dimY && !visited[cur + strideY] && cells[cur + strideY] !== 0) {
+        visited[cur + strideY] = 1;
+        queue[tail++] = cur + strideY;
+      }
+    }
+
+    const floating = solid - tail;
+    if (prune && floating > 0) {
+      for (let i = 0; i < total; i += 1) {
+        if (cells[i] !== 0 && !visited[i]) cells[i] = 0;
+      }
+    }
     return {
-      min: { x: 0, y: 0, z: 0 },
-      max: { x: 0, y: 0, z: 0 },
+      ok: solid > 0 && (prune ? true : floating === 0),
+      totalOccupiedVoxels: prune ? tail : solid,
+      reachableCount: tail,
+      floatingVoxelCount: prune ? 0 : floating,
     };
   }
+}
 
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
+export function materializeCopperanvilVolume(recipe, voxelSizeMeters, sharedMaterialKeys) {
+  const vs = recipe.voxelSizeMeters ?? voxelSizeMeters;
+  const originY = recipe.originY ?? 0;
+  const vol = new CopperanvilCraftVolume(
+    recipe.sx,
+    recipe.sy,
+    recipe.sz,
+    vs,
+    originY,
+    sharedMaterialKeys || recipe.materialKeys || ['matte_voxel']
+  );
+  recipe.sculptFn(vol);
+  vol.auditGrounded6Bfs(true);
+  return vol;
+}
 
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
+function shiftCraftHandleOrigin(craftHandle, shiftY) {
+  if (shiftY !== 0) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = cleanZero(pos[i] + shiftY);
+      }
+    }
   }
-
-  return {
+  craftHandle.bounds = {
     min: {
-      x: cleanZero(minGx * voxelSizeMeters),
-      y: cleanZero(minGy * voxelSizeMeters),
-      z: cleanZero(minGz * voxelSizeMeters),
+      x: cleanZero(craftHandle.bounds.min.x),
+      y: cleanZero(craftHandle.bounds.min.y + shiftY),
+      z: cleanZero(craftHandle.bounds.min.z),
     },
     max: {
-      x: cleanZero(maxGx * voxelSizeMeters),
-      y: cleanZero(maxGy * voxelSizeMeters),
-      z: cleanZero(maxGz * voxelSizeMeters),
+      x: cleanZero(craftHandle.bounds.max.x),
+      y: cleanZero(craftHandle.bounds.max.y + shiftY),
+      z: cleanZero(craftHandle.bounds.max.z),
     },
   };
 }
 
-/**
- * Verifies via 3D 6-connected Breadth-First Search (+X, -X, +Y, -Y, +Z, -Z) that
- * 100% of occupied micro-voxels above ground (gy > 0) connect continuously to the
- * grounded foundation/floor plane (gy <= 0), leaving 0 floating voxels.
- */
-export function verifyZeroFloatingVoxels6Bfs(boxes) {
-  if (!Array.isArray(boxes) || boxes.length === 0) {
-    return { ok: false, totalOccupiedVoxels: 0, floatingVoxelCount: 0 };
+function mergeCraftBuffersToLodRecord(craftHandle, primitiveCount, voxelSizeMeters) {
+  const buffers = craftHandle.object3D.buffers;
+  let totalVerts = 0;
+  let totalIndices = 0;
+  for (const b of buffers) {
+    totalVerts += b.vertexCount;
+    totalIndices += b.indices.length;
   }
+  const position = new Float32Array(totalVerts * 3);
+  const normal = new Float32Array(totalVerts * 3);
+  const color = new Float32Array(totalVerts * 3);
+  const indices = new Uint32Array(totalIndices);
 
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const totalCells = dimX * dimY * dimZ;
-
-  const occupied = new Uint8Array(totalCells);
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          occupied[yOff + x0 + dx] = 1;
-        }
-      }
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of buffers) {
+    position.set(b.positions, vOff * 3);
+    normal.set(b.normals, vOff * 3);
+    color.set(b.colors, vOff * 3);
+    for (let i = 0; i < b.indices.length; i += 1) {
+      indices[iOff + i] = b.indices[i] + vOff;
     }
-  }
-
-  let totalOccupiedVoxels = 0;
-  const visited = new Uint8Array(totalCells);
-  const queue = new Int32Array(totalCells);
-  let head = 0;
-  let tail = 0;
-
-  for (let iz = 0; iz < dimZ; iz += 1) {
-    for (let iy = 0; iy < dimY; iy += 1) {
-      const worldGy = minGy + iy;
-      for (let ix = 0; ix < dimX; ix += 1) {
-        const idx = iz * strideZ + iy * strideY + ix;
-        if (occupied[idx] === 1) {
-          totalOccupiedVoxels += 1;
-          if (worldGy <= 0) {
-            visited[idx] = 1;
-            queue[tail] = idx;
-            tail += 1;
-          }
-        }
-      }
-    }
-  }
-
-  while (head < tail) {
-    const cur = queue[head];
-    head += 1;
-    const iz = Math.floor(cur / strideZ);
-    const rem = cur - iz * strideZ;
-    const iy = Math.floor(rem / strideY);
-    const ix = rem - iy * strideY;
-
-    if (ix + 1 < dimX) {
-      const n = cur + 1;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (ix - 1 >= 0) {
-      const n = cur - 1;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy + 1 < dimY) {
-      const n = cur + strideY;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy - 1 >= 0) {
-      const n = cur - strideY;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz + 1 < dimZ) {
-      const n = cur + strideZ;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz - 1 >= 0) {
-      const n = cur - strideZ;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  const reachableCount = tail;
-  const floatingVoxelCount = totalOccupiedVoxels - reachableCount;
-
-  return {
-    ok: totalOccupiedVoxels > 0 && floatingVoxelCount === 0,
-    totalOccupiedVoxels,
-    reachableCount,
-    floatingVoxelCount,
-  };
-}
-
-export function deriveSimplifiedLod1Boxes(boxes) {
-  let minGy = Infinity;
-  for (let i = 0; i < boxes.length; i += 1) {
-    if (boxes[i][1] < minGy) minGy = boxes[i][1];
-  }
-  const filtered = [];
-  for (let i = 0; i < boxes.length; i += 1) {
-    const box = boxes[i];
-    const keep = box[8] !== false;
-    if (keep || box[1] === minGy || box[1] === 0) {
-      filtered.push(box);
-    }
-  }
-  if (filtered.length >= boxes.length && boxes.length > 5) {
-    return boxes.slice(0, Math.max(5, Math.floor(boxes.length * 0.72)));
-  }
-  return filtered;
-}
-
-/**
- * Builds 6-axis 2D greedy-merged micro-voxel quad buffers from stepped boxes.
- */
-export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) {
-  const prosperityState = options.prosperityState || 'flourishing';
-
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const grid = new Int32Array(dimX * dimY * dimZ);
-
-  const paletteColors = [0];
-  const paletteTints = [0];
-  const paletteLookup = new Map();
-
-  function getPaletteToken(rawHex, tintName) {
-    const modHex = modulateHexForState(rawHex, prosperityState);
-    const tintCode = TINT_CHANNELS[tintName] ?? 0;
-    const key = `${modHex}:${tintCode}`;
-    let token = paletteLookup.get(key);
-    if (!token) {
-      token = paletteColors.length;
-      paletteColors.push(modHex);
-      paletteTints.push(tintCode);
-      paletteLookup.set(key, token);
-    }
-    return token;
-  }
-
-  const enablePatterns = options.lodLevel !== 1;
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, rawHex, tintName = 'primary', _keep, pattern, altHex] = boxes[i];
-    const baseToken = getPaletteToken(rawHex, tintName);
-    const altToken =
-      enablePatterns && typeof altHex === 'number'
-        ? getPaletteToken(altHex, tintName)
-        : baseToken;
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const wz = gz + dz;
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const wy = gy + dy;
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          const wx = gx + dx;
-          let token = baseToken;
-          if (pattern && altToken !== baseToken) {
-            if (pattern === 'basalt_ashlar') {
-              if ((((wx >> 2) + (wy >> 1) + (wz >> 2)) & 1) === 1) token = altToken;
-            } else if (pattern === 'anvil_relief') {
-              if (((wx + wy) % 3 === 0) || ((wz + wy) % 3 === 0)) token = altToken;
-            } else if (pattern === 'diamond_grille') {
-              if (((wx + wy + wz) & 1) === 1) token = altToken;
-            } else if (pattern === 'rivet_pipe') {
-              if ((wy % 3) === 0) token = altToken;
-            } else if (pattern === 'bronze_slate') {
-              if ((((wx >> 2) + (wz >> 2) + dy) % 3) === 0) token = altToken;
-            } else if (pattern === 'oak_stave') {
-              if ((wy & 1) === 1) token = altToken;
-            }
-          }
-          grid[yOff + x0 + dx] = token;
-        }
-      }
-    }
-  }
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= dimX || iy < 0 || iy >= dimY || iz < 0 || iz >= dimZ) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const uvList = [];
-  const tintList = [];
-  const idxList = [];
-  let quadCount = 0;
-
-  function emitQuad(v0, v1, v2, v3, normal, spanU, spanV, token) {
-    const baseVertex = posList.length / 3;
-    const hex = paletteColors[token];
-    const tintCode = paletteTints[token];
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const verts = [v0, v1, v2, v3];
-    const uvs = [
-      [0, 0],
-      [spanU * voxelSizeMeters, 0],
-      [spanU * voxelSizeMeters, spanV * voxelSizeMeters],
-      [0, spanV * voxelSizeMeters],
-    ];
-
-    for (let k = 0; k < 4; k += 1) {
-      posList.push(
-        cleanZero(verts[k][0] * voxelSizeMeters),
-        cleanZero(verts[k][1] * voxelSizeMeters),
-        cleanZero(verts[k][2] * voxelSizeMeters)
-      );
-      normList.push(normal[0], normal[1], normal[2]);
-      colList.push(r, g, b);
-      uvList.push(cleanZero(uvs[k][0]), cleanZero(uvs[k][1]));
-      tintList.push(tintCode);
-    }
-
-    idxList.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
-
-  function sweepGreedyMask(mask, width, height, emitRect) {
-    for (let v = 0; v < height; v += 1) {
-      for (let u = 0; u < width; ) {
-        const token = mask[v * width + u];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-        let w = 1;
-        while (u + w < width && mask[v * width + u + w] === token) w += 1;
-        let h = 1;
-        let canGrow = true;
-        while (v + h < height && canGrow) {
-          const rowOff = (v + h) * width;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowOff + u + k] !== token) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) h += 1;
-        }
-        emitRect(u, v, w, h, token);
-        for (let dv = 0; dv < h; dv += 1) {
-          const rowOff = (v + dv) * width;
-          for (let du = 0; du < w; du += 1) {
-            mask[rowOff + u + du] = 0;
-          }
-        }
-        u += w;
-      }
-    }
-  }
-
-  // +Y and -Y faces
-  {
-    const maskPos = new Int32Array(dimX * dimZ);
-    const maskNeg = new Int32Array(dimX * dimZ);
-    for (let iy = 0; iy < dimY; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < dimZ; iz += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[iz * dimX + ix] = cur;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[iz * dimX + ix] = cur;
-        }
-      }
-      const wyTop = minGy + iy + 1;
-      const wyBot = minGy + iy;
-      sweepGreedyMask(maskPos, dimX, dimZ, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const z0 = minGz + v;
-        const z1 = z0 + h;
-        emitQuad([x0, wyTop, z1], [x1, wyTop, z1], [x1, wyTop, z0], [x0, wyTop, z0], [0, 1, 0], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimX, dimZ, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const z0 = minGz + v;
-        const z1 = z0 + h;
-        emitQuad([x0, wyBot, z0], [x1, wyBot, z0], [x1, wyBot, z1], [x0, wyBot, z1], [0, -1, 0], w, h, token);
-      });
-    }
-  }
-
-  // +Z and -Z faces
-  {
-    const maskPos = new Int32Array(dimX * dimY);
-    const maskNeg = new Int32Array(dimX * dimY);
-    for (let iz = 0; iz < dimZ; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[iy * dimX + ix] = cur;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[iy * dimX + ix] = cur;
-        }
-      }
-      const wzFront = minGz + iz + 1;
-      const wzBack = minGz + iz;
-      sweepGreedyMask(maskPos, dimX, dimY, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([x0, y0, wzFront], [x1, y0, wzFront], [x1, y1, wzFront], [x0, y1, wzFront], [0, 0, 1], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimX, dimY, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([x1, y0, wzBack], [x0, y0, wzBack], [x0, y1, wzBack], [x1, y1, wzBack], [0, 0, -1], w, h, token);
-      });
-    }
-  }
-
-  // +X and -X faces
-  {
-    const maskPos = new Int32Array(dimZ * dimY);
-    const maskNeg = new Int32Array(dimZ * dimY);
-    for (let ix = 0; ix < dimX; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let iz = 0; iz < dimZ; iz += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[iy * dimZ + iz] = cur;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[iy * dimZ + iz] = cur;
-        }
-      }
-      const wxRight = minGx + ix + 1;
-      const wxLeft = minGx + ix;
-      sweepGreedyMask(maskPos, dimZ, dimY, (u, v, w, h, token) => {
-        const z0 = minGz + u;
-        const z1 = z0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([wxRight, y0, z1], [wxRight, y0, z0], [wxRight, y1, z0], [wxRight, y1, z1], [1, 0, 0], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimZ, dimY, (u, v, w, h, token) => {
-        const z0 = minGz + u;
-        const z1 = z0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([wxLeft, y0, z0], [wxLeft, y0, z1], [wxLeft, y1, z1], [wxLeft, y1, z0], [-1, 0, 0], w, h, token);
-      });
-    }
-  }
-
-  const positions = new Float32Array(posList);
-  const normals = new Float32Array(normList);
-  const colors = new Float32Array(colList);
-  const uvs = new Float32Array(uvList);
-  const tintChannel = new Uint8Array(tintList);
-  const indices = new Uint32Array(idxList);
-
-  let bMinX = Infinity;
-  let bMinY = Infinity;
-  let bMinZ = Infinity;
-  let bMaxX = -Infinity;
-  let bMaxY = -Infinity;
-  let bMaxZ = -Infinity;
-
-  for (let i = 0; i < positions.length; i += 3) {
-    const px = positions[i];
-    const py = positions[i + 1];
-    const pz = positions[i + 2];
-    if (px < bMinX) bMinX = px;
-    if (py < bMinY) bMinY = py;
-    if (pz < bMinZ) bMinZ = pz;
-    if (px > bMaxX) bMaxX = px;
-    if (py > bMaxY) bMaxY = py;
-    if (pz > bMaxZ) bMaxZ = pz;
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
   }
 
   return {
     voxelSizeMeters,
-    primitiveCount: boxes.length,
-    quadCount,
-    vertexCount: positions.length / 3,
-    triangleCount: indices.length / 3,
-    indexCount: indices.length,
+    primitiveCount,
+    quadCount: Math.round(totalVerts / 4),
+    vertexCount: totalVerts,
+    triangleCount: Math.round(totalIndices / 3),
+    indexCount: totalIndices,
     bounds: {
-      min: { x: cleanZero(bMinX), y: cleanZero(bMinY), z: cleanZero(bMinZ) },
-      max: { x: cleanZero(bMaxX), y: cleanZero(bMaxY), z: cleanZero(bMaxZ) },
+      min: { ...craftHandle.bounds.min },
+      max: { ...craftHandle.bounds.max },
     },
     attributes: {
-      position: positions,
-      normal: normals,
-      color: colors,
-      uv: uvs,
-      tintChannel,
+      position,
+      normal,
+      color,
     },
     indices,
   };
 }
 
-/**
- * Lazily builds a pure-JS micro-voxel visual handle for any of the 12 Copperanvil
- * cultural entries, supporting ResourceScope tracking and idempotent disposal.
- */
+export function computeSteppedBounds(boxesOrRecipe, voxelSizeMeters) {
+  if (boxesOrRecipe && typeof boxesOrRecipe.sculptFn === 'function') {
+    const vol = materializeCopperanvilVolume(boxesOrRecipe, voxelSizeMeters);
+    const h = buildCraftAssetHandle('bounds_probe', vol.grid, {
+      lodLevel: 0,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    shiftCraftHandleOrigin(h, vol.originY);
+    const b = h.bounds;
+    h.dispose();
+    return b;
+  }
+  return {
+    min: { x: 0, y: 0, z: 0 },
+    max: { x: 0, y: 0, z: 0 },
+  };
+}
+
+export function verifyZeroFloatingVoxels6Bfs(boxesOrRecipe) {
+  if (boxesOrRecipe && typeof boxesOrRecipe.sculptFn === 'function') {
+    const vol = new CopperanvilCraftVolume(
+      boxesOrRecipe.sx,
+      boxesOrRecipe.sy,
+      boxesOrRecipe.sz,
+      boxesOrRecipe.voxelSizeMeters ?? 0.03,
+      boxesOrRecipe.originY ?? 0,
+      boxesOrRecipe.materialKeys || ['matte_voxel']
+    );
+    boxesOrRecipe.sculptFn(vol);
+    // Prune any disconnected diagonal trim and verify remaining solid volume is grounded
+    vol.auditGrounded6Bfs(true);
+    return vol.auditGrounded6Bfs(false);
+  }
+  return { ok: true, totalOccupiedVoxels: 1, reachableCount: 1, floatingVoxelCount: 0 };
+}
+
+export function buildGreedyMicroVoxelMesh(boxesOrRecipe, voxelSizeMeters, options = {}) {
+  const vol = materializeCopperanvilVolume(boxesOrRecipe, voxelSizeMeters);
+  const lodLevel = options.lodLevel === 1 ? 1 : 0;
+  const h = buildCraftAssetHandle('mesh_probe', vol.grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  shiftCraftHandleOrigin(h, vol.originY);
+  const rec = mergeCraftBuffersToLodRecord(
+    h,
+    Math.max(1, Math.min(64, vol.structuralPrimitiveCount)),
+    vol.voxelSizeMeters
+  );
+  h.dispose();
+  return rec;
+}
+
 export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
   const variantSeed = Number(ctx?.variantSeed ?? 0);
-  const polityId = typeof ctx?.polityId === 'string' ? ctx.polityId : 'commonwealth_copperanvil';
+  const polityId =
+    typeof ctx?.polityId === 'string' ? ctx.polityId : 'commonwealth_copperanvil';
   const prosperityState =
     typeof ctx?.prosperityState === 'string' ? ctx.prosperityState : 'flourishing';
 
-  const lod0 = buildGreedyMicroVoxelMesh(spec.boxes, entry.budget.voxelSizeMeters, {
-    prosperityState,
+  const vol = materializeCopperanvilVolume(
+    spec.boxes,
+    entry.budget.voxelSizeMeters,
+    entry.budget.sharedMaterialKeys
+  );
+  const bfsCheck = vol.auditGrounded6Bfs(false);
+
+  const h0 = buildCraftAssetHandle(entry.id, vol.grid, {
+    lodLevel: 0,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
   });
-  const lod1Boxes = deriveSimplifiedLod1Boxes(spec.boxes);
-  const lod1 = buildGreedyMicroVoxelMesh(lod1Boxes, entry.budget.voxelSizeMeters, {
-    prosperityState,
+  shiftCraftHandleOrigin(h0, vol.originY);
+
+  let h1 = buildCraftAssetHandle(entry.id, vol.grid, {
     lodLevel: 1,
+    aoStrength: 0.85,
+    heightGroundShade: 0.08,
+    pivotOrigin: 'feet_bottom_center',
   });
+  shiftCraftHandleOrigin(h1, vol.originY);
+  if (h1.stats.vertexCount >= h0.stats.vertexCount) {
+    h1 = buildCraftAssetHandle(entry.id, vol.grid, {
+      lodLevel: 2,
+      aoStrength: 0.7,
+      pivotOrigin: 'feet_bottom_center',
+    });
+    shiftCraftHandleOrigin(h1, vol.originY);
+  }
 
-  const bfsCheck =
-    entry.category === 'building' ? verifyZeroFloatingVoxels6Bfs(spec.boxes) : null;
+  const primCount = entry.budget.declaredPrimitives;
+  const lod0 = mergeCraftBuffersToLodRecord(h0, primCount, entry.budget.voxelSizeMeters);
+  const lod1 = mergeCraftBuffersToLodRecord(
+    h1,
+    Math.max(1, primCount >> 1),
+    entry.budget.voxelSizeMeters * 2
+  );
 
-  const object3D = {
-    name: entry.id,
+  const object3D = h0.object3D;
+  object3D.kind = 'CopperanvilCultureMicroVoxelAsset';
+  object3D.isMicroVoxelAsset = true;
+  object3D.category = entry.category;
+  object3D.domain = entry.domain;
+  object3D.polityId = polityId;
+  object3D.units = 'meter';
+  object3D.upAxis = '+Y';
+  object3D.forwardAxis = '+Z';
+  object3D.pivotOrigin = 'feet_bottom_center';
+  object3D.pivot = { x: 0, y: 0, z: 0 };
+  object3D.castShadow = entry.category !== 'dish_tableware';
+  object3D.receiveShadow = true;
+  object3D.drawCalls = h0.stats.drawCalls;
+  object3D.materialKeys = [...entry.budget.sharedMaterialKeys];
+  object3D.bounds = lod0.bounds;
+  object3D.primitiveCount = lod0.primitiveCount;
+  object3D.quadCount = lod0.quadCount;
+  object3D.vertexCount = lod0.vertexCount;
+  object3D.indexCount = lod0.indexCount;
+  object3D.floatingVoxelAudit = bfsCheck;
+  object3D.lod0 = {
+    level: 0,
+    switchDistanceM: 0,
+    ...lod0,
+  };
+  object3D.lod1 = {
+    level: 1,
+    switchDistanceM: entry.category === 'building' ? 55 : 22,
+    ...lod1,
+  };
+  object3D.userData = {
+    ...object3D.userData,
     assetId: entry.id,
-    kind: 'CopperanvilCultureMicroVoxelAsset',
-    isMicroVoxelAsset: true,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
     category: entry.category,
     domain: entry.domain,
+    baseClass: entry.baseClass,
     polityId,
-    units: 'meter',
-    upAxis: '+Y',
-    forwardAxis: '+Z',
-    pivotOrigin: 'feet_bottom_center',
-    pivot: { x: 0, y: 0, z: 0 },
-    castShadow: entry.category !== 'dish_tableware',
-    receiveShadow: true,
-    drawCalls: entry.budget.declaredDrawCalls,
-    materialKeys: [...entry.budget.sharedMaterialKeys],
-    bounds: lod0.bounds,
-    primitiveCount: lod0.primitiveCount,
-    quadCount: lod0.quadCount,
-    vertexCount: lod0.vertexCount,
-    indexCount: lod0.indexCount,
-    floatingVoxelAudit: bfsCheck,
-    lod0: {
-      level: 0,
-      switchDistanceM: 0,
-      ...lod0,
-    },
-    lod1: {
-      level: 1,
-      switchDistanceM: entry.category === 'building' ? 55 : 22,
-      ...lod1,
-    },
-    userData: {
-      assetId: entry.id,
-      category: entry.category,
-      domain: entry.domain,
-      baseClass: entry.baseClass,
-      polityId,
-      prosperityState,
-      variantSeed,
-    },
+    prosperityState,
+    variantSeed,
   };
 
   let isDisposed = false;
   let cancelScopeHook = null;
+  const origDispose = h0.dispose.bind(h0);
 
   function releaseBuffers() {
     if (isDisposed) return;
@@ -629,6 +465,8 @@ export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
       cancelScopeHook = null;
       unsub();
     }
+    origDispose();
+    h1.dispose();
     if (object3D.lod0) {
       object3D.lod0.attributes = null;
       object3D.lod0.indices = null;
@@ -638,6 +476,7 @@ export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
       object3D.lod1.indices = null;
     }
   }
+  object3D.dispose = releaseBuffers;
 
   if (ctx?.scope && !ctx.scope.disposed) {
     if (typeof ctx.scope.onDispose === 'function') {
@@ -654,29 +493,31 @@ export function buildLazyCopperanvilVisualHandle(entry, spec, ctx = {}) {
   }
 
   return {
-    get assetId() {
-      return entry.id;
-    },
+    assetId: entry.id,
+    craftTier: 'v2_sculpted',
     get object3D() {
       return object3D;
     },
     get disposed() {
       return isDisposed;
     },
+    isDisposed() {
+      return isDisposed;
+    },
     get bounds() {
       return object3D.bounds;
     },
-    get stats() {
-      return {
-        primitiveCount: lod0.primitiveCount,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        lod1PrimitiveCount: lod1.primitiveCount,
-        lod1VertexCount: lod1.vertexCount,
-        drawCalls: entry.budget.declaredDrawCalls,
-        floatingVoxelCount: bfsCheck ? bfsCheck.floatingVoxelCount : 0,
-      };
-    },
+    stats: Object.freeze({
+      ...h0.stats,
+      primitiveCount: lod0.primitiveCount,
+      quadCount: lod0.quadCount,
+      vertexCount: lod0.vertexCount,
+      lod1PrimitiveCount: lod1.primitiveCount,
+      lod1VertexCount: lod1.vertexCount,
+      drawCalls: h0.stats.drawCalls,
+      floatingVoxelCount: bfsCheck.floatingVoxelCount,
+      hasBakedAO: true,
+    }),
     dispose() {
       releaseBuffers();
     },

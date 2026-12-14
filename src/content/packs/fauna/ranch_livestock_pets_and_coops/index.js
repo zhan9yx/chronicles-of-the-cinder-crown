@@ -56,7 +56,7 @@ const ALL_36_SPECS = Object.freeze([
 ]);
 
 function round3(n) {
-  const r = Math.round(n * 1000) / 1000;
+  const r = Math.round(n * 10000) / 10000;
   return r === 0 ? 0 : r;
 }
 

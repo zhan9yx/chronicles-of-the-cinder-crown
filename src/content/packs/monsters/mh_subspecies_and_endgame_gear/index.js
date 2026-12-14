@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/index.js
- * Wave 8 Round C8 — Agent 8 (`pack_c8_mh_subspecies_and_endgame_gear`):
- * 16 Subspecies & Endgame Original Ecological Monster Triads (48 grounded micro-voxel assets):
+ * Wave 8 Round C8 — Agent 8 (`pack_c8_mh_subspecies_and_endgame_gear`, Resculpt Wave R1-05):
+ * 16 Subspecies & Endgame Original Ecological Monster Triads (48 V2 Baked-AO sculpted assets):
  * - 16 Subspecies / High-Rank Monsters (`category: 'creature'`, `IsekaiMonsterEcologyArchetypeBase`)
  * - 16 Rare Part Drops (`category: 'relic'`, `IsekaiRelicAndGuildArtifactBase`)
  * - 16 Bespoke Endgame Monster Weapons & Route C v2 Soft-Cloth Armors
@@ -128,7 +128,7 @@ function makeBudget(spec) {
     maxVertices: cap.maxVertices,
     declaredVertices: spec.declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: sharedMaterialKeys.length,
+    declaredDrawCalls: spec.declaredDrawCalls ?? sharedMaterialKeys.length,
     sharedMaterialKeys,
     instanced: false,
     voxelSizeMeters: spec.voxelSizeMeters,
@@ -138,7 +138,7 @@ function makeBudget(spec) {
 }
 
 function createEndgameMonsterEntry(spec) {
-  const bounds = makeEndgameEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = makeEndgameEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters, spec.exactBounds);
   const colliders = makeColliders(spec.id, bounds, 'endgame_subspecies_hitbox');
   const iconRecipe = makeIconRecipe(spec.id, 38, 25);
   const budget = makeBudget(spec);
@@ -244,7 +244,7 @@ function createEndgameMonsterEntry(spec) {
 }
 
 function createEndgamePartEntry(spec) {
-  const bounds = makeEndgameEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = makeEndgameEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters, spec.exactBounds);
   const colliders = makeColliders(spec.id, bounds, 'endgame_rare_part_hitbox');
   const iconRecipe = makeIconRecipe(spec.id, 34, 28);
   const budget = makeBudget(spec);
@@ -322,7 +322,7 @@ function createEndgamePartEntry(spec) {
 }
 
 function createEndgameGearEntry(spec) {
-  const bounds = makeEndgameEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = makeEndgameEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters, spec.exactBounds);
   const colliders = makeColliders(
     spec.id,
     bounds,

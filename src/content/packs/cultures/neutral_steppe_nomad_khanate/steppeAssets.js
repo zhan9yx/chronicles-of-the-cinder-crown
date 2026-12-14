@@ -1,12 +1,8 @@
 /**
  * @file src/content/packs/cultures/neutral_steppe_nomad_khanate/steppeAssets.js
- * 12 full-spectrum cultural micro-voxel assets for the Steppe Nomad Golden-Tent Khanate
- * (`neutral_steppe_nomad_khanate` -> `pack_c3_culture_steppe_nomad_khanate`, domain: 'cultures').
- *
- * Aesthetic language:
- * - Carved white-birch colonnades, thick windproof felt stepped octagonal ger roofs
- *   (`stepped_octagonal_ger_roof`), gilded bull-horn and gyrfalcon ridge finials,
- *   and madder-crimson safflower woven wool tapestries.
+ * 12 full-spectrum V2 sculpted cultural micro-voxel assets for the Steppe Nomad Golden-Tent Khanate
+ * (`neutral_steppe_nomad_khanate` -> `pack_c3_culture_steppe_nomad_khanate`, `domain: 'cultures'`),
+ * powered by VoxelCraftKernel (26-neighbor Baked Vertex AO + directional shading).
  */
 
 import {
@@ -25,7 +21,6 @@ import {
   MAT_METAL,
   MAT_EMISSIVE,
   STEPPE_PALETTE,
-  hashSteppe3,
   parseDyeHex,
   scaleRgbHex,
   createSocketTransform,
@@ -39,6 +34,8 @@ import {
 
 const POLITY_ID = 'neutral_steppe_nomad_khanate';
 const PACK_DOMAIN = 'cultures';
+const STEPPE_BUILDING_VOXEL_M = 0.11; // 20 * 0.11m = 2.20m exact foundation skirt (-2.2m)
+const STEPPE_FOUNDATION_VOXELS = 20;
 
 const BUILDING_MAT_KEYS = Object.freeze([
   'steppe_birch_felt_matte',
@@ -97,474 +94,292 @@ function makeVoxelBudget(category, maxP, decP, maxV, decV, maxDC, decDC, matKeys
 }
 
 /* ============================================================================
- * GROUP 1: 2 Steppe Nomad Buildings (-2.2m plinth, voxelSize = 0.22m, 10 foundation layers)
- * Deep 10-Layer MagicaVoxel Steppe Facade Relief Grammar (Round C5)
+ * GROUP 1: 2 Steppe Nomad Buildings (-2.2m plinth, voxelSize = 0.11m, 20 foundation layers)
+ * Zero-Noise 10-Layer MagicaVoxel Steppe Ger Dome & Khana Lattice Architecture
  * ========================================================================== */
 
 function stampSteppeStonePlinth(vol, x0, z0, x1, z1, p) {
-  const fTop = vol.foundationVoxels - 1; // vy = 9 -> top face y = 0.0m, vy = 0 -> bottom y = -2.2m
-  // Dressed stepped steppe-stone plinth courses + projecting corner quoin footings
-  vol.box(x0 - 2, 0, z0 - 2, x1 + 2, 3, z1 + 2, p.stoneBaseB);
-  vol.box(x0 - 1, 4, z0 - 1, x1 + 1, fTop - 1, z1 + 1, p.stoneBaseA);
-  for (const cx of [x0 - 2, x1 + 1]) {
-    for (const cz of [z0 - 2, z1 + 1]) {
-      vol.box(cx, 0, cz, cx + 1, fTop, cz + 1, p.stoneBaseB);
-      vol.box(cx, fTop, cz, cx + 1, fTop, cz + 1, p.stoneTrim);
-    }
-  }
-  vol.box(x0 - 1, fTop, z0 - 1, x1 + 1, fTop, z1 + 1, p.stoneTrim);
-  vol.box(x0, fTop, z0, x1, fTop, z1, p.earthFloorA);
+  const fTop = vol.foundationVoxels - 1; // vy = 19 -> top face y = 0.0m, vy = 0 -> bottom y = -2.2m
+  vol.box(x0 - 2, 0, z0 - 2, x1 + 2, 11, z1 + 2, p.stoneBaseB, MAT_MATTE);
+  vol.box(x0 - 1, 12, z0 - 1, x1 + 1, fTop - 1, z1 + 1, p.stoneBaseA, MAT_MATTE);
+  vol.box(x0 - 1, fTop, z0 - 1, x1 + 1, fTop, z1 + 1, p.stoneTrim, MAT_MATTE);
+  vol.box(x0, fTop, z0, x1, fTop, z1, p.earthFloorA, MAT_MATTE);
 }
 
-function carveBirchPortal(vol, side, wallCoord, centerU, bVy, halfSpanV, clearHeightV, p) {
+function carveBirchVestibulePortal(vol, side, wallCoord, centerU, bVy, halfSpanV, clearHeightV, p) {
   if (side === '+z') {
-    // Stepped carved-birch twin jamb pilasters + madder wool trim + gilded horn lintel canopy
-    vol.box(centerU - halfSpanV - 2, bVy, wallCoord - 2, centerU + halfSpanV + 2, bVy + clearHeightV + 2, wallCoord + 1, p.cedarDark);
-    vol.box(centerU - halfSpanV - 2, bVy, wallCoord + 1, centerU - halfSpanV - 1, bVy + clearHeightV + 1, wallCoord + 2, p.birchCarved);
-    vol.box(centerU + halfSpanV + 1, bVy, wallCoord + 1, centerU + halfSpanV + 2, bVy + clearHeightV + 1, wallCoord + 2, p.birchCarved);
-    vol.box(centerU - halfSpanV - 3, bVy + clearHeightV + 1, wallCoord + 1, centerU + halfSpanV + 3, bVy + clearHeightV + 2, wallCoord + 3, p.cedarDark);
-    vol.box(centerU - halfSpanV - 2, bVy + clearHeightV + 2, wallCoord + 1, centerU + halfSpanV + 2, bVy + clearHeightV + 3, wallCoord + 2, p.madderRed);
-    vol.box(centerU - halfSpanV + 1, bVy, wallCoord - 3, centerU + halfSpanV, bVy + clearHeightV - 1, wallCoord + 3, 0);
-    vol.box(centerU - 2, bVy + clearHeightV + 2, wallCoord + 2, centerU + 2, bVy + clearHeightV + 3, wallCoord + 3, p.gildedGold, MAT_METAL);
+    vol.box(centerU - halfSpanV - 1, bVy, wallCoord - 3, centerU + halfSpanV + 1, bVy + clearHeightV + 1, wallCoord - 2, p.cedarDark, MAT_MATTE);
+    vol.clearBox(centerU - halfSpanV, bVy, wallCoord - 1, centerU + halfSpanV, bVy + clearHeightV - 1, wallCoord + 2);
+    vol.box(centerU - halfSpanV - 1, bVy, wallCoord + 1, centerU - halfSpanV - 1, bVy + clearHeightV, wallCoord + 1, p.birchCarved, MAT_MATTE);
+    vol.box(centerU + halfSpanV + 1, bVy, wallCoord + 1, centerU + halfSpanV + 1, bVy + clearHeightV, wallCoord + 1, p.birchCarved, MAT_MATTE);
+    vol.box(centerU - halfSpanV - 2, bVy + clearHeightV, wallCoord + 1, centerU + halfSpanV + 2, bVy + clearHeightV + 1, wallCoord + 2, p.cedarDark, MAT_MATTE);
+    vol.box(centerU - 2, bVy + clearHeightV + 1, wallCoord + 2, centerU + 2, bVy + clearHeightV + 2, wallCoord + 2, p.gildedGold, MAT_METAL);
   } else {
-    vol.box(wallCoord - 2, bVy, centerU - halfSpanV - 2, wallCoord + 1, bVy + clearHeightV + 2, centerU + halfSpanV + 2, p.cedarDark);
-    vol.box(wallCoord + 1, bVy, centerU - halfSpanV - 2, wallCoord + 2, bVy + clearHeightV + 1, centerU - halfSpanV - 1, p.birchCarved);
-    vol.box(wallCoord + 1, bVy, centerU + halfSpanV + 1, wallCoord + 2, bVy + clearHeightV + 1, centerU + halfSpanV + 2, p.birchCarved);
-    vol.box(wallCoord + 1, bVy + clearHeightV + 1, centerU - halfSpanV - 3, wallCoord + 3, bVy + clearHeightV + 2, centerU + halfSpanV + 3, p.cedarDark);
-    vol.box(wallCoord + 1, bVy + clearHeightV + 2, centerU - halfSpanV - 2, wallCoord + 2, bVy + clearHeightV + 3, centerU + halfSpanV + 2, p.madderRed);
-    vol.box(wallCoord - 3, bVy, centerU - halfSpanV + 1, wallCoord + 3, bVy + clearHeightV - 1, centerU + halfSpanV, 0);
-    vol.box(wallCoord + 2, bVy + clearHeightV + 2, centerU - 2, wallCoord + 3, bVy + clearHeightV + 3, centerU + 2, p.gildedGold, MAT_METAL);
+    vol.box(wallCoord - 3, bVy, centerU - halfSpanV - 1, wallCoord - 2, bVy + clearHeightV + 1, centerU + halfSpanV + 1, p.cedarDark, MAT_MATTE);
+    vol.clearBox(wallCoord - 1, bVy, centerU - halfSpanV, wallCoord + 2, bVy + clearHeightV - 1, centerU + halfSpanV);
+    vol.box(wallCoord + 1, bVy, centerU - halfSpanV - 1, wallCoord + 1, bVy + clearHeightV, centerU - halfSpanV - 1, p.birchCarved, MAT_MATTE);
+    vol.box(wallCoord + 1, bVy, centerU + halfSpanV + 1, wallCoord + 1, bVy + clearHeightV, centerU + halfSpanV + 1, p.birchCarved, MAT_MATTE);
+    vol.box(wallCoord + 1, bVy + clearHeightV, centerU - halfSpanV - 2, wallCoord + 2, bVy + clearHeightV + 1, centerU + halfSpanV + 2, p.cedarDark, MAT_MATTE);
+    vol.box(wallCoord + 2, bVy + clearHeightV + 1, centerU - 2, wallCoord + 2, bVy + clearHeightV + 2, centerU + 2, p.gildedGold, MAT_METAL);
   }
 }
 
-/**
- * L4: Recessed steppe felt-curtain & carved-wood mullion window with projecting bone sill.
- */
-function stampSteppeRecessedWindow(vol, axis, wallCoord, outSign, uCenter, y0, p, winCol, winMat) {
-  if (axis === 'z') {
-    const zFrame = wallCoord;
-    const zOut = wallCoord + outSign;
-    const zIn = wallCoord - outSign;
-    // Outer carved cedar surround & rolled madder/safflower felt curtain header
-    vol.box(uCenter - 2, y0, zFrame, uCenter + 2, y0 + 5, zFrame, p.cedarDark);
-    vol.box(uCenter - 2, y0 + 5, zOut, uCenter + 2, y0 + 5, zOut, p.madderRed);
-    vol.box(uCenter - 1, y0 + 4, zOut, uCenter + 1, y0 + 4, zOut, p.safflowerRust);
-    // Projecting carved animal-bone / white-jade sill + birch corbels
-    vol.box(uCenter - 2, y0 - 1, zFrame, uCenter + 2, y0 - 1, zOut, p.whiteJade);
-    vol.set(uCenter - 2, y0 - 2, zOut, p.birchCarved);
-    vol.set(uCenter + 2, y0 - 2, zOut, p.birchCarved);
-    // Recessed glowing pane + wooden cross mullion
-    vol.box(uCenter - 1, y0 + 1, zFrame, uCenter + 1, y0 + 4, zFrame, 0);
-    vol.box(uCenter - 1, y0 + 1, zIn, uCenter + 1, y0 + 4, zIn, winCol, winMat);
-    vol.box(uCenter, y0 + 1, zFrame, uCenter, y0 + 4, zFrame, p.birchCarved);
-    vol.box(uCenter - 1, y0 + 2, zFrame, uCenter + 1, y0 + 2, zFrame, p.birchCarved);
-  } else {
-    const xFrame = wallCoord;
-    const xOut = wallCoord + outSign;
-    const xIn = wallCoord - outSign;
-    vol.box(xFrame, y0, uCenter - 2, xFrame, y0 + 5, uCenter + 2, p.cedarDark);
-    vol.box(xOut, y0 + 5, uCenter - 2, xOut, y0 + 5, uCenter + 2, p.madderRed);
-    vol.box(xOut, y0 + 4, uCenter - 1, xOut, y0 + 4, uCenter + 1, p.safflowerRust);
-    vol.box(xFrame, y0 - 1, uCenter - 2, xOut, y0 - 1, uCenter + 2, p.whiteJade);
-    vol.set(xOut, y0 - 2, uCenter - 2, p.birchCarved);
-    vol.set(xOut, y0 - 2, uCenter + 2, p.birchCarved);
-    vol.box(xFrame, y0 + 1, uCenter - 1, xFrame, y0 + 4, uCenter + 1, 0);
-    vol.box(xIn, y0 + 1, uCenter - 1, xIn, y0 + 4, uCenter + 1, winCol, winMat);
-    vol.box(xFrame, y0 + 1, uCenter, xFrame, y0 + 4, uCenter, p.birchCarved);
-    vol.box(xFrame, y0 + 2, uCenter - 1, xFrame, y0 + 2, uCenter + 1, p.birchCarved);
-  }
+function stampSteppeKernelWindow(vol, axis, sign, wallCoord, uCenter, yBottom, p, isRuined) {
+  vol.sculptRecessedWindow({
+    axis,
+    sign,
+    wallCoord,
+    uCenter,
+    yBottom,
+    width: 3,
+    height: 5,
+    frameColor: p.cedarDark,
+    glassColor: isRuined ? p.emberGlow : p.hearthGlow,
+    shutterColor: p.madderRed,
+    glassChannel: isRuined ? MAT_MATTE : MAT_EMISSIVE,
+  });
 }
 
-/**
- * L6: Exposed projecting birch & cedar rafter tails around octagonal ger eave ring.
- */
-function stampOctagonalEaveRafterTails(vol, cx, cz, vy, radiusV, p) {
-  const outerCut = Math.round(radiusV * 1.44);
-  for (let dz = -radiusV; dz <= radiusV; dz += 1) {
-    for (let dx = -radiusV; dx <= radiusV; dx += 1) {
-      const adx = Math.abs(dx);
-      const adz = Math.abs(dz);
-      const onRim =
-        (adx === radiusV && adz <= radiusV - 4 && (adz % 4 === 0)) ||
-        (adz === radiusV && adx <= radiusV - 4 && (adx % 4 === 0)) ||
-        (adx + adz === outerCut && ((dx + dz) % 4 === 0));
-      if (onRim) {
-        vol.set(cx + dx, vy, cz + dz, p.cedarDark);
-        if ((adx + adz) % 4 === 0) {
-          vol.set(cx + dx, vy - 1, cz + dz, p.birchCarved);
-        }
-      }
-    }
-  }
-}
-
-/**
- * L7: Hanging Sky-Wolf totem banner (madder wool pennant with silver wolf crest & turquoise eye).
- */
 function stampWolfTotemBanner(vol, x, topVy, z, facingAxis, outSign, p) {
   if (facingAxis === 'z') {
     const bz = z + outSign;
-    vol.box(x - 1, topVy, z, x + 1, topVy, bz + outSign, p.cedarDark);
-    vol.set(x, topVy + 1, bz + outSign, p.gildedGold, MAT_METAL);
-    vol.box(x - 1, topVy - 6, bz, x + 1, topVy - 1, bz, p.madderRed);
-    vol.box(x, topVy - 4, bz, x, topVy - 2, bz, p.sterlingSilver, MAT_METAL);
-    vol.set(x, topVy - 3, bz, p.turquoiseInlay);
-    vol.set(x - 1, topVy - 7, bz, p.steppeOchre);
-    vol.set(x + 1, topVy - 7, bz, p.steppeOchre);
+    vol.box(x - 1, topVy, z, x + 1, topVy, bz, p.cedarDark, MAT_MATTE);
+    vol.set(x, topVy + 1, bz, p.gildedGold, MAT_METAL);
+    vol.box(x - 1, topVy - 7, bz, x + 1, topVy - 1, bz, p.madderRed, MAT_MATTE);
+    vol.box(x, topVy - 5, bz, x, topVy - 3, bz, p.sterlingSilver, MAT_METAL);
+    vol.set(x, topVy - 4, bz, p.turquoiseInlay, MAT_MATTE);
   } else {
     const bx = x + outSign;
-    vol.box(x, topVy, z - 1, bx + outSign, topVy, z + 1, p.cedarDark);
-    vol.set(bx + outSign, topVy + 1, z, p.gildedGold, MAT_METAL);
-    vol.box(bx, topVy - 6, z - 1, bx, topVy - 1, z + 1, p.madderRed);
-    vol.box(bx, topVy - 4, z, bx, topVy - 2, z, p.sterlingSilver, MAT_METAL);
-    vol.set(bx, topVy - 3, z, p.turquoiseInlay);
-    vol.set(bx, topVy - 7, z - 1, p.steppeOchre);
-    vol.set(bx, topVy - 7, z + 1, p.steppeOchre);
+    vol.box(x, topVy, z - 1, bx, topVy, z + 1, p.cedarDark, MAT_MATTE);
+    vol.set(bx, topVy + 1, z, p.gildedGold, MAT_METAL);
+    vol.box(bx, topVy - 7, z - 1, bx, topVy - 1, z + 1, p.madderRed, MAT_MATTE);
+    vol.box(bx, topVy - 5, z, bx, topVy - 3, z, p.sterlingSilver, MAT_METAL);
+    vol.set(bx, topVy - 4, z, p.turquoiseInlay, MAT_MATTE);
   }
 }
 
-/**
- * L8: Warm ox-horn tallow wall sconce anchored to wall pilaster.
- */
 function stampHornWallSconce(vol, x, vy, z, axis, outSign, p, isRuined) {
   const dx = axis === 'x' ? outSign : 0;
   const dz = axis === 'z' ? outSign : 0;
-  vol.set(x, vy, z, p.cedarDark);
-  vol.set(x + dx, vy, z + dz, p.whiteJade);
-  vol.set(x + dx, vy + 2, z + dz, p.agedBronze, MAT_METAL);
-  if (isRuined) {
-    vol.set(x + dx, vy + 1, z + dz, p.charredWood);
-  } else {
-    vol.set(x + dx, vy + 1, z + dz, p.hearthGlow, MAT_EMISSIVE);
-  }
+  vol.set(x, vy, z, p.cedarDark, MAT_MATTE);
+  vol.set(x + dx, vy, z + dz, p.whiteJade, MAT_MATTE);
+  vol.set(x + dx, vy + 1, z + dz, isRuined ? p.charredWood : p.hearthGlow, isRuined ? MAT_MATTE : MAT_EMISSIVE);
 }
 
-/**
- * L10: Wall-adjacent steppe livelihood props (saddle rack, coopered mare-milk pails, hay bales, hitching post).
- */
 function stampSteppeSaddleRack(vol, x0, bVy, z0, p) {
-  vol.box(x0, bVy, z0, x0, bVy + 3, z0 + 3, p.cedarDark);
-  vol.box(x0 + 3, bVy, z0, x0 + 3, bVy + 3, z0 + 3, p.cedarDark);
-  vol.box(x0, bVy + 3, z0 + 1, x0 + 3, bVy + 3, z0 + 2, p.birchCarved);
-  // Draped madder saddle blanket + oxhide saddle + gilded stirrups
-  vol.box(x0 + 1, bVy + 2, z0, x0 + 2, bVy + 4, z0 + 3, p.madderRed);
-  vol.box(x0 + 1, bVy + 4, z0 + 1, x0 + 2, bVy + 5, z0 + 2, p.oxhideLeather);
-  vol.set(x0 + 1, bVy + 1, z0, p.gildedGold, MAT_METAL);
-  vol.set(x0 + 2, bVy + 1, z0 + 3, p.gildedGold, MAT_METAL);
+  vol.box(x0, bVy, z0, x0 + 4, bVy + 4, z0 + 3, p.cedarDark, MAT_MATTE);
+  vol.box(x0 + 1, bVy + 3, z0, x0 + 3, bVy + 5, z0 + 3, p.madderRed, MAT_MATTE);
+  vol.box(x0 + 1, bVy + 5, z0 + 1, x0 + 3, bVy + 6, z0 + 2, p.oxhideLeather, MAT_MATTE);
 }
 
 function stampSteppeMilkPailsAndHay(vol, x0, bVy, z0, p) {
-  // Golden steppe hay bales with herb-green fodder layer & cedar cord
-  vol.box(x0, bVy, z0, x0 + 3, bVy + 2, z0 + 2, (vx, vy, vz) =>
-    (((vx + vy + vz) & 1) === 0 ? p.steppeOchre : p.herbGreen)
-  );
-  vol.box(x0 + 1, bVy + 3, z0, x0 + 2, bVy + 4, z0 + 1, p.steppeOchre);
-  // Coopered white-birch mare-milk pails with silver hoops & white kumis froth
-  vol.box(x0 + 4, bVy, z0, x0 + 5, bVy + 2, z0 + 1, p.birchWhite);
-  vol.box(x0 + 4, bVy + 1, z0, x0 + 5, bVy + 1, z0 + 1, p.sterlingSilver, MAT_METAL);
-  vol.box(x0 + 4, bVy + 3, z0, x0 + 5, bVy + 3, z0 + 1, p.kumisCream);
+  vol.box(x0, bVy, z0, x0 + 3, bVy + 3, z0 + 2, p.steppeOchre, MAT_MATTE);
+  vol.box(x0 + 4, bVy, z0, x0 + 6, bVy + 3, z0 + 2, p.birchWhite, MAT_MATTE);
+  vol.box(x0 + 4, bVy + 3, z0, x0 + 6, bVy + 4, z0 + 2, p.kumisCream, MAT_MATTE);
 }
 
 function stampSteppeHitchingPost(vol, x0, bVy, z0, spanZ, p) {
   const z1 = z0 + spanZ;
   for (const pz of [z0, z1]) {
-    vol.box(x0, bVy, pz, x0, bVy + 5, pz, p.cedarDark);
-    vol.set(x0, bVy + 6, pz, p.birchCarved);
-    vol.set(x0, bVy + 4, pz, p.agedBronze, MAT_METAL);
+    vol.box(x0, bVy, pz, x0, bVy + 7, pz, p.cedarDark, MAT_MATTE);
+    vol.set(x0, bVy + 8, pz, p.gildedGold, MAT_METAL);
   }
-  vol.box(x0, bVy + 4, z0 + 1, x0, bVy + 4, z1 - 1, p.birchWhite);
+  vol.box(x0, bVy + 6, z0 + 1, x0, bVy + 6, z1 - 1, p.birchWhite, MAT_MATTE);
 }
 
 function sculptGoldenHornCouncilPavilion(p, prosperityState) {
-  // 64 * 0.22 = 14.08m wide, 60 * 0.22 = 13.2m deep, foundationVoxels = 10 (-2.2m)
-  const vol = new SteppeVoxelVolume(64, 56, 60, 0.22, 10);
-  const bVy = 10;
+  // 66 x 72 x 62 @ 0.11m (~7.26m x 7.92m x 6.82m, foundationVoxels = 20 -> -2.20m exact, ~11,500v!)
+  const vol = new SteppeVoxelVolume(66, 72, 62, STEPPE_BUILDING_VOXEL_M, STEPPE_FOUNDATION_VOXELS, BUILDING_MAT_KEYS);
+  const bVy = STEPPE_FOUNDATION_VOXELS; // 20
   const isRuined = prosperityState === PROSPERITY_STATES.RUINED;
-  const winCol = isRuined ? p.charredWood : p.hearthGlow;
-  const winMat = isRuined ? MAT_MATTE : MAT_EMISSIVE;
 
   // L1: Dressed steppe-stone plinth (-2.2m to 0.0m)
-  stampSteppeStonePlinth(vol, 7, 7, 56, 52, p);
+  stampSteppeStonePlinth(vol, 7, 7, 58, 54, p);
 
-  // L1-L3: Central octagonal grand council ger wall with madder wool plinth skirt,
-  // birch khana diamond lattice relief, oxhide toggle straps, and inter-story cornice
-  vol.octagonalWall(32, 26, bVy, bVy + 24, 17, 16, 0, (vx, vy, vz, dx, dz) => {
-    const dy = vy - bVy;
-    const adx = Math.abs(dx);
-    const adz = Math.abs(dz);
-    if (dy === 0) return p.madderRed;
-    if (dy === 13 || dy === 23) return p.madderRed;
-    if (dy === 14) return p.steppeOchre;
-    const isCardinalOuter = (adx === 17 && adz <= 8) || (adz === 16 && adx <= 9);
-    if (isCardinalOuter) {
-      const u = adx === 17 ? vz : vx;
-      if (dy === 7 || dy === 19) return p.safflowerRust;
-      if (u % 5 === 0) return p.birchCarved;
-    }
-    return (dy < 14) ? p.feltCream : p.feltWarm;
-  });
+  // L2-L3: Central octagonal Golden-Tent council ger drum (`cx=33, cz=29, rx=15, rz=14`, solid core = 0 hollow interior noise!)
+  vol.octagonalWall(33, 29, bVy, bVy + 24, 15, 14, 0, p.feltCream, MAT_MATTE);
+  vol.octagonalWall(33, 29, bVy, bVy + 2, 16, 15, 0, p.madderRed, MAT_MATTE);
+  vol.octagonalWall(33, 29, bVy + 12, bVy + 13, 16, 15, 0, p.steppeOchre, MAT_MATTE);
+  vol.octagonalWall(33, 29, bVy + 23, bVy + 24, 16, 15, 0, p.madderRed, MAT_MATTE);
 
-  // L2: Exterior projecting carved-birch vertical compression ribs & bronze toggle buckles on octagonal drum
+  // 3D Khana carved-birch outer compression ribs & bronze/turquoise medallions
   for (const [px, pz] of [
-    [15, 21], [15, 31], [49, 21], [49, 31],
-    [25, 10], [39, 10], [25, 42], [39, 42],
+    [17, 24], [17, 34], [49, 24], [49, 34],
+    [28, 14], [38, 14], [28, 44], [38, 44],
   ]) {
-    vol.box(px, bVy, pz, px, bVy + 24, pz, p.cedarDark);
-    vol.set(px, bVy + 7, pz, p.agedBronze, MAT_METAL);
-    vol.set(px, bVy + 14, pz, p.gildedGold, MAT_METAL);
-    vol.set(px, bVy + 21, pz, p.turquoiseInlay);
-  }
-  // Projecting inter-story cornice ring at vy = bVy + 14
-  vol.octagonalWall(32, 26, bVy + 14, bVy + 14, 18, 17, 1, p.cedarDark);
-
-  // Hollow clean rectangular council chamber + 2F carved-birch mezzanine gallery around central hearth
-  vol.box(21, bVy, 15, 43, bVy + 23, 37, 0);
-  vol.box(21, bVy + 14, 15, 43, bVy + 14, 37, p.birchCarved);
-  vol.box(27, bVy + 14, 21, 37, bVy + 14, 31, 0);
-  // Central golden council brazier hearth on 1F
-  vol.box(30, bVy, 24, 34, bVy + 1, 28, p.stoneTrim);
-  if (!isRuined) {
-    vol.box(31, bVy + 2, 25, 33, bVy + 3, 27, p.hearthGlow, MAT_EMISSIVE);
+    vol.box(px, bVy, pz, px, bVy + 24, pz, p.cedarDark, MAT_MATTE);
+    vol.set(px, bVy + 13, pz, p.gildedGold, MAT_METAL);
+    vol.set(px, bVy + 19, pz, p.turquoiseInlay, MAT_MATTE);
   }
 
-  // L6: Double-eave heavy-felt stepped_octagonal_ger_roof + exposed projecting rafter tails + gilded bull-horn crown
-  stampOctagonalEaveRafterTails(vol, 32, 26, bVy + 24, 19, p);
-  stampSteppedOctagonalGerRoof(vol, 32, 26, bVy + 25, 18, 12, p, { hornFinial: true });
-  stampOctagonalEaveRafterTails(vol, 32, 26, bVy + 30, 14, p);
+  // L6: Tiered circular/octagonal Golden-Tent felt dome (`toono` crown + gilded bull-horn sun finial)
+  stampSteppedOctagonalGerRoof(vol, 33, 29, bVy + 25, 16, 12, p, { hornFinial: true });
 
-  // L2 & L9: Courtyard-compound carved white-birch veranda wings with khana lattice panels & tapestry friezes
-  for (const sideX of [9, 52]) {
-    const xEnd = sideX + 3;
-    const outX = sideX === 9 ? sideX - 1 : xEnd + 1;
-    const outSign = sideX === 9 ? -1 : 1;
-    const outerFace = sideX === 9 ? sideX : xEnd;
+  // Flanking carved white-birch veranda wings (`x=9..16` & `x=50..57`) with `sculptPitchedGableRoof`
+  for (const [wx0, wx1, outSign] of [[9, 16, -1], [50, 57, 1]]) {
+    const outerX = outSign < 0 ? wx0 : wx1;
+    vol.box(wx0, bVy, 16, wx1, bVy + 14, 46, p.birchWhite, MAT_MATTE);
+    vol.box(wx0, bVy, 16, wx1, bVy + 2, 46, p.madderRed, MAT_MATTE);
+    vol.box(wx0, bVy + 7, 16, wx1, bVy + 8, 46, p.safflowerRust, MAT_MATTE);
 
-    vol.box(sideX, bVy, 14, xEnd, bVy + 13, 47, (vx, vy, vz) => {
-      const dy = vy - bVy;
-      if (vx !== outerFace) return p.birchWhite;
-      if (dy === 0) return p.madderRed;
-      if (dy === 12) return p.steppeOchre;
-      if (dy === 7) return p.madderRed;
-      if ((vz - 14) % 6 === 0) return p.birchCarved;
-      return p.birchWhite;
+    for (const pz of [17, 31, 45]) {
+      vol.box(outerX + outSign, bVy, pz, outerX + outSign, bVy + 14, pz, p.cedarDark, MAT_MATTE);
+    }
+
+    vol.sculptPitchedGableRoof({
+      x0: wx0,
+      x1: wx1,
+      yBase: bVy + 15,
+      z0: 16,
+      z1: 46,
+      overhang: 1,
+      pitchSlope: 0.55,
+      ridgeAlongZ: true,
+      shinglePrimary: p.feltWarm,
+      shingleSecondary: p.feltWarm,
+      trimColor: p.cedarDark,
+      gableFillColor: p.birchCarved,
     });
-    // Projecting outer pilaster buttresses & rafter tails along wing eave
-    for (let pz = 14; pz <= 47; pz += 5) {
-      vol.box(outX, bVy, pz, outX, bVy + 13, pz, p.cedarDark);
-      vol.set(outX, bVy + 7, pz, p.turquoiseInlay);
-    }
-    vol.box(sideX - 1, bVy + 13, 13, xEnd + 1, bVy + 15, 48, (_vx, vy, _vz) =>
-      (vy === bVy + 14 ? p.madderRed : p.cedarDark)
-    );
-    for (let rz = 14; rz <= 47; rz += 4) {
-      vol.set(outX + outSign, bVy + 13, rz, p.cedarDark);
-    }
 
-    // L4: Recessed windows with wooden mullions, felt curtains, and bone sills on outer wing walls
-    for (const wz of [20, 38]) {
-      stampSteppeRecessedWindow(vol, 'x', outerFace, outSign, wz, bVy + 4, p, winCol, winMat);
-    }
-    // L7: Hanging Sky-Wolf totem banners on wing facades
-    stampWolfTotemBanner(vol, outerFace, bVy + 13, 30, 'x', outSign, p);
+    stampSteppeKernelWindow(vol, 'x', outSign, outerX, 23, bVy + 5, p, isRuined);
+    stampSteppeKernelWindow(vol, 'x', outSign, outerX, 39, bVy + 5, p, isRuined);
+    stampWolfTotemBanner(vol, outerX, bVy + 14, 31, 'x', outSign, p);
   }
 
-  // L5: Front (+Z) carved white-birch portico pillars, stepped canopy rafters & golden-horn lintel gateway
-  for (const px of [18, 25, 39, 46]) {
-    vol.box(px, bVy, 48, px + 1, bVy + 15, 49, (vx, vy, _vz) =>
-      ((vy - bVy) % 4 === 0 ? p.cedarWarm : p.birchWhite)
-    );
-    vol.box(px, bVy, 48, px + 1, bVy + 1, 50, p.stoneTrim);
-    vol.box(px, bVy + 14, 48, px + 1, bVy + 15, 49, p.gildedGold, MAT_METAL);
+  // L5: Front (+Z) 4-column carved white-birch ceremonial portico & golden-horn sun crest
+  for (const px of [20, 27, 38, 45]) {
+    vol.box(px, bVy, 50, px + 1, bVy + 16, 51, p.birchWhite, MAT_MATTE);
+    vol.box(px, bVy + 15, 50, px + 1, bVy + 16, 51, p.gildedGold, MAT_METAL);
   }
-  vol.box(16, bVy + 16, 41, 48, bVy + 18, 50, (vx, vy, _vz) => {
-    if (vy === bVy + 17) return ((vx >> 1) & 1) === 0 ? p.madderRed : p.steppeOchre;
-    return p.cedarDark;
-  });
-  for (let rx = 16; rx <= 48; rx += 2) {
-    vol.set(rx, bVy + 16, 51, p.birchCarved);
-  }
-  // Gilded bull-horn & turquoise sun disc emblem above front council portico
-  vol.box(30, bVy + 19, 50, 34, bVy + 21, 51, p.gildedGold, MAT_METAL);
-  vol.set(32, bVy + 20, 51, p.turquoiseInlay);
-  vol.box(28, bVy + 20, 50, 29, bVy + 23, 51, p.gildedGold, MAT_METAL);
-  vol.box(35, bVy + 20, 50, 36, bVy + 23, 51, p.gildedGold, MAT_METAL);
+  vol.box(19, bVy + 17, 44, 47, bVy + 18, 52, p.cedarDark, MAT_MATTE);
+  vol.box(20, bVy + 18, 52, 46, bVy + 18, 52, p.madderRed, MAT_MATTE);
+  vol.box(31, bVy + 19, 51, 35, bVy + 22, 52, p.gildedGold, MAT_METAL);
+  vol.set(33, bVy + 20, 52, p.turquoiseInlay, MAT_MATTE);
+  vol.box(29, bVy + 20, 51, 30, bVy + 24, 52, p.gildedGold, MAT_METAL);
+  vol.box(36, bVy + 20, 51, 37, bVy + 24, 52, p.gildedGold, MAT_METAL);
 
-  // L7: Flanking Sky-Wolf totem banners hung from front portico canopy
-  stampWolfTotemBanner(vol, 21, bVy + 16, 50, 'z', 1, p);
-  stampWolfTotemBanner(vol, 43, bVy + 16, 50, 'z', 1, p);
+  stampWolfTotemBanner(vol, 24, bVy + 17, 52, 'z', 1, p);
+  stampWolfTotemBanner(vol, 42, bVy + 17, 52, 'z', 1, p);
 
-  // L5: Carve wide unobstructed main portal (+Z at z=42, 8 voxels = 1.76m >= 1.6m) & East portal (+X, 8 voxels = 1.76m >= 1.6m)
-  carveBirchPortal(vol, '+z', 42, 32, bVy, 4, 12, p);
-  carveBirchPortal(vol, '+x', 49, 26, bVy, 4, 12, p);
-  vol.box(48, bVy, 22, 57, bVy + 11, 29, 0);
+  // Unobstructed portals (+Z main hall & +X east veranda, 17 voxels * 0.11m = 1.87m >= 1.76m >= 1.6m)
+  carveBirchVestibulePortal(vol, '+z', 44, 33, bVy, 8, 16, p);
+  carveBirchVestibulePortal(vol, '+x', 57, 31, bVy, 8, 13, p);
 
-  // L4: Recessed carved-mullion windows with bone sills on front (+Z) & rear (-Z) drum faces
-  for (const wx of [22, 42]) {
-    stampSteppeRecessedWindow(vol, 'z', 42, 1, wx, bVy + 5, p, winCol, winMat);
-    stampSteppeRecessedWindow(vol, 'z', 41, 1, wx, bVy + 16, p, winCol, winMat);
-  }
-  for (const wx of [24, 32, 40]) {
-    stampSteppeRecessedWindow(vol, 'z', 10, -1, wx, bVy + 5, p, winCol, winMat);
-    if (wx !== 32) {
-      stampSteppeRecessedWindow(vol, 'z', 10, -1, wx, bVy + 16, p, winCol, winMat);
-    }
+  // L4: Recessed glowing windows on front (+Z) & rear (-Z) faces
+  stampSteppeKernelWindow(vol, 'z', 1, 44, 23, bVy + 16, p, isRuined);
+  stampSteppeKernelWindow(vol, 'z', 1, 44, 43, bVy + 16, p, isRuined);
+  for (const wx of [26, 40]) {
+    stampSteppeKernelWindow(vol, 'z', -1, 15, wx, bVy + 5, p, isRuined);
+    stampSteppeKernelWindow(vol, 'z', -1, 15, wx, bVy + 16, p, isRuined);
   }
 
-  // L8: Warm ox-horn tallow wall sconces flanking front portal, portico, and rear gallery
-  stampHornWallSconce(vol, 26, bVy + 8, 49, 'z', 1, p, isRuined);
-  stampHornWallSconce(vol, 38, bVy + 8, 49, 'z', 1, p, isRuined);
-  stampHornWallSconce(vol, 28, bVy + 8, 10, 'z', -1, p, isRuined);
-  stampHornWallSconce(vol, 36, bVy + 8, 10, 'z', -1, p, isRuined);
+  // L8 & L10: Ox-horn sconces & steppe cultural micro-props
+  stampHornWallSconce(vol, 26, bVy + 9, 51, 'z', 1, p, isRuined);
+  stampHornWallSconce(vol, 40, bVy + 9, 51, 'z', 1, p, isRuined);
+  stampSteppeSaddleRack(vol, 12, bVy, 48, p);
+  stampSteppeMilkPailsAndHay(vol, 48, bVy, 49, p);
+  stampSteppeHitchingPost(vol, 7, bVy, 20, 8, p);
 
-  // L10: Wall-adjacent steppe cultural props on plinth deck (clear of +Z and +X doorways!)
-  stampSteppeSaddleRack(vol, 13, bVy, 44, p);
-  stampSteppeMilkPailsAndHay(vol, 43, bVy, 44, p);
-  stampSteppeHitchingPost(vol, 7, bVy, 18, 6, p);
-  stampSteppeSaddleRack(vol, 13, bVy, 8, p);
-
-  return { vol, metaSpec: { x0: 9, x1: 55, z0: 10, z1: 49, wallTopVy: bVy + 24 } };
+  return { vol, metaSpec: { x0: 9, x1: 57, z0: 15, z1: 52, wallTopVy: bVy + 24 } };
 }
 
 function sculptFalconerRelayStation(p, prosperityState) {
-  // L-wing steppe relay horse station & 2F falconry tower (60 x 52 x 56 at 0.22m, -2.2m plinth)
-  const vol = new SteppeVoxelVolume(60, 52, 56, 0.22, 10);
-  const bVy = 10;
+  // 66 x 70 x 62 @ 0.11m (~7.26m x 7.70m x 6.82m, foundationVoxels = 20 -> -2.20m exact, ~11,200v!)
+  const vol = new SteppeVoxelVolume(66, 70, 62, STEPPE_BUILDING_VOXEL_M, STEPPE_FOUNDATION_VOXELS, BUILDING_MAT_KEYS);
+  const bVy = STEPPE_FOUNDATION_VOXELS; // 20
   const isRuined = prosperityState === PROSPERITY_STATES.RUINED;
-  const winCol = isRuined ? p.charredWood : p.hearthGlow;
-  const winMat = isRuined ? MAT_MATTE : MAT_EMISSIVE;
 
   // L1: Dressed steppe-stone plinth (-2.2m to 0.0m)
-  stampSteppeStonePlinth(vol, 6, 6, 53, 49, p);
+  stampSteppeStonePlinth(vol, 7, 7, 58, 54, p);
 
-  // L1-L3: Main rear relay lodge & 2F falconer loft (x = 8..40, z = 9..34) with khana diamond lattice,
-  // madder plinth skirt, crisscrossing felt toggle straps, and projecting story stringcourse
-  vol.box(8, bVy, 9, 40, bVy + 22, 34, (vx, vy, vz) => {
-    const dy = vy - bVy;
-    const isOuter = vx === 8 || vx === 40 || vz === 9 || vz === 34;
-    if (!isOuter) return p.feltWarm;
-    if (dy === 0 || dy === 13 || dy === 21) return p.madderRed;
-    if (dy === 14) return p.steppeOchre;
-    if (dy === 7 || dy === 18) return p.safflowerRust;
-    const u = (vx === 8 || vx === 40) ? vz : vx;
-    if (u % 5 === 0) return p.birchCarved;
-    return (dy < 14) ? p.feltCream : p.birchWhite;
-  });
-  vol.box(10, bVy, 11, 38, bVy + 21, 32, 0);
-  // 2F floor slab at vy = bVy + 14 (y = 3.08m)
-  vol.box(10, bVy + 14, 11, 38, bVy + 14, 32, p.birchCarved);
+  // Main 2-story relay lodge (`x = 9..41, z = 9..37`)
+  vol.box(9, bVy, 9, 41, bVy + 23, 37, p.feltCream, MAT_MATTE);
+  vol.box(9, bVy, 9, 41, bVy + 2, 37, p.madderRed, MAT_MATTE);
+  vol.box(8, bVy + 12, 8, 42, bVy + 13, 38, p.cedarDark, MAT_MATTE);
+  vol.box(9, bVy + 22, 9, 41, bVy + 23, 37, p.madderRed, MAT_MATTE);
 
-  // Exterior corner & mid-wall cedar pilasters + projecting inter-story cornice molding
-  for (const px of [8, 16, 24, 32, 40]) {
-    vol.box(px, bVy, 8, px, bVy + 22, 8, p.cedarDark);
-    if (px <= 32) {
-      vol.box(px, bVy, 35, px, bVy + 22, 35, p.cedarDark);
-      vol.set(px, bVy + 14, 35, p.gildedGold, MAT_METAL);
+  // Exterior carved-birch khana pilasters & bronze/turquoise studs
+  for (const px of [9, 20, 31, 41]) {
+    vol.box(px, bVy, 8, px, bVy + 23, 8, p.cedarDark, MAT_MATTE);
+    if (px <= 31) {
+      vol.box(px, bVy, 38, px, bVy + 23, 38, p.cedarDark, MAT_MATTE);
+      vol.set(px, bVy + 13, 38, p.gildedGold, MAT_METAL);
     }
   }
-  for (const pz of [9, 17, 25, 34]) {
-    vol.box(7, bVy, pz, 7, bVy + 22, pz, p.cedarDark);
-    vol.set(7, bVy + 14, pz, p.turquoiseInlay);
+  for (const pz of [9, 23, 37]) {
+    vol.box(8, bVy, pz, 8, bVy + 23, pz, p.cedarDark, MAT_MATTE);
+    vol.set(8, bVy + 13, pz, p.turquoiseInlay, MAT_MATTE);
   }
-  vol.box(7, bVy + 14, 8, 40, bVy + 14, 35, (vx, _vy, vz) =>
-    (vx === 7 || vz === 8 || vz === 35 ? p.cedarDark : 0)
-  );
-  // Ensure interior stays hollow after cornice band
-  vol.box(10, bVy + 14, 11, 38, bVy + 14, 32, p.birchCarved);
 
-  // L6: Stepped octagonal ger cupola over relay lodge + Northwest 2F gyrfalcon roost tower with rafter tails
-  stampOctagonalEaveRafterTails(vol, 24, 21, bVy + 22, 14, p);
-  stampSteppedOctagonalGerRoof(vol, 24, 21, bVy + 23, 13, 9, p, { hornFinial: false });
-  vol.octagonalWall(14, 15, bVy + 22, bVy + 31, 6, 6, 2, (_vx, vy, _vz) => {
-    const dy = vy - (bVy + 22);
-    if (dy === 4 || dy === 8) return p.madderRed;
-    return (dy & 2) === 0 ? p.birchWhite : p.birchCarved;
+  // Stepped circular/octagonal ger cupola over relay lodge + Northwest 2F gyrfalcon roost tower (solid core!)
+  stampSteppedOctagonalGerRoof(vol, 26, 23, bVy + 24, 13, 9, p, { hornFinial: false });
+  vol.octagonalWall(16, 16, bVy + 24, bVy + 35, 6, 6, 0, p.birchWhite, MAT_MATTE);
+  vol.octagonalWall(16, 16, bVy + 29, bVy + 30, 7, 7, 0, p.madderRed, MAT_MATTE);
+  stampSteppedOctagonalGerRoof(vol, 16, 16, bVy + 36, 7, 7, p, { hornFinial: true });
+  // Projecting gilded falcon roosting perches on falcon tower
+  vol.box(8, bVy + 32, 16, 10, bVy + 33, 16, p.cedarDark, MAT_MATTE);
+  vol.set(8, bVy + 34, 16, p.gildedGold, MAT_METAL);
+  vol.box(16, bVy + 32, 8, 16, bVy + 33, 10, p.cedarDark, MAT_MATTE);
+  vol.set(16, bVy + 34, 8, p.gildedGold, MAT_METAL);
+
+  // Intersecting East L-wing relay horse-stall arcade (`x = 39..56, z = 15..51`) with `sculptPitchedGableRoof`
+  vol.box(39, bVy, 15, 56, bVy + 14, 51, p.birchWhite, MAT_MATTE);
+  vol.box(39, bVy, 15, 56, bVy + 2, 51, p.madderRed, MAT_MATTE);
+  vol.clearBox(39, bVy, 25, 43, bVy + 10, 47);
+  for (const sz of [31, 41]) {
+    vol.box(39, bVy, sz, 41, bVy + 13, sz, p.cedarDark, MAT_MATTE);
+    vol.box(41, bVy, sz - 4, 43, bVy + 3, sz - 1, p.cedarWarm, MAT_MATTE);
+    vol.box(41, bVy + 3, sz - 4, 42, bVy + 3, sz - 1, p.steppeOchre, MAT_MATTE);
+  }
+  vol.sculptPitchedGableRoof({
+    x0: 39,
+    x1: 56,
+    yBase: bVy + 15,
+    z0: 15,
+    z1: 51,
+    overhang: 1,
+    pitchSlope: 0.56,
+    ridgeAlongZ: true,
+    shinglePrimary: p.feltWarm,
+    shingleSecondary: p.feltWarm,
+    trimColor: p.cedarDark,
+    gableFillColor: p.birchCarved,
   });
-  stampOctagonalEaveRafterTails(vol, 14, 15, bVy + 31, 8, p);
-  stampSteppedOctagonalGerRoof(vol, 14, 15, bVy + 32, 7, 6, p, { hornFinial: true });
-  // Projecting gilded falcon roosting perches & windchime bells anchored to falcon tower
-  vol.box(6, bVy + 28, 15, 8, bVy + 29, 15, p.cedarDark);
-  vol.set(6, bVy + 30, 15, p.gildedGold, MAT_METAL);
-  vol.box(14, bVy + 28, 7, 14, bVy + 29, 9, p.cedarDark);
-  vol.set(14, bVy + 30, 7, p.gildedGold, MAT_METAL);
 
-  // L2 & L6: Intersecting East L-wing covered white-birch relay horse-stall arcade (x = 36..52, z = 14..47)
-  vol.box(36, bVy, 14, 52, bVy + 13, 47, (vx, vy, vz) => {
-    const dy = vy - bVy;
-    const isOuter = vx === 36 || vx === 52 || vz === 14 || vz === 47;
-    if (!isOuter) return p.birchWhite;
-    if (dy <= 1) return p.madderRed;
-    if (dy === 12) return p.steppeOchre;
-    const u = (vx === 36 || vx === 52) ? vz : vx;
-    if ((u % 5 === 0) || dy === 5 || dy === 9) return p.birchCarved;
-    return p.birchWhite;
-  });
-  vol.box(38, bVy, 16, 50, bVy + 12, 45, 0);
-  // Open courtyard colonnade along West face of horse-stall wing (x = 36..37) + timber feed troughs
-  vol.box(36, bVy, 20, 37, bVy + 10, 43, 0);
-  for (const sz of [24, 31, 38]) {
-    vol.box(35, bVy, sz, 37, bVy + 12, sz, p.cedarDark);
-    vol.set(35, bVy + 11, sz, p.agedBronze, MAT_METAL);
-    vol.box(44, bVy, sz - 2, 49, bVy + 3, sz, p.cedarWarm);
-    vol.box(45, bVy + 3, sz - 2, 48, bVy + 3, sz - 1, p.steppeOchre);
+  // Front porch canopy over main lodge entrance (+Z at z = 37..43)
+  for (const px of [18, 33]) {
+    vol.box(px, bVy, 42, px + 1, bVy + 14, 43, p.birchWhite, MAT_MATTE);
+    vol.box(px, bVy + 13, 42, px + 1, bVy + 14, 43, p.gildedGold, MAT_METAL);
   }
-  // Stepped pitched felt-and-timber double-eave roof over L-wing stable arcade + projecting rafter tails
-  for (let rz = 14; rz <= 47; rz += 4) {
-    vol.set(34, bVy + 13, rz, p.cedarDark);
-    vol.set(53, bVy + 13, rz, p.cedarDark);
-  }
-  for (let i = 0; i <= 5; i += 1) {
-    vol.box(35 + i, bVy + 14 + i, 13, 53 - i, bVy + 14 + i, 48, (_vx, _vy, vz) => {
-      if (vz === 13 || vz === 48) return p.cedarDark;
-      if (((vz - 13) % 6) === 0) return p.birchCarved;
-      return (i & 1) === 0 ? p.feltWarm : p.feltCream;
-    });
-  }
-  vol.box(43, bVy + 19, 13, 45, bVy + 20, 48, p.madderRed);
-  vol.box(44, bVy + 21, 13, 44, bVy + 22, 15, p.gildedGold, MAT_METAL);
-  vol.box(44, bVy + 21, 46, 44, bVy + 22, 48, p.gildedGold, MAT_METAL);
+  vol.box(17, bVy + 15, 37, 35, bVy + 16, 44, p.cedarDark, MAT_MATTE);
+  vol.box(18, bVy + 16, 44, 34, bVy + 16, 44, p.madderRed, MAT_MATTE);
 
-  // L5: Front porch canopy over main lodge entrance (+Z at z = 34..38)
-  for (const px of [19, 29]) {
-    vol.box(px, bVy, 37, px, bVy + 13, 38, p.birchWhite);
-    vol.set(px, bVy + 13, 38, p.gildedGold, MAT_METAL);
+  // Unobstructed portals (+Z main lodge & +X stable wing, >= 1.76m clear width)
+  carveBirchVestibulePortal(vol, '+z', 37, 25, bVy, 8, 14, p);
+  carveBirchVestibulePortal(vol, '+x', 56, 33, bVy, 8, 12, p);
+
+  // L4: Recessed windows on all 4 facades
+  stampSteppeKernelWindow(vol, 'z', 1, 37, 14, bVy + 5, p, isRuined);
+  stampSteppeKernelWindow(vol, 'z', 1, 37, 35, bVy + 15, p, isRuined);
+  for (const wx of [16, 31]) {
+    stampSteppeKernelWindow(vol, 'z', -1, 9, wx, bVy + 5, p, isRuined);
+    stampSteppeKernelWindow(vol, 'z', -1, 9, wx, bVy + 15, p, isRuined);
   }
-  vol.box(18, bVy + 14, 34, 30, bVy + 15, 39, p.cedarDark);
-  vol.box(19, bVy + 15, 39, 29, bVy + 15, 39, p.madderRed);
+  stampSteppeKernelWindow(vol, 'x', -1, 9, 18, bVy + 5, p, isRuined);
+  stampSteppeKernelWindow(vol, 'x', -1, 9, 30, bVy + 5, p, isRuined);
+  stampSteppeKernelWindow(vol, 'x', 1, 56, 21, bVy + 5, p, isRuined);
+  stampSteppeKernelWindow(vol, 'x', 1, 56, 44, bVy + 5, p, isRuined);
 
-  // Unobstructed portals (+Z main lodge entrance 1.76m clear width & +X stableyard entrance 1.76m clear width)
-  carveBirchPortal(vol, '+z', 34, 24, bVy, 4, 12, p);
-  carveBirchPortal(vol, '+x', 52, 28, bVy, 4, 11, p);
+  // Banners, ox-horn sconces & steppe relay micro-props
+  stampWolfTotemBanner(vol, 18, bVy + 15, 43, 'z', 1, p);
+  stampWolfTotemBanner(vol, 47, bVy + 14, 51, 'z', 1, p);
+  stampHornWallSconce(vol, 20, bVy + 9, 42, 'z', 1, p, isRuined);
+  stampHornWallSconce(vol, 32, bVy + 9, 42, 'z', 1, p, isRuined);
+  stampSteppeSaddleRack(vol, 10, bVy, 41, p);
+  stampSteppeMilkPailsAndHay(vol, 27, bVy, 46, p);
+  stampSteppeHitchingPost(vol, 14, bVy, 46, 6, p);
 
-  // L4: Recessed carved-mullion windows with felt curtains & bone sills on front, rear, west, and east walls
-  for (const wx of [14, 32]) {
-    stampSteppeRecessedWindow(vol, 'z', 34, 1, wx, bVy + 5, p, winCol, winMat);
-    stampSteppeRecessedWindow(vol, 'z', 34, 1, wx, bVy + 16, p, winCol, winMat);
-  }
-  for (const wx of [16, 28]) {
-    stampSteppeRecessedWindow(vol, 'z', 9, -1, wx, bVy + 5, p, winCol, winMat);
-    stampSteppeRecessedWindow(vol, 'z', 9, -1, wx, bVy + 16, p, winCol, winMat);
-  }
-  for (const wz of [16, 27]) {
-    stampSteppeRecessedWindow(vol, 'x', 8, -1, wz, bVy + 5, p, winCol, winMat);
-  }
-  stampSteppeRecessedWindow(vol, 'x', 52, 1, 19, bVy + 5, p, winCol, winMat);
-  stampSteppeRecessedWindow(vol, 'x', 52, 1, 41, bVy + 5, p, winCol, winMat);
-
-  // L7 & L8: Hanging wolf/falcon totem banners & warm ox-horn wall sconces
-  stampWolfTotemBanner(vol, 18, bVy + 14, 38, 'z', 1, p);
-  stampWolfTotemBanner(vol, 44, bVy + 13, 47, 'z', 1, p);
-  stampHornWallSconce(vol, 20, bVy + 8, 37, 'z', 1, p, isRuined);
-  stampHornWallSconce(vol, 28, bVy + 8, 37, 'z', 1, p, isRuined);
-  stampHornWallSconce(vol, 52, bVy + 8, 22, 'x', 1, p, isRuined);
-  stampHornWallSconce(vol, 52, bVy + 8, 34, 'x', 1, p, isRuined);
-
-  // L10: Wall-adjacent steppe relay props in courtyard & plinth (saddle rack, milk pails, hay bales, hitching post)
-  stampSteppeSaddleRack(vol, 11, bVy, 37, p);
-  stampSteppeMilkPailsAndHay(vol, 30, bVy, 38, p);
-  stampSteppeHitchingPost(vol, 15, bVy, 42, 6, p);
-  stampSteppeMilkPailsAndHay(vol, 38, bVy, 48, p);
-
-  return { vol, metaSpec: { x0: 8, x1: 52, z0: 9, z1: 47, wallTopVy: bVy + 22 } };
+  return { vol, metaSpec: { x0: 9, x1: 56, z0: 9, z1: 51, wallTopVy: bVy + 23 } };
 }
 
 function createSteppeBuildingEntry(spec) {
@@ -669,7 +484,7 @@ function createSteppeBuildingEntry(spec) {
     }),
     colliders,
     interactionSockets: spec.interactionSockets,
-    budget: makeVoxelBudget('building', 320, spec.decP, 24000, spec.decV, 6, 3, BUILDING_MAT_KEYS, 0.22),
+    budget: makeVoxelBudget('building', 320, spec.decP, 24000, spec.decV, 6, 3, BUILDING_MAT_KEYS, STEPPE_BUILDING_VOXEL_M),
     iconRecipe,
     buildingMeta,
     createInstance() {
@@ -681,7 +496,7 @@ function createSteppeBuildingEntry(spec) {
         icon: iconRecipe.recipeId,
         tags: [...spec.tags],
         buildingRole: spec.buildingRole,
-        voxelSize: 0.22,
+        voxelSize: STEPPE_BUILDING_VOXEL_M,
         stories: 2,
         massingTopology: spec.massingTopology,
         primaryWidthM: halfW * 2,
@@ -693,9 +508,8 @@ function createSteppeBuildingEntry(spec) {
     },
     buildVisual(ctx = {}) {
       const state = normalizeProsperityState((ctx && ctx.prosperityState) || PROSPERITY_STATES.FLOURISHING);
-      const seed = Number((ctx && ctx.variantSeed) ?? spec.ownerNum);
       const { vol, metaSpec } = spec.sculptFn(STEPPE_PALETTE, state);
-      applySteppeBuildingProsperity(vol, metaSpec, STEPPE_PALETTE, state, seed);
+      applySteppeBuildingProsperity(vol, metaSpec, STEPPE_PALETTE, state);
       return buildSteppeVisualHandle(spec.id, vol, BUILDING_MAT_KEYS, ctx, {
         enforceGroundBfs: true,
         prosperityState: state,
@@ -706,68 +520,97 @@ function createSteppeBuildingEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 2: 2 Steppe Interior Furnishings (bounds.min.y = 0)
+ * GROUP 2: 2 Steppe Interior Furnishings (`bounds.min.y = 0`)
  * ========================================================================== */
 
 function sculptMadderFeastTable(p) {
-  const vol = new SteppeVoxelVolume(36, 14, 26, 0.06, 0);
-  // Woven madder-crimson & golden geometric wool carpet grounded at vy = 0
-  vol.box(1, 0, 1, 34, 0, 24, (vx, _vy, vz) => {
-    const border = vx <= 2 || vx >= 33 || vz <= 2 || vz >= 23;
-    if (border) return p.steppeOchre;
-    return (((vx >> 1) + (vz >> 1)) & 1) === 0 ? p.madderRed : p.safflowerRust;
-  });
-  // Four embroidered felt floor cushions on North, South, West, East seating sides
-  vol.box(14, 1, 2, 21, 2, 5, p.feltCream);
-  vol.box(14, 1, 20, 21, 2, 23, p.feltCream);
-  vol.box(2, 1, 9, 5, 2, 16, p.feltCream);
-  vol.box(30, 1, 9, 33, 2, 16, p.feltCream);
+  const vol = new SteppeVoxelVolume(50, 24, 38, 0.016, 0, PROP_MAT_KEYS);
 
-  // Carved white-birch scroll legs & low banquet table frame (x=8..27, z=7..18, y=1..11)
-  for (const lx of [9, 25]) {
-    for (const lz of [8, 16]) {
-      vol.box(lx, 1, lz, lx + 1, 9, lz + 1, p.birchCarved);
-      vol.box(lx, 1, lz, lx + 1, 2, lz + 1, p.gildedGold, MAT_METAL);
-    }
+  vol.box(2, 0, 2, 47, 0, 35, (vx, _vy, vz) => {
+    const isOuterBorder = vx <= 4 || vx >= 45 || vz <= 4 || vz >= 33;
+    if (isOuterBorder) return p.steppeOchre;
+    const isInnerFrame = vx === 7 || vx === 42 || vz === 7 || vz === 30;
+    if (isInnerFrame) return p.feltCream;
+    return p.madderRed;
+  }, MAT_MATTE);
+  for (let vz = 4; vz <= 33; vz += 3) {
+    vol.set(1, 0, vz, p.feltCream, MAT_MATTE);
+    vol.set(48, 0, vz, p.feltCream, MAT_MATTE);
   }
-  // Carved apron & tabletop inlaid with madder runner and gilded corner mounts
-  vol.box(8, 9, 7, 27, 11, 18, p.birchWhite);
-  vol.box(11, 11, 10, 24, 11, 15, p.madderRed);
-  for (const cx of [8, 26]) {
-    for (const cz of [7, 17]) {
-      vol.box(cx, 10, cz, cx + 1, 11, cz + 1, p.gildedGold, MAT_METAL);
+
+  vol.box(19, 1, 3, 30, 3, 8, p.feltCream, MAT_MATTE);
+  vol.box(21, 3, 4, 28, 3, 7, p.safflowerRust, MAT_MATTE);
+  vol.box(19, 1, 29, 30, 3, 34, p.feltCream, MAT_MATTE);
+  vol.box(21, 3, 30, 28, 3, 33, p.safflowerRust, MAT_MATTE);
+  vol.box(3, 1, 13, 8, 3, 24, p.feltCream, MAT_MATTE);
+  vol.box(41, 1, 13, 46, 3, 24, p.feltCream, MAT_MATTE);
+
+  for (const lx of [12, 35]) {
+    for (const lz of [11, 24]) {
+      vol.box(lx, 1, lz, lx + 2, 2, lz + 2, p.gildedGold, MAT_METAL);
+      vol.box(lx, 3, lz, lx + 2, 13, lz + 2, p.birchCarved, MAT_MATTE);
     }
+    vol.box(lx, 4, 13, lx + 2, 5, 24, p.cedarWarm, MAT_MATTE);
   }
+  vol.box(14, 4, 17, 35, 5, 20, p.cedarWarm, MAT_MATTE);
+  vol.box(14, 11, 11, 35, 13, 26, p.cedarDark, MAT_MATTE);
+  vol.box(20, 12, 27, 22, 12, 27, p.gildedGold, MAT_METAL);
+  vol.box(27, 12, 27, 29, 12, 27, p.gildedGold, MAT_METAL);
+
+  vol.box(11, 14, 10, 38, 16, 27, p.birchWhite, MAT_MATTE);
+  vol.box(15, 16, 15, 34, 16, 22, p.madderRed, MAT_MATTE);
+  for (const [cx, cz] of [[11, 10], [36, 10], [11, 25], [36, 25]]) {
+    vol.box(cx, 14, cz, cx + 2, 16, cz + 2, p.gildedGold, MAT_METAL);
+  }
+
+  vol.box(22, 17, 17, 26, 22, 20, p.sterlingSilver, MAT_METAL);
+  vol.box(23, 22, 18, 25, 23, 19, p.gildedGold, MAT_METAL);
+  vol.box(17, 17, 17, 19, 19, 19, p.sterlingSilver, MAT_METAL);
+  vol.box(29, 17, 17, 31, 19, 19, p.sterlingSilver, MAT_METAL);
+  vol.box(23, 17, 12, 27, 18, 15, p.agedBronze, MAT_METAL);
+
   return vol;
 }
 
 function sculptFalconPerchChest(p) {
-  const vol = new SteppeVoxelVolume(26, 22, 16, 0.06, 0);
-  // Brass-studded oxhide & white-birch nomad storage chest on left/center (x=2..16, y=0..10)
-  vol.box(2, 0, 3, 16, 1, 12, p.cedarDark);
-  vol.box(2, 1, 3, 16, 8, 12, p.oxhideLeather);
-  vol.box(3, 2, 12, 15, 7, 12, p.birchCarved);
-  vol.box(2, 8, 3, 16, 10, 12, p.birchWhite);
-  // Gilded cloud-scroll front hasp lock & corner studs
-  vol.box(8, 5, 12, 10, 8, 13, p.gildedGold, MAT_METAL);
-  for (const cx of [2, 16]) {
-    for (const cz of [3, 12]) {
-      vol.box(cx, 1, cz, cx, 9, cz, p.agedBronze, MAT_METAL);
+  const vol = new SteppeVoxelVolume(44, 38, 26, 0.03, 0, PROP_MAT_KEYS);
+
+  vol.box(3, 0, 5, 40, 2, 20, p.cedarDark, MAT_MATTE);
+  vol.clearBox(7, 0, 5, 23, 1, 20);
+
+  vol.box(3, 2, 5, 27, 15, 20, p.oxhideLeather, MAT_MATTE);
+  vol.box(5, 4, 20, 25, 13, 20, p.birchCarved, MAT_MATTE);
+  vol.box(5, 4, 5, 25, 13, 5, p.birchCarved, MAT_MATTE);
+  vol.box(7, 5, 21, 13, 6, 21, p.agedBronze, MAT_METAL);
+  vol.box(17, 5, 21, 23, 6, 21, p.agedBronze, MAT_METAL);
+  vol.box(2, 8, 10, 2, 11, 15, p.agedBronze, MAT_METAL);
+
+  vol.box(3, 15, 5, 27, 17, 20, p.birchWhite, MAT_MATTE);
+  vol.box(5, 17, 6, 25, 18, 19, p.birchCarved, MAT_MATTE);
+  vol.box(13, 11, 20, 17, 16, 21, p.gildedGold, MAT_METAL);
+  vol.set(15, 13, 21, p.turquoiseInlay, MAT_MATTE);
+  for (const cx of [3, 26]) {
+    for (const cz of [5, 20]) {
+      vol.box(cx, 2, cz, cx + 1, 17, cz, p.agedBronze, MAT_METAL);
     }
   }
 
-  // Upright carved birch & inlaid gold T-bar gyrfalcon perch attached on right base (x=17..23, y=0..20)
-  vol.box(17, 0, 4, 23, 1, 11, p.birchCarved);
-  vol.box(19, 1, 7, 21, 18, 8, p.birchWhite);
-  vol.box(16, 18, 7, 24, 19, 8, p.oxhideLeather);
-  // Gilded eagle-head perch finials & hanging leather jesses
-  vol.box(15, 18, 7, 16, 20, 8, p.gildedGold, MAT_METAL);
-  vol.box(24, 18, 7, 25, 20, 8, p.gildedGold, MAT_METAL);
-  vol.box(20, 13, 8, 20, 17, 9, p.madderRed);
+  vol.box(6, 18, 8, 14, 21, 17, p.madderRed, MAT_MATTE);
+  vol.box(19, 18, 10, 23, 20, 14, p.gildedGold, MAT_METAL);
+
+  vol.box(33, 2, 11, 36, 32, 14, p.birchWhite, MAT_MATTE);
+  vol.box(27, 10, 12, 33, 13, 13, p.cedarWarm, MAT_MATTE);
+  vol.box(30, 13, 12, 33, 16, 13, p.cedarWarm, MAT_MATTE);
+  vol.box(27, 32, 11, 41, 34, 14, p.oxhideLeather, MAT_MATTE);
+  vol.box(25, 32, 11, 27, 36, 14, p.gildedGold, MAT_METAL);
+  vol.box(41, 32, 11, 43, 36, 14, p.gildedGold, MAT_METAL);
+  vol.box(34, 23, 14, 35, 32, 15, p.madderRed, MAT_MATTE);
+
   return vol;
 }
 
 function createSteppeFurnishingEntry(spec) {
+  const vs = spec.voxelSize ?? 0.03;
   const bounds = Object.freeze({
     min: Object.freeze({ x: -spec.halfW, y: 0, z: -spec.halfD }),
     max: Object.freeze({ x: spec.halfW, y: spec.heightM, z: spec.halfD }),
@@ -805,7 +648,7 @@ function createSteppeFurnishingEntry(spec) {
     bounds,
     colliders,
     interactionSockets: spec.interactionSockets,
-    budget: makeVoxelBudget('furnishing', 96, spec.decP, 4800, spec.decV, 2, 2, PROP_MAT_KEYS, 0.06),
+    budget: makeVoxelBudget('furnishing', 96, spec.decP, 4800, spec.decV, 2, 2, PROP_MAT_KEYS, vs),
     iconRecipe,
     furnishingMeta,
     createInstance() {
@@ -820,7 +663,7 @@ function createSteppeFurnishingEntry(spec) {
         footprintW: spec.footprintW,
         footprintD: spec.footprintD,
         heightM: spec.heightM,
-        voxelSize: 0.06,
+        voxelSize: vs,
         purchaseCostGp: spec.purchaseCostGp,
         contributionSpec: spec.contributionSpec,
       });
@@ -833,61 +676,70 @@ function createSteppeFurnishingEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 3: 2 Steppe Cultural Garments (dual-channel dye + fixed hardware, bounds.min.y = 0)
+ * GROUP 3: 2 Steppe Cultural Garments (`0.020–0.024m`, dual-channel dye + fixed hardware)
  * ========================================================================== */
 
 function sculptSableBrocadeDeel(priHex, secHex) {
-  const vol = new SteppeVoxelVolume(26, 26, 16, 0.03, 0);
+  const vol = new SteppeVoxelVolume(28, 31, 18, 0.024, 0, GARMENT_MAT_KEYS);
   const priDark = scaleRgbHex(priHex, 0.84);
-  const secLight = scaleRgbHex(secHex, 1.12);
+  const secLight = scaleRgbHex(secHex, 1.14);
+  const membraneCol = (_u, _v, _w, isEdge) => (isEdge ? secHex : priDark);
 
-  // Full-skirted steppe riding deel coat shell grounded at vy = 0 with right-side riding slit
-  vol.octagonalWall(13, 8, 0, 9, 8, 5, 2, priDark, MAT_MATTE);
-  vol.box(20, 0, 7, 21, 6, 9, 0);
-  vol.octagonalWall(13, 8, 9, 20, 7, 5, 2, priHex, MAT_MATTE);
+  vol.sculptThinMembrane(
+    { x: 8, y: 13, z: 6 },
+    { x: 5, y: 0, z: 6 },
+    { x: 5, y: 0, z: 11 },
+    { colorFn: membraneCol, matChannel: MAT_MATTE }
+  );
+  vol.sculptThinMembrane(
+    { x: 19, y: 13, z: 6 },
+    { x: 22, y: 0, z: 6 },
+    { x: 22, y: 0, z: 11 },
+    { colorFn: membraneCol, matChannel: MAT_MATTE }
+  );
 
-  // Plush sable-fur standing collar, right-crossover diagonal lapel & horse-hoof sleeve cuffs (secondary dye channel)
-  vol.octagonalWall(13, 8, 20, 23, 5, 4, 2, secHex, MAT_MATTE);
-  vol.octagonalWall(13, 8, 9, 11, 8, 5, 1, secLight, MAT_MATTE);
-  for (let s = 0; s < 8; s += 1) {
-    vol.box(10 + (s >> 1), 12 + s, 12, 12 + (s >> 1), 13 + s, 13, secHex, MAT_MATTE);
+  vol.box(7, 0, 6, 12, 13, 11, priDark, MAT_MATTE);
+  vol.box(15, 0, 6, 20, 13, 11, priDark, MAT_MATTE);
+  vol.box(8, 13, 6, 19, 25, 11, priHex, MAT_MATTE);
+
+  vol.box(7, 12, 5, 20, 14, 12, secLight, MAT_MATTE);
+  vol.box(11, 15, 12, 14, 19, 12, secHex, MAT_MATTE);
+  vol.box(13, 19, 12, 16, 24, 12, secHex, MAT_MATTE);
+
+  vol.box(9, 25, 5, 18, 29, 11, secHex, MAT_MATTE);
+  vol.clearBox(11, 25, 7, 16, 29, 11);
+  vol.box(4, 9, 7, 7, 24, 10, priHex, MAT_MATTE);
+  vol.box(20, 9, 7, 23, 24, 10, priHex, MAT_MATTE);
+  vol.box(3, 7, 6, 7, 9, 11, secHex, MAT_MATTE);
+  vol.box(20, 7, 6, 24, 9, 11, secHex, MAT_MATTE);
+
+  for (const ty of [16, 19, 22]) {
+    vol.set(16, ty, 12, STEPPE_PALETTE.sterlingSilver, MAT_METAL);
+    vol.set(17, ty, 12, STEPPE_PALETTE.turquoiseInlay, MAT_METAL);
   }
-  // Full sleeves + protective horse-hoof cuffs
-  vol.box(2, 5, 6, 5, 19, 10, priHex, MAT_MATTE);
-  vol.box(21, 5, 6, 24, 19, 10, priHex, MAT_MATTE);
-  vol.box(2, 2, 6, 5, 5, 11, secHex, MAT_MATTE);
-  vol.box(21, 2, 6, 24, 5, 11, secHex, MAT_MATTE);
-  vol.box(8, 0, 5, 18, 20, 11, 0);
+  vol.box(12, 12, 12, 15, 14, 13, STEPPE_PALETTE.gildedGold, MAT_METAL);
 
-  // Fixed sterling-silver & turquoise khanate toggle clasps (invariant under dyeing!)
-  for (const ty of [13, 16, 19]) {
-    vol.set(15, ty, 13, STEPPE_PALETTE.sterlingSilver, MAT_METAL);
-    vol.set(16, ty, 13, STEPPE_PALETTE.turquoiseInlay, MAT_METAL);
-  }
-  vol.box(12, 9, 13, 14, 11, 14, STEPPE_PALETTE.gildedGold, MAT_METAL);
   return vol;
 }
 
 function sculptUpturnedSteppeBoots(priHex, secHex) {
-  const vol = new SteppeVoxelVolume(20, 18, 18, 0.025, 0);
+  const vol = new SteppeVoxelVolume(24, 22, 22, 0.02, 0, GARMENT_MAT_KEYS);
   const priDark = scaleRgbHex(priHex, 0.82);
 
-  for (const bx of [5, 15]) {
-    // Layered rawhide sole grounded at vy = 0 + iconic upturned steppe cloud-tip toe (z=12..16, y=1..4)
-    vol.box(bx - 2, 0, 4, bx + 2, 1, 12, STEPPE_PALETTE.darkIron, MAT_METAL);
-    vol.box(bx - 2, 1, 4, bx + 2, 4, 13, priDark, MAT_MATTE);
-    vol.box(bx - 1, 2, 13, bx + 1, 4, 15, priHex, MAT_MATTE);
-    vol.box(bx - 1, 3, 15, bx + 1, 5, 16, secHex, MAT_MATTE);
+  for (const bx of [6, 17]) {
+    vol.box(bx - 2, 0, 4, bx + 2, 1, 14, STEPPE_PALETTE.darkIron, MAT_METAL);
+    vol.box(bx - 2, 1, 4, bx + 2, 5, 15, priDark, MAT_MATTE);
+    vol.box(bx - 1, 2, 15, bx + 1, 5, 18, priHex, MAT_MATTE);
+    vol.box(bx - 1, 4, 18, bx + 1, 7, 19, secHex, MAT_MATTE);
 
-    // Calf boot shaft & cloud-scroll appliqued leather top cuff
-    vol.octagonalWall(bx, 7, 4, 13, 3, 3, 1, priHex, MAT_MATTE);
-    vol.octagonalWall(bx, 7, 13, 16, 3, 4, 1, secHex, MAT_MATTE);
-    vol.box(bx, 6, 10, bx, 13, 10, secHex, MAT_MATTE);
-    vol.box(bx - 1, 3, 6, bx + 1, 16, 8, 0);
+    vol.box(bx - 2, 5, 5, bx + 2, 16, 11, priHex, MAT_MATTE);
+    vol.box(bx - 3, 16, 4, bx + 3, 20, 12, secHex, MAT_MATTE);
+    vol.box(bx, 18, 12, bx, 21, 13, secHex, MAT_MATTE);
+    vol.box(bx, 7, 11, bx, 16, 12, secHex, MAT_MATTE);
+    vol.clearBox(bx - 1, 8, 6, bx + 1, 21, 10);
 
-    // Fixed gilded brass stirrup-guard ankle plates (invariant under dyeing!)
-    const outerX = bx < 10 ? bx - 3 : bx + 3;
-    vol.box(outerX, 3, 7, outerX, 5, 9, STEPPE_PALETTE.gildedGold, MAT_METAL);
+    const outerX = bx < 12 ? bx - 3 : bx + 3;
+    vol.box(outerX, 3, 7, outerX, 6, 10, STEPPE_PALETTE.gildedGold, MAT_METAL);
   }
   return vol;
 }
@@ -972,58 +824,69 @@ function createSteppeGarmentEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 4: 2 Steppe Weapons & Musical Instruments (unit-quat attachmentProfile)
+ * GROUP 4: 2 Steppe Weapons & Musical Instruments (`0.016m` V2 Sculpted)
  * ========================================================================== */
 
 function sculptTurkicCavalrySabre(p) {
-  const vol = new SteppeVoxelVolume(10, 44, 14, 0.022, 0);
-  // Gilded skywolf-head pommel grounded at vy = 0..3
-  vol.box(4, 0, 5, 5, 3, 8, p.gildedGold, MAT_METAL);
-  vol.set(4, 1, 9, p.turquoiseInlay, MAT_METAL);
-  // Braided oxhide grip (vy = 3..9) & Turkic S-quillon gilded crossguard (vy = 9..11)
-  vol.box(4, 3, 6, 5, 9, 7, p.oxhideLeather, MAT_MATTE);
-  vol.box(4, 9, 3, 5, 11, 10, p.gildedGold, MAT_METAL);
-  vol.set(4, 8, 3, p.gildedGold, MAT_METAL);
-  vol.set(4, 12, 10, p.gildedGold, MAT_METAL);
-  // Stepped sweeping curved single-edged sabre blade with gold-inlaid fuller spine (vy = 11..42)
-  for (let i = 0; i < 31; i += 1) {
-    const vy = 11 + i;
-    const curveZ = 6 + Math.floor((i * i) / 210);
-    vol.box(4, vy, curveZ, 5, vy, curveZ + 2, p.forgedSteel, MAT_METAL);
-    if (i >= 2 && i <= 18 && (i % 3 === 0)) {
-      vol.set(4, vy, curveZ, p.gildedGold, MAT_METAL);
+  const vol = new SteppeVoxelVolume(14, 60, 18, 0.016, 0, PROP_MAT_KEYS);
+  vol.box(5, 0, 6, 8, 4, 10, p.gildedGold, MAT_METAL);
+  vol.set(5, 2, 10, p.turquoiseInlay, MAT_METAL);
+  vol.set(8, 2, 10, p.turquoiseInlay, MAT_METAL);
+  vol.box(6, 1, 4, 7, 5, 5, p.madderRed, MAT_MATTE);
+
+  vol.box(5, 4, 7, 8, 13, 9, p.oxhideLeather, MAT_MATTE);
+  vol.box(5, 7, 6, 8, 8, 10, p.agedBronze, MAT_METAL);
+  vol.box(5, 10, 6, 8, 11, 10, p.agedBronze, MAT_METAL);
+  vol.box(5, 13, 3, 8, 15, 13, p.gildedGold, MAT_METAL);
+  vol.box(5, 11, 2, 8, 13, 4, p.gildedGold, MAT_METAL);
+  vol.box(5, 15, 12, 8, 17, 14, p.gildedGold, MAT_METAL);
+
+  for (let i = 0; i <= 42; i += 1) {
+    const vy = 16 + i;
+    const t = i / 42;
+    const curveZ = 7 + Math.round(t * t * 5.2);
+    const widthZ = t < 0.8 ? 4 : Math.max(1, Math.round((1 - t) * 18));
+    vol.box(6, vy, curveZ, 7, vy, curveZ + Math.max(0, widthZ - 2), p.darkIron, MAT_METAL);
+    vol.set(6, vy, curveZ + widthZ - 1, p.sterlingSilver, MAT_METAL);
+    if (i >= 3 && i <= 27 && i % 4 === 0) {
+      vol.set(7, vy, curveZ + 1, p.gildedGold, MAT_METAL);
     }
   }
   return vol;
 }
 
 function sculptSteppeTobshuur(p) {
-  const vol = new SteppeVoxelVolume(16, 42, 10, 0.022, 0);
-  // Trapezoidal carved white-birch soundbox grounded on endpin button at vy = 0
-  vol.box(7, 0, 4, 8, 1, 5, p.agedBronze, MAT_METAL);
-  for (let y = 1; y <= 14; y += 1) {
-    const halfW = y <= 10 ? 5 : Math.max(2, 5 - (y - 10));
-    vol.box(8 - halfW, y, 3, 7 + halfW, y, 6, p.birchWhite, MAT_MATTE);
-    // Painted madder-red & ochre steppe knotwork border on soundboard face (+Z = 6)
-    if (y >= 2 && y <= 11) {
-      vol.set(8 - halfW, y, 6, p.madderRed, MAT_MATTE);
-      vol.set(7 + halfW, y, 6, p.madderRed, MAT_MATTE);
+  const vol = new SteppeVoxelVolume(22, 56, 12, 0.016, 0, PROP_MAT_KEYS);
+  vol.box(9, 0, 5, 12, 1, 7, p.agedBronze, MAT_METAL);
+  for (let y = 2; y <= 20; y += 1) {
+    const halfW = y <= 13 ? 7 : Math.max(3, 7 - Math.floor((y - 13) * 0.6));
+    vol.box(11 - halfW, y, 4, 10 + halfW, y, 8, p.birchWhite, MAT_MATTE);
+    if (y >= 3 && y <= 18) {
+      vol.set(11 - halfW, y, 8, p.madderRed, MAT_MATTE);
+      vol.set(10 + halfW, y, 8, p.madderRed, MAT_MATTE);
     }
   }
-  // Soundhole rosette & wooden bridge
-  vol.box(7, 4, 7, 8, 5, 7, p.cedarDark, MAT_MATTE);
-  vol.box(7, 8, 6, 8, 9, 6, p.cedarDark, MAT_MATTE);
-  // Slender fretted birch neck (vy = 15..35) + carved horse-head scroll pegbox (vy = 36..41)
-  vol.box(7, 15, 4, 8, 35, 5, p.birchCarved, MAT_MATTE);
-  vol.box(7, 36, 4, 8, 40, 7, p.cedarDark, MAT_MATTE);
-  vol.box(7, 39, 7, 8, 41, 8, p.gildedGold, MAT_METAL);
-  vol.box(5, 37, 5, 9, 38, 5, p.birchWhite, MAT_MATTE);
-  // Twin taut strings running from bridge to pegbox
-  vol.box(7, 5, 6, 8, 36, 6, p.sterlingSilver, MAT_METAL);
+  vol.clearBox(9, 10, 7, 12, 13, 8);
+  vol.box(8, 6, 8, 13, 7, 9, p.cedarDark, MAT_MATTE);
+  vol.box(8, 15, 8, 13, 16, 8, p.steppeOchre, MAT_MATTE);
+
+  vol.box(9, 21, 5, 12, 46, 7, p.birchCarved, MAT_MATTE);
+  for (let fy = 24; fy <= 42; fy += 4) {
+    vol.box(9, fy, 7, 12, fy, 7, p.agedBronze, MAT_METAL);
+  }
+  vol.box(6, 46, 5, 15, 48, 6, p.cedarDark, MAT_MATTE);
+  vol.box(9, 47, 5, 12, 53, 8, p.cedarDark, MAT_MATTE);
+  vol.box(9, 50, 8, 12, 53, 10, p.birchWhite, MAT_MATTE);
+  vol.box(9, 53, 6, 12, 55, 8, p.gildedGold, MAT_METAL);
+
+  vol.box(10, 7, 9, 10, 46, 9, p.sterlingSilver, MAT_METAL);
+  vol.box(11, 7, 9, 11, 46, 9, p.sterlingSilver, MAT_METAL);
+
   return vol;
 }
 
 function createSteppeWeaponOrInstrumentEntry(spec) {
+  const vs = spec.voxelSize ?? 0.016;
   const bounds = Object.freeze({
     min: Object.freeze({ x: -spec.halfW, y: 0, z: -spec.halfD }),
     max: Object.freeze({ x: spec.halfW, y: spec.heightM, z: spec.halfD }),
@@ -1103,7 +966,7 @@ function createSteppeWeaponOrInstrumentEntry(spec) {
     colliders,
     interactionSockets,
     attachmentProfile,
-    budget: makeVoxelBudget('weapon_tool', 64, spec.decP, 3000, spec.decV, 2, 2, PROP_MAT_KEYS, 0.022),
+    budget: makeVoxelBudget('weapon_tool', 64, spec.decP, 3000, spec.decV, 2, 2, PROP_MAT_KEYS, vs),
     iconRecipe,
     createInstance() {
       return new IsekaiRelicAndGuildArtifactBase({
@@ -1127,42 +990,47 @@ function createSteppeWeaponOrInstrumentEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 5: 2 Golden-Tent Feast & Tableware Dishes (declaredDrawCalls: 1!)
+ * GROUP 5: 2 Golden-Tent Feast & Tableware Dishes (`0.015–0.016m`, 1 DrawCall, <= 2200v)
  * ========================================================================== */
 
 function sculptWholeRoastLambTray(p) {
-  const vol = new SteppeVoxelVolume(24, 12, 18, 0.025, 0);
-  // Footed chased octagonal brass feast platter grounded at vy = 0..2
-  vol.octagonalWall(12, 9, 0, 0, 9, 6, 9, p.agedBronze);
-  vol.octagonalWall(12, 9, 1, 2, 10, 7, 2, p.gildedGold);
-  vol.box(4, 1, 4, 20, 1, 14, p.gildedGold);
-  // Bed of wild steppe herbs & whole spice-crusted roast lamb saddle + carved ribs (vy = 2..9)
-  vol.box(5, 2, 5, 19, 2, 13, p.herbGreen);
-  vol.box(6, 3, 6, 18, 7, 12, p.roastCrust);
-  vol.box(8, 7, 7, 16, 9, 11, p.roastMeat);
-  for (let rx = 7; rx <= 17; rx += 2) {
-    vol.box(rx, 6, 5, rx, 8, 13, p.feltCream); // Exposed roasted rib-bone tips
-    vol.box(rx, 8, 7, rx, 9, 11, p.roastCrust);
+  const vol = new SteppeVoxelVolume(28, 15, 20, 0.016, 0, CULINARY_SINGLE_MAT_KEY);
+  vol.box(5, 0, 4, 22, 1, 14, p.agedBronze, MAT_MATTE);
+  vol.box(4, 1, 3, 23, 3, 15, p.gildedGold, MAT_MATTE);
+  vol.box(6, 2, 5, 21, 3, 13, p.agedBronze, MAT_MATTE);
+  vol.box(2, 2, 8, 4, 3, 10, p.agedBronze, MAT_MATTE);
+  vol.box(23, 2, 8, 25, 3, 10, p.agedBronze, MAT_MATTE);
+
+  vol.box(7, 0, 17, 20, 1, 18, p.cedarDark, MAT_MATTE);
+  vol.box(8, 1, 17, 12, 2, 18, p.birchWhite, MAT_MATTE);
+  vol.box(12, 1, 17, 19, 2, 18, p.sterlingSilver, MAT_MATTE);
+
+  vol.box(6, 2, 5, 21, 3, 13, p.herbGreen, MAT_MATTE);
+  vol.box(7, 3, 6, 20, 5, 12, p.roastMeat, MAT_MATTE);
+  vol.box(8, 6, 6, 19, 9, 12, p.roastCrust, MAT_MATTE);
+  vol.box(10, 10, 7, 17, 11, 11, p.roastGlaze, MAT_MATTE);
+  for (const rx of [9, 13, 17]) {
+    vol.box(rx, 7, 4, rx + 1, 12, 5, p.feltCream, MAT_MATTE);
+    vol.box(rx, 7, 13, rx + 1, 12, 14, p.feltCream, MAT_MATTE);
   }
-  // Small bone-handled silver carving knife resting on platter rim
-  vol.box(6, 2, 14, 10, 2, 14, p.birchWhite);
-  vol.box(11, 2, 14, 16, 2, 14, p.sterlingSilver);
   return vol;
 }
 
 function sculptSilverBirchKumisBowl(p) {
-  const vol = new SteppeVoxelVolume(18, 12, 18, 0.022, 0);
-  // Woven madder-felt table coaster grounded at vy = 0
-  vol.octagonalWall(9, 9, 0, 0, 7, 7, 7, p.madderRed);
-  // Silver foot band (vy = 1..2), turned white-birch bowl belly (vy = 3..7), silver cloud rim (vy = 8)
-  vol.octagonalWall(9, 9, 1, 2, 4, 4, 4, p.sterlingSilver);
-  vol.octagonalWall(9, 9, 3, 5, 6, 6, 2, p.birchWhite);
-  vol.octagonalWall(9, 9, 6, 7, 7, 7, 2, p.birchCarved);
-  vol.octagonalWall(9, 9, 8, 8, 7, 7, 1, p.sterlingSilver);
-  // Creamy fermented mare's kumis surface + golden clotted milk-skin & resting silver ladle
-  vol.octagonalWall(9, 9, 6, 7, 5, 5, 5, p.kumisCream);
-  vol.box(8, 7, 8, 10, 7, 10, p.steppeOchre);
-  vol.box(10, 8, 9, 16, 10, 10, p.sterlingSilver);
+  const vol = new SteppeVoxelVolume(20, 14, 18, 0.015, 0, CULINARY_SINGLE_MAT_KEY);
+  vol.box(3, 0, 3, 16, 1, 14, p.madderRed, MAT_MATTE);
+  vol.box(4, 0, 2, 15, 1, 15, p.steppeOchre, MAT_MATTE);
+  vol.box(14, 1, 12, 17, 3, 14, p.feltWarm, MAT_MATTE);
+
+  vol.box(6, 1, 5, 13, 2, 12, p.sterlingSilver, MAT_MATTE);
+  vol.octagonalWall(9, 8, 3, 6, 5, 5, 2, p.birchWhite, MAT_MATTE);
+  vol.octagonalWall(9, 8, 6, 8, 6, 6, 2, p.birchCarved, MAT_MATTE);
+  vol.octagonalWall(9, 8, 9, 10, 6, 6, 2, p.sterlingSilver, MAT_MATTE);
+
+  vol.box(5, 3, 4, 13, 8, 12, p.kumisCream, MAT_MATTE);
+  vol.box(7, 8, 7, 11, 9, 10, p.steppeOchre, MAT_MATTE);
+  vol.box(10, 9, 7, 18, 11, 9, p.sterlingSilver, MAT_MATTE);
+
   return vol;
 }
 
@@ -1196,7 +1064,6 @@ function createSteppeDishEntry(spec) {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
-    // dish_tableware strictly enforces maxDrawCalls: 1 and declaredDrawCalls: 1!
     budget: makeVoxelBudget('dish_tableware', 48, spec.decP, 2400, spec.decV, 1, 1, CULINARY_SINGLE_MAT_KEY, spec.voxelSize),
     iconRecipe,
     createInstance() {
@@ -1225,79 +1092,98 @@ function createSteppeDishEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 6: 1 Sacred Steppe Relic (A-Rank Paiza) & 1 Plain Natural Fauna (Wild Mustang)
+ * GROUP 6: 1 Sacred Steppe Relic (`0.015m` Paiza) & 1 Fauna (`0.052m` Wild Mustang)
  * ========================================================================== */
 
 function sculptSkywolfGoldenPaiza(p) {
-  const vol = new SteppeVoxelVolume(16, 26, 12, 0.02, 0);
-  // Carved birch & madder-velvet display cradle grounded at vy = 0..2
-  vol.box(3, 0, 3, 12, 1, 8, p.cedarDark, MAT_MATTE);
-  vol.box(4, 2, 4, 11, 2, 7, p.madderRed, MAT_MATTE);
-  // Upright elongated octagonal solid-gold khanate paiza tablet (vy = 3..21)
-  vol.box(5, 3, 5, 10, 20, 6, p.gildedGold, MAT_METAL);
-  vol.box(4, 5, 5, 11, 18, 6, p.gildedGold, MAT_METAL);
-  // Roaring skywolf relief mask & turquoise eye inlays on front (+Z = 7)
-  vol.box(6, 10, 7, 9, 16, 7, p.agedBronze, MAT_METAL);
-  vol.set(6, 15, 7, p.turquoiseInlay, MAT_METAL);
-  vol.set(9, 15, 7, p.turquoiseInlay, MAT_METAL);
-  vol.box(7, 6, 7, 8, 8, 7, p.sterlingSilver, MAT_METAL);
-  // Top iron-gold riding suspension bail & crimson silk tassel hanging on side
-  vol.box(6, 21, 5, 9, 24, 6, p.darkIron, MAT_METAL);
-  vol.box(7, 22, 5, 8, 23, 6, 0);
-  vol.box(3, 4, 5, 3, 14, 6, p.madderRed, MAT_MATTE);
+  const vol = new SteppeVoxelVolume(22, 34, 16, 0.015, 0, PROP_MAT_KEYS);
+  vol.box(3, 0, 3, 18, 1, 12, p.cedarDark, MAT_MATTE);
+  for (const [cx, cz] of [[3, 3], [17, 3], [3, 11], [17, 11]]) {
+    vol.box(cx, 0, cz, cx + 1, 1, cz + 1, p.gildedGold, MAT_METAL);
+  }
+  vol.box(4, 2, 4, 17, 3, 11, p.cedarWarm, MAT_MATTE);
+  vol.box(9, 2, 11, 12, 3, 12, p.gildedGold, MAT_METAL);
+  vol.box(5, 4, 5, 16, 4, 10, p.madderRed, MAT_MATTE);
+
+  vol.box(7, 5, 7, 14, 27, 8, p.gildedGold, MAT_METAL);
+  vol.box(6, 7, 7, 15, 25, 8, p.gildedGold, MAT_METAL);
+  vol.box(6, 7, 6, 15, 25, 6, p.agedBronze, MAT_METAL);
+
+  vol.box(8, 15, 9, 13, 22, 9, p.agedBronze, MAT_METAL);
+  vol.box(9, 14, 9, 12, 17, 10, p.gildedGold, MAT_METAL);
+  vol.box(8, 22, 9, 9, 24, 9, p.agedBronze, MAT_METAL);
+  vol.box(12, 22, 9, 13, 24, 9, p.agedBronze, MAT_METAL);
+  vol.set(9, 20, 10, p.turquoiseInlay, MAT_METAL);
+  vol.set(12, 20, 10, p.turquoiseInlay, MAT_METAL);
+  vol.box(9, 8, 9, 12, 12, 9, p.sterlingSilver, MAT_METAL);
+
+  vol.box(8, 28, 7, 13, 32, 8, p.darkIron, MAT_METAL);
+  vol.clearBox(9, 29, 7, 12, 31, 8);
+  vol.box(4, 5, 7, 5, 20, 8, p.madderRed, MAT_MATTE);
+  vol.box(4, 20, 7, 6, 21, 8, p.steppeOchre, MAT_MATTE);
+
   return vol;
 }
 
 function sculptSteppeWildMustang(p) {
-  // Quadruped large_beast wild mustang standing on all 4 hooves at vy = 0, facing +Z (voxelSize = 0.075m)
-  const vol = new SteppeVoxelVolume(16, 26, 32, 0.075, 0);
+  const vol = new SteppeVoxelVolume(18, 34, 38, 0.052, 0, FAUNA_MAT_KEYS);
 
-  // Four sturdy legs + dark hooves grounded cleanly on vy = 0..1
-  const legCoords = [
-    [4, 8],
-    [10, 8],
-    [4, 21],
-    [10, 21],
-  ];
-  for (const [lx, lz] of legCoords) {
-    vol.box(lx, 0, lz, lx + 1, 1, lz + 1, p.mustangHoof, MAT_METAL);
-    vol.box(lx, 2, lz, lx + 1, 10, lz + 1, p.mustangCoat, MAT_MATTE);
-    // Feathered fetlock tuft behind ankle
-    vol.set(lx, 2, lz - 1, p.mustangMane, MAT_MATTE);
+  for (const lx of [5, 11]) {
+    vol.box(lx, 0, 23, lx + 1, 1, 25, p.mustangHoof, MAT_METAL);
+    vol.box(lx, 2, 22, lx + 1, 2, 23, p.mustangMane, MAT_MATTE);
+    vol.box(lx, 2, 23, lx + 1, 7, 25, p.mustangDark, MAT_MATTE);
+    vol.box(lx, 7, 24, lx + 1, 9, 26, p.mustangCoat, MAT_MATTE);
+    vol.box(lx, 9, 22, lx + 1, 14, 25, p.mustangCoat, MAT_MATTE);
+
+    vol.box(lx, 0, 9, lx + 1, 1, 11, p.mustangHoof, MAT_METAL);
+    vol.box(lx, 2, 8, lx + 1, 2, 9, p.mustangMane, MAT_MATTE);
+    vol.box(lx, 2, 9, lx + 1, 7, 11, p.mustangDark, MAT_MATTE);
+    vol.box(lx, 7, 7, lx + 1, 10, 10, p.mustangDark, MAT_MATTE);
+    vol.box(lx, 10, 9, lx + 1, 15, 13, p.mustangCoat, MAT_MATTE);
   }
 
-  // Muscular barrel chest, ribs, croup & dark dorsal eel-stripe (vy = 10..17, z = 7..23)
-  vol.box(4, 10, 7, 11, 16, 23, p.mustangCoat, MAT_MATTE);
-  vol.box(5, 11, 9, 10, 17, 22, p.mustangLight, MAT_MATTE);
-  vol.box(7, 17, 7, 8, 17, 22, p.mustangMane, MAT_MATTE);
+  vol.sculptTaperedSpine(
+    [
+      { x: 8.5, y: 17, z: 10, rx: 3.4, ry: 3.3, rz: 3.5, color: p.mustangCoat },
+      { x: 8.5, y: 17.2, z: 17, rx: 3.8, ry: 3.7, rz: 4.2, color: p.mustangLight },
+      { x: 8.5, y: 18.0, z: 24, rx: 3.6, ry: 3.8, rz: 3.6, color: p.mustangCoat },
+      { x: 8.5, y: 23.5, z: 28, rx: 2.3, ry: 2.8, rz: 2.5, color: p.mustangCoat },
+      { x: 8.5, y: 27.5, z: 31, rx: 1.9, ry: 2.2, rz: 2.1, color: p.mustangCoat },
+    ],
+    { matChannel: MAT_MATTE, stepsPerSeg: 6 }
+  );
+  vol.box(8, 20, 9, 9, 21, 23, p.mustangMane, MAT_MATTE);
+  vol.box(8, 22, 24, 9, 28, 28, p.mustangMane, MAT_MATTE);
+  vol.box(8, 27, 27, 9, 31, 31, p.mustangMane, MAT_MATTE);
 
-  // Powerful arched equine neck & upright windswept black mane (vy = 15..23, z = 20..26)
-  for (let s = 0; s < 7; s += 1) {
-    vol.box(6, 15 + s, 20 + (s >> 1), 9, 17 + s, 23 + (s >> 1), p.mustangCoat, MAT_MATTE);
-    vol.box(7, 17 + s, 19 + (s >> 1), 8, 18 + s, 20 + (s >> 1), p.mustangMane, MAT_MATTE);
-  }
+  vol.box(7, 26, 30, 10, 30, 33, p.mustangCoat, MAT_MATTE);
+  vol.box(7, 24, 33, 10, 28, 36, p.mustangLight, MAT_MATTE);
+  vol.box(8, 24, 35, 9, 26, 36, p.mustangDark, MAT_MATTE);
+  vol.box(8, 27, 32, 9, 30, 35, p.feltCream, MAT_MATTE);
+  vol.set(6, 28, 32, p.darkIron, MAT_METAL);
+  vol.set(6, 28, 31, p.feltCream, MAT_MATTE);
+  vol.set(11, 28, 32, p.darkIron, MAT_METAL);
+  vol.set(11, 28, 31, p.feltCream, MAT_MATTE);
+  vol.box(7, 30, 30, 7, 33, 31, p.mustangCoat, MAT_MATTE);
+  vol.box(10, 30, 30, 10, 33, 31, p.mustangCoat, MAT_MATTE);
 
-  // Sculpted equine skull, blaze forehead, tapered muzzle (+Z = 25..30) & alert twin ears
-  vol.box(6, 20, 24, 9, 23, 27, p.mustangCoat, MAT_MATTE);
-  vol.box(6, 19, 27, 9, 21, 30, p.mustangLight, MAT_MATTE);
-  vol.box(7, 21, 28, 8, 22, 29, p.feltCream, MAT_MATTE);
-  vol.set(6, 22, 26, p.darkIron, MAT_METAL);
-  vol.set(9, 22, 26, p.darkIron, MAT_METAL);
-  vol.box(6, 24, 24, 6, 25, 25, p.mustangCoat, MAT_MATTE);
-  vol.box(9, 24, 24, 9, 25, 25, p.mustangCoat, MAT_MATTE);
+  vol.sculptTaperedSpine(
+    [
+      { x: 8.5, y: 18, z: 7, r: 1.3, color: p.mustangMane },
+      { x: 8.5, y: 13, z: 4, r: 1.6, color: p.mustangMane },
+      { x: 8.5, y: 7, z: 2, r: 1.1, color: p.mustangMane },
+    ],
+    { matChannel: MAT_MATTE, stepsPerSeg: 6 }
+  );
 
-  // Flowing windswept steppe horse tail cascading down rear (-Z = 2..7)
-  for (let t = 0; t < 8; t += 1) {
-    vol.box(7, 15 - t, Math.max(2, 6 - (t >> 1)), 8, 16 - t, Math.max(3, 7 - (t >> 1)), p.mustangMane, MAT_MATTE);
-  }
   return vol;
 }
 
 function createSkywolfPaizaEntry() {
   const id = 'c3_sk_relic_skywolf_golden_paiza_tally';
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.16, y: 0, z: -0.12 }),
-    max: Object.freeze({ x: 0.16, y: 0.52, z: 0.12 }),
+    min: Object.freeze({ x: -0.17, y: 0, z: -0.12 }),
+    max: Object.freeze({ x: 0.17, y: 0.51, z: 0.12 }),
   });
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_relic`, id, bounds.min, bounds.max, {
@@ -1324,7 +1210,7 @@ function createSkywolfPaizaEntry() {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
-    budget: makeVoxelBudget('relic', 72, 28, 3600, 1200, 2, 2, PROP_MAT_KEYS, 0.02),
+    budget: makeVoxelBudget('relic', 72, 36, 3600, 2400, 2, 2, PROP_MAT_KEYS, 0.015),
     iconRecipe,
     createInstance() {
       return new IsekaiRelicAndGuildArtifactBase({
@@ -1355,29 +1241,30 @@ function createSkywolfPaizaEntry() {
 function createSteppeWildMustangEntry() {
   const id = 'c3_sk_fauna_steppe_wild_mustang';
   const plainName = '草原野骏马';
+  const vs = 0.052;
   const nameCheck = validatePlainNaturalFaunaName(plainName);
   if (!nameCheck.valid) {
     throw new Error(`Plain fauna naming check failed for ${plainName}: ${nameCheck.reason}`);
   }
 
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.6, y: 0, z: -1.2 }),
-    max: Object.freeze({ x: 0.6, y: 1.95, z: 1.2 }),
+    min: Object.freeze({ x: -0.52, y: 0, z: -1.08 }),
+    max: Object.freeze({ x: 0.52, y: 1.82, z: 1.08 }),
   });
   const colliders = Object.freeze([
-    makeAabbCollider(`${id}_col_body`, id, { x: -0.45, y: 0, z: -1.05 }, { x: 0.45, y: 1.75, z: 1.05 }, {
+    makeAabbCollider(`${id}_col_body`, id, { x: -0.42, y: 0, z: -0.96 }, { x: 0.42, y: 1.7, z: 0.96 }, {
       layerMask: 4,
       tag: 'fauna_quadruped_body',
     }),
   ]);
   const sockets = Object.freeze([
-    createSocketTransform(`${id}_saddle_mount`, 'spine', { x: 0, y: 1.28, z: 0.05 }, [0, 0, 0]),
-    createSocketTransform(`${id}_bridle_head`, 'head', { x: 0, y: 1.62, z: 0.92 }, [0, 0, 0]),
+    createSocketTransform(`${id}_saddle_mount`, 'spine', { x: 0, y: 1.18, z: 0.05 }, [0, 0, 0]),
+    createSocketTransform(`${id}_bridle_head`, 'head', { x: 0, y: 1.54, z: 0.88 }, [0, 0, 0]),
   ]);
   const creatureMeta = Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.075,
+    voxelSizeMeters: vs,
     sockets,
     colliders,
     plainNamingVerified: true,
@@ -1401,7 +1288,7 @@ function createSteppeWildMustangEntry() {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
-    budget: makeVoxelBudget('fauna', 120, 46, 6000, 2600, 3, 2, FAUNA_MAT_KEYS, 0.075),
+    budget: makeVoxelBudget('fauna', 120, 56, 6000, 4800, 3, 2, FAUNA_MAT_KEYS, vs),
     iconRecipe,
     creatureMeta,
     createInstance() {
@@ -1414,8 +1301,8 @@ function createSteppeWildMustangEntry() {
         tags: ['cultures', 'steppe_nomad', 'fauna', 'large_beast', 'mustang'],
         rigCategory: 'quadruped',
         sizeTier: 'large_beast',
-        bodySizeM: 2.15,
-        voxelSize: 0.075,
+        bodySizeM: 2.08,
+        voxelSize: vs,
         habitatMedium: 'terrestrial',
         dietType: 'herbivore',
       });
@@ -1432,7 +1319,7 @@ function createSteppeWildMustangEntry() {
  * ========================================================================== */
 
 export const STEPPE_KHANATE_ENTRIES = Object.freeze([
-  // 1-2: Buildings
+  // 1-2: Buildings (`voxelSizeMeters = 0.11m`, `-2.2m` plinth, `doorClearWidthM = 1.76m >= 1.6m`)
   createSteppeBuildingEntry({
     ownerNum: 701,
     id: 'c3_sk_bld_golden_horn_council_pavilion',
@@ -1441,20 +1328,20 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     lore: '敕勒草原诸部会盟的合院式大金帐毡殿，外围环绕雕花白桦木柱回廊与茜草红羊毛围屏，中央厚毛毡阶梯八角穹庐顶高耸鎏金牛角日轮脊饰。',
     buildingRole: 'khanate_council_pavilion',
     massingTopology: 'courtyard_compound',
-    halfW: 6.4,
-    halfD: 5.9,
-    wallHeightM: 5.5,
-    maxTopY: 10.12,
-    floorElevationsM: [0, 3.08],
+    halfW: 5.2,
+    halfD: 4.8,
+    wallHeightM: 3.63,
+    maxTopY: 7.4,
+    floorElevationsM: [0, 2.64],
     doorClearWidthM: 1.76,
-    doorClearHeightM: 2.64,
+    doorClearHeightM: 2.42,
     decP: 230,
     decV: 16000,
     tags: ['cultures', 'steppe_nomad', 'building', 'ger_pavilion', 'stepped_octagonal_ger_roof', 'courtyard_compound'],
     sculptFn: sculptGoldenHornCouncilPavilion,
     interactionSockets: Object.freeze([
       createInteractionSocket('c3_sk_bld_golden_horn_council_pavilion', 'khan_hearth_dais', 'attend_steppe_kurultai', { x: 0, y: 0, z: -1.4 }),
-      createInteractionSocket('c3_sk_bld_golden_horn_council_pavilion', 'birch_gallery_overlook', 'observe_council_hearth', { x: 2.2, y: 3.08, z: 1.2 }),
+      createInteractionSocket('c3_sk_bld_golden_horn_council_pavilion', 'birch_gallery_overlook', 'observe_council_hearth', { x: 2.0, y: 2.64, z: 1.1 }),
     ]),
   }),
   createSteppeBuildingEntry({
@@ -1465,20 +1352,20 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     lore: '金帐汗庭官道每隔百里设立的L形白桦毡顶驿马站，主帐供信使饮热奶茶换乘快马，东翼为防风系马长廊，西北耸立二层驯鹰师海东青栖楼。',
     buildingRole: 'steppe_relay_horse_station',
     massingTopology: 'L_wing',
-    halfW: 6.0,
-    halfD: 5.5,
-    wallHeightM: 5.06,
-    maxTopY: 9.46,
-    floorElevationsM: [0, 3.08],
+    halfW: 5.0,
+    halfD: 4.6,
+    wallHeightM: 3.41,
+    maxTopY: 7.2,
+    floorElevationsM: [0, 2.53],
     doorClearWidthM: 1.76,
-    doorClearHeightM: 2.64,
+    doorClearHeightM: 2.42,
     decP: 215,
     decV: 15800,
     tags: ['cultures', 'steppe_nomad', 'building', 'relay_station', 'falconry_tower', 'L_wing'],
     sculptFn: sculptFalconerRelayStation,
     interactionSockets: Object.freeze([
-      createInteractionSocket('c3_sk_bld_falconer_relay_horse_station', 'relay_dispatch_hearth', 'present_paiza_for_mount', { x: -1.2, y: 0, z: -0.8 }),
-      createInteractionSocket('c3_sk_bld_falconer_relay_horse_station', 'falcon_loft_roost', 'dispatch_courier_falcon', { x: -2.2, y: 3.08, z: -1.2 }),
+      createInteractionSocket('c3_sk_bld_falconer_relay_horse_station', 'relay_dispatch_hearth', 'present_paiza_for_mount', { x: -1.1, y: 0, z: -0.8 }),
+      createInteractionSocket('c3_sk_bld_falconer_relay_horse_station', 'falcon_loft_roost', 'dispatch_courier_falcon', { x: -1.9, y: 2.53, z: -1.1 }),
     ]),
   }),
 
@@ -1491,12 +1378,13 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     slotType: 'dining_table',
     footprintW: 3,
     footprintD: 2,
-    halfW: 1.08,
-    halfD: 0.78,
-    heightM: 0.72,
+    voxelSize: 0.016,
+    halfW: 0.41,
+    halfD: 0.31,
+    heightM: 0.39,
     purchaseCostGp: 38,
-    decP: 42,
-    decV: 1800,
+    decP: 52,
+    decV: 3600,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 2,
@@ -1507,10 +1395,10 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     tags: ['cultures', 'steppe_nomad', 'furnishing', 'dining_table', 'madder_carpet', 'white_birch'],
     sculptFn: sculptMadderFeastTable,
     interactionSockets: Object.freeze([
-      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_north', 'sit_steppe_feast', { x: 0, y: 0, z: -0.58 }, { x: 0, y: 0, z: -0.35 }, 0),
-      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_south', 'sit_steppe_feast', { x: 0, y: 0, z: 0.58 }, { x: 0, y: 0, z: 0.35 }, 3.141593),
-      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_west', 'sit_steppe_feast', { x: -0.84, y: 0, z: 0 }, { x: -0.35, y: 0, z: 0 }, 1.570796),
-      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_east', 'sit_steppe_feast', { x: 0.84, y: 0, z: 0 }, { x: 0.35, y: 0, z: 0 }, -1.570796),
+      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_north', 'sit_steppe_feast', { x: 0, y: 0, z: -0.24 }, { x: 0, y: 0, z: -0.35 }, 0),
+      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_south', 'sit_steppe_feast', { x: 0, y: 0, z: 0.24 }, { x: 0, y: 0, z: 0.35 }, 3.141593),
+      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_west', 'sit_steppe_feast', { x: -0.34, y: 0, z: 0 }, { x: -0.35, y: 0, z: 0 }, 1.570796),
+      createInteractionSocket('c3_sk_furn_madder_carpet_low_feast_table', 'seat_east', 'sit_steppe_feast', { x: 0.34, y: 0, z: 0 }, { x: 0.35, y: 0, z: 0 }, -1.570796),
     ]),
   }),
   createSteppeFurnishingEntry({
@@ -1521,12 +1409,13 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     slotType: 'storage_chest',
     footprintW: 2,
     footprintD: 1,
-    halfW: 0.78,
-    halfD: 0.48,
-    heightM: 1.24,
+    voxelSize: 0.03,
+    halfW: 0.68,
+    halfD: 0.42,
+    heightM: 1.15,
     purchaseCostGp: 46,
-    decP: 44,
-    decV: 1900,
+    decP: 54,
+    decV: 3800,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 1,
@@ -1537,8 +1426,8 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     tags: ['cultures', 'steppe_nomad', 'furnishing', 'storage_chest', 'falcon_perch', 'oxhide'],
     sculptFn: sculptFalconPerchChest,
     interactionSockets: Object.freeze([
-      createInteractionSocket('c3_sk_furn_carved_eagle_falcon_perch_chest', 'open_saddle_chest', 'open_storage_chest', { x: -0.22, y: 0, z: 0.48 }, { x: 0, y: 0, z: 0.45 }, 3.141593),
-      createInteractionSocket('c3_sk_furn_carved_eagle_falcon_perch_chest', 'tend_falcon_perch', 'inspect_falcon_perch', { x: 0.42, y: 0, z: 0.45 }, { x: 0, y: 0, z: 0.45 }, 3.141593),
+      createInteractionSocket('c3_sk_furn_carved_eagle_falcon_perch_chest', 'open_saddle_chest', 'open_storage_chest', { x: -0.2, y: 0, z: 0.42 }, { x: 0, y: 0, z: 0.45 }, 3.141593),
+      createInteractionSocket('c3_sk_furn_carved_eagle_falcon_perch_chest', 'tend_falcon_perch', 'inspect_falcon_perch', { x: 0.38, y: 0, z: 0.42 }, { x: 0, y: 0, z: 0.45 }, 3.141593),
     ]),
   }),
 
@@ -1559,12 +1448,12 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     preserveMask: ['HAND_L', 'HAND_R'],
     requiredBones: ['spine', 'chest', 'neck', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'],
     incompatibleTags: ['heavy_plate_cuirass_overcoat'],
-    halfW: 0.39,
-    halfD: 0.24,
-    heightM: 0.72,
-    voxelSize: 0.03,
+    halfW: 0.36,
+    halfD: 0.22,
+    heightM: 0.74,
+    voxelSize: 0.024,
     decP: 58,
-    decV: 3100,
+    decV: 2400,
     tags: ['cultures', 'steppe_nomad', 'garment', 'upper_outfit', 'chile', 'deel', 'riding_robe'],
     sculptFn: sculptSableBrocadeDeel,
   }),
@@ -1587,7 +1476,7 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     halfW: 0.25,
     halfD: 0.22,
     heightM: 0.44,
-    voxelSize: 0.025,
+    voxelSize: 0.02,
     decP: 46,
     decV: 2400,
     tags: ['cultures', 'steppe_nomad', 'garment', 'footwear_shoes', 'chile', 'upturned_boots'],
@@ -1611,11 +1500,12 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     exclusiveChannels: ['HAND_R', 'BACK_LEFT'],
     actionId: 'equip_cavalry_sabre',
     guildRank: 'C',
+    voxelSize: 0.016,
     halfW: 0.11,
     halfD: 0.16,
     heightM: 0.96,
-    decP: 34,
-    decV: 1650,
+    decP: 42,
+    decV: 2500,
     tags: ['cultures', 'steppe_nomad', 'weapon_tool', 'sabre', 'cavalry_weapon', 'wolf_pommel'],
     sculptFn: sculptTurkicCavalrySabre,
   }),
@@ -1639,16 +1529,17 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     exclusiveChannels: ['HAND_L', 'HAND_R', 'BACK_CENTER'],
     actionId: 'play_steppe_tobshuur',
     guildRank: 'E',
+    voxelSize: 0.016,
     halfW: 0.18,
     halfD: 0.11,
-    heightM: 0.92,
-    decP: 36,
-    decV: 1750,
+    heightM: 0.9,
+    decP: 42,
+    decV: 2500,
     tags: ['cultures', 'steppe_nomad', 'weapon_tool', 'musical_instrument', 'tobshuur', 'bardic'],
     sculptFn: sculptSteppeTobshuur,
   }),
 
-  // 9-10: Feast & Tableware (declaredDrawCalls = 1)
+  // 9-10: Feast & Tableware (`declaredDrawCalls = 1`)
   createSteppeDishEntry({
     id: 'c3_sk_dish_brass_tray_whole_roast_lamb',
     name: '錾花铜大盘草原香料烤全羊背',
@@ -1657,12 +1548,12 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     entryKind: 'combo_feast',
     cookwareType: 'stone_oven',
     heatLevel: 'roaring_sear',
-    halfW: 0.3,
-    halfD: 0.23,
-    heightM: 0.26,
-    voxelSize: 0.025,
-    decP: 32,
-    decV: 1550,
+    halfW: 0.28,
+    halfD: 0.21,
+    heightM: 0.24,
+    voxelSize: 0.016,
+    decP: 36,
+    decV: 2200,
     nutritionAndBuffs: {
       caloriesKcal: 1680,
       satietyRestore: 95,
@@ -1687,11 +1578,11 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
     cookwareType: 'dwarven_stockpot',
     heatLevel: 'gentle_simmer',
     halfW: 0.2,
-    halfD: 0.2,
-    heightM: 0.24,
-    voxelSize: 0.022,
-    decP: 26,
-    decV: 1250,
+    halfD: 0.18,
+    heightM: 0.22,
+    voxelSize: 0.015,
+    decP: 32,
+    decV: 2200,
     nutritionAndBuffs: {
       caloriesKcal: 540,
       satietyRestore: 40,

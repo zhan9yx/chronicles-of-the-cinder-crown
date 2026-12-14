@@ -318,9 +318,47 @@ test('buildVisual lazily builds 6-BFS zero-floating micro-voxel meshes with 0 pr
         ud.drawCallCount <= entry.budget.maxDrawCalls
     );
 
-    if (entry.category === 'dish_tableware') {
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+
+    if (entry.category === 'building') {
+      assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
+      assert.ok(entry.budget.voxelSizeMeters >= 0.09 && entry.budget.voxelSizeMeters <= 0.125);
+      assert.ok(ud.vertexCount >= 4500 && ud.vertexCount <= 13500);
+      const xP = new Set();
+      const yP = new Set();
+      const zP = new Set();
+      for (const b of handle.object3D.buffers) {
+        for (let vi = 0; vi < b.positions.length / 3; vi += 1) {
+          if (Math.abs(b.normals[vi * 3]) > 0.7) xP.add(Math.round(b.positions[vi * 3] * 50));
+          if (Math.abs(b.normals[vi * 3 + 1]) > 0.7) yP.add(Math.round(b.positions[vi * 3 + 1] * 50));
+          if (Math.abs(b.normals[vi * 3 + 2]) > 0.7) zP.add(Math.round(b.positions[vi * 3 + 2] * 50));
+        }
+      }
+      assert.ok(xP.size >= 8 && zP.size >= 8 && yP.size >= 10);
+    } else if (entry.category === 'furnishing') {
+      assert.ok(entry.budget.voxelSizeMeters >= 0.025 && entry.budget.voxelSizeMeters <= 0.042);
+      assert.ok(ud.vertexCount >= 900 && ud.vertexCount <= 4200);
+    } else if (entry.category === 'garment') {
+      assert.ok(entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.03);
+      assert.ok(ud.vertexCount >= 650 && ud.vertexCount <= 2400);
+      const hDyeA = entry.buildVisual({ primaryDyeHex: 0x1e3a8a, secondaryDyeHex: 0xf8fafc });
+      const hDyeB = entry.buildVisual({ primaryDyeHex: 0x7f1d1d, secondaryDyeHex: 0xfef08a });
+      assert.notDeepEqual(
+        Array.from(hDyeA.object3D.children[0].geometry.attributes.color.array),
+        Array.from(hDyeB.object3D.children[0].geometry.attributes.color.array)
+      );
+      assert.deepEqual(
+        Array.from(hDyeA.object3D.children[1].geometry.attributes.color.array),
+        Array.from(hDyeB.object3D.children[1].geometry.attributes.color.array)
+      );
+      hDyeA.dispose();
+      hDyeB.dispose();
+    } else if (entry.category === 'dish_tableware') {
       assert.equal(entry.budget.declaredDrawCalls, 1);
       assert.equal(ud.drawCallCount, 1);
+      assert.ok(entry.budget.voxelSizeMeters >= 0.014 && entry.budget.voxelSizeMeters <= 0.018);
+      assert.ok(ud.vertexCount <= 2200);
     }
   }
 

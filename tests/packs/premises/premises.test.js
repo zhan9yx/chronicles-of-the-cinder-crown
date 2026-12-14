@@ -1,7 +1,7 @@
 /**
  * @file tests/packs/premises/premises.test.js
- * Unit, architectural relief, and contract verification suite for Track C Round C5-02 (`premises`):
- * `pack_c1_premises_leasable_blueprints` (18 artisan micro-voxel leasable commercial shops,
+ * Unit, architectural relief, V2 VoxelCraftKernel, and contract verification suite for
+ * `pack_c1_premises_leasable_blueprints` (18 artisan V2 micro-voxel leasable commercial shops,
  * 6 specialty shops, riverside taverns, blast smithies, residential courtyard cottages,
  * harbor warehouses, coaching inns, subterranean river posts, and suburban vineyard manors).
  *
@@ -43,7 +43,10 @@ import defaultPack, {
   PREMISES_BLUEPRINT_SPECS,
   SHARED_PREMISES_MATERIAL_KEYS,
 } from '../../../src/content/packs/premises/index.js';
-import { stampPremisesVoxelGrid } from '../../../src/content/packs/premises/premisesGreedyVoxelBuilder.js';
+import {
+  isCompactHarborFishWarehouse,
+  stampPremisesVoxelGrid,
+} from '../../../src/content/packs/premises/premisesGreedyVoxelBuilder.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -285,6 +288,7 @@ test('2. Source hygiene & hard import isolation: auditPackJsSource scans 0 viola
   const allowedResolvedTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -323,10 +327,11 @@ test('2. Source hygiene & hard import isolation: auditPackJsSource scans 0 viola
   }
 });
 
-test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.6m unobstructed), interaction sockets, and budget gates', () => {
+test('3. Spatial, foundation skirt (<= -2.0m), doorway clearance (>= 1.6m unobstructed), interaction sockets, and V2 budget gates', () => {
   for (let i = 0; i < pack.entries.length; i += 1) {
     const entry = pack.entries[i];
     const expected = EXPECTED_BLUEPRINTS[i];
+    const isCompactFish = isCompactHarborFishWarehouse(entry);
 
     assert.equal(entry.category, 'building');
     assert.equal(entry.domain, 'premises');
@@ -337,8 +342,18 @@ test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.6m unobstruc
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.allowSubmergedBelowZero, true);
-    assert.equal(entry.bounds.min.y, -2.2);
-    assert.ok(entry.bounds.max.y >= 4.0);
+    if (isCompactFish) {
+      assert.ok(entry.bounds.min.y <= -2.0);
+      const longestDim = Math.max(
+        entry.bounds.max.x - entry.bounds.min.x,
+        entry.bounds.max.y - entry.bounds.min.y,
+        entry.bounds.max.z - entry.bounds.min.z
+      );
+      assert.ok(longestDim <= 0.85, `${entry.id} longest dim ${longestDim} must fit <= 0.85m fish craft bucket`);
+    } else {
+      assert.equal(entry.bounds.min.y, -2.2);
+      assert.ok(entry.bounds.max.y >= 4.0);
+    }
 
     const bm = entry.buildingMeta;
     assert.ok(bm);
@@ -391,7 +406,11 @@ test('3. Spatial, foundation skirt (-2.2m), doorway clearance (>= 1.6m unobstruc
     assert.ok(b.declaredDrawCalls >= 4 && b.declaredDrawCalls <= 6);
     assert.deepEqual(b.sharedMaterialKeys, [...SHARED_PREMISES_MATERIAL_KEYS]);
     assert.equal(b.instanced, false);
-    assert.equal(b.voxelSizeMeters, 0.25);
+    if (isCompactFish) {
+      assert.ok(b.voxelSizeMeters > 0 && b.voxelSizeMeters <= 0.018);
+    } else {
+      assert.equal(b.voxelSizeMeters, 0.125);
+    }
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
   }
@@ -568,7 +587,7 @@ test('5. Lease terms (18~160 GP/week overall, 28~120 GP/week for C5 shops, zero 
   }
 });
 
-test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall patches, >=8 vertex colors, and signboard/roof toggles', () => {
+test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall patches, >=12 Baked-AO vertex colors, and signboard/roof toggles', () => {
   const validTopologies = new Set([
     'jettied_upper',
     'L_wing',
@@ -579,17 +598,18 @@ test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall p
   for (let i = 0; i < pack.entries.length; i += 1) {
     const entry = pack.entries[i];
     const spec = PREMISES_BLUEPRINT_SPECS[i];
+    const isCompactFish = isCompactHarborFishWarehouse(spec);
     assert.ok(
       validTopologies.has(spec.massingTopology),
       `${entry.id} must use a non-boxy multi-wing topology, got ${spec.massingTopology}`
     );
 
-    // A. Direct 3D voxel surface scan across all 4 exterior walls for > 1.5m x 1.5m (7x7 voxel) flat blank patches
+    // A. Direct 3D voxel surface scan across all 4 exterior walls for > 1.5m x 1.5m flat blank patches
     const { grid, layout } = stampPremisesVoxelGrid(spec, { prosperityState: 'flourishing' });
     const { halfVoxX, halfVoxZ, totalWallVox } = layout;
+    const win = isCompactFish ? 6 : 13; // 13 * 0.125m = 1.625m (> 1.5m)
 
-    function assertZeroBlank7x7Patches(uMin, uMax, vMin, vMax, sampleFn, wallLabel) {
-      const win = 7; // 7 * 0.25m = 1.75m (> 1.5m)
+    function assertZeroBlankPatches(uMin, uMax, vMin, vMax, sampleFn, wallLabel) {
       for (let u0 = uMin; u0 + win - 1 <= uMax; u0 += 1) {
         for (let v0 = vMin; v0 + win - 1 <= vMax; v0 += 1) {
           const first = sampleFn(u0, v0);
@@ -611,39 +631,42 @@ test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall p
       }
     }
 
-    assertZeroBlank7x7Patches(-halfVoxX, halfVoxX - 1, 0, totalWallVox - 1, (ix, vy) => {
+    assertZeroBlankPatches(-halfVoxX, halfVoxX - 1, 0, totalWallVox - 1, (ix, vy) => {
       for (let iz = grid.maxZ; iz >= halfVoxZ - 3; iz -= 1) {
         if (grid.getPart(ix, vy, iz) !== 0) return `${iz}:${grid.getColor(ix, vy, iz)}`;
       }
       return null;
     }, 'FRONT');
 
-    assertZeroBlank7x7Patches(-halfVoxX, halfVoxX - 1, 0, totalWallVox - 1, (ix, vy) => {
+    assertZeroBlankPatches(-halfVoxX, halfVoxX - 1, 0, totalWallVox - 1, (ix, vy) => {
       for (let iz = grid.minZ; iz <= -halfVoxZ + 2; iz += 1) {
         if (grid.getPart(ix, vy, iz) !== 0) return `${iz}:${grid.getColor(ix, vy, iz)}`;
       }
       return null;
     }, 'BACK');
 
-    assertZeroBlank7x7Patches(-halfVoxZ, halfVoxZ - 1, 0, totalWallVox - 1, (iz, vy) => {
+    assertZeroBlankPatches(-halfVoxZ, halfVoxZ - 1, 0, totalWallVox - 1, (iz, vy) => {
       for (let ix = grid.minX; ix <= -halfVoxX + 2; ix += 1) {
         if (grid.getPart(ix, vy, iz) !== 0) return `${ix}:${grid.getColor(ix, vy, iz)}`;
       }
       return null;
     }, 'LEFT');
 
-    assertZeroBlank7x7Patches(-halfVoxZ, halfVoxZ - 1, 0, totalWallVox - 1, (iz, vy) => {
+    assertZeroBlankPatches(-halfVoxZ, halfVoxZ - 1, 0, totalWallVox - 1, (iz, vy) => {
       for (let ix = grid.maxX; ix >= halfVoxX - 3; ix -= 1) {
         if (grid.getPart(ix, vy, iz) !== 0) return `${ix}:${grid.getColor(ix, vy, iz)}`;
       }
       return null;
     }, 'RIGHT');
 
-    // B. Build visual and verify actual rendered BufferGeometry relief planes, >= 8 distinct vertex colors & toggles
+    // B. Build V2 visual and verify actual rendered BufferGeometry relief planes, >= 12 distinct vertex colors & toggles
     const handle = entry.buildVisual({ prosperityState: 'flourishing' });
+    assert.equal(handle.craftTier, 'v2_sculpted');
     const ud = handle.object3D.userData;
-    const fa = ud.facadeAudit;
+    assert.equal(ud.craftTier, 'v2_sculpted');
+    assert.equal(ud.hasBakedAO, true);
 
+    const fa = ud.facadeAudit;
     assert.ok(fa, `${entry.id} must expose userData.facadeAudit`);
     assert.equal(fa.entranceBlockedVoxels, 0, `${entry.id} entrance corridor must have 0 blocking voxels`);
     assert.ok(fa.entranceClearWidthMeters >= 1.6);
@@ -659,32 +682,33 @@ test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall p
     const observedVertexRgbKeys = new Set();
     const frontFacingQuadZPlanes = new Set();
     const sideFacingQuadXPlanes = new Set();
+    const wallFloorY = isCompactFish ? entry.bounds.min.y + 0.05 : 0;
 
     for (const mesh of handle.object3D.children) {
       const posArr = mesh.geometry.attributes.position.array;
       const normArr = mesh.geometry.attributes.normal.array;
       const colArr = mesh.geometry.attributes.color.array;
       for (let v = 0; v < posArr.length; v += 3) {
-        const vx = Math.round(posArr[v] * 100) / 100;
+        const vx = Math.round(posArr[v] * 10000) / 10000;
         const vy = posArr[v + 1];
-        const vz = Math.round(posArr[v + 2] * 100) / 100;
+        const vz = Math.round(posArr[v + 2] * 10000) / 10000;
         const nx = normArr[v];
         const nz = normArr[v + 2];
         const rgbKey = `${Math.round(colArr[v] * 255)},${Math.round(colArr[v + 1] * 255)},${Math.round(colArr[v + 2] * 255)}`;
         observedVertexRgbKeys.add(rgbKey);
 
-        if (vy >= 0 && nz > 0.9) {
+        if (vy >= wallFloorY && nz > 0.9) {
           frontFacingQuadZPlanes.add(vz);
         }
-        if (vy >= 0 && Math.abs(nx) > 0.9) {
+        if (vy >= wallFloorY && Math.abs(nx) > 0.9) {
           sideFacingQuadXPlanes.add(vx);
         }
       }
     }
 
     assert.ok(
-      observedVertexRgbKeys.size >= 8,
-      `${entry.id} must exhibit >= 8 distinct vertex color layers, got ${observedVertexRgbKeys.size}`
+      observedVertexRgbKeys.size >= 12,
+      `${entry.id} must exhibit >= 12 distinct Baked-AO vertex color layers, got ${observedVertexRgbKeys.size}`
     );
     assert.ok(
       frontFacingQuadZPlanes.size >= 5,
@@ -723,9 +747,10 @@ test('6. Ten-layer MagicaVoxel facade relief depth, zero >1.5mx1.5m blank wall p
 });
 
 test('7. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification across 72 builds, PackLoader, and leak-free dispose()', async () => {
-  const rootScope = new ResourceScope('test_premises_visual_scope', { sessionId: 'sess_c5_02' });
+  const rootScope = new ResourceScope('test_premises_visual_scope', { sessionId: 'sess_r3_04' });
 
   for (const entry of pack.entries) {
+    const isCompactFish = isCompactHarborFishWarehouse(entry);
     for (const prosperityState of ['ruined', 'weathered', 'flourishing', 'prosperous']) {
       const childScope = rootScope.createChildScope(`scope_${entry.id}_${prosperityState}`);
       const handle = entry.buildVisual({
@@ -735,6 +760,7 @@ test('7. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification a
       });
 
       assert.equal(handle.assetId, entry.id);
+      assert.equal(handle.craftTier, 'v2_sculpted');
       assert.ok(handle.object3D && handle.object3D.isObject3D === true);
       assert.equal(handle.object3D.children.length, 5);
 
@@ -742,7 +768,7 @@ test('7. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification a
       assert.ok(audit);
       assert.equal(audit.floatingVoxelCount, 0, `${entry.id} (${prosperityState}) must have 0 floating voxels`);
       assert.equal(audit.zeroFloatingVoxelsVerified, true);
-      assert.ok(audit.totalVoxels > 8000);
+      assert.ok(audit.totalVoxels > (isCompactFish ? 1200 : 8000));
       assert.ok(
         audit.mergedPrimitiveCount <= entry.budget.declaredPrimitives &&
           audit.mergedPrimitiveCount <= entry.budget.maxPrimitives,
@@ -783,8 +809,13 @@ test('7. buildVisual(ctx), 6-neighborhood BFS zero-floating-voxel verification a
             );
           }
         }
-        assert.ok(Math.abs(minY - -2.2) < 1e-3, `${entry.id} foundation skirt must reach y = -2.2m, got ${minY}`);
-        assert.ok(maxY > 4.0);
+        assert.ok(
+          Math.abs(minY - entry.bounds.min.y) < 1e-3,
+          `${entry.id} foundation skirt must reach y = ${entry.bounds.min.y}m, got ${minY}`
+        );
+        if (!isCompactFish) {
+          assert.ok(maxY > 4.0);
+        }
       }
 
       const statsBefore = childScope.getStats();

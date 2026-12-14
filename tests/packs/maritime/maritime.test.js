@@ -323,8 +323,11 @@ test('all 14 maritime entries build greedy micro-voxel meshes matching submerged
     const catCap = ASSET_BUDGETS[entry.category];
     const scope = new ResourceScope(`scope_${entry.id}`);
 
+    assert.ok(entry.budget.voxelSizeMeters <= 0.035);
     const handle = entry.buildVisual({ scope, variantSeed: 5 });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.userData.hasBakedAO, true);
 
     const group = handle.object3D;
     assert.ok(group && group.isObject3D === true);

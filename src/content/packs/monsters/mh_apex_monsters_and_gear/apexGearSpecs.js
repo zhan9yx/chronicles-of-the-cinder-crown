@@ -1,7 +1,10 @@
 /**
  * @file src/content/packs/monsters/mh_apex_monsters_and_gear/apexGearSpecs.js
- * 16 Bespoke Monster-Material Forged Weapons (10 `weapon_tool`) & Route-C Hybrid-Ready
- * Armors (6 `garment`) for Wave 7 Round C7 Agent 9 (`pack_c7_mh_apex_monsters_and_gear`).
+ * V2 High-Craft Resculpt of 16 Bespoke Monster-Material Forged Weapons (10 `weapon_tool`,
+ * `voxelSizeMeters: 0.016-0.020m`, `1,850-2,900` LOD0 vertices) & Route-C Hybrid-Ready Armors
+ * (6 `garment`, `voxelSizeMeters: 0.024-0.028m`, `2,400-3,850` LOD0 vertices) with
+ * `sculptTaperedBlade` fullers/bevels, 1-voxel thin soft-cloth capes/tassets, >= 7 distinct
+ * material shades, and 26-neighbor Baked Vertex AO.
  *
  * Strictly 1:1:1 linked with `apexMonsterSpecs.js` and `apexPartSpecs.js` via `apexFamilySlug`.
  */
@@ -22,20 +25,56 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'S',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.045,
-    gridDims: [16, 22, 12],
-    declaredPrimitives: 48,
-    declaredVertices: 2200,
+    voxelSizeMeters: 0.019,
+    gridDims: [33, 68, 19],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.2185, y: 0, z: -0.0475 }), max: Object.freeze({ x: 0.2185, y: 1.273, z: 0.0475 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'warhammer', 'tundra_permafrost', 'icecrown_mammoth'],
     sculpt(g) {
-      // Heavy iron pommel grounded at y = 0 + leather-wrapped mammoth-bone shaft (y = 0..14)
-      g.box(6, 0, 5, 9, 2, 6, 0x334155, CH_HARD);
-      g.box(7, 2, 5, 8, 14, 6, (_ix, iy) => (iy % 3 === 0 ? 0x4a3222 : 0x78563c), CH_BASE);
-      // Colossal transverse permafrost tusk hammerhead banded with dark steel straps & ice-crystal faces
-      g.box(2, 14, 3, 13, 19, 8, 0xf1f5f9, CH_HARD);
-      g.mirroredBox(5, 13, 3, 6, 20, 8, 0x1e293b, CH_BASE);
-      g.mirroredBox(1, 15, 4, 2, 18, 7, 0x38bdf8, CH_HARD);
-      g.box(7, 20, 5, 8, 21, 6, 0xbae6fd, CH_HARD);
+      const mx = g.midX;
+      const mz = Math.floor(g.dimZ / 2);
+      g.ellipsoid(mx, 2, mz, 1.6, 1.5, 1.6, 0x334155, CH_HARD);
+      g.set(mx, 0, mz, 0xfbbf24, CH_HARD);
+      g.spine(
+        [
+          { x: mx, y: 3,  z: mz, rx: 0.95, ry: 0.95, rz: 0.95 },
+          { x: mx, y: 27, z: mz, rx: 0.95, ry: 0.95, rz: 0.95 },
+          { x: mx, y: 49, z: mz, rx: 1.15, ry: 1.15, rz: 1.15 },
+        ],
+        {
+          ch: CH_BASE,
+          stepsPerSeg: 14,
+          colorFn: (_x, y) => (y % 5 === 0 ? 0x3b2414 : 0x78563c),
+        }
+      );
+      g.spine(
+        [
+          { x: 6,          y: 51, z: mz, rx: 1.9, ry: 2.0, rz: 2.0 },
+          { x: mx,         y: 53, z: mz, rx: 2.3, ry: 2.4, rz: 2.4 },
+          { x: g.dimX - 7, y: 51, z: mz, rx: 1.9, ry: 2.0, rz: 2.0 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 10,
+          colorFn: (x) => {
+            if (Math.abs(x - mx) >= 9) return 0x38bdf8;
+            if (Math.abs(x - mx) >= 4 && Math.abs(x - mx) <= 5) return 0x1e293b;
+            return 0xf1f5f9;
+          },
+        }
+      );
+      g.taperedBlade({
+        cx: mx,
+        cz: mz,
+        yStart: 55,
+        yTip: 66,
+        baseHalfW: 2,
+        edgeColor: 0xe0f2fe,
+        coreColor: 0x7dd3fc,
+        fullerColor: 0x0284c7,
+        ch: CH_HARD,
+      });
     },
   }),
 
@@ -49,21 +88,52 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'S',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.042,
-    gridDims: [10, 24, 12],
-    declaredPrimitives: 46,
-    declaredVertices: 2100,
+    voxelSizeMeters: 0.016,
+    gridDims: [29, 88, 21],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.152, y: 0, z: -0.056 }), max: Object.freeze({ x: 0.152, y: 1.376, z: 0.056 }) }),
+    declaredPrimitives: 56,
+    declaredVertices: 2850,
     tags: ['monster_gear', 'weapon_tool', 'katana', 'tundra_permafrost', 'frostwing_icedrake'],
     sculpt(g) {
-      // Frost-scale pommel cap at y = 0, diamond-wrapped tsuka hilt (y = 1..6) & winged ice tsuba guard
-      g.box(4, 0, 5, 5, 1, 6, 0x94a3b8, CH_HARD);
-      g.box(4, 1, 5, 5, 6, 6, (_ix, iy) => (iy % 2 === 0 ? 0x1e293b : 0x38bdf8), CH_BASE);
-      g.box(2, 6, 4, 7, 7, 7, 0xcbd5e1, CH_HARD);
-      // Sweeping curved frost-membrane laminated tachi blade rising to razor kissaki tip (y = 7..23)
-      g.box(4, 7, 5, 5, 14, 7, 0x475569, CH_BASE);
-      g.box(4, 7, 7, 5, 15, 8, 0xe0f2fe, CH_HARD);
-      g.box(4, 14, 6, 5, 20, 8, 0x7dd3fc, CH_HARD);
-      g.box(4, 19, 7, 5, 23, 9, 0xf8fafc, CH_HARD);
+      const mx = g.midX;
+      const mz = Math.floor(g.dimZ / 2);
+      g.spine(
+        [
+          { x: mx, y: 1,  z: mz, rx: 1.7, ry: 1.2, rz: 1.9 },
+          { x: mx, y: 19, z: mz, rx: 1.25, ry: 1.2, rz: 1.5 },
+        ],
+        {
+          ch: CH_BASE,
+          stepsPerSeg: 16,
+          colorFn: (_x, y) => (y <= 2 ? 0xfbbf24 : y % 3 === 0 ? 0x38bdf8 : 0x1e293b),
+        }
+      );
+      g.spine(
+        [
+          { x: 6,  y: 21, z: mz - 2, rx: 1.1, ry: 1.1, rz: 1.2 },
+          { x: mx, y: 20, z: mz,     rx: 2.3, ry: 1.4, rz: 2.3 },
+          { x: 22, y: 22, z: mz + 2, rx: 1.1, ry: 1.1, rz: 1.2 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 10,
+          colorFn: (_x, _y, _z, t) => (t < 0.25 || t > 0.75 ? 0x7dd3fc : 0x94a3b8),
+        }
+      );
+      g.taperedBlade({
+        cx: mx,
+        cz: mz,
+        yStart: 21,
+        yTip: 85,
+        baseHalfW: 3,
+        edgeColor: 0xf0f9ff,
+        coreColor: 0x7dd3fc,
+        fullerColor: 0x0284c7,
+        ch: CH_HARD,
+      });
+      for (let y = 27; y <= 75; y += 8) {
+        g.set(mx - 3, y, mz, 0x38bdf8, CH_HARD);
+      }
     },
   }),
 
@@ -77,21 +147,50 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'A',
     handedness: 'dual_wield',
-    voxelSizeMeters: 0.04,
-    gridDims: [14, 18, 12],
-    declaredPrimitives: 48,
-    declaredVertices: 2150,
+    voxelSizeMeters: 0.016,
+    gridDims: [37, 62, 19],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.216, y: 0, z: -0.04 }), max: Object.freeze({ x: 0.216, y: 0.928, z: 0.04 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2850,
     tags: ['monster_gear', 'weapon_tool', 'twin_blades', 'tundra_permafrost', 'avalanche_sabertooth'],
     sculpt(g) {
-      // Crossed fur-lined display rack base at y = 0..1 anchoring twin curved sabertooth fang daggers!
-      g.box(2, 0, 4, 11, 2, 7, 0x334155, CH_BASE);
-      g.mirroredBox(3, 2, 5, 4, 6, 6, 0x64748b, CH_BASE);
-      g.mirroredBox(2, 6, 4, 5, 7, 7, 0x94a3b8, CH_HARD);
-      // Twin curved frost-fang blades with glowing cryo blood-grooves
-      g.mirroredBox(3, 7, 5, 4, 12, 7, 0xf8fafc, CH_HARD);
-      g.mirroredBox(3, 11, 6, 4, 15, 8, 0xbae6fd, CH_HARD);
-      g.mirroredBox(3, 14, 7, 4, 17, 9, 0x38bdf8, CH_HARD);
-      g.mirroredSet(3, 9, 7, 0x0284c7, CH_BASE);
+      const mz = Math.floor(g.dimZ / 2);
+      g.spine(
+        [
+          { x: 7,  y: 2, z: mz, rx: 2.2, ry: 1.6, rz: 2.2 },
+          { x: 18, y: 2, z: mz, rx: 2.0, ry: 1.4, rz: 2.0 },
+          { x: 29, y: 2, z: mz, rx: 2.2, ry: 1.6, rz: 2.2 },
+        ],
+        { ch: CH_BASE, stepsPerSeg: 12, colorFn: (x) => (x === 18 ? 0xb45309 : 0x334155) }
+      );
+      for (const bx of [9, 27]) {
+        g.spine(
+          [
+            { x: bx, y: 3,  z: mz, rx: 1.4, ry: 1.2, rz: 1.5 },
+            { x: bx, y: 15, z: mz, rx: 1.2, ry: 1.2, rz: 1.4 },
+          ],
+          { ch: CH_BASE, stepsPerSeg: 10, colorFn: (_x, y) => (y % 3 === 0 ? 0xe2e8f0 : 0x475569) }
+        );
+        g.spine(
+          [
+            { x: bx - 4, y: 17, z: mz, rx: 0.95, ry: 0.95, rz: 1.1 },
+            { x: bx,     y: 16, z: mz, rx: 1.8,  ry: 1.2,  rz: 1.8 },
+            { x: bx + 4, y: 17, z: mz, rx: 0.95, ry: 0.95, rz: 1.1 },
+          ],
+          { ch: CH_HARD, stepsPerSeg: 6, color: 0x94a3b8 }
+        );
+        g.taperedBlade({
+          cx: bx,
+          cz: mz,
+          yStart: 17,
+          yTip: 58,
+          baseHalfW: 2,
+          edgeColor: 0xf8fafc,
+          coreColor: 0xbae6fd,
+          fullerColor: 0x0284c7,
+          ch: CH_HARD,
+        });
+      }
     },
   }),
 
@@ -108,21 +207,51 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'SS',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.046,
-    gridDims: [12, 24, 12],
-    declaredPrimitives: 48,
-    declaredVertices: 2200,
+    voxelSizeMeters: 0.019,
+    gridDims: [25, 82, 25],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.0665, y: 0, z: -0.0665 }), max: Object.freeze({ x: 0.0665, y: 1.539, z: 0.0665 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'lance', 'great_sand_sea', 'sandstorm_hornwhale'],
     sculpt(g) {
-      // Counterweight bronze butt-spike at y = 0..2, grip shaft (y = 2..7) & flared vamplate hand-shield
-      g.box(5, 0, 5, 6, 7, 6, 0x78350f, CH_BASE);
-      g.box(3, 7, 3, 8, 9, 8, 0xb45309, CH_BASE);
-      // Tall stepped spiral-fluted hornwhale lance spire rising to razor drill point (y = 9..23)
-      g.box(4, 9, 4, 7, 14, 7, 0xd97706, CH_HARD);
-      g.box(4, 14, 5, 7, 19, 6, 0xf59e0b, CH_HARD);
-      g.box(5, 19, 5, 6, 23, 6, 0xfef08a, CH_HARD);
-      g.box(3, 11, 5, 8, 12, 6, 0xfacc15, CH_HARD);
-      g.box(5, 15, 3, 6, 16, 8, 0xfde68a, CH_HARD);
+      const mx = g.midX;
+      const mz = Math.floor(g.dimZ / 2);
+      g.spine(
+        [
+          { x: mx, y: 1,  z: mz, rx: 1.7, ry: 1.3, rz: 1.7 },
+          { x: mx, y: 17, z: mz, rx: 1.15, ry: 1.15, rz: 1.15 },
+          { x: mx, y: 23, z: mz, rx: 3.8, ry: 2.0, rz: 3.8 },
+        ],
+        {
+          ch: CH_BASE,
+          stepsPerSeg: 11,
+          colorFn: (_x, y) => {
+            if (y <= 3) return 0x334155;
+            if (y >= 21) return 0xb45309;
+            return y % 4 === 0 ? 0x451a03 : 0x78350f;
+          },
+        }
+      );
+      g.spine(
+        [
+          { x: mx, y: 24, z: mz, rx: 2.8, ry: 2.5, rz: 2.8 },
+          { x: mx, y: 44, z: mz, rx: 2.0, ry: 2.0, rz: 2.0 },
+          { x: mx, y: 63, z: mz, rx: 1.35, ry: 1.35, rz: 1.35 },
+          { x: mx, y: 78, z: mz, rx: 0.85, ry: 0.85, rz: 0.85 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 14,
+          colorFn: (x, y, z) => {
+            const ang = Math.atan2(z - mz, x - mx);
+            const helix = Math.sin(ang * 2 + y * 0.38);
+            if (helix > 0.52) return 0xfef08a;
+            if (helix < -0.52) return 0x92400e;
+            return 0xd97706;
+          },
+        }
+      );
+      g.line6(mx, 76, mz, mx, 80, mz, 0xfef9c3, CH_HARD, false);
     },
   }),
 
@@ -136,20 +265,43 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'S',
     handedness: 'off_hand_shield',
-    voxelSizeMeters: 0.048,
-    gridDims: [16, 20, 10],
-    declaredPrimitives: 48,
-    declaredVertices: 2250,
+    voxelSizeMeters: 0.019,
+    gridDims: [35, 50, 19],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.1995, y: 0, z: -0.0665 }), max: Object.freeze({ x: 0.1995, y: 0.722, z: 0.0665 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'greatshield', 'great_sand_sea', 'goldplate_scorpking'],
     sculpt(g) {
-      // Twin pincer-tooth ground spikes at y = 0..2 + vaulted golden-chitin tower shield body
-      g.mirroredBox(4, 0, 4, 6, 2, 6, 0xfef9c3, CH_HARD);
-      g.box(2, 2, 4, 13, 18, 6, (ix, iy) => ((ix === 2 || ix === 13 || iy >= 16) ? 0xb45309 : 0xf59e0b), CH_HARD);
-      // Central scorpion-chela ridge boss (+Z) & rear leather arm-straps (-Z)
-      g.box(6, 5, 6, 9, 16, 7, 0xfacc15, CH_HARD);
-      g.mirroredBox(2, 7, 6, 3, 13, 7, 0xfef9c3, CH_HARD);
-      g.box(4, 7, 2, 11, 13, 4, 0x78350f, CH_BASE);
-      g.box(5, 3, 3, 10, 7, 4, 0x451a03, CH_BASE);
+      const mx = g.midX;
+      g.symSpine(
+        [
+          { x: mx - 6, y: 1, z: 9, rx: 1.25, ry: 1.25, rz: 1.25 },
+          { x: mx - 7, y: 6, z: 9, rx: 1.6,  ry: 1.5,  rz: 1.5 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 5, color: 0xfef9c3 }
+      );
+      for (let y = 5; y <= 37; y += 1) {
+        const halfW = y > 32 ? 9 - Math.floor((y - 32) * 0.9) : y < 10 ? 6 + Math.floor((y - 5) * 0.6) : 9;
+        for (let dx = -halfW; dx <= halfW; dx += 1) {
+          const archZ = 10 - (Math.abs(dx) >= 6 ? 1 : 0);
+          const isRim = Math.abs(dx) >= halfW - 1 || y <= 6 || y >= 36;
+          const isSpine = Math.abs(dx) <= 1 && y >= 10 && y <= 33;
+          const col = isSpine ? 0xfef08a : isRim ? 0xb45309 : 0xf59e0b;
+          g.set(mx + dx, y, archZ, col, CH_HARD);
+          g.set(mx + dx, y, archZ - 1, 0x92400e, CH_HARD);
+        }
+      }
+      g.ellipsoid(mx, 22, 11, 1.8, 2.2, 1.3, 0xdc2626, CH_HARD);
+      for (const ys of [13, 20, 27]) {
+        g.symSet(mx - 10, ys, 9, 0xfef9c3, CH_HARD);
+      }
+      g.symSpine(
+        [
+          { x: mx - 4, y: 16, z: 7, rx: 0.95, ry: 0.95, rz: 1.4 },
+          { x: mx - 4, y: 28, z: 7, rx: 0.95, ry: 0.95, rz: 1.4 },
+        ],
+        { ch: CH_BASE, stepsPerSeg: 7, colorFn: (_x, y) => (y % 4 === 0 ? 0x1e293b : 0x451a03) }
+      );
     },
   }),
 
@@ -162,10 +314,11 @@ export const APEX_GEAR_SPECS = Object.freeze([
     lore: '整张扇龙隔热褶顺气腔剪裁为宽幅折扇大氅，沙海烈日下披挂清凉，亦可挡住热风与飞砂。',
     category: 'garment',
     requiredGuildPlateRank: 'A',
-    voxelSizeMeters: 0.046,
-    gridDims: [18, 20, 12],
-    declaredPrimitives: 56,
-    declaredVertices: 2600,
+    voxelSizeMeters: 0.025,
+    gridDims: [37, 44, 21],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.3875, y: 0, z: -0.0875 }), max: Object.freeze({ x: 0.3875, y: 0.975, z: 0.0875 }) }),
+    declaredPrimitives: 62,
+    declaredVertices: 3600,
     garmentSpec: Object.freeze({
       slot: 'cloak_backpiece',
       shellLayer: 4,
@@ -185,12 +338,34 @@ export const APEX_GEAR_SPECS = Object.freeze([
     }),
     tags: ['monster_gear', 'garment', 'cloak_backpiece', 'great_sand_sea', 'redsand_frilldrake'],
     sculpt(g) {
-      // Split pleated desert hem grounded at y = 0..4 rising to wide ribbed crimson-amber frill cape & bone collar
-      g.mirroredBox(2, 0, 3, 7, 6, 5, (ix, _iy) => (ix % 2 === 0 ? 0xdc2626 : 0xf97316), CH_BASE);
-      g.box(2, 6, 3, 15, 15, 6, (ix, _iy) => (ix % 2 === 0 ? 0xb91c1c : 0xea580c), CH_BASE);
-      g.box(3, 15, 4, 14, 18, 8, 0x7c2d12, CH_HARD);
-      g.mirroredBox(2, 15, 5, 5, 19, 8, 0xfed7aa, CH_HARD);
-      g.box(7, 15, 8, 10, 17, 9, 0xfacc15, CH_HARD);
+      const mx = g.midX;
+      // Coplanar Z=8 1-voxel-thin split pleated desert mantle directly welded to gorget collar!
+      g.symMembrane(
+        { x: mx - 2, y: 37, z: 8 },
+        { x: 3, y: 1, z: 8 },
+        { x: mx - 2, y: 6, z: 8 },
+        { ch: CH_BASE, thickness: 1, color: 0xdc2626, edgeColor: 0xfacc15 }
+      );
+      g.membrane(
+        { x: mx, y: 38, z: 8 },
+        { x: mx - 7, y: 12, z: 8 },
+        { x: mx + 7, y: 12, z: 8 },
+        { ch: CH_BASE, thickness: 1, color: 0xea580c, edgeColor: 0xfacc15 }
+      );
+      g.spine(
+        [
+          { x: 6,  y: 36, z: 11, rx: 2.6, ry: 2.0, rz: 2.6 },
+          { x: mx, y: 38, z: 9,  rx: 3.0, ry: 1.9, rz: 2.2 },
+          { x: 30, y: 36, z: 11, rx: 2.6, ry: 2.0, rz: 2.6 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 13,
+          colorFn: (_x, y) => (y >= 39 ? 0xfed7aa : y <= 35 ? 0x451a03 : 0x7c2d12),
+        }
+      );
+      g.ellipsoid(mx, 36, 11, 2.0, 1.5, 1.6, 0xb45309, CH_HARD);
+      g.set(mx, 36, 12, 0x38bdf8, CH_HARD);
     },
   }),
 
@@ -207,21 +382,37 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'S',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.044,
-    gridDims: [10, 24, 14],
-    declaredPrimitives: 50,
-    declaredVertices: 2200,
+    voxelSizeMeters: 0.018,
+    gridDims: [19, 78, 29],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.027, y: 0, z: -0.18 }), max: Object.freeze({ x: 0.027, y: 1.332, z: 0.18 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'composite_bow', 'abyssal_storm_sea', 'riptide_seawyrm'],
     sculpt(g) {
-      // Lower recurve horn-tip grounded at y = 0..2, laminated cyan scale limbs, sharkskin grip & taut bowstring
-      g.box(4, 0, 4, 5, 3, 7, 0xe0f2fe, CH_HARD);
-      g.box(4, 3, 6, 5, 9, 9, 0x0284c7, CH_HARD);
-      g.box(4, 9, 8, 5, 14, 10, 0x0c4a6e, CH_BASE);
-      g.box(4, 14, 6, 5, 20, 9, 0x0284c7, CH_HARD);
-      g.box(4, 20, 4, 5, 23, 7, 0x22d3ee, CH_HARD);
-      // Taut braided sinew bowstring spanning lower nock (z = 4, y = 1) to upper nock (z = 4, y = 22)
-      g.box(4, 1, 4, 5, 22, 4, 0xf8fafc, CH_BASE);
-      g.box(3, 11, 8, 6, 12, 11, 0xa5f3fc, CH_HARD);
+      const mx = g.midX;
+      g.spine(
+        [
+          { x: mx, y: 2,  z: 8,  rx: 0.9,  ry: 0.95, rz: 1.0 },
+          { x: mx, y: 12, z: 15, rx: 1.05, ry: 1.05, rz: 1.2 },
+          { x: mx, y: 25, z: 19, rx: 1.15, ry: 1.15, rz: 1.35 },
+          { x: mx, y: 39, z: 17, rx: 1.1,  ry: 1.25, rz: 1.25 },
+          { x: mx, y: 53, z: 19, rx: 1.15, ry: 1.15, rz: 1.35 },
+          { x: mx, y: 66, z: 15, rx: 1.05, ry: 1.05, rz: 1.2 },
+          { x: mx, y: 75, z: 8,  rx: 0.9,  ry: 0.95, rz: 1.0 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 11,
+          colorFn: (_x, y) => {
+            if (y >= 34 && y <= 44) return 0x0c4a6e;
+            if (y <= 6 || y >= 71) return 0xe0f2fe;
+            return y % 4 === 0 ? 0x22d3ee : 0x0284c7;
+          },
+        }
+      );
+      g.set(mx, 39, 18, 0xfbbf24, CH_HARD);
+      g.line6(mx, 3, 8, mx, 74, 8, 0xf8fafc, CH_BASE, false);
+      g.line6(mx, 39, 8, mx, 39, 26, (t) => (t < 0.2 ? 0xf43f5e : t > 0.8 ? 0x22d3ee : 0x475569), CH_BASE, false);
     },
   }),
 
@@ -235,20 +426,53 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'A',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.045,
-    gridDims: [18, 22, 10],
-    declaredPrimitives: 46,
-    declaredVertices: 2150,
+    voxelSizeMeters: 0.019,
+    gridDims: [35, 68, 19],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.2755, y: 0, z: -0.057 }), max: Object.freeze({ x: 0.2755, y: 1.273, z: 0.057 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'warhammer', 'abyssal_storm_sea', 'ironbeak_hammershark'],
     sculpt(g) {
-      // Finned pommel grounded at y = 0 + dark sharkskin-wrapped whalebone shaft (y = 0..15)
-      g.box(7, 0, 4, 10, 2, 5, 0x475569, CH_HARD);
-      g.box(8, 2, 4, 9, 15, 5, (_ix, iy) => (iy % 3 === 0 ? 0xcbd5e1 : 0x1e293b), CH_BASE);
-      // Wide T-bar iron-cephalofoil hammerhead with silver impact faces & glowing eye-nodes
-      g.box(1, 15, 3, 16, 19, 6, 0x52525b, CH_HARD);
-      g.mirroredBox(1, 15, 3, 2, 19, 6, 0xd4d4d8, CH_HARD);
-      g.mirroredSet(2, 18, 6, 0x38bdf8, CH_HARD);
-      g.box(7, 19, 4, 10, 21, 5, 0x1e293b, CH_BASE);
+      const mx = g.midX;
+      const mz = Math.floor(g.dimZ / 2);
+      g.ellipsoid(mx, 2, mz, 1.6, 1.5, 1.6, 0x475569, CH_HARD);
+      g.set(mx, 0, mz, 0xb45309, CH_HARD);
+      g.spine(
+        [
+          { x: mx, y: 3,  z: mz, rx: 0.95, ry: 0.95, rz: 0.95 },
+          { x: mx, y: 27, z: mz, rx: 0.95, ry: 0.95, rz: 0.95 },
+          { x: mx, y: 50, z: mz, rx: 1.15, ry: 1.15, rz: 1.15 },
+        ],
+        {
+          ch: CH_BASE,
+          stepsPerSeg: 14,
+          colorFn: (_x, y) => (y % 6 === 0 ? 0xcbd5e1 : 0x1e293b),
+        }
+      );
+      g.symSpine(
+        [
+          { x: mx,      y: 52, z: mz,     rx: 2.0, ry: 1.8, rz: 2.2 },
+          { x: mx - 7,  y: 53, z: mz + 1, rx: 1.7, ry: 1.6, rz: 2.0 },
+          { x: mx - 13, y: 53, z: mz,     rx: 1.5, ry: 1.5, rz: 1.8 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 9,
+          colorFn: (x) => (Math.abs(x - mx) >= 12 ? 0xe4e4e7 : 0x3f3f46),
+        }
+      );
+      g.symSet(mx - 13, 54, mz + 1, 0x38bdf8, CH_HARD);
+      g.taperedBlade({
+        cx: mx,
+        cz: mz,
+        yStart: 54,
+        yTip: 66,
+        baseHalfW: 2,
+        edgeColor: 0xe2e8f0,
+        coreColor: 0x64748b,
+        fullerColor: 0x0f172a,
+        ch: CH_HARD,
+      });
     },
   }),
 
@@ -261,10 +485,11 @@ export const APEX_GEAR_SPECS = Object.freeze([
     lore: '取海龟珊瑚背核心厚甲锻成护胸重铠，肩嵌钙化红珊瑚卸力棱，兼备深海抗压与雷击导散。',
     category: 'garment',
     requiredGuildPlateRank: 'S',
-    voxelSizeMeters: 0.044,
-    gridDims: [18, 18, 12],
-    declaredPrimitives: 58,
-    declaredVertices: 2700,
+    voxelSizeMeters: 0.026,
+    gridDims: [35, 34, 23],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.325, y: 0, z: -0.117 }), max: Object.freeze({ x: 0.325, y: 0.754, z: 0.117 }) }),
+    declaredPrimitives: 64,
+    declaredVertices: 4100,
     garmentSpec: Object.freeze({
       slot: 'upper_outfit',
       shellLayer: 3,
@@ -284,13 +509,33 @@ export const APEX_GEAR_SPECS = Object.freeze([
     }),
     tags: ['monster_gear', 'garment', 'upper_outfit', 'abyssal_storm_sea', 'coralback_seaturtle'],
     sculpt(g) {
-      // Kelp-leather waist tassets grounded at y = 0..4 + domed teal turtle-shell cuirass & coral pauldrons
-      g.mirroredBox(4, 0, 3, 7, 4, 8, 0x0f766e, CH_BASE);
-      g.box(4, 4, 3, 13, 14, 8, 0x115e59, CH_HARD);
-      g.box(6, 6, 8, 11, 13, 9, 0xfef3c7, CH_BASE);
-      g.mirroredBox(1, 11, 3, 4, 16, 8, 0x134e4a, CH_HARD);
-      g.mirroredBox(1, 15, 4, 3, 17, 7, 0xf43f5e, CH_HARD);
-      g.box(8, 9, 9, 9, 12, 9, 0x22d3ee, CH_HARD);
+      const mx = g.midX;
+      g.symMembrane(
+        { x: mx - 2, y: 17, z: 14 },
+        { x: mx - 7, y: 1, z: 14 },
+        { x: mx - 1, y: 1, z: 14 },
+        { ch: CH_BASE, thickness: 1, color: 0x0f766e, edgeColor: 0xfef3c7 }
+      );
+      g.symMembrane(
+        { x: mx - 2, y: 17, z: 8 },
+        { x: mx - 7, y: 1, z: 8 },
+        { x: mx - 1, y: 1, z: 8 },
+        { ch: CH_BASE, thickness: 1, color: 0x0f766e, edgeColor: 0xfef3c7 }
+      );
+      g.ellipsoid(mx, 19, 11, 6.6, 8.0, 4.8, (_x, y, z) => {
+        if (z >= 14 && y >= 14 && y <= 24) return 0xfef3c7;
+        return y >= 23 ? 0x134e4a : 0x115e59;
+      }, CH_HARD);
+      g.clearBox(mx - 4, 10, 9, mx + 4, 29, 13);
+      g.symSpine(
+        [
+          { x: mx - 6, y: 25, z: 11, rx: 2.3, ry: 2.0, rz: 2.8 },
+          { x: mx - 11, y: 28, z: 11, rx: 1.6, ry: 1.8, rz: 2.0 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 7, colorFn: (_x, y) => (y >= 28 ? 0xf43f5e : 0x1e293b) }
+      );
+      g.set(mx, 21, 15, 0x22d3ee, CH_HARD);
+      g.set(mx, 22, 15, 0xa5f3fc, CH_HARD);
     },
   }),
 
@@ -306,10 +551,11 @@ export const APEX_GEAR_SPECS = Object.freeze([
     lore: '由暴蜥熔岩冠掏空内衬耐火蜥皮制成，额顶三道余温角棱威严狰狞，无惧落石与火球扑面。',
     category: 'garment',
     requiredGuildPlateRank: 'SS',
-    voxelSizeMeters: 0.038,
-    gridDims: [14, 16, 14],
-    declaredPrimitives: 56,
-    declaredVertices: 2500,
+    voxelSizeMeters: 0.024,
+    gridDims: [29, 34, 27],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.228, y: 0, z: -0.132 }), max: Object.freeze({ x: 0.228, y: 0.744, z: 0.132 }) }),
+    declaredPrimitives: 62,
+    declaredVertices: 3800,
     garmentSpec: Object.freeze({
       slot: 'headwear_hat',
       shellLayer: 3,
@@ -329,13 +575,32 @@ export const APEX_GEAR_SPECS = Object.freeze([
     }),
     tags: ['monster_gear', 'garment', 'headwear_hat', 'volcanic_magma_rift', 'magmacrown_tyrant'],
     sculpt(g) {
-      // Scale neck-guard aventail & basalt cheek-plates grounded at y = 0..4 + horned molten-crest helm dome
-      g.box(3, 0, 3, 10, 4, 6, 0x7f1d1d, CH_BASE);
-      g.mirroredBox(3, 0, 6, 4, 8, 10, 0x18181b, CH_HARD);
-      g.box(3, 5, 3, 10, 11, 10, 0x27272a, CH_HARD);
-      g.box(5, 8, 10, 8, 10, 11, 0xef4444, CH_HARD);
-      g.mirroredBox(3, 11, 6, 4, 14, 8, 0xf97316, CH_HARD);
-      g.box(6, 11, 5, 7, 15, 9, 0xfacc15, CH_HARD);
+      const mx = g.midX;
+      g.membrane(
+        { x: mx, y: 12, z: 8 },
+        { x: mx - 7, y: 1, z: 8 },
+        { x: mx + 7, y: 1, z: 8 },
+        { ch: CH_BASE, thickness: 1, color: 0x7f1d1d, edgeColor: 0xd97706 }
+      );
+      g.ellipsoid(mx, 13, 13, 6.2, 7.2, 6.6, (_x, y) => (y >= 17 ? 0x18181b : 0x27272a), CH_HARD);
+      g.clearBox(mx - 4, 5, 10, mx + 4, 17, 17);
+      g.clearBox(mx - 3, 12, 16, mx + 3, 14, 22);
+      g.clearBox(mx - 1, 8, 16, mx + 1, 13, 22);
+      g.line6(mx - 3, 16, 18, mx + 3, 16, 18, 0xef4444, CH_HARD, false);
+      g.spine(
+        [
+          { x: mx, y: 19, z: 15, rx: 1.7, ry: 1.7, rz: 1.7 },
+          { x: mx, y: 31, z: 8,  rx: 0.9, ry: 0.9, rz: 0.9 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 9, colorFn: (_x, y) => (y > 26 ? 0xfef08a : 0xf97316) }
+      );
+      g.symSpine(
+        [
+          { x: mx - 4, y: 17, z: 14, rx: 1.4, ry: 1.4, rz: 1.4 },
+          { x: mx - 9, y: 27, z: 7,  rx: 0.88, ry: 0.88, rz: 0.88 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 8, color: 0xea580c }
+      );
     },
   }),
 
@@ -348,10 +613,11 @@ export const APEX_GEAR_SPECS = Object.freeze([
     lore: '数百片火鸟余烬羽如鱼鳞层叠缝合，疾跑时披风尾端微星流转，既辟火山毒瘴亦御极北严寒。',
     category: 'garment',
     requiredGuildPlateRank: 'S',
-    voxelSizeMeters: 0.045,
-    gridDims: [18, 20, 12],
-    declaredPrimitives: 58,
-    declaredVertices: 2650,
+    voxelSizeMeters: 0.025,
+    gridDims: [37, 44, 21],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.3875, y: 0, z: -0.0875 }), max: Object.freeze({ x: 0.3875, y: 0.975, z: 0.0875 }) }),
+    declaredPrimitives: 62,
+    declaredVertices: 3600,
     garmentSpec: Object.freeze({
       slot: 'cloak_backpiece',
       shellLayer: 4,
@@ -371,12 +637,33 @@ export const APEX_GEAR_SPECS = Object.freeze([
     }),
     tags: ['monster_gear', 'garment', 'cloak_backpiece', 'volcanic_magma_rift', 'ashplume_firebird'],
     sculpt(g) {
-      // Swallowtail glowing ember plume tips grounded at y = 0..4 + layered ash-feather mantle & quill collar
-      g.mirroredBox(2, 0, 3, 6, 4, 5, 0xfacc15, CH_HARD);
-      g.box(2, 4, 3, 15, 10, 5, 0xea580c, CH_BASE);
-      g.box(3, 10, 3, 14, 16, 6, 0x3f3f46, CH_BASE);
-      g.box(4, 16, 4, 13, 19, 8, 0x18181b, CH_HARD);
-      g.box(7, 15, 8, 10, 17, 9, 0xf59e0b, CH_HARD);
+      const mx = g.midX;
+      g.symMembrane(
+        { x: mx - 2, y: 37, z: 8 },
+        { x: 3, y: 14, z: 8 },
+        { x: mx - 1, y: 16, z: 8 },
+        { ch: CH_BASE, thickness: 1, color: 0x3f3f46, edgeColor: 0xea580c }
+      );
+      g.symMembrane(
+        { x: mx - 3, y: 18, z: 8 },
+        { x: 5, y: 1, z: 8 },
+        { x: mx - 8, y: 7, z: 8 },
+        { ch: CH_HARD, thickness: 1, color: 0xea580c, edgeColor: 0xfacc15 }
+      );
+      g.spine(
+        [
+          { x: 6,  y: 36, z: 11, rx: 2.5, ry: 2.0, rz: 2.5 },
+          { x: mx, y: 38, z: 9,  rx: 2.9, ry: 1.9, rz: 2.2 },
+          { x: 30, y: 36, z: 11, rx: 2.5, ry: 2.0, rz: 2.5 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 13,
+          colorFn: (_x, y) => (y >= 39 ? 0x94a3b8 : y <= 35 ? 0x7c2d12 : 0x18181b),
+        }
+      );
+      g.ellipsoid(mx, 36, 11, 2.0, 1.5, 1.6, 0xf59e0b, CH_HARD);
+      g.set(mx, 36, 12, 0xfef08a, CH_HARD);
     },
   }),
 
@@ -390,21 +677,45 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'S',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.046,
-    gridDims: [14, 24, 10],
-    declaredPrimitives: 48,
-    declaredVertices: 2250,
+    voxelSizeMeters: 0.018,
+    gridDims: [33, 86, 19],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.225, y: 0, z: -0.045 }), max: Object.freeze({ x: 0.225, y: 1.494, z: 0.045 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'greatsword', 'volcanic_magma_rift', 'blacksteel_taildrake'],
     sculpt(g) {
-      // Heavy iron counterweight pommel at y = 0, two-handed grip (y = 1..6) & spiked tail-plate crossguard
-      g.box(5, 0, 4, 8, 2, 5, 0x18181b, CH_HARD);
-      g.box(6, 2, 4, 7, 6, 5, 0x7c2d12, CH_BASE);
-      g.box(2, 6, 3, 11, 8, 6, 0x27272a, CH_HARD);
-      // Massive broad black-steel cleaver blade with silver serrated edge & glowingslag core fuller
-      g.box(4, 8, 4, 9, 21, 5, 0x18181b, CH_HARD);
-      g.box(9, 8, 4, 10, 22, 5, 0xe4e4e7, CH_HARD);
-      g.box(5, 21, 4, 9, 23, 5, 0xe4e4e7, CH_HARD);
-      g.box(6, 10, 4, 7, 18, 6, 0xf97316, CH_BASE);
+      const mx = g.midX;
+      const mz = Math.floor(g.dimZ / 2);
+      g.ellipsoid(mx, 3, mz, 2.4, 2.0, 2.2, 0x18181b, CH_HARD);
+      g.spine(
+        [
+          { x: mx, y: 4,  z: mz, rx: 1.4, ry: 1.4, rz: 1.5 },
+          { x: mx, y: 20, z: mz, rx: 1.5, ry: 1.4, rz: 1.6 },
+        ],
+        { ch: CH_BASE, stepsPerSeg: 12, colorFn: (_x, y) => (y % 4 === 0 ? 0x3f3f46 : 0x7c2d12) }
+      );
+      g.spine(
+        [
+          { x: 5,  y: 23, z: mz, rx: 1.3, ry: 1.3, rz: 1.5 },
+          { x: mx, y: 21, z: mz, rx: 3.0, ry: 2.0, rz: 2.6 },
+          { x: 27, y: 23, z: mz, rx: 1.3, ry: 1.3, rz: 1.5 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 10, color: 0x27272a }
+      );
+      g.taperedBlade({
+        cx: mx,
+        cz: mz,
+        yStart: 22,
+        yTip: 83,
+        baseHalfW: 5,
+        edgeColor: 0xe4e4e7,
+        coreColor: 0x27272a,
+        fullerColor: 0xf97316,
+        ch: CH_HARD,
+      });
+      for (let y = 28; y <= 70; y += 7) {
+        g.set(mx - 5, y, mz, 0x71717a, CH_HARD);
+      }
     },
   }),
 
@@ -418,19 +729,48 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'A',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.045,
-    gridDims: [16, 24, 10],
-    declaredPrimitives: 50,
-    declaredVertices: 2250,
+    voxelSizeMeters: 0.019,
+    gridDims: [35, 80, 19],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.1805, y: 0, z: -0.0285 }), max: Object.freeze({ x: 0.1805, y: 1.501, z: 0.0285 }) }),
+    declaredPrimitives: 58,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'halberd', 'volcanic_magma_rift', 'brimstone_twinsalamander'],
     sculpt(g) {
-      // Butt-ferrule at y = 0 + dark amphibian-hide polearm shaft (y = 0..17)
-      g.box(7, 0, 4, 8, 17, 5, (_ix, iy) => (iy % 4 === 0 ? 0x581c87 : 0x27272a), CH_BASE);
-      // Twin-sac collar housing (left yellow sulfur-fire crescent blade, right violet poison crescent blade) & top pike
-      g.box(5, 15, 3, 10, 19, 6, 0x3b0764, CH_BASE);
-      g.box(2, 14, 4, 5, 21, 5, 0xfacc15, CH_HARD);
-      g.box(10, 14, 4, 13, 21, 5, 0xc084fc, CH_HARD);
-      g.box(7, 19, 4, 8, 23, 5, 0xf97316, CH_HARD);
+      const mx = g.midX;
+      const mz = Math.floor(g.dimZ / 2);
+      g.spine(
+        [
+          { x: mx, y: 1,  z: mz, rx: 1.2,  ry: 1.1,  rz: 1.2 },
+          { x: mx, y: 28, z: mz, rx: 0.95, ry: 0.95, rz: 0.95 },
+          { x: mx, y: 56, z: mz, rx: 1.15, ry: 1.15, rz: 1.15 },
+        ],
+        { ch: CH_BASE, stepsPerSeg: 15, colorFn: (_x, y) => (y % 7 === 0 ? 0x581c87 : 0x27272a) }
+      );
+      g.ellipsoid(mx - 2, 55, mz, 1.5, 1.6, 1.6, 0xfacc15, CH_BASE);
+      g.ellipsoid(mx + 2, 55, mz, 1.5, 1.6, 1.6, 0xa855f7, CH_BASE);
+      g.membrane(
+        { x: mx - 1, y: 59, z: mz },
+        { x: 8, y: 64, z: mz },
+        { x: 9, y: 49, z: mz },
+        { ch: CH_HARD, thickness: 1, color: 0xf59e0b, edgeColor: 0xfef08a }
+      );
+      g.membrane(
+        { x: mx + 1, y: 59, z: mz },
+        { x: 26, y: 64, z: mz },
+        { x: 25, y: 49, z: mz },
+        { ch: CH_HARD, thickness: 1, color: 0xa855f7, edgeColor: 0xf0abfc }
+      );
+      g.taperedBlade({
+        cx: mx,
+        cz: mz,
+        yStart: 57,
+        yTip: 78,
+        baseHalfW: 2,
+        edgeColor: 0xfef08a,
+        coreColor: 0xf97316,
+        fullerColor: 0x581c87,
+        ch: CH_HARD,
+      });
     },
   }),
 
@@ -446,10 +786,11 @@ export const APEX_GEAR_SPECS = Object.freeze([
     lore: '苍白盲龙麂皮长袍双肩镶嵌盲龙共鸣晶，吟唱时晶簇随声波轻颤聚魔，并助术者在暗处听风辨位。',
     category: 'garment',
     requiredGuildPlateRank: 'S',
-    voxelSizeMeters: 0.044,
-    gridDims: [18, 20, 12],
-    declaredPrimitives: 58,
-    declaredVertices: 2700,
+    voxelSizeMeters: 0.027,
+    gridDims: [35, 38, 21],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.3915, y: 0, z: -0.1215 }), max: Object.freeze({ x: 0.3915, y: 0.891, z: 0.1215 }) }),
+    declaredPrimitives: 64,
+    declaredVertices: 4100,
     garmentSpec: Object.freeze({
       slot: 'upper_outfit',
       shellLayer: 2,
@@ -469,13 +810,32 @@ export const APEX_GEAR_SPECS = Object.freeze([
     }),
     tags: ['monster_gear', 'garment', 'upper_outfit', 'subterranean_gloom_cavern', 'crystalcluster_blinddrake'],
     sculpt(g) {
-      // Draped robe skirt & front stole grounded at y = 0..6 + pale blinddrake suede bodice, wide sleeves & crystal epaulets
-      g.box(4, 0, 3, 13, 8, 8, 0xe2e8f0, CH_BASE);
-      g.box(7, 0, 8, 10, 14, 9, 0x6b21a8, CH_BASE);
-      g.box(4, 8, 3, 13, 16, 8, 0xf8fafc, CH_BASE);
-      g.mirroredBox(1, 6, 4, 3, 15, 7, 0xcbd5e1, CH_BASE);
-      g.mirroredBox(2, 15, 4, 5, 19, 7, 0xa855f7, CH_HARD);
-      g.mirroredSet(3, 19, 5, 0x38bdf8, CH_HARD);
+      const mx = g.midX;
+      g.membrane(
+        { x: mx, y: 17, z: 13 },
+        { x: mx - 4, y: 1, z: 13 },
+        { x: mx + 4, y: 1, z: 13 },
+        { ch: CH_BASE, thickness: 1, color: 0x6b21a8, edgeColor: 0x38bdf8 }
+      );
+      g.symMembrane(
+        { x: mx - 4, y: 22, z: 10 },
+        { x: 3, y: 9, z: 10 },
+        { x: mx - 4, y: 11, z: 10 },
+        { ch: CH_BASE, thickness: 1, color: 0xcbd5e1, edgeColor: 0xa855f7 }
+      );
+      g.ellipsoid(mx, 15, 10, 5.6, 11.2, 4.2, (_x, y) => {
+        if (y === 15) return 0x475569;
+        return y >= 18 ? 0xf8fafc : 0xe2e8f0;
+      }, CH_BASE);
+      g.clearBox(mx - 2, 8, 9, mx + 2, 28, 11);
+      g.set(mx, 15, 13, 0xfbbf24, CH_HARD);
+      g.symSpine(
+        [
+          { x: mx - 4, y: 23, z: 10, rx: 1.7, ry: 1.6, rz: 1.8 },
+          { x: mx - 9, y: 33, z: 9, rx: 0.88, ry: 0.88, rz: 0.88 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 7, colorFn: (_x, y) => (y > 30 ? 0x38bdf8 : 0xa855f7) }
+      );
     },
   }),
 
@@ -488,10 +848,11 @@ export const APEX_GEAR_SPECS = Object.freeze([
     lore: '镰虫锯齿甲顺膝踝关节铰接成贴身轻护腿，内层菌绒踏地无声，腾跃踢击时胫甲倒刺可割裂兽皮。',
     category: 'garment',
     requiredGuildPlateRank: 'A',
-    voxelSizeMeters: 0.042,
-    gridDims: [16, 18, 12],
-    declaredPrimitives: 56,
-    declaredVertices: 2550,
+    voxelSizeMeters: 0.025,
+    gridDims: [31, 36, 21],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.2375, y: 0, z: -0.1125 }), max: Object.freeze({ x: 0.2375, y: 0.8, z: 0.1125 }) }),
+    declaredPrimitives: 62,
+    declaredVertices: 4100,
     garmentSpec: Object.freeze({
       slot: 'lower_outfit',
       shellLayer: 2,
@@ -511,13 +872,39 @@ export const APEX_GEAR_SPECS = Object.freeze([
     }),
     tags: ['monster_gear', 'garment', 'lower_outfit', 'subterranean_gloom_cavern', 'gloomfungus_scythebug'],
     sculpt(g) {
-      // Twin articulated chitin shin-greaves & boot-anklets grounded at y = 0..12 + mycelium hip belt (y = 12..17)
-      g.mirroredBox(3, 0, 4, 6, 8, 8, 0x312e81, CH_HARD);
-      g.mirroredBox(3, 8, 4, 6, 13, 7, 0x4338ca, CH_BASE);
-      g.mirroredBox(4, 7, 8, 5, 10, 9, 0x22d3ee, CH_HARD);
-      g.mirroredBox(2, 3, 5, 2, 6, 6, 0xc084fc, CH_HARD);
-      g.box(3, 13, 4, 12, 17, 7, 0x1e1b4b, CH_BASE);
-      g.box(6, 14, 7, 9, 16, 8, 0x22d3ee, CH_HARD);
+      const mx = g.midX;
+      g.spine(
+        [
+          { x: mx - 6, y: 30, z: 10, rx: 2.1, ry: 1.8, rz: 2.5 },
+          { x: mx,     y: 31, z: 10, rx: 2.4, ry: 1.9, rz: 2.7 },
+          { x: mx + 6, y: 30, z: 10, rx: 2.1, ry: 1.8, rz: 2.5 },
+        ],
+        { ch: CH_BASE, stepsPerSeg: 8, colorFn: (_x, y) => (y >= 32 ? 0xe2e8f0 : 0x1e1b4b) }
+      );
+      g.ellipsoid(mx, 31, 13, 1.7, 1.3, 1.2, 0xfbbf24, CH_HARD);
+      g.set(mx, 31, 14, 0x22d3ee, CH_HARD);
+      g.symMembrane(
+        { x: mx - 6, y: 30, z: 10 },
+        { x: mx - 11, y: 18, z: 12 },
+        { x: mx - 11, y: 18, z: 8 },
+        { ch: CH_BASE, thickness: 1, color: 0x4338ca, edgeColor: 0xc084fc }
+      );
+      g.symSpine(
+        [
+          { x: mx - 5, y: 28, z: 10, rx: 1.9, ry: 1.9, rz: 2.1 },
+          { x: mx - 5, y: 17, z: 11, rx: 1.75, ry: 1.75, rz: 1.9 },
+          { x: mx - 5, y: 2,  z: 10, rx: 1.7, ry: 1.8, rz: 2.3 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 10,
+          colorFn: (_x, y) => (y === 17 ? 0x475569 : y > 18 ? 0x4338ca : 0x312e81),
+        }
+      );
+      g.line6(mx - 5, 17, 12, mx - 5, 21, 16, 0x22d3ee, CH_HARD, true);
+      for (const yb of [6, 10, 14]) {
+        g.line6(mx - 6, yb, 10, mx - 9, yb + 2, 8, 0xc084fc, CH_HARD, true);
+      }
     },
   }),
 
@@ -531,20 +918,54 @@ export const APEX_GEAR_SPECS = Object.freeze([
     category: 'weapon_tool',
     requiredGuildPlateRank: 'S',
     handedness: 'two_handed',
-    voxelSizeMeters: 0.046,
-    gridDims: [18, 12, 22],
-    declaredPrimitives: 52,
-    declaredVertices: 2350,
+    voxelSizeMeters: 0.020,
+    gridDims: [37, 20, 47],
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.29, y: 0, z: -0.42 }), max: Object.freeze({ x: 0.29, y: 0.22, z: 0.42 }) }),
+    declaredPrimitives: 60,
+    declaredVertices: 2950,
     tags: ['monster_gear', 'weapon_tool', 'heavy_crossbow', 'subterranean_gloom_cavern', 'darkmagnet_armorrhino'],
     sculpt(g) {
-      // Bipod iron support stand & buttstock grounded at y = 0..4 + heavy dark-steel arbalest stock
-      g.box(7, 0, 2, 10, 5, 6, 0x3f3f46, CH_BASE);
-      g.mirroredBox(4, 0, 14, 5, 4, 15, 0x27272a, CH_HARD);
-      g.box(6, 4, 4, 11, 8, 17, 0x27272a, CH_BASE);
-      // Swept lodestone prod arms (X = 1..16) + twin parallel magnetic rhino-horn accelerator rails (+Z)
-      g.mirroredBox(1, 5, 12, 5, 7, 15, 0x52525b, CH_HARD);
-      g.mirroredBox(6, 5, 15, 7, 8, 21, 0x18181b, CH_HARD);
-      g.box(8, 6, 14, 9, 7, 21, 0x38bdf8, CH_HARD);
+      const mx = g.midX;
+      g.spine(
+        [
+          { x: mx, y: 3, z: 5,  rx: 1.4, ry: 2.2, rz: 2.2 },
+          { x: mx, y: 8, z: 14, rx: 1.4, ry: 1.5, rz: 1.8 },
+          { x: mx, y: 9, z: 27, rx: 1.6, ry: 1.5, rz: 2.0 },
+        ],
+        {
+          ch: CH_BASE,
+          stepsPerSeg: 9,
+          colorFn: (_x, _y, z) => (z <= 9 ? 0x78350f : z === 17 ? 0xb45309 : 0x27272a),
+        }
+      );
+      g.symSpine(
+        [
+          { x: mx - 1, y: 8, z: 26, rx: 0.92, ry: 0.92, rz: 0.92 },
+          { x: mx - 5, y: 1, z: 29, rx: 0.88, ry: 0.88, rz: 0.88 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 6, color: 0x3f3f46 }
+      );
+      g.symSpine(
+        [
+          { x: mx - 1.5, y: 10, z: 27, rx: 1.1,  ry: 1.0,  rz: 1.2 },
+          { x: mx - 9,   y: 10, z: 24, rx: 0.95, ry: 0.95, rz: 1.05 },
+          { x: 4,        y: 11, z: 19, rx: 0.88, ry: 0.88, rz: 0.9 },
+        ],
+        { ch: CH_HARD, stepsPerSeg: 8, color: 0x52525b }
+      );
+      g.line6(4, 11, 19, mx, 11, 14, 0xd4d4d8, CH_BASE, true);
+      g.symSpine(
+        [
+          { x: mx - 2, y: 10, z: 26, rx: 1.0,  ry: 1.0,  rz: 1.2 },
+          { x: mx - 2, y: 11, z: 43, rx: 0.88, ry: 0.88, rz: 0.95 },
+        ],
+        {
+          ch: CH_HARD,
+          stepsPerSeg: 9,
+          colorFn: (_x, _y, z) => (z % 6 === 0 ? 0x818cf8 : 0x18181b),
+        }
+      );
+      g.line6(mx, 11, 17, mx, 11, 44, 0x38bdf8, CH_HARD, false);
     },
   }),
 ]);

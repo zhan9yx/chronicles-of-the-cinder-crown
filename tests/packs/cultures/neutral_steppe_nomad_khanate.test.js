@@ -1,6 +1,6 @@
 /**
  * @file tests/packs/cultures/neutral_steppe_nomad_khanate.test.js
- * Verification suite for Track C C3-05 (`pack_c3_culture_steppe_nomad_khanate`, domain: `cultures`).
+ * Verification suite for Track C C3-05 (`pack_c3_culture_steppe_nomad_khanate`, domain: `cultures`, V2 Sculpted).
  *
  * Run with:
  *   node --test tests/packs/cultures/neutral_steppe_nomad_khanate.test.js
@@ -257,7 +257,7 @@ test('registerIntoWorldContentRegistry registers all 12 steppe cultural entries 
 test('category-specific contracts: -2.2m buildings, 4-seat table, dual-dye garments, unit-quat weapons, 1-DC dishes, A-rank paiza, and plain mustang', () => {
   const byId = new Map(pack.entries.map((e) => [e.id, e]));
 
-  // 1. Buildings (-2.2m plinth, doorClearWidthM >= 1.35, 0 floating voxels across 4 states)
+  // 1. Buildings (-2.2m plinth, doorClearWidthM >= 1.6, 0 floating voxels across 4 states)
   for (const bId of [
     'c3_sk_bld_golden_horn_council_pavilion',
     'c3_sk_bld_falconer_relay_horse_station',
@@ -265,12 +265,15 @@ test('category-specific contracts: -2.2m buildings, 4-seat table, dual-dye garme
     const entry = byId.get(bId);
     assert.equal(entry.allowSubmergedBelowZero, true);
     assert.equal(entry.bounds.min.y, -2.2);
-    assert.ok(entry.buildingMeta.doorClearWidthM >= 1.35);
+    assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.125);
     assert.equal(entry.buildingMeta.floors.length, 2);
     assert.equal(entry.buildingMeta.zeroFloatingVoxelsVerified, true);
 
     for (const state of PROSPERITY_STATE_ORDER) {
       const h = entry.buildVisual({ prosperityState: state, variantSeed: 33 });
+      assert.equal(h.craftTier, 'v2_sculpted');
+      assert.equal(h.object3D.voxelStats.hasBakedAO, true);
       assert.equal(h.object3D.voxelStats.floatingVoxelsAfterPrune, 0);
       assert.equal(h.object3D.voxelStats.boundsMinY, -2.2);
       assert.ok(h.object3D.voxelStats.vertexCount <= entry.budget.maxVertices);
@@ -346,7 +349,7 @@ test('category-specific contracts: -2.2m buildings, 4-seat table, dual-dye garme
     assert.equal(dish.budget.declaredDrawCalls, 1);
     const hd = dish.buildVisual({});
     assert.equal(hd.object3D.voxelStats.drawCalls, 1);
-    assert.ok(hd.object3D.voxelStats.vertexCount <= 2400);
+    assert.ok(hd.object3D.voxelStats.vertexCount <= 2200);
     hd.dispose();
   }
 
@@ -365,13 +368,16 @@ test('category-specific contracts: -2.2m buildings, 4-seat table, dual-dye garme
   assert.equal(mustang.creatureMeta.sizeTier, 'large_beast');
 });
 
-test('all 12 steppe assets buildVisual respect runtime vertex/drawCall budgets and release ResourceScope cleanly', () => {
+test('all 12 steppe assets buildVisual respect V2 Baked-AO runtime vertex/drawCall budgets and release ResourceScope cleanly', () => {
   for (const entry of pack.entries) {
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({ scope });
     const stats = handle.object3D.voxelStats;
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.userData.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.userData.hasBakedAO, true);
     assert.equal(handle.object3D.isGroup, true);
     assert.equal(stats.boundsMinY, entry.bounds.min.y);
     assert.ok(stats.vertexCount > 0 && stats.vertexCount <= entry.budget.maxVertices);

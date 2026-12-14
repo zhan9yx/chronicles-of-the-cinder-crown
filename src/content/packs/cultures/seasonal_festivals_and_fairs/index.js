@@ -1,20 +1,21 @@
 /**
  * @file src/content/packs/cultures/seasonal_festivals_and_fairs/index.js
- * Wave 8 Round C8 Agent 4 Asset Pack: `pack_c8_seasonal_festivals_and_fairs`
+ * Wave 8 Round C8 Agent 4 Asset Pack (Resculpt Wave R2 V2 Upgrade): `pack_c8_seasonal_festivals_and_fairs`
  *
  * Exports 24 four-season festival, harvest fair, lantern night, and winter solstice
  * decorations, interactive market stalls, and walkable architectural pavilions
  * across the Four Kingdoms and Free Territories (`domain: 'cultures'`).
  *
  * Strictly enforces:
- * - 4-level relative imports to PolymorphicBaseClasses.js and validators.js only.
+ * - 4-level relative imports to PolymorphicBaseClasses.js, validators.js, and local modules.
  * - Stable top-level i18nKey & i18nLoreKey (`pack.c8.cultures.<id>.name` / `.lore`).
- * - Polymorphic mix of PlaceableInteriorFurnishingBase (`furnishing`, 96/4800/2),
- *   ArchitecturalBuildingBase (`building`, anti-float skirt & doorClearWidthM >= 1.6),
- *   and IsekaiRelicAndGuildArtifactBase (`prop`, 64/3200/2).
+ * - Polymorphic mix of PlaceableInteriorFurnishingBase (`furnishing`, 0.04m, 96/4800/2),
+ *   ArchitecturalBuildingBase (`building`, 0.12m, anti-float skirt & doorClearWidthM >= 1.6),
+ *   and IsekaiRelicAndGuildArtifactBase (`prop`, 0.034m, 64/3200/2).
  * - Mandatory `festivalCalendarMeta` covering 365-day spring/summer/autumn/winter windows.
  * - Single vertex-colored draw call (declaredDrawCalls: 1, buffers.length === 1),
- *   6-BFS 0 floating voxels, and vibrant multi-color palettes (distinctColors >= 10).
+ *   26-neighbor Baked Vertex AO (`craftTier: 'v2_sculpted'`), 6-BFS 0 floating voxels,
+ *   and vibrant multi-color palettes (distinctColors >= 10).
  */
 
 import {
@@ -27,6 +28,7 @@ import { C8_FESTIVAL_CATALOG_SPECS } from './festivalCatalogSpecs.js';
 import { FESTIVAL_RECIPE_MAP } from './festivalSculptRecipes.js';
 import {
   FESTIVAL_BLD_VOXEL_M,
+  FESTIVAL_FURN_VOXEL_M,
   FESTIVAL_PROP_VOXEL_M,
   FESTIVAL_SHARED_MATERIAL_KEYS,
   buildFestivalVisualHandle,
@@ -207,6 +209,12 @@ function buildBuildingCollidersAndMeta(spec, indexSeed, bounds) {
   return { colliders, buildingMeta };
 }
 
+function resolveCategoryVoxelSizeMeters(category) {
+  if (category === 'building') return FESTIVAL_BLD_VOXEL_M;
+  if (category === 'furnishing') return FESTIVAL_FURN_VOXEL_M;
+  return FESTIVAL_PROP_VOXEL_M;
+}
+
 function createSeasonalFestivalEntry(spec, idx) {
   const recipeFn = FESTIVAL_RECIPE_MAP[spec.id];
   if (typeof recipeFn !== 'function') {
@@ -214,7 +222,7 @@ function createSeasonalFestivalEntry(spec, idx) {
   }
 
   const isBuilding = spec.category === 'building';
-  const voxelSizeMeters = isBuilding ? FESTIVAL_BLD_VOXEL_M : FESTIVAL_PROP_VOXEL_M;
+  const voxelSizeMeters = resolveCategoryVoxelSizeMeters(spec.category);
   const catBudget = ASSET_BUDGETS[spec.category];
 
   const bounds = Object.freeze({

@@ -129,7 +129,7 @@ function createMonsterPolymorphicInstance(entry, spec) {
 
 function createMonsterEntryDescriptor(spec) {
   const creatureCap = ASSET_BUDGETS.creature;
-  const bounds = computeMonsterSteppedBounds(spec.boxes, spec.voxelSizeMeters);
+  const bounds = computeMonsterSteppedBounds(spec, spec.voxelSizeMeters);
 
   const collider = Object.freeze({
     id: `col_${spec.id}`,

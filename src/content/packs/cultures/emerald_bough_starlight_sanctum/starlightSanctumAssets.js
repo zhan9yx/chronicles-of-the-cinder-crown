@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/cultures/emerald_bough_starlight_sanctum/starlightSanctumAssets.js
- * Complete 12-piece cultural micro-voxel asset specifications for Round C4 C4-03
+ * V2 Sculpted 12-piece cultural micro-voxel asset specifications for Round C4 C4-03
  * (`cultures/emerald_bough_starlight_sanctum` — 翠环星露织造圣所与树冠弓术苑专包).
  */
 
@@ -139,25 +139,25 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     originY: -2.4,
     allowSubmergedBelowZero: true,
     verify6Bfs: true,
-    gridDims: [40, 42, 38],
+    gridDims: [82, 88, 78],
     emissiveHex: 0x7dd3fc,
-    bounds: makeBounds([40, 42, 38], 0.24, -2.4),
+    bounds: makeBounds([82, 88, 78], 0.10, -2.4),
     colliders: [
-      makeAabbCollider('col_c4_eb_atelier_plinth', 'c4_eb_bld_silverloom_brocade_atelier', 0, -4.8, -2.4, -4.56, 4.8, 0.0, 4.56, false, 'foundation_plinth'),
-      makeAabbCollider('col_c4_eb_atelier_rear_hall', 'c4_eb_bld_silverloom_brocade_atelier', 0, -4.32, 0.0, -4.08, 4.32, 6.96, -0.72, false, 'atelier_main_hall'),
-      makeAabbCollider('col_c4_eb_atelier_west_cloister', 'c4_eb_bld_silverloom_brocade_atelier', 0, -4.32, 0.0, -0.72, -1.92, 4.32, 3.84, false, 'west_drying_cloister'),
-      makeAabbCollider('col_c4_eb_atelier_east_cloister', 'c4_eb_bld_silverloom_brocade_atelier', 0, 1.92, 0.0, -0.72, 4.32, 4.32, 3.84, false, 'east_drying_cloister'),
+      makeAabbCollider('col_c4_eb_atelier_plinth', 'c4_eb_bld_silverloom_brocade_atelier', 0, -4.1, -2.4, -3.9, 4.1, 0.0, 3.9, false, 'foundation_plinth'),
+      makeAabbCollider('col_c4_eb_atelier_rear_hall', 'c4_eb_bld_silverloom_brocade_atelier', 0, -3.8, 0.0, -3.5, 3.8, 6.2, -0.6, false, 'atelier_main_hall'),
+      makeAabbCollider('col_c4_eb_atelier_west_cloister', 'c4_eb_bld_silverloom_brocade_atelier', 0, -3.8, 0.0, -0.6, -1.7, 4.0, 3.4, false, 'west_drying_cloister'),
+      makeAabbCollider('col_c4_eb_atelier_east_cloister', 'c4_eb_bld_silverloom_brocade_atelier', 0, 1.7, 0.0, -0.6, 3.8, 4.0, 3.4, false, 'east_drying_cloister'),
     ],
     budget: makeBudget({
       category: 'building',
       maxPrimitives: 320,
-      declaredPrimitives: 164,
+      declaredPrimitives: 240,
       maxVertices: 24000,
-      declaredVertices: 12800,
+      declaredVertices: 15500,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_sanctum_stone_timber_shared', 'voxel_eb_starlight_glow_shared'],
-      voxelSizeMeters: 0.24,
+      voxelSizeMeters: 0.10,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_bld_silverloom_brocade_atelier',
@@ -171,8 +171,8 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       polityId: 'concord_emerald_bough',
       stories: 2,
       prosperityStatesSupported: Object.freeze(['ruined', 'weathered', 'flourishing', 'prosperous']),
-      doorClearWidthM: 1.44,
-      doorClearHeightM: 2.4,
+      doorClearWidthM: 1.70,
+      doorClearHeightM: 2.50,
       floors: Object.freeze([
         Object.freeze({
           id: 1,
@@ -192,8 +192,8 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
           domainId: 0,
           floorId: 1,
           ownerId: 401,
-          bottomY: 2.88,
-          topY: 3.12,
+          bottomY: 2.9,
+          topY: 3.1,
           normalX: 0,
           normalY: 1,
           normalZ: 0,
@@ -202,17 +202,17 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
         }),
       ]),
       colliders: Object.freeze([
-        makeAabbCollider('col_c4_eb_atelier_meta_plinth', 'c4_eb_bld_silverloom_brocade_atelier', 0, -4.8, -2.4, -4.56, 4.8, 0.0, 4.56, false, 'foundation_plinth'),
+        makeAabbCollider('col_c4_eb_atelier_meta_plinth', 'c4_eb_bld_silverloom_brocade_atelier', 0, -4.1, -2.4, -3.9, 4.1, 0.0, 3.9, false, 'foundation_plinth'),
       ]),
       portals: Object.freeze([
         Object.freeze({
           id: 'portal_c4_eb_atelier_gatehouse',
           fromRoom: 0,
           toRoom: 1,
-          center: Object.freeze({ x: 0, y: 1.2, z: 3.6 }),
+          center: Object.freeze({ x: 0, y: 1.25, z: 3.3 }),
           normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-          width: 1.44,
-          height: 2.4,
+          width: 1.70,
+          height: 2.50,
           thresholdY: 0.0,
           doorState: 'open',
         }),
@@ -222,51 +222,136 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     instanceConfig: {
       massingTopology: 'courtyard_compound',
       stories: 2,
-      primaryWidthM: 8.8,
-      primaryDepthM: 8.2,
-      primaryWallHeightM: 6.0,
+      primaryWidthM: 8.2,
+      primaryDepthM: 7.8,
+      primaryWallHeightM: 5.8,
       foundationSkirtDepthM: 2.4,
       defaultConditionGrade: 'prosperous_dressed_stone',
     },
     sculptVolume(grid) {
-      // iy = 0..9 maps to y = -2.40m .. 0.00m anti-floating moonstone courtyard foundation plinth
-      grid.fillSteppedBox(2, 0, 2, 37, 9, 35, 0xcbd5e1, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 9, 3, 36, 10, 34, 0xf1f5f9, CHANNEL_PRIMARY);
+      // iy = 0..23 maps to y = -2.40m .. 0.00m stepped moonstone courtyard foundation plinth
+      grid.fillSteppedBox(4, 0, 4, 77, 18, 73, 0x94a3b8, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(5, 19, 5, 76, 22, 72, 0xcbd5e1, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(6, 23, 6, 75, 24, 71, 0xf1f5f9, CHANNEL_PRIMARY);
+      grid.fillMirroredX(3, 0, 3, 8, 23, 8, 0x64748b, CHANNEL_PRIMARY);
+      grid.fillMirroredX(3, 0, 69, 8, 23, 74, 0x64748b, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(4, 21, 4, 77, 21, 73, 0x40916c, CHANNEL_PRIMARY);
 
-      // Central courtyard starlight silk-dyeing pool (iy = 10..11)
-      grid.fillSteppedBox(15, 10, 19, 24, 11, 26, 0x94a3b8, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(16, 11, 20, 23, 11, 25, 0x7dd3fc, CHANNEL_ACCENT);
+      // Courtyard starlight silk-dyeing pool (iy = 24..27)
+      grid.fillSteppedBox(30, 24, 39, 51, 26, 54, 0xcbd5e1, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(32, 25, 41, 49, 26, 52, 0x7dd3fc, CHANNEL_ACCENT);
 
-      // Rear 2-story Silverloom Main Hall (iz = 3..16, iy = 10..30) with courtyard doorway at ix = 17..22
-      grid.fillSteppedBox(4, 10, 4, 35, 30, 5, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 10, 5, 5, 30, 16, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(34, 10, 5, 35, 30, 16, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 10, 15, 16, 30, 16, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(23, 10, 15, 35, 30, 16, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(16, 20, 15, 23, 30, 16, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 21, 4, 35, 22, 16, 0x735438, CHANNEL_PRIMARY);
-      // Glowing upper loom windows
-      grid.fillSteppedBox(10, 24, 16, 14, 27, 16, 0xe9d5ff, CHANNEL_ACCENT);
-      grid.fillSteppedBox(25, 24, 16, 29, 27, 16, 0xe9d5ff, CHANNEL_ACCENT);
-      grid.sculptElvenCurvedRoof(2, 37, 2, 18, 30, 'x', 0x2a9d8f, 0x64dfdf);
+      // Rear 2-story Silverloom Main Hall (iz = 8..33, iy = 24..68) — clean dressed moonstone walls
+      grid.fillSteppedBox(8, 24, 8, 73, 68, 10, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 24, 10, 10, 68, 33, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(71, 24, 10, 73, 68, 33, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 24, 31, 73, 68, 33, 0xe2e8f0, CHANNEL_PRIMARY);
+      // Carve 1.80m clear arched courtyard portal (ix = 32..49, iy = 25..50)
+      grid.clearBox(32, 25, 30, 49, 50, 34);
 
-      // West & East silk-drying side cloister wings (iz = 16..33, iy = 10..21)
-      grid.fillMirroredX(4, 10, 16, 10, 21, 17, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(4, 10, 17, 5, 21, 33, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillMirroredX(9, 10, 22, 10, 21, 23, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(9, 10, 28, 10, 21, 29, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(4, 19, 16, 10, 21, 33, 0x735438, CHANNEL_PRIMARY);
-      // Draped dyed brocade silk banners inside cloisters
-      grid.fillMirroredX(9, 13, 24, 9, 19, 27, 0xc084fc, CHANNEL_ACCENT);
-      grid.sculptElvenCurvedRoof(3, 11, 15, 34, 21, 'z', 0x1f7a6e, 0x52b788);
-      grid.sculptElvenCurvedRoof(28, 36, 15, 34, 21, 'z', 0x1f7a6e, 0x52b788);
+      // Heartwood corner pilasters, mid-story timber cornice & 2F cantilevered courtyard balcony
+      grid.fillMirroredX(7, 24, 7, 10, 68, 10, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(7, 24, 31, 10, 68, 34, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(7, 48, 7, 74, 50, 34, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(7, 66, 7, 74, 68, 34, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(27, 49, 34, 54, 50, 37, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(27, 51, 37, 54, 53, 37, 0x5c422c, CHANNEL_PRIMARY);
 
-      // South (+Z) floral vine gatehouse arch with 6-voxel (1.44m >= 1.35m) clear portal at ix = 17..22
-      grid.fillSteppedBox(10, 10, 32, 16, 22, 33, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(23, 10, 32, 29, 22, 33, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(10, 20, 32, 29, 22, 33, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(18, 21, 34, 21, 22, 34, 0x7dd3fc, CHANNEL_ACCENT);
-      grid.sculptElvenCurvedRoof(10, 29, 30, 35, 22, 'x', 0x2a9d8f, 0x64dfdf);
+      // 2-voxel recessed mullioned windows across Main Hall
+      for (const wx of [18, 63]) {
+        grid.sculptRecessedWindow({
+          axis: 'z',
+          sign: 1,
+          wallCoord: 33,
+          uCenter: wx,
+          yBottom: 31,
+          width: 6,
+          height: 10,
+          frameColor: 0x5c422c,
+          glassColor: 0x7dd3fc,
+          shutterColor: 0x2d6a4f,
+        });
+        grid.sculptRecessedWindow({
+          axis: 'z',
+          sign: 1,
+          wallCoord: 33,
+          uCenter: wx,
+          yBottom: 54,
+          width: 6,
+          height: 8,
+          frameColor: 0x5c422c,
+          glassColor: 0xe9d5ff,
+          shutterColor: 0x2a9d8f,
+        });
+      }
+      for (const rwx of [22, 41, 60]) {
+        grid.sculptRecessedWindow({
+          axis: 'z',
+          sign: -1,
+          wallCoord: 8,
+          uCenter: rwx,
+          yBottom: 54,
+          width: 6,
+          height: 8,
+          frameColor: 0x5c422c,
+          glassColor: 0xe9d5ff,
+          shutterColor: 0x2a9d8f,
+        });
+      }
+      for (const sideSign of [-1, 1]) {
+        const wallX = sideSign < 0 ? 8 : 73;
+        grid.sculptRecessedWindow({
+          axis: 'x',
+          sign: sideSign,
+          wallCoord: wallX,
+          uCenter: 20,
+          yBottom: 54,
+          width: 6,
+          height: 8,
+          frameColor: 0x5c422c,
+          glassColor: 0x7dd3fc,
+          shutterColor: 0x2d6a4f,
+        });
+      }
+
+      // Main Hall full-height overhanging pitched gable roof
+      grid.sculptElvenCurvedRoof(7, 74, 7, 34, 69, 'x', 0x2a9d8f, 0x64dfdf, 0xe2e8f0);
+
+      // West & East silk-drying side cloister wings (iz = 34..66, iy = 24..48)
+      grid.fillMirroredX(8, 24, 34, 10, 48, 66, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillMirroredX(8, 24, 65, 19, 48, 66, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillMirroredX(17, 24, 44, 19, 48, 46, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(17, 24, 55, 19, 48, 57, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(8, 45, 34, 19, 48, 66, 0x735438, CHANNEL_PRIMARY);
+      for (const sideSign of [-1, 1]) {
+        const wallX = sideSign < 0 ? 8 : 73;
+        grid.sculptRecessedWindow({
+          axis: 'x',
+          sign: sideSign,
+          wallCoord: wallX,
+          uCenter: 50,
+          yBottom: 31,
+          width: 6,
+          height: 8,
+          frameColor: 0x5c422c,
+          glassColor: 0xe9d5ff,
+          shutterColor: 0x2d6a4f,
+        });
+      }
+      grid.fillMirroredX(17, 30, 48, 17, 44, 53, 0xc084fc, CHANNEL_ACCENT);
+      grid.sculptElvenCurvedRoof(7, 20, 34, 67, 49, 'z', 0x1f7a6e, 0x52b788, 0xe2e8f0);
+      grid.sculptElvenCurvedRoof(61, 74, 34, 67, 49, 'z', 0x1f7a6e, 0x52b788, 0xe2e8f0);
+
+      // South (+Z) floral vine gatehouse with 18-voxel (1.80m >= 1.70m) clear portal (ix = 32..49) + signboard & lantern
+      grid.fillSteppedBox(19, 24, 65, 31, 50, 68, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(50, 24, 65, 62, 50, 68, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(19, 48, 65, 62, 51, 68, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(30, 46, 68, 51, 48, 69, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(25, 42, 68, 30, 43, 71, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(26, 37, 70, 29, 41, 71, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(52, 43, 68, 53, 44, 71, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(52, 40, 70, 53, 42, 71, 0x7dd3fc, CHANNEL_ACCENT);
+      grid.sculptElvenCurvedRoof(18, 63, 64, 69, 51, 'x', 0x2a9d8f, 0x64dfdf, 0xe2e8f0);
     },
   },
 
@@ -281,25 +366,25 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     originY: -2.2,
     allowSubmergedBelowZero: true,
     verify6Bfs: true,
-    gridDims: [38, 38, 34],
+    gridDims: [80, 86, 74],
     emissiveHex: 0xe9d5ff,
-    bounds: makeBounds([38, 38, 34], 0.22, -2.2),
+    bounds: makeBounds([80, 86, 74], 0.10, -2.2),
     colliders: [
-      makeAabbCollider('col_c4_eb_boutique_plinth', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -4.18, -2.2, -3.74, 4.18, 0.0, 3.74, false, 'foundation_plinth'),
-      makeAabbCollider('col_c4_eb_boutique_west', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -3.74, 0.0, -3.3, -0.77, 5.28, 3.08, false, 'boutique_west_hall'),
-      makeAabbCollider('col_c4_eb_boutique_east', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, 0.77, 0.0, -3.3, 3.74, 5.28, 3.08, false, 'boutique_east_hall'),
-      makeAabbCollider('col_c4_eb_boutique_signboard', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -3.08, 0.88, 3.08, -1.76, 2.2, 3.52, true, 'lease_signboard_trigger'),
+      makeAabbCollider('col_c4_eb_boutique_plinth', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -4.0, -2.2, -3.7, 4.0, 0.0, 3.7, false, 'foundation_plinth'),
+      makeAabbCollider('col_c4_eb_boutique_west', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -3.6, 0.0, -3.2, -0.85, 5.2, 3.0, false, 'boutique_west_hall'),
+      makeAabbCollider('col_c4_eb_boutique_east', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, 0.85, 0.0, -3.2, 3.6, 5.2, 3.0, false, 'boutique_east_hall'),
+      makeAabbCollider('col_c4_eb_boutique_signboard', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -3.0, 0.88, 3.0, -1.7, 2.2, 3.5, true, 'lease_signboard_trigger'),
     ],
     budget: makeBudget({
       category: 'building',
       maxPrimitives: 320,
-      declaredPrimitives: 136,
+      declaredPrimitives: 220,
       maxVertices: 24000,
-      declaredVertices: 10600,
+      declaredVertices: 15000,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_sanctum_stone_timber_shared', 'voxel_eb_starlight_glow_shared'],
-      voxelSizeMeters: 0.22,
+      voxelSizeMeters: 0.10,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_prem_moonpetal_perfumery_boutique',
@@ -313,8 +398,8 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       polityId: 'concord_emerald_bough',
       stories: 2,
       prosperityStatesSupported: Object.freeze(['ruined', 'weathered', 'flourishing', 'prosperous']),
-      doorClearWidthM: 1.54,
-      doorClearHeightM: 2.42,
+      doorClearWidthM: 1.70,
+      doorClearHeightM: 2.50,
       floors: Object.freeze([
         Object.freeze({
           id: 1,
@@ -334,8 +419,8 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
           domainId: 0,
           floorId: 1,
           ownerId: 402,
-          bottomY: 2.86,
-          topY: 3.08,
+          bottomY: 2.9,
+          topY: 3.1,
           normalX: 0,
           normalY: 1,
           normalZ: 0,
@@ -344,17 +429,17 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
         }),
       ]),
       colliders: Object.freeze([
-        makeAabbCollider('col_c4_eb_boutique_meta_plinth', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -4.18, -2.2, -3.74, 4.18, 0.0, 3.74, false, 'foundation_plinth'),
+        makeAabbCollider('col_c4_eb_boutique_meta_plinth', 'c4_eb_prem_moonpetal_perfumery_boutique', 0, -4.0, -2.2, -3.7, 4.0, 0.0, 3.7, false, 'foundation_plinth'),
       ]),
       portals: Object.freeze([
         Object.freeze({
           id: 'portal_c4_eb_boutique_front_door',
           fromRoom: 0,
           toRoom: 1,
-          center: Object.freeze({ x: 0, y: 1.21, z: 2.86 }),
+          center: Object.freeze({ x: 0, y: 1.25, z: 2.8 }),
           normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-          width: 1.54,
-          height: 2.42,
+          width: 1.70,
+          height: 2.50,
           thresholdY: 0.0,
           doorState: 'open',
         }),
@@ -390,31 +475,122 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // iy = 0..9 maps exactly to y = -2.20m .. 0.00m (10 * 0.22m = 2.20m) grounded foundation plinth!
-      grid.fillSteppedBox(3, 0, 3, 34, 9, 30, 0xcbd5e1, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 9, 4, 33, 10, 29, 0xf8fafc, CHANNEL_PRIMARY);
+      // iy = 0..21 maps exactly to y = -2.20m .. 0.00m (22 * 0.10m = 2.20m) grounded foundation plinth!
+      grid.fillSteppedBox(5, 0, 5, 74, 16, 68, 0x94a3b8, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(6, 17, 6, 73, 20, 67, 0xcbd5e1, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(7, 21, 7, 72, 22, 66, 0xf8fafc, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 0, 4, 10, 21, 10, 0x64748b, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 0, 63, 10, 21, 69, 0x64748b, CHANNEL_PRIMARY);
 
-      // Two-story moonstone & heartwood boutique walls (iy = 10..27) with 7-voxel (1.54m >= 1.35m) doorway at ix = 16..22
-      grid.fillSteppedBox(5, 10, 5, 32, 27, 6, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 10, 6, 6, 27, 27, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(31, 10, 6, 32, 27, 27, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 10, 26, 15, 27, 27, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(23, 10, 26, 32, 27, 27, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(15, 21, 26, 23, 27, 27, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 22, 5, 32, 23, 27, 0x735438, CHANNEL_PRIMARY);
+      // Two-story moonstone & heartwood boutique hall (ix = 9..64, iz = 10..56, iy = 22..62)
+      grid.fillSteppedBox(9, 22, 10, 64, 62, 12, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 22, 12, 11, 62, 56, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(62, 22, 12, 64, 62, 56, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 22, 54, 64, 62, 56, 0xe2e8f0, CHANNEL_PRIMARY);
+      grid.clearBox(28, 23, 53, 45, 48, 57);
 
-      // Glowing perfumery display vitrine windows & hanging heartwood lease signboard on front facade (+Z)
-      grid.fillSteppedBox(8, 13, 27, 13, 18, 27, 0xe9d5ff, CHANNEL_ACCENT);
-      grid.fillSteppedBox(25, 13, 27, 29, 18, 27, 0xbae6fd, CHANNEL_ACCENT);
-      // Physical wooden lease signboard bracket anchored solidly to west front pilaster (ix = 6..9, iz = 27..29)
-      grid.fillSteppedBox(6, 10, 27, 7, 22, 28, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(7, 18, 28, 11, 19, 29, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 15, 29, 11, 18, 29, 0x855e3c, CHANNEL_PRIMARY);
+      // Attached East Floral Distillation Conservatory Bay (ix = 64..72, iz = 20..46, iy = 22..44)
+      grid.fillSteppedBox(64, 22, 20, 72, 44, 46, 0xd8e2dc, CHANNEL_PRIMARY);
+      grid.clearBox(64, 24, 23, 70, 41, 43);
+      grid.sculptRecessedWindow({
+        axis: 'x',
+        sign: 1,
+        wallCoord: 72,
+        uCenter: 33,
+        yBottom: 28,
+        width: 10,
+        height: 10,
+        frameColor: 0x5c422c,
+        glassColor: 0xe9d5ff,
+        shutterColor: 0x2a9d8f,
+      });
+      grid.sculptElvenCurvedRoof(63, 73, 19, 47, 45, 'z', 0x1f7a6e, 0x52b788, 0xd8e2dc);
 
-      // Flowering vine awning & double-curved verdigris scale-tile roof
-      grid.fillSteppedBox(14, 21, 28, 24, 22, 29, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(17, 22, 29, 21, 22, 29, 0xc084fc, CHANNEL_ACCENT);
-      grid.sculptElvenCurvedRoof(3, 34, 3, 29, 27, 'x', 0x2a9d8f, 0x64dfdf);
+      // Heartwood framing pilasters, mid-story stringcourse & upper frieze
+      grid.fillSteppedBox(8, 22, 9, 11, 62, 12, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(62, 22, 9, 65, 62, 12, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 22, 54, 11, 62, 57, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(62, 22, 54, 65, 62, 57, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 46, 9, 65, 48, 57, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 60, 9, 65, 62, 57, 0x5c422c, CHANNEL_PRIMARY);
+
+      // 2-voxel recessed display vitrine windows & upper lancet windows across all 4 walls
+      for (const fwx of [18, 55]) {
+        grid.sculptRecessedWindow({
+          axis: 'z',
+          sign: 1,
+          wallCoord: 56,
+          uCenter: fwx,
+          yBottom: 28,
+          width: 8,
+          height: 11,
+          frameColor: 0x5c422c,
+          glassColor: 0xe9d5ff,
+          shutterColor: 0x2d6a4f,
+        });
+        grid.sculptRecessedWindow({
+          axis: 'z',
+          sign: 1,
+          wallCoord: 56,
+          uCenter: fwx,
+          yBottom: 50,
+          width: 6,
+          height: 8,
+          frameColor: 0x5c422c,
+          glassColor: 0x7dd3fc,
+          shutterColor: 0x2a9d8f,
+        });
+      }
+      grid.sculptRecessedWindow({
+        axis: 'z',
+        sign: 1,
+        wallCoord: 56,
+        uCenter: 36,
+        yBottom: 51,
+        width: 7,
+        height: 7,
+        frameColor: 0x5c422c,
+        glassColor: 0xe9d5ff,
+        shutterColor: 0x2a9d8f,
+      });
+      for (const rwx of [20, 36, 52]) {
+        grid.sculptRecessedWindow({
+          axis: 'z',
+          sign: -1,
+          wallCoord: 10,
+          uCenter: rwx,
+          yBottom: 30,
+          width: 6,
+          height: 10,
+          frameColor: 0x5c422c,
+          glassColor: 0x7dd3fc,
+          shutterColor: 0x2d6a4f,
+        });
+      }
+      grid.sculptRecessedWindow({
+        axis: 'x',
+        sign: -1,
+        wallCoord: 9,
+        uCenter: 33,
+        yBottom: 30,
+        width: 8,
+        height: 10,
+        frameColor: 0x5c422c,
+        glassColor: 0xe9d5ff,
+        shutterColor: 0x2d6a4f,
+      });
+
+      // Physical wooden lease signboard bracket & floral porch awning micro-props on front (+Z)
+      grid.fillSteppedBox(12, 22, 57, 14, 44, 59, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(14, 41, 58, 22, 42, 61, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(15, 34, 60, 21, 40, 61, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(48, 22, 57, 58, 25, 60, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(49, 25, 58, 57, 27, 59, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(51, 27, 58, 55, 28, 59, 0xc084fc, CHANNEL_ACCENT);
+
+      grid.fillSteppedBox(26, 48, 57, 47, 50, 62, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(32, 50, 61, 41, 51, 62, 0xe9d5ff, CHANNEL_ACCENT);
+      grid.sculptElvenCurvedRoof(8, 65, 9, 57, 63, 'x', 0x2a9d8f, 0x64dfdf, 0xe2e8f0);
     },
   },
 
@@ -430,9 +606,9 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: ['cultures', 'concord_emerald_bough', 'furnishing', 'workbench_anvil', 'silk_loom'],
     originY: 0,
-    gridDims: [24, 31, 24],
+    gridDims: [40, 52, 40],
     emissiveHex: 0xa7f3d0,
-    bounds: makeBounds([24, 31, 24], 0.06, 0),
+    bounds: makeBounds([40, 52, 40], 0.036, 0),
     colliders: [
       makeAabbCollider('col_c4_eb_loom_body', 'c4_eb_furn_heartwood_jacquard_silk_loom', 0, -0.72, 0, -0.72, 0.72, 1.86, 0.72, false, 'workbench_loom'),
     ],
@@ -442,13 +618,13 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     budget: makeBudget({
       category: 'furnishing',
       maxPrimitives: 96,
-      declaredPrimitives: 58,
+      declaredPrimitives: 84,
       maxVertices: 4800,
-      declaredVertices: 2600,
+      declaredVertices: 4300,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_sanctum_wood_shared', 'voxel_eb_starlight_brocade_shared'],
-      voxelSizeMeters: 0.06,
+      voxelSizeMeters: 0.036,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_furn_heartwood_jacquard_silk_loom',
@@ -489,31 +665,48 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       footprintW: 2,
       footprintD: 2,
       heightM: 1.86,
-      voxelSize: 0.06,
+      voxelSize: 0.036,
       purchaseCostGp: 68,
       requiresFrontAccessClearance: true,
       contributionSpec: { comfortScoreDelta: 3, displaySlotCapacity: 2, storageSlotCapacity: 2, customerSeatCapacity: 0, lightRadiusM: 0 },
     },
     sculptVolume(grid) {
-      // Four grounded heartwood base skids & foot treadle pedals at y = 0..2
-      grid.fillMirroredX(3, 0, 3, 5, 2, 20, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 0, 10, 10, 1, 18, 0x855e3c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(13, 0, 10, 15, 1, 18, 0x855e3c, CHANNEL_PRIMARY);
-      // Four upright carved loom posts & mid warp/cloth beams (y = 2..15)
-      grid.fillMirroredX(3, 2, 4, 5, 27, 6, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(3, 2, 17, 5, 16, 19, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 12, 5, 18, 14, 6, 0x735438, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 12, 17, 18, 14, 18, 0x735438, CHANNEL_PRIMARY);
-      // Tensioned emerald-and-silver starweave silk web & shuttle (y = 13..14)
-      grid.fillSteppedBox(6, 13, 7, 17, 13, 16, 0x2a9d8f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(9, 14, 8, 14, 14, 15, 0xa7f3d0, CHANNEL_ACCENT);
-      // Overhead carved jacquard harness castle & silver heddle cords (y = 24..30)
-      grid.fillSteppedBox(3, 26, 4, 20, 28, 7, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(7, 28, 4, 16, 30, 7, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 15, 10, 15, 26, 11, 0xe2e8f0, CHANNEL_ACCENT);
-      // Built-in weaver bench on +Z front (y = 0..8)
-      grid.fillMirroredX(6, 0, 20, 7, 7, 22, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 7, 20, 17, 8, 22, 0x735438, CHANNEL_PRIMARY);
+      // Carved heartwood base skids, stretcher rails & 4 foot treadle pedals (y = 0..4)
+      grid.fillMirroredX(5, 0, 5, 8, 3, 32, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 2, 7, 31, 3, 9, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 2, 28, 31, 3, 30, 0x735438, CHANNEL_PRIMARY);
+      for (const px of [12, 17, 22, 26]) {
+        grid.fillSteppedBox(px, 0, 14, px + 2, 2, 29, 0x855e3c, CHANNEL_PRIMARY);
+        grid.fillSteppedBox(px + 1, 2, 17, px + 1, 20, 17, 0xd8e2dc, CHANNEL_ACCENT);
+      }
+
+      // Upright carved posts, diagonal mortised knee braces & front/rear warp rollers
+      grid.fillMirroredX(5, 3, 7, 8, 45, 10, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(5, 3, 27, 8, 26, 30, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(6, 4, 11, 7, 14, 15, 0x735438, CHANNEL_PRIMARY);
+      grid.fillMirroredX(6, 18, 10, 7, 23, 27, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 20, 8, 31, 23, 11, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(10, 20, 7, 29, 24, 11, 0xe2e8f0, CHANNEL_ACCENT);
+      grid.fillSteppedBox(8, 20, 27, 31, 23, 30, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 19, 27, 4, 24, 30, 0x2d6a4f, CHANNEL_PRIMARY);
+
+      // Tensioned emerald-and-silver starweave brocade cloth, beater reed & carved wooden shuttle
+      grid.fillSteppedBox(10, 22, 12, 29, 22, 26, 0x2a9d8f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(13, 23, 14, 26, 23, 25, 0xa7f3d0, CHANNEL_ACCENT);
+      grid.fillSteppedBox(16, 23, 18, 23, 24, 20, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 21, 21, 30, 28, 22, 0x735438, CHANNEL_PRIMARY);
+
+      // Overhead carved jacquard harness castle, leaf crest & silver heddle cords (y = 25..51)
+      grid.fillSteppedBox(5, 43, 7, 34, 46, 12, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(10, 46, 8, 29, 49, 11, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(15, 49, 8, 24, 51, 11, 0x52b788, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(12, 24, 15, 27, 43, 16, 0xe2e8f0, CHANNEL_ACCENT);
+
+      // Built-in weaver bench on +Z front & side silk-bobbin basket micro-prop
+      grid.fillMirroredX(10, 0, 33, 12, 12, 37, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 12, 32, 30, 14, 38, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(31, 0, 32, 36, 8, 37, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(32, 8, 33, 35, 10, 36, 0xc084fc, CHANNEL_ACCENT);
     },
   },
 
@@ -526,11 +719,11 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: ['cultures', 'concord_emerald_bough', 'furnishing', 'bed_rest', 'canopy_daybed'],
     originY: 0,
-    gridDims: [24, 33, 34],
+    gridDims: [34, 48, 48],
     emissiveHex: 0xe9d5ff,
-    bounds: makeBounds([24, 33, 34], 0.06, 0),
+    bounds: makeBounds([34, 48, 48], 0.042, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_daybed_body', 'c4_eb_furn_moss_canopy_cradle_daybed', 0, -0.72, 0, -1.02, 0.72, 1.98, 1.02, false, 'bed_rest_daybed'),
+      makeAabbCollider('col_c4_eb_daybed_body', 'c4_eb_furn_moss_canopy_cradle_daybed', 0, -0.714, 0, -1.008, 0.714, 1.98, 1.008, false, 'bed_rest_daybed'),
     ],
     interactionSockets: [
       makeInteractionSocket('sock_c4_eb_daybed_sleep', 'c4_eb_furn_moss_canopy_cradle_daybed', 'rest_on_bed', 0.92, 0.52),
@@ -538,13 +731,13 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     budget: makeBudget({
       category: 'furnishing',
       maxPrimitives: 96,
-      declaredPrimitives: 60,
+      declaredPrimitives: 86,
       maxVertices: 4800,
-      declaredVertices: 2800,
+      declaredVertices: 4500,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_sanctum_wood_shared', 'voxel_eb_starlight_brocade_shared'],
-      voxelSizeMeters: 0.06,
+      voxelSizeMeters: 0.042,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_furn_moss_canopy_cradle_daybed',
@@ -560,7 +753,7 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       heightM: 1.98,
       requiresFrontAccessClearance: true,
       colliders: Object.freeze([
-        makeAabbCollider('col_c4_eb_daybed_meta', 'c4_eb_furn_moss_canopy_cradle_daybed', 0, -0.72, 0, -1.02, 0.72, 1.98, 1.02, false, 'bed_rest_daybed'),
+        makeAabbCollider('col_c4_eb_daybed_meta', 'c4_eb_furn_moss_canopy_cradle_daybed', 0, -0.714, 0, -1.008, 0.714, 1.98, 1.008, false, 'bed_rest_daybed'),
       ]),
       interactionSockets: Object.freeze([
         makeInteractionSocket('sock_c4_eb_daybed_sleep', 'c4_eb_furn_moss_canopy_cradle_daybed', 'rest_on_bed', 0.92, 0.52),
@@ -585,30 +778,53 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       footprintW: 2,
       footprintD: 3,
       heightM: 1.98,
-      voxelSize: 0.06,
+      voxelSize: 0.042,
       purchaseCostGp: 74,
       requiresFrontAccessClearance: true,
       contributionSpec: { comfortScoreDelta: 9, displaySlotCapacity: 0, storageSlotCapacity: 1, customerSeatCapacity: 2, lightRadiusM: 1.8 },
     },
     sculptVolume(grid) {
-      // Grounded bentwood cradle runners & bedstead platform at y = 0..5
-      grid.fillMirroredX(2, 0, 2, 3, 2, 31, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 2, 2, 21, 5, 31, 0x735438, CHANNEL_PRIMARY);
-      // Moss-velvet mattress, carved headboard/footboard & moon-silk bolster pillows (y = 6..11)
-      grid.fillSteppedBox(4, 6, 4, 19, 7, 29, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 6, 2, 19, 11, 3, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 6, 30, 19, 11, 31, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 8, 4, 17, 9, 7, 0xf1f5f9, CHANNEL_ACCENT);
-      grid.fillSteppedBox(6, 8, 26, 17, 9, 29, 0xf1f5f9, CHANNEL_ACCENT);
-      // Four even-aligned vine-wrapped corner canopy posts & stepped floral tester crown (y = 6..31)
-      grid.fillMirroredX(2, 6, 2, 3, 27, 3, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 6, 30, 3, 27, 31, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 28, 2, 21, 29, 31, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 30, 4, 19, 31, 29, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 32, 8, 15, 32, 25, 0x52b788, CHANNEL_PRIMARY);
-      // Draped lilac-silver sheer side curtains tied cleanly along even blocks
-      grid.fillMirroredX(2, 14, 4, 3, 27, 9, 0xe9d5ff, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 14, 24, 3, 27, 29, 0xe9d5ff, CHANNEL_ACCENT);
+      // Carved bentwood cradle runners, under-bed linen drawers & silverleaf pulls (y = 0..8)
+      grid.fillMirroredX(3, 0, 3, 5, 3, 44, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(3, 3, 3, 30, 8, 44, 0x735438, CHANNEL_PRIMARY);
+      grid.fillMirroredX(2, 5, 13, 2, 7, 21, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(2, 5, 26, 2, 7, 34, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(1, 6, 17, 1, 6, 17, 0xe2e8f0, CHANNEL_ACCENT);
+      grid.fillMirroredX(1, 6, 30, 1, 6, 30, 0xe2e8f0, CHANNEL_ACCENT);
+
+      // Quilted moss-velvet mattress, arched scroll head/footboards & moon-silk bolster pillows
+      grid.fillSteppedBox(5, 9, 6, 28, 12, 41, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(7, 12, 16, 26, 13, 31, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(5, 9, 3, 28, 17, 5, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 17, 3, 24, 20, 5, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(5, 9, 42, 28, 17, 44, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 17, 42, 24, 20, 44, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(8, 13, 7, 25, 15, 11, 0xf1f5f9, CHANNEL_ACCENT);
+      grid.fillSteppedBox(8, 13, 36, 25, 15, 40, 0xf1f5f9, CHANNEL_ACCENT);
+
+      // Four vine-spiraled corner canopy posts & tiered leafy tester crown (y = 9..47)
+      grid.fillMirroredX(3, 9, 3, 5, 41, 5, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(3, 9, 42, 5, 41, 44, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(2, 42, 2, 31, 43, 45, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(6, 44, 6, 27, 45, 41, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(11, 46, 12, 22, 47, 35, 0x52b788, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(16, 39, 23, 17, 41, 24, 0xe9d5ff, CHANNEL_ACCENT);
+
+      // 1-voxel thin sheer lilac-silver canopy curtains via sculptThinMembrane (unified hue for crisp greedy quads)
+      for (const sideX of [3, 30]) {
+        grid.sculptThinMembrane(
+          { x: sideX, y: 41, z: 5 },
+          { x: sideX, y: 41, z: 15 },
+          { x: sideX, y: 17, z: 6 },
+          { color: 0xe9d5ff, edgeColor: 0xe9d5ff, channel: CHANNEL_ACCENT, steps: 11 }
+        );
+        grid.sculptThinMembrane(
+          { x: sideX, y: 41, z: 42 },
+          { x: sideX, y: 41, z: 32 },
+          { x: sideX, y: 17, z: 41 },
+          { color: 0xe9d5ff, edgeColor: 0xe9d5ff, channel: CHANNEL_ACCENT, steps: 11 }
+        );
+      }
     },
   },
 
@@ -624,22 +840,22 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'garment', 'upper_outfit', 'ranger_tunic'],
     originY: 0,
-    gridDims: [18, 22, 10],
+    gridDims: [28, 34, 16],
     emissiveHex: 0xd8e2dc,
-    bounds: makeBounds([18, 22, 10], 0.04, 0),
+    bounds: makeBounds([28, 34, 16], 0.026, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_tunic_box', 'c4_eb_garment_starweave_ranger_tunic', 0, -0.36, 0, -0.2, 0.36, 0.88, 0.2, true, 'garment_bounds'),
+      makeAabbCollider('col_c4_eb_tunic_box', 'c4_eb_garment_starweave_ranger_tunic', 0, -0.364, 0, -0.208, 0.364, 0.884, 0.208, true, 'garment_bounds'),
     ],
     budget: makeBudget({
       category: 'garment',
       maxPrimitives: 84,
-      declaredPrimitives: 40,
+      declaredPrimitives: 72,
       maxVertices: 4200,
-      declaredVertices: 2000,
+      declaredVertices: 2800,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_ranger_cloth_shared', 'voxel_eb_starlight_brocade_shared'],
-      voxelSizeMeters: 0.04,
+      voxelSizeMeters: 0.026,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_garment_starweave_ranger_tunic',
@@ -716,16 +932,38 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Split leaf-skirted tunic hem grounded at y = 0..4
-      grid.fillMirroredX(4, 0, 2, 7, 5, 7, 0x2d6a4f, CHANNEL_PRIMARY);
-      // Fitted archer torso & diagonal silverleaf baldric strap (y = 5..18)
-      grid.fillSteppedBox(4, 5, 2, 13, 18, 7, 0x1b4332, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 7, 7, 11, 17, 7, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(6, 10, 7, 11, 12, 8, 0xe2e8f0, CHANNEL_ACCENT);
-      // Leaf-layered shoulders, bracer sleeves & high collar (y = 9..21)
-      grid.fillMirroredX(1, 9, 3, 3, 18, 6, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillMirroredX(1, 9, 3, 2, 12, 6, 0xd8e2dc, CHANNEL_ACCENT);
-      grid.fillSteppedBox(6, 18, 3, 11, 21, 6, 0x52b788, CHANNEL_PRIMARY);
+      // 1-voxel thin split leaf-skirted tunic tails grounded at y = 0..9 via sculptThinMembrane
+      grid.sculptThinMembrane(
+        { x: 7, y: 9, z: 4 },
+        { x: 11, y: 9, z: 11 },
+        { x: 6, y: 0, z: 8 },
+        { color: 0x2d6a4f, edgeColor: 0x2d6a4f, channel: CHANNEL_PRIMARY, steps: 10 }
+      );
+      grid.sculptThinMembrane(
+        { x: 20, y: 9, z: 4 },
+        { x: 16, y: 9, z: 11 },
+        { x: 21, y: 0, z: 8 },
+        { color: 0x2d6a4f, edgeColor: 0x2d6a4f, channel: CHANNEL_PRIMARY, steps: 10 }
+      );
+      grid.fillMirroredX(7, 0, 5, 11, 8, 10, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.clearBox(8, 0, 6, 19, 7, 9);
+
+      // Hollow fitted archer torso shell, cinched leather waist belt & heartwood-scale chest plackart (y = 8..28)
+      grid.fillSteppedBox(7, 8, 4, 20, 28, 11, 0x1b4332, CHANNEL_PRIMARY);
+      grid.clearBox(9, 8, 6, 18, 26, 9);
+      grid.fillSteppedBox(6, 9, 3, 21, 11, 12, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(12, 9, 12, 15, 11, 13, 0xe2e8f0, CHANNEL_ACCENT);
+      grid.fillSteppedBox(9, 13, 11, 18, 25, 12, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(9, 16, 12, 18, 18, 12, 0xe2e8f0, CHANNEL_ACCENT);
+
+      // Layered leaf-pauldrons, articulated bracer sleeves & high notched archer collar
+      grid.fillMirroredX(2, 12, 5, 6, 27, 10, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.clearBox(3, 12, 6, 5, 25, 9);
+      grid.clearBox(22, 12, 6, 24, 25, 9);
+      grid.fillMirroredX(1, 24, 4, 6, 29, 11, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(2, 12, 5, 5, 16, 10, 0xd8e2dc, CHANNEL_ACCENT);
+      grid.fillSteppedBox(9, 28, 4, 18, 32, 10, 0x52b788, CHANNEL_PRIMARY);
+      grid.clearBox(11, 28, 6, 16, 33, 10);
     },
   },
 
@@ -738,22 +976,22 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'garment', 'footwear_shoes', 'ranger_boots'],
     originY: 0,
-    gridDims: [14, 15, 11],
+    gridDims: [24, 26, 20],
     emissiveHex: 0x95d5b2,
-    bounds: makeBounds([14, 15, 11], 0.03, 0),
+    bounds: makeBounds([24, 26, 20], 0.018, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_boots_box', 'c4_eb_garment_mossstep_soft_calf_boots', 0, -0.21, 0, -0.165, 0.21, 0.45, 0.165, true, 'footwear_bounds'),
+      makeAabbCollider('col_c4_eb_boots_box', 'c4_eb_garment_mossstep_soft_calf_boots', 0, -0.216, 0, -0.18, 0.216, 0.468, 0.18, true, 'footwear_bounds'),
     ],
     budget: makeBudget({
       category: 'garment',
       maxPrimitives: 84,
-      declaredPrimitives: 36,
+      declaredPrimitives: 68,
       maxVertices: 4200,
-      declaredVertices: 1700,
+      declaredVertices: 2800,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_ranger_cloth_shared', 'voxel_eb_starlight_brocade_shared'],
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.018,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_garment_mossstep_soft_calf_boots',
@@ -810,14 +1048,23 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Paired left & right moss-cushioned soles grounded at y = 0..1 (+Z toes)
-      grid.fillMirroredX(2, 0, 2, 5, 1, 9, 0x2d6a4f, CHANNEL_PRIMARY);
-      // Soft buckskin vamps & calf shafts (y = 1..13)
-      grid.fillMirroredX(2, 1, 2, 5, 4, 8, 0x735438, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 4, 2, 5, 13, 5, 0x5c422c, CHANNEL_PRIMARY);
-      // Leaf-folded cuffs & silver vine wrap clasps
-      grid.fillMirroredX(2, 12, 2, 5, 14, 6, 0x40916c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 7, 5, 5, 8, 6, 0xe2e8f0, CHANNEL_ACCENT);
+      grid.fillMirroredX(3, 0, 3, 9, 1, 7, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillMirroredX(3, 0, 9, 9, 1, 16, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 1, 3, 8, 2, 17, 0x40916c, CHANNEL_PRIMARY);
+
+      grid.fillMirroredX(3, 2, 4, 9, 6, 15, 0x735438, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 2, 15, 8, 5, 17, 0x855e3c, CHANNEL_PRIMARY);
+      grid.fillMirroredX(3, 6, 4, 9, 22, 10, 0x5c422c, CHANNEL_PRIMARY);
+      grid.clearBox(5, 8, 6, 7, 25, 8);
+      grid.clearBox(16, 8, 6, 18, 25, 8);
+
+      grid.fillMirroredX(2, 20, 3, 10, 24, 11, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 23, 10, 8, 25, 12, 0x52b788, CHANNEL_PRIMARY);
+      grid.clearBox(5, 20, 5, 7, 25, 9);
+      grid.clearBox(16, 20, 5, 18, 25, 9);
+      for (const cy of [9, 13, 17]) {
+        grid.fillMirroredX(3, cy, 10, 9, cy, 11, 0xe2e8f0, CHANNEL_ACCENT);
+      }
     },
   },
 
@@ -833,11 +1080,11 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'weapon_tool', 'longbow', 'canopy_archery'],
     originY: 0,
-    gridDims: [6, 38, 12],
+    gridDims: [10, 56, 18],
     emissiveHex: 0xbae6fd,
-    bounds: makeBounds([6, 38, 12], 0.036, 0),
+    bounds: makeBounds([10, 56, 18], 0.024, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_longbow_box', 'c4_eb_wep_yew_heart_recurve_longbow', 0, -0.108, 0, -0.216, 0.108, 1.368, 0.216, true, 'weapon_clearance'),
+      makeAabbCollider('col_c4_eb_longbow_box', 'c4_eb_wep_yew_heart_recurve_longbow', 0, -0.11, 0, -0.22, 0.11, 1.364, 0.22, true, 'weapon_clearance'),
     ],
     attachmentProfile: Object.freeze({
       primarySocket: 'grip.L',
@@ -848,20 +1095,20 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       stowGrip: makeSocketTransform('back.high', 'chest', 0.04, 0.12, -0.16, false),
       inheritScale: false,
       clearanceShapes: Object.freeze([
-        makeAabbCollider('col_c4_eb_longbow_attach', 'c4_eb_wep_yew_heart_recurve_longbow', 0, -0.108, 0, -0.216, 0.108, 1.368, 0.216, true, 'weapon_clearance'),
+        makeAabbCollider('col_c4_eb_longbow_attach', 'c4_eb_wep_yew_heart_recurve_longbow', 0, -0.11, 0, -0.22, 0.11, 1.364, 0.22, true, 'weapon_clearance'),
       ]),
       exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R', 'BACK_CENTER']),
     }),
     budget: makeBudget({
       category: 'weapon_tool',
       maxPrimitives: 64,
-      declaredPrimitives: 34,
+      declaredPrimitives: 54,
       maxVertices: 3000,
-      declaredVertices: 1600,
+      declaredVertices: 2900,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_sanctum_wood_shared', 'voxel_eb_starlight_glow_shared'],
-      voxelSizeMeters: 0.036,
+      voxelSizeMeters: 0.024,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_wep_yew_heart_recurve_longbow',
@@ -887,19 +1134,30 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Lower recurve tip grounded at y = 0..4, arching forward (+Z) into yew riser (y = 14..23) and upper recurve tip (y = 33..37)
-      grid.fillSteppedBox(2, 0, 2, 3, 4, 4, 0xe2e8f0, CHANNEL_ACCENT);
-      grid.fillSteppedBox(2, 4, 4, 3, 11, 7, 0x735438, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 11, 7, 3, 16, 9, 0x5c422c, CHANNEL_PRIMARY);
-      // Sculpted emerald-wrapped archer riser grip (y = 16..21)
-      grid.fillSteppedBox(2, 16, 8, 3, 21, 10, 0x2d6a4f, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 18, 10, 3, 19, 10, 0x7dd3fc, CHANNEL_ACCENT);
-      // Upper yew limb & recurve horn tip
-      grid.fillSteppedBox(2, 21, 7, 3, 26, 9, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 26, 4, 3, 33, 7, 0x735438, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 33, 2, 3, 37, 4, 0xe2e8f0, CHANNEL_ACCENT);
-      // Taut silver bowstring spanning from lower nock (y=2, z=2) to upper nock (y=35, z=2)
-      grid.fillSteppedBox(2, 2, 2, 2, 35, 2, 0xbae6fd, CHANNEL_ACCENT);
+      // Double-recurve millennial yew limbs sculpted with unified heartwood tone so greedy quads merge cleanly
+      grid.sculptTaperedSpine(
+        [
+          { x: 5, y: 1, z: 4, rx: 0.85, ry: 1.0, rz: 0.85 },
+          { x: 5, y: 7, z: 3, rx: 1.0, ry: 1.2, rz: 1.0 },
+          { x: 5, y: 16, z: 9, rx: 1.15, ry: 1.3, rz: 1.25 },
+          { x: 5, y: 28, z: 12, rx: 1.3, ry: 1.5, rz: 1.4 },
+          { x: 5, y: 40, z: 9, rx: 1.15, ry: 1.3, rz: 1.25 },
+          { x: 5, y: 49, z: 3, rx: 1.0, ry: 1.2, rz: 1.0 },
+          { x: 5, y: 54, z: 4, rx: 0.85, ry: 1.0, rz: 0.85 },
+        ],
+        { color: 0x735438, channel: CHANNEL_PRIMARY, stepsPerSeg: 5 }
+      );
+      // Grounded silver recurve horn tips & emerald leather riser grip
+      grid.fillSteppedBox(4, 0, 3, 6, 2, 5, 0xe2e8f0, CHANNEL_ACCENT);
+      grid.fillSteppedBox(4, 53, 3, 6, 55, 5, 0xe2e8f0, CHANNEL_ACCENT);
+      grid.fillSteppedBox(4, 25, 11, 6, 31, 13, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(4, 27, 13, 6, 29, 14, 0x7dd3fc, CHANNEL_ACCENT);
+
+      // Taut starlight bowstring & nocked silverleaf arrow
+      grid.fillSteppedBox(5, 2, 3, 5, 53, 3, 0xbae6fd, CHANNEL_ACCENT);
+      grid.fillSteppedBox(4, 28, 3, 4, 28, 16, 0xd8e2dc, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(3, 28, 15, 5, 28, 17, 0x7dd3fc, CHANNEL_ACCENT);
+      grid.fillSteppedBox(4, 27, 3, 4, 29, 5, 0x52b788, CHANNEL_ACCENT);
     },
   },
 
@@ -912,11 +1170,11 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['cultures', 'concord_emerald_bough', 'weapon_tool', 'instrument', 'lyre_harp'],
     originY: 0,
-    gridDims: [14, 18, 6],
+    gridDims: [22, 28, 10],
     emissiveHex: 0xe9d5ff,
-    bounds: makeBounds([14, 18, 6], 0.028, 0),
+    bounds: makeBounds([22, 28, 10], 0.018, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_lyre_box', 'c4_eb_inst_moonwillow_curved_lyre_harp', 0, -0.196, 0, -0.084, 0.196, 0.504, 0.084, true, 'instrument_clearance'),
+      makeAabbCollider('col_c4_eb_lyre_box', 'c4_eb_inst_moonwillow_curved_lyre_harp', 0, -0.198, 0, -0.09, 0.198, 0.504, 0.09, true, 'instrument_clearance'),
     ],
     attachmentProfile: Object.freeze({
       primarySocket: 'grip.L',
@@ -927,20 +1185,20 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       stowGrip: makeSocketTransform('back.low', 'spine', -0.1, 0.06, -0.14, false),
       inheritScale: false,
       clearanceShapes: Object.freeze([
-        makeAabbCollider('col_c4_eb_lyre_attach', 'c4_eb_inst_moonwillow_curved_lyre_harp', 0, -0.196, 0, -0.084, 0.196, 0.504, 0.084, true, 'instrument_clearance'),
+        makeAabbCollider('col_c4_eb_lyre_attach', 'c4_eb_inst_moonwillow_curved_lyre_harp', 0, -0.198, 0, -0.09, 0.198, 0.504, 0.09, true, 'instrument_clearance'),
       ]),
       exclusiveChannels: Object.freeze(['HAND_L', 'HAND_R', 'BACK_RIGHT']),
     }),
     budget: makeBudget({
       category: 'weapon_tool',
       maxPrimitives: 64,
-      declaredPrimitives: 32,
+      declaredPrimitives: 52,
       maxVertices: 3000,
-      declaredVertices: 1500,
+      declaredVertices: 2600,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_sanctum_wood_shared', 'voxel_eb_starlight_glow_shared'],
-      voxelSizeMeters: 0.028,
+      voxelSizeMeters: 0.018,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_inst_moonwillow_curved_lyre_harp',
@@ -966,16 +1224,41 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Moonwillow resonance soundbox grounded at y = 0..5
-      grid.fillSteppedBox(3, 0, 1, 10, 5, 4, 0x735438, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 2, 4, 8, 4, 4, 0x2d6a4f, CHANNEL_PRIMARY);
-      // Swept ivory-antler lyre arms & emerald-inlaid crossbar yoke (y = 5..17)
-      grid.fillMirroredX(1, 5, 2, 3, 15, 3, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 15, 2, 11, 17, 3, 0x5c422c, CHANNEL_PRIMARY);
-      grid.fillMirroredX(0, 14, 2, 1, 17, 3, 0xf8fafc, CHANNEL_PRIMARY);
-      // Glowing silver-moonlight harp strings spanning soundbox to yoke
-      for (const sx of [4, 6, 7, 9]) {
-        grid.fillSteppedBox(sx, 5, 2, sx, 15, 2, 0xe9d5ff, CHANNEL_ACCENT);
+      // Rounded hollow moonwillow resonance soundbox grounded at y = 0..9
+      grid.fillMirroredX(6, 0, 3, 8, 1, 6, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillEllipsoid(10.5, 4.8, 4.5, 6.2, 4.2, 2.6, 0x735438, CHANNEL_PRIMARY);
+      grid.clearBox(8, 3, 4, 13, 6, 7);
+      grid.fillSteppedBox(8, 2, 7, 13, 2, 7, 0x2d6a4f, CHANNEL_PRIMARY);
+
+      // Swept ivory-antler lyre arms with unified ivory hue + brow tines
+      for (const side of [-1, 1]) {
+        const cx = 10.5;
+        grid.sculptTaperedSpine(
+          [
+            { x: cx + side * 4.8, y: 7, z: 4.5, rx: 1.3, ry: 1.3, rz: 1.2 },
+            { x: cx + side * 7.2, y: 14, z: 4.5, rx: 1.2, ry: 1.2, rz: 1.1 },
+            { x: cx + side * 6.4, y: 22, z: 4.5, rx: 1.1, ry: 1.1, rz: 1.0 },
+            { x: cx + side * 8.2, y: 26, z: 4.5, rx: 0.8, ry: 0.9, rz: 0.8 },
+          ],
+          { color: 0xf1f5f9, channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+        );
+        grid.fillSteppedBox(
+          side < 0 ? 1 : 19,
+          17,
+          4,
+          side < 0 ? 2 : 20,
+          19,
+          5,
+          0xf8fafc,
+          CHANNEL_PRIMARY
+        );
+      }
+
+      // Carved heartwood crossbar yoke, tuning pegs & glowing starlight strings
+      grid.fillSteppedBox(4, 22, 3, 17, 24, 6, 0x5c422c, CHANNEL_PRIMARY);
+      for (const sx of [6, 8, 10, 11, 13, 15]) {
+        grid.setVoxel(sx, 25, 4, 0xe2e8f0, CHANNEL_ACCENT);
+        grid.fillSteppedBox(sx, 8, 4, sx, 22, 4, 0xe9d5ff, CHANNEL_ACCENT);
       }
     },
   },
@@ -992,21 +1275,21 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     tags: ['cultures', 'concord_emerald_bough', 'dish_tableware', 'dish', 'elderflower_nectar'],
     originY: 0,
-    gridDims: [12, 11, 10],
-    bounds: makeBounds([12, 11, 10], 0.024, 0),
+    gridDims: [18, 18, 15],
+    bounds: makeBounds([18, 18, 15], 0.016, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_ewerset', 'c4_eb_dish_elderflower_nectar_crystal_ewerset', 0, -0.144, 0, -0.12, 0.144, 0.264, 0.12, false, 'tableware_dish'),
+      makeAabbCollider('col_c4_eb_ewerset', 'c4_eb_dish_elderflower_nectar_crystal_ewerset', 0, -0.144, 0, -0.12, 0.144, 0.288, 0.12, false, 'tableware_dish'),
     ],
     budget: makeBudget({
       category: 'dish_tableware',
       maxPrimitives: 48,
-      declaredPrimitives: 24,
+      declaredPrimitives: 40,
       maxVertices: 2400,
-      declaredVertices: 1300,
+      declaredVertices: 2200,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: ['voxel_eb_sanctum_tableware_shared'],
-      voxelSizeMeters: 0.024,
+      voxelSizeMeters: 0.016,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_dish_elderflower_nectar_crystal_ewerset',
@@ -1047,17 +1330,31 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       defaultTastingLineZh: '冰凉莹石壶倒出的花蜜露饮清香扑鼻，令紧绷的拉弓手臂顿觉舒缓。',
     },
     sculptVolume(grid) {
-      // Carved emerald-jade leaf tray grounded at y = 0..1
-      grid.fillSteppedBox(1, 0, 1, 10, 1, 8, 0x2d6a4f, CHANNEL_PRIMARY);
-      // Slender moon-white fluorite ewer with golden elderflower nectar window & vine handle (y = 1..10)
-      grid.fillSteppedBox(2, 1, 3, 6, 5, 7, 0xf1f5f9, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 2, 7, 5, 4, 7, 0xfde047, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 5, 4, 5, 9, 6, 0xe2e8f0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 9, 5, 6, 10, 6, 0xf8fafc, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(1, 3, 4, 2, 8, 5, 0x52b788, CHANNEL_PRIMARY);
-      // Twin celadon blossom tasting cups (y = 1..4)
-      grid.fillSteppedBox(8, 1, 2, 9, 4, 3, 0xa7f3d0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 1, 6, 9, 4, 7, 0xa7f3d0, CHANNEL_PRIMARY);
+      // Carved emerald-jade leaf tray grounded at y = 0..2
+      grid.fillEllipsoid(9, 0.7, 7.5, 7.5, 0.9, 5.8, 0x2d6a4f, CHANNEL_PRIMARY);
+      grid.fillEllipsoid(9, 1.4, 7.5, 6.2, 0.6, 4.6, 0x52b788, CHANNEL_PRIMARY);
+
+      // Bulbous fluorite ewer body, golden elderflower nectar window, slender blossom neck & vine handle
+      grid.sculptTaperedSpine(
+        [
+          { x: 6.5, y: 2, z: 7.5, rx: 2.5, ry: 1.0, rz: 2.5 },
+          { x: 6.5, y: 5, z: 7.5, rx: 3.4, ry: 2.4, rz: 3.4 },
+          { x: 6.5, y: 9.5, z: 7.5, rx: 1.6, ry: 1.8, rz: 1.6 },
+          { x: 6.5, y: 14, z: 7.5, rx: 1.3, ry: 1.5, rz: 1.3 },
+          { x: 7.5, y: 16.5, z: 7.5, rx: 2.0, ry: 1.0, rz: 1.8 },
+        ],
+        { color: 0xf1f5f9, channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+      );
+      grid.fillSteppedBox(5, 4, 10, 8, 7, 10, 0xfde047, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(2, 5, 7, 3, 13, 8, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(3, 12, 7, 5, 13, 8, 0x40916c, CHANNEL_PRIMARY);
+
+      // Twin celadon blossom tasting cups brimming with golden nectar + elderflower sprig
+      for (const cz of [4.5, 10.5]) {
+        grid.fillEllipsoid(13, 3.2, cz, 1.8, 1.8, 1.8, 0xa7f3d0, CHANNEL_PRIMARY);
+        grid.setVoxel(13, 4, Math.round(cz), 0xfef08a, CHANNEL_PRIMARY);
+      }
+      grid.fillSteppedBox(9, 2, 11, 11, 2, 12, 0xe9d5ff, CHANNEL_PRIMARY);
     },
   },
 
@@ -1070,21 +1367,21 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     tags: ['cultures', 'concord_emerald_bough', 'dish_tableware', 'dish', 'truffle_leaf_rolls'],
     originY: 0,
-    gridDims: [14, 5, 9],
-    bounds: makeBounds([14, 5, 9], 0.024, 0),
+    gridDims: [26, 12, 18],
+    bounds: makeBounds([26, 12, 18], 0.014, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_leaf_rolls', 'c4_eb_dish_wild_fern_truffle_leaf_rolls', 0, -0.168, 0, -0.108, 0.168, 0.12, 0.108, false, 'tableware_dish'),
+      makeAabbCollider('col_c4_eb_leaf_rolls', 'c4_eb_dish_wild_fern_truffle_leaf_rolls', 0, -0.182, 0, -0.126, 0.182, 0.168, 0.126, false, 'tableware_dish'),
     ],
     budget: makeBudget({
       category: 'dish_tableware',
       maxPrimitives: 48,
-      declaredPrimitives: 22,
+      declaredPrimitives: 40,
       maxVertices: 2400,
-      declaredVertices: 1100,
+      declaredVertices: 2200,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: ['voxel_eb_sanctum_tableware_shared'],
-      voxelSizeMeters: 0.024,
+      voxelSizeMeters: 0.014,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_dish_wild_fern_truffle_leaf_rolls',
@@ -1125,15 +1422,17 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       defaultTastingLineZh: '嫩叶清脆爽口，咬开后黑松露浓郁菌香与松仁奶酪在舌尖层层化开。',
     },
     sculptVolume(grid) {
-      // Rectangular celadon-jade footed platter grounded at y = 0..1
-      grid.fillSteppedBox(1, 0, 1, 12, 1, 7, 0x74c69d, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(2, 1, 2, 11, 1, 6, 0xd8f3dc, CHANNEL_PRIMARY);
-      // Four rolled emerald herb-leaf parcels with dark truffle & amber glaze tops (y = 2..4)
-      for (const rx of [2, 5, 8, 10]) {
-        grid.fillSteppedBox(rx, 2, 2, rx + 1, 3, 6, 0x2d6a4f, CHANNEL_PRIMARY);
-        grid.fillSteppedBox(rx, 4, 3, rx + 1, 4, 4, 0x292524, CHANNEL_PRIMARY);
-        grid.fillSteppedBox(rx, 4, 5, rx, 4, 5, 0xfbbf24, CHANNEL_PRIMARY);
+      grid.fillMirroredX(4, 0, 4, 6, 1, 13, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(2, 1, 2, 23, 3, 15, 0x74c69d, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(4, 3, 4, 21, 3, 13, 0xd8f3dc, CHANNEL_PRIMARY);
+
+      for (const rx of [5, 9, 13, 17]) {
+        grid.fillEllipsoid(rx + 1.2, 5.2, 8.5, 1.7, 2.0, 4.2, 0x2d6a4f, CHANNEL_PRIMARY);
+        grid.fillSteppedBox(rx, 5, 8, rx + 2, 7, 9, 0xfbbf24, CHANNEL_PRIMARY);
+        grid.fillSteppedBox(rx, 7, 6, rx + 2, 8, 7, 0x292524, CHANNEL_PRIMARY);
+        grid.fillSteppedBox(rx + 1, 7, 10, rx + 2, 8, 11, 0xfef3c7, CHANNEL_PRIMARY);
       }
+      grid.fillSteppedBox(21, 4, 6, 22, 6, 11, 0x52b788, CHANNEL_PRIMARY);
     },
   },
 
@@ -1149,22 +1448,22 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'TameablePetArchetypeBase',
     tags: ['cultures', 'concord_emerald_bough', 'pet', 'small_fauna', 'fawn', 'truffle_sniff'],
     originY: 0,
-    gridDims: [10, 16, 16],
+    gridDims: [18, 28, 28],
     emissiveHex: 0xfafaf9,
-    bounds: makeBounds([10, 16, 16], 0.036, 0),
+    bounds: makeBounds([18, 28, 28], 0.021, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_fawn_body', 'c4_eb_pet_emerald_glade_fawn', 0, -0.18, 0, -0.288, 0.18, 0.576, 0.288, false, 'pet_hitbox'),
+      makeAabbCollider('col_c4_eb_fawn_body', 'c4_eb_pet_emerald_glade_fawn', 0, -0.189, 0, -0.294, 0.189, 0.588, 0.294, false, 'pet_hitbox'),
     ],
     creatureMeta: Object.freeze({
       rigCategory: 'quadruped',
       sizeTier: 'small_fauna',
-      voxelSizeMeters: 0.036,
+      voxelSizeMeters: 0.021,
       sockets: Object.freeze([
         makeSocketTransform('head', 'head', 0, 0.48, 0.2, true),
         makeSocketTransform('neck', 'neck', 0, 0.36, 0.14, true),
       ]),
       colliders: Object.freeze([
-        makeAabbCollider('col_c4_eb_fawn_meta', 'c4_eb_pet_emerald_glade_fawn', 0, -0.18, 0, -0.288, 0.18, 0.576, 0.288, false, 'pet_hitbox'),
+        makeAabbCollider('col_c4_eb_fawn_meta', 'c4_eb_pet_emerald_glade_fawn', 0, -0.189, 0, -0.294, 0.189, 0.588, 0.294, false, 'pet_hitbox'),
       ]),
       plainNamingVerified: true,
       animateStates: Object.freeze(['idle', 'loyal_trot', 'curious_tilt', 'nibble_clover', 'nap']),
@@ -1172,13 +1471,13 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     budget: makeBudget({
       category: 'pet',
       maxPrimitives: 110,
-      declaredPrimitives: 48,
+      declaredPrimitives: 96,
       maxVertices: 5400,
-      declaredVertices: 2200,
+      declaredVertices: 4600,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_fawn_coat_shared', 'voxel_eb_fawn_detail_shared'],
-      voxelSizeMeters: 0.036,
+      voxelSizeMeters: 0.021,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_pet_emerald_glade_fawn',
@@ -1191,7 +1490,7 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       sizeTier: 'small_fauna',
       bodySizeM: 0.58,
       rigCategory: 'quadruped',
-      voxelSize: 0.036,
+      voxelSize: 0.021,
       habitatMedium: 'terrestrial',
       dietType: 'herbivore',
       favoriteBaits: [
@@ -1220,24 +1519,69 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Four slender hooves & fawn legs grounded at y = 0..5
-      grid.fillMirroredX(2, 0, 3, 2, 0, 4, 0x292524, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 0, 10, 2, 0, 11, 0x292524, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 1, 3, 2, 5, 4, 0xc4733b, CHANNEL_PRIMARY);
-      grid.fillMirroredX(2, 1, 10, 2, 5, 11, 0xc4733b, CHANNEL_PRIMARY);
-      // Warm fawn torso, cream belly, white tail tuft (-Z) & white sika spots
-      grid.fillSteppedBox(2, 5, 3, 7, 9, 11, 0xc4733b, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 5, 4, 6, 5, 10, 0xf5ebe0, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(4, 8, 1, 5, 10, 2, 0xfafaf9, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 8, 5, 2, 8, 5, 0xfafaf9, CHANNEL_ACCENT);
-      grid.fillMirroredX(2, 8, 8, 2, 8, 8, 0xfafaf9, CHANNEL_ACCENT);
-      // Slender neck, gentle head, wide ears, dark eyes & wet nose (+Z) + emerald ribbon collar
-      grid.fillSteppedBox(3, 8, 10, 6, 12, 12, 0xc4733b, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(3, 9, 10, 6, 9, 12, 0x2a9d8f, CHANNEL_ACCENT);
-      grid.fillSteppedBox(3, 11, 11, 6, 14, 14, 0xc4733b, CHANNEL_PRIMARY);
-      grid.fillMirroredX(1, 13, 11, 2, 15, 12, 0xb4693a, CHANNEL_PRIMARY);
-      grid.fillMirroredX(3, 13, 13, 3, 13, 13, 0x18181b, CHANNEL_ACCENT);
-      grid.fillSteppedBox(4, 12, 15, 5, 12, 15, 0x18181b, CHANNEL_ACCENT);
+      // Four articulated slender fawn legs with cloven hooves grounded at y = 0 (unified coat color so AO shades naturally)
+      for (const lx of [5.5, 11.5]) {
+        grid.fillSteppedBox(Math.floor(lx), 0, 6, Math.ceil(lx), 1, 8, 0x292524, CHANNEL_ACCENT);
+        grid.fillSteppedBox(Math.floor(lx), 0, 17, Math.ceil(lx), 1, 19, 0x292524, CHANNEL_ACCENT);
+        grid.sculptTaperedSpine(
+          [
+            { x: lx, y: 1, z: 7, rx: 0.9, ry: 1.1, rz: 1.0 },
+            { x: lx, y: 6, z: 6, rx: 1.0, ry: 1.2, rz: 1.1 },
+            { x: lx, y: 11.5, z: 8, rx: 1.5, ry: 1.7, rz: 1.8 },
+          ],
+          { color: 0xc4733b, channel: CHANNEL_PRIMARY, stepsPerSeg: 6 }
+        );
+        grid.sculptTaperedSpine(
+          [
+            { x: lx, y: 1, z: 18, rx: 0.85, ry: 1.1, rz: 0.9 },
+            { x: lx, y: 6.5, z: 17.5, rx: 0.95, ry: 1.2, rz: 1.0 },
+            { x: lx, y: 11.5, z: 17, rx: 1.4, ry: 1.6, rz: 1.5 },
+          ],
+          { color: 0xc4733b, channel: CHANNEL_PRIMARY, stepsPerSeg: 6 }
+        );
+      }
+
+      // Supple fawn ribcage, haunches, graceful neck & head
+      grid.sculptTaperedSpine(
+        [
+          { x: 8.5, y: 13, z: 6.5, rx: 3.0, ry: 2.8, rz: 2.6 },
+          { x: 8.5, y: 12.8, z: 12.5, rx: 3.4, ry: 3.1, rz: 3.6 },
+          { x: 8.5, y: 13.5, z: 17.5, rx: 3.1, ry: 3.0, rz: 3.0 },
+          { x: 8.5, y: 18, z: 20, rx: 1.9, ry: 2.1, rz: 2.0 },
+          { x: 8.5, y: 22, z: 22, rx: 2.3, ry: 2.2, rz: 2.6 },
+          { x: 8.5, y: 21, z: 25, rx: 1.4, ry: 1.3, rz: 1.7 },
+        ],
+        { color: 0xc4733b, channel: CHANNEL_PRIMARY, stepsPerSeg: 8 }
+      );
+      // Cream underbelly, chest blaze & fluffy white tail tuft (-Z)
+      grid.fillEllipsoid(8.5, 10.8, 12.5, 2.3, 1.2, 4.8, 0xf5ebe0, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(7, 14, 20, 10, 19, 21, 0xf5ebe0, CHANNEL_PRIMARY);
+      grid.fillEllipsoid(8.5, 15, 4.5, 1.3, 1.8, 1.5, 0xfafaf9, CHANNEL_ACCENT);
+
+      // White sika spots across flanks + emerald woven collar with golden bell
+      for (const [sy, sz] of [[14, 9], [15, 12], [14, 15], [12, 11], [12, 14]]) {
+        grid.fillMirroredX(5, sy, sz, 5, sy, sz, 0xfafaf9, CHANNEL_ACCENT);
+      }
+      grid.fillSteppedBox(6, 16, 18, 11, 17, 21, 0x2a9d8f, CHANNEL_ACCENT);
+      grid.setVoxel(8, 15, 22, 0xfde047, CHANNEL_ACCENT);
+      grid.setVoxel(9, 15, 22, 0xfde047, CHANNEL_ACCENT);
+
+      // Wide leaf-shaped fawn ears (`sculptThinMembrane`), expressive dark eyes & wet nose
+      grid.sculptThinMembrane(
+        { x: 7, y: 23, z: 21 },
+        { x: 3, y: 26, z: 19 },
+        { x: 5, y: 24, z: 22 },
+        { color: 0xb4693a, edgeColor: 0xb4693a, channel: CHANNEL_PRIMARY, steps: 12 }
+      );
+      grid.sculptThinMembrane(
+        { x: 10, y: 23, z: 21 },
+        { x: 14, y: 26, z: 19 },
+        { x: 12, y: 24, z: 22 },
+        { color: 0xb4693a, edgeColor: 0xb4693a, channel: CHANNEL_PRIMARY, steps: 12 }
+      );
+      grid.setVoxel(6, 22, 23, 0x18181b, CHANNEL_ACCENT);
+      grid.setVoxel(11, 22, 23, 0x18181b, CHANNEL_ACCENT);
+      grid.fillSteppedBox(8, 21, 26, 9, 22, 26, 0x18181b, CHANNEL_ACCENT);
     },
   },
 
@@ -1250,22 +1594,22 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
     baseClass: 'VolumetricWeatherCurtainProfileBase',
     tags: ['cultures', 'concord_emerald_bough', 'weather_curtain', 'moonblossom_petals', 'pollen_drift'],
     originY: 0,
-    gridDims: [16, 16, 16],
+    gridDims: [20, 22, 20],
     emissiveHex: 0xe9d5ff,
-    bounds: makeBounds([16, 16, 16], 0.12, 0),
+    bounds: makeBounds([20, 22, 20], 0.032, 0),
     colliders: [
-      makeAabbCollider('col_c4_eb_weather_volume', 'c4_eb_weather_moonblossom_pollen_drift', 0, -0.96, 0, -0.96, 0.96, 1.92, 0.96, true, 'weather_curtain_preview'),
+      makeAabbCollider('col_c4_eb_weather_volume', 'c4_eb_weather_moonblossom_pollen_drift', 0, -0.32, 0, -0.32, 0.32, 0.704, 0.32, true, 'weather_curtain_preview'),
     ],
     budget: makeBudget({
       category: 'weather_curtain',
       maxPrimitives: 32,
       declaredPrimitives: 24,
       maxVertices: 1600,
-      declaredVertices: 960,
+      declaredVertices: 1500,
       maxDrawCalls: 2,
       declaredDrawCalls: 2,
       sharedMaterialKeys: ['voxel_eb_moonpetal_litter_shared', 'voxel_eb_starlight_glow_shared'],
-      voxelSizeMeters: 0.12,
+      voxelSizeMeters: 0.032,
     }),
     iconRecipe: makeIconRecipe(
       'c4_eb_weather_moonblossom_pollen_drift',
@@ -1317,23 +1661,26 @@ export const STARLIGHT_SANCTUM_ASSET_SPECS = Object.freeze([
       },
     },
     sculptVolume(grid) {
-      // Grounded fallen moonblossom petal & moss-dew carpet patches at y = 0
-      grid.fillSteppedBox(2, 0, 3, 6, 0, 7, 0xd8b4fe, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(8, 0, 8, 13, 0, 12, 0x95d5b2, CHANNEL_PRIMARY);
-      grid.fillSteppedBox(5, 0, 10, 7, 0, 12, 0xe9d5ff, CHANNEL_ACCENT);
+      // Stepped moss-stone glade bed & fallen moonblossom petal carpet grounded at y = 0..1
+      grid.fillSteppedBox(3, 0, 3, 15, 0, 15, 0x40916c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(5, 1, 6, 12, 1, 13, 0xd8b4fe, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(11, 1, 4, 14, 1, 8, 0xe9d5ff, CHANNEL_ACCENT);
 
-      // Slanted wind-drifting moonblossom petal ribbons & glowing starlight pollen motes (<= 14 total primitives, <= 400 vertices!)
+      // Gnarled moonblossom branch arch & blossom cluster (unified bark color for <= 1,350v total!)
+      grid.fillSteppedBox(4, 1, 5, 6, 8, 7, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(5, 8, 6, 8, 15, 8, 0x5c422c, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(7, 15, 7, 13, 18, 9, 0x735438, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(10, 18, 6, 16, 20, 11, 0xc084fc, CHANNEL_PRIMARY);
+      grid.fillSteppedBox(11, 20, 7, 15, 21, 10, 0xe9d5ff, CHANNEL_ACCENT);
+
+      // Slanted wind-drifting moonblossom petals & golden pollen motes
       const petals = [
-        [2, 3, 2, 3, 3, 3, 0xe9d5ff, CHANNEL_ACCENT],
-        [5, 5, 4, 6, 5, 5, 0xc084fc, CHANNEL_PRIMARY],
-        [9, 4, 6, 10, 4, 7, 0xa7f3d0, CHANNEL_ACCENT],
-        [12, 7, 3, 13, 7, 4, 0xe9d5ff, CHANNEL_ACCENT],
-        [4, 8, 9, 5, 8, 10, 0xc084fc, CHANNEL_PRIMARY],
-        [7, 10, 7, 9, 10, 8, 0xfef08a, CHANNEL_ACCENT],
-        [11, 11, 11, 12, 11, 12, 0xe9d5ff, CHANNEL_ACCENT],
-        [3, 12, 5, 4, 12, 6, 0xa7f3d0, CHANNEL_PRIMARY],
-        [8, 14, 4, 9, 14, 5, 0xe9d5ff, CHANNEL_ACCENT],
-        [12, 15, 9, 13, 15, 10, 0xfef08a, CHANNEL_ACCENT],
+        [8, 5, 10, 9, 5, 11, 0xe9d5ff, CHANNEL_ACCENT],
+        [12, 7, 13, 13, 7, 14, 0xc084fc, CHANNEL_PRIMARY],
+        [15, 9, 9, 16, 9, 10, 0xa7f3d0, CHANNEL_ACCENT],
+        [10, 11, 12, 11, 11, 13, 0xfef08a, CHANNEL_ACCENT],
+        [14, 13, 15, 15, 13, 16, 0xe9d5ff, CHANNEL_ACCENT],
+        [17, 16, 12, 18, 16, 13, 0xfef08a, CHANNEL_ACCENT],
       ];
       for (let i = 0; i < petals.length; i += 1) {
         const [x0, y0, z0, x1, y1, z1, hex, ch] = petals[i];

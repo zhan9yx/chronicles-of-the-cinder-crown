@@ -121,10 +121,17 @@ test('pack_c11_mh_mid_tier_forged_arsenal passes AssetPackContract, 20 weapons +
     // Fine micro-voxel resolution & budget checks
     const b = entry.budget;
     const cap = ASSET_BUDGETS[entry.category];
-    assert.ok(
-      b.voxelSizeMeters >= 0.022 && b.voxelSizeMeters <= 0.036,
-      `${entry.id} voxelSizeMeters (${b.voxelSizeMeters}) must be in [0.022, 0.036]`
-    );
+    if (entry.category === 'weapon_tool') {
+      assert.ok(
+        b.voxelSizeMeters >= 0.014 && b.voxelSizeMeters <= 0.020,
+        `${entry.id} weapon voxelSizeMeters (${b.voxelSizeMeters}) must be in [0.014, 0.020]`
+      );
+    } else {
+      assert.ok(
+        b.voxelSizeMeters >= 0.022 && b.voxelSizeMeters <= 0.030,
+        `${entry.id} garment voxelSizeMeters (${b.voxelSizeMeters}) must be in [0.022, 0.030]`
+      );
+    }
     assert.equal(b.maxPrimitives, cap.maxPrimitives);
     assert.ok(b.declaredPrimitives > 0 && b.declaredPrimitives <= cap.maxPrimitives);
     assert.equal(b.maxVertices, cap.maxVertices);
@@ -199,6 +206,7 @@ test('strict 4-level import isolation, zero smooth primitives/words, zero middle
   const allowedResolvedTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((f) => `src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/${f}`),
   ]);
 
@@ -271,9 +279,13 @@ test('all 32 weapon & hunter armor visuals verify >= 10 exposed material shades,
     const handle = entry.buildVisual({ scope: singleScope, variantSeed: 515 });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.equal(handle.disposed, false);
 
     const obj = handle.object3D;
+    assert.equal(Array.isArray(obj.buffers) && obj.buffers.length === 2, true);
+    assert.equal(Array.isArray(obj.children) && obj.children.length === 2, true);
     assert.equal(Object.is(obj.bounds.min.y, 0), true, `${entry.id} mesh bounds.min.y must be 0`);
     assert.deepEqual(obj.bounds, entry.bounds);
 

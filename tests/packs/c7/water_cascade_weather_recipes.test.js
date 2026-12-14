@@ -136,6 +136,8 @@ test('pack_c7_water_cascade_weather_recipes passes validateAssetPackDescriptor 1
     assert.equal(entry.budget.maxPrimitives, 32);
     assert.equal(entry.budget.maxVertices, 1600);
     assert.equal(entry.budget.maxDrawCalls, 2);
+    assert.equal(entry.budget.voxelSizeMeters, 0.025);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.035);
 
     const serialized = JSON.stringify(entry);
     assert.equal(
@@ -277,6 +279,8 @@ test('buildVisual constructs y=0 grounded stepped micro-voxel preview markers wi
     assert.equal(handle.disposed, false);
 
     const ud = handle.object3D.userData;
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(ud.hasBakedAO, true);
     assert.equal(ud.zeroFloatingVoxelsVerified, true);
     assert.equal(ud.floatingVoxelCount, 0);
     assert.equal(ud.computedBounds.min.y, 0);

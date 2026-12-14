@@ -133,6 +133,7 @@ test('Source Hygiene & 4-Level Import Isolation Gate: auditPackJsSource reports 
   const allowedExternalImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of files) {

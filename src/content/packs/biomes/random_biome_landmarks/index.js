@@ -124,14 +124,17 @@ function buildLandmarkVisual(spec, bounds, ctx = {}) {
   const prunedFloatingVoxels = sweepLandmarkFloatingVoxels(vol, true);
   const remainingFloatingVoxels = sweepLandmarkFloatingVoxels(vol, false);
   const solidVoxelCount = vol.countSolidVoxels();
-  const meshData = greedyMeshLandmarkGrid(vol, voxelSizeMeters, materialKeys);
+  const lodLevel = Number.isInteger(ctx.lodLevel) ? ctx.lodLevel : 0;
+  const meshData = greedyMeshLandmarkGrid(vol, voxelSizeMeters, materialKeys, spec.id, lodLevel);
+  const craftHandle = meshData.craftHandle;
 
   let disposed = false;
   let scopedResourceHandle = null;
 
-  const object3D = {
+  const object3D = Object.assign(craftHandle.object3D, {
     name: spec.id,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     category: spec.category,
     domain: PACK_DOMAIN,
     polityId: spec.polityId,
@@ -152,14 +155,16 @@ function buildLandmarkVisual(spec, bounds, ctx = {}) {
       if (disposed) return;
       disposed = true;
       meshData.subMeshes.length = 0;
+      this.buffers.length = 0;
+      this.children.length = 0;
     },
-    get disposed() {
-      return disposed;
-    },
-  };
+  });
 
   const handle = {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    stats: craftHandle.stats,
+    bounds,
     object3D,
     mesh: meshData,
     vertexCount: meshData.vertexCount,

@@ -30,6 +30,7 @@ import {
   SCRIPTORIUM_SINGLE_CULINARY_KEYS,
   buildGreedyScriptoriumGeometryData,
   buildScriptoriumVisualHandle,
+  measureScriptoriumLod0,
 } from './scriptoriumVoxelMesher.js';
 
 export const PACK_ID = 'pack_c4_culture_astral_order_scriptorium_sanctuary';
@@ -232,12 +233,14 @@ function createSundialScriptoriumBuildingEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -4.75, y: -2.5, z: -4.25 }),
-    max: Object.freeze({ x: 4.75, y: 8.5, z: 4.75 }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    id,
+    'building',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
-  const doorClearWidthM = 1.5;
+  const doorClearWidthM = 1.8;
   const doorClearHeightM = 2.75;
   const colliders = makeSplitBuildingWallColliders(id, bounds, -2.5, 0.25, 0.0, 3.75, doorClearWidthM, 6.25);
 
@@ -330,21 +333,7 @@ function createSundialScriptoriumBuildingEntry() {
 
   const iconRecipe = makeIconRecipe(id, SCRIPTORIUM_DUAL_MATERIAL_KEYS, 28);
 
-  const budget = Object.freeze({
-    category: 'building',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 320,
-    declaredPrimitives: 32,
-    maxVertices: 24000,
-    declaredVertices: 996,
-    maxDrawCalls: 6,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.25,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id,
@@ -379,7 +368,7 @@ function createSundialScriptoriumBuildingEntry() {
         massingTopology: 'courtyard_compound',
         defaultConditionGrade: 'prosperous_dressed_stone',
         stories: 2,
-        voxelSize: 0.25,
+        voxelSize: 0.12,
         primaryWidthM: 9.5,
         primaryDepthM: 9.0,
         primaryWallHeightM: 6.25,
@@ -388,7 +377,7 @@ function createSundialScriptoriumBuildingEntry() {
       });
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(id, recipeFn, ctx, 'building');
     },
   });
 }
@@ -412,12 +401,14 @@ function createStarfallResonatorVaultEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -3.72, y: -2.4, z: -3.12 }),
-    max: Object.freeze({ x: 3.72, y: 7.68, z: 3.84 }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    id,
+    'building',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
-  const doorClearWidthM = 1.68;
+  const doorClearWidthM = 1.8;
   const doorClearHeightM = 2.64;
   const colliders = makeSplitBuildingWallColliders(id, bounds, -2.4, 0.24, 0.0, 2.4, doorClearWidthM, 5.28);
 
@@ -510,21 +501,7 @@ function createStarfallResonatorVaultEntry() {
 
   const iconRecipe = makeIconRecipe(id, SCRIPTORIUM_DUAL_MATERIAL_KEYS, 28);
 
-  const budget = Object.freeze({
-    category: 'building',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 320,
-    declaredPrimitives: 16,
-    maxVertices: 24000,
-    declaredVertices: 600,
-    maxDrawCalls: 6,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.24,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id,
@@ -588,7 +565,7 @@ function createStarfallResonatorVaultEntry() {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(id, recipeFn, ctx, 'building');
     },
   });
 }
@@ -599,10 +576,12 @@ function createStarfallResonatorVaultEntry() {
 
 function createScriptoriumFurnishingEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: spec.boundsMin.x, y: 0, z: spec.boundsMin.z }),
-    max: Object.freeze({ x: spec.boundsMax.x, y: spec.heightM, z: spec.boundsMax.z }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    spec.id,
+    'furnishing',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(spec.id, 'body', bounds.min, bounds.max, spec.functionalSlotType),
@@ -639,25 +618,9 @@ function createScriptoriumFurnishingEntry(spec) {
     iconRecipe,
   });
 
-  const budget = Object.freeze({
-    category: 'furnishing',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 96,
-    declaredPrimitives: spec.declaredPrimitives,
-    maxVertices: 4800,
-    declaredVertices: spec.declaredVertices,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.06,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
-
-  const buildVoxelMeshFn = (materials = null, voxelSize = 0.06, variantSeed = 0, entity = null) => {
+  const buildVoxelMeshFn = (materials = null, voxelSize = budget.voxelSizeMeters, variantSeed = 0, entity = null) => {
     const collector = recipeFn({ sharedMaterials: materials, variantSeed });
-    const meshData = buildGreedyScriptoriumGeometryData(collector, { variantSeed });
+    const meshData = buildGreedyScriptoriumGeometryData(collector, { assetId: spec.id, category: 'furnishing', variantSeed });
     return {
       furnishingId: entity?.id ?? spec.id,
       functionalSlotType: spec.functionalSlotType,
@@ -703,7 +666,7 @@ function createScriptoriumFurnishingEntry(spec) {
         footprintW: spec.footprintW,
         footprintD: spec.footprintD,
         heightM: spec.heightM,
-        voxelSize: 0.06,
+        voxelSize: budget.voxelSizeMeters,
         purchaseCostGp: spec.purchaseCostGp,
         requiresFrontAccessClearance: true,
         contributionSpec,
@@ -712,7 +675,7 @@ function createScriptoriumFurnishingEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx, 'furnishing');
     },
   });
 }
@@ -723,10 +686,12 @@ function createScriptoriumFurnishingEntry(spec) {
 
 function createScriptoriumGarmentEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: spec.boundsMin.x, y: 0, z: spec.boundsMin.z }),
-    max: Object.freeze({ x: spec.boundsMax.x, y: spec.boundsMax.y, z: spec.boundsMax.z }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    spec.id,
+    'garment',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(spec.id, 'garment_shell', bounds.min, bounds.max, spec.slot, 0, true),
@@ -755,21 +720,7 @@ function createScriptoriumGarmentEntry(spec) {
     iconRecipe,
   });
 
-  const budget = Object.freeze({
-    category: 'garment',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 84,
-    declaredPrimitives: spec.declaredPrimitives,
-    maxVertices: 4200,
-    declaredVertices: spec.declaredVertices,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: spec.voxelSizeMeters,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id: spec.id,
@@ -824,7 +775,7 @@ function createScriptoriumGarmentEntry(spec) {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx, 'garment');
     },
   });
 }
@@ -835,10 +786,12 @@ function createScriptoriumGarmentEntry(spec) {
 
 function createScriptoriumWeaponOrInstrumentEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: spec.boundsMin.x, y: 0, z: spec.boundsMin.z }),
-    max: Object.freeze({ x: spec.boundsMax.x, y: spec.boundsMax.y, z: spec.boundsMax.z }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    spec.id,
+    'weapon_tool',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(spec.id, 'item_body', bounds.min, bounds.max, 'weapon_tool'),
@@ -880,21 +833,7 @@ function createScriptoriumWeaponOrInstrumentEntry(spec) {
   const attachmentProfile = Object.freeze(rawProfile);
   const iconRecipe = makeIconRecipe(spec.id, SCRIPTORIUM_DUAL_MATERIAL_KEYS, 26);
 
-  const budget = Object.freeze({
-    category: 'weapon_tool',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 64,
-    declaredPrimitives: spec.declaredPrimitives,
-    maxVertices: 3000,
-    declaredVertices: spec.declaredVertices,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.025,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id: spec.id,
@@ -949,7 +888,7 @@ function createScriptoriumWeaponOrInstrumentEntry(spec) {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx, 'weapon_tool');
     },
   });
 }
@@ -960,10 +899,12 @@ function createScriptoriumWeaponOrInstrumentEntry(spec) {
 
 function createScriptoriumCulinaryEntry(spec) {
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[spec.id];
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: spec.boundsMin.x, y: 0, z: spec.boundsMin.z }),
-    max: Object.freeze({ x: spec.boundsMax.x, y: spec.boundsMax.y, z: spec.boundsMax.z }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    spec.id,
+    'dish_tableware',
+    recipeFn,
+    SCRIPTORIUM_SINGLE_CULINARY_KEYS
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(spec.id, 'dish_body', bounds.min, bounds.max, 'dish_tableware'),
@@ -971,21 +912,7 @@ function createScriptoriumCulinaryEntry(spec) {
 
   const iconRecipe = makeIconRecipe(spec.id, SCRIPTORIUM_SINGLE_CULINARY_KEYS, 34);
 
-  const budget = Object.freeze({
-    category: 'dish_tableware',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 48,
-    declaredPrimitives: spec.declaredPrimitives,
-    maxVertices: 2400,
-    declaredVertices: spec.declaredVertices,
-    maxDrawCalls: 1,
-    declaredDrawCalls: 1,
-    sharedMaterialKeys: SCRIPTORIUM_SINGLE_CULINARY_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.025,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id: spec.id,
@@ -1024,7 +951,7 @@ function createScriptoriumCulinaryEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(spec.id, recipeFn, ctx, 'dish_tableware');
     },
   });
 }
@@ -1048,10 +975,12 @@ function createFallenStarObeliskCraterWonderEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -4.0, y: 0, z: -4.0 }),
-    max: Object.freeze({ x: 4.0, y: 8.0, z: 4.0 }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    id,
+    'biome_wonder',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(id, 'crater_obelisk_core', { x: -1.25, y: 0, z: -1.25 }, { x: 1.25, y: 8.0, z: 1.25 }, 'biome_wonder'),
@@ -1059,21 +988,7 @@ function createFallenStarObeliskCraterWonderEntry() {
 
   const iconRecipe = makeIconRecipe(id, SCRIPTORIUM_DUAL_MATERIAL_KEYS, 30);
 
-  const budget = Object.freeze({
-    category: 'biome_wonder',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 240,
-    declaredPrimitives: 25,
-    maxVertices: 18000,
-    declaredVertices: 792,
-    maxDrawCalls: 4,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.25,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id,
@@ -1135,7 +1050,7 @@ function createFallenStarObeliskCraterWonderEntry() {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(id, recipeFn, ctx, 'biome_wonder');
     },
   });
 }
@@ -1154,10 +1069,12 @@ function createAstralCartographerScribeStaffEntry() {
   ];
   const recipeFn = SCRIPTORIUM_RECIPE_MAP[id];
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.3, y: 0, z: -0.25 }),
-    max: Object.freeze({ x: 0.3, y: 1.1, z: 0.25 }),
-  });
+  const { bounds, budget } = measureScriptoriumLod0(
+    id,
+    'prop',
+    recipeFn,
+    SCRIPTORIUM_DUAL_MATERIAL_KEYS
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(id, 'contract_podium', bounds.min, bounds.max, 'prop'),
@@ -1179,21 +1096,7 @@ function createAstralCartographerScribeStaffEntry() {
 
   const iconRecipe = makeIconRecipe(id, SCRIPTORIUM_DUAL_MATERIAL_KEYS, 28);
 
-  const budget = Object.freeze({
-    category: 'prop',
-    geometryMode: 'greedy_micro_voxel',
-    maxPrimitives: 64,
-    declaredPrimitives: 10,
-    maxVertices: 3200,
-    declaredVertices: 296,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: SCRIPTORIUM_DUAL_MATERIAL_KEYS,
-    instanced: false,
-    voxelSizeMeters: 0.05,
-    usesSmoothPrimitives: false,
-    geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
-  });
+
 
   return Object.freeze({
     id,
@@ -1240,7 +1143,7 @@ function createAstralCartographerScribeStaffEntry() {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildScriptoriumVisualHandle(id, recipeFn, ctx);
+      return buildScriptoriumVisualHandle(id, recipeFn, ctx, 'prop');
     },
   });
 }

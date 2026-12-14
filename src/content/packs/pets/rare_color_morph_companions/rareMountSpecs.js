@@ -1,19 +1,17 @@
 /**
  * @file src/content/packs/pets/rare_color_morph_companions/rareMountSpecs.js
- * 14 Rare Color-Morph & Hidden-Encounter Riding Mounts (`companionRole: 'mount'`,
+ * 14 V2-Sculpted Rare Color-Morph & Hidden-Encounter Riding Mounts (`companionRole: 'mount'`,
  * `category: 'pet'`, `baseClass: 'TameablePetArchetypeBase'`, `sizeTier: 'large_beast'`).
  *
- * Every mount:
- * - Exposes >= 12 distinct surface color shades across anatomical coat morphs & riding tack.
- * - Mounts a canonical `saddle_seat` socket plus rein & saddlebag interaction sockets.
- * - Passes `validatePlainNaturalFaunaName` and carries complete `discoverySpec` for `discoveryMeta`.
- * - Zero external trademark terms and zero smooth geometry tokens.
+ * Every mount is sculpted at fine `0.042-0.050m` micro-voxel resolution using `VoxelCraftGrid`
+ * organic primitives (`sculptTaperedSpine`, `mirroredSpine`, `mirroredMembrane`) + 26-neighbor
+ * Baked Vertex AO, preserving 100% of V1 contracts, names, lores, sockets, and `discoveryMeta`.
  */
 
 import {
   CH_COAT,
   CH_TACK,
-  morphCellHash,
+  lerpColorHex,
   sculptSaddledQuadrupedMount,
 } from './rareCompanionVoxelMesher.js';
 
@@ -28,10 +26,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.24,
-    voxelSizeMeters: 0.088,
-    gridDims: [18, 25, 24],
-    declaredPrimitives: 92,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.045,
+    gridDims: [34, 52, 50],
+    sculptScale: 0.59,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.315, y: 0, z: -0.5625 }), max: Object.freeze({ x: 0.315, y: 1.395, z: 0.5625 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4600,
     saddleOffset: [0, 1.16, -0.06],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -52,7 +52,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['concord_emerald_bough'],
       sourceEventTags: ['aurora_glade_rare_sighting', 'quiet_moss_offering'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x1e293b,
         lowerLimb: 0xcbd5e1,
@@ -71,20 +71,55 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackMetal: 0xfacc15,
         tackTrim: 0x34d399,
       };
-      sculptSaddledQuadrupedMount(g, pal, { seed });
-      // Pure snow-white elongated ears + branching frost-ivory antlers
-      g.mirroredBox(5, 17, 18, 6, 20, 19, 0xffffff, CH_COAT);
-      g.steppedChain(
+      sculptSaddledQuadrupedMount(g, pal, {
+        legSpread: 4.8,
+        torsoRx: 5.4,
+        torsoRy: 5.0,
+        hipY: 20,
+        shoulderY: 21,
+        bellyY: 16,
+        neckTopY: 34,
+        headZ: 38,
+        defaultEars: false,
+      });
+      const cx = g.midX;
+      // Elongated snow-white cervine ears with pale rose inner hollows
+      g.mirroredSpine(
         [
-          [7, 17, 19, 0],
-          [4, 21, 18, 0],
-          [3, 24, 16, 0],
+          { x: cx - 2.4, y: 35.5, z: 37.0, rx: 1.3, ry: 1.3, rz: 1.1, color: 0xffffff },
+          { x: cx - 6.2, y: 40.5, z: 36.2, rx: 0.75, ry: 1.2, rz: 0.8, color: 0xffffff },
         ],
-        0xe0f2fe,
-        CH_COAT,
-        true
+        { channel: CH_COAT, stepsPerSeg: 14 }
       );
-      g.mirroredBox(5, 21, 19, 5, 23, 20, 0x93c5fd, CH_COAT);
+      g.mirroredEllipsoid(cx - 3.6, 37.5, 36.6, 1.1, 1.1, 1.1, 0xfbcfe8, CH_COAT);
+      // Multi-tined frost-crystal stag antlers (main beam + brow tine + royal crown tines)
+      g.mirroredSpine(
+        [
+          { x: cx - 1.8, y: 36.5, z: 37.5, r: 1.35, color: 0xe0f2fe },
+          { x: cx - 5.5, y: 42.0, z: 35.0, r: 1.15, color: 0xbae6fd },
+          { x: cx - 8.2, y: 46.5, z: 31.8, r: 0.95, color: 0x93c5fd },
+          { x: cx - 6.8, y: 50.0, z: 34.0, r: 0.65, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
+      // Brow tines curving forward
+      g.mirroredSpine(
+        [
+          { x: cx - 4.2, y: 40.2, z: 36.0, r: 0.95, color: 0xbae6fd },
+          { x: cx - 5.0, y: 42.8, z: 40.2, r: 0.65, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
+      // Upper crown tines
+      g.mirroredSpine(
+        [
+          { x: cx - 7.4, y: 45.2, z: 33.0, r: 0.85, color: 0x93c5fd },
+          { x: cx - 10.2, y: 49.0, z: 30.0, r: 0.6, color: 0xe0f2fe },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
+      // Fluffy snow-white throat ruff
+      g.ellipsoid(cx, 25, 36.5, 3.2, 4.4, 2.8, 0xffffff, CH_COAT);
     },
   }),
 
@@ -98,10 +133,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.38,
-    voxelSizeMeters: 0.09,
-    gridDims: [18, 23, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.046,
+    gridDims: [34, 48, 52],
+    sculptScale: 0.59,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.23, y: 0, z: -0.598 }), max: Object.freeze({ x: 0.23, y: 1.15, z: 0.598 }) }),
+    declaredPrimitives: 98,
+    declaredVertices: 4050,
     saddleOffset: [0, 1.19, -0.05],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -122,7 +159,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['kingdom_morningstar'],
       sourceEventTags: ['misty_pasture_stray_champion', 'oat_grooming_trial'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x0f172a,
         lowerLimb: 0xe2e8f0,
@@ -141,12 +178,47 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackMetal: 0xe2e8f0,
         tackTrim: 0xf59e0b,
       };
-      sculptSaddledQuadrupedMount(g, pal, { seed });
-      // Flowing silver crest mane, veinsilver peytral chest barding & chanfron brow plate
-      g.box(8, 13, 15, 9, 20, 18, 0xf8fafc, CH_COAT);
-      g.box(4, 8, 16, 13, 12, 18, 0xcbd5e1, CH_TACK);
-      g.box(7, 15, 20, 10, 18, 22, 0xe2e8f0, CH_TACK);
-      g.box(8, 5, 0, 9, 11, 2, 0xf1f5f9, CH_COAT);
+      sculptSaddledQuadrupedMount(g, pal, {
+        legSpread: 5.2,
+        torsoRx: 6.2,
+        torsoRy: 5.8,
+        hipY: 20,
+        shoulderY: 21,
+        bellyY: 16,
+        neckTopY: 35,
+        headZ: 40,
+      });
+      const cx = g.midX;
+      // Cascading silver-white waterfall mane locks draping down left & right neck
+      g.mirroredMembrane(
+        { x: cx - 1.5, y: 37, z: 38 },
+        { x: cx - 5.2, y: 27, z: 35 },
+        { x: cx - 1.8, y: 26, z: 30 },
+        { channel: CH_COAT, thickness: 1, steps: 26, color: 0xf8fafc, edgeColor: 0xe2e8f0 }
+      );
+      // Veinsilver fluted peytral chest barding + croup crupper plates + chanfron brow armor (CH_TACK)
+      g.sculptTaperedSpine(
+        [
+          { x: cx - 6.6, y: 22, z: 30, rx: 1.4, ry: 3.4, rz: 2.2, color: 0xcbd5e1 },
+          { x: cx, y: 20.5, z: 38.2, rx: 4.8, ry: 3.8, rz: 1.8, color: 0xe2e8f0 },
+          { x: cx + 6.6, y: 22, z: 30, rx: 1.4, ry: 3.4, rz: 2.2, color: 0xcbd5e1 },
+        ],
+        { channel: CH_TACK, stepsPerSeg: 16 }
+      );
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 36.8, z: 40.0, rx: 2.6, ry: 1.4, rz: 2.0, color: 0xe2e8f0 },
+          { x: cx, y: 33.4, z: 45.2, rx: 1.6, ry: 1.1, rz: 2.0, color: 0xf59e0b },
+        ],
+        { channel: CH_TACK, stepsPerSeg: 12 }
+      );
+      // Croup flank tassets
+      g.mirroredMembrane(
+        { x: cx - 6.2, y: 23, z: 16 },
+        { x: cx - 6.8, y: 17, z: 13 },
+        { x: cx - 5.8, y: 17, z: 19 },
+        { channel: CH_TACK, thickness: 1, steps: 20, color: 0x1e3a8a, edgeColor: 0xf59e0b }
+      );
     },
   }),
 
@@ -160,10 +232,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'biped',
     sizeTier: 'large_beast',
     bodySizeM: 2.18,
-    voxelSizeMeters: 0.086,
-    gridDims: [18, 24, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.044,
+    gridDims: [34, 50, 50],
+    sculptScale: 0.62,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.242, y: 0, z: -0.594 }), max: Object.freeze({ x: 0.242, y: 1.32, z: 0.594 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4750,
     saddleOffset: [0, 1.14, -0.04],
     habitatMedium: 'land',
     dietType: 'omnivore',
@@ -184,42 +258,79 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['neutral_steppe_nomad_khanate'],
       sourceEventTags: ['redmesa_wind_sprint_encounter', 'melon_seed_taming'],
     }),
-    sculpt(g, seed) {
-      // Three-toed running talons grounded at y = 0 & muscular scaled shanks
-      g.mirroredBox(4, 0, 10, 6, 0, 14, 0x27272a, CH_COAT);
-      g.mirroredBox(5, 1, 11, 6, 6, 12, (_ix, iy) => (iy <= 3 ? 0xd97706 : 0xf59e0b), CH_COAT);
-      g.mirroredBox(4, 6, 10, 6, 9, 13, 0xb91c1c, CH_COAT);
-
-      // Plump avian body with crimson-vermilion-gold morph plumage
-      g.box(4, 7, 7, 13, 13, 16, (ix, iy, iz) => {
-        if (iy === 7) return 0xfef3c7;
-        if (iy === 13) return 0x7f1d1d;
-        const h = morphCellHash(ix, iy, iz, seed);
-        if ((ix === 4 || ix === 13) && h % 3 === 0) return 0xfbbf24;
-        return iy >= 11 ? 0xdc2626 : 0xea580c;
-      }, CH_COAT);
-
-      // Folded wing pinions
-      g.mirroredBox(3, 8, 8, 3, 12, 15, (_ix, iy) => (iy === 8 ? 0xfacc15 : 0x991b1b), CH_COAT);
-
-      // Woven rattan & leather riding saddle, stirrups & travel canteen (CH_TACK)
-      g.box(4, 11, 9, 13, 14, 13, (ix, iy) => (iy === 14 ? 0x78350f : ix === 4 || ix === 13 ? 0x15803d : 0xb45309), CH_TACK);
-      g.mirroredBox(3, 8, 11, 3, 11, 11, 0xe2e8f0, CH_TACK);
-      g.box(6, 14, 8, 11, 15, 9, 0x166534, CH_TACK);
-
-      // Tall S-curved feathered neck, crested head, runner beak & eyes (+Z)
-      g.box(7, 12, 15, 10, 19, 18, (_ix, iy) => (iy >= 17 ? 0xdc2626 : 0xea580c), CH_COAT);
-      g.box(7, 14, 15, 10, 15, 18, 0x78350f, CH_TACK);
-      g.box(6, 18, 16, 11, 21, 20, 0xb91c1c, CH_COAT);
-      g.box(8, 21, 15, 9, 23, 19, 0xfacc15, CH_COAT);
-      g.box(7, 18, 20, 10, 20, 22, 0xf59e0b, CH_COAT);
-      g.box(8, 19, 22, 9, 20, 23, 0x451a03, CH_COAT);
-      g.mirroredSet(6, 20, 19, 0x065f46, CH_COAT);
-      g.mirroredSet(6, 20, 18, 0xfef9c3, CH_COAT);
-
-      // Sweeping crimson-gold tail plumes (-Z)
-      g.box(6, 10, 3, 11, 13, 7, 0x991b1b, CH_COAT);
-      g.box(7, 12, 0, 10, 15, 4, 0xfbbf24, CH_COAT);
+    sculpt(g) {
+      const cx = g.midX;
+      const legX = cx - 4.8;
+      // Grounded 3-toed running talons + reverse-hock avian drumstick legs
+      g.mirroredBox(Math.round(legX - 2), 0, 21, Math.round(legX + 1), 1, 28, 0x27272a, CH_COAT);
+      g.mirroredSpine(
+        [
+          { x: legX - 0.3, y: 1.2, z: 24.5, r: 1.5, color: 0xd97706 },
+          { x: legX - 0.4, y: 10.0, z: 21.0, r: 1.65, color: 0xf59e0b },
+          { x: legX, y: 18.5, z: 24.0, rx: 2.8, ry: 3.4, rz: 3.2, color: 0xb91c1c },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
+      // Streamlined feathered runner body
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 22.0, z: 14.0, rx: 4.8, ry: 4.4, rz: 4.2, color: 0x991b1b },
+          { x: cx, y: 22.5, z: 23.5, rx: 6.8, ry: 6.2, rz: 6.2, color: 0xdc2626 },
+          { x: cx, y: 24.0, z: 31.5, rx: 5.4, ry: 5.4, rz: 4.8, color: 0xea580c },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 20,
+          colorFn: (_x, _y, z, _t, dx, dy) => {
+            if (dy < -0.52) return 0xfef3c7;
+            if (dy > 0.56) return 0x7f1d1d;
+            if (Math.abs(dx) > 0.66 && ((Math.round(z) & 1) === 0)) return 0xfbbf24;
+            return dy > 0.15 ? 0xdc2626 : 0xea580c;
+          },
+        }
+      );
+      // 1-voxel-thin layered crimson-and-gold wing pinions (`mirroredMembrane`)
+      g.mirroredMembrane(
+        { x: cx - 6.8, y: 26, z: 30 },
+        { x: cx - 7.8, y: 22, z: 17 },
+        { x: cx - 6.2, y: 17, z: 12 },
+        { channel: CH_COAT, thickness: 2, steps: 30, color: 0xb91c1c, edgeColor: 0xfacc15 }
+      );
+      // Sweeping fanned tail plumes (-Z)
+      g.sculptThinMembrane(
+        { x: cx, y: 23, z: 14 },
+        { x: cx - 5.2, y: 28, z: 3 },
+        { x: cx + 5.2, y: 28, z: 3 },
+        { channel: CH_COAT, thickness: 2, steps: 28, color: 0xdc2626, edgeColor: 0xfbbf24 }
+      );
+      // Tall S-curved runner neck -> crested avian skull -> hooked runner beak
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 25.5, z: 32.0, r: 3.3, color: 0xea580c },
+          { x: cx, y: 33.0, z: 34.0, r: 2.5, color: 0xdc2626 },
+          { x: cx, y: 40.0, z: 37.2, rx: 3.2, ry: 3.1, rz: 3.6, color: 0xb91c1c },
+          { x: cx, y: 38.8, z: 43.2, rx: 1.5, ry: 1.35, rz: 2.4, color: 0xf59e0b },
+          { x: cx, y: 37.8, z: 46.2, rx: 0.7, ry: 0.8, rz: 1.2, color: 0x451a03 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
+      // Swept-back golden crown crest feathers & emerald eyes
+      g.sculptThinMembrane(
+        { x: cx, y: 42.5, z: 38.5 },
+        { x: cx - 1.4, y: 47.5, z: 32.5 },
+        { x: cx + 1.4, y: 47.5, z: 32.5 },
+        { channel: CH_COAT, thickness: 1, steps: 22, color: 0xfacc15, edgeColor: 0xfef08a }
+      );
+      g.mirroredBox(Math.round(cx - 3.2), 40, 38, Math.round(cx - 3.2), 41, 39, 0x065f46, CH_COAT);
+      g.mirroredSet(Math.round(cx - 3.2), 41, 39, 0xfef9c3, CH_COAT);
+      // Woven rattan & leather saddle, stirrups, neck rein collar & green canteen (CH_TACK)
+      g.ellipsoid(cx, 27.2, 23.5, 6.6, 2.4, 5.2, (ix, iy) => (iy > 28 ? 0x78350f : Math.abs(ix - cx) > 5.2 ? 0x15803d : 0xb45309), CH_TACK);
+      g.box(Math.round(cx - 3), 28, 19, Math.round(cx + 3), 30, 20, 0x78350f, CH_TACK);
+      g.box(Math.round(cx - 2), 28, 27, Math.round(cx + 2), 30, 28, 0x78350f, CH_TACK);
+      g.mirroredBox(Math.round(cx - 7.2), 18, 23, Math.round(cx - 7.2), 25, 23, 0x78350f, CH_TACK);
+      g.mirroredBox(Math.round(cx - 7.2), 16, 22, Math.round(cx - 7.2), 18, 24, 0xe2e8f0, CH_TACK);
+      g.ellipsoid(cx, 31.5, 33.8, 2.9, 1.1, 2.9, 0x78350f, CH_TACK);
+      g.ellipsoid(cx, 29.5, 17.2, 3.2, 1.6, 1.6, 0x166534, CH_TACK);
     },
   }),
 
@@ -233,10 +344,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.68,
-    voxelSizeMeters: 0.095,
-    gridDims: [20, 20, 26],
-    declaredPrimitives: 92,
-    declaredVertices: 3700,
+    voxelSizeMeters: 0.05,
+    gridDims: [38, 40, 54],
+    sculptScale: 0.62,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.3, y: 0, z: -0.725 }), max: Object.freeze({ x: 0.3, y: 1.05, z: 0.725 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4450,
     saddleOffset: [0, 1.24, -0.08],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -257,7 +370,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['marches_ironthorn'],
       sourceEventTags: ['duststorm_oasis_wallow', 'pumpkin_trough_trust'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x09090b,
         lowerLimb: 0x27272a,
@@ -277,20 +390,36 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0xea580c,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        legX: 4,
-        torsoY0: 5,
-        torsoY1: 12,
-        torsoZ0: 4,
-        torsoZ1: 18,
-        headY0: 8,
-        headY1: 13,
-        seed,
+        legSpread: 6.2,
+        torsoRx: 7.4,
+        torsoRy: 6.4,
+        hipY: 16,
+        shoulderY: 18,
+        bellyY: 13,
+        neckTopY: 21,
+        headZ: 40,
+        defaultMane: false,
       });
-      // Overlapping natural armor folds + massive twin black keratin nasal horns (+Z)
-      g.mirroredBox(2, 6, 6, 3, 12, 9, 0x27272a, CH_COAT);
-      g.mirroredBox(2, 6, 14, 3, 12, 17, 0x27272a, CH_COAT);
-      g.box(8, 11, 23, 11, 16, 25, 0x09090b, CH_COAT);
-      g.box(8, 11, 21, 11, 14, 22, 0x1e293b, CH_COAT);
+      const cx = g.midX;
+      // Layered heavy natural rhino dermal armor shields (shoulder & haunch folds with ochre seams)
+      g.ellipsoid(cx, 19, 32, 8.2, 6.8, 3.4, (ix, iy) => (iy === 19 ? 0xb45309 : Math.abs(ix - cx) > 7 ? 0x27272a : 0x52525b), CH_COAT);
+      g.ellipsoid(cx, 18, 14, 7.8, 6.4, 3.2, (_ix, iy) => (iy === 18 ? 0xb45309 : 0x27272a), CH_COAT);
+      // Twin curved obsidian keratin nasal horns (+Z)
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 19.5, z: 45.5, rx: 2.3, ry: 2.0, rz: 2.4, color: 0x18181b },
+          { x: cx, y: 25.5, z: 49.5, rx: 1.4, ry: 1.5, rz: 1.5, color: 0x09090b },
+          { x: cx, y: 31.5, z: 50.8, rx: 0.65, ry: 0.75, rz: 0.75, color: 0x27272a },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 20.5, z: 41.8, r: 1.7, color: 0x1e293b },
+          { x: cx, y: 25.8, z: 43.2, r: 0.7, color: 0x09090b },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
     },
   }),
 
@@ -304,10 +433,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.46,
-    voxelSizeMeters: 0.092,
-    gridDims: [20, 21, 24],
-    declaredPrimitives: 92,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.048,
+    gridDims: [38, 44, 50],
+    sculptScale: 0.53,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.384, y: 0, z: -0.552 }), max: Object.freeze({ x: 0.384, y: 1.056, z: 0.552 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4050,
     saddleOffset: [0, 1.22, -0.06],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -328,7 +459,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['neutral_astral_monastic_order', 'neutral_steppe_nomad_khanate'],
       sourceEventTags: ['high_pass_blizzard_shelter', 'warm_barley_feeding'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x1c1917,
         lowerLimb: 0x44403c,
@@ -348,17 +479,40 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x0284c7,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        legX: 4,
-        torsoY0: 5,
-        torsoY1: 12,
-        headY0: 10,
-        headY1: 15,
-        seed,
+        legSpread: 5.8,
+        torsoRx: 7.0,
+        torsoRy: 6.2,
+        hipY: 17,
+        shoulderY: 20,
+        bellyY: 13,
+        neckTopY: 26,
+        headZ: 38,
       });
-      // Hanging starry-dappled shag skirt & sweeping wide curved yak horns
-      g.mirroredBox(2, 3, 5, 3, 8, 16, (_ix, iy, iz) => ((iy + iz) % 4 === 0 ? 0xf8fafc : 0x292524), CH_COAT);
-      g.mirroredBox(3, 14, 18, 7, 16, 19, 0xe7e5e4, CH_COAT);
-      g.mirroredBox(2, 16, 19, 3, 19, 20, 0xfef3c7, CH_COAT);
+      const cx = g.midX;
+      // High yak shoulder hump + layered hanging star-dappled belly shag curtains
+      g.ellipsoid(cx, 25.5, 31.5, 5.2, 3.8, 4.8, 0x3f2305, CH_COAT);
+      g.mirroredSpine(
+        [
+          { x: cx - 6.8, y: 12.0, z: 12.0, rx: 1.5, ry: 4.5, rz: 3.2, color: 0x292524 },
+          { x: cx - 7.2, y: 11.0, z: 22.0, rx: 1.6, ry: 4.8, rz: 4.0, color: 0x451a03 },
+          { x: cx - 6.6, y: 11.5, z: 32.0, rx: 1.5, ry: 4.5, rz: 3.2, color: 0x292524 },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 14,
+          colorFn: (_x, y, z) => ((Math.round(y * 0.5) + Math.round(z * 0.35)) % 4 === 0 ? 0xf8fafc : 0x292524),
+        }
+      );
+      // Wide sweeping curved highland yak horns (`mirroredSpine`)
+      g.mirroredSpine(
+        [
+          { x: cx - 2.6, y: 27.5, z: 37.5, r: 1.7, color: 0xd6d3d1 },
+          { x: cx - 10.5, y: 28.5, z: 38.5, r: 1.35, color: 0xe7e5e4 },
+          { x: cx - 14.5, y: 34.0, z: 40.5, r: 0.95, color: 0xfef3c7 },
+          { x: cx - 13.0, y: 38.5, z: 41.2, r: 0.65, color: 0xffffff },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
     },
   }),
 
@@ -372,10 +526,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.08,
-    voxelSizeMeters: 0.084,
-    gridDims: [18, 20, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.043,
+    gridDims: [34, 44, 52],
+    sculptScale: 0.62,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.215, y: 0, z: -0.6235 }), max: Object.freeze({ x: 0.215, y: 0.946, z: 0.6235 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4550,
     saddleOffset: [0, 1.02, -0.05],
     habitatMedium: 'land',
     dietType: 'carnivore',
@@ -396,7 +552,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['marches_ironthorn'],
       sourceEventTags: ['lone_wolf_snare_rescue', 'venison_campfire_bond'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x0f172a,
         lowerLimb: 0xe2e8f0,
@@ -416,15 +572,38 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x38bdf8,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        torsoY0: 5,
-        torsoY1: 11,
-        headY0: 11,
-        headY1: 15,
-        seed,
+        legSpread: 5.2,
+        torsoRx: 5.8,
+        torsoRy: 5.2,
+        hipY: 17,
+        shoulderY: 19,
+        bellyY: 14,
+        neckTopY: 29,
+        headZ: 39,
+        defaultTail: false,
       });
-      // Thick frost-silver shoulder mane ruff & bushy trailing wolf brush tail
-      g.box(3, 8, 14, 14, 14, 18, (_ix, iy) => (iy >= 12 ? 0xe0f2fe : 0x60a5fa), CH_COAT);
-      g.box(7, 5, 0, 10, 9, 3, (_ix, iy) => (iy <= 6 ? 0xf8fafc : 0x1d4ed8), CH_COAT);
+      const cx = g.midX;
+      // Multi-layered frost-silver direwolf shoulder & neck ruff
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 23.0, z: 31.5, rx: 7.2, ry: 6.4, rz: 4.0, color: 0x60a5fa },
+          { x: cx, y: 26.5, z: 36.2, rx: 6.0, ry: 5.6, rz: 3.6, color: 0xe0f2fe },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 14,
+          colorFn: (_x, _y, _z, t, _dx, dy) => (dy > 0.35 || t > 0.55 ? 0xe0f2fe : 0x3b82f6),
+        }
+      );
+      // Huge sweeping white-tipped wolf brush tail (-Z)
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 19.5, z: 10.5, r: 2.0, color: 0x1e3a8a },
+          { x: cx, y: 15.0, z: 5.5, rx: 2.8, ry: 3.0, rz: 3.0, color: 0x3b82f6 },
+          { x: cx, y: 12.0, z: 2.0, r: 1.6, color: 0xf8fafc },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
     },
   }),
 
@@ -438,10 +617,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.28,
-    voxelSizeMeters: 0.088,
-    gridDims: [18, 22, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.045,
+    gridDims: [34, 48, 52],
+    sculptScale: 0.59,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.225, y: 0, z: -0.585 }), max: Object.freeze({ x: 0.225, y: 1.08, z: 0.585 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4250,
     saddleOffset: [0, 1.15, -0.05],
     habitatMedium: 'land',
     dietType: 'omnivore',
@@ -462,7 +643,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['commonwealth_copperanvil', 'neutral_clockwork_relic_expedition'],
       sourceEventTags: ['dormant_workshop_mainspring_repair', 'precision_oil_calibration'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x27272a,
         lowerLimb: 0x52525b,
@@ -481,11 +662,29 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackMetal: 0xfacc15,
         tackTrim: 0x14b8a6,
       };
-      sculptSaddledQuadrupedMount(g, pal, { seed });
-      // Chest mana-furnace louver glow + brass shoulder gear plates + twin dorsal exhaust stacks
-      g.box(7, 8, 17, 10, 10, 18, 0x38bdf8, CH_COAT);
-      g.mirroredBox(3, 8, 13, 3, 11, 16, 0xfbbf24, CH_COAT);
-      g.mirroredBox(6, 13, 5, 6, 15, 6, 0x52525b, CH_TACK);
+      sculptSaddledQuadrupedMount(g, pal, {
+        legSpread: 5.2,
+        torsoRx: 6.0,
+        torsoRy: 5.5,
+        hipY: 20,
+        shoulderY: 21,
+        bellyY: 16,
+        neckTopY: 34,
+        headZ: 39,
+      });
+      const cx = g.midX;
+      // Glowing azure crystal furnace core in chest + brass shoulder gear hubs + twin dorsal exhaust pipes
+      g.ellipsoid(cx, 20.5, 37.8, 3.0, 2.8, 1.8, 0x38bdf8, CH_COAT);
+      g.box(Math.round(cx - 1), 19, 39, Math.round(cx + 1), 22, 39, 0xe0f2fe, CH_COAT);
+      g.mirroredEllipsoid(cx - 6.6, 21.0, 33.5, 1.4, 3.2, 3.2, 0xfbbf24, CH_COAT);
+      g.mirroredEllipsoid(cx - 6.6, 19.5, 12.5, 1.3, 2.8, 2.8, 0xfbbf24, CH_COAT);
+      g.mirroredSpine(
+        [
+          { x: cx - 3.6, y: 26.0, z: 15.0, r: 1.2, color: 0x52525b },
+          { x: cx - 4.4, y: 32.5, z: 12.2, r: 1.0, color: 0xfacc15 },
+        ],
+        { channel: CH_TACK, stepsPerSeg: 12 }
+      );
     },
   }),
 
@@ -499,10 +698,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.44,
-    voxelSizeMeters: 0.092,
-    gridDims: [18, 24, 24],
-    declaredPrimitives: 92,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.048,
+    gridDims: [34, 50, 50],
+    sculptScale: 0.59,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0, z: -0.624 }), max: Object.freeze({ x: 0.24, y: 1.296, z: 0.624 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4150,
     saddleOffset: [0, 1.32, -0.06],
     habitatMedium: 'amphibious',
     dietType: 'herbivore',
@@ -523,7 +724,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['kingdom_greyharbor_south'],
       sourceEventTags: ['low_tide_sandbar_encounter', 'glasswort_forage_gift'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x475569,
         lowerLimb: 0xfecdd3,
@@ -543,15 +744,20 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x38bdf8,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        torsoY0: 7,
-        torsoY1: 13,
-        headY0: 15,
-        headY1: 19,
-        seed,
+        legSpread: 5.0,
+        torsoRx: 6.0,
+        torsoRy: 5.4,
+        hipY: 22,
+        shoulderY: 23,
+        bellyY: 18,
+        neckTopY: 38,
+        headZ: 40,
       });
-      // Elevated coastal camel hump framed by split riding saddle & shell water-flasks
-      g.box(6, 13, 9, 11, 16, 13, 0xfb7185, CH_COAT);
-      g.mirroredBox(3, 10, 9, 3, 13, 12, 0x38bdf8, CH_TACK);
+      const cx = g.midX;
+      // High rounded single coastal camel hump + twin painted-shell water flasks on saddle flanks
+      g.ellipsoid(cx, 29.5, 22.5, 4.4, 5.2, 5.4, (_ix, iy) => (iy > 32 ? 0xe11d48 : 0xfb7185), CH_COAT);
+      g.mirroredEllipsoid(cx - 7.0, 23.0, 22.5, 1.8, 2.8, 3.0, 0x38bdf8, CH_TACK);
+      g.mirroredSet(Math.round(cx - 8.2), 24, 23, 0xfbbf24, CH_TACK);
     },
   }),
 
@@ -565,10 +771,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.58,
-    voxelSizeMeters: 0.094,
-    gridDims: [20, 24, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3650,
+    voxelSizeMeters: 0.048,
+    gridDims: [40, 50, 50],
+    sculptScale: 0.56,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.432, y: 0, z: -0.576 }), max: Object.freeze({ x: 0.432, y: 1.296, z: 0.576 }) }),
+    declaredPrimitives: 98,
+    declaredVertices: 4650,
     saddleOffset: [0, 1.26, -0.06],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -589,7 +797,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['concord_emerald_bough'],
       sourceEventTags: ['emerald_spring_drinking_glade', 'willow_shoot_taming'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x1c1917,
         lowerLimb: 0xa8a29e,
@@ -609,16 +817,38 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x6ee7b7,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        legX: 4,
-        torsoY0: 7,
-        torsoY1: 13,
-        headY0: 14,
-        headY1: 18,
-        seed,
+        legSpread: 5.5,
+        torsoRx: 6.2,
+        torsoRy: 5.8,
+        hipY: 22,
+        shoulderY: 24,
+        bellyY: 18,
+        neckTopY: 35,
+        headZ: 38,
       });
-      // Broad palmate moose antler paddles & throat dewlap bell
-      g.mirroredBox(1, 18, 17, 6, 22, 20, (_ix, iy) => (iy === 22 ? 0xbef264 : 0xe7e5e4), CH_COAT);
-      g.box(9, 11, 18, 10, 14, 20, 0x365314, CH_COAT);
+      const cx = g.midX;
+      // Moose throat bell dewlap
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 31.0, z: 39.0, r: 1.8, color: 0x365314 },
+          { x: cx, y: 24.5, z: 38.2, r: 0.9, color: 0x14532d },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 10 }
+      );
+      // Broad sweeping palmate moose antler paddles (`mirroredMembrane` + curved tine tips with green sprouts)
+      g.mirroredSpine(
+        [
+          { x: cx - 2.2, y: 36.5, z: 37.0, r: 1.4, color: 0xd6d3d1 },
+          { x: cx - 8.0, y: 40.0, z: 35.5, r: 1.3, color: 0xe7e5e4 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 12 }
+      );
+      g.mirroredMembrane(
+        { x: cx - 6.0, y: 39.0, z: 36.5 },
+        { x: cx - 16.5, y: 45.5, z: 39.5 },
+        { x: cx - 15.5, y: 46.5, z: 30.5 },
+        { channel: CH_COAT, thickness: 2, steps: 26, color: 0xe7e5e4, edgeColor: 0xbef264 }
+      );
     },
   }),
 
@@ -632,10 +862,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.52,
-    voxelSizeMeters: 0.094,
-    gridDims: [18, 24, 24],
-    declaredPrimitives: 92,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.048,
+    gridDims: [34, 50, 52],
+    sculptScale: 0.59,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.24, y: 0, z: -0.648 }), max: Object.freeze({ x: 0.24, y: 1.296, z: 0.648 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4050,
     saddleOffset: [0, 1.34, -0.06],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -656,7 +888,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['neutral_steppe_nomad_khanate', 'kingdom_greyharbor_south'],
       sourceEventTags: ['mirage_oasis_caravan_stray', 'sweet_date_handfeeding'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x451a03,
         lowerLimb: 0xfde68a,
@@ -676,16 +908,20 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x1d4ed8,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        torsoY0: 7,
-        torsoY1: 13,
-        headY0: 15,
-        headY1: 19,
-        seed,
+        legSpread: 5.0,
+        torsoRx: 6.0,
+        torsoRy: 5.4,
+        hipY: 22,
+        shoulderY: 23,
+        bellyY: 18,
+        neckTopY: 39,
+        headZ: 41,
       });
-      // Twin golden-striped desert humps cradling deep nomad saddle & brass-studded packs
-      g.box(6, 13, 6, 11, 16, 8, 0xf59e0b, CH_COAT);
-      g.box(6, 13, 13, 11, 16, 15, 0xfacc15, CH_COAT);
-      g.mirroredBox(3, 10, 9, 3, 13, 12, 0x1d4ed8, CH_TACK);
+      const cx = g.midX;
+      // Twin golden-striped desert humps cradling deep crimson-and-cobalt nomad saddle & panniers
+      g.ellipsoid(cx, 30.0, 15.5, 4.0, 4.8, 3.6, (_ix, iy) => (iy > 32 ? 0xfacc15 : 0xf59e0b), CH_COAT);
+      g.ellipsoid(cx, 30.5, 29.5, 4.0, 4.8, 3.6, (_ix, iy) => (iy > 32 ? 0xfacc15 : 0xd97706), CH_COAT);
+      g.mirroredEllipsoid(cx - 7.0, 23.0, 22.5, 1.8, 2.8, 3.4, 0x1d4ed8, CH_TACK);
     },
   }),
 
@@ -699,10 +935,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.04,
-    voxelSizeMeters: 0.084,
-    gridDims: [18, 22, 24],
-    declaredPrimitives: 92,
-    declaredVertices: 3550,
+    voxelSizeMeters: 0.043,
+    gridDims: [36, 46, 50],
+    sculptScale: 0.62,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.258, y: 0, z: -0.559 }), max: Object.freeze({ x: 0.258, y: 1.204, z: 0.559 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4350,
     saddleOffset: [0, 1.08, 0.02],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -723,7 +961,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['kingdom_greyharbor_south', 'commonwealth_copperanvil'],
       sourceEventTags: ['broken_axle_merchant_gift', 'orchard_carrot_reward'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x1e293b,
         lowerLimb: 0xf8fafc,
@@ -743,15 +981,27 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x0284c7,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        torsoY0: 6,
-        torsoY1: 12,
-        headY0: 13,
-        headY1: 17,
-        seed,
+        legSpread: 4.8,
+        torsoRx: 5.6,
+        torsoRy: 5.2,
+        hipY: 19,
+        shoulderY: 20,
+        bellyY: 15,
+        neckTopY: 33,
+        headZ: 38,
+        defaultEars: false,
       });
-      // Tall expressive mule ears + twin canvas pannier packs flanking the rear saddle
-      g.mirroredBox(5, 17, 18, 6, 21, 19, 0x64748b, CH_COAT);
-      g.mirroredBox(2, 9, 5, 3, 13, 9, 0xcbd5e1, CH_TACK);
+      const cx = g.midX;
+      // Tall expressive tapered mule ears + twin rolled grey sailcloth cargo panniers flanking rear pack-rack
+      g.mirroredSpine(
+        [
+          { x: cx - 2.2, y: 34.5, z: 37.0, r: 1.35, color: 0x64748b },
+          { x: cx - 4.4, y: 43.0, z: 36.5, r: 0.85, color: 0x475569 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      g.mirroredEllipsoid(cx - 7.4, 21.5, 16.0, 2.2, 3.6, 4.4, 0xcbd5e1, CH_TACK);
+      g.mirroredBox(Math.round(cx - 9.4), 21, 15, Math.round(cx - 6.0), 22, 17, 0x78350f, CH_TACK);
     },
   }),
 
@@ -765,10 +1015,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.34,
-    voxelSizeMeters: 0.088,
-    gridDims: [20, 18, 26],
-    declaredPrimitives: 94,
-    declaredVertices: 3650,
+    voxelSizeMeters: 0.045,
+    gridDims: [40, 36, 56],
+    sculptScale: 0.65,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.315, y: 0, z: -0.72 }), max: Object.freeze({ x: 0.315, y: 0.675, z: 0.72 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4350,
     saddleOffset: [0, 0.88, -0.04],
     habitatMedium: 'land',
     dietType: 'insectivore',
@@ -789,7 +1041,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['commonwealth_copperanvil', 'neutral_mistfen_apothecary_coven'],
       sourceEventTags: ['deepwell_miner_lantern_rescue', 'cave_cricket_taming'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x2dd4bf,
         lowerLimb: 0x0f766e,
@@ -809,18 +1061,41 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0xf97316,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        legX: 3,
-        torsoY0: 3,
-        torsoY1: 8,
-        torsoZ0: 6,
-        torsoZ1: 18,
-        headY0: 6,
-        headY1: 10,
-        seed,
+        legSpread: 7.5,
+        torsoRx: 6.4,
+        torsoRy: 4.4,
+        hipY: 11,
+        shoulderY: 12,
+        bellyY: 8,
+        neckTopY: 16,
+        headZ: 42,
+        hindZ: 18,
+        foreZ: 35,
+        defaultEars: false,
+        defaultMane: false,
+        defaultTail: false,
       });
-      // Fluorite dorsal crystal spines ahead/behind saddle & long banded lizard tail (-Z)
-      g.dorsalSpines(9, 10, 9, 14, 18, 2, 3, 0x6366f1, 0x2dd4bf, CH_COAT);
-      g.box(8, 3, 0, 11, 6, 6, (_ix, _iy, iz) => (iz % 2 === 0 ? 0x312e81 : 0x2dd4bf), CH_COAT);
+      const cx = g.midX;
+      // Splayed sticky suction-pad gecko toes + long banded S-curving cavern tail (-Z)
+      for (const lz of [18, 35]) {
+        g.mirroredBox(Math.round(cx - 11), 0, lz - 2, Math.round(cx - 6), 1, lz + 2, 0x2dd4bf, CH_COAT);
+      }
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 11.5, z: 16.0, rx: 4.2, ry: 3.4, rz: 3.5, color: 0x312e81 },
+          { x: cx + 1.8, y: 8.5, z: 9.0, rx: 2.8, ry: 2.4, rz: 3.0, color: 0x4338ca },
+          { x: cx - 1.2, y: 5.5, z: 3.0, rx: 1.4, ry: 1.3, rz: 2.2, color: 0x2dd4bf },
+        ],
+        {
+          channel: CH_COAT,
+          stepsPerSeg: 18,
+          colorFn: (_x, _y, z) => ((Math.round(z * 0.5) & 1) === 0 ? 0x312e81 : 0x2dd4bf),
+        }
+      );
+      // Glowing fluorite crystal spines ahead and behind saddle + miner's brass lantern on saddle side
+      g.dorsalSpines(cx - 1, cx + 1, 16, 32, 40, 3, 5, 0x6366f1, 0x2dd4bf, CH_COAT);
+      g.dorsalSpines(cx - 1, cx + 1, 14, 12, 18, 3, 4, 0xa855f7, 0x38bdf8, CH_COAT);
+      g.ellipsoid(cx - 7.5, 13.5, 29.0, 1.6, 2.2, 1.6, 0xfbbf24, CH_TACK);
     },
   }),
 
@@ -834,10 +1109,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 2.12,
-    voxelSizeMeters: 0.085,
-    gridDims: [22, 18, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3650,
+    voxelSizeMeters: 0.044,
+    gridDims: [46, 38, 52],
+    sculptScale: 0.65,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.572, y: 0, z: -0.66 }), max: Object.freeze({ x: 0.572, y: 0.88, z: 0.66 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4750,
     saddleOffset: [0, 0.92, -0.03],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -858,7 +1135,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['concord_emerald_bough'],
       sourceEventTags: ['high_canopy_gale_rescue', 'pine_nut_resin_feast'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x451a03,
         lowerLimb: 0x92400e,
@@ -878,16 +1155,35 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0x34d399,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        legX: 5,
-        torsoY0: 4,
-        torsoY1: 10,
-        headY0: 9,
-        headY1: 13,
-        seed,
+        legSpread: 6.2,
+        torsoRx: 5.8,
+        torsoRy: 4.8,
+        hipY: 14,
+        shoulderY: 15,
+        bellyY: 11,
+        neckTopY: 23,
+        headZ: 39,
+        hindZ: 17,
+        foreZ: 34,
+        defaultTail: false,
       });
-      // Translucent amber gliding patagium folds stretching along both flanks + wide rudder tail
-      g.mirroredBox(1, 6, 6, 4, 8, 15, (ix) => (ix === 1 ? 0xfef08a : 0xf59e0b), CH_COAT);
-      g.box(7, 5, 0, 14, 7, 4, 0xb45309, CH_COAT);
+      const cx = g.midX;
+      // 1-voxel-thin translucent golden-amber gliding patagia stretched between wrists & ankles (`mirroredMembrane`)
+      g.mirroredMembrane(
+        { x: cx - 5.0, y: 15.0, z: 34.0 },
+        { x: cx - 19.5, y: 13.0, z: 25.5 },
+        { x: cx - 5.0, y: 14.0, z: 17.0 },
+        { channel: CH_COAT, thickness: 1, steps: 34, color: 0xf59e0b, edgeColor: 0xfef08a }
+      );
+      // Wide flat feathered rudder tail (-Z)
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 15.0, z: 14.5, rx: 4.4, ry: 1.8, rz: 3.0, color: 0x92400e },
+          { x: cx, y: 16.5, z: 7.5, rx: 5.6, ry: 1.6, rz: 3.6, color: 0xd97706 },
+          { x: cx, y: 17.5, z: 2.5, rx: 4.2, ry: 1.3, rz: 2.4, color: 0xfde68a },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
     },
   }),
 
@@ -901,10 +1197,12 @@ export const RARE_MOUNT_SPECS = Object.freeze([
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
     bodySizeM: 1.98,
-    voxelSizeMeters: 0.084,
-    gridDims: [18, 22, 24],
-    declaredPrimitives: 94,
-    declaredVertices: 3600,
+    voxelSizeMeters: 0.043,
+    gridDims: [36, 46, 50],
+    sculptScale: 0.56,
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.258, y: 0, z: -0.516 }), max: Object.freeze({ x: 0.258, y: 0.989, z: 0.516 }) }),
+    declaredPrimitives: 96,
+    declaredVertices: 4450,
     saddleOffset: [0, 1.06, -0.05],
     habitatMedium: 'land',
     dietType: 'herbivore',
@@ -925,7 +1223,7 @@ export const RARE_MOUNT_SPECS = Object.freeze([
       cultureTags: ['commonwealth_copperanvil', 'marches_ironthorn'],
       sourceEventTags: ['cliff_ledge_salt_vein_meeting', 'mineral_brick_offering'],
     }),
-    sculpt(g, seed) {
+    sculpt(g) {
       const pal = {
         hoofClaw: 0x18181b,
         lowerLimb: 0x52525b,
@@ -945,15 +1243,36 @@ export const RARE_MOUNT_SPECS = Object.freeze([
         tackTrim: 0xef4444,
       };
       sculptSaddledQuadrupedMount(g, pal, {
-        torsoY0: 6,
-        torsoY1: 12,
-        headY0: 13,
-        headY1: 17,
-        seed,
+        legSpread: 5.0,
+        torsoRx: 6.0,
+        torsoRy: 5.4,
+        hipY: 19,
+        shoulderY: 20,
+        bellyY: 15,
+        neckTopY: 32,
+        headZ: 38,
+        defaultEars: false,
       });
-      // Crimson chest beard/mane + thick stepped angular bighorn ram curls
-      g.box(6, 7, 16, 11, 13, 19, 0xb91c1c, CH_COAT);
-      g.mirroredBox(3, 14, 17, 5, 19, 20, (_ix, iy) => (iy >= 18 ? 0xd6d3d1 : 0x78350f), CH_COAT);
+      const cx = g.midX;
+      // Blazing copper-crimson chest & throat mane ruff
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 27.0, z: 37.5, rx: 4.0, ry: 4.5, rz: 3.6, color: 0xb91c1c },
+          { x: cx, y: 18.5, z: 36.5, rx: 4.6, ry: 4.2, rz: 3.4, color: 0xdc2626 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 14 }
+      );
+      // Massive 3D spiral-curled ridged bighorn ram horns curling back, down, and forward past cheeks
+      g.mirroredSpine(
+        [
+          { x: cx - 2.2, y: 34.5, z: 37.5, r: 2.1, color: lerpColorHex(0x78350f, 0xd6d3d1, 0.2) },
+          { x: cx - 7.0, y: 38.5, z: 34.5, r: 1.9, color: 0xa8a29e },
+          { x: cx - 9.8, y: 33.0, z: 31.5, r: 1.6, color: 0xd6d3d1 },
+          { x: cx - 9.2, y: 27.5, z: 36.5, r: 1.25, color: 0xe7e5e4 },
+          { x: cx - 7.5, y: 29.5, z: 41.0, r: 0.85, color: 0xfef3c7 },
+        ],
+        { channel: CH_COAT, stepsPerSeg: 16 }
+      );
     },
   }),
 ]);

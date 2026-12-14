@@ -355,3 +355,40 @@ test('all 12 Clockwork Society entries build greedy micro-voxel meshes within st
     scope.dispose();
   }
 });
+
+test('Resculpt Wave R2-10d V2 craft gate: all 12 Clockwork Society entries verify v2_sculpted, Baked AO, fine voxelSizeMeters, and category vertex bands', () => {
+  for (const entry of pack.entries) {
+    const handle = entry.buildVisual({ prosperityState: 'prosperous', variantSeed: 11 });
+    const ud = handle.object3D.userData;
+    const vs = entry.budget.voxelSizeMeters;
+    const v = ud.vertexCount;
+
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be v2_sculpted`);
+    assert.equal(ud.hasBakedAO, true, `${entry.id} must bake 26-neighbor AO`);
+    assert.ok(ud.stats.aoModulatedVertexRatio >= 0.12, `${entry.id} AO modulation ratio too low`);
+
+    if (entry.category === 'building') {
+      assert.ok(vs >= 0.09 && vs <= 0.12, `${entry.id} building vs ${vs} out of 0.09..0.12m`);
+      assert.ok(v >= 4500 && v <= 13500, `${entry.id} building vertices ${v} out of 4500..13500`);
+      assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6, `${entry.id} doorClearWidthM < 1.6m`);
+      assert.ok(handle.bounds.min.y <= -2.25, `${entry.id} foundation skirt must reach <= -2.25m`);
+    } else if (entry.category === 'furnishing') {
+      assert.ok(vs >= 0.025 && vs <= 0.042, `${entry.id} furnishing vs ${vs} out of 0.025..0.042m`);
+      assert.ok(v >= 900 && v <= 4200, `${entry.id} furnishing vertices ${v} out of 900..4200`);
+    } else if (entry.category === 'garment') {
+      assert.ok(vs >= 0.02 && vs <= 0.03, `${entry.id} garment vs ${vs} out of 0.020..0.030m`);
+      assert.ok(v >= 650 && v <= 2400, `${entry.id} garment vertices ${v} out of 650..2400`);
+    } else if (entry.category === 'dish_tableware') {
+      assert.ok(vs >= 0.014 && vs <= 0.018, `${entry.id} dish vs ${vs} out of 0.014..0.018m`);
+      assert.ok(v >= 420 && v <= 2200, `${entry.id} dish vertices ${v} out of 420..2200`);
+      assert.equal(ud.drawCalls, 1, `${entry.id} dish must use 1 DrawCall`);
+    } else if (entry.category === 'creature') {
+      assert.ok(vs >= 0.04 && vs <= 0.055, `${entry.id} automaton vs ${vs} out of 0.040..0.055m`);
+      assert.ok(v >= 1800 && v <= 5200, `${entry.id} automaton vertices ${v} out of 1800..5200`);
+    } else if (entry.category === 'relic' || entry.category === 'weapon_tool') {
+      assert.ok(vs >= 0.014 && vs <= 0.022, `${entry.id} prop vs ${vs} out of 0.014..0.022m`);
+      assert.ok(v >= 800 && v <= 2600, `${entry.id} prop vertices ${v} out of 800..2600`);
+    }
+    handle.dispose();
+  }
+});

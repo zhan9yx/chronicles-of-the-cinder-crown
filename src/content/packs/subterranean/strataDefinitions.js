@@ -1299,7 +1299,7 @@ export const SUBTERRANEAN_STRATA_SPECS = Object.freeze([
     id: 'c1_sub_s6_magma_abyss_basalt_crucible',
     name: '熔岩深渊玄武地热坩埚',
     nameEn: 'Magma Abyss Basalt Geothermal Crucible',
-    lore: '第六层地幔裂谷翻涌着炽白与赤金交织的熔岩暗流，两侧耸立着棱角分明的阶梯状玄武岩方柱阶地，铜砧矮人远征军曾在此借地热余温锻打秘银重锤。',
+    lore: '第六层地幔裂谷翻涌着炽白与赤金交织的熔岩暗流，两侧耸立着棱角分明的阶梯状玄武岩方柱阶地，铜砧矮人远征军曾在此借地热余温锻打寒钢重锤。',
     stratumIndex: 6,
     canonicalStratumGroup: SUBTERRANEAN_STRATUM_IDS.STRATUM_6_MAGMA_ABYSS_CRUCIBLE,
     polityId: 'commonwealth_copperanvil',

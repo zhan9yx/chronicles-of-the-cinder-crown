@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/cultures/steppe_naadam_caravan_bazaar/naadamAssets.js
- * 12 full-spectrum cultural micro-voxel assets for the Steppe Naadam Festival,
+ * 12 V2-sculpted full-spectrum cultural micro-voxel assets for the Steppe Naadam Festival,
  * Silk-Road Camel Caravan Bazaar, and Leasable Feltweaver Saddle Workshop
  * (`pack_c4_culture_steppe_naadam_caravan_bazaar`, domain: 'cultures').
  */
@@ -23,7 +23,6 @@ import {
   MAT_METAL,
   MAT_EMISSIVE,
   NAADAM_PALETTE,
-  hashNaadam3,
   parseDyeHex,
   scaleRgbHex,
   createSocketTransform,
@@ -99,140 +98,254 @@ function makeVoxelBudget(category, maxP, decP, maxV, decV, maxDC, decDC, matKeys
 }
 
 /* ============================================================================
- * GROUP 1: Caravan Exchange Building & Leasable Feltweaver Yurt Shop (-2.2m plinth)
+ * GROUP 1: Caravan Exchange Building & Leasable Feltweaver Yurt Shop (-2.2m plinth, 0.11m V2 craft!)
  * ========================================================================== */
 
 function stampBazaarStonePlinth(vol, x0, z0, x1, z1, p) {
-  const fTop = vol.foundationVoxels - 1; // vy = 9 -> top y = 0.0m, vy = 0 -> bottom y = -2.2m
-  vol.box(x0 - 2, 0, z0 - 2, x1 + 2, 3, z1 + 2, (vx, vy, vz) =>
-    ((hashNaadam3(vx >> 2, vy, vz >> 2) & 1) === 0 ? p.stoneBaseB : p.stoneBaseA)
-  );
-  vol.box(x0 - 1, 4, z0 - 1, x1 + 1, fTop - 1, z1 + 1, (vx, vy, vz) =>
-    ((hashNaadam3(vx >> 2, vy, vz >> 2) & 1) === 0 ? p.stoneBaseA : p.stoneTrim)
-  );
+  // 20 foundation layers * 0.11m = 2.20m exact submerged plinth (vy = 0 -> -2.20m, vy = 19 -> 0.00m; zero checkerboard noise!)
+  const fTop = vol.foundationVoxels - 1;
+  vol.box(x0 - 3, 0, z0 - 3, x1 + 3, 12, z1 + 3, p.stoneBaseB);
+  vol.box(x0 - 2, 13, z0 - 2, x1 + 2, fTop - 1, z1 + 2, p.stoneBaseA);
   vol.box(x0 - 1, fTop, z0 - 1, x1 + 1, fTop, z1 + 1, p.stoneTrim);
-  vol.box(x0, fTop, z0, x1, fTop, z1, (vx, _vy, vz) =>
-    ((((vx >> 2) + (vz >> 2)) & 1) === 0 ? p.earthFloorA : p.earthFloorB)
-  );
+  vol.box(x0, fTop, z0, x1, fTop, z1, p.earthFloorA);
 }
 
 function carveBazaarPortal(vol, side, wallCoord, centerU, bVy, halfSpanV, clearHeightV, p) {
   if (side === '+z') {
-    vol.box(centerU - halfSpanV - 1, bVy, wallCoord - 2, centerU + halfSpanV + 1, bVy + clearHeightV + 1, wallCoord + 1, p.cedarDark);
-    vol.box(centerU - halfSpanV + 1, bVy, wallCoord - 3, centerU + halfSpanV, bVy + clearHeightV - 1, wallCoord + 2, 0);
-    vol.box(centerU - 2, bVy + clearHeightV + 1, wallCoord, centerU + 2, bVy + clearHeightV + 2, wallCoord + 1, p.gildedGold, MAT_METAL);
+    vol.box(centerU - halfSpanV - 2, bVy, wallCoord - 2, centerU + halfSpanV + 2, bVy + clearHeightV + 2, wallCoord + 1, p.cedarDark);
+    vol.clearBox(centerU - halfSpanV, bVy, wallCoord - 4, centerU + halfSpanV, bVy + clearHeightV, wallCoord + 2);
+    vol.box(centerU - 4, bVy + clearHeightV + 1, wallCoord + 1, centerU + 4, bVy + clearHeightV + 2, wallCoord + 2, p.gildedGold, MAT_METAL);
   } else {
-    vol.box(wallCoord - 2, bVy, centerU - halfSpanV - 1, wallCoord + 1, bVy + clearHeightV + 1, centerU + halfSpanV + 1, p.cedarDark);
-    vol.box(wallCoord - 3, bVy, centerU - halfSpanV + 1, wallCoord + 2, bVy + clearHeightV - 1, wallCoord + 2, 0);
-    vol.box(wallCoord, bVy + clearHeightV + 1, centerU - 2, wallCoord + 1, bVy + clearHeightV + 2, centerU + 2, p.gildedGold, MAT_METAL);
+    vol.box(wallCoord - 2, bVy, centerU - halfSpanV - 2, wallCoord + 1, bVy + clearHeightV + 2, centerU + halfSpanV + 2, p.cedarDark);
+    vol.clearBox(wallCoord - 4, bVy, centerU - halfSpanV, wallCoord + 2, bVy + clearHeightV, centerU + halfSpanV);
+    vol.box(wallCoord + 1, bVy + clearHeightV + 1, centerU - 4, wallCoord + 2, bVy + clearHeightV + 2, centerU + 4, p.gildedGold, MAT_METAL);
   }
 }
 
 function sculptCaravanWoolExchange(p, prosperityState) {
-  // Courtyard-compound Silk-Road camel caravan wool & spice exchange (66 x 56 x 62 at 0.22m)
-  const vol = new NaadamVoxelVolume(66, 56, 62, 0.22, 10);
-  const bVy = 10;
-  stampBazaarStonePlinth(vol, 6, 6, 59, 55, p);
+  // Courtyard-compound Silk-Road camel caravan wool & spice exchange (112 x 96 x 104 at 0.11m, 20 plinth layers = -2.20m)
+  const vol = new NaadamVoxelVolume(112, 96, 104, 0.11, 20);
+  const bVy = 20;
+  const isRuined = prosperityState === PROSPERITY_STATES.RUINED;
+  stampBazaarStonePlinth(vol, 10, 10, 101, 93, p);
 
-  // Rear principal 2-story octagonal weigh-house & spice appraisal ger hall (x=15..50, z=9..36)
-  vol.octagonalWall(33, 22, bVy, bVy + 24, 16, 13, 2, (vx, vy, vz) => {
-    if (vy === bVy + 13 || vy === bVy + 23) return p.madderRed;
-    if (vy === bVy + 14) return p.tengriSkySilk;
-    return (((vx + vz) >> 2) & 1) === 0 ? p.feltCream : p.feltWarm;
+  // Rear principal 2-story octagonal weigh-house & spice appraisal ger hall (solid structural core eliminates hidden inner quads!)
+  vol.octagonalWall(56, 38, bVy, bVy + 42, 27, 22, 27, (_vx, vy) => {
+    if (vy === bVy + 23 || vy === bVy + 24 || vy === bVy + 40 || vy === bVy + 41) return p.madderRed;
+    if (vy === bVy + 25 || vy === bVy + 26) return p.tengriSkySilk;
+    return p.feltCream;
   });
-  // 2F merchant ledger mezzanine slab at vy = bVy + 14 (y = 3.08m)
-  vol.box(20, bVy + 14, 13, 46, bVy + 14, 30, p.birchCarved);
-  vol.box(28, bVy + 14, 18, 38, bVy + 14, 26, 0);
-  stampSteppedOctagonalGerRoof(vol, 33, 22, bVy + 25, 17, 11, p, { wingFinial: true });
+  // External carved-birch lattice pilasters & mezzanine cornice belt
+  vol.octagonalWall(56, 38, bVy + 22, bVy + 22, 28, 23, 1, p.cedarDark);
+  stampSteppedOctagonalGerRoof(vol, 56, 38, bVy + 43, 29, 17, p, { wingFinial: true });
 
-  // West & East carved white-birch covered trading colonnade wings flanking bazaar courtyard
-  for (const wx0 of [8, 50]) {
-    const wx1 = wx0 + 7;
-    vol.box(wx0, bVy, 20, wx1, bVy + 13, 50, p.birchWhite);
-    vol.box(wx0 + 2, bVy, 22, wx1 - 2, bVy + 12, 48, 0);
-    // Open inner courtyard arches + stacked wool & spice bales inside wings
-    const openX = wx0 === 8 ? wx1 - 1 : wx0;
-    vol.box(openX, bVy, 25, openX + 1, bVy + 9, 45, 0);
-    for (const pz of [29, 37, 43]) {
-      vol.box(openX, bVy, pz, openX, bVy + 12, pz, p.cedarDark);
-      vol.box(wx0 + 2, bVy, pz - 2, wx0 + 5, bVy + 3, pz, wx0 === 8 ? p.feltWarm : p.safflowerOrange);
+  // West & East carved white-birch covered trading colonnade wings flanking bazaar courtyard (with pitched gable roofs!)
+  for (const wx0 of [12, 86]) {
+    const wx1 = wx0 + 13;
+    vol.box(wx0, bVy, 36, wx1, bVy + 24, 86, p.birchWhite);
+    vol.box(wx0 - 1, bVy + 12, 35, wx1 + 1, bVy + 13, 87, p.cedarDark);
+    vol.box(wx0 - 1, bVy + 23, 35, wx1 + 1, bVy + 24, 87, p.cedarDark);
+
+    // Courtyard-facing stacked wool & spice bales along inner colonnade step
+    const baleX0 = wx0 === 12 ? wx1 + 1 : wx0 - 5;
+    const baleX1 = wx0 === 12 ? wx1 + 5 : wx0 - 1;
+    for (const pz of [48, 62, 74]) {
+      vol.box(baleX0, bVy, pz - 3, baleX1, bVy + 6, pz + 2, wx0 === 12 ? p.feltWarm : p.safflowerOrange);
+      vol.box(baleX0, bVy + 3, pz - 1, baleX1, bVy + 4, pz, p.madderRed);
     }
-    // Stepped felt-and-birch wing roofs
-    for (let s = 0; s <= 3; s += 1) {
-      vol.box(wx0 - 1 + s, bVy + 14 + s, 19, wx1 + 1 - s, bVy + 14 + s, 51, (s & 1) === 0 ? p.cedarDark : p.feltCream);
+
+    // Outer recessed mullion windows on side facades
+    const sideSign = wx0 === 12 ? -1 : 1;
+    const wallX = wx0 === 12 ? wx0 : wx1;
+    for (const wz of [50, 72]) {
+      vol.sculptRecessedWindow({
+        axis: 'x',
+        sign: sideSign,
+        wallCoord: wallX,
+        uCenter: wz,
+        yBottom: bVy + 7,
+        width: 6,
+        height: 10,
+        frameColor: p.cedarDark,
+        glassColor: isRuined ? p.charredWood : p.hearthGlow,
+        shutterColor: p.madderRed,
+        frameMat: MAT_MATTE,
+        glassMat: isRuined ? MAT_MATTE : MAT_EMISSIVE,
+      });
     }
+
+    // True pitched gable roof along Z on each trading wing
+    vol.sculptPitchedGableRoof({
+      x0: wx0,
+      x1: wx1,
+      yBase: bVy + 25,
+      z0: 36,
+      z1: 86,
+      overhang: 2,
+      pitchSlope: 0.56,
+      ridgeAlongZ: true,
+      shinglePrimary: p.cedarDark,
+      shingleSecondary: p.cedarDark,
+      trimColor: p.madderRed,
+      gableFillColor: p.birchCarved,
+    });
   }
 
-  // Front (+Z) carved-birch caravan gateway beam & hanging bronze camel-bell beam (z = 48..52)
-  vol.box(16, bVy + 14, 48, 49, bVy + 16, 51, p.cedarDark);
-  vol.box(17, bVy + 16, 49, 48, bVy + 17, 50, p.madderRed);
-  vol.box(30, bVy + 17, 50, 35, bVy + 20, 51, p.gildedGold, MAT_METAL);
-  if (prosperityState !== PROSPERITY_STATES.RUINED) {
-    vol.box(22, bVy + 12, 50, 22, bVy + 13, 50, p.hearthGlow, MAT_EMISSIVE);
-    vol.box(43, bVy + 12, 50, 43, bVy + 13, 50, p.hearthGlow, MAT_EMISSIVE);
+  // Front (+Z) carved-birch caravan gateway arch, hanging bronze camel-bell crest & merchant signboard micro-prop
+  vol.box(26, bVy, 83, 45, bVy + 28, 87, p.birchCarved);
+  vol.box(67, bVy, 83, 86, bVy + 28, 87, p.birchCarved);
+  vol.box(26, bVy + 25, 82, 86, bVy + 29, 88, p.cedarDark);
+  vol.box(28, bVy + 29, 83, 84, bVy + 31, 87, p.madderRed);
+  vol.sculptPitchedGableRoof({
+    x0: 27,
+    x1: 85,
+    yBase: bVy + 32,
+    z0: 82,
+    z1: 88,
+    overhang: 2,
+    pitchSlope: 0.55,
+    ridgeAlongZ: false,
+    shinglePrimary: p.cedarDark,
+    shingleSecondary: p.cedarDark,
+    trimColor: p.gildedGold,
+    gableFillColor: p.madderRed,
+    trimMat: MAT_METAL,
+  });
+  vol.box(52, bVy + 27, 88, 59, bVy + 31, 89, p.gildedGold, MAT_METAL);
+  // Porch caravan weigh-station signboard & twin lanterns
+  vol.box(38, bVy + 18, 88, 43, bVy + 19, 91, p.cedarDark);
+  vol.box(39, bVy + 13, 90, 42, bVy + 17, 91, p.birchWhite);
+  if (!isRuined) {
+    vol.box(44, bVy + 21, 88, 45, bVy + 23, 89, p.hearthGlow, MAT_EMISSIVE);
+    vol.box(67, bVy + 21, 88, 68, bVy + 23, 89, p.hearthGlow, MAT_EMISSIVE);
   }
 
-  // Wide caravan entrance (+Z 9 voxels = 1.98m >= 1.4m) & inner hall portal & East portal
-  carveBazaarPortal(vol, '+z', 50, 33, bVy, 5, 13, p);
-  carveBazaarPortal(vol, '+z', 35, 33, bVy, 4, 12, p);
-  carveBazaarPortal(vol, '+x', 57, 35, bVy, 4, 12, p);
+  // Wide caravan entrance (+Z 19 voxels = 2.09m >= 1.98m) & inner hall vestibule
+  carveBazaarPortal(vol, '+z', 85, 56, bVy, 9, 24, p);
+  carveBazaarPortal(vol, '+z', 59, 56, bVy, 8, 22, p);
 
-  const winCol = prosperityState === PROSPERITY_STATES.RUINED ? p.charredWood : p.hearthGlow;
-  const winMat = prosperityState === PROSPERITY_STATES.RUINED ? MAT_MATTE : MAT_EMISSIVE;
-  for (const wx of [24, 42]) {
-    vol.box(wx, bVy + 5, 10, wx + 1, bVy + 19, 10, winCol, winMat);
+  // Recessed rear ger windows
+  for (const wx of [44, 68]) {
+    vol.sculptRecessedWindow({
+      axis: 'z',
+      sign: -1,
+      wallCoord: 16,
+      uCenter: wx,
+      yBottom: bVy + 10,
+      width: 6,
+      height: 12,
+      frameColor: p.cedarDark,
+      glassColor: isRuined ? p.charredWood : p.hearthGlow,
+      shutterColor: p.tengriSkySilk,
+      frameMat: MAT_MATTE,
+      glassMat: isRuined ? MAT_MATTE : MAT_EMISSIVE,
+    });
   }
 
-  return { vol, metaSpec: { x0: 8, x1: 57, z0: 9, z1: 51, wallTopVy: bVy + 24 } };
+  return { vol, metaSpec: { x0: 12, x1: 99, z0: 16, z1: 88, wallTopVy: bVy + 42 } };
 }
 
 function sculptLeasableFeltweaverYurtShop(p, prosperityState) {
-  // Leasable artisan feltweaver & saddle-maker yurt workshop (54 x 50 x 52 at 0.22m, -2.2m plinth)
-  const vol = new NaadamVoxelVolume(54, 50, 52, 0.22, 10);
-  const bVy = 10;
-  stampBazaarStonePlinth(vol, 7, 7, 46, 44, p);
+  // Leasable artisan feltweaver & saddle-maker yurt workshop (96 x 88 x 90 at 0.11m, 20 plinth layers = -2.20m)
+  const vol = new NaadamVoxelVolume(96, 88, 90, 0.11, 20);
+  const bVy = 20;
+  const isRuined = prosperityState === PROSPERITY_STATES.RUINED;
+  stampBazaarStonePlinth(vol, 11, 11, 84, 78, p);
 
-  // Main octagonal feltweaver workshop yurt with decorative colorful wool bands
-  vol.octagonalWall(25, 24, bVy, bVy + 20, 14, 13, 2, (vx, vy, vz) => {
-    if (vy === bVy + 12) return p.safflowerOrange;
-    if (vy === bVy + 19) return p.madderRed;
-    return (((vx + vz) >> 2) & 1) === 0 ? p.feltCream : p.birchWhite;
+  // Main octagonal feltweaver workshop yurt with clean cream felt & colorful wool girth straps
+  vol.octagonalWall(43, 42, bVy, bVy + 34, 24, 22, 24, (_vx, vy) => {
+    if (vy === bVy + 19 || vy === bVy + 20) return p.safflowerOrange;
+    if (vy === bVy + 32 || vy === bVy + 33) return p.madderRed;
+    return p.feltCream;
   });
-  // Half-mezzanine 2F felt-drying loft at rear half (vy = bVy + 13 -> y = 2.86m)
-  vol.box(14, bVy + 13, 13, 36, bVy + 13, 23, p.birchCarved);
-  stampSteppedOctagonalGerRoof(vol, 25, 24, bVy + 21, 15, 10, p, {
+  vol.octagonalWall(43, 42, bVy + 18, bVy + 18, 25, 23, 1, p.cedarDark);
+  stampSteppedOctagonalGerRoof(vol, 43, 42, bVy + 35, 26, 15, p, {
     accentBandHex: p.safflowerOrange,
     wingFinial: false,
   });
 
-  // Attached East carved-birch saddle display porch & wool-dyeing lean-to rack (x=37..45, z=17..35)
-  vol.box(37, bVy, 17, 45, bVy + 12, 35, p.birchWhite);
-  vol.box(39, bVy, 19, 43, bVy + 11, 33, 0);
-  for (let s = 0; s <= 3; s += 1) {
-    vol.box(37 + s, bVy + 13 + s, 16, 46 - s, bVy + 13 + s, 36, p.cedarDark);
-  }
-  // Exterior wooden drying frame draped with dyed madder & sky-blue felt bolts on front-right
-  vol.box(36, bVy, 39, 36, bVy + 9, 39, p.cedarDark);
-  vol.box(43, bVy, 39, 43, bVy + 9, 39, p.cedarDark);
-  vol.box(36, bVy + 9, 39, 43, bVy + 9, 39, p.cedarDark);
-  vol.box(37, bVy + 3, 39, 39, bVy + 8, 39, p.madderRed);
-  vol.box(40, bVy + 3, 39, 42, bVy + 8, 39, p.tengriSkySilk);
+  // Attached East carved-birch saddle display workshop wing with true pitched gable roof (x = 64..79, z = 28..60)
+  vol.box(64, bVy, 28, 79, bVy + 22, 60, p.birchWhite);
+  vol.box(63, bVy + 12, 27, 80, bVy + 13, 61, p.cedarDark);
+  vol.box(63, bVy + 21, 27, 80, bVy + 22, 61, p.cedarDark);
+  vol.sculptPitchedGableRoof({
+    x0: 64,
+    x1: 79,
+    yBase: bVy + 23,
+    z0: 28,
+    z1: 60,
+    overhang: 2,
+    pitchSlope: 0.56,
+    ridgeAlongZ: true,
+    shinglePrimary: p.cedarDark,
+    shingleSecondary: p.cedarDark,
+    trimColor: p.safflowerOrange,
+    gableFillColor: p.birchCarved,
+  });
+
+  // Exterior wooden drying frame draped with 1-voxel dyed madder & sky-blue felt bolts on front-right
+  vol.box(62, bVy, 68, 63, bVy + 16, 69, p.cedarDark);
+  vol.box(75, bVy, 68, 76, bVy + 16, 69, p.cedarDark);
+  vol.box(62, bVy + 16, 68, 76, bVy + 17, 69, p.cedarDark);
+  vol.box(65, bVy + 5, 68, 69, bVy + 15, 68, p.madderRed);
+  vol.box(70, bVy + 5, 68, 74, bVy + 15, 68, p.tengriSkySilk);
 
   // Physical front wooden lease & shop-name signboard post outside left of front doorway!
-  vol.box(16, bVy, 39, 16, bVy + 10, 39, p.cedarDark);
-  vol.box(16, bVy + 9, 39, 19, bVy + 9, 39, p.cedarDark);
-  vol.box(17, bVy + 6, 39, 19, bVy + 8, 39, p.birchCarved);
+  vol.box(25, bVy, 68, 26, bVy + 18, 69, p.cedarDark);
+  vol.box(25, bVy + 16, 68, 32, bVy + 17, 69, p.cedarDark);
+  vol.box(27, bVy + 10, 68, 31, bVy + 15, 69, p.birchCarved);
 
-  // Front shop doorway (+Z 8 voxels = 1.76m >= 1.35m) & East workshop doorway
-  carveBazaarPortal(vol, '+z', 37, 25, bVy, 4, 12, p);
-  carveBazaarPortal(vol, '+x', 45, 26, bVy, 4, 11, p);
+  // Front shop doorway (+Z 17 voxels = 1.87m >= 1.76m >= 1.60m) & East workshop doorway
+  carveBazaarPortal(vol, '+z', 63, 43, bVy, 8, 22, p);
+  carveBazaarPortal(vol, '+x', 78, 44, bVy, 7, 19, p);
 
-  const winCol = prosperityState === PROSPERITY_STATES.RUINED ? p.charredWood : p.hearthGlow;
-  const winMat = prosperityState === PROSPERITY_STATES.RUINED ? MAT_MATTE : MAT_EMISSIVE;
-  vol.box(17, bVy + 4, 37, 19, bVy + 8, 37, winCol, winMat);
-  vol.box(31, bVy + 4, 37, 33, bVy + 8, 37, winCol, winMat);
+  // 2-voxel recessed display windows on front, rear & west facades
+  for (const fwx of [30, 56]) {
+    vol.sculptRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: 63,
+      uCenter: fwx,
+      yBottom: bVy + 7,
+      width: 6,
+      height: 9,
+      frameColor: p.cedarDark,
+      glassColor: isRuined ? p.charredWood : p.hearthGlow,
+      shutterColor: p.safflowerOrange,
+      frameMat: MAT_MATTE,
+      glassMat: isRuined ? MAT_MATTE : MAT_EMISSIVE,
+    });
+  }
+  vol.sculptRecessedWindow({
+    axis: 'z',
+    sign: -1,
+    wallCoord: 20,
+    uCenter: 43,
+    yBottom: bVy + 8,
+    width: 7,
+    height: 10,
+    frameColor: p.cedarDark,
+    glassColor: isRuined ? p.charredWood : p.hearthGlow,
+    shutterColor: p.madderRed,
+    frameMat: MAT_MATTE,
+    glassMat: isRuined ? MAT_MATTE : MAT_EMISSIVE,
+  });
+  vol.sculptRecessedWindow({
+    axis: 'x',
+    sign: -1,
+    wallCoord: 19,
+    uCenter: 42,
+    yBottom: bVy + 8,
+    width: 6,
+    height: 10,
+    frameColor: p.cedarDark,
+    glassColor: isRuined ? p.charredWood : p.hearthGlow,
+    shutterColor: p.tengriSkySilk,
+    frameMat: MAT_MATTE,
+    glassMat: isRuined ? MAT_MATTE : MAT_EMISSIVE,
+  });
 
-  return { vol, metaSpec: { x0: 11, x1: 45, z0: 11, z1: 39, wallTopVy: bVy + 20 } };
+  return { vol, metaSpec: { x0: 19, x1: 79, z0: 20, z1: 68, wallTopVy: bVy + 34 } };
 }
 
 function buildSplitBuildingPhysics(id, ownerNum, halfW, halfD, wallHeightM, doorClearWidthM, doorClearHeightM, floorElevationsM) {
@@ -292,7 +405,7 @@ function buildSplitBuildingPhysics(id, ownerNum, halfW, halfD, wallHeightM, door
       toRoom: 1,
       center: Object.freeze({ x: halfW, y: 1.32, z: 0 }),
       normal: Object.freeze({ x: 1, y: 0, z: 0 }),
-      width: 1.5,
+      width: 1.62,
       height: 2.64,
       thresholdY: 0,
       doorState: 'open',
@@ -304,8 +417,8 @@ function buildSplitBuildingPhysics(id, ownerNum, halfW, halfD, wallHeightM, door
 
 function createCaravanExchangeBuildingEntry() {
   const id = 'c4_sk_bld_caravan_camel_wool_exchange';
-  const halfW = 6.6;
-  const halfD = 6.16;
+  const halfW = 6.16;
+  const halfD = 5.72;
   const wallHeightM = 5.5;
   const doorClearWidthM = 1.98;
   const doorClearHeightM = 2.86;
@@ -365,11 +478,11 @@ function createCaravanExchangeBuildingEntry() {
     allowSubmergedBelowZero: true,
     bounds: Object.freeze({
       min: Object.freeze({ x: -halfW, y: -2.2, z: -halfD }),
-      max: Object.freeze({ x: halfW, y: 10.12, z: halfD }),
+      max: Object.freeze({ x: halfW, y: 8.36, z: halfD }),
     }),
     colliders,
     interactionSockets,
-    budget: makeVoxelBudget('building', 320, 238, 24000, 16000, 6, 3, BUILDING_MAT_KEYS, 0.22),
+    budget: makeVoxelBudget('building', 320, 238, 24000, 17500, 6, 3, BUILDING_MAT_KEYS, 0.11),
     iconRecipe,
     buildingMeta,
     createInstance() {
@@ -381,7 +494,7 @@ function createCaravanExchangeBuildingEntry() {
         icon: iconRecipe.recipeId,
         tags: [...tags],
         buildingRole: 'caravan_wool_spice_exchange',
-        voxelSize: 0.22,
+        voxelSize: 0.11,
         stories: 2,
         massingTopology: 'courtyard_compound',
         primaryWidthM: halfW * 2,
@@ -408,7 +521,7 @@ function createCaravanExchangeBuildingEntry() {
 function createLeasableFeltweaverYurtShopEntry() {
   const id = 'c4_sk_prem_feltweaver_saddle_yurt_shop';
   const halfW = 5.28;
-  const halfD = 4.84;
+  const halfD = 4.95;
   const wallHeightM = 4.62;
   const doorClearWidthM = 1.76;
   const doorClearHeightM = 2.64;
@@ -468,11 +581,11 @@ function createLeasableFeltweaverYurtShopEntry() {
     allowSubmergedBelowZero: true,
     bounds: Object.freeze({
       min: Object.freeze({ x: -halfW, y: -2.2, z: -halfD }),
-      max: Object.freeze({ x: halfW, y: 8.8, z: halfD }),
+      max: Object.freeze({ x: halfW, y: 7.48, z: halfD }),
     }),
     colliders,
     interactionSockets,
-    budget: makeVoxelBudget('building', 320, 205, 24000, 14000, 6, 3, BUILDING_MAT_KEYS, 0.22),
+    budget: makeVoxelBudget('building', 320, 205, 24000, 16500, 6, 3, BUILDING_MAT_KEYS, 0.11),
     iconRecipe,
     buildingMeta,
     createInstance() {
@@ -532,55 +645,56 @@ function createLeasableFeltweaverYurtShopEntry() {
  * ========================================================================== */
 
 function sculptArgalTeaHearthBrazier(p) {
-  const vol = new NaadamVoxelVolume(24, 18, 24, 0.055, 0);
-  // Stepped octagonal stone & chased-brass hearth curb grounded at vy = 0..2
-  vol.octagonalWall(12, 12, 0, 1, 10, 10, 10, p.stoneBaseA, MAT_MATTE);
-  vol.octagonalWall(12, 12, 2, 2, 10, 10, 2, p.agedBrass, MAT_MATTE);
-  // Glowing argal ember bed in center (vy = 2..3)
-  vol.octagonalWall(12, 12, 2, 3, 6, 6, 6, p.emberGlow, MAT_EMISSIVE);
+  const vol = new NaadamVoxelVolume(26, 20, 26, 0.044, 0);
+  vol.octagonalWall(13, 13, 0, 1, 10, 10, 10, p.stoneBaseA, MAT_MATTE);
+  vol.octagonalWall(13, 13, 2, 2, 10, 10, 2, p.agedBrass, MAT_MATTE);
+  vol.octagonalWall(13, 13, 2, 3, 6, 6, 6, p.emberGlow, MAT_EMISSIVE);
 
-  // Four-legged wrought-iron steppe tulga fire-stand & brass collar bands (vy = 3..11)
-  for (const [lx, lz] of [[8, 8], [15, 8], [8, 15], [15, 15]]) {
-    vol.box(lx, 3, lz, lx + 1, 11, lz + 1, p.darkIron, MAT_MATTE);
+  for (const [lx, lz] of [[8, 8], [17, 8], [8, 17], [17, 17]]) {
+    vol.box(lx, 3, lz, lx + 1, 12, lz + 1, p.darkIron, MAT_MATTE);
   }
-  vol.octagonalWall(12, 12, 6, 6, 5, 5, 1, p.gildedGold, MAT_MATTE);
-  vol.octagonalWall(12, 12, 10, 10, 6, 6, 1, p.darkIron, MAT_MATTE);
+  vol.octagonalWall(13, 13, 7, 7, 5, 5, 1, p.gildedGold, MAT_MATTE);
+  vol.octagonalWall(13, 13, 11, 11, 6, 6, 1, p.darkIron, MAT_MATTE);
+  vol.octagonalWall(13, 13, 10, 14, 6, 6, 2, p.darkIron, MAT_MATTE);
+  vol.octagonalWall(13, 13, 14, 14, 4, 4, 4, p.milkTeaCream, MAT_MATTE);
+  vol.box(13, 15, 13, 19, 17, 14, p.birchCarved, MAT_MATTE);
 
-  // Broad cast-iron cauldron simmering golden salted milk tea (vy = 9..15)
-  vol.octagonalWall(12, 12, 9, 13, 6, 6, 2, p.darkIron, MAT_MATTE);
-  vol.octagonalWall(12, 12, 13, 13, 4, 4, 4, p.milkTeaCream, MAT_MATTE);
-  // Side iron fire-tongs & woven birch argal-fuel basket resting on hearth corner
-  vol.box(3, 2, 4, 6, 6, 7, p.birchCarved, MAT_MATTE);
-  vol.box(18, 2, 5, 19, 8, 6, p.darkIron, MAT_MATTE);
+  vol.box(3, 2, 4, 6, 7, 8, p.birchCarved, MAT_MATTE);
+  vol.box(20, 2, 6, 21, 9, 7, p.darkIron, MAT_MATTE);
   return vol;
 }
 
 function sculptWolfTapestryFeltDivan(p) {
-  const vol = new NaadamVoxelVolume(36, 22, 16, 0.055, 0);
-  // Carved white-birch low platform divan legs & frame grounded at vy = 0..5
-  for (const lx of [2, 17, 32]) {
-    for (const lz of [3, 12]) {
-      vol.box(lx, 0, lz, lx + 1, 4, lz + 1, p.cedarDark, MAT_MATTE);
-      vol.set(lx, 0, lz, p.gildedGold, MAT_METAL);
+  const vol = new NaadamVoxelVolume(44, 28, 20, 0.042, 0);
+  // Six turned cedar legs with gilded brass ferrules, stretcher braces & under-bed linen drawers (vy = 0..7)
+  for (const lx of [3, 21, 39]) {
+    for (const lz of [4, 15]) {
+      vol.box(lx, 0, lz, lx + 2, 1, lz + 2, p.gildedGold, MAT_METAL);
+      vol.box(lx, 1, lz, lx + 2, 5, lz + 2, p.cedarDark, MAT_MATTE);
     }
   }
-  vol.box(2, 4, 3, 33, 6, 13, p.birchWhite, MAT_MATTE);
-  // Thick quilted felt mattress, madder throw blanket & twin side bolster cushions (vy = 6..10)
-  vol.box(3, 6, 4, 32, 8, 13, p.feltCream, MAT_MATTE);
-  vol.box(10, 8, 5, 25, 8, 13, p.madderRed, MAT_MATTE);
-  vol.box(3, 8, 5, 6, 10, 12, p.safflowerOrange, MAT_MATTE);
-  vol.box(29, 8, 5, 32, 10, 12, p.safflowerOrange, MAT_MATTE);
+  vol.box(3, 5, 4, 41, 8, 17, p.birchWhite, MAT_MATTE);
+  vol.box(8, 6, 17, 18, 7, 18, p.birchCarved, MAT_MATTE);
+  vol.box(26, 6, 17, 36, 7, 18, p.birchCarved, MAT_MATTE);
+  vol.set(13, 6, 18, p.gildedGold, MAT_METAL);
+  vol.set(31, 6, 18, p.gildedGold, MAT_METAL);
 
-  // Upright carved-birch backrest frame & woven Skywolf totem tapestry panel (z = 2..3, vy = 6..20)
-  vol.box(2, 6, 2, 33, 20, 3, p.birchCarved, MAT_MATTE);
-  vol.box(4, 8, 3, 31, 18, 3, p.madderRed, MAT_MATTE);
-  // Stepped golden-ochre & silver-white running skywolf totem motif woven in center of tapestry
-  vol.box(13, 11, 3, 22, 15, 3, p.steppeOchre, MAT_MATTE);
-  vol.box(21, 14, 3, 24, 17, 3, p.feltCream, MAT_MATTE);
-  vol.set(23, 16, 3, p.turquoiseGem, MAT_METAL);
-  vol.box(10, 13, 3, 13, 14, 3, p.steppeOchre, MAT_MATTE);
-  vol.box(2, 20, 2, 4, 21, 3, p.gildedGold, MAT_METAL);
-  vol.box(31, 20, 2, 33, 21, 3, p.gildedGold, MAT_METAL);
+  // Quilted cream felt mattress, madder throw blanket & twin rounded safflower bolster pillows (vy = 8..14)
+  vol.box(4, 8, 5, 40, 11, 17, p.feltCream, MAT_MATTE);
+  vol.box(13, 11, 6, 31, 11, 17, p.madderRed, MAT_MATTE);
+  vol.ellipsoid(7.5, 12.5, 11, 2.6, 2.0, 4.8, p.safflowerOrange, MAT_MATTE);
+  vol.ellipsoid(36.5, 12.5, 11, 2.6, 2.0, 4.8, p.safflowerOrange, MAT_MATTE);
+
+  // Upright carved-birch backrest frame & woven Skywolf totem tapestry panel (z = 3..4, vy = 8..26)
+  vol.box(3, 8, 3, 41, 25, 4, p.birchCarved, MAT_MATTE);
+  vol.box(6, 11, 4, 38, 23, 4, p.madderRed, MAT_MATTE);
+  // Golden-ochre & ivory running skywolf totem motif woven in center of tapestry
+  vol.box(16, 14, 4, 27, 19, 4, p.steppeOchre, MAT_MATTE);
+  vol.box(26, 18, 4, 30, 21, 4, p.feltCream, MAT_MATTE);
+  vol.set(29, 20, 4, p.turquoiseGem, MAT_METAL);
+  vol.box(12, 16, 4, 16, 17, 4, p.steppeOchre, MAT_MATTE);
+  vol.box(3, 25, 3, 6, 27, 4, p.gildedGold, MAT_METAL);
+  vol.box(38, 25, 3, 41, 27, 4, p.gildedGold, MAT_METAL);
   return vol;
 }
 
@@ -622,7 +736,7 @@ function createNaadamFurnishingEntry(spec) {
     bounds,
     colliders,
     interactionSockets: spec.interactionSockets,
-    budget: makeVoxelBudget('furnishing', 96, spec.decP, 4800, spec.decV, 2, 2, spec.matKeys, 0.055),
+    budget: makeVoxelBudget('furnishing', 96, spec.decP, 4800, spec.decV, 2, 2, spec.matKeys, spec.voxelSize),
     iconRecipe,
     furnishingMeta,
     createInstance() {
@@ -637,7 +751,7 @@ function createNaadamFurnishingEntry(spec) {
         footprintW: spec.footprintW,
         footprintD: spec.footprintD,
         heightM: spec.heightM,
-        voxelSize: 0.055,
+        voxelSize: spec.voxelSize,
         purchaseCostGp: spec.purchaseCostGp,
         contributionSpec: spec.contributionSpec,
       });
@@ -654,68 +768,79 @@ function createNaadamFurnishingEntry(spec) {
  * ========================================================================== */
 
 function sculptWrestlerZodogVest(priHex, secHex) {
-  // Open-chest Bokh wrestler studded leather shoulder-and-back vest + jangga silk collar streamers
-  const vol = new NaadamVoxelVolume(28, 22, 16, 0.03, 0);
+  // Open-chest Bokh wrestler studded leather shoulder-and-back vest + 1-voxel jangga silk collar streamers
+  const vol = new NaadamVoxelVolume(32, 26, 18, 0.024, 0);
   const priDark = scaleRgbHex(priHex, 0.84);
   const secLight = scaleRgbHex(secHex, 1.12);
 
-  // Back leather panel & lower back kidney strap grounded at vy = 0..17
-  vol.box(7, 2, 3, 20, 17, 5, priHex, MAT_MATTE);
-  vol.box(8, 0, 4, 19, 2, 12, priDark, MAT_MATTE);
-  vol.box(9, 0, 5, 18, 2, 11, 0);
-  // Open-chest front: only muscular shoulder arches & narrow under-chest tie cord (leaving chest bare!)
-  vol.box(6, 14, 5, 10, 18, 12, priHex, MAT_MATTE);
-  vol.box(17, 14, 5, 21, 18, 12, priHex, MAT_MATTE);
-  vol.box(10, 2, 11, 17, 3, 12, secHex, MAT_MATTE);
+  // Back leather panel & lower back kidney strap grounded at vy = 0..20
+  vol.box(8, 2, 3, 23, 20, 5, priHex, MAT_MATTE);
+  vol.box(9, 0, 4, 22, 2, 13, priDark, MAT_MATTE);
+  vol.clearBox(10, 0, 5, 21, 2, 12);
+  // Open-chest front: muscular shoulder arches & narrow under-chest tie cord (leaving chest bare!)
+  vol.box(7, 16, 5, 11, 21, 13, priHex, MAT_MATTE);
+  vol.box(20, 16, 5, 24, 21, 13, priHex, MAT_MATTE);
+  vol.box(11, 2, 12, 20, 3, 13, secHex, MAT_MATTE);
 
-  // Tightly fitted leather sleeves & cuff bindings
-  vol.box(2, 4, 6, 6, 17, 10, priDark, MAT_MATTE);
-  vol.box(21, 4, 6, 25, 17, 10, priDark, MAT_MATTE);
-  vol.box(2, 3, 6, 6, 5, 10, secLight, MAT_MATTE);
-  vol.box(21, 3, 6, 25, 5, 10, secLight, MAT_MATTE);
-  vol.box(3, 3, 7, 5, 16, 9, 0);
-  vol.box(22, 3, 7, 24, 16, 9, 0);
+  // Contoured fitted leather sleeves & embroidered cuff bindings
+  vol.box(2, 4, 6, 7, 20, 11, priDark, MAT_MATTE);
+  vol.box(24, 4, 6, 29, 20, 11, priDark, MAT_MATTE);
+  vol.box(2, 3, 6, 7, 5, 11, secLight, MAT_MATTE);
+  vol.box(24, 3, 6, 29, 5, 11, secLight, MAT_MATTE);
+  vol.clearBox(3, 3, 7, 6, 19, 10);
+  vol.clearBox(25, 3, 7, 28, 19, 10);
 
-  // Multi-colored champion jangga silk victory streamers draped around neck & upper back (secondary dye channel)
-  vol.octagonalWall(13, 8, 18, 20, 5, 4, 1, secHex, MAT_MATTE);
-  vol.box(9, 7, 2, 11, 18, 3, secLight, MAT_MATTE);
-  vol.box(16, 7, 2, 18, 18, 3, secHex, MAT_MATTE);
+  // Champion jangga silk collar & 1-voxel thin flowing victory streamers (secondary dye channel)
+  vol.octagonalWall(15, 9, 21, 24, 6, 4, 1, secHex, MAT_MATTE);
+  vol.sculptThinMembrane(
+    { x: 10, y: 21, z: 3 },
+    { x: 13, y: 21, z: 2 },
+    { x: 9, y: 7, z: 2 },
+    { color: secHex, edgeColor: secHex, matChannel: MAT_MATTE, steps: 10 }
+  );
+  vol.sculptThinMembrane(
+    { x: 21, y: 21, z: 3 },
+    { x: 18, y: 21, z: 2 },
+    { x: 22, y: 7, z: 2 },
+    { color: secHex, edgeColor: secHex, matChannel: MAT_MATTE, steps: 10 }
+  );
 
-  // Fixed domed brass & silver boss studs across shoulders & spine (invariant under dyeing!)
-  for (const sx of [7, 9, 18, 20]) {
-    for (const sy of [15, 17]) {
-      vol.set(sx, sy, 12, NAADAM_PALETTE.gildedGold, MAT_METAL);
+  // Fixed domed brass & silver boss studs across shoulders & spine (100% invariant under dyeing!)
+  for (const sx of [8, 10, 21, 23]) {
+    for (const sy of [17, 20]) {
+      vol.set(sx, sy, 13, NAADAM_PALETTE.gildedGold, MAT_METAL);
     }
   }
-  for (let by = 5; by <= 15; by += 3) {
-    vol.set(13, by, 3, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
-    vol.set(14, by, 3, NAADAM_PALETTE.gildedGold, MAT_METAL);
+  for (let by = 5; by <= 19; by += 3) {
+    vol.set(15, by, 3, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
+    vol.set(16, by, 3, NAADAM_PALETTE.gildedGold, MAT_METAL);
   }
-  vol.box(13, 2, 12, 14, 3, 13, NAADAM_PALETTE.agedBrass, MAT_METAL);
+  vol.box(15, 2, 13, 16, 3, 14, NAADAM_PALETTE.agedBrass, MAT_METAL);
   return vol;
 }
 
 function sculptSilverTurquoiseTengriBelt(priHex, secHex) {
-  const vol = new NaadamVoxelVolume(20, 14, 16, 0.025, 0);
+  const vol = new NaadamVoxelVolume(24, 18, 20, 0.020, 0);
   const priDark = scaleRgbHex(priHex, 0.82);
 
-  // Heavy saddle-leather waist belt (vy = 8..12) + braided silk border cord (secondary dye channel)
-  vol.octagonalWall(10, 8, 8, 11, 8, 6, 2, priHex, MAT_MATTE);
-  vol.octagonalWall(10, 8, 12, 12, 8, 6, 1, secHex, MAT_MATTE);
-  // Left & right silk suspension cords & embossed tinder-pouch reaching vy = 0
-  vol.box(3, 2, 7, 4, 8, 9, secHex, MAT_MATTE);
-  vol.box(15, 3, 7, 17, 8, 10, priDark, MAT_MATTE);
-  vol.box(15, 5, 7, 17, 6, 10, secHex, MAT_MATTE);
+  // Heavy saddle-leather waist belt (vy = 10..15) + braided silk border cord (secondary dye channel)
+  vol.octagonalWall(12, 10, 10, 14, 9, 7, 2, priHex, MAT_MATTE);
+  vol.octagonalWall(12, 10, 15, 15, 9, 7, 1, secHex, MAT_MATTE);
+  // Left & right silk suspension cords & embossed tinder-pouch
+  vol.box(3, 3, 8, 5, 10, 11, secHex, MAT_MATTE);
+  vol.box(18, 3, 8, 21, 10, 12, priDark, MAT_MATTE);
+  vol.box(18, 6, 8, 21, 7, 12, secHex, MAT_MATTE);
 
-  // Fixed sterling-silver & turquoise Tengri sky-plaques + hanging steel flint-striker (`火镰`) at vy = 0..3
-  vol.box(2, 0, 6, 4, 2, 10, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
-  vol.box(2, 0, 6, 4, 0, 10, NAADAM_PALETTE.darkIron, MAT_METAL);
-  vol.box(8, 8, 13, 12, 12, 14, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
-  vol.box(9, 9, 14, 11, 11, 14, NAADAM_PALETTE.turquoiseGem, MAT_METAL);
-  for (const px of [5, 14]) {
-    vol.box(px, 9, 12, px + 1, 11, 13, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
-    vol.set(px, 10, 13, NAADAM_PALETTE.turquoiseGem, MAT_METAL);
-    vol.box(px, 9, 3, px + 1, 11, 4, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
+  // Fixed sterling-silver & turquoise Tengri sky-plaques + curved steel flint-striker (`火镰`) grounded at vy = 0..3
+  vol.box(2, 0, 7, 5, 3, 12, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
+  vol.box(2, 0, 7, 5, 0, 12, NAADAM_PALETTE.darkIron, MAT_METAL);
+  vol.set(3, 2, 12, NAADAM_PALETTE.turquoiseGem, MAT_METAL);
+  vol.box(10, 10, 16, 14, 15, 17, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
+  vol.box(11, 11, 17, 13, 14, 18, NAADAM_PALETTE.turquoiseGem, MAT_METAL);
+  for (const px of [6, 17]) {
+    vol.box(px, 11, 15, px + 1, 14, 16, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
+    vol.set(px, 12, 16, NAADAM_PALETTE.turquoiseGem, MAT_METAL);
+    vol.box(px, 11, 3, px + 1, 14, 4, NAADAM_PALETTE.sterlingSilver, MAT_METAL);
   }
   return vol;
 }
@@ -804,67 +929,79 @@ function createNaadamGarmentEntry(spec) {
  * ========================================================================== */
 
 function sculptSteppeCompositeBow(p) {
-  const vol = new NaadamVoxelVolume(10, 46, 18, 0.024, 0);
-  // Lower bone siyah ear grounded at vy = 0..4 (z = 11..13)
-  vol.box(4, 0, 12, 5, 4, 13, p.birchWhite, MAT_MATTE);
-  vol.set(4, 1, 13, p.gildedGold, MAT_METAL);
-  // Double-recurved horn-sinew-birchbark limbs: lower reflex (vy=4..18), central grip setback (vy=19..26), upper reflex (vy=27..41)
-  for (let y = 4; y <= 41; y += 1) {
-    const dy = Math.abs(y - 22.5);
-    let limbZ;
-    if (dy <= 3.5) {
-      limbZ = 7; // Recessed riser handle
-    } else if (dy <= 12) {
-      limbZ = 5; // Forward working horn belly curve
-    } else {
-      limbZ = 6 + Math.round((dy - 12) * 0.85); // Swept-forward recurve tips
-    }
-    vol.box(4, y, limbZ, 5, y, limbZ + 1, p.hornBlack, MAT_MATTE);
-    vol.set(4, y, limbZ - 1, (y % 5 === 0) ? p.madderRed : p.birchWhite, MAT_MATTE);
+  const vol = new NaadamVoxelVolume(12, 50, 20, 0.022, 0);
+  // Grounded lower bone siyah ear & upper bone siyah ear
+  vol.box(5, 0, 13, 6, 4, 15, p.birchWhite, MAT_MATTE);
+  vol.set(5, 1, 15, p.gildedGold, MAT_METAL);
+  vol.box(5, 45, 13, 6, 49, 15, p.birchWhite, MAT_MATTE);
+  vol.set(5, 48, 15, p.gildedGold, MAT_METAL);
+
+  // Organic double-recurved horn-sinew-birchbark limbs via sculptTaperedSpine
+  vol.sculptTaperedSpine(
+    [
+      { x: 5.5, y: 3, z: 13.5, rx: 0.9, ry: 1.0, rz: 1.0 },
+      { x: 5.5, y: 12, z: 5.5, rx: 1.1, ry: 1.2, rz: 1.2 },
+      { x: 5.5, y: 21, z: 7.5, rx: 1.2, ry: 1.3, rz: 1.3 },
+      { x: 5.5, y: 25, z: 8.5, rx: 1.3, ry: 1.4, rz: 1.4 },
+      { x: 5.5, y: 29, z: 7.5, rx: 1.2, ry: 1.3, rz: 1.3 },
+      { x: 5.5, y: 38, z: 5.5, rx: 1.1, ry: 1.2, rz: 1.2 },
+      { x: 5.5, y: 46, z: 13.5, rx: 0.9, ry: 1.0, rz: 1.0 },
+    ],
+    { color: p.hornBlack, matChannel: MAT_MATTE, stepsPerSeg: 6 }
+  );
+
+  // Birchbark & madder sinew wrapping bands, oxhide riser grip & brass arrow-pass plate
+  for (const by of [10, 16, 33, 39]) {
+    vol.box(5, by, 5, 6, by + 1, 7, p.madderRed, MAT_MATTE);
   }
-  // Leather-wrapped riser grip & brass arrow-pass plate (vy = 20..25)
-  vol.box(4, 20, 6, 5, 25, 8, p.oxhideBrown, MAT_MATTE);
-  vol.set(5, 23, 7, p.gildedGold, MAT_METAL);
-  // Upper bone siyah ear (vy = 41..45) & taut sinew bowstring (z = 13, vy = 2..43)
-  vol.box(4, 41, 12, 5, 45, 13, p.birchWhite, MAT_MATTE);
-  vol.set(4, 44, 13, p.gildedGold, MAT_METAL);
-  vol.box(4, 2, 13, 4, 43, 13, p.sterlingSilver, MAT_METAL);
+  vol.box(4, 22, 7, 7, 27, 10, p.oxhideBrown, MAT_MATTE);
+  vol.box(7, 24, 8, 7, 26, 9, p.gildedGold, MAT_METAL);
+
+  // Taut silver-sinew bowstring & nocked whistling hawk-feather arrow
+  vol.box(5, 2, 15, 5, 47, 15, p.sterlingSilver, MAT_METAL);
+  vol.box(6, 25, 3, 6, 25, 16, p.birchCarved, MAT_MATTE);
+  vol.box(5, 25, 2, 7, 25, 4, p.gildedGold, MAT_METAL);
+  vol.box(6, 24, 14, 6, 26, 16, p.madderRed, MAT_MATTE);
   return vol;
 }
 
 function sculptStallionMorinKhuur(p) {
-  const vol = new NaadamVoxelVolume(18, 46, 12, 0.024, 0);
-  // Bronze endpin spike grounded at vy = 0..1
-  vol.box(8, 0, 5, 9, 1, 6, p.agedBrass, MAT_METAL);
-  // Iconic trapezoidal red-pine soundbox (vy = 2..15) with golden cloud-scroll corner inlays
-  for (let y = 2; y <= 15; y += 1) {
-    const halfW = y <= 5 ? 6 : Math.max(4, 6 - Math.floor((y - 5) * 0.25));
-    vol.box(9 - halfW, y, 4, 8 + halfW, y, 7, p.redPine, MAT_MATTE);
-    if (y === 3 || y === 14) {
-      vol.set(9 - halfW + 1, y, 7, p.gildedGold, MAT_METAL);
-      vol.set(8 + halfW - 1, y, 7, p.gildedGold, MAT_METAL);
-    }
+  const vol = new NaadamVoxelVolume(20, 50, 14, 0.022, 0);
+  // Bronze endpin spike grounded at vy = 0..2
+  vol.box(9, 0, 6, 10, 2, 7, p.agedBrass, MAT_METAL);
+
+  // Iconic trapezoidal red-pine soundbox (vy = 2..17) with birch soundboard, f-scroll vents & gilded corner inlays
+  for (let y = 2; y <= 17; y += 1) {
+    const halfW = y <= 5 ? 7 : Math.max(5, 7 - Math.floor((y - 5) * 0.22));
+    vol.box(10 - halfW, y, 4, 9 + halfW, y, 8, p.redPine, MAT_MATTE);
   }
-  // Carved f-scroll acoustic vents & birch bridge on front soundboard (+Z = 7..8)
-  vol.box(6, 7, 7, 6, 11, 7, p.cedarDark, MAT_MATTE);
-  vol.box(11, 7, 7, 11, 11, 7, p.cedarDark, MAT_MATTE);
-  vol.box(8, 8, 8, 9, 9, 8, p.birchWhite, MAT_MATTE);
+  vol.box(6, 4, 8, 13, 15, 8, p.birchCarved, MAT_MATTE);
+  vol.box(7, 7, 8, 7, 12, 8, p.cedarDark, MAT_MATTE);
+  vol.box(12, 7, 8, 12, 12, 8, p.cedarDark, MAT_MATTE);
+  vol.box(8, 9, 9, 11, 10, 9, p.birchWhite, MAT_MATTE);
+  for (const [gx, gy] of [[4, 3], [15, 3], [6, 16], [13, 16]]) {
+    vol.set(gx, gy, 8, p.gildedGold, MAT_METAL);
+  }
 
-  // Long fretless red-pine neck (vy = 16..37) + tuning pegs + sculpted rearing stallion head scroll (vy = 38..45)!
-  vol.box(8, 16, 5, 9, 37, 6, p.redPine, MAT_MATTE);
-  vol.box(6, 35, 5, 11, 37, 6, p.birchCarved, MAT_MATTE);
-  // Sculpted stallion neck, muzzle jutting forward (+Z = 6..10), alert ears & gilded mane
-  vol.box(8, 38, 5, 9, 43, 8, p.redPine, MAT_MATTE);
-  vol.box(8, 40, 8, 9, 42, 10, p.birchCarved, MAT_MATTE);
-  vol.box(8, 44, 6, 9, 45, 7, p.gildedGold, MAT_METAL);
-  vol.box(8, 38, 4, 9, 43, 4, p.gildedGold, MAT_METAL);
+  // Fretless red-pine neck (vy = 18..40), carved pegbox & twin tuning pegs
+  vol.box(9, 18, 5, 10, 40, 7, p.redPine, MAT_MATTE);
+  vol.box(6, 37, 5, 13, 39, 7, p.birchCarved, MAT_MATTE);
 
-  // Twin horsehair strings + diagonal curved horsehair playing bow resting across bridge (x=2..15, vy=9..12)
-  vol.box(8, 5, 8, 9, 37, 8, p.sterlingSilver, MAT_METAL);
-  for (let bx = 2; bx <= 15; bx += 1) {
+  // Sculpted rearing stallion head scroll (vy = 40..49) with arched neck, split muzzle, alert ears & gilded flowing mane!
+  vol.box(9, 40, 5, 10, 46, 9, p.redPine, MAT_MATTE);
+  vol.box(9, 43, 9, 10, 45, 12, p.birchCarved, MAT_MATTE);
+  vol.set(8, 45, 9, p.darkIron, MAT_METAL);
+  vol.set(11, 45, 9, p.darkIron, MAT_METAL);
+  vol.box(8, 47, 6, 8, 49, 7, p.gildedGold, MAT_METAL);
+  vol.box(11, 47, 6, 11, 49, 7, p.gildedGold, MAT_METAL);
+  vol.box(9, 40, 4, 10, 47, 4, p.gildedGold, MAT_METAL);
+
+  // Twin horsehair strings + arched horsehair playing bow resting diagonally across bridge
+  vol.box(9, 5, 9, 10, 38, 9, p.sterlingSilver, MAT_METAL);
+  for (let bx = 2; bx <= 17; bx += 1) {
     const by = 9 + Math.floor((bx - 2) * 0.25);
-    vol.set(bx, by, 9, p.cedarDark, MAT_MATTE);
-    vol.set(bx, by, 8, p.feltCream, MAT_MATTE);
+    vol.set(bx, by, 11, p.cedarDark, MAT_MATTE);
+    vol.set(bx, by, 10, p.feltCream, MAT_MATTE);
   }
   return vol;
 }
@@ -916,7 +1053,7 @@ function createNaadamWeaponOrInstrumentEntry(spec) {
     colliders,
     interactionSockets,
     attachmentProfile,
-    budget: makeVoxelBudget('weapon_tool', 64, spec.decP, 3000, spec.decV, 2, 2, PROP_MAT_KEYS, 0.024),
+    budget: makeVoxelBudget('weapon_tool', 64, spec.decP, 3000, spec.decV, 2, 2, PROP_MAT_KEYS, 0.022),
     iconRecipe,
     createInstance() {
       return new IsekaiRelicAndGuildArtifactBase({
@@ -938,50 +1075,44 @@ function createNaadamWeaponOrInstrumentEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 5: 2 Steppe Tea & Dairy Feast Dishes (declaredDrawCalls: 1!)
+ * GROUP 5: 2 Steppe Tea & Dairy Feast Dishes (declaredDrawCalls: 1!, 0.016m V2 craft!)
  * ========================================================================== */
 
 function sculptSaltedButterMilkTeaPot(p) {
-  const vol = new NaadamVoxelVolume(22, 18, 18, 0.022, 0);
-  // Carved birch serving tray grounded at vy = 0..1
-  vol.box(2, 0, 3, 19, 0, 14, p.cedarDark);
-  vol.box(3, 1, 4, 18, 1, 13, p.birchCarved);
+  const vol = new NaadamVoxelVolume(20, 18, 16, 0.018, 0);
+  vol.box(2, 0, 2, 17, 0, 13, p.cedarDark);
+  vol.box(3, 1, 3, 16, 1, 12, p.birchCarved);
 
-  // Tall-necked hammered-brass steppe milk-tea ewer (`dombo`) on left-center (cx=9, cz=9, vy=2..16)
-  vol.octagonalWall(9, 9, 2, 8, 4, 4, 4, p.gildedGold);
-  vol.octagonalWall(9, 9, 5, 6, 4, 4, 1, p.agedBrass);
-  vol.octagonalWall(9, 9, 9, 13, 2, 2, 2, p.gildedGold);
-  vol.octagonalWall(9, 9, 14, 15, 3, 3, 3, p.agedBrass);
-  vol.set(9, 16, 9, p.madderRed);
-  // S-curved pouring spout (-X) & arched brass handle (+X)
-  vol.box(3, 7, 9, 5, 8, 9, p.gildedGold);
-  vol.box(3, 8, 9, 4, 12, 9, p.gildedGold);
-  vol.box(13, 5, 9, 14, 12, 9, p.agedBrass);
-  vol.set(12, 12, 9, p.agedBrass);
-  vol.set(12, 5, 9, p.agedBrass);
+  vol.octagonalWall(8, 8, 2, 8, 4, 4, 4, p.gildedGold);
+  vol.octagonalWall(8, 8, 5, 5, 4, 4, 1, p.agedBrass);
+  vol.octagonalWall(8, 8, 9, 13, 2, 2, 2, p.gildedGold);
+  vol.octagonalWall(8, 8, 14, 15, 3, 3, 3, p.agedBrass);
+  vol.set(8, 16, 8, p.madderRed);
+  vol.box(2, 7, 8, 4, 8, 8, p.gildedGold);
+  vol.box(2, 8, 8, 3, 12, 8, p.gildedGold);
+  vol.box(12, 5, 8, 13, 12, 8, p.agedBrass);
+  vol.set(11, 12, 8, p.agedBrass);
+  vol.set(11, 5, 8, p.agedBrass);
 
-  // Accompanying birch tea bowl brimming with roasted-millet salted butter milk tea on right (cx=16, cz=9)
-  vol.octagonalWall(16, 9, 2, 4, 2, 2, 1, p.birchWhite);
-  vol.box(15, 4, 8, 17, 4, 10, p.milkTeaCream);
+  vol.box(14, 2, 6, 17, 4, 9, p.birchWhite);
+  vol.box(15, 4, 7, 16, 4, 8, p.milkTeaCream);
   return vol;
 }
 
 function sculptCurdBoortsogPlatter(p) {
-  const vol = new NaadamVoxelVolume(22, 12, 22, 0.022, 0);
-  // Madder-and-ochre painted octagonal white-birch platter grounded at vy = 0..2
-  vol.octagonalWall(11, 11, 0, 0, 7, 7, 7, p.birchCarved);
-  vol.octagonalWall(11, 11, 1, 2, 9, 9, 2, p.madderRed);
-  vol.octagonalWall(11, 11, 1, 1, 7, 7, 7, p.birchWhite);
+  const vol = new NaadamVoxelVolume(20, 11, 20, 0.018, 0);
+  vol.octagonalWall(10, 10, 0, 0, 7, 7, 7, p.birchCarved);
+  vol.octagonalWall(10, 10, 1, 2, 9, 9, 2, p.madderRed);
+  vol.octagonalWall(10, 10, 1, 1, 7, 7, 7, p.birchWhite);
 
-  // Stacked Naadam hospitality tiers: ivory stamped dried-curd bricks (`aaruul`) & golden fried dough twists (`boortsog`)
-  vol.box(5, 2, 6, 10, 5, 16, p.curdIvory);
-  vol.box(6, 5, 8, 9, 7, 14, p.feltCream);
-  vol.box(12, 2, 6, 17, 5, 16, p.boortsogGold);
-  vol.box(13, 5, 8, 16, 7, 14, p.steppeOchre);
-  // Center saucer of clotted cream (`urum`) topped with wild berry
-  vol.box(10, 2, 9, 12, 4, 13, p.cedarDark);
-  vol.box(10, 5, 10, 12, 5, 12, p.milkTeaCream);
-  vol.set(11, 6, 11, p.madderRed);
+  vol.box(4, 2, 6, 8, 5, 14, p.curdIvory);
+  vol.box(5, 5, 7, 7, 7, 13, p.feltCream);
+  vol.box(12, 2, 6, 16, 5, 14, p.boortsogGold);
+  vol.box(13, 5, 7, 15, 7, 13, p.steppeOchre);
+
+  vol.box(9, 2, 8, 11, 4, 12, p.cedarDark);
+  vol.box(9, 5, 9, 11, 5, 11, p.milkTeaCream);
+  vol.set(10, 6, 10, p.madderRed);
   return vol;
 }
 
@@ -1015,7 +1146,7 @@ function createNaadamDishEntry(spec) {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
-    budget: makeVoxelBudget('dish_tableware', 48, spec.decP, 2400, spec.decV, 1, 1, CULINARY_SINGLE_MAT_KEY, 0.022),
+    budget: makeVoxelBudget('dish_tableware', 48, spec.decP, 2400, spec.decV, 1, 1, CULINARY_SINGLE_MAT_KEY, 0.018),
     iconRecipe,
     createInstance() {
       return new MonsterCulinaryIngredientAndDishBase({
@@ -1043,47 +1174,63 @@ function createNaadamDishEntry(spec) {
 }
 
 /* ============================================================================
- * GROUP 6: Plain Natural Fauna (`双峰绒驼`) & 3-Stage Branching Naadam Quest Prop
+ * GROUP 6: Plain Natural Fauna (`双峰绒驼`, 0.058m <= 0.075m!) & 3-Stage Branching Naadam Quest Prop (0.032m <= 0.035m!)
  * ========================================================================== */
 
 function sculptBactrianWoolCamel(p) {
-  // Two-humped steppe Bactrian wool camel standing on 4 wide two-toed feet at vy = 0 (voxelSize = 0.08m)
-  const vol = new NaadamVoxelVolume(18, 30, 34, 0.08, 0);
+  const vol = new NaadamVoxelVolume(18, 30, 34, 0.072, 0);
 
-  // Four padded camel feet & sturdy legs (vy = 0..12)
-  for (const [lx, lz] of [[5, 8], [11, 8], [5, 22], [11, 22]]) {
-    vol.box(lx - 1, 0, lz, lx + 1, 1, lz + 2, p.camelHoof, MAT_METAL);
-    vol.box(lx, 2, lz, lx + 1, 11, lz + 1, p.camelWoolMain, MAT_MATTE);
-    // Shaggy upper knee wool breeches
-    vol.box(lx - 1, 9, lz - 1, lx + 1, 12, lz + 2, p.camelWoolRuff, MAT_MATTE);
+  for (const lx of [5.5, 11.5]) {
+    for (const lz of [8.5, 22.5]) {
+      const fx = Math.round(lx) - 1;
+      vol.box(fx, 0, Math.floor(lz), fx + 2, 1, Math.ceil(lz) + 1, p.camelHoof, MAT_METAL);
+      vol.sculptTaperedSpine(
+        [
+          { x: lx, y: 1, z: lz, rx: 1.0, ry: 1.1, rz: 1.0 },
+          { x: lx, y: 7, z: lz, rx: 1.1, ry: 1.2, rz: 1.1 },
+          { x: lx, y: 12.5, z: lz, rx: 1.6, ry: 1.7, rz: 1.7 },
+        ],
+        { color: p.camelWoolMain, matChannel: MAT_MATTE, stepsPerSeg: 4 }
+      );
+      vol.ellipsoid(lx, 10.5, lz, 1.6, 1.8, 1.7, p.camelWoolRuff, MAT_MATTE);
+    }
   }
 
-  // Deep ribcage & body trunk (vy = 12..19, z = 7..24)
-  vol.box(4, 12, 7, 13, 19, 24, p.camelWoolMain, MAT_MATTE);
-  vol.box(5, 13, 9, 12, 19, 22, p.camelWoolLight, MAT_MATTE);
+  vol.sculptTaperedSpine(
+    [
+      { x: 8.5, y: 15.5, z: 8, rx: 3.5, ry: 3.2, rz: 3.0 },
+      { x: 8.5, y: 16, z: 15.5, rx: 4.2, ry: 3.8, rz: 4.2 },
+      { x: 8.5, y: 16.5, z: 22.5, rx: 3.7, ry: 3.5, rz: 3.2 },
+    ],
+    { color: p.camelWoolMain, matChannel: MAT_MATTE, stepsPerSeg: 5 }
+  );
 
-  // Two distinct upright Bactrian dorsal humps (`aft_hump` z=10..14 & `fore_hump` z=17..21, vy=20..25)!
-  vol.box(6, 20, 10, 11, 24, 14, p.camelWoolMain, MAT_MATTE);
-  vol.box(7, 24, 11, 10, 25, 13, p.camelWoolRuff, MAT_MATTE);
-  vol.box(6, 20, 17, 11, 24, 21, p.camelWoolMain, MAT_MATTE);
-  vol.box(7, 24, 18, 10, 25, 20, p.camelWoolRuff, MAT_MATTE);
+  // Two distinct Bactrian dorsal humps with dark wool crests
+  vol.ellipsoid(8.5, 21.5, 11, 2.5, 3.6, 2.8, p.camelWoolMain, MAT_MATTE);
+  vol.ellipsoid(8.5, 24.5, 11, 1.7, 1.4, 1.8, p.camelWoolRuff, MAT_MATTE);
+  vol.ellipsoid(8.5, 22.0, 19.5, 2.6, 3.8, 2.8, p.camelWoolMain, MAT_MATTE);
+  vol.ellipsoid(8.5, 25.0, 19.5, 1.7, 1.4, 1.8, p.camelWoolRuff, MAT_MATTE);
 
-  // Characteristic U-curved Bactrian neck dipping then rising smoothly to head (z = 23..29) + thick throat wool beard!
-  vol.box(6, 11, 23, 11, 16, 27, p.camelWoolMain, MAT_MATTE);
-  vol.box(7, 8, 24, 10, 12, 28, p.camelWoolRuff, MAT_MATTE);
-  vol.box(6, 15, 26, 11, 24, 29, p.camelWoolMain, MAT_MATTE);
+  // Deep U-curved Bactrian neck & shaggy throat beard
+  vol.sculptTaperedSpine(
+    [
+      { x: 8.5, y: 15, z: 23.5, rx: 2.3, ry: 2.3, rz: 2.2 },
+      { x: 8.5, y: 12, z: 27, rx: 2.0, ry: 2.2, rz: 2.0 },
+      { x: 8.5, y: 19, z: 28.5, rx: 1.9, ry: 2.0, rz: 1.9 },
+      { x: 8.5, y: 24.5, z: 29, rx: 2.1, ry: 2.0, rz: 2.3 },
+    ],
+    { color: p.camelWoolMain, matChannel: MAT_MATTE, stepsPerSeg: 5 }
+  );
+  vol.ellipsoid(8.5, 11, 27.5, 1.7, 2.8, 2.0, p.camelWoolRuff, MAT_MATTE);
 
-  // Calm raised camel head, split upper lip muzzle (+Z = 29..32), dark eyes & woolly crown tuft
-  vol.box(6, 22, 27, 11, 26, 30, p.camelWoolLight, MAT_MATTE);
-  vol.box(7, 22, 30, 10, 24, 32, p.camelWoolLight, MAT_MATTE);
-  vol.set(6, 24, 29, p.darkIron, MAT_METAL);
-  vol.set(11, 24, 29, p.darkIron, MAT_METAL);
-  vol.box(7, 26, 27, 10, 27, 29, p.camelWoolRuff, MAT_MATTE);
-  vol.set(6, 27, 27, p.camelWoolMain, MAT_MATTE);
-  vol.set(11, 27, 27, p.camelWoolMain, MAT_MATTE);
-
-  // Short tasseled tail at rear (-Z = 5..6)
-  vol.box(8, 12, 5, 9, 18, 6, p.camelWoolRuff, MAT_MATTE);
+  vol.ellipsoid(8.5, 25.5, 30, 2.2, 2.0, 2.6, p.camelWoolLight, MAT_MATTE);
+  vol.box(7, 24, 31, 10, 26, 33, p.camelWoolLight, MAT_MATTE);
+  vol.set(6, 26, 30, p.darkIron, MAT_METAL);
+  vol.set(11, 26, 30, p.darkIron, MAT_METAL);
+  vol.box(7, 27, 28, 10, 28, 30, p.camelWoolRuff, MAT_MATTE);
+  vol.set(6, 28, 28, p.camelWoolMain, MAT_MATTE);
+  vol.set(11, 28, 28, p.camelWoolMain, MAT_MATTE);
+  vol.box(8, 12, 4, 9, 17, 5, p.camelWoolRuff, MAT_MATTE);
   return vol;
 }
 
@@ -1096,8 +1243,8 @@ function createBactrianWoolCamelEntry() {
   }
 
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.72, y: 0, z: -1.36 }),
-    max: Object.freeze({ x: 0.72, y: 2.24, z: 1.36 }),
+    min: Object.freeze({ x: -0.70, y: 0, z: -1.28 }),
+    max: Object.freeze({ x: 0.70, y: 2.32, z: 1.28 }),
   });
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_body`, id, { x: -0.56, y: 0, z: -1.2 }, { x: 0.56, y: 2.1, z: 1.2 }, {
@@ -1112,7 +1259,7 @@ function createBactrianWoolCamelEntry() {
   const creatureMeta = Object.freeze({
     rigCategory: 'quadruped',
     sizeTier: 'large_beast',
-    voxelSizeMeters: 0.08,
+    voxelSizeMeters: 0.072,
     sockets,
     colliders,
     plainNamingVerified: true,
@@ -1136,7 +1283,7 @@ function createBactrianWoolCamelEntry() {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds,
     colliders,
-    budget: makeVoxelBudget('fauna', 120, 52, 6000, 2900, 3, 2, FAUNA_MAT_KEYS, 0.08),
+    budget: makeVoxelBudget('fauna', 120, 76, 6000, 5400, 3, 2, FAUNA_MAT_KEYS, 0.072),
     iconRecipe,
     creatureMeta,
     createInstance() {
@@ -1150,7 +1297,7 @@ function createBactrianWoolCamelEntry() {
         rigCategory: 'quadruped',
         sizeTier: 'large_beast',
         bodySizeM: 2.55,
-        voxelSize: 0.08,
+        voxelSize: 0.072,
         habitatMedium: 'terrestrial',
         dietType: 'herbivore',
       });
@@ -1163,39 +1310,46 @@ function createBactrianWoolCamelEntry() {
 }
 
 function sculptGoldenArrowRelayPillar(p) {
-  // Ceremonial Naadam Golden-Arrow Sky-Eagle Relay Milestone Pillar grounded at vy = 0 (voxelSize = 0.05m)
-  const vol = new NaadamVoxelVolume(20, 44, 20, 0.05, 0);
-  // Stepped stone cairn (`ovoo`) plinth base grounded at vy = 0..6
-  vol.octagonalWall(10, 10, 0, 2, 8, 8, 8, p.stoneBaseB, MAT_MATTE);
-  vol.octagonalWall(10, 10, 3, 6, 6, 6, 6, p.stoneBaseA, MAT_MATTE);
+  const vol = new NaadamVoxelVolume(22, 48, 22, 0.034, 0);
+  vol.octagonalWall(11, 11, 0, 3, 8, 8, 8, p.stoneBaseB, MAT_MATTE);
+  vol.octagonalWall(11, 11, 4, 7, 6, 6, 6, p.stoneBaseA, MAT_MATTE);
 
-  // Carved white-birch relay totem pillar wrapped with Tengri sky-blue & madder-red prayer silks (vy = 7..33)
-  vol.box(8, 7, 8, 11, 33, 11, p.birchWhite, MAT_MATTE);
-  vol.box(7, 16, 7, 12, 18, 12, p.tengriSkySilk, MAT_MATTE);
-  vol.box(7, 25, 7, 12, 27, 12, p.madderRed, MAT_MATTE);
-  // Fluttering silk ribbons & side relay gong bracket (vy = 28..31)
-  vol.box(4, 22, 9, 7, 27, 10, p.tengriSkySilk, MAT_MATTE);
-  vol.box(12, 30, 9, 16, 31, 10, p.cedarDark, MAT_MATTE);
-  vol.box(14, 26, 9, 16, 29, 10, p.gildedGold, MAT_METAL);
+  vol.box(9, 8, 9, 12, 36, 12, p.birchWhite, MAT_MATTE);
+  vol.box(8, 17, 8, 13, 19, 13, p.tengriSkySilk, MAT_MATTE);
+  vol.box(8, 27, 8, 13, 29, 13, p.madderRed, MAT_MATTE);
+  vol.sculptThinMembrane(
+    { x: 8, y: 28, z: 11 },
+    { x: 3, y: 26, z: 11 },
+    { x: 5, y: 20, z: 11 },
+    { color: p.tengriSkySilk, edgeColor: p.tengriSkySilk, matChannel: MAT_MATTE, steps: 8 }
+  );
+  vol.box(13, 33, 10, 17, 34, 11, p.cedarDark, MAT_MATTE);
+  vol.box(15, 29, 10, 17, 32, 11, p.gildedGold, MAT_METAL);
 
-  // Crowning gilded bronze Sky-Eagle with outspread stepped wings clutching the Golden Relay Arrow (vy = 34..43)
-  vol.box(7, 33, 7, 12, 34, 12, p.cedarDark, MAT_MATTE);
-  vol.box(8, 35, 8, 11, 40, 11, p.gildedGold, MAT_METAL);
-  for (let w = 1; w <= 5; w += 1) {
-    vol.box(8 - w, 36 + (w >> 1), 9, 8 - w, 39 + (w >> 1), 10, p.gildedGold, MAT_METAL);
-    vol.box(11 + w, 36 + (w >> 1), 9, 11 + w, 39 + (w >> 1), 10, p.gildedGold, MAT_METAL);
-  }
-  // Ceremonial long Golden Relay Arrow held horizontally pointing +Z (z = 4..16, vy = 35)
-  vol.box(9, 35, 4, 10, 35, 16, p.agedBrass, MAT_METAL);
-  vol.box(8, 35, 16, 11, 35, 17, p.gildedGold, MAT_METAL);
+  vol.box(8, 36, 8, 13, 37, 13, p.cedarDark, MAT_MATTE);
+  vol.box(9, 38, 9, 12, 43, 12, p.gildedGold, MAT_METAL);
+  vol.sculptThinMembrane(
+    { x: 9, y: 42, z: 11 },
+    { x: 2, y: 46, z: 10 },
+    { x: 4, y: 39, z: 11 },
+    { color: p.gildedGold, edgeColor: p.gildedGold, matChannel: MAT_METAL, steps: 8 }
+  );
+  vol.sculptThinMembrane(
+    { x: 12, y: 42, z: 11 },
+    { x: 19, y: 46, z: 10 },
+    { x: 17, y: 39, z: 11 },
+    { color: p.gildedGold, edgeColor: p.gildedGold, matChannel: MAT_METAL, steps: 8 }
+  );
+  vol.box(10, 38, 4, 11, 38, 18, p.agedBrass, MAT_METAL);
+  vol.box(9, 38, 18, 12, 38, 19, p.gildedGold, MAT_METAL);
   return vol;
 }
 
 function createSkyEagleRelayQuestEntry() {
   const id = 'c4_sk_quest_great_sky_eagle_relay_race';
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.5, y: 0, z: -0.5 }),
-    max: Object.freeze({ x: 0.5, y: 2.15, z: 0.5 }),
+    min: Object.freeze({ x: -0.48, y: 0, z: -0.48 }),
+    max: Object.freeze({ x: 0.48, y: 2.11, z: 0.48 }),
   });
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_pillar`, id, bounds.min, bounds.max, {
@@ -1302,7 +1456,7 @@ function createSkyEagleRelayQuestEntry() {
     bounds,
     colliders,
     interactionSockets,
-    budget: makeVoxelBudget('prop', 64, 38, 3200, 1750, 2, 2, PROP_MAT_KEYS, 0.05),
+    budget: makeVoxelBudget('prop', 64, 52, 3200, 2950, 2, 2, PROP_MAT_KEYS, 0.034),
     iconRecipe,
     createInstance() {
       return new QuestChainGraphBase({
@@ -1345,12 +1499,13 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     slotType: 'cooking_hearth',
     footprintW: 2,
     footprintD: 2,
-    halfW: 0.66,
-    halfD: 0.66,
-    heightM: 0.96,
+    halfW: 0.62,
+    halfD: 0.62,
+    heightM: 0.94,
+    voxelSize: 0.044,
     purchaseCostGp: 44,
-    decP: 46,
-    decV: 2100,
+    decP: 72,
+    decV: 4000,
     matKeys: HEARTH_MAT_KEYS,
     contributionSpec: {
       comfortScoreDelta: 5,
@@ -1374,12 +1529,13 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     slotType: 'bed_rest',
     footprintW: 3,
     footprintD: 1,
-    halfW: 0.99,
-    halfD: 0.44,
+    halfW: 0.93,
+    halfD: 0.42,
     heightM: 1.18,
+    voxelSize: 0.042,
     purchaseCostGp: 52,
-    decP: 48,
-    decV: 2200,
+    decP: 76,
+    decV: 4200,
     matKeys: PROP_MAT_KEYS,
     contributionSpec: {
       comfortScoreDelta: 7,
@@ -1412,12 +1568,12 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     preserveMask: ['CHEST', 'ABDOMEN', 'HAND_L', 'HAND_R'],
     requiredBones: ['spine', 'chest', 'neck', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R', 'forearm.L', 'forearm.R'],
     incompatibleTags: ['heavy_plate_cuirass_overcoat'],
-    halfW: 0.42,
-    halfD: 0.24,
-    heightM: 0.63,
-    voxelSize: 0.03,
-    decP: 54,
-    decV: 2800,
+    halfW: 0.39,
+    halfD: 0.22,
+    heightM: 0.62,
+    voxelSize: 0.024,
+    decP: 66,
+    decV: 3600,
     tags: ['cultures', 'steppe_nomad', 'naadam_bazaar', 'garment', 'upper_outfit', 'zodog_vest'],
     sculptFn: sculptWrestlerZodogVest,
   }),
@@ -1437,12 +1593,12 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     preserveMask: ['THIGH_L', 'THIGH_R'],
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: ['bulky_siege_ammo_bandolier'],
-    halfW: 0.25,
-    halfD: 0.2,
-    heightM: 0.35,
-    voxelSize: 0.025,
-    decP: 40,
-    decV: 2100,
+    halfW: 0.24,
+    halfD: 0.20,
+    heightM: 0.36,
+    voxelSize: 0.020,
+    decP: 54,
+    decV: 2800,
     tags: ['cultures', 'steppe_nomad', 'naadam_bazaar', 'garment', 'waist_ornament', 'tengri_belt'],
     sculptFn: sculptSilverTurquoiseTengriBelt,
   }),
@@ -1468,11 +1624,11 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     exclusiveChannels: ['HAND_L', 'HAND_R', 'BACK_LEFT'],
     actionId: 'equip_steppe_composite_bow',
     guildRank: 'C',
-    halfW: 0.12,
+    halfW: 0.13,
     halfD: 0.22,
     heightM: 1.1,
-    decP: 36,
-    decV: 1800,
+    decP: 52,
+    decV: 2800,
     tags: ['cultures', 'steppe_nomad', 'naadam_bazaar', 'weapon_tool', 'composite_bow', 'archery'],
     sculptFn: sculptSteppeCompositeBow,
   }),
@@ -1497,10 +1653,10 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     actionId: 'play_morin_khuur_ballad',
     guildRank: 'D',
     halfW: 0.22,
-    halfD: 0.14,
+    halfD: 0.15,
     heightM: 1.1,
-    decP: 42,
-    decV: 2050,
+    decP: 54,
+    decV: 2800,
     tags: ['cultures', 'steppe_nomad', 'naadam_bazaar', 'weapon_tool', 'morin_khuur', 'bardic'],
     sculptFn: sculptStallionMorinKhuur,
   }),
@@ -1511,11 +1667,11 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     name: '高颈黄铜执壶炒米咸酥油奶茶',
     nameEn: 'Tall-Necked Brass Ewer Roasted-Millet Salted Butter Milk Tea',
     lore: '锤揲八角高颈黄铜执壶（栋博）盛满慢熬砖茶与鲜牛乳，兑入黄油炒糜子米与青盐，倾入桦木茶碗热气蒸腾，最能驱散旅途寒乏。',
-    halfW: 0.24,
-    halfD: 0.2,
-    heightM: 0.38,
-    decP: 30,
-    decV: 1450,
+    halfW: 0.21,
+    halfD: 0.16,
+    heightM: 0.35,
+    decP: 40,
+    decV: 2200,
     nutritionAndBuffs: {
       caloriesKcal: 620,
       satietyRestore: 48,
@@ -1536,11 +1692,11 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
     name: '彩绘桦木盘奶豆腐配炸果子',
     nameEn: 'Painted Birch Platter Stamped Dried-Curd and Fried Boortsog',
     lore: '茜草彩绘八角白桦礼盘上按单数吉礼叠放压花白奶豆腐（阿如勒）、金黄酥脆牛油炸果子（包尔措克）与一小碟醇厚黄油奶皮。',
-    halfW: 0.24,
-    halfD: 0.24,
-    heightM: 0.2,
-    decP: 28,
-    decV: 1350,
+    halfW: 0.21,
+    halfD: 0.21,
+    heightM: 0.22,
+    decP: 38,
+    decV: 2200,
     nutritionAndBuffs: {
       caloriesKcal: 780,
       satietyRestore: 62,

@@ -1,266 +1,784 @@
 /**
  * @file src/content/packs/cultures/commonwealth_copperanvil/copperanvilCatalog.js
- * Twelve Copperanvil Dwarven Mountain Commonwealth cultural micro-voxel asset recipes
+ * Twelve Copperanvil Dwarven Mountain Commonwealth V2 VoxelCraftKernel asset recipes
  * covering architecture, furnishings, garments, weapons/instruments, hearth dishes,
- * S-rank ancestral charter relic, and 3-stage geothermal engineering quest console.
+ * S-rank ancestral charter relic, and 3-stage geothermal engineering quest console
+ * (Resculpt Wave R2-10b).
  *
- * Box tuple schema:
- *   [gx, gy, gz, sx, sy, sz, colorHex, tintChannel, keepInLod1]
+ * Strictly zero smooth primitives, zero flat-wall/roof checkerboard noise, zero
+ * middle-dot characters, and zero forbidden IP terms.
  */
 
-function buildAssayGuildhallBoxes() {
-  const b = [];
-  // L1: -2.6m (-13 * 0.2m) deep-grey basalt foundation & projecting outer plinth skirt + interlocking corner quoins
-  b.push([-22, -13, -1, 44, 13, 20, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
-  b.push([-12, -13, -19, 24, 13, 18, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
-  // Projecting basalt base water-table plinth (gy = 0..3) around T-junction perimeter (leaving front portal gx=-4..4 clear above gy=0)
-  b.push([-21, 0, 0, 42, 1, 18, 0x334155, 'fixed', true]);
-  b.push([-11, 0, -18, 22, 1, 18, 0x334155, 'fixed', true]);
-  b.push([-21, 1, 16, 17, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
-  b.push([4, 1, 16, 17, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
-  b.push([-21, 1, -1, 1, 3, 18, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
-  b.push([20, 1, -1, 1, 3, 18, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+import { COPPERANVIL_PALETTE as P } from './copperanvilMesher.js';
 
-  // L2: Main transverse hall & rear T-wing dressed basalt walls (1.6m x 2.4m open portal at gx = -4..4, gy = 1..13!)
-  b.push([-20, 1, 14, 16, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([4, 1, 14, 16, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([-4, 13, 14, 8, 16, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([-20, 1, 0, 2, 28, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-  b.push([18, 1, 0, 2, 28, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-  b.push([-20, 1, 0, 9, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([11, 1, 0, 9, 28, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([-11, 1, -18, 2, 26, 18, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-  b.push([9, 1, -18, 2, 26, 18, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-  b.push([-9, 1, -18, 18, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-
-  // Stepped corbie-gable wall buttresses & corner quoin pilasters (< 1.4m bay spacing)
-  for (const bx of [-20, -12, -6, 5, 11, 19]) {
-    b.push([bx, 1, 16, 1, 27, 1, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  }
-  for (const bz of [0, 6, 12]) {
-    b.push([-22, -13, bz, 2, 34, 2, 0x334155, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-    b.push([20, -13, bz, 2, 34, 2, 0x334155, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  }
-  for (const bz of [-18, -12, -6]) {
-    b.push([-12, 1, bz, 1, 25, 2, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
-    b.push([11, 1, bz, 1, 25, 2, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
-  }
-
-  // Second-story walkable mezzanine slabs & brass-riveted horizontal girdle bands
-  b.push([-18, 15, 2, 36, 1, 12, 0x78350f, 'fixed', true]);
-  b.push([-9, 15, -16, 18, 1, 16, 0x78350f, 'fixed', true]);
-  b.push([-21, 14, 16, 42, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-21, 14, -1, 1, 2, 18, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([20, 14, -1, 1, 2, 18, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-12, 14, -19, 24, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-
-  // L3: Dwarven anvil-and-gear geometric stone relief panels above front portal & side gables
-  b.push([-4, 16, 16, 8, 5, 1, 0x334155, 'secondary', false, 'anvil_relief', 0xd97706]);
-  b.push([-3, 22, 16, 6, 4, 1, 0x94a3b8, 'secondary', false, 'anvil_relief', 0x1e293b]);
-  b.push([-21, 18, 5, 1, 6, 6, 0x334155, 'secondary', false, 'anvil_relief', 0x94a3b8]);
-  b.push([20, 18, 5, 1, 6, 6, 0x334155, 'secondary', false, 'anvil_relief', 0x94a3b8]);
-
-  // L4: Exterior climbing brass-riveted copper pipes & geothermal steam exhaust flues
-  b.push([-16, 1, 16, 2, 14, 2, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-16, 15, 15, 2, 16, 2, 0xc2410c, 'secondary', false, 'rivet_pipe', 0xd97706]);
-  b.push([14, 1, -10, 2, 26, 2, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([11, 20, -10, 3, 2, 2, 0xd97706, 'secondary', false]);
-  // Rear geothermal blast assay flue chimney + brass pressure rings + glowing forge-ember crown
-  b.push([-3, 1, -17, 6, 41, 6, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x475569]);
-  b.push([-4, 26, -18, 8, 2, 8, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-4, 36, -18, 8, 2, 8, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-2, 42, -16, 4, 2, 4, 0xf97316, 'secondary', false, 'diamond_grille', 0xfde047]);
-  b.push([-3, 44, -17, 6, 1, 6, 0x115e59, 'secondary', false]);
-
-  // L5: Stepped basalt doorway arch piers, brass anvil keystone & bronze-slate porch hood (gx=-4..4 clear!)
-  b.push([-6, 1, 16, 2, 13, 2, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  b.push([4, 1, 16, 2, 13, 2, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  b.push([-6, 13, 16, 12, 2, 3, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([-1, 13, 19, 2, 3, 1, 0xfbbf24, 'fixed', false]);
-
-  // L6: Recessed iron-lattice diamond windows with hinged steel shutters & basalt sills (1F & 2F)
-  for (const [wx, wy] of [[-11, 6], [8, 6], [-11, 19], [8, 19]]) {
-    b.push([wx, wy, 15, 3, 5, 1, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
-    b.push([wx - 1, wy, 16, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
-    b.push([wx + 3, wy, 16, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
-    b.push([wx - 1, wy - 1, 16, 5, 1, 2, 0x94a3b8, 'primary', false]);
-  }
-  for (const wz of [-15, -7]) {
-    b.push([-11, 7, wz, 1, 5, 3, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
-    b.push([-12, 6, wz - 1, 1, 1, 5, 0x94a3b8, 'primary', false]);
-    b.push([10, 7, wz, 1, 5, 3, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
-    b.push([11, 6, wz - 1, 1, 1, 5, 0x94a3b8, 'primary', false]);
-  }
-
-  // L7: Aged-bronze verdigris slate overhanging eaves, carved stone corbel brackets & stepped corbie-gables
-  for (let cx = -19; cx <= 19; cx += 4) {
-    b.push([cx, 27, 16, 1, 2, 2, 0x64748b, 'primary', false]);
-    b.push([cx, 27, -2, 1, 2, 2, 0x64748b, 'primary', false]);
-  }
-  b.push([-22, 29, -2, 44, 2, 21, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([-19, 31, 0, 38, 2, 17, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
-  b.push([-16, 33, 2, 32, 2, 13, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([-13, 35, 4, 26, 2, 9, 0x134e4a, 'secondary', true, 'bronze_slate', 0x115e59]);
-  b.push([-10, 37, 6, 20, 2, 5, 0x0f766e, 'secondary', false, 'bronze_slate', 0x2dd4bf]);
-  b.push([-11, 39, 8, 22, 1, 1, 0xd97706, 'fixed', false, 'rivet_pipe', 0xfbbf24]);
-  // Stepped corbie-gable stone merlons on West & East gable ends
-  for (let s = 0; s < 4; s += 1) {
-    const gy = 29 + s * 2;
-    const z0 = 1 + s * 2;
-    const dz = 15 - s * 4;
-    b.push([-21, gy, z0, 1, 3, dz, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
-    b.push([20, gy, z0, 1, 3, dz, 0x334155, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
-  }
-  // Rear T-wing stepped bronze-slate roof
-  b.push([-13, 27, -20, 26, 2, 21, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([-10, 29, -19, 20, 2, 19, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
-  b.push([-7, 31, -18, 14, 2, 17, 0x134e4a, 'secondary', false, 'bronze_slate', 0x115e59]);
-
-  // L8: Wrought-iron cantilever assay balance-scale guild signboard on front-right pilaster
-  b.push([5, 11, 17, 1, 1, 4, 0x1e293b, 'fixed', false]);
-  b.push([5, 8, 18, 1, 3, 3, 0xfbbf24, 'secondary', false, 'anvil_relief', 0xb45309]);
-
-  // L9: Amber miner-lamp wall sconces flanking portal & side corners
-  for (const lx of [-7, 6]) {
-    b.push([lx, 7, 17, 1, 1, 1, 0x1e293b, 'fixed', false]);
-    b.push([lx, 8, 17, 1, 2, 1, 0xfbbf24, 'secondary', false, 'diamond_grille', 0xfef047]);
-  }
-
-  // L10: Wall-adjacent ore crates, brass-hooped malt casks & dwarven anvil on ironwood stump (clear of gx=-4..4!)
-  b.push([-13, 1, 16, 3, 3, 2, 0x78350f, 'primary', false, 'oak_stave', 0x4a2e1b]);
-  b.push([-13, 4, 16, 3, 1, 2, 0x38bdf8, 'secondary', false, 'diamond_grille', 0xfbbf24]);
-  b.push([8, 1, 16, 3, 3, 2, 0x5c3a21, 'primary', false, 'oak_stave', 0xb45309]);
-  b.push([12, 1, 16, 2, 2, 2, 0x4a2e1b, 'fixed', false]);
-  b.push([12, 3, 16, 3, 2, 2, 0x94a3b8, 'primary', false, 'anvil_relief', 0x334155]);
-
-  return b;
+function stampDwarvenButtress(vol, wallX, wallZ, dirX, dirZ, y0, yTop) {
+  const mStone = vol.primaryMat;
+  const mBrass = vol.secondaryMat;
+  const yMid = Math.floor((y0 + yTop) * 0.56);
+  const xA = Math.min(wallX + dirX, wallX + dirX * 2);
+  const xB = Math.max(wallX + dirX, wallX + dirX * 2);
+  const zA = Math.min(wallZ + dirZ, wallZ + dirZ * 2);
+  const zB = Math.max(wallZ + dirZ, wallZ + dirZ * 2);
+  vol.box(
+    dirX !== 0 ? xA : wallX,
+    y0,
+    dirZ !== 0 ? zA : wallZ,
+    dirX !== 0 ? xB : wallX,
+    yMid,
+    dirZ !== 0 ? zB : wallZ,
+    P.basaltDeep,
+    mStone
+  );
+  vol.box(
+    wallX + dirX,
+    yMid + 1,
+    wallZ + dirZ,
+    wallX + dirX,
+    yTop,
+    wallZ + dirZ,
+    P.basaltTrim,
+    mStone
+  );
+  vol.set(wallX + dirX, yTop + 1, wallZ + dirZ, P.brassAged, mBrass);
 }
 
-function buildGeothermalBrewhouseBoxes() {
-  const b = [];
-  // L1: -2.6m (-13 * 0.2m) deep-grey basalt foundation & projecting plinth skirt (L-wing + porch + copper kettle pad)
-  b.push([-19, -13, -15, 38, 13, 20, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
-  b.push([1, -13, 5, 18, 13, 14, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
-  b.push([-15, -13, 5, 16, 13, 6, 0x334155, 'fixed', true, 'basalt_ashlar', 0x475569]);
-  b.push([-24, -13, -11, 5, 14, 10, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x334155]);
+function stampMinerSconce(vol, x, y, z, dx, dz) {
+  const mBrass = vol.secondaryMat;
+  vol.set(x, y + 1, z, P.basaltDeep, vol.primaryMat);
+  vol.set(x + dx, y + 1, z + dz, P.copperBurnished, mBrass);
+  vol.set(x + dx, y, z + dz, P.emberGlow, mBrass);
+  vol.set(x + dx, y - 1, z + dz, P.brassAged, mBrass);
+}
 
-  // Ground floor slabs & projecting basalt plinth molding
-  b.push([-19, 0, -15, 38, 1, 20, 0x334155, 'primary', true]);
-  b.push([1, 0, 5, 18, 1, 14, 0x334155, 'primary', true]);
-  b.push([-15, 0, 5, 16, 1, 6, 0x475569, 'primary', true]);
-  b.push([2, 1, 18, 16, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
-  b.push([-19, 1, -15, 38, 3, 1, 0x334155, 'primary', true, 'basalt_ashlar', 0x475569]);
+function sculptAssayGuildhall(vol) {
+  const mStone = vol.primaryMat;
+  const mBrass = vol.secondaryMat;
+  const mSlate = vol.tertiaryMat;
+  const cx = 31;
+  const cz = 31;
 
-  // L2: Main nave walls with 1.6m x 2.4m unobstructed +Z doorway (gx: -10..-2, gy: 1..13 clear!)
-  b.push([-18, 1, 2, 8, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([-10, 13, 2, 8, 14, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([-2, 1, 2, 4, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([-18, 1, -14, 2, 26, 16, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-  b.push([-16, 1, -14, 32, 26, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
-  b.push([16, 1, -14, 2, 26, 18, 0x475569, 'primary', true, 'basalt_ashlar', 0x334155]);
+  // L1: -2.6m (26 * 0.10m = vy 0..25) T-junction basalt foundation skirt + water-table plinth (vy 24..26)
+  vol.box(cx - 26, 0, cz - 2, cx + 26, 25, cz + 22, P.basaltDeep, mStone);
+  vol.box(cx - 14, 0, cz - 21, cx + 14, 25, cz - 2, P.basaltDeep, mStone);
+  vol.box(cx - 27, 24, cz - 3, cx + 27, 26, cz + 23, P.basaltMid, mStone);
+  vol.box(cx - 15, 24, cz - 22, cx + 15, 26, cz - 2, P.basaltMid, mStone);
 
-  // Front-right L-wing taproom walls (gx = 2..18, gz = 4..18)
-  b.push([2, 1, 4, 2, 24, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([16, 1, 4, 2, 24, 14, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
-  b.push([4, 1, 16, 12, 24, 2, 0x475569, 'primary', true, 'basalt_ashlar', 0x64748b]);
+  // L2: Main transverse hall (x: cx-23..cx+23, z: cz-1..cz+19, vy: 27..51) + attic tie-slab at vy = 52
+  vol.hollowBox(cx - 23, 27, cz - 1, cx + 23, 51, cz + 19, 2, P.basaltAshlar, mStone);
+  vol.box(cx - 23, 52, cz - 1, cx + 23, 52, cz + 19, P.ironwoodDark, mStone);
+  vol.box(cx - 23, 40, cz + 19, cx + 23, 41, cz + 20, P.copperBurnished, mBrass);
 
-  // Stepped corbie-gable buttresses & interlocking corner quoins (< 1.4m bay spacing)
-  for (const bx of [-18, -12, -5, 2, 9, 17]) {
-    b.push([bx, 1, -15, 1, 25, 1, 0x1e293b, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  // Rear T-wing assay furnace hall (x: cx-13..cx+13, z: cz-23..cz-1, vy: 27..48) + attic tie-slab at vy = 49
+  vol.hollowBox(cx - 12, 27, cz - 19, cx + 12, 48, cz - 1, 2, P.basaltMid, mStone);
+  vol.box(cx - 12, 49, cz - 19, cx + 12, 49, cz - 1, P.ironwoodDark, mStone);
+  vol.carve(cx - 9, 27, cz - 2, cx + 9, 46, cz + 1);
+
+  // Stepped dwarven buttresses
+  for (const bx of [cx - 18, cx + 18]) {
+    stampDwarvenButtress(vol, bx, cz + 19, 0, 1, 27, 49);
   }
-  for (const bz of [-14, -7, 0, 6, 12, 17]) {
-    b.push([18, 1, bz, 1, 23, 1, 0x1e293b, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
+  for (const bz of [cz + 3, cz + 14]) {
+    stampDwarvenButtress(vol, cx - 23, bz, -1, 0, 27, 49);
+    stampDwarvenButtress(vol, cx + 23, bz, 1, 0, 27, 49);
   }
-  for (const bx of [2, 7, 12, 17]) {
-    b.push([bx, 1, 18, 1, 23, 1, 0x1e293b, 'primary', false, 'basalt_ashlar', 0x94a3b8]);
-  }
+  stampDwarvenButtress(vol, cx - 12, cz - 11, -1, 0, 27, 46);
+  stampDwarvenButtress(vol, cx + 12, cz - 11, 1, 0, 27, 46);
 
-  // Second-story malt-drying loft slabs & brass-riveted structural girdle bands
-  b.push([-16, 14, -12, 32, 1, 14, 0x78350f, 'fixed', true]);
-  b.push([4, 14, 4, 12, 1, 12, 0x78350f, 'fixed', true]);
-  b.push([2, 14, 18, 16, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-19, 14, -15, 38, 2, 1, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
+  // L3 & L4: Climbing riveted copper geothermal steam pipes & rear blast-assay chimney
+  vol.box(cx - 21, 27, cz + 20, cx - 20, 51, cz + 21, P.copperBurnished, mBrass);
+  vol.box(cx + 13, 27, cz - 15, cx + 14, 48, cz - 14, P.copperBright, mBrass);
 
-  // L3: Dwarven anvil-and-barley geometric stone relief panels on taproom gable & nave front
-  b.push([6, 17, 18, 8, 5, 1, 0x334155, 'secondary', false, 'anvil_relief', 0xd97706]);
-  b.push([-8, 17, 4, 5, 5, 1, 0x334155, 'secondary', false, 'anvil_relief', 0x94a3b8]);
+  vol.box(cx - 4, 49, cz - 17, cx + 4, 76, cz - 10, P.basaltDeep, mStone);
+  vol.box(cx - 5, 63, cz - 18, cx + 5, 64, cz - 9, P.copperBurnished, mBrass);
+  vol.box(cx - 5, 72, cz - 18, cx + 5, 73, cz - 9, P.brassAged, mBrass);
+  vol.box(cx - 3, 77, cz - 16, cx + 3, 78, cz - 11, P.emberCore, mBrass);
+  vol.box(cx - 4, 79, cz - 17, cx + 4, 79, cz - 10, P.verdigrisDark, mSlate);
 
-  // L4: Giant exterior riveted burnished-copper mash kettle + climbing geothermal brass pipes & steam exhaust chimney
-  b.push([-23, 1, -10, 5, 12, 8, 0xb45309, 'secondary', true, 'rivet_pipe', 0xd97706]);
-  b.push([-22, 13, -9, 3, 3, 6, 0xc2410c, 'secondary', true, 'rivet_pipe', 0xfbbf24]);
-  b.push([-21, 16, -7, 2, 6, 2, 0xd97706, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([-19, 20, -7, 2, 2, 2, 0xfbbf24, 'secondary', false]);
-  // Secondary climbing copper steam pipe along L-wing inner courtyard & front corner
-  b.push([1, 1, 5, 1, 22, 2, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([10, 1, -12, 5, 38, 5, 0x1e293b, 'fixed', true, 'basalt_ashlar', 0x475569]);
-  b.push([9, 26, -13, 7, 2, 7, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([9, 35, -13, 7, 2, 7, 0xb45309, 'secondary', false, 'rivet_pipe', 0xfbbf24]);
-  b.push([11, 39, -11, 3, 2, 3, 0xf97316, 'secondary', false, 'diamond_grille', 0xfde047]);
-  b.push([10, 41, -12, 5, 1, 5, 0x115e59, 'secondary', false]);
-
-  // L5: Entry porch stone corner pier, stepped basalt doorway arch & riveted bronze-slate porch canopy (gx=-10..-2 open!)
-  b.push([-14, 1, 8, 2, 13, 2, 0x334155, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  b.push([-12, 1, 4, 2, 13, 1, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  b.push([-2, 1, 4, 2, 13, 1, 0x1e293b, 'primary', true, 'basalt_ashlar', 0x94a3b8]);
-  b.push([-15, 14, 4, 17, 2, 7, 0x115e59, 'secondary', true, 'bronze_slate', 0xb45309]);
-
-  // L6: Recessed iron-lattice diamond windows with steel shutters & basalt sills
-  for (const [wx, wy, wz, outZ] of [
-    [8, 6, 17, 18],
-    [-16, 6, 3, 4],
-    [-15, 18, 3, 4],
-    [-10, 7, -14, -15],
-    [2, 7, -14, -15],
+  // L5: True 2-voxel-deep `sculptRecessedWindow` diamond-grille glowing windows on all 4 facades
+  for (const [wx, wy] of [
+    [cx - 14, 31],
+    [cx + 14, 31],
+    [cx - 14, 43],
+    [cx + 14, 43],
   ]) {
-    b.push([wx, wy, wz, 3, 5, 1, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
-    b.push([wx - 1, wy, outZ, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
-    b.push([wx + 3, wy, outZ, 1, 5, 1, 0x475569, 'primary', false, 'oak_stave', 0x1e293b]);
-    b.push([wx - 1, wy - 1, outZ, 5, 1, 1, 0x94a3b8, 'primary', false]);
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: 1,
+      wallCoord: cz + 19,
+      uCenter: wx,
+      yBottom: wy,
+      width: 4,
+      height: 6,
+      frameColor: P.basaltDeep,
+      glassColor: P.emberGlow,
+      shutterColor: P.copperBurnished,
+      frameMat: mStone,
+      glassMat: mBrass,
+    });
   }
-  for (const wz of [-8, 8]) {
-    b.push([17, 7, wz, 1, 5, 3, 0xf59e0b, 'secondary', false, 'diamond_grille', 0x1e293b]);
-    b.push([18, 6, wz - 1, 1, 1, 5, 0x94a3b8, 'primary', false]);
+  for (const dir of [-1, 1]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'x',
+      sign: dir,
+      wallCoord: dir < 0 ? cx - 12 : cx + 12,
+      uCenter: cz - 11,
+      yBottom: 32,
+      width: 5,
+      height: 6,
+      frameColor: P.basaltDeep,
+      glassColor: P.emberCore,
+      shutterColor: P.basaltLight,
+      frameMat: mStone,
+      glassMat: mBrass,
+    });
+  }
+  vol.grid.sculptRecessedWindow({
+    axis: 'z',
+    sign: -1,
+    wallCoord: cz - 19,
+    uCenter: cx,
+    yBottom: 33,
+    width: 5,
+    height: 6,
+    frameColor: P.basaltDeep,
+    glassColor: P.emberGlow,
+    shutterColor: P.brassAged,
+    frameMat: mStone,
+    glassMat: mBrass,
+  });
+
+  // L6: Unobstructed 1.80m x 2.40m front portal (18 voxels: cx-9..cx+8, vy=27..50; center x=0, z=+1.9m)
+  vol.carve(cx - 9, 27, cz + 16, cx + 8, 50, cz + 24);
+  vol.box(cx - 11, 27, cz + 20, cx - 10, 51, cz + 22, P.basaltDeep, mStone);
+  vol.box(cx + 9, 27, cz + 20, cx + 10, 51, cz + 22, P.basaltDeep, mStone);
+  vol.box(cx - 11, 51, cz + 20, cx + 10, 52, cz + 23, P.verdigrisMid, mSlate);
+  // Dwarven anvil-and-balance relief crest resting directly on top of porch hood (vy = 53..55)
+  vol.box(cx - 3, 53, cz + 20, cx + 2, 55, cz + 21, P.basaltLight, mStone);
+  vol.box(cx - 2, 54, cz + 22, cx + 1, 55, cz + 22, P.brassBright, mBrass);
+
+  // L7: Full-height `sculptPitchedGableRoof` (`overhang: 1` onto solid attic tie-slabs!)
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx - 23,
+    x1: cx + 23,
+    yBase: 53,
+    z0: cz - 1,
+    z1: cz + 19,
+    overhang: 1,
+    pitchSlope: 0.60,
+    ridgeAlongZ: false,
+    shinglePrimary: P.verdigrisMid,
+    shingleSecondary: P.verdigrisMid,
+    trimColor: P.copperBurnished,
+    gableFillColor: P.basaltAshlar,
+    roofMat: mSlate,
+    wallMat: mStone,
+    trimMat: mBrass,
+  });
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx - 12,
+    x1: cx + 12,
+    yBase: 50,
+    z0: cz - 19,
+    z1: cz - 1,
+    overhang: 1,
+    pitchSlope: 0.60,
+    ridgeAlongZ: true,
+    shinglePrimary: P.verdigrisDark,
+    shingleSecondary: P.verdigrisDark,
+    trimColor: P.copperBurnished,
+    gableFillColor: P.basaltMid,
+    roofMat: mSlate,
+    wallMat: mStone,
+    trimMat: mBrass,
+  });
+
+  // L8..L10: Cantilever assay-scale signboard, miner sconces & forecourt ore crate / anvil
+  vol.box(cx + 10, 46, cz + 22, cx + 10, 46, cz + 27, P.basaltDeep, mStone);
+  vol.box(cx + 10, 41, cz + 24, cx + 10, 45, cz + 27, P.brassBright, mBrass);
+  vol.set(cx + 10, 43, cz + 25, P.copperBright, mBrass);
+  stampMinerSconce(vol, cx - 11, 39, cz + 22, 0, 1);
+  stampMinerSconce(vol, cx + 10, 39, cz + 22, 0, 1);
+
+  vol.box(cx - 19, 27, cz + 20, cx - 14, 30, cz + 22, P.ironwoodMid, mStone);
+  vol.box(cx - 18, 31, cz + 20, cx - 15, 31, cz + 22, P.veinsilverBlue, mBrass);
+  vol.box(cx + 14, 27, cz + 20, cx + 17, 29, cz + 22, P.ironwoodDark, mStone);
+  vol.box(cx + 13, 30, cz + 20, cx + 18, 31, cz + 22, P.basaltLight, mStone);
+}
+
+function sculptGeothermalBrewhouse(vol) {
+  const mStone = vol.primaryMat;
+  const mBrass = vol.secondaryMat;
+  const mSlate = vol.tertiaryMat;
+  const cx = 32;
+  const cz = 30;
+
+  // L1: -2.6m (vy 0..25) L-wing + exterior copper mash-kettle pad foundation skirt
+  vol.box(cx - 23, 0, cz - 21, cx + 23, 25, cz + 4, P.basaltDeep, mStone);
+  vol.box(cx + 4, 0, cz + 4, cx + 23, 25, cz + 22, P.basaltDeep, mStone);
+  vol.box(cx - 20, 0, cz + 4, cx + 4, 25, cz + 12, P.basaltMid, mStone);
+  vol.box(cx - 30, 0, cz - 15, cx - 23, 26, cz - 3, P.basaltDeep, mStone);
+
+  vol.box(cx - 24, 24, cz - 22, cx + 24, 26, cz + 5, P.basaltMid, mStone);
+  vol.box(cx + 3, 24, cz + 4, cx + 24, 26, cz + 23, P.basaltMid, mStone);
+  vol.box(cx - 21, 24, cz + 4, cx + 4, 26, cz + 13, P.basaltAshlar, mStone);
+
+  // L2: Main brewing nave (x: cx-21..cx+21, z: cz-19..cz+2, vy: 27..50) + attic tie-slab vy = 51
+  vol.hollowBox(cx - 21, 27, cz - 19, cx + 21, 50, cz + 2, 2, P.basaltAshlar, mStone);
+  vol.box(cx - 21, 51, cz - 19, cx + 21, 51, cz + 2, P.ironwoodDark, mStone);
+  vol.hollowBox(cx - 22, 39, cz - 20, cx + 22, 40, cz + 3, 1, P.copperBurnished, mBrass);
+
+  // Front-right L-wing taproom (x: cx+5..cx+21, z: cz+2..cz+20, vy: 27..47) + attic tie-slab vy = 48
+  vol.hollowBox(cx + 5, 27, cz + 2, cx + 21, 47, cz + 20, 2, P.basaltMid, mStone);
+  vol.box(cx + 5, 48, cz + 2, cx + 21, 48, cz + 20, P.ironwoodDark, mStone);
+  vol.carve(cx + 8, 27, cz, cx + 18, 44, cz + 4);
+
+  // Stepped dwarven buttresses
+  for (const bx of [cx - 14, cx + 4, cx + 17]) {
+    stampDwarvenButtress(vol, bx, cz - 19, 0, -1, 27, 48);
+  }
+  for (const bz of [cz - 11, cz + 11]) {
+    stampDwarvenButtress(vol, cx + 21, bz, 1, 0, 27, 45);
+  }
+  stampDwarvenButtress(vol, cx + 13, cz + 20, 0, 1, 27, 45);
+
+  // L4: Giant exterior riveted burnished-copper geothermal mash kettle on -X pad + steam gooseneck + chimney
+  vol.box(cx - 29, 27, cz - 14, cx - 22, 30, cz - 4, P.basaltTrim, mStone);
+  vol.ellipsoid(cx - 25, 36, cz - 9, 3.8, 6.4, 4.2, (_x, y) =>
+    (y === 36 || y === 40 ? P.brassBright : P.copperBurnished),
+  mBrass);
+  vol.box(cx - 26, 42, cz - 10, cx - 24, 46, cz - 8, P.copperBright, mBrass);
+  vol.box(cx - 26, 45, cz - 10, cx - 20, 46, cz - 8, P.brassAged, mBrass);
+
+  vol.box(cx + 12, 51, cz - 17, cx + 18, 76, cz - 11, P.basaltDeep, mStone);
+  vol.box(cx + 11, 63, cz - 18, cx + 19, 64, cz - 10, P.copperBurnished, mBrass);
+  vol.box(cx + 11, 72, cz - 18, cx + 19, 73, cz - 10, P.brassAged, mBrass);
+  vol.box(cx + 13, 77, cz - 16, cx + 17, 78, cz - 12, P.emberCore, mBrass);
+  vol.box(cx + 12, 79, cz - 17, cx + 18, 79, cz - 11, P.verdigrisDark, mSlate);
+
+  // L5: True 2-voxel-deep `sculptRecessedWindow` glowing windows
+  vol.grid.sculptRecessedWindow({
+    axis: 'z',
+    sign: 1,
+    wallCoord: cz + 20,
+    uCenter: cx + 13,
+    yBottom: 32,
+    width: 5,
+    height: 6,
+    frameColor: P.basaltDeep,
+    glassColor: P.emberGlow,
+    shutterColor: P.copperBurnished,
+    frameMat: mStone,
+    glassMat: mBrass,
+  });
+  for (const wx of [cx - 10, cx + 4]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'z',
+      sign: -1,
+      wallCoord: cz - 19,
+      uCenter: wx,
+      yBottom: 33,
+      width: 5,
+      height: 6,
+      frameColor: P.basaltDeep,
+      glassColor: P.emberGlow,
+      shutterColor: P.basaltLight,
+      frameMat: mStone,
+      glassMat: mBrass,
+    });
+  }
+  for (const wz of [cz - 9, cz + 11]) {
+    vol.grid.sculptRecessedWindow({
+      axis: 'x',
+      sign: 1,
+      wallCoord: cx + 21,
+      uCenter: wz,
+      yBottom: 32,
+      width: 4,
+      height: 6,
+      frameColor: P.basaltDeep,
+      glassColor: P.emberCore,
+      shutterColor: P.copperBurnished,
+      frameMat: mStone,
+      glassMat: mBrass,
+    });
   }
 
-  // L7: Aged-bronze verdigris slate overhanging eaves, stone corbels & stepped corbie-gable roofs
-  for (let cx = -18; cx <= 16; cx += 4) {
-    b.push([cx, 25, -15, 1, 2, 2, 0x64748b, 'primary', false]);
+  // L6: Unobstructed 1.80m x 2.40m portal (18 voxels: cx-18..cx-1, vy=27..50; center x=-0.9m, z=+0.4m) + porch canopy
+  vol.carve(cx - 18, 27, cz, cx - 1, 50, cz + 11);
+  vol.box(cx - 20, 27, cz + 9, cx - 19, 41, cz + 11, P.basaltDeep, mStone);
+  vol.box(cx, 27, cz + 9, cx + 2, 41, cz + 11, P.basaltDeep, mStone);
+  vol.box(cx - 21, 41, cz + 3, cx + 4, 42, cz + 12, P.verdigrisMid, mSlate);
+
+  // L7: Intersecting cross-gable verdigris roofs (`sculptPitchedGableRoof`, `overhang: 1`)
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx - 21,
+    x1: cx + 21,
+    yBase: 52,
+    z0: cz - 19,
+    z1: cz + 2,
+    overhang: 1,
+    pitchSlope: 0.58,
+    ridgeAlongZ: false,
+    shinglePrimary: P.verdigrisMid,
+    shingleSecondary: P.verdigrisMid,
+    trimColor: P.copperBurnished,
+    gableFillColor: P.basaltAshlar,
+    roofMat: mSlate,
+    wallMat: mStone,
+    trimMat: mBrass,
+  });
+  vol.grid.sculptPitchedGableRoof({
+    x0: cx + 5,
+    x1: cx + 21,
+    yBase: 49,
+    z0: cz + 2,
+    z1: cz + 20,
+    overhang: 1,
+    pitchSlope: 0.60,
+    ridgeAlongZ: true,
+    shinglePrimary: P.verdigrisDark,
+    shingleSecondary: P.verdigrisDark,
+    trimColor: P.copperBurnished,
+    gableFillColor: P.basaltMid,
+    roofMat: mSlate,
+    wallMat: mStone,
+    trimMat: mBrass,
+  });
+
+  // L8..L10: Malt-barrel tavern signboard, miner sconces & stacked oak malt casks
+  vol.box(cx + 5, 43, cz + 21, cx + 5, 43, cz + 26, P.basaltDeep, mStone);
+  vol.box(cx + 5, 38, cz + 23, cx + 6, 42, cz + 26, P.ironwoodWarm, mBrass);
+  vol.set(cx + 5, 40, cz + 24, P.brassBright, mBrass);
+  stampMinerSconce(vol, cx - 20, 36, cz + 11, 0, 1);
+  stampMinerSconce(vol, cx + 8, 36, cz + 20, 0, 1);
+
+  vol.box(cx - 21, 27, cz + 5, cx - 19, 31, cz + 8, P.ironwoodMid, mStone);
+  vol.box(cx + 15, 27, cz + 21, cx + 19, 30, cz + 22, P.ironwoodDark, mStone);
+}
+
+function sculptStrongboxVaultCounter(vol) {
+  const mStone = vol.primaryMat;
+  const mBrass = vol.secondaryMat;
+  const cx = 28;
+  const cz = 11;
+
+  // Grounded basalt pedestal piers + recessed toe-kick stretcher rail (vy = 0..3)
+  vol.box(cx - 25, 0, cz - 8, cx - 16, 3, cz + 8, P.basaltDeep, mStone);
+  vol.box(cx - 4, 0, cz - 8, cx + 4, 3, cz + 8, P.basaltDeep, mStone);
+  vol.box(cx + 16, 0, cz - 8, cx + 25, 3, cz + 8, P.basaltDeep, mStone);
+  vol.box(cx - 24, 1, cz - 6, cx + 24, 3, cz + 6, P.basaltMid, mStone);
+
+  // Heavy dark-ironwood cabinet carcase + diagonal corner braces (vy = 4..25)
+  vol.box(cx - 24, 4, cz - 7, cx + 24, 25, cz + 7, P.ironwoodDark, mStone);
+  for (let i = 0; i < 4; i += 1) {
+    vol.box(cx - 24 + i, 21 + i, cz + 8, cx - 23 + i, 22 + i, cz + 8, P.copperBurnished, mBrass);
+    vol.box(cx + 23 - i, 21 + i, cz + 8, cx + 24 - i, 22 + i, cz + 8, P.copperBurnished, mBrass);
   }
-  b.push([-20, 27, -16, 40, 2, 22, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([-17, 29, -14, 34, 2, 18, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
-  b.push([-14, 31, -12, 28, 2, 14, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([-11, 33, -10, 22, 2, 10, 0x134e4a, 'secondary', true, 'bronze_slate', 0x2dd4bf]);
-  b.push([-12, 35, -7, 24, 1, 2, 0xd97706, 'fixed', false, 'rivet_pipe', 0xfbbf24]);
-  // L-wing stepped gable roof + stone corbels
-  b.push([1, 25, 3, 18, 2, 17, 0x115e59, 'secondary', true, 'bronze_slate', 0x0f766e]);
-  b.push([4, 27, 4, 12, 2, 15, 0x0f766e, 'secondary', true, 'bronze_slate', 0x134e4a]);
-  b.push([7, 29, 5, 6, 2, 13, 0x134e4a, 'secondary', false, 'bronze_slate', 0x2dd4bf]);
-  b.push([9, 31, 5, 2, 1, 13, 0xd97706, 'fixed', false]);
-
-  // L8: Wrought-iron cantilever malt-barrel tavern signboard on L-wing front corner
-  b.push([2, 12, 18, 1, 1, 4, 0x1e293b, 'fixed', false]);
-  b.push([2, 9, 19, 2, 3, 3, 0x78350f, 'secondary', false, 'oak_stave', 0xfbbf24]);
-
-  // L9: Amber miner-lamp wall sconces on porch pier & L-wing taproom facade
-  for (const [lx, lz] of [[-13, 10], [5, 18], [14, 18]]) {
-    b.push([lx, 7, lz, 1, 1, 1, 0x1e293b, 'fixed', false]);
-    b.push([lx, 8, lz, 1, 2, 1, 0xfbbf24, 'secondary', false, 'diamond_grille', 0xfef047]);
+  for (const px of [cx - 25, cx - 1, cx + 24]) {
+    vol.box(px, 4, cz - 7, px + 1, 25, cz + 8, P.copperBurnished, mBrass);
   }
 
-  // L10: Wall-adjacent malt oak casks, iron-strapped ore/coal crate & cooper's anvil stump (clear of gx=-10..-2 doorway!)
-  b.push([-15, 1, 5, 3, 3, 3, 0x5c3a21, 'primary', false, 'oak_stave', 0xb45309]);
-  b.push([-15, 4, 5, 2, 2, 2, 0x78350f, 'primary', false, 'oak_stave', 0xfbbf24]);
-  b.push([12, 1, 18, 3, 2, 2, 0x4a2e1b, 'primary', false, 'oak_stave', 0x1e293b]);
-  b.push([-1, 1, 6, 2, 2, 2, 0x4a2e1b, 'fixed', false]);
-  b.push([-1, 3, 6, 2, 2, 2, 0x94a3b8, 'primary', false, 'anvil_relief', 0x334155]);
+  // Twin recessed brass-riveted combination strongbox vault doors on +Z front
+  for (const vx of [cx - 13, cx + 13]) {
+    vol.box(vx - 8, 7, cz + 7, vx + 8, 22, cz + 8, P.basaltAshlar, mStone);
+    vol.hollowBox(vx - 8, 7, cz + 8, vx + 8, 22, cz + 8, 1, P.copperBurnished, mBrass);
+    vol.box(vx - 2, 13, cz + 9, vx + 2, 17, cz + 9, P.brassBright, mBrass);
+    vol.set(vx, 15, cz + 10, P.veinsilver, mBrass);
+  }
 
-  return b;
+  // Rear clerk drawers with brass pull handles (-Z)
+  for (const dx of [cx - 13, cx + 13]) {
+    for (const dy of [8, 16]) {
+      vol.box(dx - 6, dy, cz - 8, dx + 6, dy + 4, cz - 8, P.ironwoodMid, mStone);
+      vol.box(dx - 2, dy + 2, cz - 9, dx + 2, dy + 2, cz - 9, P.brassBright, mBrass);
+    }
+  }
+
+  // Overhanging thick polished ironwood countertop slab with brass edge band (vy = 26..28)
+  vol.box(cx - 26, 26, cz - 9, cx + 26, 28, cz + 9, P.ironwoodMid, mStone);
+  vol.hollowBox(cx - 26, 27, cz - 9, cx + 26, 27, cz + 9, 1, P.brassAged, mBrass);
+
+  // Tabletop micro-props: assay brass balance scale, open crimson guild ledger & gold bullion bars
+  vol.box(cx - 18, 29, cz - 2, cx - 12, 29, cz + 2, P.copperBurnished, mBrass);
+  vol.box(cx - 15, 30, cz, cx - 15, 34, cz, P.brassBright, mBrass);
+  vol.box(cx - 19, 33, cz, cx - 11, 33, cz, P.brassBright, mBrass);
+
+  vol.box(cx - 3, 29, cz - 4, cx + 7, 29, cz + 3, P.crimsonBanner, mBrass);
+  vol.box(cx - 2, 30, cz - 3, cx + 6, 30, cz + 2, P.garlicCream, mBrass);
+
+  vol.box(cx + 13, 29, cz - 2, cx + 19, 30, cz, P.brassBright, mBrass);
+  vol.box(cx + 14, 31, cz - 2, cx + 18, 32, cz, P.brassAged, mBrass);
+}
+
+function sculptGeothermalBrazierLamp(vol) {
+  const mStone = vol.primaryMat;
+  const mEmber = vol.secondaryMat;
+  const cx = 11;
+  const cz = 11;
+
+  // Stepped chamfered basalt pedestal (vy = 0..8)
+  vol.box(cx - 7, 0, cz - 7, cx + 7, 2, cz + 7, P.basaltDeep, mStone);
+  vol.carve(cx - 7, 0, cz - 7, cx - 7, 2, cz - 7);
+  vol.carve(cx + 7, 0, cz - 7, cx + 7, 2, cz - 7);
+  vol.carve(cx - 7, 0, cz + 7, cx - 7, 2, cz + 7);
+  vol.carve(cx + 7, 0, cz + 7, cx + 7, 2, cz + 7);
+  vol.box(cx - 5, 3, cz - 5, cx + 5, 6, cz + 5, P.basaltMid, mStone);
+
+  // Fluted basalt shaft + brass geothermal pressure-valve collar & crimson handwheel (vy = 7..25)
+  vol.box(cx - 3, 7, cz - 3, cx + 3, 25, cz + 3, P.basaltAshlar, mStone);
+  vol.box(cx - 4, 14, cz - 4, cx + 4, 17, cz + 4, P.copperBurnished, mEmber);
+  vol.box(cx - 2, 14, cz + 5, cx + 2, 17, cz + 5, P.crimsonValve, mEmber);
+  vol.set(cx, 15, cz + 6, P.brassBright, mEmber);
+
+  // Flared brass brazier fire-bowl tray (vy = 26..30, solid floor at vy=26..28!)
+  vol.box(cx - 5, 26, cz - 5, cx + 5, 28, cz + 5, P.copperBurnished, mEmber);
+  vol.box(cx - 7, 28, cz - 7, cx + 7, 30, cz + 7, P.brassAged, mEmber);
+  vol.carve(cx - 5, 29, cz - 5, cx + 5, 30, cz + 5);
+
+  // Solid faceted glowing geothermal slag crystal cluster grounded on vy=28 + 4 corner brass grille posts (vy = 29..41)
+  vol.hollowBox(cx - 7, 36, cz - 7, cx + 7, 37, cz + 7, 1, P.brassAged, mEmber);
+  for (const sx of [-7, 6]) {
+    for (const sz of [-7, 6]) {
+      vol.box(cx + sx, 31, cz + sz, cx + sx + 1, 41, cz + sz + 1, P.copperBurnished, mEmber);
+    }
+  }
+  vol.box(cx - 4, 29, cz - 4, cx + 4, 38, cz + 4, P.emberCore, mEmber);
+  vol.box(cx - 2, 31, cz - 2, cx + 2, 40, cz + 2, P.emberGlow, mEmber);
+
+  // Stepped verdigris-patinated pagoda heat hood & top brass finial ring (vy = 42..49)
+  vol.box(cx - 8, 42, cz - 8, cx + 8, 43, cz + 8, P.verdigrisMid, mStone);
+  vol.box(cx - 5, 44, cz - 5, cx + 5, 45, cz + 5, P.verdigrisDark, mStone);
+  vol.box(cx - 3, 46, cz - 3, cx + 3, 47, cz + 3, P.copperBurnished, mEmber);
+  vol.box(cx - 1, 48, cz - 1, cx + 1, 49, cz + 1, P.brassBright, mEmber);
+}
+
+function sculptRunesmithApronCoat(vol) {
+  const mCloth = vol.primaryMat;
+  const mBrass = vol.secondaryMat;
+  const cx = 14;
+  const cz = 9;
+
+  // 1-voxel-thin (`sculptThinMembrane` via `thinQuad`, `thickness: 1`) split fireproof apron & coat skirt (vy = 0..15)
+  for (const side of [-1, 1]) {
+    const xA = side < 0 ? cx - 7 : cx + 2;
+    const xB = side < 0 ? cx - 2 : cx + 7;
+    vol.thinQuad([xA, 0, cz + 4], [xB, 0, cz + 4], [xA, 15, cz + 3], [xB, 15, cz + 3], {
+      thickness: 1,
+      color: P.ironwoodMid,
+      edgeColor: P.ironwoodMid,
+      matKey: mCloth,
+    });
+    vol.box(xA, 0, cz + 4, xB, 1, cz + 4, P.brassAged, mBrass);
+  }
+  vol.thinQuad([cx - 7, 0, cz - 4], [cx + 7, 0, cz - 4], [cx - 7, 15, cz - 3], [cx + 7, 15, cz - 3], {
+    thickness: 1,
+    color: P.ironwoodDark,
+    edgeColor: P.ironwoodDark,
+    matKey: mCloth,
+  });
+  for (const sx of [cx - 7, cx + 7]) {
+    vol.thinQuad([sx, 4, cz - 4], [sx, 4, cz + 4], [sx, 15, cz - 3], [sx, 15, cz + 3], {
+      thickness: 1,
+      color: P.ironwoodDark,
+      edgeColor: P.ironwoodDark,
+      matKey: mCloth,
+    });
+  }
+
+  // Brass-buckled smithing tool belt & side tongs pouch (vy = 15..18)
+  vol.hollowBox(cx - 8, 15, cz - 4, cx + 8, 18, cz + 4, 2, P.copperBurnished, mBrass);
+  vol.box(cx - 2, 15, cz + 4, cx + 2, 18, cz + 5, P.brassBright, mBrass);
+  vol.box(cx + 8, 11, cz - 2, cx + 9, 17, cz + 2, P.ironwoodWarm, mCloth);
+
+  // Quilted oxhide upper coat shell + riveted brass chest forge-bib + rolled collar (vy = 19..33)
+  vol.hollowBox(cx - 7, 19, cz - 3, cx + 7, 30, cz + 3, 2, P.ironwoodMid, mCloth);
+  vol.box(cx - 5, 20, cz + 3, cx + 5, 29, cz + 4, P.copperBurnished, mBrass);
+  vol.set(cx - 4, 27, cz + 5, P.brassBright, mBrass);
+  vol.set(cx + 4, 27, cz + 5, P.brassBright, mBrass);
+  vol.hollowBox(cx - 5, 31, cz - 3, cx + 5, 33, cz + 2, 2, P.ironwoodDark, mCloth);
+
+  // Articulated dwarven sleeves with riveted brass forearm gauntlets
+  for (const dir of [-1, 1]) {
+    const sx0 = dir < 0 ? cx - 11 : cx + 8;
+    const sx1 = dir < 0 ? cx - 8 : cx + 11;
+    vol.box(sx0, 22, cz - 2, sx1, 30, cz + 2, P.ironwoodMid, mCloth);
+    vol.box(sx0, 17, cz - 2, sx1, 21, cz + 2, P.brassAged, mBrass);
+  }
+  vol.structuralPrimitiveCount = 22;
+}
+
+function sculptMinerLanternBrassHelm(vol) {
+  const mBrass = vol.primaryMat;
+  const mGlow = vol.secondaryMat;
+  const cx = 10;
+  const cz = 11;
+
+  // 1-voxel-thin (`sculptThinMembrane` via `thinQuad`, `thickness: 1`) quilted leather neck-guard flaps grounded at vy = 0..6
+  for (const dir of [-1, 1]) {
+    const fx = dir < 0 ? cx - 7 : cx + 7;
+    vol.thinQuad([fx, 0, cz - 6], [fx, 0, cz + 3], [fx, 6, cz - 6], [fx, 6, cz + 4], {
+      thickness: 1,
+      color: P.ironwoodDark,
+      edgeColor: P.ironwoodDark,
+      matKey: mBrass,
+    });
+  }
+  vol.thinQuad([cx - 7, 0, cz - 6], [cx + 7, 0, cz - 6], [cx - 7, 6, cz - 6], [cx + 7, 6, cz - 6], {
+    thickness: 1,
+    color: P.ironwoodMid,
+    edgeColor: P.ironwoodMid,
+    matKey: mBrass,
+  });
+
+  // Wide chamfered burnished-brass rockfall brim (vy = 6..8) with hollow head opening
+  vol.box(cx - 8, 6, cz - 8, cx + 8, 8, cz + 8, P.copperBurnished, mBrass);
+  vol.carve(cx - 8, 6, cz - 8, cx - 8, 8, cz - 8);
+  vol.carve(cx + 8, 6, cz - 8, cx + 8, 8, cz - 8);
+  vol.carve(cx - 8, 6, cz + 8, cx - 8, 8, cz + 8);
+  vol.carve(cx + 8, 6, cz + 8, cx + 8, 8, cz + 8);
+  vol.carve(cx - 5, 6, cz - 5, cx + 5, 8, cz + 5);
+
+  // Stepped octagonal dwarven brass dome + riveted central rock-deflecting spine crest (vy = 9..17)
+  vol.box(cx - 7, 9, cz - 7, cx + 7, 13, cz + 7, P.brassAged, mBrass);
+  vol.carve(cx - 4, 9, cz - 4, cx + 4, 11, cz + 4);
+  vol.box(cx - 5, 14, cz - 5, cx + 5, 16, cz + 5, P.copperBurnished, mBrass);
+  vol.box(cx - 1, 16, cz - 7, cx + 1, 18, cz + 6, P.brassBright, mBrass);
+  for (const sx of [cx - 7, cx + 7]) {
+    vol.box(sx, 10, cz - 2, sx, 12, cz + 2, P.basaltLight, mBrass);
+  }
+
+  // Forehead explosion-proof brass carbide-crystal lantern housing + glowing amber lens (+Z)
+  vol.box(cx - 3, 9, cz + 7, cx + 3, 15, cz + 9, P.ironwoodWarm, mBrass);
+  vol.hollowBox(cx - 3, 9, cz + 9, cx + 3, 15, cz + 10, 1, P.brassBright, mBrass);
+  vol.box(cx - 1, 11, cz + 10, cx + 1, 13, cz + 10, P.emberGlow, mGlow);
+  vol.structuralPrimitiveCount = 16;
+}
+
+function sculptVeinsilverGreataxe(vol) {
+  const mSteel = vol.primaryMat;
+  const mSilver = vol.secondaryMat;
+  const cx = 19;
+  const cz = 6;
+
+  // Grounded brass-shod pommel spike & flared butt-cap (vy = 0..5)
+  vol.box(cx - 1, 0, cz - 1, cx + 1, 2, cz + 1, P.brassBright, mSteel);
+  vol.box(cx - 2, 3, cz - 2, cx + 2, 5, cz + 2, P.copperBurnished, mSteel);
+
+  // Leather-wrapped ironwood two-handed haft with riveted brass grip ferrules (vy = 6..42)
+  vol.box(cx - 1, 6, cz - 1, cx + 1, 42, cz + 1, P.ironwoodMid, mSteel);
+  for (const gy of [15, 28]) {
+    vol.box(cx - 2, gy, cz - 2, cx + 2, gy + 1, cz + 2, P.brassAged, mSteel);
+  }
+
+  // Heavy riveted brass & basalt central axe-socket block (vy = 38..50)
+  vol.box(cx - 3, 38, cz - 2, cx + 3, 50, cz + 2, P.copperBurnished, mSteel);
+  vol.box(cx - 2, 40, cz - 3, cx + 2, 48, cz + 3, P.basaltDeep, mSteel);
+
+  // Top tapered rock-splitting armor spike via VoxelCraftKernel `sculptTaperedBlade`
+  vol.grid.sculptTaperedBlade({
+    cx,
+    cz,
+    yStart: 50,
+    yTip: 60,
+    baseHalfW: 2,
+    edgeColor: P.veinsilver,
+    coreColor: P.basaltMid,
+    fullerColor: P.veinsilverBlue,
+    matKey: mSilver,
+  });
+
+  // Twin bearded crescent rockbreaker axe blades (-X & +X) with 1-voxel chamfered veinsilver edge
+  for (const dir of [-1, 1]) {
+    const x1 = cx + dir * 4;
+    const x2 = cx + dir * 8;
+    const x3 = cx + dir * 11;
+    const x4 = cx + dir * 13;
+    vol.box(Math.min(x1, x2), 40, cz - 1, Math.max(x1, x2), 49, cz + 1, P.basaltMid, mSteel);
+    vol.box(Math.min(x2, x3), 37, cz, Math.max(x2, x3), 52, cz, P.basaltAshlar, mSteel);
+    vol.box(Math.min(x3, x4), 35, cz, Math.max(x3, x4), 54, cz, P.veinsilver, mSilver);
+    vol.box(cx + dir * 6, 43, cz - 1, cx + dir * 8, 46, cz + 1, P.veinsilverBlue, mSilver);
+  }
+  vol.structuralPrimitiveCount = 18;
+}
+
+function sculptForgedBronzeCarillonHorn(vol) {
+  const mBronze = vol.primaryMat;
+  const mVerdigris = vol.secondaryMat;
+  const cx = 13;
+  const cz = 14;
+
+  // Grounded flared octagonal forged-bronze bass bell resting at vy = 0..13 (+Z forward bell mouth)
+  vol.box(cx - 7, 0, cz + 3, cx + 7, 12, cz + 11, P.copperBurnished, mBronze);
+  vol.hollowBox(cx - 8, 0, cz + 9, cx + 8, 13, cz + 12, 2, P.brassBright, mBronze);
+  vol.carve(cx - 5, 2, cz + 6, cx + 5, 10, cz + 13);
+  vol.box(cx - 5, 2, cz + 5, cx + 5, 10, cz + 5, P.ironwoodDark, mBronze);
+
+  // Lower U-bend resonance chamber curving back toward -Z (vy = 2..16)
+  vol.box(cx - 4, 2, cz - 8, cx + 4, 8, cz + 4, P.copperBurnished, mBronze);
+  vol.box(cx - 5, 7, cz - 10, cx + 5, 24, cz - 4, P.brassAged, mBronze);
+  vol.carve(cx - 2, 9, cz - 8, cx + 2, 22, cz - 6);
+
+  // Verdigris-patinated tuning-slide cross-braces & acoustic valves (vy = 16..28)
+  vol.box(cx - 6, 17, cz - 5, cx + 6, 20, cz + 4, P.verdigrisMid, mVerdigris);
+  for (const vx of [cx - 3, cx, cx + 3]) {
+    vol.box(vx, 21, cz - 1, vx, 25, cz + 1, P.brassBright, mBronze);
+  }
+
+  // Crimson dwarven carillon pennant banner (`sculptThinMembrane`, `thickness: 1`) beneath upper lead-pipe
+  vol.thinQuad([cx, 15, cz + 1], [cx, 15, cz + 8], [cx, 29, cz + 1], [cx, 29, cz + 8], { thickness: 1, color: P.crimsonBanner, edgeColor: P.crimsonBanner, matKey: mVerdigris });
+  vol.box(cx, 15, cz + 1, cx, 15, cz + 8, P.brassBright, mBronze);
+
+  // Upper lead-pipe arch & silver-rimmed mouthpiece (vy = 25..40)
+  vol.box(cx - 3, 25, cz - 9, cx + 3, 34, cz - 4, P.copperBurnished, mBronze);
+  vol.box(cx - 2, 31, cz - 8, cx + 2, 35, cz + 7, P.brassAged, mBronze);
+  vol.box(cx - 3, 32, cz + 7, cx + 3, 36, cz + 10, P.veinsilver, mBronze);
+  vol.structuralPrimitiveCount = 19;
+}
+
+function sculptRockboarRibSkillet(vol) {
+  const mAtlas = vol.primaryMat;
+  const cx = 14;
+  const cz = 11;
+
+  // Heavy double-handled rectangular cast-iron skillet grounded at vy = 0..4 (single material 1 DC!)
+  vol.box(cx - 10, 0, cz - 8, cx + 10, 1, cz + 8, P.basaltDeep, mAtlas);
+  vol.box(cx - 11, 1, cz - 9, cx + 11, 1, cz + 9, P.basaltMid, mAtlas);
+  vol.hollowBox(cx - 11, 2, cz - 9, cx + 11, 4, cz + 9, 1, P.basaltMid, mAtlas);
+  vol.box(cx - 13, 2, cz - 3, cx - 11, 3, cz + 3, P.basaltDeep, mAtlas);
+  vol.box(cx + 11, 2, cz - 3, cx + 13, 3, cz + 3, P.basaltDeep, mAtlas);
+
+  // Glazed chargrilled rockboar prime rib rack + 4 protruding curved ivory rib bones
+  vol.box(cx - 8, 2, cz - 5, cx + 2, 6, cz + 3, P.ribGlaze, mAtlas);
+  vol.box(cx - 7, 7, cz - 4, cx + 1, 7, cz + 2, P.copperBurnished, mAtlas);
+  for (const rx of [cx - 7, cx - 4, cx - 1, cx + 1]) {
+    vol.box(rx, 4, cz + 3, rx, 6, cz + 6, P.ivoryBone, mAtlas);
+    vol.set(rx, 7, cz + 6, P.ivoryBone, mAtlas);
+  }
+
+  // Stepped roasted mountain-garlic mash mound, blistered red pepper & rosemary sprig
+  vol.box(cx + 4, 2, cz - 5, cx + 9, 4, cz, P.garlicCream, mAtlas);
+  vol.box(cx + 5, 5, cz - 4, cx + 8, 5, cz - 1, P.garlicCream, mAtlas);
+  vol.set(cx + 6, 6, cz - 2, P.brassAged, mAtlas);
+  vol.box(cx + 5, 2, cz + 2, cx + 8, 4, cz + 5, P.crimsonValve, mAtlas);
+  vol.box(cx - 6, 8, cz - 2, cx - 2, 8, cz - 1, P.herbGreen, mAtlas);
+  vol.structuralPrimitiveCount = 15;
+}
+
+function sculptSingleMaltStein(vol) {
+  const mAtlas = vol.primaryMat;
+  const cx = 10;
+  const cz = 10;
+
+  // Octagonal carved basalt-and-brass hooped dwarven beer stein grounded at vy = 0..17 (single material 1 DC!)
+  vol.box(cx - 6, 0, cz - 6, cx + 5, 2, cz + 6, P.copperBurnished, mAtlas);
+  vol.box(cx - 6, 2, cz - 6, cx + 5, 16, cz + 6, P.basaltAshlar, mAtlas);
+  for (const [xCorner, zCorner] of [
+    [cx - 6, cz - 6],
+    [cx + 5, cz - 6],
+    [cx - 6, cz + 6],
+    [cx + 5, cz + 6],
+  ]) {
+    vol.carve(xCorner, 0, zCorner, xCorner, 16, zCorner);
+  }
+  // Twin brass barrel hoops & front dwarven anvil crest
+  vol.hollowBox(cx - 6, 5, cz - 6, cx + 5, 6, cz + 6, 1, P.brassAged, mAtlas);
+  vol.hollowBox(cx - 6, 12, cz - 6, cx + 5, 13, cz + 6, 1, P.brassAged, mAtlas);
+  vol.box(cx - 2, 8, cz + 6, cx + 1, 10, cz + 7, P.brassBright, mAtlas);
+
+  // Sturdy carved basalt D-handle on +X (x = cx+6..cx+9)
+  vol.box(cx + 5, 4, cz - 1, cx + 9, 6, cz + 1, P.basaltMid, mAtlas);
+  vol.box(cx + 8, 6, cz - 1, cx + 9, 13, cz + 1, P.basaltMid, mAtlas);
+  vol.box(cx + 5, 12, cz - 1, cx + 9, 14, cz + 1, P.basaltMid, mAtlas);
+
+  // Peated amber malt liquor rim & billowing snowy foam head (vy = 16..20)
+  vol.box(cx - 5, 16, cz - 5, cx + 4, 17, cz + 5, P.brassAged, mAtlas);
+  vol.box(cx - 4, 17, cz - 4, cx + 3, 19, cz + 4, P.foamWhite, mAtlas);
+  vol.box(cx - 3, 20, cz - 3, cx + 2, 20, cz + 3, P.foamWhite, mAtlas);
+  vol.box(cx - 2, 15, cz + 6, cx, 18, cz + 6, P.foamWhite, mAtlas);
+
+  // Tilted-open hinged conical brass dust-lid perched above +X thumb hinge (vy = 15..26)
+  vol.box(cx + 5, 15, cz - 2, cx + 7, 19, cz + 2, P.copperBurnished, mAtlas);
+  vol.box(cx + 6, 18, cz - 4, cx + 8, 25, cz + 4, P.brassBright, mAtlas);
+  vol.set(cx + 9, 22, cz, P.copperBurnished, mAtlas);
+  vol.structuralPrimitiveCount = 16;
+}
+
+function sculptAncestralAnvilCharterTablet(vol) {
+  const mStone = vol.primaryMat;
+  const mSilver = vol.secondaryMat;
+  const cx = 15;
+  const cz = 11;
+
+  // Stepped basalt altar plinth with corner forge-ember braziers (vy = 0..7)
+  vol.box(cx - 12, 0, cz - 8, cx + 12, 3, cz + 8, P.basaltDeep, mStone);
+  vol.box(cx - 10, 4, cz - 7, cx + 10, 6, cz + 7, P.basaltMid, mStone);
+  for (const sx of [cx - 11, cx + 10]) {
+    vol.box(sx, 4, cz + 6, sx + 1, 7, cz + 7, P.copperBurnished, mStone);
+    vol.set(sx, 8, cz + 6, P.emberGlow, mSilver);
+  }
+
+  // Twin-horned sacred black-iron dwarven anvil pedestal block (vy = 7..16)
+  vol.box(cx - 6, 7, cz - 4, cx + 6, 11, cz + 4, P.basaltDeep, mStone);
+  vol.box(cx - 8, 12, cz - 5, cx + 8, 15, cz + 5, P.basaltAshlar, mStone);
+  for (let h = 1; h <= 5; h += 1) {
+    const hw = Math.max(1, 3 - Math.floor(h / 2));
+    vol.box(cx - 8 - h, 13, cz - hw, cx - 8 - h, 15, cz + hw, P.basaltMid, mStone);
+    vol.box(cx + 8 + h, 13, cz - hw, cx + 8 + h, 15, cz + hw, P.basaltMid, mStone);
+  }
+
+  // Upright forged-orichalcum charter stele framed by basalt pilasters & glowing veinsilver oath runes (vy = 16..36)
+  vol.box(cx - 8, 16, cz - 3, cx + 8, 32, cz + 3, P.copperBurnished, mStone);
+  vol.box(cx - 9, 16, cz - 3, cx - 8, 31, cz + 3, P.basaltLight, mStone);
+  vol.box(cx + 8, 16, cz - 3, cx + 9, 31, cz + 3, P.basaltLight, mStone);
+
+  // Seven-clans veinsilver rune columns & crowned hammer-anvil pediment
+  for (const rx of [cx - 4, cx, cx + 4]) {
+    vol.box(rx, 19, cz + 3, rx + 1, 29, cz + 4, P.veinsilverBlue, mSilver);
+  }
+  vol.box(cx - 5, 24, cz + 3, cx + 5, 25, cz + 4, P.veinsilver, mSilver);
+  vol.box(cx - 7, 33, cz - 3, cx + 7, 34, cz + 3, P.brassAged, mStone);
+  vol.box(cx - 3, 35, cz - 2, cx + 3, 36, cz + 2, P.brassBright, mSilver);
+  vol.structuralPrimitiveCount = 20;
+}
+
+function sculptDeepveinPressureValveConsole(vol) {
+  const mBrass = vol.primaryMat;
+  const mStone = vol.secondaryMat;
+  const cx = 17;
+  const cz = 12;
+
+  // Heavy basalt & ironwood geothermal manifold cabinet grounded at vy = 0..17
+  vol.box(cx - 12, 0, cz - 8, cx + 12, 3, cz + 8, P.basaltDeep, mStone);
+  vol.box(cx - 11, 4, cz - 6, cx + 11, 16, cz + 7, P.basaltAshlar, mStone);
+  vol.hollowBox(cx - 8, 6, cz + 7, cx + 8, 14, cz + 8, 1, P.copperBurnished, mBrass);
+  vol.box(cx - 12, 17, cz - 6, cx + 12, 19, cz + 8, P.ironwoodMid, mStone);
+
+  // Slanted drafting cradle & unrolled azure engineering blueprint (+Z tabletop, vy = 20..22)
+  vol.box(cx - 11, 20, cz - 3, cx + 11, 20, cz + 7, P.blueprintDeep, mBrass);
+  vol.hollowBox(cx - 9, 20, cz - 1, cx + 9, 21, cz + 5, 1, P.blueprintLine, mBrass);
+  vol.box(cx + 7, 21, cz + 1, cx + 10, 21, cz + 4, P.brassBright, mBrass);
+
+  // Twin rear vertical riveted copper steam riser pipes, cross-manifold & twin pressure dials (-Z, vy = 4..34)
+  for (const px of [cx - 9, cx + 7]) {
+    vol.box(px, 4, cz - 9, px + 2, 30, cz - 7, P.copperBurnished, mBrass);
+    vol.box(px - 1, 18, cz - 10, px + 3, 19, cz - 6, P.brassAged, mBrass);
+    // Round brass pressure-gauge dial on top of riser
+    vol.box(px - 1, 31, cz - 9, px + 3, 34, cz - 7, P.brassBright, mBrass);
+    vol.box(px, 32, cz - 6, px + 2, 33, cz - 6, P.emberGlow, mBrass);
+  }
+  vol.box(cx - 10, 27, cz - 9, cx + 10, 29, cz - 7, P.brassAged, mBrass);
+
+  // Spoked crimson master shutoff handwheel centered on manifold front
+  vol.box(cx - 1, 25, cz - 6, cx + 1, 27, cz - 3, P.basaltLight, mStone);
+  vol.hollowBox(cx - 4, 23, cz - 3, cx + 4, 30, cz - 2, 1, P.crimsonValve, mBrass);
+  vol.box(cx - 4, 26, cz - 3, cx + 4, 27, cz - 2, P.crimsonValve, mBrass);
+  vol.box(cx, 23, cz - 3, cx, 30, cz - 2, P.brassBright, mBrass);
+  vol.structuralPrimitiveCount = 21;
 }
 
 export const COPPERANVIL_ASSET_SPECS = Object.freeze([
   // =========================================================================
   // 1. 建筑 (2 ArchitecturalMassingAndDecayBase entries, bounds.min.y === -2.6)
-  // Deep 10-Layer MagicaVoxel Copperanvil Dwarven Facade Relief (Round C5)
   // =========================================================================
   {
     id: 'c3_ca_bld_stepped_gable_assay_guildhall',
@@ -270,9 +788,10 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'building',
     baseClass: 'ArchitecturalMassingAndDecayBase',
     tags: ['culture', 'commonwealth_copperanvil', 'building', 'assay_guildhall', 'stepped_gable'],
-    voxelSizeMeters: 0.2,
+    voxelSizeMeters: 0.10,
     allowSubmergedBelowZero: true,
-    declaredVertices: 15976,
+    declaredPrimitives: 43,
+    declaredVertices: 12620,
     declaredDrawCalls: 3,
     sharedMaterialKeys: [
       'voxel_copperanvil_basalt_ashlar',
@@ -283,15 +802,22 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
       buildingRole: 'assay_guildhall',
       massingTopology: 'T_junction',
       stories: 2,
-      primaryWidthM: 8.8,
-      primaryDepthM: 7.6,
+      primaryWidthM: 6.4,
+      primaryDepthM: 6.2,
       primaryWallHeightM: 5.8,
       foundationSkirtDepthM: 2.6,
-      doorClearWidthM: 1.6,
+      doorClearWidthM: 1.8,
       doorClearHeightM: 2.4,
-      doorPortalCenter: { x: 0, y: 1.2, z: 3.0 },
+      doorPortalCenter: { x: 0, y: 1.2, z: 1.9 },
     },
-    boxes: buildAssayGuildhallBoxes(),
+    boxes: Object.freeze({
+      sx: 62,
+      sy: 82,
+      sz: 62,
+      voxelSizeMeters: 0.10,
+      originY: -2.6,
+      sculptFn: sculptAssayGuildhall,
+    }),
   },
 
   {
@@ -302,9 +828,10 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'building',
     baseClass: 'ArchitecturalMassingAndDecayBase',
     tags: ['culture', 'commonwealth_copperanvil', 'building', 'brewhouse', 'geothermal'],
-    voxelSizeMeters: 0.2,
+    voxelSizeMeters: 0.10,
     allowSubmergedBelowZero: true,
-    declaredVertices: 13324,
+    declaredPrimitives: 40,
+    declaredVertices: 13248,
     declaredDrawCalls: 3,
     sharedMaterialKeys: [
       'voxel_copperanvil_basalt_ashlar',
@@ -315,15 +842,22 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
       buildingRole: 'malt_brewhouse',
       massingTopology: 'L_wing',
       stories: 2,
-      primaryWidthM: 8.6,
-      primaryDepthM: 7.4,
+      primaryWidthM: 6.4,
+      primaryDepthM: 6.0,
       primaryWallHeightM: 5.4,
       foundationSkirtDepthM: 2.6,
-      doorClearWidthM: 1.6,
+      doorClearWidthM: 1.8,
       doorClearHeightM: 2.4,
-      doorPortalCenter: { x: -1.2, y: 1.2, z: 0.6 },
+      doorPortalCenter: { x: -0.9, y: 1.2, z: 0.4 },
     },
-    boxes: buildGeothermalBrewhouseBoxes(),
+    boxes: Object.freeze({
+      sx: 64,
+      sy: 82,
+      sz: 60,
+      voxelSizeMeters: 0.10,
+      originY: -2.6,
+      sculptFn: sculptGeothermalBrewhouse,
+    }),
   },
 
   // =========================================================================
@@ -337,15 +871,16 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'furnishing',
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: ['culture', 'commonwealth_copperanvil', 'furnishing', 'counter', 'strongbox_vault'],
-    voxelSizeMeters: 0.08,
-    declaredVertices: 316,
+    voxelSizeMeters: 0.036,
+    declaredPrimitives: 39,
+    declaredVertices: 3184,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_basalt_ashlar', 'voxel_copperanvil_riveted_brass'],
     furnishingConfig: {
       functionalSlotType: 'counter',
       footprintW: 3,
       footprintD: 1,
-      heightM: 1.12,
+      heightM: 1.24,
       purchaseCostGp: 68,
       requiresFrontAccessClearance: true,
       contributionSpec: {
@@ -357,25 +892,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
       },
       interactionActionId: 'operate_dwarven_vault_counter',
     },
-    boxes: [
-      // Grounded 3x1 basalt ashlar plinth at gy = 0 (26 * 0.08 = 2.08m wide, 10 * 0.08 = 0.80m deep)
-      [-13, 0, -5, 26, 2, 10, 0x334155, 'fixed', true],
-      // Heavy ironwood cabinet body + recessed strongbox vault doors
-      [-12, 2, -4, 24, 9, 8, 0x4a2e1b, 'primary', true],
-      [-10, 3, 4, 8, 7, 1, 0xb45309, 'secondary', true],
-      [2, 3, 4, 8, 7, 1, 0xb45309, 'secondary', true],
-      [-7, 6, 5, 2, 2, 1, 0xfbbf24, 'fixed', false],
-      [5, 6, 5, 2, 2, 1, 0xfbbf24, 'fixed', false],
-      // Corner vertical brass-riveted strap bands
-      [-13, 2, -4, 1, 9, 9, 0xd97706, 'secondary', false],
-      [12, 2, -4, 1, 9, 9, 0xd97706, 'secondary', false],
-      // Thick polished dark-ironwood counter slab
-      [-13, 11, -5, 26, 2, 10, 0x5c3a21, 'primary', true],
-      // Assay brass balance scale & dwarven ledger resting on countertop
-      [-8, 13, -1, 4, 1, 3, 0xd97706, 'secondary', true],
-      [-7, 14, 0, 2, 2, 1, 0xfbbf24, 'fixed', false],
-      [3, 13, -2, 6, 1, 4, 0x7f1d1d, 'secondary', true],
-    ],
+    boxes: Object.freeze({
+      sx: 56,
+      sy: 36,
+      sz: 22,
+      voxelSizeMeters: 0.036,
+      originY: 0,
+      sculptFn: sculptStrongboxVaultCounter,
+    }),
   },
 
   {
@@ -386,8 +910,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'furnishing',
     baseClass: 'PlaceableInteriorFurnishingBase',
     tags: ['culture', 'commonwealth_copperanvil', 'furnishing', 'lighting', 'geothermal_brazier'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 360,
+    voxelSizeMeters: 0.034,
+    declaredPrimitives: 18,
+    declaredVertices: 2412,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_basalt_ashlar', 'voxel_copperanvil_ember_glow'],
     furnishingConfig: {
@@ -406,25 +931,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
       },
       interactionActionId: 'stoke_geothermal_brazier_valve',
     },
-    boxes: [
-      // Stepped basalt pedestal base grounded at gy = 0
-      [-5, 0, -5, 10, 2, 10, 0x334155, 'fixed', true],
-      [-4, 2, -4, 8, 2, 8, 0x475569, 'primary', true],
-      // Fluted basalt shaft + brass pressure-valve collar
-      [-2, 4, -2, 4, 8, 4, 0x475569, 'primary', true],
-      [-3, 7, -3, 6, 2, 6, 0xb45309, 'secondary', false],
-      // Brass brazier fire-bowl tray
-      [-4, 12, -4, 8, 2, 8, 0xd97706, 'secondary', true],
-      // Glowing geothermal slag ember core + 4 corner brass grille posts
-      [-2, 14, -2, 4, 6, 4, 0xf97316, 'secondary', true],
-      [-4, 14, -4, 1, 6, 1, 0xb45309, 'secondary', false],
-      [3, 14, -4, 1, 6, 1, 0xb45309, 'secondary', false],
-      [-4, 14, 3, 1, 6, 1, 0xb45309, 'secondary', false],
-      [3, 14, 3, 1, 6, 1, 0xb45309, 'secondary', false],
-      // Stepped verdigris-brass heat hood cap (reaches gy = 24 -> 1.68m)
-      [-4, 20, -4, 8, 2, 8, 0x115e59, 'primary', true],
-      [-2, 22, -2, 4, 2, 4, 0xd97706, 'secondary', false],
-    ],
+    boxes: Object.freeze({
+      sx: 22,
+      sy: 51,
+      sz: 22,
+      voxelSizeMeters: 0.034,
+      originY: 0,
+      sculptFn: sculptGeothermalBrazierLamp,
+    }),
   },
 
   // =========================================================================
@@ -438,8 +952,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'garment',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['culture', 'commonwealth_copperanvil', 'garment', 'dwarven', 'apron', 'runesmith'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 404,
+    voxelSizeMeters: 0.026,
+    declaredPrimitives: 22,
+    declaredVertices: 2240,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_cloth_matte', 'voxel_copperanvil_riveted_brass'],
     garmentConfig: {
@@ -498,27 +1013,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         passivePowers: ['forge_spark_immunity', 'copperanvil_brotherhood_salute'],
       },
     },
-    boxes: [
-      // Grounded lower fireproof split-leather apron skirt hem at gy = 0
-      [-5, 0, -3, 4, 8, 6, 0x5c3a21, 'primary', true],
-      [1, 0, -3, 4, 8, 6, 0x5c3a21, 'primary', true],
-      [-3, 2, -3, 6, 6, 6, 0x4a2e1b, 'primary', true],
-      // Brass-buckled smithing tool belt & side caliper pouch
-      [-6, 8, -4, 12, 2, 8, 0xb45309, 'secondary', true],
-      [-2, 8, 4, 4, 2, 1, 0xfbbf24, 'fixed', true],
-      [6, 6, -2, 2, 4, 4, 0x78350f, 'secondary', false],
-      // Heavy quilted oxhide chest & back coat + front riveted forge bib
-      [-5, 10, -3, 10, 9, 6, 0x5c3a21, 'primary', true],
-      [-4, 11, 3, 8, 7, 1, 0x92400e, 'secondary', true],
-      [-3, 16, 4, 1, 1, 1, 0xfbbf24, 'fixed', false],
-      [2, 16, 4, 1, 1, 1, 0xfbbf24, 'fixed', false],
-      // Rolled collar & reinforced brass-riveted shoulder/forearm sleeves
-      [-3, 19, -3, 6, 2, 5, 0x3b2314, 'primary', true],
-      [-8, 12, -2, 3, 7, 4, 0x5c3a21, 'primary', true],
-      [-8, 9, -2, 3, 3, 4, 0xd97706, 'secondary', true],
-      [5, 12, -2, 3, 7, 4, 0x5c3a21, 'primary', true],
-      [5, 9, -2, 3, 3, 4, 0xd97706, 'secondary', true],
-    ],
+    boxes: Object.freeze({
+      sx: 28,
+      sy: 36,
+      sz: 18,
+      voxelSizeMeters: 0.026,
+      originY: 0,
+      sculptFn: sculptRunesmithApronCoat,
+    }),
   },
 
   {
@@ -529,8 +1031,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'garment',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['culture', 'commonwealth_copperanvil', 'garment', 'headwear', 'miner_helm', 'dwarven'],
-    voxelSizeMeters: 0.04,
-    declaredVertices: 300,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 16,
+    declaredVertices: 1408,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_riveted_brass', 'voxel_copperanvil_ember_glow'],
     garmentConfig: {
@@ -565,23 +1068,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         passivePowers: ['hands_free_tunnel_illumination'],
       },
     },
-    boxes: [
-      // Grounded padded leather neck-guard flaps & rim base at gy = 0
-      [-5, 0, -5, 2, 4, 8, 0x4a2e1b, 'secondary', true],
-      [3, 0, -5, 2, 4, 8, 0x4a2e1b, 'secondary', true],
-      [-3, 0, -5, 6, 4, 2, 0x4a2e1b, 'secondary', true],
-      // Wide stepped brass rockfall brim
-      [-6, 3, -6, 12, 2, 12, 0xb45309, 'primary', true],
-      // Stepped rectangular brass dome & rock-deflecting spine crest
-      [-5, 5, -5, 10, 4, 10, 0xd97706, 'primary', true],
-      [-4, 9, -4, 8, 2, 8, 0xb45309, 'primary', true],
-      [-1, 11, -5, 2, 2, 10, 0xfbbf24, 'fixed', true],
-      // Forehead brass carbide-crystal lantern housing + warm glowing lens
-      [-2, 5, 5, 4, 4, 2, 0x78350f, 'fixed', true],
-      [-1, 6, 7, 2, 2, 1, 0xfef08a, 'secondary', true],
-      [-5, 6, 5, 2, 1, 1, 0x94a3b8, 'fixed', false],
-      [3, 6, 5, 2, 1, 1, 0x94a3b8, 'fixed', false],
-    ],
+    boxes: Object.freeze({
+      sx: 20,
+      sy: 20,
+      sz: 23,
+      voxelSizeMeters: 0.024,
+      originY: 0,
+      sculptFn: sculptMinerLanternBrassHelm,
+    }),
   },
 
   // =========================================================================
@@ -595,8 +1089,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'weapon_tool',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['culture', 'commonwealth_copperanvil', 'weapon_tool', 'greataxe', 'mithril', 'two_handed'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 400,
+    voxelSizeMeters: 0.019,
+    declaredPrimitives: 18,
+    declaredVertices: 2000,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_basalt_ashlar', 'voxel_copperanvil_mithril_gleam'],
     attachmentConfig: {
@@ -624,26 +1119,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         passivePowers: ['sunder_stone_constructs', 'mithril_edge_keenness'],
       },
     },
-    boxes: [
-      // Grounded brass-shod pommel spike resting at gy = 0
-      [-1, 0, -1, 2, 3, 2, 0xd97706, 'fixed', true],
-      // Leather-wrapped ironwood two-handed haft
-      [-1, 3, -1, 2, 22, 2, 0x5c3a21, 'secondary', true],
-      [-2, 8, -1, 4, 2, 2, 0xb45309, 'fixed', false],
-      // Central brass-riveted axe collar block
-      [-2, 18, -2, 4, 6, 4, 0xd97706, 'fixed', true],
-      // Left & right stepped twin-bit dark-steel axe blades + mithril rune inlays
-      [-7, 17, -1, 5, 8, 2, 0x334155, 'primary', true],
-      [-10, 15, -1, 3, 12, 2, 0xcbd5e1, 'primary', true],
-      [-11, 16, 0, 1, 10, 1, 0xe0f2fe, 'secondary', false],
-      [-6, 20, 1, 3, 2, 1, 0x93c5fd, 'secondary', true],
-      [2, 17, -1, 5, 8, 2, 0x334155, 'primary', true],
-      [7, 15, -1, 3, 12, 2, 0xcbd5e1, 'primary', true],
-      [10, 16, 0, 1, 10, 1, 0xe0f2fe, 'secondary', false],
-      [3, 20, 1, 3, 2, 1, 0x93c5fd, 'secondary', true],
-      // Top rock-splitting armor spike
-      [-1, 25, -1, 2, 4, 2, 0xe2e8f0, 'primary', true],
-    ],
+    boxes: Object.freeze({
+      sx: 38,
+      sy: 64,
+      sz: 12,
+      voxelSizeMeters: 0.019,
+      originY: 0,
+      sculptFn: sculptVeinsilverGreataxe,
+    }),
   },
 
   {
@@ -654,8 +1137,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'weapon_tool',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['culture', 'commonwealth_copperanvil', 'weapon_tool', 'instrument', 'bronze_horn'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 300,
+    voxelSizeMeters: 0.018,
+    declaredPrimitives: 19,
+    declaredVertices: 1792,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_riveted_brass', 'voxel_copperanvil_verdigris_slate'],
     attachmentConfig: {
@@ -683,22 +1167,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         passivePowers: ['stonehall_echo_rally', 'shatter_loose_stalactites'],
       },
     },
-    boxes: [
-      // Grounded flared rectangular forged-bronze bell resting at gy = 0
-      [-4, 0, 2, 8, 6, 4, 0xb45309, 'primary', true],
-      [-3, 1, 6, 6, 4, 1, 0x451a03, 'fixed', true],
-      [-5, 0, 5, 10, 1, 2, 0xd97706, 'secondary', false],
-      [-5, 5, 5, 10, 1, 2, 0xd97706, 'secondary', false],
-      // Stepped U-bent resonating bronze sound-chambers & verdigris bracing bars
-      [-2, 1, -3, 4, 4, 5, 0xb45309, 'primary', true],
-      [-2, 5, -5, 4, 7, 3, 0x92400e, 'primary', true],
-      [-3, 8, -2, 6, 2, 4, 0x115e59, 'secondary', true],
-      // Upper lead-pipe & silver-rimmed mouthpiece
-      [-1, 12, -5, 2, 4, 7, 0xd97706, 'primary', true],
-      [-1, 13, 2, 2, 2, 3, 0xe2e8f0, 'fixed', true],
-      // Tassel banner hanging beneath upper pipe
-      [-1, 9, 0, 2, 3, 1, 0x991b1b, 'secondary', false],
-    ],
+    boxes: Object.freeze({
+      sx: 26,
+      sy: 39,
+      sz: 28,
+      voxelSizeMeters: 0.018,
+      originY: 0,
+      sculptFn: sculptForgedBronzeCarillonHorn,
+    }),
   },
 
   // =========================================================================
@@ -712,8 +1188,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'dish_tableware',
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     tags: ['culture', 'commonwealth_copperanvil', 'dish_tableware', 'dish', 'rockboar_ribs'],
-    voxelSizeMeters: 0.03,
-    declaredVertices: 436,
+    voxelSizeMeters: 0.016,
+    declaredPrimitives: 15,
+    declaredVertices: 1476,
     declaredDrawCalls: 1,
     sharedMaterialKeys: ['voxel_culinary_dwarven_feast_atlas'],
     culinaryConfig: {
@@ -760,26 +1237,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         },
       },
     },
-    boxes: [
-      // Grounded heavy rectangular cast-iron skillet base, rim walls & twin handles at gy = 0
-      [-7, 0, -5, 14, 1, 10, 0x1e293b, 'fixed', true],
-      [-7, 1, -5, 14, 2, 1, 0x334155, 'fixed', true],
-      [-7, 1, 4, 14, 2, 1, 0x334155, 'fixed', true],
-      [-7, 1, -4, 1, 2, 8, 0x334155, 'fixed', true],
-      [6, 1, -4, 1, 2, 8, 0x334155, 'fixed', true],
-      [-9, 1, -2, 2, 1, 4, 0x1e293b, 'fixed', false],
-      [7, 1, -2, 2, 1, 4, 0x1e293b, 'fixed', false],
-      // Glazed chargrilled rockboar rib slab + 4 exposed ivory rib bones
-      [-5, 1, -3, 7, 3, 6, 0x7c2d12, 'primary', true],
-      [-4, 4, -2, 5, 1, 4, 0xb45309, 'primary', true],
-      [-5, 2, 3, 1, 2, 2, 0xf5f5f4, 'fixed', true],
-      [-3, 2, 3, 1, 2, 2, 0xf5f5f4, 'fixed', true],
-      [-1, 2, 3, 1, 2, 2, 0xf5f5f4, 'fixed', true],
-      [1, 2, 3, 1, 2, 2, 0xf5f5f4, 'fixed', false],
-      // Mashed roasted garlic mound & mountain rosemary garnish
-      [2, 1, -2, 3, 2, 4, 0xfef3c7, 'secondary', true],
-      [3, 3, -1, 1, 1, 2, 0x15803d, 'secondary', false],
-    ],
+    boxes: Object.freeze({
+      sx: 28,
+      sy: 14,
+      sz: 22,
+      voxelSizeMeters: 0.016,
+      originY: 0,
+      sculptFn: sculptRockboarRibSkillet,
+    }),
   },
 
   {
@@ -790,8 +1255,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'dish_tableware',
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     tags: ['culture', 'commonwealth_copperanvil', 'dish_tableware', 'dish', 'malt_stein'],
-    voxelSizeMeters: 0.025,
-    declaredVertices: 336,
+    voxelSizeMeters: 0.015,
+    declaredPrimitives: 16,
+    declaredVertices: 1948,
     declaredDrawCalls: 1,
     sharedMaterialKeys: ['voxel_culinary_dwarven_feast_atlas'],
     culinaryConfig: {
@@ -835,23 +1301,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         },
       },
     },
-    boxes: [
-      // Grounded brass foot base & carved basalt stone stein body at gy = 0
-      [-4, 0, -4, 8, 2, 8, 0xb45309, 'secondary', true],
-      [-4, 2, -4, 8, 9, 8, 0x475569, 'primary', true],
-      [-5, 5, -3, 10, 2, 6, 0xd97706, 'secondary', false],
-      // Sturdy square D-shaped carved basalt & brass mug handle on +X
-      [4, 3, -1, 3, 2, 2, 0x334155, 'primary', true],
-      [5, 5, -1, 2, 4, 2, 0x334155, 'primary', true],
-      [4, 8, -1, 3, 2, 2, 0x334155, 'primary', true],
-      // Golden amber malt liquor surface & frothy white foam head
-      [-3, 11, -3, 6, 1, 6, 0xd97706, 'secondary', true],
-      [-3, 12, -3, 6, 2, 6, 0xf8fafc, 'fixed', true],
-      [-2, 14, -2, 4, 1, 4, 0xf1f5f9, 'fixed', false],
-      // Tilted-open hinged brass stein lid attached above handle hinge
-      [3, 10, -2, 2, 4, 4, 0xb45309, 'secondary', true],
-      [4, 14, -3, 2, 5, 6, 0xfbbf24, 'secondary', true],
-    ],
+    boxes: Object.freeze({
+      sx: 22,
+      sy: 28,
+      sz: 20,
+      voxelSizeMeters: 0.015,
+      originY: 0,
+      sculptFn: sculptSingleMaltStein,
+    }),
   },
 
   // =========================================================================
@@ -865,8 +1322,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     tags: ['culture', 'commonwealth_copperanvil', 'relic', 's_rank', 'orichalcum_charter'],
-    voxelSizeMeters: 0.06,
-    declaredVertices: 304,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 20,
+    declaredVertices: 1764,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_basalt_ashlar', 'voxel_copperanvil_mithril_gleam'],
     relicConfig: {
@@ -893,22 +1351,14 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         otherworldInscriptionZh: '锤落山岳开，火熄誓不灭。七砧同此契，万载共炉光。',
       },
     },
-    boxes: [
-      // Grounded stepped basalt altar plinth at gy = 0
-      [-7, 0, -5, 14, 2, 10, 0x334155, 'fixed', true],
-      [-6, 2, -4, 12, 2, 8, 0x475569, 'fixed', true],
-      // Twin-horn sacred dwarven iron-anvil pedestal block
-      [-4, 4, -3, 8, 4, 6, 0x1e293b, 'primary', true],
-      [-8, 6, -2, 4, 2, 4, 0x334155, 'primary', true],
-      [4, 6, -2, 4, 2, 4, 0x334155, 'primary', true],
-      // Upright glowing orichalcum-bronze charter stele tablet + mithril rune inlays
-      [-5, 8, -2, 10, 12, 4, 0xb45309, 'secondary', true],
-      [-3, 10, 2, 6, 8, 1, 0x38bdf8, 'secondary', true],
-      [-4, 20, -2, 8, 2, 4, 0xd97706, 'secondary', true],
-      [-2, 22, -1, 4, 2, 2, 0xfbbf24, 'fixed', false],
-      [-6, 9, -2, 1, 10, 4, 0x94a3b8, 'fixed', false],
-      [5, 9, -2, 1, 10, 4, 0x94a3b8, 'fixed', false],
-    ],
+    boxes: Object.freeze({
+      sx: 30,
+      sy: 38,
+      sz: 22,
+      voxelSizeMeters: 0.022,
+      originY: 0,
+      sculptFn: sculptAncestralAnvilCharterTablet,
+    }),
   },
 
   {
@@ -919,8 +1369,9 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
     tags: ['culture', 'commonwealth_copperanvil', 'quest', 'prop', 'geothermal_valve'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 344,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 21,
+    declaredVertices: 2136,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ['voxel_copperanvil_riveted_brass', 'voxel_copperanvil_basalt_ashlar'],
     questConfig: {
@@ -971,21 +1422,13 @@ export const COPPERANVIL_ASSET_SPECS = Object.freeze([
         },
       ],
     },
-    boxes: [
-      // Grounded basalt drafting-console base & twin brass manifold pipes at gy = 0
-      [-8, 0, -5, 16, 3, 10, 0x334155, 'fixed', true],
-      [-7, 3, -3, 14, 7, 7, 0x475569, 'primary', true],
-      // Slanted dwarven blueprint drafting tabletop + unrolled azure engineering blueprint
-      [-8, 10, -4, 16, 2, 9, 0x5c3a21, 'primary', true],
-      [-6, 12, -2, 12, 1, 6, 0x1d4ed8, 'secondary', true],
-      [-4, 12, -1, 8, 1, 4, 0x93c5fd, 'secondary', false],
-      // Twin vertical geothermal brass riser pipes, cross-manifold & crimson shutoff wheel
-      [-6, 3, -5, 2, 14, 2, 0xb45309, 'secondary', true],
-      [4, 3, -5, 2, 14, 2, 0xb45309, 'secondary', true],
-      [-6, 15, -5, 12, 2, 2, 0xd97706, 'secondary', true],
-      [-2, 14, -3, 4, 4, 1, 0xdc2626, 'fixed', true],
-      [-5, 17, -5, 3, 3, 2, 0xfef08a, 'fixed', false],
-      [2, 17, -5, 3, 3, 2, 0xfef08a, 'fixed', false],
-    ],
+    boxes: Object.freeze({
+      sx: 34,
+      sy: 36,
+      sz: 24,
+      voxelSizeMeters: 0.024,
+      originY: 0,
+      sculptFn: sculptDeepveinPressureValveConsole,
+    }),
   },
 ]);

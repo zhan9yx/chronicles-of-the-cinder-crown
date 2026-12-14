@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/cultures/ironthorn_frostpass_garrison/index.js
- * Track C Subagent C4-04 Cultural Expansion Asset Pack:
+ * Track C Subagent C4-04 Cultural Expansion Asset Pack (V2 Sculpted Resculpt):
  * `pack_c4_culture_ironthorn_frostpass_garrison`
  * (Ironthorn Frostpass Garrison, Geothermal Bath Barracks & Twelve-Beacon Patrol)
  *
- * 12 Multi-Category Cultural Micro-Voxel Assets across 6 Polymorphic Base Classes:
- *   1-2. Buildings (ArchitecturalMassingAndDecayBase, bounds.min.y = -2.5, door >= 1.4m, 0 floating voxels)
+ * 12 Multi-Category V2 Sculpted Cultural Micro-Voxel Assets across 6 Polymorphic Base Classes:
+ *   1-2. Buildings (ArchitecturalMassingAndDecayBase, 0.10m, bounds.min.y = -2.5, door >= 1.66m, 0 floating voxels)
  *   3-4. Furnishings (PlaceableInteriorFurnishingBase, 1x1 potbelly coal stove + 2x1 halberd/shield armory stand)
  *   5-6. Garments (IsekaiRelicAndGuildArtifactBase, shellLayer 3 bearskin ushanka + shellLayer 4 marchwarden fur cloak)
  *   7-8. Weapon & Wardrum (IsekaiRelicAndGuildArtifactBase, spiked pavise w/ ice-pick + rawhide march wardrum)
@@ -15,7 +15,6 @@
  */
 
 import {
-  ArchitecturalBuildingBase,
   ArchitecturalMassingAndDecayBase,
   FactionTerritoryBase,
   IsekaiMonsterEcologyArchetypeBase,
@@ -46,8 +45,8 @@ import {
 
 const PACK_ID = 'pack_c4_culture_ironthorn_frostpass_garrison';
 const PACK_DOMAIN = 'cultures';
-const BUILDING_VOXEL_M = 0.22;
-const BUILDING_PLINTH_TOP_VY = 11;
+const BUILDING_VOXEL_M = 0.125;
+const BUILDING_PLINTH_TOP_VY = 19; // vy = 0..24 (25 layers * 0.10m = 2.50m submerged plinth -> bounds.min.y === -2.5m)
 const WALL_COLLIDER_THICK_M = 0.44;
 
 const BUILDING_SHARED_MATERIALS = Object.freeze([
@@ -58,7 +57,7 @@ const BUILDING_SHARED_MATERIALS = Object.freeze([
 
 const FURNISHING_SHARED_MATERIALS = Object.freeze([
   'voxel_castiron_timber_matte_shared',
-  'voxel_ember_hardware_shared',
+  'voxel_ember_hardware_glow_shared',
 ]);
 
 const GARMENT_SHARED_MATERIALS = Object.freeze([
@@ -140,40 +139,61 @@ function makeIconRecipe(assetId, outputSizePx = 128) {
 
 function wrapVisualHandle(assetId, category, vol, voxelSizeMeters, origin, bounds, materialKeys, extraMeta, ctx) {
   const prunedFloatingVoxels = sweepFrostpassFloatingVoxels6BFS(vol, true);
-  vol.syncMaterialClearMask();
   const remainingFloating = sweepFrostpassFloatingVoxels6BFS(vol, false);
   const solidVoxelCount = vol.countSolidVoxels();
 
+  const lodLevel = Number(ctx?.lodLevel ?? ctx?.lod ?? 0);
   const meshData = greedyMeshFrostpassGrid(vol, {
     voxelSizeMeters,
     origin,
     materialKeys,
+    lodLevel,
   });
 
   let disposed = false;
+  const voxelStats = {
+    gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
+    voxelSizeMeters,
+    solidVoxelCount,
+    prunedFloatingVoxels,
+    floatingVoxelCount: remainingFloating,
+    zeroFloatingVoxelsVerified: remainingFloating === 0,
+    hasBakedAO: true,
+    craftTier: 'v2_sculpted',
+  };
+
   const object3D = {
+    isObject3D: true,
+    isGroup: true,
+    type: 'Group',
     name: assetId,
     assetId,
+    craftTier: 'v2_sculpted',
     category,
     domain: PACK_DOMAIN,
     polityId: FROSTPASS_POLITY_ID,
     ...extraMeta,
     position: { x: 0, y: 0, z: 0 },
-    bounds,
-    voxelStats: {
-      gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
-      voxelSizeMeters,
-      solidVoxelCount,
-      prunedFloatingVoxels,
-      floatingVoxelCount: remainingFloating,
-      zeroFloatingVoxelsVerified: remainingFloating === 0,
-    },
+    bounds: meshData.bounds || bounds,
+    buffers: meshData.buffers,
+    children: meshData.children,
+    stats: meshData.stats,
+    voxelStats,
     mesh: meshData,
     sharedMaterialKeys: [...materialKeys],
+    userData: {
+      assetId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      voxelStats,
+      stats: meshData.stats,
+    },
     dispose() {
       if (disposed) return;
       disposed = true;
       meshData.subMeshes.length = 0;
+      this.buffers.length = 0;
+      this.children.length = 0;
     },
     get disposed() {
       return disposed;
@@ -182,7 +202,13 @@ function wrapVisualHandle(assetId, category, vol, voxelSizeMeters, origin, bound
 
   const handle = {
     assetId,
+    craftTier: 'v2_sculpted',
     object3D,
+    bounds: object3D.bounds,
+    stats: meshData.stats,
+    isDisposed() {
+      return disposed;
+    },
     dispose() {
       object3D.dispose();
     },
@@ -190,7 +216,7 @@ function wrapVisualHandle(assetId, category, vol, voxelSizeMeters, origin, bound
 
   if (ctx && ctx.scope && typeof ctx.scope.trackDisposable === 'function') {
     ctx.scope.trackDisposable(handle, {
-      id: `visual_${assetId}`,
+      id: `visual_${assetId}_${Math.random().toString(36).slice(2, 7)}`,
       category: 'mesh',
     });
   }
@@ -478,63 +504,12 @@ function buildBuildingSpatialLayout(spec, idx) {
   };
 }
 
-function reinforceRoofDeck6Connected(vol, subSpec, palette, roofStyle) {
-  const { x0, x1, z0, z1, roofBaseVy, ridgeAlongZ } = subSpec;
-  const overhang = Math.max(1, Math.round((roofStyle.overhangM ?? 0.48) / BUILDING_VOXEL_M));
-
-  vol.box(x0 - overhang, roofBaseVy, z0 - overhang, x1 + overhang, roofBaseVy, z0, palette.timberFrame, 1);
-  vol.box(x0 - overhang, roofBaseVy, z1, x1 + overhang, roofBaseVy, z1 + overhang, palette.timberFrame, 1);
-  vol.box(x0 - overhang, roofBaseVy, z0, x0, roofBaseVy, z1, palette.timberFrame, 1);
-  vol.box(x1, roofBaseVy, z0, x1 + overhang, roofBaseVy, z1, palette.timberFrame, 1);
-
-  if (!ridgeAlongZ) {
-    const midZ = (z0 + z1) * 0.5;
-    const halfSpan = (z1 - z0) * 0.5 + overhang;
-    const peakSteps = Math.max(3, Math.round(halfSpan * (roofStyle.pitchRatio ?? 0.82)));
-    let prevA = Math.round(midZ - halfSpan);
-    let prevB = Math.round(midZ + halfSpan);
-    for (let i = 0; i <= peakSteps; i += 1) {
-      const t = i / peakSteps;
-      const curHalf = Math.max(0.5, halfSpan * (1 - t));
-      const vzA = Math.round(midZ - curHalf);
-      const vzB = Math.round(midZ + curHalf);
-      const vy = roofBaseVy + i;
-      vol.box(x0 - overhang, vy, Math.min(prevA, vzA), x1 + overhang, vy, Math.max(prevA, vzA), palette.roofSecondary, 0);
-      vol.box(x0 - overhang, vy, Math.min(prevB, vzB), x1 + overhang, vy, Math.max(prevB, vzB), palette.roofSecondary, 0);
-      if (i === peakSteps) {
-        vol.box(x0 - overhang, vy, Math.min(vzA, vzB), x1 + overhang, vy, Math.max(vzA, vzB), palette.roofRidge, 1);
-      }
-      prevA = vzA;
-      prevB = vzB;
-    }
-  } else {
-    const midX = (x0 + x1) * 0.5;
-    const halfSpan = (x1 - x0) * 0.5 + overhang;
-    const peakSteps = Math.max(3, Math.round(halfSpan * (roofStyle.pitchRatio ?? 0.82)));
-    let prevA = Math.round(midX - halfSpan);
-    let prevB = Math.round(midX + halfSpan);
-    for (let i = 0; i <= peakSteps; i += 1) {
-      const t = i / peakSteps;
-      const curHalf = Math.max(0.5, halfSpan * (1 - t));
-      const vxA = Math.round(midX - curHalf);
-      const vxB = Math.round(midX + curHalf);
-      const vy = roofBaseVy + i;
-      vol.box(Math.min(prevA, vxA), vy, z0 - overhang, Math.max(prevA, vxA), vy, z1 + overhang, palette.roofSecondary, 0);
-      vol.box(Math.min(prevB, vxB), vy, z0 - overhang, Math.max(prevB, vxB), vy, z1 + overhang, palette.roofSecondary, 0);
-      if (i === peakSteps) {
-        vol.box(Math.min(vxA, vxB), vy, z0 - overhang, Math.max(vxA, vxB), vy, z1 + overhang, palette.roofRidge, 1);
-      }
-      prevA = vxA;
-      prevB = vxB;
-    }
-  }
-}
-
 function buildFrostpassBuildingVisual(spec, spatialLayout, ctx = {}) {
   const variantSeed = typeof ctx.variantSeed === 'number' ? Math.trunc(ctx.variantSeed) : 0;
   const prosperityState = typeof ctx.prosperityState === 'string'
     ? ctx.prosperityState
     : (spec.defaultConditionGrade === 'prosperous_dressed_stone' ? 'prosperous' : 'weathered');
+  const isRuined = prosperityState === 'ruined';
 
   const inst = createFrostpassBuildingInstance(spec);
   const polity = createFrostpassPolityInstance(spec.useColdPineWalls);
@@ -543,154 +518,274 @@ function buildFrostpassBuildingVisual(spec, spatialLayout, ctx = {}) {
   const entrance = resolveBuildingEntrance(spec, massing);
   const bbox = massing.boundingBox;
 
-  const padM = 1.35;
+  const padM = 0.85;
   const originX = bbox.minX - padM;
-  const originY = -spec.foundationDepthM;
+  const originY = -spec.foundationDepthM; // -2.50m exact
   const originZ = bbox.minZ - padM;
 
   const spanXM = (bbox.maxX + padM) - originX;
   const spanZM = (bbox.maxZ + padM) - originZ;
-  const spanYM = spec.foundationDepthM + bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.56 + 2.4;
+  const spanYM = spec.foundationDepthM + bbox.maxWallHeightM + Math.min(spec.primaryWidthM, spec.primaryDepthM) * 0.46 + 1.8;
 
-  const sx = Math.max(24, Math.ceil(spanXM / BUILDING_VOXEL_M) + 2);
-  const sy = Math.max(30, Math.ceil(spanYM / BUILDING_VOXEL_M) + 2);
-  const sz = Math.max(24, Math.ceil(spanZM / BUILDING_VOXEL_M) + 2);
+  const sx = Math.max(48, Math.ceil(spanXM / BUILDING_VOXEL_M) + 2);
+  const sy = Math.max(64, Math.ceil(spanYM / BUILDING_VOXEL_M) + 2);
+  const sz = Math.max(48, Math.ceil(spanZM / BUILDING_VOXEL_M) + 2);
 
-  const vol = new FrostpassVoxelGrid(sx, sy, sz);
-  const toVx = (xm) => Math.max(2, Math.min(sx - 3, Math.round((xm - originX) / BUILDING_VOXEL_M)));
-  const toVz = (zm) => Math.max(2, Math.min(sz - 3, Math.round((zm - originZ) / BUILDING_VOXEL_M)));
-  const toVy = (ym) => Math.max(BUILDING_PLINTH_TOP_VY + 1, Math.min(sy - 6, BUILDING_PLINTH_TOP_VY + 1 + Math.round(ym / BUILDING_VOXEL_M)));
+  const vol = new FrostpassVoxelGrid(sx, sy, sz, BUILDING_VOXEL_M, BUILDING_SHARED_MATERIALS);
+  const toVx = (xm) => Math.max(4, Math.min(sx - 5, Math.round((xm - originX) / BUILDING_VOXEL_M)));
+  const toVz = (zm) => Math.max(4, Math.min(sz - 5, Math.round((zm - originZ) / BUILDING_VOXEL_M)));
+  const toVy = (ym) => Math.max(BUILDING_PLINTH_TOP_VY + 4, Math.min(sy - 12, BUILDING_PLINTH_TOP_VY + 1 + Math.round(ym / BUILDING_VOXEL_M)));
 
-  let primarySubSpec = null;
+  let mainBounds = null;
 
   for (let i = 0; i < massing.subVolumes.length; i += 1) {
     const sv = massing.subVolumes[i];
     const x0 = toVx(sv.localMinX);
-    const x1 = Math.max(x0 + 6, toVx(sv.localMaxX));
+    const x1 = Math.max(x0 + 14, toVx(sv.localMaxX));
     const z0 = toVz(sv.localMinZ);
-    const z1 = Math.max(z0 + 6, toVz(sv.localMaxZ));
-    const wallTopVy = Math.max(BUILDING_PLINTH_TOP_VY + 8, toVy(sv.wallTopLocalY));
+    const z1 = Math.max(z0 + 14, toVz(sv.localMaxZ));
+    const wallTopVy = Math.max(BUILDING_PLINTH_TOP_VY + 26, toVy(sv.wallTopLocalY));
     const ridgeAlongZ = sv.ridgeAxis === 'z';
+    if (i === 0) mainBounds = { x0, x1, z0, z1, wallTopVy };
 
-    const subSpec = {
-      x0,
-      x1,
-      z0,
-      z1,
-      plinthTopVy: BUILDING_PLINTH_TOP_VY,
-      roofBaseVy: wallTopVy + 1,
-      ridgeAlongZ,
-      doorSide: '+z',
-      hasDormer: spec.stories > 1 && i === 0,
-      hasChimney: i === 0,
-    };
-    if (i === 0) primarySubSpec = subSpec;
+    // 1. Stepped submerged basalt foundation plinth (vy = 0..24 -> y = -2.50m .. 0.00m, zero random noise!)
+    vol.box(x0 - 2, 0, z0 - 2, x1 + 2, 13, z1 + 2, palette.foundationStone, 0);
+    vol.box(x0 - 1, 14, z0 - 1, x1 + 1, BUILDING_PLINTH_TOP_VY - 1, z1 + 1, palette.foundationTrim, 0);
+    vol.box(x0 - 1, BUILDING_PLINTH_TOP_VY, z0 - 1, x1 + 1, BUILDING_PLINTH_TOP_VY, z1 + 1, palette.cobblePrimary, 0);
 
     if (sv.role === 'entry_porch_veranda') {
-      inst.stampFoundationPlinth(vol, subSpec, palette);
       if (spec.buildingMotif === 'hotspring_bath_basin') {
-        // Outdoor basalt-curbed geothermal mineral bath basin in L-wing courtyard alcove
-        vol.box(x0, BUILDING_PLINTH_TOP_VY + 1, z0, x1, BUILDING_PLINTH_TOP_VY + 3, z1, FROSTPASS_COLORS.blackBasalt, 0);
-        if (x1 - x0 >= 3 && z1 - z0 >= 3) {
+        // Steaming outdoor basalt-curbed geothermal mineral bath basin + pine duckboard step & towel rack
+        vol.box(x0, BUILDING_PLINTH_TOP_VY + 1, z0, x1, BUILDING_PLINTH_TOP_VY + 6, z1, FROSTPASS_COLORS.blackBasalt, 0);
+        if (x1 - x0 >= 6 && z1 - z0 >= 6) {
           vol.box(
-            x0 + 1,
-            BUILDING_PLINTH_TOP_VY + 1,
-            z0 + 1,
-            x1 - 1,
+            x0 + 2,
             BUILDING_PLINTH_TOP_VY + 2,
-            z1 - 1,
-            FROSTPASS_COLORS.hotspringTeal,
-            2
+            z0 + 2,
+            x1 - 2,
+            BUILDING_PLINTH_TOP_VY + 5,
+            z1 - 2,
+            isRuined ? FROSTPASS_COLORS.basaltMid : FROSTPASS_COLORS.hotspringTeal,
+            isRuined ? 0 : 2
           );
-        }
-      } else {
-        for (const px of [x0, x1]) {
-          for (const pz of [z0, z1]) {
-            vol.box(px, BUILDING_PLINTH_TOP_VY + 1, pz, px, wallTopVy, pz, palette.timberFrame, 1);
+          if (!isRuined) {
+            vol.box(x0 + 4, BUILDING_PLINTH_TOP_VY + 5, z0 + 4, x1 - 4, BUILDING_PLINTH_TOP_VY + 5, z1 - 4, FROSTPASS_COLORS.hotspringMineral, 2);
           }
         }
-        vol.box(x0, wallTopVy, z0, x1, wallTopVy, z1, palette.timberPlank, 1);
+        // Wooden bathside towel rack micro-prop
+        vol.box(x0 + 1, BUILDING_PLINTH_TOP_VY + 7, z0 + 1, x0 + 1, BUILDING_PLINTH_TOP_VY + 15, z0 + 1, FROSTPASS_COLORS.smokedLarch, 1);
+        vol.box(x0 + 1, BUILDING_PLINTH_TOP_VY + 7, z0 + 7, x0 + 1, BUILDING_PLINTH_TOP_VY + 15, z0 + 7, FROSTPASS_COLORS.smokedLarch, 1);
+        vol.box(x0 + 1, BUILDING_PLINTH_TOP_VY + 14, z0 + 1, x0 + 1, BUILDING_PLINTH_TOP_VY + 14, z0 + 7, FROSTPASS_COLORS.coldPine, 1);
+      } else {
+        // Guarded covered tollgate inspection porch
+        for (const px of [x0, x1]) {
+          for (const pz of [z0, z1]) {
+            vol.box(px, BUILDING_PLINTH_TOP_VY + 1, pz, px + 1, BUILDING_PLINTH_TOP_VY + 24, pz + 1, palette.timberFrame, 1);
+          }
+        }
+        vol.box(x0 - 1, BUILDING_PLINTH_TOP_VY + 25, z0 - 1, x1 + 1, BUILDING_PLINTH_TOP_VY + 26, z1 + 1, palette.timberPlank, 1);
       }
       continue;
     }
 
-    inst.stampFoundationPlinth(vol, subSpec, palette);
-    inst.stampStaggeredMasonryWalls(vol, subSpec, palette, {
-      y0: BUILDING_PLINTH_TOP_VY + 1,
-      y1: wallTopVy,
-      wallThick: 2,
-      usePlaster: false,
-      carveDoor: false,
-    });
-    inst.stampFramingAndPilasters(vol, subSpec, palette, polity, {
-      y0: BUILDING_PLINTH_TOP_VY + 1,
-      y1: wallTopVy,
-    });
+    // 2. Clean multi-plane dressed basalt / cold-pine walls (solid structural massing eliminates invisible inner wall quads!)
+    vol.box(x0, BUILDING_PLINTH_TOP_VY + 1, z0, x1, wallTopVy, z1, palette.wallPrimary, 0);
 
-    if (spec.stories > 1 && wallTopVy >= BUILDING_PLINTH_TOP_VY + 18) {
-      vol.box(x0 + 1, BUILDING_PLINTH_TOP_VY + 14, z0 + 1, x1 - 1, BUILDING_PLINTH_TOP_VY + 14, z1 - 1, palette.timberPlank, 1);
+    // Architectural corner quoins, mid-wall timber stringcourses & eaves cornice
+    for (const [qx, qz] of [[x0, z0], [x1 - 2, z0], [x0, z1 - 2], [x1 - 2, z1 - 2]]) {
+      vol.box(qx, BUILDING_PLINTH_TOP_VY + 1, qz, qx + 2, wallTopVy, qz + 2, palette.wallQuoin, 0);
+    }
+    vol.box(x0 - 1, BUILDING_PLINTH_TOP_VY + 14, z0 - 1, x1 + 1, BUILDING_PLINTH_TOP_VY + 15, z1 + 1, palette.timberFrame, 1);
+    vol.box(x0 - 1, wallTopVy - 1, z0 - 1, x1 + 1, wallTopVy, z1 + 1, palette.timberFrame, 1);
+
+    if (spec.stories > 1 && wallTopVy >= BUILDING_PLINTH_TOP_VY + 36) {
+      vol.box(x0 + 2, BUILDING_PLINTH_TOP_VY + 28, z0 + 2, x1 - 2, BUILDING_PLINTH_TOP_VY + 29, z1 - 2, palette.timberPlank, 1);
+      vol.box(x0 - 1, BUILDING_PLINTH_TOP_VY + 28, z0 - 1, x1 + 1, BUILDING_PLINTH_TOP_VY + 30, z1 + 1, palette.timberFrame, 1);
     }
 
-    const subRoofStyle = {
-      ...polity.roofStyle,
-      pitchRatio: sv.roofPitchRatio || polity.roofStyle.pitchRatio,
-      overhangM: sv.overhangM || polity.roofStyle.overhangM,
-    };
-    subSpec.roofPeakVy = inst.stampRoofAndGables(vol, subSpec, palette, subRoofStyle);
-    reinforceRoofDeck6Connected(vol, subSpec, palette, subRoofStyle);
-    inst.stampDormersWindowsAndChimney(vol, subSpec, palette, prosperityState);
+    // 3. True 2-voxel recessed mullioned garrison windows across outer facades
+    const glassHex = isRuined ? palette.charredTimber : palette.windowGlow;
+    const glassMat = isRuined ? 0 : 2;
+    const midX = Math.round((x0 + x1) * 0.5);
+    const midZ = Math.round((z0 + z1) * 0.5);
+    const winY1 = BUILDING_PLINTH_TOP_VY + 10;
+    const winY2 = BUILDING_PLINTH_TOP_VY + 34;
+
+    const isFrontOuter = z1 >= toVz(bbox.maxZ) - 4;
+    const isRearOuter = z0 <= toVz(bbox.minZ) + 4;
+    const isWestOuter = x0 <= toVx(bbox.minX) + 4;
+    const isEastOuter = x1 >= toVx(bbox.maxX) - 4;
+
+    if (x1 - x0 >= 26) {
+      for (const wx of [x0 + 8, x1 - 8]) {
+        if (isFrontOuter) {
+          vol.sculptRecessedWindow({
+            axis: 'z',
+            sign: 1,
+            wallCoord: z1,
+            uCenter: wx,
+            yBottom: winY1,
+            width: 5,
+            height: 7,
+            frameColor: palette.timberFrame,
+            glassColor: glassHex,
+            shutterColor: palette.timberPlank,
+            frameMatIndex: 1,
+            glassMatIndex: glassMat,
+          });
+          if (spec.stories > 1 && wallTopVy >= winY2 + 8) {
+            vol.sculptRecessedWindow({
+              axis: 'z',
+              sign: 1,
+              wallCoord: z1,
+              uCenter: wx,
+              yBottom: winY2,
+              width: 5,
+              height: 6,
+              frameColor: palette.timberFrame,
+              glassColor: glassHex,
+              shutterColor: palette.timberPlank,
+              frameMatIndex: 1,
+              glassMatIndex: glassMat,
+            });
+          }
+        }
+        if (isRearOuter) {
+          vol.sculptRecessedWindow({
+            axis: 'z',
+            sign: -1,
+            wallCoord: z0,
+            uCenter: wx,
+            yBottom: winY1,
+            width: 5,
+            height: 7,
+            frameColor: palette.timberFrame,
+            glassColor: glassHex,
+            shutterColor: palette.timberPlank,
+            frameMatIndex: 1,
+            glassMatIndex: glassMat,
+          });
+        }
+      }
+    }
+    if (z1 - z0 >= 20) {
+      if (isWestOuter) {
+        vol.sculptRecessedWindow({
+          axis: 'x',
+          sign: -1,
+          wallCoord: x0,
+          uCenter: midZ,
+          yBottom: winY1,
+          width: 5,
+          height: 7,
+          frameColor: palette.timberFrame,
+          glassColor: glassHex,
+          shutterColor: palette.timberPlank,
+          frameMatIndex: 1,
+          glassMatIndex: glassMat,
+        });
+      }
+      if (isEastOuter) {
+        vol.sculptRecessedWindow({
+          axis: 'x',
+          sign: 1,
+          wallCoord: x1,
+          uCenter: midZ,
+          yBottom: winY1,
+          width: 5,
+          height: 7,
+          frameColor: palette.timberFrame,
+          glassColor: glassHex,
+          shutterColor: palette.timberPlank,
+          frameMatIndex: 1,
+          glassMatIndex: glassMat,
+        });
+      }
+    }
+
+    // 4. Full-height overhanging pitched gable roof (`sculptPitchedGableRoof`) + stone chimney stack
+    vol.sculptPitchedGableRoof({
+      x0,
+      x1,
+      yBase: wallTopVy + 1,
+      z0,
+      z1,
+      overhang: 2,
+      pitchSlope: 0.56,
+      ridgeAlongZ,
+      shinglePrimary: palette.roofPrimary,
+      shingleSecondary: palette.roofPrimary,
+      trimColor: palette.timberFrame,
+      gableFillColor: palette.wallSecondary,
+      roofMatIndex: 0,
+      wallMatIndex: 0,
+      trimMatIndex: 1,
+    });
+
+    if (i === 0) {
+      const chX = Math.min(x1 - 5, midX + 10);
+      const chZ = z0 + 3;
+      const chTop = Math.min(sy - 3, wallTopVy + 18);
+      vol.box(chX, BUILDING_PLINTH_TOP_VY + 1, chZ, chX + 3, chTop, chZ + 3, FROSTPASS_COLORS.blackBasalt, 0);
+      vol.box(chX - 1, chTop, chZ - 1, chX + 4, chTop + 1, chZ + 4, FROSTPASS_COLORS.castIron, 1);
+    }
   }
 
-  // Carve unobstructed front doorway (>= 1.44m clear width, >= 2.3m clear height)
+  // 5. Carve unobstructed front doorway (>= 1.66m clear width, >= 2.40m clear height) + porch signboard micro-prop
   const doorCenterVx = toVx(entrance.doorX);
   const doorFrontVz = toVz(entrance.doorZ);
-  const halfClearVx = Math.max(4, Math.ceil((spec.doorClearWidthM * 0.5) / BUILDING_VOXEL_M));
-  const clearHeightVx = Math.max(11, Math.ceil(spec.doorClearHeightM / BUILDING_VOXEL_M));
+  const halfClearVx = Math.max(8, Math.ceil((spec.doorClearWidthM * 0.5) / BUILDING_VOXEL_M));
+  const clearHeightVx = Math.max(24, Math.ceil(spec.doorClearHeightM / BUILDING_VOXEL_M));
   const doorTopVy = BUILDING_PLINTH_TOP_VY + clearHeightVx;
 
-  vol.box(
+  vol.clearBox(
     doorCenterVx - halfClearVx,
     BUILDING_PLINTH_TOP_VY + 1,
-    doorFrontVz - 3,
+    doorFrontVz - 5,
     doorCenterVx + halfClearVx,
     doorTopVy,
-    Math.min(sz - 1, doorFrontVz + 2),
-    0
+    Math.min(sz - 1, doorFrontVz + 3)
   );
-  vol.box(
-    doorCenterVx - halfClearVx - 1,
-    doorTopVy + 1,
-    doorFrontVz - 1,
-    doorCenterVx + halfClearVx + 1,
-    doorTopVy + 2,
-    doorFrontVz,
-    palette.wallQuoin,
-    0
-  );
+  // Heavy stone architrave jambs & lintel framing the portal
+  vol.box(doorCenterVx - halfClearVx - 2, BUILDING_PLINTH_TOP_VY + 1, doorFrontVz - 1, doorCenterVx - halfClearVx - 1, doorTopVy + 3, doorFrontVz + 1, palette.wallQuoin, 0);
+  vol.box(doorCenterVx + halfClearVx + 1, BUILDING_PLINTH_TOP_VY + 1, doorFrontVz - 1, doorCenterVx + halfClearVx + 2, doorTopVy + 3, doorFrontVz + 1, palette.wallQuoin, 0);
+  vol.box(doorCenterVx - halfClearVx - 2, doorTopVy + 1, doorFrontVz - 1, doorCenterVx + halfClearVx + 2, doorTopVy + 3, doorFrontVz + 1, palette.wallQuoin, 0);
+
+  // Porch iron-framed garrison signboard & wall lantern micro-props anchored 6-connected to left jamb
+  const signPostX = Math.max(3, doorCenterVx - halfClearVx - 3);
+  if (doorFrontVz + 3 < sz) {
+    vol.box(signPostX - 3, BUILDING_PLINTH_TOP_VY + 16, doorFrontVz, signPostX, BUILDING_PLINTH_TOP_VY + 17, doorFrontVz + 2, FROSTPASS_COLORS.castIron, 1);
+    vol.box(signPostX - 3, BUILDING_PLINTH_TOP_VY + 11, doorFrontVz + 2, signPostX - 1, BUILDING_PLINTH_TOP_VY + 15, doorFrontVz + 2, FROSTPASS_COLORS.coldPine, 1);
+    if (!isRuined) {
+      const lampX = Math.min(sx - 4, doorCenterVx + halfClearVx + 3);
+      vol.box(lampX, BUILDING_PLINTH_TOP_VY + 18, doorFrontVz, lampX + 1, BUILDING_PLINTH_TOP_VY + 19, doorFrontVz + 2, FROSTPASS_COLORS.castIron, 1);
+      vol.box(lampX, BUILDING_PLINTH_TOP_VY + 15, doorFrontVz + 2, lampX + 1, BUILDING_PLINTH_TOP_VY + 17, doorFrontVz + 2, FROSTPASS_COLORS.coalEmberBright, 2);
+    }
+  }
 
   // Raised spiked black-iron portcullis grate above clear doorway threshold on tollgate
   if (spec.buildingMotif === 'portcullis_tollgate') {
     vol.box(
       doorCenterVx - halfClearVx,
-      doorTopVy + 2,
+      doorTopVy + 4,
       doorFrontVz,
       doorCenterVx + halfClearVx,
-      doorTopVy + 5,
+      doorTopVy + 10,
       doorFrontVz,
       FROSTPASS_COLORS.castIron,
       1
     );
-    for (let vx = doorCenterVx - halfClearVx + 1; vx <= doorCenterVx + halfClearVx - 1; vx += 2) {
-      vol.set(vx, doorTopVy + 1, doorFrontVz, FROSTPASS_COLORS.iceSteelEdge, 1);
+    for (let vx = doorCenterVx - halfClearVx + 1; vx <= doorCenterVx + halfClearVx - 1; vx += 3) {
+      vol.box(vx, doorTopVy + 2, doorFrontVz, vx, doorTopVy + 3, doorFrontVz, FROSTPASS_COLORS.iceSteelEdge, 1);
     }
   }
 
-  if (primarySubSpec) {
-    inst.applyProsperityAndDecayMask(vol, primarySubSpec, palette, prosperityState, variantSeed);
+  // Controlled upper-corner breach & grounded rubble for 'ruined' prosperity state
+  if (isRuined && mainBounds) {
+    const bx = (variantSeed & 1) === 0 ? mainBounds.x0 : mainBounds.x1 - 10;
+    vol.clearBox(bx, mainBounds.wallTopVy - 8, mainBounds.z0, bx + 10, sy - 1, mainBounds.z0 + 10);
+    vol.box(bx + 1, BUILDING_PLINTH_TOP_VY + 1, mainBounds.z0 + 1, bx + 6, BUILDING_PLINTH_TOP_VY + 4, mainBounds.z0 + 5, palette.rubbleStone, 0);
   }
-
-  const basePruned = ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol);
-  vol.syncMaterialClearMask();
 
   return wrapVisualHandle(
     spec.id,
@@ -704,7 +799,6 @@ function buildFrostpassBuildingVisual(spec, spatialLayout, ctx = {}) {
       prosperityState,
       massingTopology: spec.massingTopology,
       subVolumeCount: massing.subVolumeCount,
-      basePrunedCount: basePruned,
     },
     ctx
   );
@@ -801,24 +895,29 @@ function buildFurnishingVisual(spec, bounds, ctx = {}) {
   const vs = spec.voxelSizeMeters;
 
   if (spec.furnishingMotif === 'potbelly_coal_stove') {
-    const vol = new FrostpassVoxelGrid(14, 30, 14);
-    // Stone hearth floor slab & four cast-iron stove legs grounded at vy = 0
-    vol.box(2, 0, 2, 11, 1, 11, C.blackBasalt, 0);
-    for (const lx of [3, 9]) {
-      for (const lz of [3, 9]) {
-        vol.box(lx, 1, lz, lx + 1, 3, lz + 1, C.castIron, 0);
+    const vol = new FrostpassVoxelGrid(18, 40, 18, vs, FURNISHING_SHARED_MATERIALS);
+    vol.box(2, 0, 2, 15, 1, 15, C.blackBasalt, 0);
+    vol.box(3, 1, 3, 14, 2, 14, C.basaltMid, 0);
+    for (const lx of [5, 11]) {
+      for (const lz of [5, 11]) {
+        vol.box(lx, 2, lz, lx + 1, 9, lz + 1, C.castIron, 0);
       }
     }
-    // Bulging stepped potbelly cast-iron firebox & glowing coal grate door (bucket 1)
-    vol.box(3, 3, 3, 10, 11, 10, C.castIron, 0);
-    vol.box(2, 5, 2, 11, 9, 11, C.castIron, 0);
-    vol.box(5, 6, 11, 8, 8, 11, C.coalEmberBright, 1);
-    vol.set(6, 7, 11, C.coalEmberDeep, 1);
-    // Top warming plate, brass kettle, and vertical iron chimney flue pipe
-    vol.box(3, 11, 3, 10, 12, 10, C.forgedSteel, 0);
-    vol.box(4, 13, 6, 6, 15, 8, C.brassRivet, 1);
-    vol.box(6, 12, 4, 8, 29, 6, C.castIron, 0);
-    vol.box(5, 22, 3, 9, 23, 7, C.forgedSteel, 1);
+    vol.ellipsoid(8.5, 11, 8.5, 5.0, 5.6, 5.0, C.castIron, 0);
+    vol.box(4, 10, 4, 13, 11, 13, C.forgedSteel, 0);
+    vol.box(6, 6, 13, 11, 8, 14, C.castIron, 0);
+    vol.set(8, 7, 15, C.brassRivet, 1);
+    vol.box(6, 9, 13, 11, 13, 14, C.coalEmberBright, 1);
+    vol.box(8, 9, 14, 9, 13, 14, C.castIron, 0);
+
+    vol.box(4, 16, 4, 13, 17, 13, C.forgedSteel, 0);
+    vol.box(5, 18, 9, 8, 21, 12, C.brassRivet, 1);
+    vol.box(6, 21, 10, 7, 22, 11, C.castIron, 0);
+    vol.set(4, 19, 10, C.brassRivet, 1);
+    vol.box(8, 17, 5, 10, 39, 7, C.castIron, 0);
+    vol.box(7, 27, 4, 11, 28, 8, C.forgedSteel, 0);
+    vol.set(12, 27, 6, C.brassRivet, 1);
+    vol.box(7, 37, 4, 11, 38, 8, C.forgedSteel, 0);
 
     return wrapVisualHandle(
       spec.id,
@@ -833,25 +932,43 @@ function buildFurnishingVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // halberd_shield_stand (2x1 armory rack with upright halberds & iron-rimmed shields)
-  const vol = new FrostpassVoxelGrid(24, 26, 12);
-  // Heavy smoked-larch base beam & side A-frame uprights grounded at vy = 0
-  vol.box(2, 0, 3, 21, 2, 8, C.smokedLarch, 0);
-  vol.box(2, 2, 4, 3, 19, 7, C.ironwoodDark, 0);
-  vol.box(20, 2, 4, 21, 19, 7, C.ironwoodDark, 0);
-  vol.box(2, 11, 4, 21, 12, 7, C.coldPine, 0);
-  vol.box(2, 17, 4, 21, 18, 6, C.castIron, 1);
-  // Three upright black-iron halberds slotted into rack
-  for (const hx of [6, 11, 16]) {
-    vol.box(hx, 2, 5, hx, 22, 5, C.coldPine, 0);
-    vol.box(hx, 22, 5, hx, 25, 5, C.iceSteelEdge, 1);
-    vol.box(hx + 1, 20, 5, hx + 2, 23, 5, C.forgedSteel, 1);
+  // halberd_shield_stand (2x1 armory rack with mortised drawers, 3 tapered-blade halberds & 2 bossed shields)
+  const vol = new FrostpassVoxelGrid(34, 36, 16, vs, FURNISHING_SHARED_MATERIALS);
+  vol.box(3, 0, 3, 30, 2, 12, C.smokedLarch, 0);
+  vol.box(5, 2, 4, 28, 6, 11, C.ironwoodDark, 0);
+  vol.box(8, 3, 12, 15, 5, 12, C.coldPine, 0);
+  vol.box(18, 3, 12, 25, 5, 12, C.coldPine, 0);
+  vol.set(11, 4, 13, C.brassRivet, 1);
+  vol.set(21, 4, 13, C.brassRivet, 1);
+
+  for (const px of [4, 28]) {
+    vol.box(px, 2, 6, px + 1, 26, 9, C.ironwoodDark, 0);
+    vol.box(px, 2, 10, px + 1, 11, 11, C.smokedLarch, 0);
+    vol.box(px, 24, 5, px + 1, 26, 10, C.castIron, 1);
   }
-  // Two octagonal stepped iron-banded wooden shields mounted on front hooks
-  for (const sx of [5, 13]) {
-    vol.box(sx, 5, 8, sx + 5, 10, 8, C.coldPine, 0);
-    vol.box(sx + 1, 4, 8, sx + 4, 11, 8, C.castIron, 1);
-    vol.box(sx + 2, 7, 9, sx + 3, 8, 9, C.brassRivet, 1);
+  vol.box(4, 14, 6, 29, 16, 9, C.coldPine, 0);
+  vol.box(4, 23, 6, 29, 25, 8, C.castIron, 1);
+
+  for (const hx of [9, 16, 23]) {
+    vol.box(hx, 6, 7, hx, 28, 7, C.coldPine, 0);
+    vol.sculptTaperedBlade({
+      cx: hx,
+      cz: 7,
+      yStart: 28,
+      yTip: 34,
+      baseHalfW: 1,
+      edgeColor: C.iceSteelEdge,
+      coreColor: C.forgedSteel,
+      fullerColor: C.castIron,
+      matIndex: 1,
+    });
+    vol.box(hx + 1, 26, 7, hx + 3, 30, 7, C.forgedSteel, 1);
+  }
+
+  for (const scx of [8, 19]) {
+    vol.box(scx, 8, 10, scx + 6, 14, 10, C.coldPine, 0);
+    vol.box(scx + 1, 7, 10, scx + 5, 15, 10, C.castIron, 1);
+    vol.box(scx + 2, 10, 11, scx + 4, 12, 11, C.brassRivet, 1);
   }
 
   return wrapVisualHandle(
@@ -1000,22 +1117,25 @@ function createGarmentInstance(spec) {
 function buildGarmentVisual(spec, bounds, ctx = {}) {
   const C = FROSTPASS_COLORS;
   const vs = spec.voxelSizeMeters;
-  const seed = typeof ctx.variantSeed === 'number' ? Math.trunc(ctx.variantSeed) : 0;
 
   if (spec.garmentMotif === 'bearskin_ushanka_helm') {
-    const vol = new FrostpassVoxelGrid(14, 14, 14);
-    // Hanging bearskin earflaps grounded at vy = 0 on left, right, and rear neck guard
-    vol.box(2, 0, 4, 3, 8, 9, C.frostBearFurDark, 0);
-    vol.box(10, 0, 4, 11, 8, 9, C.frostBearFurDark, 0);
-    vol.box(3, 2, 2, 10, 8, 3, C.frostBearFurDark, 0);
-    // Thick bearskin brow visor & crown band
-    vol.box(3, 6, 3, 10, 9, 11, (vx, vy, vz) =>
-      ((hashFrostpassCell(vx, vy, vz, seed) & 1) ? C.frostBearFurDark : C.frostBearFurTip), 0
-    );
-    // Riveted black-iron skullcap dome & brass Ironthorn crest badge (bucket 1)
-    vol.box(4, 9, 4, 9, 11, 10, C.castIron, 1);
-    vol.box(5, 11, 5, 8, 12, 9, C.forgedSteel, 1);
-    vol.box(6, 8, 11, 7, 9, 11, C.brassRivet, 1);
+    const vol = new FrostpassVoxelGrid(20, 20, 20, vs, GARMENT_SHARED_MATERIALS);
+    // Rounded bearskin earflaps with chin-strap tabs grounded at vy = 0..12 + rear neck curtain
+    vol.box(2, 0, 6, 4, 12, 13, C.frostBearFurDark, 0);
+    vol.box(15, 0, 6, 17, 12, 13, C.frostBearFurDark, 0);
+    vol.box(3, 2, 7, 5, 11, 12, C.frostBearFurTip, 0);
+    vol.box(14, 2, 7, 16, 11, 12, C.frostBearFurTip, 0);
+    vol.box(4, 3, 3, 15, 12, 5, C.frostBearFurDark, 0);
+
+    // Thick upturned bearskin brow visor & hollow head cavity
+    vol.ellipsoid(9.5, 11, 9.5, 7.2, 4.2, 7.2, C.frostBearFurDark, 0);
+    vol.box(5, 9, 15, 14, 14, 17, C.frostBearFurTip, 0);
+    vol.clearBox(5, 0, 6, 14, 12, 14);
+
+    // Riveted black-iron skullcap dome, medial steel crest & brass Ironthorn badge (bucket 1)
+    vol.ellipsoid(9.5, 14.5, 9.5, 6.0, 4.2, 6.0, C.castIron, 1);
+    vol.box(9, 14, 4, 10, 19, 15, C.forgedSteel, 1);
+    vol.box(8, 12, 17, 11, 14, 17, C.brassRivet, 1);
 
     return wrapVisualHandle(
       spec.id,
@@ -1030,24 +1150,31 @@ function buildGarmentVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // marchwarden_fur_cloak (shellLayer 4 heavy fur-mantled frontier cloak with weathered hem)
-  const vol = new FrostpassVoxelGrid(18, 28, 10);
-  // Tattered stepped bottom hem touching vy = 0 (even columns reach vy = 0, odd reach vy = 1, bridged at vy = 1)
-  for (let vx = 3; vx <= 14; vx += 1) {
-    const yStart = ((vx + seed) & 1) === 0 ? 0 : 1;
-    vol.box(vx, yStart, 2, vx, 20, 4, C.marchwardenWool, 0);
+  // marchwarden_fur_cloak (shellLayer 4 heavy wolf-and-bearskin mantled cloak with 1-voxel swept membrane wings)
+  const vol = new FrostpassVoxelGrid(22, 34, 14, vs, GARMENT_SHARED_MATERIALS);
+  for (let vx = 4; vx <= 17; vx += 1) {
+    const yStart = (vx % 3 === 0) ? 1 : 0;
+    const pleatZ = ((vx >> 2) & 1) === 0 ? 3 : 4;
+    vol.box(vx, yStart, pleatZ, vx, 25, pleatZ + 1, C.marchwardenWool, 0);
   }
-  // Draped side folds wrapping shoulders
-  vol.box(2, 6, 3, 3, 22, 6, C.marchwardenWool, 0);
-  vol.box(14, 6, 3, 15, 22, 6, C.marchwardenWool, 0);
-  // Thick rime-silver wolf & bearskin shoulder pelts (vy = 20..26)
-  vol.box(2, 20, 2, 15, 25, 7, (vx, vy, vz) =>
-    ((hashFrostpassCell(vx, vy, vz, seed) % 3 === 0) ? C.marchwardenFurMid : C.marchwardenFurLight), 0
+  vol.sculptThinMembrane(
+    { x: 4, y: 26, z: 4 },
+    { x: 2, y: 25, z: 9 },
+    { x: 3, y: 4, z: 7 },
+    { color: C.marchwardenWool, edgeColor: C.marchwardenWool, matIndex: 0, steps: 12 }
   );
-  // Heavy black-iron chain clasp across throat (bucket 1)
-  vol.box(5, 22, 7, 12, 23, 8, C.castIron, 1);
-  vol.set(5, 22, 8, C.brassRivet, 1);
-  vol.set(12, 22, 8, C.brassRivet, 1);
+  vol.sculptThinMembrane(
+    { x: 17, y: 26, z: 4 },
+    { x: 19, y: 25, z: 9 },
+    { x: 18, y: 4, z: 7 },
+    { color: C.marchwardenWool, edgeColor: C.marchwardenWool, matIndex: 0, steps: 12 }
+  );
+  vol.ellipsoid(10.5, 28, 5.5, 8.2, 3.8, 3.8, C.marchwardenFurMid, 0);
+  vol.ellipsoid(10.5, 29.8, 5.5, 6.8, 2.8, 3.2, C.marchwardenFurLight, 0);
+  vol.clearBox(7, 26, 6, 14, 33, 12);
+  vol.box(5, 26, 9, 16, 27, 10, C.castIron, 1);
+  vol.box(5, 26, 10, 7, 28, 11, C.brassRivet, 1);
+  vol.box(14, 26, 10, 16, 28, 11, C.brassRivet, 1);
 
   return wrapVisualHandle(
     spec.id,
@@ -1182,23 +1309,44 @@ function buildWeaponOrInstrumentVisual(spec, bounds, ctx = {}) {
   const vs = spec.voxelSizeMeters;
 
   if (spec.propMotif === 'pavise_and_icepick') {
-    const vol = new FrostpassVoxelGrid(18, 32, 10);
-    // Ground-planting steel earth spikes at vy = 0..1 (bucket 1)
-    for (const sx of [5, 8, 11]) {
-      vol.box(sx, 0, 5, sx + 1, 1, 5, C.iceSteelEdge, 1);
+    const vol = new FrostpassVoxelGrid(28, 52, 16, vs, WEAPON_SHARED_MATERIALS);
+    // Three tapered ground-planting steel earth spikes at vy = 0..3
+    for (const sx of [7, 13, 19]) {
+      vol.box(sx, 0, 8, sx + 1, 3, 9, C.iceSteelEdge, 1);
     }
-    // Tall ironwood pavise plank body with central iron spine ridge & perimeter iron binding
-    vol.box(3, 2, 5, 14, 29, 6, C.ironwoodDark, 0);
-    vol.box(8, 2, 6, 9, 29, 7, C.castIron, 1);
-    vol.box(3, 2, 6, 14, 3, 6, C.castIron, 1);
-    vol.box(3, 28, 6, 14, 29, 6, C.castIron, 1);
-    vol.box(3, 2, 6, 4, 29, 6, C.castIron, 1);
-    vol.box(13, 2, 6, 14, 29, 6, C.castIron, 1);
-    // Viewing vision slit near upper crest
-    vol.box(6, 24, 5, 11, 24, 6, 0, 0);
-    // Strapped companion ice-pick mounted on rear face (-Z)
-    vol.box(10, 8, 3, 11, 22, 4, C.coldPine, 0);
-    vol.box(8, 21, 3, 13, 22, 4, C.iceSteelEdge, 1);
+    // Curved stepped ironwood pavise plank body (center projects forward +Z for anti-ballistic ridge!)
+    vol.box(4, 3, 7, 23, 46, 8, C.ironwoodDark, 0);
+    vol.box(8, 3, 8, 19, 48, 9, C.smokedLarch, 0);
+    // Central forged-iron spine boss, Ironthorn chevron & riveted perimeter iron binding
+    vol.box(12, 3, 9, 15, 48, 10, C.castIron, 1);
+    vol.box(13, 22, 10, 14, 28, 11, C.forgedSteel, 1);
+    vol.box(4, 3, 8, 23, 5, 9, C.castIron, 1);
+    vol.box(4, 45, 8, 23, 47, 9, C.castIron, 1);
+    vol.box(4, 3, 8, 5, 47, 9, C.castIron, 1);
+    vol.box(22, 3, 8, 23, 47, 9, C.castIron, 1);
+    for (const ry of [12, 24, 36]) {
+      vol.set(5, ry, 10, C.brassRivet, 1);
+      vol.set(22, ry, 10, C.brassRivet, 1);
+    }
+    // Armored viewing vision slit near upper crest
+    vol.clearBox(9, 39, 7, 18, 40, 10);
+
+    // Strapped companion ice-pick warhammer mounted on rear face (-Z) with tapered steel spike
+    vol.box(16, 12, 5, 17, 36, 6, C.coldPine, 0);
+    vol.box(15, 22, 5, 18, 24, 7, C.castIron, 1);
+    vol.box(12, 34, 5, 21, 36, 6, C.forgedSteel, 1);
+    vol.sculptTaperedBlade({
+      cx: 16,
+      cz: 5,
+      yStart: 36,
+      yTip: 42,
+      baseHalfW: 1,
+      edgeColor: C.iceSteelEdge,
+      coreColor: C.forgedSteel,
+      fullerColor: C.castIron,
+      matIndex: 1,
+    });
+    vol.box(10, 33, 5, 12, 35, 6, C.iceSteelEdge, 1);
 
     return wrapVisualHandle(
       spec.id,
@@ -1213,29 +1361,31 @@ function buildWeaponOrInstrumentVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // rawskin_march_wardrum (octagonal stepped larch drum shell + stretched rawhide heads + twin drumsticks)
-  const vol = new FrostpassVoxelGrid(16, 16, 16);
-  // Bottom iron rim feet grounded at vy = 0 & bottom rawhide drumhead
-  vol.box(4, 0, 4, 11, 1, 11, C.castIron, 1);
-  vol.box(3, 1, 4, 12, 2, 11, C.rawhideRim, 0);
-  // Stepped octagonal smoked-larch drum shell with crimson tension cords
-  vol.box(3, 2, 3, 12, 12, 12, (vx, vy, vz) => {
-    if ((vx === 3 || vx === 12 || vz === 3 || vz === 12) && ((vx + vy + vz) % 3 === 0)) {
-      return C.crimsonCord;
-    }
-    return C.smokedLarch;
-  }, 0);
-  // Carve 4 corners to form crisp stepped octagonal silhouette
-  for (const [cx, cz] of [[3, 3], [3, 12], [12, 3], [12, 12]]) {
-    vol.box(cx, 1, cz, cx, 13, cz, 0, 0);
+  // rawskin_march_wardrum (stepped octagonal larch stave drum + iron hoops + crimson cords + twin mallet sticks)
+  const vol = new FrostpassVoxelGrid(18, 20, 18, vs, WEAPON_SHARED_MATERIALS);
+  vol.box(5, 0, 5, 12, 1, 12, C.castIron, 1);
+  vol.box(4, 1, 5, 13, 2, 12, C.rawhideRim, 0);
+  vol.box(3, 2, 3, 14, 15, 14, C.smokedLarch, 0);
+  vol.box(2, 5, 5, 15, 12, 12, C.smokedLarch, 0);
+  vol.box(5, 5, 2, 12, 12, 15, C.smokedLarch, 0);
+  for (const [cx, cz] of [[3, 3], [3, 14], [14, 3], [14, 14]]) {
+    vol.clearBox(cx, 1, cz, cx, 16, cz);
   }
-  // Top iron hoop & taut rawhide batter head
-  vol.box(3, 12, 4, 12, 13, 11, C.castIron, 1);
-  vol.box(4, 12, 3, 11, 13, 12, C.castIron, 1);
-  vol.box(4, 13, 4, 11, 13, 11, C.rawhideDrumhead, 0);
-  // Crossed larch drumsticks resting atop batter head
-  vol.box(3, 14, 6, 12, 14, 6, C.coldPine, 0);
-  vol.box(5, 14, 4, 5, 14, 11, C.coldPine, 0);
+  for (const cx of [6, 11]) {
+    vol.box(cx, 3, 2, cx, 14, 2, C.crimsonCord, 0);
+    vol.box(cx, 3, 15, cx, 14, 15, C.crimsonCord, 0);
+    vol.box(2, 3, cx, 2, 14, cx, C.crimsonCord, 0);
+    vol.box(15, 3, cx, 15, 14, cx, C.crimsonCord, 0);
+  }
+  vol.box(3, 15, 4, 14, 16, 13, C.castIron, 1);
+  vol.box(4, 15, 3, 13, 16, 14, C.castIron, 1);
+  vol.box(4, 16, 4, 13, 16, 13, C.rawhideDrumhead, 0);
+  vol.set(3, 15, 8, C.brassRivet, 1);
+  vol.set(14, 15, 8, C.brassRivet, 1);
+  vol.box(4, 17, 7, 13, 17, 7, C.coldPine, 0);
+  vol.box(13, 17, 6, 14, 18, 8, C.rawhideRim, 0);
+  vol.box(8, 17, 4, 8, 17, 13, C.coldPine, 0);
+  vol.box(7, 17, 13, 9, 18, 14, C.rawhideRim, 0);
 
   return wrapVisualHandle(
     spec.id,
@@ -1393,17 +1543,32 @@ function buildDishVisual(spec, bounds, ctx = {}) {
 
   if (spec.dishMotif === 'smoked_char_platter') {
     // Strictly 1 material bucket (bucket 0 -> declaredDrawCalls === 1)
-    const vol = new FrostpassVoxelGrid(18, 8, 12);
-    // Split black-slate rectangular serving slab grounded at vy = 0..1
-    vol.box(1, 0, 2, 16, 1, 9, C.slatePlatter, 0);
-    // Pine-bough bed & whole smoked Arctic char fillet with orange-red flesh
-    vol.box(3, 2, 3, 14, 2, 8, C.pineNeedleGreen, 0);
-    vol.box(3, 3, 4, 13, 4, 7, C.smokedCharFlesh, 0);
-    vol.box(3, 3, 4, 13, 3, 4, C.smokedCharSkin, 0);
-    // Tail fin & coarse salt crystals
-    vol.box(14, 3, 3, 15, 3, 8, C.smokedCharSkin, 0);
-    vol.set(6, 5, 5, C.sandTableSnowPeak, 0);
-    vol.set(10, 5, 6, C.sandTableSnowPeak, 0);
+    const vol = new FrostpassVoxelGrid(26, 12, 18, vs, CULINARY_SHARED_MATERIALS);
+    // Split black-slate rectangular serving slab with bevelled rim grounded at vy = 0..2
+    vol.box(2, 0, 3, 23, 1, 14, C.slatePlatter, 0);
+    vol.box(1, 1, 2, 24, 2, 15, C.blackBasalt, 0);
+    // Aromatic cold-pine bough bed
+    vol.box(4, 3, 4, 20, 3, 13, C.pineNeedleGreen, 0);
+
+    // Sculpted whole smoked Arctic char fillet with plump orange-red flesh, dark smoked skin & forked tail fin
+    vol.sculptTaperedSpine(
+      [
+        { x: 5, y: 5, z: 8.5, rx: 1.4, ry: 1.3, rz: 1.5 },
+        { x: 11, y: 5.2, z: 8.5, rx: 2.6, ry: 2.0, rz: 3.0 },
+        { x: 17, y: 5, z: 8.5, rx: 1.8, ry: 1.5, rz: 2.1 },
+      ],
+      { color: C.smokedCharFlesh, matIndex: 0, stepsPerSeg: 6 }
+    );
+    vol.box(6, 4, 5, 17, 5, 6, C.smokedCharSkin, 0);
+    // 1-voxel thin forked tail fin & small slate salt-pinch ramekin
+    vol.sculptThinMembrane(
+      { x: 18, y: 5, z: 8 },
+      { x: 22, y: 6, z: 5 },
+      { x: 22, y: 4, z: 12 },
+      { color: C.smokedCharSkin, edgeColor: C.smokedCharSkin, matIndex: 0, steps: 10 }
+    );
+    vol.box(19, 3, 11, 22, 5, 13, C.basaltMid, 0);
+    vol.box(20, 5, 12, 21, 6, 12, C.sandTableSnowPeak, 0);
 
     return wrapVisualHandle(
       spec.id,
@@ -1418,18 +1583,18 @@ function buildDishVisual(spec, bounds, ctx = {}) {
     );
   }
 
-  // butter_pine_broth (iron-banded birchwood bowl + golden yak-butter broth + pine needles, 1 draw call)
-  const vol = new FrostpassVoxelGrid(14, 11, 14);
-  // Grounded birchwood foot & stepped octagonal bowl walls
-  vol.box(4, 0, 4, 9, 1, 9, C.smokedLarch, 0);
-  vol.box(3, 2, 3, 10, 7, 10, C.coldPine, 0);
-  // Twin black-iron bands around exterior (kept in bucket 0 for 1-draw-call dish budget!)
-  vol.box(3, 3, 3, 10, 3, 10, C.castIron, 0);
-  vol.box(3, 6, 3, 10, 6, 10, C.castIron, 0);
-  // Golden yak-butter broth surface & pine-needle garnish
-  vol.box(4, 7, 4, 9, 7, 9, C.yakButterBroth, 0);
-  vol.box(5, 8, 5, 6, 8, 6, C.brothCream, 0);
-  vol.box(7, 8, 6, 8, 8, 8, C.pineNeedleGreen, 0);
+  // butter_pine_broth (turned iron-banded birchwood bowl + golden yak-butter broth + pine needles & ladle, 1 draw call)
+  const vol = new FrostpassVoxelGrid(16, 13, 16, vs, CULINARY_SHARED_MATERIALS);
+  vol.ellipsoid(7.5, 0.8, 7.5, 3.8, 1.0, 3.8, C.smokedLarch, 0);
+  vol.ellipsoid(7.5, 5.0, 7.5, 5.8, 4.2, 5.8, C.coldPine, 0);
+  vol.ellipsoid(7.5, 3.8, 7.5, 6.0, 0.7, 6.0, C.castIron, 0);
+  vol.ellipsoid(7.5, 6.8, 7.5, 6.1, 0.7, 6.1, C.castIron, 0);
+  vol.clearBox(0, 8, 0, 15, 12, 15);
+  vol.ellipsoid(7.5, 7.2, 7.5, 4.8, 1.0, 4.8, C.yakButterBroth, 0);
+  vol.box(6, 8, 6, 8, 8, 7, C.brothCream, 0);
+  vol.box(8, 8, 8, 10, 8, 9, C.smokedCharFlesh, 0);
+  vol.box(5, 8, 8, 7, 8, 9, C.pineNeedleGreen, 0);
+  vol.box(9, 8, 7, 14, 10, 8, C.smokedLarch, 0);
 
   return wrapVisualHandle(
     spec.id,
@@ -1535,33 +1700,34 @@ function createFactionSandTableInstance(spec) {
 function buildFactionSandTableVisual(spec, bounds, ctx = {}) {
   const C = FROSTPASS_COLORS;
   const vs = spec.voxelSizeMeters;
-  const vol = new FrostpassVoxelGrid(24, 18, 18);
-
-  // Four iron-strapped larch table legs grounded at vy = 0 + lower map shelf
-  for (const lx of [2, 20]) {
-    for (const lz of [2, 14]) {
+  const vol = new FrostpassVoxelGrid(28, 22, 20, vs, PROP_SHARED_MATERIALS);
+  for (const lx of [2, 24]) {
+    for (const lz of [2, 16]) {
       vol.box(lx, 0, lz, lx + 1, 1, lz + 1, C.castIron, 1);
-      vol.box(lx, 2, lz, lx + 1, 10, lz + 1, C.ironwoodDark, 0);
+      vol.box(lx, 2, lz, lx + 1, 12, lz + 1, C.ironwoodDark, 0);
     }
   }
-  vol.box(2, 4, 3, 21, 4, 14, C.smokedLarch, 0);
+  vol.box(2, 5, 3, 25, 5, 16, C.smokedLarch, 0);
+  vol.box(6, 6, 7, 14, 7, 9, C.rawhideDrumhead, 0);
+  vol.box(6, 6, 11, 13, 7, 12, C.rawhideRim, 0);
 
-  // Raised iron-bound sand-table tray (vy = 10..12)
-  vol.box(1, 10, 1, 22, 12, 16, C.smokedLarch, 0);
-  vol.box(1, 11, 1, 22, 12, 1, C.castIron, 1);
-  vol.box(1, 11, 16, 22, 12, 16, C.castIron, 1);
+  vol.box(1, 12, 1, 26, 15, 18, C.smokedLarch, 0);
+  vol.box(1, 13, 1, 26, 15, 1, C.castIron, 1);
+  vol.box(1, 13, 18, 26, 15, 18, C.castIron, 1);
+  for (const [cx, cz] of [[1, 1], [26, 1], [1, 18], [26, 18]]) {
+    vol.box(cx, 13, cz, cx, 15, cz, C.brassRivet, 1);
+  }
 
-  // Miniature stepped Frostspine mountain ridge relief & pass corridor
-  vol.box(2, 12, 2, 21, 12, 15, C.sandTableTerrain, 0);
-  vol.box(3, 13, 4, 19, 14, 7, C.basaltMid, 0);
-  vol.box(5, 15, 5, 9, 16, 6, C.sandTableSnowPeak, 0);
-  vol.box(13, 15, 5, 17, 16, 6, C.sandTableSnowPeak, 0);
-  // Pass gorge cut between peaks
-  vol.box(10, 13, 3, 12, 14, 14, C.sandTableRoad, 0);
+  vol.box(2, 15, 2, 25, 15, 17, C.sandTableTerrain, 0);
+  vol.box(3, 16, 5, 11, 17, 11, C.basaltMid, 0);
+  vol.box(5, 18, 6, 9, 19, 10, C.sandTableSnowPeak, 0);
+  vol.box(16, 16, 6, 24, 17, 12, C.basaltMid, 0);
+  vol.box(18, 18, 7, 22, 20, 11, C.sandTableSnowPeak, 0);
+  vol.box(12, 15, 3, 15, 16, 16, C.sandTableRoad, 0);
+  vol.box(12, 16, 9, 15, 18, 11, C.blackBasalt, 0);
 
-  // Miniature red-wax & brass patrol beacon pins along the ridge (bucket 1)
-  for (const [bx, bz, by] of [[4, 5, 15], [7, 5, 17], [11, 9, 15], [15, 5, 17], [19, 6, 15], [11, 13, 15]]) {
-    vol.set(bx, by, bz, C. crimsonCord, 1);
+  for (const [bx, bz, by] of [[4, 7, 18], [7, 8, 20], [13, 10, 19], [17, 8, 18], [20, 9, 21], [23, 10, 18]]) {
+    vol.set(bx, by, bz, C.crimsonCord, 1);
     vol.set(bx, by - 1, bz, C.brassRivet, 1);
   }
 
@@ -1694,42 +1860,85 @@ function createWendigoMonsterInstance(spec) {
 function buildWendigoMonsterVisual(spec, bounds, ctx = {}) {
   const C = FROSTPASS_COLORS;
   const vs = spec.voxelSizeMeters;
-  const seed = typeof ctx.variantSeed === 'number' ? Math.trunc(ctx.variantSeed) : 0;
-  const vol = new FrostpassVoxelGrid(22, 30, 18);
+  const vol = new FrostpassVoxelGrid(26, 36, 22, vs, CREATURE_SHARED_MATERIALS);
 
-  // Heavy clawed feet grounded at vy = 0 & pillar-like frost-furred legs
-  for (const lx of [6, 13]) {
-    vol.box(lx, 0, 7, lx + 2, 1, 11, C.wendigoClaw, 1);
-    vol.box(lx, 2, 7, lx + 2, 10, 10, C.wendigoShadowFur, 0);
+  for (const side of [-1, 1]) {
+    const lx = 12.5 + side * 3.8;
+    const fx = Math.round(lx) - 1;
+    vol.box(fx, 0, 8, fx + 2, 1, 13, C.wendigoClaw, 1);
+    vol.set(fx, 0, 14, C.wendigoClaw, 1);
+    vol.set(fx + 2, 0, 14, C.wendigoClaw, 1);
+    vol.sculptTaperedSpine(
+      [
+        { x: lx, y: 1, z: 10, rx: 1.6, ry: 1.6, rz: 1.8 },
+        { x: lx + side * 0.5, y: 7, z: 9, rx: 1.9, ry: 2.0, rz: 2.0 },
+        { x: lx, y: 13, z: 10, rx: 2.3, ry: 2.3, rz: 2.4 },
+      ],
+      { color: C.wendigoShadowFur, matIndex: 0, stepsPerSeg: 5 }
+    );
   }
-  // Pelvis & broad hunched brute torso
-  vol.box(6, 10, 7, 15, 13, 10, C.wendigoShadowFur, 0);
-  vol.box(5, 13, 6, 16, 21, 11, (vx, vy, vz) =>
-    ((hashFrostpassCell(vx, vy, vz, seed) & 3) === 0 ? C.wendigoShadowFur : C.wendigoFrostHide), 0
+
+  vol.sculptTaperedSpine(
+    [
+      { x: 12.5, y: 13.5, z: 10, rx: 4.3, ry: 3.2, rz: 3.4 },
+      { x: 12.5, y: 19, z: 11, rx: 6.0, ry: 4.4, rz: 4.5 },
+      { x: 12.5, y: 24, z: 12, rx: 6.4, ry: 4.2, rz: 4.6 },
+    ],
+    { color: C.wendigoFrostHide, matIndex: 0, stepsPerSeg: 6 }
   );
-  // Jagged rime-ice carapace plates crusted over back & broad shoulders (bucket 1)
-  vol.box(3, 18, 6, 6, 22, 11, C.wendigoCragIce, 1);
-  vol.box(15, 18, 6, 18, 22, 11, C.wendigoCragIce, 1);
-  vol.box(7, 16, 5, 14, 22, 6, C.wendigoCragIce, 1);
-  vol.set(4, 23, 8, C.wendigoCragIce, 1);
-  vol.set(17, 23, 8, C.wendigoCragIce, 1);
+  vol.ellipsoid(12.5, 17.5, 13.5, 3.6, 3.8, 2.2, C.wendigoShadowFur, 0);
 
-  // Long gorilla-like arms descending to black-ice rending claws
-  vol.box(2, 8, 7, 4, 19, 10, C.wendigoFrostHide, 0);
-  vol.box(17, 8, 7, 19, 19, 10, C.wendigoFrostHide, 0);
-  vol.box(2, 6, 8, 4, 7, 11, C.wendigoClaw, 1);
-  vol.box(17, 6, 8, 19, 7, 11, C.wendigoClaw, 1);
+  for (const side of [-1, 1]) {
+    const sx = 12.5 + side * 7.2;
+    const wx = 12.5 + side * 8.5;
+    vol.sculptTaperedSpine(
+      [
+        { x: sx, y: 23.5, z: 11.5, rx: 2.5, ry: 2.5, rz: 2.5 },
+        { x: wx, y: 16, z: 12, rx: 2.1, ry: 2.1, rz: 2.1 },
+        { x: wx, y: 8.5, z: 13.5, rx: 2.3, ry: 2.2, rz: 2.4 },
+      ],
+      { color: C.wendigoFrostHide, matIndex: 0, stepsPerSeg: 5 }
+    );
+    const hx = Math.round(wx) - 1;
+    vol.box(hx, 6, 13, hx + 2, 8, 16, C.wendigoClaw, 1);
+    vol.box(hx, 4, 15, hx, 6, 17, C.wendigoClaw, 1);
+    vol.box(hx + 2, 4, 15, hx + 2, 6, 17, C.wendigoClaw, 1);
+  }
 
-  // Hunched skull, glowing frost eyes, fanged jaw, and swept bone-and-rime horns
-  vol.box(8, 21, 9, 13, 25, 13, C.wendigoFrostHide, 0);
-  vol.box(9, 20, 12, 12, 21, 14, C.wendigoBoneHorn, 0);
-  vol.set(9, 23, 13, C.wendigoCragIce, 1);
-  vol.set(12, 23, 13, C.wendigoCragIce, 1);
-  // Swept horns
-  vol.box(6, 24, 10, 7, 27, 11, C.wendigoBoneHorn, 0);
-  vol.box(14, 24, 10, 15, 27, 11, C.wendigoBoneHorn, 0);
-  vol.set(6, 28, 12, C.wendigoCragIce, 1);
-  vol.set(15, 28, 12, C.wendigoCragIce, 1);
+  for (const [ix, iz, y0, y1, hw] of [
+    [5, 11, 24, 30, 1],
+    [20, 11, 24, 30, 1],
+    [10, 8, 23, 30, 1],
+    [15, 8, 23, 30, 1],
+    [12, 7, 25, 32, 2],
+  ]) {
+    vol.sculptTaperedBlade({
+      cx: ix,
+      cz: iz,
+      yStart: y0,
+      yTip: y1,
+      baseHalfW: hw,
+      edgeColor: C.hotspringMineral,
+      coreColor: C.wendigoCragIce,
+      fullerColor: C.forgedSteel,
+      matIndex: 1,
+    });
+  }
+
+  vol.ellipsoid(12.5, 26.5, 15.5, 3.3, 3.0, 3.4, C.wendigoFrostHide, 0);
+  vol.box(10, 23, 16, 15, 25, 19, C.wendigoBoneHorn, 0);
+  vol.set(11, 27, 18, C.wendigoCragIce, 1);
+  vol.set(14, 27, 18, C.wendigoCragIce, 1);
+  for (const side of [-1, 1]) {
+    vol.sculptTaperedSpine(
+      [
+        { x: 12.5 + side * 2.5, y: 28, z: 15, rx: 1.2, ry: 1.2, rz: 1.2 },
+        { x: 12.5 + side * 4.8, y: 31, z: 14, rx: 1.0, ry: 1.0, rz: 1.0 },
+        { x: 12.5 + side * 3.8, y: 34, z: 17, rx: 0.7, ry: 0.7, rz: 0.7 },
+      ],
+      { color: C.wendigoBoneHorn, matIndex: 0, stepsPerSeg: 4 }
+    );
+  }
 
   return wrapVisualHandle(
     spec.id,
@@ -1747,8 +1956,8 @@ function buildWendigoMonsterVisual(spec, bounds, ctx = {}) {
 function createWendigoMonsterEntry(spec) {
   const vs = spec.voxelSizeMeters;
   const bounds = Object.freeze({
-    min: Object.freeze({ x: round3(-11 * vs), y: 0, z: round3(-9 * vs) }),
-    max: Object.freeze({ x: round3(11 * vs), y: round3(30 * vs), z: round3(9 * vs) }),
+    min: Object.freeze({ x: round3(-13 * vs), y: 0, z: round3(-11 * vs) }),
+    max: Object.freeze({ x: round3(13 * vs), y: round3(36 * vs), z: round3(11 * vs) }),
   });
   const colliders = Object.freeze([
     Object.freeze({

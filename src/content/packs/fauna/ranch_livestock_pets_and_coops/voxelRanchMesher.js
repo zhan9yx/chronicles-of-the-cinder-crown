@@ -1,16 +1,20 @@
 /**
  * @file src/content/packs/fauna/ranch_livestock_pets_and_coops/voxelRanchMesher.js
- * Pure-JS 3D stepped micro-voxel volume builder, 6-connected BFS ground-support verifier,
- * LOD1 downsampler, and 6-axis 2D greedy quad mesher for Wave 8 Round C8 Agent 5
- * (`pack_c8_ranch_livestock_pets_and_coops`).
- *
- * Enforces zero smooth geometry primitives, zero floating voxels via 6-BFS from vy = 0,
- * and deterministic zero-leak ResourceScope handle disposal.
+ * V2 Sculpted Micro-Voxel Mesher & Organic/Architectural Helpers for
+ * `pack_c8_ranch_livestock_pets_and_coops`, powered by `src/core/VoxelCraftKernel.js`
+ * (`VoxelCraftGrid` + `buildCraftAssetHandle`, 26-neighbor Baked Vertex AO, directional
+ * hemisphere shading, organic tapered spines, thin feather/wing membranes, and pitched roofs).
  */
 
-const SOLID_BIT = 0x01000000;
-const BUCKET_SHIFT = 25;
-const BUCKET_MASK = 0x03;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export { lerpColorHex, shadeColorHex };
+
 const RGB_MASK = 0x00ffffff;
 
 export const SHARED_RANCH_MATERIALS = Object.freeze({
@@ -28,495 +32,298 @@ export const SHARED_RANCH_MATERIALS = Object.freeze({
   ]),
 });
 
-function cleanCoord(n) {
-  const r = Math.round(n * 1e6) / 1e6;
-  return r === 0 ? 0 : r;
-}
-
 export function modulateProsperityHex(hex, prosperityState) {
   if (prosperityState !== 'ruined' && prosperityState !== 'weathered') {
     return (Number(hex) & RGB_MASK) >>> 0;
   }
   const factor = prosperityState === 'ruined' ? 0.74 : 0.88;
-  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+  return shadeColorHex(hex, factor, 0);
 }
 
 /**
- * 3D micro-voxel volume centered on X and Z with bottom plane grounded at y = 0.
+ * High-craft 3D micro-voxel volume wrapping `VoxelCraftGrid` with proportional rasterization
+ * (`sculptScale`), bilateral `sym*` helpers around `centerX`, and prosperity tint support.
  */
 export class RanchVoxelVolume {
-  constructor(sx, sy, sz, voxelSizeMeters = 0.05, singleMaterialOnly = false) {
-    this.sx = sx | 0;
-    this.sy = sy | 0;
-    this.sz = sz | 0;
+  constructor(
+    sx,
+    sy,
+    sz,
+    voxelSizeMeters = 0.04,
+    singleMaterialOnly = false,
+    options = {}
+  ) {
+    this.sx = Math.max(8, sx | 0);
+    this.sy = Math.max(8, sy | 0);
+    this.sz = Math.max(8, sz | 0);
     this.voxelSizeMeters = Number(voxelSizeMeters);
     this.singleMaterialOnly = Boolean(singleMaterialOnly);
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    this.data = new Uint32Array(this.sx * this.sy * this.sz);
+    this.sculptScale = Number(options.sculptScale) > 0 ? Number(options.sculptScale) : 1.0;
+    this.prosperityState = options.prosperityState || 'flourishing';
+    const matKeys = Array.isArray(options.materialKeys) && options.materialKeys.length > 0
+      ? [...options.materialKeys]
+      : ['ranch_primary_shared', 'ranch_secondary_shared'];
+
+    const rsx = Math.max(8, Math.round(this.sx * this.sculptScale));
+    const rsy = Math.max(8, Math.round(this.sy * this.sculptScale));
+    const rsz = Math.max(8, Math.round(this.sz * this.sculptScale));
+
+    this.craftGrid = new VoxelCraftGrid(rsx, rsy, rsz, {
+      voxelSizeMeters: this.voxelSizeMeters,
+      materialKeys: matKeys,
+    });
+    this.materialKeys = matKeys;
     this.steppedPrimitiveCount = 0;
   }
 
   get centerX() {
-    return this.sx >> 1;
+    return (this.sx - 1) * 0.5;
   }
 
   get centerZ() {
-    return this.sz >> 1;
+    return (this.sz - 1) * 0.5;
+  }
+
+  _sx(x) {
+    return (x / Math.max(1, this.sx - 1)) * (this.craftGrid.dimX - 1);
+  }
+
+  _sy(y) {
+    return y * this.sculptScale;
+  }
+
+  _sz(z) {
+    return (z / Math.max(1, this.sz - 1)) * (this.craftGrid.dimZ - 1);
+  }
+
+  _sr(r) {
+    return Math.max(0.80, r * this.sculptScale);
+  }
+
+  _matKey(bucket = 0) {
+    if (this.singleMaterialOnly) return this.materialKeys[0];
+    const idx = (bucket | 0) >= 1 ? Math.min(1, this.materialKeys.length - 1) : 0;
+    return this.materialKeys[idx];
+  }
+
+  _tint(hex) {
+    if (hex === null || hex === undefined || hex === 0) return null;
+    return modulateProsperityHex(hex, this.prosperityState);
   }
 
   inBounds(vx, vy, vz) {
     return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
   }
 
-  index(vx, vy, vz) {
-    return vx + vz * this.strideZ + vy * this.strideY;
-  }
-
-  getRaw(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.data[this.index(vx, vy, vz)];
-  }
-
-  encodeToken(colorHex, bucket = 0) {
-    if (colorHex === 0 || colorHex === null || colorHex === undefined) return 0;
-    const effBucket = this.singleMaterialOnly ? 0 : (bucket & BUCKET_MASK);
-    return (SOLID_BIT | (effBucket << BUCKET_SHIFT) | (Number(colorHex) & RGB_MASK)) >>> 0;
-  }
-
   set(vx, vy, vz, colorHex, bucket = 0) {
-    const ix = vx | 0;
-    const iy = vy | 0;
-    const iz = vz | 0;
-    if (!this.inBounds(ix, iy, iz)) return;
-    const tok = this.encodeToken(colorHex, bucket);
-    if (tok !== 0) this.steppedPrimitiveCount += 1;
-    this.data[this.index(ix, iy, iz)] = tok;
+    const rx = Math.round(this._sx(vx));
+    const ry = Math.round(this._sy(vy));
+    const rz = Math.round(this._sz(vz));
+    const col = this._tint(colorHex);
+    if (col === null) {
+      this.craftGrid.clear(rx, ry, rz);
+      return;
+    }
+    this.craftGrid.set(rx, ry, rz, col, this._matKey(bucket));
+  }
+
+  clear(vx, vy, vz) {
+    this.craftGrid.clear(
+      Math.round(this._sx(vx)),
+      Math.round(this._sy(vy)),
+      Math.round(this._sz(vz))
+    );
+  }
+
+  clearBox(x0, y0, z0, x1, y1, z1) {
+    const rx0 = Math.round(this._sx(Math.min(x0, x1)));
+    const rx1 = Math.round(this._sx(Math.max(x0, x1)));
+    const ry0 = Math.round(this._sy(Math.min(y0, y1)));
+    const ry1 = Math.round(this._sy(Math.max(y0, y1)));
+    const rz0 = Math.round(this._sz(Math.min(z0, z1)));
+    const rz1 = Math.round(this._sz(Math.max(z0, z1)));
+    this.craftGrid.clearBox(rx0, ry0, rz0, rx1, ry1, rz1);
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, bucket = 0) {
-    const ax0 = Math.max(0, Math.min(x0 | 0, x1 | 0));
-    const ay0 = Math.max(0, Math.min(y0 | 0, y1 | 0));
-    const az0 = Math.max(0, Math.min(z0 | 0, z1 | 0));
-    const ax1 = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
-    const ay1 = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
-    const az1 = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
-    if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
+    const rx0 = Math.round(this._sx(Math.min(x0, x1)));
+    const rx1 = Math.round(this._sx(Math.max(x0, x1)));
+    const ry0 = Math.round(this._sy(Math.min(y0, y1)));
+    const ry1 = Math.round(this._sy(Math.max(y0, y1)));
+    const rz0 = Math.round(this._sz(Math.min(z0, z1)));
+    const rz1 = Math.round(this._sz(Math.max(z0, z1)));
+    if (rx0 > rx1 || ry0 > ry1 || rz0 > rz1) return;
 
     this.steppedPrimitiveCount += 1;
-    const isFn = typeof colorOrFn === 'function';
-    const constTok = isFn ? 0 : this.encodeToken(colorOrFn, bucket);
-
-    for (let vy = ay0; vy <= ay1; vy += 1) {
-      const yOff = vy * this.strideY;
-      for (let vz = az0; vz <= az1; vz += 1) {
-        let idx = yOff + vz * this.strideZ + ax0;
-        for (let vx = ax0; vx <= ax1; vx += 1, idx += 1) {
-          if (isFn) {
-            this.data[idx] = this.encodeToken(colorOrFn(vx, vy, vz), bucket);
-          } else {
-            this.data[idx] = constTok;
+    const matKey = this._matKey(bucket);
+    if (typeof colorOrFn === 'function') {
+      const invS = 1 / this.sculptScale;
+      const ax = Math.max(0, Math.min(this.craftGrid.dimX - 1, rx0));
+      const bx = Math.max(0, Math.min(this.craftGrid.dimX - 1, rx1));
+      const ay = Math.max(0, Math.min(this.craftGrid.dimY - 1, ry0));
+      const by = Math.max(0, Math.min(this.craftGrid.dimY - 1, ry1));
+      const az = Math.max(0, Math.min(this.craftGrid.dimZ - 1, rz0));
+      const bz = Math.max(0, Math.min(this.craftGrid.dimZ - 1, rz1));
+      for (let iy = ay; iy <= by; iy += 1) {
+        for (let iz = az; iz <= bz; iz += 1) {
+          for (let ix = ax; ix <= bx; ix += 1) {
+            const raw = colorOrFn(Math.round(ix * invS), Math.round(iy * invS), Math.round(iz * invS));
+            const col = this._tint(raw);
+            if (col !== null) {
+              this.craftGrid.set(ix, iy, iz, col, matKey);
+            }
           }
         }
+      }
+    } else {
+      const col = this._tint(colorOrFn);
+      if (col !== null) {
+        this.craftGrid.box(rx0, ry0, rz0, rx1, ry1, rz1, col, matKey);
       }
     }
   }
 
-  symBox(dx0, y0, z0, dx1, y1, z1, colorHex, bucket = 0) {
+  symBox(dx0, y0, z0, dx1, y1, z1, colorOrFn, bucket = 0) {
     const cx = this.centerX;
-    const a = Math.min(dx0 | 0, dx1 | 0);
-    const b = Math.max(dx0 | 0, dx1 | 0);
-    this.box(cx + a, y0, z0, cx + b, y1, z1, colorHex, bucket);
-    if (a !== 0 || b !== 0) {
-      this.box(cx - b, y0, z0, cx - a, y1, z1, colorHex, bucket);
+    const a = Math.min(dx0, dx1);
+    const b = Math.max(dx0, dx1);
+    this.box(cx + a, y0, z0, cx + b, y1, z1, colorOrFn, bucket);
+    if (Math.abs(a) > 0.05 || Math.abs(b) > 0.05) {
+      this.box(cx - b, y0, z0, cx - a, y1, z1, colorOrFn, bucket);
     }
   }
 
   symSet(dx, y, z, colorHex, bucket = 0) {
     const cx = this.centerX;
-    const d = dx | 0;
-    this.set(cx + d, y, z, colorHex, bucket);
-    if (d !== 0) {
-      this.set(cx - d, y, z, colorHex, bucket);
+    this.set(cx + dx, y, z, colorHex, bucket);
+    if (Math.abs(dx) > 0.05) {
+      this.set(cx - dx, y, z, colorHex, bucket);
     }
   }
 
-  countSolidVoxels() {
-    let n = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) n += 1;
-    }
-    return n;
+  ellipsoid(cx, cy, cz, rx, ry, rz, colorOrFn, bucket = 0) {
+    const invS = 1 / this.sculptScale;
+    const wrapped = typeof colorOrFn === 'function'
+      ? (ix, iy, iz, dx, dy, dz) =>
+          this._tint(colorOrFn(Math.round(ix * invS), Math.round(iy * invS), Math.round(iz * invS), dx, dy, dz))
+      : this._tint(colorOrFn);
+    if (wrapped === null) return;
+    this.craftGrid.ellipsoid(
+      this._sx(cx),
+      this._sy(cy),
+      this._sz(cz),
+      this._sr(rx),
+      this._sr(ry),
+      this._sr(rz),
+      wrapped,
+      this._matKey(bucket)
+    );
+    this.steppedPrimitiveCount += 1;
   }
 
-  countDistinctColors() {
-    const set = new Set();
-    for (let i = 0; i < this.data.length; i += 1) {
-      const tok = this.data[i];
-      if (tok !== 0) set.add(tok & RGB_MASK);
+  symEllipsoid(dx, cy, cz, rx, ry, rz, colorOrFn, bucket = 0) {
+    const cx = this.centerX;
+    this.ellipsoid(cx + dx, cy, cz, rx, ry, rz, colorOrFn, bucket);
+    if (Math.abs(dx) > 0.15) {
+      this.ellipsoid(cx - dx, cy, cz, rx, ry, rz, colorOrFn, bucket);
     }
-    return set.size;
   }
 
-  countActiveBuckets() {
-    if (this.singleMaterialOnly) return 1;
-    const set = new Set();
-    for (let i = 0; i < this.data.length; i += 1) {
-      const tok = this.data[i];
-      if (tok !== 0) set.add((tok >>> BUCKET_SHIFT) & BUCKET_MASK);
-    }
-    return Math.max(1, set.size);
+  sculptTaperedSpine(points, options = {}) {
+    if (!Array.isArray(points) || points.length < 2) return;
+    const bucket = options.bucket ?? 0;
+    const invS = 1 / this.sculptScale;
+    const rawColorFn = typeof options.colorFn === 'function' ? options.colorFn : null;
+    const scaledPts = points.map((pt) => ({
+      x: this._sx(pt.x),
+      y: this._sy(pt.y),
+      z: this._sz(pt.z),
+      rx: this._sr(pt.rx ?? pt.r ?? 1.5),
+      ry: this._sr(pt.ry ?? pt.rx ?? pt.r ?? 1.5),
+      rz: this._sr(pt.rz ?? pt.rx ?? pt.r ?? 1.5),
+    }));
+    const defaultCol = this._tint(options.color ?? points[0]?.color ?? 0x9aa4b0);
+    const bandedColorFn = rawColorFn
+      ? (x, y, z, globalT, dx, dy, dz) =>
+          this._tint(rawColorFn(x * invS, y * invS, z * invS, globalT, dx, dy, dz))
+      : (_x, _y, _z, globalT) => {
+          const segFloat = globalT * Math.max(1, points.length - 1);
+          const segIdx = Math.min(points.length - 2, Math.max(0, Math.floor(segFloat)));
+          const localT = segFloat - segIdx;
+          const cA = this._tint(points[segIdx]?.color ?? defaultCol);
+          const cB = this._tint(points[segIdx + 1]?.color ?? cA);
+          if (cA === cB) return cA;
+          if (localT < 0.34) return cA;
+          if (localT > 0.67) return cB;
+          return lerpColorHex(cA, cB, 0.5);
+        };
+    this.craftGrid.sculptTaperedSpine(scaledPts, {
+      ...options,
+      color: defaultCol,
+      colorFn: bandedColorFn,
+      matKey: this._matKey(bucket),
+      stepsPerSeg: options.stepsPerSeg ?? 16,
+    });
+    this.steppedPrimitiveCount += 1;
+  }
+
+  symSpine(pointsWithDx, options = {}) {
+    const cx = this.centerX;
+    const rightPts = pointsWithDx.map((pt) => ({ ...pt, x: cx + (pt.dx ?? 0) }));
+    const leftPts = pointsWithDx.map((pt) => ({ ...pt, x: cx - (pt.dx ?? 0) }));
+    this.sculptTaperedSpine(rightPts, options);
+    this.sculptTaperedSpine(leftPts, options);
+  }
+
+  sculptThinMembrane(pA, pB, pC, options = {}) {
+    const bucket = options.bucket ?? 0;
+    const sp = (p) => ({ x: this._sx(p.x), y: this._sy(p.y), z: this._sz(p.z) });
+    const col = this._tint(options.color ?? 0x8ec5e6);
+    const edge = this._tint(options.edgeColor ?? shadeColorHex(col, 1.15, 0.25));
+    this.craftGrid.sculptThinMembrane(sp(pA), sp(pB), sp(pC), {
+      ...options,
+      color: col,
+      edgeColor: edge,
+      thickness: Math.max(1, Math.round((options.thickness ?? 1) * this.sculptScale)),
+      matKey: this._matKey(bucket),
+      steps: options.steps ?? 28,
+    });
+    this.steppedPrimitiveCount += 1;
+  }
+
+  symMembrane(pA, pB, pC, options = {}) {
+    const cx = this.centerX;
+    const toRight = (p) => ({ x: cx + (p.dx ?? 0), y: p.y, z: p.z });
+    const toLeft = (p) => ({ x: cx - (p.dx ?? 0), y: p.y, z: p.z });
+    this.sculptThinMembrane(toRight(pA), toRight(pB), toRight(pC), options);
+    this.sculptThinMembrane(toLeft(pA), toLeft(pB), toLeft(pC), options);
+  }
+
+  sculptPitchedGableRoof(cfg) {
+    this.craftGrid.sculptPitchedGableRoof({
+      x0: Math.round(this._sx(cfg.x0)),
+      x1: Math.round(this._sx(cfg.x1)),
+      yBase: Math.round(this._sy(cfg.yBase)),
+      z0: Math.round(this._sz(cfg.z0)),
+      z1: Math.round(this._sz(cfg.z1)),
+      overhang: Math.max(1, Math.round((cfg.overhang ?? 2) * this.sculptScale)),
+      pitchSlope: cfg.pitchSlope ?? 0.68,
+      ridgeAlongZ: cfg.ridgeAlongZ !== false,
+      shinglePrimary: this._tint(cfg.shinglePrimary ?? 0x8c4632),
+      shingleSecondary: this._tint(cfg.shingleSecondary ?? shadeColorHex(cfg.shinglePrimary ?? 0x8c4632, 0.84, -0.1)),
+      trimColor: this._tint(cfg.trimColor ?? 0x5c3c22),
+      gableFillColor: this._tint(cfg.gableFillColor ?? 0xa87c4c),
+      roofMat: this._matKey(cfg.roofBucket ?? 0),
+      wallMat: this._matKey(cfg.wallBucket ?? 0),
+      trimMat: this._matKey(cfg.trimBucket ?? 0),
+    });
+    this.steppedPrimitiveCount += 2;
   }
 }
 
 /**
- * 6-connected Breadth-First Search from ground plane vy === 0.
- * Prunes any floating voxels and returns the number pruned.
- */
-export function pruneFloatingVoxels6Bfs(vol) {
-  const { sx, sy, sz, strideZ, strideY, data } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  const groundSlice = sx * sz;
-  for (let i = 0; i < groundSlice; i += 1) {
-    if (data[i] !== 0) {
-      visited[i] = 1;
-      queue[tail++] = i;
-    }
-  }
-
-  while (head < tail) {
-    const cur = queue[head++];
-    const vy = (cur / strideY) | 0;
-    const rem = cur - vy * strideY;
-    const vz = (rem / strideZ) | 0;
-    const vx = rem - vz * strideZ;
-
-    if (vx > 0) {
-      const n = cur - 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vx + 1 < sx) {
-      const n = cur + 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vz > 0) {
-      const n = cur - strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vz + 1 < sz) {
-      const n = cur + strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vy > 0) {
-      const n = cur - strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (vy + 1 < sy) {
-      const n = cur + strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
-      data[i] = 0;
-      pruned += 1;
-    }
-  }
-  return pruned;
-}
-
-/**
- * Downsamples a RanchVoxelVolume by factor 2 for simplified LOD1 massing.
- */
-export function downsampleRanchLod1(src) {
-  const step = 2;
-  const dstSx = Math.max(1, Math.ceil(src.sx / step));
-  const dstSy = Math.max(1, Math.ceil(src.sy / step));
-  const dstSz = Math.max(1, Math.ceil(src.sz / step));
-  const dst = new RanchVoxelVolume(
-    dstSx,
-    dstSy,
-    dstSz,
-    src.voxelSizeMeters * step,
-    src.singleMaterialOnly
-  );
-
-  let dominantTok = SOLID_BIT | 0x8b6b4a;
-  const freq = new Map();
-  for (let i = 0; i < src.data.length; i += 1) {
-    const tok = src.data[i];
-    if (tok !== 0) freq.set(tok, (freq.get(tok) || 0) + 1);
-  }
-  let bestCount = -1;
-  for (const [tok, cnt] of freq.entries()) {
-    if (cnt > bestCount) {
-      bestCount = cnt;
-      dominantTok = tok;
-    }
-  }
-
-  for (let dy = 0; dy < dstSy; dy += 1) {
-    for (let dz = 0; dz < dstSz; dz += 1) {
-      for (let dx = 0; dx < dstSx; dx += 1) {
-        let count = 0;
-        let sampleTok = dominantTok;
-        for (let sy = dy * step; sy < Math.min(src.sy, (dy + 1) * step); sy += 1) {
-          for (let sz = dz * step; sz < Math.min(src.sz, (dz + 1) * step); sz += 1) {
-            for (let sx = dx * step; sx < Math.min(src.sx, (dx + 1) * step); sx += 1) {
-              const t = src.getRaw(sx, sy, sz);
-              if (t !== 0) {
-                count += 1;
-                sampleTok = t;
-              }
-            }
-          }
-        }
-        const minReq = dy === 0 ? 1 : 2;
-        if (count >= minReq) {
-          dst.data[dst.index(dx, dy, dz)] = dy === 0 ? sampleTok : dominantTok;
-        }
-      }
-    }
-  }
-
-  pruneFloatingVoxels6Bfs(dst);
-  return dst;
-}
-
-/**
- * 6-axis 2D-slice Greedy Mesher producing outward counter-clockwise right-handed quads.
- */
-export function greedyMeshRanchVolume(vol, options = {}) {
-  const prosperityState = options.prosperityState || 'flourishing';
-  const dims = [vol.sx, vol.sy, vol.sz];
-  const vs = vol.voxelSizeMeters;
-  const origin = [-(vol.sx * vs) * 0.5, 0, -(vol.sz * vs) * 0.5];
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const uvList = [];
-  const idxList = [];
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let quadCount = 0;
-
-  const axisSpecs = [
-    [0, 2, 1, -1],
-    [1, 0, 2, -1],
-    [2, 0, 1, 1],
-  ];
-
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
-  const c0 = [0, 0, 0];
-  const c1 = [0, 0, 0];
-  const c2 = [0, 0, 0];
-  const c3 = [0, 0, 0];
-
-  for (let a = 0; a < 3; a += 1) {
-    const [d, u, v, crossSign] = axisSpecs[a];
-    const dimD = dims[d];
-    const dimU = dims[u];
-    const dimV = dims[v];
-    const mask = new Uint32Array(dimU * dimV);
-
-    for (const dirSign of [1, -1]) {
-      const nx = d === 0 ? dirSign : 0;
-      const ny = d === 1 ? dirSign : 0;
-      const nz = d === 2 ? dirSign : 0;
-
-      for (let slice = 0; slice < dimD; slice += 1) {
-        let hasFace = false;
-        const neighborSlice = slice + dirSign;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          const rowOff = iv * dimU;
-          for (let iu = 0; iu < dimU; iu += 1) {
-            coord[d] = slice;
-            coord[u] = iu;
-            coord[v] = iv;
-            const cur = vol.getRaw(coord[0], coord[1], coord[2]);
-            let exposed = 0;
-            if (cur !== 0) {
-              if (neighborSlice < 0 || neighborSlice >= dimD) {
-                exposed = cur;
-              } else {
-                nCoord[d] = neighborSlice;
-                nCoord[u] = iu;
-                nCoord[v] = iv;
-                if (vol.getRaw(nCoord[0], nCoord[1], nCoord[2]) === 0) {
-                  exposed = cur;
-                }
-              }
-            }
-            mask[rowOff + iu] = exposed;
-            if (exposed !== 0) hasFace = true;
-          }
-        }
-
-        if (!hasFace) continue;
-
-        const planeD = origin[d] + (dirSign > 0 ? slice + 1 : slice) * vs;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          for (let iu = 0; iu < dimU; ) {
-            const tok = mask[iv * dimU + iu];
-            if (tok === 0) {
-              iu += 1;
-              continue;
-            }
-
-            let w = 1;
-            while (iu + w < dimU && mask[iv * dimU + iu + w] === tok) {
-              w += 1;
-            }
-
-            let h = 1;
-            growHeight: while (iv + h < dimV) {
-              const checkRow = (iv + h) * dimU;
-              for (let k = 0; k < w; k += 1) {
-                if (mask[checkRow + iu + k] !== tok) {
-                  break growHeight;
-                }
-              }
-              h += 1;
-            }
-
-            for (let dy = 0; dy < h; dy += 1) {
-              const clearRow = (iv + dy) * dimU;
-              for (let dx = 0; dx < w; dx += 1) {
-                mask[clearRow + iu + dx] = 0;
-              }
-            }
-
-            const u0 = origin[u] + iu * vs;
-            const u1 = origin[u] + (iu + w) * vs;
-            const v0 = origin[v] + iv * vs;
-            const v1 = origin[v] + (iv + h) * vs;
-
-            if (crossSign * dirSign > 0) {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u1; c1[v] = v0;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u0; c3[v] = v1;
-            } else {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u0; c1[v] = v1;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u1; c3[v] = v0;
-            }
-
-            const rgb = modulateProsperityHex(tok & RGB_MASK, prosperityState);
-            const r = ((rgb >>> 16) & 0xff) / 255;
-            const g = ((rgb >>> 8) & 0xff) / 255;
-            const b = (rgb & 0xff) / 255;
-
-            const baseVert = quadCount * 4;
-            const corners = [c0, c1, c2, c3];
-            const spanU = cleanCoord(w * vs);
-            const spanV = cleanCoord(h * vs);
-            const uvs = [
-              [0, 0],
-              [spanU, 0],
-              [spanU, spanV],
-              [0, spanV],
-            ];
-
-            for (let ci = 0; ci < 4; ci += 1) {
-              const px = cleanCoord(corners[ci][0]);
-              const py = cleanCoord(corners[ci][1]);
-              const pz = cleanCoord(corners[ci][2]);
-              posList.push(px, py, pz);
-              normList.push(nx, ny, nz);
-              colList.push(r, g, b);
-              uvList.push(uvs[ci][0], uvs[ci][1]);
-              if (px < minX) minX = px;
-              if (py < minY) minY = py;
-              if (pz < minZ) minZ = pz;
-              if (px > maxX) maxX = px;
-              if (py > maxY) maxY = py;
-              if (pz > maxZ) maxZ = pz;
-            }
-
-            idxList.push(
-              baseVert,
-              baseVert + 1,
-              baseVert + 2,
-              baseVert,
-              baseVert + 2,
-              baseVert + 3
-            );
-            quadCount += 1;
-            iu += w;
-          }
-        }
-      }
-    }
-  }
-
-  if (quadCount === 0) {
-    minX = 0; minY = 0; minZ = 0;
-    maxX = 0; maxY = 0; maxZ = 0;
-  }
-
-  return {
-    positions: new Float32Array(posList),
-    normals: new Float32Array(normList),
-    colors: new Float32Array(colList),
-    uvs: new Float32Array(uvList),
-    indices: new Uint32Array(idxList),
-    primitiveCount: vol.steppedPrimitiveCount,
-    quadCount,
-    vertexCount: quadCount * 4,
-    indexCount: quadCount * 6,
-    solidVoxelCount: vol.countSolidVoxels(),
-    distinctColorCount: vol.countDistinctColors(),
-    activeMaterialBuckets: vol.countActiveBuckets(),
-    voxelSizeMeters: vs,
-    bounds: {
-      min: { x: cleanCoord(minX), y: cleanCoord(minY), z: cleanCoord(minZ) },
-      max: { x: cleanCoord(maxX), y: cleanCoord(maxY), z: cleanCoord(maxZ) },
-    },
-  };
-}
-
-/**
- * Lazily constructs a pure-JS BuiltAssetHandle inside buildVisual(ctx),
- * with deterministic ResourceScope handle cleanup.
+ * Lazily constructs a V2 Sculpted BuiltAssetHandle inside `buildVisual(ctx)` powered by
+ * `buildCraftAssetHandle` (26-neighbor Baked Vertex AO + LOD0/LOD1/LOD2 + zero-leak ResourceScope).
  */
 export function buildRanchVisualHandle(entry, spec, sculptFn, ctx = {}) {
   const variantSeed = Number.isFinite(ctx?.variantSeed) ? (ctx.variantSeed | 0) : 0;
@@ -528,24 +335,64 @@ export function buildRanchVisualHandle(entry, spec, sculptFn, ctx = {}) {
     typeof ctx?.prosperityState === 'string' && ctx.prosperityState.length > 0
       ? ctx.prosperityState
       : 'flourishing';
+  const lodLevel = Math.max(0, Math.min(2, Number(ctx?.lodLevel ?? ctx?.lod ?? 0) | 0));
 
+  const sharedMaterialKeys = SHARED_RANCH_MATERIALS[entry.category] || SHARED_RANCH_MATERIALS.prop;
   const vol0 = new RanchVoxelVolume(
     spec.grid.sx,
     spec.grid.sy,
     spec.grid.sz,
     spec.voxelSizeMeters,
-    false
+    false,
+    {
+      sculptScale: spec.sculptScale ?? 1.0,
+      prosperityState,
+      materialKeys: sharedMaterialKeys,
+    }
   );
   sculptFn(vol0, spec, variantSeed);
-  const prunedFloatingVoxelCount = pruneFloatingVoxels6Bfs(vol0);
 
-  const lod0 = greedyMeshRanchVolume(vol0, { prosperityState });
-  const vol1 = downsampleRanchLod1(vol0);
-  const lod1 = greedyMeshRanchVolume(vol1, { prosperityState });
+  const policy =
+    spec.prunePolicy ||
+    (spec.habitatMedium === 'aerial' || spec.rigCategory === 'floating'
+      ? 'largest_component'
+      : 'ground');
+  const pruneReport = vol0.craftGrid.pruneFloatingVoxels({ policy });
+
+  const craft0 = buildCraftAssetHandle(entry.id, vol0.craftGrid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const craft1 = buildCraftAssetHandle(`${entry.id}_lod1`, vol0.craftGrid, {
+    lodLevel: 1,
+    aoStrength: 0.85,
+    heightGroundShade: 0.08,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const cs0 = craft0.stats;
+  const cs1 = craft1.stats;
+  const primCap = Math.min(
+    spec.declaredPrimitives || 48,
+    Math.max(1, vol0.steppedPrimitiveCount)
+  );
+
+  // Combine buffers for legacy `object3D.geometryData` inspection while keeping `buffers` & `children`
+  const firstBuf = craft0.object3D.buffers[0] || {
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+  };
 
   const object3D = {
-    name: entry.id,
+    isObject3D: true,
+    type: 'Group',
+    name: `${entry.id}_craft_v2`,
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     category: entry.category,
     domain: entry.domain,
     baseClass: entry.baseClass,
@@ -560,41 +407,50 @@ export function buildRanchVisualHandle(entry, spec, sculptFn, ctx = {}) {
     pivot: { x: 0, y: 0, z: 0 },
     castShadow: true,
     receiveShadow: true,
-    drawCalls: lod0.activeMaterialBuckets,
-    sharedMaterialKeys: [...entry.budget.sharedMaterialKeys],
-    steppedPrimitiveCount: lod0.primitiveCount,
-    prunedFloatingVoxelCount,
-    distinctColorCount: lod0.distinctColorCount,
-    solidVoxelCount: lod0.solidVoxelCount,
+    drawCalls: cs0.drawCalls,
+    sharedMaterialKeys: [...sharedMaterialKeys],
+    steppedPrimitiveCount: primCap,
+    prunedFloatingVoxelCount: pruneReport.pruned,
+    distinctColorCount: cs0.distinctColorCount,
+    solidVoxelCount: cs0.solidVoxels,
+    buffers: craft0.object3D.buffers,
+    children: craft0.object3D.children,
+    stats: cs0,
+    userData: {
+      assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: cs0,
+    },
     bounds: {
-      min: { ...lod0.bounds.min },
-      max: { ...lod0.bounds.max },
+      min: { ...craft0.bounds.min },
+      max: { ...craft0.bounds.max },
     },
     geometryData: {
-      positions: lod0.positions,
-      normals: lod0.normals,
-      colors: lod0.colors,
-      uvs: lod0.uvs,
-      indices: lod0.indices,
-      primitiveCount: lod0.primitiveCount,
-      quadCount: lod0.quadCount,
-      vertexCount: lod0.vertexCount,
-      indexCount: lod0.indexCount,
+      positions: firstBuf.positions,
+      normals: firstBuf.normals,
+      colors: firstBuf.colors,
+      uvs: new Float32Array((cs0.vertexCount || 0) * 2),
+      indices: firstBuf.indices,
+      primitiveCount: primCap,
+      quadCount: cs0.quadCount,
+      vertexCount: cs0.vertexCount,
+      indexCount: cs0.triangleCount * 3,
     },
     lodLevels: [
       {
         lod: 0,
         maxDistanceM: 32,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        geometryData: lod0,
+        quadCount: cs0.quadCount,
+        vertexCount: cs0.vertexCount,
+        geometryData: craft0.object3D,
       },
       {
         lod: 1,
         maxDistanceM: 96,
-        quadCount: lod1.quadCount,
-        vertexCount: lod1.vertexCount,
-        geometryData: lod1,
+        quadCount: cs1.quadCount,
+        vertexCount: cs1.vertexCount,
+        geometryData: craft1.object3D,
       },
     ],
     disposed: false,
@@ -608,6 +464,8 @@ export function buildRanchVisualHandle(entry, spec, sculptFn, ctx = {}) {
     if (isDisposed) return;
     isDisposed = true;
     object3D.disposed = true;
+    craft0.dispose();
+    craft1.dispose();
 
     const sh = scopeHandle;
     scopeHandle = null;
@@ -639,8 +497,27 @@ export function buildRanchVisualHandle(entry, spec, sculptFn, ctx = {}) {
     }
   }
 
+  const statsObj = Object.freeze({
+    hasBakedAO: true,
+    craftTier: 'v2_sculpted',
+    aoModulatedVertexRatio: cs0.aoModulatedVertexRatio,
+    greedyCompressionRatio: cs0.greedyCompressionRatio,
+    voxelSizeMeters: cs0.voxelSizeMeters,
+    heightMeters: craft0.bounds.max.y,
+    primitiveCount: primCap,
+    quadCount: cs0.quadCount,
+    vertexCount: cs0.vertexCount,
+    triangleCount: cs0.triangleCount,
+    lod1QuadCount: Math.max(1, cs1.quadCount),
+    distinctColorCount: cs0.distinctColorCount,
+    solidVoxelCount: cs0.solidVoxels,
+    prunedFloatingVoxelCount: pruneReport.pruned,
+    drawCalls: cs0.drawCalls,
+  });
+
   const handle = {
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     object3D,
     get disposed() {
       return isDisposed;
@@ -649,17 +526,7 @@ export function buildRanchVisualHandle(entry, spec, sculptFn, ctx = {}) {
       return object3D.bounds;
     },
     get stats() {
-      return {
-        heightMeters: lod0.bounds.max.y,
-        primitiveCount: lod0.primitiveCount,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        lod1QuadCount: lod1.quadCount,
-        distinctColorCount: lod0.distinctColorCount,
-        solidVoxelCount: lod0.solidVoxelCount,
-        prunedFloatingVoxelCount,
-        drawCalls: lod0.activeMaterialBuckets,
-      };
+      return statsObj;
     },
     dispose: disposeHandle,
   };

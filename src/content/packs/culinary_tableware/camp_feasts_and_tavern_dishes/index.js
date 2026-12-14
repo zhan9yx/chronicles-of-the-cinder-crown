@@ -1,17 +1,18 @@
 /**
  * @file src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/index.js
- * Round C6 Agent 7 Asset Pack: `pack_c6_camp_feasts_and_tavern_dishes`
+ * Round C6 Agent 7 Asset Pack (Resculpt Wave R2 V2 Upgrade):
+ * `pack_c6_camp_feasts_and_tavern_dishes`
  *
  * Exports 32 camp cookware sets, tavern hard dishes, seafood platters, frontier monster
  * delicacies, hearth breads, tarts, and tavern beverages (domain: 'culinary_tableware',
  * category: 'dish_tableware', baseClass: 'MonsterCulinaryIngredientAndDishBase').
  *
  * Strictly enforces:
- * - 4-level relative imports to PolymorphicBaseClasses.js and validators.js only.
+ * - 4-level relative imports to PolymorphicBaseClasses.js, validators.js, and VoxelCraftKernel.js.
  * - Single vertex-colored draw call (maxDrawCalls: 1, declaredDrawCalls: 1, buffers.length === 1).
  * - maxPrimitives: 48, maxVertices: 2400, usesSmoothPrimitives: false.
  * - Grounded feet_bottom_center pivot (0, 0, 0) with bounds.min.y === 0.
- * - >= 8 distinct RGB color tones and 6-BFS 0 floating voxels per entry.
+ * - 26-neighbor Baked Vertex AO (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`).
  */
 
 import { MonsterCulinaryIngredientAndDishBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -79,6 +80,10 @@ function createCampFeastEntry(spec) {
     throw new Error(`[pack_c6_camp_feasts_and_tavern_dishes] Missing sculpt recipe for "${spec.id}"`);
   }
 
+  const voxelSizeMeters = Number(spec.voxelSizeMeters) > 0
+    ? Number(spec.voxelSizeMeters)
+    : FEAST_VOXEL_SIZE_M;
+
   const bMin = spec.boundsMin || { x: -0.2, z: -0.2 };
   const bMax = spec.boundsMax || { x: 0.2, y: 0.28, z: 0.2 };
   const bounds = Object.freeze({
@@ -93,14 +98,14 @@ function createCampFeastEntry(spec) {
     category: 'dish_tableware',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: 48,
-    declaredPrimitives: spec.declaredPrimitives ?? 24,
+    declaredPrimitives: spec.declaredPrimitives ?? 16,
     maxVertices: 2400,
-    declaredVertices: spec.declaredVertices ?? 1200,
+    declaredVertices: spec.declaredVertices ?? 1400,
     maxDrawCalls: 1,
     declaredDrawCalls: 1,
     sharedMaterialKeys: FEAST_SHARED_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: FEAST_VOXEL_SIZE_M,
+    voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -193,7 +198,7 @@ function createCampFeastEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildFeastVisualHandle(spec.id, recipeFn, ctx);
+      return buildFeastVisualHandle(spec.id, recipeFn, ctx, voxelSizeMeters);
     },
   });
 }

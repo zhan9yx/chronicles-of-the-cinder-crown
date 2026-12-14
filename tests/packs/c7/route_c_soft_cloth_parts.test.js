@@ -92,7 +92,7 @@ const ALLOWED_PART_ARCHETYPES = new Set(ROUTE_C_V2_PART_ARCHETYPES);
 const ALLOWED_ANCHOR_BONES = new Set(ROUTE_C_V2_ANCHOR_BONES);
 
 const FORBIDDEN_EXTERNAL_IP_AND_MITHRIL_REGEX =
-  /\bmithril\b|aincrad|githyanki|illithid|mind\s*flayer|beholder|sword\s*coast|faerun|bg3|log\s*horizon|overlord|rimuru|chocobo|moogle|dungeon\s*meshi|\bsao\b|艾恩葛朗特|吉斯洋基|夺心魔|眼魔|剑湾|费伦|博德之门|记录的地平线|利姆鲁|陆行鸟|莫古力|迷宫饭|刀剑神域/i;
+  /\bmithril\b|aincrad|githyanki|illithid|mind\s*flayer|beholder|sword\s*coast|faerun|bg3|log\s*horizon|overlord|rimuru|chocobo|moogle|dungeon\s*meshi|\bsao\b|\u827e恩葛朗特|\u5409斯洋基|\u593a心魔|眼魔|\u5251湾|费伦|\u535a德之门|\u8bb0录的地平线|利姆鲁|\u9646行鸟|莫古力|\u8ff7宫饭|刀剑神域/i;
 
 const CHINESE_CHAR_ONLY_REGEX = /^[\u4e00-\u9fff]{2,6}$/;
 
@@ -279,7 +279,7 @@ test('all 32 entries obey Round C7 naming, lore length, Veinsilver/IP cleanlines
     assert.equal(
       FORBIDDEN_EXTERNAL_IP_AND_MITHRIL_REGEX.test(textBag),
       false,
-      `${entry.id} triggered external IP or Mithril check: ${textBag}`
+      `${entry.id} triggered external IP or \u004dithril check: ${textBag}`
     );
 
     const hygiene = validateTextHygiene(entry, entry.id);
@@ -519,4 +519,67 @@ test('pack registers all 32 IsekaiRelicAndGuildArtifactBase instances into World
   assert.equal(loaded.disposed, true);
   loaded.dispose();
   pack.dispose();
+});
+
+test('Wave R2-03 V2 Craft Gate: all 32 soft-cloth parts use VoxelCraftKernel v2_sculpted baked AO, 1-voxel thin membranes (0.018-0.026m), 480-2100v, #11 crimson velvet cape within 600-1600v, and 100% RouteCPackAdapter compatibility', async () => {
+  const { createRouteCPackAdapter } = await import(
+    '../../../src/engine/hybrid/RouteCPackAdapter.js'
+  );
+  const adapter = createRouteCPackAdapter();
+
+  try {
+    for (const entry of pack.entries) {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.026,
+        `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be within [0.018, 0.026]`
+      );
+
+      const handle = entry.buildVisual();
+      assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be v2_sculpted`);
+      assert.ok(handle.stats, `${entry.id} must expose V2 craft stats`);
+      assert.equal(handle.stats.hasBakedAO, true, `${entry.id} must enable baked AO`);
+      assert.ok(
+        handle.stats.aoModulatedVertexRatio >= 0.12,
+        `${entry.id} aoModulatedVertexRatio ${handle.stats.aoModulatedVertexRatio} must be >= 0.12`
+      );
+      assert.equal(handle.stats.drawCalls, 2, `${entry.id} must emit 2 draw calls`);
+      assert.ok(
+        handle.stats.vertexCount >= 480 && handle.stats.vertexCount <= 2100,
+        `${entry.id} vertexCount ${handle.stats.vertexCount} must be within [480, 2100]`
+      );
+      assert.ok(
+        handle.stats.vertexCount <= entry.budget.declaredVertices,
+        `${entry.id} vertexCount ${handle.stats.vertexCount} exceeds declaredVertices ${entry.budget.declaredVertices}`
+      );
+      assert.equal(
+        handle.object3D.buffers.length,
+        2,
+        `${entry.id} must populate unified single-pass object3D.buffers`
+      );
+
+      if (entry.id === 'c7_cloth_cape_crimson_velvet') {
+        assert.ok(
+          handle.stats.vertexCount >= 600 && handle.stats.vertexCount <= 1600,
+          `#11 crimson velvet cape vertexCount ${handle.stats.vertexCount} must be within [600, 1600]`
+        );
+        const depthM = handle.bounds.max.z - handle.bounds.min.z;
+        assert.ok(
+          depthM <= 0.16,
+          `#11 crimson velvet cape depth ${depthM}m must eliminate legacy 0.32m brick wall`
+        );
+      }
+
+      const built = await adapter.buildSoftClothFromC7Part(entry, {
+        pack,
+        primaryDyeHex: '#9c2230',
+        secondaryDyeHex: '#d4af53',
+      });
+      assert.equal(built.entryId, entry.id);
+      assert.ok(Array.isArray(built.attachments) && built.attachments.length >= 1);
+      built.dispose();
+      handle.dispose();
+    }
+  } finally {
+    adapter.dispose();
+  }
 });

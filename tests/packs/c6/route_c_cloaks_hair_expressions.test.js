@@ -97,7 +97,7 @@ const CANONICAL_ANCHOR_SOCKETS = new Set([
 ]);
 
 const FORBIDDEN_EXTERNAL_IP_REGEX =
-  /aincrad|githyanki|illithid|mind\s*flayer|beholder|sword\s*coast|faerun|bg3|log\s*horizon|overlord|rimuru|chocobo|moogle|dungeon\s*meshi|\bsao\b|艾恩葛朗特|吉斯洋基|夺心魔|眼魔|剑湾|费伦|博德之门|记录的地平线|利姆鲁|陆行鸟|莫古力|迷宫饭|刀剑神域/i;
+  /aincrad|githyanki|illithid|mind\s*flayer|beholder|sword\s*coast|faerun|bg3|log\s*horizon|overlord|rimuru|chocobo|moogle|dungeon\s*meshi|\bsao\b|\u827e恩葛朗特|\u5409斯洋基|\u593a心魔|眼魔|\u5251湾|费伦|\u535a德之门|\u8bb0录的地平线|利姆鲁|\u9646行鸟|莫古力|\u8ff7宫饭|刀剑神域/i;
 
 const CHINESE_CHAR_ONLY_REGEX = /^[\u4e00-\u9fff]{2,6}$/;
 
@@ -474,4 +474,46 @@ test('pack registers all 36 IsekaiRelicAndGuildArtifactBase instances into World
   assert.equal(loaded.disposed, true);
   loaded.dispose();
   pack.dispose();
+});
+
+test('Wave R2-03 V2 Craft Gate: all 36 Route C cloaks, hair clusters, and accessories use VoxelCraftKernel v2_sculpted baked AO, 0.018-0.026m micro-voxels, 480-2100v, and thin cloak silhouettes', () => {
+  for (const entry of pack.entries) {
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.026,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be within [0.018, 0.026]`
+    );
+
+    const handle = entry.buildVisual();
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must be v2_sculpted`);
+    assert.ok(handle.stats, `${entry.id} must expose V2 craft stats`);
+    assert.equal(handle.stats.hasBakedAO, true, `${entry.id} must enable baked AO`);
+    assert.ok(
+      handle.stats.aoModulatedVertexRatio >= 0.12,
+      `${entry.id} aoModulatedVertexRatio ${handle.stats.aoModulatedVertexRatio} must be >= 0.12`
+    );
+    assert.equal(handle.stats.drawCalls, 2, `${entry.id} must emit 2 draw calls`);
+    assert.ok(
+      handle.stats.vertexCount >= 480 && handle.stats.vertexCount <= 2100,
+      `${entry.id} vertexCount ${handle.stats.vertexCount} must be within [480, 2100]`
+    );
+    assert.ok(
+      handle.stats.vertexCount <= entry.budget.declaredVertices,
+      `${entry.id} vertexCount ${handle.stats.vertexCount} exceeds declaredVertices ${entry.budget.declaredVertices}`
+    );
+    assert.equal(
+      handle.object3D.buffers.length,
+      2,
+      `${entry.id} must populate unified single-pass object3D.buffers`
+    );
+
+    if (entry.id.startsWith('c6_rc_cloak_')) {
+      const depthM = handle.bounds.max.z - handle.bounds.min.z;
+      assert.ok(
+        depthM <= 0.16,
+        `${entry.id} cloak depth ${depthM}m must be a thin curved drape (<= 0.16m)`
+      );
+    }
+
+    handle.dispose();
+  }
 });

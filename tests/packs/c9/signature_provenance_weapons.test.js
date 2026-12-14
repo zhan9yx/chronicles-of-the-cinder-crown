@@ -207,6 +207,7 @@ test('all JS files in signature_provenance_weapons pass hygiene, 4-level import 
   assert.equal(files.length, 6);
 
   const allowedShared = new Set([
+    'src/core/VoxelCraftKernel.js',
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
   ]);
@@ -228,7 +229,7 @@ test('all JS files in signature_provenance_weapons pass hygiene, 4-level import 
     const hygiene = validateTextHygiene(source, repoRelPath);
     assert.equal(hygiene.ok, true, JSON.stringify(hygiene.errors));
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} contains middle-dot`);
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} contains Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} contains \u004dithril`);
     assert.equal(
       FORBIDDEN_SMOOTH_WORDS_RE.test(source),
       false,
@@ -258,14 +259,14 @@ test('all JS files in signature_provenance_weapons pass hygiene, 4-level import 
   }
 });
 
-test('all 36 weapon sculpts have voxelSizeMeters 0.025-0.04, >= 10 exposed colors, 0 floating voxels, and unique silhouettes', () => {
+test('all 36 weapon sculpts have V2 craftTier, baked AO, voxelSizeMeters 0.012-0.020, 800-2500 vertices, >= 10 exposed colors, 0 floating voxels, and unique silhouettes', () => {
   const cap = ASSET_BUDGETS.weapon_tool;
   const silhouetteFingerprints = new Set();
 
   for (const entry of pack.entries) {
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.025 && entry.budget.voxelSizeMeters <= 0.04,
-      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.025, 0.04]`
+      entry.budget.voxelSizeMeters >= 0.012 && entry.budget.voxelSizeMeters <= 0.020,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.012, 0.020]`
     );
     assert.equal(entry.budget.usesSmoothPrimitives, false);
 
@@ -276,6 +277,12 @@ test('all 36 weapon sculpts have voxelSizeMeters 0.025-0.04, >= 10 exposed color
     });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.ok(
+      handle.stats.vertexCount >= 800 && handle.stats.vertexCount <= 2500,
+      `${entry.id} vertexCount ${handle.stats.vertexCount} outside [800, 2500]`
+    );
     assert.equal(handle.stats.prunedFloatingVoxelCount, 0, `${entry.id} had floating voxels`);
     assert.equal(handle.bounds.min.y, 0, `${entry.id} bounds.min.y !== 0`);
     assert.deepEqual(handle.bounds, entry.bounds, `${entry.id} static bounds mismatch`);

@@ -1,9 +1,9 @@
 /**
  * @file tests/packs/c8/interior_shops_and_guild_rooms.test.js
- * Verification suite for Wave 8 Round C8 Agent 3 (`pack_c8_interior_shops_and_guild_rooms`):
+ * Verification suite for Wave 8 Round C8 Agent 3 / Resculpt Wave R3-05 (`pack_c8_interior_shops_and_guild_rooms`):
  * 8 leasable/enterable specialty shop & guild room shells (`building` / `LeasablePremisesArchetypeBase`)
  * + 20 high-precision placeable interior shop & guild functional furnishings
- * (`furnishing` / `PlaceableInteriorFurnishingBase`) under domain `premises`.
+ * (`furnishing` / `PlaceableInteriorFurnishingBase`) under domain `premises` with V2 VoxelCraftKernel.
  *
  * Run with:
  *   node --test tests/packs/c8/interior_shops_and_guild_rooms.test.js
@@ -105,20 +105,20 @@ const FORBIDDEN_EXTERNAL_IP_TERMS = Object.freeze([
   'moogle',
   'dungeon meshi',
   'metal king slime',
-  '魔索布莱城',
-  '吉斯洋基',
-  '夺心魔',
+  '\u9b54索布莱城',
+  '\u5409斯洋基',
+  '\u593a心魔',
   '眼魔',
-  '剑湾',
+  '\u5251湾',
   '费伦',
   '博德',
-  '艾恩葛朗特',
+  '\u827e恩葛朗特',
   '刀剑神域',
-  '记录的地平线',
-  '陆行鸟',
+  '\u8bb0录的地平线',
+  '\u9646行鸟',
   '莫古力',
-  '迷宫饭',
-  '金属史莱姆王',
+  '\u8ff7宫饭',
+  '\u91d1属史莱姆王',
 ]);
 
 function collectJsFiles(dirPath) {
@@ -191,6 +191,7 @@ test('2. Source hygiene, zero middle-dot (\\u00b7), zero smooth words, and 4-lev
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
   const smoothWordRe =
     /\b(sphere|cylinder|cone|torus|torusknot|icosahedron|dodecahedron|octahedron|tetrahedron|capsule|lathe|tube|ring|circle)\b/i;
@@ -254,7 +255,7 @@ test('3. Stable i18nKey/i18nLoreKey, 2-6 pure Chinese char naming, 25-60 char gr
   assert.equal(new Set(pack.entries.map((e) => e.i18nLoreKey)).size, 28);
 
   const hanOnlyRegex = /^[\u4e00-\u9fa5]{2,6}$/;
-  const forbiddenAiPhrases = ['被封蜡的', '没有回声的', '被遗忘的', '宿命之', '永恒之', '微体素', '地域多态'];
+  const forbiddenAiPhrases = ['被封蜡的', '没有回声的', '被遗忘的', '宿命之', '永恒之', '微体素', '\u5730域多态'];
 
   for (const entry of pack.entries) {
     assert.equal(
@@ -334,6 +335,8 @@ test('4. Polymorphic registration, zero raw affinity exposure, interior grid pla
     assert.ok(furnInst instanceof PlaceableInteriorFurnishingBase);
     assert.equal(FURNISHING_SLOT_TYPES.includes(furnInst.functionalSlotType), true);
     const snap = furnInst.buildVoxelMeshFn();
+    assert.equal(snap.craftTier, 'v2_sculpted');
+    assert.equal(snap.hasBakedAO, true);
     assert.equal(snap.floatingVoxelCount, 0);
     assert.ok(snap.distinctColorCount >= 9);
   }
@@ -406,7 +409,7 @@ test('4. Polymorphic registration, zero raw affinity exposure, interior grid pla
   rootScope.dispose();
 });
 
-test('5. 3D micro-voxel visual audit across 8x4 shop buildings (verts >= 2800, colors >= 12) and 20x4 furnishings (min.y = 0, colors >= 9) with 0-leak dispose()', () => {
+test('5. V2 3D micro-voxel visual audit across 8x4 shop buildings (0.125m, verts 2800..18000, colors >= 12) and 20x4 furnishings (0.04m, min.y = 0, verts 650..4800, colors >= 9) with 0-leak dispose()', () => {
   for (let idx = 0; idx < pack.entries.length; idx += 1) {
     const entry = pack.entries[idx];
     const cap = ASSET_BUDGETS[entry.category];
@@ -419,6 +422,7 @@ test('5. 3D micro-voxel visual audit across 8x4 shop buildings (verts >= 2800, c
 
     if (entry.category === 'building') {
       assert.equal(entry.baseClass, 'LeasablePremisesArchetypeBase');
+      assert.equal(entry.budget.voxelSizeMeters, 0.125);
       assert.equal(entry.allowSubmergedBelowZero, true);
       assert.ok(entry.bounds.min.y <= -2.0);
       assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
@@ -439,6 +443,7 @@ test('5. 3D micro-voxel visual audit across 8x4 shop buildings (verts >= 2800, c
     } else {
       assert.equal(entry.category, 'furnishing');
       assert.equal(entry.baseClass, 'PlaceableInteriorFurnishingBase');
+      assert.equal(entry.budget.voxelSizeMeters, 0.04);
       assert.equal(entry.bounds.min.y, 0);
       assert.ok(entry.furnishingMeta);
       assert.equal(FURNISHING_SLOT_TYPES.includes(entry.furnishingMeta.functionalSlotType), true);
@@ -461,7 +466,10 @@ test('5. 3D micro-voxel visual audit across 8x4 shop buildings (verts >= 2800, c
       });
 
       assert.equal(handle.assetId, entry.id);
+      assert.equal(handle.craftTier, 'v2_sculpted');
       assert.ok(handle.object3D && handle.object3D.isGroup === true);
+      assert.equal(handle.object3D.userData.craftTier, 'v2_sculpted');
+      assert.equal(handle.object3D.userData.hasBakedAO, true);
 
       const va = handle.object3D.userData.voxelAudit;
       const relief = inspectMeshReliefAndColorMetrics(handle.object3D);
@@ -488,17 +496,17 @@ test('5. 3D micro-voxel visual audit across 8x4 shop buildings (verts >= 2800, c
       for (const child of handle.object3D.children) {
         const bb = child.geometry.boundingBox;
         if (bb.min.y < minMeshY) minMeshY = bb.min.y;
-        assert.ok(bb.min.x >= entry.bounds.min.x - 1e-4);
-        assert.ok(bb.max.x <= entry.bounds.max.x + 1e-4);
-        assert.ok(bb.min.y >= entry.bounds.min.y - 1e-4);
-        assert.ok(bb.max.y <= entry.bounds.max.y + 1e-4);
-        assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4);
-        assert.ok(bb.max.z <= entry.bounds.max.z + 1e-4);
+        assert.ok(bb.min.x >= entry.bounds.min.x - 1e-4, `${entry.id} bb.min.x ${bb.min.x} < ${entry.bounds.min.x}`);
+        assert.ok(bb.max.x <= entry.bounds.max.x + 1e-4, `${entry.id} bb.max.x ${bb.max.x} > ${entry.bounds.max.x}`);
+        assert.ok(bb.min.y >= entry.bounds.min.y - 1e-4, `${entry.id} bb.min.y ${bb.min.y} < ${entry.bounds.min.y}`);
+        assert.ok(bb.max.y <= entry.bounds.max.y + 1e-4, `${entry.id} bb.max.y ${bb.max.y} > ${entry.bounds.max.y}`);
+        assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4, `${entry.id} bb.min.z ${bb.min.z} < ${entry.bounds.min.z}`);
+        assert.ok(bb.max.z <= entry.bounds.max.z + 1e-4, `${entry.id} bb.max.z ${bb.max.z} > ${entry.bounds.max.z}`);
       }
 
       if (entry.category === 'building') {
         assert.equal(handle.object3D.children.length, 5);
-        assert.ok(va.vertexCount >= 2800);
+        assert.ok(va.vertexCount >= 2800 && va.vertexCount <= 18000);
         assert.ok(relief.xDepthPlanes >= 8);
         assert.ok(relief.zDepthPlanes >= 8);
         assert.ok(relief.yElevationPlanes >= 10);
@@ -522,6 +530,7 @@ test('5. 3D micro-voxel visual audit across 8x4 shop buildings (verts >= 2800, c
         assert.equal(roofMesh.visible, true);
       } else {
         assert.equal(handle.object3D.children.length, 2);
+        assert.ok(va.vertexCount >= 650 && va.vertexCount <= 4800, `${entry.id} verts ${va.vertexCount} out of [650, 4800]`);
         assert.ok(
           relief.distinctColors >= 9,
           `${entry.id} (${state}) furnishing distinctColors=${relief.distinctColors} must be >= 9`

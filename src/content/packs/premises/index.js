@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/premises/index.js
- * Track C Round C5-02 Asset Pack: pack_c1_premises_leasable_blueprints
- * 18 artisan micro-voxel leasable commercial shops, specialty shops (bookshop, alchemy
+ * Track C Round C5-02 / Resculpt Wave R3-04 Asset Pack: pack_c1_premises_leasable_blueprints
+ * 18 artisan V2 micro-voxel leasable commercial shops, specialty shops (bookshop, alchemy
  * apothecarion, brick-oven bakery, silk dyeworks, clockmaker atelier, glasshouse florist),
  * riverside taverns, blast smithies, residential courtyard cottages, harbor warehouses,
  * coaching inns, subterranean river posts, and suburban vineyard manors built on
- * LeasablePremisesArchetypeBase with 10-layer MagicaVoxel facade relief grammar.
+ * LeasablePremisesArchetypeBase with VoxelCraftGrid 26-neighbor Baked Vertex AO.
  */
 
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
@@ -16,9 +16,10 @@ import {
   SHARED_PREMISES_MATERIAL_KEYS,
 } from './premisesBlueprintsData.js';
 import {
-  VOXEL_SIZE_METERS,
   buildPremisesVisual,
   computePremisesSpatialLayout,
+  isCompactHarborFishWarehouse,
+  resolveBlueprintVoxelSizeMeters,
 } from './premisesGreedyVoxelBuilder.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
@@ -74,12 +75,10 @@ function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, max
 }
 
 function buildPremisesColliders(spec, layout) {
-  const { halfW, halfD, doorHalfVox, partitionIz } = layout;
-  const wallT = VOXEL_SIZE_METERS;
-  const frontWallT = VOXEL_SIZE_METERS * 2;
+  const { halfW, halfD, doorHalfM, partZ } = layout;
+  const wallT = 0.25;
+  const frontWallT = 0.5;
   const wallTopY = Math.round(spec.stories * spec.ceilingH * 1000) / 1000;
-  const doorHalfM = Math.round(doorHalfVox * VOXEL_SIZE_METERS * 1000) / 1000;
-  const partZ = partitionIz * VOXEL_SIZE_METERS;
   const innerDoorHalfM = 0.75; // 1.50m interior partition doorway clearance
 
   const colliders = [
@@ -256,9 +255,7 @@ function buildPremisesFloors(spec, indexSeed) {
 }
 
 function buildPremisesPortalsAndRooms(spec, layout) {
-  const { halfW, halfD, doorVoxW, partitionIz } = layout;
-  const partZ = partitionIz * VOXEL_SIZE_METERS;
-  const clearDoorWidthM = Math.round(doorVoxW * VOXEL_SIZE_METERS * 1000) / 1000;
+  const { halfW, halfD, doorClearWidthM, partZ } = layout;
   const mainPortalId = `${spec.id}_portal_main_entrance`;
   const innerPortalId = `${spec.id}_portal_interior_partition`;
   const stairPortalId = `${spec.id}_portal_upper_landing`;
@@ -270,7 +267,7 @@ function buildPremisesPortalsAndRooms(spec, layout) {
       toRoom: 1,
       center: Object.freeze({ x: 0, y: spec.doorClearHeightM * 0.5, z: halfD }),
       normal: Object.freeze({ x: 0, y: 0, z: 1 }),
-      width: clearDoorWidthM,
+      width: doorClearWidthM,
       height: spec.doorClearHeightM,
       thresholdY: 0,
       doorState: 'open',
@@ -498,7 +495,8 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
   const floors = buildPremisesFloors(spec, indexSeed);
   const { portals, rooms } = buildPremisesPortalsAndRooms(spec, layout);
   const interactionSockets = buildPremisesInteractionSockets(spec, layout);
-  const actualDoorClearWidthM = Math.round(layout.doorVoxW * VOXEL_SIZE_METERS * 1000) / 1000;
+  const voxelSizeMeters = resolveBlueprintVoxelSizeMeters(spec);
+  const declaredVertices = isCompactHarborFishWarehouse(spec) ? 4500 : 18000;
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,
@@ -527,12 +525,12 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
     maxPrimitives: 320,
     declaredPrimitives: spec.declaredPrimitives,
     maxVertices: 24000,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices,
     maxDrawCalls: 6,
     declaredDrawCalls: spec.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([...SHARED_PREMISES_MATERIAL_KEYS]),
     instanced: false,
-    voxelSizeMeters: VOXEL_SIZE_METERS,
+    voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -548,7 +546,7 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
       'flourishing',
       'prosperous',
     ]),
-    doorClearWidthM: actualDoorClearWidthM,
+    doorClearWidthM: layout.doorClearWidthM,
     doorClearHeightM: spec.doorClearHeightM,
     floors,
     colliders,

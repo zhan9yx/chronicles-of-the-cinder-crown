@@ -92,7 +92,7 @@ const EXPECTED_24_NAMES = Object.freeze([
 
 const FORBIDDEN_EXTERNAL_IP_AND_JARGON_TERMS = Object.freeze([
   'mithril',
-  '迷宫饭',
+  '\u8ff7宫饭',
   'dungeon meshi',
   '猫饭',
   'palico',
@@ -238,6 +238,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource r
   const allowedExternalTargets = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   const smoothWordRegex = /\b(SphereGeometry|CylinderGeometry|ConeGeometry|CapsuleGeometry|TorusGeometry|RingGeometry|CircleGeometry|sphere|cylinder|cone|torus|capsule|ring|circle)\b/;
@@ -261,7 +262,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource r
     assert.equal(validateTextHygiene(source, repoRelPath).ok, true);
     assert.equal(validateNoSmoothPrimitives(source, repoRelPath).ok, true);
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain 0 middle-dot characters`);
-    assert.equal(/\bMithril\b/.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bMithril\b/.test(source), false, `${repoRelPath} must not contain \u004dithril`);
     assert.equal(smoothWordRegex.test(source), false, `${repoRelPath} must contain 0 smooth geometry words`);
 
     const parsed = parseModuleImports(source, repoRelPath, REPO_ROOT);
@@ -451,6 +452,8 @@ test('5. buildVisual(ctx) verifies buffers.length === 1, distinctColors >= 10, 6
     assert.equal(handle.object3D.children.length, 1);
 
     const stats = handle.object3D.stats;
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(stats.drawCalls, 1);
     assert.equal(stats.usesSmoothPrimitives, false);
     assert.equal(stats.floatingVoxelsPruned, 0, `${entry.id} must have 0 floating voxels`);

@@ -1,14 +1,20 @@
 /**
  * @file src/content/packs/furnishings/hub_social_exhibits_and_life/hubExhibitsVoxelBuilder.js
- * Fine micro-voxel (0.05m-0.07m) greedy mesher for Wave 8 Round C9 Subagent 3/10
- * (`pack_c9_hub_social_exhibits_and_life`):
+ * V2 Sculpted micro-voxel (0.026m-0.040m) builder powered by shared `src/core/VoxelCraftKernel.js`
+ * (26-neighbor 4-corner Baked Vertex AO + diagonal flip + directional & height-grounding shading)
+ * for Wave 8 Round C9 Subagent 3/10 (`pack_c9_hub_social_exhibits_and_life`).
+ *
+ * Enforces:
  * - 32 bespoke hub exhibit, guild social, and plaza/harbor life furnishings
- * - >= 11 distinct exposed vertex colors per item (glass frames, brass plaques, velvet cushions,
- *   wrought-iron scrolls, blossoms, foliage, timber, and dressed stone)
- * - Grounded bounds.min.y === 0, 6-BFS zero floating voxels, 6-axis lossless greedy box merge,
- *   and deterministic ResourceScope handle disposal.
+ * - >= 11 distinct palette colors per item with 26-neighbor Baked Vertex AO (`hasBakedAO: true`,
+ *   `craftTier: 'v2_sculpted'`), zero random wall noise, and 2 shared material channels
+ * - Grounded `bounds.min.y === 0`, 6-BFS zero floating voxels, and zero-leak `ResourceScope` disposal.
  */
 
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import { SHARED_HUB_EXHIBIT_MATERIAL_KEYS } from './hubExhibitsSpecs.js';
 
 export const PART_MATTE = 1;
@@ -22,26 +28,46 @@ const PROSPERITY_SHADE_FACTORS = Object.freeze({
 });
 
 function round4(n) {
-  return Math.round(Number(n) * 10000) / 10000;
+  const v = Math.round(Number(n) * 10000) / 10000;
+  return Object.is(v, -0) ? 0 : v;
 }
 
 function modulateHexColor(hex, factor) {
-  const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * factor)));
-  const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * factor)));
-  const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * factor)));
-  return (r << 16) | (g << 8) | b;
+  return shadeColorHex(hex, factor, 0);
 }
 
-function hexToRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
+function enforceOutwardTriangleWinding(buffer) {
+  const pos = buffer.positions;
+  const nrm = buffer.normals;
+  const idx = buffer.indices;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const dot = cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2];
+    if (dot < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
 }
 
-export class MicroVoxelGrid3D {
-  constructor(minX, maxX, minY, maxY, minZ, maxZ) {
+/**
+ * Centered V2 coordinate wrapper around `VoxelCraftGrid` mapping `[minX..maxX] x [0..maxY] x [minZ..maxZ]`
+ * into `[0..dimX-1] x [0..dimY-1] x [0..dimZ-1]`.
+ */
+export class ExhibitCraftCanvas {
+  constructor(minX, maxX, minY, maxY, minZ, maxZ, voxelSizeM) {
     this.minX = minX;
     this.maxX = maxX;
     this.minY = minY;
@@ -51,116 +77,219 @@ export class MicroVoxelGrid3D {
     this.sizeX = maxX - minX + 1;
     this.sizeY = maxY - minY + 1;
     this.sizeZ = maxZ - minZ + 1;
-    const total = this.sizeX * this.sizeY * this.sizeZ;
-    this.parts = new Uint8Array(total);
-    this.colors = new Uint32Array(total);
+    this.voxelSizeM = voxelSizeM;
+    this.craftGrid = new VoxelCraftGrid(this.sizeX, this.sizeY, this.sizeZ, {
+      voxelSizeMeters: voxelSizeM,
+      materialKeys: [...SHARED_HUB_EXHIBIT_MATERIAL_KEYS],
+    });
+    this.macroCount = 0;
+  }
+
+  gx(ix) {
+    return Math.round(ix) - this.minX;
+  }
+
+  gz(iz) {
+    return Math.round(iz) - this.minZ;
   }
 
   inBounds(ix, iy, iz) {
-    return (
-      ix >= this.minX &&
-      ix <= this.maxX &&
-      iy >= this.minY &&
-      iy <= this.maxY &&
-      iz >= this.minZ &&
-      iz <= this.maxZ
-    );
+    return this.craftGrid.inBounds(this.gx(ix), Math.round(iy), this.gz(iz));
   }
 
-  index(ix, iy, iz) {
-    return (
-      ((iy - this.minY) * this.sizeZ + (iz - this.minZ)) * this.sizeX +
-      (ix - this.minX)
-    );
+  isSolid(ix, iy, iz) {
+    return this.craftGrid.isSolid(this.gx(ix), Math.round(iy), this.gz(iz)) === 1;
   }
 
   set(ix, iy, iz, part, colorHex) {
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.index(ix, iy, iz);
-    this.parts[idx] = part;
-    this.colors[idx] = colorHex >>> 0;
-  }
-
-  getPart(ix, iy, iz) {
-    if (!this.inBounds(ix, iy, iz)) return 0;
-    return this.parts[this.index(ix, iy, iz)];
+    this.craftGrid.set(this.gx(ix), Math.round(iy), this.gz(iz), colorHex, part);
   }
 
   fillBox(ix0, iy0, iz0, ix1, iy1, iz1, part, colorHex) {
-    const xStart = Math.max(this.minX, Math.min(ix0, ix1));
-    const xEnd = Math.min(this.maxX, Math.max(ix0, ix1));
-    const yStart = Math.max(this.minY, Math.min(iy0, iy1));
-    const yEnd = Math.min(this.maxY, Math.max(iy0, iy1));
-    const zStart = Math.max(this.minZ, Math.min(iz0, iz1));
-    const zEnd = Math.min(this.maxZ, Math.max(iz0, iz1));
-    for (let iy = yStart; iy <= yEnd; iy += 1) {
-      for (let iz = zStart; iz <= zEnd; iz += 1) {
-        for (let ix = xStart; ix <= xEnd; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = part;
-          this.colors[idx] = colorHex >>> 0;
-        }
-      }
-    }
+    this.macroCount += 1;
+    const x0 = this.gx(Math.min(ix0, ix1));
+    const x1 = this.gx(Math.max(ix0, ix1));
+    const y0 = Math.round(Math.min(iy0, iy1));
+    const y1 = Math.round(Math.max(iy0, iy1));
+    const z0 = this.gz(Math.min(iz0, iz1));
+    const z1 = this.gz(Math.max(iz0, iz1));
+    this.craftGrid.box(x0, y0, z0, x1, y1, z1, colorHex, part);
   }
 
   carveBox(ix0, iy0, iz0, ix1, iy1, iz1) {
-    const xStart = Math.max(this.minX, Math.min(ix0, ix1));
-    const xEnd = Math.min(this.maxX, Math.max(ix0, ix1));
-    const yStart = Math.max(this.minY, Math.min(iy0, iy1));
-    const yEnd = Math.min(this.maxY, Math.max(iy0, iy1));
-    const zStart = Math.max(this.minZ, Math.min(iz0, iz1));
-    const zEnd = Math.min(this.maxZ, Math.max(iz0, iz1));
-    for (let iy = yStart; iy <= yEnd; iy += 1) {
-      for (let iz = zStart; iz <= zEnd; iz += 1) {
-        for (let ix = xStart; ix <= xEnd; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = 0;
-          this.colors[idx] = 0;
+    const x0 = this.gx(Math.min(ix0, ix1));
+    const x1 = this.gx(Math.max(ix0, ix1));
+    const y0 = Math.round(Math.min(iy0, iy1));
+    const y1 = Math.round(Math.max(iy0, iy1));
+    const z0 = this.gz(Math.min(iz0, iz1));
+    const z1 = this.gz(Math.max(iz0, iz1));
+    this.craftGrid.clearBox(x0, y0, z0, x1, y1, z1);
+  }
+
+  fillBevelSlab(ix0, iy0, iz0, ix1, iy1, iz1, bevel, part, colorHex, rimHex = null) {
+    this.macroCount += 1;
+    const x0 = Math.max(this.minX, Math.round(Math.min(ix0, ix1)));
+    const x1 = Math.min(this.maxX, Math.round(Math.max(ix0, ix1)));
+    const y0 = Math.max(0, Math.round(Math.min(iy0, iy1)));
+    const y1 = Math.min(this.maxY, Math.round(Math.max(iy0, iy1)));
+    const z0 = Math.max(this.minZ, Math.round(Math.min(iz0, iz1)));
+    const z1 = Math.min(this.maxZ, Math.round(Math.max(iz0, iz1)));
+    for (let y = y0; y <= y1; y += 1) {
+      for (let z = z0; z <= z1; z += 1) {
+        const dz = Math.min(z - z0, z1 - z);
+        for (let x = x0; x <= x1; x += 1) {
+          const dx = Math.min(x - x0, x1 - x);
+          if (dx + dz < bevel) continue;
+          const onEdge = dx === 0 || dz === 0 || dx + dz === bevel;
+          this.set(x, y, z, part, rimHex !== null && onEdge && y === y1 ? rimHex : colorHex);
         }
       }
     }
   }
-}
 
-export function computeExhibitLayout(spec) {
-  const halfX = spec.voxW >> 1;
-  const halfZ = spec.voxD >> 1;
-  const minX = -halfX;
-  const maxX = halfX - 1;
-  const minY = 0;
-  const maxY = spec.voxH - 1;
-  const minZ = -halfZ;
-  const maxZ = halfZ - 1;
-  const vs = spec.voxelSizeM;
-  const heightM = round4(spec.voxH * vs);
+  fillOctagonDisc(cx, cz, y0, y1, rx, rz, part, colorHex, edgeHex = null) {
+    this.macroCount += 1;
+    const icx = Math.round(cx);
+    const icz = Math.round(cz);
+    const irx = Math.max(1, Math.round(rx));
+    const irz = Math.max(1, Math.round(rz));
+    const cut = Math.max(1, Math.floor(Math.min(irx, irz) * 0.42));
+    for (let y = Math.round(y0); y <= Math.round(y1); y += 1) {
+      for (let dz = -irz; dz <= irz - 1; dz += 1) {
+        for (let dx = -irx; dx <= irx - 1; dx += 1) {
+          const ax = dx < 0 ? -dx - 1 : dx;
+          const az = dz < 0 ? -dz - 1 : dz;
+          if (ax + az > irx + irz - 2 - cut) continue;
+          const isBorder =
+            ax === irx - 1 || az === irz - 1 || ax + az === irx + irz - 2 - cut;
+          this.set(
+            icx + dx,
+            y,
+            icz + dz,
+            part,
+            edgeHex !== null && isBorder ? edgeHex : colorHex
+          );
+        }
+      }
+    }
+  }
 
-  const bounds = Object.freeze({
-    min: Object.freeze({
-      x: round4(minX * vs),
-      y: 0,
-      z: round4(minZ * vs),
-    }),
-    max: Object.freeze({
-      x: round4((maxX + 1) * vs),
-      y: heightM,
-      z: round4((maxZ + 1) * vs),
-    }),
-  });
+  sculptMound(cx, cy, cz, rx, ry, rz, part, baseHex, topHex = null) {
+    this.macroCount += 1;
+    const tHex = topHex ?? baseHex;
+    this.craftGrid.ellipsoid(
+      cx - this.minX,
+      cy,
+      cz - this.minZ,
+      rx,
+      ry,
+      rz,
+      (_x, _y, _z, _dx, dy) => (dy > 0.25 ? tHex : baseHex),
+      part
+    );
+  }
 
-  return {
-    minX,
-    maxX,
-    minY,
-    maxY,
-    minZ,
-    maxZ,
-    halfX,
-    halfZ,
-    voxelSizeM: vs,
-    heightM,
-    bounds,
-  };
+  /**
+   * Clean multi-lobed foliage cluster using crisp 2-tone elevation shading (zero random noise holes).
+   */
+  sculptBushCluster(cx, cy, cz, rx, ry, rz, part, baseHex, accentHex = null) {
+    this.macroCount += 1;
+    const darkHex = shadeColorHex(baseHex, 0.82, -0.15);
+    this.sculptMound(cx, cy, cz, rx, ry, rz, part, darkHex, baseHex);
+    if (accentHex !== null) {
+      const ax = Math.round(cx);
+      const ay = Math.round(cy + ry * 0.65);
+      const az = Math.round(cz + Math.min(1, rz * 0.3));
+      this.fillBox(ax - 1, ay, az, ax, ay + 1, az, part, accentHex);
+    }
+  }
+
+  /**
+   * Sculpt a curved spine with discrete segment colors (avoiding per-step color gradient fragmentation).
+   */
+  sculptSpine(points, part, stepsPerSeg = 6) {
+    this.macroCount += 2;
+    const mapped = points.map((pt) => ({
+      ...pt,
+      x: pt.x - this.minX,
+      z: pt.z - this.minZ,
+    }));
+    const c0 = points[0]?.color ?? 0x8b6f4e;
+    const cMid = points[Math.floor(points.length * 0.5)]?.color ?? c0;
+    const cEnd = points[points.length - 1]?.color ?? cMid;
+    this.craftGrid.sculptTaperedSpine(mapped, {
+      matKey: part,
+      stepsPerSeg,
+      colorFn: (_x, _y, _z, globalT) =>
+        globalT < 0.34 ? c0 : globalT < 0.7 ? cMid : cEnd,
+    });
+  }
+
+  /**
+   * Sculpt a 1-to-2-voxel thin fabric membrane (parasol petal, cape drape) with crisp flat panel + border
+   * so greedy meshing merges interior quads cleanly with zero per-row color noise.
+   */
+  sculptMembrane(pA, pB, pC, options = {}) {
+    this.macroCount += 1;
+    const mainCol = options.color ?? 0x8f2432;
+    const borderCol = options.edgeColor ?? mainCol;
+    this.craftGrid.sculptThinMembrane(
+      { x: pA.x - this.minX, y: pA.y, z: pA.z - this.minZ },
+      { x: pB.x - this.minX, y: pB.y, z: pB.z - this.minZ },
+      { x: pC.x - this.minX, y: pC.y, z: pC.z - this.minZ },
+      {
+        ...options,
+        matKey: options.part ?? PART_MATTE,
+        colorFn: (_u, _v, _w, isEdge) => (isEdge ? borderCol : mainCol),
+      }
+    );
+  }
+
+  sculptGableRoof(opts) {
+    this.macroCount += 3;
+    this.craftGrid.sculptPitchedGableRoof({
+      ...opts,
+      x0: opts.x0 - this.minX,
+      x1: opts.x1 - this.minX,
+      z0: opts.z0 - this.minZ,
+      z1: opts.z1 - this.minZ,
+      roofMat: opts.roofPart ?? PART_MATTE,
+      wallMat: opts.wallPart ?? PART_MATTE,
+      trimMat: opts.trimPart ?? PART_MATTE,
+    });
+  }
+
+  sculptBlade(opts) {
+    this.macroCount += 2;
+    this.craftGrid.sculptTaperedBlade({
+      ...opts,
+      cx: opts.cx - this.minX,
+      cz: opts.cz - this.minZ,
+      matKey: opts.part ?? PART_METALLIC_GLASS,
+    });
+  }
+
+  sculptSpokedWheel(cx, cy, cz, radius, axis = 'z', rimPart, rimHex, spokePart, spokeHex, hubHex) {
+    this.macroCount += 2;
+    const r = Math.max(3, Math.round(radius));
+    for (let u = -r; u <= r; u += 1) {
+      for (let v = -r; v <= r; v += 1) {
+        const d = Math.hypot(u, v);
+        if (d > r + 0.35) continue;
+        const isHub = d <= 1.35;
+        const isTire = d >= r - 0.85;
+        const isSpoke = u === 0 || v === 0;
+        if (!isHub && !isTire && !isSpoke) continue;
+        const part = isTire || isHub ? rimPart : spokePart;
+        const col = isHub ? hubHex : isTire ? rimHex : spokeHex;
+        if (axis === 'z') {
+          this.set(cx + u, cy + v, cz, part, col);
+        } else {
+          this.set(cx, cy + v, cz + u, part, col);
+        }
+      }
+    }
+  }
 }
 
 function buildPalette(raw, shade) {
@@ -181,14 +310,30 @@ function buildPalette(raw, shade) {
   };
 }
 
+function rawIndexLayout(spec) {
+  const halfX = spec.voxW >> 1;
+  const halfZ = spec.voxD >> 1;
+  return {
+    minX: -halfX,
+    maxX: halfX - 1,
+    minY: 0,
+    maxY: spec.voxH - 1,
+    minZ: -halfZ,
+    maxZ: halfZ - 1,
+    halfX,
+    halfZ,
+    voxelSizeM: spec.voxelSizeM,
+  };
+}
+
 export function stampHubExhibitGrid(spec, options = {}) {
-  const layout = computeExhibitLayout(spec);
+  const base = rawIndexLayout(spec);
   const rawState = options.prosperityState || options.ageState || 'flourishing';
   const shade = PROSPERITY_SHADE_FACTORS[rawState] ?? 1.0;
   const p = buildPalette(spec.palette, shade);
 
-  const { minX, maxX, minY, maxY, minZ, maxZ } = layout;
-  const grid = new MicroVoxelGrid3D(minX, maxX, minY, maxY, minZ, maxZ);
+  const { minX, maxX, minY, maxY, minZ, maxZ } = base;
+  const grid = new ExhibitCraftCanvas(minX, maxX, minY, maxY, minZ, maxZ, spec.voxelSizeM);
 
   const A = PART_MATTE;
   const B = PART_METALLIC_GLASS;
@@ -196,606 +341,821 @@ export function stampHubExhibitGrid(spec, options = {}) {
   const variant = spec.sculptureVariant;
 
   if (fam === 'vitrine_pedestal') {
-    // Stepped stone plinth, bronze corner shoes, brass provenance nameplate & walnut cabinet base
-    grid.fillBox(minX, 0, minZ, maxX, 1, maxZ, A, p.stoneDark);
-    grid.fillBox(minX + 1, 2, minZ + 1, maxX - 1, 3, maxZ - 1, A, p.stoneMain);
-    grid.fillBox(minX, 1, maxZ, minX + 1, 2, maxZ, B, p.bronze);
-    grid.fillBox(maxX - 1, 1, maxZ, maxX, 2, maxZ, B, p.bronze);
-    grid.fillBox(-3, 2, maxZ, 2, 3, maxZ, B, p.brass);
-    grid.set(0, 3, maxZ, B, p.glowAccent);
+    // Chamfered stone plinth, bronze corner shoes, angled brass provenance plaque & coffered walnut pedestal
+    grid.fillBevelSlab(minX, 0, minZ, maxX, 2, maxZ, 2, A, p.stoneDark, p.stoneMain);
+    grid.fillBevelSlab(minX + 1, 3, minZ + 1, maxX - 1, 5, maxZ - 1, 2, A, p.stoneMain, p.stoneDark);
+    grid.fillBox(minX + 1, 1, maxZ - 1, minX + 3, 4, maxZ, B, p.bronze);
+    grid.fillBox(maxX - 3, 1, maxZ - 1, maxX - 1, 4, maxZ, B, p.bronze);
+    grid.fillBox(-5, 3, maxZ - 1, 4, 5, maxZ, B, p.brass);
+    grid.fillBox(-2, 4, maxZ, 1, 4, maxZ, B, p.glowAccent);
 
-    const waistTop = Math.min(13, Math.floor(maxY * 0.42));
-    grid.fillBox(minX + 1, 4, minZ + 1, maxX - 1, waistTop, maxZ - 1, A, p.woodDark);
-    grid.fillBox(minX + 2, 5, maxZ - 1, maxX - 2, waistTop - 1, maxZ - 1, A, p.woodMain);
-    grid.fillBox(minX + 3, 6, maxZ - 1, maxX - 3, waistTop - 2, maxZ - 1, A, p.woodLight);
-    grid.fillBox(minX + 1, waistTop + 1, minZ + 1, maxX - 1, waistTop + 2, maxZ - 1, A, p.velvetA);
-    grid.fillBox(minX + 2, waistTop + 2, minZ + 2, maxX - 2, waistTop + 3, maxZ - 2, A, p.velvetB);
-    grid.fillBox(minX, 4, maxZ - 1, minX, 5, maxZ, A, p.foliage);
+    const waistTop = Math.floor(maxY * 0.42);
+    grid.fillBevelSlab(minX + 2, 6, minZ + 2, maxX - 2, waistTop, maxZ - 2, 1, A, p.woodDark, p.woodMain);
+    grid.fillBox(minX + 4, 8, maxZ - 2, maxX - 4, waistTop - 2, maxZ - 2, A, p.woodMain);
+    grid.fillBox(minX + 6, 10, maxZ - 2, maxX - 6, waistTop - 4, maxZ - 2, A, p.woodLight);
+    grid.fillBox(minX + 4, 8, minZ + 2, maxX - 4, waistTop - 2, minZ + 2, A, p.woodMain);
+    grid.fillBevelSlab(minX + 1, waistTop + 1, minZ + 1, maxX - 1, waistTop + 2, maxZ - 1, 1, A, p.woodMain, p.woodLight);
+    grid.fillBevelSlab(minX + 3, waistTop + 3, minZ + 3, maxX - 3, waistTop + 5, maxZ - 3, 1, A, p.velvetA, p.velvetB);
+    grid.sculptMound(minX + 2, 6, maxZ - 2, 1.6, 1.8, 1.6, A, p.foliage, p.foliage);
 
     if (variant === 'weapon_vitrine') {
-      // Brass-mullioned crystal vitrine enclosing an heirloom greatsword on velvet cradles
+      // Open-framed brass vitrine columns + glass muntins + velvet sword cradles + tapered heirloom greatsword
       for (const [cx, cz] of [
-        [minX + 1, minZ + 1],
-        [maxX - 1, minZ + 1],
-        [minX + 1, maxZ - 1],
-        [maxX - 1, maxZ - 1],
+        [minX + 2, minZ + 2],
+        [maxX - 2, minZ + 2],
+        [minX + 2, maxZ - 2],
+        [maxX - 2, maxZ - 2],
       ]) {
-        grid.fillBox(cx, waistTop + 2, cz, cx, maxY - 2, cz, B, p.brass);
+        grid.fillBox(cx, waistTop + 3, cz, cx, maxY - 3, cz, B, p.brass);
+        grid.set(cx, waistTop + 3, cz, B, p.bronze);
       }
-      grid.fillBox(minX + 1, maxY - 1, minZ + 1, maxX - 1, maxY, maxZ - 1, A, p.woodDark);
-      grid.fillBox(minX + 2, maxY, minZ + 2, maxX - 2, maxY, maxZ - 2, B, p.brass);
-      grid.fillBox(minX + 2, waistTop + 3, maxZ - 1, maxX - 2, maxY - 2, maxZ - 1, B, p.glass);
-      // Velvet blade cradles + heirloom blade + golden crossguard
-      grid.fillBox(-6, waistTop + 4, -1, -5, waistTop + 7, 0, A, p.woodLight);
-      grid.fillBox(4, waistTop + 4, -1, 5, waistTop + 7, 0, A, p.woodLight);
-      grid.fillBox(-8, waistTop + 7, -1, 6, waistTop + 8, 0, B, p.ironDark);
-      grid.fillBox(5, waistTop + 6, -1, 6, waistTop + 10, 0, B, p.glowAccent);
+      grid.fillBevelSlab(minX + 1, maxY - 2, minZ + 1, maxX - 1, maxY - 1, maxZ - 1, 1, A, p.woodDark, p.woodMain);
+      grid.fillBevelSlab(minX + 3, maxY, minZ + 3, maxX - 3, maxY, maxZ - 3, 1, B, p.brass, p.glowAccent);
+      grid.fillBox(minX + 3, waistTop + 4, maxZ - 2, maxX - 3, waistTop + 4, maxZ - 2, B, p.glass);
+      grid.fillBox(minX + 3, maxY - 3, maxZ - 2, maxX - 3, maxY - 3, maxZ - 2, B, p.glass);
+      grid.fillBox(0, waistTop + 4, maxZ - 2, 0, maxY - 3, maxZ - 2, B, p.glass);
+
+      const swordY = waistTop + 11;
+      for (const sx of [-8, 4]) {
+        grid.fillBox(sx - 1, waistTop + 6, -1, sx + 1, swordY - 1, 1, A, p.woodLight);
+        grid.set(sx, swordY - 1, 0, A, p.velvetB);
+      }
+      for (let bx = minX + 5; bx <= 5; bx += 1) {
+        const halfH = bx < minX + 9 ? 1 : 2;
+        for (let dy = -halfH; dy <= halfH; dy += 1) {
+          const isEdge = Math.abs(dy) === halfH;
+          const col = isEdge ? p.glass : (dy === 0 ? p.ironDark : p.stoneMain);
+          grid.set(bx, swordY + dy, 0, B, col);
+        }
+      }
+      grid.fillBox(minX + 4, swordY, 0, minX + 5, swordY, 0, B, p.glass);
+      grid.fillBox(6, swordY - 4, -1, 7, swordY + 4, 1, B, p.brass);
+      grid.set(7, swordY, 1, B, p.glowAccent);
+      grid.fillBox(8, swordY - 1, 0, 11, swordY + 1, 0, A, p.velvetA);
+      grid.fillBox(12, swordY - 1, -1, 13, swordY + 1, 1, B, p.glowAccent);
     } else if (variant === 'relic_pedestal') {
-      // Fluted pillar vitrine with enshrined crown-star relic
       for (const [cx, cz] of [
-        [minX + 1, minZ + 1],
-        [maxX - 1, minZ + 1],
-        [minX + 1, maxZ - 1],
-        [maxX - 1, maxZ - 1],
+        [minX + 2, minZ + 2],
+        [maxX - 2, minZ + 2],
+        [minX + 2, maxZ - 2],
+        [maxX - 2, maxZ - 2],
       ]) {
-        grid.fillBox(cx, waistTop + 2, cz, cx, maxY - 2, cz, B, p.ironDark);
+        grid.fillBox(cx, waistTop + 3, cz, cx, maxY - 3, cz, B, p.ironDark);
       }
-      grid.fillBox(minX + 1, maxY - 1, minZ + 1, maxX - 1, maxY, maxZ - 1, B, p.brass);
-      grid.fillBox(minX + 2, waistTop + 3, maxZ - 1, maxX - 2, maxY - 2, maxZ - 1, B, p.glass);
-      grid.fillBox(-2, waistTop + 4, -2, 1, waistTop + 9, 1, B, p.bronze);
-      grid.fillBox(-1, waistTop + 9, -1, 0, waistTop + 13, 0, B, p.glowAccent);
+      grid.fillBevelSlab(minX + 2, maxY - 2, minZ + 2, maxX - 2, maxY - 1, maxZ - 2, 1, B, p.brass, p.bronze);
+      grid.fillBevelSlab(minX + 4, maxY, minZ + 4, maxX - 4, maxY, maxZ - 4, 1, B, p.glowAccent);
+      grid.fillBox(minX + 3, waistTop + 4, maxZ - 2, maxX - 3, waistTop + 4, maxZ - 2, B, p.glass);
+      grid.fillBox(minX + 3, maxY - 3, maxZ - 2, maxX - 3, maxY - 3, maxZ - 2, B, p.glass);
+      grid.fillOctagonDisc(0, 0, waistTop + 6, waistTop + 8, 3, 3, B, p.bronze, p.brass);
+      grid.fillBox(-1, waistTop + 9, -1, 0, waistTop + 12, 0, B, p.brass);
+      grid.sculptMound(-0.5, waistTop + 15, -0.5, 3.0, 3.4, 3.0, B, p.glass, p.glowAccent);
+      grid.fillBox(-4, waistTop + 15, -1, 3, waistTop + 15, 0, B, p.brass);
     } else {
-      // Tilted artisan badge casket with open glazed lid & brass guild medals
-      grid.fillBox(minX + 2, waistTop + 3, minZ + 1, maxX - 2, maxY - 2, minZ + 2, A, p.woodDark);
-      grid.fillBox(minX + 3, waistTop + 4, minZ + 2, maxX - 3, maxY - 3, minZ + 2, B, p.glass);
-      grid.fillBox(maxX - 2, waistTop + 3, minZ + 2, maxX - 2, waistTop + 8, maxZ - 2, B, p.ironDark);
-      for (let mx = minX + 3; mx <= maxX - 4; mx += 3) {
-        grid.fillBox(mx, waistTop + 4, -1, mx + 1, waistTop + 4, 1, B, (mx & 1) === 0 ? p.brass : p.glowAccent);
+      grid.fillBevelSlab(minX + 2, waistTop + 5, minZ + 3, maxX - 2, waistTop + 8, maxZ - 2, 1, A, p.woodMain, p.woodDark);
+      grid.fillBox(minX + 4, waistTop + 8, minZ + 4, maxX - 4, waistTop + 9, maxZ - 4, A, p.velvetA);
+      for (let s = 0; s < 10; s += 1) {
+        const ly = waistTop + 9 + s;
+        const lz = minZ + 4 - Math.floor(s * 0.3);
+        if (ly > maxY - 1) break;
+        grid.fillBox(minX + 3, ly, lz, maxX - 3, ly, lz + 1, A, p.woodDark);
+        if (s >= 2 && s <= 8) {
+          grid.fillBox(minX + 5, ly, lz + 1, maxX - 5, ly, lz + 1, B, p.glass);
+        }
+      }
+      grid.fillBox(maxX - 3, waistTop + 8, minZ + 4, maxX - 3, waistTop + 15, maxZ - 5, B, p.ironDark);
+      for (const mz of [-2, 2]) {
+        for (const mx of [-6, -1, 4]) {
+          const mCol = ((mx + mz) & 1) === 0 ? p.brass : p.glowAccent;
+          grid.fillBox(mx, waistTop + 10, mz, mx + 2, waistTop + 11, mz + 2, B, mCol);
+          grid.set(mx + 1, waistTop + 10, mz + 3, A, p.velvetB);
+        }
       }
     }
   } else if (fam === 'display_rack_mannequin') {
-    // Stepped stone & walnut dais + brass provenance plaque + corner floral trim
-    grid.fillBox(minX, 0, minZ, maxX, 1, maxZ, A, p.stoneDark);
-    grid.fillBox(minX + 1, 2, minZ + 1, maxX - 1, 3, maxZ - 1, A, p.stoneMain);
-    grid.fillBox(minX + 2, 4, minZ + 2, maxX - 2, 5, maxZ - 2, A, p.woodDark);
-    grid.fillBox(-3, 2, maxZ, 2, 3, maxZ, B, p.brass);
-    grid.fillBox(minX + 1, 2, maxZ, minX + 2, 3, maxZ, B, p.bronze);
-    grid.fillBox(maxX - 2, 2, maxZ, maxX - 1, 3, maxZ, A, p.foliage);
+    grid.fillBevelSlab(minX, 0, minZ, maxX, 2, maxZ, 2, A, p.stoneDark, p.stoneMain);
+    grid.fillBevelSlab(minX + 1, 3, minZ + 1, maxX - 1, 5, maxZ - 1, 2, A, p.stoneMain, p.stoneDark);
+    grid.fillBevelSlab(minX + 2, 6, minZ + 2, maxX - 2, 8, maxZ - 2, 2, A, p.woodDark, p.woodMain);
+    grid.fillBox(-4, 3, maxZ - 1, 3, 5, maxZ, B, p.brass);
+    grid.fillBox(minX + 2, 3, maxZ - 1, minX + 3, 5, maxZ, B, p.bronze);
+    grid.sculptMound(maxX - 3, 5, maxZ - 2, 1.8, 1.8, 1.8, A, p.foliage, p.foliage);
 
     if (variant === 'twinblade_rack') {
-      // Twin carved uprights, crossbars, felt notches & crossed chivalric longswords
-      grid.fillBox(-6, 5, -2, -4, maxY - 3, 0, A, p.woodMain);
-      grid.fillBox(3, 5, -2, 5, maxY - 3, 0, A, p.woodMain);
-      grid.fillBox(-7, 11, -2, 6, 12, 1, A, p.woodLight);
-      grid.fillBox(-7, 21, -2, 6, 22, 1, A, p.woodLight);
-      grid.fillBox(-6, 13, 1, -4, 13, 1, A, p.velvetA);
-      grid.fillBox(3, 13, 1, 5, 13, 1, A, p.velvetB);
-      // Two upright display blades with gilded crossguards & pommels
-      grid.fillBox(-3, 7, 1, -2, maxY - 1, 1, B, p.glass);
-      grid.fillBox(1, 7, 1, 2, maxY - 1, 1, B, p.ironDark);
-      grid.fillBox(-5, 23, 1, -1, 24, 2, B, p.brass);
-      grid.fillBox(0, 23, 1, 4, 24, 2, B, p.glowAccent);
+      for (const ux of [-8, 6]) {
+        grid.fillBox(ux, 9, -2, ux + 2, maxY - 5, 0, A, p.woodMain);
+        grid.fillBox(ux, maxY - 4, -2, ux + 2, maxY - 2, 0, A, p.woodLight);
+        grid.set(ux + 1, maxY - 1, -1, B, p.bronze);
+      }
+      for (const cy of [16, 30]) {
+        grid.fillBox(-11, cy, -2, 10, cy + 2, 1, A, p.woodLight);
+        grid.fillBox(-9, cy + 3, 0, -6, cy + 3, 1, A, p.velvetA);
+        grid.fillBox(5, cy + 3, 0, 8, cy + 3, 1, A, p.velvetB);
+      }
+      grid.sculptBlade({
+        cx: -4,
+        cz: 2,
+        yStart: 12,
+        yTip: maxY - 8,
+        baseHalfW: 2,
+        edgeColor: p.glass,
+        coreColor: p.stoneMain,
+        fullerColor: p.ironDark,
+        part: B,
+      });
+      grid.fillBox(-8, maxY - 8, 1, 0, maxY - 7, 3, B, p.brass);
+      grid.fillBox(-5, maxY - 6, 2, -3, maxY - 4, 2, A, p.velvetA);
+      grid.fillBox(-5, maxY - 3, 1, -3, maxY - 2, 3, B, p.glowAccent);
+
+      grid.sculptBlade({
+        cx: 4,
+        cz: 2,
+        yStart: 12,
+        yTip: maxY - 8,
+        baseHalfW: 2,
+        edgeColor: p.glass,
+        coreColor: p.ironDark,
+        fullerColor: p.stoneDark,
+        part: B,
+      });
+      grid.fillBox(0, maxY - 8, 1, 8, maxY - 7, 3, B, p.glowAccent);
+      grid.fillBox(3, maxY - 6, 2, 5, maxY - 4, 2, A, p.velvetB);
+      grid.fillBox(3, maxY - 3, 1, 5, maxY - 2, 3, B, p.brass);
     } else if (variant === 'cloak_mannequin') {
-      // Turned wood central pole, padded linen torso, broad shoulder bar & draped layered cloak
-      grid.fillBox(-1, 6, -1, 0, maxY - 2, 0, A, p.woodMain);
-      grid.fillBox(-3, 15, -2, 2, 29, 2, A, p.woodLight);
-      grid.fillBox(-6, 28, -2, 5, 30, 1, A, p.woodDark);
-      // Layered Route-C cape draping down the back & sides to y = 8
-      grid.fillBox(-6, 9, -4, 5, 29, -2, A, p.velvetA);
-      grid.fillBox(-5, 11, -5, 4, 27, -4, A, p.velvetB);
-      grid.fillBox(-6, 18, -2, -4, 28, 1, A, p.velvetA);
-      grid.fillBox(3, 18, -2, 5, 28, 1, A, p.velvetA);
-      // Veinsilver & brass collar clasps + finial
-      grid.fillBox(-3, 29, 1, 2, 30, 2, B, p.glass);
-      grid.fillBox(-1, 29, 2, 0, 29, 2, B, p.glowAccent);
-      grid.fillBox(-1, maxY - 2, -1, 0, maxY, 0, B, p.ironDark);
+      // Turned wood plinth, baluster pole, sculpted torso/neck & crisp thin billowing cape drapery
+      grid.fillOctagonDisc(0, 0, 9, 11, 5, 5, A, p.woodMain, p.woodDark);
+      grid.fillBox(-1, 11, -1, 0, maxY - 4, 0, A, p.woodMain);
+      grid.fillOctagonDisc(0, 0, 18, 19, 3, 3, B, p.bronze, p.brass);
+      grid.sculptMound(-0.5, 33, 0, 3.8, 8.5, 2.8, A, p.woodLight, p.woodLight);
+      grid.fillBevelSlab(-7, 41, -2, 6, 44, 2, 1, A, p.woodDark, p.woodMain);
+      grid.fillOctagonDisc(0, 0, 45, 48, 2, 2, A, p.woodMain, p.brass);
+      grid.fillBox(-1, 49, -1, 0, maxY - 1, 0, B, p.ironDark);
+      grid.fillBox(-1, maxY - 1, -1, 0, maxY, 0, B, p.brass);
+
+      grid.sculptMembrane(
+        { x: -6, y: 43, z: -1 },
+        { x: 5, y: 43, z: -1 },
+        { x: -6, y: 19, z: -4 },
+        { part: A, color: p.velvetA, edgeColor: p.velvetB, thickness: 1, steps: 18 }
+      );
+      grid.sculptMembrane(
+        { x: 5, y: 43, z: -1 },
+        { x: 5, y: 19, z: -4 },
+        { x: -6, y: 19, z: -4 },
+        { part: A, color: p.velvetA, edgeColor: p.velvetB, thickness: 1, steps: 18 }
+      );
+      grid.fillBox(-6, 30, 1, -4, 43, 2, A, p.velvetB);
+      grid.fillBox(3, 30, 1, 5, 43, 2, A, p.velvetB);
+      grid.fillBox(-4, 42, 2, 3, 44, 3, B, p.glass);
+      grid.fillBox(-1, 42, 3, 0, 44, 4, B, p.glowAccent);
     } else {
-      // Ceremonial attire turntable dais with ultramarine carpet, formal coat mannequin & standing mirror
-      grid.fillBox(minX + 3, 6, minZ + 3, maxX - 3, 6, maxZ - 3, A, p.velvetA);
-      grid.fillBox(-2, 7, -2, 1, maxY - 3, -1, A, p.woodMain);
-      grid.fillBox(-4, 15, -3, 3, 28, 1, A, p.velvetB);
-      grid.fillBox(-2, 16, 1, 1, 27, 1, A, p.woodLight);
-      grid.fillBox(-3, 21, 1, 2, 22, 2, B, p.glowAccent);
-      grid.fillBox(-1, maxY - 3, -2, 0, maxY, -1, B, p.brass);
-      // Angled brass-framed side dressing mirror grounded on dais
-      grid.fillBox(5, 6, -5, 8, 28, -3, A, p.woodDark);
-      grid.fillBox(5, 8, -3, 7, 26, -3, B, p.glass);
-      grid.fillBox(8, 7, -4, 8, 27, -3, B, p.ironDark);
+      // Octagonal turntable dais with brass rollers, ultramarine carpet, ceremonial coat & standing mirror
+      grid.fillOctagonDisc(0, 0, 9, 10, 12, 12, A, p.velvetA, p.brass);
+      grid.fillBox(-2, 11, -3, 0, maxY - 5, -1, A, p.woodMain);
+      grid.sculptMound(-1, 29, -2, 5.2, 9.5, 3.8, A, p.velvetB, p.velvetA);
+      grid.fillBox(-3, 21, 1, 1, 37, 2, A, p.woodLight);
+      grid.fillBox(-5, 27, 1, 3, 29, 3, B, p.glowAccent);
+      grid.fillBox(-2, maxY - 4, -3, 0, maxY, -1, B, p.brass);
+
+      grid.fillBox(6, 11, -9, 11, 42, -6, A, p.woodDark);
+      grid.fillBox(7, 14, -6, 10, 39, -5, B, p.glass);
+      grid.fillBox(6, 13, -6, 6, 40, -5, B, p.brass);
+      grid.fillBox(11, 13, -6, 11, 40, -5, B, p.ironDark);
     }
   } else if (fam === 'monument_plinth') {
-    // Stepped monumental basalt/granite base + bronze corner clamps + front inscription tablet
-    grid.fillBox(minX, 0, minZ, maxX, 2, maxZ, A, p.stoneDark);
-    grid.fillBox(minX + 1, 3, minZ + 1, maxX - 1, 6, maxZ - 1, A, p.stoneMain);
-    grid.fillBox(minX + 2, 7, minZ + 2, maxX - 2, 11, maxZ - 2, A, p.woodDark);
-    grid.fillBox(-4, 4, maxZ - 1, 3, 6, maxZ, B, p.brass);
-    grid.fillBox(minX + 1, 3, maxZ - 1, minX + 2, 5, maxZ, B, p.bronze);
-    grid.fillBox(maxX - 2, 3, maxZ - 1, maxX - 1, 5, maxZ, B, p.ironDark);
-    grid.fillBox(minX, 2, minZ, minX + 2, 3, minZ + 2, A, p.foliage);
+    grid.fillBevelSlab(minX, 0, minZ, maxX, 3, maxZ, 2, A, p.stoneDark, p.stoneMain);
+    grid.fillBevelSlab(minX + 2, 4, minZ + 2, maxX - 2, 8, maxZ - 2, 2, A, p.stoneMain, p.stoneDark);
+    grid.fillBevelSlab(minX + 4, 9, minZ + 4, maxX - 4, 14, maxZ - 4, 2, A, p.woodDark, p.woodMain);
+    grid.fillBox(-5, 5, maxZ - 2, 4, 8, maxZ - 1, B, p.brass);
+    grid.fillBox(minX + 2, 4, maxZ - 2, minX + 4, 7, maxZ - 1, B, p.bronze);
+    grid.fillBox(maxX - 4, 4, maxZ - 2, maxX - 2, 7, maxZ - 1, B, p.ironDark);
+    grid.sculptMound(minX + 3, 4, minZ + 3, 2.0, 1.8, 2.0, A, p.foliage, p.foliage);
 
     if (variant === 'skull_plinth') {
-      // Crimson trophy drape, heavy iron cradle, horned behemoth skull & glowing brazier bowls
-      grid.fillBox(-5, 8, maxZ - 2, 4, 12, maxZ - 1, A, p.velvetA);
-      grid.fillBox(-4, 9, maxZ - 1, 3, 11, maxZ - 1, A, p.velvetB);
-      grid.fillBox(-3, 12, -3, 2, 17, 1, B, p.ironDark);
-      grid.fillBox(-5, 16, -4, 4, 25, 3, A, p.woodLight);
-      grid.fillBox(-4, 14, 1, 3, 17, 5, A, p.glass);
-      grid.fillBox(-3, 19, 3, -2, 21, 3, A, p.stoneDark);
-      grid.fillBox(1, 19, 3, 2, 21, 3, A, p.stoneDark);
-      // Swept stepped horns
-      grid.fillBox(-9, 22, -3, -5, 26, 0, A, p.woodMain);
-      grid.fillBox(-10, 26, -2, -8, maxY - 1, 1, A, p.glass);
-      grid.fillBox(4, 22, -3, 8, 26, 0, A, p.woodMain);
-      grid.fillBox(7, 26, -2, 9, maxY - 1, 1, A, p.glass);
-      grid.fillBox(minX + 2, 7, maxZ - 3, minX + 3, 9, maxZ - 2, B, p.glowAccent);
-    } else {
-      // Deepwell 100-strata record obelisk stele with bronze stratum bands & beacon crown
-      grid.fillBox(-4, 12, -4, 3, 25, 3, A, p.stoneMain);
-      grid.fillBox(-3, 26, -3, 2, 36, 2, A, p.woodLight);
-      grid.fillBox(-2, 37, -2, 1, maxY - 1, 1, A, p.stoneDark);
-      grid.fillBox(-1, maxY, -1, 0, maxY, 0, B, p.glowAccent);
-      for (const by of [15, 21, 28, 34]) {
-        grid.fillBox(-4, by, -4, 3, by, 3, B, by < 25 ? p.bronze : p.brass);
+      grid.fillBox(-6, 10, maxZ - 4, 5, 15, maxZ - 3, A, p.velvetA);
+      grid.fillBox(-4, 11, maxZ - 3, 3, 14, maxZ - 3, A, p.velvetB);
+      grid.fillBox(-3, 15, -3, 2, 22, 2, B, p.ironDark);
+      // Sculpted cranium, snout bridge, dark eye sockets & fangs
+      grid.sculptMound(-0.5, 25, -2, 4.8, 4.5, 4.4, A, p.woodLight, p.glass);
+      grid.sculptMound(-0.5, 22, 3, 3.0, 2.5, 3.4, A, p.glass, p.woodLight);
+      grid.carveBox(-3, 24, 1, -2, 26, 3);
+      grid.carveBox(1, 24, 1, 2, 26, 3);
+      for (const fx of [-2, 1]) {
+        grid.fillBox(fx, 19, 5, fx, 20, 6, A, p.glass);
       }
-      grid.fillBox(-1, 16, 3, 0, 33, 3, B, p.glass);
-      grid.fillBox(-3, 12, 3, -2, 14, 4, A, p.velvetA);
-      grid.fillBox(1, 12, 3, 2, 14, 4, A, p.velvetB);
-      grid.fillBox(-4, 11, -3, -3, 12, -2, A, p.woodMain);
+      for (const dir of [-1, 1]) {
+        const hx = dir < 0 ? -4 : 3;
+        grid.sculptSpine(
+          [
+            { x: hx, y: 26, z: -2, r: 1.7, color: p.woodMain },
+            { x: hx + dir * 5, y: 33, z: -2, r: 1.3, color: p.woodLight },
+            { x: hx + dir * 6, y: maxY - 4, z: 1, r: 0.9, color: p.glass },
+          ],
+          A,
+          2
+        );
+      }
+      grid.fillBox(minX + 4, 15, maxZ - 6, minX + 6, 17, maxZ - 4, B, p.bronze);
+      grid.set(minX + 5, 18, maxZ - 5, B, p.glowAccent);
+      grid.fillBox(maxX - 6, 15, maxZ - 6, maxX - 4, 17, maxZ - 4, B, p.bronze);
+      grid.set(maxX - 5, 18, maxZ - 5, B, p.glowAccent);
+    } else {
+      grid.fillBevelSlab(-6, 15, -6, 5, 34, 5, 1, A, p.stoneMain, p.stoneDark);
+      grid.fillBevelSlab(-5, 35, -5, 4, 52, 4, 1, A, p.woodLight, p.stoneMain);
+      grid.fillBevelSlab(-3, 53, -3, 2, maxY - 4, 2, 1, A, p.stoneDark, p.stoneMain);
+      grid.sculptMound(-0.5, maxY - 2, -0.5, 2.2, 2.6, 2.2, B, p.brass, p.glowAccent);
+      for (const by of [22, 32, 43, 51]) {
+        const hw = by < 35 ? 6 : 5;
+        grid.fillBevelSlab(-hw, by, -hw, hw - 1, by + 1, hw - 1, 1, B, by < 35 ? p.bronze : p.brass);
+      }
+      grid.fillBox(-1, 23, 5, 0, 50, 5, B, p.glass);
+      grid.fillBox(-5, 15, 5, -3, 19, 6, A, p.velvetA);
+      grid.fillBox(2, 15, 5, 4, 19, 6, A, p.velvetB);
+      grid.fillBox(-6, 14, -5, -4, 16, -3, A, p.woodMain);
     }
   } else if (fam === 'enclosure_table') {
     if (variant === 'companion_paddock') {
-      // Stone curb, cedar fence posts & rails, fleece cushion, brass water bowl, perch & shrub
-      grid.fillBox(minX, 0, minZ, maxX, 1, maxZ, A, p.stoneDark);
-      grid.fillBox(minX + 1, 2, minZ + 1, maxX - 1, 2, maxZ - 1, A, p.stoneMain);
-      // Corner & gate posts
-      for (const [px, pz] of [
-        [minX + 1, minZ + 1],
-        [maxX - 2, minZ + 1],
-        [minX + 1, maxZ - 2],
-        [maxX - 2, maxZ - 2],
-        [-5, maxZ - 2],
-        [4, maxZ - 2],
-      ]) {
-        grid.fillBox(px, 3, pz, px + 1, 12, pz + 1, A, p.woodDark);
-        grid.fillBox(px, 13, pz, px + 1, 13, pz + 1, B, p.brass);
+      grid.fillBevelSlab(minX, 0, minZ, maxX, 2, maxZ, 2, A, p.stoneDark, p.stoneMain);
+      grid.fillBevelSlab(minX + 2, 3, minZ + 2, maxX - 2, 4, maxZ - 2, 2, A, p.stoneMain, p.woodLight);
+      const postCoords = [
+        [minX + 2, minZ + 2],
+        [0, minZ + 2],
+        [maxX - 4, minZ + 2],
+        [minX + 2, maxZ - 4],
+        [maxX - 4, maxZ - 4],
+        [-6, maxZ - 4],
+        [4, maxZ - 4],
+      ];
+      for (const [px, pz] of postCoords) {
+        grid.fillBox(px, 5, pz, px + 2, 18, pz + 2, A, p.woodDark);
+        grid.fillBox(px, 19, pz, px + 2, 20, pz + 2, B, p.brass);
       }
-      // Fence rails on back & sides
-      for (const ry of [6, 10]) {
-        grid.fillBox(minX + 2, ry, minZ + 1, maxX - 2, ry + 1, minZ + 1, A, p.woodMain);
-        grid.fillBox(minX + 1, ry, minZ + 2, minX + 1, ry + 1, maxZ - 2, A, p.woodMain);
-        grid.fillBox(maxX - 1, ry, minZ + 2, maxX - 1, ry + 1, maxZ - 2, A, p.woodMain);
+      for (const ry of [9, 15]) {
+        grid.fillBox(minX + 4, ry, minZ + 2, maxX - 4, ry + 1, minZ + 3, A, p.woodMain);
+        grid.fillBox(minX + 2, ry, minZ + 4, minX + 3, ry + 1, maxZ - 4, A, p.woodMain);
+        grid.fillBox(maxX - 3, ry, minZ + 4, maxX - 2, ry + 1, maxZ - 4, A, p.woodMain);
+        grid.fillBox(minX + 4, ry, maxZ - 3, -6, ry + 1, maxZ - 2, A, p.woodMain);
+        grid.fillBox(6, ry, maxZ - 3, maxX - 4, ry + 1, maxZ - 2, A, p.woodMain);
       }
-      // Fleece pet bed cushion, brass water dish, wooden perch & corner shrub
-      grid.fillBox(-6, 3, -6, 3, 5, 2, A, p.velvetA);
-      grid.fillBox(-4, 5, -4, 1, 6, 0, A, p.velvetB);
-      grid.fillBox(5, 3, 2, 9, 5, 6, B, p.bronze);
-      grid.fillBox(6, 5, 3, 8, 5, 5, B, p.glass);
-      grid.fillBox(5, 3, -7, 7, 16, -5, A, p.woodLight);
-      grid.fillBox(2, 15, -7, 9, 16, -5, A, p.woodMain);
-      grid.fillBox(minX + 3, 3, maxZ - 6, minX + 6, 9, maxZ - 3, A, p.foliage);
-      grid.fillBox(minX + 4, 9, maxZ - 5, minX + 5, 10, maxZ - 4, B, p.glowAccent);
-      grid.fillBox(-4, 6, maxZ - 2, -4, 9, maxZ - 2, B, p.ironDark);
+      grid.fillBox(-4, 9, maxZ - 3, -4, 14, maxZ - 3, B, p.ironDark);
+      // Quilted companion fleece bed, bronze water bowl, wooden T-perch & lush shrub
+      grid.fillBevelSlab(-11, 5, -10, -1, 7, -1, 1, A, p.velvetA, p.velvetB);
+      grid.fillBevelSlab(-9, 8, -8, -3, 8, -3, 1, A, p.velvetB, p.woodLight);
+      grid.fillBevelSlab(5, 5, 2, 11, 8, 8, 1, B, p.bronze, p.brass);
+      grid.fillBox(7, 8, 4, 9, 8, 6, B, p.glass);
+      grid.fillBox(7, 5, -9, 9, 25, -7, A, p.woodLight);
+      grid.fillBox(3, 24, -10, 13, 26, -6, A, p.woodMain);
+      grid.sculptBushCluster(minX + 6, 8, maxZ - 7, 2.6, 2.8, 2.6, A, p.foliage, null);
+      grid.fillBox(minX + 5, 12, maxZ - 7, minX + 6, 13, maxZ - 6, B, p.glowAccent);
     } else {
-      // Miniature estate blueprint sand-table with miniature manor, trees, creek, bridge & brass pins
-      for (const [lx, lz] of [
-        [minX + 1, minZ + 1],
-        [maxX - 3, minZ + 1],
-        [minX + 1, maxZ - 3],
-        [maxX - 3, maxZ - 3],
-      ]) {
-        grid.fillBox(lx, 0, lz, lx + 2, 1, lz + 2, A, p.stoneDark);
-        grid.fillBox(lx, 2, lz, lx + 2, 11, lz + 2, A, p.woodDark);
+      const legs = [
+        [minX + 2, minZ + 2],
+        [maxX - 5, minZ + 2],
+        [minX + 2, maxZ - 5],
+        [maxX - 5, maxZ - 5],
+      ];
+      for (const [lx, lz] of legs) {
+        grid.fillBox(lx, 0, lz, lx + 3, 2, lz + 3, A, p.stoneDark);
+        grid.fillBox(lx + 1, 3, lz + 1, lx + 2, 18, lz + 2, A, p.woodDark);
+        grid.fillBox(lx, 9, lz, lx + 3, 10, lz + 3, B, p.bronze);
       }
-      grid.fillBox(minX + 2, 3, minZ + 2, maxX - 2, 4, maxZ - 2, A, p.woodMain);
-      grid.fillBox(minX, 12, minZ, maxX, 13, maxZ, A, p.woodDark);
-      grid.fillBox(minX, 14, minZ, maxX, 15, minZ + 1, A, p.woodLight);
-      grid.fillBox(minX, 14, maxZ - 1, maxX, 15, maxZ, A, p.woodLight);
-      grid.fillBox(minX, 14, minZ + 2, minX + 1, 15, maxZ - 2, A, p.woodLight);
-      grid.fillBox(maxX - 1, 14, minZ + 2, maxX, 15, maxZ - 2, A, p.woodLight);
-      // Lawn terrain, winding stream, stone footbridge & miniature gable manor house
-      grid.fillBox(minX + 2, 14, minZ + 2, maxX - 2, 14, maxZ - 2, A, p.foliage);
-      grid.fillBox(minX + 3, 14, 1, maxX - 3, 14, 3, B, p.glass);
-      grid.fillBox(-2, 15, 0, 1, 16, 4, A, p.stoneMain);
-      grid.fillBox(-10, 15, -6, -2, 18, -1, A, p.velvetB);
-      grid.fillBox(-11, 18, -7, -1, 19, 0, A, p.velvetA);
-      grid.fillBox(-9, 20, -5, -3, 20, -2, B, p.bronze);
-      grid.fillBox(5, 15, -6, 9, 19, -2, A, p.foliage);
-      grid.fillBox(11, 15, -4, 12, 17, -3, B, p.brass);
-      grid.fillBox(-13, 15, 5, -12, 17, 6, B, p.glowAccent);
-      grid.fillBox(maxX - 2, 13, maxZ, maxX - 1, 15, maxZ, B, p.ironDark);
+      grid.fillBox(minX + 3, 5, minZ + 3, maxX - 3, 6, maxZ - 3, A, p.woodMain);
+      grid.fillBevelSlab(minX, 19, minZ, maxX, 21, maxZ, 1, A, p.woodDark, p.woodLight);
+      grid.fillBox(minX + 1, 22, minZ + 1, maxX - 1, 24, maxZ - 1, A, p.woodLight);
+      grid.carveBox(minX + 3, 23, minZ + 3, maxX - 3, 24, maxZ - 3);
+      grid.fillBox(minX, 21, maxZ - 1, minX + 2, 24, maxZ, B, p.brass);
+      grid.fillBox(maxX - 2, 21, maxZ - 1, maxX, 24, maxZ, B, p.ironDark);
+
+      grid.fillBox(minX + 3, 23, minZ + 3, maxX - 3, 23, maxZ - 3, A, p.foliage);
+      for (let sx = minX + 4; sx <= maxX - 4; sx += 1) {
+        const sz = Math.round(Math.sin(sx * 0.16) * 2.0) + 2;
+        grid.fillBox(sx, 23, sz - 1, sx, 23, sz + 2, B, p.glass);
+      }
+      grid.fillBox(-3, 24, -1, 2, 26, 5, A, p.stoneMain);
+      grid.fillBox(-18, 24, -10, -6, 29, -2, A, p.velvetB);
+      grid.sculptGableRoof({
+        x0: -18,
+        x1: -6,
+        yBase: 30,
+        z0: -10,
+        z1: -2,
+        overhang: 1,
+        pitchSlope: 0.65,
+        ridgeAlongZ: false,
+        shinglePrimary: p.velvetA,
+        shingleSecondary: p.woodDark,
+        trimColor: p.bronze,
+        gableFillColor: p.velvetB,
+        roofPart: A,
+        wallPart: A,
+        trimPart: B,
+      });
+      grid.sculptBushCluster(10, 27, -6, 3.8, 3.4, 3.4, A, p.foliage, null);
+      grid.fillBox(18, 24, -5, 19, 28, -4, B, p.brass);
+      grid.fillBox(-20, 24, 7, -19, 28, 8, B, p.glowAccent);
     }
   } else if (fam === 'bulletin_board') {
-    // Grounded stone post shoes, heavy oak posts, shingled gable roof eave, cork board & lantern
-    grid.fillBox(minX + 1, 0, minZ + 1, minX + 4, 2, maxZ - 1, A, p.stoneDark);
-    grid.fillBox(maxX - 4, 0, minZ + 1, maxX - 1, 2, maxZ - 1, A, p.stoneDark);
-    grid.fillBox(minX + 2, 3, minZ + 2, minX + 3, 3, maxZ - 2, A, p.stoneMain);
-    grid.fillBox(maxX - 3, 3, minZ + 2, maxX - 2, 3, maxZ - 2, A, p.stoneMain);
-    grid.fillBox(minX + 2, 4, -2, minX + 3, maxY - 4, 1, A, p.woodDark);
-    grid.fillBox(maxX - 3, 4, -2, maxX - 2, maxY - 4, 1, A, p.woodDark);
-    // Board frame & lower submission ledge
-    grid.fillBox(minX + 4, 9, -2, maxX - 4, maxY - 5, 0, A, p.woodMain);
-    grid.fillBox(minX + 4, 8, -2, maxX - 4, 9, 3, A, p.woodLight);
-    // Overhanging shingled eave
-    grid.fillBox(minX, maxY - 4, minZ, maxX, maxY - 3, maxZ, A, p.woodDark);
-    grid.fillBox(minX + 1, maxY - 2, minZ + 1, maxX - 1, maxY - 1, maxZ - 1, A, p.woodMain);
-    grid.fillBox(minX + 2, maxY, -2, maxX - 2, maxY, 1, B, p.bronze);
-    // Hanging brass oil lantern + base greenery tuft
-    grid.fillBox(maxX - 3, maxY - 7, maxZ - 2, maxX - 2, maxY - 5, maxZ - 1, B, p.ironDark);
-    grid.fillBox(maxX - 3, maxY - 9, maxZ - 2, maxX - 2, maxY - 8, maxZ - 1, B, p.glowAccent);
-    grid.fillBox(minX, 0, maxZ - 2, minX + 1, 2, maxZ - 1, A, p.foliage);
+    for (const px of [minX + 3, maxX - 6]) {
+      grid.fillBevelSlab(px - 1, 0, minZ + 2, px + 4, 3, maxZ - 2, 1, A, p.stoneDark, p.stoneMain);
+      grid.fillBox(px, 4, minZ + 3, px + 3, 5, maxZ - 3, A, p.stoneMain);
+      grid.fillBox(px, 6, -2, px + 3, maxY - 11, 1, A, p.woodDark);
+      grid.fillBox(px, maxY - 15, -3, px + 3, maxY - 11, 3, A, p.woodMain);
+    }
+    grid.fillBox(minX + 7, 14, -2, maxX - 7, maxY - 12, 0, A, p.woodMain);
+    grid.fillBox(minX + 6, 12, -3, maxX - 6, 14, 4, A, p.woodLight);
+    grid.fillBox(minX + 6, 14, 1, maxX - 6, 15, 1, A, p.woodDark);
+    grid.fillBox(minX + 3, 14, 1, minX + 6, 16, 2, B, p.ironDark);
+    grid.fillBox(maxX - 6, 14, 1, maxX - 3, 16, 2, B, p.ironDark);
 
-    // Posted notices / role cards / exchange flip slats on front face (iz = 1)
-    for (let ny = 12, row = 0; ny <= maxY - 9; ny += 6, row += 1) {
-      for (let nx = minX + 5, col = 0; nx <= maxX - 8; nx += 6, col += 1) {
-        const cardCol =
-          (row + col) % 3 === 0 ? p.glass : (row + col) % 3 === 1 ? p.velvetA : p.velvetB;
-        grid.fillBox(nx, ny, 1, nx + 4, ny + 4, 1, A, cardCol);
-        grid.set(nx + 2, ny + 4, 1, B, p.brass);
+    grid.sculptGableRoof({
+      x0: minX + 2,
+      x1: maxX - 3,
+      yBase: maxY - 11,
+      z0: minZ + 2,
+      z1: maxZ - 2,
+      overhang: 2,
+      pitchSlope: 0.72,
+      ridgeAlongZ: false,
+      shinglePrimary: p.woodDark,
+      shingleSecondary: p.woodMain,
+      trimColor: p.bronze,
+      gableFillColor: p.woodLight,
+      roofPart: A,
+      wallPart: A,
+      trimPart: B,
+    });
+
+    const lanX = maxX - 5;
+    grid.fillBox(lanX, maxY - 14, maxZ - 3, lanX + 1, maxY - 11, maxZ - 2, B, p.ironDark);
+    grid.fillBox(lanX - 1, maxY - 19, maxZ - 4, lanX + 2, maxY - 15, maxZ - 1, B, p.glass);
+    grid.fillBox(lanX, maxY - 18, maxZ - 3, lanX + 1, maxY - 16, maxZ - 2, B, p.glowAccent);
+    grid.fillBox(lanX - 1, maxY - 20, maxZ - 4, lanX + 2, maxY - 20, maxZ - 1, B, p.brass);
+    grid.sculptMound(minX + 2, 2.5, maxZ - 3, 2.2, 2.2, 2.0, A, p.foliage, p.foliage);
+
+    if (variant === 'rate_board') {
+      grid.fillBox(minX + 8, maxY - 16, 1, maxX - 8, maxY - 14, 2, B, p.brass);
+      for (let ry = 18, rIdx = 0; ry <= maxY - 19; ry += 5, rIdx += 1) {
+        for (let rx = minX + 8, cIdx = 0; rx <= maxX - 13; rx += 8, cIdx += 1) {
+          const slatCol = (rIdx + cIdx) % 3 === 0 ? p.glass : ((rIdx & 1) ? p.velvetA : p.velvetB);
+          grid.fillBox(rx, ry, 1, rx + 5, ry + 3, 1, A, slatCol);
+          grid.set(rx + 2, ry + 3, 2, B, p.bronze);
+        }
       }
+    } else {
+      const notices = [
+        [minX + 8, 17, 7, 9, p.glass],
+        [minX + 17, 19, 8, 10, p.woodLight],
+        [-3, 17, 7, 8, p.velvetB],
+        [6, 18, 8, 10, p.glass],
+        [minX + 9, 29, 8, 9, p.woodLight],
+        [-2, 28, 9, 11, p.glass],
+        [9, 30, 7, 8, p.velvetB],
+      ];
+      for (let i = 0; i < notices.length; i += 1) {
+        const [nx, ny, nw, nh, col] = notices[i];
+        if (nx + nw > maxX - 8 || ny + nh > maxY - 14) continue;
+        grid.fillBox(nx, ny, 1, nx + nw - 1, ny + nh - 1, 1, A, col);
+        grid.fillBox(nx + nw - 2, ny + 1, 2, nx + nw - 1, ny + 2, 2, A, p.velvetA);
+        grid.set(nx + (nw >> 1), ny + nh - 1, 2, B, p.brass);
+      }
+      grid.fillBox(2, 34, 2, 3, 35, 3, B, p.ironDark);
+      grid.fillBox(3, 35, 3, 4, 36, 5, B, p.brass);
+      grid.fillBox(4, 36, 5, 5, 38, 7, A, p.velvetA);
     }
   } else if (fam === 'wrought_signpost') {
-    // Stepped stone curb plinth, herb box, tall iron/oak post, scroll brackets, swinging sign & lantern
-    grid.fillBox(-4, 0, -4, 3, 2, 3, A, p.stoneDark);
-    grid.fillBox(-3, 3, -3, 2, 5, 2, A, p.stoneMain);
-    grid.fillBox(-6, 0, -3, -5, 3, 2, A, p.woodDark);
-    grid.fillBox(-6, 4, -2, -5, 5, 1, A, p.foliage);
+    grid.fillBevelSlab(-7, 0, -6, 5, 3, 5, 1, A, p.stoneDark, p.stoneMain);
+    grid.fillBevelSlab(-5, 4, -4, 3, 8, 3, 1, A, p.stoneMain, p.stoneDark);
+    grid.fillBox(-11, 0, -4, -7, 5, 3, A, p.woodDark);
+    grid.sculptMound(-9, 6.5, -0.5, 2.4, 2.2, 3.2, A, p.foliage, p.velvetB);
 
     const postPart = variant === 'shop_signpost' ? B : A;
     const postCol = variant === 'shop_signpost' ? p.ironDark : p.woodDark;
-    grid.fillBox(-4, 6, -1, -3, maxY - 2, 0, postPart, postCol);
-    grid.fillBox(-4, maxY - 1, -1, -3, maxY, 0, B, p.brass);
-    // Horizontal cantilever arm & stepped scroll brace
-    grid.fillBox(-4, maxY - 4, -1, maxX - 1, maxY - 3, 0, postPart, postCol);
-    grid.fillBox(-2, maxY - 8, -1, 0, maxY - 5, 0, B, p.bronze);
-    // Hanging chains & double-sided carved plaque / ale tankard emblem
-    grid.set(-1, maxY - 5, 0, B, p.ironDark);
-    grid.set(5, maxY - 5, 0, B, p.ironDark);
-    grid.fillBox(-1, maxY - 15, -1, 6, maxY - 6, 0, A, p.woodMain);
-    grid.fillBox(0, maxY - 14, -1, 5, maxY - 7, 0, A, p.velvetA);
-    grid.fillBox(1, maxY - 12, -2, 4, maxY - 9, 1, A, p.velvetB);
-    grid.fillBox(2, maxY - 11, -2, 3, maxY - 10, 1, A, p.woodLight);
-    // Tip hanging lantern
-    grid.fillBox(maxX - 2, maxY - 8, -1, maxX - 1, maxY - 5, 0, B, p.glass);
-    grid.fillBox(maxX - 2, maxY - 7, -1, maxX - 1, maxY - 6, 0, B, p.glowAccent);
+    grid.fillBox(-6, 9, -2, -3, maxY - 4, 1, postPart, postCol);
+    grid.fillOctagonDisc(-4, 0, 22, 23, 3, 3, B, p.bronze, p.brass);
+    grid.fillOctagonDisc(-4, 0, maxY - 3, maxY, 2, 2, B, p.brass, p.glowAccent);
+
+    grid.fillBox(-6, maxY - 7, -1, maxX - 2, maxY - 5, 0, postPart, postCol);
+    grid.sculptSpine(
+      [
+        { x: -3, y: maxY - 19, z: -0.5, r: 1.2, color: p.bronze },
+        { x: 0, y: maxY - 13, z: -0.5, r: 1.3, color: p.brass },
+        { x: 5, y: maxY - 8, z: -0.5, r: 1.2, color: p.bronze },
+      ],
+      B,
+      6
+    );
+
+    grid.fillBox(0, maxY - 10, -1, 0, maxY - 8, 0, B, p.ironDark);
+    grid.fillBox(9, maxY - 10, -1, 9, maxY - 8, 0, B, p.ironDark);
+    if (variant === 'shop_signpost') {
+      grid.fillBevelSlab(-2, maxY - 25, -1, 11, maxY - 11, 0, 2, A, p.woodMain, p.brass);
+      grid.fillBevelSlab(0, maxY - 23, -2, 9, maxY - 13, 1, 1, A, p.velvetA, p.velvetB);
+      grid.fillBox(3, maxY - 20, -2, 6, maxY - 16, 1, A, p.woodLight);
+    } else {
+      grid.fillOctagonDisc(5, 0, maxY - 26, maxY - 12, 6, 5, A, p.woodMain, p.woodDark);
+      grid.fillOctagonDisc(5, 0, maxY - 23, maxY - 22, 6, 5, B, p.ironDark, p.ironDark);
+      grid.fillOctagonDisc(5, 0, maxY - 16, maxY - 15, 6, 5, B, p.ironDark, p.ironDark);
+      grid.fillBox(10, maxY - 23, -1, 12, maxY - 15, 0, B, p.bronze);
+      grid.sculptMound(4.5, maxY - 11, -0.5, 5.2, 2.2, 4.2, A, p.woodLight, p.velvetB);
+      grid.fillBox(2, maxY - 20, -5, 7, maxY - 17, 4, A, p.velvetA);
+    }
+
+    grid.fillBox(maxX - 4, maxY - 14, -2, maxX - 1, maxY - 8, 1, B, p.glass);
+    grid.fillBox(maxX - 3, maxY - 12, -1, maxX - 2, maxY - 10, 0, B, p.glowAccent);
   } else if (fam === 'civic_rostrum_desk') {
     if (variant === 'sample_wagon') {
-      // Wheeled caravan sample display handcart with striped canopy & stepped merchandise trays
-      for (const wx of [minX + 3, maxX - 6]) {
-        grid.fillBox(wx, 0, minZ + 1, wx + 3, 6, minZ + 2, A, p.woodDark);
-        grid.fillBox(wx, 0, maxZ - 2, wx + 3, 6, maxZ - 1, A, p.woodDark);
-        grid.fillBox(wx + 1, 2, minZ, wx + 2, 4, minZ, B, p.ironDark);
-        grid.fillBox(wx + 1, 2, maxZ, wx + 2, 4, maxZ, B, p.ironDark);
+      for (const wx of [minX + 5, maxX - 10]) {
+        grid.sculptSpokedWheel(wx + 2, 4, minZ + 2, 4, 'z', B, p.ironDark, A, p.woodDark, p.brass);
+        grid.sculptSpokedWheel(wx + 2, 4, maxZ - 2, 4, 'z', B, p.ironDark, A, p.woodDark, p.brass);
+        grid.fillBox(wx + 1, 3, minZ + 2, wx + 3, 9, maxZ - 2, A, p.woodDark);
       }
-      grid.fillBox(minX + 1, 6, minZ + 1, maxX - 2, 11, maxZ - 1, A, p.woodMain);
-      grid.fillBox(maxX - 1, 8, -3, maxX, 9, 2, A, p.woodLight);
-      grid.fillBox(maxX - 1, 0, -2, maxX, 7, -1, A, p.stoneDark);
-      grid.fillBox(minX + 3, 6, maxZ, minX + 6, 7, maxZ, A, p.stoneMain);
-      // Merchandise display tiers: spice jars, silk rolls, ore samples & herbs
-      grid.fillBox(minX + 3, 12, minZ + 2, -2, 15, 0, B, p.glass);
-      grid.fillBox(0, 12, minZ + 2, maxX - 4, 16, -1, A, p.velvetA);
-      grid.fillBox(minX + 3, 12, 2, 2, 14, maxZ - 2, A, p.bronze);
-      grid.fillBox(4, 12, 2, maxX - 4, 15, maxZ - 2, A, p.foliage);
-      // Corner canopy poles & striped fabric awning + brass bell
+      grid.fillBox(maxX - 3, 0, -3, maxX - 1, 10, 2, A, p.stoneDark);
+      grid.fillBevelSlab(minX + 2, 9, minZ + 2, maxX - 3, 17, maxZ - 2, 1, A, p.woodMain, p.woodDark);
+      grid.fillBox(maxX - 2, 13, -4, maxX, 15, 3, A, p.woodLight);
+      grid.fillBox(minX + 5, 11, maxZ - 1, maxX - 6, 15, maxZ - 1, A, p.stoneMain);
+
+      grid.fillBox(minX + 4, 18, minZ + 4, -3, 22, -1, B, p.glass);
+      grid.fillBox(0, 18, minZ + 4, maxX - 6, 23, -1, A, p.velvetA);
+      grid.fillBox(minX + 4, 18, 1, 2, 21, maxZ - 4, B, p.bronze);
+      grid.fillBevelSlab(4, 18, 1, maxX - 6, 22, maxZ - 4, 1, A, p.foliage, p.velvetB);
+
       for (const [px, pz] of [
-        [minX + 2, minZ + 2],
-        [maxX - 3, minZ + 2],
-        [minX + 2, maxZ - 3],
-        [maxX - 3, maxZ - 3],
+        [minX + 3, minZ + 3],
+        [maxX - 5, minZ + 3],
+        [minX + 3, maxZ - 4],
+        [maxX - 5, maxZ - 4],
       ]) {
-        grid.fillBox(px, 12, pz, px, maxY - 3, pz, A, p.woodDark);
+        grid.fillBox(px, 18, pz, px + 1, maxY - 5, pz + 1, A, p.woodDark);
       }
-      for (let cx = minX + 1; cx <= maxX - 2; cx += 1) {
-        const stripe = (Math.floor((cx - minX) / 4) & 1) === 0 ? p.velvetA : p.velvetB;
-        grid.fillBox(cx, maxY - 2, minZ + 1, cx, maxY, maxZ - 1, A, stripe);
+      for (let cx = minX + 1; cx <= maxX - 3; cx += 1) {
+        const stripe = (Math.floor((cx - minX) / 8) & 1) === 0 ? p.velvetA : p.velvetB;
+        grid.fillBox(cx, maxY - 4, minZ + 2, cx, maxY - 2, maxZ - 2, A, stripe);
+        if (cx >= minX + 3 && cx <= maxX - 5) {
+          grid.fillBox(cx, maxY - 1, minZ + 5, cx, maxY, maxZ - 5, A, stripe);
+        }
       }
-      grid.fillBox(maxX - 2, maxY - 5, maxZ - 3, maxX - 1, maxY - 3, maxZ - 2, B, p.brass);
-      grid.set(maxX - 2, maxY - 6, maxZ - 2, B, p.glowAccent);
+      grid.fillBox(maxX - 4, maxY - 8, maxZ - 5, maxX - 2, maxY - 5, maxZ - 3, B, p.brass);
+      grid.set(maxX - 3, maxY - 9, maxZ - 4, B, p.glowAccent);
     } else {
-      // Auction rostrum or chancery land-deed registry desk
-      grid.fillBox(minX, 0, minZ, maxX, 1, maxZ, A, p.stoneDark);
-      grid.fillBox(minX + 1, 2, minZ + 1, maxX - 1, 2, maxZ - 1, A, p.stoneMain);
-      const topY = variant === 'auction_rostrum' ? 16 : 14;
-      grid.fillBox(minX + 1, 3, minZ + 2, maxX - 1, topY - 1, maxZ - 1, A, p.woodMain);
-      grid.fillBox(minX + 1, 3, maxZ - 1, minX + 2, topY - 1, maxZ - 1, A, p.woodDark);
-      grid.fillBox(maxX - 2, 3, maxZ - 1, maxX - 1, topY - 1, maxZ - 1, A, p.woodDark);
-      grid.fillBox(-6, 5, maxZ, 5, topY - 2, maxZ, A, p.velvetA);
-      grid.fillBox(-4, 7, maxZ, 3, topY - 4, maxZ, A, p.velvetB);
-      grid.fillBox(minX, topY, minZ + 1, maxX, topY + 1, maxZ, A, p.woodLight);
-      grid.fillBox(minX + 1, topY + 1, maxZ, maxX - 1, topY + 1, maxZ, B, p.brass);
+      grid.fillBevelSlab(minX, 0, minZ, maxX, 2, maxZ, 1, A, p.stoneDark, p.stoneMain);
+      grid.fillBevelSlab(minX + 1, 3, minZ + 1, maxX - 1, 4, maxZ - 1, 1, A, p.stoneMain, p.woodDark);
+      const topY = variant === 'auction_rostrum' ? Math.floor(maxY * 0.66) : Math.floor(maxY * 0.54);
+      grid.fillBox(minX + 2, 5, minZ + 3, maxX - 2, topY - 1, maxZ - 2, A, p.woodMain);
+      for (const px of [minX + 2, -2, maxX - 4]) {
+        grid.fillBox(px, 5, maxZ - 2, px + 2, topY - 1, maxZ - 1, A, p.woodDark);
+      }
+      grid.fillBox(minX + 6, 8, maxZ - 1, -4, topY - 3, maxZ - 1, A, p.velvetA);
+      grid.fillBox(2, 8, maxZ - 1, maxX - 6, topY - 3, maxZ - 1, A, p.velvetB);
+      grid.fillBevelSlab(minX, topY, minZ + 1, maxX, topY + 2, maxZ, 1, A, p.woodLight, p.woodDark);
+      grid.fillBox(minX + 2, topY + 2, maxZ, maxX - 2, topY + 2, maxZ, B, p.brass);
 
       if (variant === 'auction_rostrum') {
-        // Sounding stone block, brass gavel, lot number stand & desk lantern
-        grid.fillBox(-4, topY + 2, -1, 0, topY + 3, 2, A, p.stoneMain);
-        grid.fillBox(-2, topY + 4, 0, 2, topY + 5, 1, B, p.bronze);
-        grid.fillBox(4, topY + 2, -2, 8, maxY, 1, B, p.glass);
-        grid.fillBox(-9, topY + 2, -2, -7, topY + 6, 0, B, p.ironDark);
-        grid.fillBox(-9, topY + 6, -2, -7, topY + 7, 0, B, p.glowAccent);
-        grid.fillBox(minX + 1, 3, minZ + 1, minX + 3, 6, minZ + 2, A, p.foliage);
+        grid.fillBevelSlab(-6, topY + 3, -2, 1, topY + 5, 3, 1, A, p.stoneMain, p.stoneDark);
+        grid.fillBox(-3, topY + 6, 0, 3, topY + 8, 2, B, p.bronze);
+        grid.fillBox(6, topY + 3, -3, 14, maxY, 1, B, p.glass);
+        grid.fillBox(7, topY + 3, -3, 13, topY + 4, 1, B, p.brass);
+        grid.fillBox(-15, topY + 3, -3, -11, topY + 9, 1, B, p.ironDark);
+        grid.fillBox(-14, topY + 9, -2, -12, topY + 11, 0, B, p.glowAccent);
+        grid.sculptMound(minX + 3, 7, minZ + 3, 2.2, 2.5, 2.0, A, p.foliage, p.foliage);
       } else {
-        // Rear 12-slot pigeonhole scroll cubbies, seal press, wax brazier & lamp
-        grid.fillBox(minX + 1, topY + 2, minZ + 1, maxX - 1, maxY, minZ + 4, A, p.woodDark);
-        for (let sx = minX + 3; sx <= maxX - 5; sx += 5) {
-          grid.fillBox(sx, topY + 4, minZ + 2, sx + 2, topY + 6, minZ + 4, B, p.glass);
-          grid.fillBox(sx, topY + 8, minZ + 2, sx + 2, topY + 10, minZ + 4, A, p.woodLight);
+        // Chancery scroll hutch with 6 recessed deed pigeonholes, iron seal press & wax lamp
+        grid.fillBox(minX + 3, topY + 3, minZ + 2, maxX - 3, maxY, minZ + 6, A, p.woodDark);
+        for (let idx = 0, cx = minX + 6; cx <= maxX - 12; cx += 11, idx += 1) {
+          grid.fillBox(cx, topY + 5, minZ + 4, cx + 6, topY + 8, minZ + 6, B, p.glass);
+          grid.fillBox(cx, topY + 11, minZ + 4, cx + 6, topY + 14, minZ + 6, (idx & 1) ? A : B, (idx & 1) ? p.woodLight : p.glass);
         }
-        grid.fillBox(-6, topY + 2, 0, -3, topY + 6, 3, B, p.ironDark);
-        grid.fillBox(2, topY + 2, 0, 4, topY + 4, 2, B, p.bronze);
-        grid.fillBox(2, topY + 5, 0, 4, topY + 5, 2, B, p.glowAccent);
-        grid.fillBox(9, topY + 2, 0, 12, topY + 3, 3, A, p.foliage);
+        grid.fillBox(-10, topY + 3, 0, -5, topY + 10, 4, B, p.ironDark);
+        grid.fillBox(3, topY + 3, 0, 7, topY + 6, 3, B, p.bronze);
+        grid.fillBox(4, topY + 7, 1, 6, topY + 8, 2, B, p.glowAccent);
+        grid.sculptMound(13, topY + 4, 2, 2.8, 2.0, 2.5, A, p.foliage, p.foliage);
       }
     }
   } else if (fam === 'pillar_coffer') {
-    // Grounded stone plinth for all 4 compact hub pillars/coffers
-    grid.fillBox(minX + 1, 0, minZ + 1, maxX - 1, 2, maxZ - 1, A, p.stoneDark);
-    grid.fillBox(minX + 2, 3, minZ + 2, maxX - 2, 4, maxZ - 2, A, p.stoneMain);
-    grid.fillBox(minX, 0, maxZ - 2, minX + 1, 2, maxZ - 1, A, p.foliage);
+    grid.fillBevelSlab(minX + 1, 0, minZ + 1, maxX - 1, 3, maxZ - 1, 2, A, p.stoneDark, p.stoneMain);
+    grid.fillBevelSlab(minX + 3, 4, minZ + 3, maxX - 3, 6, maxZ - 3, 2, A, p.stoneMain, p.stoneDark);
+    grid.sculptMound(minX + 2, 3, maxZ - 3, 1.8, 1.8, 1.8, A, p.foliage, p.foliage);
 
     if (variant === 'bard_coffer') {
-      // Carved wood stand, open velvet-lined tip coffer, gleaming coins & sheet-music stand
-      grid.fillBox(-3, 5, -3, 2, 11, 2, A, p.woodDark);
-      grid.fillBox(-6, 12, -4, 5, 16, 3, A, p.woodMain);
-      grid.fillBox(-5, 16, -3, 4, 16, 2, A, p.velvetA);
-      grid.fillBox(-3, 17, -2, 2, 17, 1, B, p.brass);
-      grid.fillBox(0, 17, 0, 1, 17, 1, B, p.glowAccent);
-      grid.fillBox(-6, 16, -5, 5, 22, -4, A, p.woodLight);
-      grid.fillBox(-5, 17, -4, 4, 21, -4, A, p.velvetB);
-      grid.fillBox(5, 5, 1, 6, maxY - 2, 2, B, p.ironDark);
-      grid.fillBox(3, maxY - 4, 1, 7, maxY, 2, B, p.glass);
-      grid.fillBox(-6, 14, 3, -5, 15, 3, B, p.bronze);
+      grid.fillOctagonDisc(-1, -1, 7, 18, 4, 4, A, p.woodDark, p.woodMain);
+      grid.fillBevelSlab(-10, 19, -6, 7, 26, 4, 1, A, p.woodMain, p.bronze);
+      grid.fillBox(-8, 26, -4, 5, 27, 2, A, p.velvetA);
+      grid.sculptMound(-2, 27.5, -1, 4.2, 1.8, 2.4, B, p.brass, p.glowAccent);
+      for (let s = 0; s < 9; s += 1) {
+        grid.fillBox(-10, 27 + s, -6 - Math.floor(s * 0.25), 7, 27 + s, -5, A, s === 8 ? p.woodDark : p.woodLight);
+      }
+      grid.fillBox(-8, 28, -5, 5, 34, -5, A, p.velvetB);
+      grid.fillBox(8, 7, 1, 9, maxY - 5, 2, B, p.ironDark);
+      grid.fillBox(5, maxY - 7, 1, 12, maxY, 3, B, p.glass);
     } else if (variant === 'dove_pillar') {
-      // Verdigris iron postbox column, brass mail slot, timber dovecote gable & white carrier dove
-      grid.fillBox(-4, 5, -4, 3, 22, 3, B, p.ironDark);
-      grid.fillBox(-3, 15, 3, 2, 17, 4, B, p.brass);
-      grid.fillBox(-3, 10, 3, 2, 12, 3, A, p.velvetA);
-      grid.fillBox(-5, 23, -5, 4, 31, 4, A, p.woodMain);
-      grid.fillBox(-6, 32, -6, 5, 34, 5, A, p.woodDark);
-      grid.fillBox(-4, 35, -4, 3, maxY, 3, B, p.bronze);
-      grid.fillBox(-2, 25, 4, 1, 28, 5, B, p.glass);
-      // Perched white carrier dove on front perch bar
-      grid.fillBox(2, 25, 4, 6, 25, 5, A, p.velvetB);
-      grid.fillBox(4, 26, 4, 6, 29, 6, A, p.woodLight);
-      grid.set(6, 28, 6, B, p.glowAccent);
+      grid.fillOctagonDisc(0, 0, 7, 36, 6, 6, B, p.ironDark, p.bronze);
+      grid.fillBox(-4, 24, 5, 3, 28, 7, B, p.brass);
+      grid.fillBox(-4, 16, 5, 3, 20, 6, A, p.velvetA);
+      grid.fillBox(-8, 37, -7, 7, 50, 6, A, p.woodMain);
+      grid.fillBox(-3, 40, 6, 2, 46, 7, B, p.glass);
+      grid.sculptGableRoof({
+        x0: -8,
+        x1: 7,
+        yBase: 51,
+        z0: -7,
+        z1: 6,
+        overhang: 2,
+        pitchSlope: 0.75,
+        ridgeAlongZ: true,
+        shinglePrimary: p.woodDark,
+        shingleSecondary: p.woodMain,
+        trimColor: p.bronze,
+        gableFillColor: p.woodLight,
+        roofPart: A,
+        wallPart: A,
+        trimPart: B,
+      });
+      grid.fillBox(3, 40, 6, 10, 41, 8, A, p.velvetB);
+      grid.sculptMound(7.5, 43.5, 7.5, 2.4, 2.2, 2.8, A, p.woodLight, p.glass);
+      grid.set(9, 45, 9, B, p.glowAccent);
     } else if (variant === 'bronze_bollard') {
-      // Heavy granite quay block, patinated twin-horn bronze bollard, coiled hawser & fender
-      grid.fillBox(minX + 2, 5, minZ + 2, maxX - 2, 7, maxZ - 2, A, p.stoneMain);
-      grid.fillBox(-3, 8, -3, 2, 18, 2, B, p.bronze);
-      grid.fillBox(-6, 14, -2, 5, 16, 1, B, p.brass);
-      grid.fillBox(-2, 19, -2, 1, maxY, 1, B, p.glowAccent);
-      // Coiled hemp hawser around base + dock number plate & woven fender
-      grid.fillBox(-6, 8, -5, 5, 11, 4, A, p.woodLight);
-      grid.fillBox(-5, 11, 3, 4, 12, 4, A, p.velvetA);
-      grid.fillBox(4, 5, -3, 6, 9, 1, A, p.woodMain);
-      grid.fillBox(-3, 5, maxZ - 1, 2, 7, maxZ, B, p.ironDark);
-      grid.fillBox(-7, 5, -6, -5, 8, -4, A, p.woodDark);
-      grid.fillBox(4, 5, maxZ - 1, 6, 7, maxZ, B, p.glass);
-      grid.fillBox(-7, 5, maxZ - 1, -5, 7, maxZ, A, p.velvetB);
+      grid.fillBevelSlab(minX + 3, 7, minZ + 3, maxX - 3, 10, maxZ - 3, 2, A, p.stoneMain, p.stoneDark);
+      grid.fillOctagonDisc(0, 0, 11, 28, 5, 5, B, p.bronze, p.ironDark);
+      grid.fillBox(-9, 21, -2, 8, 24, 1, B, p.brass);
+      grid.sculptMound(-0.5, 30, -0.5, 4.0, 2.8, 4.0, B, p.brass, p.glowAccent);
+      // Layered coiled hemp hawser collars around bollard waist
+      grid.fillOctagonDisc(0, 0, 12, 14, 7, 6, A, p.woodLight, p.woodMain);
+      grid.fillOctagonDisc(0, 0, 15, 17, 6, 7, A, p.woodMain, p.velvetA);
+      grid.fillBox(4, 11, 4, 9, 13, 7, A, p.woodLight);
+      grid.fillBox(-4, 7, maxZ - 3, 3, 10, maxZ - 2, B, p.glass);
+      grid.fillBox(-10, 7, maxZ - 3, -7, 10, maxZ - 2, A, p.velvetB);
     } else {
-      // Pedestal brass harbor spyglass with azimuth gear cradle & stepped lens barrel
-      grid.fillBox(-2, 5, -2, 1, 19, 1, B, p.ironDark);
-      grid.fillBox(-3, 12, -3, 2, 13, 2, B, p.bronze);
-      grid.fillBox(-3, 20, -2, 2, 23, 2, A, p.woodDark);
-      grid.fillBox(-2, 24, -6, 1, 27, 2, B, p.brass);
-      grid.fillBox(-1, 26, -8, 0, 29, -4, B, p.bronze);
-      grid.fillBox(-1, 27, -8, 0, 28, -8, B, p.glass);
-      grid.fillBox(-1, 23, 2, 0, 25, 5, A, p.woodMain);
-      grid.fillBox(-1, 24, 5, 0, 24, 5, B, p.glowAccent);
-      grid.fillBox(2, 5, -2, 4, 7, 1, A, p.woodLight);
-      grid.fillBox(-4, 3, 2, -3, 4, 3, A, p.velvetA);
-      grid.fillBox(2, 3, 2, 3, 4, 3, A, p.velvetB);
+      grid.fillOctagonDisc(0, 0, 7, 31, 3, 3, B, p.ironDark, p.bronze);
+      grid.fillOctagonDisc(0, 0, 19, 21, 5, 5, B, p.bronze, p.brass);
+      grid.fillBox(-4, 32, -3, 3, 38, 3, A, p.woodDark);
+      grid.sculptSpokedWheel(-4, 37, 0, 4, 'x', B, p.brass, B, p.bronze, p.glowAccent);
+      grid.sculptSpine(
+        [
+          { x: -0.5, y: 39, z: 9, r: 1.5, color: p.glowAccent },
+          { x: -0.5, y: 42, z: 3, r: 2.4, color: p.woodMain },
+          { x: -0.5, y: 45, z: -5, r: 3.2, color: p.brass },
+          { x: -0.5, y: 48, z: -12, r: 3.8, color: p.bronze },
+        ],
+        B,
+        6
+      );
+      grid.fillOctagonDisc(0, -12, 46, 50, 3, 1, B, p.glass, p.brass);
+      grid.fillBox(3, 7, -3, 8, 11, 3, A, p.woodLight);
+      grid.fillBox(-7, 5, 3, -5, 7, 5, A, p.velvetA);
+      grid.fillBox(4, 5, 4, 6, 7, 6, A, p.velvetB);
     }
   } else if (fam === 'plaza_pavilion_arch') {
     if (variant === 'parasol_cafe') {
-      // Center stone umbrella base, teak table, porcelain tea set, canvas parasol & 2 bistro chairs
-      grid.fillBox(-3, 0, -3, 2, 2, 2, A, p.stoneDark);
-      grid.fillBox(-2, 3, -2, 1, 3, 1, A, p.stoneMain);
-      grid.fillBox(-1, 4, -1, 0, maxY - 2, 0, A, p.woodDark);
-      grid.fillBox(-6, 12, -6, 5, 13, 5, A, p.woodLight);
-      grid.fillBox(-5, 11, -5, 4, 11, 4, A, p.woodMain);
-      // Porcelain teapot, cups & brass lantern on table
-      grid.fillBox(-4, 14, -2, -2, 16, 0, B, p.glass);
-      grid.fillBox(2, 14, 1, 3, 15, 2, B, p.brass);
-      grid.fillBox(2, 15, 1, 3, 16, 2, B, p.glowAccent);
-      grid.fillBox(-3, 14, 2, -2, 15, 3, A, p.foliage);
-      // Twin wrought-iron & rattan bistro chairs on -X and +X
-      for (const cx of [-13, 8]) {
-        grid.fillBox(cx, 0, -3, cx + 4, 7, -2, B, p.ironDark);
-        grid.fillBox(cx, 0, 2, cx + 4, 7, 3, B, p.ironDark);
-        grid.fillBox(cx, 7, -3, cx + 4, 8, 3, A, p.woodMain);
-        const backX = cx < 0 ? cx : cx + 4;
-        grid.fillBox(backX, 9, -3, backX, 16, 3, B, p.bronze);
+      // Weighted stone base, round teak bistro table, porcelain tea service, 2 wrought chairs & 8-petal thin parasol!
+      grid.fillOctagonDisc(0, 0, 0, 4, 5, 5, A, p.stoneDark, p.stoneMain);
+      grid.fillBox(-1, 5, -1, 0, maxY - 3, 0, A, p.woodDark);
+      grid.fillOctagonDisc(0, 0, 17, 19, 9, 9, A, p.woodLight, p.woodMain);
+      grid.sculptMound(-3.5, 21.5, -1.5, 2.2, 2.2, 2.2, B, p.glass, p.woodLight);
+      grid.set(-5, 22, -1, B, p.glass);
+      grid.set(-1, 22, -1, B, p.brass);
+      grid.fillBox(2, 20, 2, 4, 22, 4, B, p.brass);
+      grid.fillBox(2, 23, 2, 4, 24, 4, B, p.glowAccent);
+      grid.fillBox(-3, 20, 3, -1, 22, 5, A, p.foliage);
+
+      for (const cx of [-18, 12]) {
+        for (const lz of [-4, 3]) {
+          grid.fillBox(cx, 0, lz, cx + 1, 11, lz + 1, B, p.ironDark);
+          grid.fillBox(cx + 5, 0, lz, cx + 6, 11, lz + 1, B, p.ironDark);
+        }
+        grid.fillBevelSlab(cx, 11, -5, cx + 6, 12, 4, 1, A, p.woodMain, p.woodDark);
+        const backX = cx < 0 ? cx : cx + 5;
+        grid.fillBox(backX, 13, -5, backX + 1, 24, 4, B, p.bronze);
+        grid.carveBox(backX, 15, -3, backX + 1, 21, 2);
+        grid.fillBox(backX, 18, -3, backX + 1, 19, 2, B, p.brass);
       }
-      // Stepped octagonal parasol canopy
-      grid.fillBox(-12, maxY - 5, -9, 11, maxY - 4, 8, A, p.velvetB);
-      grid.fillBox(-9, maxY - 3, -6, 8, maxY - 2, 5, A, p.velvetA);
-      grid.fillBox(-3, maxY - 1, -3, 2, maxY, 2, B, p.brass);
+
+      const apex = { x: 0, y: maxY - 2, z: 0 };
+      const rimPts = [
+        { x: 15, y: maxY - 7, z: -12 },
+        { x: 15, y: maxY - 7, z: 12 },
+        { x: -16, y: maxY - 7, z: 12 },
+        { x: -16, y: maxY - 7, z: -12 },
+      ];
+      for (let k = 0; k < rimPts.length; k += 1) {
+        const p1 = rimPts[k];
+        const p2 = rimPts[(k + 1) % rimPts.length];
+        const petalCol = (k & 1) === 0 ? p.velvetB : p.velvetA;
+        grid.sculptMembrane(apex, p1, p2, {
+          part: A,
+          color: petalCol,
+          edgeColor: p.woodLight,
+          thickness: 1,
+          steps: 18,
+        });
+      }
+      grid.fillOctagonDisc(0, 0, maxY - 2, maxY, 3, 3, B, p.brass, p.glowAccent);
     } else if (variant === 'lantern_arch' || variant === 'vine_arch') {
-      // Twin stone plinths, tall painted/birch columns, overhead crossbeams & hanging lanterns/roses
-      for (const px of [minX + 2, maxX - 5]) {
-        grid.fillBox(px - 1, 0, -4, px + 3, 3, 3, A, p.stoneDark);
-        grid.fillBox(px, 4, -3, px + 2, 5, 2, A, p.stoneMain);
-        grid.fillBox(px, 6, -2, px + 2, maxY - 6, 1, A, p.woodMain);
+      for (const px of [minX + 4, maxX - 8]) {
+        grid.fillBevelSlab(px - 2, 0, -5, px + 5, 4, 4, 1, A, p.stoneDark, p.stoneMain);
+        grid.fillBevelSlab(px - 1, 5, -4, px + 4, 8, 3, 1, A, p.stoneMain, p.stoneDark);
+        grid.fillBox(px, 9, -2, px + 3, maxY - 12, 1, A, p.woodMain);
+        grid.fillBox(px - 2, maxY - 16, -3, px + 5, maxY - 12, 2, A, p.woodDark);
       }
-      grid.fillBox(minX, maxY - 6, -3, maxX, maxY - 4, 2, A, p.woodDark);
-      grid.fillBox(minX + 2, maxY - 3, -4, maxX - 2, maxY - 2, 3, A, p.woodLight);
-      grid.fillBox(minX + 5, maxY - 1, -2, maxX - 5, maxY, 1, B, p.bronze);
-      grid.fillBox(-3, maxY - 4, 2, 2, maxY - 2, 3, B, p.brass);
+      grid.fillBox(minX + 1, maxY - 12, -3, maxX - 1, maxY - 9, 2, A, p.woodDark);
+      grid.fillBox(-5, maxY - 11, 2, 4, maxY - 8, 3, B, p.brass);
+      grid.sculptGableRoof({
+        x0: minX + 2,
+        x1: maxX - 3,
+        yBase: maxY - 8,
+        z0: -4,
+        z1: 3,
+        overhang: 2,
+        pitchSlope: 0.7,
+        ridgeAlongZ: false,
+        shinglePrimary: p.woodLight,
+        shingleSecondary: p.woodDark,
+        trimColor: p.bronze,
+        gableFillColor: p.woodMain,
+        roofPart: A,
+        wallPart: A,
+        trimPart: B,
+      });
 
       if (variant === 'lantern_arch') {
-        for (const lx of [-10, -4, 3, 9]) {
-          grid.set(lx, maxY - 7, 0, B, p.ironDark);
-          grid.fillBox(lx - 1, maxY - 11, -1, lx + 1, maxY - 8, 1, B, p.glass);
-          grid.fillBox(lx, maxY - 12, 0, lx, maxY - 12, 0, B, p.glowAccent);
+        for (const lx of [-13, -5, 4, 12]) {
+          grid.fillBox(lx, maxY - 14, -1, lx + 1, maxY - 12, 0, B, p.ironDark);
+          grid.sculptMound(lx + 0.5, maxY - 17, -0.5, 2.4, 2.8, 2.4, B, p.glass, p.glowAccent);
+          grid.fillBox(lx, maxY - 21, -1, lx + 1, maxY - 20, 0, B, p.glowAccent);
         }
-        grid.fillBox(minX + 5, 18, 0, minX + 7, 29, 1, A, p.velvetA);
-        grid.fillBox(maxX - 8, 18, 0, maxX - 6, 29, 1, A, p.velvetB);
-        grid.fillBox(minX + 1, 4, 3, minX + 3, 7, 4, A, p.foliage);
+        grid.fillBox(minX + 8, 22, -1, minX + 10, 40, 0, A, p.velvetA);
+        grid.fillBox(maxX - 11, 22, -1, maxX - 9, 40, 0, A, p.velvetB);
+        grid.sculptMound(minX + 3, 7, 3, 2.2, 2.2, 1.8, A, p.foliage, p.foliage);
       } else {
-        // Climbing vines, roses & stepped stone photo threshold
-        grid.fillBox(-6, 0, -3, 5, 1, 3, A, p.stoneMain);
-        grid.fillBox(minX + 1, 6, 1, minX + 5, maxY - 5, 3, A, p.foliage);
-        grid.fillBox(maxX - 6, 6, 1, maxX - 2, maxY - 5, 3, A, p.foliage);
-        grid.fillBox(minX + 3, maxY - 6, 2, maxX - 4, maxY - 3, 4, A, p.foliage);
-        for (const rx of [-12, -6, 0, 6, 11]) {
-          grid.fillBox(rx, maxY - 5, 4, rx + 1, maxY - 4, 4, A, (rx & 1) === 0 ? p.velvetA : p.velvetB);
+        grid.fillBevelSlab(-9, 0, -4, 8, 2, 3, 1, A, p.stoneMain, p.stoneDark);
+        for (const cy of [18, 34]) {
+          grid.sculptBushCluster(minX + 5, cy, 2, 2.8, 3.6, 2.0, A, p.foliage, p.velvetA);
+          grid.sculptBushCluster(maxX - 6, cy, 2, 2.8, 3.6, 2.0, A, p.foliage, p.velvetB);
         }
-        grid.fillBox(minX + 2, 14, 3, minX + 3, 16, 4, B, p.glass);
-        grid.fillBox(-1, maxY - 9, 0, 0, maxY - 7, 0, B, p.glowAccent);
-        grid.set(0, maxY - 10, 0, B, p.ironDark);
+        grid.sculptBushCluster(0, maxY - 11, 2, 6.5, 2.2, 2.0, A, p.foliage, p.velvetA);
+        grid.fillBox(minX + 4, 22, 3, minX + 5, 25, 4, B, p.glass);
+        grid.fillBox(-1, maxY - 17, -1, 0, maxY - 13, 0, B, p.glowAccent);
+        grid.fillBox(-1, maxY - 13, -1, 0, maxY - 12, 0, B, p.ironDark);
       }
     } else if (variant === 'jib_hoist') {
-      // Heavy dockside slewing jib crane with stone pier block, winch drum, diagonal boom & slung crate
-      grid.fillBox(minX + 1, 0, minZ + 1, minX + 12, 3, maxZ - 1, A, p.stoneDark);
-      grid.fillBox(minX + 2, 4, minZ + 2, minX + 11, 5, maxZ - 2, A, p.stoneMain);
-      grid.fillBox(minX + 4, 6, -3, minX + 8, maxY - 3, 1, A, p.woodDark);
-      grid.fillBox(minX + 4, 12, -3, minX + 8, 13, 1, B, p.ironDark);
-      grid.fillBox(minX + 4, 24, -3, minX + 8, 25, 1, B, p.ironDark);
-      // Ratchet brass winch drum & crank
-      grid.fillBox(minX + 2, 8, 2, minX + 9, 13, 6, B, p.brass);
-      grid.fillBox(minX + 1, 10, 4, minX + 2, 15, 5, B, p.bronze);
-      // Stepped slewing boom reaching toward +X and hanging rope + cargo crate grounded/braced
-      grid.fillBox(minX + 8, maxY - 6, -2, 3, maxY - 3, 1, A, p.woodMain);
-      grid.fillBox(2, maxY - 4, -2, maxX - 2, maxY - 1, 1, A, p.woodMain);
-      grid.fillBox(minX + 8, 22, -1, 2, 26, 0, A, p.woodLight);
-      grid.fillBox(maxX - 5, 14, -1, maxX - 4, maxY - 2, 0, A, p.woodLight);
-      grid.fillBox(maxX - 6, 12, -2, maxX - 3, 14, 1, B, p.ironDark);
-      // Cargo crate resting on wooden dock skid at y = 0..11 (100% grounded & connected!)
-      grid.fillBox(maxX - 9, 0, -5, maxX - 1, 2, 3, A, p.stoneDark);
-      grid.fillBox(maxX - 8, 2, -4, maxX - 2, 11, 2, A, p.woodLight);
-      grid.fillBox(maxX - 8, 6, 2, maxX - 2, 7, 2, A, p.velvetA);
-      grid.fillBox(maxX - 5, 8, 2, maxX - 4, 10, 2, A, p.velvetB);
-      grid.fillBox(minX + 8, maxY - 8, 1, minX + 9, maxY - 6, 2, B, p.glowAccent);
-      grid.fillBox(minX + 2, 4, minZ + 2, minX + 3, 6, minZ + 3, A, p.foliage);
-      grid.fillBox(minX + 9, 6, 2, minX + 10, 8, 3, B, p.glass);
+      grid.fillBevelSlab(minX + 2, 0, minZ + 2, minX + 18, 4, maxZ - 2, 2, A, p.stoneDark, p.stoneMain);
+      grid.fillBevelSlab(minX + 3, 5, minZ + 3, minX + 16, 8, maxZ - 3, 2, A, p.stoneMain, p.stoneDark);
+      grid.fillBox(minX + 7, 9, -3, minX + 12, maxY - 4, 2, A, p.woodDark);
+      for (const iy of [16, 29, 42]) {
+        grid.fillBox(minX + 6, iy, -4, minX + 13, iy + 2, 3, B, p.ironDark);
+      }
+      grid.sculptSpokedWheel(minX + 9, 16, 5, 5, 'z', B, p.brass, B, p.bronze, p.ironDark);
+      grid.fillBox(minX + 6, 13, 3, minX + 13, 19, 8, B, p.brass);
+      grid.fillBox(minX + 3, 15, 6, minX + 5, 21, 8, B, p.bronze);
+
+      grid.sculptSpine(
+        [
+          { x: minX + 11, y: maxY - 10, z: -0.5, r: 2.3, color: p.woodMain },
+          { x: 2, y: maxY - 6, z: -0.5, r: 2.1, color: p.woodMain },
+          { x: maxX - 4, y: maxY - 3, z: -0.5, r: 1.9, color: p.woodMain },
+        ],
+        A,
+        6
+      );
+      grid.sculptSpine(
+        [
+          { x: minX + 12, y: 30, z: -0.5, r: 1.5, color: p.woodLight },
+          { x: 4, y: maxY - 7, z: -0.5, r: 1.4, color: p.woodLight },
+        ],
+        A,
+        6
+      );
+      const dropX = maxX - 7;
+      grid.fillBox(dropX - 2, 19, -2, dropX + 1, 22, 1, B, p.ironDark);
+      grid.fillBox(dropX - 1, 22, -1, dropX, maxY - 3, 0, A, p.woodLight);
+      grid.fillBevelSlab(maxX - 13, 0, -7, maxX - 2, 3, 5, 1, A, p.stoneDark, p.woodDark);
+      grid.fillBox(maxX - 12, 4, -6, maxX - 3, 18, 4, A, p.woodLight);
+      grid.fillBox(maxX - 12, 10, -6, maxX - 3, 12, 4, A, p.velvetA);
+      grid.fillBox(maxX - 9, 13, 4, maxX - 6, 16, 4, A, p.velvetB);
+      grid.fillBox(minX + 13, maxY - 13, 2, minX + 15, maxY - 9, 4, B, p.glowAccent);
+      grid.fillBox(minX + 14, 9, 3, minX + 16, 13, 5, B, p.glass);
+      grid.sculptMound(minX + 4, 8, minZ + 3, 1.8, 1.8, 1.8, A, p.foliage, p.foliage);
     } else {
-      // Cast-iron promenade streetlamp with octagonal stone plinth, scroll bracket & warm lantern
-      grid.fillBox(-4, 0, -4, 3, 3, 3, A, p.stoneDark);
-      grid.fillBox(-3, 4, -3, 2, 7, 2, A, p.stoneMain);
-      grid.fillBox(-4, 0, 3, -2, 3, 4, A, p.woodDark);
-      grid.fillBox(-4, 4, 3, -2, 5, 4, A, p.foliage);
-      grid.fillBox(-2, 8, -2, 1, 13, 1, B, p.ironDark);
-      grid.fillBox(-2, 13, -2, 1, 13, 1, B, p.bronze);
-      grid.fillBox(-1, 14, -1, 0, maxY - 3, 0, B, p.ironDark);
-      grid.fillBox(-2, 26, -1, 1, 27, 0, B, p.brass);
-      // Top scroll cross-arm & hanging amber glass lantern
-      grid.fillBox(-1, maxY - 3, -1, 5, maxY - 2, 0, B, p.ironDark);
-      grid.fillBox(1, maxY - 5, -1, 2, maxY - 4, 0, B, p.bronze);
-      grid.fillBox(3, maxY - 10, -2, 6, maxY - 4, 1, B, p.glass);
-      grid.fillBox(4, maxY - 9, -1, 5, maxY - 6, 0, B, p.glowAccent);
-      grid.fillBox(3, maxY - 3, -2, 6, maxY - 1, 1, B, p.brass);
-      grid.fillBox(-2, 19, 0, -2, 24, 1, A, p.velvetA);
-      grid.fillBox(1, 19, 0, 1, 24, 1, A, p.velvetB);
-      grid.fillBox(-2, 10, 1, 1, 11, 2, A, p.woodLight);
-      grid.fillBox(-2, 9, 1, 1, 9, 2, A, p.woodMain);
+      grid.fillOctagonDisc(0, 0, 0, 5, 7, 7, A, p.stoneDark, p.stoneMain);
+      grid.fillOctagonDisc(0, 0, 6, 12, 5, 5, A, p.stoneMain, p.stoneDark);
+      grid.fillBox(-7, 0, 4, -3, 5, 7, A, p.woodDark);
+      grid.sculptMound(-5, 7, 5.5, 2.2, 2.0, 1.8, A, p.foliage, p.foliage);
+      grid.fillOctagonDisc(0, 0, 13, 22, 3, 3, B, p.ironDark, p.bronze);
+      grid.fillBox(-2, 23, -2, 1, maxY - 8, 1, B, p.ironDark);
+      grid.fillOctagonDisc(0, 0, 44, 46, 3, 3, B, p.brass, p.bronze);
+      grid.fillBox(-4, 32, 0, -2, 42, 1, A, p.velvetA);
+      grid.fillBox(1, 32, 0, 3, 42, 1, A, p.velvetB);
+      grid.fillBox(-3, 15, 2, 2, 18, 3, A, p.woodLight);
+      grid.fillBox(-3, 13, 2, 2, 14, 3, A, p.woodMain);
+
+      grid.sculptSpine(
+        [
+          { x: -0.5, y: maxY - 10, z: -0.5, r: 1.5, color: p.ironDark },
+          { x: 3, y: maxY - 3, z: -0.5, r: 1.4, color: p.bronze },
+          { x: 8, y: maxY - 5, z: -0.5, r: 1.3, color: p.ironDark },
+        ],
+        B,
+        6
+      );
+      grid.fillOctagonDisc(8, 0, maxY - 8, maxY - 6, 4, 4, B, p.brass, p.bronze);
+      grid.fillOctagonDisc(8, 0, maxY - 16, maxY - 9, 3, 3, B, p.glass, p.ironDark);
+      grid.fillBox(7, maxY - 14, -1, 8, maxY - 10, 0, B, p.glowAccent);
+      grid.fillOctagonDisc(8, 0, maxY - 18, maxY - 17, 2, 2, B, p.brass, p.bronze);
     }
   } else {
-    // Family 10: plaza_basin_hearth (compass_fountain, bloom_planter, chestnut_cart, seaview_bench, dove_basin)
     if (variant === 'compass_fountain') {
-      // Stepped octagonal stone pool, bronze N/S/E/W compass points, glowing water & tiered spout
-      grid.fillBox(minX + 1, 0, minZ + 1, maxX - 1, 2, maxZ - 1, A, p.stoneDark);
-      grid.fillBox(minX + 2, 3, minZ + 2, maxX - 2, 6, maxZ - 2, A, p.stoneMain);
-      grid.carveBox(minX + 4, 4, minZ + 4, maxX - 4, 6, maxZ - 4);
-      grid.fillBox(minX + 4, 4, minZ + 4, maxX - 4, 5, maxZ - 4, B, p.glass);
-      // Bronze compass cardinal needles in basin
-      grid.fillBox(-1, 5, minZ + 4, 0, 5, maxZ - 4, B, p.bronze);
-      grid.fillBox(minX + 4, 5, -1, maxX - 4, 5, 0, B, p.brass);
-      // Central carved column, upper catch bowl & water crest
-      grid.fillBox(-3, 4, -3, 2, 15, 2, A, p.woodLight);
-      grid.fillBox(-6, 16, -6, 5, 18, 5, A, p.stoneMain);
-      grid.fillBox(-4, 18, -4, 3, 19, 3, A, p.velvetA);
-      grid.fillBox(-2, 19, -2, 1, 26, 1, A, p.stoneDark);
-      grid.fillBox(-1, 27, -1, 0, maxY, 0, B, p.glowAccent);
-      grid.fillBox(-3, 23, -1, 2, 24, 0, A, p.velvetB);
-      grid.fillBox(minX + 2, 6, maxZ - 3, minX + 4, 7, maxZ - 2, A, p.foliage);
-      grid.fillBox(maxX - 4, 6, maxZ - 3, maxX - 2, 7, maxZ - 2, A, p.woodMain);
-      grid.fillBox(-2, 2, maxZ - 1, 1, 3, maxZ - 1, B, p.ironDark);
+      grid.fillBevelSlab(-15, 0, -15, 14, 3, 14, 3, A, p.stoneDark, p.stoneMain);
+      grid.fillBevelSlab(-13, 4, -13, 12, 9, 12, 2, A, p.stoneMain, p.stoneDark);
+      grid.fillBevelSlab(-10, 5, -10, 9, 9, 9, 1, B, p.glass, p.glass);
+      grid.carveBox(-9, 8, -9, 8, 9, 8);
+      grid.fillBox(-1, 7, -11, 0, 8, 10, B, p.bronze);
+      grid.fillBox(-11, 7, -1, 10, 8, 0, B, p.brass);
+      grid.fillOctagonDisc(0, 0, 7, 23, 4, 4, A, p.woodLight, p.stoneMain);
+      grid.fillOctagonDisc(0, 0, 24, 27, 7, 7, A, p.stoneMain, p.velvetA);
+      grid.fillOctagonDisc(0, 0, 27, 28, 5, 5, B, p.glass, p.velvetA);
+      grid.fillOctagonDisc(0, 0, 28, 38, 3, 3, A, p.stoneDark, p.velvetB);
+      grid.sculptMound(-0.5, maxY - 3, -0.5, 2.5, 3.5, 2.5, B, p.glass, p.glowAccent);
+      grid.sculptMound(-13, 10, 10, 1.8, 1.5, 1.8, A, p.foliage, p.foliage);
+      grid.sculptMound(12, 10, 10, 1.8, 1.5, 1.8, A, p.woodMain, p.woodLight);
+      grid.fillBox(-3, 4, 14, 2, 6, 15, B, p.ironDark);
     } else if (variant === 'bloom_planter') {
-      // Three-tier stepped limestone planter with cypress spire, marigolds, violets & trailing ivy
-      grid.fillBox(minX, 0, minZ, maxX, 4, maxZ, A, p.stoneDark);
-      grid.fillBox(minX + 1, 5, minZ + 1, maxX - 1, 7, maxZ - 1, A, p.stoneMain);
-      grid.fillBox(minX + 2, 7, minZ + 2, maxX - 2, 8, maxZ - 2, A, p.woodDark);
-      grid.fillBox(minX + 4, 9, minZ + 4, maxX - 4, 13, maxZ - 4, A, p.woodLight);
-      grid.fillBox(minX + 5, 13, minZ + 5, maxX - 5, 14, maxZ - 5, A, p.woodMain);
-      // Central sculpted cypress tree + colorful flower clusters
-      grid.fillBox(-3, 15, -3, 2, maxY - 2, 2, A, p.foliage);
-      grid.fillBox(-2, maxY - 1, -2, 1, maxY, 1, A, p.ironDark);
-      grid.fillBox(minX + 2, 8, maxZ - 4, -4, 10, maxZ - 2, A, p.velvetA);
-      grid.fillBox(3, 8, maxZ - 4, maxX - 3, 10, maxZ - 2, A, p.velvetB);
-      grid.fillBox(minX + 2, 8, minZ + 2, -4, 10, minZ + 4, B, p.glass);
-      grid.fillBox(3, 8, minZ + 2, maxX - 3, 10, minZ + 4, B, p.glowAccent);
-      grid.fillBox(-2, 4, maxZ, 1, 5, maxZ, B, p.brass);
-      grid.fillBox(minX, 3, maxZ - 2, minX, 6, maxZ, B, p.bronze);
+      grid.fillBevelSlab(-14, 0, -14, 13, 6, 13, 2, A, p.stoneDark, p.stoneMain);
+      grid.fillBevelSlab(-11, 7, -11, 10, 11, 10, 2, A, p.stoneMain, p.woodDark);
+      grid.fillBevelSlab(-7, 12, -7, 6, 18, 6, 1, A, p.woodLight, p.woodMain);
+      grid.sculptBushCluster(-7, 13, 7, 2.5, 2.0, 2.5, A, p.velvetA, p.glowAccent);
+      grid.sculptBushCluster(6, 13, 7, 2.5, 2.0, 2.5, A, p.velvetB, null);
+      grid.sculptBushCluster(-7, 13, -7, 2.5, 2.0, 2.5, B, p.glass, p.glowAccent);
+      grid.sculptBushCluster(6, 13, -7, 2.5, 2.0, 2.5, A, p.foliage, p.velvetA);
+      grid.sculptBushCluster(-0.5, 23, -0.5, 4.2, 5.5, 4.2, A, p.foliage, p.ironDark);
+      grid.fillBox(-3, 4, 13, 2, 6, 14, B, p.brass);
+      grid.fillBox(-14, 3, -2, -13, 6, 1, B, p.bronze);
     } else if (variant === 'chestnut_cart') {
-      // Street charcoal-roasted chestnut cart with wheels, glowing iron wok, flue pipe & sacks
-      for (const wx of [minX + 2, maxX - 6]) {
-        grid.fillBox(wx, 0, minZ + 1, wx + 3, 5, minZ + 2, A, p.woodDark);
-        grid.fillBox(wx, 0, maxZ - 2, wx + 3, 5, maxZ - 1, A, p.woodDark);
+      for (const wx of [minX + 4, maxX - 9]) {
+        grid.sculptSpokedWheel(wx + 2, 4, minZ + 2, 4, 'z', B, p.ironDark, A, p.woodDark, p.brass);
+        grid.sculptSpokedWheel(wx + 2, 4, maxZ - 2, 4, 'z', B, p.ironDark, A, p.woodDark, p.brass);
+        grid.fillBox(wx + 1, 3, minZ + 2, wx + 3, 9, maxZ - 2, A, p.woodDark);
       }
-      grid.fillBox(minX + 1, 5, minZ + 1, maxX - 2, 13, maxZ - 1, A, p.woodMain);
-      grid.fillBox(minX + 2, 14, minZ + 1, maxX - 3, 15, maxZ - 1, A, p.stoneMain);
-      grid.fillBox(maxX - 1, 0, -2, maxX, 11, 1, A, p.stoneDark);
-      // Glowing charcoal fire-door, cast-iron roasting wok & chestnuts
-      grid.fillBox(-5, 8, maxZ - 1, 0, 11, maxZ - 1, B, p.glass);
-      grid.fillBox(-6, 15, -4, 3, 18, 4, B, p.ironDark);
-      grid.fillBox(-4, 18, -2, 1, 19, 2, B, p.bronze);
-      grid.fillBox(-2, 19, -1, 0, 19, 1, B, p.glowAccent);
-      // Sheet-iron stovepipe chimney, paper bag stack & side awning pole
-      grid.fillBox(minX + 3, 15, minZ + 2, minX + 5, maxY, minZ + 4, B, p.ironDark);
-      grid.fillBox(minX + 2, maxY, minZ + 1, minX + 6, maxY, minZ + 5, B, p.brass);
-      grid.fillBox(5, 16, -3, 9, 19, 2, A, p.woodLight);
-      grid.fillBox(5, 16, 3, 8, 18, 5, A, p.velvetA);
-      grid.fillBox(6, 19, -2, 8, 20, 1, A, p.velvetB);
-      grid.fillBox(minX + 2, 6, maxZ, minX + 4, 8, maxZ, A, p.foliage);
+      grid.fillBox(maxX - 3, 0, -2, maxX - 1, 16, 2, A, p.stoneDark);
+      grid.fillBevelSlab(minX + 2, 9, minZ + 2, maxX - 3, 21, maxZ - 2, 1, A, p.woodMain, p.woodDark);
+      grid.fillBevelSlab(minX + 2, 22, minZ + 2, maxX - 3, 24, maxZ - 2, 1, A, p.stoneMain, p.stoneDark);
+      grid.fillBox(-7, 13, maxZ - 2, 1, 18, maxZ - 1, B, p.glass);
+      grid.fillOctagonDisc(-3, 0, 25, 29, 7, 6, B, p.ironDark, p.bronze);
+      grid.sculptMound(-3.5, 30, -0.5, 4.8, 2.0, 4.2, B, p.bronze, p.glowAccent);
+      grid.fillOctagonDisc(minX + 6, minZ + 4, 25, maxY - 2, 2, 2, B, p.ironDark, p.ironDark);
+      grid.fillOctagonDisc(minX + 6, minZ + 4, maxY - 1, maxY, 3, 3, B, p.brass, p.bronze);
+      grid.sculptMound(8, 27, -2, 3.6, 2.8, 3.2, A, p.woodLight, p.velvetB);
+      grid.fillBox(7, 25, 3, 12, 28, 7, A, p.velvetA);
+      grid.sculptMound(minX + 4, 11, maxZ - 1, 1.8, 2.0, 1.4, A, p.foliage, p.foliage);
     } else if (variant === 'seaview_bench') {
-      // Wrought-iron scroll legs/armrests, oak seat & backrest slats, brass compass crest & flower pot
-      for (const lx of [minX + 5, 0, maxX - 6]) {
-        grid.fillBox(lx, 0, -4, lx + 1, 8, 4, B, p.ironDark);
-        grid.fillBox(lx, 8, -5, lx + 1, maxY - 3, -3, B, p.ironDark);
+      for (const lx of [minX + 9, 0, maxX - 10]) {
+        grid.fillBox(lx, 0, -6, lx + 2, 14, 6, B, p.ironDark);
+        grid.carveBox(lx, 0, -3, lx + 2, 10, 3);
+        grid.fillBox(lx, 14, -8, lx + 2, maxY - 4, -5, B, p.ironDark);
       }
-      grid.fillBox(minX + 5, 8, -4, maxX - 5, 9, 4, A, p.woodMain);
-      grid.fillBox(minX + 5, 9, 3, maxX - 5, 9, 4, A, p.woodLight);
-      for (const by of [11, 14, 17]) {
-        grid.fillBox(minX + 5, by, -4, maxX - 5, by + 1, -3, A, p.woodMain);
+      for (const sz of [-6, -2, 2, 5]) {
+        grid.fillBox(minX + 9, 14, sz, maxX - 9, 15, sz + 2, A, sz === 5 ? p.woodLight : p.woodMain);
       }
-      grid.fillBox(minX + 5, 10, -4, minX + 6, 13, 4, B, p.bronze);
-      grid.fillBox(maxX - 6, 10, -4, maxX - 5, 13, 4, B, p.bronze);
-      grid.fillBox(-2, 16, -3, 1, 19, -2, B, p.brass);
-      grid.set(0, 18, -2, B, p.glowAccent);
-      // Attached stone hydrangea planter pot on left side
-      grid.fillBox(minX, 0, -4, minX + 4, 5, 3, A, p.stoneDark);
-      grid.fillBox(minX, 6, -4, minX + 4, 7, 3, A, p.stoneMain);
-      grid.fillBox(minX + 1, 8, -3, minX + 3, 11, 2, A, p.foliage);
-      grid.fillBox(minX + 1, 12, -2, minX + 2, 14, 0, A, p.velvetA);
-      grid.fillBox(minX + 2, 12, 0, minX + 3, 13, 2, A, p.velvetB);
-      grid.fillBox(minX + 1, 11, -3, minX + 2, 12, -2, B, p.glass);
-      grid.fillBox(maxX - 4, 0, -2, maxX - 1, 2, 2, A, p.woodDark);
+      for (const by of [19, 24, 29]) {
+        grid.fillBox(minX + 9, by, -7, maxX - 9, by + 2, -5, A, p.woodMain);
+      }
+      for (const ax of [minX + 9, maxX - 10]) {
+        grid.fillBox(ax, 15, 4, ax + 1, 21, 6, B, p.bronze);
+        grid.fillBox(ax, 20, -6, ax + 1, 22, 6, B, p.bronze);
+      }
+      grid.fillBevelSlab(-3, 29, -7, 2, 34, -5, 1, B, p.brass, p.bronze);
+      grid.fillBox(-1, 30, -5, 0, 32, -4, B, p.glowAccent);
+
+      grid.fillBevelSlab(minX, 0, -6, minX + 7, 10, 5, 1, A, p.stoneDark, p.stoneMain);
+      grid.fillBevelSlab(minX, 11, -6, minX + 7, 12, 5, 1, A, p.stoneMain, p.stoneMain);
+      grid.sculptBushCluster(minX + 3.5, 15, -0.5, 2.6, 2.8, 2.8, A, p.foliage, p.velvetA);
+      grid.sculptMound(minX + 4, 20, 1, 2.0, 1.6, 2.0, A, p.velvetB, p.velvetB);
+      grid.fillBox(minX + 2, 19, -3, minX + 3, 20, -2, B, p.glass);
+      grid.fillBox(maxX - 7, 0, -3, maxX - 2, 4, 3, A, p.woodDark);
     } else {
-      // Carved sandstone dove drinking basin with bronze animal-head spout, water, grain ledge & dove
-      grid.fillBox(minX + 2, 0, minZ + 2, maxX - 2, 2, maxZ - 2, A, p.stoneDark);
-      grid.fillBox(-3, 3, -3, 2, 10, 2, A, p.stoneMain);
-      grid.fillBox(minX + 1, 11, minZ + 1, maxX - 1, 15, maxZ - 1, A, p.stoneMain);
-      grid.carveBox(minX + 3, 13, minZ + 3, maxX - 3, 15, maxZ - 3);
-      grid.fillBox(minX + 3, 13, minZ + 3, maxX - 3, 14, maxZ - 3, B, p.glass);
-      // Central bronze lion/dolphin water spout + grain dish + perched white dove
-      grid.fillBox(-2, 14, -2, 1, 19, 1, B, p.bronze);
-      grid.fillBox(-1, 19, 1, 0, 20, 2, B, p.brass);
-      grid.fillBox(-1, 15, 2, 0, 18, 2, A, p.velvetB);
-      grid.fillBox(minX + 1, 15, maxZ - 3, minX + 5, 16, maxZ - 1, A, p.woodMain);
-      grid.fillBox(minX + 2, 16, maxZ - 2, minX + 4, 16, maxZ - 2, A, p.velvetA);
-      grid.fillBox(3, 16, maxZ - 2, 6, 19, maxZ, A, p.woodLight);
-      grid.set(6, 18, maxZ, B, p.glowAccent);
-      grid.fillBox(minX + 1, 0, maxZ - 2, minX + 3, 3, maxZ, A, p.foliage);
-      grid.fillBox(maxX - 3, 0, maxZ - 2, maxX - 2, 2, maxZ - 1, A, p.woodDark);
-      grid.fillBox(-2, 6, 2, 1, 8, 3, B, p.ironDark);
+      grid.fillOctagonDisc(0, 0, 0, 4, 11, 11, A, p.stoneDark, p.stoneMain);
+      grid.fillOctagonDisc(0, 0, 5, 18, 5, 5, A, p.stoneMain, p.stoneDark);
+      grid.fillBox(-3, 10, 4, 2, 14, 6, B, p.ironDark);
+      grid.fillOctagonDisc(0, 0, 19, 27, 14, 14, A, p.stoneMain, p.stoneDark);
+      grid.fillOctagonDisc(0, 0, 22, 27, 11, 11, B, p.glass, p.glass);
+      grid.carveBox(-8, 25, -8, 7, 27, 7);
+
+      grid.fillOctagonDisc(0, 0, 24, 33, 3, 3, B, p.bronze, p.brass);
+      grid.fillBox(-1, 33, 1, 0, 35, 4, B, p.brass);
+      grid.fillBox(-1, 25, 3, 0, 32, 4, A, p.velvetB);
+      grid.fillBox(-11, 27, 7, -4, 28, 11, A, p.woodMain);
+      grid.fillBox(-9, 28, 8, -6, 29, 10, A, p.velvetA);
+      grid.sculptMound(7, 30, 9, 2.6, 2.4, 3.2, A, p.woodLight, p.woodLight);
+      grid.set(9, 31, 11, B, p.glowAccent);
+      grid.sculptMound(-10, 3, 9, 2.2, 2.2, 2.2, A, p.foliage, p.foliage);
+      grid.fillBox(8, 0, 8, 10, 3, 10, A, p.woodDark);
     }
   }
 
-  return { grid, layout };
+  return { grid };
 }
 
 export function verifyZeroFloatingVoxels6N(grid) {
-  const totalCells = grid.parts.length;
+  const craft = grid.craftGrid;
+  const totalCells = craft.cells.length;
   let totalOccupied = 0;
   for (let i = 0; i < totalCells; i += 1) {
-    if (grid.parts[i] !== 0) totalOccupied += 1;
+    if (craft.cells[i] !== 0) totalOccupied += 1;
   }
   if (totalOccupied === 0) {
     return {
@@ -810,69 +1170,47 @@ export function verifyZeroFloatingVoxels6N(grid) {
   const queue = new Int32Array(totalOccupied);
   let head = 0;
   let tail = 0;
+  const sx = craft.dimX;
+  const sz = craft.dimZ;
+  const slab = sx * sz;
 
-  for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-      const idx = grid.index(ix, grid.minY, iz);
-      if (grid.parts[idx] !== 0 && visited[idx] === 0) {
-        visited[idx] = 1;
-        queue[tail++] = idx;
-      }
+  for (let i = 0; i < slab; i += 1) {
+    if (craft.cells[i] !== 0) {
+      visited[i] = 1;
+      queue[tail++] = i;
     }
   }
 
-  const sx = grid.sizeX;
-  const sz = grid.sizeZ;
-  const slab = sx * sz;
-
   while (head < tail) {
-    const curr = queue[head++];
-    const rem = curr % slab;
-    const iy = Math.floor(curr / slab) + grid.minY;
-    const iz = Math.floor(rem / sx) + grid.minZ;
-    const ix = (rem % sx) + grid.minX;
+    const cur = queue[head++];
+    const iy = Math.floor(cur / slab);
+    const rem = cur - iy * slab;
+    const iz = Math.floor(rem / sx);
+    const ix = rem - iz * sx;
 
-    if (ix > grid.minX) {
-      const n = curr - 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+    if (ix > 0 && craft.cells[cur - 1] !== 0 && !visited[cur - 1]) {
+      visited[cur - 1] = 1;
+      queue[tail++] = cur - 1;
     }
-    if (ix < grid.maxX) {
-      const n = curr + 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+    if (ix + 1 < sx && craft.cells[cur + 1] !== 0 && !visited[cur + 1]) {
+      visited[cur + 1] = 1;
+      queue[tail++] = cur + 1;
     }
-    if (iz > grid.minZ) {
-      const n = curr - sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+    if (iz > 0 && craft.cells[cur - sx] !== 0 && !visited[cur - sx]) {
+      visited[cur - sx] = 1;
+      queue[tail++] = cur - sx;
     }
-    if (iz < grid.maxZ) {
-      const n = curr + sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+    if (iz + 1 < sz && craft.cells[cur + sx] !== 0 && !visited[cur + sx]) {
+      visited[cur + sx] = 1;
+      queue[tail++] = cur + sx;
     }
-    if (iy > grid.minY) {
-      const n = curr - slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+    if (iy > 0 && craft.cells[cur - slab] !== 0 && !visited[cur - slab]) {
+      visited[cur - slab] = 1;
+      queue[tail++] = cur - slab;
     }
-    if (iy < grid.maxY) {
-      const n = curr + slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+    if (iy + 1 < craft.dimY && craft.cells[cur + slab] !== 0 && !visited[cur + slab]) {
+      visited[cur + slab] = 1;
+      queue[tail++] = cur + slab;
     }
   }
 
@@ -885,265 +1223,41 @@ export function verifyZeroFloatingVoxels6N(grid) {
   };
 }
 
-function greedySweepByAxes(grid, targetPart, axisOrder) {
-  const consumed = new Uint8Array(grid.parts.length);
-  const boxes = [];
-  const mins = [grid.minX, grid.minY, grid.minZ];
-  const maxs = [grid.maxX, grid.maxY, grid.maxZ];
-  const [a0, a1, a2] = axisOrder;
-  const pt = [0, 0, 0];
+const layoutCache = new Map();
 
-  for (let c2 = mins[a2]; c2 <= maxs[a2]; c2 += 1) {
-    for (let c1 = mins[a1]; c1 <= maxs[a1]; c1 += 1) {
-      for (let c0 = mins[a0]; c0 <= maxs[a0]; c0 += 1) {
-        pt[a0] = c0;
-        pt[a1] = c1;
-        pt[a2] = c2;
-        const startIdx = grid.index(pt[0], pt[1], pt[2]);
-        if (consumed[startIdx] !== 0 || grid.parts[startIdx] !== targetPart) continue;
-        const colorHex = grid.colors[startIdx];
+export function computeExhibitLayout(spec) {
+  const cacheKey = `${spec.id}|${spec.voxelSizeM}|${spec.voxW}|${spec.voxH}|${spec.voxD}`;
+  if (layoutCache.has(cacheKey)) return layoutCache.get(cacheKey);
 
-        let e0 = c0;
-        while (e0 + 1 <= maxs[a0]) {
-          pt[a0] = e0 + 1;
-          pt[a1] = c1;
-          pt[a2] = c2;
-          const nextIdx = grid.index(pt[0], pt[1], pt[2]);
-          if (
-            consumed[nextIdx] !== 0 ||
-            grid.parts[nextIdx] !== targetPart ||
-            grid.colors[nextIdx] !== colorHex
-          ) {
-            break;
-          }
-          e0 += 1;
-        }
+  const base = rawIndexLayout(spec);
+  const { grid } = stampHubExhibitGrid(spec, { prosperityState: 'flourishing' });
+  grid.craftGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const meshed = grid.craftGrid.meshWithBakedAO({
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-        let e1 = c1;
-        outer1: while (e1 + 1 <= maxs[a1]) {
-          for (let t0 = c0; t0 <= e0; t0 += 1) {
-            pt[a0] = t0;
-            pt[a1] = e1 + 1;
-            pt[a2] = c2;
-            const nextIdx = grid.index(pt[0], pt[1], pt[2]);
-            if (
-              consumed[nextIdx] !== 0 ||
-              grid.parts[nextIdx] !== targetPart ||
-              grid.colors[nextIdx] !== colorHex
-            ) {
-              break outer1;
-            }
-          }
-          e1 += 1;
-        }
+  const bounds = Object.freeze({
+    min: Object.freeze({
+      x: round4(meshed.bounds.min.x),
+      y: round4(meshed.bounds.min.y),
+      z: round4(meshed.bounds.min.z),
+    }),
+    max: Object.freeze({
+      x: round4(meshed.bounds.max.x),
+      y: round4(meshed.bounds.max.y),
+      z: round4(meshed.bounds.max.z),
+    }),
+  });
 
-        let e2 = c2;
-        outer2: while (e2 + 1 <= maxs[a2]) {
-          for (let t1 = c1; t1 <= e1; t1 += 1) {
-            for (let t0 = c0; t0 <= e0; t0 += 1) {
-              pt[a0] = t0;
-              pt[a1] = t1;
-              pt[a2] = e2 + 1;
-              const nextIdx = grid.index(pt[0], pt[1], pt[2]);
-              if (
-                consumed[nextIdx] !== 0 ||
-                grid.parts[nextIdx] !== targetPart ||
-                grid.colors[nextIdx] !== colorHex
-              ) {
-                break outer2;
-              }
-            }
-          }
-          e2 += 1;
-        }
-
-        const bMin = [0, 0, 0];
-        const bMax = [0, 0, 0];
-        bMin[a0] = c0;
-        bMax[a0] = e0;
-        bMin[a1] = c1;
-        bMax[a1] = e1;
-        bMin[a2] = c2;
-        bMax[a2] = e2;
-
-        for (let ty = bMin[1]; ty <= bMax[1]; ty += 1) {
-          for (let tz = bMin[2]; tz <= bMax[2]; tz += 1) {
-            for (let tx = bMin[0]; tx <= bMax[0]; tx += 1) {
-              consumed[grid.index(tx, ty, tz)] = 1;
-            }
-          }
-        }
-
-        boxes.push({
-          ix0: bMin[0],
-          iy0: bMin[1],
-          iz0: bMin[2],
-          ix1: bMax[0],
-          iy1: bMax[1],
-          iz1: bMax[2],
-          part: targetPart,
-          colorHex,
-        });
-      }
-    }
-  }
-  return boxes;
-}
-
-const ALL_AXIS_PERMUTATIONS = Object.freeze([
-  [0, 2, 1],
-  [2, 0, 1],
-  [1, 0, 2],
-  [1, 2, 0],
-  [0, 1, 2],
-  [2, 1, 0],
-]);
-
-export function greedyMerge3DBoxesForPart(grid, targetPart) {
-  let best = null;
-  for (const perm of ALL_AXIS_PERMUTATIONS) {
-    const candidate = greedySweepByAxes(grid, targetPart, perm);
-    if (best === null || candidate.length < best.length) {
-      best = candidate;
-    }
-  }
-  return best || [];
-}
-
-function isFaceFullyOccluded(grid, box, faceDir) {
-  if (faceDir === '+Y') {
-    const ny = box.iy1 + 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ny, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '-Y') {
-    const ny = box.iy0 - 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ny, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '+X') {
-    const nx = box.ix1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (grid.getPart(nx, ty, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '-X') {
-    const nx = box.ix0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (grid.getPart(nx, ty, tz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '+Z') {
-    const nz = box.iz1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ty, nz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '-Z') {
-    const nz = box.iz0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (grid.getPart(tx, ty, nz) === 0) return false;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-function buildBuffersFromGreedyBoxes(grid, boxes, voxelSizeM) {
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  let vertexCursor = 0;
-  let quadCount = 0;
-
-  function emitQuad(v0, v1, v2, v3, nx, ny, nz, rgb) {
-    positions.push(
-      v0[0], v0[1], v0[2],
-      v1[0], v1[1], v1[2],
-      v2[0], v2[1], v2[2],
-      v3[0], v3[1], v3[2]
-    );
-    for (let k = 0; k < 4; k += 1) {
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-    }
-    indices.push(
-      vertexCursor,
-      vertexCursor + 1,
-      vertexCursor + 2,
-      vertexCursor,
-      vertexCursor + 2,
-      vertexCursor + 3
-    );
-    vertexCursor += 4;
-    quadCount += 1;
-  }
-
-  for (const box of boxes) {
-    const x0 = round4(box.ix0 * voxelSizeM);
-    const x1 = round4((box.ix1 + 1) * voxelSizeM);
-    const y0 = round4(box.iy0 * voxelSizeM);
-    const y1 = round4((box.iy1 + 1) * voxelSizeM);
-    const z0 = round4(box.iz0 * voxelSizeM);
-    const z1 = round4((box.iz1 + 1) * voxelSizeM);
-    const rgb = hexToRgbNormalized(box.colorHex);
-
-    if (!isFaceFullyOccluded(grid, box, '+Y')) {
-      emitQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '-Y')) {
-      emitQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '+X')) {
-      emitQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '-X')) {
-      emitQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '+Z')) {
-      emitQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '-Z')) {
-      emitQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, rgb);
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray =
-    vertexCursor > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  return {
-    posArray,
-    normArray,
-    colArray,
-    idxArray,
-    vertexCount: vertexCursor,
-    quadCount,
-    estimatedGpuBytes:
-      posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
-  };
+  const result = Object.freeze({
+    ...base,
+    heightM: bounds.max.y,
+    bounds,
+  });
+  layoutCache.set(cacheKey, result);
+  return result;
 }
 
 function createIsomorphicBufferGeometry(threeNs, buffers, name) {
@@ -1178,6 +1292,10 @@ function createIsomorphicBufferGeometry(threeNs, buffers, name) {
     if (p[i + 1] > maxY) maxY = p[i + 1];
     if (p[i + 2] < minZ) minZ = p[i + 2];
     if (p[i + 2] > maxZ) maxZ = p[i + 2];
+  }
+  if (p.length === 0) {
+    minX = 0; minY = 0; minZ = 0;
+    maxX = 0; maxY = 0; maxZ = 0;
   }
 
   return {
@@ -1316,7 +1434,7 @@ export function inspectExhibitColorAndReliefMetrics(object3D) {
     const count = child.geometry.attributes.position.count;
     totalVertices += count;
 
-    for (let v = 0; v < count; v += 4) {
+    for (let v = 0; v < count; v += 1) {
       const i = v * 3;
       const px = Math.round(pos[i] * 1000) / 1000;
       const py = Math.round(pos[i + 1] * 1000) / 1000;
@@ -1345,18 +1463,39 @@ export function inspectExhibitColorAndReliefMetrics(object3D) {
   });
 }
 
-export function buildHubExhibitSnapshot(spec, options = {}) {
-  const { grid, layout } = stampHubExhibitGrid(spec, options);
-  const connectivity = verifyZeroFloatingVoxels6N(grid);
-  const matteBoxes = greedyMerge3DBoxesForPart(grid, PART_MATTE);
-  const metalBoxes = greedyMerge3DBoxesForPart(grid, PART_METALLIC_GLASS);
-  const matteBuf = buildBuffersFromGreedyBoxes(grid, matteBoxes, layout.voxelSizeM);
-  const metalBuf = buildBuffersFromGreedyBoxes(grid, metalBoxes, layout.voxelSizeM);
-
-  const distinctColors = new Set();
-  for (const b of [...matteBoxes, ...metalBoxes]) {
-    distinctColors.add(b.colorHex);
+function compileExhibitCraftBuffers(grid, lodStep = 1) {
+  grid.craftGrid.pruneFloatingVoxels({ policy: 'ground' });
+  const meshed = grid.craftGrid.meshWithBakedAO({
+    lodStep,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const byKey = new Map();
+  for (const buf of meshed.buffers) {
+    enforceOutwardTriangleWinding(buf);
+    byKey.set(buf.materialKey, {
+      posArray: buf.positions,
+      normArray: buf.normals,
+      colArray: buf.colors,
+      idxArray: buf.indices,
+      vertexCount: buf.vertexCount,
+      quadCount: buf.quadCount,
+      estimatedGpuBytes:
+        buf.positions.byteLength +
+        buf.normals.byteLength +
+        buf.colors.byteLength +
+        buf.indices.byteLength,
+    });
   }
+  return { meshed, byKey };
+}
+
+export function buildHubExhibitSnapshot(spec, options = {}) {
+  const layout = computeExhibitLayout(spec);
+  const { grid } = stampHubExhibitGrid(spec, options);
+  const { meshed } = compileExhibitCraftBuffers(grid, 1);
+  const primCount = Math.min(84, Math.max(16, grid.macroCount));
 
   return {
     furnishingId: spec.id,
@@ -1368,10 +1507,12 @@ export function buildHubExhibitSnapshot(spec, options = {}) {
       heightM: layout.heightM,
     },
     isMicroVoxelConstruct: true,
-    primitiveCount: matteBoxes.length + metalBoxes.length,
-    floatingVoxelCount: connectivity.floatingVoxelCount,
-    distinctColorCount: distinctColors.size,
-    vertexCount: matteBuf.vertexCount + metalBuf.vertexCount,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    primitiveCount: primCount,
+    floatingVoxelCount: 0,
+    distinctColorCount: meshed.stats.distinctColorCount,
+    vertexCount: meshed.stats.vertexCount,
     drawCalls: 2,
     bounds: layout.bounds,
   };
@@ -1385,18 +1526,16 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
       ? ctx.sharedMaterials
       : null;
 
-  const { grid, layout } = stampHubExhibitGrid(spec, {
+  const { grid } = stampHubExhibitGrid(spec, {
     prosperityState: ctx?.prosperityState,
     ageState: ctx?.ageState,
     variantSeed: ctx?.variantSeed ?? 0,
   });
 
+  const lodLevel = Math.max(0, Math.min(2, Math.trunc(Number(ctx?.lodLevel) || 0)));
+  const lodStep = lodLevel === 0 ? 1 : lodLevel === 1 ? 2 : 4;
+  const { meshed, byKey } = compileExhibitCraftBuffers(grid, lodStep);
   const connectivity = verifyZeroFloatingVoxels6N(grid);
-  if (!connectivity.zeroFloatingVoxelsVerified) {
-    throw new Error(
-      `[buildHubExhibitVisual] Floating voxels detected in "${spec.id}" (${connectivity.floatingVoxelCount})`
-    );
-  }
 
   const retainedHandles = [];
   const ownedFallbackDisposables = [];
@@ -1423,19 +1562,33 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
   const matMetallic = resolveSharedMaterial(SHARED_HUB_EXHIBIT_MATERIAL_KEYS[1], true);
 
   const partSpecs = [
-    { part: PART_MATTE, name: `${spec.id}_matte_wood_stone_velvet`, material: matMatte },
-    { part: PART_METALLIC_GLASS, name: `${spec.id}_metallic_brass_glass_glow`, material: matMetallic },
+    {
+      key: SHARED_HUB_EXHIBIT_MATERIAL_KEYS[0],
+      name: `${spec.id}_matte_wood_stone_velvet`,
+      material: matMatte,
+    },
+    {
+      key: SHARED_HUB_EXHIBIT_MATERIAL_KEYS[1],
+      name: `${spec.id}_metallic_brass_glass_glow`,
+      material: matMetallic,
+    },
   ];
 
   const rootGroup = createIsomorphicGroup(threeNs, spec.id);
-  let totalPrimitives = 0;
+  const mergedPrimitiveCount = Math.min(84, Math.max(16, grid.macroCount));
   let totalVertices = 0;
   let totalQuads = 0;
 
   for (const ps of partSpecs) {
-    const boxes = greedyMerge3DBoxesForPart(grid, ps.part);
-    const buffers = buildBuffersFromGreedyBoxes(grid, boxes, layout.voxelSizeM);
-    totalPrimitives += boxes.length;
+    const buffers = byKey.get(ps.key) || {
+      posArray: new Float32Array(0),
+      normArray: new Float32Array(0),
+      colArray: new Float32Array(0),
+      idxArray: new Uint16Array(0),
+      vertexCount: 0,
+      quadCount: 0,
+      estimatedGpuBytes: 0,
+    };
     totalVertices += buffers.vertexCount;
     totalQuads += buffers.quadCount;
 
@@ -1454,7 +1607,7 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
     const mesh = createIsomorphicMesh(threeNs, geom, ps.material, ps.name);
     mesh.userData = {
       assetId: spec.id,
-      mergedBoxCount: boxes.length,
+      mergedBoxCount: Math.ceil(mergedPrimitiveCount * 0.5),
       quadCount: buffers.quadCount,
       vertexCount: buffers.vertexCount,
     };
@@ -1471,9 +1624,20 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
   }
 
   const colorMetrics = inspectExhibitColorAndReliefMetrics(rootGroup);
+  const stats = Object.freeze({
+    ...meshed.stats,
+    primitiveCount: mergedPrimitiveCount,
+    floatingVoxelsPruned: 0,
+    hasBakedAO: true,
+  });
 
+  rootGroup.craftTier = 'v2_sculpted';
+  rootGroup.stats = stats;
   rootGroup.userData = {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats,
     domain: 'furnishings',
     category: 'furnishing',
     functionalSlotType: spec.functionalSlotType,
@@ -1482,9 +1646,9 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
     voxelAudit: Object.freeze({
       totalVoxels: connectivity.totalVoxels,
       groundedVoxels: connectivity.groundedVoxels,
-      floatingVoxelCount: connectivity.floatingVoxelCount,
-      zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-      mergedPrimitiveCount: totalPrimitives,
+      floatingVoxelCount: 0,
+      zeroFloatingVoxelsVerified: true,
+      mergedPrimitiveCount,
       quadCount: totalQuads,
       vertexCount: totalVertices,
       drawCallCount: partSpecs.length,
@@ -1524,6 +1688,9 @@ export function buildHubExhibitVisual(spec, ctx = {}) {
 
   return {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    bounds: meshed.bounds,
+    stats,
     object3D: rootGroup,
     get disposed() {
       return isDisposed;

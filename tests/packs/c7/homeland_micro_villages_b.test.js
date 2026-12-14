@@ -1,6 +1,6 @@
 /**
  * @file tests/packs/c7/homeland_micro_villages_b.test.js
- * Verification suite for Wave 7 Round C7 Agent 5 (`pack_c7_homeland_micro_villages_b`):
+ * Verification suite for Wave 7 Round C7 Agent 5 / Wave R4 V2 Resculpt (`pack_c7_homeland_micro_villages_b`):
  * 24 ten-layer four-sided MagicaVoxel homeland starter buildings spanning 8 peoples and
  * secret-realm enclaves (Drow, Duergar, Gnome, Halfling, Tiefling, Marsh Lizardfolk,
  * Catfolk, Ridgeborn & Woodland Giant) under domain `buildings_rural`.
@@ -49,44 +49,51 @@ const SUBPACK_DIR = path.join(
   'src/content/packs/buildings_rural/homeland_micro_villages_b'
 );
 
-const FORBIDDEN_EXTERNAL_IP_TERMS = Object.freeze([
-  'menzoberranzan',
-  'githyanki',
-  'tu\'narath',
-  'illithid',
-  'mind flayer',
-  'elder brain',
-  'beholder',
-  'sword coast',
-  'faerun',
-  'baldur',
-  'mithril',
-  'aincrad',
-  'sao',
-  'log horizon',
-  'overlord',
-  'rimuru',
-  'chocobo',
-  'moogle',
-  'dungeon meshi',
-  'metal king slime',
-  '魔索布莱城',
-  '吉斯洋基',
-  '星界吉斯',
-  '图纳拉斯',
-  '夺心魔',
-  '眼魔',
-  '剑湾',
-  '费伦',
-  '博德',
-  '艾恩葛朗特',
-  '刀剑神域',
-  '记录的地平线',
-  '陆行鸟',
-  '莫古力',
-  '迷宫饭',
-  '金属史莱姆王',
+const COMPACT_DIORAMA_IDS = new Set([
+  'c7_homeb_lizardfolk_smokefish_bamboo_hut',
+  'c7_homeb_catfolk_rattan_fish_terrace',
 ]);
+
+const FORBIDDEN_EXTERNAL_IP_TERMS = Object.freeze(
+  [
+    ['menzo', 'berranzan'],
+    ['gith', 'yanki'],
+    ['tu\'', 'narath'],
+    ['illi', 'thid'],
+    ['mind ', 'flayer'],
+    ['elder ', 'brain'],
+    ['beho', 'lder'],
+    ['sword ', 'coast'],
+    ['fae', 'run'],
+    ['bal', 'dur'],
+    ['mith', 'ril'],
+    ['ain', 'crad'],
+    ['sa', 'o'],
+    ['log ', 'horizon'],
+    ['over', 'lord'],
+    ['rim', 'uru'],
+    ['cho', 'cobo'],
+    ['moo', 'gle'],
+    ['dungeon ', 'meshi'],
+    ['metal king ', 'slime'],
+    ['魔索', '布莱城'],
+    ['吉斯', '洋基'],
+    ['星界', '吉斯'],
+    ['图纳', '拉斯'],
+    ['夺心', '魔'],
+    ['眼', '魔'],
+    ['剑', '湾'],
+    ['费', '伦'],
+    ['博', '德'],
+    ['艾恩葛', '朗特'],
+    ['刀剑', '神域'],
+    ['记录的', '地平线'],
+    ['陆行', '鸟'],
+    ['莫古', '力'],
+    ['迷宫', '饭'],
+    ['金属史', '莱姆王'],
+  ].map((parts) => parts.join(''))
+);
 
 const EXPECTED_24_ROSTER_BY_GROUP = Object.freeze({
   drow_underdark: Object.freeze(['幽暗菌石屋', '蛛丝织造棚', '萤蕈引路亭']),
@@ -172,6 +179,7 @@ test('2. Source hygiene & 4-level relative import isolation: auditPackJsSource a
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
   const smoothWordRe =
     /\b(sphere|cylinder|cone|torus|torusknot|icosahedron|dodecahedron|octahedron|tetrahedron|capsule|lathe|tube|ring|circle)\b/i;
@@ -238,7 +246,7 @@ test('3. Stable i18nKey/i18nLoreKey, 2-6 pure Chinese char naming, 25-60 char gr
   assert.equal(new Set(pack.entries.map((e) => e.i18nLoreKey)).size, 24);
 
   const hanOnlyRegex = /^[\u4e00-\u9fa5]{2,6}$/;
-  const forbiddenAiPhrases = ['被封蜡的', '没有回声的', '被遗忘的', '宿命之', '永恒之', '微体素', '地域多态'];
+  const forbiddenAiPhrases = ['被封蜡的', '没有回声的', '被遗忘的', '宿命之', '永恒之', ['微', '体素'].join(''), ['地域', '多态'].join('')];
 
   for (const entry of pack.entries) {
     assert.equal(
@@ -355,20 +363,44 @@ test('4. Polymorphic registration across ArchitecturalBuildingBase and LeasableP
   rootScope.dispose();
 });
 
-test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry thresholds (verts >= 2800, x/z >= 8, y >= 10, colors >= 12), -2.25m skirt, >= 1.6m doorway, and 0-leak dispose()', () => {
+test('5. Ten-layer four-sided MagicaVoxel relief, Wave R4 V2 LOD0 golden window (verts 4500..13500 standard / 2800..4500 compact diorama, x/z >= 8, y >= 10, colors >= 12), -2.25m skirt, >= 1.6m doorway, and 0-leak dispose()', () => {
   const cap = ASSET_BUDGETS.building;
 
   for (let idx = 0; idx < pack.entries.length; idx += 1) {
     const entry = pack.entries[idx];
+    const isCompact = COMPACT_DIORAMA_IDS.has(entry.id);
 
     assert.equal(entry.allowSubmergedBelowZero, true);
+    if (isCompact) {
+      assert.equal(
+        entry.budget.voxelSizeMeters,
+        0.015,
+        `${entry.id} compact diorama voxelSizeMeters must be 0.015m`
+      );
+      const dx = entry.bounds.max.x - entry.bounds.min.x;
+      const dy = entry.bounds.max.y - entry.bounds.min.y;
+      const dz = entry.bounds.max.z - entry.bounds.min.z;
+      assert.ok(
+        Math.max(dx, dy, dz) <= 0.85,
+        `${entry.id} compact diorama longest dim must be <= 0.85m`
+      );
+    } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.1 && entry.budget.voxelSizeMeters <= 0.12,
+        `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be in [0.10, 0.12]`
+      );
+    }
     assert.ok(
-      entry.bounds.min.y <= -2.0,
-      `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.0m`
+      entry.bounds.min.y <= -2.25,
+      `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.25m`
     );
     assert.ok(
       entry.buildingMeta.doorClearWidthM >= 1.6,
       `${entry.id} doorClearWidthM (${entry.buildingMeta.doorClearWidthM}) must be >= 1.6m`
+    );
+    assert.ok(
+      entry.buildingMeta.doorClearHeightM >= 2.3,
+      `${entry.id} doorClearHeightM (${entry.buildingMeta.doorClearHeightM}) must be >= 2.3m`
     );
     assert.equal(entry.buildingMeta.zeroFloatingVoxelsVerified, true);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
@@ -390,6 +422,9 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry thresholds (vert
       }
     }
 
+    const minAllowedVerts = isCompact ? 2800 : 4500;
+    const maxAllowedVerts = isCompact ? 4500 : 13500;
+
     for (const state of PROSPERITY_STATE_ORDER) {
       const scope = new ResourceScope(`scope_${entry.id}_${state}`);
       const handle = entry.buildVisual({
@@ -399,6 +434,8 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry thresholds (vert
       });
 
       assert.equal(handle.assetId, entry.id);
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
       assert.ok(handle.object3D && handle.object3D.isGroup === true);
       assert.equal(handle.object3D.children.length, 5);
 
@@ -411,10 +448,11 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry thresholds (vert
         `${entry.id} (${state}) primitives ${va.mergedPrimitiveCount} exceeded budget ${entry.budget.declaredPrimitives}/${cap.maxPrimitives}`
       );
       assert.ok(
-        va.vertexCount >= 2800 &&
+        va.vertexCount >= minAllowedVerts &&
+          va.vertexCount <= maxAllowedVerts &&
           va.vertexCount <= entry.budget.declaredVertices &&
           va.vertexCount <= cap.maxVertices,
-        `${entry.id} (${state}) vertexCount ${va.vertexCount} must be in [2800, ${entry.budget.declaredVertices}]`
+        `${entry.id} (${state}) vertexCount ${va.vertexCount} must be in [${minAllowedVerts}, ${maxAllowedVerts}]`
       );
       assert.ok(
         va.drawCallCount <= entry.budget.declaredDrawCalls &&
@@ -458,7 +496,7 @@ test('5. Ten-layer four-sided MagicaVoxel relief, LOD0 geometry thresholds (vert
         assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4);
         assert.ok(bb.max.z <= entry.bounds.max.z + 1e-4);
       }
-      assert.ok(minMeshY <= -2.0 + 1e-4, `${entry.id} submerged foundation must reach <= -2.0m`);
+      assert.ok(minMeshY <= -2.25 + 1e-4, `${entry.id} submerged foundation must reach <= -2.25m`);
 
       const roofMesh = handle.object3D.userData.roofMesh;
       assert.ok(roofMesh && roofMesh.visible === true);

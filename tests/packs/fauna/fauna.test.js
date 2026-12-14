@@ -189,6 +189,7 @@ test('all JS source files under src/content/packs/fauna pass auditPackJsSource a
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -356,7 +357,9 @@ test('buildVisual(ctx) builds 6-BFS grounded multi-shade anatomical micro-voxel 
     assert.equal(root.isGroup, true);
     assert.equal(root.children.length, 2, `${entry.id} must emit coat + detail greedy mesh layers`);
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
     const s0 = handle.stats;
+    assert.equal(s0.hasBakedAO, true);
     assert.ok(s0.coatVoxelCount > 0, `${entry.id} must have coat voxels`);
     assert.ok(s0.detailVoxelCount > 0, `${entry.id} must have anatomical detail voxels`);
     assert.equal(s0.floatingVoxelCount, 0, `${entry.id} must have 0 floating voxels under 6-neighbor BFS grounding`);

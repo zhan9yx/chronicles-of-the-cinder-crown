@@ -282,6 +282,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_guest_dock']),
     connectionPortIds: Object.freeze(['fp_harbor_main_deepwater']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 12976,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -7.25, y: -2.375, z: -6.875 }), max: Object.freeze({ x: 7.25, y: 21.5, z: 6.875 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'lighthouse', 'harbor', 'customs']),
   }),
   Object.freeze({
@@ -307,6 +309,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_airship_deck']),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 12348,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.125, y: -2.375, z: -6.625 }), max: Object.freeze({ x: 8.125, y: 14.125, z: 6.625 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'airship', 'gantry', 'sky_pier']),
   }),
   Object.freeze({
@@ -332,6 +336,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_guest_dock']),
     connectionPortIds: Object.freeze(['fp_harbor_guest_ferry']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11092,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -5.375 }), max: Object.freeze({ x: 6.625, y: 10.375, z: 5.375 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'clock_arch', 'tide', 'harbor']),
   }),
 
@@ -361,6 +367,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 12820,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.125, y: -2.375, z: -7.75 }), max: Object.freeze({ x: 8.125, y: 15, z: 7.75 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'auction', 'rotunda', 'commerce']),
   }),
   Object.freeze({
@@ -386,6 +394,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_road_west_caravan']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11432,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.375, y: -2.375, z: -6.625 }), max: Object.freeze({ x: 8.375, y: 10.875, z: 6.625 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'arcade', 'market', 'promenade']),
   }),
   Object.freeze({
@@ -411,6 +421,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_road_west_caravan']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11248,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -5.75 }), max: Object.freeze({ x: 6.625, y: 10.5, z: 5.75 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'exchange', 'caravan', 'banking']),
   }),
 
@@ -440,6 +452,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_road_north_imperial']),
     exhibitDisplaySocketIds: Object.freeze(['fp_exh_guild_trophy_01']),
+        declaredVertices: 12840,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.375, y: -2.375, z: -7.25 }), max: Object.freeze({ x: 8.375, y: 14.75, z: 7.25 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'guildhall', 'adventurers', 'hunt']),
   }),
   Object.freeze({
@@ -465,6 +479,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze(['fp_exh_guild_trophy_01']),
+        declaredVertices: 11396,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -6 }), max: Object.freeze({ x: 6.625, y: 10.375, z: 6 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'bounty_board', 'party', 'guild']),
   }),
 
@@ -494,6 +510,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_deepwell_surface']),
     connectionPortIds: Object.freeze(['fp_road_north_imperial']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 13092,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.375, y: -2.375, z: -8.125 }), max: Object.freeze({ x: 8.375, y: 13.75, z: 8.125 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'deepwell', 'monument', 'dungeon_gate']),
   }),
   Object.freeze({
@@ -519,6 +537,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_deepwell_surface']),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 12468,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -7.25, y: -2.375, z: -6.625 }), max: Object.freeze({ x: 7.25, y: 14.625, z: 6.625 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'winch', 'elevator', 'deepwell']),
   }),
   Object.freeze({
@@ -544,6 +564,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11284,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -5.75 }), max: Object.freeze({ x: 6.625, y: 10.25, z: 5.75 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'vault', 'quartermaster', 'deepwell']),
   }),
 
@@ -573,6 +595,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_estate_return']),
     connectionPortIds: Object.freeze(['fp_harbor_estate_charter']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11140,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: -2.375, z: -5.375 }), max: Object.freeze({ x: 6.25, y: 10.125, z: 5.375 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'estate_visit', 'quay', 'multiplayer']),
   }),
   Object.freeze({
@@ -598,6 +622,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_harbor_estate_charter']),
     exhibitDisplaySocketIds: Object.freeze(['fp_exh_blueprint_01']),
+        declaredVertices: 11284,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -5.75 }), max: Object.freeze({ x: 6.625, y: 10.25, z: 5.75 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'blueprint', 'showcase', 'wharf']),
   }),
   Object.freeze({
@@ -623,6 +649,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_road_east_coastal']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11148,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: -2.375, z: -5.375 }), max: Object.freeze({ x: 6.25, y: 10.375, z: 5.375 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'chancery', 'land_deed', 'civic']),
   }),
 
@@ -652,6 +680,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11336,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -5.75 }), max: Object.freeze({ x: 6.625, y: 10.25, z: 5.75 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'smithy', 'artisan', 'waterwheel']),
   }),
   Object.freeze({
@@ -677,6 +707,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11152,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: -2.375, z: -5.375 }), max: Object.freeze({ x: 6.25, y: 9.625, z: 5.375 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'alchemy', 'conservatory', 'botanical']),
   }),
   Object.freeze({
@@ -702,6 +734,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11148,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: -2.375, z: -5.375 }), max: Object.freeze({ x: 6.25, y: 10.375, z: 5.375 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'tailor', 'dye_salon', 'wardrobe']),
   }),
 
@@ -731,6 +765,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_harbor_guest_ferry']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 12728,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.125, y: -2.375, z: -6.875 }), max: Object.freeze({ x: 8.125, y: 14.375, z: 6.875 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'tavern', 'inn', 'seafront']),
   }),
   Object.freeze({
@@ -756,6 +792,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 10420,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6, y: -2.375, z: -5.125 }), max: Object.freeze({ x: 6, y: 9.875, z: 5.125 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'kitchen', 'culinary', 'feast']),
   }),
   Object.freeze({
@@ -781,6 +819,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11548,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.125, y: -2.375, z: -7.25 }), max: Object.freeze({ x: 8.125, y: 11.125, z: 7.25 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'amphitheater', 'bard', 'stage']),
   }),
 
@@ -816,6 +856,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
       'fp_exh_garment_02',
       'fp_exh_companion_01',
     ]),
+        declaredVertices: 12648,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -8.125, y: -2.375, z: -7.5 }), max: Object.freeze({ x: 8.125, y: 14.625, z: 7.5 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'provenance', 'museum', 'exhibit']),
   }),
 
@@ -845,6 +887,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_host_promenade']),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11384,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -6 }), max: Object.freeze({ x: 6.625, y: 10.125, z: 6 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'fountain', 'compass', 'garden']),
   }),
   Object.freeze({
@@ -870,6 +914,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze(['fp_arr_host_promenade']),
     connectionPortIds: Object.freeze([]),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11188,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.25, y: -2.375, z: -5.375 }), max: Object.freeze({ x: 6.25, y: 9.875, z: 5.375 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'belvedere', 'cypress', 'promenade']),
   }),
   Object.freeze({
@@ -895,6 +941,8 @@ export const GRAND_FREEPORT_LANDMARK_SPECS = Object.freeze([
     arrivalSocketIds: Object.freeze([]),
     connectionPortIds: Object.freeze(['fp_harbor_main_deepwater']),
     exhibitDisplaySocketIds: Object.freeze([]),
+        declaredVertices: 11300,
+    v2Bounds: Object.freeze({ min: Object.freeze({ x: -6.625, y: -2.375, z: -5.75 }), max: Object.freeze({ x: 6.625, y: 10, z: 5.75 }) }),
     tags: Object.freeze(['freeport', 'landmark', 'breakwater', 'fishing', 'harbor']),
   }),
 ]);

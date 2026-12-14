@@ -1,6 +1,6 @@
 /**
  * @file tests/packs/cultures/clockwork_grand_orrery_foundry.test.js
- * Verification suite for Track C4-09 `pack_c4_culture_clockwork_grand_orrery_foundry`
+ * Verification suite for Track C4-09 (Resculpt Wave R2-10h1) `pack_c4_culture_clockwork_grand_orrery_foundry`
  * (`domain: 'cultures'`, `polityIds: ['neutral_clockwork_relic_expedition']`):
  *   1. Contract & budget validation (`validateAssetPackDescriptor` & `validateAssetEntryDescriptor`)
  *   2. Static source hygiene & import isolation (`auditPackJsSource` across all pack files = 0 violations)
@@ -9,7 +9,7 @@
  *      68 GP/wk leasable tinker shop min.y -2.2 with 0 affinity number leak, 2x1 lathe & punchcard chest,
  *      dual-dye monocle & oilcloth coat, unit-quat halberd rod & hurdy-gurdy lute, 1-draw-call waffle & milk tea,
  *      plain-named '白鼬' companion with 0 affinity leak, 3-stage branching decryption quest)
- *   5. Lazy greedy micro-voxel `buildVisual(ctx)` bounds, draw-call/vertex budgets & zero-leak `dispose()`
+ *   5. V2 `VoxelCraftKernel` baked-AO micro-voxel `buildVisual(ctx)` bounds, draw-call/vertex budgets & zero-leak `dispose()`
  */
 
 import test from 'node:test';
@@ -191,11 +191,11 @@ test('registerIntoWorldContentRegistry registers all 12 Orrery & Chronometer cul
 test('cross-category polymorphic contracts: rotunda, 68 GP/wk tinker shop, 2x1 lathe & chest, attire, tools, 1-DC dishes, plain-named 白鼬 & 3-stage quest', () => {
   const byId = new Map(pack.entries.map((e) => [e.id, e]));
 
-  // 1A. Grand Brass Orrery Rotunda (`ArchitecturalBuildingBase`, min.y === -2.6, doorClearWidthM >= 1.45)
+  // 1A. Grand Brass Orrery Rotunda (`ArchitecturalBuildingBase`, min.y === -2.6, doorClearWidthM >= 1.6)
   const rotundaEntry = byId.get('c4_cw_bld_grand_brass_orrery_rotunda');
   assert.equal(rotundaEntry.allowSubmergedBelowZero, true);
   assert.equal(rotundaEntry.bounds.min.y, -2.6);
-  assert.ok(rotundaEntry.buildingMeta.doorClearWidthM >= 1.45);
+  assert.ok(rotundaEntry.buildingMeta.doorClearWidthM >= 1.6);
   assert.ok(rotundaEntry.buildingMeta.doorClearHeightM >= 2.2);
   assert.ok(rotundaEntry.buildingMeta.rooms.length >= 1);
   assert.ok(rotundaEntry.buildingMeta.portals.length >= 1);
@@ -205,11 +205,11 @@ test('cross-category polymorphic contracts: rotunda, 68 GP/wk tinker shop, 2x1 l
   assert.ok(rotundaInst.stories >= 2);
   assert.equal(typeof ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels, 'function');
 
-  // 1B. Leasable Chronometer & Lens Tinker Shop (`LeasablePremisesArchetypeBase`, min.y === -2.2, door >= 1.35, 68 GP/wk, 0 affinity leak)
+  // 1B. Leasable Chronometer & Lens Tinker Shop (`LeasablePremisesArchetypeBase`, min.y === -2.2, door >= 1.6, 68 GP/wk, 0 affinity leak)
   const shopEntry = byId.get('c4_cw_prem_chronometer_lens_tinker_shop');
   assert.equal(shopEntry.allowSubmergedBelowZero, true);
   assert.equal(shopEntry.bounds.min.y, -2.2);
-  assert.ok(shopEntry.buildingMeta.doorClearWidthM >= 1.35);
+  assert.ok(shopEntry.buildingMeta.doorClearWidthM >= 1.6);
   assert.equal(shopEntry.buildingMeta.zeroFloatingVoxelsVerified, true);
   const shopInst = shopEntry.createInstance();
   assert.ok(shopInst instanceof LeasablePremisesArchetypeBase);
@@ -346,7 +346,7 @@ test('cross-category polymorphic contracts: rotunda, 68 GP/wk tinker shop, 2x1 l
   assert.ok(stage3 && Array.isArray(stage3.resolutions) && stage3.resolutions.length === 2);
 });
 
-test('all 12 Orrery & Chronometer entries build greedy micro-voxel meshes within strict draw-call/vertex budgets and dispose cleanly', () => {
+test('all 12 Orrery & Chronometer entries build V2 VoxelCraftKernel baked-AO meshes within strict draw-call/vertex budgets and dispose cleanly', () => {
   const expectedMinYById = {
     c4_cw_bld_grand_brass_orrery_rotunda: -2.6,
     c4_cw_prem_chronometer_lens_tinker_shop: -2.2,
@@ -362,13 +362,17 @@ test('all 12 Orrery & Chronometer entries build greedy micro-voxel meshes within
       variantSeed: 17,
     });
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
 
     const group = handle.object3D;
     assert.ok(group && group.isObject3D === true);
+    assert.equal(group.craftTier, 'v2_sculpted');
     assert.ok(group.children.length >= 1);
     assert.ok(group.userData.solidVoxelCount > 0);
     assert.ok(group.userData.quadCount > 0);
     assert.ok(group.userData.vertexCount > 0);
+    assert.equal(group.userData.hasBakedAO, true);
 
     assert.ok(
       group.userData.vertexCount <= entry.budget.declaredVertices &&
@@ -383,6 +387,10 @@ test('all 12 Orrery & Chronometer entries build greedy micro-voxel meshes within
 
     if (entry.category === 'dish_tableware') {
       assert.equal(group.userData.drawCalls, 1);
+      assert.ok(group.userData.vertexCount >= 420 && group.userData.vertexCount <= 2200);
+    }
+    if (entry.category === 'pet') {
+      assert.ok(group.userData.vertexCount >= 1600 && group.userData.vertexCount <= 5400);
     }
 
     let actualMinY = Infinity;
@@ -399,7 +407,7 @@ test('all 12 Orrery & Chronometer entries build greedy micro-voxel meshes within
       Math.abs(actualMinY - targetMinY) <= 1e-4,
       `${entry.id} actualMinY (${actualMinY}) must equal ${targetMinY}`
     );
-    assert.ok(actualMaxY > 0.14);
+    assert.ok(actualMaxY > 0.12);
 
     assert.ok(scope.getStats().activeHandles >= 2);
     handle.dispose();

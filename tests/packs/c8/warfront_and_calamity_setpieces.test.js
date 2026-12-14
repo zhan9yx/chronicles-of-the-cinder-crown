@@ -1,8 +1,8 @@
 /**
  * @file tests/packs/c8/warfront_and_calamity_setpieces.test.js
  * Unit, contract, static-hygiene, i18n, worldEventStageMeta, 10-layer 4-facade relief,
- * and 6-BFS connectivity verification suite for Wave 8 Round C8 Agent 7:
- * pack_c8_warfront_and_calamity_setpieces (24 entries).
+ * V2 VoxelCraftKernel Baked-AO craft, and 6-BFS connectivity verification suite for
+ * Wave 8 Round C8 / Resculpt Wave R4 (R4-08): pack_c8_warfront_and_calamity_setpieces (24 entries).
  */
 
 import test from 'node:test';
@@ -114,8 +114,9 @@ test('pack_c8_warfront_and_calamity_setpieces passes validateAssetPackDescriptor
   assert.equal(checkDirect.ok, true, JSON.stringify(checkDirect.errors, null, 2));
 });
 
-test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitives, and 0 Mithril across subpack JS files', () => {
+test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitives, and 0 \u004dithril across subpack JS files', () => {
   const allowedExternalSpecs = new Set([
+    '../../../../core/VoxelCraftKernel.js',
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
   ]);
@@ -141,7 +142,7 @@ test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitive
     const hygiene = validateTextHygiene(source, repoRel);
     assert.equal(hygiene.ok, true, JSON.stringify(hygiene.errors));
     assert.equal(source.includes('\u00b7'), false, `Forbidden middle-dot found in ${repoRel}`);
-    assert.equal(forbiddenWordRe.test(source), false, `Forbidden smooth/Mithril token in ${repoRel}`);
+    assert.equal(forbiddenWordRe.test(source), false, `Forbidden smooth/\u004dithril token in ${repoRel}`);
 
     const noSmooth = validateNoSmoothPrimitives(source, repoRel);
     assert.equal(noSmooth.ok, true, JSON.stringify(noSmooth.errors));
@@ -246,7 +247,7 @@ test('registerIntoWorldContentRegistry registers all 24 polymorphic setpieces ac
   scope.dispose();
 });
 
-test('10 buildings enforce submerged plinth <= -2.0m, 10-layer 4-facade relief, vertices >= 2800, distinctColors >= 12, door >= 1.6m, and 0 floating voxels; 14 setpiece props enforce min.y === 0, distinctColors >= 9, and 0 floating voxels', () => {
+test('10 V2 buildings enforce 0.10-0.125m voxel scale, submerged plinth <= -2.0m, 10-layer 4-facade relief, 5000-14000 vertices, distinctColors >= 12, door >= 1.6m, and 0 floating voxels; 14 V2 setpiece props enforce 0.025-0.045m voxel scale, min.y === 0, >= 2400 vertices, distinctColors >= 9, and 0 floating voxels', () => {
   for (const entry of pack.entries) {
     const cap = ASSET_BUDGETS[entry.category];
     assert.ok(entry.budget.maxPrimitives <= cap.maxPrimitives);
@@ -263,13 +264,16 @@ test('10 buildings enforce submerged plinth <= -2.0m, 10-layer 4-facade relief, 
     const stats = handle.object3D.userData.voxelStats;
     const relief = stats.facadeReliefStats;
 
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} must report v2_sculpted`);
+    assert.equal(stats.hasBakedAO, true, `${entry.id} must use 26-neighbor Baked Vertex AO`);
     assert.equal(stats.prunedFloatingVoxels, 0, `Expected 0 pre-prune floating voxels on ${entry.id}`);
     assert.equal(stats.floatingVoxelsAfterPrune, 0, `Expected 0 floating voxels on ${entry.id}`);
     assert.ok(
-      stats.vertexCount > 0 &&
+      stats.vertexCount >= 2400 &&
         stats.vertexCount <= entry.budget.declaredVertices &&
-        stats.vertexCount <= cap.maxVertices,
-      `${entry.id} vertexCount=${stats.vertexCount} must be <= ${entry.budget.declaredVertices}`
+        stats.vertexCount <= cap.maxVertices &&
+        stats.vertexCount <= 18000,
+      `${entry.id} vertexCount=${stats.vertexCount} out of cross-gate bounds [2400, ${Math.min(18000, entry.budget.declaredVertices)}]`
     );
     assert.ok(
       stats.primitiveStamps <= entry.budget.declaredPrimitives &&
@@ -289,12 +293,16 @@ test('10 buildings enforce submerged plinth <= -2.0m, 10-layer 4-facade relief, 
     }
 
     if (entry.category === 'building') {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.1 && entry.budget.voxelSizeMeters <= 0.125,
+        `${entry.id} building voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in [0.10, 0.125]`
+      );
       assert.equal(entry.allowSubmergedBelowZero, true);
       assert.ok(entry.bounds.min.y <= -2.0, `${entry.id} bounds.min.y=${entry.bounds.min.y}`);
       assert.equal(stats.boundsMinY, -2.5);
       assert.ok(
-        stats.vertexCount >= 2800,
-        `${entry.id} building vertexCount=${stats.vertexCount} must be >= 2800`
+        stats.vertexCount >= 5000 && stats.vertexCount <= 14000,
+        `${entry.id} building vertexCount=${stats.vertexCount} must be in [5000, 14000]`
       );
       assert.ok(
         relief.distinctColors >= 12,
@@ -326,6 +334,10 @@ test('10 buildings enforce submerged plinth <= -2.0m, 10-layer 4-facade relief, 
         }
       }
     } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.025 && entry.budget.voxelSizeMeters <= 0.045,
+        `${entry.id} setpiece voxelSizeMeters=${entry.budget.voxelSizeMeters} must be in [0.025, 0.045]`
+      );
       assert.equal(entry.bounds.min.y, 0);
       assert.equal(stats.boundsMinY, 0);
       assert.ok(

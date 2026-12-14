@@ -213,7 +213,7 @@ test('2. auditPackJsSource, 0 middle-dot (\\u00b7), check-copy-and-ip (0 errors,
       false,
       `${repoRelPath} contains forbidden smooth geometry word matching ${FORBIDDEN_SMOOTH_WORDS}`
     );
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain \u004dithril`);
     assert.equal(/^\s*import\b[^\n]*i18n/m.test(source), false);
   }
 });

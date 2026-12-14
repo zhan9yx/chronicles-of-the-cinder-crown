@@ -6,7 +6,7 @@
  * Exports 32 masterwork artisan crafts, playable musical instruments (`weapon_tool`),
  * brewed alchemical elixirs, enchanted travel lanterns, astrolabe navigation tools,
  * and naturalist collector journals (`relic`) with stable i18n keys (`i18nKey` / `i18nLoreKey`),
- * `artisanMasterworkMeta`, 6-neighbor grounded micro-voxel geometry, and >= 8 distinct colors.
+ * `artisanMasterworkMeta`, 6-neighbor grounded V2 Baked-AO micro-voxel geometry, and >= 8 distinct colors.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -14,6 +14,7 @@ import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
   ARTISAN_SHARED_MATERIAL_KEYS,
   buildArtisanVisualHandle,
+  getCompiledArtisanRecord,
 } from './artisanVoxelMesher.js';
 import { CRAFTS_AND_MUSIC_SPECS } from './sculptorsCraftsAndMusic.js';
 import { ALCHEMY_AND_CURIOS_SPECS } from './sculptorsAlchemyAndCurios.js';
@@ -158,10 +159,8 @@ function createArtisanEntryDescriptor(spec) {
   const i18nKey = `pack.c8.relics_artifacts.${spec.id}.name`;
   const i18nLoreKey = `pack.c8.relics_artifacts.${spec.id}.lore`;
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -spec.boundsHalfW, y: 0, z: -spec.boundsHalfD }),
-    max: Object.freeze({ x: spec.boundsHalfW, y: spec.boundsHeight, z: spec.boundsHalfD }),
-  });
+  const compiled = getCompiledArtisanRecord(spec);
+  const bounds = compiled.bounds;
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -202,14 +201,14 @@ function createArtisanEntryDescriptor(spec) {
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: isWeaponTool ? 64 : 72,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: compiled.declaredPrimitives,
     maxVertices: isWeaponTool ? 3000 : 3600,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: compiled.declaredVertices,
     maxDrawCalls: 2,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ARTISAN_SHARED_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: spec.voxelSizeMeters,
+    voxelSizeMeters: compiled.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -219,6 +218,7 @@ function createArtisanEntryDescriptor(spec) {
 
   const frozenSpec = Object.freeze({
     ...spec,
+    voxelSizeMeters: compiled.voxelSizeMeters,
     artisanMasterworkMeta,
     instrumentPlayMeta,
   });
@@ -262,8 +262,7 @@ function createArtisanEntryDescriptor(spec) {
   }
 
   function buildVisual(ctx = {}) {
-    const grid = spec.sculptFn();
-    return buildArtisanVisualHandle(frozenSpec, grid, ctx);
+    return buildArtisanVisualHandle(frozenSpec, compiled.grid, ctx);
   }
 
   const entryObj = {

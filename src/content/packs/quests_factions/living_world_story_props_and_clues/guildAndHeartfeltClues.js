@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/quests_factions/living_world_story_props_and_clues/guildAndHeartfeltClues.js
- * 18 Fine Micro-Voxel (0.022m - 0.032m) Living-World Story Props & Multi-Branch Clues:
+ * 18 V2 Sculpted Ultra-Fine Micro-Voxel (0.009m - 0.018m) Living-World Story Props & Clues:
  * - Group 3 (9): Workshop Secret Formulas, Guild Bidding & Master Artisan Heritage (`fam_c11_guild_secrets`)
  * - Group 4 (9): Human Warmth, Betrothal Keepsakes & Split Ancient Maps (`fam_c11_heartfelt_bonds`)
  *
@@ -15,6 +15,7 @@ import {
   stampClueBaseMat,
   stampParchmentAndWaxSeal,
   stampBoundWoodenBox,
+  stampLeatherCodex,
   createLivingStoryClueDescriptor,
 } from './storyPropVoxelEngine.js';
 
@@ -23,106 +24,168 @@ import {
  * ========================================================================== */
 
 function sculptTornDualDyeFormula(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 301);
-  // Torn two-piece dye recipe parchment + emerald & violet fabric swatches + ceramic mordant dish
-  vol.box(3, 1, 4, 9, 2, 11, pal.parchmentCream);
-  vol.box(11, 1, 5, 15, 2, 12, pal.vellumAged);
-  vol.box(5, 3, 6, 7, 3, 9, pal.herbEmerald);
-  vol.box(12, 3, 7, 14, 3, 10, pal.potionViolet);
-  vol.box(8, 1, 12, 10, 2, 13, pal.chalkIvory);
-  vol.set(9, 2, 12, pal.petalGold);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 301);
+  // Two jagged torn halves of a herbal dye formula sheet separated by a stepped tear gap
+  vol.box(4, 2, 5, 14, 3, 19, (vx, vy, vz) => {
+    if (vx === 14 && ((vz % 3) === 0)) return 0;
+    if (vy === 3 && vz % 3 === 0 && vx >= 6 && vx <= 12) return pal.inkCharcoal;
+    return pal.parchmentCream;
+  });
+  vol.box(16, 2, 6, 26, 3, 20, (vx, vy, vz) => {
+    if (vx === 16 && ((vz % 3) === 1)) return 0;
+    if (vy === 3 && vz % 3 === 1 && vx >= 18 && vx <= 24) return pal.inkCharcoal;
+    return pal.vellumAged;
+  });
+  // Folded emerald & violet silk swatches pinned with brass tailor pins + porcelain alum dish
+  vol.box(6, 4, 8, 11, 5, 13, pal.herbEmerald);
+  vol.set(8, 6, 10, pal.brassBright);
+  vol.box(19, 4, 9, 24, 5, 14, pal.potionViolet);
+  vol.set(21, 6, 11, pal.silverAntique);
+  vol.box(12, 2, 18, 17, 4, 22, pal.chalkIvory);
+  vol.box(13, 4, 19, 16, 4, 21, pal.petalGold);
+  vol.set(24, 4, 17, pal.waxCrimson);
 }
 
 function sculptVeinsilverQuenchNotes(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 302);
-  // Singed blacksmith leather notebook + glowing cyan Veinsilver test ingot & copper tongs
-  vol.box(4, 1, 4, 13, 2, 11, pal.walnutDark);
-  vol.box(5, 3, 5, 12, 3, 10, pal.vellumAged);
-  vol.box(11, 1, 10, 15, 3, 13, pal.veinsilverCyan);
-  vol.set(13, 3, 11, pal.arcaneGlint, MAT_EMISSIVE);
-  vol.box(4, 1, 12, 10, 1, 13, pal.ironDark);
-  vol.set(7, 3, 7, pal.waxCrimson);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 302);
+  // Singed leather-bound master smith notebook with ribbed spine, brass clasps & fanned vellum leaves
+  stampLeatherCodex(vol, 4, 2, 5, 19, 19, 3, pal, pal.walnutDark);
+  vol.box(17, 6, 6, 18, 6, 18, pal.inkCharcoal); // singed fore-edge char
+  vol.box(9, 6, 9, 14, 6, 14, (vx, _y, vz) =>
+    (vx === 11 || vz === 11) ? pal.veinsilverCyan : pal.parchmentCream
+  );
+  vol.box(13, 6, 15, 15, 7, 17, pal.waxCrimson);
+  // Faceted glowing cyan Veinsilver test ingot + forged dark-iron smith tongs beside notebook
+  vol.box(21, 2, 11, 27, 5, 18, pal.veinsilverCyan);
+  vol.box(22, 6, 12, 26, 6, 17, pal.arcaneGlint, MAT_EMISSIVE);
+  vol.line6(6, 2, 21, 20, 2, 21, pal.ironDark);
+  vol.line6(6, 2, 22, 20, 3, 20, pal.ironRusted);
+  vol.set(14, 3, 21, pal.brassBright);
 }
 
 function sculptLuthierTuningWoodFork(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 13, pal, 303);
-  // Velvet rest cushion + U-shaped resonance hardwood & brass tuning fork + coiled gut string
-  vol.box(4, 1, 4, 15, 1, 11, pal.waxCrimson);
-  vol.box(5, 2, 7, 8, 3, 8, pal.walnutDark);
-  vol.box(8, 2, 5, 14, 3, 6, pal.brassBright);
-  vol.box(8, 2, 9, 14, 3, 10, pal.brassBright);
-  vol.box(8, 2, 6, 8, 3, 9, pal.brassBright);
-  vol.box(5, 2, 10, 7, 2, 11, pal.parchmentCream);
+  stampClueBaseMat(vol, 2, 2, 29, 23, pal, 303);
+  // Tufted crimson velvet rest cushion with golden cord piping
+  vol.box(4, 2, 5, 26, 3, 18, (vx, _y, vz) =>
+    (vx === 4 || vx === 26 || vz === 5 || vz === 18) ? pal.petalGold : pal.waxCrimson
+  );
+  // Rosewood turned handle + brass collar + U-shaped twin acoustic prongs
+  vol.box(5, 4, 10, 11, 5, 13, pal.walnutDark);
+  vol.box(12, 4, 8, 13, 6, 15, pal.brassBright);
+  vol.box(14, 4, 8, 24, 6, 9, pal.brassBright);
+  vol.box(14, 4, 14, 24, 6, 15, pal.brassBright);
+  vol.set(24, 6, 9, pal.arcaneGlint, MAT_EMISSIVE);
+  // Coiled gut lute string & ivory bridge saddle beside tuning fork
+  vol.box(7, 4, 15, 11, 4, 17, pal.parchmentCream);
+  vol.box(8, 4, 6, 11, 5, 7, pal.chalkIvory);
+  vol.set(9, 5, 6, pal.silverAntique);
 }
 
 function sculptLostAleYeastCrock(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 304);
-  // Wax-sealed stoneware yeast jar wrapped in hemp cord + golden barley ears
-  vol.box(5, 1, 5, 11, 7, 11, (vx, vy) => (vy >= 5 ? pal.oakMid : pal.ironRusted));
-  vol.box(6, 8, 6, 10, 9, 10, pal.waxCrimson);
-  vol.box(5, 4, 5, 11, 4, 11, pal.vellumAged); // braided hemp cord
-  vol.box(12, 1, 6, 13, 2, 11, pal.petalGold);
-  vol.set(8, 9, 8, pal.brassBright);
+  stampClueBaseMat(vol, 2, 2, 27, 27, pal, 304);
+  // Plump stoneware heritage yeast crock wrapped in braided hemp cord & dripping crimson sealing wax
+  vol.ellipsoid(13, 6, 13, 5.4, 4.8, 5.4, (_vx, vy) => {
+    if (vy === 6 || vy === 7) return pal.vellumAged; // braided hemp waist cord
+    return vy >= 8 ? pal.oakMid : pal.ironRusted;
+  });
+  vol.box(10, 10, 10, 16, 12, 16, pal.waxCrimson);
+  vol.box(9, 9, 12, 9, 11, 14, pal.waxCrimson); // thick wax drip down shoulder
+  vol.box(12, 13, 12, 14, 13, 14, pal.brassBright); // stamped brewer crest on wax cap
+  // Golden two-row barley ears & wooden tasting paddle resting against crock base
+  vol.line6(19, 2, 8, 22, 3, 19, pal.petalGold);
+  vol.box(20, 3, 11, 22, 4, 16, pal.petalGold);
+  vol.box(6, 2, 18, 9, 3, 21, pal.pineLight);
 }
 
 function sculptHorologistGearDraft(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 19, 15, pal, 305);
-  // Blue-tinted cyanotype drafting sheet + brass gear escapement prototype & silver caliper
-  vol.box(3, 1, 3, 16, 1, 13, pal.glassSea);
-  vol.box(5, 1, 5, 14, 1, 11, (vx, _y, vz) => (((vx + vz) % 3 === 0) ? pal.chalkIvory : pal.glassSea));
-  vol.box(7, 2, 6, 11, 3, 10, pal.brassBright);
-  vol.set(9, 3, 8, pal.silverAntique);
-  vol.box(13, 2, 5, 15, 2, 11, pal.silverAntique);
-  vol.set(4, 2, 4, pal.waxCrimson);
+  stampClueBaseMat(vol, 2, 2, 33, 25, pal, 305);
+  // Rolled-corner cyanotype blueprint sheet with crisp white orthographic gear lines & corner weights
+  vol.box(4, 2, 4, 29, 2, 21, pal.glassSea);
+  vol.box(5, 3, 5, 28, 3, 20, (vx, _y, vz) => {
+    if (vx === 6 || vx === 27 || vz === 6 || vz === 19) return pal.chalkIvory;
+    const d = Math.hypot(vx - 15, vz - 12);
+    if (Math.abs(d - 4.8) < 0.65 || vx === 15 || vz === 12) return pal.chalkIvory;
+    return pal.glassSea;
+  });
+  vol.box(4, 3, 4, 5, 5, 21, pal.chalkIvory); // rolled blueprint left margin
+  // Precision toothed 3D brass escapement wheel prototype + antique silver vernier caliper
+  vol.ellipsoid(15, 4, 12, 3.8, 1.2, 3.8, (vx, _y, vz) =>
+    ((Math.abs(vx - 15) + Math.abs(vz - 12)) % 2 === 0) ? pal.brassBright : pal.brassTarnished
+  );
+  vol.box(14, 5, 11, 16, 6, 13, pal.silverAntique);
+  vol.box(23, 4, 7, 25, 4, 18, pal.silverAntique);
+  vol.box(21, 4, 8, 25, 4, 9, pal.silverAntique);
+  vol.box(21, 4, 13, 25, 4, 14, pal.silverAntique);
+  vol.box(26, 4, 18, 27, 4, 19, pal.waxCrimson);
 }
 
 function sculptRoyalBakerySecretFolio(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 306);
-  // Flour-dusted recipe folio + tiny honey-glaze pot + wooden pastry stamp
-  stampParchmentAndWaxSeal(vol, 4, 1, 4, 13, 11, pal);
-  vol.box(5, 2, 5, 7, 2, 7, pal.chalkIvory); // flour dusting
-  vol.box(13, 1, 9, 15, 4, 12, pal.petalGold);
-  vol.box(13, 4, 9, 15, 4, 12, pal.pineLight);
-  vol.set(6, 3, 10, pal.herbEmerald);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 306);
+  // Flour-dusted royal pastry vellum folio + carved wooden crown pastry stamp + glazed honey pot
+  stampParchmentAndWaxSeal(vol, 4, 2, 5, 20, 19, pal, { sealX: 12, sealZ: 15, curlRight: false });
+  vol.box(6, 4, 7, 10, 4, 10, pal.chalkIvory); // sifted white flour dusting
+  // Glazed stoneware linden-honey jar with golden honey drip & pine lid
+  vol.ellipsoid(23, 5, 15, 3.0, 3.4, 3.0, (_vx, vy) => (vy >= 7 ? pal.petalGold : pal.oakMid));
+  vol.box(22, 8, 14, 24, 9, 16, pal.pineLight);
+  // Carved walnut pastry stamp on back-right
+  vol.box(21, 2, 6, 25, 4, 10, pal.walnutDark);
+  vol.box(22, 5, 7, 24, 7, 9, pal.pineLight);
+  vol.set(23, 8, 8, pal.brassBright);
 }
 
 function sculptOrchardGraftingSlate(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 307);
-  // Cedar-framed dark slate tablet with chalk grafting diagrams + tied scion twig & pruning knife
-  vol.box(4, 1, 4, 14, 2, 12, pal.pineLight);
-  vol.box(5, 2, 5, 13, 2, 11, pal.inkCharcoal);
-  vol.box(7, 2, 6, 11, 2, 6, pal.chalkIvory);
-  vol.box(9, 2, 6, 9, 2, 10, pal.chalkIvory);
-  // Living grafted scion shoot wrapped in red bast fiber
-  vol.box(5, 1, 12, 12, 2, 13, pal.herbEmerald);
-  vol.set(8, 2, 13, pal.ribbonScarlet);
-  vol.box(14, 1, 6, 15, 2, 10, pal.silverAntique);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 307);
+  // Cedar-framed dark slate tablet chalked with cleft-grafting angle diagram
+  vol.box(4, 2, 4, 23, 3, 17, (vx, _y, vz) =>
+    (vx <= 5 || vx >= 22 || vz <= 5 || vz >= 16) ? pal.pineLight : pal.inkCharcoal
+  );
+  vol.line6(8, 4, 11, 15, 4, 11, pal.chalkIvory);
+  vol.line6(15, 4, 11, 19, 4, 8, pal.chalkIvory);
+  vol.line6(15, 4, 11, 19, 4, 14, pal.chalkIvory);
+  // Living emerald apple scion shoot bound in scarlet bast cord + curved silver grafting knife
+  vol.box(5, 2, 19, 20, 3, 20, pal.oakMid);
+  vol.box(13, 3, 19, 21, 4, 21, pal.herbEmerald);
+  vol.box(11, 2, 19, 13, 4, 20, pal.ribbonScarlet);
+  vol.box(25, 2, 6, 26, 3, 13, pal.walnutDark);
+  vol.box(25, 2, 14, 26, 3, 20, pal.silverAntique);
+  vol.set(25, 4, 13, pal.brassBright);
 }
 
 function sculptShipwrightKeelScale(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 19, 13, pal, 308);
-  // Graduated brass-inlaid teak shipwright scale rule + miniature carved hull rib model
-  vol.box(3, 1, 4, 17, 2, 6, pal.walnutDark);
-  for (let vx = 4; vx <= 16; vx += 2) {
-    vol.set(vx, 2, 5, pal.brassBright);
+  stampClueBaseMat(vol, 2, 2, 33, 23, pal, 308);
+  // Graduated teak shipwright proportion rule inlaid with fine brass vernier ticks
+  vol.box(4, 2, 5, 30, 3, 8, pal.walnutDark);
+  for (let vx = 5; vx <= 29; vx += 2) {
+    vol.set(vx, 4, 6, vx % 6 === 1 ? pal.silverAntique : pal.brassBright);
   }
-  // Miniature stepped ship keel & rib frame model beside scale
-  vol.box(5, 1, 8, 15, 2, 9, pal.oakMid);
-  for (const rx of [7, 10, 13]) {
-    vol.box(rx, 2, 7, rx, 5, 10, pal.pineLight);
+  // Miniature carved half-hull keel & 5 curved oak rib frames mounted on cradle blocks
+  vol.box(6, 2, 13, 28, 4, 15, pal.oakMid);
+  vol.box(27, 4, 13, 29, 8, 15, pal.oakMid); // rising prow stempost
+  for (const rx of [9, 13, 17, 21, 25]) {
+    vol.box(rx, 2, 11, rx, 6, 17, (_vx, vy, vz) =>
+      (vy >= 5 && vz >= 12 && vz <= 16) ? 0 : pal.pineLight
+    );
   }
-  vol.set(15, 3, 8, pal.glassSea);
+  vol.box(15, 2, 19, 18, 2, 20, pal.waxCrimson);
+  vol.set(29, 8, 14, pal.glassSea);
 }
 
 function sculptAlchemyHazardPlaque(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 309);
-  // Scorched iron-framed enamel warning plaque + cracked emerald reagent shard & sulfur powder
-  vol.box(4, 1, 4, 15, 2, 12, pal.ironDark);
-  vol.box(5, 2, 5, 14, 3, 11, pal.petalGold);
-  vol.box(8, 3, 6, 11, 3, 10, pal.waxCrimson);
-  vol.set(9, 3, 8, pal.inkCharcoal);
-  vol.box(12, 1, 12, 14, 2, 13, pal.herbEmerald);
-  vol.set(13, 2, 13, pal.arcaneGlint, MAT_EMISSIVE);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 309);
+  // Scorched riveted iron frame + yellow-gold enamel hazard tablet with crimson flame-skull triangle
+  vol.box(4, 2, 5, 24, 3, 18, pal.ironDark);
+  vol.box(6, 4, 7, 22, 4, 16, (vx, _y, vz) => {
+    if (vx >= 18 && vz >= 13) return pal.inkCharcoal; // blast scorch mark
+    if (vx >= 11 && vx <= 16 && vz >= 9 && vz <= 14) return pal.waxCrimson;
+    return pal.petalGold;
+  });
+  vol.set(13, 5, 11, pal.inkCharcoal);
+  vol.set(14, 5, 12, pal.chalkIvory);
+  // Shattered emerald reagent glass shards & glowing sulfur residue beside plaque
+  vol.box(19, 2, 19, 25, 4, 22, pal.herbEmerald);
+  vol.set(22, 4, 20, pal.glassSea);
+  vol.set(23, 5, 21, pal.arcaneGlint, MAT_EMISSIVE);
+  vol.box(8, 2, 19, 12, 2, 21, pal.petalGold);
 }
 
 /* ============================================================================
@@ -130,103 +193,197 @@ function sculptAlchemyHazardPlaque(vol, pal) {
  * ========================================================================== */
 
 function sculptTwinFishSplitMap(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 19, 15, pal, 401);
-  // Two jagged matching halves of an ancient vellum map joined along an interlocking jade twin-fish tally
-  vol.box(3, 1, 4, 9, 2, 12, pal.parchmentCream);
-  vol.box(10, 1, 4, 16, 2, 12, pal.vellumAged);
-  vol.box(8, 2, 7, 11, 3, 9, pal.jadeCeladon);
-  vol.set(9, 3, 8, pal.rubyGem);
-  vol.box(5, 2, 6, 7, 2, 10, pal.glassSea); // charted river course
-  vol.set(14, 2, 9, pal.waxCrimson);
+  // CRITICAL: `c11_sty_twin_fish_split_map` hits `fish` craft bucket (voxelSize <= 0.018m, longest dim <= 0.85m)
+  stampClueBaseMat(vol, 2, 2, 31, 25, pal, 401);
+  // Left & right halves of ancient vellum valley map separated by a jagged 1-voxel tear seam at x = 16
+  vol.box(4, 2, 5, 16, 3, 21, (vx, vy, vz) => {
+    const seamX = 15 + ((vz >> 1) & 1);
+    if (vx >= seamX) return 0;
+    if (vy === 3 && Math.abs(vz - (8 + Math.floor((vx - 4) * 0.6))) <= 1) return pal.glassSea; // river
+    if (vy === 3 && vx <= 8 && vz >= 14 && ((vx + vz) % 3 === 0)) return pal.oakMid; // mountain ridge
+    return vx === 4 ? pal.vellumAged : pal.parchmentCream;
+  });
+  vol.box(16, 2, 5, 29, 3, 21, (vx, vy, vz) => {
+    const seamX = 16 + ((vz >> 1) & 1);
+    if (vx <= seamX) return 0;
+    if (vy === 3 && Math.abs(vz - (14 + Math.floor((vx - 16) * 0.35))) <= 1) return pal.glassSea;
+    if (vy === 3 && vx >= 24 && vz >= 16 && vx <= 26 && vz <= 18) return pal.waxCrimson; // vault mark
+    return vx === 29 ? pal.parchmentCream : pal.vellumAged;
+  });
+  // Four brass corner map-weights
+  for (const [wx, wz] of [[5, 6], [5, 20], [28, 6], [28, 20]]) {
+    vol.box(wx, 4, wz, wx + 1, 4, wz + 1, pal.brassBright);
+  }
+  // Sculpted 3D interlocking Celadon-Jade Twin-Fish Tally bridging the center seam!
+  // Upper fish (facing right) + lower fish (facing left) + ruby eyes + silver hinge pin
+  vol.box(12, 4, 10, 19, 5, 12, pal.jadeCeladon);
+  vol.box(10, 4, 9, 11, 5, 13, pal.herbEmerald); // forked tail fin left
+  vol.set(18, 6, 11, pal.rubyGem); // upper fish ruby eye
+  vol.box(14, 4, 14, 21, 5, 16, pal.jadeCeladon);
+  vol.box(22, 4, 13, 23, 5, 17, pal.herbEmerald); // forked tail fin right
+  vol.set(15, 6, 15, pal.rubyGem); // lower fish ruby eye
+  vol.box(16, 4, 12, 17, 6, 14, pal.silverAntique); // central interlocking silver clasp
+  vol.line6(16, 4, 17, 16, 2, 22, pal.ribbonScarlet);
 }
 
 function sculptCarvedBoxBetrothalBand(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 402);
-  // Open floral-carved walnut jewelry box lined in crimson velvet cradling a gold & ruby betrothal band
-  vol.box(4, 1, 5, 11, 4, 11, pal.walnutDark);
-  vol.box(5, 3, 6, 10, 4, 10, pal.waxCrimson);
-  vol.box(4, 4, 4, 11, 8, 5, pal.oakMid); // open carved lid
-  vol.set(7, 6, 5, pal.petalGold);
-  // Stepped square gold betrothal band crowned with bright ruby gem
-  vol.box(7, 5, 7, 9, 6, 9, pal.brassBright);
-  vol.set(8, 7, 8, pal.rubyGem);
-  vol.set(8, 7, 7, pal.warmGlint, MAT_EMISSIVE);
+  stampClueBaseMat(vol, 2, 2, 25, 25, pal, 402);
+  // Floral-relief carved walnut jewelry box with brass corner feet & tufted crimson velvet cushion
+  vol.box(6, 2, 9, 21, 7, 20, (vx, vy, vz) => {
+    if ((vx === 6 || vx === 21) && (vz === 9 || vz === 20) && vy <= 3) return pal.brassBright;
+    if ((vz === 20 || vx === 6 || vx === 21) && vy === 5 && ((vx + vz) % 3 === 0)) return pal.pineLight;
+    return pal.walnutDark;
+  });
+  vol.box(8, 6, 11, 19, 8, 18, pal.waxCrimson); // plush velvet interior cushion
+  vol.box(12, 6, 21, 15, 7, 21, pal.brassBright); // front clasp
+  // Open hinged carved walnut lid lined with sailor's cream vow note & brass hinges
+  vol.box(6, 7, 6, 21, 15, 8, (vx, vy, vz) => {
+    if (vz === 8 && vx >= 9 && vx <= 18 && vy >= 9 && vy <= 13) {
+      return vy === 11 ? pal.inkCharcoal : pal.parchmentCream;
+    }
+    if (vy === 15 && (vx >= 11 && vx <= 16)) return pal.petalGold;
+    return pal.oakMid;
+  });
+  vol.box(8, 7, 8, 9, 8, 9, pal.brassBright);
+  vol.box(18, 7, 8, 19, 8, 9, pal.brassBright);
+  // Upright golden octagonal betrothal band set in velvet slot, crowned with faceted ruby & warm glint!
+  vol.box(12, 8, 14, 15, 11, 15, pal.petalGold);
+  vol.clearBox(13, 9, 14, 14, 10, 15);
+  vol.box(13, 12, 14, 14, 13, 15, pal.rubyGem);
+  vol.set(13, 13, 14, pal.warmGlint, MAT_EMISSIVE);
 }
 
 function sculptOrphanageCharityCoffer(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 403);
-  stampBoundWoodenBox(vol, 4, 1, 5, 15, 7, 11, pal);
-  // Coin slot on lid + scattered gold/silver coins & hand-painted sun heart plaque
-  vol.box(8, 7, 8, 11, 7, 8, pal.inkCharcoal);
-  vol.set(10, 8, 8, pal.brassBright); // coin half-dropped into slot
-  vol.box(7, 3, 11, 12, 5, 11, pal.ribbonScarlet);
-  vol.set(9, 4, 11, pal.petalGold);
-  vol.set(15, 1, 12, pal.silverAntique);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 403);
+  stampBoundWoodenBox(vol, 6, 2, 6, 23, 11, 18, pal);
+  // Dark coin slot on cambered top + gold coin caught halfway in slot + scattered silver donation coins
+  vol.box(12, 12, 11, 17, 12, 12, pal.inkCharcoal);
+  vol.box(14, 12, 11, 15, 14, 12, pal.petalGold);
+  vol.box(24, 2, 14, 26, 2, 16, pal.silverAntique);
+  vol.box(25, 2, 18, 26, 2, 19, pal.brassBright);
+  // Hand-painted scarlet heart & golden rising-sun emblem on front panel + tucked cobbler pledge slip
+  vol.box(11, 5, 19, 18, 9, 19, pal.ribbonScarlet);
+  vol.box(13, 6, 19, 16, 8, 19, pal.petalGold);
+  vol.box(4, 2, 15, 6, 2, 20, pal.parchmentCream);
 }
 
 function sculptVeteranIronMedalCase(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 404);
-  // Faded slate uniform cloth + flat oak display case holding a scarred iron cross-star medal & crimson ribbon
-  vol.box(4, 1, 4, 15, 2, 12, pal.oakMid);
-  vol.box(5, 2, 5, 14, 2, 11, pal.clothSlate);
-  vol.box(8, 3, 5, 11, 3, 7, pal.ribbonScarlet);
-  vol.box(8, 3, 8, 11, 4, 10, pal.ironDark);
-  vol.set(9, 4, 9, pal.brassBright);
-  vol.set(10, 4, 9, pal.silverAntique);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 404);
+  // Beveled oak display shadow-box lined with faded slate-blue frontier wool uniform cloth
+  vol.box(4, 2, 5, 25, 4, 20, (vx, _y, vz) =>
+    (vx === 4 || vx === 25 || vz === 5 || vz === 20) ? pal.oakMid : pal.clothSlate
+  );
+  // Washed scarlet-and-ivory striped ribbon bar + scarred black-iron Maltese cross-star medal
+  vol.box(12, 5, 7, 17, 5, 11, (vx) => (vx === 14 || vx === 15 ? pal.chalkIvory : pal.ribbonScarlet));
+  vol.box(13, 5, 11, 16, 5, 12, pal.brassBright); // suspension bar
+  vol.box(11, 5, 12, 18, 6, 18, (vx, _y, vz) => {
+    const dx = Math.abs(vx - 14.5);
+    const dz = Math.abs(vz - 15);
+    if (dx > 1.6 && dz > 1.6) return 0; // stepped cross arms
+    if (vx === 18 && vz === 17) return 0; // battle-chipped corner!
+    return pal.ironDark;
+  });
+  vol.box(14, 7, 14, 15, 7, 16, pal.silverAntique); // central honor star boss
+  vol.box(6, 5, 8, 9, 5, 17, pal.parchmentCream); // comrade roll slip
 }
 
 function sculptChildCrayonTreasureMap(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 405);
-  // Rough kraft paper drawn in bright wax colors + shiny glass marble, acorn & colorful pebble weights
-  vol.box(4, 1, 4, 15, 1, 12, pal.parchmentCream);
-  vol.box(6, 1, 6, 11, 1, 6, pal.herbEmerald);
-  vol.box(11, 1, 6, 11, 1, 10, pal.glassSea);
-  vol.set(12, 1, 10, pal.ribbonScarlet); // hand-drawn red X mark
-  vol.box(5, 2, 5, 6, 3, 6, pal.glassSea); // prized glass marble weight
-  vol.box(13, 2, 5, 14, 3, 6, pal.petalGold);
-  vol.set(5, 2, 11, pal.potionViolet);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 405);
+  // Thick kraft drawing sheet weighted down by a sea-glass marble, golden acorn & violet river pebble
+  vol.box(4, 2, 4, 25, 3, 20, pal.parchmentCream);
+  // Playful thick wax-crayon locust-tree trunk, green canopy, winding blue brook & bold red X treasure mark
+  vol.box(7, 3, 12, 9, 3, 17, pal.oakMid);
+  vol.box(6, 3, 8, 11, 3, 12, pal.herbEmerald);
+  vol.line6(11, 3, 15, 18, 3, 10, pal.glassSea);
+  vol.line6(19, 3, 13, 22, 3, 16, pal.ribbonScarlet);
+  vol.line6(22, 3, 13, 19, 3, 16, pal.ribbonScarlet);
+  // Sea-glass marble weight (upper-left), golden acorn with oak cap (upper-right), violet pebble (lower-left)
+  vol.box(5, 4, 5, 7, 6, 7, pal.glassSea);
+  vol.set(6, 6, 6, pal.arcaneGlint, MAT_EMISSIVE);
+  vol.box(22, 4, 5, 24, 5, 7, pal.petalGold);
+  vol.box(22, 6, 5, 24, 6, 7, pal.walnutDark);
+  vol.box(5, 4, 17, 7, 5, 19, pal.potionViolet);
 }
 
 function sculptSistersSplitJadePendant(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 406);
-  // Silk pouch + half-crescent celadon jade pendant with braided scarlet tassel & silver filigree clasp
-  vol.box(4, 1, 4, 9, 2, 11, pal.potionViolet);
-  vol.box(8, 2, 6, 12, 3, 10, pal.jadeCeladon);
-  vol.set(8, 3, 8, pal.silverAntique);
-  vol.box(10, 1, 11, 11, 2, 13, pal.ribbonScarlet);
-  vol.set(10, 3, 8, pal.arcaneGlint, MAT_EMISSIVE);
+  stampClueBaseMat(vol, 2, 2, 27, 25, pal, 406);
+  // Embroidered violet silk drawstring pouch on left with gold thread border
+  vol.box(4, 2, 6, 13, 4, 18, (vx, _y, vz) =>
+    (vx === 4 || vz === 6 || vz === 18) ? pal.petalGold : pal.potionViolet
+  );
+  // Sculpted half-crescent celadon jade pendant with stepped jagged fracture edge & silver filigree hinge
+  vol.ellipsoid(17, 4, 12, 4.4, 1.5, 4.8, (vx, _y, vz) => {
+    if (vx >= 18) return 0; // split half-jade fracture plane
+    const d = Math.hypot(vx - 17, vz - 12);
+    if (d < 1.6) return 0; // carved inner window
+    return pal.jadeCeladon;
+  });
+  vol.box(17, 4, 8, 18, 5, 9, pal.silverAntique); // upper silver hinge leaf
+  vol.box(17, 4, 15, 18, 5, 16, pal.silverAntique); // lower silver hinge leaf
+  vol.set(15, 5, 12, pal.arcaneGlint, MAT_EMISSIVE);
+  // Twin-sister knotted scarlet silk tassel trailing toward front
+  vol.line6(16, 3, 17, 19, 2, 21, pal.ribbonScarlet);
+  vol.line6(17, 3, 17, 21, 2, 20, pal.ribbonScarlet);
 }
 
 function sculptNeighborTruceWineFlagon(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 17, 15, pal, 407);
-  // Celadon glazed twin-cup truce wine flagon tied with red ribbon + two filled porcelain toast cups
-  vol.box(6, 1, 6, 10, 8, 10, pal.jadeCeladon);
-  vol.box(7, 9, 7, 9, 10, 9, pal.chalkIvory);
-  vol.box(6, 5, 6, 10, 5, 10, pal.ribbonScarlet);
-  for (const cx of [4, 12]) {
-    vol.box(cx, 1, 8, cx + 1, 3, 9, pal.chalkIvory);
-    vol.set(cx, 3, 8, pal.petalGold);
+  stampClueBaseMat(vol, 2, 2, 29, 25, pal, 407);
+  // Graceful celadon-glazed truce wine ewer with belly, waist scarlet ribbon, curved spout & ear handle
+  vol.ellipsoid(14, 6, 12, 4.2, 4.4, 4.2, (_vx, vy) =>
+    vy === 7 ? pal.ribbonScarlet : pal.jadeCeladon
+  );
+  vol.box(13, 10, 11, 15, 13, 13, pal.jadeCeladon); // slender neck
+  vol.box(12, 14, 10, 16, 14, 14, pal.chalkIvory); // porcelain lip & stopper
+  vol.line6(17, 7, 12, 20, 12, 12, pal.jadeCeladon); // pouring spout
+  vol.line6(11, 12, 12, 9, 9, 12, pal.jadeCeladon); // handle upper arch
+  vol.line6(9, 9, 12, 11, 6, 12, pal.jadeCeladon); // handle lower return
+  vol.line6(15, 7, 16, 17, 3, 19, pal.ribbonScarlet); // trailing red ribbon knot
+  // Two filled white-porcelain osmanthus wine toast cups flanking the flagon
+  for (const cx of [5, 22]) {
+    vol.box(cx, 2, 13, cx + 3, 5, 16, pal.chalkIvory);
+    vol.box(cx + 1, 5, 14, cx + 2, 5, 15, pal.petalGold);
   }
 }
 
 function sculptOceanSafeVoyagePlaque(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 15, 15, pal, 408);
-  // Salt-bleached driftwood talisman carved with wave crest, sea-glass bead & braided hemp lanyard
-  vol.box(5, 1, 4, 11, 2, 12, pal.pineLight);
-  vol.box(6, 3, 6, 10, 3, 10, pal.glassSea);
-  vol.set(8, 3, 8, pal.chalkIvory);
-  vol.set(8, 4, 8, pal.arcaneGlint, MAT_EMISSIVE);
-  vol.box(7, 2, 3, 9, 2, 4, pal.ribbonScarlet);
+  stampClueBaseMat(vol, 2, 2, 27, 25, pal, 408);
+  // Salt-bleached driftwood talisman plaque with beveled wave-carved relief & inlaid glowing sea-glass orb
+  vol.box(7, 2, 6, 20, 4, 20, (vx, vy, vz) => {
+    if ((vx === 7 || vx === 20) && (vz === 6 || vz === 20)) return 0; // chamfered corners
+    if (vy === 4 && ((vz === 16 || vz === 18) && vx >= 9 && vx <= 18)) return pal.chalkIvory; // wave crest
+    return vy >= 4 ? pal.vellumAged : pal.pineLight;
+  });
+  vol.ellipsoid(13.5, 5, 11.5, 2.4, 1.4, 2.4, pal.glassSea);
+  vol.set(13, 6, 11, pal.arcaneGlint, MAT_EMISSIVE);
+  // Frayed snapped scarlet-and-hemp lanyard cords at top eyelet
+  vol.clearBox(13, 2, 7, 14, 4, 8);
+  vol.line6(13, 3, 6, 10, 2, 3, pal.ribbonScarlet);
+  vol.line6(14, 3, 6, 17, 2, 4, pal.ribbonScarlet);
+  vol.box(21, 2, 15, 23, 3, 18, pal.chalkIvory); // tiny sea-shell beside plaque
 }
 
 function sculptCenturyShopHeirloomSign(vol, pal) {
-  stampClueBaseMat(vol, 2, 2, 19, 13, pal, 409);
-  // Lacquered dark-walnut gilded shop signboard split down the middle with brass mending brackets
-  vol.box(3, 1, 4, 17, 3, 10, pal.walnutDark);
-  vol.box(4, 3, 5, 16, 3, 9, (vx) => (vx === 10 ? pal.inkCharcoal : ((vx & 1) === 0 ? pal.brassBright : pal.walnutDark)));
-  vol.box(3, 4, 4, 17, 4, 4, pal.petalGold);
-  vol.box(9, 3, 10, 11, 3, 10, pal.silverAntique);
-  vol.set(16, 4, 9, pal.ribbonScarlet);
+  stampClueBaseMat(vol, 2, 2, 33, 23, pal, 409);
+  // Molded gilded frame + lacquered black-walnut signboard split down the middle & mended with dovetail clamps
+  vol.box(4, 2, 5, 30, 5, 17, (vx, vy, vz) => {
+    const onBorder = vx === 4 || vx === 30 || vz === 5 || vz === 17;
+    if (onBorder) return vy >= 5 ? pal.petalGold : pal.oakMid;
+    if (vx === 17 && (vz % 2 === 0)) return pal.inkCharcoal; // mended central split seam
+    return pal.walnutDark;
+  });
+  // Four raised 3D gilded calligraphy character plaques across the signboard face
+  for (const gx of [7, 12, 19, 24]) {
+    vol.box(gx, 6, 9, gx + 3, 6, 13, (vx, _y, vz) =>
+      ((vx === gx + 1 && vz === 11)) ? pal.walnutDark : pal.brassBright
+    );
+  }
+  // Twin silver-and-copper butterfly dovetail mending cleats bridging `x = 16..18`
+  vol.box(15, 6, 7, 19, 6, 8, pal.silverAntique);
+  vol.box(15, 6, 14, 19, 6, 15, pal.ironRusted);
+  // Red festive silk corner rosette & tung-oil brush dish beside sign
+  vol.box(28, 5, 16, 30, 7, 18, pal.ribbonScarlet);
+  vol.box(5, 2, 18, 8, 3, 20, pal.chalkIvory);
+  vol.set(6, 3, 19, pal.petalGold);
 }
 
 /* ============================================================================
@@ -242,8 +399,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '裂作两半的草木染谱旁附着翠绿与紫罗兰布样，媒染剂分量恰在撕口处缺失，牵动两家染坊宿怨。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 6, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -267,8 +424,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '焦边皮面锻造手札压着一块泛青光的青纹银试锻锭，页边详载雪泉急冷避免脆裂的火候口诀。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 6, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 12, sz: 28,
     rarityTier: 4,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -292,8 +449,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '紫檀柄嵌黄铜双股校音叉卧在红绒垫上，轻叩即发出清越悠长的林泉基准音，叉柄刻有剧院席号。',
     category: 'relic',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.023,
-    sx: 20, sy: 6, sz: 16,
+    voxelSize: 0.010,
+    sx: 32, sy: 10, sz: 26,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -317,8 +474,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '麻绳紧扎的粗陶小罐以厚红蜡封口，罐底沉睡着旧灾前山谷老酒坊培育的琥珀麦酒活酵母母株。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 18, sy: 11, sz: 18,
+    voxelSize: 0.012,
+    sx: 30, sy: 16, sz: 30,
     rarityTier: 3,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -342,8 +499,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '靛蓝晒图纸上铺着精雕黄铜擒纵轮样品与银卡尺，图角注有潮汐报时塔防海雾锈蚀的独门油封法。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.026,
-    sx: 22, sy: 6, sz: 18,
+    voxelSize: 0.012,
+    sx: 36, sy: 10, sz: 28,
     rarityTier: 3,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -367,8 +524,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '沾着细白面粉的羊皮食谱旁搁着小罐金黄椴树蜜与木雕面印，记载着圣冠节庆千层酥起酥水温。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 6, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 12, sz: 28,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -392,8 +549,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '雪松框黑石板上以白垩画满耐寒苹果嫁接切口图，板侧绑着一截鲜活翠绿接穗与磨亮的银嫁接刀。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 5, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -417,8 +574,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '镶满精密黄铜刻度的柚木比例尺旁立着半尺长的快船肋骨木模，标出了破浪浅吃水龙骨弧度。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.026,
-    sx: 22, sy: 7, sz: 16,
+    voxelSize: 0.013,
+    sx: 36, sy: 12, sz: 26,
     rarityTier: 3,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -442,8 +599,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '熏黑铁框黄釉警示牌旁散着炸裂的翠绿试剂瓶碴，背面用炭笔急促记下了两种矿粉混炼爆燃的临界温度。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 5, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_guild_secrets',
@@ -469,8 +626,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '两张锯齿吻合的古羊皮残图以青玉双鱼扣居中拼合，河道尽头标着先辈避乱时封存族谱的山谷石室。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.026,
-    sx: 22, sy: 5, sz: 18,
+    voxelSize: 0.011,
+    sx: 34, sy: 10, sz: 28,
     rarityTier: 4,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -494,8 +651,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '雕花胡桃木小盒红绒内衬托着一枚镶红宝金指环，盒盖内侧写着远航水手羞于启齿的求婚誓言。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.022,
-    sx: 18, sy: 10, sz: 18,
+    voxelSize: 0.009,
+    sx: 28, sy: 18, sz: 28,
     rarityTier: 3,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -519,8 +676,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '绘着红心朝阳的橡木募捐箱投币口卡着一枚金币，箱底压着匿名老铁匠每月按时修补童鞋的便条。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.025,
-    sx: 20, sy: 10, sz: 18,
+    voxelSize: 0.013,
+    sx: 32, sy: 16, sz: 28,
     rarityTier: 1,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -544,8 +701,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '褪色军呢衬底木盒内躺着一枚崩角黑铁十字星勋章，绶带虽已洗得发白，背面阵亡同袍刻名依旧清晰。',
     category: 'relic',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 6, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 3,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -569,8 +726,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '歪歪扭扭的彩蜡画纸四角压着玻璃弹珠与金橡果，红叉标在老槐树第三块松动树根下，写着秘密宝藏。',
     category: 'prop',
     baseClass: 'QuestChainGraphBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 5, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 10, sz: 28,
     rarityTier: 1,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -594,8 +751,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '紫绸小袋衬着温润青白半月玉佩，断口镶有银丝合页，红穗系结手法独属南湾渔家双生姐妹。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.022,
-    sx: 18, sy: 5, sz: 18,
+    voxelSize: 0.009,
+    sx: 30, sy: 10, sz: 28,
     rarityTier: 3,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -619,8 +776,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '系着红绸的青瓷执壶旁摆着两只斟满桂花清酒的白瓷小盏，搁在两家院墙矮阶上却谁也没好意思先开口。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.024,
-    sx: 20, sy: 12, sz: 18,
+    voxelSize: 0.011,
+    sx: 32, sy: 18, sz: 28,
     rarityTier: 1,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -644,8 +801,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '海盐漂白的浮木牌镶着一枚透亮海蓝琉璃珠，刻满全家祈愿平安返航的小字，红绳因风浪磨损断裂。',
     category: 'relic',
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
-    voxelSize: 0.023,
-    sx: 18, sy: 6, sz: 18,
+    voxelSize: 0.010,
+    sx: 30, sy: 10, sz: 28,
     rarityTier: 2,
     rewardCategory: 'title',
     familyId: 'fam_c11_heartfelt_bonds',
@@ -669,8 +826,8 @@ const GUILD_AND_HEARTFELT_SPECS = [
     lore: '黑胡桃木鎏金老字号牌匾居中曾有一道裂痕，现以银铜燕尾榫细心拼合，见证兄弟分家后重归于好。',
     category: 'prop',
     baseClass: 'InterconnectedSagaThreadNodeBase',
-    voxelSize: 0.028,
-    sx: 22, sy: 6, sz: 16,
+    voxelSize: 0.016,
+    sx: 36, sy: 10, sz: 26,
     rarityTier: 3,
     rewardCategory: 'life_masterwork',
     familyId: 'fam_c11_heartfelt_bonds',

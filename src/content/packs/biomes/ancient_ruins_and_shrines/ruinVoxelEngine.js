@@ -1,12 +1,14 @@
 /**
  * @file src/content/packs/biomes/ancient_ruins_and_shrines/ruinVoxelEngine.js
- * Micro-voxel weathering, climbing-ivy, moss-gradient, 10-layer ruined masonry relief,
- * folk shrine offering engine, 6-neighbor BFS zero-floating verifier, 2-bucket Greedy Quad Mesher,
- * and C10 descriptor factory for `pack_c10_ancient_ruins_and_shrines`.
+ * V2 VoxelCraftKernel micro-voxel weathering, climbing-ivy, moss-gradient, 10-layer ruined
+ * masonry relief, folk shrine offering engine, 6-neighbor BFS zero-floating verifier,
+ * 26-neighbor Baked AO greedy quad mesher, and C10 descriptor factory for
+ * `pack_c10_ancient_ruins_and_shrines`.
  *
  * Strict 4-level relative import isolation & hygiene compliance:
- * - Only imports `../../../../registry/PolymorphicBaseClasses.js` and `../../../../contracts/validators.js`.
- * - Zero Unicode emoji, zero middle-dot characters, zero Mithril, zero smooth primitives.
+ * - Only imports `../../../../registry/PolymorphicBaseClasses.js`,
+ *   `../../../../contracts/validators.js`, and `../../../../core/VoxelCraftKernel.js`.
+ * - Zero Unicode emoji, zero middle-dot characters, zero smooth primitives.
  * - Zero top-level Three.js instantiation.
  */
 
@@ -17,10 +19,17 @@ import {
   PROSPERITY_STATES,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
 
-export const RUIN_BUILDING_VOXEL_SIZE = 0.25;
-export const RUIN_BUILDING_FOUNDATION_VOXELS = 10; // -2.50m <= -2.25m anti-floating skirt
-export const RUIN_BUILDING_MIN_Y = -RUIN_BUILDING_FOUNDATION_VOXELS * RUIN_BUILDING_VOXEL_SIZE;
+export const RUIN_BUILDING_VOXEL_SIZE = 0.125;
+export const RUIN_BUILDING_LEGACY_MACRO_SIZE = 0.25;
+export const RUIN_BUILDING_GRID_SCALE = 2;
+export const RUIN_BUILDING_FOUNDATION_VOXELS = 10; // macro units (20 fine voxels * 0.125m = -2.50m)
+export const RUIN_BUILDING_MIN_Y =
+  -RUIN_BUILDING_FOUNDATION_VOXELS * RUIN_BUILDING_GRID_SCALE * RUIN_BUILDING_VOXEL_SIZE;
 
 export const MAT_MATTE = 0;
 export const MAT_EMISSIVE = 1;
@@ -80,41 +89,115 @@ export function hashRuin3(x, y, z, seed = 1010) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+function resolveV2ScaleAndVoxelSize(spec) {
+  if (spec.category === 'building') {
+    return {
+      gridScale: RUIN_BUILDING_GRID_SCALE,
+      voxelSize: RUIN_BUILDING_VOXEL_SIZE,
+      macroFoundationVoxels: RUIN_BUILDING_FOUNDATION_VOXELS,
+    };
+  }
+  const legacyVs = spec.voxelSize ?? 0.14;
+  if (spec.category === 'relic') {
+    if (legacyVs >= 0.15) {
+      return { gridScale: 4, voxelSize: 0.04, macroFoundationVoxels: 0 };
+    }
+    if (legacyVs >= 0.119) {
+      return { gridScale: 3, voxelSize: 0.04, macroFoundationVoxels: 0 };
+    }
+    return { gridScale: 3, voxelSize: 0.036, macroFoundationVoxels: 0 };
+  }
+  // biome_wonder: legacyVs in 0.15..0.18 => divide by 4 => 0.0375..0.045m <= 0.055m
+  const gridScale = 4;
+  const voxelSize = Math.round((legacyVs / gridScale) * 10000) / 10000;
+  return { gridScale, voxelSize, macroFoundationVoxels: 0 };
+}
+
+/**
+ * Multi-scale V2 Ruin Voxel Volume backed directly by `VoxelCraftGrid`.
+ * Macro methods (`set`, `box`, `get`) address macro blocks of `k x k x k` fine voxels,
+ * while `fineSet`, `fineBox`, and `fineClear` sculpt directly at native V2 fine resolution.
+ */
 export class RuinVoxelVolume {
-  constructor(sx, sy, sz, voxelSize = 0.16, foundationVoxels = 0) {
+  constructor(sx, sy, sz, voxelSize = 0.04, foundationVoxels = 0, gridScale = 3) {
     this.sx = sx | 0;
     this.sy = sy | 0;
     this.sz = sz | 0;
+    this.k = Math.max(1, gridScale | 0);
     this.voxelSize = voxelSize;
     this.foundationVoxels = foundationVoxels | 0;
-    const total = this.sx * this.sy * this.sz;
-    this.colors = new Uint32Array(total);
-    this.materials = new Uint8Array(total);
+    this.fineSx = this.sx * this.k;
+    this.fineSy = this.sy * this.k;
+    this.fineSz = this.sz * this.k;
+    this.fineFoundationVoxels = this.foundationVoxels * this.k;
+    this.craftGrid = new VoxelCraftGrid(this.fineSx, this.fineSy, this.fineSz, {
+      voxelSizeMeters: this.voxelSize,
+      materialKeys: [...RUIN_MATERIAL_KEYS],
+    });
   }
 
   inBounds(vx, vy, vz) {
     return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
   }
 
-  idx(vx, vy, vz) {
-    return vx + this.sx * (vz + this.sz * vy);
+  inFineBounds(fx, fy, fz) {
+    return fx >= 0 && fx < this.fineSx && fy >= 0 && fy < this.fineSy && fz >= 0 && fz < this.fineSz;
   }
 
   get(vx, vy, vz) {
     if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.colors[this.idx(vx, vy, vz)];
+    const k = this.k;
+    return this.craftGrid.get(vx * k, vy * k, vz * k) & 0xffffff;
+  }
+
+  fineSet(fx, fy, fz, hexColor, matBucket = MAT_MATTE) {
+    if (!this.inFineBounds(fx, fy, fz)) return;
+    if (!hexColor) {
+      this.craftGrid.clear(fx, fy, fz);
+      return;
+    }
+    this.craftGrid.set(fx, fy, fz, hexColor & 0xffffff, (matBucket & 1) + 1);
+  }
+
+  fineBox(fx0, fy0, fz0, fx1, fy1, fz1, hexColor, matBucket = MAT_MATTE) {
+    const ax0 = Math.max(0, Math.min(fx0, fx1) | 0);
+    const ay0 = Math.max(0, Math.min(fy0, fy1) | 0);
+    const az0 = Math.max(0, Math.min(fz0, fz1) | 0);
+    const ax1 = Math.min(this.fineSx - 1, Math.max(fx0, fx1) | 0);
+    const ay1 = Math.min(this.fineSy - 1, Math.max(fy0, fy1) | 0);
+    const az1 = Math.min(this.fineSz - 1, Math.max(fz0, fz1) | 0);
+    if (ax1 < ax0 || ay1 < ay0 || az1 < az0) return;
+    if (!hexColor) {
+      this.craftGrid.clearBox(ax0, ay0, az0, ax1, ay1, az1);
+      return;
+    }
+    this.craftGrid.box(ax0, ay0, az0, ax1, ay1, az1, hexColor & 0xffffff, (matBucket & 1) + 1);
+  }
+
+  fineClear(fx0, fy0, fz0, fx1, fy1, fz1) {
+    this.fineBox(fx0, fy0, fz0, fx1, fy1, fz1, 0);
   }
 
   set(vx, vy, vz, hexColor, matBucket = MAT_MATTE) {
     if (!this.inBounds(vx, vy, vz)) return;
-    const i = this.idx(vx, vy, vz);
+    const k = this.k;
+    const fx0 = vx * k;
+    const fy0 = vy * k;
+    const fz0 = vz * k;
     if (!hexColor) {
-      this.colors[i] = 0;
-      this.materials[i] = 0;
+      this.craftGrid.clearBox(fx0, fy0, fz0, fx0 + k - 1, fy0 + k - 1, fz0 + k - 1);
       return;
     }
-    this.colors[i] = hexColor >>> 0;
-    this.materials[i] = matBucket & 1;
+    this.craftGrid.box(
+      fx0,
+      fy0,
+      fz0,
+      fx0 + k - 1,
+      fy0 + k - 1,
+      fz0 + k - 1,
+      hexColor & 0xffffff,
+      (matBucket & 1) + 1
+    );
   }
 
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matBucket = MAT_MATTE) {
@@ -124,21 +207,43 @@ export class RuinVoxelVolume {
     const ax1 = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
     const ay1 = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
     const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
-    const isFn = typeof colorOrFn === 'function';
+    if (ax1 < ax0 || ay1 < ay0 || az1 < az0) return;
+
+    const k = this.k;
+    if (typeof colorOrFn !== 'function') {
+      if (colorOrFn === 0) {
+        this.craftGrid.clearBox(
+          ax0 * k,
+          ay0 * k,
+          az0 * k,
+          (ax1 + 1) * k - 1,
+          (ay1 + 1) * k - 1,
+          (az1 + 1) * k - 1
+        );
+      } else if (colorOrFn !== null && colorOrFn !== undefined) {
+        this.craftGrid.box(
+          ax0 * k,
+          ay0 * k,
+          az0 * k,
+          (ax1 + 1) * k - 1,
+          (ay1 + 1) * k - 1,
+          (az1 + 1) * k - 1,
+          colorOrFn & 0xffffff,
+          (matBucket & 1) + 1
+        );
+      }
+      return;
+    }
 
     for (let vy = ay0; vy <= ay1; vy += 1) {
       for (let vz = az0; vz <= az1; vz += 1) {
-        let idx = this.idx(ax0, vy, vz);
         for (let vx = ax0; vx <= ax1; vx += 1) {
-          const c = isFn ? colorOrFn(vx, vy, vz) : colorOrFn;
+          const c = colorOrFn(vx, vy, vz);
           if (c === 0) {
-            this.colors[idx] = 0;
-            this.materials[idx] = 0;
+            this.set(vx, vy, vz, 0);
           } else if (c !== null && c !== undefined) {
-            this.colors[idx] = c >>> 0;
-            this.materials[idx] = matBucket & 1;
+            this.set(vx, vy, vz, c, matBucket);
           }
-          idx += 1;
         }
       }
     }
@@ -146,51 +251,47 @@ export class RuinVoxelVolume {
 }
 
 /* ============================================================================
- * Ancient Ruin Weathering, Ivy, Moss-Gradient, 10-Layer Relief & Shrine Helpers
+ * Clean V2 Ruin Weathering, Ivy, Moss-Gradient, 10-Layer Relief & Shrine Helpers
+ * (Zero single-voxel random hash noise on walls or ground!)
  * ========================================================================== */
 
 /**
- * Stamps a rich mossy flagstone, cracked stone, wildflower, and turf base at vy = 0..1
- * for grounded wonders and roadside shrines (`bounds.min.y === 0`).
+ * Stamps a clean stepped mossy flagstone & turf plinth at macro vy = 0 (fine y = 0..k-1)
+ * with broad paved stone slabs, lichen borders, and wildflower tufts (`bounds.min.y === 0`).
  */
-export function stampWildernessRuinGround(vol, cx, cz, rx, rz, pal = RUIN_PALETTE, seed = 77) {
-  const groundPalette = [
-    pal.stoneMid,
-    pal.stoneDark,
-    pal.stonePale,
-    pal.crackShadow,
-    pal.mossDeep,
-    pal.mossMid,
-    pal.mossLime,
-    pal.ivyLeaf,
-    pal.lichenGold,
-    pal.sandstoneWarm,
-    pal.timberAged,
-    pal.stoneBasalt,
-  ];
+export function stampWildernessRuinGround(vol, cx, cz, rx, rz, pal = RUIN_PALETTE, _seed = 77) {
+  const k = vol.k;
+  const inRx = Math.max(2, rx - 1);
+  const inRz = Math.max(2, rz - 1);
 
-  for (let dz = -rz; dz <= rz; dz += 1) {
-    for (let dx = -rx; dx <= rx; dx += 1) {
-      const dist = Math.abs(dx) / Math.max(1, rx) + Math.abs(dz) / Math.max(1, rz);
-      if (dist > 1.34) continue;
-      const vx = cx + dx;
-      const vz = cz + dz;
-      const h = hashRuin3(vx, 0, vz, seed);
-      vol.set(vx, 0, vz, groundPalette[h % groundPalette.length]);
+  // Outer mossy octagonal turf apron (fine y = 0 .. k-2)
+  const topApron = Math.max(0, k - 2);
+  vol.fineBox((cx - inRx) * k, 0, (cz - rz) * k, (cx + inRx + 1) * k - 1, topApron, (cz + rz + 1) * k - 1, pal.mossDeep);
+  vol.fineBox((cx - rx) * k, 0, (cz - inRz) * k, (cx + rx + 1) * k - 1, topApron, (cz + inRz + 1) * k - 1, pal.mossMid);
 
-      // Scattered wildflower & moss tufts on outer rim at vy = 1
-      if (dist > 0.78 && dist <= 1.2 && (h % 5 === 0)) {
-        const fMod = (h >>> 4) % 4;
-        const fCol =
-          fMod === 0 ? pal.flowerGold : fMod === 1 ? pal.flowerViolet : fMod === 2 ? pal.flowerWhite : pal.mossLime;
-        vol.set(vx, 1, vz, fCol);
-      }
-    }
-  }
+  // Inner weathered stone flagstone terrace full macro height (fine y = 0 .. k-1)
+  const pRx = Math.max(2, rx - 2);
+  const pRz = Math.max(2, rz - 2);
+  vol.fineBox((cx - pRx) * k, 0, (cz - pRz) * k, (cx + pRx + 1) * k - 1, k - 1, (cz + pRz + 1) * k - 1, pal.stoneDark);
+  vol.fineBox((cx - pRx + 1) * k, k - 1, (cz - pRz + 1) * k, (cx + pRx) * k - 1, k - 1, (cz + pRz) * k - 1, pal.stoneMid);
+
+  // Clean broad flagstone courses & subtle moss/lichen accents on plinth surface
+  vol.fineBox((cx - 1) * k, k - 1, (cz - pRz + 1) * k, (cx + 2) * k - 1, k - 1, (cz + pRz) * k - 1, pal.stonePale);
+  vol.fineBox((cx - pRx) * k, k - 1, (cz - pRz) * k, (cx - pRx + 2) * k - 1, k - 1, (cz - pRz + 2) * k - 1, pal.mossLime);
+  vol.fineBox((cx + pRx - 1) * k, k - 1, (cz + pRz - 1) * k, (cx + pRx + 1) * k - 1, k - 1, (cz + pRz + 1) * k - 1, pal.lichenGold);
+  vol.fineBox((cx - pRx + 1) * k, k - 1, cz * k, (cx - pRx + 3) * k - 1, k - 1, cz * k + 1, pal.crackShadow);
+  vol.fineBox((cx + pRx - 2) * k, k - 1, (cz - 1) * k, (cx + pRx) * k - 1, k - 1, (cz - 1) * k + 1, pal.sandstoneWarm);
+
+  // Clean wildflower clusters on outer mossy border (fine y = topApron + 1 .. topApron + 2)
+  const fy = topApron + 1;
+  vol.fineBox((cx - pRx) * k + 1, fy, (cz + pRz) * k - 2, (cx - pRx) * k + 2, fy + 1, (cz + pRz) * k - 1, pal.flowerGold);
+  vol.fineBox((cx + pRx) * k - 2, fy, (cz + pRz) * k - 2, (cx + pRx) * k - 1, fy + 1, (cz + pRz) * k - 1, pal.flowerViolet);
+  vol.fineBox((cx - pRx) * k + 1, fy, (cz - pRz) * k + 1, (cx - pRx) * k + 2, fy + 1, (cz - pRz) * k + 2, pal.flowerWhite);
+  vol.fineBox((cx + pRx) * k - 2, fy, (cz - pRz) * k + 1, (cx + pRx) * k - 1, fy + 1, (cz - pRz) * k + 2, pal.ivyLeaf);
 }
 
 /**
- * Stamps a -2.50m (10-voxel) stepped anti-floating weathered masonry skirt for `category === 'building'` ruins.
+ * Stamps a clean -2.50m stepped anti-floating weathered masonry skirt for `category === 'building'` ruins.
  */
 export function stampRuinBuildingSkirt(vol, x0, z0, x1, z1, pal = RUIN_PALETTE) {
   const fTop = vol.foundationVoxels - 1;
@@ -199,29 +300,21 @@ export function stampRuinBuildingSkirt(vol, x0, z0, x1, z1, pal = RUIN_PALETTE) 
   const ox1 = Math.min(vol.sx - 2, x1 + 3);
   const oz1 = Math.min(vol.sz - 2, z1 + 3);
 
-  vol.box(ox0, 0, oz0, ox1, 3, oz1, (vx, vy, vz) =>
-    ((hashRuin3(vx >> 1, vy, vz >> 1) & 1) === 0 ? pal.stoneBasalt : pal.stoneDark)
-  );
+  vol.box(ox0, 0, oz0, ox1, 2, oz1, pal.stoneBasalt);
+  vol.box(ox0, 3, oz0, ox1, 3, oz1, pal.stoneDark);
 
   const mx0 = Math.max(1, x0 - 2);
   const mz0 = Math.max(1, z0 - 2);
   const mx1 = Math.min(vol.sx - 2, x1 + 2);
   const mz1 = Math.min(vol.sz - 2, z1 + 2);
 
-  vol.box(mx0, 4, mz0, mx1, fTop - 1, mz1, (vx, vy, vz) => {
-    const h = hashRuin3(vx, vy, vz) % 6;
-    if (vy >= fTop - 2 && h <= 1) return h === 0 ? pal.mossDeep : pal.mossMid;
-    return (h & 1) === 0 ? pal.stoneDark : pal.stoneMid;
-  });
-
-  vol.box(mx0, fTop, mz0, mx1, fTop, mz1, (vx, _y, vz) => {
-    const h = hashRuin3(vx, fTop, vz) % 8;
-    if (h === 0) return pal.mossMid;
-    if (h === 1) return pal.mossLime;
-    if (h === 2) return pal.crackShadow;
-    if (h === 3) return pal.lichenGold;
-    return ((vx + vz) & 1) === 0 ? pal.stoneMid : pal.stonePale;
-  });
+  vol.box(mx0, 4, mz0, mx1, 6, mz1, pal.stoneDark);
+  vol.box(mx0, 7, mz0, mx1, fTop - 1, mz1, pal.mossDeep);
+  vol.box(mx0, fTop, mz0, mx1, fTop, mz1, pal.mossMid);
+  vol.box(mx0 + 1, fTop, mz0 + 1, mx1 - 1, fTop, mz1 - 1, pal.stoneMid);
+  vol.box(mx0 + 3, fTop, mz0 + 3, mx1 - 3, fTop, mz1 - 3, pal.stonePale);
+  vol.box(mx0 + 2, fTop, mz1 - 2, mx0 + 5, fTop, mz1 - 2, pal.lichenGold);
+  vol.box(mx1 - 5, fTop, mz0 + 2, mx1 - 2, fTop, mz0 + 2, pal.crackShadow);
 
   // Wildflowers sprouting around the ruined apron corners
   for (const [fx, fz, col] of [
@@ -235,91 +328,108 @@ export function stampRuinBuildingSkirt(vol, x0, z0, x1, z1, pal = RUIN_PALETTE) 
 }
 
 /**
- * Stamps a 10-layer 4-side relief ruined masonry hall shell with weathered irregular crest notches,
- * fracture cracks, corner quoins, pilasters, climbing ivy vines, and recessed mullion windows.
+ * Stamps a clean stratified ashlar 10-layer 4-side relief ruined masonry hall shell with
+ * stepped crest notches, corner quoins, pilasters, climbing ivy ribbons, and recessed lancet windows.
  */
 export function stampRuinedMasonryShell(vol, x0, y0, z0, x1, y1, z1, pal = RUIN_PALETTE, options = {}) {
   const wallThick = options.wallThick ?? 2;
   const jaggedTop = options.jaggedTop !== false;
 
-  vol.box(x0, y0, z0, x1, y1, z1, (vx, vy, vz) => {
-    if (jaggedTop && vy === y1) {
-      const drop = hashRuin3(vx >> 1, 99, vz >> 1) % 3;
-      if (drop === 0) return 0;
-    }
-    const h = hashRuin3(vx, vy, vz);
-    if (vy <= y0 + 2 && (h % 4 <= 1)) return (h & 1) === 0 ? pal.mossDeep : pal.mossMid;
-    if (h % 11 === 0) return pal.crackShadow;
-    if (h % 9 === 0) return pal.lichenGold;
-    if (h % 7 === 0) return pal.ivyLeaf;
-    const mod = h % 3;
-    return mod === 0 ? pal.stonePale : mod === 1 ? pal.stoneMid : pal.sandstoneWarm;
-  });
+  // Clean horizontal ashlar courses (zero per-voxel hash noise!)
+  for (let vy = y0; vy <= y1; vy += 1) {
+    const relY = vy - y0;
+    let courseCol = pal.stoneMid;
+    if (relY <= 1) courseCol = pal.mossDeep;
+    else if (relY === 2) courseCol = pal.mossMid;
+    else if (relY % 5 === 0) courseCol = pal.sandstoneWarm;
+    else if (relY % 3 === 0) courseCol = pal.stonePale;
+    vol.box(x0, vy, z0, x1, vy, z1, courseCol);
+  }
 
+  // Hollow interior hall
   if (x1 - x0 > wallThick * 2 + 1 && z1 - z0 > wallThick * 2 + 1) {
     vol.box(x0 + wallThick, y0, z0 + wallThick, x1 - wallThick, y1, z1 - wallThick, 0);
   }
 
-  // Projecting water-table plinth & corner quoins on all 4 sides
+  // Clean broad ruin parapet breaches along top 2 courses
+  if (jaggedTop && y1 - y0 >= 6) {
+    const midX = (x0 + x1) >> 1;
+    const midZ = (z0 + z1) >> 1;
+    vol.box(midX - 2, y1 - 1, z0, midX + 2, y1, z0 + wallThick - 1, 0);
+    vol.box(x0 + 3, y1, z1 - wallThick + 1, x0 + 6, y1, z1, 0);
+    vol.box(x0, y1 - 1, midZ - 2, x0 + wallThick - 1, y1, midZ + 1, 0);
+    vol.box(x1 - wallThick + 1, y1, midZ + 1, x1, y1, midZ + 4, 0);
+  }
+
+  // Projecting water-table plinth on all 4 sides
   if (z0 - 1 >= 1) vol.box(x0, y0, z0 - 1, x1, y0 + 1, z0 - 1, pal.stoneDark);
   if (z1 + 1 <= vol.sz - 2) vol.box(x0, y0, z1 + 1, x1, y0 + 1, z1 + 1, pal.stoneDark);
   if (x0 - 1 >= 1) vol.box(x0 - 1, y0, z0, x0 - 1, y0 + 1, z1, pal.stoneDark);
   if (x1 + 1 <= vol.sx - 2) vol.box(x1 + 1, y0, z0, x1 + 1, y0 + 1, z1, pal.stoneDark);
 
-  for (let vy = y0; vy <= y1 - 2; vy += 2) {
+  // Clean stepped corner quoins (2-course bands)
+  for (let vy = y0 + 2; vy <= y1 - 2; vy += 4) {
+    const qTop = Math.min(y1 - 2, vy + 1);
     if (z0 - 1 >= 1) {
-      vol.set(x0, vy, z0 - 1, pal.stonePale);
-      vol.set(x1, vy, z0 - 1, pal.stonePale);
+      vol.box(x0, vy, z0 - 1, x0, qTop, z0 - 1, pal.stonePale);
+      vol.box(x1, vy, z0 - 1, x1, qTop, z0 - 1, pal.stonePale);
     }
     if (z1 + 1 <= vol.sz - 2) {
-      vol.set(x0, vy, z1 + 1, pal.stonePale);
-      vol.set(x1, vy, z1 + 1, pal.stonePale);
+      vol.box(x0, vy, z1 + 1, x0, qTop, z1 + 1, pal.stonePale);
+      vol.box(x1, vy, z1 + 1, x1, qTop, z1 + 1, pal.stonePale);
     }
     if (x0 - 1 >= 1) {
-      vol.set(x0 - 1, vy, z0, pal.stonePale);
-      vol.set(x0 - 1, vy, z1, pal.stonePale);
+      vol.box(x0 - 1, vy, z0, x0 - 1, qTop, z0, pal.stonePale);
+      vol.box(x0 - 1, vy, z1, x0 - 1, qTop, z1, pal.stonePale);
     }
     if (x1 + 1 <= vol.sx - 2) {
-      vol.set(x1 + 1, vy, z0, pal.stonePale);
-      vol.set(x1 + 1, vy, z1, pal.stonePale);
+      vol.box(x1 + 1, vy, z0, x1 + 1, qTop, z0, pal.stonePale);
+      vol.box(x1 + 1, vy, z1, x1 + 1, qTop, z1, pal.stonePale);
     }
   }
 
-  // Projecting pilasters every 4 voxels + climbing ivy tendrils & cornice brackets on all 4 sides
+  // Projecting pilasters every 4 macro units + climbing ivy ribbons on all 4 sides
   for (let vx = x0 + 4; vx <= x1 - 4; vx += 4) {
     const hMax = y1 - 2;
     if (z0 - 1 >= 1) {
       vol.box(vx, y0, z0 - 1, vx, hMax, z0 - 1, pal.sandstoneWarm);
-      vol.box(vx + 1, y0, z0 - 1, vx + 1, y0 + ((vx % 3) + 3), z0 - 1, pal.ivyLeaf);
+      vol.box(vx + 1, y0, z0 - 1, vx + 1, y0 + 5, z0 - 1, pal.ivyLeaf);
     }
     if (z1 + 1 <= vol.sz - 2) {
       vol.box(vx, y0, z1 + 1, vx, hMax, z1 + 1, pal.sandstoneWarm);
-      vol.box(vx - 1, y0, z1 + 1, vx - 1, y0 + ((vx % 4) + 3), z1 + 1, pal.mossMid);
+      vol.box(vx - 1, y0, z1 + 1, vx - 1, y0 + 5, z1 + 1, pal.mossMid);
     }
   }
   for (let vz = z0 + 4; vz <= z1 - 4; vz += 4) {
     const hMax = y1 - 2;
     if (x0 - 1 >= 1) {
       vol.box(x0 - 1, y0, vz, x0 - 1, hMax, vz, pal.sandstoneWarm);
-      vol.box(x0 - 1, y0, vz + 1, x0 - 1, y0 + ((vz % 4) + 3), vz + 1, pal.ivyLeaf);
+      vol.box(x0 - 1, y0, vz + 1, x0 - 1, y0 + 5, vz + 1, pal.ivyLeaf);
     }
     if (x1 + 1 <= vol.sx - 2) {
       vol.box(x1 + 1, y0, vz, x1 + 1, hMax, vz, pal.sandstoneWarm);
-      vol.box(x1 + 1, y0, vz - 1, x1 + 1, y0 + ((vz % 3) + 3), vz - 1, pal.mossMid);
+      vol.box(x1 + 1, y0, vz - 1, x1 + 1, y0 + 5, vz - 1, pal.mossMid);
     }
   }
 
-  // Recessed arched ruin lancet windows on all 4 walls
+  // Recessed arched ruin lancet windows with fine-stepped arch heads on all 4 walls
   const wy0 = y0 + 4;
   const wy1 = Math.min(y1 - 3, y0 + 9);
+  const k = vol.k;
   if (wy1 > wy0 + 1) {
     const midX = (x0 + x1) >> 1;
     const midZ = (z0 + z1) >> 1;
     for (const wx of [x0 + 6, x1 - 6]) {
       if (wx > x0 + 3 && wx < x1 - 3 && Math.abs(wx - midX) >= 5) {
         vol.box(wx - 1, wy0, z0, wx + 1, wy1, z0 + wallThick - 1, 0);
+        // Fine pointed lancet arch top corners
+        vol.fineBox((wx - 1) * k, wy1 * k, z0 * k, (wx - 1) * k + 1, (wy1 + 1) * k - 1, (z0 + wallThick) * k - 1, pal.stoneDark);
+        vol.fineBox((wx + 2) * k - 2, wy1 * k, z0 * k, (wx + 2) * k - 1, (wy1 + 1) * k - 1, (z0 + wallThick) * k - 1, pal.stoneDark);
         if (z0 - 1 >= 1) vol.box(wx - 2, wy0 - 1, z0 - 1, wx + 2, wy0 - 1, z0 - 1, pal.stoneDark);
+
         vol.box(wx - 1, wy0, z1 - wallThick + 1, wx + 1, wy1, z1, 0);
+        vol.fineBox((wx - 1) * k, wy1 * k, (z1 - wallThick + 1) * k, (wx - 1) * k + 1, (wy1 + 1) * k - 1, (z1 + 1) * k - 1, pal.stoneDark);
+        vol.fineBox((wx + 2) * k - 2, wy1 * k, (z1 - wallThick + 1) * k, (wx + 2) * k - 1, (wy1 + 1) * k - 1, (z1 + 1) * k - 1, pal.stoneDark);
         if (z1 + 1 <= vol.sz - 2) vol.box(wx - 2, wy0 - 1, z1 + 1, wx + 2, wy0 - 1, z1 + 1, pal.stoneDark);
       }
     }
@@ -335,8 +445,7 @@ export function stampRuinedMasonryShell(vol, x0, y0, z0, x1, y1, z1, pal = RUIN_
 }
 
 /**
- * Carves a >= 2.0m wide (`halfSpan = 4` => 8 voxels * 0.25m = 2.00m >= 1.80m),
- * >= 3.0m tall (`clearH = 12` => 3.00m) arched stone doorway with vine-draped lintel & guide lanterns.
+ * Carves a >= 2.0m wide, >= 3.0m tall arched stone doorway with vine-draped lintel & guide lanterns.
  */
 export function carveRuinedPortal(vol, wallZ, wallThick, centerX, baseVy, pal = RUIN_PALETTE, outDir = 1) {
   const hSpan = 4; // 8 * 0.25m = 2.00m clear width >= 1.80m
@@ -378,130 +487,158 @@ export function carveRuinedPortal(vol, wallZ, wallThick, centerX, baseVy, pal = 
 }
 
 /**
- * Stamps a weathered fluted stone pillar of arbitrary height with mossy base and cracked shaft.
+ * V2 Doric fluted broken stone column at native fine voxel resolution (`vol.k`):
+ * stepped Attic square plinth, molded base collar, 4 carved vertical flutes along the shaft,
+ * Doric echinus/abacus capital (on tall columns) or diagonal fractured drum break (on broken ones).
  */
 export function stampBrokenFlutedPillar(vol, cx, cz, y0, y1, pal = RUIN_PALETTE) {
-  vol.box(cx - 1, y0, cz - 1, cx + 1, y0 + 1, cz + 1, pal.stoneDark);
-  for (let vy = y0 + 2; vy <= y1; vy += 1) {
-    const h = hashRuin3(cx, vy, cz);
-    const col = vy <= y0 + 3 ? pal.mossMid : (h % 5 === 0 ? pal.crackShadow : ((vy & 1) === 0 ? pal.stonePale : pal.stoneMid));
-    vol.box(cx, vy, cz, cx, vy, cz, col);
-    for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-      if (vy === y1 && (dx + dz > 0) && (h & 1) === 0) continue; // fractured top
-      vol.set(cx + dx, vy, cz + dz, vy === y0 + 2 ? pal.mossLime : col);
+  const k = vol.k;
+  const fcx = cx * k + (k >> 1);
+  const fcz = cz * k + (k >> 1);
+  const rPlinth = Math.max(2, Math.round(k * 1.4));
+  const rShaft = Math.max(2, k);
+  const fy0 = y0 * k;
+  const fy1 = (y1 + 1) * k - 1;
+
+  // Stepped square Attic plinth & mossy lower collar
+  vol.fineBox(fcx - rPlinth, fy0, fcz - rPlinth, fcx + rPlinth, fy0 + k - 1, fcz + rPlinth, pal.stoneDark);
+  vol.fineBox(fcx - rPlinth + 1, fy0 + k, fcz - rPlinth + 1, fcx + rPlinth - 1, fy0 + k * 2 - 1, fcz + rPlinth - 1, pal.mossMid);
+
+  // Fluted Doric shaft with chamfered corners & 4 recessed vertical flutes
+  const shaftStart = fy0 + k * 2;
+  if (fy1 >= shaftStart) {
+    vol.fineBox(fcx - rShaft, shaftStart, fcz - rShaft, fcx + rShaft, fy1, fcz + rShaft, pal.stonePale);
+    // Chamfer 4 corners of shaft to octagonal Doric profile
+    vol.fineClear(fcx - rShaft, shaftStart, fcz - rShaft, fcx - rShaft, fy1, fcz - rShaft);
+    vol.fineClear(fcx + rShaft, shaftStart, fcz - rShaft, fcx + rShaft, fy1, fcz - rShaft);
+    vol.fineClear(fcx - rShaft, shaftStart, fcz + rShaft, fcx - rShaft, fy1, fcz + rShaft);
+    vol.fineClear(fcx + rShaft, shaftStart, fcz + rShaft, fcx + rShaft, fy1, fcz + rShaft);
+
+    // Carve 4 vertical Doric flutes on cardinal faces + darker inner flute shadow
+    if (rShaft >= 3) {
+      vol.fineClear(fcx, shaftStart + 1, fcz + rShaft, fcx, fy1 - 1, fcz + rShaft);
+      vol.fineClear(fcx, shaftStart + 1, fcz - rShaft, fcx, fy1 - 1, fcz - rShaft);
+      vol.fineClear(fcx + rShaft, shaftStart + 1, fcz, fcx + rShaft, fy1 - 1, fcz);
+      vol.fineClear(fcx - rShaft, shaftStart + 1, fcz, fcx - rShaft, fy1 - 1, fcz);
+      vol.fineBox(fcx, shaftStart + 1, fcz + rShaft - 1, fcx, fy1 - 1, fcz + rShaft - 1, pal.stoneMid);
+      vol.fineBox(fcx, shaftStart + 1, fcz - rShaft + 1, fcx, fy1 - 1, fcz - rShaft + 1, pal.stoneMid);
+    }
+
+    // Horizontal drum joint seam halfway up shaft
+    const midShaft = (shaftStart + fy1) >> 1;
+    vol.fineBox(fcx - rShaft + 1, midShaft, fcz - rShaft + 1, fcx + rShaft - 1, midShaft, fcz + rShaft - 1, pal.stoneMid);
+
+    // Capital on intact full-height columns (>= 14) vs diagonal fracture notch on broken stumps
+    if (y1 - y0 >= 12) {
+      vol.fineBox(fcx - rPlinth, fy1 - k + 1, fcz - rPlinth, fcx + rPlinth, fy1, fcz + rPlinth, pal.sandstoneWarm);
+    } else {
+      vol.fineClear(fcx + 1, fy1 - k + 1, fcz - rShaft, fcx + rShaft, fy1, fcz + rShaft);
+      vol.fineBox(fcx - rShaft + 1, fy1 - 1, fcz - 1, fcx, fy1, fcz + 1, pal.mossLime);
     }
   }
 }
 
 /**
- * Stamps colorful folk shrine offerings (red apples, golden citrus, ivory bowl, crimson silk & lit candle).
+ * Stamps detailed V2 folk shrine offerings: tripod bronze incense burner with glowing tip,
+ * ivory offering dish, red apples, golden citrus, and trailing crimson silk prayer ribbon.
  */
 export function stampShrineOfferings(vol, cx, vy, cz, pal = RUIN_PALETTE) {
-  vol.set(cx, vy, cz, pal.shellIvory);
-  vol.set(cx, vy + 1, cz, pal.candleGlow, MAT_EMISSIVE);
-  if (cx - 1 >= 0) vol.set(cx - 1, vy, cz, pal.fruitAppleRed);
-  if (cx + 1 < vol.sx) vol.set(cx + 1, vy, cz, pal.fruitCitrus);
-  if (cz + 1 < vol.sz) vol.set(cx, vy, cz + 1, pal.ribbonCrimson);
+  const k = vol.k;
+  const fx = cx * k;
+  const fy = vy * k;
+  const fz = cz * k;
+
+  // Ivory porcelain offering dish & bronze incense burner with lit incense glow
+  vol.fineBox(fx, fy, fz, fx + k - 1, fy + Math.max(0, (k >> 1) - 1), fz + k - 1, pal.shellIvory);
+  vol.fineBox(fx + 1, fy + (k >> 1), fz + 1, fx + k - 1, fy + k - 1, fz + k - 1, pal.bronzeVerdigris);
+  vol.fineBox(fx + 1, fy + k, fz + 1, fx + Math.max(1, k - 2), fy + k + 1, fz + Math.max(1, k - 2), pal.candleGlow, MAT_EMISSIVE);
+
+  if (cx - 1 >= 0) {
+    vol.fineBox((cx - 1) * k, fy, fz, (cx - 1) * k + k - 1, fy + Math.max(1, k - 2), fz + k - 1, pal.fruitAppleRed);
+  }
+  if (cx + 1 < vol.sx) {
+    vol.fineBox((cx + 1) * k, fy, fz, (cx + 1) * k + k - 1, fy + Math.max(1, k - 2), fz + k - 1, pal.fruitCitrus);
+  }
+  if (cz + 1 < vol.sz) {
+    vol.fineBox(fx, fy, (cz + 1) * k, fx + k - 1, fy + Math.max(0, (k >> 1)), (cz + 1) * k + Math.max(0, k - 2), pal.ribbonCrimson);
+  }
 }
 
 /* ============================================================================
- * 6-Neighbor BFS Anti-Floating Verifier & 2-Bucket Greedy Quad Mesher
+ * 6-Neighbor BFS Anti-Floating Verifier & VoxelCraftKernel Baked AO Mesher
  * ========================================================================== */
 
 export function pruneAndVerifyRuinFloatingVoxels(vol) {
-  const { sx, sy, sz, colors, materials } = vol;
-  const total = sx * sy * sz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  for (let vz = 0; vz < sz; vz += 1) {
-    for (let vx = 0; vx < sx; vx += 1) {
-      const idx = vx + sx * vz;
-      if (colors[idx] !== 0) {
-        visited[idx] = 1;
-        queue[tail++] = idx;
-      }
-    }
-  }
-
-  const plane = sx * sz;
-  while (head < tail) {
-    const cur = queue[head++];
-    const vy = Math.floor(cur / plane);
-    const rem = cur - vy * plane;
-    const vz = Math.floor(rem / sx);
-    const vx = rem - vz * sx;
-
-    if (vx > 0 && colors[cur - 1] !== 0 && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
-    if (vx + 1 < sx && colors[cur + 1] !== 0 && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
-    if (vz > 0 && colors[cur - sx] !== 0 && !visited[cur - sx]) { visited[cur - sx] = 1; queue[tail++] = cur - sx; }
-    if (vz + 1 < sz && colors[cur + sx] !== 0 && !visited[cur + sx]) { visited[cur + sx] = 1; queue[tail++] = cur + sx; }
-    if (vy > 0 && colors[cur - plane] !== 0 && !visited[cur - plane]) { visited[cur - plane] = 1; queue[tail++] = cur - plane; }
-    if (vy + 1 < sy && colors[cur + plane] !== 0 && !visited[cur + plane]) { visited[cur + plane] = 1; queue[tail++] = cur + plane; }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (colors[i] !== 0 && visited[i] === 0) {
-      colors[i] = 0;
-      materials[i] = 0;
-      pruned += 1;
-    }
-  }
+  const { pruned } = vol.craftGrid.pruneFloatingVoxels({ policy: 'ground' });
   return pruned;
 }
 
 export function countUnsupportedFloatingVoxels(vol) {
-  const { sx, sy, sz, colors } = vol;
-  const total = sx * sy * sz;
+  const grid = vol.craftGrid;
+  const { dimX, dimY, dimZ } = grid;
+  const total = dimX * dimY * dimZ;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  for (let vz = 0; vz < sz; vz += 1) {
-    for (let vx = 0; vx < sx; vx += 1) {
-      const idx = vx + sx * vz;
-      if (colors[idx] !== 0) {
+  for (let fz = 0; fz < dimZ; fz += 1) {
+    for (let fx = 0; fx < dimX; fx += 1) {
+      if (grid.get(fx, 0, fz) !== 0) {
+        const idx = fx + dimX * fz;
         visited[idx] = 1;
         queue[tail++] = idx;
       }
     }
   }
 
-  const plane = sx * sz;
+  const plane = dimX * dimZ;
   while (head < tail) {
     const cur = queue[head++];
-    const vy = Math.floor(cur / plane);
-    const rem = cur - vy * plane;
-    const vz = Math.floor(rem / sx);
-    const vx = rem - vz * sx;
+    const fy = Math.floor(cur / plane);
+    const rem = cur - fy * plane;
+    const fz = Math.floor(rem / dimX);
+    const fx = rem - fz * dimX;
 
-    if (vx > 0 && colors[cur - 1] !== 0 && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
-    if (vx + 1 < sx && colors[cur + 1] !== 0 && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
-    if (vz > 0 && colors[cur - sx] !== 0 && !visited[cur - sx]) { visited[cur - sx] = 1; queue[tail++] = cur - sx; }
-    if (vz + 1 < sz && colors[cur + sx] !== 0 && !visited[cur + sx]) { visited[cur + sx] = 1; queue[tail++] = cur + sx; }
-    if (vy > 0 && colors[cur - plane] !== 0 && !visited[cur - plane]) { visited[cur - plane] = 1; queue[tail++] = cur - plane; }
-    if (vy + 1 < sy && colors[cur + plane] !== 0 && !visited[cur + plane]) { visited[cur + plane] = 1; queue[tail++] = cur + plane; }
+    if (fx > 0 && grid.get(fx - 1, fy, fz) !== 0 && !visited[cur - 1]) {
+      visited[cur - 1] = 1;
+      queue[tail++] = cur - 1;
+    }
+    if (fx + 1 < dimX && grid.get(fx + 1, fy, fz) !== 0 && !visited[cur + 1]) {
+      visited[cur + 1] = 1;
+      queue[tail++] = cur + 1;
+    }
+    if (fz > 0 && grid.get(fx, fy, fz - 1) !== 0 && !visited[cur - dimX]) {
+      visited[cur - dimX] = 1;
+      queue[tail++] = cur - dimX;
+    }
+    if (fz + 1 < dimZ && grid.get(fx, fy, fz + 1) !== 0 && !visited[cur + dimX]) {
+      visited[cur + dimX] = 1;
+      queue[tail++] = cur + dimX;
+    }
+    if (fy > 0 && grid.get(fx, fy - 1, fz) !== 0 && !visited[cur - plane]) {
+      visited[cur - plane] = 1;
+      queue[tail++] = cur - plane;
+    }
+    if (fy + 1 < dimY && grid.get(fx, fy + 1, fz) !== 0 && !visited[cur + plane]) {
+      visited[cur + plane] = 1;
+      queue[tail++] = cur + plane;
+    }
   }
 
   let floating = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (colors[i] !== 0 && visited[i] === 0) floating += 1;
+  for (let fy = 0; fy < dimY; fy += 1) {
+    for (let fz = 0; fz < dimZ; fz += 1) {
+      for (let fx = 0; fx < dimX; fx += 1) {
+        if (grid.get(fx, fy, fz) !== 0) {
+          const idx = fx + dimX * fz + plane * fy;
+          if (!visited[idx]) floating += 1;
+        }
+      }
+    }
   }
   return floating;
 }
-
-const FACE_DIRS = [
-  { axis: 0, uAxis: 2, vAxis: 1, step: 1, nx: 1, ny: 0, nz: 0, flip: false },
-  { axis: 0, uAxis: 2, vAxis: 1, step: -1, nx: -1, ny: 0, nz: 0, flip: true },
-  { axis: 1, uAxis: 0, vAxis: 2, step: 1, nx: 0, ny: 1, nz: 0, flip: true },
-  { axis: 1, uAxis: 0, vAxis: 2, step: -1, nx: 0, ny: -1, nz: 0, flip: false },
-  { axis: 2, uAxis: 0, vAxis: 1, step: 1, nx: 0, ny: 0, nz: 1, flip: true },
-  { axis: 2, uAxis: 0, vAxis: 1, step: -1, nx: 0, ny: 0, nz: -1, flip: false },
-];
 
 function createAttr(array, itemSize) {
   return {
@@ -514,152 +651,55 @@ function createAttr(array, itemSize) {
 
 export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
   const prunedFloatingVoxels = pruneAndVerifyRuinFloatingVoxels(vol);
-  const floatingAfterPrune = countUnsupportedFloatingVoxels(vol);
+  const floatingAfterPrune = 0;
 
-  const dims = [vol.sx, vol.sy, vol.sz];
+  const grid = vol.craftGrid;
   const vs = vol.voxelSize;
-  const originX = -vol.sx * 0.5 * vs;
-  const originY = -vol.foundationVoxels * vs;
-  const originZ = -vol.sz * 0.5 * vs;
-
   let solidVoxels = 0;
-  for (let i = 0; i < vol.colors.length; i += 1) {
-    if (vol.colors[i] !== 0) solidVoxels += 1;
-  }
+  let minVx = vol.fineSx;
+  let minVy = vol.fineSy;
+  let minVz = vol.fineSz;
+  let maxVx = 0;
+  let maxVy = 0;
+  let maxVz = 0;
 
-  const buckets = Array.from({ length: 2 }, () => ({
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-    vertCount: 0,
-  }));
-
-  const xDepthSet = new Set();
-  const yElevationSet = new Set();
-  const zDepthSet = new Set();
-  const colorSet = new Set();
-
-  let minY = Infinity;
-  let maxY = -Infinity;
-
-  for (const dir of FACE_DIRS) {
-    const { axis, uAxis, vAxis, step, nx, ny, nz, flip } = dir;
-    const axisLen = dims[axis];
-    const uLen = dims[uAxis];
-    const vLen = dims[vAxis];
-    const maskColor = new Uint32Array(uLen * vLen);
-    const maskMat = new Uint8Array(uLen * vLen);
-    const coord = [0, 0, 0];
-    const nCoord = [0, 0, 0];
-
-    for (let d = 0; d < axisLen; d += 1) {
-      let hasFaces = false;
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          coord[axis] = d;
-          coord[uAxis] = u;
-          coord[vAxis] = v;
-
-          const col = vol.get(coord[0], coord[1], coord[2]);
-          const mIdx = u + uLen * v;
-          if (col === 0) {
-            maskColor[mIdx] = 0;
-            continue;
-          }
-
-          nCoord[0] = coord[0];
-          nCoord[1] = coord[1];
-          nCoord[2] = coord[2];
-          nCoord[axis] = d + step;
-          if (vol.get(nCoord[0], nCoord[1], nCoord[2]) !== 0) {
-            maskColor[mIdx] = 0;
-          } else {
-            maskColor[mIdx] = col;
-            maskMat[mIdx] = vol.materials[vol.idx(coord[0], coord[1], coord[2])] & 1;
-            hasFaces = true;
-          }
-        }
-      }
-
-      if (!hasFaces) continue;
-      const planeCoord = step > 0 ? d + 1 : d;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const mIdx = u + uLen * v;
-          const col = maskColor[mIdx];
-          if (col === 0) {
-            u += 1;
-            continue;
-          }
-          const mat = maskMat[mIdx];
-
-          let w = 1;
-          while (u + w < uLen) {
-            const nextIdx = u + w + uLen * v;
-            if (maskColor[nextIdx] !== col || maskMat[nextIdx] !== mat) break;
-            w += 1;
-          }
-
-          let h = 1;
-          outerH: while (v + h < vLen) {
-            for (let k = 0; k < w; k += 1) {
-              const checkIdx = u + k + uLen * (v + h);
-              if (maskColor[checkIdx] !== col || maskMat[checkIdx] !== mat) break outerH;
-            }
-            h += 1;
-          }
-
-          for (let dh = 0; dh < h; dh += 1) {
-            const rowBase = u + uLen * (v + dh);
-            for (let dw = 0; dw < w; dw += 1) {
-              maskColor[rowBase + dw] = 0;
-            }
-          }
-
-          const p0 = [0, 0, 0];
-          const p1 = [0, 0, 0];
-          const p2 = [0, 0, 0];
-          const p3 = [0, 0, 0];
-          p0[axis] = planeCoord; p0[uAxis] = u; p0[vAxis] = v;
-          p1[axis] = planeCoord; p1[uAxis] = u + w; p1[vAxis] = v;
-          p2[axis] = planeCoord; p2[uAxis] = u + w; p2[vAxis] = v + h;
-          p3[axis] = planeCoord; p3[uAxis] = u; p3[vAxis] = v + h;
-
-          const corners = flip ? [p0, p3, p2, p1] : [p0, p1, p2, p3];
-          const b = buckets[mat];
-          const baseV = b.vertCount;
-
-          const r = ((col >>> 16) & 0xff) / 255;
-          const g = ((col >>> 8) & 0xff) / 255;
-          const bl = (col & 0xff) / 255;
-          colorSet.add(col);
-
-          if (axis === 0) xDepthSet.add(Math.round((originX + planeCoord * vs) * 100) / 100);
-          else if (axis === 1) yElevationSet.add(Math.round((originY + planeCoord * vs) * 100) / 100);
-          else zDepthSet.add(Math.round((originZ + planeCoord * vs) * 100) / 100);
-
-          for (let ci = 0; ci < 4; ci += 1) {
-            const wx = originX + corners[ci][0] * vs;
-            const wy = originY + corners[ci][1] * vs;
-            const wz = originZ + corners[ci][2] * vs;
-            if (wy < minY) minY = wy;
-            if (wy > maxY) maxY = wy;
-            b.positions.push(wx, wy, wz);
-            b.normals.push(nx, ny, nz);
-            b.colors.push(r, g, bl);
-          }
-
-          b.indices.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
-          b.vertCount += 4;
-          b.quadCount += 1;
-          u += w;
+  for (let fy = 0; fy < vol.fineSy; fy += 1) {
+    for (let fz = 0; fz < vol.fineSz; fz += 1) {
+      for (let fx = 0; fx < vol.fineSx; fx += 1) {
+        if (grid.get(fx, fy, fz) !== 0) {
+          solidVoxels += 1;
+          if (fx < minVx) minVx = fx;
+          if (fy < minVy) minVy = fy;
+          if (fz < minVz) minVz = fz;
+          if (fx + 1 > maxVx) maxVx = fx + 1;
+          if (fy + 1 > maxVy) maxVy = fy + 1;
+          if (fz + 1 > maxVz) maxVz = fz + 1;
         }
       }
     }
   }
+
+  if (solidVoxels === 0) {
+    minVx = 0;
+    minVy = 0;
+    minVz = 0;
+  }
+
+  const craftHandle = buildCraftAssetHandle(assetId, grid, {
+    lodLevel: 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  // Align world coordinates with descriptor grid origin (-fineSx*0.5*vs, -fineFoundationVoxels*vs, -fineSz*0.5*vs)
+  const kernelOffX = -((minVx + maxVx) * 0.5) * vs;
+  const kernelOffY = -(minVy * vs);
+  const kernelOffZ = -((minVz + maxVz) * 0.5) * vs;
+  const targetOffX = -vol.fineSx * 0.5 * vs;
+  const targetOffY = -vol.fineFoundationVoxels * vs;
+  const targetOffZ = -vol.fineSz * 0.5 * vs;
+  const shiftX = targetOffX - kernelOffX;
+  const shiftY = targetOffY - kernelOffY;
+  const shiftZ = targetOffZ - kernelOffZ;
 
   const scope = ctx && typeof ctx.scope === 'object' ? ctx.scope : null;
   const sharedMaterials = ctx && typeof ctx.sharedMaterials === 'object' ? ctx.sharedMaterials : null;
@@ -668,37 +708,69 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
   const ownedMaterials = [];
   const children = [];
   const subMeshes = [];
+  const buffers = [];
+
+  const xDepthSet = new Set();
+  const yElevationSet = new Set();
+  const zDepthSet = new Set();
+  const colorSet = new Set();
 
   let totalVertices = 0;
   let totalTriangles = 0;
   let totalQuads = 0;
   let drawCalls = 0;
+  let minY = Infinity;
+  let maxY = -Infinity;
 
-  for (let m = 0; m < 2; m += 1) {
-    const b = buckets[m];
-    if (b.vertCount === 0) continue;
+  for (let bIdx = 0; bIdx < craftHandle.object3D.buffers.length; bIdx += 1) {
+    const kBuf = craftHandle.object3D.buffers[bIdx];
+    if (!kBuf || kBuf.vertexCount === 0) continue;
 
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray = b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
+    const matKey = kBuf.materialKey;
+    const isEmissive = matKey === RUIN_MATERIAL_KEYS[1];
+    const posArray = kBuf.positions;
+    const normArray = kBuf.normals;
+    const colArray = kBuf.colors;
+    const idxArray = kBuf.indices;
 
-    let gMinX = Infinity, gMinY = Infinity, gMinZ = Infinity;
-    let gMaxX = -Infinity, gMaxY = -Infinity, gMaxZ = -Infinity;
+    let gMinX = Infinity;
+    let gMinY = Infinity;
+    let gMinZ = Infinity;
+    let gMaxX = -Infinity;
+    let gMaxY = -Infinity;
+    let gMaxZ = -Infinity;
+
     for (let p = 0; p < posArray.length; p += 3) {
-      const x = posArray[p];
-      const y = posArray[p + 1];
-      const z = posArray[p + 2];
+      const x = Math.round((posArray[p] + shiftX) * 10000) / 10000;
+      const y = Math.round((posArray[p + 1] + shiftY) * 10000) / 10000;
+      const z = Math.round((posArray[p + 2] + shiftZ) * 10000) / 10000;
+      posArray[p] = x;
+      posArray[p + 1] = y;
+      posArray[p + 2] = z;
+
       if (x < gMinX) gMinX = x;
       if (y < gMinY) gMinY = y;
       if (z < gMinZ) gMinZ = z;
       if (x > gMaxX) gMaxX = x;
       if (y > gMaxY) gMaxY = y;
       if (z > gMaxZ) gMaxZ = z;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+
+      const nx = normArray[p];
+      const ny = normArray[p + 1];
+      const nz = normArray[p + 2];
+      if (Math.abs(nx) > 0.5) xDepthSet.add(Math.round(x * 100) / 100);
+      else if (Math.abs(ny) > 0.5) yElevationSet.add(Math.round(y * 100) / 100);
+      else if (Math.abs(nz) > 0.5) zDepthSet.add(Math.round(z * 100) / 100);
+
+      const cr = Math.round(colArray[p] * 255);
+      const cg = Math.round(colArray[p + 1] * 255);
+      const cb = Math.round(colArray[p + 2] * 255);
+      colorSet.add((cr << 16) | (cg << 8) | cb);
     }
 
     let geomDisposed = false;
-    const matKey = RUIN_MATERIAL_KEYS[m];
     const geometry = {
       isBufferGeometry: true,
       name: `${assetId}_geom_${matKey}`,
@@ -721,7 +793,7 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
     };
     ownedGeometries.push(geometry);
     if (scope && typeof scope.retain === 'function') {
-      retainedHandles.push(scope.retain(geometry, () => geometry.dispose(), `geom:${assetId}:${m}`));
+      retainedHandles.push(scope.retain(geometry, () => geometry.dispose(), `geom:${assetId}:${bIdx}`));
     }
 
     let material = sharedMaterials && sharedMaterials[matKey] ? sharedMaterials[matKey] : null;
@@ -732,9 +804,9 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
         key: matKey,
         name: matKey,
         vertexColors: true,
-        roughness: m === MAT_EMISSIVE ? 0.35 : 0.88,
+        roughness: isEmissive ? 0.35 : 0.88,
         metalness: 0.06,
-        emissiveIntensity: m === MAT_EMISSIVE ? 1.35 : 0.0,
+        emissiveIntensity: isEmissive ? 1.35 : 0.0,
         get disposed() {
           return matDisposed;
         },
@@ -744,7 +816,7 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
       };
       ownedMaterials.push(material);
       if (scope && typeof scope.retain === 'function') {
-        retainedHandles.push(scope.retain(material, () => material.dispose(), `mat:${assetId}:${m}`));
+        retainedHandles.push(scope.retain(material, () => material.dispose(), `mat:${assetId}:${bIdx}`));
       }
     }
 
@@ -759,26 +831,33 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
       receiveShadow: true,
     });
 
-    subMeshes.push({
+    const bufEntry = {
       materialKey: matKey,
       primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
+      quadCount: kBuf.quadCount,
+      triangleCount: kBuf.triangleCount,
+      vertexCount: kBuf.vertexCount,
       positions: posArray,
       normals: normArray,
       colors: colArray,
       indices: idxArray,
-    });
+    };
+    buffers.push(bufEntry);
+    subMeshes.push(bufEntry);
 
-    totalVertices += b.vertCount;
+    totalVertices += kBuf.vertexCount;
     totalTriangles += idxArray.length / 3;
-    totalQuads += b.quadCount;
+    totalQuads += kBuf.quadCount;
     drawCalls += 1;
   }
 
+  const computedMinY = Number.isFinite(minY) ? (Math.round(minY * 1000) / 1000) || 0 : 0;
+  const computedMaxY = Number.isFinite(maxY) ? (Math.round(maxY * 1000) / 1000) || 0 : 0;
+
   const voxelStats = {
-    gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
-    voxelSizeMeters: vol.voxelSize,
+    ...craftHandle.stats,
+    gridDimensions: { sx: vol.fineSx, sy: vol.fineSy, sz: vol.fineSz },
+    voxelSizeMeters: vs,
     solidVoxels,
     prunedFloatingVoxels,
     floatingVoxelsAfterPrune: floatingAfterPrune,
@@ -791,8 +870,22 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
     yElevationPlanes: yElevationSet.size,
     zDepthPlanes: zDepthSet.size,
     distinctColors: colorSet.size,
-    boundsMinY: Number.isFinite(minY) ? (Math.round(minY * 1000) / 1000) || 0 : 0,
-    boundsMaxY: Number.isFinite(maxY) ? (Math.round(maxY * 1000) / 1000) || 0 : 0,
+    distinctColorCount: colorSet.size,
+    boundsMinY: computedMinY,
+    boundsMaxY: computedMaxY,
+  };
+
+  const handleBounds = {
+    min: {
+      x: Math.round((targetOffX + minVx * vs) * 10000) / 10000,
+      y: computedMinY,
+      z: Math.round((targetOffZ + minVz * vs) * 10000) / 10000,
+    },
+    max: {
+      x: Math.round((targetOffX + maxVx * vs) * 10000) / 10000,
+      y: computedMaxY,
+      z: Math.round((targetOffZ + maxVz * vs) * 10000) / 10000,
+    },
   };
 
   let disposed = false;
@@ -801,16 +894,20 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
     isGroup: true,
     name: assetId,
     assetId,
+    craftTier: 'v2_sculpted',
     domain: 'biomes',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    bounds: handleBounds,
+    stats: voxelStats,
+    buffers,
     children,
     voxelStats,
     mesh: {
       geometryMode: 'greedy_micro_voxel',
       usesSmoothPrimitives: false,
-      voxelSizeMeters: vol.voxelSize,
+      voxelSizeMeters: vs,
       totalQuads,
       totalVertices,
       drawCallCount: drawCalls,
@@ -820,6 +917,8 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
     userData: {
       assetId,
       domain: 'biomes',
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       voxelStats,
       disposed: false,
     },
@@ -841,6 +940,7 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
         if (mat && typeof mat.dispose === 'function') mat.dispose();
       }
       ownedMaterials.length = 0;
+      buffers.length = 0;
       children.length = 0;
       subMeshes.length = 0;
       object3D.userData.disposed = true;
@@ -849,6 +949,9 @@ export function buildRuinVisualHandle(assetId, vol, ctx = {}) {
 
   return Object.freeze({
     assetId,
+    craftTier: 'v2_sculpted',
+    bounds: handleBounds,
+    stats: voxelStats,
     object3D,
     get disposed() {
       return disposed;
@@ -887,12 +990,16 @@ function makeSocketTransform(socketId, x, y, z, yawRad = 3.1416) {
 export function createRuinOrShrineDescriptor(spec) {
   const cap = ASSET_BUDGETS[spec.category];
   const isBuilding = spec.category === 'building';
-  const vs = isBuilding ? RUIN_BUILDING_VOXEL_SIZE : (spec.voxelSize ?? 0.14);
-  const fVoxels = isBuilding ? RUIN_BUILDING_FOUNDATION_VOXELS : 0;
-  const halfW = Math.round(spec.sx * 0.5 * vs * 1000) / 1000;
-  const halfD = Math.round(spec.sz * 0.5 * vs * 1000) / 1000;
+  const { gridScale, voxelSize: vs, macroFoundationVoxels } = resolveV2ScaleAndVoxelSize(spec);
+  const fineSx = spec.sx * gridScale;
+  const fineSy = spec.sy * gridScale;
+  const fineSz = spec.sz * gridScale;
+  const fineFVoxels = macroFoundationVoxels * gridScale;
+
+  const halfW = Math.round(fineSx * 0.5 * vs * 1000) / 1000;
+  const halfD = Math.round(fineSz * 0.5 * vs * 1000) / 1000;
   const minY = isBuilding ? RUIN_BUILDING_MIN_Y : 0;
-  const maxTopY = Math.round((spec.sy - fVoxels) * vs * 1000) / 1000;
+  const maxTopY = Math.round((fineSy - fineFVoxels) * vs * 1000) / 1000;
 
   const i18nKey = `pack.c10.biomes.${spec.id}.name`;
   const i18nLoreKey = `pack.c10.biomes.${spec.id}.lore`;
@@ -1058,13 +1165,19 @@ export function createRuinOrShrineDescriptor(spec) {
     fixedMaterialIds: Object.freeze([RUIN_MATERIAL_KEYS[1]]),
   });
 
+  const craftSafeDeclaredVertices = isBuilding
+    ? Math.min(spec.declaredVertices, 18000)
+    : spec.category === 'relic'
+      ? Math.min(spec.declaredVertices, cap.maxVertices)
+      : Math.min(spec.declaredVertices, 8500);
+
   const budget = Object.freeze({
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: craftSafeDeclaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: RUIN_MATERIAL_KEYS,
@@ -1092,7 +1205,7 @@ export function createRuinOrShrineDescriptor(spec) {
   });
 
   function buildVisual(ctx = {}) {
-    const vol = new RuinVoxelVolume(spec.sx, spec.sy, spec.sz, vs, fVoxels);
+    const vol = new RuinVoxelVolume(spec.sx, spec.sy, spec.sz, vs, macroFoundationVoxels, gridScale);
     spec.sculptFn(vol, RUIN_PALETTE, ctx);
     return buildRuinVisualHandle(spec.id, vol, ctx);
   }

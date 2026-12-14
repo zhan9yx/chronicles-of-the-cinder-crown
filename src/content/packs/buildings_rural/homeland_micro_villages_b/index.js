@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_micro_villages_b/index.js
- * Wave 7 Round C7 Agent 5 Asset Pack: `pack_c7_homeland_micro_villages_b`
+ * Wave 7 Round C7 Agent 5 / Wave R4 V2 Resculpted Asset Pack: `pack_c7_homeland_micro_villages_b`
  * 24 ten-layer four-sided MagicaVoxel homeland starter buildings spanning 8 peoples and
  * secret-realm enclaves (Drow, Duergar, Gnome, Halfling, Tiefling, Marsh Lizardfolk,
  * Catfolk, Ridgeborn & Woodland Giant) under domain `buildings_rural`.
@@ -21,6 +21,7 @@ import {
   buildHomelandBuildingVisual,
   computeHomelandBuildingLayout,
   inspectHomelandMeshReliefMetrics,
+  isCompactFishBucketHomeland,
 } from './homelandVillagesBVoxelBuilder.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
@@ -77,11 +78,11 @@ function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, max
 
 function buildHomelandColliders(spec, layout) {
   const { halfW, halfD, doorHalfVox, storyVox, partitionIz } = layout;
-  const wallT = VOXEL_SIZE_METERS * 2;
+  const wallT = layout.wallThicknessM ?? VOXEL_SIZE_METERS * 3;
   const wallTopY = Math.round(spec.stories * storyVox * VOXEL_SIZE_METERS * 1000) / 1000;
-  const doorHalfM = doorHalfVox * VOXEL_SIZE_METERS;
-  const partZ = partitionIz * VOXEL_SIZE_METERS;
-  const storyHeightM = storyVox * VOXEL_SIZE_METERS;
+  const doorHalfM = Math.round(doorHalfVox * VOXEL_SIZE_METERS * 1000) / 1000;
+  const partZ = Math.round(partitionIz * VOXEL_SIZE_METERS * 1000) / 1000;
+  const storyHeightM = Math.round(storyVox * VOXEL_SIZE_METERS * 1000) / 1000;
 
   return Object.freeze([
     makeAabbCollider(
@@ -166,7 +167,7 @@ function buildHomelandColliders(spec, layout) {
       partZ,
       -0.75,
       storyHeightM,
-      partZ + VOXEL_SIZE_METERS
+      partZ + VOXEL_SIZE_METERS * 2
     ),
     makeAabbCollider(
       `${spec.id}_col_partition_right`,
@@ -178,7 +179,7 @@ function buildHomelandColliders(spec, layout) {
       partZ,
       halfW - wallT,
       storyHeightM,
-      partZ + VOXEL_SIZE_METERS
+      partZ + VOXEL_SIZE_METERS * 2
     ),
   ]);
 }
@@ -186,11 +187,12 @@ function buildHomelandColliders(spec, layout) {
 function buildHomelandFloors(spec, layout, indexSeed) {
   const ownerNum = 9750 + indexSeed;
   const storyHeightM = layout.storyVox * VOXEL_SIZE_METERS;
+  const groundBottomY = layout.gameplayMinY ?? layout.bounds.min.y;
   const spans = [];
 
   for (let f = 0; f < spec.stories; f += 1) {
     const topY = Math.round(f * storyHeightM * 1000) / 1000;
-    const bottomY = f === 0 ? layout.bounds.min.y : Math.round((topY - 0.25) * 1000) / 1000;
+    const bottomY = f === 0 ? groundBottomY : Math.round((topY - 0.22) * 1000) / 1000;
     spans.push(
       Object.freeze({
         id: ownerNum * 10 + f + 1,
@@ -213,7 +215,7 @@ function buildHomelandFloors(spec, layout, indexSeed) {
 function buildHomelandPortalsAndRooms(spec, layout) {
   const { halfW, halfD, doorClearWidthM, doorClearHeightM, storyVox, partitionIz } = layout;
   const storyHeightM = storyVox * VOXEL_SIZE_METERS;
-  const partZ = partitionIz * VOXEL_SIZE_METERS;
+  const partZ = Math.round(partitionIz * VOXEL_SIZE_METERS * 1000) / 1000;
   const mainPortalId = `${spec.id}_portal_main_entrance`;
   const innerPortalId = `${spec.id}_portal_partition`;
 
@@ -222,7 +224,7 @@ function buildHomelandPortalsAndRooms(spec, layout) {
       id: mainPortalId,
       fromRoom: 0,
       toRoom: 1,
-      center: Object.freeze({ x: 0, y: doorClearHeightM * 0.5, z: halfD }),
+      center: Object.freeze({ x: 0, y: Math.round(doorClearHeightM * 0.5 * 1000) / 1000, z: halfD }),
       normal: Object.freeze({ x: 0, y: 0, z: 1 }),
       width: doorClearWidthM,
       height: doorClearHeightM,
@@ -233,10 +235,10 @@ function buildHomelandPortalsAndRooms(spec, layout) {
       id: innerPortalId,
       fromRoom: 1,
       toRoom: 2,
-      center: Object.freeze({ x: 0, y: 1.125, z: partZ + 0.125 }),
+      center: Object.freeze({ x: 0, y: 1.05, z: Math.round((partZ + VOXEL_SIZE_METERS) * 1000) / 1000 }),
       normal: Object.freeze({ x: 0, y: 0, z: -1 }),
-      width: 1.5,
-      height: 2.25,
+      width: 1.54,
+      height: 2.09,
       thresholdY: 0,
       doorState: 'open',
     }),
@@ -249,7 +251,7 @@ function buildHomelandPortalsAndRooms(spec, layout) {
       bounds: Object.freeze({
         center: Object.freeze({
           x: 0,
-          y: storyHeightM * 0.5,
+          y: Math.round(storyHeightM * 0.5 * 1000) / 1000,
           z: Math.round(((halfD + partZ) * 0.5) * 1000) / 1000,
         }),
         halfExtents: Object.freeze({
@@ -269,7 +271,7 @@ function buildHomelandPortalsAndRooms(spec, layout) {
       bounds: Object.freeze({
         center: Object.freeze({
           x: 0,
-          y: storyHeightM * 0.5,
+          y: Math.round(storyHeightM * 0.5 * 1000) / 1000,
           z: Math.round(((-halfD + partZ) * 0.5) * 1000) / 1000,
         }),
         halfExtents: Object.freeze({
@@ -351,7 +353,7 @@ function buildHomelandSockets(spec, layout) {
 }
 
 function createPolymorphicHomelandInstance(spec, layout) {
-  const storyHeightM = layout.storyVox * VOXEL_SIZE_METERS;
+  const storyHeightM = Math.round(layout.storyVox * VOXEL_SIZE_METERS * 1000) / 1000;
 
   if (spec.baseClass === 'LeasablePremisesArchetypeBase') {
     const isCommercial = spec.premisesCategory !== 'courtyard_cottage';
@@ -404,7 +406,7 @@ function createPolymorphicHomelandInstance(spec, layout) {
     icon: `icon_${spec.id}`,
     tags: [...spec.tags],
     buildingRole: spec.buildingRole || 'homeland_dwelling',
-    voxelSize: VOXEL_SIZE_METERS,
+    voxelSize: layout.visualVoxelSizeMeters,
     stories: spec.stories,
     hasDormers: true,
     hasChimney: true,
@@ -419,6 +421,7 @@ function createHomelandEntryDescriptor(spec, indexSeed) {
   const { portals, rooms } = buildHomelandPortalsAndRooms(spec, layout);
   const interactionSockets = buildHomelandSockets(spec, layout);
   const cap = ASSET_BUDGETS.building;
+  const isCompactDiorama = isCompactFishBucketHomeland(spec);
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,
@@ -448,12 +451,12 @@ function createHomelandEntryDescriptor(spec, indexSeed) {
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: isCompactDiorama ? 4500 : spec.declaredVertices,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: spec.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([...SHARED_HOMELAND_B_MATERIAL_KEYS]),
     instanced: false,
-    voxelSizeMeters: VOXEL_SIZE_METERS,
+    voxelSizeMeters: layout.visualVoxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -473,6 +476,7 @@ function createHomelandEntryDescriptor(spec, indexSeed) {
     ]),
     doorClearWidthM: layout.doorClearWidthM,
     doorClearHeightM: layout.doorClearHeightM,
+    foundationSkirtMinY: layout.gameplayMinY,
     floors,
     colliders,
     portals,
@@ -573,6 +577,7 @@ export {
   NINE_CANONICAL_POLITY_IDS,
   SHARED_HOMELAND_B_MATERIAL_KEYS,
   inspectHomelandMeshReliefMetrics,
+  isCompactFishBucketHomeland,
 };
 
 export default pack;

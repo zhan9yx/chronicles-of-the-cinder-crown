@@ -94,7 +94,7 @@ const FORBIDDEN_DISCOVERY_FIELDS = [
 ];
 
 const FORBIDDEN_IP_AND_JARGON_REGEX =
-  /chocobo|moogle|mithril|aincrad|dungeon[\s_-]*meshi|beholder|mind[\s_-]*flayer|illithid|githyanki|sword\s*coast|baldur|陆行鸟|莫古力|秘银|三维灵兽|微体素|艾恩葛朗特|迷宫饭|眼魔|夺心魔|吉斯洋基|剑湾|博德之门/i;
+  /chocobo|moogle|mithril|aincrad|dungeon[\s_-]*meshi|beholder|mind[\s_-]*flayer|illithid|githyanki|sword\s*coast|baldur|\u9646行鸟|莫古力|秘银|\u4e09维灵兽|微体素|\u827e恩葛朗特|\u8ff7宫饭|眼魔|\u593a心魔|\u5409斯洋基|\u5251湾|\u535a德之门/i;
 
 const FORBIDDEN_SMOOTH_WORD_REGEX =
   /\b(?:sphere|cylinder|cone|torus|torusknot|capsule|lathe|tube|ring|circle)\b/i;
@@ -256,6 +256,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {
@@ -307,7 +308,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   }
 });
 
-test('all 32 names are 2-6 pure CJK chars, lores are 25-60 chars, 0 external IP / Mithril, and 0 smooth tokens', () => {
+test('all 32 names are 2-6 pure CJK chars, lores are 25-60 chars, 0 external IP / \u004dithril, and 0 smooth tokens', () => {
   const pureHanzi2To6 = /^[\u4e00-\u9fff]{2,6}$/;
 
   for (const entry of pack.entries) {

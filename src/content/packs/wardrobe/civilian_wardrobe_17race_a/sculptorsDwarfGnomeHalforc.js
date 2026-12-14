@@ -1,10 +1,11 @@
 /**
  * @file src/content/packs/wardrobe/civilian_wardrobe_17race_a/sculptorsDwarfGnomeHalforc.js
- * Procedural 3D micro-voxel sculptors & Route C v2 civilian wardrobe specs for:
+ * V2 thin-layer micro-voxel sculptors & Route C v2 civilian wardrobe specs for:
  *   - Group 3 (15 items): Dwarf, Gnome & Half-Orc Workshop, Tinker & Frontier Attire
  *
- * Every garment exposes >= 10 distinct colors, rests grounded at y === 0,
- * and passes 6-BFS with 0 floating voxels.
+ * Uses 1-voxel-thin sculptThinMembrane(..., { thickness: 1 }) pleated kilts,
+ * forge aprons, and frontier pelts, wallThick = 1 tailored work jackets with
+ * lapels, brass buckles, cross-bandoliers, tool holsters, and racial ear/brow cutouts.
  */
 
 import {
@@ -32,256 +33,223 @@ function stampThreeHardware(g, x, y, z, h1, h2, h3) {
 // ============================================================================
 
 function sculptDwarfThickForgeApron() {
-  const g = new CivilianVoxelGrid(20, 20, 18, 0.026);
-  for (let vy = 0; vy <= 15; vy += 1) {
-    const flare = vy <= 2 ? 1 : 0;
-    const band = Math.floor(vy / 3) % 4;
-    const sh =
-      vy === 0
-        ? SHADE_DEEP
-        : vy >= 14
-          ? SHADE_HIGHLIGHT
-          : band === 0
-            ? SHADE_BASE
-            : band === 1
-              ? SHADE_DARK
-              : band === 2
-                ? SHADE_BRIGHT
-                : SHADE_BASE;
-    g.octagonalBand(10, 9, vy, vy, 6 + flare, 5, 2, CH_PRIMARY, sh);
-  }
-  g.pipingBorder(10, 9, 0, 7, 5, CH_SECONDARY);
-  // Double-thick scorch-shield front leather bib skirt (`x = 7..13, y = 2..15, z = 14`)
-  g.box(7, 2, 14, 13, 8, 14, CH_SECONDARY, SHADE_DARK);
-  g.box(7, 9, 14, 13, 14, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(8, 11, 14, 12, 13, 14, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(7, 1, 14, 13, 1, 14, CH_SECONDARY, SHADE_DEEP);
-  // Heavy riveted forge belt (`y = 16..17`) + cast-iron hammer holster at right hip
-  g.octagonalBand(10, 9, 16, 17, 6, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(16, 11, 9, 16, 16, 10, CH_FIXED, CIV_HW.castIron);
-  g.setFixed(16, 10, 9, CIV_HW.darkIron);
-  stampThreeHardware(g, 10, 16, 14, CIV_HW.agedBrass, CIV_HW.warmBronze, CIV_HW.agedBrass);
+  const g = new CivilianVoxelGrid(20, 20, 18, 0.023);
+  g.sculptThinPleatedSkirt({ cx: 10, cz: 9, y0: 0, yTop: 14, waistRx: 4, waistRz: 3, flare: 2, plaid: false });
+  // 1-voxel-thin scorch-shield leather front forge apron overlapping waist at z=12..14
+  g.sculptThinMembrane(
+    { x: 8, y: 14, z: 12 },
+    { x: 12, y: 14, z: 12 },
+    { x: 7, y: 1, z: 14 },
+    { channel: CH_SECONDARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BRIGHT, thickness: 1, steps: 16 }
+  );
+  g.sculptThinMembrane(
+    { x: 12, y: 14, z: 12 },
+    { x: 7, y: 1, z: 14 },
+    { x: 13, y: 1, z: 14 },
+    { channel: CH_SECONDARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_DEEP, thickness: 1, steps: 16 }
+  );
+  g.box(14, 11, 9, 14, 14, 10, CH_FIXED, CIV_HW.castIron);
+  g.setFixed(14, 10, 9, CIV_HW.darkIron);
+  stampThreeHardware(g, 10, 14, 12, CIV_HW.agedBrass, CIV_HW.warmBronze, CIV_HW.agedBrass);
   return g;
 }
 
 function sculptDwarfMinerBuckleJacket() {
-  const g = new CivilianVoxelGrid(20, 22, 18, 0.028);
-  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 6, rz: 5, hemY1: 6, torsoY1: 19 });
-  // Padded rock-fall shoulder yokes + triple copper chest clasps & lantern hook
-  g.box(4, 17, 7, 6, 19, 11, CH_SECONDARY, SHADE_DARK);
-  g.box(14, 17, 7, 16, 19, 11, CH_SECONDARY, SHADE_DARK);
-  for (const by of [11, 14, 17]) {
-    g.setFixed(10, by, 14, CIV_HW.warmBronze);
+  const g = new CivilianVoxelGrid(20, 22, 18, 0.024);
+  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 4, rz: 3, hemY1: 5, torsoY1: 17 });
+  // Padded shoulder yokes + triple bronze chest clasps & miner lamp hook
+  g.box(5, 15, 8, 6, 17, 10, CH_SECONDARY, SHADE_DARK);
+  g.box(14, 15, 8, 15, 17, 10, CH_SECONDARY, SHADE_DARK);
+  for (const by of [9, 12, 15]) {
+    g.setFixed(10, by, 12, CIV_HW.warmBronze);
   }
-  g.setFixed(8, 9, 14, CIV_HW.amberWatch);
-  g.setFixed(12, 9, 14, CIV_HW.castIron);
+  g.setFixed(8, 7, 12, CIV_HW.amberWatch);
+  g.setFixed(12, 7, 12, CIV_HW.castIron);
   return g;
 }
 
 function sculptDwarfBrewerCaskKilt() {
-  const g = new CivilianVoxelGrid(20, 20, 18, 0.026);
-  for (let vy = 0; vy <= 15; vy += 1) {
-    const rad = 6 + Math.floor((15 - vy) / 6);
-    for (let dz = -5; dz <= 5; dz += 1) {
-      for (let dx = -rad; dx <= rad; dx += 1) {
-        const adx = Math.abs(dx);
-        const adz = Math.abs(dz);
-        const cut = Math.round((rad + 5) * 0.76);
-        if (adx + adz > cut) continue;
-        if (adx <= rad - 2 && adz <= 3 && adx + adz <= cut - 3) continue;
-        if (vy === 0) {
-          g.setSecondary(10 + dx, vy, 9 + dz, (dx & 1) === 0 ? SHADE_BRIGHT : SHADE_DEEP);
-        } else if ((adx & 1) === 0) {
-          const pSh = vy >= 13 ? SHADE_HIGHLIGHT : vy >= 9 ? SHADE_BRIGHT : vy >= 5 ? SHADE_BASE : SHADE_DARK;
-          g.setPrimary(10 + dx, vy, 9 + dz, pSh);
-        } else {
-          g.setPrimary(10 + dx, vy, 9 + dz, vy <= 3 ? SHADE_DEEP : SHADE_DARK);
-        }
-      }
-    }
-  }
-  // Hopped-canvas brewer wiping towel & oak spigot tap at right hip
-  g.box(7, 6, 14, 13, 14, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(7, 14, 14, 13, 15, 14, CH_SECONDARY, SHADE_DARK);
-  g.octagonalBand(10, 9, 16, 17, 6, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(16, 12, 9, 16, 16, 10, CH_FIXED, CIV_HW.walnutButton);
-  stampThreeHardware(g, 10, 16, 14, CIV_HW.agedBrass, CIV_HW.brightGold, CIV_HW.warmBronze);
+  const g = new CivilianVoxelGrid(20, 20, 18, 0.023);
+  g.sculptThinPleatedSkirt({ cx: 10, cz: 9, y0: 0, yTop: 14, waistRx: 4, waistRz: 3, flare: 2, plaid: true });
+  // 1-voxel-thin brewer wiping towel overlapping waist at z=12..13 & oak cask tap at right hip
+  g.sculptThinMembrane(
+    { x: 8, y: 14, z: 12 },
+    { x: 12, y: 14, z: 12 },
+    { x: 9, y: 5, z: 13 },
+    { channel: CH_SECONDARY, shade: SHADE_HIGHLIGHT, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BASE, thickness: 1, steps: 15 }
+  );
+  g.box(14, 12, 9, 14, 14, 10, CH_FIXED, CIV_HW.walnutButton);
+  stampThreeHardware(g, 10, 14, 12, CIV_HW.agedBrass, CIV_HW.brightGold, CIV_HW.warmBronze);
   return g;
 }
 
 function sculptDwarfMasonDustproofCoat() {
-  const g = new CivilianVoxelGrid(20, 24, 18, 0.028);
-  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 6, rz: 5, hemY1: 8, torsoY1: 19, sideSlits: true });
-  // High dust-seal stand collar overlapping torso top at vy = 19..21 + side chisel pockets
-  g.octagonalBand(10, 9, 19, 21, 5, 4, 2, CH_SECONDARY, SHADE_DARK);
-  g.box(4, 3, 8, 4, 7, 11, CH_SECONDARY, SHADE_DEEP);
-  g.box(16, 3, 8, 16, 7, 11, CH_SECONDARY, SHADE_DEEP);
-  stampThreeHardware(g, 10, 10, 14, CIV_HW.castIron, CIV_HW.darkIron, CIV_HW.hornToggle);
+  const g = new CivilianVoxelGrid(20, 22, 18, 0.025);
+  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 4, rz: 3, hemY1: 5, torsoY1: 15, sideSlits: true });
+  // 1-voxel high dust-seal stand collar (vy = 16..17) flush with bodice & chisel hip pocket
+  g.octagonalBand(10, 9, 16, 17, 4, 3, 1, CH_SECONDARY, SHADE_DARK);
+  g.box(9, 16, 11, 11, 17, 12, CH_EMPTY);
+  g.box(14, 6, 8, 14, 9, 10, CH_SECONDARY, SHADE_DEEP);
+  stampThreeHardware(g, 10, 7, 12, CIV_HW.castIron, CIV_HW.darkIron, CIV_HW.hornToggle);
   return g;
 }
 
 function sculptDwarfHighlandWoolCloak() {
-  const g = new CivilianVoxelGrid(22, 26, 14, 0.032);
-  g.sculptDrapePanel({ cx: 11, y0: 0, y1: 21, topHalfW: 6, bottomHalfW: 9, topZ: 7, flareBackSteps: 3, thick: 2 });
-  // Thick curly ram-fleece shoulder mantle with solid front bridge & hammered bronze clasp
-  g.box(4, 18, 5, 18, 23, 10, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(7, 19, 8, 15, 23, 11, CH_EMPTY);
-  g.box(6, 20, 10, 16, 21, 10, CH_SECONDARY, SHADE_DARK);
-  stampThreeHardware(g, 11, 21, 10, CIV_HW.agedBrass, CIV_HW.brightGold, CIV_HW.warmBronze);
+  const g = new CivilianVoxelGrid(22, 24, 16, 0.026);
+  g.sculptDrapePanel({ cx: 11, y0: 0, y1: 18, topHalfW: 4, bottomHalfW: 8, topZ: 6, flareBackSteps: 1 });
+  // 1-voxel-thin curly ram-fleece shoulder mantle & hammered bronze brooch
+  g.octagonalBand(11, 9, 17, 20, 5, 3, 1, CH_SECONDARY, SHADE_BRIGHT);
+  stampThreeHardware(g, 11, 19, 12, CIV_HW.agedBrass, CIV_HW.brightGold, CIV_HW.warmBronze);
   return g;
 }
 
 function sculptGnomeCogworkToolTunic() {
-  const g = new CivilianVoxelGrid(20, 20, 18, 0.024);
-  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 6, rz: 5, hemY1: 6, torsoY1: 18 });
-  // Cross-chest multi-slot tinker leather bandolier + brass vernier caliper & gear wrench
-  for (let step = 0; step < 6; step += 1) {
-    g.box(7 + step, 17 - step, 14, 8 + step, 18 - step, 14, CH_SECONDARY, SHADE_DARK);
+  const g = new CivilianVoxelGrid(20, 20, 18, 0.021);
+  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 4, rz: 3, hemY1: 5, torsoY1: 16 });
+  // Diagonal tinker leather bandolier + brass caliper & emerald lens loupe
+  for (let step = 0; step < 5; step += 1) {
+    g.setSecondary(8 + step, 15 - step, 12, SHADE_DARK);
   }
-  g.setFixed(8, 15, 14, CIV_HW.emeraldLens);
-  stampThreeHardware(g, 10, 8, 14, CIV_HW.agedBrass, CIV_HW.brightGold, CIV_HW.castIron);
+  g.setFixed(8, 13, 12, CIV_HW.emeraldLens);
+  stampThreeHardware(g, 10, 6, 12, CIV_HW.agedBrass, CIV_HW.brightGold, CIV_HW.castIron);
   return g;
 }
 
 function sculptGnomeWatchmakerApronSuit() {
-  const g = new CivilianVoxelGrid(20, 20, 18, 0.024);
-  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 6, rz: 5, hemY1: 7, torsoY1: 18, frontApron: true });
-  // Compartmentalized suede gear-catching tray pocket + brass loupe & veinsilver tweezers
-  g.box(7, 8, 14, 13, 10, 15, CH_SECONDARY, SHADE_DARK);
-  g.box(7, 7, 14, 13, 7, 15, CH_SECONDARY, SHADE_DEEP);
-  stampThreeHardware(g, 10, 10, 15, CIV_HW.brightGold, CIV_HW.amberWatch, CIV_HW.veinsilver);
-  g.setFixed(9, 15, 14, CIV_HW.agedBrass);
+  const g = new CivilianVoxelGrid(20, 20, 18, 0.021);
+  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 4, rz: 3, hemY1: 5, torsoY1: 16, frontApron: true });
+  // Gear-catching tray pocket & precision watchmaker tools
+  g.box(8, 6, 13, 12, 8, 13, CH_SECONDARY, SHADE_DARK);
+  stampThreeHardware(g, 10, 8, 13, CIV_HW.brightGold, CIV_HW.amberWatch, CIV_HW.veinsilver);
+  g.setFixed(9, 13, 12, CIV_HW.agedBrass);
   return g;
 }
 
 function sculptGnomeAlchemistSplashRobe() {
-  const g = new CivilianVoxelGrid(20, 22, 18, 0.025);
-  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 6, rz: 5, hemY1: 8, torsoY1: 19, sideSlits: true });
-  // Asymmetric beeswaxed splash-shield front lapel & three reagent-vial loops
-  g.box(8, 10, 14, 13, 17, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(12, 10, 14, 13, 17, 14, CH_SECONDARY, SHADE_DEEP);
-  g.setFixed(9, 12, 14, CIV_HW.emeraldLens);
-  g.setFixed(11, 12, 14, CIV_HW.amberWatch);
-  g.setFixed(12, 15, 14, CIV_HW.agedBrass);
-  g.setFixed(10, 9, 14, CIV_HW.walnutButton);
+  const g = new CivilianVoxelGrid(20, 22, 18, 0.022);
+  g.sculptBeltedCivilianTunic({ cx: 10, cz: 9, rx: 4, rz: 3, hemY1: 6, torsoY1: 17, sideSlits: true });
+  // Asymmetric waxed splash lapel & three reagent-vial loops
+  g.box(10, 8, 12, 12, 15, 12, CH_SECONDARY, SHADE_BASE);
+  g.setFixed(9, 10, 12, CIV_HW.emeraldLens);
+  g.setFixed(11, 10, 12, CIV_HW.amberWatch);
+  g.setFixed(12, 13, 12, CIV_HW.agedBrass);
+  g.setFixed(10, 7, 12, CIV_HW.walnutButton);
   return g;
 }
 
 function sculptGnomeGoggleLeatherAviator() {
-  const g = new CivilianVoxelGrid(18, 15, 20, 0.022);
-  // Long fleece-lined leather earflaps grounded at vy = 0..6 (`x = 4..5` and `x = 12..13`)
-  for (const ex of [4, 12]) {
-    g.box(ex, 0, 8, ex + 1, 1, 11, CH_SECONDARY, SHADE_BRIGHT);
-    g.box(ex, 2, 8, ex + 1, 3, 11, CH_PRIMARY, SHADE_DEEP);
-    g.box(ex, 4, 8, ex + 1, 6, 11, CH_PRIMARY, SHADE_DARK);
-    g.setSecondary(ex, 2, 11, SHADE_BASE);
-    g.setSecondary(ex, 4, 11, SHADE_DARK);
+  const g = new CivilianVoxelGrid(18, 16, 20, 0.021);
+  // 1-voxel-thin fleece-lined earflaps (y = 0..7) overlapping leather helmet sides at x = 5 & x = 13
+  for (const ex of [5, 13]) {
+    g.sculptThinMembrane(
+      { x: ex, y: 7, z: 7 },
+      { x: ex, y: 7, z: 11 },
+      { x: ex, y: 0, z: 9 },
+      { channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BRIGHT, thickness: 1, steps: 14 }
+    );
   }
-  g.setSecondary(4, 1, 11, SHADE_DEEP);
-  // Soft leather aviator dome (`vy = 5..13`)
-  g.octagonalBand(9, 9, 5, 7, 5, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalBand(9, 9, 8, 10, 5, 5, 5, CH_PRIMARY, SHADE_BASE);
-  g.octagonalBand(9, 9, 11, 12, 4, 4, 4, CH_PRIMARY, SHADE_BRIGHT);
-  g.octagonalBand(9, 9, 13, 13, 2, 2, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Open front face cutout below brow + warm shearling brow pad
-  g.box(6, 5, 12, 11, 7, 15, CH_EMPTY);
-  g.box(5, 8, 14, 12, 8, 14, CH_SECONDARY, SHADE_BRIGHT);
-  // Twin brass-rimmed emerald aviator goggles resting on forehead (`vy = 9..10`)
-  g.box(6, 9, 14, 7, 10, 15, CH_FIXED, CIV_HW.agedBrass);
-  g.setFixed(6, 9, 15, CIV_HW.emeraldLens);
-  g.setFixed(8, 9, 14, CIV_HW.darkIron);
-  g.setFixed(9, 9, 14, CIV_HW.darkIron);
-  g.box(10, 9, 14, 11, 10, 15, CH_FIXED, CIV_HW.agedBrass);
-  g.setFixed(11, 9, 15, CIV_HW.emeraldLens);
+  g.setSecondary(5, 1, 9, SHADE_DEEP);
+  g.setSecondary(13, 2, 9, SHADE_BASE);
+  g.octagonalBand(9, 9, 6, 9, 4, 4, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(9, 9, 10, 11, 4, 4, 1, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(9, 9, 12, 12, 3, 3, 3, CH_PRIMARY, SHADE_BRIGHT);
+  g.setPrimary(9, 13, 9, SHADE_HIGHLIGHT);
+  g.setPrimary(9, 7, 5, SHADE_DEEP);
+  // Open front face cutout + gnome lateral ear-vent slits + shearling brow pad at z = 13
+  g.box(6, 6, 12, 12, 8, 14, CH_EMPTY);
+  g.clear(5, 9, 9);
+  g.clear(13, 9, 9);
+  g.box(6, 9, 13, 12, 9, 13, CH_SECONDARY, SHADE_BRIGHT);
+  g.setSecondary(6, 9, 13, SHADE_DARK);
+  // Twin brass-rimmed emerald aviator goggles attached directly to front brow (z = 13..14, y = 10..11)
+  g.box(6, 10, 13, 7, 11, 14, CH_FIXED, CIV_HW.agedBrass);
+  g.setFixed(6, 10, 14, CIV_HW.emeraldLens);
+  g.setFixed(8, 10, 13, CIV_HW.darkIron);
+  g.setFixed(10, 10, 13, CIV_HW.darkIron);
+  g.box(11, 10, 13, 12, 11, 14, CH_FIXED, CIV_HW.agedBrass);
+  g.setFixed(12, 10, 14, CIV_HW.emeraldLens);
   return g;
 }
 
 function sculptHalforcFurJerkinVest() {
-  const g = new CivilianVoxelGrid(22, 22, 18, 0.028);
-  g.sculptBeltedCivilianTunic({ cx: 11, cz: 9, rx: 7, rz: 5, hemY1: 6, torsoY1: 19 });
-  // Broad shaggy winter-beast fur shoulder & collar mantle + carved bone chest toggles
-  g.box(3, 17, 6, 6, 20, 12, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(16, 17, 6, 19, 20, 12, CH_SECONDARY, SHADE_BRIGHT);
-  g.setFixed(11, 14, 14, CIV_HW.hornToggle);
-  g.setFixed(11, 11, 14, CIV_HW.hornToggle);
-  stampThreeHardware(g, 11, 8, 14, CIV_HW.darkIron, CIV_HW.castIron, CIV_HW.warmBronze);
+  const g = new CivilianVoxelGrid(22, 22, 18, 0.026);
+  g.sculptBeltedCivilianTunic({ cx: 11, cz: 9, rx: 5, rz: 3, hemY1: 5, torsoY1: 17 });
+  // Broad shaggy fur shoulder mantle (1 voxel thin overhang) + carved bone chest toggles
+  g.box(5, 16, 7, 6, 18, 11, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(16, 16, 7, 17, 18, 11, CH_SECONDARY, SHADE_BRIGHT);
+  g.setFixed(11, 12, 12, CIV_HW.hornToggle);
+  g.setFixed(11, 9, 12, CIV_HW.hornToggle);
+  stampThreeHardware(g, 11, 6, 12, CIV_HW.darkIron, CIV_HW.castIron, CIV_HW.warmBronze);
   return g;
 }
 
 function sculptHalforcFrontierWolfpeltCape() {
-  const g = new CivilianVoxelGrid(24, 26, 14, 0.032);
-  g.sculptDrapePanel({ cx: 12, y0: 0, y1: 21, topHalfW: 7, bottomHalfW: 10, topZ: 7, flareBackSteps: 3, thick: 2 });
-  // Thick grey-wolf guard-hair ruff across shoulders + iron chain & bone fang clasp
-  g.box(4, 18, 5, 20, 24, 10, CH_SECONDARY, SHADE_BASE);
-  g.box(8, 19, 8, 16, 24, 11, CH_EMPTY);
-  g.box(6, 20, 10, 18, 21, 10, CH_SECONDARY, SHADE_DARK);
-  stampThreeHardware(g, 12, 21, 10, CIV_HW.hornToggle, CIV_HW.darkIron, CIV_HW.castIron);
+  const g = new CivilianVoxelGrid(24, 24, 16, 0.027);
+  g.sculptDrapePanel({ cx: 12, y0: 0, y1: 18, topHalfW: 5, bottomHalfW: 9, topZ: 6, flareBackSteps: 1 });
+  // 1-voxel-thin wolf-fur shoulder ruff + iron chain & bone fang clasp
+  g.octagonalBand(12, 9, 17, 20, 6, 3, 1, CH_SECONDARY, SHADE_BASE);
+  stampThreeHardware(g, 12, 19, 12, CIV_HW.hornToggle, CIV_HW.darkIron, CIV_HW.castIron);
   return g;
 }
 
 function sculptHalforcLumberjackFlannel() {
-  const g = new CivilianVoxelGrid(22, 22, 18, 0.028);
-  g.sculptBeltedCivilianTunic({ cx: 11, cz: 9, rx: 7, rz: 5, hemY1: 7, torsoY1: 19, striped: true });
-  // Double-canvas timber-carrying shoulder reinforcement pads + horn buttons
-  g.box(4, 16, 7, 6, 19, 12, CH_SECONDARY, SHADE_DEEP);
-  g.box(16, 16, 7, 18, 19, 12, CH_SECONDARY, SHADE_DEEP);
-  stampThreeHardware(g, 11, 9, 14, CIV_HW.castIron, CIV_HW.hornToggle, CIV_HW.walnutButton);
+  const g = new CivilianVoxelGrid(22, 20, 18, 0.026);
+  g.sculptBeltedCivilianTunic({ cx: 11, cz: 9, rx: 4, rz: 3, hemY1: 5, torsoY1: 15, striped: true });
+  // Broad half-orc timber-carrying shoulder reinforcement pads + horn buttons
+  g.box(7, 13, 8, 7, 15, 10, CH_SECONDARY, SHADE_DEEP);
+  g.box(15, 13, 8, 15, 15, 10, CH_SECONDARY, SHADE_DEEP);
+  stampThreeHardware(g, 11, 6, 12, CIV_HW.castIron, CIV_HW.hornToggle, CIV_HW.walnutButton);
   return g;
 }
 
 function sculptHalforcPorterWideGirdle() {
-  const g = new CivilianVoxelGrid(22, 18, 18, 0.026);
-  // Pleated canvas hip & rear thigh-guard flaps (`y = 0..10`) feeding into wide lumbar belt (`y = 9..15`)
-  g.sculptDrapePanel({ cx: 11, y0: 0, y1: 10, topHalfW: 6, bottomHalfW: 8, topZ: 6, flareBackSteps: 2, thick: 2 });
-  g.octagonalBand(11, 9, 9, 15, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalBand(11, 9, 11, 13, 7, 5, 2, CH_SECONDARY, SHADE_DARK);
-  g.octagonalBand(11, 9, 15, 15, 7, 5, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Heavy double-prong brass & iron lumbar buckle plate + cargo rope hooks
-  g.box(9, 11, 14, 13, 13, 14, CH_FIXED, CIV_HW.agedBrass);
-  g.setFixed(10, 12, 14, CIV_HW.darkIron);
-  g.setFixed(12, 12, 14, CIV_HW.castIron);
-  g.setFixed(18, 11, 9, CIV_HW.hempRope);
+  const g = new CivilianVoxelGrid(22, 18, 18, 0.024);
+  // 1-voxel-thin pleated hip/rear guard skirt (y = 0..10) + wide 1-voxel lumbar belt (y = 10..14)
+  g.sculptDrapePanel({ cx: 11, y0: 0, y1: 10, topHalfW: 4, bottomHalfW: 7, topZ: 6, flareBackSteps: 1 });
+  g.octagonalBand(11, 9, 10, 14, 5, 3, 1, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(11, 9, 11, 12, 5, 3, 1, CH_SECONDARY, SHADE_DARK);
+  g.setPrimary(11, 14, 12, SHADE_HIGHLIGHT);
+  // Forged double-prong brass & iron lumbar buckle plate + cargo rope hook
+  g.box(9, 11, 12, 13, 12, 12, CH_FIXED, CIV_HW.agedBrass);
+  g.setFixed(10, 12, 12, CIV_HW.darkIron);
+  g.setFixed(12, 12, 12, CIV_HW.castIron);
+  g.setFixed(16, 11, 9, CIV_HW.hempRope);
   return g;
 }
 
 function sculptHalforcSnowfieldPutteePants() {
-  const g = new CivilianVoxelGrid(22, 22, 18, 0.026);
-  // Left (`lx = 7`) & right (`lx = 15`) crisis-crossed wool puttee wraps (`y = 0..7`) + quilted thighs (`y = 8..13`)
-  for (const lx of [7, 15]) {
-    g.octagonalBand(lx, 9, 0, 1, 3, 3, 2, CH_SECONDARY, SHADE_BRIGHT);
-    g.octagonalBand(lx, 9, 2, 3, 3, 3, 2, CH_SECONDARY, SHADE_BASE);
-    g.octagonalBand(lx, 9, 4, 5, 3, 3, 2, CH_SECONDARY, SHADE_DARK);
-    g.octagonalBand(lx, 9, 6, 6, 3, 3, 2, CH_SECONDARY, SHADE_DEEP);
-    g.octagonalBand(lx, 9, 7, 7, 3, 3, 2, CH_PRIMARY, SHADE_DEEP);
-    g.octagonalBand(lx, 9, 8, 9, 4, 4, 2, CH_PRIMARY, SHADE_DARK);
-    g.octagonalBand(lx, 9, 10, 11, 4, 4, 2, CH_PRIMARY, SHADE_BASE);
-    g.octagonalBand(lx, 9, 12, 13, 4, 4, 2, CH_PRIMARY, SHADE_BRIGHT);
-    g.setFixed(lx, 5, 12, CIV_HW.castIron);
+  const g = new CivilianVoxelGrid(20, 20, 18, 0.024);
+  // 1-voxel-thin criss-cross wool puttee wraps (y = 0..6) + quilted thighs (y = 7..10) + belted waist
+  for (const lx of [7, 13]) {
+    g.octagonalBand(lx, 9, 0, 2, 2, 2, 1, CH_SECONDARY, SHADE_BRIGHT);
+    g.octagonalBand(lx, 9, 3, 5, 2, 2, 1, CH_SECONDARY, SHADE_DARK);
+    g.octagonalBand(lx, 9, 6, 10, 2, 2, 1, CH_PRIMARY, SHADE_BASE);
+    g.setFixed(lx, 5, 11, CIV_HW.castIron);
   }
-  // Joined quilted waist & pelts (`y = 13..18`)
-  g.octagonalBand(11, 9, 13, 16, 7, 5, 2, CH_PRIMARY, SHADE_BASE);
-  g.octagonalBand(11, 9, 16, 16, 7, 5, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  g.octagonalBand(11, 9, 17, 18, 7, 5, 2, CH_SECONDARY, SHADE_DARK);
-  stampThreeHardware(g, 11, 17, 14, CIV_HW.darkIron, CIV_HW.agedBrass, CIV_HW.hornToggle);
+  g.setPrimary(7, 6, 11, SHADE_DEEP);
+  g.setSecondary(7, 1, 11, SHADE_BASE);
+  g.setSecondary(13, 4, 11, SHADE_DEEP);
+  g.octagonalBand(10, 9, 10, 13, 5, 3, 1, CH_PRIMARY, SHADE_BRIGHT);
+  g.setPrimary(10, 13, 12, SHADE_HIGHLIGHT);
+  g.octagonalBand(10, 9, 14, 15, 5, 3, 1, CH_SECONDARY, SHADE_DARK);
+  stampThreeHardware(g, 10, 14, 12, CIV_HW.darkIron, CIV_HW.agedBrass, CIV_HW.hornToggle);
   return g;
 }
 
 function sculptHalforcIronthornWindHood() {
-  const g = new CivilianVoxelGrid(20, 18, 20, 0.024);
-  // Shoulder-draped windproof felt mantle skirt (`y = 0..6`)
-  g.octagonalBand(10, 10, 0, 1, 7, 6, 2, CH_SECONDARY, SHADE_BRIGHT);
-  g.octagonalBand(10, 10, 2, 3, 7, 6, 2, CH_SECONDARY, SHADE_DARK);
-  g.setSecondary(10, 1, 16, SHADE_BASE);
-  g.setSecondary(10, 3, 16, SHADE_DEEP);
-  g.octagonalBand(10, 10, 4, 6, 6, 5, 2, CH_PRIMARY, SHADE_DEEP);
-  // Windproof cowl chamber (`y = 7..15`) with pointed rear snow-shedding peak
-  g.octagonalBand(10, 10, 7, 10, 5, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalBand(10, 10, 11, 13, 5, 5, 5, CH_PRIMARY, SHADE_BASE);
-  g.octagonalBand(10, 10, 14, 15, 4, 4, 4, CH_PRIMARY, SHADE_BRIGHT);
-  g.box(9, 13, 4, 11, 15, 5, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Open front visor slit (`x = 8..12, y = 7..11, z = 13..16`) + iron throat storm-straps
-  g.box(8, 7, 13, 12, 11, 16, CH_EMPTY);
-  stampThreeHardware(g, 10, 5, 15, CIV_HW.darkIron, CIV_HW.castIron, CIV_HW.hornToggle);
+  const g = new CivilianVoxelGrid(20, 18, 20, 0.022);
+  // 1-voxel-thin shoulder-draped windproof mantle (y = 0..5) + thin-shell cowl (y = 5..14)
+  g.sculptThinPleatedSkirt({ cx: 10, cz: 10, y0: 0, yTop: 5, waistRx: 4, waistRz: 4, flare: 1, plaid: false });
+  g.octagonalBand(10, 10, 6, 9, 4, 4, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(10, 10, 10, 12, 4, 4, 1, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(10, 10, 13, 14, 3, 3, 3, CH_PRIMARY, SHADE_BRIGHT);
+  g.box(9, 12, 6, 11, 14, 7, CH_PRIMARY, SHADE_HIGHLIGHT);
+  // Open front visor & tusk-breathing jaw clearance + lateral ear-notches + iron storm-straps
+  g.box(8, 6, 13, 12, 10, 15, CH_EMPTY);
+  g.clear(6, 9, 10);
+  g.clear(14, 9, 10);
+  g.pipingBorder(10, 10, 11, 4, 4, CH_SECONDARY);
+  stampThreeHardware(g, 10, 5, 14, CIV_HW.darkIron, CIV_HW.castIron, CIV_HW.hornToggle);
   return g;
 }
 
@@ -312,12 +280,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'dwarf', 'forge_apron'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.48,
+    voxelSizeMeters: 0.023,
+    boundsHalfW: 0.149,
+    boundsHalfD: 0.115,
+    boundsHeight: 0.368,
     declaredPrimitives: 50,
-    declaredVertices: 2420,
+    declaredVertices: 2236,
     sculptFn: sculptDwarfThickForgeApron,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -355,12 +323,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'dwarf', 'miner_jacket'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.62,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.108,
+    boundsHeight: 0.432,
     declaredPrimitives: 52,
-    declaredVertices: 2520,
+    declaredVertices: 2108,
     sculptFn: sculptDwarfMinerBuckleJacket,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -398,12 +366,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'dwarf', 'brewer_kilt'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.48,
+    voxelSizeMeters: 0.023,
+    boundsHalfW: 0.149,
+    boundsHalfD: 0.103,
+    boundsHeight: 0.368,
     declaredPrimitives: 54,
-    declaredVertices: 2680,
+    declaredVertices: 2076,
     sculptFn: sculptDwarfBrewerCaskKilt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -441,12 +409,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'neck', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'dwarf', 'mason_coat'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.66,
+    voxelSizeMeters: 0.025,
+    boundsHalfW: 0.138,
+    boundsHalfD: 0.113,
+    boundsHeight: 0.45,
     declaredPrimitives: 54,
-    declaredVertices: 2640,
+    declaredVertices: 2188,
     sculptFn: sculptDwarfMasonDustproofCoat,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -484,12 +452,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'dwarf', 'highland_cloak'],
-    voxelSizeMeters: 0.032,
-    boundsHalfW: 0.36,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.84,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.221,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.546,
     declaredPrimitives: 46,
-    declaredVertices: 2220,
+    declaredVertices: 2040,
     sculptFn: sculptDwarfHighlandWoolCloak,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -527,12 +495,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'gnome', 'tinker_tunic'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.48,
+    voxelSizeMeters: 0.021,
+    boundsHalfW: 0.116,
+    boundsHalfD: 0.095,
+    boundsHeight: 0.357,
     declaredPrimitives: 48,
-    declaredVertices: 2340,
+    declaredVertices: 2004,
     sculptFn: sculptGnomeCogworkToolTunic,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -570,12 +538,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'gnome', 'watchmaker_suit'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.48,
+    voxelSizeMeters: 0.021,
+    boundsHalfW: 0.116,
+    boundsHalfD: 0.095,
+    boundsHeight: 0.357,
     declaredPrimitives: 52,
-    declaredVertices: 2440,
+    declaredVertices: 1968,
     sculptFn: sculptGnomeWatchmakerApronSuit,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -613,12 +581,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'gnome', 'alchemist_robe'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.25,
-    boundsHalfD: 0.23,
-    boundsHeight: 0.55,
+    voxelSizeMeters: 0.022,
+    boundsHalfW: 0.121,
+    boundsHalfD: 0.099,
+    boundsHeight: 0.396,
     declaredPrimitives: 50,
-    declaredVertices: 2460,
+    declaredVertices: 2184,
     sculptFn: sculptGnomeAlchemistSplashRobe,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -656,12 +624,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'gnome', 'goggle_aviator_cap'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.33,
+    voxelSizeMeters: 0.021,
+    boundsHalfW: 0.095,
+    boundsHalfD: 0.105,
+    boundsHeight: 0.252,
     declaredPrimitives: 44,
-    declaredVertices: 1680,
+    declaredVertices: 936,
     sculptFn: sculptGnomeGoggleLeatherAviator,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -699,12 +667,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'half_orc', 'fur_jerkin'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.31,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.62,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.169,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.494,
     declaredPrimitives: 52,
-    declaredVertices: 2660,
+    declaredVertices: 2192,
     sculptFn: sculptHalforcFurJerkinVest,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -742,12 +710,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'half_orc', 'wolfpelt_cape'],
-    voxelSizeMeters: 0.032,
-    boundsHalfW: 0.38,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.84,
+    voxelSizeMeters: 0.027,
+    boundsHalfW: 0.257,
+    boundsHalfD: 0.121,
+    boundsHeight: 0.567,
     declaredPrimitives: 48,
-    declaredVertices: 2340,
+    declaredVertices: 2216,
     sculptFn: sculptHalforcFrontierWolfpeltCape,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -785,12 +753,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'half_orc', 'lumberjack_shirt'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.31,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.62,
+    voxelSizeMeters: 0.026,
+    boundsHalfW: 0.143,
+    boundsHalfD: 0.117,
+    boundsHeight: 0.416,
     declaredPrimitives: 54,
-    declaredVertices: 2780,
+    declaredVertices: 2220,
     sculptFn: sculptHalforcLumberjackFlannel,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -828,12 +796,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'half_orc', 'porter_girdle'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.29,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.44,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.18,
+    boundsHalfD: 0.108,
+    boundsHeight: 0.36,
     declaredPrimitives: 46,
-    declaredVertices: 2040,
+    declaredVertices: 1812,
     sculptFn: sculptHalforcPorterWideGirdle,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -871,12 +839,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R', 'shin.L', 'shin.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'half_orc', 'puttee_trousers'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.29,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.52,
+    voxelSizeMeters: 0.024,
+    boundsHalfW: 0.132,
+    boundsHalfD: 0.084,
+    boundsHeight: 0.384,
     declaredPrimitives: 54,
-    declaredVertices: 2480,
+    declaredVertices: 1804,
     sculptFn: sculptHalforcSnowfieldPutteePants,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -914,12 +882,12 @@ export const DWARF_GNOME_HALFORC_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'c11_civilian', 'route_c_v2', 'half_orc', 'wind_hood'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.40,
+    voxelSizeMeters: 0.022,
+    boundsHalfW: 0.121,
+    boundsHalfD: 0.121,
+    boundsHeight: 0.33,
     declaredPrimitives: 44,
-    declaredVertices: 1920,
+    declaredVertices: 2248,
     sculptFn: sculptHalforcIronthornWindHood,
     clothSpec: {
       partArchetype: 'scarf_sash',

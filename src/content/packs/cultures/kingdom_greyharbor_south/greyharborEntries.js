@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/cultures/kingdom_greyharbor_south/greyharborEntries.js
- * Complete 12-asset multi-category cultural expansion entries for Greyharbor South
+ * Complete 12-asset V2 sculpted multi-category cultural expansion entries for Greyharbor South
  * & Free Maritime Merchant League (`pack_c3_culture_greyharbor_south`).
  */
 
@@ -31,6 +31,8 @@ const PROSPERITY_ALL = Object.freeze([
   'flourishing',
   'prosperous',
 ]);
+
+const GREYHARBOR_BUILDING_VOXEL_M = 0.1;
 
 /* ============================================================================
  * 1. Coastal Architecture (2 entries, ArchitecturalMassingAndDecayBase)
@@ -179,7 +181,7 @@ function createGreyharborBuildingEntry({
     maxDrawCalls: 6,
     declaredDrawCalls: 4,
     sharedMaterialKeys: MAT_KEYS_ARCHITECTURAL,
-    voxelSizeMeters: 0.2,
+    voxelSizeMeters: GREYHARBOR_BUILDING_VOXEL_M,
   });
 
   const iconRecipe = createCultureIconRecipe(id, {
@@ -223,7 +225,7 @@ function createGreyharborBuildingEntry({
         tags: [...tags],
         icon: iconRecipe.recipeId,
         buildingRole,
-        voxelSize: 0.2,
+        voxelSize: GREYHARBOR_BUILDING_VOXEL_M,
         stories: 2,
         hasDormers: true,
         hasChimney: true,
@@ -448,9 +450,9 @@ function createGreyharborGarmentEntry({
   const budget = createCultureVoxelBudget({
     category: 'garment',
     maxPrimitives: 84,
-    declaredPrimitives: 58,
-    maxVertices: 4200,
-    declaredVertices: 2200,
+    declaredPrimitives: 68,
+    maxVertices: 4000,
+    declaredVertices: 2800,
     maxDrawCalls: 2,
     declaredDrawCalls: 2,
     sharedMaterialKeys: MAT_KEYS_DUAL_CRAFT,
@@ -569,9 +571,9 @@ function createGreyharborHandheldEntry({
   const budget = createCultureVoxelBudget({
     category: 'weapon_tool',
     maxPrimitives: 64,
-    declaredPrimitives: 46,
+    declaredPrimitives: 56,
     maxVertices: 3000,
-    declaredVertices: 1600,
+    declaredVertices: 2600,
     maxDrawCalls: 2,
     declaredDrawCalls: 2,
     sharedMaterialKeys: MAT_KEYS_DUAL_CRAFT,
@@ -677,9 +679,9 @@ function createGreyharborDishEntry({
   const budget = createCultureVoxelBudget({
     category: 'dish_tableware',
     maxPrimitives: 48,
-    declaredPrimitives: 32,
+    declaredPrimitives: 40,
     maxVertices: 2400,
-    declaredVertices: 1200,
+    declaredVertices: 2200,
     maxDrawCalls: 1,
     declaredDrawCalls: 1,
     sharedMaterialKeys: MAT_KEYS_SINGLE_DISH,
@@ -751,6 +753,7 @@ function createSpiceClipperSchoonerEntry() {
   const draftDepthM = 1.75;
   const hullLengthM = 15.6;
   const beamWidthM = 4.5;
+  const vesselVoxelM = 0.035; // 50 * 0.035m = 1.75m exact draftDepthM (`<= 0.035m` prop ceiling!)
 
   const bounds = Object.freeze({
     min: Object.freeze({ x: -2.5, y: -draftDepthM, z: -8.0 }),
@@ -821,12 +824,12 @@ function createSpiceClipperSchoonerEntry() {
     category: 'vessel',
     maxPrimitives: 280,
     declaredPrimitives: 180,
-    maxVertices: 20000,
-    declaredVertices: 6800,
+    maxVertices: 6000,
+    declaredVertices: 5600,
     maxDrawCalls: 6,
     declaredDrawCalls: 4,
     sharedMaterialKeys: MAT_KEYS_ARCHITECTURAL,
-    voxelSizeMeters: 0.25,
+    voxelSizeMeters: vesselVoxelM,
   });
 
   const iconRecipe = createCultureIconRecipe(id, {
@@ -883,7 +886,7 @@ function createSpiceClipperSchoonerEntry() {
         beamWidthM,
         baseCruiseSpeedMps: 7.4,
         maxHullDurability: 240,
-        voxelSize: 0.25,
+        voxelSize: vesselVoxelM,
         logisticsSpec: {
           cargoCapacityKg: 920,
           cargoHoldSlots: 24,
@@ -936,13 +939,13 @@ function createSunkenArmadaCrownEntry() {
   const budget = createCultureVoxelBudget({
     category: 'relic',
     maxPrimitives: 72,
-    declaredPrimitives: 48,
+    declaredPrimitives: 60,
     maxVertices: 3600,
-    declaredVertices: 1600,
+    declaredVertices: 2600,
     maxDrawCalls: 2,
     declaredDrawCalls: 2,
     sharedMaterialKeys: MAT_KEYS_DUAL_CRAFT,
-    voxelSizeMeters: 0.02,
+    voxelSizeMeters: 0.015,
   });
 
   const iconRecipe = createCultureIconRecipe(id, {
@@ -1033,7 +1036,7 @@ function createSunkenArmadaCrownEntry() {
  * ========================================================================== */
 
 export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
-  // 1-2: Coastal Architecture
+  // 1-2: Coastal Architecture (`voxelSizeMeters = 0.10m`, `-2.6m` skirt, `doorClearWidthM = 1.6m`)
   createGreyharborBuildingEntry({
     ordinal: 1,
     id: 'c3_gh_bld_coral_arcade_customs_house',
@@ -1049,8 +1052,8 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     boundsMaxX: 5.0,
     boundsMaxY: 7.8,
     boundsMaxZ: 4.4,
-    declaredPrimitives: 240,
-    declaredVertices: 9800,
+    declaredPrimitives: 280,
+    declaredVertices: 15500,
     tags: ['building', 'customs_house', 'coral_arcade', 'L_wing', 'kingdom_greyharbor_south'],
     diegeticAnchors: [
       {
@@ -1086,8 +1089,8 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     boundsMaxX: 4.8,
     boundsMaxY: 7.8,
     boundsMaxZ: 4.2,
-    declaredPrimitives: 248,
-    declaredVertices: 10200,
+    declaredPrimitives: 280,
+    declaredVertices: 15500,
     tags: ['building', 'sailor_inn', 'shiprib_cantilever', 'jettied_upper', 'kingdom_greyharbor_south'],
     diegeticAnchors: [
       {
@@ -1119,7 +1122,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     footprintW: 3,
     footprintD: 2,
     heightM: 1.05,
-    voxelSizeMeters: 0.05,
+    voxelSizeMeters: 0.032,
     purchaseCostGp: 88,
     requiresFrontAccessClearance: true,
     contributionSpec: {
@@ -1139,8 +1142,8 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     boundsMaxZ: 0.7,
     sculptKind: 'mahogany_sextant_chart_table',
     actionId: 'plot_seafaring_voyage_chart',
-    declaredPrimitives: 48,
-    declaredVertices: 1600,
+    declaredPrimitives: 84,
+    declaredVertices: 4200,
     tags: ['furnishing', 'chart_table', 'sextant_compass', 'counter', 'kingdom_greyharbor_south'],
   }),
   createGreyharborFurnishingEntry({
@@ -1152,7 +1155,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     footprintW: 1,
     footprintD: 1,
     heightM: 1.92,
-    voxelSizeMeters: 0.04,
+    voxelSizeMeters: 0.025,
     purchaseCostGp: 54,
     requiresFrontAccessClearance: false,
     contributionSpec: {
@@ -1172,8 +1175,8 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     boundsMaxZ: 0.4,
     sculptKind: 'shipwheel_brass_lantern_chandelier',
     actionId: 'toggle_shipwheel_storm_lanterns',
-    declaredPrimitives: 52,
-    declaredVertices: 1800,
+    declaredPrimitives: 86,
+    declaredVertices: 4200,
     tags: ['furnishing', 'lighting', 'shipwheel_lantern', 'kingdom_greyharbor_south'],
   }),
 
@@ -1203,7 +1206,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     defaultPrimaryDyeId: 'dye_greyharbor_storm_navy',
     defaultSecondaryDyeId: 'dye_coral_ivory_trim',
     boundsMax: { x: 0.33, y: 1.44, z: 0.21 },
-    voxelSizeMeters: 0.03,
+    voxelSizeMeters: 0.024,
     sculptKind: 'corsair_admiral_sea_coat',
     buyPrice: 340,
     sellPrice: 204,
@@ -1231,7 +1234,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     defaultPrimaryDyeId: 'dye_monsoon_crimson_silk',
     defaultSecondaryDyeId: 'dye_greyharbor_teak_russet',
     boundsMax: { x: 0.25, y: 0.8, z: 0.175 },
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: 0.02,
     sculptKind: 'compass_buckle_baldric_sash',
     buyPrice: 210,
     sellPrice: 126,
@@ -1246,8 +1249,8 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     nameEn: 'Whalebone-Inlaid Brass-Barbed Boarding Harpoon',
     lore: '灰港捕鲸好手与护航水兵兼用的双手重型登舷鱼叉，老柚木长杆嵌有雕花白鲸骨护握与涂焦油麻绳，前端精钢破甲矛尖下方锻出不对称黄铜活扣倒刺，投掷与近战勾拽皆宜。',
     sculptKind: 'whalebone_boarding_harpoon',
-    voxelSizeMeters: 0.025,
-    boundsMax: { x: 0.1375, y: 1.3, z: 0.0875 },
+    voxelSizeMeters: 0.018,
+    boundsMax: { x: 0.14, y: 1.3, z: 0.1 },
     attachmentCfg: {
       primarySocket: 'grip.R',
       primaryPos: { x: 0, y: 0.35, z: 0 },
@@ -1282,7 +1285,7 @@ export const GREYHARBOR_CULTURE_ENTRIES = Object.freeze([
     nameEn: 'Bosun Engraved Silver Fife & Conch Signal Horn Set',
     lore: '灰港旗舰水手长统御甲板风帆节奏的双持号令乐器组合，左手持镶黄铜吹嘴的粉白虎斑大海螺吹响穿雾低音号角，右手持雕花纹银横笛奏响轻快起锚船歌。',
     sculptKind: 'bosun_brass_bell_fife',
-    voxelSizeMeters: 0.02,
+    voxelSizeMeters: 0.015,
     boundsMax: { x: 0.19, y: 0.44, z: 0.11 },
     attachmentCfg: {
       primarySocket: 'grip.L',

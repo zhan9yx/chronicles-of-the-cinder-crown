@@ -18,7 +18,7 @@ import {
 import {
   FACE_BUST_SHARED_MATERIALS,
   FACE_BUST_VOXEL_M,
-  greedyMeshFaceBustGrid,
+  buildCraftFaceBustVisual,
   sculptRacialExpressionBust,
   sweepFaceBustFloatingVoxels,
 } from './raceFaceVoxelMesher.js';
@@ -110,19 +110,23 @@ function buildFacialExpressionBustVisual(spec, bounds, facialExpressionMeta, ctx
       ? ctx.emotion
       : 'calm';
   const irisPresetIndex = Number.isInteger(ctx.irisPresetIndex) ? ctx.irisPresetIndex : 0;
+  const lodLevel = Number.isInteger(ctx.lodLevel) ? Math.max(0, Math.min(2, ctx.lodLevel)) : 0;
 
   const vol = sculptRacialExpressionBust(spec, requestedEmotion, irisPresetIndex);
   const prunedFloatingVoxels = sweepFaceBustFloatingVoxels(vol, true);
   const remainingFloatingVoxels = sweepFaceBustFloatingVoxels(vol, false);
   const solidVoxelCount = vol.countSolidVoxels();
-  const meshData = greedyMeshFaceBustGrid(vol, FACE_BUST_VOXEL_M);
+  const { craftHandle, meshData } = buildCraftFaceBustVisual(spec.id, vol, lodLevel);
 
   let disposed = false;
   let scopedResourceHandle = null;
 
   const object3D = {
+    isObject3D: true,
+    type: 'Group',
     name: spec.id,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
     raceKey: spec.raceKey,
     lexiconKey: spec.lexiconKey,
     emotion: requestedEmotion,
@@ -131,6 +135,14 @@ function buildFacialExpressionBustVisual(spec, bounds, facialExpressionMeta, ctx
     domain: PACK_DOMAIN,
     position: { x: 0, y: 0, z: 0 },
     bounds,
+    buffers: craftHandle.object3D.buffers,
+    stats: craftHandle.stats,
+    userData: {
+      assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: craftHandle.stats,
+    },
     voxelStats: {
       gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
       voxelSizeMeters: FACE_BUST_VOXEL_M,
@@ -144,6 +156,7 @@ function buildFacialExpressionBustVisual(spec, bounds, facialExpressionMeta, ctx
     dispose() {
       if (disposed) return;
       disposed = true;
+      craftHandle.dispose();
       meshData.subMeshes.length = 0;
     },
     get disposed() {
@@ -153,6 +166,9 @@ function buildFacialExpressionBustVisual(spec, bounds, facialExpressionMeta, ctx
 
   const handle = {
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    stats: craftHandle.stats,
+    bounds: craftHandle.bounds,
     raceKey: spec.raceKey,
     emotion: requestedEmotion,
     object3D,
@@ -251,7 +267,7 @@ function createRaceFacialEntry(spec) {
       maxPrimitives: 160,
       declaredPrimitives: 132,
       maxVertices: 8000,
-      declaredVertices: 3600,
+      declaredVertices: 2400,
       maxDrawCalls: 4,
       declaredDrawCalls: 2,
       sharedMaterialKeys: FACE_BUST_SHARED_MATERIALS,

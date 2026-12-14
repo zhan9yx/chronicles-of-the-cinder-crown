@@ -1,8 +1,9 @@
 /**
  * @file src/content/packs/labyrinth_structures/sparseEnclaves.js
- * Four sparse subterranean native faction enclaves inheriting from
+ * Four sparse V2 subterranean native faction enclaves inheriting from
  * SubterraneanSparseEnclaveBase, covering all four SUBTERRANEAN_FOUR_FACTIONS
- * with minEnclaveSpacingM >= 280m (>= 260m) and coverageDensityRatioVsSurface <= 0.24 (<= 0.28).
+ * with minEnclaveSpacingM >= 280m (>= 260m), coverageDensityRatioVsSurface <= 0.24 (<= 0.28),
+ * 0.11m V2 resolution (<= 0.125m), and >= 1.8m clear stone arch doorway.
  */
 
 import { SubterraneanSparseEnclaveBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -40,8 +41,8 @@ const ENCLAVE_SPECS = Object.freeze([
     foundationSkirtDepthM: 2.5,
     clusterWidthM: 12.0,
     clusterDepthM: 12.0,
-    declaredPrimitives: 460,
-    declaredVertices: 19600,
+    declaredPrimitives: 540,
+    declaredVertices: 17600,
     azimuthDeg: 42,
     elevationDeg: 30,
     tags: [
@@ -109,8 +110,8 @@ const ENCLAVE_SPECS = Object.freeze([
     foundationSkirtDepthM: 2.5,
     clusterWidthM: 12.0,
     clusterDepthM: 12.5,
-    declaredPrimitives: 450,
-    declaredVertices: 19200,
+    declaredPrimitives: 530,
+    declaredVertices: 17400,
     azimuthDeg: 36,
     elevationDeg: 29,
     tags: [
@@ -178,8 +179,8 @@ const ENCLAVE_SPECS = Object.freeze([
     foundationSkirtDepthM: 2.5,
     clusterWidthM: 12.0,
     clusterDepthM: 12.0,
-    declaredPrimitives: 470,
-    declaredVertices: 20200,
+    declaredPrimitives: 550,
+    declaredVertices: 17800,
     azimuthDeg: 40,
     elevationDeg: 31,
     tags: [
@@ -247,8 +248,8 @@ const ENCLAVE_SPECS = Object.freeze([
     foundationSkirtDepthM: 2.5,
     clusterWidthM: 12.0,
     clusterDepthM: 12.5,
-    declaredPrimitives: 456,
-    declaredVertices: 19400,
+    declaredPrimitives: 536,
+    declaredVertices: 17500,
     azimuthDeg: 38,
     elevationDeg: 29,
     tags: [
@@ -304,8 +305,8 @@ function createEnclaveDescriptor(spec) {
   const halfW = spec.clusterWidthM * 0.5;
   const halfD = spec.clusterDepthM * 0.5;
   const foundationM = spec.foundationSkirtDepthM;
-  const doorClearWidthM = 1.25;
-  const doorClearHeightM = 2.25;
+  const doorClearWidthM = 1.8;
+  const doorClearHeightM = 2.3;
 
   const bounds = Object.freeze({
     min: Object.freeze({
@@ -320,7 +321,7 @@ function createEnclaveDescriptor(spec) {
     }),
   });
 
-  // Main enclave terrace skirt + enterable warden lodge walls (leaving 1.25m doorway open) + stall counter
+  // Main enclave terrace skirt + enterable warden lodge walls (leaving 1.8m doorway open) + stall counter
   const lodgeMinX = -halfW + 1.0;
   const lodgeMaxX = 0.5;
   const lodgeMinZ = -halfD + 1.0;
@@ -577,7 +578,7 @@ function createEnclaveDescriptor(spec) {
     declaredVertices: spec.declaredVertices,
     maxDrawCalls: 12,
     declaredDrawCalls: 4,
-    voxelSizeMeters: 0.25,
+    voxelSizeMeters: 0.11,
   });
 
   const iconRecipe = createAtlasIconRecipe(spec.id, {

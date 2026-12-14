@@ -13,6 +13,7 @@ import {
   WATER_CASCADE_ATMO_SPECS,
 } from './recipeCatalog.js';
 import {
+  ATMO_MARKER_VOXEL_SIZE_M,
   SHARED_ATMO_RECIPE_MATERIAL_KEYS,
   buildAtmosphereRecipeMarkerVisual,
 } from './voxelAtmosphereMarkerBuilder.js';
@@ -138,14 +139,14 @@ function materializeRecipeEntry(spec) {
     category: 'weather_curtain',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: WEATHER_CURTAIN_CAP.maxPrimitives,
-    declaredPrimitives: 24,
+    declaredPrimitives: 28,
     maxVertices: WEATHER_CURTAIN_CAP.maxVertices,
-    declaredVertices: 640,
+    declaredVertices: 1550,
     maxDrawCalls: WEATHER_CURTAIN_CAP.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: SHARED_ATMO_RECIPE_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.1,
+    voxelSizeMeters: ATMO_MARKER_VOXEL_SIZE_M,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze([
       'greedy_voxel_quads',

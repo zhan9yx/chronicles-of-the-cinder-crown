@@ -1,6 +1,6 @@
 /**
  * @file tests/packs/c9/world_event_and_estate_blueprints.test.js
- * Comprehensive verification suite for Wave 8 Round C9 Subagent 10/10
+ * Comprehensive verification suite for Wave 8 Round C9 / Wave R4-07 V2 Resculpt
  * (`pack_c9_world_event_and_estate_blueprints`, 28 entries under `settlement_layouts`):
  * 1. Contract & Descriptor Gate: 28 entries (`c9_blp_*`, `icon_c9_blp_*`), 2-6 pure Han char names,
  *    25-60 char lore, top-level `i18nKey` / `i18nLoreKey`, `validateAssetPackDescriptor`.
@@ -14,7 +14,8 @@
  * 4. Source Hygiene, Copy/IP & Import Isolation Gate: 0 errors & 0 warnings in
  *    `scanSourceForCopyAndIp` and `auditPackJsSource`, 4-level relative imports strictly isolated.
  * 5. Polymorphic Instantiation, Registry & PackLoader Lifecycle Gate.
- * 6. 3D Micro-Voxel Relief, -2.25m Anti-Float Foundation, 6-BFS Zero Floating Voxels,
+ * 6. Wave R4 V2 3D Micro-Voxel Relief (`voxelSizeMeters <= 0.120m`, `v2_sculpted`, `hasBakedAO`,
+ *    `4500..13500` golden vertex band), -2.25m Anti-Float Foundation, 6-BFS Zero Floating Voxels,
  *    >= 22 Distinct Colors, >= 1.8m x 2.8m Door Clearance, Complexity Budget & 0-Leak Dispose Gate.
  */
 
@@ -141,6 +142,10 @@ test('1. Contract, Naming & i18n Gate: 28 blueprint & renewal entries pass valid
     assert.equal(entry.allowSubmergedBelowZero, true);
     assert.equal(entry.usesSmoothPrimitives, false);
     assert.equal(entry.geometryMode, 'greedy_micro_voxel');
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.10 && entry.budget.voxelSizeMeters <= 0.120,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be in [0.10, 0.120]`
+    );
     assert.ok(entry.buildingMeta.doorClearWidthM >= 1.8);
     assert.ok(entry.buildingMeta.doorClearHeightM >= 2.8);
     assert.equal(entry.buildingMeta.zeroFloatingVoxelsVerified, true);
@@ -220,6 +225,7 @@ test('3. Source Hygiene, Copy/IP Zero-Warning Gate & 4-Level Import Isolation', 
   const allowedExternal = new Set([
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
+    '../../../../core/VoxelCraftKernel.js',
   ]);
 
   for (const file of files) {
@@ -301,11 +307,23 @@ test('4. Polymorphic Instantiation, WorldContentRegistry & PackLoader Lifecycle'
   assert.equal(loader.isLoaded(pack.packId), false);
 });
 
-test('5. 3D Micro-Voxel Relief, >= 22 Distinct Colors, -2.25m Foundation, 6-BFS 0 Floating & Leak-Free Dispose', () => {
+test('5. Wave R4 V2 3D Micro-Voxel Relief, Baked AO, >= 22 Distinct Colors, -2.25m Foundation, 6-BFS 0 Floating & Leak-Free Dispose', () => {
   for (const entry of pack.entries) {
+    // Verify headless V2 craft handle (`check-asset-craft.mjs` path)
+    const headlessScope = new ResourceScope(`headless_${entry.id}`);
+    const handle = entry.buildVisual({ scope: headlessScope, lodLevel: 0 });
+    assert.equal(handle.craftTier, 'v2_sculpted', `${entry.id} headless handle must be v2_sculpted`);
+    assert.equal(handle.stats.hasBakedAO, true, `${entry.id} headless handle must carry Baked Vertex AO`);
+    assert.ok(headlessScope.getStats().activeHandles > 0);
+    headlessScope.dispose();
+    assert.equal(headlessScope.getStats().activeHandles, 0);
+
+    // Verify Three.js Group path (`THREE` + `ResourceScope`)
     const scope = new ResourceScope(`test_${entry.id}`);
     const root = entry.buildVisual({ THREE, scope });
     assert.ok(root instanceof THREE.Group, `${entry.id} must return a THREE.Group`);
+    assert.equal(root.craftTier, 'v2_sculpted');
+    assert.equal(root.userData.hasBakedAO, true);
 
     const stats = root.userData.voxelStats;
     assert.ok(stats, `Missing voxelStats on ${entry.id}`);
@@ -336,8 +354,8 @@ test('5. 3D Micro-Voxel Relief, >= 22 Distinct Colors, -2.25m Foundation, 6-BFS 
       `${entry.id} drawCalls ${stats.drawCalls} exceeds budget ${budget.maxDrawCalls}`
     );
     assert.ok(
-      stats.totalVertices > 400 && stats.totalVertices <= budget.maxVertices,
-      `${entry.id} vertices ${stats.totalVertices} out of budget (max ${budget.maxVertices})`
+      stats.totalVertices >= 4500 && stats.totalVertices <= 13500 && stats.totalVertices <= budget.maxVertices,
+      `${entry.id} vertices ${stats.totalVertices} must sit in [4500, 13500] golden V2 band (budget max ${budget.maxVertices})`
     );
 
     assert.ok(scope.getStats().activeHandles > 0);

@@ -1,12 +1,12 @@
 /**
  * @file src/content/packs/flora/temperate_and_birch_forests/birchForestSpecs.js
- * Botanical palette library and 36 multi-scale temperate broadleaf & whitebirch
- * sylvan forest specifications for Wave 8 Round C10 `pack_c10_temperate_and_birch_forests`.
+ * Botanical palette library and 36 V2 micro-voxel temperate broadleaf & whitebirch
+ * sylvan forest specifications for Wave 8 Round C10 / R1-02 (`pack_c10_temperate_and_birch_forests`).
  *
  * Covers:
- * - 12 Tall Canopy Trees (7.5m - 16.0m, >= 12 exposed shades)
- * - 12 Mid-Story Shrubs & Sapling Thickets (1.4m - 4.2m, >= 10 exposed shades)
- * - 12 Low Forest-Floor Ferns, Wildflower Swards & Fallen-Log Mosses (0.35m - 1.3m, >= 10 exposed shades)
+ * - 12 Tall Canopy Trees (7.5m - 10.2m, voxelSizeMeters 0.048-0.052m, >= 12 exposed shades)
+ * - 12 Mid-Story Shrubs & Sapling Thickets (1.45m - 2.75m, voxelSizeMeters 0.026-0.034m, >= 10 exposed shades)
+ * - 12 Low Forest-Floor Ferns, Wildflower Swards & Fallen-Log Mosses (0.38m - 1.15m, voxelSizeMeters 0.020-0.028m, >= 10 exposed shades)
  */
 
 export const NINE_POLITY_IDS = Object.freeze([
@@ -289,7 +289,6 @@ const TREE_PALETTES = Object.freeze({
   }),
 });
 
-// 14-pigment shrub & groundcover palettes (all 14 distinct per entry)
 function makeUndergrowthPalette(overrides) {
   return Object.freeze({
     soilBase: 0x3b2d22,
@@ -324,7 +323,7 @@ const DEFAULT_BIOME_PROFILE = Object.freeze({
 
 export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
   // =========================================================================
-  // 1. 高大乔木层 (12 种, height: 7.5m - 16.0m, 暴露色阶 >= 12 色)
+  // 1. Tall Canopy Trees (12 species, height: 7.6m - 9.8m, voxelSize: 0.048 - 0.052m)
   // =========================================================================
   {
     id: 'c10_bir_buttress_giant_whitebirch',
@@ -334,9 +333,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'whitebirch_canopy_trees',
     rarityTier: 2,
-    voxelSizeMeters: 0.25,
-    totalGridH: 62, // 15.50m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.052,
+    totalGridH: 184, // 9.57m
+    crownRadiusVox: 4.5,
+    declaredPrimitives: 38,
     palette: TREE_PALETTES.giant_whitebirch,
     tags: ['flora', 'tree', 'whitebirch', 'canopy', 'temperate_forest', 'whitebirch_sylvan_woods'],
     scatter: { defaultInstanceCount: 6, colonyRadiusM: 14.0, minScale: 0.92, maxScale: 1.04, windSwayAmplitudeM: 0.06 },
@@ -350,9 +350,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'whitebirch_canopy_trees',
     rarityTier: 1,
-    voxelSizeMeters: 0.24,
-    totalGridH: 54, // 12.96m
-    crownRadiusVox: 10,
+    voxelSizeMeters: 0.050,
+    totalGridH: 166, // 8.30m
+    crownRadiusVox: 4.2,
+    declaredPrimitives: 38,
     twinTrunk: true,
     palette: TREE_PALETTES.twin_silverbirch,
     tags: ['flora', 'tree', 'silverbirch', 'twin_trunk', 'temperate_forest', 'whitebirch_sylvan_woods'],
@@ -367,9 +368,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'temperate_maple_canopy',
     rarityTier: 1,
-    voxelSizeMeters: 0.24,
-    totalGridH: 52, // 12.48m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.050,
+    totalGridH: 168, // 8.40m
+    crownRadiusVox: 4.4,
+    declaredPrimitives: 36,
     palette: TREE_PALETTES.golden_sugar_maple,
     tags: ['flora', 'tree', 'maple', 'golden_foliage', 'temperate_forest', 'whitebirch_sylvan_woods'],
     scatter: { defaultInstanceCount: 7, colonyRadiusM: 12.5, minScale: 0.9, maxScale: 1.08, windSwayAmplitudeM: 0.05 },
@@ -383,9 +385,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'temperate_maple_canopy',
     rarityTier: 2,
-    voxelSizeMeters: 0.22,
-    totalGridH: 48, // 10.56m
-    crownRadiusVox: 10,
+    voxelSizeMeters: 0.048,
+    totalGridH: 164, // 7.87m
+    crownRadiusVox: 4.3,
+    declaredPrimitives: 36,
     leanX: 1,
     palette: TREE_PALETTES.crimson_five_lobe_maple,
     tags: ['flora', 'tree', 'maple', 'crimson_foliage', 'temperate_forest', 'whitebirch_sylvan_woods'],
@@ -400,9 +403,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'riparian_broadleaf_trees',
     rarityTier: 1,
-    voxelSizeMeters: 0.22,
-    totalGridH: 46, // 10.12m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.050,
+    totalGridH: 160, // 8.00m
+    crownRadiusVox: 4.3,
+    declaredPrimitives: 40,
     weeping: true,
     leanX: 1,
     palette: TREE_PALETTES.weeping_willow,
@@ -418,9 +422,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'ancient_broadleaf_trees',
     rarityTier: 2,
-    voxelSizeMeters: 0.25,
-    totalGridH: 60, // 15.00m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.052,
+    totalGridH: 180, // 9.36m
+    crownRadiusVox: 4.5,
+    declaredPrimitives: 38,
     palette: TREE_PALETTES.ancient_oak,
     tags: ['flora', 'tree', 'oak', 'ancient_canopy', 'temperate_forest', 'whitebirch_sylvan_woods'],
     scatter: { defaultInstanceCount: 5, colonyRadiusM: 15.0, minScale: 0.92, maxScale: 1.05, windSwayAmplitudeM: 0.04 },
@@ -434,9 +439,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'ancient_broadleaf_trees',
     rarityTier: 1,
-    voxelSizeMeters: 0.24,
-    totalGridH: 56, // 13.44m
-    crownRadiusVox: 10,
+    voxelSizeMeters: 0.051,
+    totalGridH: 172, // 8.77m
+    crownRadiusVox: 4.4,
+    declaredPrimitives: 36,
     palette: TREE_PALETTES.mossy_beech,
     tags: ['flora', 'tree', 'beech', 'mossy_trunk', 'temperate_forest', 'whitebirch_sylvan_woods'],
     scatter: { defaultInstanceCount: 6, colonyRadiusM: 13.5, minScale: 0.9, maxScale: 1.08, windSwayAmplitudeM: 0.04 },
@@ -450,9 +456,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'whitebirch_canopy_trees',
     rarityTier: 1,
-    voxelSizeMeters: 0.25,
-    totalGridH: 63, // 15.75m
-    crownRadiusVox: 9,
+    voxelSizeMeters: 0.052,
+    totalGridH: 188, // 9.78m
+    crownRadiusVox: 4.1,
+    declaredPrimitives: 36,
     palette: TREE_PALETTES.silver_poplar,
     tags: ['flora', 'tree', 'poplar', 'tall_spire', 'temperate_forest', 'whitebirch_sylvan_woods'],
     scatter: { defaultInstanceCount: 8, colonyRadiusM: 12.0, minScale: 0.92, maxScale: 1.02, windSwayAmplitudeM: 0.06 },
@@ -466,9 +473,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'sylvan_flowering_trees',
     rarityTier: 1,
-    voxelSizeMeters: 0.2,
-    totalGridH: 44, // 8.80m
-    crownRadiusVox: 10,
+    voxelSizeMeters: 0.048,
+    totalGridH: 162, // 7.78m
+    crownRadiusVox: 4.3,
+    declaredPrimitives: 36,
     leanZ: 1,
     palette: TREE_PALETTES.wild_cherry,
     tags: ['flora', 'tree', 'wild_cherry', 'blossom_fruit', 'temperate_forest', 'whitebirch_sylvan_woods'],
@@ -483,9 +491,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'sylvan_flowering_trees',
     rarityTier: 1,
-    voxelSizeMeters: 0.24,
-    totalGridH: 58, // 13.92m
-    crownRadiusVox: 10,
+    voxelSizeMeters: 0.051,
+    totalGridH: 176, // 8.98m
+    crownRadiusVox: 4.4,
+    declaredPrimitives: 36,
     palette: TREE_PALETTES.tulip_poplar,
     tags: ['flora', 'tree', 'tulip_tree', 'broadleaf', 'temperate_forest', 'whitebirch_sylvan_woods'],
     scatter: { defaultInstanceCount: 6, colonyRadiusM: 13.0, minScale: 0.9, maxScale: 1.06, windSwayAmplitudeM: 0.05 },
@@ -499,9 +508,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'ancient_broadleaf_trees',
     rarityTier: 2,
-    voxelSizeMeters: 0.23,
-    totalGridH: 52, // 11.96m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.050,
+    totalGridH: 168, // 8.40m
+    crownRadiusVox: 4.4,
+    declaredPrimitives: 38,
     vineWrapped: true,
     palette: TREE_PALETTES.vine_ancient_elm,
     tags: ['flora', 'tree', 'elm', 'vine_draped', 'temperate_forest', 'whitebirch_sylvan_woods'],
@@ -516,9 +526,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     floraStratum: 'tall_canopy_tree',
     familyId: 'sylvan_flowering_trees',
     rarityTier: 0,
-    voxelSizeMeters: 0.2,
-    totalGridH: 41, // 8.20m
-    crownRadiusVox: 9,
+    voxelSizeMeters: 0.048,
+    totalGridH: 160, // 7.68m
+    crownRadiusVox: 4.2,
+    declaredPrimitives: 36,
     leanX: 2,
     leanZ: 1,
     palette: TREE_PALETTES.crooked_locust,
@@ -528,7 +539,7 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
   },
 
   // =========================================================================
-  // 2. 中层灌木与幼树丛 (12 种, height: 1.4m - 4.2m, 暴露色阶 >= 10 色)
+  // 2. Mid-Story Shrubs & Sapling Thickets (12 species, height: 1.45m - 2.75m, voxelSize: 0.026 - 0.034m)
   // =========================================================================
   {
     id: 'c10_bir_whitebirch_sapling_thicket',
@@ -539,9 +550,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'sapling_thicket',
     familyId: 'whitebirch_understory_saplings',
     rarityTier: 0,
-    voxelSizeMeters: 0.11,
-    totalGridH: 35, // 3.85m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.034,
+    totalGridH: 78, // 2.65m
+    crownRadiusVox: 5.5,
+    declaredPrimitives: 26,
     palette: makeUndergrowthPalette({
       stemDark: 0xb5aea2,
       stemMain: 0xdcd7cd,
@@ -568,9 +580,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_flowering_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.09,
-    totalGridH: 21, // 1.89m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.028,
+    totalGridH: 58, // 1.62m
+    crownRadiusVox: 5.4,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       leafShadow: 0x1f4728,
       leafDeep: 0x2c5e34,
@@ -593,9 +606,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_flowering_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.09,
-    totalGridH: 24, // 2.16m
-    crownRadiusVox: 9,
+    voxelSizeMeters: 0.030,
+    totalGridH: 60, // 1.80m
+    crownRadiusVox: 5.6,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       stemDark: 0x43422b,
       stemMain: 0x5a5738,
@@ -616,9 +630,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_berry_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.08,
-    totalGridH: 20, // 1.60m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.027,
+    totalGridH: 56, // 1.51m
+    crownRadiusVox: 5.2,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       leafSun: 0xa86448,
       accentA: 0x384e8c,
@@ -637,9 +652,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_berry_shrubs',
     rarityTier: 0,
-    voxelSizeMeters: 0.11,
-    totalGridH: 30, // 3.30m
-    crownRadiusVox: 9,
+    voxelSizeMeters: 0.033,
+    totalGridH: 72, // 2.38m
+    crownRadiusVox: 5.6,
+    declaredPrimitives: 25,
     palette: makeUndergrowthPalette({
       stemDark: 0x52453a,
       stemMain: 0x6e5d4f,
@@ -660,9 +676,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_flowering_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.1,
-    totalGridH: 26, // 2.60m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.031,
+    totalGridH: 66, // 2.05m
+    crownRadiusVox: 5.4,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       leafBright: 0x82a64b,
       leafSun: 0xb3a84c,
@@ -682,9 +699,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_flowering_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.1,
-    totalGridH: 24, // 2.40m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.030,
+    totalGridH: 64, // 1.92m
+    crownRadiusVox: 5.4,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       stemDark: 0x6e1d22,
       stemMain: 0x99262c,
@@ -706,9 +724,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_flowering_shrubs',
     rarityTier: 0,
-    voxelSizeMeters: 0.09,
-    totalGridH: 22, // 1.98m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.029,
+    totalGridH: 60, // 1.74m
+    crownRadiusVox: 5.3,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       accentA: 0xf7f4e4,
       accentB: 0xf0ca54,
@@ -726,9 +745,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_flowering_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.1,
-    totalGridH: 27, // 2.70m
-    crownRadiusVox: 9,
+    voxelSizeMeters: 0.032,
+    totalGridH: 68, // 2.18m
+    crownRadiusVox: 5.5,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       leafShadow: 0x214524,
       leafDeep: 0x2f5e31,
@@ -749,9 +769,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_berry_shrubs',
     rarityTier: 1,
-    voxelSizeMeters: 0.11,
-    totalGridH: 33, // 3.63m
-    crownRadiusVox: 9,
+    voxelSizeMeters: 0.034,
+    totalGridH: 76, // 2.58m
+    crownRadiusVox: 5.6,
+    declaredPrimitives: 25,
     palette: makeUndergrowthPalette({
       accentA: 0x452459,
       accentB: 0xede8d8,
@@ -769,9 +790,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'mounded_shrub',
     familyId: 'sylvan_berry_shrubs',
     rarityTier: 0,
-    voxelSizeMeters: 0.08,
-    totalGridH: 19, // 1.52m
-    crownRadiusVox: 8,
+    voxelSizeMeters: 0.027,
+    totalGridH: 55, // 1.49m
+    crownRadiusVox: 5.2,
+    declaredPrimitives: 24,
     palette: makeUndergrowthPalette({
       leafShadow: 0x5c521c,
       leafDeep: 0x7d6e22,
@@ -794,9 +816,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     shrubStyle: 'ivy_stump',
     familyId: 'whitebirch_understory_saplings',
     rarityTier: 1,
-    voxelSizeMeters: 0.09,
-    totalGridH: 21, // 1.89m
-    crownRadiusVox: 7,
+    voxelSizeMeters: 0.030,
+    totalGridH: 54, // 1.62m
+    crownRadiusVox: 5.2,
+    declaredPrimitives: 25,
     palette: makeUndergrowthPalette({
       stemDark: 0x8f887d,
       stemMain: 0xd6d0c4,
@@ -811,7 +834,7 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
   },
 
   // =========================================================================
-  // 3. 低矮地表草蕨、野花簇与倒木苔藓 (12 种, height: 0.35m - 1.3m, 暴露色阶 >= 10 色)
+  // 3. Low Forest-Floor Groundcover, Ferns & Mossy Logs (12 species, height: 0.38m - 1.15m, voxelSize: 0.020 - 0.028m)
   // =========================================================================
   {
     id: 'c10_bir_broadleaf_wood_fern_clump',
@@ -822,9 +845,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fern_clump',
     familyId: 'forest_floor_ferns',
     rarityTier: 0,
-    voxelSizeMeters: 0.055,
-    totalGridH: 18, // 0.99m
-    crownRadiusVox: 12,
+    voxelSizeMeters: 0.026,
+    totalGridH: 34, // 0.88m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       accentA: 0x8fd158,
       accentB: 0x629e38,
@@ -842,9 +866,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fern_clump',
     familyId: 'forest_floor_ferns',
     rarityTier: 1,
-    voxelSizeMeters: 0.05,
-    totalGridH: 17, // 0.85m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.025,
+    totalGridH: 32, // 0.80m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       leafMid: 0x458c46,
       leafBright: 0x62b35b,
@@ -865,9 +890,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'wildflower_sward',
     familyId: 'forest_floor_wildflower_swards',
     rarityTier: 0,
-    voxelSizeMeters: 0.045,
-    totalGridH: 10, // 0.45m
-    crownRadiusVox: 14,
+    voxelSizeMeters: 0.022,
+    totalGridH: 20, // 0.44m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       accentA: 0xf2dce4,
       accentB: 0xf0d64d,
@@ -885,9 +911,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'wildflower_sward',
     familyId: 'forest_floor_wildflower_swards',
     rarityTier: 1,
-    voxelSizeMeters: 0.05,
-    totalGridH: 13, // 0.65m
-    crownRadiusVox: 12,
+    voxelSizeMeters: 0.024,
+    totalGridH: 26, // 0.62m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       accentA: 0x566ee0,
       accentB: 0x8b72e6,
@@ -905,9 +932,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'wildflower_sward',
     familyId: 'forest_floor_wildflower_swards',
     rarityTier: 0,
-    voxelSizeMeters: 0.045,
-    totalGridH: 12, // 0.54m
-    crownRadiusVox: 13,
+    voxelSizeMeters: 0.023,
+    totalGridH: 23, // 0.53m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       accentA: 0xf7f7f0,
       accentB: 0xf2be35,
@@ -925,9 +953,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'wildflower_sward',
     familyId: 'forest_floor_wildflower_swards',
     rarityTier: 0,
-    voxelSizeMeters: 0.045,
-    totalGridH: 11, // 0.495m
-    crownRadiusVox: 12,
+    voxelSizeMeters: 0.022,
+    totalGridH: 22, // 0.48m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       accentA: 0xf5c829,
       accentB: 0xe6e4dc,
@@ -945,9 +974,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fallen_log_moss',
     familyId: 'woodland_moss_and_detritus',
     rarityTier: 1,
-    voxelSizeMeters: 0.06,
-    totalGridH: 17, // 1.02m
-    crownRadiusVox: 14,
+    voxelSizeMeters: 0.028,
+    totalGridH: 32, // 0.90m
+    crownRadiusVox: 11,
+    declaredPrimitives: 23,
     palette: makeUndergrowthPalette({
       stemDark: 0x735c46,
       stemMain: 0xdad5ca,
@@ -969,9 +999,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fallen_log_moss',
     familyId: 'woodland_moss_and_detritus',
     rarityTier: 1,
-    voxelSizeMeters: 0.06,
-    totalGridH: 19, // 1.14m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.028,
+    totalGridH: 36, // 1.01m
+    crownRadiusVox: 9,
+    declaredPrimitives: 23,
     palette: makeUndergrowthPalette({
       stemDark: 0x3b291e,
       stemMain: 0x543c2c,
@@ -993,9 +1024,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fallen_log_moss',
     familyId: 'woodland_moss_and_detritus',
     rarityTier: 0,
-    voxelSizeMeters: 0.04,
-    totalGridH: 10, // 0.40m
-    crownRadiusVox: 15,
+    voxelSizeMeters: 0.022,
+    totalGridH: 18, // 0.40m
+    crownRadiusVox: 11,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       leafShadow: 0x733a1a,
       leafDeep: 0x994f1f,
@@ -1018,9 +1050,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fern_clump',
     familyId: 'forest_floor_ferns',
     rarityTier: 0,
-    voxelSizeMeters: 0.06,
-    totalGridH: 20, // 1.20m
-    crownRadiusVox: 11,
+    voxelSizeMeters: 0.028,
+    totalGridH: 38, // 1.06m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       leafShadow: 0x244d32,
       leafDeep: 0x326942,
@@ -1043,9 +1076,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'wildflower_sward',
     familyId: 'forest_floor_wildflower_swards',
     rarityTier: 1,
-    voxelSizeMeters: 0.042,
-    totalGridH: 11, // 0.462m
-    crownRadiusVox: 12,
+    voxelSizeMeters: 0.021,
+    totalGridH: 21, // 0.44m
+    crownRadiusVox: 10,
+    declaredPrimitives: 22,
     palette: makeUndergrowthPalette({
       stemMain: 0x733548,
       stemLight: 0x96495f,
@@ -1070,9 +1104,10 @@ export const BIRCH_FOREST_FLORA_SPECS = Object.freeze([
     groundStyle: 'fallen_log_moss',
     familyId: 'woodland_moss_and_detritus',
     rarityTier: 0,
-    voxelSizeMeters: 0.06,
-    totalGridH: 16, // 0.96m
-    crownRadiusVox: 12,
+    voxelSizeMeters: 0.028,
+    totalGridH: 30, // 0.84m
+    crownRadiusVox: 10,
+    declaredPrimitives: 23,
     palette: makeUndergrowthPalette({
       stemDark: 0x585a56,
       stemMain: 0x767873,

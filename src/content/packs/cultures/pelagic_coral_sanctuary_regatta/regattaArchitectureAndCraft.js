@@ -15,6 +15,7 @@ import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
 import {
   REGATTA_MATERIAL_KEYS,
   buildRegattaVisual,
+  getRegattaBlueprintMetrics,
 } from './regattaVoxelMesher.js';
 
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -65,22 +66,23 @@ export function makeRegattaSocketTransform(
 function createRegattaBuildingEntry(spec) {
   const iconRecipe = makeRegattaIconRecipe(spec.id);
   const budgetCap = ASSET_BUDGETS.building;
+  const metrics = getRegattaBlueprintMetrics(spec.id);
 
   const budget = Object.freeze({
     category: 'building',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([
       REGATTA_MATERIAL_KEYS.BASALT_CORAL_MASONRY,
       REGATTA_MATERIAL_KEYS.DRIFTWOOD_KOA_TIMBER,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.2,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -113,7 +115,7 @@ function createRegattaBuildingEntry(spec) {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: true,
-    bounds: spec.bounds,
+    bounds: metrics.bounds,
     colliders: buildingMeta.colliders,
     budget,
     iconRecipe,
@@ -126,7 +128,7 @@ function createRegattaBuildingEntry(spec) {
         lore: spec.lore,
         icon: iconRecipe.recipeId,
         tags: [...spec.tags],
-        voxelSize: 0.2,
+        voxelSize: metrics.voxelSizeMeters,
         stories: spec.stories,
         massingTopology: spec.massingTopology,
         defaultConditionGrade: ARCHITECTURAL_CONDITION_GRADES.PROSPEROUS_DRESSED_STONE,
@@ -379,6 +381,7 @@ export const REGATTA_BUILDING_ENTRIES = Object.freeze([
 function createRegattaFurnishingEntry(spec) {
   const iconRecipe = makeRegattaIconRecipe(spec.id);
   const budgetCap = ASSET_BUDGETS.furnishing;
+  const metrics = getRegattaBlueprintMetrics(spec.id);
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -389,7 +392,7 @@ function createRegattaFurnishingEntry(spec) {
       ownerId: spec.id,
       floorId: 0,
       revision: 1,
-      bounds: spec.bounds,
+      bounds: metrics.bounds,
     }),
   ]);
 
@@ -446,14 +449,14 @@ function createRegattaFurnishingEntry(spec) {
     category: 'furnishing',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([...spec.sharedMaterialKeys]),
     instanced: false,
-    voxelSizeMeters: 0.05,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -472,7 +475,7 @@ function createRegattaFurnishingEntry(spec) {
     forwardAxis: '+Z',
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-    bounds: spec.bounds,
+    bounds: metrics.bounds,
     colliders,
     interactionSockets,
     budget,
@@ -490,7 +493,7 @@ function createRegattaFurnishingEntry(spec) {
         footprintW: spec.footprintW,
         footprintD: spec.footprintD,
         heightM: spec.heightM,
-        voxelSize: 0.05,
+        voxelSize: metrics.voxelSizeMeters,
         purchaseCostGp: spec.purchaseCostGp,
         requiresFrontAccessClearance: spec.requiresFrontAccessClearance,
         contributionSpec: spec.contributionSpec,

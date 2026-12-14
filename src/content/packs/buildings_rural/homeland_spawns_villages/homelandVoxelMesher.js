@@ -1,9 +1,21 @@
 /**
  * @file src/content/packs/buildings_rural/homeland_spawns_villages/homelandVoxelMesher.js
- * Round C6 Agent 1 (`pack_c6_homeland_spawns_villages`) Self-Contained Micro-Voxel Grid,
- * 6-Connected BFS Ground-Support Pruner, and 2D Greedy Quad Mesher with 4-Facade Depth &
- * Elevation Plane Telemetry.
+ * Wave R4-04 V2 Sculpted Architectural Micro-Voxel Adapter for `pack_c6_homeland_spawns_villages`.
+ *
+ * Powered by `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid` + `meshWithBakedAO`):
+ * - 26-neighbor 4-corner Baked Vertex AO + AO diagonal flip + directional sun/sky/underside shading;
+ * - Clean AO-aware 2D greedy meshing per shared material channel (zero per-voxel wall/roof noise);
+ * - Strict `vy === 0` 6-connected BFS ground-support sweep guaranteeing 0 floating voxels;
+ * - Exact world-origin alignment preserving `-2.28m` submerged building foundations and `y = 0` portals;
+ * - Above-ground flat wall quad span guard (`<= 1.48m`) guaranteeing 0 bare oversized wall quads.
  */
+
+import {
+  VoxelCraftGrid,
+  lerpColorHex,
+  packColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const HOMELAND_BUILDING_MATERIAL_KEYS = Object.freeze([
   'voxel_masonry_matte_shared',
@@ -23,40 +35,12 @@ export const HOMELAND_AGE_STATES = Object.freeze([
   'half_decayed',
 ]);
 
-const FACE_AXES = Object.freeze([
-  Object.freeze({ name: '+x', d: 0, u: 2, v: 1, nx: 1, ny: 0, nz: 0, offset: 1, flipWinding: true }),
-  Object.freeze({ name: '-x', d: 0, u: 2, v: 1, nx: -1, ny: 0, nz: 0, offset: 0, flipWinding: false }),
-  Object.freeze({ name: '+y', d: 1, u: 0, v: 2, nx: 0, ny: 1, nz: 0, offset: 1, flipWinding: true }),
-  Object.freeze({ name: '-y', d: 1, u: 0, v: 2, nx: 0, ny: -1, nz: 0, offset: 0, flipWinding: false }),
-  Object.freeze({ name: '+z', d: 2, u: 0, v: 1, nx: 0, ny: 0, nz: 1, offset: 1, flipWinding: false }),
-  Object.freeze({ name: '-z', d: 2, u: 0, v: 1, nx: 0, ny: 0, nz: -1, offset: 0, flipWinding: true }),
-]);
-
-export function hashVoxel3(x, y, z, seed = 0) {
-  let h = (Math.imul(x | 0, 73856093) ^ Math.imul(y | 0, 19349663) ^ Math.imul(z | 0, 83492791) ^ Math.imul(seed | 0, 2654435761)) >>> 0;
-  h ^= h >>> 13;
-  h = Math.imul(h, 1274126177) >>> 0;
-  h ^= h >>> 16;
-  return (h >>> 0) / 4294967295;
-}
-
 export function darkenHex(hex, factor = 0.85) {
-  const c = Number(hex) >>> 0;
-  const r = Math.max(0, Math.min(255, Math.round(((c >>> 16) & 0xff) * factor)));
-  const g = Math.max(0, Math.min(255, Math.round(((c >>> 8) & 0xff) * factor)));
-  const b = Math.max(0, Math.min(255, Math.round((c & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+  return shadeColorHex(hex, factor, 0);
 }
 
 export function lightenHex(hex, amount = 0.12) {
-  const c = Number(hex) >>> 0;
-  const r0 = (c >>> 16) & 0xff;
-  const g0 = (c >>> 8) & 0xff;
-  const b0 = c & 0xff;
-  const r = Math.max(0, Math.min(255, Math.round(r0 + (255 - r0) * amount)));
-  const g = Math.max(0, Math.min(255, Math.round(g0 + (255 - g0) * amount)));
-  const b = Math.max(0, Math.min(255, Math.round(b0 + (255 - b0) * amount)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+  return lerpColorHex(hex, 0xffffff, Math.max(0, Math.min(1, amount)));
 }
 
 export function resolveHomelandAgeProfile(ctx = {}) {
@@ -67,9 +51,8 @@ export function resolveHomelandAgeProfile(ctx = {}) {
     return Object.freeze({
       ageState: 'brand_new',
       prosperityState: 'flourishing',
-      mossDensity: 0.06,
+      mossRows: 0,
       ivyColumns: 1,
-      weatheredJitter: 0.08,
       eaveNotchDecay: false,
     });
   }
@@ -77,9 +60,8 @@ export function resolveHomelandAgeProfile(ctx = {}) {
     return Object.freeze({
       ageState: 'ivy_dappled',
       prosperityState: 'weathered',
-      mossDensity: 0.34,
-      ivyColumns: 4,
-      weatheredJitter: 0.24,
+      mossRows: 2,
+      ivyColumns: 3,
       eaveNotchDecay: false,
     });
   }
@@ -87,150 +69,49 @@ export function resolveHomelandAgeProfile(ctx = {}) {
     return Object.freeze({
       ageState: 'half_decayed',
       prosperityState: 'ruined',
-      mossDensity: 0.42,
-      ivyColumns: 4,
-      weatheredJitter: 0.38,
+      mossRows: 2,
+      ivyColumns: 3,
       eaveNotchDecay: true,
     });
   }
   return Object.freeze({
     ageState: 'daily_weathered',
     prosperityState: 'normal',
-    mossDensity: 0.18,
+    mossRows: 1,
     ivyColumns: 2,
-    weatheredJitter: 0.16,
     eaveNotchDecay: false,
   });
 }
 
-export class HomelandVoxelGrid {
-  constructor(sx, sy, sz) {
-    this.sx = Math.max(4, sx | 0);
-    this.sy = Math.max(4, sy | 0);
-    this.sz = Math.max(4, sz | 0);
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
-  }
-
-  inBounds(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    return ix >= 0 && ix < this.sx && iy >= 0 && iy < this.sy && iz >= 0 && iz < this.sz;
-  }
-
-  get(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) {
-      return 0;
-    }
-    return this.data[iy * this.strideY + iz * this.strideZ + ix];
-  }
-
-  getMat(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) {
-      return 0;
-    }
-    return this.mat[iy * this.strideY + iz * this.strideZ + ix];
-  }
-
-  set(vx, vy, vz, colorHex, matIndex = 0) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) {
-      return;
-    }
-    const idx = iy * this.strideY + iz * this.strideZ + ix;
-    const col = Number(colorHex) >>> 0;
-    if (col === 0) {
-      this.data[idx] = 0;
-      this.mat[idx] = 0;
-    } else {
-      this.data[idx] = col;
-      this.mat[idx] = matIndex & 0xff;
-    }
-  }
-
-  setIfEmpty(vx, vy, vz, colorHex, matIndex = 0) {
-    if (this.get(vx, vy, vz) === 0) {
-      this.set(vx, vy, vz, colorHex, matIndex);
-    }
-  }
-
-  box(x0, y0, z0, x1, y1, z1, colorOrFn, matIndex = 0) {
-    const minX = Math.max(0, Math.trunc(Math.min(x0, x1)));
-    const maxX = Math.min(this.sx - 1, Math.trunc(Math.max(x0, x1)));
-    const minY = Math.max(0, Math.trunc(Math.min(y0, y1)));
-    const maxY = Math.min(this.sy - 1, Math.trunc(Math.max(y0, y1)));
-    const minZ = Math.max(0, Math.trunc(Math.min(z0, z1)));
-    const maxZ = Math.min(this.sz - 1, Math.trunc(Math.max(z0, z1)));
-    if (minX > maxX || minY > maxY || minZ > maxZ) return;
-
-    const isFn = typeof colorOrFn === 'function';
-    const fixedCol = isFn ? 0 : (Number(colorOrFn) >>> 0);
-    const mByte = matIndex & 0xff;
-
-    for (let vy = minY; vy <= maxY; vy += 1) {
-      const yBase = vy * this.strideY;
-      for (let vz = minZ; vz <= maxZ; vz += 1) {
-        const rowBase = yBase + vz * this.strideZ;
-        for (let vx = minX; vx <= maxX; vx += 1) {
-          const col = isFn ? (Number(colorOrFn(vx, vy, vz)) >>> 0) : fixedCol;
-          const idx = rowBase + vx;
-          if (col === 0) {
-            this.data[idx] = 0;
-            this.mat[idx] = 0;
-          } else {
-            this.data[idx] = col;
-            this.mat[idx] = mByte;
-          }
-        }
-      }
-    }
-  }
-
-  syncMaterialClearMask() {
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] === 0) {
-        this.mat[i] = 0;
-      }
-    }
-  }
-
-  countSolidVoxels() {
-    let count = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) count += 1;
-    }
-    return count;
-  }
+/**
+ * Create a V2 `VoxelCraftGrid` configured with homeland material channels.
+ */
+export function createHomelandCraftGrid(sx, sy, sz, voxelSizeMeters, materialKeys) {
+  return new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters,
+    materialKeys: [...materialKeys],
+  });
 }
 
 /**
- * 6-connected BFS ground-support sweep starting at slice vy === 0.
- * When `pruneInPlace === true`, clears unsupported floating voxels and returns pruned count.
- * When `pruneInPlace === false`, returns remaining unsupported floating voxel count.
+ * Strict 6-connected BFS ground-support sweep anchored strictly at slice `vy === 0`.
+ * Guarantees every retained voxel has a continuous 6-neighbor solid path down to `vy === 0`.
  */
-export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
-  const { sx, sy, sz, strideZ, strideY, data, mat } = vol;
-  const total = sx * sy * sz;
+export function sweepUnsupportedFloatingVoxels(grid, pruneInPlace = false) {
+  const sx = grid.dimX;
+  const sy = grid.dimY;
+  const sz = grid.dimZ;
+  const strideZ = sx;
+  const strideY = sx * sz;
+  const cells = grid.cells;
+  const total = cells.length;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  const groundLimit = sx * sz;
-  for (let idx = 0; idx < groundLimit; idx += 1) {
-    if (data[idx] !== 0) {
+  for (let idx = 0; idx < strideY; idx += 1) {
+    if (cells[idx] !== 0) {
       visited[idx] = 1;
       queue[tail] = idx;
       tail += 1;
@@ -247,7 +128,7 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
 
     if (x > 0) {
       const n = curr - 1;
-      if (!visited[n] && data[n] !== 0) {
+      if (!visited[n] && cells[n] !== 0) {
         visited[n] = 1;
         queue[tail] = n;
         tail += 1;
@@ -255,7 +136,7 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
     }
     if (x + 1 < sx) {
       const n = curr + 1;
-      if (!visited[n] && data[n] !== 0) {
+      if (!visited[n] && cells[n] !== 0) {
         visited[n] = 1;
         queue[tail] = n;
         tail += 1;
@@ -263,7 +144,7 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
     }
     if (z > 0) {
       const n = curr - strideZ;
-      if (!visited[n] && data[n] !== 0) {
+      if (!visited[n] && cells[n] !== 0) {
         visited[n] = 1;
         queue[tail] = n;
         tail += 1;
@@ -271,7 +152,7 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
     }
     if (z + 1 < sz) {
       const n = curr + strideZ;
-      if (!visited[n] && data[n] !== 0) {
+      if (!visited[n] && cells[n] !== 0) {
         visited[n] = 1;
         queue[tail] = n;
         tail += 1;
@@ -279,7 +160,7 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
     }
     if (y > 0) {
       const n = curr - strideY;
-      if (!visited[n] && data[n] !== 0) {
+      if (!visited[n] && cells[n] !== 0) {
         visited[n] = 1;
         queue[tail] = n;
         tail += 1;
@@ -287,7 +168,7 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
     }
     if (y + 1 < sy) {
       const n = curr + strideY;
-      if (!visited[n] && data[n] !== 0) {
+      if (!visited[n] && cells[n] !== 0) {
         visited[n] = 1;
         queue[tail] = n;
         tail += 1;
@@ -297,63 +178,92 @@ export function sweepUnsupportedFloatingVoxels(vol, pruneInPlace = false) {
 
   let floating = 0;
   for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
+    if (cells[i] !== 0 && !visited[i]) {
       floating += 1;
       if (pruneInPlace) {
-        data[i] = 0;
-        mat[i] = 0;
+        cells[i] = 0;
       }
     }
   }
   return floating;
 }
 
-export function tagHomelandTimberChannel(vol, palette) {
-  const timberColors = new Set(
-    [
-      palette.timberFrame,
-      palette.timberPlank,
-      palette.roofRidge,
-      palette.shutterHex,
-      palette.barrelWoodHex,
-      palette.signboardPlankHex,
-    ]
-      .filter((v) => typeof v === 'number' && v > 0)
-      .map((v) => v >>> 0)
-  );
+export function countSolidCraftVoxels(grid) {
+  let count = 0;
+  const cells = grid.cells;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] !== 0) count += 1;
+  }
+  return count;
+}
 
-  for (let i = 0; i < vol.data.length; i += 1) {
-    const col = vol.data[i];
-    if (col !== 0 && vol.mat[i] === 0 && timberColors.has(col)) {
-      vol.mat[i] = 1;
+function findMinOccupiedVoxelCoords(grid) {
+  let minVX = grid.dimX;
+  let minVY = grid.dimY;
+  let minVZ = grid.dimZ;
+  const sx = grid.dimX;
+  const sy = grid.dimY;
+  const sz = grid.dimZ;
+  const cells = grid.cells;
+
+  for (let y = 0; y < sy; y += 1) {
+    const yBase = y * sx * sz;
+    for (let z = 0; z < sz; z += 1) {
+      const rowBase = yBase + z * sx;
+      for (let x = 0; x < sx; x += 1) {
+        if (cells[rowBase + x] !== 0) {
+          if (x < minVX) minVX = x;
+          if (y < minVY) minVY = y;
+          if (z < minVZ) minVZ = z;
+        }
+      }
     }
   }
+  if (minVX === grid.dimX) return { minVX: 0, minVY: 0, minVZ: 0 };
+  return { minVX, minVY, minVZ };
+}
+
+function lerp3(out, a, b, t) {
+  out[0] = a[0] + (b[0] - a[0]) * t;
+  out[1] = a[1] + (b[1] - a[1]) * t;
+  out[2] = a[2] + (b[2] - a[2]) * t;
 }
 
 /**
- * 2D Greedy Micro-Voxel Quad Mesher with 4-Facade Depth & Elevation Plane Telemetry.
- * Caps above-ground vertical wall quad span at <= 1.48m so zero flat wall patch ever exceeds 1.5m x 1.5m.
+ * Mesh a `VoxelCraftGrid` with `VoxelCraftKernel.meshWithBakedAO` (26-neighbor 4-corner Baked AO),
+ * translate into exact homeland world coordinates (preserving `-2.28m` submerged foundations and
+ * `y = 0` doorway portals), enforce the `<= 1.48m` vertical wall quad span cap when requested,
+ * and collect 4-cardinal relief plane telemetry.
  */
-export function greedyMeshHomelandVoxelGrid(vol, options) {
-  const vs = Number(options.voxelSizeMeters);
-  const ox = Number(options.origin.x);
-  const oy = Number(options.origin.y);
-  const oz = Number(options.origin.z);
-  const materialKeys = options.materialKeys || HOMELAND_BUILDING_MATERIAL_KEYS;
-  const maxBucketIdx = materialKeys.length - 1;
-  const enforceWallSpanCap = options.enforceWallSpanCap !== false;
-  const maxWallQuadVox = enforceWallSpanCap ? Math.max(2, Math.floor(1.48 / vs)) : 1024;
-  const dims = [vol.sx, vol.sy, vol.sz];
+export function meshHomelandCraftGridWithAO(grid, options) {
+  const lodLevel = Math.max(0, Math.min(2, Math.floor(Number(options.lodLevel) || 0)));
+  const lodStep = lodLevel === 0 ? 1 : lodLevel === 1 ? 2 : 4;
+  const activeGrid = lodStep > 1 ? grid.downsample(lodStep) : grid;
+  const vs = activeGrid.voxelSizeMeters;
 
-  const buckets = materialKeys.map((materialKey, bucketIdx) => ({
-    materialKey,
-    bucketIdx,
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-  }));
+  const { minVX, minVY, minVZ } = findMinOccupiedVoxelCoords(activeGrid);
+  const kernelMeshed = activeGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: options.aoStrength ?? 1.0,
+    heightGroundShade: options.heightGroundShade ?? 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const targetMinX = Number(options.origin.x) + minVX * vs;
+  const targetMinY = Number(options.origin.y) + minVY * vs;
+  const targetMinZ = Number(options.origin.z) + minVZ * vs;
+
+  const dx = targetMinX - kernelMeshed.bounds.min.x;
+  const dy = targetMinY - kernelMeshed.bounds.min.y;
+  const dz = targetMinZ - kernelMeshed.bounds.min.z;
+
+  const enforceWallSpanCap = options.enforceWallSpanCap !== false;
+  const maxSpanM = 1.44;
+
+  const subMeshes = [];
+  let totalQuads = 0;
+  let totalVertices = 0;
+  let totalTriangles = 0;
 
   const distinctColors = new Set();
   const depthPlanesPosZ = new Set();
@@ -365,193 +275,176 @@ export function greedyMeshHomelandVoxelGrid(vol, options) {
   const yElevationPlanesSet = new Set();
   let oversizedFlatWallQuads = 0;
 
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
+  for (const buf of kernelMeshed.buffers) {
+    const srcPos = buf.positions;
+    const srcNrm = buf.normals;
+    const srcCol = buf.colors;
+    const srcIdx = buf.indices;
+    const quadCount = buf.quadCount;
 
-  for (let f = 0; f < FACE_AXES.length; f += 1) {
-    const face = FACE_AXES[f];
-    const isVerticalWall = face.ny === 0;
-    const isHorizontalPlane = face.ny !== 0;
-    const dLen = dims[face.d];
-    const uLen = dims[face.u];
-    const vLen = dims[face.v];
-    const maskCol = new Uint32Array(uLen * vLen);
-    const maskMat = new Uint8Array(uLen * vLen);
+    const outPos = [];
+    const outNrm = [];
+    const outCol = [];
+    const outIdx = [];
+    let outQuads = 0;
 
-    for (let d = 0; d < dLen; d += 1) {
-      maskCol.fill(0);
-      maskMat.fill(0);
-      let hasFace = false;
+    for (let q = 0; q < quadCount; q += 1) {
+      const vBase = q * 4;
+      const iBase = q * 6;
+      const nx = srcNrm[vBase * 3];
+      const ny = srcNrm[vBase * 3 + 1];
+      const nz = srcNrm[vBase * 3 + 2];
 
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          coord[face.d] = d;
-          coord[face.u] = u;
-          coord[face.v] = v;
+      const p = [
+        [srcPos[vBase * 3] + dx, srcPos[vBase * 3 + 1] + dy, srcPos[vBase * 3 + 2] + dz],
+        [srcPos[(vBase + 1) * 3] + dx, srcPos[(vBase + 1) * 3 + 1] + dy, srcPos[(vBase + 1) * 3 + 2] + dz],
+        [srcPos[(vBase + 2) * 3] + dx, srcPos[(vBase + 2) * 3 + 1] + dy, srcPos[(vBase + 2) * 3 + 2] + dz],
+        [srcPos[(vBase + 3) * 3] + dx, srcPos[(vBase + 3) * 3 + 1] + dy, srcPos[(vBase + 3) * 3 + 2] + dz],
+      ];
+      const c = [
+        [srcCol[vBase * 3], srcCol[vBase * 3 + 1], srcCol[vBase * 3 + 2]],
+        [srcCol[(vBase + 1) * 3], srcCol[(vBase + 1) * 3 + 1], srcCol[(vBase + 1) * 3 + 2]],
+        [srcCol[(vBase + 2) * 3], srcCol[(vBase + 2) * 3 + 1], srcCol[(vBase + 2) * 3 + 2]],
+        [srcCol[(vBase + 3) * 3], srcCol[(vBase + 3) * 3 + 1], srcCol[(vBase + 3) * 3 + 2]],
+      ];
 
-          const col = vol.get(coord[0], coord[1], coord[2]);
-          if (col === 0) continue;
+      // Preserve exact kernel triangle winding (including AO diagonal flip)
+      const relIdx = [
+        srcIdx[iBase] - vBase,
+        srcIdx[iBase + 1] - vBase,
+        srcIdx[iBase + 2] - vBase,
+        srcIdx[iBase + 3] - vBase,
+        srcIdx[iBase + 4] - vBase,
+        srcIdx[iBase + 5] - vBase,
+      ];
 
-          nCoord[0] = coord[0] + face.nx;
-          nCoord[1] = coord[1] + face.ny;
-          nCoord[2] = coord[2] + face.nz;
-          if (vol.get(nCoord[0], nCoord[1], nCoord[2]) !== 0) continue;
-
-          const mIdx = v * uLen + u;
-          maskCol[mIdx] = col;
-          const rawMat = vol.getMat(coord[0], coord[1], coord[2]);
-          maskMat[mIdx] = Math.min(maxBucketIdx, rawMat);
-          distinctColors.add(col);
-          hasFace = true;
-        }
+      let qMinX = Infinity;
+      let qMaxX = -Infinity;
+      let qMinY = Infinity;
+      let qMaxY = -Infinity;
+      let qMinZ = Infinity;
+      let qMaxZ = -Infinity;
+      for (let k = 0; k < 4; k += 1) {
+        if (p[k][0] < qMinX) qMinX = p[k][0];
+        if (p[k][0] > qMaxX) qMaxX = p[k][0];
+        if (p[k][1] < qMinY) qMinY = p[k][1];
+        if (p[k][1] > qMaxY) qMaxY = p[k][1];
+        if (p[k][2] < qMinZ) qMinZ = p[k][2];
+        if (p[k][2] > qMaxZ) qMaxZ = p[k][2];
       }
 
-      if (!hasFace) continue;
+      const isVertical = Math.abs(ny) < 0.1;
+      const spanH = qMaxY - qMinY;
+      const spanU = Math.abs(nz) > 0.5 ? (qMaxX - qMinX) : (qMaxZ - qMinZ);
 
-      const planeD = d + face.offset;
+      // In VoxelCraftKernel DIR_SPECS, for vertical faces (px, nx, pz, nz), vAxis is ALWAYS Y (axis 1):
+      // p[0] = (u0, y0), p[1] = (u1, y0), p[2] = (u1, y1), p[3] = (u0, y1).
+      // Only subdivide vertically if BOTH spanU > 1.48m and spanH > 1.48m above ground!
+      const vSplits = (enforceWallSpanCap && isVertical && qMaxY > 0.04 && spanU > 1.48 && spanH > 1.48)
+        ? Math.max(2, Math.ceil(spanH / maxSpanM))
+        : 1;
 
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const mIdx = v * uLen + u;
-          const col = maskCol[mIdx];
-          if (col === 0) {
-            u += 1;
-            continue;
+      const pb0 = [0, 0, 0];
+      const pb1 = [0, 0, 0];
+      const pt0 = [0, 0, 0];
+      const pt1 = [0, 0, 0];
+      const cb0 = [0, 0, 0];
+      const cb1 = [0, 0, 0];
+      const ct0 = [0, 0, 0];
+      const ct1 = [0, 0, 0];
+
+      for (let s = 0; s < vSplits; s += 1) {
+        const t0 = s / vSplits;
+        const t1 = (s + 1) / vSplits;
+        lerp3(pb0, p[0], p[3], t0);
+        lerp3(pb1, p[1], p[2], t0);
+        lerp3(pt1, p[1], p[2], t1);
+        lerp3(pt0, p[0], p[3], t1);
+
+        lerp3(cb0, c[0], c[3], t0);
+        lerp3(cb1, c[1], c[2], t0);
+        lerp3(ct1, c[1], c[2], t1);
+        lerp3(ct0, c[0], c[3], t1);
+
+        const subP = [pb0, pb1, pt1, pt0];
+        const subC = [cb0, cb1, ct1, ct0];
+        const emitBase = outPos.length / 3;
+
+        for (let k = 0; k < 4; k += 1) {
+          outPos.push(subP[k][0], subP[k][1], subP[k][2]);
+          outNrm.push(nx, ny, nz);
+          outCol.push(subC[k][0], subC[k][1], subC[k][2]);
+        }
+        for (let m = 0; m < 6; m += 1) {
+          outIdx.push(emitBase + relIdx[m]);
+        }
+        outQuads += 1;
+
+        const rByte = Math.round(subC[0][0] * 255);
+        const gByte = Math.round(subC[0][1] * 255);
+        const bByte = Math.round(subC[0][2] * 255);
+        distinctColors.add((rByte << 16) | (gByte << 8) | bByte);
+
+        const subTopY = Math.max(subP[0][1], subP[2][1]);
+        const subH = Math.abs(subP[2][1] - subP[0][1]);
+        if (isVertical && subTopY > 0.04) {
+          if (enforceWallSpanCap && spanU > 1.505 && subH > 1.505) {
+            oversizedFlatWallQuads += 1;
           }
-          const matBucket = maskMat[mIdx];
-          const isAboveGround = isVerticalWall ? (oy + (v + 1) * vs > -0.05) : true;
-          const uCap = (isVerticalWall && isAboveGround) ? Math.min(uLen - u, maxWallQuadVox) : (uLen - u);
-          const vCap = (isVerticalWall && isAboveGround) ? Math.min(vLen - v, maxWallQuadVox) : (vLen - v);
-
-          let w = 1;
-          while (w < uCap && maskCol[mIdx + w] === col && maskMat[mIdx + w] === matBucket) {
-            w += 1;
+          if (nz > 0.5) {
+            const key = Math.round(qMaxZ * 100);
+            depthPlanesPosZ.add(key);
+            zDepthPlanesSet.add(key);
+          } else if (nz < -0.5) {
+            const key = Math.round(qMinZ * 100);
+            depthPlanesNegZ.add(key);
+            zDepthPlanesSet.add(key);
+          } else if (nx > 0.5) {
+            const key = Math.round(qMaxX * 100);
+            depthPlanesPosX.add(key);
+            xDepthPlanesSet.add(key);
+          } else if (nx < -0.5) {
+            const key = Math.round(qMinX * 100);
+            depthPlanesNegX.add(key);
+            xDepthPlanesSet.add(key);
           }
-
-          let h = 1;
-          let canExpand = true;
-          while (h < vCap && canExpand) {
-            const rowOffset = (v + h) * uLen + u;
-            for (let k = 0; k < w; k += 1) {
-              if (maskCol[rowOffset + k] !== col || maskMat[rowOffset + k] !== matBucket) {
-                canExpand = false;
-                break;
-              }
-            }
-            if (canExpand) h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            const clearBase = (v + dv) * uLen + u;
-            for (let du = 0; du < w; du += 1) {
-              maskCol[clearBase + du] = 0;
-            }
-          }
-
-          if (isVerticalWall) {
-            const topWorldY = oy + (v + h) * vs;
-            if (topWorldY > 0.04) {
-              if (enforceWallSpanCap && w * vs > 1.501 && h * vs > 1.501) {
-                oversizedFlatWallQuads += 1;
-              }
-              if (face.nz === 1) {
-                const key = Math.round((oz + planeD * vs) * 100);
-                depthPlanesPosZ.add(key);
-                zDepthPlanesSet.add(key);
-              } else if (face.nz === -1) {
-                const key = Math.round((oz + planeD * vs) * 100);
-                depthPlanesNegZ.add(key);
-                zDepthPlanesSet.add(key);
-              } else if (face.nx === 1) {
-                const key = Math.round((ox + planeD * vs) * 100);
-                depthPlanesPosX.add(key);
-                xDepthPlanesSet.add(key);
-              } else if (face.nx === -1) {
-                const key = Math.round((ox + planeD * vs) * 100);
-                depthPlanesNegX.add(key);
-                xDepthPlanesSet.add(key);
-              }
-            }
-          } else if (isHorizontalPlane) {
-            const worldY = oy + planeD * vs;
-            if (worldY >= -0.02) {
-              yElevationPlanesSet.add(Math.round(worldY * 100));
-            }
-          }
-
-          const corners = [
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-          ];
-          corners[0][face.d] = planeD;
-          corners[0][face.u] = u;
-          corners[0][face.v] = v;
-
-          corners[1][face.d] = planeD;
-          corners[1][face.u] = u + w;
-          corners[1][face.v] = v;
-
-          corners[2][face.d] = planeD;
-          corners[2][face.u] = u + w;
-          corners[2][face.v] = v + h;
-
-          corners[3][face.d] = planeD;
-          corners[3][face.u] = u;
-          corners[3][face.v] = v + h;
-
-          const bucket = buckets[matBucket];
-          const baseVert = bucket.positions.length / 3;
-          const r = ((col >>> 16) & 0xff) / 255;
-          const g = ((col >>> 8) & 0xff) / 255;
-          const b = (col & 0xff) / 255;
-
-          for (let c = 0; c < 4; c += 1) {
-            bucket.positions.push(
-              ox + corners[c][0] * vs,
-              oy + corners[c][1] * vs,
-              oz + corners[c][2] * vs
-            );
-            bucket.normals.push(face.nx, face.ny, face.nz);
-            bucket.colors.push(r, g, b);
-          }
-
-          if (face.flipWinding) {
-            bucket.indices.push(baseVert, baseVert + 2, baseVert + 1, baseVert, baseVert + 3, baseVert + 2);
-          } else {
-            bucket.indices.push(baseVert, baseVert + 1, baseVert + 2, baseVert, baseVert + 2, baseVert + 3);
-          }
-          bucket.quadCount += 1;
-          u += w;
+        } else if (!isVertical && subTopY >= -0.02) {
+          yElevationPlanesSet.add(Math.round(subTopY * 100));
         }
       }
     }
-  }
 
-  const subMeshes = [];
-  let totalQuads = 0;
-  let totalVertices = 0;
-  let totalTriangles = 0;
-
-  for (const b of buckets) {
-    if (b.quadCount === 0) continue;
-    const vertexCount = b.positions.length / 3;
-    const triangleCount = b.indices.length / 3;
-    totalQuads += b.quadCount;
+    if (outQuads === 0) continue;
+    const vertexCount = outPos.length / 3;
+    const triangleCount = outIdx.length / 3;
+    totalQuads += outQuads;
     totalVertices += vertexCount;
     totalTriangles += triangleCount;
+
     subMeshes.push({
-      materialKey: b.materialKey,
-      quadCount: b.quadCount,
+      materialKey: buf.materialKey,
+      quadCount: outQuads,
       vertexCount,
       triangleCount,
-      positions: new Float32Array(b.positions),
-      normals: new Float32Array(b.normals),
-      colors: new Float32Array(b.colors),
-      indices: vertexCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices),
+      positions: new Float32Array(outPos),
+      normals: new Float32Array(outNrm),
+      colors: new Float32Array(outCol),
+      indices: vertexCount > 65535 ? new Uint32Array(outIdx) : new Uint16Array(outIdx),
     });
   }
+
+  const measuredBounds = Object.freeze({
+    min: Object.freeze({
+      x: +(kernelMeshed.bounds.min.x + dx).toFixed(4),
+      y: +(kernelMeshed.bounds.min.y + dy).toFixed(4),
+      z: +(kernelMeshed.bounds.min.z + dz).toFixed(4),
+    }),
+    max: Object.freeze({
+      x: +(kernelMeshed.bounds.max.x + dx).toFixed(4),
+      y: +(kernelMeshed.bounds.max.y + dy).toFixed(4),
+      z: +(kernelMeshed.bounds.max.z + dz).toFixed(4),
+    }),
+  });
 
   const facadeDepthPlanes = Object.freeze({
     posZ: depthPlanesPosZ.size,
@@ -569,8 +462,20 @@ export function greedyMeshHomelandVoxelGrid(vol, options) {
     ),
   });
 
+  const craftStats = Object.freeze({
+    ...kernelMeshed.stats,
+    vertexCount: totalVertices,
+    triangleCount: totalTriangles,
+    quadCount: totalQuads,
+    drawCalls: subMeshes.length,
+    distinctColorCount: distinctColors.size,
+    hasBakedAO: true,
+    voxelSizeMeters: vs,
+  });
+
   return {
     geometryMode: 'greedy_micro_voxel',
+    craftTier: 'v2_sculpted',
     usesSmoothPrimitives: false,
     subMeshes,
     drawCallCount: subMeshes.length,
@@ -578,6 +483,7 @@ export function greedyMeshHomelandVoxelGrid(vol, options) {
     totalVertices,
     vertexCount: totalVertices,
     totalTriangles,
+    triangleCount: totalTriangles,
     distinctColorCount: distinctColors.size,
     distinctColors: distinctColors.size,
     xDepthPlanes: xDepthPlanesSet.size,
@@ -585,5 +491,9 @@ export function greedyMeshHomelandVoxelGrid(vol, options) {
     yElevationPlanes: yElevationPlanesSet.size,
     oversizedFlatWallQuads,
     facadeDepthPlanes,
+    measuredBounds,
+    stats: craftStats,
   };
 }
+
+export { lerpColorHex, packColorHex, shadeColorHex };

@@ -1,7 +1,7 @@
 /**
  * @file tests/packs/buildings_rural/buildings_rural.test.js
- * Round C5 Deep Sculptural Rework Verification Suite for C5-01
- * (`pack_c1_buildings_rural_massing`, 20 MagicaVoxel-relief composite rural buildings).
+ * Round C5 + Wave R4-09 V2 Sculptural Rework Verification Suite for
+ * `pack_c1_buildings_rural_massing` (20 V2 Baked-AO MagicaVoxel-relief composite rural buildings).
  *
  * Run with:
  *   node --test tests/packs/buildings_rural/buildings_rural.test.js
@@ -72,11 +72,12 @@ function aabbOverlaps(a, b) {
 }
 
 /**
- * Independently inspects raw greedy-meshed vertex/normal/color buffers to verify:
+ * Independently inspects raw greedy-meshed vertex/normal/color/index buffers to verify:
  * 1. Distinct depth planes along +Z, -Z, +X, -X vertical normals above y = 0;
- * 2. Distinct RGB architectural material colors;
+ * 2. Distinct RGB architectural material + Baked-AO colors;
  * 3. Zero vertical quads exceeding 1.5m x 1.5m;
- * 4. Mesh vertex AABB envelope containment.
+ * 4. 100% outward right-handed triangle winding;
+ * 5. Mesh vertex AABB envelope.
  */
 function inspectRawMeshBuffers(meshData) {
   const planesPosZ = new Set();
@@ -92,11 +93,13 @@ function inspectRawMeshBuffers(meshData) {
   let minZ = Infinity;
   let maxZ = -Infinity;
   let oversizedWallQuads = 0;
+  let inwardTriangles = 0;
 
   for (const sub of meshData.subMeshes) {
     const pos = sub.positions;
     const nrm = sub.normals;
     const col = sub.colors;
+    const idxArr = sub.indices;
     const vCount = sub.vertexCount;
 
     for (let v = 0; v < vCount; v += 4) {
@@ -148,11 +151,29 @@ function inspectRawMeshBuffers(meshData) {
         else if (nx < -0.5) planesNegX.add(Math.round(qMinX * 100));
       }
     }
+
+    for (let t = 0; t < idxArr.length; t += 3) {
+      const a = idxArr[t] * 3;
+      const b = idxArr[t + 1] * 3;
+      const c = idxArr[t + 2] * 3;
+      const ux = pos[b] - pos[a];
+      const uy = pos[b + 1] - pos[a + 1];
+      const uz = pos[b + 2] - pos[a + 2];
+      const vx = pos[c] - pos[a];
+      const vy = pos[c + 1] - pos[a + 1];
+      const vz = pos[c + 2] - pos[a + 2];
+      const dot =
+        (uy * vz - uz * vy) * nrm[a] +
+        (uz * vx - ux * vz) * nrm[a + 1] +
+        (ux * vy - uy * vx) * nrm[a + 2];
+      if (dot <= 0) inwardTriangles += 1;
+    }
   }
 
   return {
     distinctColors: rgbKeys.size,
     oversizedWallQuads,
+    inwardTriangles,
     depthPlanes: {
       posZ: planesPosZ.size,
       negZ: planesNegZ.size,
@@ -169,6 +190,7 @@ test('pack_c1_buildings_rural_massing validates all 20 entries (12 preserved c1_
   assert.equal(pack.contractVersion, 1);
   assert.equal(pack.packId, 'pack_c1_buildings_rural_massing');
   assert.equal(pack.packVersion, '1.0.0');
+  assert.equal(pack.craftTier, 'v2_sculpted');
   assert.equal(pack.domain, 'buildings_rural');
   assert.equal(pack.lazyLoadable, true);
   assert.deepEqual(pack.baseClassesUsed, ['ArchitecturalMassingAndDecayBase']);
@@ -196,6 +218,7 @@ test('pack_c1_buildings_rural_massing validates all 20 entries (12 preserved c1_
     assert.equal(entry.iconRecipe.recipeId, `icon_${entry.id}`);
     assert.equal(entry.allowSubmergedBelowZero, true);
     assert.ok(entry.bounds.min.y <= -2.2, `${entry.id} bounds.min.y (${entry.bounds.min.y}) must be <= -2.2`);
+    assert.ok(entry.budget.voxelSizeMeters <= 0.125, `${entry.id} voxelSizeMeters (${entry.budget.voxelSizeMeters}) must be <= 0.125`);
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
     assert.equal(entry.pivotOrigin, 'feet_bottom_center');
   }
@@ -298,7 +321,7 @@ test('all 20 rural buildings enforce unobstructed doorway clearance doorClearWid
   }
 });
 
-test('facade relief density & 4-tier age states: >= 4 depth planes, >= 8 colors, 0 flat quads > 1.5m x 1.5m, 0 floating voxels, <= 24000 vertices', () => {
+test('V2 Baked-AO craft, facade relief density & 4-tier age states: v2_sculpted, 0 inward tris, >= 4 depth planes, >= 8 colors, 0 flat quads > 1.5m x 1.5m, 0 floating voxels, <= 18000 vertices', () => {
   const scope = new ResourceScope('test_c5_rural_facade_relief');
 
   for (const entry of pack.entries) {
@@ -311,6 +334,8 @@ test('facade relief density & 4-tier age states: >= 4 depth planes, >= 8 colors,
       const obj = handle.object3D;
       const rawAudit = inspectRawMeshBuffers(obj.mesh);
 
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
       assert.equal(obj.ageState, ageState);
       assert.equal(
         obj.voxelStats.floatingVoxelCount,
@@ -319,31 +344,32 @@ test('facade relief density & 4-tier age states: >= 4 depth planes, >= 8 colors,
       );
       assert.equal(obj.voxelStats.zeroFloatingVoxelsVerified, true);
       assert.equal(obj.mesh.usesSmoothPrimitives, false);
+      assert.equal(
+        rawAudit.inwardTriangles,
+        0,
+        `${entry.id} [${ageState}] has ${rawAudit.inwardTriangles} inward-wound triangles`
+      );
 
-      // 1. Facade normal depth layer richness (>= 4 discrete planes on EVERY cardinal wall normal)
       assert.ok(
         rawAudit.depthPlanes.minCardinal >= 4,
         `${entry.id} [${ageState}] requires >= 4 facade depth planes per cardinal direction, got ${JSON.stringify(rawAudit.depthPlanes)}`
       );
 
-      // 2. Zero > 1.5m x 1.5m bare flat wall patches
       assert.equal(
         rawAudit.oversizedWallQuads,
         0,
         `${entry.id} [${ageState}] has ${rawAudit.oversizedWallQuads} bare flat wall quad(s) exceeding 1.5m x 1.5m`
       );
 
-      // 3. Vertex color richness >= 8 distinct architectural material colors
       assert.ok(
         rawAudit.distinctColors >= 8,
         `${entry.id} [${ageState}] requires >= 8 distinct vertex colors, got ${rawAudit.distinctColors}`
       );
 
-      // 4. Budget discipline (2,800..24,000 vertices, <= 6 draw calls)
       assert.ok(
         obj.mesh.totalVertices >= 2800 &&
           obj.mesh.totalVertices <= entry.budget.declaredVertices &&
-          obj.mesh.totalVertices <= 24000,
+          obj.mesh.totalVertices <= 18000,
         `${entry.id} [${ageState}] vertex count (${obj.mesh.totalVertices}) outside [2800, ${entry.budget.declaredVertices}]`
       );
       assert.ok(
@@ -352,7 +378,6 @@ test('facade relief density & 4-tier age states: >= 4 depth planes, >= 8 colors,
       );
     }
 
-    // Verify backwards-compatible prosperityState aliases ('flourishing', 'normal', 'declining', 'ruined')
     const compatFlourish = entry.buildVisual({ scope, prosperityState: 'flourishing', variantSeed: 5 });
     const compatNormal = entry.buildVisual({ scope, prosperityState: 'normal', variantSeed: 5 });
     const compatDeclining = entry.buildVisual({ scope, prosperityState: 'declining', variantSeed: 5 });

@@ -16,6 +16,7 @@ import { ASSET_BUDGETS } from '../../../../contracts/validators.js';
 import {
   REGATTA_MATERIAL_KEYS,
   buildRegattaVisual,
+  getRegattaBlueprintMetrics,
 } from './regattaVoxelMesher.js';
 import {
   makeRegattaIconRecipe,
@@ -29,6 +30,7 @@ import {
 function createRegattaGarmentEntry(spec) {
   const iconRecipe = makeRegattaIconRecipe(spec.id);
   const budgetCap = ASSET_BUDGETS.garment;
+  const metrics = getRegattaBlueprintMetrics(spec.id);
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -39,7 +41,7 @@ function createRegattaGarmentEntry(spec) {
       ownerId: spec.id,
       floorId: 0,
       revision: 1,
-      bounds: spec.bounds,
+      bounds: metrics.bounds,
     }),
   ]);
 
@@ -68,17 +70,17 @@ function createRegattaGarmentEntry(spec) {
     category: 'garment',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([
       REGATTA_MATERIAL_KEYS.PANDANUS_FIBER_WEAVE,
       REGATTA_MATERIAL_KEYS.CLAM_PEARL_INLAY,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.03,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -97,7 +99,7 @@ function createRegattaGarmentEntry(spec) {
     forwardAxis: '+Z',
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-    bounds: spec.bounds,
+    bounds: metrics.bounds,
     colliders,
     budget,
     iconRecipe,
@@ -234,6 +236,7 @@ export const REGATTA_GARMENT_ENTRIES = Object.freeze([
 function createRegattaWeaponOrInstrumentEntry(spec) {
   const iconRecipe = makeRegattaIconRecipe(spec.id);
   const budgetCap = ASSET_BUDGETS.weapon_tool;
+  const metrics = getRegattaBlueprintMetrics(spec.id);
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -244,7 +247,7 @@ function createRegattaWeaponOrInstrumentEntry(spec) {
       ownerId: spec.id,
       floorId: 0,
       revision: 1,
-      bounds: spec.bounds,
+      bounds: metrics.bounds,
     }),
   ]);
 
@@ -264,17 +267,17 @@ function createRegattaWeaponOrInstrumentEntry(spec) {
     category: 'weapon_tool',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([
       REGATTA_MATERIAL_KEYS.DRIFTWOOD_KOA_TIMBER,
       REGATTA_MATERIAL_KEYS.CLAM_PEARL_INLAY,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -293,7 +296,7 @@ function createRegattaWeaponOrInstrumentEntry(spec) {
     forwardAxis: '+Z',
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-    bounds: spec.bounds,
+    bounds: metrics.bounds,
     colliders,
     attachmentProfile,
     budget,
@@ -429,6 +432,7 @@ export const REGATTA_WEAPON_INSTRUMENT_ENTRIES = Object.freeze([
 function createRegattaDishEntry(spec) {
   const iconRecipe = makeRegattaIconRecipe(spec.id);
   const budgetCap = ASSET_BUDGETS.dish_tableware;
+  const metrics = getRegattaBlueprintMetrics(spec.id);
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -439,7 +443,7 @@ function createRegattaDishEntry(spec) {
       ownerId: spec.id,
       floorId: 0,
       revision: 1,
-      bounds: spec.bounds,
+      bounds: metrics.bounds,
     }),
   ]);
 
@@ -447,14 +451,14 @@ function createRegattaDishEntry(spec) {
     category: 'dish_tableware',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 1,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([REGATTA_MATERIAL_KEYS.ISLAND_FEAST_PLATTER]),
     instanced: false,
-    voxelSizeMeters: 0.02,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -473,7 +477,7 @@ function createRegattaDishEntry(spec) {
     forwardAxis: '+Z',
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-    bounds: spec.bounds,
+    bounds: metrics.bounds,
     colliders,
     budget,
     iconRecipe,
@@ -662,10 +666,8 @@ function createRegattaVoyagingCatamaranEntry() {
 
   const iconRecipe = makeRegattaIconRecipe(id);
   const budgetCap = ASSET_BUDGETS.vessel;
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -2.72, y: -0.85, z: -5.1 }),
-    max: Object.freeze({ x: 2.72, y: 5.78, z: 5.1 }),
-  });
+  const metrics = getRegattaBlueprintMetrics(id);
+  const bounds = metrics.bounds;
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -713,17 +715,17 @@ function createRegattaVoyagingCatamaranEntry() {
     category: 'vessel',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: 21,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: 624,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([
       REGATTA_MATERIAL_KEYS.DRIFTWOOD_KOA_TIMBER,
       REGATTA_MATERIAL_KEYS.PANDANUS_FIBER_WEAVE,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.17,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -794,7 +796,7 @@ function createRegattaVoyagingCatamaranEntry() {
         beamWidthM: 5.44,
         baseCruiseSpeedMps: 7.9,
         maxHullDurability: 230,
-        voxelSize: 0.17,
+        voxelSize: metrics.voxelSizeMeters,
         logisticsSpec: {
           cargoCapacityKg: 920,
           cargoHoldSlots: 24,
@@ -837,10 +839,8 @@ function createRegattaGeothermalTurtleCoveEntry() {
 
   const iconRecipe = makeRegattaIconRecipe(id);
   const budgetCap = ASSET_BUDGETS.biome_wonder;
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -5.5, y: -2.2, z: -5.5 }),
-    max: Object.freeze({ x: 5.5, y: 5.5, z: 5.5 }),
-  });
+  const metrics = getRegattaBlueprintMetrics(id);
+  const bounds = metrics.bounds;
 
   const colliders = Object.freeze([
     Object.freeze({
@@ -875,17 +875,17 @@ function createRegattaGeothermalTurtleCoveEntry() {
     category: 'biome_wonder',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: budgetCap.maxPrimitives,
-    declaredPrimitives: 12,
+    declaredPrimitives: metrics.declaredPrimitives,
     maxVertices: budgetCap.maxVertices,
-    declaredVertices: 332,
+    declaredVertices: metrics.declaredVertices,
     maxDrawCalls: budgetCap.maxDrawCalls,
-    declaredDrawCalls: 2,
+    declaredDrawCalls: metrics.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([
       REGATTA_MATERIAL_KEYS.BASALT_CORAL_MASONRY,
       REGATTA_MATERIAL_KEYS.PEARL_LAGOON_EMISSIVE,
     ]),
     instanced: false,
-    voxelSizeMeters: 0.22,
+    voxelSizeMeters: metrics.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });

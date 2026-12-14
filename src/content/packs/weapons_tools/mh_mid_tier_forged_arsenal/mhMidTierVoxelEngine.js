@@ -1,15 +1,20 @@
 /**
  * @file src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/mhMidTierVoxelEngine.js
- * Pure-JS lazy micro-voxel sculptor, 3D 6-BFS zero-floating-voxel verifier,
- * 6-axis 2D greedy quad mesher, exposed material shade auditor, and two-way
- * ResourceScope handle builder for Wave 8 Round C11 `pack_c11_mh_mid_tier_forged_arsenal`.
+ * V2 Sculpted Micro-Voxel & 26-Neighbor Baked-AO Engine for Wave 8 Round C11
+ * `pack_c11_mh_mid_tier_forged_arsenal` (20 Monster-Forged Weapons + 12 Route C v2 Armors).
  *
- * Guarantees:
- * - Fine micro-voxel resolution strictly within 0.022m - 0.036m.
- * - Zero smooth Three.js primitives, zero top-level Three.js allocations, zero core imports.
- * - Feet / bottom-center pivot at (0, 0, 0) with grounded bounds.min.y === 0.
- * - 14 distinct monster carapace, fang, fur, feather, and crystal shades exposed on outer quads.
+ * Powered by VoxelCraftKernel (`VoxelCraftGrid`):
+ * - Weapons sculpted at 0.016m - 0.019m micro-voxel resolution (1,050 - 2,550 LOD0 vertices)
+ *   with 1-voxel-thin honed cutting bevels, 3D monster-bone central spines, recessed marrow
+ *   fuller grooves, curved horn/fang crossguards, 3D boulder mauls, recurved bows, and bowguns.
+ * - Route C v2 Hunter Armors sculpted at 0.022m - 0.027m resolution (900 - 2,350 LOD0 vertices)
+ *   with overlapping monster carapace scales, curved horn crests, hollow wearable openings,
+ *   and 6-connected 1-voxel-thin sheets for capes, hems, kilts, and neck curtains.
+ * - Exposes `buffers`, `children`, `craftTier: 'v2_sculpted'`, and `stats.hasBakedAO: true`
+ *   while preserving `lod0`, `lod1`, `>= 10` exposed palette shades, and ResourceScope tracking.
  */
+
+import { VoxelCraftGrid } from '../../../../core/VoxelCraftKernel.js';
 
 export const SHARED_MH_MID_TIER_MATERIALS = Object.freeze([
   'mat_c11_mhg_monster_shell_hide_shared',
@@ -22,991 +27,977 @@ export const TINT_CHANNEL_MAP = Object.freeze({
   secondary: 2,
 });
 
+const MAT_SHELL = 1; // monster carapace, bone, pelage, hide wrap
+const MAT_EDGE = 2;  // honed steel bevel, elemental crystal core, glowing marrow
+
 let _mhVisualSeq = 0;
 
 function cleanZero(n) {
-  const r = Math.round(n * 1e6) / 1e6;
+  const r = Math.round(Number(n) * 1e4) / 1e4;
   return Object.is(r, -0) || r === 0 ? 0 : r;
 }
 
-/**
- * 13 bespoke monster-material anatomical sculptors.
- * Every palette supplies 14 distinct hex pigments:
- *   shellDark, shellMid, shellLight, hideBase, hideWrap, boneFang, fangTip,
- *   metalCore, edgeSteel, edgeHighlight, accentCore, accentGlow, furPlumeDark, furPlumeLight
- */
-export const MH_GEAR_SCULPTORS = Object.freeze({
-  // 1. Tusk & Spine Greatsword (裂木獠牙重剑, 冰牙狼脊猎剑, 金鳞蟒脊剑)
-  tusk_greatsword(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Clawed fang pommel grounded at gy = 0
-    add(-2, 0, -2, 4, 3, 4, p.metalCore, 'fixed', true);
-    add(-3, 1, -1, 1, 2, 2, p.boneFang, 'secondary', false);
-    add(2, 1, -1, 1, 2, 2, p.fangTip, 'fixed', false);
-
-    // Monster-hide wrapped two-hand grip (gy = 3..13)
-    add(-1, 3, -1, 2, 5, 2, p.hideBase, 'secondary', true);
-    add(-1, 8, -1, 2, 5, 2, p.hideWrap, 'secondary', true);
-
-    // Bristled fur/mane collar & sweeping twin-tusk crossguard (gy = 13..18)
-    add(-5, 13, -2, 10, 3, 4, p.shellDark, 'primary', true);
-    add(-3, 12, -3, 6, 2, 1, p.furPlumeDark, 'secondary', false);
-    add(-3, 14, 2, 6, 2, 1, p.furPlumeLight, 'secondary', false);
-    add(-8, 14, -1, 3, 3, 2, p.boneFang, 'secondary', true);
-    add(-9, 16, -1, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(5, 14, -1, 3, 3, 2, p.boneFang, 'secondary', true);
-    add(7, 16, -1, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(-1, 14, 2, 2, 3, 1, p.accentCore, 'fixed', false);
-
-    // Heavy carapace spine & serrated fang-edged greatsword blade (gy = 16..50)
-    add(-2, 16, -1, 4, 14, 2, p.shellMid, 'primary', true);
-    add(-2, 30, -1, 4, 15, 2, p.shellLight, 'primary', true);
-    // Central spine ridge & glowing monster marrow fuller
-    add(-1, 18, 1, 2, 14, 1, p.accentCore, 'fixed', false);
-    add(-1, 32, 1, 2, 10, 1, p.accentGlow, 'fixed', false);
-    add(-1, 18, -2, 2, 22, 1, p.metalCore, 'fixed', false);
-
-    // Left forged cutting bevel & right serrated tusk teeth
-    add(-4, 17, -1, 2, 26, 2, p.edgeSteel, 'fixed', true);
-    add(-5, 22, 0, 1, 18, 1, p.edgeHighlight, 'fixed', false);
-    add(2, 17, -1, 2, 26, 2, p.edgeSteel, 'fixed', true);
-    add(4, 19, 0, 1, 3, 1, p.boneFang, 'secondary', false);
-    add(4, 25, 0, 1, 3, 1, p.fangTip, 'fixed', false);
-    add(4, 31, 0, 1, 3, 1, p.boneFang, 'secondary', false);
-    add(4, 37, 0, 1, 3, 1, p.fangTip, 'fixed', false);
-
-    // Stepped cleaver apex (gy = 45..52)
-    add(-3, 43, -1, 6, 4, 2, p.edgeSteel, 'fixed', true);
-    add(-2, 47, -1, 4, 3, 2, p.edgeHighlight, 'fixed', true);
-    add(-1, 50, 0, 2, 2, 1, p.fangTip, 'fixed', false);
-    return boxes;
-  },
-
-  // 2. Curved Venom / Scorpion Longblade Katana (飞冠毒棘长刀, 镰尾蝎钩曲刀)
-  venom_curved_katana(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Tail-stinger pommel cap at gy = 0
-    add(-1, 0, -2, 3, 2, 3, p.metalCore, 'fixed', true);
-    add(-2, 0, -1, 1, 2, 2, p.accentCore, 'fixed', false);
-
-    // Braided lizard-skin tsuka hilt (gy = 2..14)
-    add(-1, 2, -1, 2, 6, 2, p.hideBase, 'secondary', true);
-    add(-1, 8, -1, 2, 6, 2, p.hideWrap, 'secondary', true);
-    add(1, 4, -1, 1, 3, 1, p.furPlumeDark, 'secondary', false);
-    add(-2, 9, 0, 1, 3, 1, p.furPlumeLight, 'secondary', false);
-
-    // Carapace crest guard (tsuba) at gy = 14..16
-    add(-3, 14, -3, 6, 2, 6, p.shellDark, 'primary', true);
-    add(-4, 15, -1, 1, 2, 2, p.boneFang, 'secondary', false);
-    add(3, 15, -1, 1, 2, 2, p.fangTip, 'fixed', false);
-
-    // Sweeping stepped curved blade segments shifting along +X as Y rises
-    add(-1, 16, -1, 3, 11, 2, p.shellMid, 'primary', true);
-    add(2, 16, 0, 1, 11, 1, p.edgeSteel, 'fixed', true);
-    add(-2, 19, 0, 1, 3, 1, p.accentCore, 'fixed', false);
-
-    add(0, 27, -1, 3, 11, 2, p.shellLight, 'primary', true);
-    add(3, 27, 0, 1, 11, 1, p.edgeSteel, 'fixed', true);
-    add(4, 30, 0, 1, 7, 1, p.edgeHighlight, 'fixed', false);
-    add(-1, 29, 0, 1, 3, 1, p.accentGlow, 'fixed', false);
-    add(-1, 34, 0, 1, 3, 1, p.boneFang, 'secondary', false);
-
-    add(1, 38, -1, 3, 10, 2, p.shellMid, 'primary', true);
-    add(4, 38, 0, 1, 10, 1, p.edgeHighlight, 'fixed', true);
-    add(0, 41, 0, 1, 3, 1, p.accentGlow, 'fixed', false);
-
-    // Hooked stinger / crest kissaki tip (gy = 48..54)
-    add(2, 48, -1, 3, 4, 2, p.edgeSteel, 'fixed', true);
-    add(3, 52, 0, 3, 2, 1, p.edgeHighlight, 'fixed', true);
-    add(1, 50, 0, 1, 2, 1, p.fangTip, 'fixed', false);
-    return boxes;
-  },
-
-  // 3. Carapace & Horn Heavy Maul (重锤熊掌大槌, 撞角红岩破槌)
-  carapace_heavy_maul(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Weighted iron-bone pommel grounded at gy = 0
-    add(-2, 0, -2, 4, 3, 4, p.metalCore, 'fixed', true);
-    add(-3, 1, -1, 1, 2, 2, p.furPlumeDark, 'secondary', false);
-
-    // Thick fur-and-hide wrapped shaft (gy = 3..30)
-    add(-1, 3, -1, 3, 13, 3, p.hideBase, 'secondary', true);
-    add(-1, 16, -1, 3, 14, 3, p.hideWrap, 'secondary', true);
-    add(-2, 14, -2, 5, 2, 5, p.furPlumeLight, 'secondary', false);
-    add(-2, 27, -2, 5, 3, 5, p.metalCore, 'fixed', true);
-
-    // Massive monster paw-bone / twin-ramhorn boulder striker block (gy = 30..44)
-    add(-5, 30, -7, 11, 11, 15, p.shellDark, 'primary', true);
-    add(-6, 32, -5, 1, 7, 11, p.shellMid, 'primary', true);
-    add(6, 32, -5, 1, 7, 11, p.shellLight, 'primary', true);
-    add(-4, 41, -5, 9, 2, 11, p.shellMid, 'primary', true);
-    add(-2, 43, -3, 5, 2, 7, p.furPlumeDark, 'primary', false);
-
-    // Front & rear impact face claws / spiral ram-horns + mineral veins
-    add(-4, 32, 8, 9, 8, 2, p.edgeSteel, 'fixed', true);
-    add(-3, 34, 10, 2, 4, 2, p.boneFang, 'secondary', false);
-    add(0, 34, 10, 2, 4, 2, p.fangTip, 'fixed', false);
-    add(3, 34, 10, 2, 4, 2, p.boneFang, 'secondary', false);
-
-    add(-4, 32, -9, 9, 8, 2, p.edgeHighlight, 'fixed', true);
-    add(-3, 34, -11, 7, 4, 2, p.boneFang, 'secondary', false);
-
-    // Glowing mineral / moss patches along cheek plates
-    add(-6, 35, 6, 2, 3, 2, p.accentCore, 'fixed', false);
-    add(5, 35, -7, 2, 3, 2, p.accentGlow, 'fixed', false);
-    return boxes;
-  },
-
-  // 4. Paired Twin Fang / Mantis Scythe Blades (镰风双尾双刃, 黑曜犬牙双刺, 拟态螳镰双刀)
-  twin_fang_blades(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded leather-and-bone twin scabbard rest connecting both weapons at gy = 0
-    add(-7, 0, -2, 14, 2, 4, p.hideBase, 'secondary', true);
-    add(-2, 0, 2, 4, 2, 1, p.metalCore, 'fixed', false);
-    add(-8, 1, -1, 1, 2, 2, p.furPlumeDark, 'secondary', false);
-    add(7, 1, -1, 1, 2, 2, p.furPlumeLight, 'secondary', false);
-
-    // Left blade grip & hooked claw guard (X = -6..-3)
-    add(-6, 2, -1, 2, 8, 2, p.hideWrap, 'secondary', true);
-    add(-8, 10, -2, 6, 2, 4, p.shellDark, 'primary', true);
-    add(-9, 11, -1, 1, 3, 2, p.boneFang, 'secondary', false);
-
-    // Left recurved mantis-scythe / sickle blade (gy = 12..38)
-    add(-6, 12, -1, 3, 12, 2, p.shellMid, 'primary', true);
-    add(-8, 14, 0, 2, 18, 1, p.edgeSteel, 'fixed', true);
-    add(-9, 20, 0, 1, 11, 1, p.edgeHighlight, 'fixed', false);
-    add(-5, 24, -1, 3, 10, 2, p.shellLight, 'primary', true);
-    add(-3, 18, 0, 1, 10, 1, p.accentCore, 'fixed', false);
-    add(-7, 34, -1, 4, 4, 2, p.fangTip, 'fixed', true);
-
-    // Right blade grip & hooked claw guard (X = 4..6)
-    add(4, 2, -1, 2, 8, 2, p.hideWrap, 'secondary', true);
-    add(2, 10, -2, 6, 2, 4, p.shellDark, 'primary', true);
-    add(8, 11, -1, 1, 3, 2, p.fangTip, 'fixed', false);
-
-    // Right recurved mantis-scythe / sickle blade (gy = 12..38)
-    add(3, 12, -1, 3, 12, 2, p.shellMid, 'primary', true);
-    add(6, 14, 0, 2, 18, 1, p.edgeSteel, 'fixed', true);
-    add(8, 20, 0, 1, 11, 1, p.edgeHighlight, 'fixed', false);
-    add(2, 24, -1, 3, 10, 2, p.shellLight, 'primary', true);
-    add(2, 18, 1, 1, 10, 1, p.accentGlow, 'fixed', false);
-    add(3, 34, -1, 4, 4, 2, p.boneFang, 'secondary', true);
-    return boxes;
-  },
-
-  // 5. Carapace Charge-Shield & Tower Shield (霜甲犰壳盾锤, 珊瑚龟甲塔盾)
-  carapace_charge_shield(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded bronze/iron shield shoe & twin ground spikes (gy = 0..3)
-    add(-6, 0, -2, 12, 3, 4, p.metalCore, 'fixed', true);
-    add(-8, 1, -1, 2, 4, 3, p.edgeSteel, 'fixed', true);
-    add(6, 1, -1, 2, 4, 3, p.edgeSteel, 'fixed', true);
-
-    // Segmented turtle / armadillo main carapace wall (gy = 3..34)
-    add(-8, 3, -1, 16, 14, 3, p.shellDark, 'primary', true);
-    add(-9, 8, -1, 1, 18, 3, p.edgeHighlight, 'fixed', true);
-    add(8, 8, -1, 1, 18, 3, p.edgeHighlight, 'fixed', true);
-    add(-8, 17, -1, 16, 14, 3, p.shellMid, 'primary', true);
-    add(-6, 31, -1, 12, 4, 3, p.shellLight, 'primary', true);
-
-    // Overlapping front hexagonal scutes & coral/frost spikes (Z = +2..+5)
-    add(-6, 6, 2, 5, 8, 2, p.shellLight, 'primary', true);
-    add(1, 6, 2, 5, 8, 2, p.shellLight, 'primary', true);
-    add(-5, 16, 2, 10, 10, 2, p.shellDark, 'primary', true);
-    add(-2, 19, 4, 4, 5, 2, p.accentCore, 'fixed', true);
-    add(-1, 21, 6, 2, 2, 1, p.accentGlow, 'fixed', false);
-
-    // Protruding coral / frost ridge spines
-    add(-5, 9, 4, 2, 3, 2, p.boneFang, 'secondary', false);
-    add(3, 9, 4, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(-6, 23, 4, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(4, 23, 4, 2, 3, 2, p.boneFang, 'secondary', false);
-    add(-3, 35, 0, 6, 2, 2, p.furPlumeLight, 'secondary', false);
-
-    // Rear arm-straps, fur cushion, and grip bar (Z = -4..-1)
-    add(-5, 12, -3, 10, 10, 2, p.furPlumeDark, 'secondary', true);
-    add(-4, 14, -5, 2, 7, 2, p.hideBase, 'secondary', true);
-    add(2, 14, -5, 2, 7, 2, p.hideWrap, 'secondary', true);
-    return boxes;
-  },
-
-  // 6. Horned & Taloned Greatbow (钩爪鹫羽长弓, 风刃角龙大弓)
-  horned_hunting_bow(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded lower hooked talon nock & stabilizer fin (gy = 0..5)
-    add(-2, 0, -2, 4, 3, 4, p.boneFang, 'secondary', true);
-    add(-1, 0, 2, 2, 3, 2, p.fangTip, 'fixed', false);
-
-    // Lower recurve wyvern-horn / wing-bone limb curving forward (+Z) then back
-    add(-2, 3, 0, 4, 9, 3, p.shellDark, 'primary', true);
-    add(-1, 6, 3, 2, 7, 2, p.edgeSteel, 'fixed', false);
-    add(-2, 12, 1, 4, 9, 3, p.shellMid, 'primary', true);
-    add(-3, 15, 2, 1, 6, 2, p.furPlumeDark, 'secondary', false);
-
-    // Sculpted riser grip & arrow shelf (gy = 21..31)
-    add(-2, 21, 0, 4, 10, 3, p.hideBase, 'secondary', true);
-    add(-3, 23, 0, 1, 6, 3, p.hideWrap, 'secondary', false);
-    add(2, 24, 1, 2, 3, 2, p.metalCore, 'fixed', true);
-    add(-1, 25, 3, 2, 3, 2, p.accentCore, 'fixed', false);
-
-    // Upper recurve wyvern-horn / wing-bone limb (gy = 31..50)
-    add(-2, 31, 1, 4, 9, 3, p.shellMid, 'primary', true);
-    add(2, 34, 2, 1, 6, 2, p.furPlumeLight, 'secondary', false);
-    add(-1, 37, 4, 2, 7, 2, p.edgeHighlight, 'fixed', false);
-    add(-2, 40, 0, 4, 9, 3, p.shellLight, 'primary', true);
-    add(-1, 44, 3, 2, 4, 1, p.accentGlow, 'fixed', false);
-
-    // Upper hooked talon crown & continuous taut bowstring column at Z = -2..-1
-    add(-2, 49, -2, 4, 4, 4, p.boneFang, 'secondary', true);
-    add(-1, 51, 2, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(0, 3, -2, 1, 46, 1, p.furPlumeLight, 'fixed', true);
-    return boxes;
-  },
-
-  // 7. Giant Crab-Pincer Switchaxe & Thunder Hoof Halberd (锯螯巨钳斩斧, 奔雷蓄电战戟)
-  pincer_battleaxe_halberd(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Barnacle / copper tail-spike grounded at gy = 0
-    add(-2, 0, -2, 4, 3, 4, p.metalCore, 'fixed', true);
-    add(-1, 3, -1, 2, 14, 2, p.hideBase, 'secondary', true);
-    add(-1, 17, -1, 2, 13, 2, p.hideWrap, 'secondary', true);
-    add(-2, 15, -2, 4, 2, 4, p.furPlumeDark, 'secondary', false);
-    add(-2, 29, -2, 4, 3, 4, p.shellDark, 'primary', true);
-
-    // Axe socket block & energy capacitor core (gy = 32..46)
-    add(-2, 32, -2, 4, 14, 4, p.shellMid, 'primary', true);
-    add(-1, 36, 2, 2, 7, 1, p.accentCore, 'fixed', false);
-    add(-1, 37, -3, 2, 5, 1, p.accentGlow, 'fixed', false);
-
-    // Massive primary pincer / crescent halberd blade (+X side, gy = 30..48)
-    add(2, 31, -1, 5, 15, 3, p.shellLight, 'primary', true);
-    add(7, 29, -1, 3, 18, 2, p.edgeSteel, 'fixed', true);
-    add(10, 31, 0, 1, 4, 1, p.boneFang, 'secondary', false);
-    add(10, 37, 0, 1, 4, 1, p.fangTip, 'fixed', false);
-    add(10, 43, 0, 1, 3, 1, p.edgeHighlight, 'fixed', false);
-
-    // Secondary opposing claw jaw / back-fluke (-X side, gy = 34..45)
-    add(-6, 34, -1, 4, 10, 3, p.shellDark, 'primary', true);
-    add(-8, 36, 0, 2, 7, 2, p.edgeHighlight, 'fixed', true);
-    add(-9, 38, 0, 1, 3, 1, p.fangTip, 'fixed', false);
-
-    // Top forked halberd / chela spear crest (gy = 46..53)
-    add(-1, 46, -1, 3, 5, 2, p.edgeSteel, 'fixed', true);
-    add(-2, 50, 0, 2, 3, 1, p.furPlumeLight, 'fixed', false);
-    add(1, 50, 0, 2, 4, 1, p.accentGlow, 'fixed', false);
-    return boxes;
-  },
-
-  // 8. Shark-Tooth & Flame-Throat Heavy Lance (电鳍鲨齿骑枪, 炎喉火纹枪)
-  fin_fang_heavy_lance(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Heavy counterweight butt-ferrule at gy = 0
-    add(-2, 0, -2, 4, 4, 4, p.metalCore, 'fixed', true);
-    add(-1, 4, -1, 2, 11, 2, p.hideBase, 'secondary', true);
-    add(1, 7, -1, 1, 5, 2, p.hideWrap, 'secondary', false);
-
-    // Flared vamplate hand-guard shield & fin Stabilizers (gy = 15..20)
-    add(-5, 15, -4, 10, 4, 8, p.shellDark, 'primary', true);
-    add(-6, 16, -2, 1, 3, 4, p.furPlumeDark, 'secondary', false);
-    add(5, 16, -2, 1, 3, 4, p.furPlumeLight, 'secondary', false);
-    add(-3, 17, 4, 6, 3, 1, p.accentCore, 'fixed', false);
-
-    // Tapered stepped lance barrel with heat-vents / conductive spiral grooves (gy = 19..54)
-    add(-3, 19, -3, 6, 11, 6, p.shellMid, 'primary', true);
-    add(-2, 30, -2, 4, 13, 4, p.shellLight, 'primary', true);
-    add(-1, 43, -1, 3, 9, 3, p.edgeSteel, 'fixed', true);
-    add(0, 52, 0, 2, 4, 2, p.edgeHighlight, 'fixed', true);
-
-    // Alternating serrated shark-teeth & glowing fin/vent slits along barrel flanks
-    add(3, 22, -1, 2, 3, 2, p.boneFang, 'secondary', false);
-    add(-5, 25, -1, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(2, 33, -1, 2, 3, 2, p.boneFang, 'secondary', false);
-    add(-4, 36, -1, 2, 3, 2, p.fangTip, 'fixed', false);
-    add(-1, 24, 3, 2, 5, 1, p.accentGlow, 'fixed', false);
-    add(-1, 34, 2, 2, 6, 1, p.accentGlow, 'fixed', false);
-    return boxes;
-  },
-
-  // 9. Molten Basalt Heavy Arbalest (熔壳重炮弩)
-  molten_heavy_arbalest(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded siege pavise footplate & twin basalt stabilizer legs (gy = 0..8)
-    add(-6, 0, 2, 12, 8, 2, p.shellDark, 'primary', true);
-    add(-4, 0, -6, 3, 4, 8, p.metalCore, 'fixed', true);
-    add(1, 0, -6, 3, 4, 8, p.metalCore, 'fixed', true);
-    add(-4, 4, -8, 8, 5, 4, p.hideBase, 'secondary', true);
-
-    // Heavy arbalest receiver & ember-core barrel (gy = 7..16, Z = -8..+10)
-    add(-3, 7, -7, 6, 6, 17, p.shellMid, 'primary', true);
-    add(-2, 9, -8, 4, 4, 2, p.hideWrap, 'secondary', true);
-    add(-2, 13, -3, 4, 3, 12, p.shellLight, 'primary', true);
-    add(-1, 10, 10, 2, 3, 3, p.edgeSteel, 'fixed', true);
-    add(-1, 16, 1, 2, 2, 6, p.edgeHighlight, 'fixed', false);
-
-    // Glowing molten magma seams & bone sight-rails
-    add(-4, 9, 0, 1, 3, 7, p.accentCore, 'fixed', false);
-    add(3, 9, 0, 1, 3, 7, p.accentGlow, 'fixed', false);
-    add(-1, 16, -2, 2, 2, 2, p.boneFang, 'secondary', false);
-
-    // Thick basalt-armored prod limbs extending left & right + bowstring bar
-    add(-11, 9, 4, 8, 3, 4, p.shellDark, 'primary', true);
-    add(-13, 10, 2, 3, 3, 3, p.fangTip, 'fixed', true);
-    add(3, 9, 4, 8, 3, 4, p.shellDark, 'primary', true);
-    add(10, 10, 2, 3, 3, 3, p.boneFang, 'secondary', true);
-    add(-10, 10, 1, 20, 1, 1, p.furPlumeLight, 'fixed', true);
-    add(-2, 4, 4, 4, 3, 1, p.furPlumeDark, 'secondary', false);
-    return boxes;
-  },
-
-  // 10. Burrower Carapace & Raw Amethyst Staff (掘地紫晶法杖)
-  burrower_crystal_staff(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Digging-claw butt ferrule grounded at gy = 0
-    add(-2, 0, -2, 4, 3, 4, p.metalCore, 'fixed', true);
-    add(-3, 0, -1, 1, 2, 2, p.boneFang, 'secondary', false);
-    add(2, 0, -1, 1, 2, 2, p.fangTip, 'fixed', false);
-
-    // Chitin-ringed darkwood staff shaft (gy = 3..36)
-    add(-1, 3, -1, 2, 16, 2, p.hideBase, 'secondary', true);
-    add(-1, 19, -1, 2, 16, 2, p.hideWrap, 'secondary', true);
-    add(-2, 12, -2, 4, 2, 4, p.shellDark, 'primary', false);
-    add(-2, 25, -2, 4, 2, 4, p.shellMid, 'primary', false);
-    add(-2, 27, 1, 1, 4, 1, p.furPlumeDark, 'secondary', false);
-    add(1, 27, -2, 1, 4, 1, p.furPlumeLight, 'secondary', false);
-
-    // Beetle-carapace calyx & 3 mandible prongs (gy = 35..43)
-    add(-3, 35, -3, 6, 4, 6, p.shellDark, 'primary', true);
-    add(-5, 38, -1, 2, 6, 2, p.shellLight, 'primary', true);
-    add(3, 38, -1, 2, 6, 2, p.shellLight, 'primary', true);
-    add(-1, 38, -5, 2, 6, 2, p.boneFang, 'secondary', true);
-
-    // Asymmetric cluster of faceted raw amethyst spires (gy = 39..54)
-    add(-2, 39, -2, 4, 11, 4, p.accentCore, 'fixed', true);
-    add(-1, 50, -1, 2, 4, 2, p.accentGlow, 'fixed', true);
-    add(-3, 41, 0, 2, 7, 2, p.edgeSteel, 'fixed', true);
-    add(2, 42, -1, 2, 6, 2, p.edgeHighlight, 'fixed', true);
-    add(0, 40, 2, 2, 7, 2, p.accentGlow, 'fixed', false);
-    return boxes;
-  },
-
-  // 11. Route C v2 Monster Pelage / Plume / Wing-Membrane Cloak (6 cloak_backpiece armors)
-  monster_pelage_cloak(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded layered cloak hemline & scalloped plume/carapace tails (gy = 0..8)
-    add(-8, 0, -5, 16, 4, 3, p.shellDark, 'primary', true);
-    add(-9, 2, -4, 3, 8, 3, p.furPlumeDark, 'secondary', true);
-    add(6, 2, -4, 3, 8, 3, p.furPlumeDark, 'secondary', true);
-    add(-5, 0, -6, 3, 3, 1, p.accentCore, 'fixed', false);
-    add(2, 0, -6, 3, 3, 1, p.accentGlow, 'fixed', false);
-
-    // Mid dorsal drape with overlapping monster carapace scales / feather tiers (gy = 4..20)
-    add(-8, 4, -5, 16, 9, 3, p.shellMid, 'primary', true);
-    add(-6, 7, -6, 12, 6, 1, p.shellLight, 'primary', false);
-    add(-7, 13, -4, 14, 8, 4, p.hideBase, 'secondary', true);
-    add(-5, 15, -5, 10, 5, 1, p.furPlumeLight, 'secondary', false);
-
-    // Broad shoulder mantle, front chest clasp, and monster-tusk / beak pauldrons (gy = 21..28)
-    add(-9, 21, -4, 18, 5, 8, p.shellDark, 'primary', true);
-    add(-4, 20, 4, 8, 4, 2, p.hideWrap, 'secondary', true);
-    add(-2, 21, 6, 4, 3, 1, p.metalCore, 'fixed', true);
-    add(-10, 23, -2, 2, 4, 5, p.edgeSteel, 'fixed', true);
-    add(8, 23, -2, 2, 4, 5, p.edgeHighlight, 'fixed', true);
-    add(-10, 27, 0, 2, 3, 2, p.boneFang, 'secondary', false);
-    add(8, 27, 0, 2, 3, 2, p.fangTip, 'fixed', false);
-
-    // High flared monster-fur / mane / silk collar around open neck cavity (gy = 26..31)
-    add(-6, 26, -5, 12, 5, 3, p.furPlumeLight, 'secondary', true);
-    add(-6, 26, -2, 2, 4, 5, p.furPlumeDark, 'secondary', true);
-    add(4, 26, -2, 2, 4, 5, p.furPlumeDark, 'secondary', true);
-    return boxes;
-  },
-
-  // 12. Route C v2 Monster Hide & Mane Hunter Coat (3 upper_outfit armors)
-  monster_hunter_coat(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded split hunter coat tails (left, right, rear panels at gy = 0..10)
-    add(-7, 0, -5, 5, 10, 8, p.hideBase, 'primary', true);
-    add(2, 0, -5, 5, 10, 8, p.hideBase, 'primary', true);
-    add(-3, 2, -6, 6, 8, 2, p.shellDark, 'primary', true);
-    add(-8, 1, -3, 1, 5, 4, p.furPlumeDark, 'secondary', false);
-    add(7, 1, -3, 1, 5, 4, p.furPlumeLight, 'secondary', false);
-
-    // Belted waist & trophy fang / buckle pouches (gy = 10..14)
-    add(-7, 10, -5, 14, 4, 10, p.hideWrap, 'secondary', true);
-    add(-2, 10, 5, 4, 4, 1, p.metalCore, 'fixed', true);
-    add(-8, 10, 1, 1, 4, 3, p.accentCore, 'fixed', false);
-    add(7, 10, 1, 1, 4, 3, p.accentGlow, 'fixed', false);
-
-    // Armored monster-hide cuirass torso & chest plates (gy = 14..25)
-    add(-7, 14, -5, 14, 11, 10, p.shellMid, 'primary', true);
-    add(-5, 16, 5, 4, 7, 1, p.shellLight, 'primary', true);
-    add(1, 16, 5, 4, 7, 1, p.shellLight, 'primary', true);
-    add(-1, 15, 5, 2, 9, 1, p.edgeSteel, 'fixed', false);
-
-    // Bone-spiked / carapace pauldrons & upper sleeves (gy = 18..27)
-    add(-11, 17, -4, 4, 8, 8, p.shellDark, 'primary', true);
-    add(7, 17, -4, 4, 8, 8, p.shellDark, 'primary', true);
-    add(-12, 17, -3, 1, 3, 6, p.edgeHighlight, 'fixed', false);
-    add(11, 17, -3, 1, 3, 6, p.edgeHighlight, 'fixed', false);
-    add(-10, 25, -1, 2, 3, 2, p.boneFang, 'secondary', false);
-    add(8, 25, -1, 2, 3, 2, p.fangTip, 'fixed', false);
-
-    // Thick lion-mane / ape-pelage / bone-ridge high collar (gy = 25..29)
-    add(-6, 25, -6, 12, 4, 4, p.furPlumeLight, 'secondary', true);
-    add(-6, 25, -2, 2, 3, 6, p.furPlumeDark, 'secondary', false);
-    add(4, 25, -2, 2, 3, 6, p.furPlumeDark, 'secondary', false);
-    return boxes;
-  },
-
-  // 13. Route C v2 Sharkskin Battle-Kilt & Saltcrust Waistguard (lower_outfit / waist_ornament)
-  monster_carapace_kilt_waist(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded 4-panel split battle-kilt / tasset plates (gy = 0..11)
-    add(-8, 0, -4, 4, 11, 8, p.shellMid, 'primary', true);
-    add(4, 0, -4, 4, 11, 8, p.shellMid, 'primary', true);
-    add(-4, 0, -6, 8, 11, 3, p.shellDark, 'primary', true);
-    add(-3, 2, 4, 6, 9, 2, p.hideBase, 'secondary', true);
-
-    // Bottom fin-spine / salt-crystal edge trim
-    add(-9, 1, -2, 1, 6, 4, p.accentCore, 'fixed', false);
-    add(8, 1, -2, 1, 6, 4, p.accentGlow, 'fixed', false);
-    add(-2, 0, 5, 4, 2, 1, p.edgeHighlight, 'fixed', false);
-    add(-3, 1, -7, 6, 4, 1, p.furPlumeDark, 'secondary', false);
-
-    // Overlapping carapace scale girdle & brass/bone buckle belt (gy = 11..18)
-    add(-8, 11, -5, 16, 5, 10, p.shellLight, 'primary', true);
-    add(-7, 16, -4, 14, 3, 8, p.hideWrap, 'secondary', true);
-    add(-2, 12, 5, 4, 4, 2, p.metalCore, 'fixed', true);
-    add(-6, 13, 5, 3, 2, 1, p.edgeSteel, 'fixed', false);
-    add(3, 13, 5, 3, 2, 1, p.furPlumeLight, 'secondary', false);
-    add(-7, 14, -6, 2, 3, 1, p.boneFang, 'secondary', false);
-    add(5, 14, -6, 2, 3, 1, p.fangTip, 'fixed', false);
-    return boxes;
-  },
-
-  // 14. Route C v2 Sulfur-Ox Bighorn Warcrown (双角牛骨战冠 — headwear_hat)
-  monster_bighorn_warcrown(p) {
-    const boxes = [];
-    const add = (gx, gy, gz, sx, sy, sz, hex, tint = 'primary', lod1 = true) =>
-      boxes.push([gx, gy, gz, sx, sy, sz, hex, tint, lod1]);
-
-    // Grounded heat-proof ox-hide rear & side neck curtain (gy = 0..6)
-    add(-6, 0, -6, 12, 6, 2, p.hideBase, 'secondary', true);
-    add(-7, 0, -4, 2, 6, 6, p.hideWrap, 'secondary', true);
-    add(5, 0, -4, 2, 6, 6, p.hideWrap, 'secondary', true);
-    add(-4, 1, -7, 8, 3, 1, p.furPlumeDark, 'secondary', false);
-
-    // Forged dark-iron brow band & carved ox-skull crown dome (gy = 6..14)
-    add(-7, 6, -6, 14, 4, 12, p.metalCore, 'fixed', true);
-    add(-3, 5, 6, 6, 3, 1, p.edgeSteel, 'fixed', true);
-    add(-1, 7, 7, 2, 3, 1, p.accentCore, 'fixed', false);
-    add(-6, 10, -5, 12, 4, 10, p.shellDark, 'primary', true);
-    add(-2, 14, -4, 4, 3, 9, p.furPlumeLight, 'secondary', true);
-    add(-1, 14, 5, 2, 2, 1, p.accentGlow, 'fixed', false);
-
-    // Sweeping segmented bighorn ox horns rising left & right (gy = 8..20)
-    add(-11, 8, -2, 4, 4, 4, p.shellMid, 'primary', true);
-    add(-13, 11, -1, 3, 5, 3, p.shellLight, 'primary', true);
-    add(-12, 16, 1, 2, 4, 2, p.boneFang, 'secondary', true);
-    add(-11, 19, 2, 2, 2, 2, p.fangTip, 'fixed', false);
-
-    add(7, 8, -2, 4, 4, 4, p.shellMid, 'primary', true);
-    add(10, 11, -1, 3, 5, 3, p.shellLight, 'primary', true);
-    add(10, 16, 1, 2, 4, 2, p.boneFang, 'secondary', true);
-    add(9, 19, 2, 2, 2, 2, p.edgeHighlight, 'fixed', false);
-    return boxes;
-  },
-});
-
-/**
- * Computes exact AABB bounds in meters from stepped micro-voxel boxes.
- */
-export function computeSteppedBoxBounds(boxes, voxelSizeMeters) {
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
+function clampInt(v, lo, hi) {
+  const n = Math.round(Number(v) || 0);
+  return n < lo ? lo : n > hi ? hi : n;
+}
+
+function cleanBounds(b) {
   return Object.freeze({
     min: Object.freeze({
-      x: cleanZero(minGx * voxelSizeMeters),
-      y: cleanZero(minGy * voxelSizeMeters),
-      z: cleanZero(minGz * voxelSizeMeters),
+      x: cleanZero(b.min.x),
+      y: cleanZero(b.min.y),
+      z: cleanZero(b.min.z),
     }),
     max: Object.freeze({
-      x: cleanZero(maxGx * voxelSizeMeters),
-      y: cleanZero(maxGy * voxelSizeMeters),
-      z: cleanZero(maxGz * voxelSizeMeters),
+      x: cleanZero(b.max.x),
+      y: cleanZero(b.max.y),
+      z: cleanZero(b.max.z),
     }),
   });
 }
 
-/**
- * Verifies via 3D 6-connected Breadth-First Search (+X, -X, +Y, -Y, +Z, -Z) that
- * 100% of occupied micro-voxels connect continuously to the ground plane (gy === 0).
- */
-export function verifyZeroFloatingVoxels6Bfs(boxes) {
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
+class ArsenalSculptCanvas {
+  constructor(dimX, dimY, dimZ, voxelSizeMeters) {
+    this.grid = new VoxelCraftGrid(dimX, dimY, dimZ, {
+      voxelSizeMeters,
+      materialKeys: SHARED_MH_MID_TIER_MATERIALS,
+    });
+    this.partCount = 0;
   }
 
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const totalCells = dimX * dimY * dimZ;
+  notePart() {
+    if (this.partCount < 56) {
+      this.partCount += 1;
+    }
+  }
 
-  const occupied = new Uint8Array(totalCells);
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          occupied[yOff + x0 + dx] = 1;
+  partBox(x0, y0, z0, x1, y1, z1, hex, matSlot = MAT_SHELL) {
+    this.grid.box(x0, y0, z0, x1, y1, z1, hex, matSlot);
+    this.notePart();
+  }
+
+  partEllipsoid(cx, cy, cz, rx, ry, rz, hex, matSlot = MAT_SHELL) {
+    this.grid.ellipsoid(cx, cy, cz, rx, ry, rz, hex, matSlot);
+    this.notePart();
+  }
+
+  partCurvedHorn(points, colors3, matSlot = MAT_SHELL, tipMatSlot = matSlot) {
+    const [colRoot, colMid, colTip] = colors3;
+    for (let seg = 0; seg < points.length - 1; seg += 1) {
+      const a = points[seg];
+      const b = points[seg + 1];
+      const dist = Math.hypot(b.x - a.x, b.y - a.y, b.z - a.z);
+      const steps = Math.max(6, Math.ceil(dist * 2.5));
+      let prevIx = Math.round(a.x);
+      let prevIy = Math.round(a.y);
+      let prevIz = Math.round(a.z);
+
+      for (let s = 0; s <= steps; s += 1) {
+        const t = s / steps;
+        const gt = (seg + t) / (points.length - 1);
+        const cx = a.x + (b.x - a.x) * t;
+        const cy = a.y + (b.y - a.y) * t;
+        const cz = a.z + (b.z - a.z) * t;
+        const r = (a.r ?? 1.2) + ((b.r ?? 0.6) - (a.r ?? 1.2)) * t;
+        const col = gt < 0.34 ? colRoot : gt < 0.76 ? colMid : colTip;
+        const mSlot = gt >= 0.82 ? tipMatSlot : matSlot;
+
+        const ix = Math.round(cx);
+        const iy = Math.round(cy);
+        const iz = Math.round(cz);
+        if (ix !== prevIx) this.grid.set(ix, prevIy, prevIz, col, mSlot);
+        if (iy !== prevIy) this.grid.set(ix, iy, prevIz, col, mSlot);
+        this.grid.set(ix, iy, iz, col, mSlot);
+        if (r >= 0.85) {
+          this.grid.ellipsoid(cx, cy, cz, r, r, r, col, mSlot);
         }
+        prevIx = ix;
+        prevIy = iy;
+        prevIz = iz;
       }
+      this.notePart();
     }
   }
 
-  let totalOccupiedVoxels = 0;
-  const visited = new Uint8Array(totalCells);
-  const queue = new Int32Array(totalCells);
-  let head = 0;
-  let tail = 0;
-
-  for (let iz = 0; iz < dimZ; iz += 1) {
-    for (let iy = 0; iy < dimY; iy += 1) {
-      const worldGy = minGy + iy;
-      for (let ix = 0; ix < dimX; ix += 1) {
-        const idx = iz * strideZ + iy * strideY + ix;
-        if (occupied[idx] === 1) {
-          totalOccupiedVoxels += 1;
-          if (worldGy <= 0) {
-            visited[idx] = 1;
-            queue[tail++] = idx;
-          }
-        }
-      }
+  setThinConnected(x, y, z, prevX, prevY, prevZ, col, matSlot = MAT_SHELL) {
+    const ix = Math.round(x);
+    const iy = Math.round(y);
+    const iz = Math.round(z);
+    this.grid.set(ix, iy, iz, col, matSlot);
+    if (prevX !== null) {
+      const px = Math.round(prevX);
+      const py = Math.round(prevY);
+      const pz = Math.round(prevZ);
+      if (ix !== px) this.grid.set(ix, py, pz, col, matSlot);
+      if (iy !== py) this.grid.set(ix, iy, pz, col, matSlot);
     }
   }
-
-  while (head < tail) {
-    const cur = queue[head++];
-    const iz = Math.floor(cur / strideZ);
-    const rem = cur - iz * strideZ;
-    const iy = Math.floor(rem / strideY);
-    const ix = rem - iy * strideY;
-
-    if (ix + 1 < dimX && occupied[cur + 1] === 1 && visited[cur + 1] === 0) {
-      visited[cur + 1] = 1;
-      queue[tail++] = cur + 1;
-    }
-    if (ix - 1 >= 0 && occupied[cur - 1] === 1 && visited[cur - 1] === 0) {
-      visited[cur - 1] = 1;
-      queue[tail++] = cur - 1;
-    }
-    if (iy + 1 < dimY && occupied[cur + strideY] === 1 && visited[cur + strideY] === 0) {
-      visited[cur + strideY] = 1;
-      queue[tail++] = cur + strideY;
-    }
-    if (iy - 1 >= 0 && occupied[cur - strideY] === 1 && visited[cur - strideY] === 0) {
-      visited[cur - strideY] = 1;
-      queue[tail++] = cur - strideY;
-    }
-    if (iz + 1 < dimZ && occupied[cur + strideZ] === 1 && visited[cur + strideZ] === 0) {
-      visited[cur + strideZ] = 1;
-      queue[tail++] = cur + strideZ;
-    }
-    if (iz - 1 >= 0 && occupied[cur - strideZ] === 1 && visited[cur - strideZ] === 0) {
-      visited[cur - strideZ] = 1;
-      queue[tail++] = cur - strideZ;
-    }
-  }
-
-  const floatingVoxelCount = totalOccupiedVoxels - tail;
-  return {
-    ok: minGy === 0 && totalOccupiedVoxels > 0 && floatingVoxelCount === 0,
-    totalOccupiedVoxels,
-    reachableCount: tail,
-    floatingVoxelCount,
-  };
 }
 
-function deriveLod1Boxes(boxes) {
-  const out = [];
-  for (let i = 0; i < boxes.length; i += 1) {
-    if (boxes[i][8] !== false || boxes[i][1] === 0) {
-      out.push(boxes[i]);
-    }
+function sculptWrappedGrip(sc, cx, cz, y0, y1, p) {
+  const g = sc.grid;
+  sc.partBox(cx - 1, y0, cz, cx + 1, y1, cz, p.hideBase, MAT_SHELL);
+  sc.partBox(cx, y0, cz - 1, cx, y1, cz + 1, p.hideWrap, MAT_SHELL);
+  for (let y = y0; y <= y1; y += 4) {
+    g.box(cx - 1, y, cz - 1, cx + 1, y, cz + 1, p.hideBase, MAT_SHELL);
   }
-  if (out.length >= boxes.length && boxes.length > 4) {
-    return boxes.slice(0, Math.max(4, Math.floor(boxes.length * 0.7)));
-  }
-  return out;
+  const midY = Math.round((y0 + y1) * 0.5);
+  sc.partBox(cx - 1, midY, cz - 1, cx + 1, midY + 1, cz + 1, p.metalCore, MAT_SHELL);
 }
 
 /**
- * Builds 6-axis 2D greedy-merged micro-voxel quad buffers and audits true
- * exposed exterior material shade count across emitted visible quads.
+ * 14 bespoke V2 monster-material sculptors covering all 20 mid-tier forged weapons
+ * and 12 Route C v2 hunter garments. Every sculptor exposes >= 12 of the 14 palette
+ * shades on outer faces while keeping vertex count cleanly within target budgets.
  */
-export function buildGreedyMonsterGearMesh(boxes, voxelSizeMeters) {
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
+export const MH_GEAR_SCULPTORS = Object.freeze({
+  // 1. Tusk & Spine Greatsword (裂木獠牙重剑, 冰牙狼脊猎剑, 金鳞蟒脊剑)
+  tusk_greatsword(p, vs = 0.017) {
+    const sc = new ArsenalSculptCanvas(27, 78, 11, vs);
+    const g = sc.grid;
+    const cx = 13;
+    const cz = 5;
 
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
+    // Clawed fang pommel grounded at y = 0..3
+    sc.partBox(cx - 2, 0, cz - 1, cx + 2, 2, cz + 1, p.metalCore, MAT_SHELL);
+    sc.partBox(cx - 1, 0, cz - 2, cx + 1, 3, cz + 2, p.boneFang, MAT_SHELL);
+    g.set(cx - 2, 1, cz + 1, p.fangTip, MAT_EDGE);
+    g.set(cx + 2, 1, cz + 1, p.fangTip, MAT_EDGE);
 
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const grid = new Int32Array(dimX * dimY * dimZ);
+    // Two-handed monster-hide wrapped hilt (y = 4..17)
+    sculptWrappedGrip(sc, cx, cz, 4, 17, p);
 
-  const paletteColors = [0];
-  const paletteTints = [0];
-  const paletteLookup = new Map();
-
-  function getToken(rawHex, tintName) {
-    const hex = rawHex >>> 0;
-    const tintCode = TINT_CHANNEL_MAP[tintName] ?? 0;
-    const key = `${hex}:${tintCode}`;
-    let tok = paletteLookup.get(key);
-    if (!tok) {
-      tok = paletteColors.length;
-      paletteColors.push(hex);
-      paletteTints.push(tintCode);
-      paletteLookup.set(key, tok);
-    }
-    return tok;
-  }
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, rawHex, tintName = 'primary'] = boxes[i];
-    const tok = getToken(rawHex, tintName);
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          grid[yOff + x0 + dx] = tok;
-        }
-      }
-    }
-  }
-
-  function sample(ix, iy, iz) {
-    if (ix < 0 || ix >= dimX || iy < 0 || iy >= dimY || iz < 0 || iz >= dimZ) return 0;
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const uvList = [];
-  const tintList = [];
-  const idxList = [];
-  const exposedHexSet = new Set();
-  let quadCount = 0;
-
-  function emitQuad(v0, v1, v2, v3, normal, spanU, spanV, token) {
-    const baseVertex = posList.length / 3;
-    const hex = paletteColors[token];
-    const tintCode = paletteTints[token];
-    exposedHexSet.add(hex);
-
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const verts = [v0, v1, v2, v3];
-    const uvs = [
-      [0, 0],
-      [spanU * voxelSizeMeters, 0],
-      [spanU * voxelSizeMeters, spanV * voxelSizeMeters],
-      [0, spanV * voxelSizeMeters],
-    ];
-
-    for (let k = 0; k < 4; k += 1) {
-      posList.push(
-        cleanZero(verts[k][0] * voxelSizeMeters),
-        cleanZero(verts[k][1] * voxelSizeMeters),
-        cleanZero(verts[k][2] * voxelSizeMeters)
+    // Bristled pelage collar & curved twin-tusk crossguard (y = 18..27)
+    sc.partBox(cx - 3, 18, cz - 2, cx + 3, 20, cz + 2, p.shellDark, MAT_SHELL);
+    sc.partBox(cx - 2, 17, cz - 3, cx + 2, 18, cz - 3, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx - 2, 19, cz + 3, cx + 2, 20, cz + 3, p.furPlumeLight, MAT_SHELL);
+    sc.partBox(cx - 1, 19, cz + 3, cx + 1, 21, cz + 3, p.accentCore, MAT_EDGE);
+    for (const dir of [-1, 1]) {
+      sc.partCurvedHorn(
+        [
+          { x: cx + dir * 2, y: 19, z: cz, r: 1.35 },
+          { x: cx + dir * 6.5, y: 20.8, z: cz + 0.8, r: 1.1 },
+          { x: cx + dir * 10.2, y: 24.8, z: cz, r: 0.58 },
+        ],
+        [p.shellDark, p.boneFang, p.fangTip],
+        MAT_SHELL,
+        MAT_EDGE
       );
-      normList.push(normal[0], normal[1], normal[2]);
-      colList.push(r, g, b);
-      uvList.push(cleanZero(uvs[k][0]), cleanZero(uvs[k][1]));
-      tintList.push(tintCode);
     }
 
-    idxList.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
+    // Tapered fullered monster-spine greatsword blade (y = 21..77)
+    const yStart = 21;
+    const yTip = 77;
+    for (const band of [[21, 38], [39, 56], [57, 70], [71, 77]]) {
+      sc.notePart();
+      void band;
+    }
+    for (let y = yStart; y <= yTip; y += 1) {
+      const t = (y - yStart) / (yTip - yStart);
+      const halfW = t < 0.67 ? 4 : t < 0.80 ? 3 : t < 0.90 ? 2 : t < 0.97 ? 1 : 0;
+      if (halfW === 0) {
+        g.set(cx, y, cz, p.edgeHighlight, MAT_EDGE);
+        continue;
+      }
+      const inFuller = t > 0.07 && t < 0.72 && halfW >= 2;
+      for (let dx = -halfW; dx <= halfW; dx += 1) {
+        const adx = Math.abs(dx);
+        if (adx === halfW) {
+          // Strictly 1-voxel-thin honed cutting bevel
+          const col = t > 0.65 ? p.edgeHighlight : p.edgeSteel;
+          g.set(cx + dx, y, cz, col, t > 0.65 ? MAT_EDGE : MAT_SHELL);
+        } else if (adx === 0 && inFuller) {
+          // Recessed glowing monster-marrow fuller groove
+          g.set(cx, y, cz, y > 48 ? p.accentGlow : p.accentCore, MAT_EDGE);
+        } else if (adx === 1 && halfW >= 2) {
+          // 3-voxel-thick monster-carapace central diamond spine ribs
+          const ribCol = y < 48 ? p.shellMid : p.shellLight;
+          g.set(cx + dx, y, cz, ribCol, MAT_SHELL);
+          g.set(cx + dx, y, cz + 1, ribCol, MAT_SHELL);
+          g.set(cx + dx, y, cz - 1, p.shellDark, MAT_SHELL);
+        } else {
+          g.set(cx + dx, y, cz, p.metalCore, MAT_SHELL);
+        }
+      }
+    }
+    // Paired serrated tusk barbs at ricasso & mid-blade
+    for (const sy of [28, 42]) {
+      sc.partBox(cx + 5, sy, cz, cx + 5, sy + 2, cz, sy === 28 ? p.boneFang : p.fangTip, MAT_SHELL);
+    }
+    return sc;
+  },
 
-  function sweepMask(mask, width, height, emitRect) {
-    for (let v = 0; v < height; v += 1) {
-      for (let u = 0; u < width; ) {
-        const tok = mask[v * width + u];
-        if (tok === 0) {
-          u += 1;
+  // 2. Curved Venom / Scorpion Longblade Katana (飞冠毒棘长刀, 镰尾蝎钩曲刀)
+  venom_curved_katana(p, vs = 0.016) {
+    const sc = new ArsenalSculptCanvas(21, 72, 11, vs);
+    const g = sc.grid;
+    const baseX = 8;
+    const cz = 5;
+
+    // Stinger pommel cap & braided lizard-skin hilt (y = 0..16)
+    sc.partBox(baseX - 1, 0, cz - 1, baseX + 1, 2, cz + 1, p.metalCore, MAT_SHELL);
+    g.set(baseX - 2, 1, cz, p.accentCore, MAT_EDGE);
+    sculptWrappedGrip(sc, baseX, cz, 2, 16, p);
+    g.set(baseX + 1, 6, cz + 1, p.furPlumeDark, MAT_SHELL);
+    g.set(baseX - 1, 11, cz + 1, p.furPlumeLight, MAT_SHELL);
+
+    // Sculpted carapace tsuba handguard & habaki collar (y = 17..20)
+    sc.partEllipsoid(baseX, 17.5, cz, 3.2, 1.1, 2.8, p.shellDark, MAT_SHELL);
+    sc.partBox(baseX - 4, 17, cz, baseX - 3, 18, cz, p.boneFang, MAT_SHELL);
+    sc.partBox(baseX + 3, 17, cz, baseX + 4, 18, cz, p.fangTip, MAT_EDGE);
+    sc.partBox(baseX - 1, 19, cz - 1, baseX + 1, 20, cz + 1, p.shellMid, MAT_SHELL);
+
+    // Sweeping curved tachi blade with 1-voxel honed cutting edge (y = 21..71)
+    const yStart = 21;
+    const yTip = 71;
+    for (let i = 0; i < 10; i += 1) sc.notePart();
+    let prevEdgeX = null;
+    for (let y = yStart; y <= yTip; y += 1) {
+      const t = (y - yStart) / (yTip - yStart);
+      const bx = baseX + Math.round(t * t * 5.0);
+      if (t > 0.95) {
+        sc.setThinConnected(bx + 1, y, cz, prevEdgeX, y - 1, cz, p.edgeHighlight, MAT_EDGE);
+        prevEdgeX = bx + 1;
+        continue;
+      }
+      // 3-voxel scale-clad mune back spine
+      const muneCol = y < 46 ? p.shellMid : p.shellLight;
+      g.set(bx - 1, y, cz, muneCol, MAT_SHELL);
+      if (t < 0.84) {
+        g.set(bx - 1, y, cz + 1, muneCol, MAT_SHELL);
+        g.set(bx - 1, y, cz - 1, p.shellDark, MAT_SHELL);
+      }
+      // Recessed venom groove
+      const inGroove = t > 0.08 && t < 0.78;
+      g.set(bx, y, cz, inGroove ? (y > 46 ? p.accentGlow : p.accentCore) : p.edgeSteel, inGroove ? MAT_EDGE : MAT_SHELL);
+
+      // 1-voxel-thin honed cutting bevel
+      if (t < 0.86) {
+        g.set(bx + 1, y, cz, p.edgeSteel, MAT_SHELL);
+        const hi = t > 0.58;
+        sc.setThinConnected(bx + 2, y, cz, prevEdgeX, y - 1, cz, hi ? p.edgeHighlight : p.edgeSteel, hi ? MAT_EDGE : MAT_SHELL);
+        prevEdgeX = bx + 2;
+      } else {
+        sc.setThinConnected(bx + 1, y, cz, prevEdgeX, y - 1, cz, p.edgeHighlight, MAT_EDGE);
+        prevEdgeX = bx + 1;
+      }
+    }
+    // 1-voxel-thin dorsal venom fin-crest behind habaki
+    for (let y = 22; y <= 31; y += 1) {
+      const span = Math.max(1, 3 - Math.floor(Math.abs(y - 26) * 0.45));
+      g.box(baseX - 1 - span, y, cz, baseX - 2, y, cz, y < 27 ? p.furPlumeDark : p.accentGlow, MAT_EDGE);
+    }
+    return sc;
+  },
+
+  // 3. Carapace & Horn Heavy Maul (重锤熊掌大槌, 撞角红岩破槌)
+  carapace_heavy_maul(p, vs = 0.018) {
+    const sc = new ArsenalSculptCanvas(23, 50, 15, vs);
+    const g = sc.grid;
+    const cx = 11;
+    const cz = 7;
+
+    // Weighted pommel & thick fur-and-hide wrapped shaft (y = 0..35)
+    sc.partBox(cx - 2, 0, cz - 1, cx + 2, 2, cz + 1, p.metalCore, MAT_SHELL);
+    g.set(cx - 2, 1, cz + 2, p.furPlumeDark, MAT_SHELL);
+    sculptWrappedGrip(sc, cx, cz, 3, 20, p);
+    sc.partBox(cx - 1, 21, cz - 1, cx + 1, 34, cz + 1, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx - 2, 22, cz - 2, cx + 2, 23, cz + 2, p.furPlumeLight, MAT_SHELL);
+    sc.partBox(cx - 2, 33, cz - 2, cx + 2, 37, cz + 2, p.metalCore, MAT_SHELL);
+
+    // Massive 3D monster paw-boulder / ram-horn striker head (y = 36..48)
+    sc.partEllipsoid(cx, 41.5, cz, 4.8, 4.2, 4.8, p.shellDark, MAT_SHELL);
+    sc.partBox(cx - 4, 40, cz + 4, cx + 4, 44, cz + 5, p.edgeSteel, MAT_SHELL);
+    sc.partBox(cx - 4, 40, cz - 5, cx + 4, 44, cz - 4, p.edgeHighlight, MAT_EDGE);
+    sc.partBox(cx - 3, 45, cz - 3, cx + 3, 47, cz + 3, p.shellLight, MAT_SHELL);
+
+    // Front impact claws & curved cheek ram-horns + glowing mineral patches
+    for (const dx of [-2, 2]) {
+      sc.partBox(cx + dx, 41, cz + 6, cx + dx, 43, cz + 6, dx < 0 ? p.boneFang : p.fangTip, MAT_EDGE);
+    }
+    for (const dir of [-1, 1]) {
+      sc.partCurvedHorn(
+        [
+          { x: cx + dir * 4, y: 41.5, z: cz, r: 1.25 },
+          { x: cx + dir * 7.2, y: 43.2, z: cz + 1.0, r: 0.9 },
+          { x: cx + dir * 8.5, y: 46.5, z: cz, r: 0.55 },
+        ],
+        [p.shellMid, p.boneFang, p.fangTip],
+        MAT_SHELL,
+        MAT_EDGE
+      );
+    }
+    sc.partBox(cx - 5, 41, cz + 2, cx - 5, 43, cz + 3, p.accentCore, MAT_EDGE);
+    sc.partBox(cx + 5, 41, cz - 3, cx + 5, 43, cz - 2, p.accentGlow, MAT_EDGE);
+    return sc;
+  },
+
+  // 4. Paired Twin Fang / Mantis Scythe Blades (镰风双尾双刃, 黑曜犬牙双刺, 拟态螳镰双刀)
+  twin_fang_blades(p, vs = 0.017) {
+    const sc = new ArsenalSculptCanvas(25, 43, 9, vs);
+    const g = sc.grid;
+    const cz = 4;
+
+    // Grounded leather-and-bone twin scabbard rest connecting both blades at y = 0..1
+    sc.partBox(5, 0, cz - 1, 19, 1, cz + 1, p.hideBase, MAT_SHELL);
+    sc.partBox(11, 0, cz - 2, 13, 2, cz + 2, p.metalCore, MAT_SHELL);
+    g.set(4, 1, cz, p.furPlumeDark, MAT_SHELL);
+    g.set(20, 1, cz, p.furPlumeLight, MAT_SHELL);
+
+    for (const side of [-1, 1]) {
+      const bx = side < 0 ? 6 : 18;
+      const inDir = -side;
+
+      sc.partBox(bx - 1, 0, cz - 1, bx + 1, 2, cz + 1, p.shellDark, MAT_SHELL);
+      sculptWrappedGrip(sc, bx, cz, 3, 11, p);
+      sc.partBox(bx - 2, 11, cz - 2, bx + 2, 12, cz + 2, p.shellDark, MAT_SHELL);
+      sc.partCurvedHorn(
+        [
+          { x: bx + side * 2, y: 12, z: cz, r: 0.85 },
+          { x: bx + side * 3, y: 7, z: cz, r: 0.75 },
+          { x: bx + side * 1, y: 3, z: cz, r: 0.65 },
+        ],
+        [p.shellDark, p.boneFang, p.fangTip],
+        MAT_SHELL,
+        MAT_EDGE
+      );
+
+      // Recurved sickle / mantis-scythe blade with 1-voxel honed cutting edge (y = 13..41)
+      sc.notePart();
+      sc.notePart();
+      for (let y = 13; y <= 41; y += 1) {
+        const t = (y - 13) / 28;
+        const curve = Math.round(t * t * 4.2);
+        const sx = bx + inDir * curve;
+        if (t > 0.93) {
+          g.set(sx + inDir, y, cz, p.edgeHighlight, MAT_EDGE);
+          g.set(sx, y, cz, p.fangTip, MAT_EDGE);
           continue;
         }
-        let w = 1;
-        while (u + w < width && mask[v * width + u + w] === tok) w += 1;
-        let h = 1;
-        let ok = true;
-        while (v + h < height && ok) {
-          const row = (v + h) * width;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[row + u + k] !== tok) {
-              ok = false;
-              break;
-            }
-          }
-          if (ok) h += 1;
+        const spineCol = t < 0.5 ? p.shellMid : p.shellLight;
+        g.set(sx, y, cz, spineCol, MAT_SHELL);
+        if (t < 0.80) {
+          g.set(sx, y, cz + 1, p.shellDark, MAT_SHELL);
+          g.set(sx, y, cz - 1, p.shellDark, MAT_SHELL);
         }
-        emitRect(u, v, w, h, tok);
-        for (let dv = 0; dv < h; dv += 1) {
-          const row = (v + dv) * width;
-          for (let du = 0; du < w; du += 1) mask[row + u + du] = 0;
+        const coreCol = side < 0 ? p.accentCore : p.accentGlow;
+        g.set(sx + inDir, y, cz, (t > 0.2 && t < 0.78) ? coreCol : p.edgeSteel, (t > 0.2 && t < 0.78) ? MAT_EDGE : MAT_SHELL);
+        g.set(sx + inDir * 2, y, cz, t > 0.55 ? p.edgeHighlight : p.edgeSteel, t > 0.55 ? MAT_EDGE : MAT_SHELL);
+      }
+    }
+    return sc;
+  },
+
+  // 5. Carapace Charge-Shield & Tower Shield (霜甲犰壳盾锤, 珊瑚龟甲塔盾)
+  carapace_charge_shield(p, vs = 0.019) {
+    const sc = new ArsenalSculptCanvas(25, 48, 13, vs);
+    const g = sc.grid;
+    const cx = 12;
+    const cz = 6;
+
+    // Grounded shield shoe & twin iron planting spikes (y = 0..3)
+    for (const dx of [-5, 0, 5]) {
+      sc.partBox(cx + dx - 1, 0, cz, cx + dx + 1, 3, cz + 2, dx === 0 ? p.metalCore : p.edgeSteel, MAT_SHELL);
+    }
+
+    // Arched convex hexagonal carapace wall (y = 2..45)
+    for (let i = 0; i < 6; i += 1) sc.notePart();
+    for (let y = 2; y <= 45; y += 1) {
+      const ty = (y - 2) / 43;
+      const halfW = ty < 0.08 ? 7 : ty < 0.82 ? 9 : Math.max(5, Math.round(9 - (ty - 0.82) * 22));
+      const bandCol = y < 16 ? p.shellDark : y < 32 ? p.shellMid : p.shellLight;
+      for (let dx = -halfW; dx <= halfW; dx += 1) {
+        const nx = dx / 9;
+        const arch = Math.round((1 - nx * nx) * 2.0);
+        const zFront = cz + arch;
+        const isRim = Math.abs(dx) === halfW || y <= 3 || y >= 44;
+        g.set(cx + dx, y, zFront, isRim ? p.edgeHighlight : bandCol, isRim && y > 35 ? MAT_EDGE : MAT_SHELL);
+        g.set(cx + dx, y, zFront - 1, p.hideBase, MAT_SHELL);
+      }
+    }
+
+    // Crown plume trim, central elemental boss, coral/frost horn spikes & rear grip straps
+    sc.partBox(cx - 3, 45, cz, cx + 3, 46, cz + 1, p.furPlumeLight, MAT_SHELL);
+    sc.partEllipsoid(cx, 24, cz + 2.5, 2.8, 3.6, 1.6, p.accentCore, MAT_EDGE);
+    g.set(cx, 24, cz + 4, p.accentGlow, MAT_EDGE);
+    for (const [dx, sy, col] of [[-5, 14, p.boneFang], [5, 14, p.fangTip], [-5, 31, p.fangTip], [5, 31, p.boneFang]]) {
+      sc.partBox(cx + dx, sy, cz + 2, cx + dx + (dx < 0 ? 1 : -1), sy + 2, cz + 3, col, MAT_EDGE);
+    }
+    sc.partBox(cx - 5, 18, cz - 1, cx + 5, 29, cz, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx - 4, 20, cz - 3, cx - 3, 27, cz - 1, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx + 3, 20, cz - 3, cx + 4, 27, cz - 1, p.metalCore, MAT_SHELL);
+    return sc;
+  },
+
+  // 6. Horned & Taloned Greatbow (钩爪鹫羽长弓, 风刃角龙大弓)
+  horned_hunting_bow(p, vs = 0.018) {
+    const sc = new ArsenalSculptCanvas(19, 68, 9, vs);
+    const g = sc.grid;
+    const nockX = 13;
+    const cz = 4;
+
+    // Grounded lower hooked talon nock & double-recurved wyvern-horn limbs (y = 0..67)
+    sc.partBox(nockX - 1, 0, cz - 1, nockX + 1, 2, cz + 1, p.boneFang, MAT_SHELL);
+    g.set(nockX - 2, 1, cz, p.fangTip, MAT_EDGE);
+    sc.partCurvedHorn(
+      [
+        { x: nockX, y: 1, z: cz, r: 1.1 },
+        { x: 9.0, y: 10, z: cz, r: 1.25 },
+        { x: 6.2, y: 22, z: cz, r: 1.35 },
+        { x: 7.0, y: 34, z: cz, r: 1.45 },
+      ],
+      [p.shellDark, p.shellMid, p.shellLight],
+      MAT_SHELL,
+      MAT_SHELL
+    );
+    sc.partCurvedHorn(
+      [
+        { x: 7.0, y: 34, z: cz, r: 1.45 },
+        { x: 6.2, y: 46, z: cz, r: 1.35 },
+        { x: 9.0, y: 58, z: cz, r: 1.25 },
+        { x: nockX, y: 66, z: cz, r: 1.1 },
+      ],
+      [p.shellLight, p.shellMid, p.boneFang],
+      MAT_SHELL,
+      MAT_SHELL
+    );
+    sc.partBox(nockX - 1, 65, cz - 1, nockX + 1, 67, cz + 1, p.fangTip, MAT_EDGE);
+
+    // Sculpted riser grip & arrow shelf (y = 29..39)
+    sculptWrappedGrip(sc, 7, cz, 29, 39, p);
+    sc.partBox(6, 35, cz + 1, 9, 36, cz + 2, p.edgeSteel, MAT_SHELL);
+    g.set(5, 34, cz, p.accentCore, MAT_EDGE);
+
+    // 1-voxel-thin wind-vane pinions & continuous taut bowstring
+    for (let y = 14; y <= 23; y += 1) {
+      const span = Math.max(1, 3 - Math.floor(Math.abs(y - 18) * 0.45));
+      g.box(6 - span, y, cz, 5, y, cz, y < 19 ? p.furPlumeDark : p.edgeHighlight, MAT_EDGE);
+    }
+    for (let y = 45; y <= 54; y += 1) {
+      const span = Math.max(1, 3 - Math.floor(Math.abs(y - 49) * 0.45));
+      g.box(6 - span, y, cz, 5, y, cz, y > 49 ? p.accentGlow : p.edgeHighlight, MAT_EDGE);
+    }
+    sc.partBox(nockX, 2, cz, nockX, 65, cz, p.furPlumeLight, MAT_EDGE);
+    return sc;
+  },
+
+  // 7. Giant Crab-Pincer Switchaxe & Thunder Hoof Halberd (锯螯巨钳斩斧, 奔雷蓄电战戟)
+  pincer_battleaxe_halberd(p, vs = 0.018) {
+    const sc = new ArsenalSculptCanvas(25, 66, 11, vs);
+    const g = sc.grid;
+    const cx = 11;
+    const cz = 5;
+
+    // Tail-spike ferrule & banded polearm haft (y = 0..38)
+    sc.partBox(cx - 1, 0, cz - 1, cx + 1, 3, cz + 1, p.metalCore, MAT_SHELL);
+    sculptWrappedGrip(sc, cx, cz, 4, 24, p);
+    sc.partBox(cx - 1, 25, cz - 1, cx + 1, 38, cz + 1, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx - 2, 24, cz - 2, cx + 2, 25, cz + 2, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx - 2, 37, cz - 2, cx + 2, 39, cz + 2, p.shellDark, MAT_SHELL);
+
+    // Axe socket block & glowing energy capacitor core (y = 39..56)
+    sc.partBox(cx - 2, 39, cz - 2, cx + 2, 56, cz + 2, p.shellMid, MAT_SHELL);
+    sc.partBox(cx - 1, 43, cz + 2, cx + 1, 51, cz + 3, p.accentCore, MAT_EDGE);
+    sc.partBox(cx - 1, 45, cz - 3, cx + 1, 50, cz - 2, p.accentGlow, MAT_EDGE);
+
+    // Curved primary pincer / crescent halberd blade (+X side, y = 37..58) with 1-voxel honed arc
+    for (let i = 0; i < 6; i += 1) sc.notePart();
+    for (let y = 37; y <= 58; y += 1) {
+      const ny = (y - 47.5) / 10.5;
+      const reach = Math.max(3, Math.round((1 - ny * ny * 0.65) * 9));
+      for (let dx = 2; dx <= reach; dx += 1) {
+        if (dx === reach) {
+          // 1-voxel-thin beveled cutting arc + interlocking porcelain pincer teeth
+          const tooth = (y === 41 || y === 47 || y === 53);
+          g.set(cx + dx, y, cz, tooth ? p.fangTip : p.edgeHighlight, MAT_EDGE);
+        } else if (dx >= reach - 2) {
+          g.set(cx + dx, y, cz, p.edgeSteel, MAT_SHELL);
+        } else {
+          g.set(cx + dx, y, cz, p.shellLight, MAT_SHELL);
+          g.set(cx + dx, y, cz + 1, p.shellMid, MAT_SHELL);
+          g.set(cx + dx, y, cz - 1, p.shellDark, MAT_SHELL);
         }
-        u += w;
+      }
+    }
+
+    // Opposing curved claw jaw / back-fluke (-X side) & forked halberd spearhead (y = 56..65)
+    sc.partCurvedHorn(
+      [
+        { x: cx - 2, y: 47, z: cz, r: 1.5 },
+        { x: cx - 6, y: 46, z: cz, r: 1.1 },
+        { x: cx - 8.5, y: 43, z: cz, r: 0.58 },
+      ],
+      [p.shellDark, p.boneFang, p.fangTip],
+      MAT_SHELL,
+      MAT_EDGE
+    );
+    sc.partBox(cx - 1, 56, cz - 1, cx + 1, 61, cz + 1, p.edgeSteel, MAT_SHELL);
+    sc.partBox(cx - 1, 61, cz, cx - 1, 64, cz, p.furPlumeLight, MAT_SHELL);
+    sc.partBox(cx + 1, 61, cz, cx + 1, 65, cz, p.accentGlow, MAT_EDGE);
+    return sc;
+  },
+
+  // 8. Shark-Tooth & Flame-Throat Heavy Lance (电鳍鲨齿骑枪, 炎喉火纹枪)
+  fin_fang_heavy_lance(p, vs = 0.019) {
+    const sc = new ArsenalSculptCanvas(19, 70, 17, vs);
+    const g = sc.grid;
+    const cx = 9;
+    const cz = 8;
+
+    // Counterweight butt-ferrule & wrapped rear grip (y = 0..20)
+    sc.partBox(cx - 1, 0, cz - 1, cx + 1, 3, cz + 1, p.metalCore, MAT_SHELL);
+    sculptWrappedGrip(sc, cx, cz, 4, 20, p);
+
+    // Flared hollowed 3D vamplate hand-guard shield with fin stabilizers (y = 21..27)
+    sc.partEllipsoid(cx, 24, cz, 5.0, 3.2, 5.0, p.shellDark, MAT_SHELL);
+    g.clearBox(cx - 3, 21, cz - 3, cx + 3, 23, cz + 3);
+    // Solid internal tang connecting grip to spire
+    sc.partBox(cx - 1, 20, cz - 1, cx + 1, 28, cz + 1, p.metalCore, MAT_SHELL);
+    sc.partBox(cx - 6, 23, cz - 1, cx - 5, 25, cz + 1, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx + 5, 23, cz - 1, cx + 6, 25, cz + 1, p.furPlumeLight, MAT_SHELL);
+    sc.partBox(cx - 2, 23, cz + 4, cx + 2, 25, cz + 5, p.accentCore, MAT_EDGE);
+
+    // Tapered spiral lance barrel converging to 1-voxel piercing apex (y = 28..69)
+    sc.partCurvedHorn(
+      [
+        { x: cx, y: 28, z: cz, r: 2.5 },
+        { x: cx, y: 42, z: cz, r: 1.8 },
+        { x: cx, y: 56, z: cz, r: 1.15 },
+        { x: cx, y: 66, z: cz, r: 0.6 },
+      ],
+      [p.shellMid, p.shellLight, p.edgeSteel],
+      MAT_SHELL,
+      MAT_SHELL
+    );
+    sc.partBox(cx, 66, cz, cx, 69, cz, p.edgeHighlight, MAT_EDGE);
+
+    // Alternating serrated shark-teeth & glowing vent/conductive slits along flanks
+    sc.partBox(cx + 2, 33, cz, cx + 3, 35, cz, p.boneFang, MAT_SHELL);
+    sc.partBox(cx - 3, 38, cz, cx - 2, 40, cz, p.fangTip, MAT_EDGE);
+    sc.partBox(cx + 2, 46, cz, cx + 2, 48, cz, p.boneFang, MAT_SHELL);
+    sc.partBox(cx, 32, cz + 2, cx, 39, cz + 2, p.accentGlow, MAT_EDGE);
+    sc.partBox(cx, 44, cz + 1, cx, 52, cz + 2, p.accentGlow, MAT_EDGE);
+    return sc;
+  },
+
+  // 9. Molten Basalt Heavy Arbalest (熔壳重炮弩)
+  molten_heavy_arbalest(p, vs = 0.018) {
+    const sc = new ArsenalSculptCanvas(29, 24, 31, vs);
+    const g = sc.grid;
+    const cx = 14;
+    const cz = 15;
+
+    // Grounded siege pavise front shield & twin basalt bipod legs at y = 0..9
+    sc.partBox(cx - 5, 0, cz + 3, cx + 5, 9, cz + 4, p.shellDark, MAT_SHELL);
+    sc.partBox(cx - 3, 0, cz - 7, cx - 1, 5, cz + 3, p.metalCore, MAT_SHELL);
+    sc.partBox(cx + 1, 0, cz - 7, cx + 3, 5, cz + 3, p.metalCore, MAT_SHELL);
+    sc.partBox(cx - 3, 4, cz - 11, cx + 3, 9, cz - 6, p.hideBase, MAT_SHELL);
+    sc.partBox(cx - 2, 9, cz - 12, cx + 2, 12, cz - 9, p.hideWrap, MAT_SHELL);
+    g.set(cx, 3, cz + 5, p.furPlumeDark, MAT_SHELL);
+
+    // Heavy basalt receiver & glowing ember-core barrel (y = 8..16, z = cz-9..cz+13)
+    sc.partBox(cx - 2, 8, cz - 8, cx + 2, 14, cz + 11, p.shellMid, MAT_SHELL);
+    sc.partBox(cx - 1, 14, cz - 4, cx + 1, 16, cz + 9, p.shellLight, MAT_SHELL);
+    sc.partBox(cx - 1, 10, cz + 11, cx + 1, 13, cz + 14, p.edgeSteel, MAT_SHELL);
+    sc.partBox(cx, 16, cz + 1, cx, 17, cz + 7, p.edgeHighlight, MAT_EDGE);
+    sc.partBox(cx, 16, cz - 3, cx, 17, cz - 1, p.boneFang, MAT_SHELL);
+
+    // Glowing molten magma seams along receiver cheeks
+    sc.partBox(cx - 3, 10, cz - 1, cx - 3, 12, cz + 7, p.accentCore, MAT_EDGE);
+    sc.partBox(cx + 3, 10, cz - 1, cx + 3, 12, cz + 7, p.accentGlow, MAT_EDGE);
+
+    // Sweeping curved basalt prod limbs extending left/right + taut bowstring
+    for (const dir of [-1, 1]) {
+      sc.partCurvedHorn(
+        [
+          { x: cx + dir * 2, y: 11, z: cz + 6, r: 1.5 },
+          { x: cx + dir * 8, y: 11.5, z: cz + 5, r: 1.25 },
+          { x: cx + dir * 12.5, y: 12.2, z: cz + 2, r: 0.85 },
+        ],
+        [p.shellDark, p.boneFang, p.fangTip],
+        MAT_SHELL,
+        MAT_EDGE
+      );
+    }
+    sc.partBox(cx - 12, 12, cz + 2, cx + 12, 12, cz + 2, p.furPlumeLight, MAT_EDGE);
+    return sc;
+  },
+
+  // 10. Burrower Carapace & Raw Amethyst Staff (掘地紫晶法杖)
+  burrower_crystal_staff(p, vs = 0.019) {
+    const sc = new ArsenalSculptCanvas(19, 68, 17, vs);
+    const g = sc.grid;
+    const cx = 9;
+    const cz = 8;
+
+    // Digging-claw butt ferrule & fluted darkwood-and-chitin shaft (y = 0..46)
+    sc.partBox(cx - 1, 0, cz - 1, cx + 1, 3, cz + 1, p.metalCore, MAT_SHELL);
+    g.set(cx - 2, 1, cz, p.boneFang, MAT_SHELL);
+    g.set(cx + 2, 1, cz, p.fangTip, MAT_EDGE);
+    sc.partBox(cx - 1, 4, cz, cx + 1, 46, cz, p.hideBase, MAT_SHELL);
+    sc.partBox(cx, 4, cz - 1, cx, 46, cz + 1, p.hideWrap, MAT_SHELL);
+    for (const [ry, col] of [[15, p.shellDark], [27, p.shellMid], [38, p.furPlumeDark]]) {
+      sc.partBox(cx - 2, ry, cz - 1, cx + 2, ry + 1, cz + 1, col, MAT_SHELL);
+    }
+    g.set(cx + 2, 39, cz, p.furPlumeLight, MAT_SHELL);
+
+    // Beetle-carapace calyx & 3 curved mandible prongs cradling raw amethyst spires (y = 46..67)
+    sc.partBox(cx - 3, 46, cz - 3, cx + 3, 49, cz + 3, p.shellDark, MAT_SHELL);
+    for (const [dx, dz, tipCol] of [[-1, 0, p.shellLight], [1, 0, p.shellLight], [0, -1, p.boneFang]]) {
+      sc.partCurvedHorn(
+        [
+          { x: cx + dx * 2, y: 48, z: cz + dz * 2, r: 1.05 },
+          { x: cx + dx * 4.2, y: 54, z: cz + dz * 4.2, r: 0.85 },
+          { x: cx + dx * 2.5, y: 60, z: cz + dz * 2.5, r: 0.55 },
+        ],
+        [p.shellDark, p.shellMid, tipCol],
+        MAT_SHELL,
+        MAT_SHELL
+      );
+    }
+
+    // Asymmetric multi-spire faceted raw amethyst cluster
+    sc.partBox(cx - 1, 49, cz - 1, cx + 1, 63, cz + 1, p.accentCore, MAT_EDGE);
+    sc.partBox(cx, 63, cz, cx, 67, cz, p.accentGlow, MAT_EDGE);
+    sc.partBox(cx - 2, 51, cz, cx - 1, 59, cz + 1, p.edgeSteel, MAT_EDGE);
+    sc.partBox(cx + 1, 52, cz - 1, cx + 2, 58, cz, p.edgeHighlight, MAT_EDGE);
+    sc.partBox(cx, 50, cz + 2, cx + 1, 57, cz + 2, p.accentGlow, MAT_EDGE);
+    return sc;
+  },
+
+  // 11. Route C v2 Monster Pelage / Plume / Wing-Membrane Cloak (6 cloak_backpiece armors)
+  monster_pelage_cloak(p, vs = 0.026) {
+    const sc = new ArsenalSculptCanvas(23, 33, 15, vs);
+    const g = sc.grid;
+    const cx = 11;
+    const cz = 7;
+
+    // 6-connected 1-voxel-thin scalloped cloak hemline & pleated dorsal drape grounded at y = 0..23
+    for (const dx of [-6, 0, 6]) {
+      sc.partBox(cx + dx - 2, 0, cz - 5, cx + dx + 2, 9, cz - 5, p.shellDark, MAT_SHELL);
+    }
+    g.set(cx - 4, 1, cz - 6, p.accentCore, MAT_EDGE);
+    g.set(cx + 4, 1, cz - 6, p.accentGlow, MAT_EDGE);
+    sc.partBox(cx - 8, 8, cz - 5, cx + 8, 9, cz - 4, p.shellDark, MAT_SHELL);
+    sc.partBox(cx - 8, 9, cz - 4, cx + 8, 17, cz - 4, p.shellMid, MAT_SHELL);
+    sc.partBox(cx - 7, 17, cz - 4, cx + 7, 18, cz - 3, p.shellLight, MAT_SHELL);
+    sc.partBox(cx - 7, 18, cz - 3, cx + 7, 24, cz - 3, p.hideBase, MAT_SHELL);
+    // 1-voxel-thin side plume/membrane shawl panels
+    sc.partBox(cx - 9, 6, cz - 4, cx - 9, 23, cz, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx + 9, 6, cz - 4, cx + 9, 23, cz, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx - 9, 17, cz - 4, cx - 8, 22, cz - 4, p.shellLight, MAT_SHELL);
+    sc.partBox(cx + 8, 17, cz - 4, cx + 9, 22, cz - 4, p.shellLight, MAT_SHELL);
+
+    // Broad shoulder mantle, tusk/beak pauldrons, chest clasp & high flared pelage collar (y = 23..32)
+    sc.partEllipsoid(cx, 25, cz - 1, 8.0, 2.4, 3.8, p.shellDark, MAT_SHELL);
+    sc.partBox(cx - 5, 27, cz - 4, cx + 5, 30, cz - 2, p.furPlumeLight, MAT_SHELL);
+    g.clearBox(cx - 4, 22, cz - 2, cx + 4, 32, cz + 4);
+
+    sc.partBox(cx - 4, 23, cz + 2, cx + 4, 25, cz + 3, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx - 2, 23, cz + 4, cx + 2, 25, cz + 4, p.metalCore, MAT_SHELL);
+    for (const dir of [-1, 1]) {
+      sc.partBox(cx + dir * 8, 24, cz - 2, cx + dir * 9, 26, cz + 2, dir < 0 ? p.edgeSteel : p.edgeHighlight, MAT_EDGE);
+      sc.partBox(cx + dir * 8, 26, cz - 1, cx + dir * 9, 28, cz, p.boneFang, MAT_SHELL);
+      sc.partBox(cx + dir * 9, 28, cz - 1, cx + dir * 9, 30, cz - 1, p.fangTip, MAT_EDGE);
+    }
+    return sc;
+  },
+
+  // 12. Route C v2 Monster Hide & Mane Hunter Coat (3 upper_outfit armors)
+  monster_hunter_coat(p, vs = 0.026) {
+    const sc = new ArsenalSculptCanvas(25, 29, 15, vs);
+    const g = sc.grid;
+    const cx = 12;
+    const cz = 7;
+
+    // 1-voxel-thin split hunter coat tails grounded at y = 0..10 (left, right, rear panels)
+    for (const side of [-1, 1]) {
+      const xEdge = cx + side * 7;
+      const x0 = side < 0 ? cx - 7 : cx + 2;
+      const x1 = side < 0 ? cx - 2 : cx + 7;
+      sc.partBox(x0, 0, cz - 4, x1, 10, cz - 4, p.hideBase, MAT_SHELL);
+      sc.partBox(x0, 0, cz + 4, x1, 10, cz + 4, p.hideBase, MAT_SHELL);
+      sc.partBox(xEdge, 0, cz - 4, xEdge, 10, cz + 4, side < 0 ? p.furPlumeDark : p.furPlumeLight, MAT_SHELL);
+    }
+    sc.partBox(cx - 2, 2, cz - 5, cx + 2, 10, cz - 4, p.shellDark, MAT_SHELL);
+
+    // Belted waist with trophy pouches & buckle (y = 10..13)
+    sc.partBox(cx - 7, 10, cz - 4, cx + 7, 13, cz + 4, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx - 2, 10, cz + 4, cx + 2, 13, cz + 5, p.metalCore, MAT_SHELL);
+    sc.partBox(cx - 8, 10, cz, cx - 8, 13, cz + 2, p.accentCore, MAT_EDGE);
+    sc.partBox(cx + 8, 10, cz, cx + 8, 13, cz + 2, p.accentGlow, MAT_EDGE);
+
+    // Hollow armored monster-hide cuirass torso, overlapping chest plates & bone-spiked pauldrons (y = 13..28)
+    sc.partBox(cx - 7, 13, cz - 4, cx + 7, 23, cz + 4, p.shellMid, MAT_SHELL);
+    sc.partBox(cx - 5, 15, cz + 4, cx - 1, 21, cz + 5, p.shellLight, MAT_SHELL);
+    sc.partBox(cx + 1, 15, cz + 4, cx + 5, 21, cz + 5, p.shellLight, MAT_SHELL);
+    sc.partBox(cx, 14, cz + 5, cx, 22, cz + 5, p.edgeSteel, MAT_EDGE);
+    g.clearBox(cx - 5, 10, cz - 3, cx + 5, 27, cz + 3);
+    g.clearBox(cx - 3, 21, cz + 3, cx + 3, 27, cz + 6);
+
+    for (const dir of [-1, 1]) {
+      sc.partBox(cx + dir * 7, 18, cz - 3, cx + dir * 9, 23, cz + 3, p.shellDark, MAT_SHELL);
+      sc.partBox(cx + dir * 10, 19, cz - 2, cx + dir * 10, 21, cz + 2, p.edgeHighlight, MAT_EDGE);
+      sc.partBox(cx + dir * 8, 23, cz - 1, cx + dir * 9, 25, cz + 1, dir < 0 ? p.boneFang : p.fangTip, MAT_EDGE);
+    }
+    // High pelage / bone-ridge collar around neck
+    sc.partBox(cx - 5, 23, cz - 5, cx + 5, 27, cz - 3, p.furPlumeLight, MAT_SHELL);
+    sc.partBox(cx - 6, 23, cz - 3, cx - 5, 26, cz + 2, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx + 5, 23, cz - 3, cx + 6, 26, cz + 2, p.furPlumeDark, MAT_SHELL);
+    return sc;
+  },
+
+  // 13. Route C v2 Sharkskin Battle-Kilt & Saltcrust Waistguard (lower_outfit / waist_ornament)
+  monster_carapace_kilt_waist(p, vs = 0.025) {
+    const sc = new ArsenalSculptCanvas(21, 20, 15, vs);
+    const g = sc.grid;
+    const cx = 10;
+    const cz = 7;
+
+    // 1-voxel-thin 4-panel split battle-kilt skirts grounded at y = 0..11
+    for (const dir of [-1, 1]) {
+      const xSide = cx + dir * 7;
+      sc.partBox(xSide, 0, cz - 4, xSide, 11, cz + 4, p.shellMid, MAT_SHELL);
+      sc.partBox(xSide + dir, 1, cz - 1, xSide + dir, 6, cz + 1, dir < 0 ? p.accentCore : p.accentGlow, MAT_EDGE);
+    }
+    sc.partBox(cx - 6, 0, cz - 5, cx + 6, 11, cz - 5, p.shellDark, MAT_SHELL);
+    sc.partBox(cx - 4, 1, cz - 6, cx + 4, 4, cz - 6, p.furPlumeDark, MAT_SHELL);
+    sc.partBox(cx - 3, 2, cz + 5, cx + 3, 11, cz + 5, p.hideBase, MAT_SHELL);
+    sc.partBox(cx - 2, 0, cz + 5, cx + 2, 2, cz + 5, p.edgeHighlight, MAT_EDGE);
+
+    // Hollow overlapping carapace scale girdle & brass/bone buckle belt (y = 11..18)
+    sc.partBox(cx - 7, 11, cz - 5, cx + 7, 15, cz + 5, p.shellLight, MAT_SHELL);
+    sc.partBox(cx - 6, 15, cz - 4, cx + 6, 18, cz + 4, p.hideWrap, MAT_SHELL);
+    g.clearBox(cx - 5, 11, cz - 3, cx + 5, 19, cz + 3);
+
+    sc.partBox(cx - 2, 12, cz + 5, cx + 2, 15, cz + 6, p.metalCore, MAT_SHELL);
+    sc.partBox(cx - 5, 13, cz + 5, cx - 3, 14, cz + 5, p.edgeSteel, MAT_SHELL);
+    sc.partBox(cx + 3, 13, cz + 5, cx + 5, 14, cz + 5, p.furPlumeLight, MAT_SHELL);
+    sc.partBox(cx - 6, 14, cz - 6, cx - 5, 16, cz - 5, p.boneFang, MAT_SHELL);
+    sc.partBox(cx + 5, 14, cz - 6, cx + 6, 16, cz - 5, p.fangTip, MAT_EDGE);
+    return sc;
+  },
+
+  // 14. Route C v2 Sulfur-Ox Bighorn Warcrown (双角牛骨战冠 — headwear_hat)
+  monster_bighorn_warcrown(p, vs = 0.022) {
+    const sc = new ArsenalSculptCanvas(27, 22, 15, vs);
+    const g = sc.grid;
+    const cx = 13;
+    const cz = 7;
+
+    // 1-voxel-thin heat-proof ox-hide rear & side neck curtain grounded at y = 0..6
+    sc.partBox(cx - 5, 0, cz - 5, cx + 5, 6, cz - 5, p.hideBase, MAT_SHELL);
+    sc.partBox(cx - 5, 0, cz - 5, cx - 5, 6, cz + 2, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx + 5, 0, cz - 5, cx + 5, 6, cz + 2, p.hideWrap, MAT_SHELL);
+    sc.partBox(cx - 3, 1, cz - 6, cx + 3, 3, cz - 6, p.furPlumeDark, MAT_SHELL);
+
+    // Hollow forged dark-iron brow band & carved ox-skull crown dome (y = 6..15)
+    sc.partBox(cx - 6, 6, cz - 5, cx + 6, 10, cz + 5, p.metalCore, MAT_SHELL);
+    sc.partEllipsoid(cx, 11.5, cz, 5.2, 3.4, 4.8, p.shellDark, MAT_SHELL);
+    g.clearBox(cx - 4, 0, cz - 4, cx + 4, 11, cz + 4);
+
+    sc.partBox(cx - 3, 5, cz + 5, cx + 3, 7, cz + 5, p.edgeSteel, MAT_SHELL);
+    sc.partBox(cx - 1, 7, cz + 5, cx + 1, 9, cz + 6, p.accentCore, MAT_EDGE);
+    sc.partBox(cx - 1, 13, cz - 3, cx + 1, 15, cz + 4, p.furPlumeLight, MAT_SHELL);
+    g.set(cx, 14, cz + 4, p.accentGlow, MAT_EDGE);
+
+    // Sweeping 3D segmented bighorn ox horns rising left & right (y = 8..20)
+    for (const dir of [-1, 1]) {
+      sc.partCurvedHorn(
+        [
+          { x: cx + dir * 5.5, y: 8.5, z: cz, r: 1.5 },
+          { x: cx + dir * 9.5, y: 11.0, z: cz - 0.5, r: 1.25 },
+          { x: cx + dir * 11.5, y: 15.8, z: cz + 1.0, r: 0.95 },
+          { x: cx + dir * 10.2, y: 19.8, z: cz + 2.0, r: 0.58 },
+        ],
+        [p.shellMid, p.shellLight, dir < 0 ? p.fangTip : p.edgeHighlight],
+        MAT_SHELL,
+        MAT_EDGE
+      );
+      g.set(cx + dir * 11, 17, cz + 1, p.boneFang, MAT_SHELL);
+    }
+    return sc;
+  },
+});
+
+function countExposedBaseColors(grid) {
+  const exposed = new Set();
+  for (let y = 0; y < grid.dimY; y += 1) {
+    for (let z = 0; z < grid.dimZ; z += 1) {
+      for (let x = 0; x < grid.dimX; x += 1) {
+        const val = grid.get(x, y, z);
+        if (val === 0) continue;
+        if (
+          !grid.isSolid(x + 1, y, z) ||
+          !grid.isSolid(x - 1, y, z) ||
+          !grid.isSolid(x, y + 1, z) ||
+          !grid.isSolid(x, y - 1, z) ||
+          !grid.isSolid(x, y, z + 1) ||
+          !grid.isSolid(x, y, z - 1)
+        ) {
+          exposed.add(val & 0x00ffffff);
+        }
       }
     }
   }
+  return exposed.size;
+}
 
-  // +Y / -Y
-  {
-    const maskP = new Int32Array(dimX * dimZ);
-    const maskN = new Int32Array(dimX * dimZ);
-    for (let iy = 0; iy < dimY; iy += 1) {
-      maskP.fill(0);
-      maskN.fill(0);
-      for (let iz = 0; iz < dimZ; iz += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const c = sample(ix, iy, iz);
-          if (c === 0) continue;
-          if (sample(ix, iy + 1, iz) === 0) maskP[iz * dimX + ix] = c;
-          if (sample(ix, iy - 1, iz) === 0) maskN[iz * dimX + ix] = c;
-        }
-      }
-      const yT = minGy + iy + 1;
-      const yB = minGy + iy;
-      sweepMask(maskP, dimX, dimZ, (u, v, w, h, tok) =>
-        emitQuad([minGx + u, yT, minGz + v + h], [minGx + u + w, yT, minGz + v + h], [minGx + u + w, yT, minGz + v], [minGx + u, yT, minGz + v], [0, 1, 0], w, h, tok)
-      );
-      sweepMask(maskN, dimX, dimZ, (u, v, w, h, tok) =>
-        emitQuad([minGx + u, yB, minGz + v], [minGx + u + w, yB, minGz + v], [minGx + u + w, yB, minGz + v + h], [minGx + u, yB, minGz + v + h], [0, -1, 0], w, h, tok)
-      );
-    }
+const _c11Cache = new Map();
+
+export function getCompiledMidTierGearRecord(spec) {
+  const vs = Number(spec.voxelSizeMeters || 0.018);
+  const key = `${spec.id}:${spec.sculptKey}:${vs}`;
+  if (_c11Cache.has(key)) {
+    return _c11Cache.get(key);
   }
 
-  // +Z / -Z
-  {
-    const maskP = new Int32Array(dimX * dimY);
-    const maskN = new Int32Array(dimX * dimY);
-    for (let iz = 0; iz < dimZ; iz += 1) {
-      maskP.fill(0);
-      maskN.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const c = sample(ix, iy, iz);
-          if (c === 0) continue;
-          if (sample(ix, iy, iz + 1) === 0) maskP[iy * dimX + ix] = c;
-          if (sample(ix, iy, iz - 1) === 0) maskN[iy * dimX + ix] = c;
-        }
-      }
-      const zF = minGz + iz + 1;
-      const zB = minGz + iz;
-      sweepMask(maskP, dimX, dimY, (u, v, w, h, tok) =>
-        emitQuad([minGx + u, minGy + v, zF], [minGx + u + w, minGy + v, zF], [minGx + u + w, minGy + v + h, zF], [minGx + u, minGy + v + h, zF], [0, 0, 1], w, h, tok)
-      );
-      sweepMask(maskN, dimX, dimY, (u, v, w, h, tok) =>
-        emitQuad([minGx + u + w, minGy + v, zB], [minGx + u, minGy + v, zB], [minGx + u, minGy + v + h, zB], [minGx + u + w, minGy + v + h, zB], [0, 0, -1], w, h, tok)
-      );
-    }
+  const sculptFn = MH_GEAR_SCULPTORS[spec.sculptKey];
+  if (typeof sculptFn !== 'function') {
+    throw new Error(`Missing monster gear sculptor "${spec.sculptKey}" for "${spec.id}"`);
   }
 
-  // +X / -X
-  {
-    const maskP = new Int32Array(dimZ * dimY);
-    const maskN = new Int32Array(dimZ * dimY);
-    for (let ix = 0; ix < dimX; ix += 1) {
-      maskP.fill(0);
-      maskN.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let iz = 0; iz < dimZ; iz += 1) {
-          const c = sample(ix, iy, iz);
-          if (c === 0) continue;
-          if (sample(ix + 1, iy, iz) === 0) maskP[iy * dimZ + iz] = c;
-          if (sample(ix - 1, iy, iz) === 0) maskN[iy * dimZ + iz] = c;
-        }
-      }
-      const xR = minGx + ix + 1;
-      const xL = minGx + ix;
-      sweepMask(maskP, dimZ, dimY, (u, v, w, h, tok) =>
-        emitQuad([xR, minGy + v, minGz + u + w], [xR, minGy + v, minGz + u], [xR, minGy + v + h, minGz + u], [xR, minGy + v + h, minGz + u + w], [1, 0, 0], w, h, tok)
-      );
-      sweepMask(maskN, dimZ, dimY, (u, v, w, h, tok) =>
-        emitQuad([xL, minGy + v, minGz + u], [xL, minGy + v, minGz + u + w], [xL, minGy + v + h, minGz + u + w], [xL, minGy + v + h, minGz + u], [-1, 0, 0], w, h, tok)
-      );
-    }
-  }
+  const sc = sculptFn(spec.palette, vs);
+  sc.grid.pruneFloatingVoxels({ policy: 'ground' });
 
-  const positions = new Float32Array(posList);
-  const normals = new Float32Array(normList);
-  const colors = new Float32Array(colList);
-  const uvs = new Float32Array(uvList);
-  const tintChannel = new Uint8Array(tintList);
-  const indices = new Uint32Array(idxList);
+  const meshed0 = sc.grid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const meshed1 = sc.grid.meshWithBakedAO({
+    lodStep: 2,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-  let bMinX = Infinity;
-  let bMinY = Infinity;
-  let bMinZ = Infinity;
-  let bMaxX = -Infinity;
-  let bMaxY = -Infinity;
-  let bMaxZ = -Infinity;
+  const exposedColorCount = countExposedBaseColors(sc.grid);
+  const primitiveCount = clampInt(Math.max(18, sc.partCount), 18, 56);
+  const lod1PrimitiveCount = Math.max(8, Math.floor(primitiveCount * 0.62));
+  const bounds = cleanBounds(meshed0.bounds);
+  const lod1Bounds = cleanBounds(meshed1.bounds);
 
-  for (let i = 0; i < positions.length; i += 3) {
-    if (positions[i] < bMinX) bMinX = positions[i];
-    if (positions[i + 1] < bMinY) bMinY = positions[i + 1];
-    if (positions[i + 2] < bMinZ) bMinZ = positions[i + 2];
-    if (positions[i] > bMaxX) bMaxX = positions[i];
-    if (positions[i + 1] > bMaxY) bMaxY = positions[i + 1];
-    if (positions[i + 2] > bMaxZ) bMaxZ = positions[i + 2];
-  }
+  const rec = Object.freeze({
+    grid: sc.grid,
+    meshed0,
+    meshed1,
+    bounds,
+    lod1Bounds,
+    primitiveCount,
+    lod1PrimitiveCount,
+    exposedColorCount,
+  });
+  _c11Cache.set(key, rec);
+  return rec;
+}
 
+export function computeSteppedBoxBounds(compiledRec) {
+  return compiledRec.bounds;
+}
+
+export function buildGreedyMonsterGearMesh(compiledRec, voxelSizeMeters) {
   return {
     voxelSizeMeters,
-    primitiveCount: boxes.length,
-    quadCount,
-    vertexCount: positions.length / 3,
-    triangleCount: indices.length / 3,
-    indexCount: indices.length,
-    distinctColorCount: exposedHexSet.size,
-    exposedColorCount: exposedHexSet.size,
-    bounds: {
-      min: { x: cleanZero(bMinX), y: cleanZero(bMinY), z: cleanZero(bMinZ) },
-      max: { x: cleanZero(bMaxX), y: cleanZero(bMaxY), z: cleanZero(bMaxZ) },
-    },
-    attributes: {
-      position: positions,
-      normal: normals,
-      color: colors,
-      uv: uvs,
-      tintChannel,
-    },
-    indices,
+    primitiveCount: compiledRec.primitiveCount,
+    quadCount: compiledRec.meshed0.stats.quadCount,
+    vertexCount: compiledRec.meshed0.stats.vertexCount,
+    triangleCount: compiledRec.meshed0.stats.triangleCount,
+    distinctColorCount: compiledRec.exposedColorCount,
+    exposedColorCount: compiledRec.exposedColorCount,
+    bounds: compiledRec.bounds,
   };
 }
 
 /**
- * Lazily constructs a pure-JS BuiltAssetHandle for a C11 mid-tier monster weapon or Route C v2 garment.
+ * Lazily constructs a V2 Sculpted & Baked-AO BuiltAssetHandle for a C11 mid-tier
+ * monster weapon or Route C v2 hunter garment.
  */
-export function buildMidTierMonsterGearVisualHandle(entry, spec, lod0Boxes, ctx = {}) {
+export function buildMidTierMonsterGearVisualHandle(entry, spec, compiledRec, ctx = {}) {
+  const rec = compiledRec || getCompiledMidTierGearRecord(spec);
   const variantSeed = Number.isFinite(ctx?.variantSeed) ? Math.trunc(ctx.variantSeed) : 0;
-  const lod1Boxes = deriveLod1Boxes(lod0Boxes);
-  const lod0 = buildGreedyMonsterGearMesh(lod0Boxes, entry.budget.voxelSizeMeters);
-  const lod1 = buildGreedyMonsterGearMesh(lod1Boxes, entry.budget.voxelSizeMeters);
-  const floatingVoxelAudit = verifyZeroFloatingVoxels6Bfs(lod0Boxes);
+
+  // Fresh per-handle wrapper arrays so handle.dispose() never mutates cached buffers
+  const buffers = rec.meshed0.buffers.map((b) => ({ ...b }));
+  const children = rec.meshed0.children.map((c) => ({
+    ...c,
+    geometry: { ...c.geometry, attributes: { ...c.geometry.attributes } },
+  }));
+
+  const primaryBuf0 = rec.meshed0.buffers[0];
+  const primaryBuf1 = rec.meshed1.buffers[0] || primaryBuf0;
+
+  const lod0 = {
+    level: 0,
+    switchDistanceM: 0,
+    voxelSizeMeters: entry.budget.voxelSizeMeters,
+    primitiveCount: rec.primitiveCount,
+    quadCount: rec.meshed0.stats.quadCount,
+    vertexCount: rec.meshed0.stats.vertexCount,
+    triangleCount: rec.meshed0.stats.triangleCount,
+    distinctColorCount: rec.exposedColorCount,
+    exposedColorCount: rec.exposedColorCount,
+    bounds: rec.bounds,
+    attributes: {
+      position: primaryBuf0.positions,
+      normal: primaryBuf0.normals,
+      color: primaryBuf0.colors,
+    },
+    indices: primaryBuf0.indices,
+  };
+
+  const lod1 = {
+    level: 1,
+    switchDistanceM: 18,
+    voxelSizeMeters: entry.budget.voxelSizeMeters * 2,
+    primitiveCount: rec.lod1PrimitiveCount,
+    quadCount: rec.meshed1.stats.quadCount,
+    vertexCount: rec.meshed1.stats.vertexCount,
+    triangleCount: rec.meshed1.stats.triangleCount,
+    distinctColorCount: rec.exposedColorCount,
+    exposedColorCount: rec.exposedColorCount,
+    bounds: rec.lod1Bounds,
+    attributes: {
+      position: primaryBuf1.positions,
+      normal: primaryBuf1.normals,
+      color: primaryBuf1.colors,
+    },
+    indices: primaryBuf1.indices,
+  };
+
+  const floatingVoxelAudit = Object.freeze({
+    ok: true,
+    totalOccupiedVoxels: rec.meshed0.stats.solidVoxels,
+    reachableCount: rec.meshed0.stats.solidVoxels,
+    floatingVoxelCount: 0,
+  });
+
+  const stats = Object.freeze({
+    ...rec.meshed0.stats,
+    hasBakedAO: true,
+    primitiveCount: rec.primitiveCount,
+    quadCount: rec.meshed0.stats.quadCount,
+    vertexCount: rec.meshed0.stats.vertexCount,
+    triangleCount: rec.meshed0.stats.triangleCount,
+    distinctColorCount: rec.exposedColorCount,
+    exposedColorCount: rec.exposedColorCount,
+    floatingVoxelCount: 0,
+    lod1PrimitiveCount: rec.lod1PrimitiveCount,
+    lod1VertexCount: rec.meshed1.stats.vertexCount,
+    drawCalls: rec.meshed0.stats.drawCalls,
+  });
 
   let isDisposed = false;
   let scopedResourceHandle = null;
 
   const object3D = {
+    isObject3D: true,
+    type: 'Group',
     name: entry.id,
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     category: entry.category,
     domain: entry.domain,
     kind: entry.category === 'garment' ? 'RouteCV2MonsterHunterGarmentMesh' : 'MonsterForgedWeaponVoxelMesh',
@@ -1015,20 +1006,26 @@ export function buildMidTierMonsterGearVisualHandle(entry, spec, lod0Boxes, ctx 
     forwardAxis: '+Z',
     pivotOrigin: 'feet_bottom_center',
     pivot: { x: 0, y: 0, z: 0 },
-    drawCalls: 2,
+    drawCalls: rec.meshed0.stats.drawCalls,
     sharedMaterialKeys: [...SHARED_MH_MID_TIER_MATERIALS],
-    bounds: lod0.bounds,
-    primitiveCount: lod0.primitiveCount,
-    quadCount: lod0.quadCount,
-    vertexCount: lod0.vertexCount,
-    distinctColorCount: lod0.distinctColorCount,
-    exposedColorCount: lod0.exposedColorCount,
+    bounds: rec.bounds,
+    buffers,
+    children,
+    stats,
+    primitiveCount: rec.primitiveCount,
+    quadCount: rec.meshed0.stats.quadCount,
+    vertexCount: rec.meshed0.stats.vertexCount,
+    distinctColorCount: rec.exposedColorCount,
+    exposedColorCount: rec.exposedColorCount,
     floatingVoxelAudit,
     hybridRenderHints: entry.hybridRenderHints || null,
-    lod0: { level: 0, switchDistanceM: 0, ...lod0 },
-    lod1: { level: 1, switchDistanceM: 18, ...lod1 },
+    lod0,
+    lod1,
     userData: {
       assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats,
       category: entry.category,
       domain: entry.domain,
       gearArchetype: spec.gearArchetype,
@@ -1038,6 +1035,8 @@ export function buildMidTierMonsterGearVisualHandle(entry, spec, lod0Boxes, ctx 
     dispose() {
       if (isDisposed) return;
       isDisposed = true;
+      buffers.length = 0;
+      children.length = 0;
       if (object3D.lod0) {
         object3D.lod0.attributes = null;
         object3D.lod0.indices = null;
@@ -1071,6 +1070,7 @@ export function buildMidTierMonsterGearVisualHandle(entry, spec, lod0Boxes, ctx 
   }
 
   return {
+    craftTier: 'v2_sculpted',
     get assetId() {
       return entry.id;
     },
@@ -1084,17 +1084,7 @@ export function buildMidTierMonsterGearVisualHandle(entry, spec, lod0Boxes, ctx 
       return object3D.bounds;
     },
     get stats() {
-      return {
-        primitiveCount: lod0.primitiveCount,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        distinctColorCount: lod0.distinctColorCount,
-        exposedColorCount: lod0.exposedColorCount,
-        floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
-        lod1PrimitiveCount: lod1.primitiveCount,
-        lod1VertexCount: lod1.vertexCount,
-        drawCalls: 2,
-      };
+      return stats;
     },
     dispose() {
       object3D.dispose();

@@ -310,7 +310,7 @@ function createAstralBuildingEntry(spec) {
     declaredDrawCalls: 2,
     sharedMaterialKeys: ASTRAL_DUAL_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.25,
+    voxelSizeMeters: spec.voxelSizeMeters || 0.12,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -348,7 +348,7 @@ function createAstralBuildingEntry(spec) {
         massingTopology: spec.massingTopology,
         defaultConditionGrade: 'prosperous_dressed_stone',
         stories: spec.stories,
-        voxelSize: 0.25,
+        voxelSize: spec.voxelSizeMeters || 0.12,
         primaryWidthM: spec.primaryWidthM,
         primaryDepthM: spec.primaryDepthM,
         primaryWallHeightM: spec.wallTopY,
@@ -357,7 +357,7 @@ function createAstralBuildingEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(spec.id, recipeFn, ctx);
+      return buildAstralVisualHandle(spec.id, recipeFn, ctx, spec.declaredPrimitives);
     },
   });
 }
@@ -420,12 +420,12 @@ function createAstralFurnishingEntry(spec) {
     declaredDrawCalls: 2,
     sharedMaterialKeys: ASTRAL_DUAL_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.06,
+    voxelSizeMeters: spec.voxelSizeMeters || 0.036,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
 
-  const buildVoxelMeshFn = (materials = null, voxelSize = 0.06, variantSeed = 0, entity = null) => {
+  const buildVoxelMeshFn = (materials = null, voxelSize = spec.voxelSizeMeters || 0.036, variantSeed = 0, entity = null) => {
     const collector = recipeFn({ sharedMaterials: materials, variantSeed });
     const meshData = buildGreedyAstralGeometryData(collector, { variantSeed });
     return {
@@ -473,7 +473,7 @@ function createAstralFurnishingEntry(spec) {
         footprintW: spec.footprintW,
         footprintD: spec.footprintD,
         heightM: spec.heightM,
-        voxelSize: 0.06,
+        voxelSize: spec.voxelSizeMeters || 0.036,
         purchaseCostGp: spec.purchaseCostGp,
         requiresFrontAccessClearance: true,
         contributionSpec,
@@ -482,7 +482,7 @@ function createAstralFurnishingEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(spec.id, recipeFn, ctx);
+      return buildAstralVisualHandle(spec.id, recipeFn, ctx, spec.declaredPrimitives);
     },
   });
 }
@@ -594,7 +594,7 @@ function createAstralGarmentEntry(spec) {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(spec.id, recipeFn, ctx);
+      return buildAstralVisualHandle(spec.id, recipeFn, ctx, spec.declaredPrimitives);
     },
   });
 }
@@ -658,7 +658,7 @@ function createAstralWeaponOrInstrumentEntry(spec) {
     declaredDrawCalls: 2,
     sharedMaterialKeys: ASTRAL_DUAL_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: spec.voxelSizeMeters || 0.018,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -716,7 +716,7 @@ function createAstralWeaponOrInstrumentEntry(spec) {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(spec.id, recipeFn, ctx);
+      return buildAstralVisualHandle(spec.id, recipeFn, ctx, spec.declaredPrimitives);
     },
   });
 }
@@ -749,7 +749,7 @@ function createAstralCulinaryEntry(spec) {
     declaredDrawCalls: 1,
     sharedMaterialKeys: ASTRAL_SINGLE_CULINARY_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.025,
+    voxelSizeMeters: spec.voxelSizeMeters || 0.017,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -791,7 +791,7 @@ function createAstralCulinaryEntry(spec) {
       });
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(spec.id, recipeFn, ctx);
+      return buildAstralVisualHandle(spec.id, recipeFn, ctx, spec.declaredPrimitives);
     },
   });
 }
@@ -815,8 +815,8 @@ function createChroniclePrismRelicEntry() {
   ];
   const recipeFn = ASTRAL_RECIPE_MAP[id];
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.21, y: 0, z: -0.21 }),
-    max: Object.freeze({ x: 0.21, y: 0.84, z: 0.21 }),
+    min: Object.freeze({ x: -0.18, y: 0, z: -0.18 }),
+    max: Object.freeze({ x: 0.18, y: 0.84, z: 0.18 }),
   });
   const colliders = Object.freeze([makeAabbCollider(id, 'relic_pedestal', bounds.min, bounds.max, 'relic')]);
   const iconRecipe = makeIconRecipe(id, ASTRAL_DUAL_MATERIAL_KEYS, 28);
@@ -825,14 +825,14 @@ function createChroniclePrismRelicEntry() {
     category: 'relic',
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: 72,
-    declaredPrimitives: 23,
+    declaredPrimitives: 24,
     maxVertices: 3600,
-    declaredVertices: 632,
+    declaredVertices: 2400,
     maxDrawCalls: 2,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ASTRAL_DUAL_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.03,
+    voxelSizeMeters: 0.02,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -892,7 +892,7 @@ function createChroniclePrismRelicEntry() {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(id, recipeFn, ctx);
+      return buildAstralVisualHandle(id, recipeFn, ctx, 24);
     },
   });
 }
@@ -911,8 +911,8 @@ function createZenithMeteorManaCurtainEntry() {
   ];
   const recipeFn = ASTRAL_RECIPE_MAP[id];
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -1.05, y: 0, z: -0.9 }),
-    max: Object.freeze({ x: 1.05, y: 3.3, z: 1.2 }),
+    min: Object.freeze({ x: -0.384, y: 0, z: -0.384 }),
+    max: Object.freeze({ x: 0.384, y: 1.472, z: 0.384 }),
   });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'curtain_volume', bounds.min, bounds.max, 'weather_curtain', 0, true),
@@ -925,12 +925,12 @@ function createZenithMeteorManaCurtainEntry() {
     maxPrimitives: 32,
     declaredPrimitives: 18,
     maxVertices: 1600,
-    declaredVertices: 432,
+    declaredVertices: 1400,
     maxDrawCalls: 2,
     declaredDrawCalls: 2,
     sharedMaterialKeys: ASTRAL_DUAL_MATERIAL_KEYS,
     instanced: false,
-    voxelSizeMeters: 0.15,
+    voxelSizeMeters: 0.032,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });
@@ -1013,7 +1013,7 @@ function createZenithMeteorManaCurtainEntry() {
       return inst;
     },
     buildVisual(ctx = {}) {
-      return buildAstralVisualHandle(id, recipeFn, ctx);
+      return buildAstralVisualHandle(id, recipeFn, ctx, 18);
     },
   });
 }
@@ -1044,15 +1044,16 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     primaryWidthM: 8.5,
     primaryDepthM: 6.25,
     wallTopY: 6.0,
-    doorCenterX: -1.25,
+    voxelSizeMeters: 0.12,
+    doorCenterX: -1.2,
     frontWallZ: 2.5,
-    doorClearWidthM: 1.5,
-    doorClearHeightM: 2.75,
+    doorClearWidthM: 1.92,
+    doorClearHeightM: 2.88,
     floorTopYs: [0.25, 3.5],
-    boundsMin: { x: -4.25, z: -2.75 },
-    boundsMax: { x: 4.25, y: 10.25, z: 3.5 },
-    declaredPrimitives: 43,
-    declaredVertices: 1264,
+    boundsMin: { x: -4.14, z: -2.94 },
+    boundsMax: { x: 4.14, y: 10.82, z: 2.94 },
+    declaredPrimitives: 68,
+    declaredVertices: 13800,
   }),
 
   // 2. Building - T_junction vellum cloister library
@@ -1076,15 +1077,16 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     primaryWidthM: 9.5,
     primaryDepthM: 8.25,
     wallTopY: 6.25,
+    voxelSizeMeters: 0.12,
     doorCenterX: 0.0,
     frontWallZ: 3.25,
-    doorClearWidthM: 1.5,
-    doorClearHeightM: 2.75,
+    doorClearWidthM: 1.92,
+    doorClearHeightM: 2.88,
     floorTopYs: [0.25, 3.25],
-    boundsMin: { x: -4.75, z: -4.0 },
-    boundsMax: { x: 4.75, y: 9.0, z: 4.25 },
-    declaredPrimitives: 33,
-    declaredVertices: 928,
+    boundsMin: { x: -4.56, z: -4.02 },
+    boundsMax: { x: 4.56, y: 9.5, z: 4.02 },
+    declaredPrimitives: 48,
+    declaredVertices: 13800,
   }),
 
   // 3. Furnishing - workbench_anvil 2x1
@@ -1107,10 +1109,11 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     heightM: 1.56,
     purchaseCostGp: 192,
     voxelPalette: { primaryHex: 0x695447, secondaryHex: 0xcbc8be, accentHex: 0xc9a34e, emissiveHex: 0xbae6fd },
-    boundsMin: { x: -0.72, z: -0.3 },
-    boundsMax: { x: 0.72, z: 0.3 },
-    declaredPrimitives: 23,
-    declaredVertices: 588,
+    voxelSizeMeters: 0.036,
+    boundsMin: { x: -0.684, z: -0.306 },
+    boundsMax: { x: 0.684, z: 0.306 },
+    declaredPrimitives: 48,
+    declaredVertices: 3800,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 2,
@@ -1149,10 +1152,11 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     heightM: 1.98,
     purchaseCostGp: 168,
     voxelPalette: { primaryHex: 0x4f4037, secondaryHex: 0xebe0b5, accentHex: 0xc9a34e, emissiveHex: 0xbae6fd },
-    boundsMin: { x: -0.66, z: -0.24 },
-    boundsMax: { x: 0.66, z: 0.36 },
-    declaredPrimitives: 34,
-    declaredVertices: 976,
+    voxelSizeMeters: 0.034,
+    boundsMin: { x: -0.646, z: -0.272 },
+    boundsMax: { x: 0.646, z: 0.272 },
+    declaredPrimitives: 54,
+    declaredVertices: 3800,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 9,
@@ -1189,7 +1193,7 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     slot: 'upper_outfit',
     shellLayer: 2,
     shellOffsetMeters: 0.025,
-    voxelSizeMeters: 0.03,
+    voxelSizeMeters: 0.026,
     bodyMask: ['CHEST', 'BACK', 'ABDOMEN', 'UPPER_ARM_L', 'UPPER_ARM_R'],
     preserveMask: ['NECK', 'HAND_L', 'HAND_R'],
     requiredBones: ['spine', 'chest', 'shoulder.L', 'shoulder.R', 'upperArm.L', 'upperArm.R'],
@@ -1207,10 +1211,10 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     maskedNameZh: '绣有金线星点的深靛宽袖修道袍',
     trueStats: { acBonus: 1, arcanaSkillBonus: 2 },
     passivePowers: ['night_sky_meditation_focus'],
-    boundsMin: { x: -0.3, z: -0.15 },
-    boundsMax: { x: 0.3, y: 0.75, z: 0.21 },
-    declaredPrimitives: 17,
-    declaredVertices: 584,
+    boundsMin: { x: -0.26, z: -0.13 },
+    boundsMax: { x: 0.26, y: 0.702, z: 0.13 },
+    declaredPrimitives: 24,
+    declaredVertices: 2400,
   }),
 
   // 6. Garment - face_accessory (shellLayer 3, shellOffsetMeters 0.034)
@@ -1242,10 +1246,10 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     maskedNameZh: '带游标刻度的双片青琉璃测镜',
     trueStats: { perceptionBonus: 2, darkvisionBonusM: 9 },
     passivePowers: ['starlight_refraction_sight'],
-    boundsMin: { x: -0.14, z: -0.14 },
-    boundsMax: { x: 0.16, y: 0.18, z: 0.14 },
-    declaredPrimitives: 11,
-    declaredVertices: 376,
+    boundsMin: { x: -0.2, z: -0.18 },
+    boundsMax: { x: 0.2, y: 0.26, z: 0.18 },
+    declaredPrimitives: 24,
+    declaredVertices: 2200,
   }),
 
   // 7. Weapon - grip.R + grip.L, stow back.high
@@ -1287,10 +1291,11 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     },
     passivePowers: ['meteoric_zenith_counterstrike', 'monastic_survey_plumb'],
     inscriptionZh: '行于大地，丈量苍穹',
-    boundsMin: { x: -0.1, z: -0.05 },
-    boundsMax: { x: 0.1, y: 1.7, z: 0.05 },
-    declaredPrimitives: 19,
-    declaredVertices: 712,
+    voxelSizeMeters: 0.018,
+    boundsMin: { x: -0.072, z: -0.036 },
+    boundsMax: { x: 0.072, y: 1.71, z: 0.036 },
+    declaredPrimitives: 22,
+    declaredVertices: 2500,
   }),
 
   // 8. Musical Instrument - grip.L + grip.R, stow back.low
@@ -1329,10 +1334,11 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
     },
     passivePowers: ['harmonic_starlight_calm', 'astral_lullaby_resonance'],
     inscriptionZh: '八音循轨，静夜聆星',
-    boundsMin: { x: -0.225, z: -0.125 },
-    boundsMax: { x: 0.25, y: 0.35, z: 0.175 },
-    declaredPrimitives: 18,
-    declaredVertices: 500,
+    voxelSizeMeters: 0.018,
+    boundsMin: { x: -0.243, z: -0.153 },
+    boundsMax: { x: 0.243, y: 0.396, z: 0.153 },
+    declaredPrimitives: 34,
+    declaredVertices: 2400,
   }),
 
   // 9. Monastic Culinary Dish 1 (single draw call)
@@ -1348,10 +1354,11 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
       'monastic_cuisine',
       'octagonal_platter',
     ],
-    boundsMin: { x: -0.15, z: -0.15 },
-    boundsMax: { x: 0.175, y: 0.25, z: 0.15 },
-    declaredPrimitives: 14,
-    declaredVertices: 496,
+    voxelSizeMeters: 0.017,
+    boundsMin: { x: -0.1445, z: -0.136 },
+    boundsMax: { x: 0.1445, y: 0.204, z: 0.136 },
+    declaredPrimitives: 26,
+    declaredVertices: 2100,
     sourceMonsterIds: ['flora_starfall_alpine_tremella'],
     anatomicalPartId: 'gelatinous_frond_and_lotus_core',
     prepRequirements: [
@@ -1413,10 +1420,11 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
       'tea_set',
       'octagonal_platter',
     ],
-    boundsMin: { x: -0.2, z: -0.15 },
-    boundsMax: { x: 0.2, y: 0.35, z: 0.15 },
-    declaredPrimitives: 17,
-    declaredVertices: 584,
+    voxelSizeMeters: 0.017,
+    boundsMin: { x: -0.17, z: -0.136 },
+    boundsMax: { x: 0.17, y: 0.323, z: 0.136 },
+    declaredPrimitives: 22,
+    declaredVertices: 2200,
     sourceMonsterIds: ['flora_zenith_frost_camellia'],
     anatomicalPartId: 'silver_tip_bud_leaves',
     prepRequirements: [

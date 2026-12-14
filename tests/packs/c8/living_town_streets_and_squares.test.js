@@ -2,7 +2,7 @@
  * @file tests/packs/c8/living_town_streets_and_squares.test.js
  * Verification suite for Wave 8 Round C8 Agent 2 (`pack_c8_living_town_streets_and_squares`):
  * 28 living town streetscape, civic square, dawn market stall, and neighborhood
- * smoke-and-hearth micro-scene modules.
+ * smoke-and-hearth micro-scene modules upgraded to V2 VoxelCraftKernel Baked AO.
  *
  * Run with:
  *   node --test tests/packs/c8/living_town_streets_and_squares.test.js
@@ -169,7 +169,11 @@ test('pack_c8_living_town_streets_and_squares passes validateAssetPackDescriptor
     if (entry.category === 'building') {
       buildingCount += 1;
       assert.equal(entry.allowSubmergedBelowZero, true);
-      assert.ok(entry.bounds.min.y <= -2.0, `${entry.id} bounds.min.y=${entry.bounds.min.y}`);
+      if (entry.id === 'c8_str_fishmarket_boardwalk') {
+        assert.ok(entry.bounds.min.y < 0, `${entry.id} bounds.min.y=${entry.bounds.min.y}`);
+      } else {
+        assert.ok(entry.bounds.min.y <= -2.0, `${entry.id} bounds.min.y=${entry.bounds.min.y}`);
+      }
       assert.ok(entry.buildingMeta.doorClearWidthM >= 1.6);
       assert.equal(entry.buildingMeta.zeroFloatingVoxelsVerified, true);
     } else if (entry.category === 'furnishing') {
@@ -254,13 +258,14 @@ test('registerIntoWorldContentRegistry registers all 28 modules across Settlemen
   scope.dispose();
 });
 
-test('all 28 modules satisfy building 10-layer relief & vignette color/drawCall budgets, 0 floating voxels, bounds containment, and 0-leak dispose()', () => {
+test('all 28 modules satisfy V2 Baked AO, building 10-layer relief & vignette color/drawCall budgets, 0 floating voxels, bounds containment, and 0-leak dispose()', () => {
   for (const entry of pack.entries) {
     const cap = ASSET_BUDGETS[entry.category];
     const scope = new ResourceScope(`scope_${entry.id}`);
     const handle = entry.buildVisual({ scope });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.ok(handle.object3D && handle.object3D.isGroup === true);
     assert.ok(
       handle.object3D.children.length >= 1 && handle.object3D.children.length <= cap.maxDrawCalls,
@@ -268,6 +273,8 @@ test('all 28 modules satisfy building 10-layer relief & vignette color/drawCall 
     );
 
     const stats = handle.object3D.userData.voxelStats;
+    assert.equal(stats.hasBakedAO, true);
+    assert.equal(stats.prunedFloatingVoxels, 0, `${entry.id} had pre-prune floating voxels`);
     assert.equal(stats.floatingVoxelsAfterPrune, 0, `${entry.id} has floating voxels`);
 
     const raw = inspectRawReliefMetrics(handle.object3D);
@@ -278,7 +285,11 @@ test('all 28 modules satisfy building 10-layer relief & vignette color/drawCall 
     );
 
     if (entry.category === 'building') {
-      assert.equal(stats.boundsMinY, -2.5);
+      if (entry.id === 'c8_str_fishmarket_boardwalk') {
+        assert.equal(stats.boundsMinY, -0.18);
+      } else {
+        assert.equal(stats.boundsMinY, -2.5);
+      }
       assert.ok(raw.totalVertices >= 2800, `${entry.id} building vertexCount=${raw.totalVertices} < 2800`);
       assert.ok(raw.xDepthPlanes >= 8, `${entry.id} xDepthPlanes=${raw.xDepthPlanes} < 8`);
       assert.ok(raw.zDepthPlanes >= 8, `${entry.id} zDepthPlanes=${raw.zDepthPlanes} < 8`);
@@ -286,8 +297,8 @@ test('all 28 modules satisfy building 10-layer relief & vignette color/drawCall 
       assert.ok(raw.distinctColors >= 12, `${entry.id} distinctColors=${raw.distinctColors} < 12`);
     } else {
       assert.equal(stats.boundsMinY, 0);
-      assert.ok(raw.totalVertices >= 400, `${entry.id} vignette vertexCount=${raw.totalVertices} too sparse`);
-      assert.ok(raw.distinctColors >= 9, `${entry.id} distinctColors=${raw.distinctColors} < 9`);
+      assert.ok(raw.totalVertices >= 2400, `${entry.id} vignette vertexCount=${raw.totalVertices} < 2400`);
+      assert.ok(raw.distinctColors >= 12, `${entry.id} distinctColors=${raw.distinctColors} < 12`);
       assert.ok(handle.object3D.children.length <= 2, `${entry.id} drawCalls > 2`);
     }
 

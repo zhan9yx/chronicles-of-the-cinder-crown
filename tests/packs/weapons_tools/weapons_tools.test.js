@@ -371,6 +371,12 @@ test('buildVisual lazily constructs y=0 grounded 3D anatomical micro-voxel meshe
     handles.push(handle);
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
+    assert.ok(
+      entry.budget.voxelSizeMeters >= 0.012 && entry.budget.voxelSizeMeters <= 0.020,
+      `${entry.id}: voxelSizeMeters ${entry.budget.voxelSizeMeters} outside [0.012, 0.020]`
+    );
     assert.equal(handle.disposed, false);
 
     const ud = handle.object3D.userData;
@@ -400,10 +406,11 @@ test('buildVisual lazily constructs y=0 grounded 3D anatomical micro-voxel meshe
       `${entry.id}: primitiveCount ${ud.primitiveCount} outside [20, min(${entry.budget.declaredPrimitives}, 64)]`
     );
     assert.ok(
-      ud.vertexCount >= 240 &&
+      ud.vertexCount >= 800 &&
+        ud.vertexCount <= 2500 &&
         ud.vertexCount <= entry.budget.declaredVertices &&
         ud.vertexCount <= 3000,
-      `${entry.id}: vertexCount ${ud.vertexCount} outside [240, min(${entry.budget.declaredVertices}, 3000)]`
+      `${entry.id}: vertexCount ${ud.vertexCount} outside [800, 2500]`
     );
     assert.equal(
       ud.drawCallCount,

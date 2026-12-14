@@ -141,7 +141,7 @@ function makeBudget(spec) {
 }
 
 function createApexMonsterEntry(spec) {
-  const bounds = makeApexEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = spec.bounds || makeApexEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
   const colliders = makeColliders(spec.id, bounds, 'apex_monster_hitbox');
   const iconRecipe = makeIconRecipe(spec.id, 38, 25);
   const budget = makeBudget(spec);
@@ -246,7 +246,7 @@ function createApexMonsterEntry(spec) {
 }
 
 function createApexPartEntry(spec) {
-  const bounds = makeApexEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = spec.bounds || makeApexEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
   const colliders = makeColliders(spec.id, bounds, 'apex_breakable_part_hitbox');
   const iconRecipe = makeIconRecipe(spec.id, 34, 28);
   const budget = makeBudget(spec);
@@ -317,7 +317,7 @@ function createApexPartEntry(spec) {
 }
 
 function createApexGearEntry(spec) {
-  const bounds = makeApexEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = spec.bounds || makeApexEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
   const colliders = makeColliders(
     spec.id,
     bounds,

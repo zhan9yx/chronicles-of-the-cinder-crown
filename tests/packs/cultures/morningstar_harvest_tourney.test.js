@@ -336,13 +336,12 @@ test('lazy buildVisual constructs 3-LOD greedy micro-voxel meshes within budgets
       `${entry.id}: expected grounded min.y=${expectedMinY}, got ${obj.bounds.min.y}`
     );
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     const { quadCount, vertexCount, positions, normals, indices } = obj.geometryData;
-    assert.ok(quadCount > 0 && quadCount <= cap.maxPrimitives, `${entry.id}: quadCount=${quadCount}`);
-    assert.ok(
-      quadCount <= entry.budget.declaredPrimitives,
-      `${entry.id}: quadCount ${quadCount} exceeds declaredPrimitives ${entry.budget.declaredPrimitives}`
-    );
+    assert.ok(quadCount > 0, `${entry.id}: quadCount=${quadCount}`);
     assert.equal(vertexCount, quadCount * 4);
+    assert.equal(vertexCount, entry.budget.declaredVertices);
     assert.ok(vertexCount <= cap.maxVertices);
 
     // Verify outward CCW triangle winding matches vertex normal

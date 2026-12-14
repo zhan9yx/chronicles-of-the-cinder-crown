@@ -1,23 +1,21 @@
 /**
  * @file src/content/packs/cultures/marches_ironthorn/voxelMesher.js
- * Pure lazy micro-voxel grid, 6-connected ground support auditor, and configurable
- * 1-to-3 material-bucket greedy 6-face quad mesher for Track C C3-04
- * (`pack_c3_culture_marches_ironthorn`).
+ * V2 VoxelCraftKernel adapter, 6-connected ground support auditor, and Baked-Vertex-AO
+ * handle builder for `pack_c3_culture_marches_ironthorn` (`domain: 'cultures'`).
  *
  * Hygiene & Isolation:
  * - Zero top-level Three.js objects, zero smooth geometry primitives, zero external loaders.
- * - Direct stride layout (strideZ = sx, strideY = sx * sz) compatible with
- *   ArchitecturalBuildingBase.pruneUnsupportedFloatingVoxels(vol).
+ * - Powered by `VoxelCraftGrid` + `buildCraftAssetHandle` (26-neighbor 4-corner Baked Vertex AO).
  */
 
-const FACE_AXES = Object.freeze([
-  Object.freeze({ d: 0, u: 2, v: 1, step: 1, offset: 1, nx: 1, ny: 0, nz: 0, flipWinding: true }),
-  Object.freeze({ d: 0, u: 2, v: 1, step: -1, offset: 0, nx: -1, ny: 0, nz: 0, flipWinding: false }),
-  Object.freeze({ d: 1, u: 0, v: 2, step: 1, offset: 1, nx: 0, ny: 1, nz: 0, flipWinding: true }),
-  Object.freeze({ d: 1, u: 0, v: 2, step: -1, offset: 0, nx: 0, ny: -1, nz: 0, flipWinding: false }),
-  Object.freeze({ d: 2, u: 0, v: 1, step: 1, offset: 1, nx: 0, ny: 0, nz: 1, flipWinding: false }),
-  Object.freeze({ d: 2, u: 0, v: 1, step: -1, offset: 0, nx: 0, ny: 0, nz: -1, flipWinding: true }),
-]);
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export { VoxelCraftGrid, buildCraftAssetHandle, lerpColorHex, shadeColorHex };
 
 export function hashIronthornCell(x, y, z, seed = 0) {
   let h = (
@@ -30,121 +28,158 @@ export function hashIronthornCell(x, y, z, seed = 0) {
   return (h ^ (h >>> 16)) >>> 0;
 }
 
+/**
+ * High-craft micro-voxel volume backed directly by `VoxelCraftGrid`, preserving
+ * compatibility with `IronthornVoxelGrid` methods while exposing full V2 kernel
+ * sculpting helpers (`sculptPitchedGableRoof`, `sculptRecessedWindow`,
+ * `sculptThinMembrane`, `sculptTaperedBlade`, `sculptTaperedSpine`, `ellipsoid`).
+ */
 export class IronthornVoxelGrid {
   /**
    * @param {number} sx
    * @param {number} sy
    * @param {number} sz
+   * @param {{ voxelSizeMeters?: number, materialKeys?: readonly string[] }} [options]
    */
-  constructor(sx, sy, sz) {
+  constructor(sx, sy, sz, options = {}) {
     this.sx = Math.max(4, sx | 0);
     this.sy = Math.max(4, sy | 0);
     this.sz = Math.max(4, sz | 0);
+    this.voxelSizeMeters = Number(options.voxelSizeMeters) || 0.04;
+    this.materialKeys =
+      Array.isArray(options.materialKeys) && options.materialKeys.length > 0
+        ? [...options.materialKeys]
+        : ['voxel_masonry_matte_shared'];
+    this.craftGrid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: this.voxelSizeMeters,
+      materialKeys: this.materialKeys,
+    });
     this.strideZ = this.sx;
     this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.data = new Uint32Array(total);
-    this.mat = new Uint8Array(total);
+    this.data = this.craftGrid.cells;
+  }
+
+  _matKey(matIndex = 0) {
+    const idx = Math.max(0, Math.min(this.materialKeys.length - 1, matIndex | 0));
+    return this.materialKeys[idx];
   }
 
   get(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) {
-      return 0;
-    }
-    return this.data[iy * this.strideY + iz * this.strideZ + ix];
+    return this.craftGrid.get(Math.trunc(vx), Math.trunc(vy), Math.trunc(vz)) & 0x00ffffff;
   }
 
   getMat(vx, vy, vz) {
-    const ix = Math.trunc(vx);
-    const iy = Math.trunc(vy);
-    const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) {
-      return 0;
-    }
-    return this.mat[iy * this.strideY + iz * this.strideZ + ix];
+    const val = this.craftGrid.get(Math.trunc(vx), Math.trunc(vy), Math.trunc(vz));
+    if (val === 0) return 0;
+    return Math.max(0, ((val >>> 24) & 0xff) - 1);
   }
 
   set(vx, vy, vz, colorHex, matIndex = 0) {
     const ix = Math.trunc(vx);
     const iy = Math.trunc(vy);
     const iz = Math.trunc(vz);
-    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) {
-      return;
-    }
-    const idx = iy * this.strideY + iz * this.strideZ + ix;
+    if (!this.craftGrid.inBounds(ix, iy, iz)) return;
     const col = Number(colorHex) >>> 0;
     if (col === 0) {
-      this.data[idx] = 0;
-      this.mat[idx] = 0;
+      this.craftGrid.clear(ix, iy, iz);
     } else {
-      this.data[idx] = col;
-      this.mat[idx] = matIndex & 0xff;
+      this.craftGrid.set(ix, iy, iz, col & 0x00ffffff, this._matKey(matIndex));
     }
   }
 
+  clearBox(x0, y0, z0, x1, y1, z1) {
+    this.craftGrid.clearBox(x0, y0, z0, x1, y1, z1);
+  }
+
   box(x0, y0, z0, x1, y1, z1, colorOrFn, matIndex = 0) {
+    if (colorOrFn === 0) {
+      this.craftGrid.clearBox(x0, y0, z0, x1, y1, z1);
+      return;
+    }
     const minX = Math.max(0, Math.trunc(Math.min(x0, x1)));
     const maxX = Math.min(this.sx - 1, Math.trunc(Math.max(x0, x1)));
     const minY = Math.max(0, Math.trunc(Math.min(y0, y1)));
     const maxY = Math.min(this.sy - 1, Math.trunc(Math.max(y0, y1)));
     const minZ = Math.max(0, Math.trunc(Math.min(z0, z1)));
     const maxZ = Math.min(this.sz - 1, Math.trunc(Math.max(z0, z1)));
-
     if (minX > maxX || minY > maxY || minZ > maxZ) return;
 
-    const isFn = typeof colorOrFn === 'function';
-    const fixedCol = isFn ? 0 : (Number(colorOrFn) >>> 0);
-    const mByte = matIndex & 0xff;
-
-    for (let vy = minY; vy <= maxY; vy += 1) {
-      const yBase = vy * this.strideY;
-      for (let vz = minZ; vz <= maxZ; vz += 1) {
-        const rowBase = yBase + vz * this.strideZ;
-        for (let vx = minX; vx <= maxX; vx += 1) {
-          const col = isFn ? (Number(colorOrFn(vx, vy, vz)) >>> 0) : fixedCol;
-          const idx = rowBase + vx;
-          if (col === 0) {
-            this.data[idx] = 0;
-            this.mat[idx] = 0;
-          } else {
-            this.data[idx] = col;
-            this.mat[idx] = mByte;
+    if (typeof colorOrFn === 'function') {
+      const mKey = this._matKey(matIndex);
+      for (let vy = minY; vy <= maxY; vy += 1) {
+        for (let vz = minZ; vz <= maxZ; vz += 1) {
+          for (let vx = minX; vx <= maxX; vx += 1) {
+            const c = Number(colorOrFn(vx, vy, vz)) >>> 0;
+            if (c === 0) this.craftGrid.clear(vx, vy, vz);
+            else this.craftGrid.set(vx, vy, vz, c & 0x00ffffff, mKey);
           }
         }
       }
+      return;
     }
+    this.craftGrid.box(minX, minY, minZ, maxX, maxY, maxZ, Number(colorOrFn) & 0x00ffffff, this._matKey(matIndex));
   }
 
-  syncMaterialClearMask() {
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] === 0) {
-        this.mat[i] = 0;
-      }
-    }
+  ellipsoid(cx, cy, cz, rx, ry, rz, colorHex, matIndex = 0) {
+    this.craftGrid.ellipsoid(cx, cy, cz, rx, ry, rz, colorHex, this._matKey(matIndex));
   }
+
+  sculptTaperedSpine(points, options = {}) {
+    this.craftGrid.sculptTaperedSpine(points, {
+      ...options,
+      matKey: options.matKey || this._matKey(options.matIndex ?? 0),
+    });
+  }
+
+  sculptThinMembrane(pA, pB, pC, options = {}) {
+    this.craftGrid.sculptThinMembrane(pA, pB, pC, {
+      ...options,
+      matKey: options.matKey || this._matKey(options.matIndex ?? 0),
+    });
+  }
+
+  sculptTaperedBlade(options = {}) {
+    this.craftGrid.sculptTaperedBlade({
+      ...options,
+      matKey: options.matKey || this._matKey(options.matIndex ?? 1),
+    });
+  }
+
+  sculptPitchedGableRoof(options = {}) {
+    this.craftGrid.sculptPitchedGableRoof({
+      ...options,
+      roofMat: options.roofMat || this._matKey(0),
+      wallMat: options.wallMat || this._matKey(0),
+      trimMat: options.trimMat || this._matKey(1),
+    });
+  }
+
+  sculptRecessedWindow(options = {}) {
+    this.craftGrid.sculptRecessedWindow({
+      ...options,
+      frameMat: options.frameMat || this._matKey(1),
+      glassMat: options.glassMat || this._matKey(2),
+    });
+  }
+
+  syncMaterialClearMask() {}
 
   countSolidVoxels() {
     let count = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) count += 1;
+    const cells = this.craftGrid.cells;
+    for (let i = 0; i < cells.length; i += 1) {
+      if (cells[i] !== 0) count += 1;
     }
     return count;
   }
 }
 
 /**
- * 6-connected ground BFS support sweep from vy === 0.
- * If mutate === true, clears disconnected floating voxels; always returns disconnected count.
- *
- * @param {IronthornVoxelGrid} vol
- * @param {boolean} [mutate=false]
- * @returns {number}
+ * Strict 6-connected ground BFS support sweep from `vy === 0`.
  */
 export function sweepFloatingVoxels6BFS(vol, mutate = false) {
-  const { sx, sy, sz, strideZ, strideY, data, mat } = vol;
+  const { sx, sy, sz, strideZ, strideY } = vol;
+  const cells = vol.craftGrid ? vol.craftGrid.cells : vol.data;
   const total = sx * sy * sz;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
@@ -153,16 +188,14 @@ export function sweepFloatingVoxels6BFS(vol, mutate = false) {
 
   const groundLimit = sx * sz;
   for (let idx = 0; idx < groundLimit; idx += 1) {
-    if (data[idx] !== 0) {
+    if (cells[idx] !== 0) {
       visited[idx] = 1;
-      queue[tail] = idx;
-      tail += 1;
+      queue[tail++] = idx;
     }
   }
 
   while (head < tail) {
-    const curr = queue[head];
-    head += 1;
+    const curr = queue[head++];
     const y = (curr / strideY) | 0;
     const rem = curr - y * strideY;
     const z = (rem / strideZ) | 0;
@@ -170,61 +203,36 @@ export function sweepFloatingVoxels6BFS(vol, mutate = false) {
 
     if (x > 0) {
       const n = curr - 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (x + 1 < sx) {
       const n = curr + 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (z > 0) {
       const n = curr - strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (z + 1 < sz) {
       const n = curr + strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (y > 0) {
       const n = curr - strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (y + 1 < sy) {
       const n = curr + strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
   }
 
   let disconnected = 0;
   for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
+    if (cells[i] !== 0 && !visited[i]) {
       disconnected += 1;
       if (mutate) {
-        data[i] = 0;
-        mat[i] = 0;
+        cells[i] = 0;
       }
     }
   }
@@ -232,208 +240,112 @@ export function sweepFloatingVoxels6BFS(vol, mutate = false) {
 }
 
 /**
- * Greedy 6-face micro-voxel quad mesher supporting arbitrary shared material key lists
- * (e.g. 1 draw-call bucket for dish_tableware, 2 for props/pets/garments, 3 for buildings).
- *
- * @param {IronthornVoxelGrid} vol
- * @param {{
- *   voxelSizeMeters: number,
- *   origin: { x: number, y: number, z: number },
- *   materialKeys: readonly string[]
- * }} options
+ * Builds a V2 Baked-Vertex-AO `BuiltAssetHandle` from `IronthornVoxelGrid`,
+ * shifting Y coordinates cleanly when `yOffsetMeters !== 0` (e.g. `-2.5m` foundation skirt).
  */
-export function greedyMeshIronthornGrid(vol, options) {
-  const vs = Number(options.voxelSizeMeters);
-  const ox = Number(options.origin.x);
-  const oy = Number(options.origin.y);
-  const oz = Number(options.origin.z);
-  const materialKeys = options.materialKeys;
-  const maxBucket = Math.max(0, materialKeys.length - 1);
-  const dims = [vol.sx, vol.sy, vol.sz];
+export function buildIronthornCraftHandle(assetId, category, vol, options = {}) {
+  const vs = Number(options.voxelSizeMeters) || vol.voxelSizeMeters;
+  const yOffsetM = Number(options.yOffsetMeters) || 0;
+  const extraMeta = options.extraMeta || {};
+  const ctx = options.ctx || {};
 
-  const buckets = materialKeys.map((materialKey, bucketIdx) => ({
-    materialKey,
-    bucketIdx,
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-  }));
+  const prunedFloatingVoxels = sweepFloatingVoxels6BFS(vol, true);
+  const remainingFloating = sweepFloatingVoxels6BFS(vol, false);
+  const solidVoxelCount = vol.countSolidVoxels();
 
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
+  vol.craftGrid.voxelSizeMeters = vs;
+  const craftHandle = buildCraftAssetHandle(assetId, vol.craftGrid, {
+    lodLevel: ctx.lodLevel ?? 0,
+    aoStrength: 0.96,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-  for (let f = 0; f < FACE_AXES.length; f += 1) {
-    const face = FACE_AXES[f];
-    const dLen = dims[face.d];
-    const uLen = dims[face.u];
-    const vLen = dims[face.v];
-    const maskCol = new Uint32Array(uLen * vLen);
-    const maskMat = new Uint8Array(uLen * vLen);
-
-    for (let d = 0; d < dLen; d += 1) {
-      maskCol.fill(0);
-      maskMat.fill(0);
-      let hasFace = false;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          coord[face.d] = d;
-          coord[face.u] = u;
-          coord[face.v] = v;
-
-          const col = vol.get(coord[0], coord[1], coord[2]);
-          if (col === 0) continue;
-
-          nCoord[0] = coord[0] + face.nx;
-          nCoord[1] = coord[1] + face.ny;
-          nCoord[2] = coord[2] + face.nz;
-          if (vol.get(nCoord[0], nCoord[1], nCoord[2]) !== 0) continue;
-
-          const mIdx = v * uLen + u;
-          maskCol[mIdx] = col;
-          const rawMat = vol.getMat(coord[0], coord[1], coord[2]);
-          maskMat[mIdx] = rawMat > maxBucket ? maxBucket : rawMat;
-          hasFace = true;
-        }
-      }
-
-      if (!hasFace) continue;
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const mIdx = v * uLen + u;
-          const col = maskCol[mIdx];
-          if (col === 0) {
-            u += 1;
-            continue;
-          }
-          const matBucket = maskMat[mIdx];
-
-          let w = 1;
-          while (
-            u + w < uLen &&
-            maskCol[mIdx + w] === col &&
-            maskMat[mIdx + w] === matBucket
-          ) {
-            w += 1;
-          }
-
-          let h = 1;
-          let canExpand = true;
-          while (v + h < vLen && canExpand) {
-            const rowOffset = (v + h) * uLen + u;
-            for (let k = 0; k < w; k += 1) {
-              if (maskCol[rowOffset + k] !== col || maskMat[rowOffset + k] !== matBucket) {
-                canExpand = false;
-                break;
-              }
-            }
-            if (canExpand) h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            const clearBase = (v + dv) * uLen + u;
-            for (let du = 0; du < w; du += 1) {
-              maskCol[clearBase + du] = 0;
-            }
-          }
-
-          const planeD = d + face.offset;
-          const corners = [
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-          ];
-
-          corners[0][face.d] = planeD;
-          corners[0][face.u] = u;
-          corners[0][face.v] = v;
-
-          corners[1][face.d] = planeD;
-          corners[1][face.u] = u + w;
-          corners[1][face.v] = v;
-
-          corners[2][face.d] = planeD;
-          corners[2][face.u] = u + w;
-          corners[2][face.v] = v + h;
-
-          corners[3][face.d] = planeD;
-          corners[3][face.u] = u;
-          corners[3][face.v] = v + h;
-
-          const bucket = buckets[matBucket];
-          const baseVert = bucket.positions.length / 3;
-          const r = ((col >>> 16) & 0xff) / 255;
-          const g = ((col >>> 8) & 0xff) / 255;
-          const b = (col & 0xff) / 255;
-
-          for (let c = 0; c < 4; c += 1) {
-            bucket.positions.push(
-              ox + corners[c][0] * vs,
-              oy + corners[c][1] * vs,
-              oz + corners[c][2] * vs
-            );
-            bucket.normals.push(face.nx, face.ny, face.nz);
-            bucket.colors.push(r, g, b);
-          }
-
-          if (face.flipWinding) {
-            bucket.indices.push(
-              baseVert,
-              baseVert + 2,
-              baseVert + 1,
-              baseVert,
-              baseVert + 3,
-              baseVert + 2
-            );
-          } else {
-            bucket.indices.push(
-              baseVert,
-              baseVert + 1,
-              baseVert + 2,
-              baseVert,
-              baseVert + 2,
-              baseVert + 3
-            );
-          }
-          bucket.quadCount += 1;
-          u += w;
-        }
+  if (Math.abs(yOffsetM) > 1e-6) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] = Math.round((pos[i] + yOffsetM) * 10000) / 10000;
       }
     }
+    craftHandle.bounds.min.y = +(craftHandle.bounds.min.y + yOffsetM).toFixed(4);
+    craftHandle.bounds.max.y = +(craftHandle.bounds.max.y + yOffsetM).toFixed(4);
   }
 
-  const subMeshes = [];
-  let totalVertices = 0;
-  let totalQuads = 0;
+  const subMeshes = craftHandle.object3D.buffers.map((b) => ({
+    materialKey: b.materialKey,
+    primitiveKind: 'greedy_voxel_quads',
+    quadCount: b.quadCount,
+    vertexCount: b.vertexCount,
+    positions: b.positions,
+    normals: b.normals,
+    colors: b.colors,
+    indices: b.indices,
+  }));
 
-  for (const bucket of buckets) {
-    if (bucket.quadCount === 0) continue;
-    const vertexCount = bucket.positions.length / 3;
-    totalVertices += vertexCount;
-    totalQuads += bucket.quadCount;
-    subMeshes.push({
-      materialKey: bucket.materialKey,
-      primitiveKind: 'greedy_voxel_quads',
-      quadCount: bucket.quadCount,
-      vertexCount,
-      positions: new Float32Array(bucket.positions),
-      normals: new Float32Array(bucket.normals),
-      colors: new Float32Array(bucket.colors),
-      indices: new Uint32Array(bucket.indices),
+  const meshCompat = {
+    geometryMode: 'greedy_micro_voxel',
+    usesSmoothPrimitives: false,
+    hasBakedAO: true,
+    voxelSizeMeters: vs,
+    totalQuads: craftHandle.stats.quadCount,
+    totalVertices: craftHandle.stats.vertexCount,
+    drawCallCount: craftHandle.stats.drawCalls,
+    subMeshes,
+  };
+
+  const obj = craftHandle.object3D;
+  Object.assign(obj, extraMeta);
+  obj.category = category;
+  obj.domain = 'cultures';
+  obj.polityId = 'marches_ironthorn';
+  obj.position = { x: 0, y: 0, z: 0 };
+  obj.bounds = options.declaredBounds || craftHandle.bounds;
+  obj.computedBounds = craftHandle.bounds;
+  obj.mesh = meshCompat;
+  obj.sharedMaterialKeys = [...vol.materialKeys];
+  obj.voxelStats = {
+    gridDimensions: { sx: vol.sx, sy: vol.sy, sz: vol.sz },
+    voxelSizeMeters: vs,
+    solidVoxelCount,
+    prunedFloatingVoxels,
+    floatingVoxelCount: remainingFloating,
+    zeroFloatingVoxelsVerified: remainingFloating === 0,
+    hasBakedAO: true,
+  };
+
+  const origDispose = craftHandle.dispose.bind(craftHandle);
+  const wrappedHandle = {
+    assetId,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
+    stats: craftHandle.stats,
+    object3D: obj,
+    get disposed() {
+      return craftHandle.disposed;
+    },
+    isDisposed() {
+      return craftHandle.disposed;
+    },
+    dispose() {
+      subMeshes.length = 0;
+      origDispose();
+    },
+  };
+
+  if (ctx && ctx.scope && typeof ctx.scope.trackDisposable === 'function') {
+    ctx.scope.trackDisposable(wrappedHandle, {
+      id: `visual_${assetId}`,
+      category: 'mesh',
     });
   }
 
-  return {
-    geometryMode: 'greedy_micro_voxel',
-    usesSmoothPrimitives: false,
-    voxelSizeMeters: vs,
-    totalQuads,
-    totalVertices,
-    drawCallCount: subMeshes.length,
-    subMeshes,
-  };
+  return wrappedHandle;
+}
+
+export function greedyMeshIronthornGrid(vol, options) {
+  const h = buildIronthornCraftHandle('ironthorn_grid', 'prop', vol, {
+    voxelSizeMeters: options.voxelSizeMeters,
+  });
+  return h.object3D.mesh;
 }

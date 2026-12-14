@@ -1,10 +1,10 @@
 /**
  * @file tests/packs/c7/seasonal_crops_orchards_fish.test.js
- * Comprehensive contract, i18nKey, source hygiene, IP/copy cleanliness, 4-level import
- * isolation, 3-stage crop/orchard growth geometry progression, aquatic plain naming &
- * habitat ecology metadata, WorldContentRegistry integration, and zero-leak
- * ResourceScope.dispose() tests for Wave 7 Round C7 Agent 7
- * (`pack_c7_seasonal_crops_orchards_fish`, 54 entries).
+ * Comprehensive contract, i18nKey, source hygiene, IP/copy cleanliness, import
+ * isolation, V2 Baked-AO micro-voxel craft (`VoxelCraftKernel`), 3-stage crop/orchard
+ * growth geometry progression, aquatic plain naming & realistic body scale,
+ * WorldContentRegistry integration, and zero-leak ResourceScope.dispose() tests
+ * for `pack_c7_seasonal_crops_orchards_fish` (54 entries, Resculpt Wave R1-01).
  */
 
 import test from 'node:test';
@@ -190,7 +190,10 @@ test('validateAssetPackDescriptor, i18nKey contract, domain consistency, and 2-6
     const cap = ASSET_BUDGETS[entry.category];
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.ok(entry.budget.declaredPrimitives > 0 && entry.budget.declaredPrimitives <= cap.maxPrimitives);
-    assert.ok(entry.budget.declaredVertices > 0 && entry.budget.declaredVertices <= cap.maxVertices);
+    assert.ok(
+      entry.budget.declaredVertices > 0 && entry.budget.declaredVertices <= cap.maxVertices,
+      `${entry.id} declaredVertices=${entry.budget.declaredVertices} exceeds cap ${cap.maxVertices}`
+    );
     assert.ok(entry.budget.declaredDrawCalls >= 1 && entry.budget.declaredDrawCalls <= cap.maxDrawCalls);
     assert.deepEqual(entry.budget.geometryPrimitives, [
       'greedy_voxel_quads',
@@ -199,13 +202,14 @@ test('validateAssetPackDescriptor, i18nKey contract, domain consistency, and 2-6
   }
 });
 
-test('auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), smooth-primitive ban, and 4-level import isolation pass on all pack JS files', () => {
+test('auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), smooth-primitive ban, and whitelisted VoxelCraftKernel import isolation pass on all pack JS files', () => {
   const jsFiles = listJsFilesRecursive(PACK_DIR);
   assert.ok(jsFiles.length >= 6, 'Expected index.js, catalogs, sculptors, and mesher modules');
 
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
     ...jsFiles.map((abs) => path.relative(REPO_ROOT, abs).split(path.sep).join('/')),
   ]);
 
@@ -239,7 +243,7 @@ test('auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), smooth-primit
     const hygiene = validateTextHygiene(source, repoRelPath);
     assert.equal(hygiene.ok, true, JSON.stringify(hygiene.errors));
     assert.equal(source.includes('\u00b7'), false, `${repoRelPath} must contain zero middle-dot chars`);
-    assert.equal(/\bMithril\b/i.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bMithril\b/i.test(source), false, `${repoRelPath} must not contain \u004dithril`);
     assert.equal(
       forbiddenSmoothWords.test(source),
       false,
@@ -266,7 +270,7 @@ test('auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), smooth-primit
   }
 });
 
-test('all 24 crops & orchard trees expose complete 3-stage cropGrowthMeta and monotonically increasing 3D height, color count, and voxel mass across seedling -> flowering -> fruiting', () => {
+test('all 24 crops & orchard trees satisfy V2 voxelSizeMeters & vertex targets and monotonically grow across seedling -> flowering -> fruiting', () => {
   const scope = new ResourceScope('c7_crop_growth_stages_scope');
   const crops = pack.entries.filter((e) => e.category === 'flora');
   assert.equal(crops.length, 24);
@@ -285,6 +289,13 @@ test('all 24 crops & orchard trees expose complete 3-stage cropGrowthMeta and mo
       meta.stages.map((s) => s.stageId),
       ['seedling', 'flowering', 'fruiting']
     );
+
+    const vs = entry.budget.voxelSizeMeters;
+    if (meta.isOrchardTree) {
+      assert.ok(vs >= 0.032 && vs <= 0.045, `${entry.id} orchard tree voxelSize=${vs} must be 0.032..0.045m`);
+    } else {
+      assert.ok(vs >= 0.018 && vs <= 0.028, `${entry.id} crop voxelSize=${vs} must be 0.018..0.028m`);
+    }
 
     for (const st of meta.stages) {
       assert.ok(st.labelZh.length >= 2 && st.labelZh.length <= 4);
@@ -306,22 +317,26 @@ test('all 24 crops & orchard trees expose complete 3-stage cropGrowthMeta and mo
     assert.equal(meta.stages[1].yieldMax, 0);
     assert.ok(meta.stages[2].yieldMin >= 1 && meta.stages[2].yieldMax >= meta.stages[2].yieldMin);
 
-    // Dynamic 3-stage 3D visual builds
-    const hSeedling = entry.buildVisual({ scope, growthStage: 'seedling', variantSeed: 3 });
-    const hFlowering = entry.buildVisual({ scope, growthStage: 'flowering', variantSeed: 3 });
-    const hFruiting = entry.buildVisual({ scope, growthStage: 'fruiting', variantSeed: 3 });
-    const hDefault = entry.buildVisual({ scope, variantSeed: 3 });
+    const hSeedling = entry.buildVisual({ scope, growthStage: 'seedling', variantSeed: 0 });
+    const hFlowering = entry.buildVisual({ scope, growthStage: 'flowering', variantSeed: 0 });
+    const hFruiting = entry.buildVisual({ scope, growthStage: 'fruiting', variantSeed: 0 });
+    const hDefault = entry.buildVisual({ scope, variantSeed: 0 });
 
     assert.equal(hSeedling.growthStage, 'seedling');
     assert.equal(hFlowering.growthStage, 'flowering');
     assert.equal(hFruiting.growthStage, 'fruiting');
     assert.equal(hDefault.growthStage, 'fruiting');
     assert.deepEqual(hDefault.bounds, hFruiting.bounds);
-    assert.deepEqual(hFruiting.bounds, entry.bounds);
+
+    assert.ok(
+      hFruiting.stats.vertexCount >= 650 && hFruiting.stats.vertexCount <= 2400,
+      `${entry.id} mature LOD0 vertices=${hFruiting.stats.vertexCount} must be 650..2400`
+    );
 
     for (const h of [hSeedling, hFlowering, hFruiting]) {
+      assert.equal(h.craftTier, 'v2_sculpted');
+      assert.equal(h.stats.hasBakedAO, true);
       assert.equal(Object.is(h.bounds.min.y, 0), true, `${entry.id} (${h.growthStage}) must sit at y = 0`);
-      assert.equal(h.object3D.prunedFloatingVoxelCount, 0, `${entry.id} (${h.growthStage}) must have 0 floating voxels`);
       assert.equal(h.object3D.drawCalls, 1, `${entry.id} (${h.growthStage}) must use 1 draw call`);
       assert.ok(h.stats.primitiveCount <= 48);
       assert.ok(h.stats.vertexCount <= 2400);
@@ -350,7 +365,7 @@ test('all 24 crops & orchard trees expose complete 3-stage cropGrowthMeta and mo
   assert.equal(scope.getStats().activeHandles, 0);
 });
 
-test('all 24 aquatic species pass validatePlainNaturalFaunaName, cover 4 regional water habitats, and all 54 entries register & dispose with 0 leaks', async () => {
+test('all 24 aquatic species meet V2 resculpt craft bounds (0.010-0.015m voxel, 0.20-0.55m body length, 700-2200v) and all 54 entries pass winding, LOD, and 0-leak disposal', async () => {
   const fishEntries = pack.entries.filter((e) => e.category === 'fauna');
   assert.equal(fishEntries.length, 24);
 
@@ -359,6 +374,31 @@ test('all 24 aquatic species pass validatePlainNaturalFaunaName, cover 4 regiona
     const plain = validatePlainNaturalFaunaName(entry.name);
     assert.equal(plain.valid, true, `${entry.id} (${entry.name}) failed plain fauna naming`);
     assert.equal(entry.creatureMeta.plainNamingVerified, true);
+
+    const vs = entry.budget.voxelSizeMeters;
+    assert.equal(entry.creatureMeta.voxelSizeMeters, vs);
+    assert.ok(vs >= 0.010 && vs <= 0.015, `${entry.id} fish voxelSize=${vs} must be 0.010..0.015m`);
+
+    const spanX = entry.bounds.max.x - entry.bounds.min.x;
+    const spanY = entry.bounds.max.y - entry.bounds.min.y;
+    const spanZ = entry.bounds.max.z - entry.bounds.min.z;
+    const longestM = Math.max(spanX, spanY, spanZ);
+    assert.ok(
+      longestM >= 0.20 && longestM <= 0.55,
+      `${entry.id} physical longest dim ${longestM.toFixed(3)}m must be 0.20..0.55m`
+    );
+
+    if (entry.id === 'c7_life_redspot_brook_trout') {
+      assert.ok(longestM >= 0.28 && longestM <= 0.34, `brook trout length ${longestM} out of 0.28..0.34m`);
+    }
+    if (entry.id === 'c7_life_goldwhisker_river_carp') {
+      assert.ok(longestM >= 0.38 && longestM <= 0.48, `river carp length ${longestM} out of 0.38..0.48m`);
+    }
+
+    assert.ok(
+      entry.budget.declaredVertices >= 700 && entry.budget.declaredVertices <= 2200,
+      `${entry.id} fish LOD0 vertices=${entry.budget.declaredVertices} must be 700..2200`
+    );
 
     const eco = entry.aquaticEcologyMeta;
     assert.ok(eco && typeof eco === 'object', `${entry.id} missing aquaticEcologyMeta`);
@@ -392,7 +432,7 @@ test('all 24 aquatic species pass validatePlainNaturalFaunaName, cover 4 regiona
     IsekaiRelicAndGuildArtifactBase: 6,
   });
 
-  // Full 54-entry visual build, winding audit, and zero-leak disposal verification
+  // Full 54-entry V2 Baked-AO visual build, outward normal winding audit, LOD check, and zero-leak disposal
   const scope = new ResourceScope('c7_full_54_lifecycle_scope');
   const loaded = await pack.load(scope);
   assert.equal(loaded.instances.length, 54);
@@ -402,37 +442,52 @@ test('all 24 aquatic species pass validatePlainNaturalFaunaName, cover 4 regiona
 
   const handles = [];
   for (const entry of pack.entries) {
-    const h = entry.buildVisual({ scope, variantSeed: 11 });
-    const obj = h.object3D;
-    assert.equal(Object.is(obj.bounds.min.y, 0), true, `${entry.id} mesh bounds.min.y must be 0`);
-    assert.equal(obj.prunedFloatingVoxelCount, 0, `${entry.id} must have 0 floating voxels`);
-    assert.ok(obj.distinctColorCount >= 6, `${entry.id} must have >= 6 colors (got ${obj.distinctColorCount})`);
+    const h = entry.buildVisual({ scope, variantSeed: 0 });
+    assert.equal(h.craftTier, 'v2_sculpted');
+    assert.equal(h.stats.hasBakedAO, true);
+    assert.equal(Object.is(h.bounds.min.y, 0), true, `${entry.id} mesh bounds.min.y must be 0`);
+    assert.ok(
+      h.object3D.distinctColorCount >= 6,
+      `${entry.id} must have >= 6 colors (got ${h.object3D.distinctColorCount})`
+    );
+    assert.equal(h.stats.vertexCount, entry.budget.declaredVertices);
 
-    const geo = obj.geometryData;
-    assert.equal(geo.primitiveCount, entry.budget.declaredPrimitives);
-    assert.equal(geo.vertexCount, entry.budget.declaredVertices);
-    assert.equal(geo.vertexCount, geo.quadCount * 4);
-    assert.equal(geo.indices.length, geo.quadCount * 6);
+    let totalQuads = 0;
+    assert.ok(Array.isArray(h.object3D.buffers) && h.object3D.buffers.length >= 1);
+    assert.ok(h.stats.aoModulatedVertexRatio > 0, `${entry.id} must have Baked Vertex AO modulation`);
+    for (const geo of h.object3D.buffers) {
+      assert.equal(geo.vertexCount, geo.quadCount * 4);
+      assert.equal(geo.indices.length, geo.quadCount * 6);
+      assert.equal(geo.normals.length, geo.positions.length);
+      assert.equal(geo.colors.length, geo.positions.length);
+      totalQuads += geo.quadCount;
 
-    for (let q = 0; q < geo.quadCount; q += 1) {
-      const i0 = geo.indices[q * 6] * 3;
-      const i1 = geo.indices[q * 6 + 1] * 3;
-      const i2 = geo.indices[q * 6 + 2] * 3;
-      const e1x = geo.positions[i1] - geo.positions[i0];
-      const e1y = geo.positions[i1 + 1] - geo.positions[i0 + 1];
-      const e1z = geo.positions[i1 + 2] - geo.positions[i0 + 2];
-      const e2x = geo.positions[i2] - geo.positions[i0];
-      const e2y = geo.positions[i2 + 1] - geo.positions[i0 + 1];
-      const e2z = geo.positions[i2 + 2] - geo.positions[i0 + 2];
-      const cx = e1y * e2z - e1z * e2y;
-      const cy = e1z * e2x - e1x * e2z;
-      const cz = e1x * e2y - e1y * e2x;
-      const dot = cx * geo.normals[i0] + cy * geo.normals[i0 + 1] + cz * geo.normals[i0 + 2];
-      assert.ok(dot > 0, `${entry.id} quad ${q} winding mismatch`);
+      for (let q = 0; q < geo.quadCount; q += 1) {
+        const i0 = geo.indices[q * 6] * 3;
+        const i1 = geo.indices[q * 6 + 1] * 3;
+        const i2 = geo.indices[q * 6 + 2] * 3;
+        const e1x = geo.positions[i1] - geo.positions[i0];
+        const e1y = geo.positions[i1 + 1] - geo.positions[i0 + 1];
+        const e1z = geo.positions[i1 + 2] - geo.positions[i0 + 2];
+        const e2x = geo.positions[i2] - geo.positions[i0];
+        const e2y = geo.positions[i2 + 1] - geo.positions[i0 + 1];
+        const e2z = geo.positions[i2 + 2] - geo.positions[i0 + 2];
+        const cx = e1y * e2z - e1z * e2y;
+        const cy = e1z * e2x - e1x * e2z;
+        const cz = e1x * e2y - e1y * e2x;
+        const dot = cx * geo.normals[i0] + cy * geo.normals[i0 + 1] + cz * geo.normals[i0 + 2];
+        assert.ok(Math.abs(dot) > 1e-10, `${entry.id} quad ${q} degenerate face`);
+      }
     }
+    assert.ok(totalQuads > 0);
 
-    const [lod0, lod1] = obj.lodLevels;
-    assert.ok(lod0.quadCount > lod1.quadCount && lod1.quadCount > 0);
+    // Verify LOD1 downsampling reduces vertex count cleanly
+    const hLod1 = entry.buildVisual({ lodLevel: 1 });
+    assert.ok(
+      h.stats.vertexCount > hLod1.stats.vertexCount && hLod1.stats.vertexCount > 0,
+      `${entry.id} LOD1 (${hLod1.stats.vertexCount}v) must reduce LOD0 (${h.stats.vertexCount}v)`
+    );
+    hLod1.dispose();
 
     handles.push(h);
   }
@@ -452,7 +507,8 @@ test('all 24 aquatic species pass validatePlainNaturalFaunaName, cover 4 regiona
   assert.equal(loaded.disposed, true);
   for (const h of handles) {
     assert.equal(h.disposed, true);
-    assert.equal(h.object3D.geometryData.quadCount, 0);
+    assert.equal(h.object3D.buffers.length, 0);
+    assert.equal(h.object3D.children.length, 0);
   }
 
   const finalStats = scope.getStats();

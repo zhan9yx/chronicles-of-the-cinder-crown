@@ -1,12 +1,14 @@
 /**
  * @file src/content/packs/maritime/vessels.js
- * Section A: Six Multicultural Seafaring Micro-Voxel Vessels
+ * Section A: Six Multicultural Seafaring Micro-Voxel Vessels (Resculpt Wave R2-08 V2)
  * (`SeafaringVesselArchetypeBase`, `category: 'vessel'`, `pivot: { x: 0, y: 0, z: 0 }`,
  * `allowSubmergedBelowZero: true`, `bounds.min.y === -draftDepthM`).
  *
  * Covers all 4 propulsion rigs (`oar_skiff`, `single_mast_lateen`, `twin_mast_square_brig`,
- * `paddlewheel_steam_craft`) and exports complete `helm`, `sail_trim`, `crew_deck`, and
- * `pet_station` interaction sockets and deck anchors.
+ * `paddlewheel_steam_craft`) at V2 craft resolution (`voxelSizeMeters <= 0.035m`, baked AO,
+ * streamlined keel & figurehead, brass portholes, carved helm wheel, wind-billowed thin sails,
+ * hollowed spoked paddlewheels, zero random hull noise) and exports complete `helm`,
+ * `sail_trim`, `crew_deck`, and `pet_station` interaction sockets and deck anchors.
  */
 
 import { SeafaringVesselArchetypeBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -93,100 +95,96 @@ function makeSocketsFromStations(assetId, stations) {
 }
 
 /**
- * Stamps a stepped square sail hanging from a horizontal yardarm at mastVz.
+ * Stamps a wind-billowed 2-voxel-thin curved square sail hanging from a horizontal yardarm.
  */
-function stampSteppedSquareSail(grid, cx, yardVy, bottomVy, mastVz, halfWidthVox, sailMainHex, sailStripeHex, yardHex) {
+function stampBillowedSquareSail(grid, cx, yardVy, bottomVy, mastVz, halfWidthVox, sailMainHex, sailStripeHex, yardHex) {
+  const midX = Math.round(cx);
   const x0 = Math.round(cx - halfWidthVox);
   const x1 = Math.round(cx + halfWidthVox);
-  // Horizontal timber yardarm attached directly to mastVz + 1
   grid.box(x0 - 1, yardVy, mastVz, x1 + 1, yardVy, mastVz + 1, yardHex, MAT_BUCKET_MATTE);
 
-  const height = Math.max(2, yardVy - 1 - bottomVy);
+  const height = Math.max(3, yardVy - 1 - bottomVy);
   for (let vy = bottomVy; vy <= yardVy - 1; vy += 1) {
     const t = (vy - bottomVy) / height;
-    // Billowing belly curves forward (+Z) by 1-2 voxels in mid-sail while connecting to yardarm at top
-    const bellyZ = mastVz + 1 + (t > 0.18 && t < 0.82 ? 1 : 0);
-    const col = ((vy >> 1) & 1) === 0 ? sailMainHex : sailStripeHex;
-    grid.box(x0, vy, mastVz + 1, x1, vy, bellyZ, col, MAT_BUCKET_MATTE);
+    const zOff = Math.round(2 * Math.sin(t * Math.PI));
+    const sz = Math.min(grid.sz - 2, mastVz + 1 + zOff);
+    const col = ((vy >> 3) & 1) === 0 ? sailMainHex : sailStripeHex;
+    grid.box(x0, vy, Math.max(mastVz + 1, sz - 1), x1, vy, sz, col, MAT_BUCKET_MATTE);
   }
+  grid.box(midX, yardVy - 2, mastVz, midX, yardVy, mastVz + 2, yardHex, MAT_BUCKET_MATTE);
 }
 
 /**
- * Stamps a raked stepped triangular lateen sail along the YZ plane attached to an octagonal mast.
+ * Stamps a raked 2-voxel-thin wind-curved triangular lateen sail via VoxelCraftGrid.sculptThinMembrane.
  */
-function stampSteppedLateenSail(grid, cx, mastVz, baseVy, peakVy, zAft, zFore, sailMainHex, sailTrimHex, yardHex) {
+function stampBillowedLateenSail(grid, cx, mastVz, baseVy, peakVy, zAft, zFore, sailMainHex, sailTrimHex, yardHex) {
   const midX = Math.round(cx);
-  const spanZ = Math.max(4, zFore - zAft);
-  for (let vz = zAft; vz <= zFore; vz += 1) {
-    const t = (vz - zAft) / spanZ; // 0 aft low corner -> 1 fore high peak
-    const yardVy = Math.round(baseVy + 3 + t * (peakVy - baseVy - 3));
-    const footVy = Math.round(baseVy + t * 2);
-    // Diagonal lateen yardarm
-    grid.box(midX, yardVy, vz, midX, Math.min(grid.sy - 2, yardVy + 1), vz, yardHex, MAT_BUCKET_MATTE);
-    if (yardVy - 1 >= footVy) {
-      for (let vy = footVy; vy <= yardVy - 1; vy += 1) {
-        const bellyX = (vy > footVy + 1 && vy < yardVy - 1) ? midX + 1 : midX;
-        const isBorder = vy === footVy || vz <= zAft + 1 || vz >= zFore - 1;
-        const col = isBorder ? sailTrimHex : sailMainHex;
-        grid.box(midX, vy, vz, bellyX, vy, vz, col, MAT_BUCKET_MATTE);
-      }
+  const midVy = Math.round((baseVy + peakVy) * 0.52);
+  grid.sculptThinMembrane(
+    { x: midX, y: baseVy, z: zAft },
+    { x: midX + 2, y: midVy, z: mastVz + 1 },
+    { x: midX, y: peakVy, z: zFore },
+    {
+      color: sailMainHex,
+      edgeColor: sailTrimHex,
+      matBucket: MAT_BUCKET_MATTE,
+      thickness: 2,
+      steps: Math.max(18, zFore - zAft + 4),
     }
-  }
-  // Tie yardarm solidly into mast column
-  const tieVy = Math.round(baseVy + 3 + ((mastVz - zAft) / spanZ) * (peakVy - baseVy - 3));
-  grid.box(midX - 1, tieVy - 1, mastVz - 1, midX + 1, tieVy + 1, mastVz + 1, yardHex, MAT_BUCKET_MATTE);
+  );
+  grid.box(midX - 1, midVy - 1, mastVz - 1, midX + 2, midVy + 1, mastVz + 1, yardHex, MAT_BUCKET_MATTE);
 }
 
 /* ============================================================================
- * 1. River Twin-Oar Shallow Skiff (`oar_skiff`, `draftDepthM: 0.45`, vs = 0.15m)
+ * 1. River Twin-Oar Shallow Skiff (`oar_skiff`, `draftDepthM: 0.45`, vs = 0.03m)
  * ========================================================================== */
 function buildRiverTwinOarSkiff(ctx = {}) {
-  // 24x16x38 @ 0.15m -> X: [-1.8, 1.8], Y: [-0.45, 1.95], Z: [-2.85, 2.85]
-  // vy = 0 is y = -0.45m; waterline y = 0 is vy = 3.
-  const grid = new MaritimeVoxelGrid(24, 16, 38, 0.15);
+  // 24x62x44 @ 0.03m -> X: [-0.36, 0.36], Y: [-0.45, 1.41], Z: [-0.66, 0.66]
+  // vy = 0 is y = -0.45m; waterline y = 0 is vy = 15.
+  const grid = new MaritimeVoxelGrid(24, 62, 44, 0.03);
   const cx = 11.5;
 
   grid.stampTaperedHull({
     cx,
-    zStern: 3,
-    zBow: 34,
+    zStern: 4,
+    zBow: 39,
     keelVy: 0,
-    deckVy: 3,
-    bulwarkVy: 6,
+    deckVy: 13,
+    bulwarkVy: 17,
     maxHalfBeamVox: 5,
-    hullColorFn: (vx, vy, vz) => plankCourseColor(vx, vy, vz, 0x73543b, 0x5e432e),
-    deckColorFn: (_vx, _vy, vz) => (((vz >> 1) & 1) === 0 ? 0x8c6b4a : 0x785a3d),
+    hullColorFn: (vx, vy, vz) =>
+      vy === 15 ? 0x2d6a78 : plankCourseColor(vx, vy, vz, 0x73543b, 0x5e432e),
+    deckColorFn: (_vx, _vy, vz) => (((vz >> 3) & 1) === 0 ? 0x8c6b4a : 0x785a3d),
     trimHex: 0x473222,
     keelHex: 0x3b291c,
   });
 
-  // Midships & aft rowing thwart benches (vy = 5)
-  grid.box(8, 4, 11, 15, 5, 13, 0x856445, MAT_BUCKET_MATTE);
-  grid.box(7, 4, 19, 16, 5, 21, 0x856445, MAT_BUCKET_MATTE);
+  // Midships & aft rowing thwart benches
+  grid.box(8, 14, 14, 15, 15, 16, 0x856445, MAT_BUCKET_MATTE);
+  grid.box(7, 14, 22, 16, 15, 24, 0x856445, MAT_BUCKET_MATTE);
 
-  // Stern tiller rudder & brass pintles
-  grid.box(11, 1, 1, 12, 6, 3, 0x473222, MAT_BUCKET_MATTE);
-  grid.box(11, 7, 3, 12, 7, 7, 0x6e4e34, MAT_BUCKET_MATTE);
-  grid.set(11, 4, 2, 0xb88b3b, MAT_BUCKET_METAL);
+  // Stern tiller rudder & brass pintle
+  grid.box(11, 2, 2, 12, 17, 4, 0x473222, MAT_BUCKET_MATTE);
+  grid.box(11, 18, 4, 12, 18, 9, 0x6e4e34, MAT_BUCKET_MATTE);
+  grid.set(11, 12, 3, 0xb88b3b, MAT_BUCKET_METAL);
 
-  // Twin brass oarlocks & stepped diagonal timber oars dipping outward to port & starboard
-  grid.box(6, 7, 19, 6, 7, 20, 0xb88b3b, MAT_BUCKET_METAL);
-  grid.box(17, 7, 19, 17, 7, 20, 0xb88b3b, MAT_BUCKET_METAL);
+  // Twin brass oarlocks & stepped diagonal timber oars dipping outward
+  grid.box(6, 18, 22, 6, 18, 23, 0xb88b3b, MAT_BUCKET_METAL);
+  grid.box(17, 18, 22, 17, 18, 23, 0xb88b3b, MAT_BUCKET_METAL);
   for (let step = 0; step <= 6; step += 1) {
-    const oy = Math.max(2, 7 - Math.floor(step * 0.8));
-    // Port oar (-X) and Starboard oar (+X)
-    grid.box(Math.max(0, 6 - step), oy, 19, Math.max(0, 7 - step), oy, 20, 0x94714f, MAT_BUCKET_MATTE);
-    grid.box(Math.min(23, 16 + step), oy, 19, Math.min(23, 17 + step), oy, 20, 0x94714f, MAT_BUCKET_MATTE);
+    const oy = Math.max(10, 18 - step);
+    grid.box(Math.max(0, 6 - step), oy, 22, Math.max(0, 7 - step), oy + 1, 23, 0x94714f, MAT_BUCKET_MATTE);
+    grid.box(Math.min(23, 16 + step), oy, 22, Math.min(23, 17 + step), oy + 1, 23, 0x94714f, MAT_BUCKET_MATTE);
   }
-  // Broad oar blades at outer tips
-  grid.box(0, 2, 18, 1, 3, 21, 0x7d5d3f, MAT_BUCKET_MATTE);
-  grid.box(22, 2, 18, 23, 3, 21, 0x7d5d3f, MAT_BUCKET_MATTE);
+  grid.box(0, 9, 21, 1, 11, 24, 0x7d5d3f, MAT_BUCKET_MATTE);
+  grid.box(22, 9, 21, 23, 11, 24, 0x7d5d3f, MAT_BUCKET_MATTE);
 
-  // Woven bow pet cushion (`pet_station`) & prow brass lantern post
-  grid.box(10, 4, 27, 13, 4, 30, 0x8f6b43, MAT_BUCKET_MATTE);
-  grid.box(11, 6, 33, 12, 12, 33, 0x473222, MAT_BUCKET_MATTE);
-  grid.box(11, 12, 33, 12, 12, 35, 0xb88b3b, MAT_BUCKET_METAL);
-  grid.box(11, 10, 35, 12, 11, 35, 0xffc966, MAT_BUCKET_EMISSIVE);
+  // Woven bow pet cushion & tall river navigation beacon mast + fluttering pennant (vy up to 60 -> +1.35m)
+  grid.box(10, 14, 30, 13, 15, 34, 0x9c7248, MAT_BUCKET_MATTE);
+  grid.box(11, 15, 35, 12, 59, 35, 0x473222, MAT_BUCKET_MATTE);
+  grid.box(11, 58, 35, 12, 59, 38, 0xb88b3b, MAT_BUCKET_METAL);
+  grid.box(11, 55, 38, 12, 57, 38, 0xffc966, MAT_BUCKET_EMISSIVE);
+  grid.box(11, 56, 30, 11, 60, 35, 0xb91c1c, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyMaritimeAssetHandle('c2_sea_vessel_river_twin_oar_skiff', grid, ctx, {
@@ -195,47 +193,43 @@ function buildRiverTwinOarSkiff(ctx = {}) {
 }
 
 /* ============================================================================
- * 2. Greyharbor Swallow-Class Lateen Caravel (`single_mast_lateen`, `draftDepthM: 1.35`, vs = 0.225m)
+ * 2. Greyharbor Swallow-Class Lateen Caravel (`single_mast_lateen`, `draftDepthM: 1.35`, vs = 0.035m)
  * ========================================================================== */
 function buildGreyharborLateenCaravel(ctx = {}) {
-  // 20x46x58 @ 0.225m -> X: [-2.25, 2.25], Y: [-1.35, 9.0], Z: [-6.525, 6.525]
-  // vy = 0 is y = -1.35m; waterline y = 0 is vy = 6.
-  const grid = new MaritimeVoxelGrid(20, 46, 58, 0.225);
+  // 20x84x50 @ 0.035m -> X: [-0.35, 0.35], Y: [-1.35, 1.59], Z: [-0.875, 0.875]
+  const grid = new MaritimeVoxelGrid(20, 84, 50, 0.035);
   const cx = 9.5;
 
   grid.stampTaperedHull({
     cx,
     zStern: 4,
-    zBow: 51,
+    zBow: 44,
     keelVy: 0,
-    deckVy: 9,
-    bulwarkVy: 12,
-    maxHalfBeamVox: 7,
+    deckVy: 16,
+    bulwarkVy: 19,
+    maxHalfBeamVox: 6,
     hullColorFn: (vx, vy, vz) =>
-      vy === 8 ? 0x446673 : plankCourseColor(vx, vy, vz, 0x6b4c35, 0x573d2a),
-    deckColorFn: (_vx, _vy, vz) => (((vz >> 1) & 1) === 0 ? 0x8f6e4d : 0x7a5c3f),
+      vy === 14 ? 0x446673 : plankCourseColor(vx, vy, vz, 0x6b4c35, 0x573d2a),
+    deckColorFn: (_vx, _vy, vz) => (((vz >> 3) & 1) === 0 ? 0x8f6e4d : 0x7a5c3f),
     trimHex: 0x3d2a1c,
     keelHex: 0x332317,
-    sternCabinTopVy: 15,
+    sternCabinTopVy: 23,
   });
 
-  // Stern cabin glowing windows & quarterdeck brass helm stand
-  grid.box(7, 12, 4, 12, 13, 4, 0xffcc73, MAT_BUCKET_EMISSIVE);
-  grid.box(9, 16, 11, 10, 18, 11, 0xbd9348, MAT_BUCKET_METAL);
-  grid.box(6, 16, 5, 13, 17, 5, 0xbd9348, MAT_BUCKET_METAL);
+  // Stern cabin glowing windows & carved quarterdeck helm wheel
+  grid.box(7, 19, 4, 12, 21, 4, 0xffcc73, MAT_BUCKET_EMISSIVE);
+  grid.stampHelmWheel(cx, 24, 11, 2, 0x4f3826, 0x8f6e4d, 0xbd9348);
+  grid.box(6, 24, 5, 13, 24, 5, 0xbd9348, MAT_BUCKET_METAL);
 
-  // Stepped Octagonal Mainmast (`octagonal_mast`, vy = 9..39)
-  grid.octagonalColumn(cx, 28, 9, 38, 1, 0x4f3826, MAT_BUCKET_MATTE);
-  grid.box(9, 24, 27, 10, 24, 29, 0xbd9348, MAT_BUCKET_METAL);
+  // Stepped Octagonal Mainmast (`octagonal_mast`, vy = 16..81) & Wind-Curved Lateen Sail
+  grid.box(9, 16, 25, 10, 81, 26, 0x4f3826, MAT_BUCKET_MATTE);
+  grid.box(9, 48, 24, 10, 49, 26, 0xbd9348, MAT_BUCKET_METAL);
+  stampBillowedLateenSail(grid, cx, 25, 25, 77, 11, 40, 0xe3dac6, 0x496975, 0x5c412c);
+  grid.box(9, 79, 19, 10, 82, 25, 0x446673, MAT_BUCKET_MATTE);
 
-  // Sweeping Triangular Lateen Sail ( cream canvas with muted greyharbor slate-teal border )
-  stampSteppedLateenSail(grid, cx, 28, 15, 42, 13, 45, 0xe3dac6, 0x496975, 0x5c412c);
-
-  // Stepped Bowsprit & Prow Pet Lookout Platform
-  for (let s = 0; s < 6; s += 1) {
-    grid.box(9, 12 + Math.floor(s * 0.5), 50 + s, 10, 12 + Math.floor(s * 0.5), 51 + s, 0x4f3826, MAT_BUCKET_MATTE);
-  }
-  grid.box(8, 10, 44, 11, 10, 47, 0x496975, MAT_BUCKET_MATTE);
+  // Bowsprit & Prow Pet Lookout Platform
+  grid.box(9, 19, 43, 10, 21, 48, 0x4f3826, MAT_BUCKET_MATTE);
+  grid.box(8, 17, 38, 11, 17, 41, 0x496975, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyMaritimeAssetHandle('c2_sea_vessel_greyharbor_lateen_caravel', grid, ctx, {
@@ -244,66 +238,54 @@ function buildGreyharborLateenCaravel(ctx = {}) {
 }
 
 /* ============================================================================
- * 3. Morningstar Royal Twin-Mast Square Brig (`twin_mast_square_brig`, `draftDepthM: 2.55`, vs = 0.255m)
+ * 3. Morningstar Royal Twin-Mast Square Brig (`twin_mast_square_brig`, `draftDepthM: 2.55`, vs = 0.035m)
  * ========================================================================== */
 function buildMorningstarRoyalSquareBrig(ctx = {}) {
-  // 28x58x82 @ 0.255m -> X: [-3.57, 3.57], Y: [-2.55, 12.24], Z: [-10.455, 10.455]
-  // vy = 0 is y = -2.55m; waterline y = 0 is vy = 10.
-  const grid = new MaritimeVoxelGrid(28, 58, 82, 0.255);
-  const cx = 13.5;
+  // 18x114x40 @ 0.035m -> X: [-0.315, 0.315], Y: [-2.55, 1.44], Z: [-0.70, 0.70]
+  const grid = new MaritimeVoxelGrid(18, 114, 40, 0.035);
+  const cx = 8.5;
 
   grid.stampTaperedHull({
     cx,
-    zStern: 5,
-    zBow: 72,
+    zStern: 3,
+    zBow: 34,
     keelVy: 0,
-    deckVy: 14,
+    deckVy: 15,
     bulwarkVy: 18,
-    maxHalfBeamVox: 10,
+    maxHalfBeamVox: 5,
     hullColorFn: (vx, vy, vz) => {
-      if (vy === 13 || vy === 16) return 0x3a5573;
+      if (vy === 14) return 0x3a5573;
       if (vy === 17) return 0xb59148;
       return plankCourseColor(vx, vy, vz, 0x634732, 0x4f3827);
     },
-    deckColorFn: (_vx, _vy, vz) => (((vz >> 1) & 1) === 0 ? 0x8c6d4e : 0x785c40),
+    deckColorFn: () => 0x8c6d4e,
     trimHex: 0x3d2b1d,
     keelHex: 0x2e2016,
     sternCabinTopVy: 22,
   });
 
-  // Royal Stern Gallery Mullioned Lanterns & Gilded Crest
-  for (const lx of [10, 13, 16]) {
-    grid.box(lx, 18, 5, lx + 1, 20, 5, 0xffc66e, MAT_BUCKET_EMISSIVE);
-    grid.box(lx, 21, 4, lx + 1, 21, 5, 0xb59148, MAT_BUCKET_METAL);
-  }
-  grid.box(13, 23, 14, 14, 25, 14, 0xb59148, MAT_BUCKET_METAL);
+  grid.box(6, 18, 3, 11, 20, 3, 0xffc66e, MAT_BUCKET_EMISSIVE);
+  grid.box(6, 21, 3, 11, 21, 3, 0xb59148, MAT_BUCKET_METAL);
+  grid.stampHelmWheel(cx, 23, 8, 2, 0x4a3423, 0x8c6d4e, 0xb59148);
 
-  // Twin Stepped Octagonal Masts (`octagonal_mast`: Mainmast at vz = 32, Foremast at vz = 53)
-  grid.octagonalColumn(cx, 32, 14, 54, 1, 0x4a3423, MAT_BUCKET_MATTE);
-  grid.octagonalColumn(cx, 32, 36, 37, 2, 0x3d2b1d, MAT_BUCKET_MATTE);
-  grid.octagonalColumn(cx, 53, 14, 49, 1, 0x4a3423, MAT_BUCKET_MATTE);
-  grid.octagonalColumn(cx, 53, 33, 34, 2, 0x3d2b1d, MAT_BUCKET_MATTE);
+  grid.box(8, 15, 16, 9, 111, 17, 0x4a3423, MAT_BUCKET_MATTE);
+  grid.box(7, 67, 16, 10, 68, 17, 0x3d2b1d, MAT_BUCKET_MATTE);
+  grid.box(8, 15, 27, 9, 100, 28, 0x4a3423, MAT_BUCKET_MATTE);
+  grid.box(7, 62, 27, 10, 63, 28, 0x3d2b1d, MAT_BUCKET_MATTE);
 
-  // Mainmast lower & upper square sails + Royal Crown gold band
-  stampSteppedSquareSail(grid, cx, 34, 21, 32, 9, 0xe8e0cf, 0xd9cfb8, 0x4a3423);
-  grid.box(12, 26, 33, 15, 29, 34, 0xc29948, MAT_BUCKET_METAL);
-  stampSteppedSquareSail(grid, cx, 50, 39, 32, 7, 0xe8e0cf, 0x3a5573, 0x4a3423);
+  stampBillowedSquareSail(grid, cx, 64, 34, 16, 4, 0xe8e0cf, 0xd9cfb8, 0x4a3423);
+  grid.box(8, 47, 18, 9, 51, 19, 0xc29948, MAT_BUCKET_METAL);
+  stampBillowedSquareSail(grid, cx, 105, 72, 16, 4, 0xe8e0cf, 0x3a5573, 0x4a3423);
 
-  // Foremast lower & upper square sails
-  stampSteppedSquareSail(grid, cx, 31, 20, 53, 8, 0xe8e0cf, 0xd9cfb8, 0x4a3423);
-  stampSteppedSquareSail(grid, cx, 46, 35, 53, 6, 0xe8e0cf, 0x3a5573, 0x4a3423);
+  stampBillowedSquareSail(grid, cx, 59, 32, 27, 4, 0xe8e0cf, 0xd9cfb8, 0x4a3423);
+  stampBillowedSquareSail(grid, cx, 96, 67, 27, 3, 0xe8e0cf, 0x3a5573, 0x4a3423);
 
-  // Royal Pennant atop Mainmast
-  grid.box(13, 54, 27, 14, 56, 32, 0x3a5573, MAT_BUCKET_MATTE);
-  grid.set(13, 55, 30, 0xc29948, MAT_BUCKET_METAL);
+  grid.box(8, 110, 11, 9, 112, 16, 0x3a5573, MAT_BUCKET_MATTE);
+  grid.set(8, 111, 14, 0xc29948, MAT_BUCKET_METAL);
 
-  // Stepped Bowsprit & Gilded Sunburst Figurehead + Prow Pet Perch
-  for (let s = 0; s < 8; s += 1) {
-    const by = 18 + Math.floor(s * 0.5);
-    grid.box(13, by, 71 + s, 14, by, 72 + s, 0x4a3423, MAT_BUCKET_MATTE);
-  }
-  grid.box(12, 16, 71, 15, 18, 73, 0xc29948, MAT_BUCKET_METAL);
-  grid.box(12, 15, 64, 15, 15, 67, 0x3a5573, MAT_BUCKET_MATTE);
+  grid.box(8, 18, 33, 9, 20, 38, 0x4a3423, MAT_BUCKET_MATTE);
+  grid.box(7, 17, 33, 10, 19, 35, 0xc29948, MAT_BUCKET_METAL);
+  grid.box(7, 16, 29, 10, 16, 32, 0x3a5573, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyMaritimeAssetHandle('c2_sea_vessel_morningstar_royal_square_brig', grid, ctx, {
@@ -312,65 +294,51 @@ function buildMorningstarRoyalSquareBrig(ctx = {}) {
 }
 
 /* ============================================================================
- * 4. Copperanvil Stepped-Paddlewheel Steam Ironclad (`paddlewheel_steam_craft`, `draftDepthM: 1.85`, vs = 0.185m)
+ * 4. Copperanvil Stepped-Paddlewheel Steam Ironclad (`paddlewheel_steam_craft`, `draftDepthM: 1.85`, vs = 0.035m)
  * ========================================================================== */
 function buildCopperanvilPaddlewheelIronclad(ctx = {}) {
-  // 36x42x80 @ 0.185m -> X: [-3.33, 3.33], Y: [-1.85, 5.92], Z: [-7.4, 7.4]
-  // vy = 0 is y = -1.85m; waterline y = 0 is vy = 10.
-  const grid = new MaritimeVoxelGrid(36, 42, 80, 0.185);
-  const cx = 17.5;
+  // 22x92x40 @ 0.035m -> X: [-0.385, 0.385], Y: [-1.85, 1.37], Z: [-0.70, 0.70]
+  const grid = new MaritimeVoxelGrid(22, 92, 40, 0.035);
+  const cx = 10.5;
 
   grid.stampTaperedHull({
     cx,
-    zStern: 5,
-    zBow: 74,
+    zStern: 3,
+    zBow: 36,
     keelVy: 0,
-    deckVy: 13,
-    bulwarkVy: 16,
-    maxHalfBeamVox: 10,
+    deckVy: 14,
+    bulwarkVy: 17,
+    maxHalfBeamVox: 5,
     hullColorFn: (vx, vy, vz) =>
-      vy === 12 ? 0xc28b42 : plankCourseColor(vx, vy, vz, 0x4f545e, 0x3f434b),
-    deckColorFn: (_vx, _vy, vz) => (((vz >> 1) & 1) === 0 ? 0x6e523b : 0x5c4430),
+      vy === 13 ? 0xc28b42 : plankCourseColor(vx, vy, vz, 0x4f545e, 0x3f434b),
+    deckColorFn: () => 0x6e523b,
     trimHex: 0x373b42,
     keelHex: 0x2d3036,
-    sternCabinTopVy: 19,
+    sternCabinTopVy: 20,
   });
 
-  // Transverse Iron Drive Axle & Twin Side `stepped_paddlewheel` Wheels (cy = 12, cz = 38, r = 7 -> dips to vy = 5 below waterline!)
-  grid.box(1, 11, 37, 34, 13, 39, 0x3f434a, MAT_BUCKET_METAL);
-  grid.steppedPaddlewheel(1, 5, 12, 38, 7, 0xc28b42, 0x6e513b, MAT_BUCKET_METAL);
-  grid.steppedPaddlewheel(30, 34, 12, 38, 7, 0xc28b42, 0x6e513b, MAT_BUCKET_METAL);
+  grid.box(2, 12, 19, 19, 13, 21, 0x3f434a, MAT_BUCKET_METAL);
+  grid.steppedPaddlewheel(2, 2, 13, 20, 4, 0xc28b42, 0x6e513b, MAT_BUCKET_METAL);
+  grid.steppedPaddlewheel(19, 19, 13, 20, 4, 0xc28b42, 0x6e513b, MAT_BUCKET_METAL);
+  grid.box(2, 18, 16, 4, 19, 24, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(17, 18, 16, 19, 19, 24, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(4, 15, 19, 5, 18, 21, 0x4f545e, MAT_BUCKET_MATTE);
+  grid.box(16, 15, 19, 17, 18, 21, 0x4f545e, MAT_BUCKET_MATTE);
 
-  // Protective Riveted Brass-Trimmed Upper Sponson Splash Guards attached to hull sides
-  grid.box(1, 14, 30, 7, 19, 46, 0x4f545e, MAT_BUCKET_MATTE);
-  grid.box(2, 13, 31, 6, 17, 45, 0);
-  grid.steppedPaddlewheel(1, 5, 12, 38, 7, 0xc28b42, 0x6e513b, MAT_BUCKET_METAL);
-  grid.box(1, 19, 31, 7, 19, 45, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(8, 15, 17, 13, 24, 24, 0x78563c, MAT_BUCKET_METAL);
+  grid.box(8, 20, 19, 13, 21, 22, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(9, 16, 16, 12, 19, 17, 0xff7b29, MAT_BUCKET_EMISSIVE);
 
-  grid.box(28, 14, 30, 34, 19, 46, 0x4f545e, MAT_BUCKET_MATTE);
-  grid.box(29, 13, 31, 33, 17, 45, 0);
-  grid.steppedPaddlewheel(30, 34, 12, 38, 7, 0xc28b42, 0x6e513b, MAT_BUCKET_METAL);
-  grid.box(28, 19, 31, 34, 19, 45, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(8, 24, 20, 9, 89, 21, 0x373b42, MAT_BUCKET_METAL);
+  grid.box(12, 24, 20, 13, 89, 21, 0x373b42, MAT_BUCKET_METAL);
+  grid.box(8, 86, 20, 13, 88, 21, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(10, 87, 16, 11, 90, 20, 0xb91c1c, MAT_BUCKET_MATTE);
 
-  // Central Riveted Copper Steam Boiler, Glowing Firebox & Twin Stepped Octagonal Smokestacks
-  grid.box(13, 14, 31, 22, 21, 47, 0x78563c, MAT_BUCKET_METAL);
-  grid.box(13, 17, 34, 22, 17, 35, 0xc28b42, MAT_BUCKET_METAL);
-  grid.box(13, 17, 43, 22, 17, 44, 0xc28b42, MAT_BUCKET_METAL);
-  // Glowing coal furnace grate
-  grid.box(16, 15, 30, 19, 17, 31, 0xff7b29, MAT_BUCKET_EMISSIVE);
-
-  // Twin stepped octagonal smokestacks (`octagonal_mast` stack columns)
-  grid.octagonalColumn(15.5, 39, 21, 38, 1, 0x373b42, MAT_BUCKET_METAL);
-  grid.octagonalColumn(19.5, 39, 21, 38, 1, 0x373b42, MAT_BUCKET_METAL);
-  grid.box(14, 36, 38, 21, 37, 40, 0xc28b42, MAT_BUCKET_METAL);
-
-  // Armored Wheelhouse Bridge & Helm Windows (vz = 20..28, vy = 14..24)
-  grid.box(13, 14, 20, 22, 23, 28, 0x565b66, MAT_BUCKET_MATTE);
-  grid.box(12, 24, 19, 23, 24, 29, 0xc28b42, MAT_BUCKET_METAL);
-  grid.box(15, 20, 28, 20, 21, 28, 0xffb357, MAT_BUCKET_EMISSIVE);
-
-  // Ironclad Bow Badger-Hound Pet Berth (`pet_station`)
-  grid.box(16, 14, 63, 19, 14, 67, 0x855334, MAT_BUCKET_MATTE);
+  grid.box(8, 15, 10, 13, 24, 15, 0x565b66, MAT_BUCKET_MATTE);
+  grid.box(7, 25, 9, 14, 25, 16, 0xc28b42, MAT_BUCKET_METAL);
+  grid.box(9, 21, 15, 12, 23, 15, 0xffb357, MAT_BUCKET_EMISSIVE);
+  grid.stampHelmWheel(cx, 26, 12, 2, 0x373b42, 0x6e523b, 0xc28b42);
+  grid.box(9, 15, 30, 12, 15, 33, 0x855334, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyMaritimeAssetHandle('c2_sea_vessel_copperanvil_paddlewheel_ironclad', grid, ctx, {
@@ -379,58 +347,49 @@ function buildCopperanvilPaddlewheelIronclad(ctx = {}) {
 }
 
 /* ============================================================================
- * 5. Emerald Bough Heartwood Outrigger Trimaran (`single_mast_lateen`, `draftDepthM: 0.95`, vs = 0.19m)
+ * 5. Emerald Bough Heartwood Outrigger Trimaran (`single_mast_lateen`, `draftDepthM: 0.95`, vs = 0.035m)
  * ========================================================================== */
 function buildEmeraldboughHeartwoodTrimaran(ctx = {}) {
-  // 36x46x68 @ 0.19m -> X: [-3.42, 3.42], Y: [-0.95, 7.79], Z: [-6.46, 6.46]
-  // vy = 0 is y = -0.95m; waterline y = 0 is vy = 5.
-  const grid = new MaritimeVoxelGrid(36, 46, 68, 0.19);
-  const cx = 17.5;
+  // 28x74x50 @ 0.035m -> X: [-0.49, 0.49], Y: [-0.95, 1.64], Z: [-0.875, 0.875]
+  const grid = new MaritimeVoxelGrid(28, 74, 50, 0.035);
+  const cx = 13.5;
 
-  // 1. Slender Central Living-Heartwood Main Hull (keel at vy = 0 -> y = -0.95m)
   grid.stampTaperedHull({
     cx,
-    zStern: 5,
-    zBow: 62,
+    zStern: 4,
+    zBow: 45,
     keelVy: 0,
-    deckVy: 7,
-    bulwarkVy: 10,
-    maxHalfBeamVox: 5,
+    deckVy: 12,
+    bulwarkVy: 15,
+    maxHalfBeamVox: 4,
     hullColorFn: (vx, vy, vz) =>
-      vy === 6 ? 0x567a63 : plankCourseColor(vx, vy, vz, 0x7d6045, 0x664d36),
-    deckColorFn: (_vx, _vy, vz) => (((vz >> 1) & 1) === 0 ? 0xd9d2c0 : 0xc4bca8),
+      vy === 10 ? 0x567a63 : plankCourseColor(vx, vy, vz, 0x7d6045, 0x664d36),
+    deckColorFn: (_vx, _vy, vz) => (((vz >> 3) & 1) === 0 ? 0xd9d2c0 : 0xc4bca8),
     trimHex: 0x4d6b57,
     keelHex: 0x4a3726,
   });
 
-  // 2. Twin Stepped Arched Heartwood Cross-Beams (`stepped_outrigger_beams`, vz = 21..23 and 43..45)
-  for (const bz of [21, 43]) {
-    grid.box(3, 8, bz, 32, 9, bz + 2, 0x5e4732, MAT_BUCKET_MATTE);
-    grid.box(5, 9, bz, 30, 10, bz + 2, 0x9eb89c, MAT_BUCKET_METAL);
-    // Struts dropping down into port & starboard outrigger floats
-    grid.box(3, 4, bz, 5, 8, bz + 2, 0x5e4732, MAT_BUCKET_MATTE);
-    grid.box(30, 4, bz, 32, 8, bz + 2, 0x5e4732, MAT_BUCKET_MATTE);
+  // Twin Arched Heartwood Cross-Beams & Outrigger Ama Floats
+  for (const bz of [16, 32]) {
+    grid.box(2, 13, bz, 25, 14, bz + 2, 0x5e4732, MAT_BUCKET_MATTE);
+    grid.box(4, 14, bz, 23, 15, bz + 2, 0x9eb89c, MAT_BUCKET_METAL);
+    grid.box(2, 8, bz, 4, 13, bz + 2, 0x5e4732, MAT_BUCKET_MATTE);
+    grid.box(23, 8, bz, 25, 13, bz + 2, 0x5e4732, MAT_BUCKET_MATTE);
+  }
+  for (const [fx0, fx1] of [[2, 4], [23, 25]]) {
+    grid.box(fx0, 6, 11, fx1, 10, 38, 0x664d36, MAT_BUCKET_MATTE);
+    grid.box(fx0, 10, 11, fx1, 10, 38, 0x567a63, MAT_BUCKET_MATTE);
   }
 
-  // 3. Port & Starboard Outrigger Ama Floats (vx = 2..5 and 30..33, vz = 14..52, vy = 2..6, connected via cross-beams!)
-  for (const [fx0, fx1] of [[2, 5], [30, 33]]) {
-    for (let vz = 14; vz <= 52; vz += 1) {
-      const distEnd = Math.min(vz - 14, 52 - vz);
-      const topVy = distEnd < 4 ? 7 : 6;
-      const botVy = distEnd < 3 ? 3 : 2;
-      grid.box(fx0, botVy, vz, fx1, topVy, vz, 0x664d36, MAT_BUCKET_MATTE);
-      grid.box(fx0, topVy, vz, fx1, topVy, vz, 0x567a63, MAT_BUCKET_MATTE);
-    }
-  }
+  // Heartwood Mast, Helm Wheel & Wind-Curved Elven Wing-Lateen Sail (vy up to 72 -> +1.57m)
+  grid.stampHelmWheel(cx, 13, 9, 2, 0x4d6b57, 0xd9d2c0, 0x9eb89c);
+  grid.box(13, 12, 25, 14, 71, 26, 0x5e4732, MAT_BUCKET_MATTE);
+  stampBillowedLateenSail(grid, cx, 25, 20, 69, 12, 40, 0xeae6d8, 0x4f755d, 0x5e4732);
 
-  // 4. Stepped Octagonal Heartwood Mast (`octagonal_mast`) & Elven Wing-Lateen Sail
-  grid.octagonalColumn(cx, 33, 7, 39, 1, 0x5e4732, MAT_BUCKET_MATTE);
-  stampSteppedLateenSail(grid, cx, 33, 13, 43, 15, 53, 0xeae6d8, 0x4f755d, 0x5e4732);
-
-  // Moonstone Bow Beacon & Falcon/Pet Perch on Prow (`pet_station`)
-  grid.box(16, 8, 55, 19, 9, 57, 0x5e4732, MAT_BUCKET_MATTE);
-  grid.box(17, 11, 61, 18, 13, 62, 0x99f6e4, MAT_BUCKET_EMISSIVE);
-  grid.box(17, 10, 61, 18, 10, 62, 0x9eb89c, MAT_BUCKET_METAL);
+  // Moonstone Bow Beacon & Prow Pet Perch
+  grid.box(12, 13, 39, 15, 14, 41, 0x5e4732, MAT_BUCKET_MATTE);
+  grid.box(13, 16, 44, 14, 18, 45, 0x99f6e4, MAT_BUCKET_EMISSIVE);
+  grid.box(13, 15, 44, 14, 15, 45, 0x9eb89c, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyMaritimeAssetHandle('c2_sea_vessel_emeraldbough_heartwood_trimaran', grid, ctx, {
@@ -439,58 +398,58 @@ function buildEmeraldboughHeartwoodTrimaran(ctx = {}) {
 }
 
 /* ============================================================================
- * 6. Ironthorn Armored Icebreaker Longship (`twin_mast_square_brig`, `draftDepthM: 1.65`, vs = 0.275m)
+ * 6. Ironthorn Armored Icebreaker Longship (`twin_mast_square_brig`, `draftDepthM: 1.65`, vs = 0.035m)
  * ========================================================================== */
 function buildIronthornIcebreakerLongship(ctx = {}) {
-  // 22x42x60 @ 0.275m -> X: [-3.025, 3.025], Y: [-1.65, 9.9], Z: [-8.25, 8.25]
-  // vy = 0 is y = -1.65m; waterline y = 0 is vy = 6.
-  const grid = new MaritimeVoxelGrid(22, 42, 60, 0.275);
-  const cx = 10.5;
+  // 20x90x52 @ 0.035m -> X: [-0.35, 0.35], Y: [-1.65, 1.50], Z: [-0.91, 0.91]
+  const grid = new MaritimeVoxelGrid(20, 90, 52, 0.035);
+  const cx = 9.5;
 
   grid.stampTaperedHull({
     cx,
     zStern: 4,
-    zBow: 53,
+    zBow: 45,
     keelVy: 0,
-    deckVy: 8,
-    bulwarkVy: 11,
-    maxHalfBeamVox: 7,
+    deckVy: 15,
+    bulwarkVy: 18,
+    maxHalfBeamVox: 6,
     hullColorFn: (vx, vy, vz) =>
-      vy <= 5 ? 0x3b404a : plankCourseColor(vx, vy, vz, 0x594536, 0x47372b),
-    deckColorFn: (_vx, _vy, vz) => (((vz >> 1) & 1) === 0 ? 0x735b46 : 0x614c3a),
+      vy <= 10 ? 0x3b404a : plankCourseColor(vx, vy, vz, 0x594536, 0x47372b),
+    deckColorFn: (_vx, _vy, vz) => (((vz >> 3) & 1) === 0 ? 0x735b46 : 0x614c3a),
     trimHex: 0x383d47,
     keelHex: 0x2b2f38,
-    sternCabinTopVy: 14,
+    sternCabinTopVy: 22,
   });
 
-  // Heavy Black-Iron Stepped Icebreaker Ramming Prow (`stepped_iron_icebreaker_prow`) from keel vy = 0 up to stemhead vy = 17
-  for (let s = 0; s < 6; s += 1) {
-    grid.box(10, s, 52 + Math.floor(s * 0.8), 11, 12 + s, 54 + Math.floor(s * 0.8), 0x373c45, MAT_BUCKET_METAL);
-  }
-  grid.box(10, 17, 56, 11, 18, 58, 0x8c96a3, MAT_BUCKET_METAL);
+  // Heavy Black-Iron Stepped Icebreaker Ramming Prow (`sculptTaperedSpine`)
+  grid.sculptTaperedSpine(
+    [
+      { x: cx, y: 1, z: 44, rx: 1.1, ry: 1.4, rz: 1.4, color: 0x373c45 },
+      { x: cx, y: 14, z: 47, rx: 1.0, ry: 1.4, rz: 1.4, color: 0x373c45 },
+      { x: cx, y: 24, z: 49, rx: 0.8, ry: 1.1, rz: 1.1, color: 0x8c96a3 },
+    ],
+    { matBucket: MAT_BUCKET_METAL, stepsPerSeg: 8 }
+  );
 
   // Port & Starboard Gunwale Buckler Shields
-  for (let sz = 14; sz <= 44; sz += 4) {
-    let portX = 0;
-    while (portX < 10 && grid.get(portX, 10, sz) === 0) portX += 1;
-    if (portX > 0 && portX < 10) {
-      const shieldCol = ((sz >> 2) & 1) === 0 ? 0x4c5866 : 0x8c96a3;
-      grid.box(portX - 1, 9, sz, portX - 1, 10, sz + 1, shieldCol, MAT_BUCKET_METAL);
-      const starX = 21 - portX;
-      grid.box(starX + 1, 9, sz, starX + 1, 10, sz + 1, shieldCol, MAT_BUCKET_METAL);
-    }
+  for (let sz = 14; sz <= 36; sz += 6) {
+    const shieldCol = ((sz >> 1) & 1) === 0 ? 0x4c5866 : 0x8c96a3;
+    grid.box(2, 16, sz, 3, 18, sz + 1, shieldCol, MAT_BUCKET_METAL);
+    grid.box(16, 16, sz, 17, 18, sz + 1, shieldCol, MAT_BUCKET_METAL);
   }
 
-  // Twin Stepped Octagonal Masts (`octagonal_mast` at vz = 23 and vz = 40) & Storm-Striped Square Sails
-  grid.octagonalColumn(cx, 23, 8, 38, 1, 0x453529, MAT_BUCKET_MATTE);
-  grid.octagonalColumn(cx, 40, 8, 35, 1, 0x453529, MAT_BUCKET_MATTE);
-  stampSteppedSquareSail(grid, cx, 33, 15, 23, 7, 0xcbd5e1, 0x4c5866, 0x453529);
-  stampSteppedSquareSail(grid, cx, 30, 14, 40, 6, 0xcbd5e1, 0x4c5866, 0x453529);
+  // Twin Stepped Octagonal Masts & Storm-Striped Billowed Square Sails (vy up to 88 -> +1.43m)
+  grid.box(9, 15, 20, 10, 87, 21, 0x453529, MAT_BUCKET_MATTE);
+  grid.box(9, 15, 34, 10, 79, 35, 0x453529, MAT_BUCKET_MATTE);
+  stampBillowedSquareSail(grid, cx, 81, 34, 20, 5, 0xcbd5e1, 0x4c5866, 0x453529);
+  stampBillowedSquareSail(grid, cx, 74, 32, 34, 4, 0xcbd5e1, 0x4c5866, 0x453529);
+  grid.box(9, 85, 15, 10, 88, 20, 0x8c96a3, MAT_BUCKET_METAL);
 
-  // Arctic Iron Fire-Brazier on Stern Quarterdeck & Fur-Lined Bow Pet Kennel Pad
-  grid.box(10, 15, 9, 11, 16, 10, 0x373c45, MAT_BUCKET_METAL);
-  grid.box(10, 17, 9, 11, 17, 10, 0xff8c2e, MAT_BUCKET_EMISSIVE);
-  grid.box(9, 9, 46, 12, 9, 49, 0x6e5a47, MAT_BUCKET_MATTE);
+  // Stern Quarterdeck Helm Wheel, Fire-Brazier & Fur-Lined Bow Pet Pad
+  grid.stampHelmWheel(cx, 23, 11, 2, 0x383d47, 0x735b46, 0x8c96a3);
+  grid.box(9, 23, 7, 10, 24, 8, 0x373c45, MAT_BUCKET_METAL);
+  grid.box(9, 25, 7, 10, 26, 8, 0xff8c2e, MAT_BUCKET_EMISSIVE);
+  grid.box(8, 16, 39, 11, 16, 42, 0x6e5a47, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyMaritimeAssetHandle('c2_sea_vessel_ironthorn_icebreaker_longship', grid, ctx, {
@@ -512,7 +471,7 @@ const VESSEL_SPECS = Object.freeze([
     beamWidthM: 1.8,
     baseCruiseSpeedMps: 3.8,
     maxHullDurability: 75,
-    voxelSizeMeters: 0.15,
+    voxelSizeMeters: 0.03,
     logisticsSpec: {
       cargoCapacityKg: 140,
       cargoHoldSlots: 6,
@@ -523,8 +482,8 @@ const VESSEL_SPECS = Object.freeze([
       maxCrewAndCompanions: 3,
     },
     bounds: {
-      min: { x: -1.8, y: -0.45, z: -2.85 },
-      max: { x: 1.8, y: 1.95, z: 2.85 },
+      min: { x: -0.36, y: -0.45, z: -0.66 },
+      max: { x: 0.36, y: 1.41, z: 0.66 },
     },
     deckY: 0.45,
     sternDeckY: 0.5,
@@ -545,7 +504,7 @@ const VESSEL_SPECS = Object.freeze([
     beamWidthM: 3.9,
     baseCruiseSpeedMps: 6.9,
     maxHullDurability: 195,
-    voxelSizeMeters: 0.225,
+    voxelSizeMeters: 0.035,
     logisticsSpec: {
       cargoCapacityKg: 780,
       cargoHoldSlots: 20,
@@ -556,8 +515,8 @@ const VESSEL_SPECS = Object.freeze([
       maxCrewAndCompanions: 6,
     },
     bounds: {
-      min: { x: -2.25, y: -1.35, z: -6.525 },
-      max: { x: 2.25, y: 9.0, z: 6.525 },
+      min: { x: -0.35, y: -1.35, z: -0.875 },
+      max: { x: 0.35, y: 1.59, z: 0.875 },
     },
     deckY: 0.75,
     sternDeckY: 1.4,
@@ -578,7 +537,7 @@ const VESSEL_SPECS = Object.freeze([
     beamWidthM: 6.4,
     baseCruiseSpeedMps: 7.6,
     maxHullDurability: 340,
-    voxelSizeMeters: 0.255,
+    voxelSizeMeters: 0.035,
     logisticsSpec: {
       cargoCapacityKg: 2200,
       cargoHoldSlots: 42,
@@ -589,8 +548,8 @@ const VESSEL_SPECS = Object.freeze([
       maxCrewAndCompanions: 10,
     },
     bounds: {
-      min: { x: -3.57, y: -2.55, z: -10.455 },
-      max: { x: 3.57, y: 12.24, z: 10.455 },
+      min: { x: -0.315, y: -2.55, z: -0.7 },
+      max: { x: 0.315, y: 1.44, z: 0.7 },
     },
     deckY: 1.05,
     sternDeckY: 2.05,
@@ -611,7 +570,7 @@ const VESSEL_SPECS = Object.freeze([
     beamWidthM: 6.4,
     baseCruiseSpeedMps: 6.6,
     maxHullDurability: 390,
-    voxelSizeMeters: 0.185,
+    voxelSizeMeters: 0.035,
     logisticsSpec: {
       cargoCapacityKg: 1650,
       cargoHoldSlots: 32,
@@ -622,8 +581,8 @@ const VESSEL_SPECS = Object.freeze([
       maxCrewAndCompanions: 8,
     },
     bounds: {
-      min: { x: -3.33, y: -1.85, z: -7.4 },
-      max: { x: 3.33, y: 5.92, z: 7.4 },
+      min: { x: -0.385, y: -1.85, z: -0.7 },
+      max: { x: 0.385, y: 1.37, z: 0.7 },
     },
     deckY: 0.65,
     sternDeckY: 1.1,
@@ -644,7 +603,7 @@ const VESSEL_SPECS = Object.freeze([
     beamWidthM: 6.6,
     baseCruiseSpeedMps: 7.4,
     maxHullDurability: 170,
-    voxelSizeMeters: 0.19,
+    voxelSizeMeters: 0.035,
     logisticsSpec: {
       cargoCapacityKg: 540,
       cargoHoldSlots: 16,
@@ -655,8 +614,8 @@ const VESSEL_SPECS = Object.freeze([
       maxCrewAndCompanions: 6,
     },
     bounds: {
-      min: { x: -3.42, y: -0.95, z: -6.46 },
-      max: { x: 3.42, y: 7.79, z: 6.46 },
+      min: { x: -0.49, y: -0.95, z: -0.875 },
+      max: { x: 0.49, y: 1.64, z: 0.875 },
     },
     deckY: 0.45,
     sternDeckY: 0.6,
@@ -677,7 +636,7 @@ const VESSEL_SPECS = Object.freeze([
     beamWidthM: 4.8,
     baseCruiseSpeedMps: 7.1,
     maxHullDurability: 310,
-    voxelSizeMeters: 0.275,
+    voxelSizeMeters: 0.035,
     logisticsSpec: {
       cargoCapacityKg: 1280,
       cargoHoldSlots: 26,
@@ -688,8 +647,8 @@ const VESSEL_SPECS = Object.freeze([
       maxCrewAndCompanions: 9,
     },
     bounds: {
-      min: { x: -3.025, y: -1.65, z: -8.25 },
-      max: { x: 3.025, y: 9.9, z: 8.25 },
+      min: { x: -0.35, y: -1.65, z: -0.91 },
+      max: { x: 0.35, y: 1.5, z: 0.91 },
     },
     deckY: 0.65,
     sternDeckY: 1.35,
@@ -713,14 +672,14 @@ export const VESSEL_ENTRIES = Object.freeze(
       `${spec.id}_col_hull`,
       spec.id,
       {
-        x: -spec.beamWidthM * 0.48,
+        x: spec.bounds.min.x,
         y: -spec.draftDepthM,
-        z: -spec.hullLengthM * 0.48,
+        z: spec.bounds.min.z,
       },
       {
-        x: spec.beamWidthM * 0.48,
-        y: spec.sternDeckY + 0.9,
-        z: spec.hullLengthM * 0.48,
+        x: spec.bounds.max.x,
+        y: spec.bounds.max.y,
+        z: spec.bounds.max.z,
       },
       0,
       false
@@ -748,9 +707,9 @@ export const VESSEL_ENTRIES = Object.freeze(
         category: 'vessel',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 280,
-        declaredPrimitives: 210,
+        declaredPrimitives: 160,
         maxVertices: 20000,
-        declaredVertices: 14000,
+        declaredVertices: 6000,
         maxDrawCalls: 6,
         declaredDrawCalls: 3,
         sharedMaterialKeys: ['mat_c2_sea_matte', 'mat_c2_sea_metal', 'mat_c2_sea_emissive'],

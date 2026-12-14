@@ -168,6 +168,13 @@ export function buildTreadleWeavingLoomRecipe() {
   c.addBox(16, 0, 19, 18, 8, 23, cherryDark, WOOD, 'weaver_bench_leg');
   c.addBox(5, 8, 19, 19, 10, 23, cherryFrame, WOOD, 'weaver_bench_seat');
 
+  // V2 individual vertical reed beater comb slots, taut warp yarn grooves & boat shuttle bobbin
+  for (let fx = 14; fx <= 34; fx += 10) {
+    c.carveFine(fx, 31, 24, fx + 2, 40, 26);
+    c.carveFine(fx, 29, 10, fx + 2, 30, 20);
+  }
+  c.fineBox(32, 31, 29, 36, 33, 31, warpCream, WOOD, 'shuttle_yarn_bobbin');
+
   return c;
 }
 
@@ -175,9 +182,11 @@ export function buildTreadleWeavingLoomRecipe() {
  * 23. c6_home_carpenter_planing_bench — 木工刨料台 (furnishing, workbench_anvil, 3x1, 36x22x14)
  */
 export function buildCarpenterPlaningBenchRecipe() {
-  const c = createHomesteadBoxCollector(36, 22, 14);
+  // Fine 1.7cm joiner workbench grid (48x32x22 @ 0.017m => 0.816m W x 0.544m H x 0.374m D)
+  const c = createHomesteadBoxCollector(48, 32, 22, { gridScale: 1 });
   const beechLeg = 0x5c3d24;
   const beechSlab = 0x996d43;
+  const beechDark = 0x785230;
   const pineWorkpiece = 0xd6b072;
   const woodShavings = 0xebd196;
   const planeRosewood = 0x6e2b24;
@@ -186,36 +195,46 @@ export function buildCarpenterPlaningBenchRecipe() {
   const brass = 0xd6a648;
   const malletOak = 0x452b1a;
 
-  // 4 heavy mortised beechwood trestle legs, floor skids & lower seasoned-lumber shelf (y = 0..14)
-  c.addBox(3, 0, 2, 6, 2, 12, malletOak, WOOD, 'joiner_trestle_skid_w');
-  c.addBox(30, 0, 2, 33, 2, 12, malletOak, WOOD, 'joiner_trestle_skid_e');
-  c.addBox(3, 2, 3, 6, 14, 5, beechLeg, WOOD, 'joiner_bench_leg');
-  c.addBox(30, 2, 3, 33, 14, 5, beechLeg, WOOD, 'joiner_bench_leg');
-  c.addBox(3, 2, 9, 6, 14, 11, beechLeg, WOOD, 'joiner_bench_leg');
-  c.addBox(30, 2, 9, 33, 14, 11, beechLeg, WOOD, 'joiner_bench_leg');
-  c.addBox(5, 3, 4, 31, 5, 10, beechLeg, WOOD, 'lower_timber_shelf');
-  c.addBox(9, 5, 5, 26, 7, 9, pineWorkpiece, WOOD, 'stacked_seasoned_planks');
+  // Mortised beechwood trestle skids, 4 braced legs & lower seasoned-lumber rack (y = 0..20)
+  c.addBox(4, 0, 3, 8, 3, 19, malletOak, WOOD, 'joiner_trestle_skid_w');
+  c.addBox(40, 0, 3, 44, 3, 19, malletOak, WOOD, 'joiner_trestle_skid_e');
+  c.addBox(4, 3, 4, 8, 20, 8, beechLeg, WOOD, 'joiner_leg_nw');
+  c.addBox(40, 3, 4, 44, 20, 8, beechLeg, WOOD, 'joiner_leg_ne');
+  c.addBox(4, 3, 14, 8, 20, 18, beechLeg, WOOD, 'joiner_leg_sw');
+  c.addBox(40, 3, 14, 44, 20, 18, beechLeg, WOOD, 'joiner_leg_se');
+  c.addBox(7, 5, 6, 41, 7, 16, beechLeg, WOOD, 'lower_timber_shelf');
+  c.addBox(12, 7, 7, 35, 10, 11, pineWorkpiece, WOOD, 'stacked_seasoned_plank_1');
+  c.addBox(13, 7, 12, 34, 11, 15, beechSlab, WOOD, 'stacked_seasoned_plank_2');
 
-  // Thick laminated beechwood joiner top with recessed rear tool-well (y = 14..17)
-  c.addBox(1, 14, 2, 34, 17, 12, beechSlab, WOOD, 'thick_joiner_slab');
-  c.addBox(2, 17, 2, 33, 20, 4, malletOak, WOOD, 'rear_chisel_tool_rack');
+  // Thick laminated beechwood joiner slab with recessed rear tool-well & bench-dog holes (y = 20..24)
+  c.addBox(2, 20, 3, 45, 24, 18, beechSlab, WOOD, 'thick_joiner_slab');
+  c.carveFine(5, 22, 5, 42, 24, 8);
+  for (const dx of [10, 16, 22, 28, 34, 40]) {
+    c.fineBox(dx, 23, 16, dx + 1, 24, 17, malletOak, WOOD, 'bench_dog_hole');
+  }
+  c.addBox(3, 24, 3, 44, 29, 5, malletOak, WOOD, 'rear_chisel_tool_rack');
 
-  // Front face-vise & right-end tail-vise with wooden screw handles & iron guide rods
-  c.addBox(5, 13, 12, 12, 17, 13, malletOak, WOOD, 'front_vise_jaw');
-  c.addBox(8, 14, 13, 9, 16, 14, wroughtIron, METAL, 'vise_screw_hub');
-  c.addBox(6, 14, 13, 11, 15, 14, pineWorkpiece, WOOD, 'vise_tommy_bar');
-  c.addBox(34, 14, 5, 36, 17, 11, malletOak, WOOD, 'tail_vise_block');
+  // Front face-vise & right-end tail-vise with twin iron guide rods & wooden screw tommy-bar
+  c.addBox(7, 18, 18, 17, 24, 20, malletOak, WOOD, 'front_vise_jaw');
+  c.addBox(11, 20, 20, 13, 22, 22, wroughtIron, METAL, 'vise_screw_hub');
+  c.addBox(9, 19, 21, 15, 21, 22, pineWorkpiece, WOOD, 'vise_tommy_bar');
+  c.addBox(45, 20, 8, 48, 24, 16, malletOak, WOOD, 'tail_vise_block');
+  c.fineBox(46, 21, 11, 48, 23, 13, wroughtIron, METAL, 'tail_vise_screw');
 
-  // Clamped pine board, rosewood jack-plane, curled golden wood shavings & brass try-square
-  c.addBox(7, 17, 6, 25, 18, 10, pineWorkpiece, WOOD, 'clamped_pine_board');
-  c.addBox(13, 18, 7, 19, 20, 9, planeRosewood, WOOD, 'rosewood_jack_plane');
-  c.addBox(15, 19, 7, 17, 22, 9, steelBlade, METAL, 'plane_steel_iron');
-  c.addBox(19, 18, 7, 23, 19, 10, woodShavings, WOOD, 'curled_wood_shavings');
+  // Clamped pine board, rosewood jack-plane with angled steel iron, curled golden shavings & tools
+  c.addBox(10, 24, 9, 34, 26, 15, pineWorkpiece, WOOD, 'clamped_pine_board');
+  c.addBox(18, 26, 10, 26, 29, 14, planeRosewood, WOOD, 'rosewood_jack_plane');
+  c.fineBox(24, 29, 11, 26, 31, 13, beechDark, WOOD, 'plane_rear_tote');
+  c.addBox(21, 28, 10, 23, 32, 14, steelBlade, METAL, 'plane_steel_iron');
+  c.addBox(26, 26, 10, 32, 28, 15, woodShavings, WOOD, 'curled_wood_shavings');
+  c.carveFine(28, 27, 12, 30, 28, 14);
 
-  c.addBox(27, 17, 6, 31, 18, 9, brass, METAL, 'brass_try_square_stock');
-  c.addBox(29, 17, 9, 31, 18, 11, steelBlade, METAL, 'try_square_blade');
-  c.addBox(6, 20, 2, 8, 22, 4, steelBlade, METAL, 'rack_wood_chisels');
-  c.addBox(11, 20, 2, 14, 22, 4, malletOak, WOOD, 'joiner_wood_mallet');
+  c.addBox(36, 24, 9, 41, 25, 13, brass, METAL, 'brass_try_square_stock');
+  c.addBox(39, 24, 13, 41, 25, 17, steelBlade, METAL, 'try_square_blade');
+  for (const cx of [8, 12, 16]) {
+    c.fineBox(cx, 29, 3, cx + 2, 32, 5, steelBlade, METAL, 'rack_bevel_chisel');
+  }
+  c.addBox(21, 29, 3, 25, 32, 5, malletOak, WOOD, 'joiner_wood_mallet');
 
   return c;
 }
@@ -262,6 +281,18 @@ export function buildBrickWoodPotteryKilnRecipe() {
   c.addBox(17, 2, 4, 23, 13, 12, splitWood, WOOD, 'pottery_cooling_shelf');
   c.addBox(18, 13, 5, 21, 17, 8, celadonGlaze, WOOD, 'glazed_celadon_vase');
   c.addBox(18, 13, 9, 21, 16, 12, rawClay, WOOD, 'bisque_clay_bowl');
+
+  // V2 recessed arched red-brick furnace mouth, glowing hearth core & hollowed pottery vessels
+  c.carveFine(14, 5, 38, 24, 13, 42);
+  c.carveFine(16, 13, 38, 22, 15, 42);
+  c.fineBox(15, 5, 36, 23, 9, 39, fireOrange, METAL, 'recessed_furnace_coals');
+  c.fineBox(17, 7, 37, 21, 12, 39, fireGold, METAL, 'recessed_furnace_flame');
+  // Hollow out potter's shelf bays & add unglazed greenware pot on mid shelf
+  c.carveFine(35, 6, 10, 45, 23, 22);
+  c.fineBox(34, 15, 9, 46, 17, 23, splitWood, WOOD, 'pottery_mid_shelf_plank');
+  c.fineBox(37, 17, 12, 42, 22, 17, rawClay, WOOD, 'greenware_unfired_jar');
+  c.fineBox(38, 22, 13, 41, 23, 16, rawClay, WOOD, 'greenware_jar_lip');
+  c.carveFine(38, 29, 19, 40, 32, 22);
 
   return c;
 }
@@ -407,6 +438,14 @@ export function buildSugarIronCauldronStoveRecipe() {
   c.addBox(16, 2, 5, 22, 12, 19, oakTable, WOOD, 'sugar_molding_bench');
   c.addBox(17, 12, 6, 21, 14, 11, brownSugar, WOOD, 'molded_brown_sugar_blocks');
   c.addBox(17, 2, 19, 21, 15, 22, caneGreen, WOOD, 'bundled_sugarcane_stalks');
+  // V2 recessed arched firebox, distinct brown-sugar brick grid & segmented sugarcane nodes
+  c.carveFine(14, 5, 38, 22, 13, 42);
+  c.fineBox(15, 5, 36, 21, 10, 39, fireEmber, METAL, 'deep_cane_fire');
+  c.carveFine(36, 26, 15, 37, 28, 22);
+  c.carveFine(34, 26, 18, 42, 28, 19);
+  for (const cy of [10, 18, 26]) {
+    c.fineBox(34, cy, 38, 42, cy + 1, 44, oakTable, WOOD, 'sugarcane_stalk_node');
+  }
 
   return c;
 }
@@ -547,6 +586,15 @@ export function buildHideStretchingFrameRecipe() {
   c.addBox(6, 7, 8, 9, 11, 11, barkTanninJar, WOOD, 'oak_bark_tanning_crock');
   c.addBox(11, 7, 8, 15, 8, 10, boneScraper, WOOD, 'bone_hide_slicker');
   c.addBox(16, 7, 8, 18, 8, 10, brass, METAL, 'brass_stitching_awl');
+  // V2 open tension-lacing apertures around taut buckskin perimeter so individual hemp cords show!
+  for (let fx = 12; fx <= 34; fx += 4) {
+    c.carveFine(fx, 44, 10, fx + 2, 46, 14);
+    c.carveFine(fx, 16, 10, fx + 2, 18, 14);
+  }
+  for (let fy = 20; fy <= 40; fy += 4) {
+    c.carveFine(10, fy, 10, 14, fy + 2, 14);
+    c.carveFine(34, fy, 10, 38, fy + 2, 14);
+  }
 
   return c;
 }
@@ -603,16 +651,16 @@ export function buildHearthsideBookcaseRecipe() {
   c.addBox(0, 32, 0, 36, 34, 12, oakDark, WOOD, 'continuous_crown_cornice');
 
   // Colorful books, reading oil-lamp & ticking mantel clock
-  c.addBox(4, 2, 4, 11, 8, 9, oakDark, WOOD, 'lower_cabinet_left');
-  c.addBox(25, 2, 4, 32, 8, 9, oakDark, WOOD, 'lower_cabinet_right');
-  c.addBox(4, 9, 4, 8, 13, 8, bookCrimson, WOOD, 'crimson_storybooks');
-  c.addBox(8, 9, 4, 11, 13, 8, bookCobalt, WOOD, 'cobalt_almanacs');
-  c.addBox(25, 9, 4, 29, 13, 8, bookForest, WOOD, 'herbal_lore_tomes');
-  c.addBox(4, 15, 4, 10, 19, 8, bookForest, WOOD, 'shelf_books_mid_l');
-  c.addBox(26, 15, 4, 32, 19, 8, bookCrimson, WOOD, 'shelf_books_mid_r');
-  c.addBox(4, 21, 4, 11, 25, 8, creamPage, WOOD, 'stacked_journals');
-  c.addBox(25, 21, 4, 31, 25, 8, bookCobalt, WOOD, 'astronomy_volumes');
-  c.addBox(14, 27, 4, 22, 31, 8, bookCrimson, WOOD, 'overmantel_classics');
+  c.addBox(3, 2, 3, 12, 8, 9, oakDark, WOOD, 'lower_cabinet_left');
+  c.addBox(24, 2, 3, 33, 8, 9, oakDark, WOOD, 'lower_cabinet_right');
+  c.addBox(3, 9, 3, 8, 13, 8, bookCrimson, WOOD, 'crimson_storybooks');
+  c.addBox(8, 9, 3, 12, 13, 8, bookCobalt, WOOD, 'cobalt_almanacs');
+  c.addBox(24, 9, 3, 29, 13, 8, bookForest, WOOD, 'herbal_lore_tomes');
+  c.addBox(3, 15, 3, 10, 19, 8, bookForest, WOOD, 'shelf_books_mid_l');
+  c.addBox(26, 15, 3, 33, 19, 8, bookCrimson, WOOD, 'shelf_books_mid_r');
+  c.addBox(3, 21, 3, 11, 25, 8, creamPage, WOOD, 'stacked_journals');
+  c.addBox(25, 21, 3, 32, 25, 8, bookCobalt, WOOD, 'astronomy_volumes');
+  c.addBox(13, 27, 3, 23, 31, 8, bookCrimson, WOOD, 'overmantel_classics');
 
   c.addBox(16, 22, 7, 20, 26, 10, brass, METAL, 'mantel_pendulum_clock');
   c.addBox(13, 22, 8, 15, 25, 10, fireGold, METAL, 'warm_reading_oil_lamp');

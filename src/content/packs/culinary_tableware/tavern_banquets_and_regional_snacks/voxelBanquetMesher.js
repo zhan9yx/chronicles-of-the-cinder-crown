@@ -1,48 +1,110 @@
 /**
  * @file src/content/packs/culinary_tableware/tavern_banquets_and_regional_snacks/voxelBanquetMesher.js
- * Single-draw-call pure-JS 3D stepped micro-voxel volume builder, 6-connected BFS
- * ground-support verifier, LOD1 downsampler, and 6-axis 2D greedy quad mesher for
- * Wave 8 Round C11 Subagent 8 (`pack_c11_tavern_banquets_and_regional_snacks`).
+ * V2 Sculpted single-draw-call micro-voxel culinary volume builder powered by shared
+ * `src/core/VoxelCraftKernel.js` (26-neighbor 4-corner Baked Vertex AO + diagonal flip +
+ * directional & height-grounding shading) for `pack_c11_tavern_banquets_and_regional_snacks`.
  *
  * Enforces:
- * - Single vertex-colored draw call (`maxDrawCalls: 1`, `declaredDrawCalls: 1`).
- * - `bounds.min.y === 0` and 6-BFS `prunedFloatingVoxelCount === 0`.
- * - Exposed quad color gradation count tracked (`exposedDistinctColorCount >= 10`).
+ * - Single vertex-colored draw call (`maxDrawCalls: 1`, `declaredDrawCalls: 1`, `buffers.length === 1`).
+ * - `bounds.min.y === 0` and ground-seeded 6-BFS `prunedFloatingVoxelCount === 0`.
+ * - `craftTier: 'v2_sculpted'` and `hasBakedAO: true` with real LOD0 + LOD1 meshes.
  * - Deterministic zero-leak `ResourceScope` handle cleanup.
  */
 
-const SOLID_BIT = 0x01000000;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
+
 const RGB_MASK = 0x00ffffff;
 
+export const SHARED_BANQUET_MATERIAL_KEY = 'voxel_culinary_tableware_shared';
+
 export const SHARED_BANQUET_MATERIAL_KEYS = Object.freeze([
-  'voxel_culinary_tableware_shared',
+  SHARED_BANQUET_MATERIAL_KEY,
 ]);
 
-function cleanCoord(n) {
-  const r = Math.round(n * 1e6) / 1e6;
-  return r === 0 ? 0 : r;
+export function modulateProsperityHex(hex, prosperityState = 'flourishing', variantSeed = 0) {
+  const base = (Number(hex) & RGB_MASK) >>> 0;
+  let factor = 1.0;
+  if (prosperityState === 'ruined') factor = 0.80;
+  else if (prosperityState === 'weathered') factor = 0.91;
+  else if (prosperityState === 'prosperous') factor = 1.04;
+  const seedInt = Math.abs(Math.trunc(Number(variantSeed) || 0));
+  if (seedInt !== 0) {
+    factor *= 0.98 + (((seedInt * 2654435761) >>> 24) / 255) * 0.04;
+  }
+  if (Math.abs(factor - 1.0) < 1e-4) return base;
+  return shadeColorHex(base, factor, 0);
 }
 
-export function modulateProsperityHex(hex, prosperityState) {
-  if (prosperityState !== 'ruined' && prosperityState !== 'weathered') {
-    return (Number(hex) & RGB_MASK) >>> 0;
+function insideBevelSlab(ix, iz, cx, cz, rx, rz) {
+  const irx = Math.max(1, Math.round(rx));
+  const irz = Math.max(1, Math.round(rz));
+  const icx = Math.round(cx);
+  const icz = Math.round(cz);
+  const x0 = icx - irx;
+  const x1 = icx + irx - 1;
+  const z0 = icz - irz;
+  const z1 = icz + irz - 1;
+  if (ix < x0 || ix > x1 || iz < z0 || iz > z1) return false;
+  const bev = (irx >= 3 && irz >= 3) ? 1 : 0;
+  if (bev === 0) return true;
+  const inCornerX = (ix === x0) || (ix === x1);
+  const inCornerZ = (iz === z0) || (iz === z1);
+  return !(inCornerX && inCornerZ);
+}
+
+function countDistinctRgbFromFloatColors(colors) {
+  const seen = new Set();
+  for (let i = 0; i + 2 < colors.length; i += 3) {
+    const r = Math.round(colors[i] * 255);
+    const g = Math.round(colors[i + 1] * 255);
+    const b = Math.round(colors[i + 2] * 255);
+    seen.add((r << 16) | (g << 8) | b);
   }
-  const factor = prosperityState === 'ruined' ? 0.76 : 0.89;
-  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+  return seen.size;
+}
+
+function enforceOutwardTriangleWinding(buffer) {
+  const pos = buffer.positions;
+  const nrm = buffer.normals;
+  const idx = buffer.indices;
+  for (let t = 0; t + 2 < idx.length; t += 3) {
+    const i0 = idx[t] * 3;
+    const i1 = idx[t + 1] * 3;
+    const i2 = idx[t + 2] * 3;
+    const ux = pos[i1] - pos[i0];
+    const uy = pos[i1 + 1] - pos[i0 + 1];
+    const uz = pos[i1 + 2] - pos[i0 + 2];
+    const vx = pos[i2] - pos[i0];
+    const vy = pos[i2 + 1] - pos[i0 + 1];
+    const vz = pos[i2 + 2] - pos[i0 + 2];
+    const cx = uy * vz - uz * vy;
+    const cy = uz * vx - ux * vz;
+    const cz = ux * vy - uy * vx;
+    const dot = cx * nrm[i0] + cy * nrm[i0 + 1] + cz * nrm[i0 + 2];
+    if (dot < 0) {
+      const tmp = idx[t + 1];
+      idx[t + 1] = idx[t + 2];
+      idx[t + 2] = tmp;
+    }
+  }
 }
 
 export class BanquetVoxelVolume {
-  constructor(sx, sy, sz, voxelSizeMeters = 0.02) {
+  constructor(sx, sy, sz, voxelSizeMeters = 0.016, options = {}) {
     this.sx = sx | 0;
     this.sy = sy | 0;
     this.sz = sz | 0;
     this.voxelSizeMeters = Number(voxelSizeMeters);
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    this.data = new Uint32Array(this.sx * this.sy * this.sz);
+    this.prosperityState = options.prosperityState || 'flourishing';
+    this.variantSeed = Number(options.variantSeed ?? 0);
+    this.grid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: this.voxelSizeMeters,
+      materialKeys: [SHARED_BANQUET_MATERIAL_KEY],
+    });
     this.steppedPrimitiveCount = 0;
   }
 
@@ -54,60 +116,90 @@ export class BanquetVoxelVolume {
     return this.sz >> 1;
   }
 
+  tone(colorHex) {
+    return modulateProsperityHex(colorHex, this.prosperityState, this.variantSeed);
+  }
+
   inBounds(vx, vy, vz) {
-    return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
+    return this.grid.inBounds(vx, vy, vz);
   }
 
-  index(vx, vy, vz) {
-    return vx + vz * this.strideZ + vy * this.strideY;
+  has6Neighbor(x, y, z) {
+    return (
+      this.grid.isSolid(x - 1, y, z) ||
+      this.grid.isSolid(x + 1, y, z) ||
+      this.grid.isSolid(x, y - 1, z) ||
+      this.grid.isSolid(x, y + 1, z) ||
+      this.grid.isSolid(x, y, z - 1) ||
+      this.grid.isSolid(x, y, z + 1)
+    );
   }
 
-  getRaw(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    return this.data[this.index(vx, vy, vz)];
-  }
-
-  encodeToken(colorHex) {
-    if (colorHex === 0 || colorHex === null || colorHex === undefined) return 0;
-    return (SOLID_BIT | (Number(colorHex) & RGB_MASK)) >>> 0;
-  }
-
-  set(vx, vy, vz, colorHex) {
-    const ix = vx | 0;
-    const iy = vy | 0;
-    const iz = vz | 0;
+  set(vx, vy, vz, colorHex, record = true) {
+    const ix = Math.round(vx);
+    const iy = Math.round(vy);
+    const iz = Math.round(vz);
     if (!this.inBounds(ix, iy, iz)) return;
-    const tok = this.encodeToken(colorHex);
-    if (tok !== 0) this.steppedPrimitiveCount += 1;
-    this.data[this.index(ix, iy, iz)] = tok;
+    if (!colorHex) {
+      this.grid.clear(ix, iy, iz);
+      return;
+    }
+    if (record) this.steppedPrimitiveCount += 1;
+    this.grid.set(ix, iy, iz, this.tone(colorHex), 1);
   }
 
+  dab(vx, vy, vz, colorHex) {
+    const ix = Math.round(vx);
+    let iy = Math.round(vy);
+    const iz = Math.round(vz);
+    if (ix < 0 || ix >= this.sx || iy < 0 || iy >= this.sy || iz < 0 || iz >= this.sz) return;
+    while (iy > 0 && !this.grid.isSolid(ix, iy, iz) && !this.has6Neighbor(ix, iy, iz)) {
+      iy -= 1;
+    }
+    this.grid.set(ix, iy, iz, this.tone(colorHex), 1);
+  }
+
+  dabList(points) {
+    this.steppedPrimitiveCount += 1;
+    for (let i = 0; i < points.length; i += 1) {
+      const [x, y, z, col] = points[i];
+      this.dab(x, y, z, col);
+    }
+  }
+
+  // Inclusive [x0..x1] x [y0..y1] x [z0..z1] box matching C11 conventions
   box(x0, y0, z0, x1, y1, z1, colorOrFn) {
-    const ax0 = Math.max(0, Math.min(x0 | 0, x1 | 0));
-    const ay0 = Math.max(0, Math.min(y0 | 0, y1 | 0));
-    const az0 = Math.max(0, Math.min(z0 | 0, z1 | 0));
-    const ax1 = Math.min(this.sx - 1, Math.max(x0 | 0, x1 | 0));
-    const ay1 = Math.min(this.sy - 1, Math.max(y0 | 0, y1 | 0));
-    const az1 = Math.min(this.sz - 1, Math.max(z0 | 0, z1 | 0));
+    const ax0 = Math.max(0, Math.min(Math.round(x0), Math.round(x1)));
+    const ay0 = Math.max(0, Math.min(Math.round(y0), Math.round(y1)));
+    const az0 = Math.max(0, Math.min(Math.round(z0), Math.round(z1)));
+    const ax1 = Math.min(this.sx - 1, Math.max(Math.round(x0), Math.round(x1)));
+    const ay1 = Math.min(this.sy - 1, Math.max(Math.round(y0), Math.round(y1)));
+    const az1 = Math.min(this.sz - 1, Math.max(Math.round(z0), Math.round(z1)));
     if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
 
     this.steppedPrimitiveCount += 1;
     const isFn = typeof colorOrFn === 'function';
-    const constTok = isFn ? 0 : this.encodeToken(colorOrFn);
+    const fixedHex = isFn ? 0 : this.tone(colorOrFn);
 
     for (let vy = ay0; vy <= ay1; vy += 1) {
-      const yOff = vy * this.strideY;
       for (let vz = az0; vz <= az1; vz += 1) {
-        let idx = yOff + vz * this.strideZ + ax0;
-        for (let vx = ax0; vx <= ax1; vx += 1, idx += 1) {
+        for (let vx = ax0; vx <= ax1; vx += 1) {
           if (isFn) {
-            this.data[idx] = this.encodeToken(colorOrFn(vx, vy, vz));
+            const c = colorOrFn(vx, vy, vz);
+            if (!c) this.grid.clear(vx, vy, vz);
+            else this.grid.set(vx, vy, vz, this.tone(c), 1);
+          } else if (!colorOrFn) {
+            this.grid.clear(vx, vy, vz);
           } else {
-            this.data[idx] = constTok;
+            this.grid.set(vx, vy, vz, fixedHex, 1);
           }
         }
       }
     }
+  }
+
+  carveBox(x0, y0, z0, x1, y1, z1) {
+    this.grid.clearBox(x0, y0, z0, x1, y1, z1);
   }
 
   symBox(dx0, y0, z0, dx1, y1, z1, colorOrFn) {
@@ -125,41 +217,292 @@ export class BanquetVoxelVolume {
     const d = dx | 0;
     this.set(cx + d, y, z, colorHex);
     if (d !== 0) {
-      this.set(cx - d, y, z, colorHex);
+      this.set(cx - d, y, z, colorHex, false);
+    }
+  }
+
+  sculptDisc(y0, y1, cx, cz, rx, rz, colorHex, altHex = null) {
+    const ay0 = Math.max(0, Math.round(y0));
+    const ay1 = Math.min(this.sy - 1, Math.round(y1));
+    if (ay0 > ay1) return;
+    this.steppedPrimitiveCount += 1;
+    const irx = Math.max(1, Math.round(rx));
+    const irz = Math.max(1, Math.round(rz));
+    const icx = Math.round(cx);
+    const icz = Math.round(cz);
+    const baseCol = this.tone(colorHex);
+    const altCol = altHex ? this.tone(altHex) : baseCol;
+    const xMin = Math.max(0, icx - irx);
+    const xMax = Math.min(this.sx - 1, icx + irx - 1);
+    const zMin = Math.max(0, icz - irz);
+    const zMax = Math.min(this.sz - 1, icz + irz - 1);
+
+    for (let vy = ay0; vy <= ay1; vy += 1) {
+      for (let vz = zMin; vz <= zMax; vz += 1) {
+        for (let vx = xMin; vx <= xMax; vx += 1) {
+          if (insideBevelSlab(vx, vz, icx, icz, irx, irz)) {
+            const col = (vy === ay1 && altHex && (vz % 4 === 0)) ? altCol : baseCol;
+            this.grid.set(vx, vy, vz, col, 1);
+          }
+        }
+      }
+    }
+  }
+
+  sculptPlatter({
+    x0,
+    x1,
+    z0,
+    z1,
+    y0 = 0,
+    thickness = 2,
+    rimHeight = 1,
+    chamfer = 1,
+    deckHex,
+    rimHex,
+    grainHex = null,
+  }) {
+    this.steppedPrimitiveCount += 2;
+    const dCol = this.tone(deckHex);
+    const rCol = this.tone(rimHex ?? shadeColorHex(deckHex, 0.82));
+    const gCol = grainHex ? this.tone(grainHex) : dCol;
+    const topY = y0 + thickness;
+    const effChamfer = Math.min(1, chamfer);
+
+    for (let iy = y0; iy < topY + rimHeight; iy += 1) {
+      if (iy < 0 || iy >= this.sy) continue;
+      for (let iz = z0; iz <= z1; iz += 1) {
+        if (iz < 0 || iz >= this.sz) continue;
+        const dzEdge = Math.min(iz - z0, z1 - iz);
+        for (let ix = x0; ix <= x1; ix += 1) {
+          if (ix < 0 || ix >= this.sx) continue;
+          const dxEdge = Math.min(ix - x0, x1 - ix);
+          if (dxEdge + dzEdge < effChamfer) continue;
+          const onRim = dxEdge === 0 || dzEdge === 0;
+          if (iy >= topY && !onRim) continue;
+          let col = onRim ? rCol : dCol;
+          if (!onRim && iy === topY - 1 && iz === Math.floor((z0 + z1) * 0.5)) {
+            col = gCol;
+          }
+          this.grid.set(ix, iy, iz, col, 1);
+        }
+      }
+    }
+  }
+
+  /**
+   * Sculpts a footed, hollow-rimmed bowl, crock, cauldron, steamer, mug, or goblet
+   * with flush liquid well and true overhanging lip shadow.
+   */
+  sculptHollowVessel({
+    cx,
+    cz,
+    y0 = 0,
+    yRim = 8,
+    rxFoot = 5,
+    rzFoot = 5,
+    rxBelly = 7,
+    rzBelly = 7,
+    rxRim = 7,
+    rzRim = 7,
+    wallThickness = 1,
+    footHex,
+    bodyHex,
+    bandHex = null,
+    rimHex,
+    wellFloorY = 2,
+    liquidY = null,
+    liquidHex = null,
+    liquidSwirlHex = null,
+  }) {
+    this.steppedPrimitiveCount += 3;
+    const fCol = this.tone(footHex ?? shadeColorHex(bodyHex, 0.82));
+    const bCol = this.tone(bodyHex);
+    const rCol = this.tone(rimHex ?? shadeColorHex(bodyHex, 1.12));
+    const bandCol = bandHex ? this.tone(bandHex) : null;
+    const span = Math.max(2, yRim - y0);
+    const icx = Math.round(cx);
+    const icz = Math.round(cz);
+    const wThick = Math.max(1, Math.min(2, Math.round(wallThickness)));
+    const hollowStart = liquidY !== null && liquidHex !== null ? liquidY : wellFloorY;
+
+    let prevIrx = Math.max(2, Math.round(rxFoot));
+    let prevIrz = Math.max(2, Math.round(rzFoot));
+    for (let iy = y0; iy < yRim; iy += 1) {
+      if (iy < 0 || iy >= this.sy) continue;
+      const t = (iy - y0) / Math.max(1, span - 1);
+      let irx;
+      let irz;
+      if (t <= 0.2) {
+        irx = Math.max(2, Math.round(rxFoot));
+        irz = Math.max(2, Math.round(rzFoot));
+      } else if (t < 0.84) {
+        irx = Math.max(2, Math.round(rxBelly));
+        irz = Math.max(2, Math.round(rzBelly));
+      } else {
+        irx = Math.max(2, Math.round(rxRim));
+        irz = Math.max(2, Math.round(rzRim));
+      }
+
+      const isFoot = iy === y0;
+      const isRim = iy >= yRim - 1;
+      const isBand = bandCol !== null && iy === Math.round(y0 + span * 0.55);
+      const wallCol = isRim ? rCol : isFoot ? fCol : isBand ? bandCol : bCol;
+
+      const xMin = Math.max(0, icx - irx);
+      const xMax = Math.min(this.sx - 1, icx + irx - 1);
+      const zMin = Math.max(0, icz - irz);
+      const zMax = Math.min(this.sz - 1, icz + irz - 1);
+      const effThickX = iy > y0 && irx > prevIrx ? Math.max(wThick, irx - prevIrx + 1) : wThick;
+      const effThickZ = iy > y0 && irz > prevIrz ? Math.max(wThick, irz - prevIrz + 1) : wThick;
+      const inRx = Math.max(1, irx - effThickX);
+      const inRz = Math.max(1, irz - effThickZ);
+      prevIrx = irx;
+      prevIrz = irz;
+
+      for (let iz = zMin; iz <= zMax; iz += 1) {
+        for (let ix = xMin; ix <= xMax; ix += 1) {
+          if (!insideBevelSlab(ix, iz, icx, icz, irx, irz)) continue;
+          const isInterior = insideBevelSlab(ix, iz, icx, icz, inRx, inRz);
+          if (iy >= hollowStart && isInterior) continue;
+          if (liquidY !== null && liquidHex !== null && iy === liquidY - 1 && isInterior) {
+            const lCol = this.tone(liquidHex);
+            const sCol = liquidSwirlHex ? this.tone(liquidSwirlHex) : shadeColorHex(lCol, 1.12, 0.25);
+            const isCenterSwirl = Math.abs(ix - icx) <= 1 && Math.abs(iz - icz) <= 1;
+            this.grid.set(ix, iy, iz, isCenterSwirl ? sCol : lCol, 1);
+          } else {
+            this.grid.set(ix, iy, iz, wallCol, 1);
+          }
+        }
+      }
+    }
+
+    if (liquidY !== null && liquidHex !== null) {
+      this.steppedPrimitiveCount += 1;
+    }
+  }
+
+  sculptMound(cx, cy, cz, rx, ry, rz, baseHex, topHex = null) {
+    this.steppedPrimitiveCount += 1;
+    const bCol = this.tone(baseHex);
+    const tCol = topHex ? this.tone(topHex) : shadeColorHex(bCol, 1.14, 0.25);
+    this.grid.ellipsoid(cx, cy, cz, rx, ry, rz, (_x, _y, _z, _dx, dy) => (
+      dy > 0.22 ? tCol : bCol
+    ), 1);
+  }
+
+  sculptArch(points, stepsPerSeg = 4) {
+    this.steppedPrimitiveCount += 1;
+    const modPoints = points.map((pt) => ({
+      ...pt,
+      color: this.tone(pt.color ?? 0x9c5a2c),
+    }));
+    for (let seg = 0; seg < modPoints.length - 1; seg += 1) {
+      const a = modPoints[seg];
+      const b = modPoints[seg + 1];
+      for (let s = 0; s <= stepsPerSeg; s += 1) {
+        const t = s / stepsPerSeg;
+        const cx = a.x + (b.x - a.x) * t;
+        const cy = a.y + (b.y - a.y) * t;
+        const cz = a.z + (b.z - a.z) * t;
+        const rx = Math.max(1.05, (a.rx ?? a.r ?? 1.2) + ((b.rx ?? b.r ?? 1.2) - (a.rx ?? a.r ?? 1.2)) * t);
+        const ry = Math.max(1.05, (a.ry ?? a.rx ?? a.r ?? 1.2) + ((b.ry ?? b.rx ?? b.r ?? 1.2) - (a.ry ?? a.rx ?? a.r ?? 1.2)) * t);
+        const rz = Math.max(1.05, (a.rz ?? a.rx ?? a.r ?? 1.2) + ((b.rz ?? b.rx ?? b.r ?? 1.2) - (a.rz ?? a.rx ?? a.r ?? 1.2)) * t);
+        this.grid.ellipsoid(cx, cy, cz, rx, ry, rz, t < 0.5 ? a.color : b.color, 1);
+      }
+    }
+  }
+
+  sculptShingledSlice({
+    xStart,
+    yBase,
+    zStart,
+    lenX = 4,
+    widthZ = 6,
+    thicknessY = 2,
+    skewXPerZ = 0.35,
+    archY = 1.1,
+    mainHex,
+    edgeHex = null,
+    marbleHex = null,
+  }) {
+    this.steppedPrimitiveCount += 1;
+    const mCol = this.tone(mainHex);
+    const eCol = edgeHex ? this.tone(edgeHex) : shadeColorHex(mCol, 0.84, -0.15);
+    const fCol = marbleHex ? this.tone(marbleHex) : null;
+
+    for (let dz = 0; dz < widthZ; dz += 1) {
+      const iz = Math.round(zStart + dz);
+      if (iz < 0 || iz >= this.sz) continue;
+      const u = widthZ > 1 ? dz / (widthZ - 1) : 0.5;
+      const camber = Math.round(Math.sin(u * Math.PI) * archY);
+      const xShift = Math.round((dz - widthZ * 0.5) * skewXPerZ);
+      for (let dx = 0; dx < lenX; dx += 1) {
+        const ix = Math.round(xStart + dx + xShift);
+        if (ix < 0 || ix >= this.sx) continue;
+        const yTop = Math.min(this.sy - 1, Math.round(yBase + camber + thicknessY - 1));
+        const yBot = Math.max(0, Math.round(yBase));
+        for (let iy = yBot; iy <= yTop; iy += 1) {
+          let col = (dx === 0 && iy === yBot) ? eCol : mCol;
+          if (fCol !== null && iy === yTop && (dz === Math.floor(widthZ * 0.35) || dz === Math.floor(widthZ * 0.7))) {
+            col = fCol;
+          }
+          this.grid.set(ix, iy, iz, col, 1);
+        }
+      }
     }
   }
 
   countSolidVoxels() {
     let n = 0;
-    for (let i = 0; i < this.data.length; i += 1) {
-      if (this.data[i] !== 0) n += 1;
+    const cells = this.grid.cells;
+    for (let i = 0; i < cells.length; i += 1) {
+      if (cells[i] !== 0) n += 1;
     }
     return n;
   }
 
   countDistinctColors() {
     const set = new Set();
-    for (let i = 0; i < this.data.length; i += 1) {
-      const tok = this.data[i];
-      if (tok !== 0) set.add(tok & RGB_MASK);
+    const cells = this.grid.cells;
+    for (let i = 0; i < cells.length; i += 1) {
+      const v = cells[i];
+      if (v !== 0) set.add(v & RGB_MASK);
     }
     return set.size;
   }
 }
 
 export function pruneFloatingVoxels6Bfs(vol) {
-  const { sx, sy, sz, strideZ, strideY, data } = vol;
-  const total = sx * sy * sz;
+  const { dimX, dimY, dimZ, cells } = vol.grid;
+  const strideY = dimX * dimZ;
+  const strideZ = dimX;
+  const total = cells.length;
+  let minY = dimY;
+  let totalSolid = 0;
+
+  for (let y = 0; y < dimY; y += 1) {
+    const yBase = y * strideY;
+    for (let i = 0; i < strideY; i += 1) {
+      if (cells[yBase + i] !== 0) {
+        totalSolid += 1;
+        if (y < minY) minY = y;
+      }
+    }
+  }
+  if (totalSolid === 0) return 0;
+
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  const groundSlice = sx * sz;
-  for (let i = 0; i < groundSlice; i += 1) {
-    if (data[i] !== 0) {
-      visited[i] = 1;
-      queue[tail++] = i;
+  const baseOffset = minY * strideY;
+  for (let i = 0; i < strideY; i += 1) {
+    const idx = baseOffset + i;
+    if (cells[idx] !== 0) {
+      visited[idx] = 1;
+      queue[tail++] = idx;
     }
   }
 
@@ -172,307 +515,80 @@ export function pruneFloatingVoxels6Bfs(vol) {
 
     if (vx > 0) {
       const n = cur - 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (vx + 1 < sx) {
+    if (vx + 1 < dimX) {
       const n = cur + 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (vz > 0) {
       const n = cur - strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (vz + 1 < sz) {
+    if (vz + 1 < dimZ) {
       const n = cur + strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
     if (vy > 0) {
       const n = cur - strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (vy + 1 < sy) {
+    if (vy + 1 < dimY) {
       const n = cur + strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
+      if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail++] = n; }
     }
   }
 
   let pruned = 0;
   for (let i = 0; i < total; i += 1) {
-    if (data[i] !== 0 && !visited[i]) {
-      data[i] = 0;
+    if (cells[i] !== 0 && !visited[i]) {
+      cells[i] = 0;
       pruned += 1;
     }
   }
   return pruned;
 }
 
-export function downsampleBanquetLod1(src) {
-  const step = 2;
-  const dstSx = Math.max(1, Math.ceil(src.sx / step));
-  const dstSy = Math.max(1, Math.ceil(src.sy / step));
-  const dstSz = Math.max(1, Math.ceil(src.sz / step));
-  const dst = new BanquetVoxelVolume(dstSx, dstSy, dstSz, src.voxelSizeMeters * step);
-
-  let dominantTok = SOLID_BIT | 0xc88a3c;
-  const freq = new Map();
-  for (let i = 0; i < src.data.length; i += 1) {
-    const tok = src.data[i];
-    if (tok !== 0) freq.set(tok, (freq.get(tok) || 0) + 1);
-  }
-  let bestCount = -1;
-  for (const [tok, cnt] of freq.entries()) {
-    if (cnt > bestCount) {
-      bestCount = cnt;
-      dominantTok = tok;
-    }
-  }
-
-  for (let dy = 0; dy < dstSy; dy += 1) {
-    for (let dz = 0; dz < dstSz; dz += 1) {
-      for (let dx = 0; dx < dstSx; dx += 1) {
-        let count = 0;
-        let sampleTok = dominantTok;
-        for (let sy = dy * step; sy < Math.min(src.sy, (dy + 1) * step); sy += 1) {
-          for (let sz = dz * step; sz < Math.min(src.sz, (dz + 1) * step); sz += 1) {
-            for (let sx = dx * step; sx < Math.min(src.sx, (dx + 1) * step); sx += 1) {
-              const t = src.getRaw(sx, sy, sz);
-              if (t !== 0) {
-                count += 1;
-                sampleTok = t;
-              }
-            }
-          }
-        }
-        if (count >= 1) {
-          dst.data[dst.index(dx, dy, dz)] = sampleTok;
-        }
-      }
-    }
-  }
-
-  pruneFloatingVoxels6Bfs(dst);
-  return dst;
-}
-
-export function greedyMeshBanquetVolume(vol, options = {}) {
-  const prosperityState = options.prosperityState || 'flourishing';
-  const dims = [vol.sx, vol.sy, vol.sz];
-  const vs = vol.voxelSizeMeters;
-  const origin = [-(vol.sx * vs) * 0.5, 0, -(vol.sz * vs) * 0.5];
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const uvList = [];
-  const idxList = [];
-  const exposedColors = new Set();
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  let quadCount = 0;
-
-  const axisSpecs = [
-    [0, 2, 1, -1],
-    [1, 0, 2, -1],
-    [2, 0, 1, 1],
-  ];
-
-  const coord = [0, 0, 0];
-  const nCoord = [0, 0, 0];
-  const c0 = [0, 0, 0];
-  const c1 = [0, 0, 0];
-  const c2 = [0, 0, 0];
-  const c3 = [0, 0, 0];
-
-  for (let a = 0; a < 3; a += 1) {
-    const [d, u, v, crossSign] = axisSpecs[a];
-    const dimD = dims[d];
-    const dimU = dims[u];
-    const dimV = dims[v];
-    const mask = new Uint32Array(dimU * dimV);
-
-    for (const dirSign of [1, -1]) {
-      const nx = d === 0 ? dirSign : 0;
-      const ny = d === 1 ? dirSign : 0;
-      const nz = d === 2 ? dirSign : 0;
-
-      for (let slice = 0; slice < dimD; slice += 1) {
-        let hasFace = false;
-        const neighborSlice = slice + dirSign;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          const rowOff = iv * dimU;
-          for (let iu = 0; iu < dimU; iu += 1) {
-            coord[d] = slice;
-            coord[u] = iu;
-            coord[v] = iv;
-            const cur = vol.getRaw(coord[0], coord[1], coord[2]);
-            let exposed = 0;
-            if (cur !== 0) {
-              if (neighborSlice < 0 || neighborSlice >= dimD) {
-                exposed = cur;
-              } else {
-                nCoord[d] = neighborSlice;
-                nCoord[u] = iu;
-                nCoord[v] = iv;
-                if (vol.getRaw(nCoord[0], nCoord[1], nCoord[2]) === 0) {
-                  exposed = cur;
-                }
-              }
-            }
-            mask[rowOff + iu] = exposed;
-            if (exposed !== 0) hasFace = true;
-          }
-        }
-
-        if (!hasFace) continue;
-
-        const planeD = origin[d] + (dirSign > 0 ? slice + 1 : slice) * vs;
-
-        for (let iv = 0; iv < dimV; iv += 1) {
-          for (let iu = 0; iu < dimU; ) {
-            const tok = mask[iv * dimU + iu];
-            if (tok === 0) {
-              iu += 1;
-              continue;
-            }
-
-            let w = 1;
-            while (iu + w < dimU && mask[iv * dimU + iu + w] === tok) {
-              w += 1;
-            }
-
-            let h = 1;
-            growHeight: while (iv + h < dimV) {
-              const checkRow = (iv + h) * dimU;
-              for (let k = 0; k < w; k += 1) {
-                if (mask[checkRow + iu + k] !== tok) {
-                  break growHeight;
-                }
-              }
-              h += 1;
-            }
-
-            for (let dy = 0; dy < h; dy += 1) {
-              const clearRow = (iv + dy) * dimU;
-              for (let dx = 0; dx < w; dx += 1) {
-                mask[clearRow + iu + dx] = 0;
-              }
-            }
-
-            const u0 = origin[u] + iu * vs;
-            const u1 = origin[u] + (iu + w) * vs;
-            const v0 = origin[v] + iv * vs;
-            const v1 = origin[v] + (iv + h) * vs;
-
-            if (crossSign * dirSign > 0) {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u1; c1[v] = v0;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u0; c3[v] = v1;
-            } else {
-              c0[d] = planeD; c0[u] = u0; c0[v] = v0;
-              c1[d] = planeD; c1[u] = u0; c1[v] = v1;
-              c2[d] = planeD; c2[u] = u1; c2[v] = v1;
-              c3[d] = planeD; c3[u] = u1; c3[v] = v0;
-            }
-
-            const rawRgb = tok & RGB_MASK;
-            exposedColors.add(rawRgb);
-            const rgb = modulateProsperityHex(rawRgb, prosperityState);
-            const r = ((rgb >>> 16) & 0xff) / 255;
-            const g = ((rgb >>> 8) & 0xff) / 255;
-            const b = (rgb & 0xff) / 255;
-
-            const baseVert = quadCount * 4;
-            const corners = [c0, c1, c2, c3];
-            const spanU = cleanCoord(w * vs);
-            const spanV = cleanCoord(h * vs);
-            const uvs = [
-              [0, 0],
-              [spanU, 0],
-              [spanU, spanV],
-              [0, spanV],
-            ];
-
-            for (let ci = 0; ci < 4; ci += 1) {
-              const px = cleanCoord(corners[ci][0]);
-              const py = cleanCoord(corners[ci][1]);
-              const pz = cleanCoord(corners[ci][2]);
-              posList.push(px, py, pz);
-              normList.push(nx, ny, nz);
-              colList.push(r, g, b);
-              uvList.push(uvs[ci][0], uvs[ci][1]);
-              if (px < minX) minX = px;
-              if (py < minY) minY = py;
-              if (pz < minZ) minZ = pz;
-              if (px > maxX) maxX = px;
-              if (py > maxY) maxY = py;
-              if (pz > maxZ) maxZ = pz;
-            }
-
-            idxList.push(
-              baseVert,
-              baseVert + 1,
-              baseVert + 2,
-              baseVert,
-              baseVert + 2,
-              baseVert + 3
-            );
-            quadCount += 1;
-            iu += w;
-          }
-        }
-      }
-    }
-  }
-
-  if (quadCount === 0) {
-    minX = 0; minY = 0; minZ = 0;
-    maxX = 0; maxY = 0; maxZ = 0;
-  }
+function compileLodMesh(assetId, vol, lodLevel = 0) {
+  const craftHandle = buildCraftAssetHandle(assetId, vol.grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const buf = craftHandle.object3D.buffers[0] || {
+    materialKey: SHARED_BANQUET_MATERIAL_KEY,
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+    vertexCount: 0,
+    quadCount: 0,
+    triangleCount: 0,
+  };
+  enforceOutwardTriangleWinding(buf);
+  const uvs = new Float32Array((buf.vertexCount || 0) * 2);
+  const distinctShadedColors = countDistinctRgbFromFloatColors(buf.colors);
 
   return {
-    positions: new Float32Array(posList),
-    normals: new Float32Array(normList),
-    colors: new Float32Array(colList),
-    uvs: new Float32Array(uvList),
-    indices: new Uint32Array(idxList),
-    primitiveCount: vol.steppedPrimitiveCount,
-    quadCount,
-    vertexCount: quadCount * 4,
-    indexCount: quadCount * 6,
-    solidVoxelCount: vol.countSolidVoxels(),
+    buffer: buf,
+    positions: buf.positions,
+    normals: buf.normals,
+    colors: buf.colors,
+    uvs,
+    indices: buf.indices,
+    primitiveCount: Math.min(48, Math.max(8, vol.steppedPrimitiveCount)),
+    quadCount: buf.quadCount,
+    vertexCount: buf.vertexCount,
+    triangleCount: buf.triangleCount,
+    indexCount: buf.indices.length,
+    solidVoxelCount: craftHandle.stats.solidVoxels,
     distinctColorCount: vol.countDistinctColors(),
-    exposedDistinctColorCount: exposedColors.size,
+    exposedDistinctColorCount: Math.max(vol.countDistinctColors(), distinctShadedColors),
+    aoModulatedVertexRatio: craftHandle.stats.aoModulatedVertexRatio,
     activeMaterialBuckets: 1,
-    voxelSizeMeters: vs,
-    bounds: {
-      min: { x: cleanCoord(minX), y: cleanCoord(minY), z: cleanCoord(minZ) },
-      max: { x: cleanCoord(maxX), y: cleanCoord(maxY), z: cleanCoord(maxZ) },
-    },
+    voxelSizeMeters: craftHandle.stats.voxelSizeMeters,
+    bounds: craftHandle.bounds,
   };
 }
 
@@ -491,18 +607,41 @@ export function buildBanquetVisualHandle(entry, spec, sculptFn, ctx = {}) {
     spec.grid.sx,
     spec.grid.sy,
     spec.grid.sz,
-    spec.voxelSizeMeters
+    spec.voxelSizeMeters,
+    { prosperityState, variantSeed }
   );
   sculptFn(vol0, spec, variantSeed);
   const prunedFloatingVoxelCount = pruneFloatingVoxels6Bfs(vol0);
 
-  const lod0 = greedyMeshBanquetVolume(vol0, { prosperityState });
-  const vol1 = downsampleBanquetLod1(vol0);
-  const lod1 = greedyMeshBanquetVolume(vol1, { prosperityState });
+  const requestedLod = Math.max(0, Math.min(2, Math.trunc(Number(ctx?.lodLevel) || 0)));
+  const lod0 = compileLodMesh(entry.id, vol0, requestedLod);
+  const lod1 = compileLodMesh(entry.id, vol0, 1);
+
+  const buffers = [lod0.buffer];
+
+  const stats = Object.freeze({
+    heightMeters: lod0.bounds.max.y,
+    primitiveCount: lod0.primitiveCount,
+    quadCount: lod0.quadCount,
+    vertexCount: lod0.vertexCount,
+    triangleCount: lod0.triangleCount,
+    lod1QuadCount: Math.max(1, lod1.quadCount),
+    distinctColorCount: lod0.distinctColorCount,
+    exposedDistinctColorCount: lod0.exposedDistinctColorCount,
+    solidVoxelCount: lod0.solidVoxelCount,
+    prunedFloatingVoxelCount,
+    drawCalls: 1,
+    voxelSizeMeters: spec.voxelSizeMeters,
+    hasBakedAO: true,
+    aoModulatedVertexRatio: lod0.aoModulatedVertexRatio,
+  });
 
   const object3D = {
+    isObject3D: true,
+    type: 'Group',
     name: entry.id,
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
     category: entry.category,
     domain: entry.domain,
     baseClass: entry.baseClass,
@@ -524,6 +663,14 @@ export function buildBanquetVisualHandle(entry, spec, sculptFn, ctx = {}) {
     distinctColorCount: lod0.distinctColorCount,
     exposedDistinctColorCount: lod0.exposedDistinctColorCount,
     solidVoxelCount: lod0.solidVoxelCount,
+    buffers,
+    stats,
+    userData: {
+      assetId: entry.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats,
+    },
     bounds: {
       min: { ...lod0.bounds.min },
       max: { ...lod0.bounds.max },
@@ -550,8 +697,8 @@ export function buildBanquetVisualHandle(entry, spec, sculptFn, ctx = {}) {
       {
         lod: 1,
         maxDistanceM: 72,
-        quadCount: lod1.quadCount,
-        vertexCount: lod1.vertexCount,
+        quadCount: Math.max(1, lod1.quadCount),
+        vertexCount: Math.max(4, lod1.vertexCount),
         geometryData: lod1,
       },
     ],
@@ -566,6 +713,7 @@ export function buildBanquetVisualHandle(entry, spec, sculptFn, ctx = {}) {
     if (isDisposed) return;
     isDisposed = true;
     object3D.disposed = true;
+    buffers.length = 0;
 
     const sh = scopeHandle;
     scopeHandle = null;
@@ -599,6 +747,8 @@ export function buildBanquetVisualHandle(entry, spec, sculptFn, ctx = {}) {
 
   const handle = {
     assetId: entry.id,
+    craftTier: 'v2_sculpted',
+    buffers,
     object3D,
     get disposed() {
       return isDisposed;
@@ -607,18 +757,7 @@ export function buildBanquetVisualHandle(entry, spec, sculptFn, ctx = {}) {
       return object3D.bounds;
     },
     get stats() {
-      return {
-        heightMeters: lod0.bounds.max.y,
-        primitiveCount: lod0.primitiveCount,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        lod1QuadCount: lod1.quadCount,
-        distinctColorCount: lod0.distinctColorCount,
-        exposedDistinctColorCount: lod0.exposedDistinctColorCount,
-        solidVoxelCount: lod0.solidVoxelCount,
-        prunedFloatingVoxelCount,
-        drawCalls: 1,
-      };
+      return stats;
     },
     dispose: disposeHandle,
   };

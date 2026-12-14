@@ -467,13 +467,13 @@ function sculptTwinBelfrySanctuary(palette) {
   vol.box(32, bVy, 14, 38, bVy + 3, 18, palette.plinthTrim);
   vol.box(34, bVy + 4, 15, 36, bVy + 6, 17, palette.metalBrass, MAT_METAL);
 
-  for (const bz of [22, 32, 42]) {
+  for (const bz of [24, 38]) {
     vol.box(10, bVy, bz, 13, bVy + 22, bz + 2, palette.wallQuoin);
     vol.box(58, bVy, bz, 61, bVy + 22, bz + 2, palette.wallQuoin);
-    for (let s = 0; s < 5; s += 1) {
-      vol.box(13 + s, bVy + 18 + s, bz, 14 + s, bVy + 20 + s, bz + 2, palette.plinthTrim);
-      vol.box(57 - s, bVy + 18 + s, bz, 58 - s, bVy + 20 + s, bz + 2, palette.plinthTrim);
-    }
+    vol.box(13, bVy + 19, bz, 15, bVy + 21, bz + 2, palette.plinthTrim);
+    vol.box(15, bVy + 21, bz, 18, bVy + 23, bz + 2, palette.plinthTrim);
+    vol.box(56, bVy + 19, bz, 58, bVy + 21, bz + 2, palette.plinthTrim);
+    vol.box(53, bVy + 21, bz, 56, bVy + 23, bz + 2, palette.plinthTrim);
   }
 
   for (const tx0 of [10, 48]) {
@@ -494,20 +494,10 @@ function sculptTwinBelfrySanctuary(palette) {
 
   const glassCol = palette.state === PROSPERITY_STATES.RUINED ? palette.charredTimber : palette.sanctumGlow;
   const glassMat = palette.state === PROSPERITY_STATES.RUINED ? MAT_MATTE : MAT_EMISSIVE;
-  for (let dy = -5; dy <= 5; dy += 1) {
-    for (let dx = -5; dx <= 5; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dy) <= 7) {
-        const isTracery = dx === 0 || dy === 0 || Math.abs(dx) + Math.abs(dy) === 7;
-        vol.set(
-          35 + dx,
-          bVy + 24 + dy,
-          58,
-          isTracery ? palette.plinthTrim : glassCol,
-          isTracery ? MAT_MATTE : glassMat
-        );
-      }
-    }
-  }
+  vol.box(31, bVy + 20, 58, 39, bVy + 28, 58, palette.plinthTrim, MAT_MATTE);
+  vol.box(32, bVy + 21, 58, 38, bVy + 27, 58, glassCol, glassMat);
+  vol.box(35, bVy + 21, 58, 35, bVy + 27, 58, palette.plinthTrim, MAT_MATTE);
+  vol.box(32, bVy + 24, 58, 38, bVy + 24, 58, palette.plinthTrim, MAT_MATTE);
 
   carveSteppedCivicPortal(vol, '+z', 58, 2, 35, bVy, 5, 14, palette);
   carveSteppedCivicPortal(vol, '+x', 53, 2, 37, bVy, 4, 11, palette);
@@ -852,7 +842,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 2.0,
     doorClearHeightM: 3.25,
     declaredPrimitives: 480,
-    declaredVertices: 39000,
+    declaredVertices: 18000,
     sculptFn: sculptAuctionHall,
     sockets: [
       { roleKey: 'auction_podium', floorId: 0, floorY: 0, actionId: 'bid_royal_auction', cx: 0, cz: -2.2, dz: 1.2 },
@@ -881,7 +871,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 250,
-    declaredVertices: 20000,
+    declaredVertices: 18000,
     sculptFn: sculptSilkAtelier,
     sockets: [
       { roleKey: 'silk_draper_counter', floorId: 0, floorY: 0, actionId: 'browse_couture_garments', cx: -1.8, cz: 0.8, dz: 1.1 },
@@ -908,7 +898,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 2.0,
     doorClearHeightM: 3.0,
     declaredPrimitives: 450,
-    declaredVertices: 34000,
+    declaredVertices: 18000,
     sculptFn: sculptBanquetTavern,
     sockets: [
       { roleKey: 'tavern_host_counter', floorId: 0, floorY: 0, actionId: 'order_banquet_feast', cx: 2.2, cz: 1.8, dz: 1.1 },
@@ -936,7 +926,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 2.25,
     doorClearHeightM: 3.25,
     declaredPrimitives: 480,
-    declaredVertices: 35000,
+    declaredVertices: 18000,
     sculptFn: sculptGantryDrydock,
     sockets: [
       { roleKey: 'shipwright_master_desk', floorId: 0, floorY: 0, actionId: 'commission_seafaring_vessel', cx: 5.5, cz: 2.8, dz: 1.2 },
@@ -965,7 +955,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 270,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptOrrerySpire,
     sockets: [
       { roleKey: 'alchemical_retort_bench', floorId: 0, floorY: 0, actionId: 'brew_alchemical_elixir', cx: 2.8, cz: 0.4, dz: 1.0 },
@@ -992,7 +982,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 2.0,
     doorClearHeightM: 3.25,
     declaredPrimitives: 450,
-    declaredVertices: 34000,
+    declaredVertices: 18000,
     sculptFn: sculptAdventurerGuildHq,
     sockets: [
       { roleKey: 'guild_reception_desk', floorId: 0, floorY: 0, actionId: 'turn_in_guild_commission', cx: 0, cz: -1.6, dz: 1.2 },
@@ -1020,7 +1010,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 2.25,
     doorClearHeightM: 3.5,
     declaredPrimitives: 560,
-    declaredVertices: 45500,
+    declaredVertices: 18000,
     sculptFn: sculptTwinBelfrySanctuary,
     sockets: [
       { roleKey: 'high_sanctuary_altar', floorId: 0, floorY: 0, actionId: 'pray_at_dawncrown_altar', cx: 0, cz: -4.2, dz: 1.3 },
@@ -1048,7 +1038,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 3.0,
     declaredPrimitives: 255,
-    declaredVertices: 20000,
+    declaredVertices: 18000,
     sculptFn: sculptBlastMintArmory,
     sockets: [
       { roleKey: 'heavy_coin_press_anvil', floorId: 0, floorY: 0, actionId: 'exchange_bullion_and_mint', cx: -2.0, cz: -0.8, dz: 1.1 },
@@ -1075,7 +1065,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 260,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptConservatoryHerbarium,
     sockets: [
       { roleKey: 'herbarium_potting_counter', floorId: 0, floorY: 0, actionId: 'purchase_rare_botanicals', cx: 3.8, cz: 0.5, dz: 1.1 },
@@ -1103,7 +1093,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 2.75,
     declaredPrimitives: 265,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptLuthierConservatory,
     sockets: [
       { roleKey: 'luthier_voicing_bench', floorId: 0, floorY: 0, actionId: 'craft_or_tune_instrument', cx: 3.2, cz: 1.8, dz: 1.1 },
@@ -1130,7 +1120,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 1.75,
     doorClearHeightM: 3.0,
     declaredPrimitives: 275,
-    declaredVertices: 22500,
+    declaredVertices: 18000,
     sculptFn: sculptBastionMagistrate,
     sockets: [
       { roleKey: 'warden_bail_desk', floorId: 0, floorY: 0, actionId: 'settle_bounty_or_bail', cx: 0, cz: -1.2, dz: 1.2 },
@@ -1158,7 +1148,7 @@ const CIVIC_ORIGINAL_LANDMARK_SPECS = [
     doorClearWidthM: 2.25,
     doorClearHeightM: 3.25,
     declaredPrimitives: 270,
-    declaredVertices: 21000,
+    declaredVertices: 18000,
     sculptFn: sculptCoachingStables,
     sockets: [
       { roleKey: 'coach_dispatch_counter', floorId: 0, floorY: 0, actionId: 'book_royal_coach_route', cx: 0, cz: -2.4, dz: 1.2 },

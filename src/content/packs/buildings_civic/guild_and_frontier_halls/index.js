@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/index.js
- * Track C Round C6 Agent 2 Asset Pack: `pack_c6_guild_and_frontier_halls`
+ * Track C Round C6 Agent 2 Asset Pack (Wave R4 V2 Sculpted): `pack_c6_guild_and_frontier_halls`
  * 24 modular adventurer guild, frontier domain governance/construction, and
  * secondary-profession workshop micro-voxel facilities under domain `buildings_civic`.
  */
@@ -77,7 +77,7 @@ function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, max
 
 function buildFacilityColliders(spec, layout) {
   const { halfW, halfD, doorHalfVox, storyVox, partitionIz } = layout;
-  const wallT = VOXEL_SIZE_METERS * 2;
+  const wallT = VOXEL_SIZE_METERS * 3;
   const wallTopY = Math.round(spec.stories * storyVox * VOXEL_SIZE_METERS * 1000) / 1000;
   const doorHalfM = doorHalfVox * VOXEL_SIZE_METERS;
   const partZ = partitionIz * VOXEL_SIZE_METERS;
@@ -166,7 +166,7 @@ function buildFacilityColliders(spec, layout) {
       partZ,
       -0.75,
       storyHeightM,
-      partZ + VOXEL_SIZE_METERS
+      partZ + VOXEL_SIZE_METERS * 2
     ),
     makeAabbCollider(
       `${spec.id}_col_partition_right`,
@@ -178,7 +178,7 @@ function buildFacilityColliders(spec, layout) {
       partZ,
       halfW - wallT,
       storyHeightM,
-      partZ + VOXEL_SIZE_METERS
+      partZ + VOXEL_SIZE_METERS * 2
     ),
   ]);
 }
@@ -190,7 +190,7 @@ function buildFacilityFloors(spec, layout, indexSeed) {
 
   for (let f = 0; f < spec.stories; f += 1) {
     const topY = Math.round(f * storyHeightM * 1000) / 1000;
-    const bottomY = f === 0 ? layout.bounds.min.y : Math.round((topY - 0.25) * 1000) / 1000;
+    const bottomY = f === 0 ? layout.bounds.min.y : Math.round((topY - 0.22) * 1000) / 1000;
     spans.push(
       Object.freeze({
         id: ownerNum * 10 + f + 1,
@@ -222,7 +222,7 @@ function buildFacilityPortalsAndRooms(spec, layout) {
       id: mainPortalId,
       fromRoom: 0,
       toRoom: 1,
-      center: Object.freeze({ x: 0, y: doorClearHeightM * 0.5, z: halfD }),
+      center: Object.freeze({ x: 0, y: Math.round(doorClearHeightM * 0.5 * 1000) / 1000, z: halfD }),
       normal: Object.freeze({ x: 0, y: 0, z: 1 }),
       width: doorClearWidthM,
       height: doorClearHeightM,
@@ -233,10 +233,10 @@ function buildFacilityPortalsAndRooms(spec, layout) {
       id: innerPortalId,
       fromRoom: 1,
       toRoom: 2,
-      center: Object.freeze({ x: 0, y: 1.125, z: partZ + 0.125 }),
+      center: Object.freeze({ x: 0, y: 1.15, z: Math.round((partZ + 0.11) * 1000) / 1000 }),
       normal: Object.freeze({ x: 0, y: 0, z: -1 }),
       width: 1.5,
-      height: 2.25,
+      height: 2.3,
       thresholdY: 0,
       doorState: 'open',
     }),
@@ -247,7 +247,7 @@ function buildFacilityPortalsAndRooms(spec, layout) {
       roomId: 1,
       floorId: 0,
       bounds: Object.freeze({
-        center: Object.freeze({ x: 0, y: storyHeightM * 0.5, z: Math.round(((halfD + partZ) * 0.5) * 1000) / 1000 }),
+        center: Object.freeze({ x: 0, y: Math.round(storyHeightM * 0.5 * 1000) / 1000, z: Math.round(((halfD + partZ) * 0.5) * 1000) / 1000 }),
         halfExtents: Object.freeze({
           x: Math.round((halfW - 0.5) * 1000) / 1000,
           y: Math.round((storyHeightM * 0.5) * 1000) / 1000,
@@ -263,7 +263,7 @@ function buildFacilityPortalsAndRooms(spec, layout) {
       roomId: 2,
       floorId: 0,
       bounds: Object.freeze({
-        center: Object.freeze({ x: 0, y: storyHeightM * 0.5, z: Math.round(((-halfD + partZ) * 0.5) * 1000) / 1000 }),
+        center: Object.freeze({ x: 0, y: Math.round(storyHeightM * 0.5 * 1000) / 1000, z: Math.round(((-halfD + partZ) * 0.5) * 1000) / 1000 }),
         halfExtents: Object.freeze({
           x: Math.round((halfW - 0.5) * 1000) / 1000,
           y: Math.round((storyHeightM * 0.5) * 1000) / 1000,
@@ -343,7 +343,7 @@ function buildFacilitySockets(spec, layout) {
 }
 
 function createPolymorphicFacilityInstance(spec, layout) {
-  const storyHeightM = layout.storyVox * VOXEL_SIZE_METERS;
+  const storyHeightM = Math.round(layout.storyVox * VOXEL_SIZE_METERS * 1000) / 1000;
 
   if (spec.baseClass === 'ArchitecturalComplexBase') {
     const walkableFloors = [];
@@ -477,14 +477,14 @@ function createGuildFacilityEntryDescriptor(spec, indexSeed) {
     category: spec.category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: spec.declaredPrimitives,
+    declaredPrimitives: Math.min(cap.maxPrimitives, layout.declaredPrimitives),
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: Math.min(cap.maxVertices, layout.declaredVertices),
     maxDrawCalls: cap.maxDrawCalls,
-    declaredDrawCalls: spec.declaredDrawCalls,
+    declaredDrawCalls: layout.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([...SHARED_GUILD_FRONTIER_MATERIAL_KEYS]),
     instanced: false,
-    voxelSizeMeters: VOXEL_SIZE_METERS,
+    voxelSizeMeters: layout.voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });

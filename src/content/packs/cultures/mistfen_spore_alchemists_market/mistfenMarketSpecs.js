@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/cultures/mistfen_spore_alchemists_market/mistfenMarketSpecs.js
- * Complete asset specifications for Track C C4-08:
+ * Complete V2 sculpted asset specifications for Track C C4-08 (Resculpt Wave R2-10h1):
  * `pack_c4_culture_mistfen_spore_alchemists_market` (Mistfen Floating Bamboo Herb Bazaar,
  * Hanging-Gourd Elixir Apothecarion, Poled Apothecary Raft & Bioluminescent Spore Mire Ecology).
  */
@@ -18,6 +18,7 @@ export const MISTFEN_MARKET_PALETTE = Object.freeze({
   awningSedgeBlackBrown: 0x3d3229,
   reedTileUmber: 0x594636,
   limeWallCream: 0xd6d2c2,
+  limeWallShade: 0xbdb7a4,
   indigoCanopyBlue: 0x294163,
   indigoBatikMid: 0x41628a,
   cyanGauzeVeil: 0x8ab8b0,
@@ -31,6 +32,7 @@ export const MISTFEN_MARKET_PALETTE = Object.freeze({
   sporeGlowCyan: 0x66e0c2,
   sporeGlowAmber: 0xf2be5c,
   toadSkinMireGreen: 0x485e43,
+  toadSkinDeep: 0x334530,
   toadBellyPale: 0xa8ab93,
   cinnabarSealRed: 0xa83b36,
 });
@@ -72,7 +74,7 @@ export const MISTFEN_MARKET_MATERIALS = Object.freeze({
 });
 
 export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
-  // 1. Building 1: Floating Bamboo Herb Bazaar (ArchitecturalMassingAndDecayBase, L_wing, -2.4m)
+  // 1. Building 1: Floating Bamboo Herb Bazaar (ArchitecturalMassingAndDecayBase, L_wing, -2.4m, 0.12m)
   Object.freeze({
     id: 'c4_mf_bld_floating_bamboo_herb_bazaar',
     name: '雾沼青石桩苦竹连廊水上百草市集',
@@ -83,22 +85,22 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'ArchitecturalMassingAndDecayBase',
     sculptKind: 'floating_bamboo_herb_bazaar',
     materialGroupKey: 'building',
-    voxelSizeMeters: 0.25,
-    declaredPrimitives: 228,
-    declaredVertices: 3800,
+    voxelSizeMeters: 0.12,
+    declaredPrimitives: 240,
+    declaredVertices: 13500,
     declaredDrawCalls: 4,
     instanced: false,
     massingTopology: 'L_wing',
     stories: 1,
-    primaryWidthM: 10.0,
-    primaryDepthM: 8.5,
-    primaryWallHeightM: 3.75,
+    primaryWidthM: 10.08,
+    primaryDepthM: 8.64,
+    primaryWallHeightM: 3.72,
     foundationSkirtDepthM: 2.4,
     submergedMinY: -2.4,
-    doorClearWidthM: 1.5,
-    doorClearHeightM: 2.5,
-    doorCenterX: -1.5,
-    doorPortalZ: 3.75,
+    doorClearWidthM: 1.92,
+    doorClearHeightM: 2.64,
+    doorCenterX: -1.44,
+    doorPortalZ: 0.96,
     tags: Object.freeze([
       'cultures',
       'neutral_mistfen_apothecary_coven',
@@ -109,7 +111,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 2. Building 2 (Leasable Premises): Hanging-Gourd Alembic Elixir Apothecarion (LeasablePremisesArchetypeBase, -2.2m, 52 GP/wk)
+  // 2. Building 2 (Leasable Premises): Hanging-Gourd Alembic Elixir Apothecarion (LeasablePremisesArchetypeBase, -2.2m, 52 GP/wk, 0.11m)
   Object.freeze({
     id: 'c4_mf_prem_alembic_elixir_apothecarion',
     name: '百草悬壶炼药丹铺可租工坊',
@@ -120,17 +122,17 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'LeasablePremisesArchetypeBase',
     sculptKind: 'alembic_elixir_apothecarion',
     materialGroupKey: 'premises',
-    voxelSizeMeters: 0.25,
-    declaredPrimitives: 176,
-    declaredVertices: 2800,
+    voxelSizeMeters: 0.11,
+    declaredPrimitives: 220,
+    declaredVertices: 13500,
     declaredDrawCalls: 4,
     instanced: false,
     stories: 1,
     submergedMinY: -2.2,
-    doorClearWidthM: 1.5,
-    doorClearHeightM: 2.5,
+    doorClearWidthM: 1.76,
+    doorClearHeightM: 2.53,
     doorCenterX: 0,
-    doorPortalZ: 3.75,
+    doorPortalZ: 3.52,
     premisesSpec: Object.freeze({
       premisesCategory: 'apothecary_lab',
       isCommercialAllowed: true,
@@ -143,10 +145,10 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
       gridW: 12,
       gridD: 10,
       cellSizeM: 0.75,
-      ceilingH: 3.5,
+      ceilingH: 3.52,
       vacantPlaqueTextZh: '悬壶丹铺招租—周租五十二金',
       defaultShopPlaqueZh: '百草悬壶丹铺字号木牌',
-      signboardOffset: Object.freeze({ x: -2.125, y: 1.5, z: 4.125 }),
+      signboardOffset: Object.freeze({ x: -2.09, y: 1.54, z: 3.85 }),
       workstationAndTrafficSpec: Object.freeze({
         maxWorkstationSlots: 4,
         maxStaffHeadcount: 3,
@@ -165,7 +167,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 3. Furnishing 1: Camphorwood Hundred-Herb Drawer Cabinet Counter (counter, 3x1)
+  // 3. Furnishing 1: Camphorwood Hundred-Herb Drawer Cabinet Counter (counter, 3x1, 0.035m)
   Object.freeze({
     id: 'c4_mf_furn_hundred_herb_drawer_cabinet',
     name: '樟木百眼药斗中药抓药柜台',
@@ -176,15 +178,15 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'PlaceableInteriorFurnishingBase',
     sculptKind: 'hundred_herb_drawer_cabinet',
     materialGroupKey: 'furnishing',
-    voxelSizeMeters: 0.05,
-    declaredPrimitives: 52,
-    declaredVertices: 1320,
+    voxelSizeMeters: 0.035,
+    declaredPrimitives: 72,
+    declaredVertices: 4200,
     declaredDrawCalls: 2,
     instanced: false,
     functionalSlotType: 'counter',
     footprintW: 3,
     footprintD: 1,
-    heightM: 1.35,
+    heightM: 1.4,
     purchaseCostGp: 44,
     requiresFrontAccessClearance: true,
     contributionSpec: Object.freeze({
@@ -203,7 +205,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 4. Furnishing 2: Copper Gourd Swan-Neck Alembic Still (workbench_anvil, 2x1)
+  // 4. Furnishing 2: Copper Gourd Swan-Neck Alembic Still (workbench_anvil, 2x1, 0.042m)
   Object.freeze({
     id: 'c4_mf_furn_copper_gourd_alembic_still',
     name: '紫铜葫芦曲颈百草精油蒸馏台',
@@ -214,15 +216,15 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'PlaceableInteriorFurnishingBase',
     sculptKind: 'copper_gourd_alembic_still',
     materialGroupKey: 'furnishing',
-    voxelSizeMeters: 0.05,
-    declaredPrimitives: 48,
-    declaredVertices: 1240,
+    voxelSizeMeters: 0.042,
+    declaredPrimitives: 68,
+    declaredVertices: 4200,
     declaredDrawCalls: 2,
     instanced: false,
     functionalSlotType: 'workbench_anvil',
     footprintW: 2,
     footprintD: 1,
-    heightM: 1.3,
+    heightM: 1.176,
     purchaseCostGp: 48,
     requiresFrontAccessClearance: true,
     contributionSpec: Object.freeze({
@@ -241,7 +243,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 5. Garment 1: Veiled Bitter-Bamboo Apothecary Hat (headwear_hat, shellLayer 3, offset 0.032)
+  // 5. Garment 1: Veiled Bitter-Bamboo Apothecary Hat (headwear_hat, shellLayer 3, offset 0.032, 0.03m)
   Object.freeze({
     id: 'c4_mf_garment_veiled_bamboo_apothecary_hat',
     name: '青纱垂帷苦竹防蚊采药斗笠',
@@ -252,9 +254,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     sculptKind: 'veiled_bamboo_apothecary_hat',
     materialGroupKey: 'garment',
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 38,
-    declaredVertices: 980,
+    voxelSizeMeters: 0.03,
+    declaredPrimitives: 56,
+    declaredVertices: 2400,
     declaredDrawCalls: 2,
     instanced: false,
     requiredGuildPlateRank: 'E',
@@ -294,7 +296,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 6. Garment 2: Gourd-Sachet Batik Herb-Pouch Sash Apron (waist_ornament, shellLayer 3, offset 0.034)
+  // 6. Garment 2: Gourd-Sachet Batik Herb-Pouch Sash Apron (waist_ornament, shellLayer 3, offset 0.034, 0.025m)
   Object.freeze({
     id: 'c4_mf_garment_herb_pouch_sash_apron',
     name: '悬葫芦香囊蜡染百宝药围腰',
@@ -305,9 +307,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     sculptKind: 'herb_pouch_sash_apron',
     materialGroupKey: 'garment',
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 40,
-    declaredVertices: 1020,
+    voxelSizeMeters: 0.025,
+    declaredPrimitives: 58,
+    declaredVertices: 2400,
     declaredDrawCalls: 2,
     instanced: false,
     requiredGuildPlateRank: 'E',
@@ -348,7 +350,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 7. Weapon/Tool 1: Celadon-Jade Pestle Censer Bronze-Bell Wand (grip.R, stow belt.R)
+  // 7. Weapon/Tool 1: Celadon-Jade Pestle Censer Bronze-Bell Wand (grip.R, stow belt.R, 0.02m)
   Object.freeze({
     id: 'c4_mf_wep_jade_pestle_censer_wand',
     name: '青玉药杵驱瘴铜铃短杖',
@@ -359,9 +361,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     sculptKind: 'jade_pestle_censer_wand',
     materialGroupKey: 'weapon_tool',
-    voxelSizeMeters: 0.015,
-    declaredPrimitives: 36,
-    declaredVertices: 920,
+    voxelSizeMeters: 0.02,
+    declaredPrimitives: 52,
+    declaredVertices: 2800,
     declaredDrawCalls: 2,
     instanced: false,
     requiredGuildPlateRank: 'C',
@@ -386,7 +388,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 8. Weapon/Tool 2 (Musical Instrument): Aged Bitter-Bamboo Seven-String Tube Zither (grip.L + grip.R, stow back.low)
+  // 8. Weapon/Tool 2 (Musical Instrument): Aged Bitter-Bamboo Seven-String Tube Zither (grip.L + grip.R, stow back.low, 0.025m)
   Object.freeze({
     id: 'c4_mf_inst_mist_bamboo_tube_zither',
     name: '老苦竹共鸣筒七弦竹筝',
@@ -397,9 +399,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     sculptKind: 'mist_bamboo_tube_zither',
     materialGroupKey: 'weapon_tool',
-    voxelSizeMeters: 0.02,
-    declaredPrimitives: 38,
-    declaredVertices: 960,
+    voxelSizeMeters: 0.025,
+    declaredPrimitives: 54,
+    declaredVertices: 2800,
     declaredDrawCalls: 2,
     instanced: false,
     requiredGuildPlateRank: 'D',
@@ -427,7 +429,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 9. Dish 1: Celadon Lotus-Bowl Honeysuckle Honey Herbal Tortoise Jelly (dish_tableware, 1 draw call)
+  // 9. Dish 1: Celadon Lotus-Bowl Honeysuckle Honey Herbal Tortoise Jelly (dish_tableware, 1 DC, 0.016m)
   Object.freeze({
     id: 'c4_mf_dish_herbal_tortoise_jelly_honey_bowl',
     name: '青瓷莲纹碗金银花蜜淋龟苓膏',
@@ -438,9 +440,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'MonsterCulinaryIngredientAndDishBase',
     sculptKind: 'herbal_tortoise_jelly_bowl',
     materialGroupKey: 'dish_tableware',
-    voxelSizeMeters: 0.015,
-    declaredPrimitives: 28,
-    declaredVertices: 680,
+    voxelSizeMeters: 0.016,
+    declaredPrimitives: 40,
+    declaredVertices: 2200,
     declaredDrawCalls: 1,
     instanced: false,
     culinarySpec: Object.freeze({
@@ -492,7 +494,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 10. Dish 2: Bamboo-Handled Stoneware Jug Five-Flower Cooling Herbal Tea (dish_tableware, 1 draw call)
+  // 10. Dish 2: Bamboo-Handled Stoneware Jug Five-Flower Cooling Herbal Tea (dish_tableware, 1 DC, 0.018m)
   Object.freeze({
     id: 'c4_mf_dish_five_flower_cooling_tea_bamboo_jug',
     name: '竹编提梁陶壶五花祛湿凉茶',
@@ -504,8 +506,8 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     sculptKind: 'five_flower_cooling_tea_jug',
     materialGroupKey: 'dish_tableware',
     voxelSizeMeters: 0.018,
-    declaredPrimitives: 30,
-    declaredVertices: 720,
+    declaredPrimitives: 42,
+    declaredVertices: 2200,
     declaredDrawCalls: 1,
     instanced: false,
     culinarySpec: Object.freeze({
@@ -557,7 +559,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 11. Vessel: Poled Bamboo Apothecary Raft (SeafaringVesselArchetypeBase, vessel, draftDepthM: 0.35, bounds.min.y: -0.35, oar_rowboat / oar_skiff)
+  // 11. Vessel: Poled Bamboo Apothecary Raft (SeafaringVesselArchetypeBase, vessel, draftDepthM: 0.35, min.y: -0.35, 0.035m)
   Object.freeze({
     id: 'c4_mf_vessel_poled_bamboo_apothecary_raft',
     name: '雾沼采药乌篷苦竹平底筏',
@@ -568,9 +570,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'SeafaringVesselArchetypeBase',
     sculptKind: 'poled_bamboo_apothecary_raft',
     materialGroupKey: 'vessel',
-    voxelSizeMeters: 0.125,
-    declaredPrimitives: 124,
-    declaredVertices: 2400,
+    voxelSizeMeters: 0.035,
+    declaredPrimitives: 160,
+    declaredVertices: 5800,
     declaredDrawCalls: 2,
     instanced: false,
     submergedMinY: -0.35,
@@ -628,7 +630,7 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     ]),
   }),
 
-  // 12. Creature: Lantern-Spore Mire Toad (IsekaiMonsterEcologyArchetypeBase, creature, ac: 14, frost weakness, harvestable glowing spore sac)
+  // 12. Creature: Lantern-Spore Mire Toad (IsekaiMonsterEcologyArchetypeBase, creature, ac: 14, frost weakness, 0.068m)
   Object.freeze({
     id: 'c4_mf_mon_lantern_spore_mire_toad',
     name: '雾沼荧光孢子巨蟾',
@@ -639,9 +641,9 @@ export const MISTFEN_MARKET_ASSET_SPECS = Object.freeze([
     baseClass: 'IsekaiMonsterEcologyArchetypeBase',
     sculptKind: 'lantern_spore_mire_toad',
     materialGroupKey: 'creature',
-    voxelSizeMeters: 0.05,
-    declaredPrimitives: 68,
-    declaredVertices: 1800,
+    voxelSizeMeters: 0.068,
+    declaredPrimitives: 110,
+    declaredVertices: 6800,
     declaredDrawCalls: 2,
     instanced: false,
     creatureSpec: Object.freeze({

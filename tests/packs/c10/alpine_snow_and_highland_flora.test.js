@@ -1,8 +1,9 @@
 /**
  * @file tests/packs/c10/alpine_snow_and_highland_flora.test.js
- * Verification suite for Wave 8 Track C Round C10 Subagent 2 (`pack_c10_alpine_snow_and_highland_flora`):
- * 32 subarctic alpine snowline conifers, cold-heath shrubs & wildflowers, highland crags,
- * icicle pillars, dwarven cairns, and geothermal hot-spring pools.
+ * Verification suite for Wave 8 Track C Round C10 Subagent 2 + Resculpt Wave R1-02
+ * (`pack_c10_alpine_snow_and_highland_flora`):
+ * 32 V2 VoxelCraftKernel subarctic alpine snowline conifers, cold-heath shrubs & wildflowers,
+ * highland crags, icicle pillars, dwarven cairns, and geothermal hot-spring pools.
  *
  * Run with:
  *   node --test tests/packs/c10/alpine_snow_and_highland_flora.test.js
@@ -139,7 +140,8 @@ test('pack_c10_alpine_snow_and_highland_flora passes validateAssetPackDescriptor
 
   const byCategory = { flora: 0, biome_wonder: 0, prop: 0 };
 
-  for (const entry of pack.entries) {
+  for (let idx = 0; idx < pack.entries.length; idx += 1) {
+    const entry = pack.entries[idx];
     assert.equal(entry.domain, 'flora');
     assert.equal(entry.baseClass, 'BiomeAndLandformBase');
     assert.ok(entry.category in byCategory, `Unexpected category ${entry.category}`);
@@ -158,6 +160,19 @@ test('pack_c10_alpine_snow_and_highland_flora passes validateAssetPackDescriptor
     assert.equal(/\bmithril\b/i.test(`${entry.nameEn} ${entry.lore} ${entry.tags.join(' ')}`), false);
     assert.equal(Object.is(entry.bounds.min.y, 0), true, `${entry.id} bounds.min.y must be 0`);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
+
+    // V2 micro-voxel scale craft gate: conifers in [0.035, 0.052]m, shrubs & rocks in [0.018, 0.035]m
+    if (idx < 10) {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.035 && entry.budget.voxelSizeMeters <= 0.052,
+        `${entry.id} conifer voxelSizeMeters=${entry.budget.voxelSizeMeters} out of [0.035, 0.052]`
+      );
+    } else {
+      assert.ok(
+        entry.budget.voxelSizeMeters >= 0.018 && entry.budget.voxelSizeMeters <= 0.035,
+        `${entry.id} shrub/rock voxelSizeMeters=${entry.budget.voxelSizeMeters} out of [0.018, 0.035]`
+      );
+    }
 
     // Mandatory C10 discoveryMeta checks
     const dm = entry.discoveryMeta;
@@ -192,6 +207,7 @@ test('strict 4-level import isolation, auditPackJsSource, and check-copy-and-ip 
   assert.equal(jsFiles.length, 4);
 
   const allowedResolvedTargets = new Set([
+    'src/core/VoxelCraftKernel.js',
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
     ...jsFiles.map((abs) => path.relative(REPO_ROOT, abs).split(path.sep).join('/')),
@@ -261,14 +277,16 @@ test('registerIntoWorldContentRegistry registers all 32 BiomeAndLandformBase ins
   scope.dispose();
 });
 
-test('all 32 alpine assets satisfy >= 11 exposed colors, snow-over-foliage layering, bounds.min.y === 0, 0 floating voxels, and 0-leak dispose()', () => {
+test('all 32 alpine assets satisfy V2 Baked AO, 600-4800v golden band, >= 11 exposed colors, snow-over-foliage layering, bounds.min.y === 0, 0 floating voxels, LOD downsampling, and 0-leak dispose()', () => {
   for (let idx = 0; idx < pack.entries.length; idx += 1) {
     const entry = pack.entries[idx];
     const cap = ASSET_BUDGETS[entry.category];
     const scope = new ResourceScope(`scope_${entry.id}`);
-    const handle = entry.buildVisual({ scope });
+    const handle = entry.buildVisual({ scope, lodLevel: 0 });
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.stats.hasBakedAO, true);
     assert.ok(handle.object3D && handle.object3D.isGroup === true);
     assert.ok(
       handle.object3D.children.length >= 1 && handle.object3D.children.length <= cap.maxDrawCalls,
@@ -284,9 +302,10 @@ test('all 32 alpine assets satisfy >= 11 exposed colors, snow-over-foliage layer
     assert.equal(raw.totalVertices, stats.vertexCount);
     assert.ok(
       raw.totalVertices >= 800 &&
+        raw.totalVertices <= 4800 &&
         raw.totalVertices <= entry.budget.declaredVertices &&
         raw.totalVertices <= cap.maxVertices,
-      `${entry.id} vertexCount=${raw.totalVertices} out of [800, ${entry.budget.declaredVertices}]`
+      `${entry.id} vertexCount=${raw.totalVertices} out of [800, ${Math.min(4800, entry.budget.declaredVertices)}]`
     );
     assert.ok(raw.distinctColors >= 11, `${entry.id} distinctColors=${raw.distinctColors} < 11`);
 
@@ -296,19 +315,27 @@ test('all 32 alpine assets satisfy >= 11 exposed colors, snow-over-foliage layer
       assert.ok(raw.foliageSideBottomCount > 0, `${entry.id} missing lower green needle quads`);
       assert.ok(
         raw.maxSnowTopY > raw.maxFoliageBottomY,
-        `${entry.id} snow canopy must sit above lower needle undersides`
+        `${entry.id} snow canopy must sit above lower needle undersides (${raw.maxSnowTopY} vs ${raw.maxFoliageBottomY})`
       );
     }
 
     for (const child of handle.object3D.children) {
       const bb = child.geometry.boundingBox;
-      assert.ok(bb.min.x >= entry.bounds.min.x - 1e-4, `${entry.id} bb.min.x overflow`);
-      assert.ok(bb.max.x <= entry.bounds.max.x + 1e-4, `${entry.id} bb.max.x overflow`);
+      assert.ok(bb.min.x >= entry.bounds.min.x - 1e-4, `${entry.id} bb.min.x overflow (${bb.min.x} < ${entry.bounds.min.x})`);
+      assert.ok(bb.max.x <= entry.bounds.max.x + 1e-4, `${entry.id} bb.max.x overflow (${bb.max.x} > ${entry.bounds.max.x})`);
       assert.ok(Math.abs(bb.min.y) <= 1e-4 || bb.min.y >= 0, `${entry.id} bb.min.y < 0`);
-      assert.ok(bb.max.y <= entry.bounds.max.y + 1e-4, `${entry.id} bb.max.y overflow`);
-      assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4, `${entry.id} bb.min.z overflow`);
-      assert.ok(bb.max.z <= entry.bounds.max.z + 1e-4, `${entry.id} bb.max.z overflow`);
+      assert.ok(bb.max.y <= entry.bounds.max.y + 1e-4, `${entry.id} bb.max.y overflow (${bb.max.y} > ${entry.bounds.max.y})`);
+      assert.ok(bb.min.z >= entry.bounds.min.z - 1e-4, `${entry.id} bb.min.z overflow (${bb.min.z} < ${entry.bounds.min.z})`);
+      assert.ok(bb.max.z <= entry.bounds.max.z + 1e-4, `${entry.id} bb.max.z overflow (${bb.max.z} > ${entry.bounds.max.z})`);
     }
+
+    // Verify LOD1 downsampling works cleanly
+    const lod1Handle = entry.buildVisual({ lodLevel: 1 });
+    assert.ok(
+      lod1Handle.stats.vertexCount > 0 && lod1Handle.stats.vertexCount < raw.totalVertices,
+      `${entry.id} LOD1 vertices (${lod1Handle.stats.vertexCount}) should downsample LOD0 (${raw.totalVertices})`
+    );
+    lod1Handle.dispose();
 
     assert.ok(scope.getStats().activeHandles > 0);
     handle.dispose();

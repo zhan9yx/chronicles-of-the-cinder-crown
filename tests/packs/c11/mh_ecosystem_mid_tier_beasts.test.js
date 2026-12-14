@@ -254,6 +254,7 @@ test('all JS modules in mh_ecosystem_mid_tier_beasts pass auditPackJsSource, che
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of jsFiles) {

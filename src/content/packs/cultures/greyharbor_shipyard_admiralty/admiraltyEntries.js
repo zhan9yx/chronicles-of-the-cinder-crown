@@ -27,7 +27,7 @@ import {
   makeAabbCollider,
   makeInteractionSocket,
 } from './admiraltyHelpers.js';
-import { buildAdmiraltyVisual } from './admiraltyVoxelMesher.js';
+import { buildAdmiraltyVisual, measureAdmiraltyLod0 } from './admiraltyVoxelMesher.js';
 
 const PROSPERITY_ALL = Object.freeze([
   'ruined',
@@ -150,10 +150,12 @@ function createDrydockGantryRopewalkEntry() {
   const lore = '坐落于灰港皇家干船坞滑道顶端的T字复合造船索具坊，二点八米珊瑚条石沉箱深扎潮间岩床，前跨巨型柚木龙门吊架配黄铜滑车组以吊装整根主桅与龙骨，后翼纵向长廊专司拧制浸焦油大麻锚缆。';
   const foundationDepthM = 2.8;
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -5.0, y: -foundationDepthM, z: -4.8 }),
-    max: Object.freeze({ x: 5.0, y: 8.4, z: 4.8 }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'building',
+    'drydock_gantry_ropewalk_shed',
+    MAT_KEYS_SHIPYARD_ARCH
+  );
 
   const { colliders, buildingMeta } = buildMaritimeBuildingMeta({
     id,
@@ -163,8 +165,8 @@ function createDrydockGantryRopewalkEntry() {
     halfW: 4.2,
     halfD: 3.6,
     wallHeightM: 4.8,
-    doorClearWidthM: 1.6,
-    doorClearHeightM: 2.6,
+    doorClearWidthM: 1.8,
+    doorClearHeightM: 2.7,
   });
 
   const diegeticAnchors = [
@@ -200,17 +202,7 @@ function createDrydockGantryRopewalkEntry() {
     )
   );
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'building',
-    maxPrimitives: 320,
-    declaredPrimitives: 256,
-    maxVertices: 24000,
-    declaredVertices: 10800,
-    maxDrawCalls: 6,
-    declaredDrawCalls: 4,
-    sharedMaterialKeys: MAT_KEYS_SHIPYARD_ARCH,
-    voxelSizeMeters: 0.2,
-  });
+
 
   const iconRecipe = createAdmiraltyIconRecipe(id, {
     azimuthDeg: 40,
@@ -260,7 +252,7 @@ function createDrydockGantryRopewalkEntry() {
         tags: [...tags],
         icon: iconRecipe.recipeId,
         buildingRole: 'drydock_shipyard_ropewalk',
-        voxelSize: 0.2,
+        voxelSize: 0.12,
         stories: 2,
         hasDormers: false,
         hasChimney: true,
@@ -287,10 +279,12 @@ function createMaritimePrizeAuctionRotundaEntry() {
   const lore = '自由海商同盟竞拍沉船秘宝、南洋香料整舱期货与捕获私掠船产的海事地标堂馆，全栋以阶梯切角珊瑚白石砌成正八角双层重檐楼阁，顶冠八角采光铜灯亭与鎏金风向罗盘针。';
   const foundationDepthM = 2.6;
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -4.6, y: -foundationDepthM, z: -4.6 }),
-    max: Object.freeze({ x: 4.6, y: 8.6, z: 4.6 }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'building',
+    'maritime_prize_auction_rotunda',
+    MAT_KEYS_SHIPYARD_ARCH
+  );
 
   const { colliders, buildingMeta } = buildMaritimeBuildingMeta({
     id,
@@ -300,7 +294,7 @@ function createMaritimePrizeAuctionRotundaEntry() {
     halfW: 3.6,
     halfD: 3.6,
     wallHeightM: 5.0,
-    doorClearWidthM: 1.6,
+    doorClearWidthM: 1.8,
     doorClearHeightM: 2.6,
   });
 
@@ -323,17 +317,7 @@ function createMaritimePrizeAuctionRotundaEntry() {
     }),
   ]);
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'building',
-    maxPrimitives: 320,
-    declaredPrimitives: 268,
-    maxVertices: 24000,
-    declaredVertices: 11200,
-    maxDrawCalls: 6,
-    declaredDrawCalls: 4,
-    sharedMaterialKeys: MAT_KEYS_SHIPYARD_ARCH,
-    voxelSizeMeters: 0.2,
-  });
+
 
   const iconRecipe = createAdmiraltyIconRecipe(id, {
     azimuthDeg: 36,
@@ -383,7 +367,7 @@ function createMaritimePrizeAuctionRotundaEntry() {
         tags: [...tags],
         icon: iconRecipe.recipeId,
         buildingRole: 'maritime_prize_auction_hall',
-        voxelSize: 0.2,
+        voxelSize: 0.12,
         stories: 2,
         hasDormers: true,
         hasChimney: false,
@@ -418,10 +402,12 @@ function createAdmiraltyFurnishingEntry({
   actionId,
   tags,
 }) {
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -boundsMaxX, y: 0, z: -boundsMaxZ }),
-    max: Object.freeze({ x: boundsMaxX, y: heightM, z: boundsMaxZ }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'furnishing',
+    sculptKind,
+    MAT_KEYS_DUAL_ADMIRALTY
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_body`, id, -boundsMaxX, 0, -boundsMaxZ, boundsMaxX, heightM, boundsMaxZ, 'furnishing_solid', 0),
@@ -453,17 +439,7 @@ function createAdmiraltyFurnishingEntry({
     iconRecipe,
   });
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'furnishing',
-    maxPrimitives: 96,
-    declaredPrimitives: 54,
-    maxVertices: 4800,
-    declaredVertices: 1900,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: MAT_KEYS_DUAL_ADMIRALTY,
-    voxelSizeMeters: 0.04,
-  });
+
 
   const buildSpec = Object.freeze({ id, category: 'furnishing', sculptKind, budget });
 
@@ -500,7 +476,7 @@ function createAdmiraltyFurnishingEntry({
         footprintW,
         footprintD,
         heightM,
-        voxelSize: 0.04,
+        voxelSize: budget.voxelSizeMeters,
         purchaseCostGp,
         requiresFrontAccessClearance: true,
         contributionSpec,
@@ -538,10 +514,12 @@ function createAdmiraltyGarmentEntry({
   sellPrice,
   tags,
 }) {
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -boundsMax.x, y: 0, z: -boundsMax.z }),
-    max: Object.freeze({ x: boundsMax.x, y: boundsMax.y, z: boundsMax.z }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'garment',
+    sculptKind,
+    MAT_KEYS_DUAL_ADMIRALTY
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_garment`, id, -boundsMax.x, 0, -boundsMax.z, boundsMax.x, boundsMax.y, boundsMax.z, 'garment_stand', 0),
@@ -584,17 +562,7 @@ function createAdmiraltyGarmentEntry({
     iconRecipe,
   });
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'garment',
-    maxPrimitives: 84,
-    declaredPrimitives: 56,
-    maxVertices: 4200,
-    declaredVertices: 2000,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: MAT_KEYS_DUAL_ADMIRALTY,
-    voxelSizeMeters: 0.02,
-  });
+
 
   const buildSpec = Object.freeze({ id, category: 'garment', sculptKind, budget });
 
@@ -672,10 +640,12 @@ function createAdmiraltyHandheldEntry({
   dndStats,
   tags,
 }) {
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -boundsMax.x, y: 0, z: -boundsMax.z }),
-    max: Object.freeze({ x: boundsMax.x, y: boundsMax.y, z: boundsMax.z }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'weapon_tool',
+    sculptKind,
+    MAT_KEYS_DUAL_ADMIRALTY
+  );
 
   const { attachmentProfile, gripSockets } = buildAdmiraltyAttachment({
     id,
@@ -699,17 +669,7 @@ function createAdmiraltyHandheldEntry({
     }),
   ]);
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'weapon_tool',
-    maxPrimitives: 64,
-    declaredPrimitives: 52,
-    maxVertices: 3000,
-    declaredVertices: 1850,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: MAT_KEYS_DUAL_ADMIRALTY,
-    voxelSizeMeters: 0.02,
-  });
+
 
   const iconRecipe = createAdmiraltyIconRecipe(id, { azimuthDeg: 36, elevationDeg: 25 });
   const buildSpec = Object.freeze({ id, category: 'weapon_tool', sculptKind, budget });
@@ -786,10 +746,12 @@ function createAdmiraltyBanquetEntry({
   defaultTastingLineZh,
   tags,
 }) {
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -boundsMax.x, y: 0, z: -boundsMax.z }),
-    max: Object.freeze({ x: boundsMax.x, y: boundsMax.y, z: boundsMax.z }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'dish_tableware',
+    sculptKind,
+    MAT_KEYS_SINGLE_BANQUET
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_dish`, id, -boundsMax.x, 0, -boundsMax.z, boundsMax.x, boundsMax.y, boundsMax.z, 'dish_tableware', 0),
@@ -808,17 +770,7 @@ function createAdmiraltyBanquetEntry({
     }),
   ]);
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'dish_tableware',
-    maxPrimitives: 48,
-    declaredPrimitives: 36,
-    maxVertices: 2400,
-    declaredVertices: 1300,
-    maxDrawCalls: 1,
-    declaredDrawCalls: 1,
-    sharedMaterialKeys: MAT_KEYS_SINGLE_BANQUET,
-    voxelSizeMeters: 0.015,
-  });
+
 
   const iconRecipe = createAdmiraltyIconRecipe(id, {
     azimuthDeg: 38,
@@ -886,10 +838,12 @@ function createGildedMerchantBrigantineEntry() {
   const hullLengthM = 16.56;
   const beamWidthM = 5.52;
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -2.76, y: -draftDepthM, z: -8.28 }),
-    max: Object.freeze({ x: 2.76, y: 11.96, z: 8.28 }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'vessel',
+    'gilded_merchant_brigantine',
+    MAT_KEYS_SHIPYARD_ARCH
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_hull`, id, -2.1, -draftDepthM, -6.8, 2.1, 1.15, 7.1, 'vessel_hull', 0),
@@ -950,17 +904,7 @@ function createGildedMerchantBrigantineEntry() {
     colliders,
   });
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'vessel',
-    maxPrimitives: 280,
-    declaredPrimitives: 196,
-    maxVertices: 20000,
-    declaredVertices: 7400,
-    maxDrawCalls: 6,
-    declaredDrawCalls: 4,
-    sharedMaterialKeys: MAT_KEYS_SHIPYARD_ARCH,
-    voxelSizeMeters: 0.23,
-  });
+
 
   const iconRecipe = createAdmiraltyIconRecipe(id, {
     azimuthDeg: 42,
@@ -1015,7 +959,7 @@ function createGildedMerchantBrigantineEntry() {
         beamWidthM,
         baseCruiseSpeedMps: 6.9,
         maxHullDurability: 310,
-        voxelSize: 0.23,
+        voxelSize: budget.voxelSizeMeters,
         logisticsSpec: {
           cargoCapacityKg: 1450,
           cargoHoldSlots: 32,
@@ -1045,10 +989,12 @@ function createHarborScarletMacawEntry() {
   const nameEn = 'Scarlet Macaw';
   const lore = '常见于南洋灰港船长肩头与海事商馆檐廊的聪慧攀禽，通体披覆鲜红背羽，翼中横贯金黄与钴蓝飞羽，喜食甜巴旦木仁与蜜晒果干，能凭敏锐视力在夜营与船头高鸣示警。';
 
-  const bounds = Object.freeze({
-    min: Object.freeze({ x: -0.16, y: 0, z: -0.22 }),
-    max: Object.freeze({ x: 0.16, y: 0.52, z: 0.22 }),
-  });
+  const { bounds, budget } = measureAdmiraltyLod0(
+    id,
+    'pet',
+    'harbor_scarlet_macaw',
+    MAT_KEYS_DUAL_ADMIRALTY
+  );
 
   const colliders = Object.freeze([
     makeAabbCollider(`${id}_col_pet`, id, -0.14, 0, -0.18, 0.14, 0.48, 0.18, 'companion_pet', 0),
@@ -1064,7 +1010,7 @@ function createHarborScarletMacawEntry() {
   const creatureMeta = Object.freeze({
     rigCategory: 'avian',
     sizeTier: 'small_fauna',
-    voxelSizeMeters: 0.02,
+    voxelSizeMeters: budget.voxelSizeMeters,
     sockets,
     colliders,
     plainNamingVerified: true,
@@ -1090,17 +1036,7 @@ function createHarborScarletMacawEntry() {
     }),
   ]);
 
-  const budget = createAdmiraltyVoxelBudget({
-    category: 'pet',
-    maxPrimitives: 110,
-    declaredPrimitives: 62,
-    maxVertices: 5400,
-    declaredVertices: 2100,
-    maxDrawCalls: 2,
-    declaredDrawCalls: 2,
-    sharedMaterialKeys: MAT_KEYS_DUAL_ADMIRALTY,
-    voxelSizeMeters: 0.02,
-  });
+
 
   const iconRecipe = createAdmiraltyIconRecipe(id, {
     azimuthDeg: 34,
@@ -1149,8 +1085,8 @@ function createHarborScarletMacawEntry() {
         icon: iconRecipe.recipeId,
         rigCategory: 'avian',
         sizeTier: 'small_fauna',
-        bodySizeM: 0.56,
-        voxelSize: 0.02,
+        bodySizeM: 0.53,
+        voxelSize: budget.voxelSizeMeters,
         enforcePlainNaming: true,
         habitatMedium: 'arboreal_avian',
         dietType: 'omnivore',

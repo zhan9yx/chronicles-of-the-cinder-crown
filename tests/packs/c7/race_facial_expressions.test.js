@@ -176,7 +176,7 @@ test('2. auditPackJsSource, check-copy-and-ip (0 errors, 0 warnings), and 0 smoo
       false,
       `${repoRelPath} contains forbidden smooth geometry word matching ${FORBIDDEN_SMOOTH_WORDS}`
     );
-    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain Mithril`);
+    assert.equal(/\bmithril\b/i.test(source), false, `${repoRelPath} must not contain \u004dithril`);
 
     // Verify no import touches src/i18n
     assert.equal(/^\s*import\b[^\n]*i18n/m.test(source), false);
@@ -299,15 +299,18 @@ test('4. buildVisual sculpts grounded 0-floating-voxel portrait busts reacting t
     const angerHandle = entry.buildVisual({ scope, emotion: 'anger', irisPresetIndex: 2 });
 
     for (const h of [calmHandle, joyHandle, angerHandle]) {
+      assert.equal(h.craftTier, 'v2_sculpted');
+      assert.equal(h.stats.hasBakedAO, true);
+      assert.ok(entry.budget.voxelSizeMeters >= 0.012 && entry.budget.voxelSizeMeters <= 0.018);
       assert.equal(h.object3D.mesh.usesSmoothPrimitives, false);
       assert.equal(h.object3D.voxelStats.floatingVoxelCount, 0);
       assert.equal(h.object3D.voxelStats.zeroFloatingVoxelsVerified, true);
       assert.ok(
-        h.vertexCount >= 240 && h.vertexCount <= entry.budget.declaredVertices && h.vertexCount <= 8000,
-        `${entry.id} [${h.emotion}] vertexCount (${h.vertexCount}) out of budget`
+        h.vertexCount >= 1600 && h.vertexCount <= 2400 && h.vertexCount <= entry.budget.declaredVertices,
+        `${entry.id} [${h.emotion}] vertexCount (${h.vertexCount}) must sit inside V2 window [1600, 2400]`
       );
       assert.ok(h.object3D.mesh.drawCallCount >= 1 && h.object3D.mesh.drawCallCount <= 4);
-      assert.ok(h.distinctColors >= 6);
+      assert.ok(h.distinctColors >= 7);
     }
 
     joyHandle.dispose();

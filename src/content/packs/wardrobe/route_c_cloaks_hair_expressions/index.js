@@ -189,8 +189,7 @@ function createRouteCWardrobeEntry(spec) {
   }
 
   function buildVisual(ctx = {}) {
-    const grid = spec.sculptFn();
-    return buildRouteCVisualHandle(frozenSpec, grid, ctx);
+    return buildRouteCVisualHandle(frozenSpec, ctx);
   }
 
   return Object.freeze({

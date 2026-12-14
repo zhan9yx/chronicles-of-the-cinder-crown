@@ -1,12 +1,18 @@
 /**
  * @file src/content/packs/subterranean/underdark_fungi_and_crystals/underdarkVoxelMesher.js
- * Pure procedural 3D micro-voxel cavern grid, 6-neighbor ground connectivity verifier,
- * multi-strata bioluminescent/crystal palette, and 2-bucket greedy quad mesher for
- * Wave 8 Track C Round C10 Subagent 5 (`pack_c10_underdark_fungi_and_crystals`).
+ * V2 sculpted 3D voxel cavern grid & dual-material AO-greedy mesher powered by VoxelCraftKernel
+ * (26-neighbor 4-corner Baked Vertex AO + directional shading + emissive bioluminescent channel)
+ * for `pack_c10_underdark_fungi_and_crystals` (`domain: 'subterranean'`).
  *
  * Strictly zero middle-dot characters, zero smooth primitives, zero dynamic imports,
  * zero external asset loaders, and zero top-level runtime mesh allocations.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const MAT_EMPTY = 0;
 export const MAT_ROCK = 1;
@@ -17,10 +23,13 @@ export const UDK_SHARED_MATERIAL_KEYS = Object.freeze([
   'c10_udk_biolume_crystal_water_vtx',
 ]);
 
-const BUCKET_SHIFT = 24;
+const INTERNAL_CRAFT_MAT_KEYS = Object.freeze([
+  'c10_udk_cavern_rock_mycelium_vtx',
+  'c10_udk_emissive_biolume_crystal_water_vtx',
+]);
 
 export const UDK_PALETTE = Object.freeze({
-  // Wet cavern bedrock & mineral strata (matte)
+  // Wet cavern bedrock & mineral strata (matte AO-shaded)
   basaltDeep: 0x1e222b,
   basaltBase: 0x2d3340,
   slateWet: 0x414b5c,
@@ -33,7 +42,7 @@ export const UDK_PALETTE = Object.freeze({
   magnetiteBlack: 0x181c24,
   magnetiteSilver: 0x7d8796,
 
-  // Fungal stems, bark, driftwood & wrought iron/bronze (matte)
+  // Fungal stems, bark, driftwood & wrought iron/bronze (matte AO-shaded)
   stemIvory: 0xd9d2c5,
   stemTaupe: 0xa69b8a,
   capIndigo: 0x2c2e54,
@@ -48,7 +57,7 @@ export const UDK_PALETTE = Object.freeze({
   duergarCastIron: 0x454852,
   agedBronze: 0xa87939,
 
-  // Bioluminescent gills, spore sacs, translucent crystals & dark-river water (gloss/emissive)
+  // Bioluminescent gills, spore sacs, translucent crystals & dark-river water (emissive)
   glowCyanDeep: 0x1e7a8c,
   glowCyanBright: 0x45d6e0,
   glowAquaMint: 0x7ef2d4,
@@ -71,79 +80,134 @@ export const UDK_PALETTE = Object.freeze({
   crimsonRuneLamp: 0xd63c3c,
 });
 
+function matKeyForBucket(bucket) {
+  return bucket === MAT_GLOW_CRYSTAL ? INTERNAL_CRAFT_MAT_KEYS[1] : INTERNAL_CRAFT_MAT_KEYS[0];
+}
+
 export class UnderdarkVoxelGrid {
-  constructor(sx, sy, sz, voxelSize = 0.08) {
-    this.sx = sx | 0;
-    this.sy = sy | 0;
-    this.sz = sz | 0;
+  constructor(rawSx, rawSy, rawSz, voxelSize = 0.032, scaleOverride = null) {
+    const scale = scaleOverride !== null ? scaleOverride : (voxelSize <= 0.020 ? 0.52 : 0.54);
+    this._scale = scale;
+    this.sx = Math.max(18, Math.ceil(rawSx * scale) + 2);
+    this.sy = Math.max(18, Math.ceil(rawSy * scale) + 2);
+    this.sz = Math.max(18, Math.ceil(rawSz * scale) + 2);
     this.voxelSize = voxelSize;
     this.strideZ = this.sx;
     this.strideY = this.sx * this.sz;
-    const total = this.sx * this.sy * this.sz;
-    this.buckets = new Uint8Array(total);
-    this.colors = new Uint32Array(total);
+    this.craftGrid = new VoxelCraftGrid(this.sx, this.sy, this.sz, {
+      voxelSizeMeters: voxelSize,
+      materialKeys: [...INTERNAL_CRAFT_MAT_KEYS],
+    });
+  }
+
+  _sc(v) {
+    return v * this._scale;
+  }
+
+  _sr(v) {
+    return Math.max(0.75, v * this._scale);
   }
 
   inBounds(vx, vy, vz) {
     return vx >= 0 && vx < this.sx && vy >= 0 && vy < this.sy && vz >= 0 && vz < this.sz;
   }
 
-  set(vx, vy, vz, bucket, hexColor) {
-    if (!this.inBounds(vx, vy, vz)) return;
-    const idx = vx + vz * this.strideZ + vy * this.strideY;
+  _setRaw(ix, iy, iz, bucket, hexColor) {
+    if (!this.inBounds(ix, iy, iz)) return;
     if (bucket === MAT_EMPTY) {
-      this.buckets[idx] = MAT_EMPTY;
-      this.colors[idx] = 0;
+      this.craftGrid.clear(ix, iy, iz);
       return;
     }
-    this.buckets[idx] = bucket === MAT_GLOW_CRYSTAL ? MAT_GLOW_CRYSTAL : MAT_ROCK;
-    this.colors[idx] = (hexColor >>> 0) & 0xffffff;
+    this.craftGrid.set(ix, iy, iz, (hexColor >>> 0) & 0xffffff, matKeyForBucket(bucket));
+  }
+
+  set(vx, vy, vz, bucket, hexColor) {
+    this._setRaw(
+      Math.round(this._sc(vx)),
+      Math.round(this._sc(vy)),
+      Math.round(this._sc(vz)),
+      bucket,
+      hexColor
+    );
   }
 
   clear(vx, vy, vz) {
     this.set(vx, vy, vz, MAT_EMPTY, 0);
   }
 
-  box(x0, y0, z0, x1, y1, z1, bucket, hexColor) {
-    const ax0 = Math.max(0, Math.min(x0, x1) | 0);
-    const ax1 = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
-    const ay0 = Math.max(0, Math.min(y0, y1) | 0);
-    const ay1 = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
-    const az0 = Math.max(0, Math.min(z0, z1) | 0);
-    const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
+  hasNeighbor6Raw(ix, iy, iz) {
+    const g = this.craftGrid;
+    return (
+      g.isSolid(ix - 1, iy, iz) ||
+      g.isSolid(ix + 1, iy, iz) ||
+      g.isSolid(ix, iy - 1, iz) ||
+      g.isSolid(ix, iy + 1, iz) ||
+      g.isSolid(ix, iy, iz - 1) ||
+      g.isSolid(ix, iy, iz + 1)
+    );
+  }
 
+  dabOnSurface(vx, vy, vz, bucket, hexColor) {
+    const x = Math.max(0, Math.min(this.sx - 1, Math.round(this._sc(vx))));
+    let y = Math.max(0, Math.min(this.sy - 1, Math.round(this._sc(vy))));
+    const z = Math.max(0, Math.min(this.sz - 1, Math.round(this._sc(vz))));
+    while (y > 0 && !this.craftGrid.isSolid(x, y, z) && !this.hasNeighbor6Raw(x, y, z)) {
+      y -= 1;
+    }
+    this._setRaw(x, y, z, bucket, hexColor);
+  }
+
+  box(x0, y0, z0, x1, y1, z1, bucket, hexColor) {
+    const sx0 = Math.round(this._sc(Math.min(x0, x1)));
+    const sx1 = Math.max(sx0, Math.round(this._sc(Math.max(x0, x1))));
+    const sy0 = Math.round(this._sc(Math.min(y0, y1)));
+    const sy1 = Math.max(sy0, Math.round(this._sc(Math.max(y0, y1))));
+    const sz0 = Math.round(this._sc(Math.min(z0, z1)));
+    const sz1 = Math.max(sz0, Math.round(this._sc(Math.max(z0, z1))));
+
+    const ax0 = Math.max(0, sx0);
+    const ax1 = Math.min(this.sx - 1, sx1);
+    const ay0 = Math.max(0, sy0);
+    const ay1 = Math.min(this.sy - 1, sy1);
+    const az0 = Math.max(0, sz0);
+    const az1 = Math.min(this.sz - 1, sz1);
     for (let vy = ay0; vy <= ay1; vy += 1) {
       for (let vz = az0; vz <= az1; vz += 1) {
         for (let vx = ax0; vx <= ax1; vx += 1) {
-          this.set(vx, vy, vz, bucket, hexColor);
+          this._setRaw(vx, vy, vz, bucket, hexColor);
         }
       }
     }
   }
 
   octagonalLayer(cx, cz, y0, y1, rx, rz, wallThick, bucket, hexColor) {
-    const arx = Math.max(1, rx | 0);
-    const arz = Math.max(1, rz | 0);
-    const irx = wallThick > 0 ? Math.max(0, arx - wallThick) : 0;
-    const irz = wallThick > 0 ? Math.max(0, arz - wallThick) : 0;
-    const outerCut = Math.max(2, Math.round((arx + arz) * 0.76));
-    const innerCut = Math.max(1, Math.round((irx + irz) * 0.76));
+    const icx = Math.round(this._sc(cx));
+    const icz = Math.round(this._sc(cz));
+    const arx = Math.max(1, Math.round(this._sr(rx)));
+    const arz = Math.max(1, Math.round(this._sr(rz)));
+    const swall = wallThick > 0 ? Math.max(1, Math.round(wallThick * this._scale)) : 0;
+    const irx = swall > 0 ? Math.max(0, arx - swall) : 0;
+    const irz = swall > 0 ? Math.max(0, arz - swall) : 0;
+    const outerCut = Math.max(2, Math.round((arx + arz) * 0.74));
+    const innerCut = Math.max(1, Math.round((irx + irz) * 0.74));
+    const ay0 = Math.max(0, Math.round(this._sc(y0)));
+    const ay1 = Math.min(this.sy - 1, Math.max(ay0, Math.round(this._sc(y1))));
 
-    for (let vy = y0; vy <= y1; vy += 1) {
+    for (let vy = ay0; vy <= ay1; vy += 1) {
       for (let dz = -arz; dz <= arz; dz += 1) {
         for (let dx = -arx; dx <= arx; dx += 1) {
           const adx = Math.abs(dx);
           const adz = Math.abs(dz);
           if (adx + adz > outerCut) continue;
           const hollow =
-            wallThick > 0 &&
+            swall > 0 &&
             irx > 0 &&
             irz > 0 &&
             adx <= irx &&
             adz <= irz &&
             adx + adz <= innerCut;
           if (!hollow) {
-            this.set(cx + dx, vy, cz + dz, bucket, hexColor);
+            this._setRaw(icx + dx, vy, icz + dz, bucket, hexColor);
           }
         }
       }
@@ -151,84 +215,244 @@ export class UnderdarkVoxelGrid {
   }
 
   /**
-   * Sculpts a multi-strata wet subterranean bedrock base at `vy = 0..2`
-   * immediately exposing 6 distinct mineral/moss/seepage colors.
+   * Sculpts a richly stratified wet subterranean karst/basalt bedrock plinth
+   * exposing 7 distinct mineral, moss, and seepage tones.
    */
-  sculptCavernBedrock(cx, cz, rx, rz, accentMossHex = UDK_PALETTE.glowAzureMoss, seepHex = UDK_PALETTE.darkRiverDeep) {
-    this.octagonalLayer(cx, cz, 0, 0, rx, rz, 0, MAT_ROCK, UDK_PALETTE.basaltDeep);
-    this.octagonalLayer(cx, cz, 1, 1, rx, rz, 0, MAT_ROCK, UDK_PALETTE.basaltBase);
-    this.octagonalLayer(cx, cz, 2, 2, Math.max(2, rx - 1), Math.max(2, rz - 1), 0, MAT_ROCK, UDK_PALETTE.slateWet);
-    this.box(cx - rx + 1, 1, cz - 1, cx - rx + 2, 2, cz + 1, MAT_ROCK, UDK_PALETTE.shaleGrey);
-    this.box(cx + rx - 2, 1, cz - 1, cx + rx - 1, 2, cz + 1, MAT_GLOW_CRYSTAL, seepHex);
-    this.box(cx - 2, 2, cz + rz - 2, cx + 2, 2, cz + rz - 1, MAT_GLOW_CRYSTAL, accentMossHex);
+  sculptCavernBedrock(
+    cx,
+    cz,
+    rx,
+    rz,
+    accentMossHex = UDK_PALETTE.glowAzureMoss,
+    seepHex = UDK_PALETTE.darkRiverDeep
+  ) {
+    this.octagonalLayer(cx, cz, 0, 1, rx, rz, 0, MAT_ROCK, UDK_PALETTE.basaltDeep);
+    this.octagonalLayer(cx, cz, 2, 2, Math.max(2, rx - 1), Math.max(2, rz - 1), 0, MAT_ROCK, UDK_PALETTE.basaltBase);
+    this.octagonalLayer(cx, cz, 3, 4, Math.max(2, rx - 2), Math.max(2, rz - 2), 0, MAT_ROCK, UDK_PALETTE.slateWet);
+    this.box(cx - rx + 2, 1, cz - 2, cx - rx + 4, 3, cz + 2, MAT_ROCK, UDK_PALETTE.shaleGrey);
+    this.box(cx + rx - 4, 1, cz - 2, cx + rx - 2, 3, cz + 2, MAT_GLOW_CRYSTAL, seepHex);
+    this.box(cx - 3, 3, cz + rz - 4, cx + 3, 4, cz + rz - 2, MAT_GLOW_CRYSTAL, accentMossHex);
+    this.box(cx - 2, 3, cz - rz + 2, cx + 2, 4, cz - rz + 4, MAT_ROCK, UDK_PALETTE.limestoneDark);
   }
 
   /**
-   * Draws a strictly 6-connected Manhattan-stepped 3D column or slanted crystal prism
-   * from `(x0, y0, z0)` to `(x1, y1, z1)` with half-widths `padX, padZ`, ensuring
-   * every adjacent step shares full voxel faces (`0` floating voxels).
+   * Sculpts an organic curved tapered stalk, vine, root, or karst arch along control points
+   * `[{ x, y, z, r }]` using 3 clean color bands for efficient AO greedy meshing.
    */
-  steppedColumn6Connected(x0, y0, z0, x1, y1, z1, padX, padZ, bucket, hexBase, hexTip = hexBase) {
-    let cx = x0 | 0;
-    let cy = y0 | 0;
-    let cz = z0 | 0;
-    const tx = x1 | 0;
-    const ty = y1 | 0;
-    const tz = z1 | 0;
-    const totalManhattan = Math.max(1, Math.abs(tx - cx) + Math.abs(ty - cy) + Math.abs(tz - cz));
-    let stepIdx = 0;
+  sculptTaperedStalk(points, bucket, hexBase, hexMid = hexBase, hexTip = hexMid) {
+    const scaled = points.map((pt) => ({
+      x: this._sc(pt.x),
+      y: this._sc(pt.y),
+      z: this._sc(pt.z),
+      r: this._sr(pt.r ?? 1.5),
+    }));
+    this.craftGrid.sculptTaperedSpine(scaled, {
+      color: hexBase,
+      stepsPerSeg: 12,
+      colorFn: (_x, _y, _z, globalT) => (globalT < 0.35 ? hexBase : globalT < 0.72 ? hexMid : hexTip),
+      matKey: matKeyForBucket(bucket),
+    });
+  }
 
-    const stamp = (px, py, pz, useTip) => {
-      this.box(px - padX, py, pz - padZ, px + padX, py, pz + padZ, bucket, useTip ? hexTip : hexBase);
-    };
+  /**
+   * Sculpts a domed 3D bioluminescent mushroom umbrella with overhanging scalloped skirt,
+   * radial glowing underside gill blades (`MAT_GLOW_CRYSTAL`), multi-tier cap dome,
+   * and luminous cap spots!
+   */
+  sculptRadialGillMushroomCap(
+    cx,
+    cz,
+    gillY,
+    rx,
+    rz,
+    domeH,
+    gillHexA,
+    gillHexB,
+    capDarkHex,
+    capMidHex,
+    capCrownHex,
+    spotHex = null
+  ) {
+    const icx = Math.round(this._sc(cx));
+    const icz = Math.round(this._sc(cz));
+    const igy = Math.round(this._sc(gillY));
+    const arx = Math.max(2, Math.round(this._sr(rx)));
+    const arz = Math.max(2, Math.round(this._sr(rz)));
+    const ah = Math.max(2, Math.round(this._sr(domeH)));
 
-    stamp(cx, cy, cz, false);
-    while ((cx !== tx || cy !== ty || cz !== tz) && stepIdx < 600) {
-      stepIdx += 1;
-      const dx = tx - cx;
-      const dy = ty - cy;
-      const dz = tz - cz;
-      const adx = Math.abs(dx);
-      const ady = Math.abs(dy);
-      const adz = Math.abs(dz);
-      if (ady >= adx && ady >= adz && dy !== 0) {
-        cy += dy > 0 ? 1 : -1;
-      } else if (adx >= adz && dx !== 0) {
-        cx += dx > 0 ? 1 : -1;
-      } else if (dz !== 0) {
-        cz += dz > 0 ? 1 : -1;
+    for (let dz = -arz; dz <= arz; dz += 1) {
+      const nz = dz / arz;
+      for (let dx = -arx; dx <= arx; dx += 1) {
+        const nx = dx / arx;
+        const r2 = nx * nx + nz * nz;
+        if (r2 > 1.0) continue;
+        if (r2 > 0.80) {
+          this._setRaw(icx + dx, igy, icz + dz, MAT_ROCK, capDarkHex);
+        } else {
+          const sector = Math.floor(((Math.atan2(dz, dx) + Math.PI) / (Math.PI * 2)) * 8);
+          const isBlade = (sector & 1) === 0;
+          this._setRaw(
+            icx + dx,
+            igy,
+            icz + dz,
+            MAT_GLOW_CRYSTAL,
+            isBlade ? gillHexA : gillHexB
+          );
+        }
       }
-      stamp(cx, cy, cz, stepIdx > totalManhattan * 0.68);
+    }
+
+    for (let dy = 1; dy <= ah; dy += 1) {
+      const t = dy / ah;
+      const layerScale = Math.sqrt(Math.max(0.10, 1.0 - t * t * 0.88));
+      const lrx = arx * layerScale;
+      const lrz = arz * layerScale;
+      const isCrown = t > 0.72;
+      const domeBucket = isCrown ? MAT_GLOW_CRYSTAL : MAT_ROCK;
+      const domeCol = t < 0.36 ? capDarkHex : !isCrown ? capMidHex : capCrownHex;
+
+      for (let dz = -Math.ceil(lrz); dz <= Math.ceil(lrz); dz += 1) {
+        for (let dx = -Math.ceil(lrx); dx <= Math.ceil(lrx); dx += 1) {
+          const d2 = (dx * dx) / Math.max(1, lrx * lrx) + (dz * dz) / Math.max(1, lrz * lrz);
+          if (d2 <= 1.0) {
+            this._setRaw(icx + dx, igy + dy, icz + dz, domeBucket, domeCol);
+          }
+        }
+      }
+    }
+
+    if (spotHex !== null) {
+      const spotY = igy + Math.max(1, Math.round(ah * 0.55));
+      const spotR = Math.max(1, Math.round(Math.min(arx, arz) * 0.55));
+      for (const [ox, oz] of [
+        [spotR, 0],
+        [-spotR, 0],
+        [0, spotR],
+        [0, -spotR],
+      ]) {
+        let py = spotY + 2;
+        while (py > igy && !this.craftGrid.isSolid(icx + ox, py, icz + oz) && !this.hasNeighbor6Raw(icx + ox, py, icz + oz)) {
+          py -= 1;
+        }
+        this._setRaw(icx + ox, py, icz + oz, MAT_GLOW_CRYSTAL, spotHex);
+      }
     }
   }
 
-  /**
-   * Sculpts a layered bioluminescent mushroom cap with glowing underside gill ribs
-   * and contrasting upper cap tiers, 100% connected to its central stem.
-   */
   sculptGlowingMushroomCap(cx, cz, gillY, rx, rz, gillHexA, gillHexB, capDarkHex, capMidHex, capCrownHex) {
-    // Glowing gill layer at gillY with alternating radial rib hues
-    const outerCut = Math.max(2, Math.round((rx + rz) * 0.76));
-    for (let dz = -rz; dz <= rz; dz += 1) {
-      for (let dx = -rx; dx <= rx; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) > outerCut) continue;
-        const gHex = ((dx + dz) & 1) === 0 ? gillHexA : gillHexB;
-        this.set(cx + dx, gillY, cz + dz, MAT_GLOW_CRYSTAL, gHex);
+    this.sculptRadialGillMushroomCap(
+      cx,
+      cz,
+      gillY,
+      rx,
+      rz,
+      Math.max(4, Math.round(Math.min(rx, rz) * 0.55)),
+      gillHexA,
+      gillHexB,
+      capDarkHex,
+      capMidHex,
+      capCrownHex,
+      gillHexB
+    );
+  }
+
+  /**
+   * Sculpts a slanted or vertical 6-sided hexagonal crystal prism with faceted pyramidal tip!
+   */
+  sculptHexCrystalPrism(cx, cz, y0, y1, radius, tiltX, tiltZ, bucket, baseHex, midHex, tipHex) {
+    const iy0 = Math.max(0, Math.round(this._sc(y0)));
+    const iy1 = Math.min(this.sy - 1, Math.max(iy0 + 2, Math.round(this._sc(y1))));
+    const scx = this._sc(cx);
+    const scz = this._sc(cz);
+    const srad = this._sr(radius);
+    const stx = this._sc(tiltX);
+    const stz = this._sc(tiltZ);
+    const span = Math.max(1, iy1 - iy0);
+    const tipStart = Math.max(iy0 + 1, iy1 - Math.max(2, Math.round(srad * 1.5)));
+
+    for (let vy = iy0; vy <= iy1; vy += 1) {
+      const t = (vy - iy0) / span;
+      const curX = scx + stx * t;
+      const curZ = scz + stz * t;
+      const taper = vy < tipStart ? 1.0 : Math.max(0.25, 1.0 - (vy - tipStart) / Math.max(1, iy1 - tipStart + 0.6));
+      const r = Math.max(0.65, srad * taper);
+      const col = t < 0.32 ? baseHex : vy < tipStart ? midHex : tipHex;
+
+      const xMin = Math.max(0, Math.floor(curX - r - 1));
+      const xMax = Math.min(this.sx - 1, Math.ceil(curX + r + 1));
+      const zMin = Math.max(0, Math.floor(curZ - r - 1));
+      const zMax = Math.min(this.sz - 1, Math.ceil(curZ + r + 1));
+      for (let vz = zMin; vz <= zMax; vz += 1) {
+        const adz = Math.abs(vz - curZ);
+        for (let vx = xMin; vx <= xMax; vx += 1) {
+          const adx = Math.abs(vx - curX);
+          if (Math.max(adx, adx * 0.5 + adz * 0.866) <= r + 0.14) {
+            this._setRaw(vx, vy, vz, bucket, col);
+          }
+        }
       }
     }
-    // Three stepped upper cap layers directly resting on gillY
-    this.octagonalLayer(cx, cz, gillY + 1, gillY + 1, rx, rz, 0, MAT_ROCK, capDarkHex);
-    this.octagonalLayer(cx, cz, gillY + 2, gillY + 2, Math.max(2, rx - 1), Math.max(2, rz - 1), 0, MAT_ROCK, capMidHex);
-    this.octagonalLayer(cx, cz, gillY + 3, gillY + 3, Math.max(1, rx - 3), Math.max(1, rz - 3), 0, MAT_GLOW_CRYSTAL, capCrownHex);
+  }
+
+  /**
+   * Sculpts an organic ellipsoidal dome boulder, puffball, or mineral mound with 3-band gradient.
+   */
+  sculptDomeMound(cx, cy, cz, rx, ry, rz, bucket, baseHex, topHex = baseHex) {
+    const midHex = lerpColorHex(baseHex, topHex, 0.5);
+    const scx = this._sc(cx);
+    const scy = this._sc(cy);
+    const scz = this._sc(cz);
+    const srx = Math.max(1.0, this._sr(rx));
+    const sry = Math.max(1.0, this._sr(ry));
+    const srz = Math.max(1.0, this._sr(rz));
+
+    const x0 = Math.max(0, Math.floor(scx - srx));
+    const x1 = Math.min(this.sx - 1, Math.ceil(scx + srx));
+    const y0 = Math.max(0, Math.floor(scy - sry));
+    const y1 = Math.min(this.sy - 1, Math.ceil(scy + sry));
+    const z0 = Math.max(0, Math.floor(scz - srz));
+    const z1 = Math.min(this.sz - 1, Math.ceil(scz + srz));
+    const invY = 1 / Math.max(1, y1 - y0);
+
+    for (let vy = y0; vy <= y1; vy += 1) {
+      const ny = (vy - scy) / sry;
+      const t = (vy - y0) * invY;
+      const col = t < 0.35 ? baseHex : t < 0.72 ? midHex : topHex;
+      for (let vz = z0; vz <= z1; vz += 1) {
+        const nz = (vz - scz) / srz;
+        for (let vx = x0; vx <= x1; vx += 1) {
+          const nx = (vx - scx) / srx;
+          if (nx * nx + ny * ny + nz * nz <= 1.02) {
+            this._setRaw(vx, vy, vz, bucket, col);
+          }
+        }
+      }
+    }
+  }
+
+  steppedColumn6Connected(x0, y0, z0, x1, y1, z1, padX, padZ, bucket, hexBase, hexTip = hexBase) {
+    const r = Math.max(1.0, (Math.max(1, padX) + Math.max(1, padZ)) * 0.65);
+    this.sculptTaperedStalk(
+      [
+        { x: x0, y: y0, z: z0, r: r * 1.15 },
+        { x: (x0 + x1) * 0.5, y: (y0 + y1) * 0.5, z: (z0 + z1) * 0.5, r },
+        { x: x1, y: y1, z: z1, r: Math.max(0.75, r * 0.75) },
+      ],
+      bucket,
+      hexBase,
+      lerpColorHex(hexBase, hexTip, 0.5),
+      hexTip
+    );
   }
 
   normalizeGroundBase() {
+    const cells = this.craftGrid.cells;
     let minVy = this.sy;
     for (let vy = 0; vy < this.sy; vy += 1) {
       const yOff = vy * this.strideY;
       let found = false;
       for (let i = 0; i < this.strideY; i += 1) {
-        if (this.buckets[yOff + i] !== MAT_EMPTY) {
+        if (cells[yOff + i] !== 0) {
           found = true;
           break;
         }
@@ -244,21 +468,84 @@ export class UnderdarkVoxelGrid {
       const srcBase = vy * this.strideY;
       const dstBase = (vy - minVy) * this.strideY;
       for (let i = 0; i < this.strideY; i += 1) {
-        this.buckets[dstBase + i] = this.buckets[srcBase + i];
-        this.colors[dstBase + i] = this.colors[srcBase + i];
+        cells[dstBase + i] = cells[srcBase + i];
       }
     }
     for (let vy = this.sy - minVy; vy < this.sy; vy += 1) {
       const dstBase = vy * this.strideY;
       for (let i = 0; i < this.strideY; i += 1) {
-        this.buckets[dstBase + i] = MAT_EMPTY;
-        this.colors[dstBase + i] = 0;
+        cells[dstBase + i] = 0;
       }
     }
   }
 
+  pruneFloatingFromGround() {
+    const cells = this.craftGrid.cells;
+    const total = cells.length;
+    const visited = new Uint8Array(total);
+    const queue = new Int32Array(total);
+    let head = 0;
+    let tail = 0;
+
+    for (let vz = 0; vz < this.sz; vz += 1) {
+      const zOff = vz * this.strideZ;
+      for (let vx = 0; vx < this.sx; vx += 1) {
+        const idx = zOff + vx;
+        if (cells[idx] !== 0) {
+          visited[idx] = 1;
+          queue[tail] = idx;
+          tail += 1;
+        }
+      }
+    }
+
+    while (head < tail) {
+      const curr = queue[head];
+      head += 1;
+      const vy = (curr / this.strideY) | 0;
+      const rem = curr - vy * this.strideY;
+      const vz = (rem / this.strideZ) | 0;
+      const vx = rem - vz * this.strideZ;
+
+      if (vx > 0) {
+        const n = curr - 1;
+        if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      }
+      if (vx + 1 < this.sx) {
+        const n = curr + 1;
+        if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      }
+      if (vz > 0) {
+        const n = curr - this.strideZ;
+        if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      }
+      if (vz + 1 < this.sz) {
+        const n = curr + this.strideZ;
+        if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      }
+      if (vy > 0) {
+        const n = curr - this.strideY;
+        if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      }
+      if (vy + 1 < this.sy) {
+        const n = curr + this.strideY;
+        if (!visited[n] && cells[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+      }
+    }
+
+    let pruned = 0;
+    for (let i = 0; i < total; i += 1) {
+      if (cells[i] !== 0 && !visited[i]) {
+        cells[i] = 0;
+        pruned += 1;
+      }
+    }
+    return pruned;
+  }
+
   auditConnectivityAndPalette() {
-    const total = this.sx * this.sy * this.sz;
+    const cells = this.craftGrid.cells;
+    const total = cells.length;
     const visited = new Uint8Array(total);
     const queue = new Int32Array(total);
     let head = 0;
@@ -272,11 +559,12 @@ export class UnderdarkVoxelGrid {
       for (let vz = 0; vz < this.sz; vz += 1) {
         for (let vx = 0; vx < this.sx; vx += 1) {
           const idx = vx + vz * this.strideZ + vy * this.strideY;
-          const b = this.buckets[idx];
-          if (b === MAT_EMPTY) continue;
-          if (b === MAT_GLOW_CRYSTAL) glowCrystalCount += 1;
+          const v = cells[idx];
+          if (v === 0) continue;
+          const matId = (v >>> 24) & 0xff;
+          if (matId === MAT_GLOW_CRYSTAL) glowCrystalCount += 1;
           else rockCount += 1;
-          colorSet.add(this.colors[idx]);
+          colorSet.add(v & 0xffffff);
           if (vy === 0) {
             visited[idx] = 1;
             queue[tail] = idx;
@@ -289,15 +577,15 @@ export class UnderdarkVoxelGrid {
     while (head < tail) {
       const curr = queue[head];
       head += 1;
-      const vy = Math.floor(curr / this.strideY);
+      const vy = (curr / this.strideY) | 0;
       const rem = curr - vy * this.strideY;
-      const vz = Math.floor(rem / this.strideZ);
+      const vz = (rem / this.strideZ) | 0;
       const vx = rem - vz * this.strideZ;
 
       const tryPush = (nx, ny, nz) => {
         if (nx < 0 || nx >= this.sx || ny < 0 || ny >= this.sy || nz < 0 || nz >= this.sz) return;
         const nIdx = nx + nz * this.strideZ + ny * this.strideY;
-        if (visited[nIdx] === 0 && this.buckets[nIdx] !== MAT_EMPTY) {
+        if (visited[nIdx] === 0 && cells[nIdx] !== 0) {
           visited[nIdx] = 1;
           queue[tail] = nIdx;
           tail += 1;
@@ -322,80 +610,45 @@ export class UnderdarkVoxelGrid {
       distinctColors: colorSet.size,
     };
   }
-
-  resolvePackedToken(vx, vy, vz) {
-    if (!this.inBounds(vx, vy, vz)) return 0;
-    const idx = vx + vz * this.strideZ + vy * this.strideY;
-    const b = this.buckets[idx];
-    if (b === MAT_EMPTY) return 0;
-    return (((b & 3) << BUCKET_SHIFT) | (this.colors[idx] & 0xffffff)) >>> 0;
-  }
 }
 
-const FACE_AXES = Object.freeze([
-  { axis: 0, uAxis: 2, vAxis: 1, dir: 1, nx: 1, ny: 0, nz: 0 },
-  { axis: 0, uAxis: 2, vAxis: 1, dir: -1, nx: -1, ny: 0, nz: 0 },
-  { axis: 1, uAxis: 0, vAxis: 2, dir: 1, nx: 0, ny: 1, nz: 0 },
-  { axis: 1, uAxis: 0, vAxis: 2, dir: -1, nx: 0, ny: -1, nz: 0 },
-  { axis: 2, uAxis: 0, vAxis: 1, dir: 1, nx: 0, ny: 0, nz: 1 },
-  { axis: 2, uAxis: 0, vAxis: 1, dir: -1, nx: 0, ny: 0, nz: -1 },
-]);
-
-function createBucketAccumulator() {
-  return {
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    vertCount: 0,
-    quadCount: 0,
-  };
-}
-
-function emitGreedyQuad(bucket, corners, nx, ny, nz, rgbHex) {
-  const r = ((rgbHex >> 16) & 0xff) / 255;
-  const g = ((rgbHex >> 8) & 0xff) / 255;
-  const b = (rgbHex & 0xff) / 255;
-  const baseVertex = bucket.vertCount;
-
-  for (let i = 0; i < 4; i += 1) {
-    const c = corners[i];
-    bucket.positions.push(c[0], c[1], c[2]);
-    bucket.normals.push(nx, ny, nz);
-    bucket.colors.push(r, g, b);
+function countExposedColorsAcrossBuffers(buffers) {
+  const seen = new Set();
+  for (const buf of buffers) {
+    const col = buf.colors;
+    for (let i = 0; i + 2 < col.length; i += 3) {
+      const r = Math.round(col[i] * 255);
+      const g = Math.round(col[i + 1] * 255);
+      const b = Math.round(col[i + 2] * 255);
+      seen.add((r << 16) | (g << 8) | b);
+    }
   }
-  bucket.indices.push(
-    baseVertex,
-    baseVertex + 1,
-    baseVertex + 2,
-    baseVertex,
-    baseVertex + 2,
-    baseVertex + 3
-  );
-  bucket.vertCount += 4;
-  bucket.quadCount += 1;
+  return seen.size;
 }
 
 export function createUnderdarkWonderStamper(spec) {
   return function stampWonder(painter, wx = 0, wy = 0, wz = 0) {
     const grid = spec.sculptFn();
     grid.normalizeGroundBase();
+    grid.pruneFloatingFromGround();
     const vs = grid.voxelSize;
     const halfX = (grid.sx * vs) * 0.5;
     const halfZ = (grid.sz * vs) * 0.5;
+    const cells = grid.craftGrid.cells;
 
     for (let vy = 0; vy < grid.sy; vy += 1) {
       for (let vz = 0; vz < grid.sz; vz += 1) {
         for (let vx = 0; vx < grid.sx; vx += 1) {
           const idx = vx + vz * grid.strideZ + vy * grid.strideY;
-          const b = grid.buckets[idx];
-          if (b === MAT_EMPTY) continue;
+          const v = cells[idx];
+          if (v === 0) continue;
+          const matId = (v >>> 24) & 0xff;
           const rec = {
             x: Math.round((wx - halfX + vx * vs) * 1000) / 1000,
             y: Math.round((wy + vy * vs) * 1000) / 1000,
             z: Math.round((wz - halfZ + vz * vs) * 1000) / 1000,
-            colorHex: grid.colors[idx],
-            emissive: b === MAT_GLOW_CRYSTAL,
+            colorHex: v & 0xffffff,
+            emissive: matId === MAT_GLOW_CRYSTAL,
           };
           if (Array.isArray(painter)) {
             painter.push(rec);
@@ -410,140 +663,15 @@ export function createUnderdarkWonderStamper(spec) {
 
 export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
   grid.normalizeGroundBase();
+  grid.pruneFloatingFromGround();
   const audit = grid.auditConnectivityAndPalette();
 
-  const dims = [grid.sx, grid.sy, grid.sz];
-  const vs = grid.voxelSize;
-  const originX = -(grid.sx * vs) * 0.5;
-  const originZ = -(grid.sz * vs) * 0.5;
-
-  const buckets = [createBucketAccumulator(), createBucketAccumulator()];
-  const exposedColorSet = new Set();
-  let minY = Infinity;
-  let maxY = -Infinity;
-
-  const pos = [0, 0, 0];
-  const nbr = [0, 0, 0];
-
-  for (const face of FACE_AXES) {
-    const { axis, uAxis, vAxis, dir, nx, ny, nz } = face;
-    const sliceLen = dims[axis];
-    const uLen = dims[uAxis];
-    const vLen = dims[vAxis];
-    const mask = new Uint32Array(uLen * vLen);
-
-    for (let s = 0; s < sliceLen; s += 1) {
-      mask.fill(0);
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          pos[axis] = s;
-          pos[uAxis] = u;
-          pos[vAxis] = v;
-
-          const tok = grid.resolvePackedToken(pos[0], pos[1], pos[2]);
-          if (tok === 0) continue;
-
-          nbr[0] = pos[0];
-          nbr[1] = pos[1];
-          nbr[2] = pos[2];
-          nbr[axis] = s + dir;
-
-          if (grid.resolvePackedToken(nbr[0], nbr[1], nbr[2]) === 0) {
-            mask[u + v * uLen] = tok;
-          }
-        }
-      }
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; ) {
-          const tok = mask[u + v * uLen];
-          if (tok === 0) {
-            u += 1;
-            continue;
-          }
-
-          let w = 1;
-          while (u + w < uLen && mask[u + w + v * uLen] === tok) {
-            w += 1;
-          }
-
-          let h = 1;
-          let canExpand = true;
-          while (v + h < vLen && canExpand) {
-            for (let k = 0; k < w; k += 1) {
-              if (mask[u + k + (v + h) * uLen] !== tok) {
-                canExpand = false;
-                break;
-              }
-            }
-            if (canExpand) h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            for (let du = 0; du < w; du += 1) {
-              mask[u + du + (v + dv) * uLen] = 0;
-            }
-          }
-
-          const planeCoord = dir > 0 ? s + 1 : s;
-          const p0 = [0, 0, 0];
-          const p1 = [0, 0, 0];
-          const p2 = [0, 0, 0];
-          const p3 = [0, 0, 0];
-
-          p0[axis] = planeCoord;
-          p0[uAxis] = u;
-          p0[vAxis] = v;
-
-          p1[axis] = planeCoord;
-          p1[uAxis] = u + w;
-          p1[vAxis] = v;
-
-          p2[axis] = planeCoord;
-          p2[uAxis] = u + w;
-          p2[vAxis] = v + h;
-
-          p3[axis] = planeCoord;
-          p3[uAxis] = u;
-          p3[vAxis] = v + h;
-
-          const toWorld = (pt) => {
-            const wx = originX + pt[0] * vs;
-            const wy = pt[1] * vs;
-            const wz = originZ + pt[2] * vs;
-            if (wy < minY) minY = wy;
-            if (wy > maxY) maxY = wy;
-            return [wx, wy, wz];
-          };
-
-          const c0 = toWorld(p0);
-          const c1 = toWorld(p1);
-          const c2 = toWorld(p2);
-          const c3 = toWorld(p3);
-
-          const e1x = c1[0] - c0[0];
-          const e1y = c1[1] - c0[1];
-          const e1z = c1[2] - c0[2];
-          const e2x = c2[0] - c0[0];
-          const e2y = c2[1] - c0[1];
-          const e2z = c2[2] - c0[2];
-          const cxN = e1y * e2z - e1z * e2y;
-          const cyN = e1z * e2x - e1x * e2z;
-          const czN = e1x * e2y - e1y * e2x;
-          const dot = cxN * nx + cyN * ny + czN * nz;
-
-          const orderedCorners = dot >= 0 ? [c0, c1, c2, c3] : [c0, c3, c2, c1];
-          const bucketCode = tok >>> BUCKET_SHIFT;
-          const rgbHex = tok & 0xffffff;
-          exposedColorSet.add(rgbHex);
-          const bucketIdx = bucketCode === MAT_GLOW_CRYSTAL ? 1 : 0;
-
-          emitGreedyQuad(buckets[bucketIdx], orderedCorners, nx, ny, nz, rgbHex);
-          u += w;
-        }
-      }
-    }
-  }
+  const craftHandle = buildCraftAssetHandle(spec.id, grid.craftGrid, {
+    lodLevel: ctx?.lodLevel ?? 0,
+    aoStrength: 0.94,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   const scope =
     ctx && ctx.scope && typeof ctx.scope.retain === 'function' ? ctx.scope : null;
@@ -552,36 +680,32 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
       ? ctx.sharedMaterials
       : null;
 
+  const buffers = [];
   const subMeshes = [];
   const children = [];
   const ownedGeometries = [];
   const ownedMaterials = [];
   const retainedHandles = [];
-  let totalVertices = 0;
-  let totalQuads = 0;
-  let drawCalls = 0;
 
-  for (let m = 0; m < 2; m += 1) {
-    const b = buckets[m];
-    if (b.vertCount === 0) continue;
-
-    const matKey = UDK_SHARED_MATERIAL_KEYS[m];
-    const posArray = new Float32Array(b.positions);
-    const normArray = new Float32Array(b.normals);
-    const colArray = new Float32Array(b.colors);
-    const idxArray =
-      b.vertCount > 65535 ? new Uint32Array(b.indices) : new Uint16Array(b.indices);
+  for (const rawBuf of craftHandle.object3D.buffers) {
+    const isEmissiveLayer = rawBuf.materialKey === INTERNAL_CRAFT_MAT_KEYS[1];
+    const matIdx = isEmissiveLayer ? 1 : 0;
+    const matKey = UDK_SHARED_MATERIAL_KEYS[matIdx];
+    rawBuf.materialKey = matKey;
+    buffers.push(rawBuf);
 
     let geomDisposed = false;
     const geometry = {
       isBufferGeometry: true,
       name: `${spec.id}_${matKey}_geo`,
       attributes: {
-        position: { array: posArray, itemSize: 3, count: b.vertCount },
-        normal: { array: normArray, itemSize: 3, count: b.vertCount },
-        color: { array: colArray, itemSize: 3, count: b.vertCount },
+        position: { array: rawBuf.positions, itemSize: 3, count: rawBuf.vertexCount },
+        normal: { array: rawBuf.normals, itemSize: 3, count: rawBuf.vertexCount },
+        color: { array: rawBuf.colors, itemSize: 3, count: rawBuf.vertexCount },
       },
-      index: { array: idxArray, itemSize: 1, count: idxArray.length },
+      index: { array: rawBuf.indices, itemSize: 1, count: rawBuf.indices.length },
+      vertexCount: rawBuf.vertexCount,
+      quadCount: rawBuf.quadCount,
       get disposed() {
         return geomDisposed;
       },
@@ -596,10 +720,10 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
         scope.retain(geometry, {
           kind: 'geometry',
           estimatedGpuBytes:
-            posArray.byteLength +
-            normArray.byteLength +
-            colArray.byteLength +
-            idxArray.byteLength,
+            rawBuf.positions.byteLength +
+            rawBuf.normals.byteLength +
+            rawBuf.colors.byteLength +
+            rawBuf.indices.byteLength,
         })
       );
     }
@@ -611,9 +735,9 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
         isMaterial: true,
         key: matKey,
         vertexColors: true,
-        roughness: m === 1 ? 0.22 : 0.84,
-        metalness: m === 1 ? 0.16 : 0.06,
-        emissiveIntensity: m === 1 ? 0.72 : 0.0,
+        roughness: matIdx === 1 ? 0.22 : 0.84,
+        metalness: matIdx === 1 ? 0.16 : 0.06,
+        emissiveIntensity: matIdx === 1 ? 0.72 : 0.0,
         get disposed() {
           return matDisposed;
         },
@@ -632,36 +756,36 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
       }
     }
 
-    const meshChild = {
+    children.push({
       isObject3D: true,
       isMesh: true,
+      type: 'Mesh',
       name: `${spec.id}_${matKey}`,
-      layerRole: m === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
+      materialKey: matKey,
+      sharedMaterialKey: matKey,
+      layerRole: matIdx === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
       geometry,
       material,
       castShadow: true,
       receiveShadow: true,
-    };
-    children.push(meshChild);
+    });
 
     subMeshes.push({
       materialKey: matKey,
-      layerRole: m === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
+      layerRole: matIdx === 1 ? 'biolume_crystal_water' : 'cavern_rock_mycelium',
       primitiveKind: 'greedy_voxel_quads',
-      quadCount: b.quadCount,
-      vertexCount: b.vertCount,
-      positions: posArray,
-      normals: normArray,
-      colors: colArray,
-      indices: idxArray,
+      quadCount: rawBuf.quadCount,
+      vertexCount: rawBuf.vertexCount,
+      positions: rawBuf.positions,
+      normals: rawBuf.normals,
+      colors: rawBuf.colors,
+      indices: rawBuf.indices,
     });
-
-    totalVertices += b.vertCount;
-    totalQuads += b.quadCount;
-    drawCalls += 1;
   }
 
-  const voxelStats = {
+  const exposedDistinctColors = countExposedColorsAcrossBuffers(buffers);
+  const voxelStats = Object.freeze({
+    ...craftHandle.stats,
     voxelSizeMeters: grid.voxelSize,
     rockVoxelCount: audit.rockCount,
     emissiveVoxelCount: audit.glowCrystalCount,
@@ -669,13 +793,15 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
     groundedVoxels: audit.groundedCount,
     floatingVoxels: audit.floatingCount,
     distinctColors: audit.distinctColors,
-    exposedDistinctColors: exposedColorSet.size,
-    vertexCount: totalVertices,
-    quadCount: totalQuads,
-    drawCalls,
-    boundsMinY: Number.isFinite(minY) ? Math.round(minY * 10000) / 10000 : 0,
-    boundsMaxY: Number.isFinite(maxY) ? Math.round(maxY * 10000) / 10000 : 0,
-  };
+    exposedDistinctColors,
+    vertexCount: craftHandle.stats.vertexCount,
+    quadCount: craftHandle.stats.quadCount,
+    triangleCount: craftHandle.stats.triangleCount,
+    drawCalls: buffers.length,
+    hasBakedAO: true,
+    boundsMinY: craftHandle.bounds.min.y,
+    boundsMaxY: craftHandle.bounds.max.y,
+  });
 
   let disposed = false;
   let cancelScopeHook = null;
@@ -683,29 +809,38 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
   const object3D = {
     isObject3D: true,
     isGroup: true,
+    type: 'Group',
     name: spec.id,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    pivotOrigin: 'feet_bottom_center',
     category: 'biome_wonder',
     domain: 'subterranean',
     discoveryMeta: spec.discoveryMeta,
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
+    bounds: craftHandle.bounds,
+    buffers,
     children,
+    stats: voxelStats,
     voxelStats,
     mesh: {
       geometryMode: 'greedy_micro_voxel',
       usesSmoothPrimitives: false,
       voxelSizeMeters: grid.voxelSize,
-      totalQuads,
-      totalVertices,
-      drawCallCount: drawCalls,
+      totalQuads: voxelStats.quadCount,
+      totalVertices: voxelStats.vertexCount,
+      drawCallCount: voxelStats.drawCalls,
       subMeshes,
     },
     sharedMaterialKeys: [...UDK_SHARED_MATERIAL_KEYS],
     userData: {
       assetId: spec.id,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       discoveryMeta: spec.discoveryMeta,
+      stats: voxelStats,
       voxelStats,
       disposed: false,
     },
@@ -743,9 +878,11 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
       }
       ownedMaterials.length = 0;
 
+      buffers.length = 0;
       children.length = 0;
       subMeshes.length = 0;
       object3D.userData.disposed = true;
+      craftHandle.dispose();
     },
   };
 
@@ -758,6 +895,8 @@ export function buildUnderdarkVisualHandle(spec, grid, ctx = {}) {
 
   return Object.freeze({
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
     object3D,
     stats: voxelStats,
     get disposed() {

@@ -123,7 +123,8 @@ test('Contract Gate: validateAssetPackDescriptor passes 100% with 16 canonical &
     assert.ok(b.declaredDrawCalls >= 1 && b.declaredDrawCalls <= 2);
     assert.deepEqual(b.sharedMaterialKeys, ['voxel_weather_particle_instanced']);
     assert.equal(b.instanced, true);
-    assert.equal(b.voxelSizeMeters, 0.04);
+    assert.equal(b.voxelSizeMeters, 0.024);
+    assert.ok(b.voxelSizeMeters <= 0.035);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, ['greedy_voxel_quads', 'stepped_micro_voxel_boxes']);
 
@@ -158,6 +159,7 @@ test('Source Hygiene & Import Isolation Gate: auditPackJsSource reports 0 violat
   const allowedResolvedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of files) {
@@ -377,6 +379,8 @@ test('Visual Prototype & Memory Lifecycle Gate: buildVisual(ctx) matches exact b
     assert.deepEqual(root.position, { x: 0, y: 0, z: 0 });
 
     const stats = root.userData.stats;
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(stats.primitiveCount, entry.budget.declaredPrimitives);
     assert.equal(stats.vertexCount, entry.budget.declaredVertices);
     assert.equal(stats.drawCallCount, entry.budget.declaredDrawCalls);

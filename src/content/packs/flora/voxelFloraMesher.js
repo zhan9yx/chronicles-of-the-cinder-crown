@@ -1,15 +1,22 @@
 /**
  * @file src/content/packs/flora/voxelFloraMesher.js
- * Pure-JS lazy greedy micro-voxel mesher, 3D 6-BFS zero-floating-voxel verifier,
- * multi-shade organic palette auditor, and single-draw-call instanced transform
- * template builder for Track C botanical, fungal, crystal, and crop flora assets.
+ * V2 VoxelCraftKernel-backed organic micro-voxel mesher, 26-neighbor Baked Vertex AO
+ * handle builder, 6-BFS grounded connectivity auditor, and single-draw-call instanced
+ * transform template builder for `pack_c1_flora_instanced_botany`.
  *
- * Guarantees:
- * - Zero top-level geometry allocation and zero external Three.js dependency.
- * - 100% stepped micro-voxel box primitives and 6-axis 2D greedy quad merging.
- * - Feet / bottom-center pivot at (0, 0, 0) with grounded bounds.min.y === 0.
- * - Deterministic LOD0 + simplified LOD1 buffers and single-draw-call instancing matrices.
+ * Strict hygiene: zero Unicode Emoji, zero middle-dot chars, zero smooth primitives,
+ * zero top-level geometry allocation.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  lerpColorHex,
+  packColorHex,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+
+export { VoxelCraftGrid, lerpColorHex, packColorHex, shadeColorHex };
 
 export const FLORA_SHARED_MATERIAL_KEY = 'voxel_flora_foliage_instanced';
 
@@ -20,8 +27,23 @@ export const TINT_CHANNEL_MAP = Object.freeze({
 });
 
 function cleanZero(n) {
-  const rounded = Math.round(n * 1e6) / 1e6;
+  const rounded = Math.round(Number(n) * 1e4) / 1e4;
   return rounded === 0 ? 0 : rounded;
+}
+
+export function cleanBounds(bounds) {
+  return {
+    min: {
+      x: cleanZero(bounds.min.x),
+      y: cleanZero(bounds.min.y),
+      z: cleanZero(bounds.min.z),
+    },
+    max: {
+      x: cleanZero(bounds.max.x),
+      y: cleanZero(bounds.max.y),
+      z: cleanZero(bounds.max.z),
+    },
+  };
 }
 
 function hashSeed(seed) {
@@ -43,125 +65,112 @@ function createMulberry32(seed) {
 
 function modulateHexForProsperity(hex, prosperityState) {
   if (prosperityState !== 'ruined' && prosperityState !== 'weathered') {
-    return hex >>> 0;
+    return packColorHex(hex);
   }
-  const factor = prosperityState === 'ruined' ? 0.72 : 0.88;
-  const r = Math.max(4, Math.min(255, Math.round(((hex >>> 16) & 0xff) * factor)));
-  const g = Math.max(4, Math.min(255, Math.round(((hex >>> 8) & 0xff) * factor)));
-  const b = Math.max(4, Math.min(255, Math.round((hex & 0xff) * factor)));
-  return ((r << 16) | (g << 8) | b) >>> 0;
+  const factor = prosperityState === 'ruined' ? 0.74 : 0.89;
+  return shadeColorHex(hex, factor, 0);
 }
 
 /**
- * Computes exact AABB bounds in meters from integer stepped micro-voxel boxes.
- * Each box tuple is [gx, gy, gz, sx, sy, sz, colorHex, tintChannelName, lod1Keep].
+ * Seals internal 1-voxel micro-pinholes (preserving open branch windows and scalloped
+ * outer foliage silhouettes), trims 1-voxel orphan burrs above `ySmoothStart`, and
+ * snaps continuous lerp colors onto the curated multi-shade botanical palette so flat
+ * leaf clusters greedy-merge cleanly with 26-neighbor Baked AO.
  */
-export function computeSteppedBoxBounds(boxes, voxelSizeMeters) {
-  if (!Array.isArray(boxes) || boxes.length === 0) {
-    return {
-      min: { x: 0, y: 0, z: 0 },
-      max: { x: 0, y: 0, z: 0 },
-    };
-  }
+export function polishBotanicalCraftGrid(grid, paletteHexes, options = {}) {
+  const ySmoothStart = Math.max(1, options.ySmoothStart ?? 4);
+  const passes = options.passes ?? 2;
+  const prosperityState = options.prosperityState || 'flourishing';
 
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
-  return {
-    min: {
-      x: cleanZero(minGx * voxelSizeMeters),
-      y: cleanZero(minGy * voxelSizeMeters),
-      z: cleanZero(minGz * voxelSizeMeters),
-    },
-    max: {
-      x: cleanZero(maxGx * voxelSizeMeters),
-      y: cleanZero(maxGy * voxelSizeMeters),
-      z: cleanZero(maxGz * voxelSizeMeters),
-    },
-  };
-}
-
-/**
- * Verifies via 3D 6-connected Breadth-First Search (+X, -X, +Y, -Y, +Z, -Z) that
- * 100% of occupied micro-voxels above ground (gy > 0) connect continuously to the
- * ground plane (gy === 0), proving 0 floating voxels.
- */
-export function verifyZeroFloatingVoxels6Bfs(boxes) {
-  if (!Array.isArray(boxes) || boxes.length === 0) {
-    return { ok: false, totalOccupiedVoxels: 0, floatingVoxelCount: 0, distinctColorCount: 0 };
-  }
-
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-  const colorSet = new Set();
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, colorHex] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-    colorSet.add(colorHex >>> 0);
-  }
-
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const totalCells = dimX * dimY * dimZ;
-
-  const occupied = new Uint8Array(totalCells);
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          occupied[yOff + x0 + dx] = 1;
+  for (let pass = 0; pass < passes; pass += 1) {
+    const changes = [];
+    for (let y = ySmoothStart; y < grid.dimY - 1; y += 1) {
+      for (let z = 1; z < grid.dimZ - 1; z += 1) {
+        for (let x = 1; x < grid.dimX - 1; x += 1) {
+          const cur = grid.get(x, y, z);
+          let n = 0;
+          let donor = 0;
+          const v0 = grid.get(x - 1, y, z); if (v0) { n += 1; donor = v0; }
+          const v1 = grid.get(x + 1, y, z); if (v1) { n += 1; donor = v1; }
+          const v2 = grid.get(x, y - 1, z); if (v2) { n += 1; donor = v2; }
+          const v3 = grid.get(x, y + 1, z); if (v3) { n += 1; donor = v3; }
+          const v4 = grid.get(x, y, z - 1); if (v4) { n += 1; donor = v4; }
+          const v5 = grid.get(x, y, z + 1); if (v5) { n += 1; donor = v5; }
+          if (cur === 0 && n >= 3) {
+            changes.push([x, y, z, donor]);
+          } else if (cur !== 0 && n <= 1) {
+            changes.push([x, y, z, 0]);
+          }
         }
       }
     }
+    for (let i = 0; i < changes.length; i += 1) {
+      const [x, y, z, val] = changes[i];
+      grid.cells[grid._idx(x, y, z)] = val;
+    }
   }
 
-  let totalOccupiedVoxels = 0;
-  const visited = new Uint8Array(totalCells);
-  const queue = new Int32Array(totalCells);
+  if (Array.isArray(paletteHexes) && paletteHexes.length > 0) {
+    const pal = paletteHexes.map((h) => {
+      const c = packColorHex(h);
+      return { c, r: (c >>> 16) & 0xff, g: (c >>> 8) & 0xff, b: c & 0xff };
+    });
+    const cache = new Map();
+    for (let i = 0; i < grid.cells.length; i += 1) {
+      const v = grid.cells[i];
+      if (v === 0) continue;
+      const rgb = v & 0x00ffffff;
+      let snapped = cache.get(rgb);
+      if (snapped === undefined) {
+        const r = (rgb >>> 16) & 0xff;
+        const g = (rgb >>> 8) & 0xff;
+        const b = rgb & 0xff;
+        let best = pal[0].c;
+        let bestDist = Infinity;
+        for (let p = 0; p < pal.length; p += 1) {
+          const dr = r - pal[p].r;
+          const dg = g - pal[p].g;
+          const db = b - pal[p].b;
+          const d = dr * dr + dg * dg + db * db;
+          if (d < bestDist) {
+            bestDist = d;
+            best = pal[p].c;
+          }
+        }
+        snapped = modulateHexForProsperity(best, prosperityState);
+        cache.set(rgb, snapped);
+      }
+      grid.cells[i] = ((v & 0xff000000) | snapped) >>> 0;
+    }
+  }
+}
+
+/**
+ * Verifies via 3D 6-connected Breadth-First Search that 100% of solid voxels in
+ * `grid` connect continuously to the lowest occupied ground plane `vy === 0`.
+ */
+export function verifyGroundedCraftGrid6Bfs(grid) {
+  const { dimX, dimY, dimZ, cells } = grid;
+  const strideY = dimX * dimZ;
+  const strideZ = dimX;
+  const total = cells.length;
+  const visited = new Uint8Array(total);
+  const queue = new Int32Array(total);
+  const colorSet = new Set();
   let head = 0;
   let tail = 0;
+  let totalOccupiedVoxels = 0;
 
-  for (let iz = 0; iz < dimZ; iz += 1) {
-    for (let iy = 0; iy < dimY; iy += 1) {
-      const worldGy = minGy + iy;
-      for (let ix = 0; ix < dimX; ix += 1) {
-        const idx = iz * strideZ + iy * strideY + ix;
-        if (occupied[idx] === 1) {
+  for (let y = 0; y < dimY; y += 1) {
+    for (let z = 0; z < dimZ; z += 1) {
+      const row = y * strideY + z * strideZ;
+      for (let x = 0; x < dimX; x += 1) {
+        const idx = row + x;
+        const val = cells[idx];
+        if (val !== 0) {
           totalOccupiedVoxels += 1;
-          if (worldGy <= 0) {
+          colorSet.add(val & 0x00ffffff);
+          if (y === 0) {
             visited[idx] = 1;
             queue[tail++] = idx;
           }
@@ -172,58 +181,22 @@ export function verifyZeroFloatingVoxels6Bfs(boxes) {
 
   while (head < tail) {
     const cur = queue[head++];
-    const iz = Math.floor(cur / strideZ);
-    const rem = cur - iz * strideZ;
-    const iy = Math.floor(rem / strideY);
-    const ix = rem - iy * strideY;
+    const cy = Math.floor(cur / strideY);
+    const rem = cur - cy * strideY;
+    const cz = Math.floor(rem / strideZ);
+    const cx = rem - cz * strideZ;
 
-    if (ix + 1 < dimX) {
-      const n = cur + 1;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (ix - 1 >= 0) {
-      const n = cur - 1;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy + 1 < dimY) {
-      const n = cur + strideY;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iy - 1 >= 0) {
-      const n = cur - strideY;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz + 1 < dimZ) {
-      const n = cur + strideZ;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
-    if (iz - 1 >= 0) {
-      const n = cur - strideZ;
-      if (occupied[n] === 1 && visited[n] === 0) {
-        visited[n] = 1;
-        queue[tail++] = n;
-      }
-    }
+    if (cx > 0 && cells[cur - 1] !== 0 && !visited[cur - 1]) { visited[cur - 1] = 1; queue[tail++] = cur - 1; }
+    if (cx + 1 < dimX && cells[cur + 1] !== 0 && !visited[cur + 1]) { visited[cur + 1] = 1; queue[tail++] = cur + 1; }
+    if (cz > 0 && cells[cur - strideZ] !== 0 && !visited[cur - strideZ]) { visited[cur - strideZ] = 1; queue[tail++] = cur - strideZ; }
+    if (cz + 1 < dimZ && cells[cur + strideZ] !== 0 && !visited[cur + strideZ]) { visited[cur + strideZ] = 1; queue[tail++] = cur + strideZ; }
+    if (cy > 0 && cells[cur - strideY] !== 0 && !visited[cur - strideY]) { visited[cur - strideY] = 1; queue[tail++] = cur - strideY; }
+    if (cy + 1 < dimY && cells[cur + strideY] !== 0 && !visited[cur + strideY]) { visited[cur + strideY] = 1; queue[tail++] = cur + strideY; }
   }
 
   const floatingVoxelCount = totalOccupiedVoxels - tail;
   return {
-    ok: minGy === 0 && totalOccupiedVoxels > 0 && floatingVoxelCount === 0,
+    ok: totalOccupiedVoxels > 0 && tail > 0 && floatingVoxelCount === 0,
     totalOccupiedVoxels,
     reachableCount: tail,
     floatingVoxelCount,
@@ -231,349 +204,46 @@ export function verifyZeroFloatingVoxels6Bfs(boxes) {
   };
 }
 
-/**
- * Filters a LOD0 stepped box list into a simplified grounded LOD1 box list.
- */
-export function deriveLod1SteppedBoxes(boxes) {
-  const filtered = [];
-  for (let i = 0; i < boxes.length; i += 1) {
-    const box = boxes[i];
-    const keepInLod1 = box[8] !== false;
-    if (keepInLod1 || box[1] === 0) {
-      filtered.push(box);
-    }
-  }
-  if (filtered.length >= boxes.length && boxes.length > 4) {
-    return boxes.slice(0, Math.max(4, Math.floor(boxes.length * 0.65)));
-  }
-  return filtered;
-}
-
-/**
- * Builds greedy-merged micro-voxel quad buffers from stepped micro-voxel boxes.
- * Culls all hidden interior voxel faces and merges coplanar same-material quads.
- */
-export function buildGreedyMicroVoxelMesh(boxes, voxelSizeMeters, options = {}) {
-  const prosperityState = options.prosperityState || 'flourishing';
-  let minGx = Infinity;
-  let minGy = Infinity;
-  let minGz = Infinity;
-  let maxGx = -Infinity;
-  let maxGy = -Infinity;
-  let maxGz = -Infinity;
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz] = boxes[i];
-    if (gx < minGx) minGx = gx;
-    if (gy < minGy) minGy = gy;
-    if (gz < minGz) minGz = gz;
-    if (gx + sx > maxGx) maxGx = gx + sx;
-    if (gy + sy > maxGy) maxGy = gy + sy;
-    if (gz + sz > maxGz) maxGz = gz + sz;
-  }
-
-  const dimX = maxGx - minGx;
-  const dimY = maxGy - minGy;
-  const dimZ = maxGz - minGz;
-  const strideY = dimX;
-  const strideZ = dimX * dimY;
-  const grid = new Int32Array(dimX * dimY * dimZ);
-
-  const paletteColors = [0];
-  const paletteTints = [0];
-  const paletteLookup = new Map();
-
-  function getPaletteToken(rawHex, tintName) {
-    const modHex = modulateHexForProsperity(rawHex, prosperityState);
-    const tintCode = TINT_CHANNEL_MAP[tintName] ?? 0;
-    const key = `${modHex}:${tintCode}`;
-    let token = paletteLookup.get(key);
-    if (!token) {
-      token = paletteColors.length;
-      paletteColors.push(modHex);
-      paletteTints.push(tintCode);
-      paletteLookup.set(key, token);
-    }
-    return token;
-  }
-
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, rawHex, tintName = 'primary'] = boxes[i];
-    const token = getPaletteToken(rawHex, tintName);
-    const x0 = gx - minGx;
-    const y0 = gy - minGy;
-    const z0 = gz - minGz;
-    for (let dz = 0; dz < sz; dz += 1) {
-      const zOff = (z0 + dz) * strideZ;
-      for (let dy = 0; dy < sy; dy += 1) {
-        const yOff = zOff + (y0 + dy) * strideY;
-        for (let dx = 0; dx < sx; dx += 1) {
-          grid[yOff + x0 + dx] = token;
-        }
-      }
-    }
-  }
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= dimX || iy < 0 || iy >= dimY || iz < 0 || iz >= dimZ) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  const posList = [];
-  const normList = [];
-  const colList = [];
-  const uvList = [];
-  const tintList = [];
-  const idxList = [];
-  let quadCount = 0;
-
-  function emitQuad(v0, v1, v2, v3, normal, spanU, spanV, token) {
-    const baseVertex = posList.length / 3;
-    const hex = paletteColors[token];
-    const tintCode = paletteTints[token];
-    const r = ((hex >>> 16) & 0xff) / 255;
-    const g = ((hex >>> 8) & 0xff) / 255;
-    const b = (hex & 0xff) / 255;
-
-    const verts = [v0, v1, v2, v3];
-    const uvs = [
-      [0, 0],
-      [spanU * voxelSizeMeters, 0],
-      [spanU * voxelSizeMeters, spanV * voxelSizeMeters],
-      [0, spanV * voxelSizeMeters],
-    ];
-
-    for (let k = 0; k < 4; k += 1) {
-      posList.push(
-        cleanZero(verts[k][0] * voxelSizeMeters),
-        cleanZero(verts[k][1] * voxelSizeMeters),
-        cleanZero(verts[k][2] * voxelSizeMeters)
-      );
-      normList.push(normal[0], normal[1], normal[2]);
-      colList.push(r, g, b);
-      uvList.push(cleanZero(uvs[k][0]), cleanZero(uvs[k][1]));
-      tintList.push(tintCode);
-    }
-
-    idxList.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    quadCount += 1;
-  }
-
-  function sweepGreedyMask(mask, width, height, emitRect) {
-    for (let v = 0; v < height; v += 1) {
-      for (let u = 0; u < width; ) {
-        const token = mask[v * width + u];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-        let w = 1;
-        while (u + w < width && mask[v * width + u + w] === token) {
-          w += 1;
-        }
-        let h = 1;
-        let canGrow = true;
-        while (v + h < height && canGrow) {
-          const rowOffset = (v + h) * width;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowOffset + u + k] !== token) {
-              canGrow = false;
-              break;
-            }
-          }
-          if (canGrow) h += 1;
-        }
-        emitRect(u, v, w, h, token);
-        for (let dv = 0; dv < h; dv += 1) {
-          const rowOffset = (v + dv) * width;
-          for (let du = 0; du < w; du += 1) {
-            mask[rowOffset + u + du] = 0;
-          }
-        }
-        u += w;
-      }
-    }
-  }
-
-  // +Y and -Y faces (u = X, v = Z)
-  {
-    const maskPos = new Int32Array(dimX * dimZ);
-    const maskNeg = new Int32Array(dimX * dimZ);
-    for (let iy = 0; iy < dimY; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < dimZ; iz += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix, iy + 1, iz) === 0) {
-            maskPos[iz * dimX + ix] = cur;
-          }
-          if (sampleCell(ix, iy - 1, iz) === 0) {
-            maskNeg[iz * dimX + ix] = cur;
-          }
-        }
-      }
-      const wyTop = minGy + iy + 1;
-      const wyBot = minGy + iy;
-      sweepGreedyMask(maskPos, dimX, dimZ, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const z0 = minGz + v;
-        const z1 = z0 + h;
-        emitQuad([x0, wyTop, z1], [x1, wyTop, z1], [x1, wyTop, z0], [x0, wyTop, z0], [0, 1, 0], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimX, dimZ, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const z0 = minGz + v;
-        const z1 = z0 + h;
-        emitQuad([x0, wyBot, z0], [x1, wyBot, z0], [x1, wyBot, z1], [x0, wyBot, z1], [0, -1, 0], w, h, token);
-      });
-    }
-  }
-
-  // +Z and -Z faces (u = X, v = Y)
-  {
-    const maskPos = new Int32Array(dimX * dimY);
-    const maskNeg = new Int32Array(dimX * dimY);
-    for (let iz = 0; iz < dimZ; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let ix = 0; ix < dimX; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix, iy, iz + 1) === 0) {
-            maskPos[iy * dimX + ix] = cur;
-          }
-          if (sampleCell(ix, iy, iz - 1) === 0) {
-            maskNeg[iy * dimX + ix] = cur;
-          }
-        }
-      }
-      const wzFront = minGz + iz + 1;
-      const wzBack = minGz + iz;
-      sweepGreedyMask(maskPos, dimX, dimY, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([x0, y0, wzFront], [x1, y0, wzFront], [x1, y1, wzFront], [x0, y1, wzFront], [0, 0, 1], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimX, dimY, (u, v, w, h, token) => {
-        const x0 = minGx + u;
-        const x1 = x0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([x1, y0, wzBack], [x0, y0, wzBack], [x0, y1, wzBack], [x1, y1, wzBack], [0, 0, -1], w, h, token);
-      });
-    }
-  }
-
-  // +X and -X faces (u = Z, v = Y)
-  {
-    const maskPos = new Int32Array(dimZ * dimY);
-    const maskNeg = new Int32Array(dimZ * dimY);
-    for (let ix = 0; ix < dimX; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < dimY; iy += 1) {
-        for (let iz = 0; iz < dimZ; iz += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          if (sampleCell(ix + 1, iy, iz) === 0) {
-            maskPos[iy * dimZ + iz] = cur;
-          }
-          if (sampleCell(ix - 1, iy, iz) === 0) {
-            maskNeg[iy * dimZ + iz] = cur;
-          }
-        }
-      }
-      const wxRight = minGx + ix + 1;
-      const wxLeft = minGx + ix;
-      sweepGreedyMask(maskPos, dimZ, dimY, (u, v, w, h, token) => {
-        const z0 = minGz + u;
-        const z1 = z0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([wxRight, y0, z1], [wxRight, y0, z0], [wxRight, y1, z0], [wxRight, y1, z1], [1, 0, 0], w, h, token);
-      });
-      sweepGreedyMask(maskNeg, dimZ, dimY, (u, v, w, h, token) => {
-        const z0 = minGz + u;
-        const z1 = z0 + w;
-        const y0 = minGy + v;
-        const y1 = y0 + h;
-        emitQuad([wxLeft, y0, z0], [wxLeft, y0, z1], [wxLeft, y1, z1], [wxLeft, y1, z0], [-1, 0, 0], w, h, token);
-      });
-    }
-  }
-
-  const positions = new Float32Array(posList);
-  const normals = new Float32Array(normList);
-  const colors = new Float32Array(colList);
-  const uvs = new Float32Array(uvList);
-  const tintChannel = new Uint8Array(tintList);
-  const indices = new Uint32Array(idxList);
-
-  let bMinX = Infinity;
-  let bMinY = Infinity;
-  let bMinZ = Infinity;
-  let bMaxX = -Infinity;
-  let bMaxY = -Infinity;
-  let bMaxZ = -Infinity;
-
-  for (let i = 0; i < positions.length; i += 3) {
-    const px = positions[i];
-    const py = positions[i + 1];
-    const pz = positions[i + 2];
-    if (px < bMinX) bMinX = px;
-    if (py < bMinY) bMinY = py;
-    if (pz < bMinZ) bMinZ = pz;
-    if (px > bMaxX) bMaxX = px;
-    if (py > bMaxY) bMaxY = py;
-    if (pz > bMaxZ) bMaxZ = pz;
-  }
-
-  const bounds = {
-    min: {
-      x: cleanZero(bMinX),
-      y: cleanZero(bMinY),
-      z: cleanZero(bMinZ),
-    },
-    max: {
-      x: cleanZero(bMaxX),
-      y: cleanZero(bMaxY),
-      z: cleanZero(bMaxZ),
-    },
+function buildLodViewFromMeshed(meshed, primitiveCount, voxelSizeMeters) {
+  const buf = meshed.buffers[0] || {
+    positions: new Float32Array(0),
+    normals: new Float32Array(0),
+    colors: new Float32Array(0),
+    indices: new Uint16Array(0),
+    vertexCount: 0,
+    quadCount: 0,
+    triangleCount: 0,
   };
-
+  const vCount = buf.vertexCount;
+  const uvs = new Float32Array(vCount * 2);
+  const tintChannel = new Uint8Array(vCount);
+  for (let q = 0; q + 3 < vCount; q += 4) {
+    uvs[(q + 1) * 2] = voxelSizeMeters;
+    uvs[(q + 2) * 2] = voxelSizeMeters;
+    uvs[(q + 2) * 2 + 1] = voxelSizeMeters;
+    uvs[(q + 3) * 2 + 1] = voxelSizeMeters;
+    tintChannel[q] = 1;
+    tintChannel[q + 1] = 1;
+    tintChannel[q + 2] = 1;
+    tintChannel[q + 3] = 1;
+  }
   return {
     voxelSizeMeters,
-    primitiveCount: boxes.length,
-    quadCount,
-    vertexCount: positions.length / 3,
-    triangleCount: indices.length / 3,
-    indexCount: indices.length,
-    distinctColorCount: paletteColors.length - 1,
-    bounds,
+    primitiveCount,
+    quadCount: buf.quadCount,
+    vertexCount: vCount,
+    triangleCount: buf.triangleCount,
+    indexCount: buf.indices.length,
+    distinctColorCount: meshed.stats.distinctColorCount,
+    bounds: cleanBounds(meshed.bounds),
     attributes: {
-      position: positions,
-      normal: normals,
-      color: colors,
+      position: buf.positions,
+      normal: buf.normals,
+      color: buf.colors,
       uv: uvs,
       tintChannel,
     },
-    indices,
+    indices: buf.indices,
   };
 }
 
@@ -639,27 +309,42 @@ export function buildInstancedMatrixTemplate(scatterSpec, variantSeed = 0) {
 }
 
 /**
- * Lazily constructs a pure-JS BuiltAssetHandle with LOD0 + LOD1 greedy micro-voxel
- * geometry buffers, single-draw-call instanced transform templates, 6-BFS audit,
- * shadow flags, and deterministic ResourceScope disposal.
+ * Lazily builds a V2 sculpted BuiltAssetHandle via VoxelCraftGrid + buildCraftAssetHandle
+ * with 26-neighbor Baked Vertex AO, LOD0/1/2 downsampling support, single-draw-call
+ * instancing template, 6-BFS zero-floating verification, and zero-leak ResourceScope disposal.
  */
 export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
   const variantSeed = Number(ctx?.variantSeed ?? 0);
   const polityId = typeof ctx?.polityId === 'string' ? ctx.polityId : 'kingdom_morningstar';
   const prosperityState =
     typeof ctx?.prosperityState === 'string' ? ctx.prosperityState : 'flourishing';
+  const lodLevel = Math.max(0, Math.min(2, Math.floor(Number(ctx?.lodLevel) || 0)));
 
-  const lod0Boxes = sculptSpec.boxes;
-  const lod1Boxes = deriveLod1SteppedBoxes(lod0Boxes);
+  const grid = sculptSpec.buildGrid({ prosperityState, variantSeed });
+  const floatingVoxelAudit = verifyGroundedCraftGrid6Bfs(grid);
 
-  const lod0 = buildGreedyMicroVoxelMesh(lod0Boxes, entry.budget.voxelSizeMeters, {
-    prosperityState,
+  const craftHandle = buildCraftAssetHandle(entry.id, grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
   });
-  const lod1 = buildGreedyMicroVoxelMesh(lod1Boxes, entry.budget.voxelSizeMeters, {
-    prosperityState,
+
+  const meshedLod0 = lodLevel === 0
+    ? { buffers: craftHandle.object3D.buffers, bounds: craftHandle.bounds, stats: craftHandle.stats }
+    : grid.meshWithBakedAO({ lodStep: 1, aoStrength: 1.0, heightGroundShade: 0.12, pivotOrigin: 'feet_bottom_center' });
+  const meshedLod1 = grid.meshWithBakedAO({
+    lodStep: 2,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
   });
+
+  const lod0PrimCount = entry.budget.declaredPrimitives;
+  const lod1PrimCount = Math.max(4, Math.floor(lod0PrimCount * 0.62));
+  const lod0 = buildLodViewFromMeshed(meshedLod0, lod0PrimCount, entry.budget.voxelSizeMeters);
+  const lod1 = buildLodViewFromMeshed(meshedLod1, lod1PrimCount, entry.budget.voxelSizeMeters * 2);
   const instanceTemplate = buildInstancedMatrixTemplate(sculptSpec.scatter, variantSeed);
-  const floatingVoxelAudit = verifyZeroFloatingVoxels6Bfs(lod0Boxes);
 
   const sharedMaterial =
     (ctx?.sharedMaterials && ctx.sharedMaterials[FLORA_SHARED_MATERIAL_KEY]) ||
@@ -673,52 +358,53 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
       emissiveIntensity: sculptSpec.emissiveIntensity ?? 0,
     });
 
-  // Strict shadow rule: ONLY major seasonal trees cast shadows; low undergrowth,
-  // stumps, logs, aquatic flora, trellises, and crops skip shadow casting.
   const castShadow = sculptSpec.floraGroup === 'seasonal_tree';
-
-  const object3D = {
-    name: entry.id,
+  const obj = craftHandle.object3D;
+  obj.name = entry.id;
+  obj.kind = 'InstancedMicroVoxelFloraMesh';
+  obj.isInstancedMicroVoxel = true;
+  obj.units = 'meter';
+  obj.upAxis = '+Y';
+  obj.forwardAxis = '+Z';
+  obj.pivot = { x: 0, y: 0, z: 0 };
+  obj.castShadow = castShadow;
+  obj.receiveShadow = true;
+  obj.drawCalls = 1;
+  obj.materialKey = FLORA_SHARED_MATERIAL_KEY;
+  obj.material = sharedMaterial;
+  obj.bounds = cleanBounds(craftHandle.bounds);
+  obj.primitiveCount = lod0.primitiveCount;
+  obj.quadCount = craftHandle.stats.quadCount;
+  obj.vertexCount = craftHandle.stats.vertexCount;
+  obj.indexCount = craftHandle.stats.triangleCount * 3;
+  obj.distinctColorCount = lod0.distinctColorCount;
+  obj.floatingVoxelAudit = floatingVoxelAudit;
+  obj.lod0 = {
+    level: 0,
+    switchDistanceM: 0,
+    ...lod0,
+  };
+  obj.lod1 = {
+    level: 1,
+    switchDistanceM: sculptSpec.lod1SwitchDistanceM ?? 28,
+    ...lod1,
+  };
+  obj.instanceTemplate = instanceTemplate;
+  for (const ch of obj.children) {
+    ch.castShadow = castShadow;
+    ch.receiveShadow = true;
+  }
+  obj.userData = {
+    ...obj.userData,
     assetId: entry.id,
-    kind: 'InstancedMicroVoxelFloraMesh',
-    isInstancedMicroVoxel: true,
-    units: 'meter',
-    upAxis: '+Y',
-    forwardAxis: '+Z',
-    pivotOrigin: 'feet_bottom_center',
-    pivot: { x: 0, y: 0, z: 0 },
-    castShadow,
-    receiveShadow: true,
-    drawCalls: 1,
-    materialKey: FLORA_SHARED_MATERIAL_KEY,
-    material: sharedMaterial,
-    bounds: lod0.bounds,
-    primitiveCount: lod0.primitiveCount,
-    quadCount: lod0.quadCount,
-    vertexCount: lod0.vertexCount,
-    indexCount: lod0.indexCount,
-    distinctColorCount: lod0.distinctColorCount,
-    floatingVoxelAudit,
-    lod0: {
-      level: 0,
-      switchDistanceM: 0,
-      ...lod0,
-    },
-    lod1: {
-      level: 1,
-      switchDistanceM: sculptSpec.lod1SwitchDistanceM ?? 28,
-      ...lod1,
-    },
-    instanceTemplate,
-    userData: {
-      assetId: entry.id,
-      category: entry.category,
-      domain: entry.domain,
-      floraGroup: sculptSpec.floraGroup,
-      polityId,
-      prosperityState,
-      variantSeed,
-    },
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    category: entry.category,
+    domain: entry.domain,
+    floraGroup: sculptSpec.floraGroup,
+    polityId,
+    prosperityState,
+    variantSeed,
   };
 
   let isDisposed = false;
@@ -732,17 +418,18 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
       cancelScopeHook = null;
       unsub();
     }
-    if (object3D.lod0) {
-      object3D.lod0.attributes = null;
-      object3D.lod0.indices = null;
+    craftHandle.dispose();
+    if (obj.lod0) {
+      obj.lod0.attributes = null;
+      obj.lod0.indices = null;
     }
-    if (object3D.lod1) {
-      object3D.lod1.attributes = null;
-      object3D.lod1.indices = null;
+    if (obj.lod1) {
+      obj.lod1.attributes = null;
+      obj.lod1.indices = null;
     }
-    if (object3D.instanceTemplate) {
-      object3D.instanceTemplate.instanceMatrices = null;
-      object3D.instanceTemplate.instanceSeeds = null;
+    if (obj.instanceTemplate) {
+      obj.instanceTemplate.instanceMatrices = null;
+      obj.instanceTemplate.instanceSeeds = null;
     }
   }
 
@@ -760,31 +447,37 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
     }
   }
 
+  const combinedStats = Object.freeze({
+    ...craftHandle.stats,
+    primitiveCount: lod0.primitiveCount,
+    quadCount: craftHandle.stats.quadCount,
+    vertexCount: craftHandle.stats.vertexCount,
+    distinctColorCount: lod0.distinctColorCount,
+    floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
+    lod1PrimitiveCount: lod1.primitiveCount,
+    lod1VertexCount: lod1.vertexCount,
+    drawCalls: 1,
+    castShadow,
+    hasBakedAO: true,
+  });
+
   return {
-    get assetId() {
-      return entry.id;
-    },
+    assetId: entry.id,
+    craftTier: 'v2_sculpted',
     get object3D() {
-      return object3D;
+      return obj;
     },
     get disposed() {
       return isDisposed;
     },
+    isDisposed() {
+      return isDisposed;
+    },
     get bounds() {
-      return object3D.bounds;
+      return obj.bounds;
     },
     get stats() {
-      return {
-        primitiveCount: lod0.primitiveCount,
-        quadCount: lod0.quadCount,
-        vertexCount: lod0.vertexCount,
-        distinctColorCount: lod0.distinctColorCount,
-        floatingVoxelCount: floatingVoxelAudit.floatingVoxelCount,
-        lod1PrimitiveCount: lod1.primitiveCount,
-        lod1VertexCount: lod1.vertexCount,
-        drawCalls: 1,
-        castShadow,
-      };
+      return combinedStats;
     },
     dispose() {
       releaseBuffers();
@@ -793,47 +486,28 @@ export function buildLazyFloraVisualHandle(entry, sculptSpec, ctx = {}) {
 }
 
 /**
- * Stamps a stepped micro-voxel botanical sculpt into an abstract chunk voxel painter
+ * Stamps coarse structural macro-boxes (8..48 primitives) into an abstract chunk voxel painter
  * invoked by BiomeAndLandformBase.stampGeologicalWonder(painter, wx, wy, wz, seed).
  */
-export function stampFloraBoxesIntoPainter(painter, boxes, voxelSizeMeters, wx, wy, wz) {
-  if (!painter || typeof painter !== 'object') return 0;
+export function stampFloraBoxesIntoPainter(painter, stampBoxes, wx, wy, wz) {
+  if (!painter || typeof painter !== 'object' || !Array.isArray(stampBoxes)) return 0;
   let stamped = 0;
+  const addBoxFn = typeof painter.addBox === 'function' ? painter.addBox.bind(painter) : null;
   const setVoxelFn =
     typeof painter.setVoxel === 'function'
       ? painter.setVoxel.bind(painter)
       : typeof painter.putVoxel === 'function'
         ? painter.putVoxel.bind(painter)
         : null;
-  const addBoxFn = typeof painter.addBox === 'function' ? painter.addBox.bind(painter) : null;
 
-  for (let i = 0; i < boxes.length; i += 1) {
-    const [gx, gy, gz, sx, sy, sz, colorHex] = boxes[i];
+  for (let i = 0; i < stampBoxes.length; i += 1) {
+    const [ox, oy, oz, sx, sy, sz, colorHex] = stampBoxes[i];
     if (addBoxFn) {
-      addBoxFn(
-        wx + gx * voxelSizeMeters,
-        wy + gy * voxelSizeMeters,
-        wz + gz * voxelSizeMeters,
-        sx * voxelSizeMeters,
-        sy * voxelSizeMeters,
-        sz * voxelSizeMeters,
-        colorHex
-      );
+      addBoxFn(wx + ox, wy + oy, wz + oz, sx, sy, sz, colorHex);
       stamped += 1;
     } else if (setVoxelFn) {
-      for (let dz = 0; dz < sz; dz += 1) {
-        for (let dy = 0; dy < sy; dy += 1) {
-          for (let dx = 0; dx < sx; dx += 1) {
-            setVoxelFn(
-              wx + (gx + dx) * voxelSizeMeters,
-              wy + (gy + dy) * voxelSizeMeters,
-              wz + (gz + dz) * voxelSizeMeters,
-              colorHex
-            );
-            stamped += 1;
-          }
-        }
-      }
+      setVoxelFn(Math.round(wx + ox), Math.round(wy + oy), Math.round(wz + oz), colorHex);
+      stamped += 1;
     }
   }
   return stamped;

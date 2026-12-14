@@ -1,14 +1,14 @@
 /**
  * @file src/content/packs/cultures/clockwork_grand_orrery_foundry/attireToolsDishesAndQuest.js
- * Sections 3, 4, 5 & 6 of Track C4-09 `pack_c4_culture_clockwork_grand_orrery_foundry`:
- *   5. c4_cw_garment_flip_loupe_artificer_monocle     (garment, face_accessory, layer 3, 0.034m)
- *   6. c4_cw_garment_oilcloth_gear_pocket_coat        (garment, cloak_backpiece, layer 4, 0.058m)
- *   7. c4_cw_wep_telescopic_surveyor_halberd_rod      (weapon_tool, grip.R + grip.L, stow back.high)
- *   8. c4_cw_inst_handcrank_hurdy_gurdy_lute          (weapon_tool, grip.L + grip.R, stow back.low)
- *   9. c4_cw_dish_cogwheel_waffle_berry_brass_plate   (dish_tableware, declaredDrawCalls: 1)
- *  10. c4_cw_dish_vacuum_flask_earl_grey_milk_tea     (dish_tableware, declaredDrawCalls: 1)
- *  11. c4_cw_pet_tame_ferret_pocket_companion         (TameablePetArchetypeBase, pet, plain name '白鼬')
- *  12. c4_cw_quest_unsealing_the_sunken_chronograph   (QuestChainGraphBase, prop, 3-stage decryption quest)
+ * Sections 3, 4, 5 & 6 of Track C4-09 (Resculpt Wave R2-10h1) `pack_c4_culture_clockwork_grand_orrery_foundry`:
+ *   5. c4_cw_garment_flip_loupe_artificer_monocle     (garment, face_accessory, layer 3, 0.034m, vs = 0.020m)
+ *   6. c4_cw_garment_oilcloth_gear_pocket_coat        (garment, cloak_backpiece, layer 4, 0.058m, vs = 0.030m)
+ *   7. c4_cw_wep_telescopic_surveyor_halberd_rod      (weapon_tool, grip.R + grip.L, stow back.high, vs = 0.024m)
+ *   8. c4_cw_inst_handcrank_hurdy_gurdy_lute          (weapon_tool, grip.L + grip.R, stow back.low, vs = 0.022m)
+ *   9. c4_cw_dish_cogwheel_waffle_berry_brass_plate   (dish_tableware, declaredDrawCalls: 1, vs = 0.016m)
+ *  10. c4_cw_dish_vacuum_flask_earl_grey_milk_tea     (dish_tableware, declaredDrawCalls: 1, vs = 0.018m)
+ *  11. c4_cw_pet_tame_ferret_pocket_companion         (TameablePetArchetypeBase, pet, plain name '白鼬', vs = 0.015m)
+ *  12. c4_cw_quest_unsealing_the_sunken_chronograph   (QuestChainGraphBase, prop, 3-stage decryption quest, vs = 0.025m)
  */
 
 import {
@@ -39,29 +39,41 @@ export class OrreryCulturalArtifact extends IsekaiRelicAndGuildArtifactBase {
 }
 
 /* ============================================================================
- * 3A. Triple Flip-Loupe Artificer Brass Monocle (`face_accessory`, layer 3, 0.034m)
+ * 3A. Triple Flip-Loupe Artificer Brass Monocle (`face_accessory`, layer 3, 0.034m, `vs = 0.020m`)
  * ========================================================================== */
 function buildFlipLoupeArtificerMonocle(ctx = {}) {
-  // 12x10x10 @ 0.025m -> X: [-0.15, 0.15], Y: [0.0, 0.25], Z: [-0.125, 0.125]
-  const grid = new OrreryVoxelGrid(12, 10, 10, 0.025);
+  // 16 x 14 x 14 @ 0.020m -> 1,104v
+  const grid = new OrreryVoxelGrid(16, 14, 14, 0.02);
 
-  // Velvet-lined optician stand base grounded at vy = 0..1
-  grid.box(2, 0, 3, 9, 0, 7, PAL.timberWalnut, MAT_BUCKET_MATTE);
-  grid.box(5, 1, 5, 6, 3, 5, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.chamferPrismY(3, 12, 0, 1, 4, 10, 2, PAL.timberWalnut, MAT_BUCKET_MATTE);
+  grid.box(5, 1, 6, 9, 1, 8, PAL.berryCompote, MAT_BUCKET_MATTE);
+  grid.box(7, 2, 7, 7, 4, 7, PAL.redCopper, MAT_BUCKET_METAL);
 
-  // Primary Stepped Octagonal Brass Monocle Bezel & Clear Crystal Lens (vy = 3..7, vz = 5)
-  grid.box(4, 3, 5, 7, 7, 5, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(5, 4, 5, 6, 6, 5, PAL.lensCrystal, MAT_BUCKET_MATTE);
+  for (let vy = 4; vy <= 11; vy += 1) {
+    for (let vx = 4; vx <= 10; vx += 1) {
+      const dx = Math.abs(vx - 7);
+      const dy = Math.abs(vy - 7.5);
+      if (dx <= 3 && dy <= 3.5 && dx + dy <= 5.2) {
+        const isCore = dx <= 2 && dy <= 2.5 && dx + dy <= 3.6;
+        if (isCore) {
+          grid.set(vx, vy, 7, PAL.lensCrystal, MAT_BUCKET_MATTE);
+        } else {
+          grid.set(vx, vy, 7, PAL.agedBrass, MAT_BUCKET_METAL);
+          grid.set(vx, vy, 6, PAL.redCopper, MAT_BUCKET_METAL);
+        }
+      }
+    }
+  }
 
-  // Two Hinged Swing-Out Magnification Loupes on Side Pivot Arm (vx = 8..10, vz = 6..7)
-  grid.box(7, 5, 5, 8, 6, 7, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(8, 4, 6, 10, 6, 6, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.set(9, 5, 6, PAL.lensCrystal, MAT_BUCKET_MATTE);
-  grid.box(8, 6, 7, 10, 8, 7, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.set(9, 7, 7, PAL.aetherGold, MAT_BUCKET_METAL);
+  grid.box(10, 7, 6, 11, 8, 10, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(11, 5, 8, 14, 9, 8, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(12, 6, 8, 13, 8, 8, PAL.lensCrystal, MAT_BUCKET_MATTE);
+  grid.box(11, 8, 10, 14, 12, 10, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(12, 9, 10, 13, 11, 10, PAL.aetherGold, MAT_BUCKET_MATTE);
 
-  // Fine copper ear-chain loop draping down to base stand
-  grid.box(3, 1, 4, 3, 5, 5, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(3, 6, 6, 3, 7, 7, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(2, 2, 6, 3, 6, 6, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(3, 1, 6, 4, 2, 6, PAL.agedBrass, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_garment_flip_loupe_artificer_monocle', grid, ctx, {
@@ -71,32 +83,48 @@ function buildFlipLoupeArtificerMonocle(ctx = {}) {
 }
 
 /* ============================================================================
- * 3B. Oilcloth Copper-Clasp Gear-Pocket Duster Coat (`cloak_backpiece`, layer 4, 0.058m)
+ * 3B. Oilcloth Copper-Clasp Gear-Pocket Duster Coat (`cloak_backpiece`, layer 4, 0.058m, `vs = 0.030m`)
  * ========================================================================== */
 function buildOilclothGearPocketCoat(ctx = {}) {
-  // 16x22x10 @ 0.04m -> X: [-0.32, 0.32], Y: [0.0, 0.88], Z: [-0.20, 0.20]
-  const grid = new OrreryVoxelGrid(16, 22, 10, 0.04);
+  // 22 x 29 x 14 @ 0.030m -> X: [-0.33, 0.33], Y: [0.0, 0.87], Z: [-0.21, 0.21]
+  const grid = new OrreryVoxelGrid(22, 29, 14, 0.03);
 
-  // Long flared oilcloth duster hem & back cape shell grounded at vy = 0
-  grid.box(2, 0, 2, 13, 16, 7, PAL.oilclothSlate, MAT_BUCKET_MATTE);
-  // Open interior channel & front split skirt flap
-  grid.box(4, 1, 3, 11, 17, 6, 0);
-  grid.box(6, 0, 7, 9, 8, 7, 0);
-
-  // Shoulder Rain-Capelet & High Storm Collar (vy = 16..21)
-  grid.box(1, 15, 2, 14, 18, 7, PAL.oilclothOchre, MAT_BUCKET_MATTE);
-  grid.box(4, 15, 3, 11, 18, 6, 0);
-  grid.box(4, 19, 2, 11, 21, 5, PAL.saddleLeather, MAT_BUCKET_MATTE);
-  grid.box(5, 19, 3, 10, 21, 5, 0);
-
-  // Red-Copper Toggle Clasps & Deep Pleated Blueprint Gear-Pockets on Flanks
-  for (const cy of [10, 13, 16]) {
-    grid.box(6, cy, 7, 9, cy, 8, PAL.redCopper, MAT_BUCKET_METAL);
+  // 1-Voxel-Thin Flared Slate Oilcloth Duster Coat Shell grounded at vy = 0..20
+  for (let vy = 0; vy <= 20; vy += 1) {
+    const flare = vy <= 8 ? 1 : 0;
+    const x0 = 3 - flare;
+    const x1 = 18 + flare;
+    grid.box(x0 + 1, vy, 3, x1 - 1, vy, 10, PAL.oilclothSlate, MAT_BUCKET_MATTE);
+    grid.box(x0, vy, 4, x1, vy, 9, PAL.oilclothSlate, MAT_BUCKET_MATTE);
+    grid.clearBox(x0 + 1, vy, 4, x1 - 1, vy, 9);
   }
-  grid.box(1, 4, 3, 2, 9, 6, PAL.saddleLeather, MAT_BUCKET_MATTE);
-  grid.box(13, 4, 3, 14, 9, 6, PAL.saddleLeather, MAT_BUCKET_MATTE);
-  grid.set(1, 8, 5, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.set(14, 8, 5, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.clearBox(9, 0, 9, 12, 10, 11);
+  grid.clearBox(10, 0, 2, 11, 7, 4);
+
+  // 1-Voxel-Thin Waxed Ochre Shoulder Rain-Capelet (vy = 18..24)
+  for (let vy = 18; vy <= 24; vy += 1) {
+    const inset = vy >= 22 ? 1 : 0;
+    grid.box(3 + inset, vy, 2, 18 - inset, vy, 11, PAL.oilclothOchre, MAT_BUCKET_MATTE);
+    grid.box(2 + inset, vy, 3, 19 - inset, vy, 10, PAL.oilclothOchre, MAT_BUCKET_MATTE);
+    grid.clearBox(4 + inset, vy, 4, 17 - inset, vy, 9);
+  }
+
+  // Upturned Saddle-Leather Storm Collar (vy = 24..28)
+  grid.box(6, 24, 3, 15, 28, 8, PAL.saddleLeather, MAT_BUCKET_MATTE);
+  grid.clearBox(7, 24, 4, 14, 28, 8);
+
+  // Three Red-Copper Toggle Clasps & Brass Lapel Rivets across Front Chest (+Z = 10..11)
+  for (const cy of [12, 16, 20]) {
+    grid.box(8, cy, 10, 13, cy, 11, PAL.redCopper, MAT_BUCKET_METAL);
+    grid.set(8, cy, 11, PAL.agedBrass, MAT_BUCKET_METAL);
+    grid.set(13, cy, 11, PAL.agedBrass, MAT_BUCKET_METAL);
+  }
+
+  // Deep Pleated Saddle-Leather Blueprint & Gear Pockets on Both Flanks
+  grid.box(1, 5, 5, 2, 12, 8, PAL.saddleLeather, MAT_BUCKET_MATTE);
+  grid.box(19, 5, 5, 20, 12, 8, PAL.saddleLeather, MAT_BUCKET_MATTE);
+  grid.set(1, 10, 6, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.set(20, 10, 6, PAL.agedBrass, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_garment_oilcloth_gear_pocket_coat', grid, ctx, {
@@ -106,33 +134,55 @@ function buildOilclothGearPocketCoat(ctx = {}) {
 }
 
 /* ============================================================================
- * 4A. Telescopic Graduated Surveyor Halberd Rod (`weapon_tool`, `grip.R` + `grip.L`, `back.high`)
+ * 4A. Telescopic Graduated Surveyor Halberd Rod (`weapon_tool`, `vs = 0.024m`)
  * ========================================================================== */
 function buildTelescopicSurveyorHalberdRod(ctx = {}) {
-  // 10x36x8 @ 0.045m -> X: [-0.225, 0.225], Y: [0.0, 1.62], Z: [-0.18, 0.18]
-  const grid = new OrreryVoxelGrid(10, 36, 8, 0.045);
+  // 18 x 66 x 12 @ 0.024m -> 1,720v
+  const grid = new OrreryVoxelGrid(18, 66, 12, 0.024);
 
-  // Iron ground-spike ferrule at vy = 0..2
-  grid.box(4, 0, 3, 5, 2, 4, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.box(8, 0, 5, 9, 2, 6, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.box(7, 3, 4, 10, 5, 7, PAL.darkIron, MAT_BUCKET_METAL);
 
-  // Telescopic Graduated Stadia Rod Shaft (alternating ivory & red-ochre metric bands, vy = 3..26)
-  grid.box(4, 3, 3, 5, 26, 4, (_vx, vy) =>
-    (((vy >> 1) & 1) === 0 ? PAL.porcelainCream : PAL.brickPrimary),
+  grid.box(
+    8,
+    6,
+    5,
+    9,
+    46,
+    6,
+    (_vx, vy) => ((((vy - 6) >> 2) & 1) === 0 ? PAL.porcelainCream : PAL.brickPrimary),
     MAT_BUCKET_MATTE
   );
-  // Brass telescopic locking thumbscrew collars & spirit-level sight box
-  for (const cy of [11, 20]) {
-    grid.box(3, cy, 3, 6, cy, 4, PAL.agedBrass, MAT_BUCKET_METAL);
+  for (const cy of [18, 34]) {
+    grid.box(7, cy, 4, 10, cy + 1, 7, PAL.agedBrass, MAT_BUCKET_METAL);
+    grid.set(11, cy, 5, PAL.redCopper, MAT_BUCKET_METAL);
   }
-  grid.box(5, 15, 4, 6, 17, 5, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(10, 25, 5, 12, 29, 7, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(11, 26, 7, 11, 28, 7, PAL.lensCrystal, MAT_BUCKET_MATTE);
 
-  // Upper Surveyor Halberd Head: Tempered Steel Crescent Axe-Blade, Rear Vernier Hook & Top Spear Tip (vy = 27..35)
-  grid.box(4, 27, 3, 5, 35, 4, PAL.steelGrey, MAT_BUCKET_METAL);
-  // Forward axe blade (+X, vx = 6..8, vy = 27..32)
-  grid.box(6, 28, 3, 7, 31, 4, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.box(8, 27, 3, 8, 32, 4, PAL.steelGrey, MAT_BUCKET_METAL);
-  // Rear vernier plumb hook (-X, vx = 2..3, vy = 29..31)
-  grid.box(2, 29, 3, 3, 31, 4, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(7, 47, 4, 10, 49, 7, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.sculptTaperedBlade({
+    cx: 8,
+    cz: 5,
+    yStart: 50,
+    yTip: 65,
+    baseHalfW: 2,
+    edgeColor: PAL.porcelainCream,
+    coreColor: PAL.steelGrey,
+    fullerColor: PAL.darkIron,
+    matBucket: MAT_BUCKET_METAL,
+  });
+
+  grid.box(10, 50, 5, 13, 55, 6, PAL.redCopper, MAT_BUCKET_METAL);
+  for (let vy = 47; vy <= 58; vy += 1) {
+    const dy = Math.abs(vy - 52.5);
+    const xTip = dy <= 2.5 ? 16 : dy <= 4.5 ? 15 : 14;
+    grid.box(13, vy, 5, xTip - 1, vy, 6, PAL.steelGrey, MAT_BUCKET_METAL);
+    grid.set(xTip, vy, 5, PAL.porcelainCream, MAT_BUCKET_METAL);
+  }
+
+  grid.box(4, 52, 5, 7, 54, 6, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(3, 49, 5, 4, 53, 6, PAL.redCopper, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_wep_telescopic_surveyor_halberd_rod', grid, ctx, {
@@ -142,30 +192,37 @@ function buildTelescopicSurveyorHalberdRod(ctx = {}) {
 }
 
 /* ============================================================================
- * 4B. Hand-Cranked Octagonal-Gear Hurdy-Gurdy Lute (`weapon_tool`, `grip.L` + `grip.R`, `back.low`)
+ * 4B. Hand-Cranked Octagonal-Gear Hurdy-Gurdy Lute (`weapon_tool`, `vs = 0.022m`)
  * ========================================================================== */
 function buildHandcrankHurdyGurdyLute(ctx = {}) {
-  // 14x18x10 @ 0.035m -> X: [-0.245, 0.245], Y: [0.0, 0.63], Z: [-0.175, 0.175]
-  const grid = new OrreryVoxelGrid(14, 18, 10, 0.035);
+  // 22 x 28 x 14 @ 0.022m -> 2,076v
+  const grid = new OrreryVoxelGrid(22, 28, 14, 0.022);
 
-  // Tailblock & Brass Hand-Crank Handle grounded at vy = 0..2
-  grid.box(6, 0, 4, 8, 1, 5, PAL.agedBrass, MAT_BUCKET_METAL);
-  grid.box(8, 0, 4, 10, 0, 5, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(9, 0, 5, 12, 3, 8, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(12, 0, 6, 16, 1, 7, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(15, 0, 7, 17, 1, 9, PAL.timberWalnut, MAT_BUCKET_MATTE);
 
-  // Stepped Pear-Shaped Walnut & Spruce Soundbox Body (vy = 2..11)
-  for (let vy = 2; vy <= 11; vy += 1) {
-    const hw = vy <= 6 ? 4 : (vy <= 9 ? 3 : 2);
-    grid.box(7 - hw, vy, 3, 6 + hw, vy, 5, PAL.timberWalnut, MAT_BUCKET_MATTE);
-    grid.box(8 - hw, vy, 6, 5 + hw, vy, 6, PAL.timberOak, MAT_BUCKET_MATTE);
+  for (let vy = 3; vy <= 18; vy += 1) {
+    let hw = 7;
+    if (vy <= 4) hw = 5;
+    else if (vy >= 10 && vy <= 12) hw = 5;
+    else if (vy >= 13 && vy <= 16) hw = 6;
+    else if (vy >= 17) hw = 4;
+    grid.chamferPrismY(10 - hw, 11 + hw, vy, vy, 4, 8, 2, PAL.timberWalnut, MAT_BUCKET_MATTE);
+    if (vy >= 5 && vy <= 16) {
+      grid.chamferPrismY(11 - hw, 10 + hw, vy, vy, 5, 7, 1, 0, 0);
+    }
+    grid.chamferPrismY(11 - hw, 10 + hw, vy, vy, 9, 9, 1, PAL.timberOak, MAT_BUCKET_MATTE);
   }
+  grid.clearBox(6, 7, 9, 6, 9, 9);
+  grid.clearBox(15, 7, 9, 15, 9, 9);
 
-  // Exposed Stepped Octagonal Brass Rubbing Wheel (`stepped_octagonal_cogwheel`, vy = 4..8, vz = 7)
   grid.steppedOctagonalCogwheel({
-    cu: 6.5,
-    cv: 6,
-    w0: 6,
-    w1: 7,
-    radiusVox: 2,
+    cu: 10.5,
+    cv: 9,
+    w0: 9,
+    w1: 10,
+    radiusVox: 3,
     plane: 'xy',
     rimHex: PAL.agedBrass,
     toothHex: PAL.redCopper,
@@ -173,12 +230,16 @@ function buildHandcrankHurdyGurdyLute(ctx = {}) {
     hollowSpokes: false,
   });
 
-  // Central Tangent Keybox & Peghead Scroll (vy = 8..17)
-  grid.box(6, 8, 6, 7, 15, 7, PAL.timberWalnut, MAT_BUCKET_MATTE);
-  for (let ky = 9; ky <= 14; ky += 2) {
-    grid.set(5, ky, 7, PAL.porcelainCream, MAT_BUCKET_MATTE);
+  grid.box(9, 12, 9, 12, 23, 11, PAL.timberWalnut, MAT_BUCKET_MATTE);
+  for (let ky = 13; ky <= 21; ky += 2) {
+    grid.set(7, ky, 10, PAL.porcelainCream, MAT_BUCKET_MATTE);
+    grid.set(8, ky, 10, PAL.porcelainCream, MAT_BUCKET_MATTE);
   }
-  grid.box(5, 15, 4, 8, 17, 6, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(10, 4, 11, 11, 12, 11, PAL.agedBrass, MAT_BUCKET_METAL);
+
+  grid.box(8, 23, 5, 13, 27, 9, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(7, 24, 6, 14, 24, 7, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(7, 26, 6, 14, 26, 7, PAL.agedBrass, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_inst_handcrank_hurdy_gurdy_lute', grid, ctx, {
@@ -188,37 +249,40 @@ function buildHandcrankHurdyGurdyLute(ctx = {}) {
 }
 
 /* ============================================================================
- * 5A. Red-Copper Tray Cogwheel Waffle & Berry Compote (`dish_tableware`, `declaredDrawCalls: 1`)
+ * 5A. Red-Copper Tray Cogwheel Waffle & Berry Compote (`dish_tableware`, `1 DC`, `vs = 0.016m`)
  * ========================================================================== */
 function buildCogwheelWaffleBerryBrassPlate(ctx = {}) {
-  // 14x8x14 @ 0.035m -> X: [-0.245, 0.245], Y: [0.0, 0.28], Z: [-0.245, 0.245]
-  const grid = new OrreryVoxelGrid(14, 8, 14, 0.035);
+  // 18 x 10 x 18 @ 0.016m -> 1,776v (1 DC)
+  const grid = new OrreryVoxelGrid(18, 10, 18, 0.016);
 
-  // Grounded Stepped Octagonal Red-Copper Serving Plate (vy = 0..1)
-  grid.octagonalPrismY(6.5, 6.5, 0, 0, 5, PAL.redCopper, MAT_BUCKET_MATTE);
-  grid.octagonalPrismY(6.5, 6.5, 1, 1, 6, PAL.agedBrass, MAT_BUCKET_MATTE);
-  grid.octagonalPrismY(6.5, 6.5, 1, 1, 4, PAL.porcelainCream, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(3, 14, 0, 0, 3, 14, 3, PAL.redCopper, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(1, 16, 1, 2, 1, 16, 4, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(3, 14, 2, 2, 3, 14, 3, PAL.porcelainCream, MAT_BUCKET_MATTE);
 
-  // Two Stacked Golden Stepped-Gear Waffles (`stepped_octagonal_cogwheel` mold)
   grid.steppedOctagonalCogwheel({
-    cu: 6,
-    cv: 6,
-    w0: 2,
-    w1: 3,
-    radiusVox: 3,
+    cu: 8,
+    cv: 8.5,
+    w0: 3,
+    w1: 4,
+    radiusVox: 4,
     plane: 'xz',
     rimHex: PAL.waffleGold,
     toothHex: 0xb87b2e,
     matBucket: MAT_BUCKET_MATTE,
     hollowSpokes: false,
   });
-  grid.box(5, 4, 5, 8, 5, 8, PAL.waffleGold, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(5, 11, 5, 6, 6, 11, 1, PAL.waffleGold, MAT_BUCKET_MATTE);
+  grid.set(7, 6, 8, PAL.berryCompote, MAT_BUCKET_MATTE);
+  grid.set(9, 6, 8, PAL.berryCompote, MAT_BUCKET_MATTE);
+  grid.set(7, 6, 10, PAL.berryCompote, MAT_BUCKET_MATTE);
+  grid.set(9, 6, 10, PAL.berryCompote, MAT_BUCKET_MATTE);
 
-  // Ruby Forest-Berry Compote & Whipped Clotted Cream Dollop on Top (vy = 5..7)
-  grid.box(5, 5, 5, 7, 6, 7, PAL.berryCompote, MAT_BUCKET_MATTE);
-  grid.set(6, 7, 6, PAL.porcelainCream, MAT_BUCKET_MATTE);
-  // Small copper jam ramekin on rim
-  grid.box(9, 2, 8, 10, 3, 9, PAL.berryCompote, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(6, 10, 7, 7, 7, 10, 1, PAL.berryCompote, MAT_BUCKET_MATTE);
+  grid.box(7, 8, 8, 9, 8, 9, PAL.porcelainCream, MAT_BUCKET_MATTE);
+  grid.set(8, 9, 8, PAL.berryCompote, MAT_BUCKET_MATTE);
+
+  grid.box(12, 3, 11, 14, 4, 13, PAL.redCopper, MAT_BUCKET_MATTE);
+  grid.set(13, 4, 12, PAL.berryCompote, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_dish_cogwheel_waffle_berry_brass_plate', grid, ctx, {
@@ -229,24 +293,28 @@ function buildCogwheelWaffleBerryBrassPlate(ctx = {}) {
 }
 
 /* ============================================================================
- * 5B. Double-Walled Brass Vacuum Flask & Earl Grey Milk Tea (`dish_tableware`, `declaredDrawCalls: 1`)
+ * 5B. Double-Walled Brass Vacuum Flask & Earl Grey Milk Tea (`dish_tableware`, `1 DC`, `vs = 0.018m`)
  * ========================================================================== */
 function buildVacuumFlaskEarlGreyMilkTea(ctx = {}) {
-  // 14x14x10 @ 0.035m -> X: [-0.245, 0.245], Y: [0.0, 0.49], Z: [-0.175, 0.175]
-  const grid = new OrreryVoxelGrid(14, 14, 10, 0.035);
+  // 18 x 22 x 14 @ 0.018m -> 1,392v (1 DC)
+  const grid = new OrreryVoxelGrid(18, 22, 14, 0.018);
 
-  // Cork-and-Walnut Coaster Tray grounded at vy = 0
-  grid.box(1, 0, 2, 12, 0, 7, PAL.timberWalnut, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(1, 16, 0, 0, 2, 11, 2, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(2, 15, 1, 1, 3, 10, 1, PAL.timberWalnut, MAT_BUCKET_MATTE);
 
-  // Stepped Octagonal Double-Walled Brass Vacuum Flask with Saddle-Leather Grip Sleeve (vx = 2..7, vy = 1..13)
-  grid.octagonalPrismY(4.5, 4.5, 1, 11, 2, PAL.agedBrass, MAT_BUCKET_MATTE);
-  grid.octagonalPrismY(4.5, 4.5, 4, 8, 2, PAL.saddleLeather, MAT_BUCKET_MATTE);
-  grid.box(4, 12, 4, 5, 13, 5, PAL.redCopper, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(3, 9, 2, 5, 3, 9, 2, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(3, 9, 6, 13, 3, 9, 2, PAL.saddleLeather, MAT_BUCKET_MATTE);
+  grid.box(6, 7, 9, 6, 12, 9, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(3, 9, 14, 16, 3, 9, 2, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(4, 8, 17, 18, 4, 8, 1, PAL.redCopper, MAT_BUCKET_MATTE);
+  grid.box(5, 19, 5, 7, 20, 7, PAL.agedBrass, MAT_BUCKET_MATTE);
 
-  // Unscrewed Copper Drinking Cup Filled with Creamy Amber Earl Grey Milk Tea & Bergamot Slice (vx = 9..11)
-  grid.box(9, 1, 3, 11, 4, 6, PAL.redCopper, MAT_BUCKET_MATTE);
-  grid.box(9, 4, 4, 11, 4, 5, 0xc99663, MAT_BUCKET_MATTE);
-  grid.set(12, 2, 4, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.chamferPrismY(11, 15, 2, 7, 4, 8, 1, PAL.redCopper, MAT_BUCKET_MATTE);
+  grid.box(12, 7, 5, 14, 7, 7, 0xc99663, MAT_BUCKET_MATTE);
+  grid.set(14, 8, 6, PAL.aetherGold, MAT_BUCKET_MATTE);
+  grid.box(16, 3, 6, 16, 6, 6, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.set(15, 3, 6, PAL.agedBrass, MAT_BUCKET_MATTE);
+  grid.set(15, 6, 6, PAL.agedBrass, MAT_BUCKET_MATTE);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_dish_vacuum_flask_earl_grey_milk_tea', grid, ctx, {
@@ -257,38 +325,73 @@ function buildVacuumFlaskEarlGreyMilkTea(ctx = {}) {
 }
 
 /* ============================================================================
- * 6A. Tame Workshop Companion White Ferret (`白鼬`, `TameablePetArchetypeBase`, `pet`)
+ * 6A. Tame Workshop Companion White Ferret (`白鼬`, `TameablePetArchetypeBase`, `pet`, `vs = 0.015m`)
  * ========================================================================== */
 function buildTameFerretPocketCompanion(ctx = {}) {
-  // 10x10x18 @ 0.03m -> X: [-0.15, 0.15], Y: [0.0, 0.30], Z: [-0.27, 0.27]
-  const grid = new OrreryVoxelGrid(10, 10, 18, 0.03);
+  // 20 x 20 x 36 @ 0.015m -> 3,724v (`creature` craft bucket: 1,600 <= v <= 5,400)
+  const grid = new OrreryVoxelGrid(20, 20, 36, 0.015);
+  const cx = 9.5;
 
-  // Four Short Paws Planted on Ground vy = 0..2
-  for (const [px, pz] of [[3, 5], [6, 5], [3, 12], [6, 12]]) {
-    grid.box(px, 0, pz, px, 2, pz + 1, PAL.ferretCream, MAT_BUCKET_MATTE);
+  for (const side of [-1, 1]) {
+    const px = cx + side * 2.4;
+    grid.ellipsoid(px, 1.0, 24.5, 1.5, 1.1, 2.0, PAL.ferretCream, MAT_BUCKET_MATTE);
+    grid.ellipsoid(px, 1.0, 12.0, 1.6, 1.1, 2.2, PAL.ferretCream, MAT_BUCKET_MATTE);
+    grid.sculptTaperedSpine(
+      [
+        { x: px, y: 1.5, z: 24.0, r: 1.3, color: PAL.ferretCream },
+        { x: cx + side * 2.0, y: 5.5, z: 23.2, r: 1.7, color: PAL.ferretWhite },
+      ],
+      { matBucket: MAT_BUCKET_MATTE, stepsPerSeg: 6 }
+    );
+    grid.sculptTaperedSpine(
+      [
+        { x: px, y: 1.5, z: 11.8, r: 1.4, color: PAL.ferretCream },
+        { x: cx + side * 2.2, y: 6.2, z: 12.8, r: 1.9, color: PAL.ferretWhite },
+      ],
+      { matBucket: MAT_BUCKET_MATTE, stepsPerSeg: 6 }
+    );
   }
 
-  // Slender Arched Weasel Torso (vz = 5..13, vy = 2..5)
-  for (let vz = 5; vz <= 13; vz += 1) {
-    const arch = (vz >= 7 && vz <= 10) ? 1 : 0;
-    grid.box(3, 2 + arch, vz, 6, 4 + arch, vz, PAL.ferretWhite, MAT_BUCKET_MATTE);
-  }
+  grid.sculptTaperedSpine(
+    [
+      { x: cx, y: 6.2, z: 11.0, rx: 2.6, ry: 2.4, rz: 2.6, color: PAL.ferretWhite },
+      { x: cx, y: 8.6, z: 16.5, rx: 2.9, ry: 2.7, rz: 3.0, color: PAL.ferretWhite },
+      { x: cx, y: 7.4, z: 22.0, rx: 2.7, ry: 2.5, rz: 2.8, color: PAL.ferretWhite },
+      { x: cx, y: 9.8, z: 26.2, rx: 2.3, ry: 2.4, rz: 2.3, color: PAL.ferretWhite },
+      { x: cx, y: 12.6, z: 29.0, rx: 2.6, ry: 2.4, rz: 2.8, color: PAL.ferretWhite },
+      { x: cx, y: 11.8, z: 32.2, rx: 1.6, ry: 1.5, rz: 1.9, color: PAL.ferretCream },
+    ],
+    {
+      matBucket: MAT_BUCKET_MATTE,
+      stepsPerSeg: 8,
+      colorFn: (_x, _y, _z, _t, _dx, dy) => (dy < -0.35 ? PAL.ferretCream : PAL.ferretWhite),
+    }
+  );
 
-  // Narrow Red-Copper Workshop Collar & Tiny Brass Bell around Neck (vz = 13)
-  grid.box(3, 3, 13, 6, 5, 13, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.set(4, 2, 13, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.ellipsoid(cx, 9.6, 25.8, 2.7, 2.2, 1.2, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(9, 6, 26, 10, 7, 27, PAL.agedBrass, MAT_BUCKET_METAL);
 
-  // Curious Raised Neck, Rounded Ears, Dark Eyes & Pink Snout (+Z forward, vz = 13..16, vy = 4..8)
-  grid.box(3, 4, 14, 6, 7, 15, PAL.ferretWhite, MAT_BUCKET_MATTE);
-  grid.set(3, 8, 14, PAL.ferretCream, MAT_BUCKET_MATTE);
-  grid.set(6, 8, 14, PAL.ferretCream, MAT_BUCKET_MATTE);
-  grid.set(3, 6, 15, PAL.ferretTailTip, MAT_BUCKET_MATTE);
-  grid.set(6, 6, 15, PAL.ferretTailTip, MAT_BUCKET_MATTE);
-  grid.box(4, 4, 16, 5, 5, 16, 0xd99b9b, MAT_BUCKET_MATTE);
+  grid.ellipsoid(cx - 2.1, 15.2, 28.2, 1.2, 1.5, 0.9, PAL.ferretCream, MAT_BUCKET_MATTE);
+  grid.ellipsoid(cx + 2.1, 15.2, 28.2, 1.2, 1.5, 0.9, PAL.ferretCream, MAT_BUCKET_MATTE);
+  grid.set(7, 13, 31, PAL.ferretTailTip, MAT_BUCKET_MATTE);
+  grid.set(12, 13, 31, PAL.ferretTailTip, MAT_BUCKET_MATTE);
+  grid.box(9, 11, 33, 10, 12, 34, 0xd99b9b, MAT_BUCKET_MATTE);
 
-  // Long Trailing Bushy Tail with Classic Black Ermine Tip (-Z, vz = 0..4, vy = 2..4)
-  grid.box(4, 3, 2, 5, 4, 4, PAL.ferretWhite, MAT_BUCKET_MATTE);
-  grid.box(4, 2, 0, 5, 3, 1, PAL.ferretTailTip, MAT_BUCKET_MATTE);
+  grid.sculptTaperedSpine(
+    [
+      { x: cx, y: 6.0, z: 11.0, r: 1.9, color: PAL.ferretWhite },
+      { x: cx + 0.4, y: 4.5, z: 7.0, r: 2.1, color: PAL.ferretWhite },
+      { x: cx + 0.6, y: 3.6, z: 4.5, r: 1.8, color: PAL.ferretWhite },
+    ],
+    { matBucket: MAT_BUCKET_MATTE, stepsPerSeg: 7 }
+  );
+  grid.sculptTaperedSpine(
+    [
+      { x: cx + 0.6, y: 3.4, z: 4.2, r: 1.7, color: PAL.ferretTailTip },
+      { x: cx + 0.8, y: 2.8, z: 1.8, r: 1.1, color: PAL.ferretTailTip },
+    ],
+    { matBucket: MAT_BUCKET_MATTE, stepsPerSeg: 6 }
+  );
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_pet_tame_ferret_pocket_companion', grid, ctx, {
@@ -298,35 +401,48 @@ function buildTameFerretPocketCompanion(ctx = {}) {
 }
 
 /* ============================================================================
- * 6B. Sunken Chronograph Copper-Gear Cipher Box (`QuestChainGraphBase`, `prop`)
+ * 6B. Sunken Chronograph Copper-Gear Cipher Box (`QuestChainGraphBase`, `prop`, `vs = 0.025m`)
  * ========================================================================== */
 function buildSunkenChronographCipherBox(ctx = {}) {
-  // 14x12x14 @ 0.04m -> X: [-0.28, 0.28], Y: [0.0, 0.48], Z: [-0.28, 0.28]
-  const grid = new OrreryVoxelGrid(14, 12, 14, 0.04);
+  // 20 x 18 x 20 @ 0.025m -> X: [-0.25, 0.25], Y: [0.0, 0.45], Z: [-0.25, 0.25]
+  const grid = new OrreryVoxelGrid(20, 18, 20, 0.025);
 
-  // Grounded Octagonal Walnut & Riveted Red-Copper Strongbox Body (vy = 0..6)
-  grid.octagonalPrismY(6.5, 6.5, 0, 6, 5, PAL.timberWalnut, MAT_BUCKET_MATTE);
-  grid.octagonalPrismY(6.5, 6.5, 0, 1, 5, PAL.redCopper, MAT_BUCKET_METAL);
-  grid.octagonalPrismY(6.5, 6.5, 6, 6, 5, PAL.redCopper, MAT_BUCKET_METAL);
-  // Front brass key-escutcheon latch (+Z)
-  grid.box(6, 2, 11, 7, 5, 12, PAL.agedBrass, MAT_BUCKET_METAL);
+  const stampFacetedBox = (y0, y1, r, col, mat) => {
+    grid.box(10 - r + 2, y0, 10 - r, 9 + r - 2, y1, 9 + r, col, mat);
+    grid.box(10 - r, y0, 10 - r + 2, 9 + r, y1, 9 + r - 2, col, mat);
+  };
 
-  // Stepped Octagonal Combination Cogwheel Dial on Top Lid (`stepped_octagonal_cogwheel`, vy = 7..9)
+  // Grounded Faceted-Octagonal Walnut & Riveted Red-Copper Water-Sealed Strongbox Body (vy = 0..10)
+  stampFacetedBox(0, 1, 7, PAL.redCopper, MAT_BUCKET_METAL);
+  stampFacetedBox(2, 8, 7, PAL.timberWalnut, MAT_BUCKET_MATTE);
+  stampFacetedBox(9, 10, 7, PAL.redCopper, MAT_BUCKET_METAL);
+
+  // Cardinal Red-Copper Ribbed Straps, Iron Side Carry Handles & Front Brass Key-Escutcheon Clasp (+Z)
+  grid.box(9, 1, 2, 10, 10, 3, PAL.redCopper, MAT_BUCKET_METAL);
+  grid.box(2, 4, 8, 2, 6, 11, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.box(17, 4, 8, 17, 6, 11, PAL.darkIron, MAT_BUCKET_METAL);
+  grid.box(8, 3, 16, 11, 8, 17, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.clearBox(9, 5, 17, 10, 6, 17);
+
+  // Dual-Ring Stepped Octagonal Brass Astrological Cipher Dial on Top Lid (vy = 11..14)
   grid.steppedOctagonalCogwheel({
-    cu: 6.5,
-    cv: 6.5,
-    w0: 7,
-    w1: 8,
-    radiusVox: 3,
+    cu: 9.5,
+    cv: 9.5,
+    w0: 11,
+    w1: 12,
+    radiusVox: 5,
     plane: 'xz',
     rimHex: PAL.agedBrass,
     toothHex: PAL.redCopper,
     matBucket: MAT_BUCKET_METAL,
-    hollowSpokes: false,
+    hollowSpokes: true,
   });
-  // Central Chronograph Seal Crystal & Alignment Pointer
-  grid.box(6, 9, 6, 7, 10, 7, PAL.lensCrystal, MAT_BUCKET_METAL);
-  grid.box(6, 9, 8, 7, 9, 10, PAL.redCopper, MAT_BUCKET_METAL);
+  stampFacetedBox(13, 14, 3, PAL.redCopper, MAT_BUCKET_METAL);
+
+  // Central Chronograph Seal Crystal & Vernier Alignment Pointers (vy = 14..17)
+  grid.box(8, 15, 8, 11, 17, 11, PAL.lensCrystal, MAT_BUCKET_MATTE);
+  grid.box(9, 14, 12, 10, 14, 15, PAL.agedBrass, MAT_BUCKET_METAL);
+  grid.box(12, 14, 9, 14, 14, 10, PAL.agedBrass, MAT_BUCKET_METAL);
 
   grid.pruneFloatingVoxels();
   return buildGreedyOrreryAssetHandle('c4_cw_quest_unsealing_the_sunken_chronograph', grid, ctx, {
@@ -392,24 +508,24 @@ export const ATTIRE_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.15, y: 0, z: -0.125 },
-        max: { x: 0.15, y: 0.25, z: 0.125 },
+        min: { x: -0.16, y: 0, z: -0.14 },
+        max: { x: 0.16, y: 0.28, z: 0.14 },
       },
       colliders: [
-        makeAabbCollider(`${MONOCLE_ID}_col_0`, MONOCLE_ID, { x: -0.14, y: 0, z: -0.12 }, { x: 0.14, y: 0.24, z: 0.12 }, 0, true),
+        makeAabbCollider(`${MONOCLE_ID}_col_0`, MONOCLE_ID, { x: -0.15, y: 0, z: -0.13 }, { x: 0.15, y: 0.26, z: 0.13 }, 0, true),
       ],
       budget: {
         category: 'garment',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 84,
-        declaredPrimitives: 38,
+        declaredPrimitives: 44,
         maxVertices: 4200,
-        declaredVertices: 1600,
+        declaredVertices: 2400,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c4_cw_matte', 'mat_c4_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.025,
+        voxelSizeMeters: 0.02,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -481,24 +597,24 @@ export const ATTIRE_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.32, y: 0, z: -0.2 },
-        max: { x: 0.32, y: 0.88, z: 0.2 },
+        min: { x: -0.33, y: 0, z: -0.21 },
+        max: { x: 0.33, y: 0.87, z: 0.21 },
       },
       colliders: [
-        makeAabbCollider(`${COAT_ID}_col_0`, COAT_ID, { x: -0.3, y: 0, z: -0.19 }, { x: 0.3, y: 0.86, z: 0.19 }, 0, true),
+        makeAabbCollider(`${COAT_ID}_col_0`, COAT_ID, { x: -0.31, y: 0, z: -0.19 }, { x: 0.31, y: 0.85, z: 0.19 }, 0, true),
       ],
       budget: {
         category: 'garment',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 84,
-        declaredPrimitives: 56,
+        declaredPrimitives: 60,
         maxVertices: 4200,
         declaredVertices: 2400,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c4_cw_matte', 'mat_c4_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.04,
+        voxelSizeMeters: 0.03,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -534,8 +650,8 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
     const col = makeAabbCollider(
       `${HALBERD_ROD_ID}_col_0`,
       HALBERD_ROD_ID,
-      { x: -0.22, y: 0, z: -0.16 },
-      { x: 0.22, y: 1.62, z: 0.16 },
+      { x: -0.21, y: 0, z: -0.14 },
+      { x: 0.21, y: 1.58, z: 0.14 },
       0,
       true
     );
@@ -566,8 +682,8 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.225, y: 0, z: -0.18 },
-        max: { x: 0.225, y: 1.62, z: 0.18 },
+        min: { x: -0.216, y: 0, z: -0.144 },
+        max: { x: 0.216, y: 1.584, z: 0.144 },
       },
       colliders: [col],
       attachmentProfile,
@@ -575,14 +691,14 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
         category: 'weapon_tool',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 64,
-        declaredPrimitives: 44,
+        declaredPrimitives: 50,
         maxVertices: 3000,
-        declaredVertices: 1800,
+        declaredVertices: 2600,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c4_cw_matte', 'mat_c4_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.045,
+        voxelSizeMeters: 0.024,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -614,8 +730,8 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
     const col = makeAabbCollider(
       `${HURDY_GURDY_ID}_col_0`,
       HURDY_GURDY_ID,
-      { x: -0.24, y: 0, z: -0.16 },
-      { x: 0.24, y: 0.62, z: 0.16 },
+      { x: -0.24, y: 0, z: -0.15 },
+      { x: 0.24, y: 0.61, z: 0.15 },
       0,
       true
     );
@@ -646,8 +762,8 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.245, y: 0, z: -0.175 },
-        max: { x: 0.245, y: 0.63, z: 0.175 },
+        min: { x: -0.242, y: 0, z: -0.154 },
+        max: { x: 0.242, y: 0.616, z: 0.154 },
       },
       colliders: [col],
       attachmentProfile,
@@ -655,14 +771,14 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
         category: 'weapon_tool',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 64,
-        declaredPrimitives: 44,
+        declaredPrimitives: 50,
         maxVertices: 3000,
-        declaredVertices: 1750,
+        declaredVertices: 2800,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c4_cw_matte', 'mat_c4_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.035,
+        voxelSizeMeters: 0.022,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -707,24 +823,24 @@ export const PASTRY_AND_TEA_ENTRIES = Object.freeze([
     pivotOrigin: 'feet_bottom_center',
     pivot: { x: 0, y: 0, z: 0 },
     bounds: {
-      min: { x: -0.245, y: 0, z: -0.245 },
-      max: { x: 0.245, y: 0.28, z: 0.245 },
+      min: { x: -0.144, y: 0, z: -0.144 },
+      max: { x: 0.144, y: 0.16, z: 0.144 },
     },
     colliders: [
-      makeAabbCollider(`${WAFFLE_DISH_ID}_col_0`, WAFFLE_DISH_ID, { x: -0.23, y: 0, z: -0.23 }, { x: 0.23, y: 0.26, z: 0.23 }, 0, true),
+      makeAabbCollider(`${WAFFLE_DISH_ID}_col_0`, WAFFLE_DISH_ID, { x: -0.14, y: 0, z: -0.14 }, { x: 0.14, y: 0.155, z: 0.14 }, 0, true),
     ],
     budget: {
       category: 'dish_tableware',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 48,
-      declaredPrimitives: 32,
+      declaredPrimitives: 36,
       maxVertices: 2400,
-      declaredVertices: 1350,
+      declaredVertices: 2200,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: ['mat_c4_cw_tableware_single'],
       instanced: false,
-      voxelSizeMeters: 0.035,
+      voxelSizeMeters: 0.016,
       usesSmoothPrimitives: false,
       geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
     },
@@ -790,24 +906,24 @@ export const PASTRY_AND_TEA_ENTRIES = Object.freeze([
     pivotOrigin: 'feet_bottom_center',
     pivot: { x: 0, y: 0, z: 0 },
     bounds: {
-      min: { x: -0.245, y: 0, z: -0.175 },
-      max: { x: 0.245, y: 0.49, z: 0.175 },
+      min: { x: -0.162, y: 0, z: -0.126 },
+      max: { x: 0.162, y: 0.396, z: 0.126 },
     },
     colliders: [
-      makeAabbCollider(`${FLASK_TEA_ID}_col_0`, FLASK_TEA_ID, { x: -0.23, y: 0, z: -0.16 }, { x: 0.23, y: 0.48, z: 0.16 }, 0, true),
+      makeAabbCollider(`${FLASK_TEA_ID}_col_0`, FLASK_TEA_ID, { x: -0.155, y: 0, z: -0.12 }, { x: 0.155, y: 0.39, z: 0.12 }, 0, true),
     ],
     budget: {
       category: 'dish_tableware',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 48,
-      declaredPrimitives: 28,
+      declaredPrimitives: 34,
       maxVertices: 2400,
-      declaredVertices: 1150,
+      declaredVertices: 2200,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: ['mat_c4_cw_tableware_single'],
       instanced: false,
-      voxelSizeMeters: 0.035,
+      voxelSizeMeters: 0.018,
       usesSmoothPrimitives: false,
       geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
     },
@@ -873,7 +989,7 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
     const creatureMeta = {
       rigCategory: 'quadruped',
       sizeTier: 'small_fauna',
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.015,
       bodyProfile: {
         raceId: 'ferret_small_fauna',
         stature: 0.26,
@@ -918,14 +1034,14 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
         category: 'pet',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 110,
-        declaredPrimitives: 46,
+        declaredPrimitives: 64,
         maxVertices: 5400,
-        declaredVertices: 1900,
+        declaredVertices: 4800,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c4_cw_matte', 'mat_c4_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.03,
+        voxelSizeMeters: 0.015,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
@@ -943,7 +1059,7 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
           icon: `icon_${FERRET_PET_ID}`,
           sizeTier: 'small_fauna',
           bodySizeM: 0.42,
-          voxelSize: 0.03,
+          voxelSize: 0.015,
           habitatMedium: 'terrestrial',
           dietType: 'predator',
           petSpeciesKey: 'white_workshop_ferret',
@@ -983,8 +1099,8 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
     const col = makeAabbCollider(
       `${QUEST_CIPHER_ID}_col_0`,
       QUEST_CIPHER_ID,
-      { x: -0.26, y: 0, z: -0.26 },
-      { x: 0.26, y: 0.46, z: 0.26 },
+      { x: -0.24, y: 0, z: -0.24 },
+      { x: 0.24, y: 0.44, z: 0.24 },
       0,
       false
     );
@@ -1057,8 +1173,8 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
       pivotOrigin: 'feet_bottom_center',
       pivot: { x: 0, y: 0, z: 0 },
       bounds: {
-        min: { x: -0.28, y: 0, z: -0.28 },
-        max: { x: 0.28, y: 0.48, z: 0.28 },
+        min: { x: -0.25, y: 0, z: -0.25 },
+        max: { x: 0.25, y: 0.45, z: 0.25 },
       },
       colliders: [col],
       interactionSockets: [
@@ -1076,14 +1192,14 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
         category: 'prop',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 64,
-        declaredPrimitives: 40,
+        declaredPrimitives: 46,
         maxVertices: 3200,
-        declaredVertices: 1600,
+        declaredVertices: 2800,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c4_cw_matte', 'mat_c4_cw_metal'],
         instanced: false,
-        voxelSizeMeters: 0.04,
+        voxelSizeMeters: 0.025,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },

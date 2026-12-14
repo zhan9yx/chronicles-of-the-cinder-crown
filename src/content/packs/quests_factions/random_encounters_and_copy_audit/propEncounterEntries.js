@@ -30,9 +30,9 @@ function createEncounterPropOrRelicEntry(spec) {
   const category = spec.category || 'prop';
   const budgetCap = ASSET_BUDGETS[category];
   const blueprint = ENCOUNTER_PROP_BLUEPRINTS[spec.blueprintKey];
-  const bounds = computeBlueprintBounds(spec.blueprintKey);
-  const { declaredPrimitives, declaredVertices, declaredDrawCalls } =
-    getEncounterBlueprintBudget(spec.blueprintKey);
+  const bounds = computeBlueprintBounds(spec.blueprintKey, spec.id, spec.palette);
+  const { voxelSizeMeters, declaredPrimitives, declaredVertices, declaredDrawCalls } =
+    getEncounterBlueprintBudget(spec.blueprintKey, spec.id, spec.palette);
   const encounterTemplate = freezeEncounterTemplate(spec.encounterTemplate);
 
   const colliders = Object.freeze([
@@ -62,7 +62,7 @@ function createEncounterPropOrRelicEntry(spec) {
     declaredDrawCalls,
     sharedMaterialKeys: blueprint.sharedMaterialKeys,
     instanced: false,
-    voxelSizeMeters: ENCOUNTER_VOXEL_SIZE_METERS,
+    voxelSizeMeters,
     usesSmoothPrimitives: false,
     geometryPrimitives: Object.freeze(['greedy_voxel_quads', 'stepped_micro_voxel_boxes']),
   });

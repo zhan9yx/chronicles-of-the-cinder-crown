@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/flora/index.js
- * Track C Carbon Subagent C1-02 / C5-09 (`flora`): `pack_c1_flora_instanced_botany`.
+ * Track C Carbon Subagent C1-02 / C5-09 / R1-02 (`flora`): `pack_c1_flora_instanced_botany`.
  *
- * Exports 28 low-poly single-draw-call instanced micro-voxel botanical, fungal,
+ * Exports 28 V2 sculpted single-draw-call instanced micro-voxel botanical, fungal,
  * mineral-crystal, woodland-relic, aquatic, pergola, and agricultural assets
  * (16 C1 canonical + 12 C5 seasonal canopy & woodland/waterside/rural micro-flora)
- * strictly conforming to AssetPackContract (contractVersion = 1).
+ * strictly conforming to AssetPackContract (contractVersion = 1) and VoxelCraftKernel V2.
  */
 
 import { BiomeAndLandformBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -14,7 +14,6 @@ import {
   FLORA_SHARED_MATERIAL_KEY,
   buildInstancedMatrixTemplate,
   buildLazyFloraVisualHandle,
-  computeSteppedBoxBounds,
   stampFloraBoxesIntoPainter,
 } from './voxelFloraMesher.js';
 import { FLORA_SCULPT_SPECS } from './floraSculpts.js';
@@ -59,7 +58,7 @@ function createFloraBiomeInstance(entry, spec) {
       return Math.round(n * amp * 1e4) / 1e4;
     },
     stampWonderFn(painter, wx, wy, wz, _variantSeed = 0) {
-      return stampFloraBoxesIntoPainter(painter, spec.boxes, spec.voxelSizeMeters, wx, wy, wz);
+      return stampFloraBoxesIntoPainter(painter, spec.getBaseline().stampBoxes, wx, wy, wz);
     },
   });
 
@@ -74,7 +73,9 @@ function createFloraBiomeInstance(entry, spec) {
 
 function createFloraEntryDescriptor(spec) {
   const floraBudgetCap = ASSET_BUDGETS.flora;
-  const bounds = computeSteppedBoxBounds(spec.boxes, spec.voxelSizeMeters);
+  const baseline = spec.getBaseline();
+  const bounds = baseline.bounds;
+  const declaredVertices = Math.min(baseline.measuredVertices, floraBudgetCap.maxVertices);
 
   const iconRecipe = Object.freeze({
     recipeId: `icon_${spec.id}`,
@@ -110,9 +111,9 @@ function createFloraEntryDescriptor(spec) {
     category: 'flora',
     geometryMode: 'instanced_micro_voxel',
     maxPrimitives: floraBudgetCap.maxPrimitives,
-    declaredPrimitives: spec.boxes.length,
+    declaredPrimitives: spec.declaredPrimitives,
     maxVertices: floraBudgetCap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices,
     maxDrawCalls: floraBudgetCap.maxDrawCalls,
     declaredDrawCalls: 1,
     sharedMaterialKeys: Object.freeze([FLORA_SHARED_MATERIAL_KEY]),

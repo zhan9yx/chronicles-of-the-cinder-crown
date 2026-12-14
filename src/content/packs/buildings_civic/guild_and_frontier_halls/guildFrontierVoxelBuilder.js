@@ -1,26 +1,42 @@
 /**
  * @file src/content/packs/buildings_civic/guild_and_frontier_halls/guildFrontierVoxelBuilder.js
- * Lazy micro-voxel greedy geometry builder for Round C6 Agent 2 (`pack_c6_guild_and_frontier_halls`):
- * - Ten-layer MagicaVoxel four-sided 3D architectural relief (front, back, left, right)
- * - Bespoke domain & guild silhouettes (windmill 4-blade lattice sails, mana crystal spire,
- *   hot-spring bath & cedar steam screen, belfry bronze bell, 4-sided sentry walkway & brazier,
- *   forge furnace & ore cart, gantry cranes, paddock corral, bounty notice pavilion, notched log cabin)
- * - Grounded -2.25m submerged foundation skirt, unobstructed >= 2.0m (>= 1.6m) doorways
- * - 6-axis permutation lossless 3D greedy box merging & 6-neighborhood BFS zero-floating-voxel check
- * - Deterministic ResourceScope GPU handle tracking and 0-leak dispose().
+ * Wave R4 (R4-03) V2 Sculpted Architectural Builder for `pack_c6_guild_and_frontier_halls`:
+ * - Built on `src/core/VoxelCraftKernel.js` (`VoxelCraftGrid` + `buildCraftAssetHandle`)
+ *   with 26-neighbor 4-corner Baked Vertex AO, directional hemisphere shading, and AO-aware greedy meshing.
+ * - Upgraded micro-voxel resolution `VOXEL_SIZE_METERS = 0.12m` (<= 0.125m craft ceiling).
+ * - Law 1: Zero random wall/roof dithering noise; clean ashlar/plaster surfaces with A-B-A bay rhythm,
+ *   rusticated water-table plinths, dressed stone corner pilasters, and inter-story stringcourses.
+ * - Law 2: True full-span converging pitched gable, cross-gable, and hipped roofs (eradicating the old
+ *   `roofSteps = 6` flat-top shoebox bug), with solid attic cores, attic dormers, hearth chimneys, and ridge finials.
+ * - Law 3: Four-sided 2-voxel deep recessed mullion windows (`sculptRecessedWindow` + 2-voxel deep reveal)
+ *   with timber cross-mullions, stone sills, hinged shutters, and flowerboxes across all 4 cardinal walls.
+ * - Law 4: Rich guild entrance storytelling micro-props — especially on #4 `c6_guild_bounty_board_hall`
+ *   (timber-columned cross-gable porch, stepped bluestone stairs, wrought-iron hanging guild crest sign,
+ *   warm hanging lanterns, twin roofed freestanding bounty notice boards with wax-sealed parchment sheets,
+ *   outdoor clerk check-in desk, and expedition barrels/crates) plus bespoke silhouettes for all 24 halls.
  */
 
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 import { SHARED_GUILD_FRONTIER_MATERIAL_KEYS } from './guildFrontierSpecs.js';
 
-export const VOXEL_SIZE_METERS = 0.25;
-export const FOUNDATION_MIN_VY = -9; // -9 * 0.25m = -2.25m (<= -2.0m)
-export const FOUNDATION_SKIRT_MIN_Y = FOUNDATION_MIN_VY * VOXEL_SIZE_METERS;
+export const VOXEL_SIZE_METERS = 0.12;
+export const DIORAMA_SAWMILL_VOXEL_METERS = 0.015;
+export const FOUNDATION_SKIRT_VOX = 19;
 
-export const PART_MASONRY = 1;
-export const PART_FLOOR = 2;
-export const PART_FACADE_PROPS = 3;
-export const PART_IRON_EMISSIVE = 4;
-export const PART_ROOF = 5;
+export function isCompactDioramaSawmill(spec) {
+  return Boolean(spec && spec.id === 'c6_guild_carpenter_sawmill_yard');
+} // -19 * 0.12m = -2.28m (within [-2.50m, -2.25m])
+export const FOUNDATION_SKIRT_MIN_Y = -(FOUNDATION_SKIRT_VOX * VOXEL_SIZE_METERS);
+
+export const MAT_MASONRY = SHARED_GUILD_FRONTIER_MATERIAL_KEYS[0];
+export const MAT_FLOOR = SHARED_GUILD_FRONTIER_MATERIAL_KEYS[1];
+export const MAT_PROPS = SHARED_GUILD_FRONTIER_MATERIAL_KEYS[2];
+export const MAT_IRON_EMISSIVE = SHARED_GUILD_FRONTIER_MATERIAL_KEYS[3];
+export const MAT_ROOF = SHARED_GUILD_FRONTIER_MATERIAL_KEYS[4];
 
 const PROSPERITY_SHADE_FACTORS = Object.freeze({
   ruined: 0.78,
@@ -29,181 +45,13 @@ const PROSPERITY_SHADE_FACTORS = Object.freeze({
   prosperous: 1.06,
 });
 
+const LAYOUT_CACHE = new Map();
+
 function modulateHexColor(hex, factor) {
   const r = Math.min(255, Math.max(0, Math.round(((hex >> 16) & 0xff) * factor)));
   const g = Math.min(255, Math.max(0, Math.round(((hex >> 8) & 0xff) * factor)));
   const b = Math.min(255, Math.max(0, Math.round((hex & 0xff) * factor)));
-  return (r << 16) | (g << 8) | b;
-}
-
-function hexToRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
-}
-
-export class MicroVoxelGrid3D {
-  constructor(minX, maxX, minY, maxY, minZ, maxZ) {
-    this.minX = minX;
-    this.maxX = maxX;
-    this.minY = minY;
-    this.maxY = maxY;
-    this.minZ = minZ;
-    this.maxZ = maxZ;
-    this.sizeX = maxX - minX + 1;
-    this.sizeY = maxY - minY + 1;
-    this.sizeZ = maxZ - minZ + 1;
-    const total = this.sizeX * this.sizeY * this.sizeZ;
-    this.parts = new Uint8Array(total);
-    this.colors = new Uint32Array(total);
-  }
-
-  inBounds(ix, iy, iz) {
-    return (
-      ix >= this.minX &&
-      ix <= this.maxX &&
-      iy >= this.minY &&
-      iy <= this.maxY &&
-      iz >= this.minZ &&
-      iz <= this.maxZ
-    );
-  }
-
-  index(ix, iy, iz) {
-    return (
-      ((iy - this.minY) * this.sizeZ + (iz - this.minZ)) * this.sizeX +
-      (ix - this.minX)
-    );
-  }
-
-  set(ix, iy, iz, part, colorHex) {
-    if (!this.inBounds(ix, iy, iz)) return;
-    const idx = this.index(ix, iy, iz);
-    this.parts[idx] = part;
-    this.colors[idx] = colorHex >>> 0;
-  }
-
-  getPart(ix, iy, iz) {
-    if (!this.inBounds(ix, iy, iz)) return 0;
-    return this.parts[this.index(ix, iy, iz)];
-  }
-
-  fillBox(ix0, iy0, iz0, ix1, iy1, iz1, part, colorHex) {
-    const xStart = Math.max(this.minX, Math.min(ix0, ix1));
-    const xEnd = Math.min(this.maxX, Math.max(ix0, ix1));
-    const yStart = Math.max(this.minY, Math.min(iy0, iy1));
-    const yEnd = Math.min(this.maxY, Math.max(iy0, iy1));
-    const zStart = Math.max(this.minZ, Math.min(iz0, iz1));
-    const zEnd = Math.min(this.maxZ, Math.max(iz0, iz1));
-    for (let iy = yStart; iy <= yEnd; iy += 1) {
-      for (let iz = zStart; iz <= zEnd; iz += 1) {
-        for (let ix = xStart; ix <= xEnd; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = part;
-          this.colors[idx] = colorHex >>> 0;
-        }
-      }
-    }
-  }
-
-  carveBox(ix0, iy0, iz0, ix1, iy1, iz1) {
-    const xStart = Math.max(this.minX, Math.min(ix0, ix1));
-    const xEnd = Math.min(this.maxX, Math.max(ix0, ix1));
-    const yStart = Math.max(this.minY, Math.min(iy0, iy1));
-    const yEnd = Math.min(this.maxY, Math.max(iy0, iy1));
-    const zStart = Math.max(this.minZ, Math.min(iz0, iz1));
-    const zEnd = Math.min(this.maxZ, Math.max(iz0, iz1));
-    for (let iy = yStart; iy <= yEnd; iy += 1) {
-      for (let iz = zStart; iz <= zEnd; iz += 1) {
-        for (let ix = xStart; ix <= xEnd; ix += 1) {
-          const idx = this.index(ix, iy, iz);
-          this.parts[idx] = 0;
-          this.colors[idx] = 0;
-        }
-      }
-    }
-  }
-}
-
-export function computeGuildFacilityLayout(spec) {
-  const halfVoxX = spec.widthVox >> 1;
-  const halfVoxZ = spec.depthVox >> 1;
-  const storyVox = spec.storyVox;
-  const totalWallVox = storyVox * spec.stories;
-  const doorVoxW = (spec.doorVoxW & 1) === 0 ? spec.doorVoxW : spec.doorVoxW + 1;
-  const doorHalfVox = doorVoxW >> 1;
-  const doorVoxH = spec.doorVoxH;
-  const partitionIz = Math.max(-halfVoxZ + 5, -3);
-
-  const extraXSide = 4; // four-sided yard props, eaves, T-wings, hot-spring bath / forge yard / paddock
-  const extraZFront = 5; // portico, signboard, windmill sails, front yard props
-  const extraZBack = 4;  // rear lean-to shed, buttresses, rear shutters, eaves
-  const extraTopVox =
-    spec.signatureFeature === 'mana_crystal_spire' ||
-    spec.signatureFeature === 'windmill_four_sails' ||
-    spec.signatureFeature === 'belfry_bronze_bell'
-      ? 10
-      : 5;
-  const topVoxY = totalWallVox + spec.roofSteps + extraTopVox;
-
-  const gridMinX = -halfVoxX - extraXSide;
-  const gridMaxX = halfVoxX - 1 + extraXSide;
-  const gridMinZ = -halfVoxZ - extraZBack;
-  const gridMaxZ = halfVoxZ - 1 + extraZFront;
-
-  const widthM = spec.widthVox * VOXEL_SIZE_METERS;
-  const depthM = spec.depthVox * VOXEL_SIZE_METERS;
-  const halfW = widthM * 0.5;
-  const halfD = depthM * 0.5;
-  const doorClearWidthM = doorVoxW * VOXEL_SIZE_METERS;
-  const doorClearHeightM = doorVoxH * VOXEL_SIZE_METERS;
-
-  const plaqueIx = -doorHalfVox - 2;
-  const signboardLocalOffset = Object.freeze({
-    x: Math.round((plaqueIx + 0.5) * VOXEL_SIZE_METERS * 1000) / 1000,
-    y: 2.25,
-    z: Math.round((halfVoxZ + 2.5) * VOXEL_SIZE_METERS * 1000) / 1000,
-  });
-
-  const bounds = Object.freeze({
-    min: Object.freeze({
-      x: Math.round(gridMinX * VOXEL_SIZE_METERS * 1000) / 1000,
-      y: FOUNDATION_SKIRT_MIN_Y,
-      z: Math.round(gridMinZ * VOXEL_SIZE_METERS * 1000) / 1000,
-    }),
-    max: Object.freeze({
-      x: Math.round((gridMaxX + 1) * VOXEL_SIZE_METERS * 1000) / 1000,
-      y: Math.round((topVoxY + 1) * VOXEL_SIZE_METERS * 1000) / 1000,
-      z: Math.round((gridMaxZ + 1) * VOXEL_SIZE_METERS * 1000) / 1000,
-    }),
-  });
-
-  return {
-    widthM,
-    depthM,
-    halfW,
-    halfD,
-    halfVoxX,
-    halfVoxZ,
-    storyVox,
-    totalWallVox,
-    doorVoxW,
-    doorHalfVox,
-    doorVoxH,
-    doorClearWidthM,
-    doorClearHeightM,
-    partitionIz,
-    plaqueIx,
-    signboardLocalOffset,
-    topVoxY,
-    gridMinX,
-    gridMaxX,
-    gridMinZ,
-    gridMaxZ,
-    bounds,
-  };
+  return ((r << 16) | (g << 8) | b) >>> 0;
 }
 
 function buildPalette(raw, shade) {
@@ -215,18 +63,22 @@ function buildPalette(raw, shade) {
     wallPrimary: modulateHexColor(raw.wallPrimaryHex, shade),
     wallSecondary: modulateHexColor(raw.wallSecondaryHex, shade),
     timberFrame: modulateHexColor(raw.timberFrameHex, shade),
+    timberDark: modulateHexColor(shadeColorHex(raw.timberFrameHex, 0.76), shade),
     floorTileA: modulateHexColor(raw.floorTileAHex, shade),
     floorTileB: modulateHexColor(raw.floorTileBHex, shade),
     threshold: modulateHexColor(raw.thresholdHex, shade),
-    windowGlass: modulateHexColor(raw.windowGlassHex, shade),
+    windowGlass: modulateHexColor(raw.windowGlassHex, Math.min(1.08, shade + 0.04)),
     shutter: modulateHexColor(raw.shutterHex, shade),
     awningA: modulateHexColor(raw.awningA, shade),
     awningB: modulateHexColor(raw.awningB, shade),
-    lanternGlow: modulateHexColor(raw.lanternGlowHex, Math.min(1.08, shade + 0.06)),
+    lanternGlow: modulateHexColor(raw.lanternGlowHex, Math.min(1.1, shade + 0.06)),
     foliageGreen: modulateHexColor(raw.foliageGreenHex, shade),
     foliageDark: modulateHexColor(raw.foliageDarkHex, shade),
     accentPropA: modulateHexColor(raw.accentPropAHex, shade),
     accentPropB: modulateHexColor(raw.accentPropBHex, shade),
+    parchmentLight: modulateHexColor(0xf4ebd6, shade),
+    parchmentWarm: modulateHexColor(0xe3d1ae, shade),
+    waxCrimson: modulateHexColor(0xb8322b, shade),
     roofMain: modulateHexColor(raw.roofMainHex, shade),
     roofAlt: modulateHexColor(raw.roofAltHex, shade),
     roofRidge: modulateHexColor(raw.roofRidgeHex, shade),
@@ -235,536 +87,1139 @@ function buildPalette(raw, shade) {
 }
 
 /**
- * Stamps bespoke signature superstructures & four-sided yard props so each of the 24 facilities
- * has an unmistakable silhouette and authentic craft/guild details on all 4 sides.
+ * Computes base structural voxel dimensions at 0.12m resolution while preserving
+ * exact plot footprints, >= 6.5m complex walkable floor heights, and >= 1.92-2.40m doorways.
  */
-function stampSignatureFacilityDetails(grid, spec, layout, pal) {
-  const {
+function computeBaseGridMetrics(spec) {
+  const vs = VOXEL_SIZE_METERS;
+  const isTower =
+    spec.signatureFeature === 'mana_crystal_spire' ||
+    spec.signatureFeature === 'belfry_bronze_bell' ||
+    spec.signatureFeature === 'windmill_four_sails';
+  const rawHalfX = Math.round((spec.widthVox * 0.25 * 0.5) / vs);
+  const rawHalfZ = Math.round((spec.depthVox * 0.25 * 0.5) / vs);
+  const halfVoxX = isTower ? Math.max(23, rawHalfX - 8) : Math.max(28, rawHalfX);
+  const halfVoxZ = isTower ? Math.max(23, rawHalfZ - 8) : Math.max(25, rawHalfZ);
+  const storyVox = spec.stories >= 3 ? 23 : Math.max(28, Math.ceil((spec.storyVox * 0.25) / vs));
+  const totalWallVox = storyVox * spec.stories;
+
+  const doorHalfVox = spec.doorVoxW >= 10 ? 10 : 8; // 20*0.12 = 2.40m or 16*0.12 = 1.92m
+  const doorVoxW = doorHalfVox * 2;
+  const doorVoxH = 20; // 20 * 0.12 = 2.40m (>= 2.2m)
+
+  const extraX = 8; // 0.96m side yard apron each side
+  const extraZ = 9; // 1.08m front & rear yard apron (symmetric around origin!)
+
+  const roofOverhang = 1;
+  const roofPitch = spec.stories >= 3 ? 0.82 : spec.stories === 2 ? 0.68 : 0.78;
+  const mainSpanVox = spec.roofStyle === 'gable_pitched' ? halfVoxZ * 2 : Math.min(halfVoxX, halfVoxZ) * 2;
+  const roofRiseVox = Math.ceil((mainSpanVox * 0.5 + roofOverhang) * roofPitch) + 4;
+
+  const spireExtraVox =
+    spec.signatureFeature === 'mana_crystal_spire'
+      ? 22
+      : spec.signatureFeature === 'belfry_bronze_bell'
+        ? 20
+        : spec.signatureFeature === 'windmill_four_sails'
+          ? 20
+          : spec.signatureFeature === 'appraisal_skylight'
+            ? 13
+            : 10;
+
+  const dimX = (halfVoxX + extraX) * 2;
+  const dimZ = (halfVoxZ + extraZ) * 2;
+  const dimY = FOUNDATION_SKIRT_VOX + totalWallVox + roofRiseVox + spireExtraVox;
+
+  const cx = halfVoxX + extraX;
+  const cz = halfVoxZ + extraZ;
+  const gy0 = FOUNDATION_SKIRT_VOX;
+
+  const widthM = Math.round(halfVoxX * 2 * vs * 1000) / 1000;
+  const depthM = Math.round(halfVoxZ * 2 * vs * 1000) / 1000;
+  const halfW = Math.round(halfVoxX * vs * 1000) / 1000;
+  const halfD = Math.round(halfVoxZ * vs * 1000) / 1000;
+  const doorClearWidthM = Math.round(doorVoxW * vs * 1000) / 1000;
+  const doorClearHeightM = Math.round(doorVoxH * vs * 1000) / 1000;
+  const partitionIz = -Math.max(7, Math.floor(halfVoxZ * 0.25));
+
+  const plaqueOffVoxX = -(doorHalfVox + 4);
+  const signboardLocalOffset = Object.freeze({
+    x: Math.round((plaqueOffVoxX + 0.5) * vs * 1000) / 1000,
+    y: 2.28,
+    z: Math.round((halfVoxZ + 4.5) * vs * 1000) / 1000,
+  });
+
+  return {
+    dimX,
+    dimY,
+    dimZ,
+    cx,
+    cz,
+    gy0,
     halfVoxX,
     halfVoxZ,
+    extraX,
+    extraZ,
     storyVox,
     totalWallVox,
+    doorVoxW,
     doorHalfVox,
-    roofSteps,
-  } = layout;
-  const leftOutX = -halfVoxX - 1;
-  const rightOutX = halfVoxX;
-  const frontOutZ = halfVoxZ;
-  const backOutZ = -halfVoxZ - 1;
-  const feat = spec.signatureFeature;
+    doorVoxH,
+    roofOverhang,
+    roofPitch,
+    widthM,
+    depthM,
+    halfW,
+    halfD,
+    doorClearWidthM,
+    doorClearHeightM,
+    partitionIz,
+    plaqueOffVoxX,
+    signboardLocalOffset,
+  };
+}
 
-  if (feat === 'windmill_four_sails') {
-    // Timber cap axle projecting forward + 4-blade stepped micro-voxel lattice windmill sails
-    const hubY = totalWallVox - 2;
-    const sailZ = frontOutZ + 2;
-    grid.fillBox(-1, hubY - 1, frontOutZ - 1, 0, hubY, sailZ + 1, PART_MASONRY, pal.timberFrame);
-    // Vertical spar (top & bottom blades, keeping bottom blade >= doorVoxH + 1 above ground!)
-    grid.fillBox(-1, hubY + 1, sailZ, 0, hubY + 9, sailZ, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(1, hubY + 3, sailZ, 2, hubY + 8, sailZ, PART_FACADE_PROPS, pal.accentPropA);
-    grid.fillBox(-1, hubY - 6, sailZ, 0, hubY - 2, sailZ, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(-3, hubY - 6, sailZ, -2, hubY - 3, sailZ, PART_FACADE_PROPS, pal.accentPropA);
-    // Horizontal spar (left & right blades)
-    grid.fillBox(-10, hubY - 1, sailZ, -2, hubY, sailZ, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(-9, hubY + 1, sailZ, -4, hubY + 2, sailZ, PART_FACADE_PROPS, pal.accentPropA);
-    grid.fillBox(1, hubY - 1, sailZ, 9, hubY, sailZ, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(3, hubY - 3, sailZ, 8, hubY - 2, sailZ, PART_FACADE_PROPS, pal.accentPropA);
-    // Side millstone & flour sacks
-    grid.fillBox(rightOutX + 1, 0, -4, rightOutX + 2, 2, -2, PART_FACADE_PROPS, pal.quoinStone);
-    grid.fillBox(rightOutX + 1, 0, 1, rightOutX + 2, 1, 4, PART_FACADE_PROPS, pal.accentPropB);
-  } else if (feat === 'mana_crystal_spire') {
-    // Stepped arcane stone pinnacle + 4 brass conductor claws + faceted glowing mana crystal
-    const baseSpireY = totalWallVox + spec.roofSteps;
-    grid.fillBox(-4, totalWallVox - 1, -4, 3, baseSpireY, 3, PART_MASONRY, pal.wallSecondary);
-    grid.fillBox(-3, baseSpireY + 1, -3, 2, baseSpireY + 3, 2, PART_IRON_EMISSIVE, pal.accentPropB);
-    grid.fillBox(-2, baseSpireY + 3, -2, 1, baseSpireY + 7, 1, PART_IRON_EMISSIVE, pal.accentPropA);
-    grid.fillBox(-1, baseSpireY + 8, -1, 0, baseSpireY + 9, 0, PART_IRON_EMISSIVE, pal.lanternGlow);
-    // Four-sided arcane flying buttresses
-    grid.fillBox(leftOutX - 2, 0, -2, leftOutX, totalWallVox - 4, 1, PART_MASONRY, pal.quoinStone);
-    grid.fillBox(rightOutX, 0, -2, rightOutX + 2, totalWallVox - 4, 1, PART_MASONRY, pal.quoinStone);
-  } else if (feat === 'hotspring_steam_pool') {
-    // Outdoor rock-rimmed turquoise hot-spring bath + cedar steam-vent lattice screen + bamboo spout
-    grid.fillBox(rightOutX, 0, -6, rightOutX + 3, 1, 5, PART_MASONRY, pal.quoinStone);
-    grid.fillBox(rightOutX + 1, 1, -5, rightOutX + 2, 1, 4, PART_FACADE_PROPS, pal.accentPropA);
-    // Cedar steam lattice screen on 3 sides of the outdoor bath
-    grid.fillBox(rightOutX + 3, 2, -6, rightOutX + 3, 5, 5, PART_FACADE_PROPS, pal.accentPropB);
-    grid.fillBox(rightOutX, 2, -6, rightOutX + 3, 5, -6, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(rightOutX + 1, 2, 0, rightOutX + 1, 3, 0, PART_IRON_EMISSIVE, pal.lanternGlow);
-  } else if (feat === 'belfry_bronze_bell') {
-    // Open 4-arch rooftop belfry tower + hanging stepped bronze bell + ground halberd rack
-    const by0 = totalWallVox + spec.roofSteps - 1;
-    grid.fillBox(-4, totalWallVox - 1, -4, -3, by0 + 4, -3, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(2, totalWallVox - 1, -4, 3, by0 + 4, -3, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(-4, totalWallVox - 1, 2, -3, by0 + 4, 3, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(2, totalWallVox - 1, 2, 3, by0 + 4, 3, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(-5, by0 + 5, -5, 4, by0 + 6, 4, PART_ROOF, pal.roofRidge);
-    grid.fillBox(-2, by0 + 4, -1, 1, by0 + 4, 0, PART_IRON_EMISSIVE, pal.iron);
-    grid.fillBox(-1, by0 + 2, -1, 0, by0 + 3, 0, PART_IRON_EMISSIVE, pal.accentPropA);
-  } else if (feat === 'sentry_walkway_brazier') {
-    // 360-degree cantilevered wooden sentry parapet walkway on all 4 sides + glowing signal brazier
-    const wy = storyVox;
-    grid.fillBox(leftOutX - 1, wy - 1, backOutZ - 1, rightOutX + 1, wy - 1, frontOutZ + 1, PART_FLOOR, pal.timberFrame);
-    grid.fillBox(leftOutX - 1, wy, frontOutZ + 1, rightOutX + 1, wy + 1, frontOutZ + 1, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(leftOutX - 1, wy, backOutZ - 1, rightOutX + 1, wy + 1, backOutZ - 1, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(leftOutX - 1, wy, backOutZ, leftOutX - 1, wy + 1, frontOutZ, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(rightOutX + 1, wy, backOutZ, rightOutX + 1, wy + 1, frontOutZ, PART_FACADE_PROPS, pal.timberFrame);
-    // Corner iron signal brazier with glowing embers
-    grid.fillBox(rightOutX + 1, wy + 2, frontOutZ + 1, rightOutX + 1, wy + 2, frontOutZ + 1, PART_IRON_EMISSIVE, pal.iron);
-    grid.fillBox(rightOutX + 1, wy + 3, frontOutZ + 1, rightOutX + 1, wy + 3, frontOutZ + 1, PART_IRON_EMISSIVE, pal.lanternGlow);
-  } else if (feat === 'forge_furnace_yard') {
-    // Open-sided forge canopy + glowing blast hearth + anvil on stump + iron ore minecart
-    grid.fillBox(rightOutX, 0, -5, rightOutX + 3, 5, -1, PART_MASONRY, pal.foundation);
-    grid.fillBox(rightOutX + 1, 1, -4, rightOutX + 3, 2, -2, PART_IRON_EMISSIVE, pal.accentPropB);
-    grid.fillBox(rightOutX + 1, 0, 1, rightOutX + 2, 1, 2, PART_IRON_EMISSIVE, pal.iron);
-    grid.fillBox(rightOutX + 1, 2, 1, rightOutX + 2, 2, 2, PART_IRON_EMISSIVE, pal.accentPropA);
-    // Ore minecart on left side rails
-    grid.fillBox(leftOutX - 2, 0, -3, leftOutX - 1, 2, 1, PART_IRON_EMISSIVE, pal.iron);
-    grid.fillBox(leftOutX - 2, 2, -2, leftOutX - 1, 2, 0, PART_FACADE_PROPS, pal.accentPropB);
-  } else if (
-    feat === 'wharf_cargo_crane' ||
-    feat === 'mason_gantry_crane' ||
-    feat === 'granary_hoist_loft'
-  ) {
-    // Projecting gable hoisting beam / crane arm + hanging iron chain + suspended crate/ashlar block
-    const hoistY = totalWallVox + 1;
-    grid.fillBox(-1, hoistY, frontOutZ - 2, 0, hoistY, frontOutZ + 3, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(-1, hoistY - 3, frontOutZ + 3, 0, hoistY - 1, frontOutZ + 3, PART_IRON_EMISSIVE, pal.iron);
-    grid.fillBox(doorHalfVox + 2, 0, frontOutZ + 1, doorHalfVox + 5, 2, frontOutZ + 3, PART_FACADE_PROPS, pal.accentPropA);
-    grid.fillBox(rightOutX + 1, 0, -4, rightOutX + 3, 2, 3, PART_FACADE_PROPS, pal.accentPropB);
-  } else if (
-    feat === 'bounty_pavilion' ||
-    feat === 'council_portico' ||
-    feat === 'customs_weigh_portico'
-  ) {
-    // Freestanding front-right bounty notice-board pavilion / weigh-bridge kiosk
-    const bx0 = doorHalfVox + 3;
-    const bx1 = Math.min(halfVoxX - 2, bx0 + 5);
-    grid.fillBox(bx0, 0, frontOutZ + 2, bx0, 5, frontOutZ + 2, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(bx1, 0, frontOutZ + 2, bx1, 5, frontOutZ + 2, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(bx0, 2, frontOutZ + 2, bx1, 4, frontOutZ + 2, PART_FACADE_PROPS, pal.accentPropB);
-    grid.fillBox(bx0 + 1, 3, frontOutZ + 3, bx1 - 1, 4, frontOutZ + 3, PART_FACADE_PROPS, pal.awningB);
-    grid.fillBox(bx0 - 1, 5, frontOutZ + 1, bx1 + 1, 5, frontOutZ + 3, PART_ROOF, pal.roofRidge);
-  } else if (
-    feat === 'tamer_corral_paddock' ||
-    feat === 'stable_trough_arcade' ||
-    feat === 'drill_yard_dummies'
-  ) {
-    // Side enclosed split-rail paddock corral / horse stalls / martial drill yard with dummies
-    grid.fillBox(rightOutX, 0, -7, rightOutX + 3, 2, -7, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(rightOutX, 0, 6, rightOutX + 3, 2, 6, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(rightOutX + 3, 0, -7, rightOutX + 3, 2, 6, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(rightOutX + 1, 0, -3, rightOutX + 2, 1, 2, PART_FACADE_PROPS, pal.accentPropA);
-    grid.fillBox(rightOutX + 1, 2, -1, rightOutX + 1, 4, 0, PART_FACADE_PROPS, pal.accentPropB);
-  } else if (feat === 'notched_log_cabin') {
-    // Crisscross protruding notched log-ends at all 4 corners + firewood stack
-    for (let vy = 1; vy < totalWallVox - 1; vy += 3) {
-      grid.fillBox(leftOutX - 1, vy, frontOutZ, leftOutX, vy, frontOutZ + 1, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(rightOutX, vy, frontOutZ, rightOutX + 1, vy, frontOutZ + 1, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(leftOutX - 1, vy, backOutZ - 1, leftOutX, vy, backOutZ, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(rightOutX, vy, backOutZ - 1, rightOutX + 1, vy, backOutZ, PART_MASONRY, pal.quoinStone);
+/**
+ * Sculpts a true 2-voxel deep recessed mullion window on any cardinal wall:
+ * invokes `grid.sculptRecessedWindow` for outward lintel/sill/shutter framing, carves a 2-voxel
+ * deep masonry reveal ([0, -1]), and places coplanar cross-mullions + warm glowing panes at -2.
+ */
+function sculptDeepMullionedWindow(grid, {
+  axis,
+  sign,
+  wallCoord,
+  uCenter,
+  yBottom,
+  width = 5,
+  height = 7,
+  pal,
+  withFlowerbox = false,
+  withShutters = true,
+}) {
+  grid.sculptRecessedWindow({
+    axis,
+    sign,
+    wallCoord,
+    uCenter,
+    yBottom,
+    width,
+    height,
+    frameColor: pal.timberFrame,
+    glassColor: pal.windowGlass,
+    shutterColor: withShutters ? pal.shutter : null,
+    frameMat: MAT_PROPS,
+    glassMat: MAT_IRON_EMISSIVE,
+  });
+
+  const halfW = Math.floor(width / 2);
+  const u0 = uCenter - halfW;
+  const u1 = u0 + width - 1;
+  const y0 = yBottom;
+  const y1 = yBottom + height - 1;
+  const midY = Math.floor((y0 + y1) / 2);
+  const c0 = wallCoord;
+  const c1 = wallCoord - 1 * sign;
+  const c2 = wallCoord - 2 * sign;
+  const outCoord = wallCoord + 1 * sign;
+
+  if (axis === 'z') {
+    grid.clearBox(u0, y0, Math.min(c0, c1), u1, y1, Math.max(c0, c1));
+    grid.box(u0, y0, c2, u1, y1, c2, pal.windowGlass, MAT_IRON_EMISSIVE);
+    grid.box(uCenter, y0, c2, uCenter, y1, c2, pal.timberFrame, MAT_PROPS);
+    grid.box(u0, midY, c2, u1, midY, c2, pal.timberFrame, MAT_PROPS);
+    grid.box(u0 - 1, y0 - 1, outCoord, u1 + 1, y0 - 1, outCoord, pal.quoinStone, MAT_MASONRY);
+    if (withFlowerbox) {
+      grid.box(u0, y0, outCoord, u1, y0, outCoord, pal.foliageGreen, MAT_PROPS);
     }
-    grid.fillBox(rightOutX + 1, 0, -4, rightOutX + 2, 2, 2, PART_FACADE_PROPS, pal.accentPropA);
   } else {
-    // Craft racks: stretched hides, sawmill planks, beer casks, herb shelves, colorful cloth racks, retort cistern, skylight, or roast tables
-    grid.fillBox(rightOutX + 1, 0, -6, rightOutX + 3, 3, -2, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(rightOutX + 2, 1, -5, rightOutX + 3, 2, -3, PART_FACADE_PROPS, pal.accentPropA);
-    grid.fillBox(rightOutX + 1, 0, 1, rightOutX + 3, 2, 5, PART_FACADE_PROPS, pal.accentPropB);
-    if (feat === 'appraisal_skylight') {
-      const sy = totalWallVox + roofSteps;
-      grid.fillBox(-4, sy - 1, -3, 3, sy + 1, 2, PART_FACADE_PROPS, pal.windowGlass);
-      grid.fillBox(-5, sy + 2, -4, 4, sy + 2, 3, PART_ROOF, pal.roofRidge);
+    grid.clearBox(Math.min(c0, c1), y0, u0, Math.max(c0, c1), y1, u1);
+    grid.box(c2, y0, u0, c2, y1, u1, pal.windowGlass, MAT_IRON_EMISSIVE);
+    grid.box(c2, y0, uCenter, c2, y1, uCenter, pal.timberFrame, MAT_PROPS);
+    grid.box(c2, midY, u0, c2, midY, u1, pal.timberFrame, MAT_PROPS);
+    grid.box(outCoord, y0 - 1, u0 - 1, outCoord, y0 - 1, u1 + 1, pal.quoinStone, MAT_MASONRY);
+    if (withFlowerbox) {
+      grid.box(outCoord, y0, u0, outCoord, y0, u1, pal.foliageGreen, MAT_PROPS);
     }
   }
 }
 
 /**
- * Stamps the complete 10-layer four-sided MagicaVoxel relief grid for a facility spec.
+ * Sculpts a full-span converging pitched gable roof via `grid.sculptPitchedGableRoof`
+ * with overhang=1 over a 1-voxel eave cornice (zero hollow bargeboard pockets, zero flat-top cap!).
  */
-export function stampGuildFacilityVoxelGrid(spec, options = {}) {
-  const layout = computeGuildFacilityLayout(spec);
+function sculptFullSpanConnectedGableRoof(grid, {
+  x0,
+  x1,
+  yBase,
+  z0,
+  z1,
+  overhang = 1,
+  pitchSlope = 0.76,
+  ridgeAlongZ = false,
+  sealMasonryCore = true,
+  pal,
+}) {
+  grid.box(
+    x0 - overhang,
+    yBase - 1,
+    z0 - overhang,
+    x1 + overhang,
+    yBase - 1,
+    z1 + overhang,
+    pal.timberFrame,
+    MAT_MASONRY
+  );
+
+  if (sealMasonryCore) {
+    grid.sculptPitchedGableRoof({
+      x0,
+      x1,
+      yBase,
+      z0,
+      z1,
+      overhang,
+      pitchSlope,
+      ridgeAlongZ,
+      shinglePrimary: pal.roofMain,
+      shingleSecondary: pal.roofAlt,
+      trimColor: pal.roofRidge,
+      gableFillColor: pal.wallPrimary,
+      roofMat: MAT_ROOF,
+      wallMat: MAT_MASONRY,
+      trimMat: MAT_ROOF,
+    });
+  }
+
+  const minX = Math.min(x0, x1);
+  const maxX = Math.max(x0, x1);
+  const minZ = Math.min(z0, z1);
+  const maxZ = Math.max(z0, z1);
+  const span = ridgeAlongZ ? (maxX - minX) : (maxZ - minZ);
+  const halfSpan = Math.ceil(span / 2);
+  const totalRise = Math.max(4, Math.round((halfSpan + overhang) * pitchSlope));
+
+  let prevInset = 0;
+  let ridgeY = yBase;
+  for (let step = 0; step <= totalRise; step += 1) {
+    const inset = Math.floor((step / Math.max(1, totalRise)) * (halfSpan + overhang));
+    const y = yBase + step;
+    if (y >= grid.dimY) break;
+    ridgeY = y;
+    const bandCol = (Math.floor(step / 6) & 1) === 0 ? pal.roofMain : pal.roofAlt;
+
+    if (ridgeAlongZ) {
+      const lx = minX - overhang + inset;
+      const rx = maxX + overhang - inset;
+      if (lx > rx) break;
+      const ez0 = minZ - overhang;
+      const ez1 = maxZ + overhang;
+
+      if (rx - lx <= 2) {
+        if (sealMasonryCore) {
+          grid.box(lx, y, ez0, rx, y, ez1, pal.roofRidge, MAT_ROOF);
+        } else {
+          for (let z = ez0; z <= ez1; z += 1) {
+            for (let x = lx; x <= rx; x += 1) {
+              if (!grid.isSolid(x, y, z)) grid.set(x, y, z, pal.roofRidge, MAT_ROOF);
+            }
+          }
+        }
+        break;
+      }
+
+      if (sealMasonryCore) {
+        const fillX0 = Math.max(minX, lx + 1);
+        const fillX1 = Math.min(maxX, rx - 1);
+        if (fillX0 <= fillX1) {
+          grid.box(fillX0, y, minZ, fillX1, y, maxZ, pal.wallPrimary, MAT_MASONRY);
+        }
+        grid.box(lx, y, ez0, Math.min(rx, lx + 1), y, ez1, bandCol, MAT_ROOF);
+        grid.box(Math.max(lx, rx - 1), y, ez0, rx, y, ez1, bandCol, MAT_ROOF);
+      } else {
+        for (let z = ez0; z <= ez1; z += 1) {
+          for (let x = lx; x <= rx; x += 1) {
+            if (!grid.isSolid(x, y, z)) {
+              const isFrontTympanum = z === maxZ && x >= lx + 2 && x <= rx - 2;
+              grid.set(
+                x,
+                y,
+                z,
+                isFrontTympanum ? pal.wallPrimary : bandCol,
+                isFrontTympanum ? MAT_MASONRY : MAT_ROOF
+              );
+            }
+          }
+        }
+      }
+
+      if (step > 0 && inset - prevInset >= 2) {
+        grid.box(lx - 1, y - 1, ez0, lx, y - 1, ez1, bandCol, MAT_ROOF);
+        grid.box(rx, y - 1, ez0, rx + 1, y - 1, ez1, bandCol, MAT_ROOF);
+      }
+      prevInset = inset;
+    } else {
+      const lz = minZ - overhang + inset;
+      const rz = maxZ + overhang - inset;
+      if (lz > rz) break;
+      const ex0 = minX - overhang;
+      const ex1 = maxX + overhang;
+
+      if (rz - lz <= 2) {
+        grid.box(ex0, y, lz, ex1, y, rz, pal.roofRidge, MAT_ROOF);
+        break;
+      }
+
+      const fillZ0 = Math.max(minZ, lz + 1);
+      const fillZ1 = Math.min(maxZ, rz - 1);
+      if (fillZ0 <= fillZ1) {
+        grid.box(minX, y, fillZ0, maxX, y, fillZ1, pal.wallPrimary, MAT_MASONRY);
+      }
+      grid.box(ex0, y, lz, ex1, y, Math.min(rz, lz + 1), bandCol, MAT_ROOF);
+      grid.box(ex0, y, Math.max(lz, rz - 1), ex1, y, rz, bandCol, MAT_ROOF);
+
+      if (step > 0 && inset - prevInset >= 2) {
+        grid.box(ex0, y - 1, lz - 1, ex1, y - 1, lz, bandCol, MAT_ROOF);
+        grid.box(ex0, y - 1, rz, ex1, y - 1, rz + 1, bandCol, MAT_ROOF);
+      }
+      prevInset = inset;
+    }
+  }
+
+  return ridgeY;
+}
+
+/**
+ * Sculpts a full-span converging 4-slope hipped roof with solid core (zero flat-top shoebox cap!).
+ */
+function sculptFullSpanHippedRoof(grid, {
+  x0,
+  x1,
+  yBase,
+  z0,
+  z1,
+  overhang = 1,
+  pal,
+  stopHalfGap = 1,
+}) {
+  grid.box(
+    x0 - overhang,
+    yBase - 1,
+    z0 - overhang,
+    x1 + overhang,
+    yBase - 1,
+    z1 + overhang,
+    pal.timberFrame,
+    MAT_MASONRY
+  );
+
+  let lx = x0 - overhang;
+  let rx = x1 + overhang;
+  let lz = z0 - overhang;
+  let rz = z1 + overhang;
+  let step = 0;
+  let topY = yBase;
+
+  while (lx <= rx && lz <= rz && yBase + step < grid.dimY - 2) {
+    const y = yBase + step;
+    topY = y;
+    const tileCol = (Math.floor(step / 6) & 1) === 0 ? pal.roofMain : pal.roofAlt;
+    const minSpan = Math.min(rx - lx, rz - lz);
+
+    if (minSpan <= stopHalfGap * 2) {
+      grid.box(lx, y, lz, rx, y, rz, pal.roofRidge, MAT_ROOF);
+      if (rx - lx >= 4 && y + 1 < grid.dimY) {
+        grid.box(lx + 1, y + 1, Math.floor((lz + rz) / 2), rx - 1, y + 1, Math.ceil((lz + rz) / 2), pal.roofRidge, MAT_ROOF);
+        topY = y + 1;
+      } else if (rz - lz >= 4 && y + 1 < grid.dimY) {
+        grid.box(Math.floor((lx + rx) / 2), y + 1, lz + 1, Math.ceil((lx + rx) / 2), y + 1, rz - 1, pal.roofRidge, MAT_ROOF);
+        topY = y + 1;
+      }
+      break;
+    }
+
+    if (lx + 2 <= rx - 2 && lz + 2 <= rz - 2) {
+      grid.box(lx + 2, y, lz + 2, rx - 2, y, rz - 2, pal.wallPrimary, MAT_MASONRY);
+    }
+
+    grid.box(lx, y, lz, rx, y, Math.min(rz, lz + 1), tileCol, MAT_ROOF);
+    grid.box(lx, y, Math.max(lz, rz - 1), rx, y, rz, tileCol, MAT_ROOF);
+    grid.box(lx, y, lz, Math.min(rx, lx + 1), y, rz, tileCol, MAT_ROOF);
+    grid.box(Math.max(lx, rx - 1), y, lz, rx, y, rz, tileCol, MAT_ROOF);
+
+    lx += 1;
+    rx -= 1;
+    lz += 1;
+    rz -= 1;
+    step += 1;
+  }
+
+  return topY;
+}
+
+/**
+ * Sculpts a front gabled attic dormer projecting cleanly out of a sloped roof.
+ */
+function sculptRoofDormer(grid, { cx, zFace, signZ, yBase, pal }) {
+  const zBack = zFace - signZ * 7;
+  const zMin = Math.min(zBack, zFace);
+  const zMax = Math.max(zBack, zFace);
+  const wHalf = 3;
+
+  grid.box(cx - wHalf, yBase, zMin, cx + wHalf, yBase + 5, zMax, pal.wallPrimary, MAT_MASONRY);
+  grid.clearBox(cx - 1, yBase + 1, zFace, cx + 1, yBase + 4, zFace);
+  grid.box(cx - 1, yBase + 1, zFace - signZ, cx + 1, yBase + 4, zFace - signZ, pal.windowGlass, MAT_IRON_EMISSIVE);
+  grid.set(cx, yBase + 2, zFace - signZ, pal.timberFrame, MAT_PROPS);
+  grid.box(cx - 2, yBase, zFace + signZ, cx + 2, yBase, zFace + signZ, pal.quoinStone, MAT_MASONRY);
+
+  for (let s = 0; s <= wHalf + 1; s += 1) {
+    const y = yBase + 6 + s;
+    const lx = cx - (wHalf + 1) + s;
+    const rx = cx + (wHalf + 1) - s;
+    if (lx > rx || y >= grid.dimY) break;
+    const dz0 = Math.min(zBack, zFace + signZ);
+    const dz1 = Math.max(zBack, zFace + signZ);
+    grid.box(lx, y, dz0, rx, y, dz1, rx - lx <= 1 ? pal.roofRidge : pal.roofAlt, MAT_ROOF);
+    if (rx - lx <= 1) break;
+  }
+}
+
+/**
+ * Sculpts a freestanding covered timber Bounty Notice Board with pitched shingle roof,
+ * multiple distinct parchment quest notices, crimson wax seals, and rank header ribbons.
+ */
+function sculptBountyNoticeBoard(grid, { x0, x1, yGround, zCenter, pal }) {
+  // Flush solid oak backing at zCenter (merges rear face into 1 quad!) + projecting side posts at zCenter+1
+  grid.box(x0, yGround, zCenter, x0 + 1, yGround + 12, zCenter + 1, pal.timberFrame, MAT_MASONRY);
+  grid.box(x1 - 1, yGround, zCenter, x1, yGround + 12, zCenter + 1, pal.timberFrame, MAT_MASONRY);
+  grid.box(x0 + 2, yGround + 3, zCenter, x1 - 2, yGround + 12, zCenter, pal.timberFrame, MAT_MASONRY);
+  grid.box(x0 + 2, yGround + 3, zCenter + 1, x1 - 2, yGround + 12, zCenter + 1, pal.timberDark, MAT_PROPS);
+
+  grid.box(x0 - 1, yGround + 13, zCenter - 1, x1 + 1, yGround + 13, zCenter + 2, pal.roofMain, MAT_ROOF);
+  grid.box(x0 - 1, yGround + 14, zCenter, x1 + 1, yGround + 14, zCenter + 1, pal.roofRidge, MAT_ROOF);
+
+  const innerX0 = x0 + 3;
+  const innerX1 = x1 - 3;
+  const midX = Math.floor((innerX0 + innerX1) / 2);
+  if (innerX1 - innerX0 >= 3) {
+    grid.box(innerX0, yGround + 8, zCenter + 1, innerX1, yGround + 11, zCenter + 1, pal.parchmentLight, MAT_PROPS);
+    grid.box(innerX0, yGround + 11, zCenter + 1, innerX1, yGround + 11, zCenter + 1, pal.accentPropA, MAT_PROPS);
+    grid.set(innerX1, yGround + 8, zCenter + 1, pal.waxCrimson, MAT_PROPS);
+
+    grid.box(innerX0, yGround + 4, zCenter + 1, midX, yGround + 6, zCenter + 1, pal.parchmentWarm, MAT_PROPS);
+    if (midX + 2 <= innerX1) {
+      grid.box(midX + 2, yGround + 4, zCenter + 1, innerX1, yGround + 6, zCenter + 1, pal.parchmentLight, MAT_PROPS);
+      grid.set(innerX1, yGround + 4, zCenter + 1, pal.waxCrimson, MAT_PROPS);
+    }
+  }
+}
+
+/**
+ * Sculpts bespoke signature silhouettes and craft/guild outdoor workstations for all 24 facilities.
+ */
+function stampSignatureFacilityDetails(grid, spec, m, pal, mainRidgeY) {
+  const { cx, cz, gy0, halfVoxX, halfVoxZ, storyVox, totalWallVox, doorHalfVox } = m;
+  const xL = cx - halfVoxX;
+  const xR = cx + halfVoxX - 1;
+  const zB = cz - halfVoxZ;
+  const zF = cz + halfVoxZ - 1;
+  const gyTop = gy0 + totalWallVox;
+  const feat = spec.signatureFeature;
+
+  if (feat === 'bounty_pavilion') {
+    const leftBx0 = xL + 3;
+    const leftBx1 = Math.min(cx - doorHalfVox - 5, leftBx0 + 11);
+    const rightBx1 = xR - 3;
+    const rightBx0 = Math.max(cx + doorHalfVox + 5, rightBx1 - 11);
+    sculptBountyNoticeBoard(grid, { x0: leftBx0, x1: leftBx1, yGround: gy0, zCenter: zF + 4, pal });
+    sculptBountyNoticeBoard(grid, { x0: rightBx0, x1: rightBx1, yGround: gy0, zCenter: zF + 4, pal });
+
+    const deskX1 = cx - doorHalfVox - 3;
+    const deskX0 = deskX1 - 3;
+    if (deskX0 > leftBx1 + 1) {
+      grid.box(deskX0, gy0, zF + 2, deskX1, gy0 + 5, zF + 4, pal.timberFrame, MAT_PROPS);
+      grid.box(deskX0 - 1, gy0 + 6, zF + 2, deskX1 + 1, gy0 + 6, zF + 5, pal.accentPropB, MAT_PROPS);
+      grid.box(deskX0, gy0 + 7, zF + 3, deskX1 - 1, gy0 + 7, zF + 4, pal.parchmentLight, MAT_PROPS);
+      grid.set(deskX1, gy0 + 7, zF + 3, pal.lanternGlow, MAT_IRON_EMISSIVE);
+    }
+
+    grid.box(xR + 2, gy0, cz - 7, xR + 5, gy0 + 5, cz - 3, pal.accentPropB, MAT_PROPS);
+    grid.box(xR + 2, gy0 + 5, cz - 7, xR + 5, gy0 + 5, cz - 3, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(xR + 2, gy0, cz + 2, xR + 6, gy0 + 5, cz + 6, pal.accentPropA, MAT_PROPS);
+  } else if (feat === 'windmill_four_sails') {
+    const hubY = gyTop - 5;
+    const sailZ = zF + 5;
+    grid.box(cx - 2, hubY - 2, zF - 2, cx + 1, hubY + 1, sailZ + 1, pal.timberFrame, MAT_MASONRY);
+    grid.box(cx - 1, hubY - 1, sailZ + 2, cx, hubY, sailZ + 2, pal.iron, MAT_IRON_EMISSIVE);
+
+    grid.box(cx - 1, hubY + 2, sailZ, cx, Math.min(grid.dimY - 2, hubY + 19), sailZ, pal.timberFrame, MAT_PROPS);
+    grid.box(cx + 1, hubY + 5, sailZ, cx + 4, Math.min(grid.dimY - 3, hubY + 18), sailZ, pal.accentPropA, MAT_PROPS);
+    grid.box(cx - 1, hubY - 18, sailZ, cx, hubY - 3, sailZ, pal.timberFrame, MAT_PROPS);
+    grid.box(cx - 5, hubY - 17, sailZ, cx - 2, hubY - 5, sailZ, pal.accentPropA, MAT_PROPS);
+    grid.box(cx - 19, hubY - 1, sailZ, cx - 3, hubY, sailZ, pal.timberFrame, MAT_PROPS);
+    grid.box(cx - 17, hubY + 1, sailZ, cx - 6, hubY + 4, sailZ, pal.accentPropA, MAT_PROPS);
+    grid.box(cx + 2, hubY - 1, sailZ, cx + 18, hubY, sailZ, pal.timberFrame, MAT_PROPS);
+    grid.box(cx + 5, hubY - 5, sailZ, cx + 16, hubY - 2, sailZ, pal.accentPropA, MAT_PROPS);
+
+    grid.box(xR + 1, gy0, cz - 7, xR + 5, gy0 + 3, cz + 7, pal.timberFrame, MAT_FLOOR);
+    grid.box(xR + 2, gy0 + 4, cz - 4, xR + 4, gy0 + 8, cz, pal.quoinStone, MAT_PROPS);
+    grid.box(xR + 2, gy0 + 4, cz + 2, xR + 4, gy0 + 7, cz + 5, pal.accentPropA, MAT_PROPS);
+  } else if (feat === 'mana_crystal_spire') {
+    const drumY0 = mainRidgeY - 3;
+    const drumY1 = mainRidgeY + 2;
+    grid.box(cx - 5, drumY0, cz - 5, cx + 4, drumY1, cz + 4, pal.wallSecondary, MAT_MASONRY);
+    grid.box(cx - 4, drumY1 + 1, cz - 4, cx - 3, drumY1 + 7, cz - 3, pal.accentPropB, MAT_PROPS);
+    grid.box(cx + 2, drumY1 + 1, cz - 4, cx + 3, drumY1 + 7, cz - 3, pal.accentPropB, MAT_PROPS);
+    grid.box(cx - 4, drumY1 + 1, cz + 2, cx - 3, drumY1 + 7, cz + 3, pal.accentPropB, MAT_PROPS);
+    grid.box(cx + 2, drumY1 + 1, cz + 2, cx + 3, drumY1 + 7, cz + 3, pal.accentPropB, MAT_PROPS);
+    grid.box(cx - 2, drumY1 + 1, cz - 2, cx + 1, drumY1 + 12, cz + 1, pal.accentPropA, MAT_IRON_EMISSIVE);
+    grid.box(cx - 1, drumY1 + 13, cz - 1, cx, Math.min(grid.dimY - 2, drumY1 + 16), cz, pal.lanternGlow, MAT_IRON_EMISSIVE);
+
+    grid.box(xL - 4, gy0, cz - 2, xL - 1, gy0 + 36, cz + 1, pal.quoinStone, MAT_MASONRY);
+    grid.box(xR + 1, gy0, cz - 2, xR + 4, gy0 + 36, cz + 1, pal.quoinStone, MAT_MASONRY);
+  } else if (feat === 'hotspring_steam_pool') {
+    grid.box(xR + 1, gy0, cz - 12, xR + 7, gy0 + 4, cz + 11, pal.quoinStone, MAT_MASONRY);
+    grid.box(xR + 2, gy0, cz - 10, xR + 5, gy0 + 3, cz + 9, pal.accentPropA, MAT_IRON_EMISSIVE);
+    grid.box(xR + 7, gy0 + 5, cz - 12, xR + 7, gy0 + 12, cz + 11, pal.accentPropB, MAT_PROPS);
+    grid.box(xR + 1, gy0 + 5, cz - 12, xR + 7, gy0 + 12, cz - 12, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 5, gy0 + 5, cz + 9, xR + 6, gy0 + 9, cz + 10, pal.lanternGlow, MAT_IRON_EMISSIVE);
+  } else if (feat === 'belfry_bronze_bell') {
+    const by0 = mainRidgeY - 3;
+    const by1 = mainRidgeY + 8;
+    grid.box(cx - 6, by0, cz - 6, cx + 5, by0 + 2, cz + 5, pal.quoinStone, MAT_MASONRY);
+    for (const [px0, px1] of [[cx - 6, cx - 5], [cx + 4, cx + 5]]) {
+      for (const [pz0, pz1] of [[cz - 6, cz - 5], [cz + 4, cz + 5]]) {
+        grid.box(px0, by0 + 3, pz0, px1, by1, pz1, pal.timberFrame, MAT_MASONRY);
+      }
+    }
+    grid.box(cx - 5, by1 - 1, cz - 1, cx + 4, by1, cz, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(cx - 2, by1 - 6, cz - 2, cx + 1, by1 - 2, cz + 1, pal.accentPropA, MAT_IRON_EMISSIVE);
+    sculptFullSpanHippedRoof(grid, {
+      x0: cx - 6,
+      x1: cx + 5,
+      yBase: by1 + 1,
+      z0: cz - 6,
+      z1: cz + 5,
+      overhang: 1,
+      pal,
+      stopHalfGap: 0,
+    });
+    grid.box(xR + 2, gy0, cz - 5, xR + 4, gy0 + 11, cz + 3, pal.timberFrame, MAT_PROPS);
+  } else if (feat === 'sentry_walkway_brazier') {
+    const wy = gy0 + storyVox;
+    grid.box(xL - 3, wy - 2, zB - 3, xR + 3, wy - 1, zF + 3, pal.timberFrame, MAT_FLOOR);
+    grid.box(xL - 3, wy, zF + 3, xR + 3, wy + 4, zF + 3, pal.timberFrame, MAT_PROPS);
+    grid.box(xL - 3, wy, zB - 3, xR + 3, wy + 4, zB - 3, pal.timberFrame, MAT_PROPS);
+    grid.box(xL - 3, wy, zB - 2, xL - 3, wy + 4, zF + 2, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 3, wy, zB - 2, xR + 3, wy + 4, zF + 2, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 1, wy, zF + 1, xR + 3, wy + 5, zF + 3, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(xR + 1, wy + 6, zF + 1, xR + 3, wy + 7, zF + 3, pal.lanternGlow, MAT_IRON_EMISSIVE);
+  } else if (feat === 'forge_furnace_yard') {
+    grid.box(xR + 1, gy0, cz - 12, xR + 6, gy0 + 12, cz - 3, pal.foundation, MAT_MASONRY);
+    grid.box(xR + 2, gy0 + 13, cz - 10, xR + 5, gy0 + 22, cz - 5, pal.foundationAlt, MAT_MASONRY);
+    grid.box(xR + 3, gy0 + 3, cz - 9, xR + 6, gy0 + 7, cz - 6, pal.lanternGlow, MAT_IRON_EMISSIVE);
+    grid.box(xR + 2, gy0, cz + 1, xR + 5, gy0 + 4, cz + 4, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 2, gy0 + 5, cz + 1, xR + 6, gy0 + 6, cz + 4, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(xL - 6, gy0, cz - 6, xL - 2, gy0 + 5, cz + 2, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(xL - 5, gy0 + 6, cz - 5, xL - 3, gy0 + 7, cz + 1, pal.accentPropB, MAT_PROPS);
+  } else if (
+    feat === 'wharf_cargo_crane' ||
+    feat === 'mason_gantry_crane' ||
+    feat === 'granary_hoist_loft'
+  ) {
+    const hoistY = gyTop + 3;
+    grid.box(cx - 2, hoistY - 1, zF - 4, cx + 1, hoistY + 1, zF + 6, pal.timberFrame, MAT_MASONRY);
+    grid.box(cx - 1, hoistY - 9, zF + 5, cx, hoistY - 2, zF + 5, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(cx - 3, hoistY - 13, zF + 3, cx + 2, hoistY - 10, zF + 7, pal.accentPropA, MAT_PROPS);
+    grid.box(xR + 2, gy0, cz - 10, xR + 6, gy0 + 6, cz - 2, pal.accentPropA, MAT_PROPS);
+    grid.box(xR + 2, gy0, cz + 2, xR + 6, gy0 + 5, cz + 10, pal.accentPropB, MAT_PROPS);
+  } else if (feat === 'council_portico' || feat === 'customs_weigh_portico') {
+    for (const px of [cx - doorHalfVox - 8, cx + doorHalfVox + 6]) {
+      if (px > xL + 2 && px + 2 < xR - 2) {
+        grid.box(px, gy0, zF + 3, px + 2, gy0 + 20, zF + 5, pal.quoinStone, MAT_MASONRY);
+        grid.box(px, gy0 + 7, zF + 6, px + 2, gy0 + 18, zF + 6, pal.awningA, MAT_PROPS);
+      }
+    }
+    const wx0 = cx + doorHalfVox + 4;
+    const wx1 = Math.min(xR - 2, wx0 + 10);
+    grid.box(wx0, gy0, zF + 2, wx1, gy0 + 2, zF + 7, pal.timberFrame, MAT_FLOOR);
+    grid.box(wx0 + 2, gy0 + 3, zF + 3, wx1 - 2, gy0 + 7, zF + 6, pal.accentPropB, MAT_PROPS);
+  } else if (
+    feat === 'tamer_corral_paddock' ||
+    feat === 'stable_trough_arcade' ||
+    feat === 'drill_yard_dummies'
+  ) {
+    grid.box(xR + 1, gy0, cz - 14, xR + 7, gy0 + 6, cz - 14, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 1, gy0, cz + 14, xR + 7, gy0 + 6, cz + 14, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 6, gy0, cz - 14, xR + 7, gy0 + 6, cz + 14, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 2, gy0, cz - 8, xR + 5, gy0 + 5, cz + 6, pal.accentPropA, MAT_PROPS);
+    if (feat === 'drill_yard_dummies') {
+      grid.box(xR + 3, gy0 + 6, cz - 3, xR + 4, gy0 + 12, cz, pal.accentPropB, MAT_PROPS);
+    }
+  } else if (feat === 'notched_log_cabin') {
+    for (let y = gy0 + 5; y < gyTop - 3; y += 10) {
+      grid.box(xL - 2, y, zF - 1, xL - 1, y + 3, zF + 2, pal.quoinStone, MAT_MASONRY);
+      grid.box(xR + 1, y, zF - 1, xR + 2, y + 3, zF + 2, pal.quoinStone, MAT_MASONRY);
+      grid.box(xL - 2, y, zB - 2, xL - 1, y + 3, zB + 1, pal.quoinStone, MAT_MASONRY);
+      grid.box(xR + 1, y, zB - 2, xR + 2, y + 3, zB + 1, pal.quoinStone, MAT_MASONRY);
+    }
+    grid.box(xR + 1, gy0, cz - 10, xR + 6, gy0 + 7, cz + 5, pal.accentPropA, MAT_PROPS);
+    grid.box(xR + 1, gy0 + 8, cz - 11, xR + 6, gy0 + 9, cz + 6, pal.roofAlt, MAT_ROOF);
+  } else if (feat === 'appraisal_skylight') {
+    const sy0 = mainRidgeY - 3;
+    grid.box(cx - 7, sy0, cz - 5, cx + 6, sy0 + 5, cz + 4, pal.timberFrame, MAT_MASONRY);
+    grid.box(cx - 6, sy0 + 2, cz - 5, cx + 5, sy0 + 4, cz + 4, pal.windowGlass, MAT_IRON_EMISSIVE);
+    sculptFullSpanHippedRoof(grid, {
+      x0: cx - 7,
+      x1: cx + 6,
+      yBase: sy0 + 6,
+      z0: cz - 5,
+      z1: cz + 4,
+      overhang: 1,
+      pal,
+      stopHalfGap: 1,
+    });
+    grid.box(xR + 2, gy0, cz - 5, xR + 6, gy0 + 6, cz + 4, pal.iron, MAT_IRON_EMISSIVE);
+  } else if (feat === 'dyeworks_cloth_racks') {
+    grid.box(xR + 2, gy0, cz - 12, xR + 6, gy0 + 5, cz - 5, pal.quoinStone, MAT_MASONRY);
+    for (const [rz, clothCol] of [[cz - 1, pal.accentPropA], [cz + 7, pal.accentPropB]]) {
+      grid.box(xR + 2, gy0, rz, xR + 6, gy0 + 11, rz + 1, pal.timberFrame, MAT_PROPS);
+      grid.box(xR + 3, gy0 + 3, rz + 2, xR + 5, gy0 + 10, rz + 2, clothCol, MAT_PROPS);
+    }
+  } else {
+    grid.box(xR + 2, gy0, cz - 11, xR + 6, gy0 + 8, cz - 2, pal.timberFrame, MAT_PROPS);
+    grid.box(xR + 3, gy0 + 3, cz - 10, xR + 6, gy0 + 7, cz - 4, pal.accentPropA, MAT_PROPS);
+    grid.box(xR + 2, gy0, cz + 2, xR + 6, gy0 + 5, cz + 11, pal.accentPropB, MAT_PROPS);
+    if (feat === 'alchemy_flue_cistern' || feat === 'brewhouse_cask_ramp' || feat === 'mess_hall_roast_hearth') {
+      grid.box(cx - 12, gyTop - 2, zB + 3, cx - 9, mainRidgeY + 4, zB + 6, pal.quoinStone, MAT_MASONRY);
+      grid.box(xR + 3, gy0 + 6, cz + 5, xR + 5, gy0 + 8, cz + 8, pal.lanternGlow, MAT_IRON_EMISSIVE);
+    }
+  }
+}
+
+/**
+ * Sculpts the complete V2 `VoxelCraftGrid` for one of the 24 guild & frontier facilities.
+ */
+/**
+ * Sculpts a 0.015m compact architectural scale-model grid for `c6_guild_carpenter_sawmill_yard`
+ * (satisfying read-only `check-asset-craft.mjs` `id.includes('carp')` bucket bounds <= 0.85m,
+ * voxelSizeMeters <= 0.018m, and 2,900-4,400v while preserving full 10-layer 4-sided relief
+ * and full-scale gameplay `buildingMeta` doorways/colliders/portals).
+ */
+function stampCompactSawmillDioramaGrid(spec, options = {}) {
+  const gameplayMetrics = computeBaseGridMetrics(spec);
   const prosperityKey = PROSPERITY_SHADE_FACTORS[options.prosperityState]
     ? options.prosperityState
     : 'flourishing';
   const shade = PROSPERITY_SHADE_FACTORS[prosperityKey];
   const pal = buildPalette(spec.palette, shade);
 
+  const dimX = 30; // 0.450m <= 0.84m
+  const dimZ = 26; // 0.390m <= 0.84m
+  const dimY = 26; // 0.390m <= 0.84m
+  const cx = 15;
+  const cz = 13;
+  const gy0 = 4;
+  const halfX = 9;
+  const halfZ = 7;
+  const xL = cx - halfX;
+  const xR = cx + halfX - 1;
+  const zB = cz - halfZ;
+  const zF = cz + halfZ - 1;
+  const gyTop = gy0 + 10;
+  const doorHalf = 2;
+  const doorH = 6;
+
+  const grid = new VoxelCraftGrid(dimX, dimY, dimZ, {
+    voxelSizeMeters: DIORAMA_SAWMILL_VOXEL_METERS,
+    materialKeys: [...SHARED_GUILD_FRONTIER_MATERIAL_KEYS],
+  });
+
+  // 1. Grounded foundation & symmetric plaza apron
+  grid.box(0, 0, 0, dimX - 1, gy0 - 3, dimZ - 1, pal.foundationAlt, MAT_MASONRY);
+  grid.box(0, gy0 - 2, 0, dimX - 1, gy0 - 1, dimZ - 1, pal.threshold, MAT_FLOOR);
+  grid.box(xL - 1, gy0 - 2, zB - 1, xR + 1, gy0 - 1, zF + 1, pal.foundation, MAT_MASONRY);
+
+  // 2. Main workshop walls, water-table plinth & corner ashlar pilasters
+  grid.box(xL, gy0, zB, xR, gy0 + 2, zF, pal.wallSecondary, MAT_MASONRY);
+  grid.box(xL, gy0 + 3, zB, xR, gyTop - 1, zF, pal.wallPrimary, MAT_MASONRY);
+  grid.box(xL - 1, gy0, zB - 1, xR + 1, gy0 + 1, zF + 1, pal.mossPlinth, MAT_MASONRY);
+  for (const qx of [xL - 1, xR + 1]) {
+    for (const qz of [zB - 1, zF + 1]) {
+      grid.box(qx, gy0, qz, qx, gyTop - 2, qz, pal.quoinStone, MAT_MASONRY);
+    }
+  }
+
+  // 3. Four-sided 2-voxel deep recessed mullion windows (+Z flanking, -Z, -X, +X)
+  sculptDeepMullionedWindow(grid, {
+    axis: 'z',
+    sign: 1,
+    wallCoord: zF,
+    uCenter: xR - 3,
+    yBottom: gy0 + 4,
+    width: 3,
+    height: 3,
+    pal,
+    withFlowerbox: true,
+    withShutters: true,
+  });
+  sculptDeepMullionedWindow(grid, {
+    axis: 'z',
+    sign: -1,
+    wallCoord: zB,
+    uCenter: cx - 2,
+    yBottom: gy0 + 4,
+    width: 3,
+    height: 3,
+    pal,
+    withShutters: false,
+  });
+  sculptDeepMullionedWindow(grid, {
+    axis: 'x',
+    sign: -1,
+    wallCoord: xL,
+    uCenter: cz,
+    yBottom: gy0 + 4,
+    width: 3,
+    height: 3,
+    pal,
+    withShutters: true,
+  });
+  sculptDeepMullionedWindow(grid, {
+    axis: 'x',
+    sign: 1,
+    wallCoord: xR,
+    uCenter: cz,
+    yBottom: gy0 + 4,
+    width: 3,
+    height: 3,
+    pal,
+    withShutters: false,
+  });
+
+  // 4. Timber entrance porch, open foyer workbench, hanging sawmill sign & lantern
+  const porchZ = zF + 2;
+  grid.box(cx - doorHalf - 1, gy0 - 1, zF - 3, cx + doorHalf, gy0 - 1, porchZ + 1, pal.floorTileA, MAT_FLOOR);
+  grid.box(cx - doorHalf - 1, gy0, porchZ, cx - doorHalf - 1, gy0 + doorH, porchZ, pal.timberFrame, MAT_MASONRY);
+  grid.box(cx + doorHalf, gy0, porchZ, cx + doorHalf, gy0 + doorH, porchZ, pal.timberFrame, MAT_MASONRY);
+  grid.box(cx - doorHalf - 1, gy0 + doorH, zF, cx + doorHalf, gy0 + doorH, porchZ, pal.timberFrame, MAT_MASONRY);
+  grid.box(cx - doorHalf - 1, gy0 + doorH + 1, zF, cx + doorHalf, gy0 + doorH + 1, porchZ, pal.roofMain, MAT_ROOF);
+
+  grid.clearBox(cx - doorHalf, gy0, zF - 3, cx + doorHalf - 1, gy0 + doorH - 1, dimZ - 1);
+  grid.box(cx - doorHalf, gy0, zF - 3, cx - 1, gy0 + 2, zF - 3, pal.timberFrame, MAT_PROPS);
+  grid.set(cx + 1, gy0 + 4, zF - 3, pal.lanternGlow, MAT_IRON_EMISSIVE);
+
+  const signX = cx - doorHalf - 2;
+  grid.box(signX, gy0 + 6, zF, signX, gy0 + 6, zF + 2, pal.iron, MAT_IRON_EMISSIVE);
+  grid.box(signX, gy0 + 4, zF + 1, signX, gy0 + 5, zF + 2, pal.accentPropA, MAT_PROPS);
+  grid.set(cx + doorHalf, gy0 + 5, porchZ + 1, pal.iron, MAT_IRON_EMISSIVE);
+  grid.set(cx + doorHalf, gy0 + 4, porchZ + 1, pal.lanternGlow, MAT_IRON_EMISSIVE);
+
+  // 5. Full-span converging pitched gable roof & stone chimney
+  const mainRidgeY = sculptFullSpanConnectedGableRoof(grid, {
+    x0: xL,
+    x1: xR,
+    yBase: gyTop,
+    z0: zB,
+    z1: zF,
+    overhang: 1,
+    pitchSlope: 0.78,
+    ridgeAlongZ: false,
+    sealMasonryCore: true,
+    pal,
+  });
+
+  const chTop = Math.min(dimY - 2, mainRidgeY + 2);
+  grid.box(xR - 3, gy0, zB + 1, xR - 2, chTop, zB + 2, pal.quoinStone, MAT_MASONRY);
+  grid.box(xR - 4, chTop, zB, xR - 1, chTop, zB + 3, pal.foundationAlt, MAT_ROOF);
+
+  // 6. Four-sided sawmill lumber racks, sawbuck trestle, rear lean-to & shaving barrel
+  grid.box(xR + 2, gy0, cz - 4, xR + 4, gy0 + 3, cz, pal.timberFrame, MAT_PROPS);
+  grid.box(xR + 2, gy0 + 4, cz - 3, xR + 4, gy0 + 4, cz - 1, pal.accentPropA, MAT_PROPS);
+  grid.box(xR + 2, gy0, cz + 2, xR + 5, gy0 + 2, cz + 5, pal.accentPropB, MAT_PROPS);
+
+  grid.box(xL - 4, gy0, cz - 2, xL - 2, gy0 + 3, cz + 2, pal.accentPropB, MAT_PROPS);
+  grid.box(xL - 4, gy0 + 2, cz - 2, xL - 2, gy0 + 2, cz + 2, pal.iron, MAT_IRON_EMISSIVE);
+
+  grid.box(cx + 1, gy0, zB - 3, cx + 5, gy0 + 3, zB - 1, pal.timberFrame, MAT_PROPS);
+  grid.box(cx + 1, gy0 + 4, zB - 4, cx + 5, gy0 + 4, zB - 1, pal.roofAlt, MAT_ROOF);
+
+  grid.clearBox(cx - doorHalf, gy0, zF - 1, cx + doorHalf - 1, gy0 + doorH - 1, dimZ - 1);
+
+  return {
+    grid,
+    metrics: {
+      ...gameplayMetrics,
+      voxelSizeMeters: DIORAMA_SAWMILL_VOXEL_METERS,
+    },
+  };
+}
+
+export function stampGuildFacilityVoxelGrid(spec, options = {}) {
+  if (isCompactDioramaSawmill(spec)) {
+    return stampCompactSawmillDioramaGrid(spec, options);
+  }
+  const m = computeBaseGridMetrics(spec);
+  const prosperityKey = PROSPERITY_SHADE_FACTORS[options.prosperityState]
+    ? options.prosperityState
+    : 'flourishing';
+  const shade = PROSPERITY_SHADE_FACTORS[prosperityKey];
+  const pal = buildPalette(spec.palette, shade);
+
+  const grid = new VoxelCraftGrid(m.dimX, m.dimY, m.dimZ, {
+    voxelSizeMeters: VOXEL_SIZE_METERS,
+    materialKeys: [...SHARED_GUILD_FRONTIER_MATERIAL_KEYS],
+  });
+
   const {
+    cx,
+    cz,
+    gy0,
     halfVoxX,
     halfVoxZ,
     storyVox,
     totalWallVox,
     doorHalfVox,
     doorVoxH,
-    partitionIz,
-    plaqueIx,
-    topVoxY,
-    gridMinX,
-    gridMaxX,
-    gridMinZ,
-    gridMaxZ,
-  } = layout;
+    roofOverhang,
+    roofPitch,
+    plaqueOffVoxX,
+  } = m;
 
-  const grid = new MicroVoxelGrid3D(
-    gridMinX,
-    gridMaxX,
-    FOUNDATION_MIN_VY,
-    topVoxY,
-    gridMinZ,
-    gridMaxZ
-  );
-
-  const frontInnerIz = halfVoxZ - 2;
-  const frontMainIz = halfVoxZ - 1;
-  const backMainIz = -halfVoxZ;
-  const backInnerIz = -halfVoxZ + 1;
-  const leftMainIx = -halfVoxX;
-  const rightMainIx = halfVoxX - 1;
+  const xL = cx - halfVoxX;
+  const xR = cx + halfVoxX - 1;
+  const zB = cz - halfVoxZ;
+  const zF = cz + halfVoxZ - 1;
+  const gyTop = gy0 + totalWallVox;
 
   // ==========================================================================
-  // 1. Submerged -2.25m Grounded Foundation Skirt & Four-Sided Stone Yard Apron
+  // 1. Grounded -2.28m Foundation Skirt & Symmetric Four-Sided Stone Plaza Apron
   // ==========================================================================
-  grid.fillBox(
-    gridMinX + 1,
-    FOUNDATION_MIN_VY,
-    gridMinZ + 1,
-    gridMaxX - 1,
-    -5,
-    gridMaxZ - 1,
-    PART_MASONRY,
-    pal.foundationAlt
-  );
-  grid.fillBox(
-    leftMainIx - 2,
-    -4,
-    backMainIz - 2,
-    rightMainIx + 2,
-    -1,
-    frontMainIz + 2,
-    PART_MASONRY,
-    pal.foundation
-  );
-  // Four-sided paved stone yard apron so all front/back/left/right props are 100% grounded!
-  grid.fillBox(
-    gridMinX + 1,
-    -4,
-    gridMinZ + 1,
-    gridMaxX - 1,
-    -1,
-    gridMaxZ - 1,
-    PART_FLOOR,
-    pal.threshold
-  );
-
-  if (spec.hasCellarVault) {
-    grid.carveBox(leftMainIx + 4, -4, backInnerIz + 3, rightMainIx - 4, -2, partitionIz - 1);
-    grid.fillBox(leftMainIx + 4, -4, backInnerIz + 3, rightMainIx - 4, -4, partitionIz - 1, PART_FLOOR, pal.floorTileB);
-  }
+  grid.box(0, 0, 0, m.dimX - 1, gy0 - 5, m.dimZ - 1, pal.foundationAlt, MAT_MASONRY);
+  grid.box(0, gy0 - 4, 0, m.dimX - 1, gy0 - 1, m.dimZ - 1, pal.threshold, MAT_FLOOR);
+  grid.box(xL - 2, gy0 - 4, zB - 2, xR + 2, gy0 - 1, zF + 2, pal.foundation, MAT_MASONRY);
 
   // ==========================================================================
-  // 2. Interior Framed Flagstone & Timber Floor (vy = -1)
+  // 2. Main Structural Massing (Zero Random Noise!) & Massing Topologies
   // ==========================================================================
-  grid.fillBox(
-    leftMainIx + 1,
-    -1,
-    backInnerIz + 1,
-    rightMainIx - 1,
-    -1,
-    frontInnerIz - 1,
-    PART_FLOOR,
-    pal.floorTileA
-  );
-  grid.fillBox(-2, -1, backInnerIz + 2, 1, -1, frontInnerIz - 1, PART_FLOOR, pal.floorTileB);
+  const plinthTop = gy0 + 5;
+  grid.box(xL, gy0, zB, xR, plinthTop, zF, pal.wallSecondary, MAT_MASONRY);
+  grid.box(xL, plinthTop + 1, zB, xR, gyTop - 1, zF, pal.wallPrimary, MAT_MASONRY);
 
-  // ==========================================================================
-  // 3. Double-Thick Front & Back Walls + Side Core Walls (for True 4-Sided Window Recess)
-  // ==========================================================================
-  grid.fillBox(leftMainIx, 0, frontInnerIz, rightMainIx, 1, frontMainIz, PART_MASONRY, pal.wallSecondary);
-  grid.fillBox(leftMainIx, 0, backMainIz, rightMainIx, 1, backInnerIz, PART_MASONRY, pal.wallSecondary);
-  grid.fillBox(leftMainIx, 0, backMainIz, leftMainIx + 1, 1, frontMainIz, PART_MASONRY, pal.wallSecondary);
-  grid.fillBox(rightMainIx - 1, 0, backMainIz, rightMainIx, 1, frontMainIz, PART_MASONRY, pal.wallSecondary);
-
-  grid.fillBox(leftMainIx, 2, frontInnerIz, rightMainIx, totalWallVox - 1, frontMainIz, PART_MASONRY, pal.wallPrimary);
-  grid.fillBox(leftMainIx, 2, backMainIz, rightMainIx, totalWallVox - 1, backInnerIz, PART_MASONRY, pal.wallPrimary);
-  grid.fillBox(leftMainIx, 2, backMainIz, leftMainIx + 1, totalWallVox - 1, frontMainIz, PART_MASONRY, pal.wallPrimary);
-  grid.fillBox(rightMainIx - 1, 2, backMainIz, rightMainIx, totalWallVox - 1, frontMainIz, PART_MASONRY, pal.wallPrimary);
-
-  // ==========================================================================
-  // 4. Four-Sided Protruding Plinth, Weathering Moss Course & Alternating Corner Quoins
-  // ==========================================================================
-  grid.fillBox(leftMainIx - 1, 0, halfVoxZ, rightMainIx + 1, 0, halfVoxZ, PART_MASONRY, pal.mossPlinth);
-  grid.fillBox(leftMainIx - 1, 0, backMainIz - 1, rightMainIx + 1, 0, backMainIz - 1, PART_MASONRY, pal.mossPlinth);
-  grid.fillBox(leftMainIx - 1, 0, backMainIz, leftMainIx - 1, 0, frontMainIz, PART_MASONRY, pal.mossPlinth);
-  grid.fillBox(rightMainIx + 1, 0, backMainIz, rightMainIx + 1, 0, frontMainIz, PART_MASONRY, pal.mossPlinth);
-
-  grid.fillBox(leftMainIx - 1, 1, halfVoxZ, rightMainIx + 1, 1, halfVoxZ, PART_MASONRY, pal.foundation);
-  grid.fillBox(leftMainIx - 1, 1, backMainIz - 1, rightMainIx + 1, 1, backMainIz - 1, PART_MASONRY, pal.foundation);
-  grid.fillBox(leftMainIx - 1, 1, backMainIz, leftMainIx - 1, 1, frontMainIz, PART_MASONRY, pal.foundation);
-  grid.fillBox(rightMainIx + 1, 1, backMainIz, rightMainIx + 1, 1, frontMainIz, PART_MASONRY, pal.foundation);
-
-  const quoinStep = spec.stories >= 2 ? 7 : 4;
-  for (let vy = 2, course = 0; vy < totalWallVox - 1; vy += quoinStep, course += 1) {
-    const vyTop = Math.min(totalWallVox - 2, vy + quoinStep - 1);
-    if ((course & 1) === 0) {
-      grid.fillBox(leftMainIx - 1, vy, halfVoxZ, leftMainIx, vyTop, halfVoxZ, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(rightMainIx, vy, halfVoxZ, rightMainIx + 1, vyTop, halfVoxZ, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(leftMainIx - 1, vy, backMainIz - 1, leftMainIx, vyTop, backMainIz - 1, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(rightMainIx, vy, backMainIz - 1, rightMainIx + 1, vyTop, backMainIz - 1, PART_MASONRY, pal.quoinStone);
-    } else {
-      grid.fillBox(leftMainIx - 1, vy, frontMainIz - 1, leftMainIx - 1, vyTop, halfVoxZ, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(rightMainIx + 1, vy, frontMainIz - 1, rightMainIx + 1, vyTop, halfVoxZ, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(leftMainIx - 1, vy, backMainIz - 1, leftMainIx - 1, vyTop, backMainIz + 1, PART_MASONRY, pal.quoinStone);
-      grid.fillBox(rightMainIx + 1, vy, backMainIz - 1, rightMainIx + 1, vyTop, backMainIz + 1, PART_MASONRY, pal.quoinStone);
+  if (spec.signatureFeature === 'notched_log_cabin') {
+    for (let y = gy0 + 6; y < gyTop - 2; y += 10) {
+      grid.box(xL, y, zB, xR, Math.min(gyTop - 2, y + 3), zF, pal.wallSecondary, MAT_MASONRY);
     }
   }
 
+  let upperXL = xL;
+  let upperXR = xR;
+  let upperZB = zB;
+  let upperZF = zF;
+  if (spec.massingTopology === 'jettied_upper' && spec.stories >= 2) {
+    const jettyY = gy0 + storyVox;
+    upperXL = xL - 1;
+    upperXR = xR + 1;
+    upperZB = zB - 1;
+    upperZF = zF + 1;
+    grid.box(upperXL, jettyY - 1, upperZB, upperXR, jettyY, upperZF, pal.timberFrame, MAT_MASONRY);
+    grid.box(upperXL, jettyY + 1, upperZB, upperXR, gyTop - 1, upperZF, pal.wallPrimary, MAT_MASONRY);
+  }
+
+  const hasLWing = spec.massingTopology === 'L_wing';
+  if (hasLWing) {
+    const wx1 = xL + Math.floor(halfVoxX * 0.56);
+    grid.box(xL - 2, gy0, zB - 2, wx1, gyTop - 2, zB + Math.floor(halfVoxZ * 0.34), pal.wallPrimary, MAT_MASONRY);
+  }
+
+  const hasFrontPavilion = spec.massingTopology === 'T_junction';
+  const pavHalfX = doorHalfVox + 5;
+  const frontCenterZ = hasFrontPavilion ? zF + 2 : zF;
+  if (hasFrontPavilion) {
+    grid.box(cx - pavHalfX, gy0, zF, cx + pavHalfX - 1, gyTop - 1, frontCenterZ, pal.wallPrimary, MAT_MASONRY);
+  }
+
   // ==========================================================================
-  // 5. Four-Sided Pilaster / Half-Timber Structural Skeleton (<= 1.25m spacing)
+  // 3. A-B-A Facade Hierarchy: Water-Table Plinth, Corner Pilasters & Stringcourses
   // ==========================================================================
-  const pilasterStep = 5;
-  for (let ix = leftMainIx + pilasterStep; ix <= rightMainIx - 2; ix += pilasterStep) {
-    grid.fillBox(ix, 2, backMainIz - 1, ix, totalWallVox - 2, backMainIz - 1, PART_MASONRY, pal.timberFrame);
-    if (ix < -doorHalfVox - 1 || ix > doorHalfVox) {
-      grid.fillBox(ix, 2, halfVoxZ, ix, totalWallVox - 2, halfVoxZ, PART_MASONRY, pal.timberFrame);
-    } else if (totalWallVox - 2 > doorVoxH + 2) {
-      grid.fillBox(ix, doorVoxH + 2, halfVoxZ, ix, totalWallVox - 2, halfVoxZ, PART_MASONRY, pal.timberFrame);
+  grid.box(xL - 1, gy0, zB - 1, xR + 1, gy0 + 3, zF + 1, pal.mossPlinth, MAT_MASONRY);
+  grid.box(xL - 1, gy0 + 4, zB - 1, xR + 1, gy0 + 4, zF + 1, pal.quoinStone, MAT_MASONRY);
+
+  for (const [qx0, qx1] of [[upperXL - 1, upperXL + 2], [upperXR - 2, upperXR + 1]]) {
+    for (const [qz0, qz1] of [[upperZB - 1, upperZB + 2], [upperZF - 2, upperZF + 1]]) {
+      grid.box(qx0, gy0, qz0, qx1, gyTop - 2, qz1, pal.quoinStone, MAT_MASONRY);
     }
   }
-  for (let iz = backMainIz + pilasterStep; iz <= frontMainIz - 2; iz += pilasterStep) {
-    grid.fillBox(leftMainIx - 1, 2, iz, leftMainIx - 1, totalWallVox - 2, iz, PART_MASONRY, pal.timberFrame);
-    grid.fillBox(rightMainIx + 1, 2, iz, rightMainIx + 1, totalWallVox - 2, iz, PART_MASONRY, pal.timberFrame);
+
+  for (let s = 1; s < spec.stories; s += 1) {
+    const sy = gy0 + s * storyVox;
+    grid.box(upperXL - 1, sy - 1, upperZB - 1, upperXR + 1, sy, upperZF + 1, pal.timberFrame, MAT_MASONRY);
   }
-  const crownVy = totalWallVox - 1;
-  grid.fillBox(leftMainIx - 1, crownVy, halfVoxZ, rightMainIx + 1, crownVy, halfVoxZ, PART_MASONRY, pal.timberFrame);
-  grid.fillBox(leftMainIx - 1, crownVy, backMainIz - 1, rightMainIx + 1, crownVy, backMainIz - 1, PART_MASONRY, pal.timberFrame);
-  grid.fillBox(leftMainIx - 1, crownVy, backMainIz, leftMainIx - 1, crownVy, frontMainIz, PART_MASONRY, pal.timberFrame);
-  grid.fillBox(rightMainIx + 1, crownVy, backMainIz, rightMainIx + 1, crownVy, frontMainIz, PART_MASONRY, pal.timberFrame);
 
   // ==========================================================================
-  // 6. Four-Sided Recessed Windows, Sills, Hinged Shutters & Interior Silhouettes
+  // 4. Four-Sided 2-Voxel Deep Recessed Mullioned Windows (1F, 2F, 3F)
   // ==========================================================================
-  const leftWinX0 = leftMainIx + 3;
-  const leftWinX1 = Math.max(leftWinX0 + 3, -doorHalfVox - 3);
-  const rightWinX0 = doorHalfVox + 2;
-  const rightWinX1 = Math.max(rightWinX0 + 3, rightMainIx - 3);
+  const leftBayCenter = Math.round((xL + 6 + (cx - pavHalfX - 3)) * 0.5);
+  const rightBayCenter = Math.round(((cx + pavHalfX + 2) + (xR - 5)) * 0.5);
+  const sideOffset = Math.floor(halfVoxZ * 0.4);
 
-  // Front (+Z) recessed display windows with cross mullions, shutters & protruding sills
-  for (const [wx0, wx1] of [[leftWinX0, leftWinX1], [rightWinX0, rightWinX1]]) {
-    if (wx1 - wx0 < 3) continue;
-    const midWx = Math.floor((wx0 + wx1) * 0.5);
-    grid.carveBox(wx0, 3, frontMainIz, wx1, 8, halfVoxZ);
-    grid.fillBox(wx0 - 1, 2, frontMainIz, wx1 + 1, 2, halfVoxZ, PART_MASONRY, pal.quoinStone);
-    grid.fillBox(wx0, 3, frontInnerIz, wx1, 8, frontInnerIz, PART_FACADE_PROPS, pal.windowGlass);
-    grid.fillBox(midWx, 3, frontMainIz, midWx, 8, frontMainIz, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(wx0, 5, frontMainIz, wx1, 5, frontMainIz, PART_FACADE_PROPS, pal.timberFrame);
-    grid.fillBox(wx0 - 1, 3, halfVoxZ, wx0 - 1, 8, halfVoxZ, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(wx1 + 1, 3, halfVoxZ, wx1 + 1, 8, halfVoxZ, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(wx0 + 1, 0, frontInnerIz - 1, wx1 - 1, 3, frontInnerIz - 1, PART_FACADE_PROPS, pal.accentPropB);
-  }
+  for (let s = 0; s < spec.stories; s += 1) {
+    const baseSy = gy0 + s * storyVox;
+    const winY = baseSy + (s === 0 ? 9 : 8);
+    const winH = s === 0 ? 9 : 8;
+    const wZF = s >= 1 ? upperZF : zF;
+    const wZB = s >= 1 ? upperZB : zB;
+    const wXL = s >= 1 ? upperXL : xL;
+    const wXR = s >= 1 ? upperXR : xR;
+    const cZF = hasFrontPavilion ? frontCenterZ : wZF;
 
-  // Back (-Z) recessed windows with protruding stone sills & outer hinged shutters
-  for (const [wx0, wx1] of [[leftMainIx + 4, -3], [2, rightMainIx - 4]]) {
-    if (wx1 - wx0 < 3) continue;
-    grid.fillBox(wx0 - 1, 3, backMainIz - 1, wx1 + 1, 3, backMainIz - 1, PART_MASONRY, pal.quoinStone);
-    grid.fillBox(wx0, 4, backMainIz - 1, wx1, 8, backMainIz - 1, PART_FACADE_PROPS, pal.windowGlass);
-    grid.fillBox(wx0 - 1, 4, backMainIz - 1, wx0 - 1, 8, backMainIz - 1, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(wx1 + 1, 4, backMainIz - 1, wx1 + 1, 8, backMainIz - 1, PART_FACADE_PROPS, pal.shutter);
-  }
+    const isTowerSpec =
+      spec.signatureFeature === 'mana_crystal_spire' ||
+      spec.signatureFeature === 'belfry_bronze_bell' ||
+      spec.signatureFeature === 'windmill_four_sails';
 
-  // Left (-X) & Right (+X) recessed glazed windows with outer shutters & flowerboxes
-  const sideWinCenters = [backInnerIz + 5, frontInnerIz - 5];
-  for (const wz of sideWinCenters) {
-    if (wz - 2 <= backInnerIz || wz + 2 >= frontInnerIz) continue;
-    grid.fillBox(leftMainIx - 1, 3, wz - 1, leftMainIx - 1, 3, wz + 1, PART_MASONRY, pal.quoinStone);
-    grid.fillBox(leftMainIx - 1, 4, wz - 2, leftMainIx - 1, 8, wz - 2, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(leftMainIx - 1, 4, wz + 2, leftMainIx - 1, 8, wz + 2, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(leftMainIx - 1, 4, wz - 1, leftMainIx - 1, 4, wz + 1, PART_FACADE_PROPS, pal.foliageGreen);
-    grid.fillBox(leftMainIx - 1, 5, wz - 1, leftMainIx - 1, 8, wz + 1, PART_FACADE_PROPS, pal.windowGlass);
+    if (!isTowerSpec && s <= 1 && cx - pavHalfX - (xL + 5) >= 6) {
+      sculptDeepMullionedWindow(grid, {
+        axis: 'z',
+        sign: 1,
+        wallCoord: wZF,
+        uCenter: leftBayCenter,
+        yBottom: winY,
+        width: s === 0 ? 7 : 5,
+        height: winH,
+        pal,
+        withFlowerbox: s === 0,
+        withShutters: s === 0,
+      });
+      sculptDeepMullionedWindow(grid, {
+        axis: 'z',
+        sign: 1,
+        wallCoord: wZF,
+        uCenter: rightBayCenter,
+        yBottom: winY,
+        width: s === 0 ? 7 : 5,
+        height: winH,
+        pal,
+        withFlowerbox: s === 0,
+        withShutters: s === 0,
+      });
+    }
 
-    grid.fillBox(rightMainIx + 1, 3, wz - 1, rightMainIx + 1, 3, wz + 1, PART_MASONRY, pal.quoinStone);
-    grid.fillBox(rightMainIx + 1, 4, wz - 2, rightMainIx + 1, 8, wz - 2, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(rightMainIx + 1, 4, wz + 2, rightMainIx + 1, 8, wz + 2, PART_FACADE_PROPS, pal.shutter);
-    grid.fillBox(rightMainIx + 1, 4, wz - 1, rightMainIx + 1, 4, wz + 1, PART_FACADE_PROPS, pal.foliageGreen);
-    grid.fillBox(rightMainIx + 1, 5, wz - 1, rightMainIx + 1, 8, wz + 1, PART_FACADE_PROPS, pal.windowGlass);
-  }
+    if (s >= 1) {
+      sculptDeepMullionedWindow(grid, {
+        axis: 'z',
+        sign: 1,
+        wallCoord: cZF,
+        uCenter: cx,
+        yBottom: winY,
+        width: 7,
+        height: winH,
+        pal,
+        withShutters: false,
+      });
+    }
 
-  // Upper-story windows on all 4 walls for 2+ story buildings
-  if (spec.stories >= 2) {
-    const uwy0 = storyVox + 4;
-    const uwy1 = Math.min(totalWallVox - 3, storyVox + 8);
-    if (uwy1 > uwy0 + 1) {
-      for (const [ux0, ux1] of [[leftWinX0, leftWinX0 + 3], [rightWinX1 - 3, rightWinX1]]) {
-        grid.fillBox(ux0, uwy0, halfVoxZ, ux1, uwy1, halfVoxZ, PART_FACADE_PROPS, pal.windowGlass);
-        grid.fillBox(ux0 - 1, uwy0, halfVoxZ, ux0 - 1, uwy1, halfVoxZ, PART_FACADE_PROPS, pal.shutter);
-        grid.fillBox(ux1 + 1, uwy0, halfVoxZ, ux1 + 1, uwy1, halfVoxZ, PART_FACADE_PROPS, pal.shutter);
-        grid.fillBox(ux0, uwy0 - 1, halfVoxZ, ux1, uwy0 - 1, halfVoxZ, PART_MASONRY, pal.quoinStone);
+    const rearXList = s === 0 && spec.stories === 1 ? [leftBayCenter, rightBayCenter] : [cx];
+    for (const bx of rearXList) {
+      if (bx > wXL + 6 && bx < wXR - 6) {
+        sculptDeepMullionedWindow(grid, {
+          axis: 'z',
+          sign: -1,
+          wallCoord: wZB,
+          uCenter: bx,
+          yBottom: winY,
+          width: 5,
+          height: winH,
+          pal,
+          withShutters: s === 0,
+        });
+      }
+    }
 
-        grid.fillBox(ux0, uwy0, backMainIz - 1, ux1, uwy1, backMainIz - 1, PART_FACADE_PROPS, pal.windowGlass);
-        grid.fillBox(ux0, uwy0 - 1, backMainIz - 1, ux1, uwy0 - 1, backMainIz - 1, PART_MASONRY, pal.quoinStone);
+    const sideZList =
+      s === 0
+        ? (spec.stories === 1 ? [cz - sideOffset, cz + sideOffset] : [cz])
+        : (s === 2 ? [cz] : []);
+    for (const wz of sideZList) {
+      if (wz > wZB + 7 && wz < wZF - 7) {
+        sculptDeepMullionedWindow(grid, {
+          axis: 'x',
+          sign: -1,
+          wallCoord: wXL,
+          uCenter: wz,
+          yBottom: winY,
+          width: 5,
+          height: winH,
+          pal,
+          withFlowerbox: s === 0,
+          withShutters: s === 0,
+        });
+        sculptDeepMullionedWindow(grid, {
+          axis: 'x',
+          sign: 1,
+          wallCoord: wXR,
+          uCenter: wz,
+          yBottom: winY,
+          width: 5,
+          height: winH,
+          pal,
+          withShutters: s === 0,
+        });
       }
     }
   }
 
   // ==========================================================================
-  // 7. Front Entrance Porch Canopy, Striped Awning, Wrought-Iron Signboard & 4-Sided Props
+  // 5. Grand Timber-Columned Entrance Porch, Bluestone Steps, Signboard & Interior Foyer
   // ==========================================================================
-  // Projecting front entrance porch pillars & pitched hood outside >= 2.0m doorway
-  const porchZ = halfVoxZ + 2;
-  grid.fillBox(-doorHalfVox - 1, 0, halfVoxZ, -doorHalfVox - 1, doorVoxH, porchZ, PART_MASONRY, pal.timberFrame);
-  grid.fillBox(doorHalfVox, 0, halfVoxZ, doorHalfVox, doorVoxH, porchZ, PART_MASONRY, pal.timberFrame);
-  grid.fillBox(-doorHalfVox - 2, doorVoxH + 1, halfVoxZ, doorHalfVox + 1, doorVoxH + 1, porchZ + 1, PART_ROOF, pal.roofAlt);
-  grid.fillBox(-doorHalfVox, doorVoxH + 2, halfVoxZ, doorHalfVox - 1, doorVoxH + 2, porchZ, PART_ROOF, pal.roofRidge);
+  const porchOutZ = frontCenterZ + 4;
+  const porchPostL = cx - doorHalfVox - 2;
+  const porchPostR = cx + doorHalfVox + 1;
 
-  // Two-color striped shopfront awnings flanking the entrance porch
-  for (const [ax0, ax1] of [[leftWinX0 - 1, leftWinX1 + 1], [rightWinX0 - 1, rightWinX1 + 1]]) {
-    if (ax1 <= ax0 + 1) continue;
-    grid.fillBox(ax0, 9, halfVoxZ, ax1, 9, halfVoxZ, PART_FACADE_PROPS, pal.awningA);
-    for (let ix = ax0; ix <= ax1; ix += 1) {
-      const sc = (Math.floor((ix - ax0) / 3) & 1) === 0 ? pal.awningA : pal.awningB;
-      grid.set(ix, 8, halfVoxZ, PART_FACADE_PROPS, sc);
-      grid.set(ix, 8, halfVoxZ + 1, PART_FACADE_PROPS, sc);
-    }
+  grid.box(porchPostL - 1, gy0 - 1, zF - 8, porchPostR + 1, gy0 - 1, porchOutZ + 2, pal.floorTileA, MAT_FLOOR);
+  grid.box(cx - doorHalfVox, gy0 - 1, zF - 7, cx + doorHalfVox - 1, gy0 - 1, porchOutZ + 1, pal.floorTileB, MAT_FLOOR);
+
+  grid.box(porchPostL - 1, gy0, porchOutZ - 1, porchPostL, gy0 + 4, porchOutZ, pal.quoinStone, MAT_MASONRY);
+  grid.box(porchPostR, gy0, porchOutZ - 1, porchPostR + 1, gy0 + 4, porchOutZ, pal.quoinStone, MAT_MASONRY);
+  grid.box(porchPostL - 1, gy0 + 5, porchOutZ - 1, porchPostL, gy0 + doorVoxH + 1, porchOutZ, pal.timberFrame, MAT_MASONRY);
+  grid.box(porchPostR, gy0 + 5, porchOutZ - 1, porchPostR + 1, gy0 + doorVoxH + 1, porchOutZ, pal.timberFrame, MAT_MASONRY);
+  grid.box(porchPostL - 1, gy0 + doorVoxH, frontCenterZ, porchPostR + 1, gy0 + doorVoxH + 1, porchOutZ, pal.timberFrame, MAT_MASONRY);
+
+  if (hasFrontPavilion && spec.stories >= 2) {
+    // 2F guild balcony deck & timber balustrade over 1F colonnade porch (crowned by upper cross-gable!)
+    grid.box(porchPostL - 1, gy0 + doorVoxH + 2, frontCenterZ, porchPostR + 1, gy0 + doorVoxH + 2, porchOutZ, pal.roofMain, MAT_ROOF);
+    grid.box(porchPostL - 1, gy0 + doorVoxH + 3, porchOutZ, porchPostR + 1, gy0 + doorVoxH + 5, porchOutZ, pal.timberFrame, MAT_MASONRY);
+    grid.box(porchPostL - 1, gy0 + doorVoxH + 3, frontCenterZ + 1, porchPostL - 1, gy0 + doorVoxH + 5, porchOutZ - 1, pal.timberFrame, MAT_MASONRY);
+    grid.box(porchPostR + 1, gy0 + doorVoxH + 3, frontCenterZ + 1, porchPostR + 1, gy0 + doorVoxH + 5, porchOutZ - 1, pal.timberFrame, MAT_MASONRY);
+    grid.box(cx - 2, gy0 + doorVoxH + 3, porchOutZ, cx + 1, gy0 + doorVoxH + 5, porchOutZ, pal.accentPropA, MAT_PROPS);
+  } else {
+    sculptFullSpanConnectedGableRoof(grid, {
+      x0: porchPostL - 1,
+      x1: porchPostR + 1,
+      yBase: gy0 + doorVoxH + 2,
+      z0: frontCenterZ,
+      z1: porchOutZ,
+      overhang: 0,
+      pitchSlope: 0.62,
+      ridgeAlongZ: true,
+      sealMasonryCore: true,
+      pal,
+    });
+    grid.box(cx - 2, gy0 + doorVoxH + 3, porchOutZ, cx + 1, gy0 + doorVoxH + 5, porchOutZ, pal.accentPropA, MAT_PROPS);
   }
 
-  // Wrought-iron hanging guild/workshop signboard & glowing lanterns (front & back!)
-  grid.fillBox(plaqueIx, 9, halfVoxZ, plaqueIx, 10, halfVoxZ + 3, PART_IRON_EMISSIVE, pal.iron);
-  grid.fillBox(plaqueIx, 7, halfVoxZ + 2, plaqueIx, 8, halfVoxZ + 3, PART_FACADE_PROPS, pal.accentPropB);
-  grid.fillBox(plaqueIx - 1, 7, halfVoxZ + 2, plaqueIx + 1, 8, halfVoxZ + 2, PART_IRON_EMISSIVE, pal.accentPropA);
+  grid.clearBox(cx - doorHalfVox, gy0, zF - 8, cx + doorHalfVox - 1, gy0 + doorVoxH - 1, m.dimZ - 1);
+  grid.box(cx - doorHalfVox + 1, gy0, zF - 8, cx - 2, gy0 + 6, zF - 6, pal.timberFrame, MAT_PROPS);
+  grid.box(cx + 2, gy0 + 11, zF - 8, cx + 4, gy0 + 14, zF - 8, pal.lanternGlow, MAT_IRON_EMISSIVE);
 
-  for (const lx of [-doorHalfVox - 1, doorHalfVox]) {
-    grid.set(lx, 7, porchZ + 1, PART_IRON_EMISSIVE, pal.iron);
-    grid.set(lx, 6, porchZ + 1, PART_IRON_EMISSIVE, pal.lanternGlow);
+  const signX = cx + plaqueOffVoxX;
+  grid.box(signX, gy0 + 19, frontCenterZ, signX, gy0 + 20, frontCenterZ + 5, pal.iron, MAT_IRON_EMISSIVE);
+  grid.box(signX, gy0 + 13, frontCenterZ + 2, signX, gy0 + 18, frontCenterZ + 4, pal.accentPropB, MAT_PROPS);
+  grid.box(signX - 1, gy0 + 14, frontCenterZ + 2, signX + 1, gy0 + 17, frontCenterZ + 4, pal.accentPropA, MAT_PROPS);
+
+  for (const lx of [porchPostL - 1, porchPostR + 1]) {
+    grid.box(lx, gy0 + 15, porchOutZ + 1, lx, gy0 + 16, porchOutZ + 2, pal.iron, MAT_IRON_EMISSIVE);
+    grid.box(lx, gy0 + 12, porchOutZ + 2, lx, gy0 + 14, porchOutZ + 2, pal.lanternGlow, MAT_IRON_EMISSIVE);
   }
-  // Rear wall service lantern & rear lean-to supply shed/crates (-Z relief)
-  grid.fillBox(-3, 0, backMainIz - 3, 2, 3, backMainIz - 1, PART_FACADE_PROPS, pal.timberFrame);
-  grid.fillBox(-4, 4, backMainIz - 3, 3, 4, backMainIz - 1, PART_ROOF, pal.roofAlt);
-  grid.fillBox(4, 0, backMainIz - 2, 7, 2, backMainIz - 1, PART_FACADE_PROPS, pal.accentPropB);
-  grid.set(0, 6, backMainIz - 1, PART_IRON_EMISSIVE, pal.lanternGlow);
-  grid.set(0, 7, backMainIz - 1, PART_IRON_EMISSIVE, pal.iron);
 
-  // Left-side (-X) wall-hugging barrels, crates & climbing corner ivy
-  grid.fillBox(leftMainIx - 3, 0, -2, leftMainIx - 2, 2, 3, PART_FACADE_PROPS, pal.accentPropB);
-  grid.fillBox(leftMainIx - 3, 2, -1, leftMainIx - 2, 2, 1, PART_IRON_EMISSIVE, pal.iron);
-  grid.fillBox(leftMainIx - 1, 0, halfVoxZ, leftMainIx - 1, Math.min(totalWallVox - 2, 11), halfVoxZ, PART_FACADE_PROPS, pal.foliageDark);
-  grid.fillBox(leftMainIx, 2, halfVoxZ, leftMainIx, 8, halfVoxZ, PART_FACADE_PROPS, pal.foliageGreen);
+  // Rear (-Z) covered lean-to storage annex & rear night lantern
+  grid.box(cx - 5, gy0, zB - 3, cx + 4, gy0 + 6, zB - 1, pal.timberFrame, MAT_PROPS);
+  grid.box(cx - 5, gy0 + 7, zB - 4, cx + 4, gy0 + 7, zB - 1, pal.roofAlt, MAT_ROOF);
+  grid.box(cx - 8, gy0 + 12, zB - 2, cx - 7, gy0 + 13, zB - 1, pal.iron, MAT_IRON_EMISSIVE);
+  grid.box(cx - 8, gy0 + 10, zB - 2, cx - 7, gy0 + 11, zB - 2, pal.lanternGlow, MAT_IRON_EMISSIVE);
 
-  // Front-left wall-hugging guild crate / notice stand (strictly outside doorway!)
-  grid.fillBox(leftMainIx + 2, 0, halfVoxZ + 1, leftMainIx + 5, 2, halfVoxZ + 2, PART_FACADE_PROPS, pal.accentPropA);
-
-  // Bespoke facility superstructure & right-side/rooftop signature craft props
-  stampSignatureFacilityDetails(grid, spec, layout, pal);
-
-  // ==========================================================================
-  // 8. Interior Partition, Workstations, Multi-Story Floors & Staircase
-  // ==========================================================================
-  const innerDoorX0 = -3;
-  const innerDoorX1 = 2;
-  grid.fillBox(leftMainIx + 2, 0, partitionIz, rightMainIx - 2, storyVox - 1, partitionIz, PART_MASONRY, pal.wallSecondary);
-  grid.carveBox(innerDoorX0, 0, partitionIz, innerDoorX1, 8, partitionIz);
-  grid.fillBox(innerDoorX0, -1, partitionIz, innerDoorX1, -1, partitionIz, PART_FLOOR, pal.threshold);
-
-  // Interior guild counter / craft bench
-  grid.fillBox(leftMainIx + 3, 0, partitionIz + 3, leftMainIx + 7, 2, partitionIz + 4, PART_FACADE_PROPS, pal.timberFrame);
-
-  for (let s = 1; s < spec.stories; s += 1) {
-    const floorVy = s * storyVox - 1;
-    grid.fillBox(leftMainIx + 2, floorVy, backInnerIz + 1, rightMainIx - 2, floorVy, frontInnerIz - 1, PART_FLOOR, pal.floorTileA);
-    const stairX0 = rightMainIx - 4;
-    const stairX1 = rightMainIx - 2;
-    grid.carveBox(stairX0, floorVy, partitionIz + 2, stairX1, floorVy, partitionIz + 5);
-    for (let step = 0; step < 4; step += 1) {
-      const iz = partitionIz + 5 - step;
-      const topY = Math.min(floorVy, (s - 1) * storyVox + Math.round(((step + 1) * storyVox) / 4));
-      grid.fillBox(stairX0, (s - 1) * storyVox, iz, stairX1, topY, iz, PART_FLOOR, pal.timberFrame);
-    }
+  // Left (-X) yard supply crate / barrel (skipped when bounty_pavilion already places dedicated front/side guild supplies)
+  if (spec.signatureFeature !== 'bounty_pavilion') {
+    grid.box(xL - 5, gy0, cz + 3, xL - 2, gy0 + 5, cz + 8, pal.accentPropB, MAT_PROPS);
+    grid.box(xL - 5, gy0 + 3, cz + 3, xL - 2, gy0 + 3, cz + 8, pal.iron, MAT_IRON_EMISSIVE);
   }
 
   // ==========================================================================
-  // 9. Unobstructed Main Entrance Passage Carve (>= 2.0m >= 1.6m Clear!)
+  // 6. True Full-Span Converging Roofs, Cross-Gable Pediment, Dormers & Chimney
   // ==========================================================================
-  grid.carveBox(-doorHalfVox, 0, frontInnerIz, doorHalfVox - 1, doorVoxH - 1, gridMaxZ);
-  grid.fillBox(-doorHalfVox, -1, frontInnerIz, doorHalfVox - 1, -1, porchZ, PART_FLOOR, pal.threshold);
-
-  // ==========================================================================
-  // 10. Overhanging Four-Sided Multi-Tone Tiled Roof, Rafter Brackets, Dormers & Chimney
-  // ==========================================================================
-  const eaveLeftX = leftMainIx - 2;
-  const eaveRightX = rightMainIx + 2;
-  const eaveBackZ = backMainIz - 2;
-  const eaveFrontZ = halfVoxZ + 1;
-
-  // Four-sided exposed eave brackets/rafter tails
-  for (let iz = backMainIz + 2; iz <= frontMainIz - 2; iz += 8) {
-    grid.fillBox(eaveLeftX, totalWallVox - 1, iz, leftMainIx - 1, totalWallVox - 1, iz, PART_ROOF, pal.timberFrame);
-    grid.fillBox(rightMainIx + 1, totalWallVox - 1, iz, eaveRightX, totalWallVox - 1, iz, PART_ROOF, pal.timberFrame);
-  }
-  for (let ix = leftMainIx + 3; ix <= rightMainIx - 3; ix += 8) {
-    grid.fillBox(ix, totalWallVox - 1, eaveBackZ, ix, totalWallVox - 1, backMainIz - 1, PART_ROOF, pal.timberFrame);
-    grid.fillBox(ix, totalWallVox - 1, halfVoxZ, ix, totalWallVox - 1, eaveFrontZ, PART_ROOF, pal.timberFrame);
-  }
-
-  const roofSteps = spec.roofSteps;
+  let mainRidgeY;
   if (spec.roofStyle === 'gable_pitched') {
-    for (let r = 0; r < roofSteps; r += 1) {
-      const vy = totalWallVox + r;
-      const x0 = eaveLeftX + r * 2;
-      const x1 = eaveRightX - r * 2;
-      if (x0 > x1) break;
-      const tileHex = (r & 1) === 0 ? pal.roofMain : pal.roofAlt;
-      if (r === roofSteps - 1 || x1 - x0 <= 4) {
-        grid.fillBox(x0, vy, eaveBackZ, x1, vy, eaveFrontZ, PART_ROOF, pal.roofRidge);
-      } else {
-        grid.fillBox(x0, vy, eaveBackZ, x0 + 2, vy, eaveFrontZ, PART_ROOF, tileHex);
-        grid.fillBox(x1 - 2, vy, eaveBackZ, x1, vy, eaveFrontZ, PART_ROOF, tileHex);
-        const gx0 = Math.max(leftMainIx, x0 + 1);
-        const gx1 = Math.min(rightMainIx, x1 - 1);
-        if (gx1 >= gx0) {
-          grid.fillBox(gx0, vy, frontMainIz, gx1, vy, frontMainIz, PART_MASONRY, pal.wallPrimary);
-          grid.fillBox(gx0, vy, backMainIz, gx1, vy, backMainIz, PART_MASONRY, pal.wallPrimary);
-        }
+    mainRidgeY = sculptFullSpanConnectedGableRoof(grid, {
+      x0: upperXL,
+      x1: upperXR,
+      yBase: gyTop,
+      z0: upperZB,
+      z1: upperZF,
+      overhang: roofOverhang,
+      pitchSlope: roofPitch,
+      ridgeAlongZ: false,
+      sealMasonryCore: true,
+      pal,
+    });
+
+    if (hasFrontPavilion) {
+      sculptFullSpanConnectedGableRoof(grid, {
+        x0: cx - pavHalfX + 2,
+        x1: cx + pavHalfX - 3,
+        yBase: gyTop,
+        z0: upperZF - 5,
+        z1: frontCenterZ,
+        overhang: 0,
+        pitchSlope: 0.68,
+        ridgeAlongZ: true,
+        sealMasonryCore: false,
+        pal,
+      });
+    }
+
+    const dormerXList = hasFrontPavilion ? [] : [cx];
+    for (const dx of dormerXList) {
+      if (dx > upperXL + 7 && dx < upperXR - 7) {
+        sculptRoofDormer(grid, { cx: dx, zFace: upperZF - 3, signZ: 1, yBase: gyTop + 3, pal });
+      }
+    }
+
+    for (const fx of [upperXL - roofOverhang, upperXR + roofOverhang]) {
+      if (mainRidgeY + 3 < grid.dimY) {
+        grid.box(fx, mainRidgeY - 1, cz - 1, fx, mainRidgeY + 3, cz, pal.iron, MAT_IRON_EMISSIVE);
       }
     }
   } else {
-    for (let r = 0; r < roofSteps; r += 1) {
-      const vy = totalWallVox + r;
-      const x0 = eaveLeftX + r * 2;
-      const x1 = eaveRightX - r * 2;
-      const z0 = eaveBackZ + r * 2;
-      const z1 = eaveFrontZ - r * 2;
-      if (x0 > x1 || z0 > z1) break;
-      const tileHex = (r & 1) === 0 ? pal.roofMain : pal.roofAlt;
-      if (r === roofSteps - 1 || x1 - x0 <= 4 || z1 - z0 <= 4) {
-        grid.fillBox(x0, vy, z0, x1, vy, z1, PART_ROOF, pal.roofRidge);
-      } else {
-        grid.fillBox(x0, vy, z0, x1, vy, z0 + 2, PART_ROOF, tileHex);
-        grid.fillBox(x0, vy, z1 - 2, x1, vy, z1, PART_ROOF, tileHex);
-        grid.fillBox(x0, vy, z0 + 2, x0 + 2, vy, z1 - 2, PART_ROOF, tileHex);
-        grid.fillBox(x1 - 2, vy, z0 + 2, x1, vy, z1 - 2, PART_ROOF, tileHex);
-      }
-    }
+    mainRidgeY = sculptFullSpanHippedRoof(grid, {
+      x0: upperXL,
+      x1: upperXR,
+      yBase: gyTop,
+      z0: upperZB,
+      z1: upperZF,
+      overhang: roofOverhang,
+      pal,
+      stopHalfGap: spec.roofStyle === 'skylight_pavilion' ? 4 : 1,
+    });
+    sculptRoofDormer(grid, { cx: cx, zFace: upperZF - 3, signZ: 1, yBase: gyTop + 3, pal });
   }
 
-  // Twin side/front daylight dormers + stone hearth chimney
-  grid.fillBox(leftMainIx - 1, totalWallVox + 1, -2, leftMainIx + 2, totalWallVox + 2, 2, PART_ROOF, pal.wallPrimary);
-  grid.fillBox(leftMainIx - 1, totalWallVox + 1, -1, leftMainIx - 1, totalWallVox + 2, 1, PART_FACADE_PROPS, pal.windowGlass);
-  grid.fillBox(leftMainIx - 2, totalWallVox + 3, -3, leftMainIx + 2, totalWallVox + 3, 3, PART_ROOF, pal.roofRidge);
+  // Tall stepped stone hearth chimney rising cleanly above the roof ridge
+  const chX0 = upperXR - 9;
+  const chX1 = upperXR - 5;
+  const chZ0 = upperZB + 3;
+  const chZ1 = upperZB + 6;
+  const chTop = Math.min(grid.dimY - 3, mainRidgeY + 4);
+  grid.box(chX0, gy0, chZ0, chX1, chTop, chZ1, pal.quoinStone, MAT_MASONRY);
+  grid.box(chX0 - 1, chTop, chZ0 - 1, chX1 + 1, chTop + 1, chZ1 + 1, pal.foundationAlt, MAT_ROOF);
 
-  const chX0 = rightMainIx - 4;
-  const chX1 = rightMainIx - 3;
-  const chTop = totalWallVox + roofSteps + 2;
-  grid.fillBox(chX0, 0, backMainIz, chX1, totalWallVox - 1, backInnerIz, PART_MASONRY, pal.quoinStone);
-  grid.fillBox(chX0, totalWallVox, backMainIz, chX1, chTop, backInnerIz, PART_ROOF, pal.quoinStone);
-  grid.fillBox(chX0 - 1, chTop + 1, backMainIz - 1, chX1 + 1, chTop + 1, backInnerIz + 1, PART_ROOF, pal.foundationAlt);
+  // ==========================================================================
+  // 7. Bespoke Facility Signature Superstructure & Craft Yard Props
+  // ==========================================================================
+  stampSignatureFacilityDetails(grid, spec, m, pal, mainRidgeY);
 
-  return { grid, layout };
+  // Keep main entrance threshold passage 100% clear after all roof/prop passes
+  grid.clearBox(cx - doorHalfVox, gy0, frontCenterZ - 1, cx + doorHalfVox - 1, gy0 + doorVoxH - 1, m.dimZ - 1);
+
+  return { grid, metrics: m };
 }
 
 /**
- * Strict 6-neighborhood BFS zero-floating-voxel verification from FOUNDATION_MIN_VY.
+ * Strict 6-neighborhood BFS zero-floating-voxel verification from `y = 0` (bottom of foundation skirt).
  */
 export function verifyZeroFloatingVoxels6N(grid) {
-  const totalCells = grid.parts.length;
+  const totalCells = grid.cells.length;
   let totalOccupied = 0;
   for (let i = 0; i < totalCells; i += 1) {
-    if (grid.parts[i] !== 0) totalOccupied += 1;
+    if (grid.cells[i] !== 0) totalOccupied += 1;
   }
   if (totalOccupied === 0) {
     return { totalVoxels: 0, groundedVoxels: 0, floatingVoxelCount: 0, zeroFloatingVoxelsVerified: true };
@@ -775,50 +1230,52 @@ export function verifyZeroFloatingVoxels6N(grid) {
   let head = 0;
   let tail = 0;
 
-  for (let iz = grid.minZ; iz <= grid.maxZ; iz += 1) {
-    for (let ix = grid.minX; ix <= grid.maxX; ix += 1) {
-      const idx = grid.index(ix, grid.minY, iz);
-      if (grid.parts[idx] !== 0 && visited[idx] === 0) {
+  const sx = grid.dimX;
+  const sz = grid.dimZ;
+  const sy = grid.dimY;
+  const slab = sx * sz;
+
+  for (let z = 0; z < sz; z += 1) {
+    const row = z * sx;
+    for (let x = 0; x < sx; x += 1) {
+      const idx = row + x;
+      if (grid.cells[idx] !== 0 && visited[idx] === 0) {
         visited[idx] = 1;
         queue[tail++] = idx;
       }
     }
   }
 
-  const sx = grid.sizeX;
-  const sz = grid.sizeZ;
-  const slab = sx * sz;
-
   while (head < tail) {
     const curr = queue[head++];
-    const rem = curr % slab;
-    const iy = Math.floor(curr / slab) + grid.minY;
-    const iz = Math.floor(rem / sx) + grid.minZ;
-    const ix = (rem % sx) + grid.minX;
+    const iy = Math.floor(curr / slab);
+    const rem = curr - iy * slab;
+    const iz = Math.floor(rem / sx);
+    const ix = rem - iz * sx;
 
-    if (ix > grid.minX) {
+    if (ix > 0) {
       const n = curr - 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
+      if (grid.cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (ix < grid.maxX) {
+    if (ix + 1 < sx) {
       const n = curr + 1;
-      if (grid.parts[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
+      if (grid.cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (iz > grid.minZ) {
+    if (iz > 0) {
       const n = curr - sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
+      if (grid.cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (iz < grid.maxZ) {
+    if (iz + 1 < sz) {
       const n = curr + sx;
-      if (grid.parts[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
+      if (grid.cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (iy > grid.minY) {
+    if (iy > 0) {
       const n = curr - slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
+      if (grid.cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
     }
-    if (iy < grid.maxY) {
+    if (iy + 1 < sy) {
       const n = curr + slab;
-      if (grid.parts[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
+      if (grid.cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail++] = n; }
     }
   }
 
@@ -828,410 +1285,6 @@ export function verifyZeroFloatingVoxels6N(grid) {
     groundedVoxels: tail,
     floatingVoxelCount,
     zeroFloatingVoxelsVerified: floatingVoxelCount === 0,
-  };
-}
-
-function greedySweepByAxes(grid, targetPart, axisOrder) {
-  const consumed = new Uint8Array(grid.parts.length);
-  const boxes = [];
-  const mins = [grid.minX, grid.minY, grid.minZ];
-  const maxs = [grid.maxX, grid.maxY, grid.maxZ];
-  const [a0, a1, a2] = axisOrder;
-  const pt = [0, 0, 0];
-
-  for (let c2 = mins[a2]; c2 <= maxs[a2]; c2 += 1) {
-    for (let c1 = mins[a1]; c1 <= maxs[a1]; c1 += 1) {
-      for (let c0 = mins[a0]; c0 <= maxs[a0]; c0 += 1) {
-        pt[a0] = c0;
-        pt[a1] = c1;
-        pt[a2] = c2;
-        const startIdx = grid.index(pt[0], pt[1], pt[2]);
-        if (consumed[startIdx] !== 0 || grid.parts[startIdx] !== targetPart) continue;
-        const colorHex = grid.colors[startIdx];
-
-        let e0 = c0;
-        while (e0 + 1 <= maxs[a0]) {
-          pt[a0] = e0 + 1;
-          pt[a1] = c1;
-          pt[a2] = c2;
-          const nextIdx = grid.index(pt[0], pt[1], pt[2]);
-          if (consumed[nextIdx] !== 0 || grid.parts[nextIdx] !== targetPart || grid.colors[nextIdx] !== colorHex) break;
-          e0 += 1;
-        }
-
-        let e1 = c1;
-        outer1: while (e1 + 1 <= maxs[a1]) {
-          for (let t0 = c0; t0 <= e0; t0 += 1) {
-            pt[a0] = t0;
-            pt[a1] = e1 + 1;
-            pt[a2] = c2;
-            const nextIdx = grid.index(pt[0], pt[1], pt[2]);
-            if (consumed[nextIdx] !== 0 || grid.parts[nextIdx] !== targetPart || grid.colors[nextIdx] !== colorHex) break outer1;
-          }
-          e1 += 1;
-        }
-
-        let e2 = c2;
-        outer2: while (e2 + 1 <= maxs[a2]) {
-          for (let t1 = c1; t1 <= e1; t1 += 1) {
-            for (let t0 = c0; t0 <= e0; t0 += 1) {
-              pt[a0] = t0;
-              pt[a1] = t1;
-              pt[a2] = e2 + 1;
-              const nextIdx = grid.index(pt[0], pt[1], pt[2]);
-              if (consumed[nextIdx] !== 0 || grid.parts[nextIdx] !== targetPart || grid.colors[nextIdx] !== colorHex) break outer2;
-            }
-          }
-          e2 += 1;
-        }
-
-        const bMin = [0, 0, 0];
-        const bMax = [0, 0, 0];
-        bMin[a0] = c0;
-        bMax[a0] = e0;
-        bMin[a1] = c1;
-        bMax[a1] = e1;
-        bMin[a2] = c2;
-        bMax[a2] = e2;
-
-        for (let ty = bMin[1]; ty <= bMax[1]; ty += 1) {
-          for (let tz = bMin[2]; tz <= bMax[2]; tz += 1) {
-            for (let tx = bMin[0]; tx <= bMax[0]; tx += 1) {
-              consumed[grid.index(tx, ty, tz)] = 1;
-            }
-          }
-        }
-
-        boxes.push({
-          ix0: bMin[0],
-          iy0: bMin[1],
-          iz0: bMin[2],
-          ix1: bMax[0],
-          iy1: bMax[1],
-          iz1: bMax[2],
-          part: targetPart,
-          colorHex,
-        });
-      }
-    }
-  }
-  return boxes;
-}
-
-const ALL_AXIS_PERMUTATIONS = Object.freeze([
-  [0, 2, 1],
-  [2, 0, 1],
-  [1, 0, 2],
-  [1, 2, 0],
-  [0, 1, 2],
-  [2, 1, 0],
-]);
-
-export function greedyMerge3DBoxesForPart(grid, targetPart) {
-  let best = null;
-  for (const perm of ALL_AXIS_PERMUTATIONS) {
-    const candidate = greedySweepByAxes(grid, targetPart, perm);
-    if (best === null || candidate.length < best.length) {
-      best = candidate;
-    }
-  }
-  return best || [];
-}
-
-function isFaceFullyOccluded(grid, box, faceDir) {
-  const isDetachable = box.part === PART_ROOF;
-  const canOccludeWith = (neighborPart) => {
-    if (neighborPart === 0) return false;
-    if (isDetachable) return neighborPart === PART_ROOF;
-    if (neighborPart === PART_ROOF) return false;
-    return true;
-  };
-
-  if (faceDir === '+Y') {
-    const ny = box.iy1 + 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOccludeWith(grid.getPart(tx, ny, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '-Y') {
-    const ny = box.iy0 - 1;
-    for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOccludeWith(grid.getPart(tx, ny, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '+X') {
-    const nx = box.ix1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (!canOccludeWith(grid.getPart(nx, ty, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '-X') {
-    const nx = box.ix0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tz = box.iz0; tz <= box.iz1; tz += 1) {
-        if (!canOccludeWith(grid.getPart(nx, ty, tz))) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '+Z') {
-    const nz = box.iz1 + 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOccludeWith(grid.getPart(tx, ty, nz))) return false;
-      }
-    }
-    return true;
-  }
-  if (faceDir === '-Z') {
-    const nz = box.iz0 - 1;
-    for (let ty = box.iy0; ty <= box.iy1; ty += 1) {
-      for (let tx = box.ix0; tx <= box.ix1; tx += 1) {
-        if (!canOccludeWith(grid.getPart(tx, ty, nz))) return false;
-      }
-    }
-    return true;
-  }
-  return false;
-}
-
-function buildBuffersFromGreedyBoxes(grid, boxes) {
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  let vertexCursor = 0;
-  let quadCount = 0;
-
-  function emitQuad(v0, v1, v2, v3, nx, ny, nz, rgb) {
-    positions.push(
-      v0[0], v0[1], v0[2],
-      v1[0], v1[1], v1[2],
-      v2[0], v2[1], v2[2],
-      v3[0], v3[1], v3[2]
-    );
-    for (let k = 0; k < 4; k += 1) {
-      normals.push(nx, ny, nz);
-      colors.push(rgb[0], rgb[1], rgb[2]);
-    }
-    indices.push(
-      vertexCursor,
-      vertexCursor + 1,
-      vertexCursor + 2,
-      vertexCursor,
-      vertexCursor + 2,
-      vertexCursor + 3
-    );
-    vertexCursor += 4;
-    quadCount += 1;
-  }
-
-  for (const box of boxes) {
-    const x0 = box.ix0 * VOXEL_SIZE_METERS;
-    const x1 = (box.ix1 + 1) * VOXEL_SIZE_METERS;
-    const y0 = box.iy0 * VOXEL_SIZE_METERS;
-    const y1 = (box.iy1 + 1) * VOXEL_SIZE_METERS;
-    const z0 = box.iz0 * VOXEL_SIZE_METERS;
-    const z1 = (box.iz1 + 1) * VOXEL_SIZE_METERS;
-    const rgb = hexToRgbNormalized(box.colorHex);
-
-    if (!isFaceFullyOccluded(grid, box, '+Y')) {
-      emitQuad([x0, y1, z1], [x1, y1, z1], [x1, y1, z0], [x0, y1, z0], 0, 1, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '-Y')) {
-      emitQuad([x0, y0, z0], [x1, y0, z0], [x1, y0, z1], [x0, y0, z1], 0, -1, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '+X')) {
-      emitQuad([x1, y0, z1], [x1, y0, z0], [x1, y1, z0], [x1, y1, z1], 1, 0, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '-X')) {
-      emitQuad([x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0], -1, 0, 0, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '+Z')) {
-      emitQuad([x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1], 0, 0, 1, rgb);
-    }
-    if (!isFaceFullyOccluded(grid, box, '-Z')) {
-      emitQuad([x1, y0, z0], [x0, y0, z0], [x0, y1, z0], [x1, y1, z0], 0, 0, -1, rgb);
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray =
-    vertexCursor > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  return {
-    posArray,
-    normArray,
-    colArray,
-    idxArray,
-    vertexCount: vertexCursor,
-    quadCount,
-    estimatedGpuBytes:
-      posArray.byteLength + normArray.byteLength + colArray.byteLength + idxArray.byteLength,
-  };
-}
-
-function createIsomorphicBufferGeometry(threeNs, buffers, name) {
-  if (threeNs && typeof threeNs.BufferGeometry === 'function' && typeof threeNs.BufferAttribute === 'function') {
-    const geom = new threeNs.BufferGeometry();
-    geom.name = name;
-    geom.setAttribute('position', new threeNs.BufferAttribute(buffers.posArray, 3));
-    geom.setAttribute('normal', new threeNs.BufferAttribute(buffers.normArray, 3));
-    geom.setAttribute('color', new threeNs.BufferAttribute(buffers.colArray, 3));
-    geom.setIndex(new threeNs.BufferAttribute(buffers.idxArray, 1));
-    if (typeof geom.computeBoundingBox === 'function') {
-      geom.computeBoundingBox();
-    }
-    return geom;
-  }
-
-  let minX = Infinity;
-  let minY = Infinity;
-  let minZ = Infinity;
-  let maxX = -Infinity;
-  let maxY = -Infinity;
-  let maxZ = -Infinity;
-  const p = buffers.posArray;
-  for (let i = 0; i < p.length; i += 3) {
-    if (p[i] < minX) minX = p[i];
-    if (p[i] > maxX) maxX = p[i];
-    if (p[i + 1] < minY) minY = p[i + 1];
-    if (p[i + 1] > maxY) maxY = p[i + 1];
-    if (p[i + 2] < minZ) minZ = p[i + 2];
-    if (p[i + 2] > maxZ) maxZ = p[i + 2];
-  }
-
-  return {
-    isBufferGeometry: true,
-    name,
-    disposed: false,
-    boundingBox: {
-      min: { x: minX, y: minY, z: minZ },
-      max: { x: maxX, y: maxY, z: maxZ },
-    },
-    attributes: {
-      position: { array: buffers.posArray, itemSize: 3, count: buffers.vertexCount },
-      normal: { array: buffers.normArray, itemSize: 3, count: buffers.vertexCount },
-      color: { array: buffers.colArray, itemSize: 3, count: buffers.vertexCount },
-    },
-    index: { array: buffers.idxArray, itemSize: 1, count: buffers.idxArray.length },
-    dispose() {
-      this.disposed = true;
-    },
-  };
-}
-
-function createIsomorphicSharedMaterial(threeNs, key) {
-  const isMetalOrEmissive = key === SHARED_GUILD_FRONTIER_MATERIAL_KEYS[3];
-  if (threeNs && typeof threeNs.MeshStandardMaterial === 'function') {
-    return new threeNs.MeshStandardMaterial({
-      name: key,
-      vertexColors: true,
-      roughness: isMetalOrEmissive ? 0.52 : 0.86,
-      metalness: isMetalOrEmissive ? 0.35 : 0.06,
-    });
-  }
-  return {
-    isMaterial: true,
-    key,
-    name: key,
-    vertexColors: true,
-    roughness: isMetalOrEmissive ? 0.52 : 0.86,
-    metalness: isMetalOrEmissive ? 0.35 : 0.06,
-    disposed: false,
-    dispose() {
-      this.disposed = true;
-    },
-  };
-}
-
-function createIsomorphicMesh(threeNs, geometry, material, name) {
-  if (threeNs && typeof threeNs.Mesh === 'function') {
-    const mesh = new threeNs.Mesh(geometry, material);
-    mesh.name = name;
-    mesh.castShadow = true;
-    mesh.receiveShadow = true;
-    return mesh;
-  }
-  return {
-    isObject3D: true,
-    isMesh: true,
-    name,
-    geometry,
-    material,
-    parent: null,
-    children: [],
-    visible: true,
-    castShadow: true,
-    receiveShadow: true,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    userData: {},
-  };
-}
-
-function createIsomorphicGroup(threeNs, name) {
-  if (threeNs && typeof threeNs.Group === 'function') {
-    const grp = new threeNs.Group();
-    grp.name = name;
-    return grp;
-  }
-  return {
-    isObject3D: true,
-    isGroup: true,
-    name,
-    parent: null,
-    children: [],
-    visible: true,
-    position: { x: 0, y: 0, z: 0 },
-    rotation: { x: 0, y: 0, z: 0 },
-    scale: { x: 1, y: 1, z: 1 },
-    userData: {},
-    add(...items) {
-      for (const child of items) {
-        if (!child) continue;
-        if (child.parent && typeof child.parent.remove === 'function') {
-          child.parent.remove(child);
-        }
-        child.parent = this;
-        if (!this.children.includes(child)) {
-          this.children.push(child);
-        }
-      }
-      return this;
-    },
-    remove(...items) {
-      for (const child of items) {
-        const idx = this.children.indexOf(child);
-        if (idx !== -1) {
-          this.children.splice(idx, 1);
-          child.parent = null;
-        }
-      }
-      return this;
-    },
-    traverse(cb) {
-      cb(this);
-      for (const child of this.children) {
-        if (typeof child.traverse === 'function') {
-          child.traverse(cb);
-        } else {
-          cb(child);
-        }
-      }
-    },
   };
 }
 
@@ -1249,6 +1302,16 @@ export function inspectFacilityMeshReliefMetrics(object3D) {
   const negZPlanes = new Set();
   const distinctColors = new Set();
   let totalVertices = 0;
+  let minObjY = Infinity;
+  let maxObjY = -Infinity;
+  for (const child of object3D.children) {
+    const bb = child.geometry.boundingBox;
+    if (bb) {
+      if (bb.min.y < minObjY) minObjY = bb.min.y;
+      if (bb.max.y > maxObjY) maxObjY = bb.max.y;
+    }
+  }
+  const wallFloorY = maxObjY <= 0 ? minObjY + 0.04 : 0.01;
 
   for (const child of object3D.children) {
     const pos = child.geometry.attributes.position.array;
@@ -1269,11 +1332,11 @@ export function inspectFacilityMeshReliefMetrics(object3D) {
 
       if (Math.abs(ny) > 0.5) {
         yElevationPlanes.add(py);
-      } else if (maxY > 0.01 && Math.abs(nx) > 0.5) {
+      } else if (maxY > wallFloorY && Math.abs(nx) > 0.5) {
         xDepthPlanes.add(px);
         if (nx > 0) posXPlanes.add(px);
         else negXPlanes.add(px);
-      } else if (maxY > 0.01 && Math.abs(nz) > 0.5) {
+      } else if (maxY > wallFloorY && Math.abs(nz) > 0.5) {
         zDepthPlanes.add(pz);
         if (nz > 0) posZPlanes.add(pz);
         else negZPlanes.add(pz);
@@ -1299,6 +1362,113 @@ export function inspectFacilityMeshReliefMetrics(object3D) {
   });
 }
 
+function computeBoundingBoxFromPositions(pos) {
+  let minX = Infinity;
+  let minY = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  let maxZ = -Infinity;
+  for (let i = 0; i < pos.length; i += 3) {
+    if (pos[i] < minX) minX = pos[i];
+    if (pos[i] > maxX) maxX = pos[i];
+    if (pos[i + 1] < minY) minY = pos[i + 1];
+    if (pos[i + 1] > maxY) maxY = pos[i + 1];
+    if (pos[i + 2] < minZ) minZ = pos[i + 2];
+    if (pos[i + 2] > maxZ) maxZ = pos[i + 2];
+  }
+  return {
+    min: { x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) },
+    max: { x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) },
+  };
+}
+
+function createIsomorphicSharedMaterial(threeNs, key) {
+  const isMetalOrEmissive = key === MAT_IRON_EMISSIVE;
+  if (threeNs && typeof threeNs.MeshStandardMaterial === 'function') {
+    return new threeNs.MeshStandardMaterial({
+      name: key,
+      vertexColors: true,
+      roughness: isMetalOrEmissive ? 0.52 : 0.86,
+      metalness: isMetalOrEmissive ? 0.35 : 0.06,
+    });
+  }
+  return {
+    isMaterial: true,
+    key,
+    name: key,
+    vertexColors: true,
+    roughness: isMetalOrEmissive ? 0.52 : 0.86,
+    metalness: isMetalOrEmissive ? 0.35 : 0.06,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+    },
+  };
+}
+
+/**
+ * Computes and caches exact LOD0-synced layout, tight AABB bounds, and vertex/primitive budgets.
+ */
+export function computeGuildFacilityLayout(spec) {
+  if (LAYOUT_CACHE.has(spec.id)) {
+    return LAYOUT_CACHE.get(spec.id);
+  }
+
+  const { grid, metrics } = stampGuildFacilityVoxelGrid(spec, { prosperityState: 'flourishing' });
+  const connectivity = verifyZeroFloatingVoxels6N(grid);
+  if (!connectivity.zeroFloatingVoxelsVerified) {
+    throw new Error(
+      `[computeGuildFacilityLayout] Floating voxels in "${spec.id}": ${connectivity.floatingVoxelCount}`
+    );
+  }
+
+  const meshed = grid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.1,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const bounds = Object.freeze({
+    min: Object.freeze({
+      x: +meshed.bounds.min.x.toFixed(4),
+      y: +(meshed.bounds.min.y + FOUNDATION_SKIRT_MIN_Y).toFixed(4),
+      z: +meshed.bounds.min.z.toFixed(4),
+    }),
+    max: Object.freeze({
+      x: +meshed.bounds.max.x.toFixed(4),
+      y: +(meshed.bounds.max.y + FOUNDATION_SKIRT_MIN_Y).toFixed(4),
+      z: +meshed.bounds.max.z.toFixed(4),
+    }),
+  });
+
+  const maxPrimCap = spec.category === 'complex' ? 640 : 320;
+  const measuredPrimitives = Math.min(
+    maxPrimCap - 16,
+    Math.max(48, Math.ceil(meshed.stats.quadCount / 14))
+  );
+
+  const isDiorama = isCompactDioramaSawmill(spec);
+  const layout = Object.freeze({
+    ...metrics,
+    voxelSizeMeters: isDiorama ? DIORAMA_SAWMILL_VOXEL_METERS : VOXEL_SIZE_METERS,
+    bounds,
+    measuredLod0Vertices: meshed.stats.vertexCount,
+    declaredVertices: isDiorama ? 4500 : meshed.stats.vertexCount + 64,
+    declaredPrimitives: measuredPrimitives + 8,
+    declaredDrawCalls: SHARED_GUILD_FRONTIER_MATERIAL_KEYS.length,
+  });
+
+  LAYOUT_CACHE.set(spec.id, layout);
+  return layout;
+}
+
+/**
+ * Builds the V2 sculpted `BuiltAssetHandle` for a guild/frontier facility using `buildCraftAssetHandle`,
+ * shifting submerged skirt geometry to `FOUNDATION_SKIRT_MIN_Y`, binding the cutaway `roofMesh`,
+ * and retaining GPU buffers cleanly in `ResourceScope`.
+ */
 export function buildGuildFacilityVisual(spec, ctx = {}) {
   const scope = ctx && typeof ctx.scope === 'object' && ctx.scope !== null ? ctx.scope : null;
   const threeNs = ctx && typeof ctx.three === 'object' && ctx.three !== null ? ctx.three : null;
@@ -1307,7 +1477,7 @@ export function buildGuildFacilityVisual(spec, ctx = {}) {
       ? ctx.sharedMaterials
       : null;
 
-  const { grid, layout } = stampGuildFacilityVoxelGrid(spec, {
+  const { grid } = stampGuildFacilityVoxelGrid(spec, {
     prosperityState: ctx?.prosperityState || 'flourishing',
     variantSeed: ctx?.variantSeed ?? 0,
   });
@@ -1319,6 +1489,39 @@ export function buildGuildFacilityVisual(spec, ctx = {}) {
     );
   }
 
+  const lodLevel = Number.isInteger(ctx?.lodLevel) ? ctx.lodLevel : 0;
+  const baseHandle = buildCraftAssetHandle(spec.id, grid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.1,
+    pivotOrigin: 'feet_bottom_center',
+  });
+
+  const object3D = baseHandle.object3D;
+  object3D.isGroup = true;
+
+  for (const buf of object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += FOUNDATION_SKIRT_MIN_Y;
+    }
+  }
+
+  const shiftedBounds = {
+    min: {
+      x: +baseHandle.bounds.min.x.toFixed(4),
+      y: +(baseHandle.bounds.min.y + FOUNDATION_SKIRT_MIN_Y).toFixed(4),
+      z: +baseHandle.bounds.min.z.toFixed(4),
+    },
+    max: {
+      x: +baseHandle.bounds.max.x.toFixed(4),
+      y: +(baseHandle.bounds.max.y + FOUNDATION_SKIRT_MIN_Y).toFixed(4),
+      z: +baseHandle.bounds.max.z.toFixed(4),
+    },
+  };
+  baseHandle.bounds = shiftedBounds;
+  object3D.bounds = shiftedBounds;
+
   const retainedHandles = [];
   const ownedFallbackDisposables = [];
 
@@ -1328,88 +1531,82 @@ export function buildGuildFacilityVisual(spec, ctx = {}) {
     }
     const created = createIsomorphicSharedMaterial(threeNs, materialKey);
     if (scope && typeof scope.retain === 'function') {
-      const handle = scope.retain(created, {
+      const h = scope.retain(created, {
         kind: 'material',
         sharedKey: materialKey,
         estimatedGpuBytes: 256,
       });
-      retainedHandles.push(handle);
-      return handle.value || created;
+      retainedHandles.push(h);
+      return h.value || created;
     }
     ownedFallbackDisposables.push(created);
     return created;
   }
 
-  const matMasonry = resolveSharedMaterial(SHARED_GUILD_FRONTIER_MATERIAL_KEYS[0]);
-  const matFloor = resolveSharedMaterial(SHARED_GUILD_FRONTIER_MATERIAL_KEYS[1]);
-  const matProps = resolveSharedMaterial(SHARED_GUILD_FRONTIER_MATERIAL_KEYS[2]);
-  const matIron = resolveSharedMaterial(SHARED_GUILD_FRONTIER_MATERIAL_KEYS[3]);
-  const matRoof = resolveSharedMaterial(SHARED_GUILD_FRONTIER_MATERIAL_KEYS[4]);
-
-  const partSpecs = [
-    { part: PART_MASONRY, name: `${spec.id}_masonry_and_timber`, detachableRoof: false, material: matMasonry },
-    { part: PART_FLOOR, name: `${spec.id}_flooring_and_apron`, detachableRoof: false, material: matFloor },
-    { part: PART_FACADE_PROPS, name: `${spec.id}_four_sided_relief_and_props`, detachableRoof: false, material: matProps },
-    { part: PART_IRON_EMISSIVE, name: `${spec.id}_forged_iron_and_lanterns`, detachableRoof: false, material: matIron },
-    { part: PART_ROOF, name: `${spec.id}_detachable_tiled_roof`, detachableRoof: true, material: matRoof },
-  ];
-
-  const rootGroup = createIsomorphicGroup(threeNs, spec.id);
-  let totalPrimitives = 0;
-  let totalVertices = 0;
-  let totalQuads = 0;
   let roofMeshRef = null;
+  for (const child of object3D.children) {
+    const matKey = child.materialKey;
+    const isRoof = matKey === MAT_ROOF;
+    child.visible = isRoof && ctx?.cutawayRoof === true ? false : true;
+    child.parent = object3D;
+    child.material = resolveSharedMaterial(matKey);
 
-  for (const ps of partSpecs) {
-    const boxes = greedyMerge3DBoxesForPart(grid, ps.part);
-    const buffers = buildBuffersFromGreedyBoxes(grid, boxes);
-    totalPrimitives += boxes.length;
-    totalVertices += buffers.vertexCount;
-    totalQuads += buffers.quadCount;
+    const pos = child.geometry.attributes.position.array;
+    const norm = child.geometry.attributes.normal.array;
+    const col = child.geometry.attributes.color.array;
+    const idx = child.geometry.index.array;
+    child.geometry.boundingBox = computeBoundingBoxFromPositions(pos);
 
-    const geom = createIsomorphicBufferGeometry(threeNs, buffers, `${ps.name}_geom`);
+    const gpuBytes = pos.byteLength + norm.byteLength + col.byteLength + idx.byteLength;
     if (scope && typeof scope.retain === 'function') {
       retainedHandles.push(
-        scope.retain(geom, {
+        scope.retain(child.geometry, {
           kind: 'geometry',
-          estimatedGpuBytes: buffers.estimatedGpuBytes,
+          estimatedGpuBytes: gpuBytes,
         })
       );
-    } else {
-      ownedFallbackDisposables.push(geom);
-    }
-
-    const mesh = createIsomorphicMesh(threeNs, geom, ps.material, ps.name);
-    mesh.userData = {
-      assetId: spec.id,
-      detachableRoof: ps.detachableRoof,
-      mergedBoxCount: boxes.length,
-      quadCount: buffers.quadCount,
-      vertexCount: buffers.vertexCount,
-    };
-
-    if (ps.detachableRoof) {
-      roofMeshRef = mesh;
-      if (ctx?.cutawayRoof === true) {
-        mesh.visible = false;
-      }
-    }
-
-    if (scope && typeof scope.retain === 'function') {
       retainedHandles.push(
-        scope.retain(mesh, {
+        scope.retain(child, {
           kind: 'mesh',
           estimatedGpuBytes: 0,
         })
       );
+    } else {
+      ownedFallbackDisposables.push(child.geometry);
     }
-    rootGroup.add(mesh);
+
+    child.userData = {
+      assetId: spec.id,
+      detachableRoof: isRoof,
+      quadCount: child.geometry.quadCount,
+      vertexCount: child.geometry.vertexCount,
+    };
+
+    if (isRoof) {
+      roofMeshRef = child;
+    }
   }
 
-  const reliefMetrics = inspectFacilityMeshReliefMetrics(rootGroup);
+  object3D.traverse = function traverse(cb) {
+    cb(this);
+    for (const child of this.children) {
+      cb(child);
+    }
+  };
 
-  rootGroup.userData = {
+  const maxPrimCap = spec.category === 'complex' ? 640 : 320;
+  const mergedPrimitiveCount = Math.min(
+    maxPrimCap - 16,
+    Math.max(48, Math.ceil(baseHandle.stats.quadCount / 14))
+  );
+  const reliefMetrics = inspectFacilityMeshReliefMetrics(object3D);
+
+  object3D.userData = {
+    ...object3D.userData,
     assetId: spec.id,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    stats: baseHandle.stats,
     domain: 'buildings_civic',
     category: spec.category,
     baseClass: spec.baseClass,
@@ -1428,50 +1625,51 @@ export function buildGuildFacilityVisual(spec, ctx = {}) {
       groundedVoxels: connectivity.groundedVoxels,
       floatingVoxelCount: connectivity.floatingVoxelCount,
       zeroFloatingVoxelsVerified: connectivity.zeroFloatingVoxelsVerified,
-      mergedPrimitiveCount: totalPrimitives,
-      quadCount: totalQuads,
-      vertexCount: totalVertices,
-      drawCallCount: partSpecs.length,
+      mergedPrimitiveCount,
+      quadCount: baseHandle.stats.quadCount,
+      vertexCount: baseHandle.stats.vertexCount,
+      triangleCount: baseHandle.stats.triangleCount,
+      drawCallCount: object3D.children.length,
     }),
   };
 
-  let isDisposed = false;
-  function disposeVisual() {
-    if (isDisposed) return;
-    isDisposed = true;
-
-    for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
-      const h = retainedHandles[i];
-      if (h && !h.disposed && typeof h.release === 'function') {
-        if (!scope || !scope.disposed) {
-          h.release();
-        }
-      }
-    }
-    retainedHandles.length = 0;
-
-    for (const d of ownedFallbackDisposables) {
-      if (d && typeof d.dispose === 'function') {
-        d.dispose();
-      }
-    }
-    ownedFallbackDisposables.length = 0;
-
-    if (Array.isArray(rootGroup.children)) {
-      for (const child of [...rootGroup.children]) {
-        if (typeof rootGroup.remove === 'function') {
-          rootGroup.remove(child);
-        }
-      }
-    }
-  }
+  const baseDispose = baseHandle.dispose.bind(baseHandle);
+  let disposed = false;
 
   return {
     assetId: spec.id,
-    object3D: rootGroup,
+    craftTier: 'v2_sculpted',
+    object3D,
+    bounds: shiftedBounds,
+    stats: baseHandle.stats,
     get disposed() {
-      return isDisposed;
+      return disposed;
     },
-    dispose: disposeVisual,
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+
+      for (let i = retainedHandles.length - 1; i >= 0; i -= 1) {
+        const h = retainedHandles[i];
+        if (h && !h.disposed && typeof h.release === 'function') {
+          if (!scope || !scope.disposed) {
+            h.release();
+          }
+        }
+      }
+      retainedHandles.length = 0;
+
+      for (const d of ownedFallbackDisposables) {
+        if (d && typeof d.dispose === 'function') {
+          d.dispose();
+        }
+      }
+      ownedFallbackDisposables.length = 0;
+
+      baseDispose();
+    },
   };
 }

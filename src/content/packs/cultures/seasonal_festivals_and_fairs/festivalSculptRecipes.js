@@ -1,8 +1,8 @@
 /**
  * @file src/content/packs/cultures/seasonal_festivals_and_fairs/festivalSculptRecipes.js
- * 24 bespoke multi-color 3D micro-voxel seasonal festival, harvest fair, lantern night,
+ * 24 bespoke multi-color 3D V2 micro-voxel seasonal festival, harvest fair, lantern night,
  * and winter solstice interactive market stall & architectural pavilion sculpts for
- * Wave 8 Round C8 Agent 4 (`pack_c8_seasonal_festivals_and_fairs`, domain: 'cultures').
+ * `pack_c8_seasonal_festivals_and_fairs` (`domain: 'cultures'`).
  *
  * Groups across the 365-day calendar:
  * - Season 1 — 春耕百花祭 (6): 春耕彩旗门, 百花巡游车, 祈年风车架, 新茶品茗摊, 踏青秋千架, 彩绘花篮摊
@@ -13,6 +13,7 @@
 
 import {
   FESTIVAL_BLD_VOXEL_M,
+  FESTIVAL_FURN_VOXEL_M,
   FESTIVAL_PALETTE as P,
   FESTIVAL_PROP_VOXEL_M,
   createFestivalVoxelCollector,
@@ -39,6 +40,13 @@ function sculptSpringBuntingGate() {
   c.addBox(26, 7, 6, 32, 11, 14, P.ashlarLight, 'pier_plinth_e', 'ashlar_course', P.ashlarWarm);
   c.addBox(5, 11, 7, 9, 29, 13, P.oakWarm, 'timber_pillar_w');
   c.addBox(27, 11, 7, 31, 29, 13, P.oakWarm, 'timber_pillar_e');
+  // Carved timber corbel brackets & base moldings on outer pier faces
+  c.addBox(4, 26, 8, 5, 29, 12, P.oakDark, 'corbel_outer_w');
+  c.addBox(31, 26, 8, 32, 29, 12, P.oakDark, 'corbel_outer_e');
+  c.addBox(6, 26, 6, 8, 29, 7, P.oakHoney, 'corbel_front_w');
+  c.addBox(28, 26, 6, 30, 29, 7, P.oakHoney, 'corbel_front_e');
+  c.addBox(6, 26, 13, 8, 29, 14, P.oakHoney, 'corbel_south_w');
+  c.addBox(28, 26, 13, 30, 29, 14, P.oakHoney, 'corbel_south_e');
   // Flower planters flanking piers at ground level
   c.addBox(2, 7, 7, 4, 10, 13, P.oakDark, 'planter_w');
   c.addBox(32, 7, 7, 34, 10, 13, P.oakDark, 'planter_e');
@@ -47,9 +55,10 @@ function sculptSpringBuntingGate() {
   // Crossbeam lintel, stepped spring tile eaves & golden grain-plow crest (iy: 29..39)
   c.addBox(3, 29, 6, 33, 32, 14, P.oakDark, 'arch_lintel_beam');
   c.addBox(2, 32, 5, 34, 34, 15, P.silkEmerald, 'spring_eave_lower', 'canopy_stripe_x', P.silkJade);
-  c.addBox(6, 34, 6, 30, 36, 14, P.terracottaTile, 'spring_eave_upper');
-  c.addBox(14, 36, 8, 22, 39, 12, P.brassGold, 'plow_wheat_crest');
-  // Multi-colored silk bunting pennants & side lanterns hanging under lintel (outside clear 2.4m door height)
+  c.addBox(5, 34, 6, 31, 36, 14, P.terracottaTile, 'spring_eave_upper', 'canopy_stripe_x', P.brickWarm);
+  c.addBox(10, 36, 7, 26, 37, 13, P.oakDark, 'ridge_saddle_beam');
+  c.addBox(14, 37, 8, 22, 39, 12, P.brassGold, 'plow_wheat_crest');
+  // Multi-colored silk bunting pennants & side lanterns hanging under lintel (outside clear 2.64m door height)
   c.addBox(10, 27, 9, 14, 29, 11, P.silkCrimson, 'bunting_1');
   c.addBox(14, 28, 9, 18, 29, 11, P.silkSunYellow, 'bunting_2');
   c.addBox(18, 28, 9, 22, 29, 11, P.silkSky, 'bunting_3');
@@ -58,9 +67,12 @@ function sculptSpringBuntingGate() {
   c.addBox(26, 23, 9, 27, 27, 11, P.lanternWarm, 'gate_lantern_e');
   c.dabList([
     [17, 39, 10, P.wheatGold], [18, 39, 10, P.brassBright],
-    [7, 20, 13, P.blossomRose], [7, 24, 13, P.leafSprout],
-    [29, 20, 13, P.blossomRose], [29, 24, 13, P.leafSprout],
+    [7, 16, 13, P.blossomWhite], [7, 20, 13, P.blossomRose], [7, 24, 13, P.leafSprout],
+    [29, 16, 13, P.blossomPink], [29, 20, 13, P.blossomRose], [29, 24, 13, P.leafSprout],
+    [7, 18, 6, P.blossomPink], [29, 18, 6, P.blossomLavender],
     [9, 25, 11, P.lanternCore], [26, 25, 11, P.lanternCore],
+    [2, 31, 5, P.brassGold], [33, 31, 5, P.brassGold],
+    [2, 31, 14, P.brassGold], [33, 31, 14, P.brassGold],
   ], 'gate_blossom_garlands');
   return c;
 }
@@ -81,24 +93,21 @@ function sculptSpringBlossomParadeFloat() {
   c.addBox(6, 2, 3, 7, 4, 17, P.ironForged, 'axle_west');
   c.addBox(21, 2, 3, 22, 4, 17, P.ironForged, 'axle_east');
   // Gilded wagon deck & silk-draped parade skirt (iy: 3..8)
-  c.addBox(3, 3, 4, 25, 6, 16, P.oakHoney, 'float_deck', 'wood_plank', P.oakWarm);
-  c.addBox(2, 4, 3, 26, 7, 4, P.silkCrimson, 'skirt_n', 'canopy_stripe_x', P.brassGold);
-  c.addBox(2, 4, 16, 26, 7, 17, P.silkCrimson, 'skirt_s', 'canopy_stripe_x', P.brassGold);
+  c.addBox(3, 3, 4, 25, 6, 16, P.oakHoney, 'float_deck');
+  c.addBox(3, 3, 4, 25, 6, 5, P.silkCrimson, 'skirt_n');
+  c.addBox(3, 3, 15, 25, 6, 16, P.silkCrimson, 'skirt_s');
   c.addBox(25, 4, 8, 28, 6, 12, P.oakWarm, 'drawbar_tongue');
   // Tiered floral garden pyramid & blossom arch on deck (iy: 6..23)
-  c.addBox(5, 6, 5, 23, 10, 15, P.leafMeadow, 'floral_tier_1', 'bunting_checker', P.leafSprout);
-  c.addBox(7, 10, 6, 21, 14, 14, P.blossomPink, 'floral_tier_2', 'bunting_checker', P.blossomWhite);
-  c.addBox(10, 14, 7, 18, 17, 13, P.blossomRose, 'floral_crown', 'bunting_checker', P.blossomLavender);
+  c.addBox(5, 6, 5, 23, 10, 15, P.leafMeadow, 'floral_tier_1');
+  c.addBox(7, 10, 6, 21, 14, 14, P.blossomPink, 'floral_tier_2');
+  c.addBox(10, 14, 7, 18, 17, 13, P.blossomRose, 'floral_crown');
   // Overhead floral arch & silk ribbons
   c.addBox(12, 10, 5, 15, 21, 7, P.bambooFresh, 'arch_post_n');
   c.addBox(12, 10, 13, 15, 21, 15, P.bambooFresh, 'arch_post_s');
-  c.addBox(11, 21, 5, 16, 23, 15, P.silkSunYellow, 'arch_floral_crest', 'canopy_stripe_z', P.blossomRose);
-  c.dabList([
-    [6, 2, 2, P.brassBright], [21, 2, 2, P.brassBright],
-    [6, 2, 17, P.brassBright], [21, 2, 17, P.brassBright],
-    [13, 23, 10, P.lanternWarm], [9, 14, 10, P.silkSky], [18, 14, 10, P.silkJade],
-    [6, 10, 14, P.silkSunYellow], [21, 10, 6, P.blossomLavender],
-  ], 'parade_wheel_hubs_and_blooms');
+  c.addBox(11, 21, 5, 16, 23, 15, P.silkSunYellow, 'arch_floral_crest');
+  c.addBox(12, 23, 9, 15, 25, 11, P.lanternWarm, 'arch_crest_finial');
+  c.addBox(7, 12, 6, 10, 14, 14, P.silkSky, 'floral_ribbon_w');
+  c.addBox(18, 12, 6, 21, 14, 14, P.silkJade, 'floral_ribbon_e');
   return c;
 }
 
@@ -120,17 +129,17 @@ function sculptSpringPinwheelPrayerRack() {
   c.addBox(4, 9, 7, 20, 10, 9, P.bambooDry, 'rail_low');
   c.addBox(4, 15, 7, 20, 16, 9, P.bambooDry, 'rail_mid');
   c.addBox(4, 21, 7, 20, 22, 9, P.bambooDry, 'rail_high');
-  c.addBox(3, 24, 5, 21, 26, 11, P.silkCrimson, 'prayer_roof', 'canopy_stripe_x', P.brassGold);
+  c.addBox(3, 24, 5, 21, 26, 11, P.silkCrimson, 'prayer_roof_eave');
   // Hanging wooden prayer plaques on lower rail (iy: 6..9)
   c.addBox(8, 6, 8, 10, 9, 9, P.pinePale, 'plaque_1');
   c.addBox(11, 6, 8, 13, 9, 9, P.silkScarlet, 'plaque_2');
   c.addBox(14, 6, 8, 16, 9, 9, P.pinePale, 'plaque_3');
   // Multi-colored four-blade pinwheels mounted along middle & upper rails
-  c.addBox(7, 14, 9, 10, 17, 10, P.silkSunYellow, 'pinwheel_a', 'bunting_checker', P.silkScarlet);
-  c.addBox(11, 14, 9, 14, 17, 10, P.silkSky, 'pinwheel_b', 'bunting_checker', P.linenIvory);
-  c.addBox(15, 14, 9, 18, 17, 10, P.silkJade, 'pinwheel_c', 'bunting_checker', P.silkSunYellow);
-  c.addBox(8, 20, 9, 11, 23, 10, P.blossomRose, 'pinwheel_d', 'bunting_checker', P.blossomWhite);
-  c.addBox(13, 20, 9, 16, 23, 10, P.silkPlum, 'pinwheel_e', 'bunting_checker', P.silkSky);
+  c.addBox(7, 14, 9, 10, 17, 10, P.silkSunYellow, 'pinwheel_a');
+  c.addBox(11, 14, 9, 14, 17, 10, P.silkSky, 'pinwheel_b');
+  c.addBox(15, 14, 9, 18, 17, 10, P.silkJade, 'pinwheel_c');
+  c.addBox(8, 20, 9, 11, 23, 10, P.blossomRose, 'pinwheel_d');
+  c.addBox(13, 20, 9, 16, 23, 10, P.silkPlum, 'pinwheel_e');
   c.dabList([
     [8, 15, 10, P.brassBright], [12, 15, 10, P.brassBright], [16, 15, 10, P.brassBright],
     [9, 21, 10, P.brassBright], [14, 21, 10, P.brassBright],
@@ -144,7 +153,7 @@ function sculptSpringPinwheelPrayerRack() {
  */
 function sculptSpringTeaTastingStall() {
   const c = createFestivalVoxelCollector(26, 26, 20, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Slatted timber floor deck & bamboo-paneled tea counter (iy: 0..11)
@@ -180,7 +189,7 @@ function sculptSpringTeaTastingStall() {
  */
 function sculptSpringOutingSwing() {
   const c = createFestivalVoxelCollector(26, 28, 18, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Meadow flower-bordered stone & timber ground frame (iy: 0..2)
@@ -213,7 +222,7 @@ function sculptSpringOutingSwing() {
  */
 function sculptSpringFlowerBasketStall() {
   const c = createFestivalVoxelCollector(26, 25, 20, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Timber base & 3-stepped floral display bench (iy: 0..12)
@@ -264,26 +273,39 @@ function sculptSummerLanternPier() {
   c.addBox(4, 7, 3, 30, 9, 22, P.teakRich, 'pier_teak_deck', 'wood_plank', P.oakWarm);
   c.addBox(8, 6, 22, 26, 8, 25, P.ashlarWarm, 'water_step_upper');
   c.addBox(8, 5, 25, 26, 7, 27, P.iceDeepBlue, 'river_water_apron', 'ice_facet', P.iceAzure);
-  // Four corner pavilion columns + low side balustrades leaving ix=8..26 (2.16m) wide open!
-  c.addBox(5, 9, 5, 8, 29, 8, P.oakDark, 'pier_col_nw');
-  c.addBox(26, 9, 5, 29, 29, 8, P.oakDark, 'pier_col_ne');
-  c.addBox(5, 9, 17, 8, 29, 20, P.oakDark, 'pier_col_sw');
-  c.addBox(26, 9, 17, 29, 29, 20, P.oakDark, 'pier_col_se');
-  c.addBox(5, 9, 8, 7, 13, 17, P.oakHoney, 'side_rail_w');
-  c.addBox(27, 9, 8, 29, 13, 17, P.oakHoney, 'side_rail_e');
+  // Four corner pavilion columns + carved stone bases + side balustrades leaving ix=8..26 (2.16m) wide open!
+  c.addBox(5, 9, 5, 8, 11, 8, P.ashlarLight, 'pier_base_nw');
+  c.addBox(26, 9, 5, 29, 11, 8, P.ashlarLight, 'pier_base_ne');
+  c.addBox(5, 9, 17, 8, 11, 20, P.ashlarLight, 'pier_base_sw');
+  c.addBox(26, 9, 17, 29, 11, 20, P.ashlarLight, 'pier_base_se');
+  c.addBox(5, 11, 5, 8, 29, 8, P.oakDark, 'pier_col_nw');
+  c.addBox(26, 11, 5, 29, 29, 8, P.oakDark, 'pier_col_ne');
+  c.addBox(5, 11, 17, 8, 29, 20, P.oakDark, 'pier_col_sw');
+  c.addBox(26, 11, 17, 29, 29, 20, P.oakDark, 'pier_col_se');
+  c.addBox(5, 9, 8, 7, 13, 17, P.oakHoney, 'side_rail_w', 'canopy_stripe_z', P.oakWarm);
+  c.addBox(27, 9, 8, 29, 13, 17, P.oakHoney, 'side_rail_e', 'canopy_stripe_z', P.oakWarm);
+  // Side lantern preparation stands tucked against railings
+  c.addBox(5, 13, 11, 7, 15, 14, P.lotusPinkGlow, 'rail_lotus_tray_w');
+  c.addBox(27, 13, 11, 29, 15, 14, P.lotusPinkGlow, 'rail_lotus_tray_e');
   // Double-eave summer night pavilion roof (iy: 29..37)
+  c.addBox(4, 28, 4, 30, 29, 21, P.oakWarm, 'pier_eave_collar_beam');
   c.addBox(3, 29, 3, 31, 31, 22, P.slateBlue, 'pier_eave_lower', 'canopy_stripe_x', P.celadonGlaze);
   c.addBox(7, 31, 6, 27, 34, 19, P.slateDark, 'pier_eave_mid');
   c.addBox(12, 34, 10, 22, 37, 15, P.brassGold, 'pier_ridge_finial');
   // Hanging river-wish lanterns at corners + floating pink/gold lotus lanterns on water apron
-  c.addBox(8, 25, 19, 10, 29, 21, P.lanternWarm, 'eave_lantern_sw');
-  c.addBox(24, 25, 19, 26, 29, 21, P.lanternWarm, 'eave_lantern_se');
+  c.addBox(8, 25, 19, 10, 28, 21, P.lanternWarm, 'eave_lantern_sw');
+  c.addBox(24, 25, 19, 26, 28, 21, P.lanternWarm, 'eave_lantern_se');
+  c.addBox(8, 25, 4, 10, 28, 6, P.lanternWarm, 'eave_lantern_nw');
+  c.addBox(24, 25, 4, 26, 28, 6, P.lanternWarm, 'eave_lantern_ne');
   c.addBox(11, 7, 25, 14, 9, 27, P.lotusPinkGlow, 'floating_lotus_1');
   c.addBox(20, 7, 25, 23, 9, 27, P.lotusPinkGlow, 'floating_lotus_2');
   c.dabList([
     [12, 9, 26, P.lanternCore], [21, 9, 26, P.lanternCore],
-    [6, 13, 12, P.silkCrimson], [28, 13, 12, P.silkSky],
-    [9, 27, 21, P.silkScarlet], [25, 27, 21, P.silkScarlet],
+    [6, 13, 10, P.silkCrimson], [28, 13, 10, P.silkSky],
+    [6, 15, 12, P.lanternCore], [28, 15, 12, P.lanternCore],
+    [9, 26, 21, P.silkScarlet], [25, 26, 21, P.silkScarlet],
+    [3, 31, 3, P.brassBright], [30, 31, 3, P.brassBright],
+    [3, 31, 21, P.brassBright], [30, 31, 21, P.brassBright],
   ], 'lotus_flames_and_wish_tags');
   return c;
 }
@@ -297,19 +319,19 @@ function sculptSummerFireworkMortarRack() {
     originY: 0,
   });
   // Fireproof slate blast pad & iron-braced oak cradle (iy: 0..6)
-  c.addBox(2, 0, 3, 22, 2, 15, P.slateDark, 'fireproof_slate_base');
+  c.addBox(2, 0, 3, 22, 2, 15, P.slateDark, 'fireproof_slate_base', 'ashlar_course', P.slateBlue);
   c.addBox(3, 2, 5, 6, 14, 13, P.oakDark, 'rack_cheek_w');
   c.addBox(18, 2, 5, 21, 14, 13, P.oakDark, 'rack_cheek_e');
   c.addBox(6, 3, 6, 18, 5, 12, P.ironForged, 'mortar_cross_bed');
   c.addBox(5, 10, 6, 19, 12, 12, P.brassGold, 'upper_guide_collar');
-  // Two rows of crimson-lacquered copper & bamboo launch tubes (iy: 5..21)
-  c.addBox(7, 5, 7, 9, 19, 9, P.silkCrimson, 'mortar_tube_1');
-  c.addBox(11, 5, 7, 13, 21, 9, P.copperRed, 'mortar_tube_2');
-  c.addBox(15, 5, 7, 17, 19, 9, P.silkCrimson, 'mortar_tube_3');
-  c.addBox(8, 5, 10, 10, 17, 12, P.bambooDry, 'mortar_tube_4');
-  c.addBox(14, 5, 10, 16, 17, 12, P.bambooDry, 'mortar_tube_5');
+  // Two rows of crimson-lacquered copper & bamboo launch barrels (iy: 5..21)
+  c.addBox(7, 5, 7, 9, 19, 9, P.silkCrimson, 'mortar_barrel_1');
+  c.addBox(11, 5, 7, 13, 21, 9, P.copperRed, 'mortar_barrel_2');
+  c.addBox(15, 5, 7, 17, 19, 9, P.silkCrimson, 'mortar_barrel_3');
+  c.addBox(8, 5, 10, 10, 17, 12, P.bambooDry, 'mortar_barrel_4');
+  c.addBox(14, 5, 10, 16, 17, 12, P.bambooDry, 'mortar_barrel_5');
   // Side wooden powder-shell crate & glowing ignition punk stand
-  c.addBox(4, 2, 12, 10, 6, 15, P.oakWarm, 'shell_supply_box');
+  c.addBox(4, 2, 12, 10, 6, 15, P.oakWarm, 'shell_supply_box', 'wood_plank', P.oakHoney);
   c.addBox(15, 2, 12, 18, 7, 14, P.steelGrey, 'ignition_bucket');
   c.dabList([
     [8, 19, 8, P.silkSunYellow], [12, 21, 8, P.lanternCore], [16, 19, 8, P.silkSky],
@@ -324,7 +346,7 @@ function sculptSummerFireworkMortarRack() {
  */
 function sculptSummerIcedFruitStall() {
   const c = createFestivalVoxelCollector(26, 26, 20, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Harbour boardwalk base & whitewashed azure counter (iy: 0..11)
@@ -358,7 +380,7 @@ function sculptSummerIcedFruitStall() {
  */
 function sculptSummerJugglingStage() {
   const c = createFestivalVoxelCollector(28, 22, 26, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Octagonal timber stage platform & festive patterned carpet (iy: 0..5)
@@ -391,7 +413,7 @@ function sculptSummerJugglingStage() {
  */
 function sculptSummerMaskBazaarStall() {
   const c = createFestivalVoxelCollector(26, 26, 18, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Dark teak night-market stall base, counter & tall mask display pegboard (iy: 0..24)
@@ -425,7 +447,7 @@ function sculptSummerMaskBazaarStall() {
  */
 function sculptSummerBonfireDanceArena() {
   const c = createFestivalVoxelCollector(28, 22, 28, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Octagonal cobblestone festival plaza pad (iy: 0..2)
@@ -465,24 +487,21 @@ function sculptAutumnHarvestSheafAltar() {
     originY: 0,
   });
   // Two-stepped dressed ashlar harvest altar platform (iy: 0..5)
-  c.addOctSlab(0, 2, 13, 13, 11, 11, P.stoneMid, 'altar_step_low', 'ashlar_course', P.ashlarWarm);
+  c.addOctSlab(0, 2, 13, 13, 11, 11, P.stoneMid, 'altar_step_low');
   c.addOctSlab(2, 5, 13, 13, 9, 9, P.ashlarLight, 'altar_step_high');
-  c.addOctSlab(5, 6, 13, 13, 8, 8, P.silkCrimson, 'harvest_altar_cloth', 'canopy_stripe_x', P.brassGold);
+  c.addOctSlab(5, 6, 13, 13, 8, 8, P.silkCrimson, 'harvest_altar_cloth');
   // Towering bound golden wheat sheaves & crimson sash belt (iy: 6..23)
-  c.addOctSlab(6, 13, 13, 13, 6, 6, P.wheatGold, 'sheaf_base_stack', 'canopy_stripe_x', P.wheatStraw);
+  c.addOctSlab(6, 13, 13, 13, 6, 6, P.wheatGold, 'sheaf_base_stack');
   c.addOctSlab(13, 15, 13, 13, 5, 5, P.silkCrimson, 'crimson_sheaf_girdle');
-  c.addOctSlab(15, 20, 13, 13, 4, 4, P.wheatGold, 'sheaf_upper_crown', 'canopy_stripe_z', P.wheatStraw);
+  c.addOctSlab(15, 20, 13, 13, 4, 4, P.wheatStraw, 'sheaf_upper_crown');
   c.addBox(12, 20, 12, 14, 24, 14, P.brassBright, 'sun_ear_finial');
   // Pumpkins, apple baskets & grape offerings around the altar deck
   c.addBox(6, 6, 17, 10, 9, 20, P.pumpkinOrange, 'offering_pumpkin_sw');
   c.addBox(16, 6, 17, 20, 9, 20, P.pumpkinDeep, 'offering_pumpkin_se');
   c.addBox(6, 6, 6, 9, 9, 9, P.wickerTan, 'apple_basket_nw');
   c.addBox(17, 6, 6, 20, 9, 9, P.wickerTan, 'grape_basket_ne');
-  c.dabList([
-    [7, 9, 18, P.leafDeep], [18, 9, 18, P.leafMeadow],
-    [7, 9, 7, P.berryHolly], [18, 9, 7, P.silkViolet],
-    [13, 14, 18, P.brassGold], [13, 6, 20, P.lanternWarm],
-  ], 'harvest_bounty_fruits');
+  c.addBox(6, 9, 6, 9, 10, 9, P.berryHolly, 'apple_pile_nw');
+  c.addBox(17, 9, 6, 20, 10, 9, P.silkViolet, 'grape_pile_ne');
   return c;
 }
 
@@ -491,7 +510,7 @@ function sculptAutumnHarvestSheafAltar() {
  */
 function sculptAutumnTastingBanquetTable() {
   const c = createFestivalVoxelCollector(28, 18, 20, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Ground runner mat, oak trestle legs, side tasting benches & long banquet tabletop (iy: 0..10)
@@ -502,12 +521,12 @@ function sculptAutumnTastingBanquetTable() {
   c.addBox(20, 1, 7, 23, 9, 13, P.oakDark, 'trestle_leg_e');
   c.addBox(3, 9, 6, 25, 10, 14, P.oakHoney, 'banquet_plank_top', 'wood_plank', P.oakWarm);
   c.addBox(4, 10, 8, 24, 11, 12, P.linenIvory, 'embroidered_runner', 'canopy_stripe_x', P.silkSaffron);
-  // Array of harvest tasting dishes: roast fowl, cheese wheel, pumpkin tureen, rye loaf & cider jug
+  // Array of harvest tasting dishes: roast fowl, cheese block, pumpkin tureen, rye loaf & cider jug
   c.addBox(5, 11, 8, 9, 14, 12, P.copperRed, 'roast_fowl_platter');
   c.addBox(10, 11, 8, 13, 14, 11, P.silkSunYellow, 'aged_cheese_round');
   c.addBox(14, 11, 8, 18, 15, 12, P.pumpkinOrange, 'pumpkin_soup_tureen');
   c.addBox(19, 11, 9, 22, 13, 12, P.oakWarm, 'hearth_bread_loaf');
-  c.addBox(22, 11, 7, 24, 16, 9, P.aleAmber, 'cider_flagon');
+  c.addBox(22, 11, 7, 24, 16, 9, P.aleAmber, 'cider_jar');
   c.dabList([
     [16, 15, 10, P.porridgeCream], [7, 14, 10, P.brassBright],
     [11, 14, 9, P.silkCrimson], [6, 10, 13, P.porcelainWhite],
@@ -522,7 +541,7 @@ function sculptAutumnTastingBanquetTable() {
  */
 function sculptAutumnArcheryHoopStall() {
   const c = createFestivalVoxelCollector(26, 25, 22, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Timber game lane floor, front toss/bow counter & rear target/prize wall (iy: 0..23)
@@ -555,7 +574,7 @@ function sculptAutumnArcheryHoopStall() {
  */
 function sculptAutumnNewCaskTappingBar() {
   const c = createFestivalVoxelCollector(26, 24, 20, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Heavy timber skid platform, front serving bar & elevated rear barrel cradle (iy: 0..10)
@@ -597,19 +616,23 @@ function sculptAutumnPumpkinArcade() {
   c.addBox(4, 0, 2, 30, 7, 28, P.stoneDeep, 'arcade_skirt', 'ashlar_course', P.stoneMid);
   // Twin colonnades of 3 oak pergola posts per side leaving ix=9..25 (1.92m) completely clear!
   for (const zBase of [4, 13, 22]) {
-    c.addBox(5, 7, zBase, 9, 28, zBase + 4, P.oakDark, `col_w_${zBase}`);
-    c.addBox(25, 7, zBase, 29, 28, zBase + 4, P.oakDark, `col_e_${zBase}`);
+    c.addBox(5, 7, zBase, 9, 10, zBase + 4, P.ashlarLight, `col_plinth_w_${zBase}`);
+    c.addBox(25, 7, zBase, 29, 10, zBase + 4, P.ashlarLight, `col_plinth_e_${zBase}`);
+    c.addBox(5, 10, zBase, 9, 28, zBase + 4, P.oakDark, `col_w_${zBase}`);
+    c.addBox(25, 10, zBase, 29, 28, zBase + 4, P.oakDark, `col_e_${zBase}`);
   }
   // Low stone curbs & stacked harvest pumpkins along side colonnades
-  c.addBox(5, 7, 8, 8, 10, 22, P.ashlarWarm, 'curb_w');
-  c.addBox(26, 7, 8, 29, 10, 22, P.ashlarWarm, 'curb_e');
+  c.addBox(5, 7, 8, 8, 10, 13, P.ashlarWarm, 'curb_nw');
+  c.addBox(5, 7, 17, 8, 10, 22, P.ashlarWarm, 'curb_sw');
+  c.addBox(26, 7, 8, 29, 10, 13, P.ashlarWarm, 'curb_ne');
+  c.addBox(26, 7, 17, 29, 10, 22, P.ashlarWarm, 'curb_se');
   c.addBox(6, 10, 9, 9, 13, 12, P.pumpkinOrange, 'ground_pumpkin_w');
   c.addBox(25, 10, 18, 28, 13, 21, P.pumpkinDeep, 'ground_pumpkin_e');
-  // Overhead pergola beams, autumn vine lattice & saffron harvest crest (iy: 28..35)
+  // Overhead pergola beams, transverse trellis rafters, autumn vine lattice & saffron harvest crest (iy: 28..35)
   c.addBox(4, 28, 2, 30, 30, 28, P.oakWarm, 'pergola_rafters', 'wood_plank', P.oakHoney);
   c.addBox(6, 30, 3, 28, 32, 27, P.leafMeadow, 'autumn_vine_canopy', 'bunting_checker', P.silkSaffron);
   c.addBox(12, 32, 11, 22, 35, 19, P.silkCrimson, 'harvest_arcade_crest', 'canopy_stripe_x', P.wheatGold);
-  // Hanging carved glowing pumpkin lanterns along outer eaves (clear of 2.4m door height!)
+  // Hanging carved glowing pumpkin lanterns along outer eaves (clear of 2.52m door height!)
   c.addBox(9, 25, 6, 12, 28, 9, P.pumpkinOrange, 'hanging_pumpkin_nw');
   c.addBox(22, 25, 6, 25, 28, 9, P.pumpkinOrange, 'hanging_pumpkin_ne');
   c.addBox(9, 25, 21, 12, 28, 24, P.pumpkinOrange, 'hanging_pumpkin_sw');
@@ -628,7 +651,7 @@ function sculptAutumnPumpkinArcade() {
  */
 function sculptAutumnStrongmanBoutStage() {
   const c = createFestivalVoxelCollector(28, 20, 28, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Heavy stone-and-timber raised bout platform + front stairs (iy: 0..6)
@@ -691,6 +714,7 @@ function sculptWinterSolsticePavilion() {
   c.addBox(14, 36, 14, 20, 41, 20, P.copperRed, 'copper_chimney_cupola');
   // Pine-holly lintel garlands & warm amber lanterns
   c.addBox(9, 26, 27, 25, 28, 29, P.pineNeedle, 'front_pine_garland');
+  c.addBox(9, 26, 5, 25, 28, 7, P.pineNeedle, 'north_pine_garland');
   c.dabList([
     [13, 27, 29, P.berryHolly], [17, 27, 29, P.brassBright], [21, 27, 29, P.berryHolly],
     [9, 24, 27, P.lanternWarm], [24, 24, 27, P.lanternWarm],
@@ -731,7 +755,7 @@ function sculptWinterIceGlazedPillar() {
  */
 function sculptWinterHotPorridgeShed() {
   const c = createFestivalVoxelCollector(28, 26, 22, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Stone hearth slab, brick twin-cauldron stove & timber serving counter (iy: 0..11)
@@ -767,7 +791,7 @@ function sculptWinterHotPorridgeShed() {
  */
 function sculptWinterPineWreathArch() {
   const c = createFestivalVoxelCollector(28, 28, 14, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Twin snow-dusted stone plinths leaving central walkthrough clear (ix=8..20 open from iy=0..20!)
@@ -832,7 +856,7 @@ function sculptWinterSleighGiftMound() {
  */
 function sculptWinterNewyearBellFrame() {
   const c = createFestivalVoxelCollector(26, 28, 20, {
-    voxelSizeMeters: FESTIVAL_PROP_VOXEL_M,
+    voxelSizeMeters: FESTIVAL_FURN_VOXEL_M,
     originY: 0,
   });
   // Stepped granite belfry dais (iy: 0..4)

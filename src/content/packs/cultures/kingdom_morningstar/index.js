@@ -112,7 +112,7 @@ function makeInteractionSocket(entityId, suffix, actionId, approachZ, contactZ, 
 
 const ENTRY_BLD_CHANCERY = (() => {
   const id = 'c3_ms_bld_griffin_chancery_manor';
-  const grid = Object.freeze({ sx: 48, sy: 62, sz: 44, voxelSizeMeters: 0.20, originY: -2.4 });
+  const grid = Object.freeze({ sx: 60, sy: 86, sz: 54, voxelSizeMeters: 0.12, originY: -2.4 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'plinth', { x: -3.8, y: -2.4, z: -3.2 }, { x: 4.8, y: 0.0, z: 3.8 }, 0),
     makeAabbCollider(id, 'rear_hall', { x: -3.8, y: 0.0, z: -3.2 }, { x: 4.8, y: 3.0, z: 2.2 }, 0),
@@ -179,17 +179,17 @@ const ENTRY_BLD_CHANCERY = (() => {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: true,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -3.8, y: -2.4, z: -3.2 }),
-      max: Object.freeze({ x: 4.8, y: 9.2, z: 3.8 }),
+      min: Object.freeze({ x: -3.18, y: -2.4, z: -2.82 }),
+      max: Object.freeze({ x: 3.18, y: 7.56, z: 2.82 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'building',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 320,
-      declaredPrimitives: 160,
+      declaredPrimitives: 64,
       maxVertices: 24000,
-      declaredVertices: 15200,
+      declaredVertices: 13084,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: Object.freeze([
@@ -197,7 +197,7 @@ const ENTRY_BLD_CHANCERY = (() => {
         'voxel_morningstar_slate_oak_shared',
       ]),
       instanced: false,
-      voxelSizeMeters: 0.20,
+      voxelSizeMeters: 0.12,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -254,7 +254,7 @@ const ENTRY_BLD_CHANCERY = (() => {
 
 const ENTRY_BLD_CLOISTER = (() => {
   const id = 'c3_ms_bld_abbey_meadery_cloister';
-  const grid = Object.freeze({ sx: 52, sy: 56, sz: 52, voxelSizeMeters: 0.20, originY: -2.4 });
+  const grid = Object.freeze({ sx: 66, sy: 74, sz: 64, voxelSizeMeters: 0.12, originY: -2.4 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'plinth', { x: -4.6, y: -2.4, z: -4.6 }, { x: 4.8, y: 0.0, z: 4.8 }, 0),
     makeAabbCollider(id, 'abbey_nave', { x: -4.6, y: 0.0, z: -4.6 }, { x: 4.8, y: 7.2, z: -1.0 }, 0),
@@ -309,17 +309,17 @@ const ENTRY_BLD_CLOISTER = (() => {
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     allowSubmergedBelowZero: true,
     bounds: Object.freeze({
-      min: Object.freeze({ x: -4.6, y: -2.4, z: -4.6 }),
-      max: Object.freeze({ x: 4.8, y: 7.2, z: 4.8 }),
+      min: Object.freeze({ x: -3.54, y: -2.4, z: -3.42 }),
+      max: Object.freeze({ x: 3.54, y: 6, z: 3.42 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'building',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 320,
-      declaredPrimitives: 150,
+      declaredPrimitives: 49,
       maxVertices: 24000,
-      declaredVertices: 13600,
+      declaredVertices: 13348,
       maxDrawCalls: 6,
       declaredDrawCalls: 2,
       sharedMaterialKeys: Object.freeze([
@@ -327,7 +327,7 @@ const ENTRY_BLD_CLOISTER = (() => {
         'voxel_morningstar_slate_oak_shared',
       ]),
       instanced: false,
-      voxelSizeMeters: 0.20,
+      voxelSizeMeters: 0.12,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -388,7 +388,7 @@ const ENTRY_BLD_CLOISTER = (() => {
 
 const ENTRY_FURN_HIGH_DESK = (() => {
   const id = 'c3_ms_furn_royal_seal_oak_high_desk';
-  const grid = Object.freeze({ sx: 46, sy: 26, sz: 18, voxelSizeMeters: 0.05, originY: 0 });
+  const grid = Object.freeze({ sx: 68, sy: 42, sz: 28, voxelSizeMeters: 0.032, originY: 0 });
   const iconRecipe = makeIconRecipe(id, 36, 28);
   const colliders = Object.freeze([
     makeAabbCollider(id, 'desk_body', { x: -1.08, y: 0, z: -0.38 }, { x: 1.08, y: 1.25, z: 0.38 }, 0),
@@ -420,8 +420,8 @@ const ENTRY_FURN_HIGH_DESK = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -1.15, y: 0, z: -0.45 }),
-      max: Object.freeze({ x: 1.15, y: 1.30, z: 0.45 }),
+      min: Object.freeze({ x: -1.04, y: 0, z: -0.368 }),
+      max: Object.freeze({ x: 1.04, y: 1.28, z: 0.368 }),
     }),
     colliders,
     interactionSockets,
@@ -429,14 +429,14 @@ const ENTRY_FURN_HIGH_DESK = (() => {
       category: 'furnishing',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 96,
-      declaredPrimitives: 62,
+      declaredPrimitives: 49,
       maxVertices: 4800,
-      declaredVertices: 248,
+      declaredVertices: 4144,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_furnishing_shared']),
       instanced: false,
-      voxelSizeMeters: 0.05,
+      voxelSizeMeters: 0.032,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -493,7 +493,7 @@ const ENTRY_FURN_HIGH_DESK = (() => {
 
 const ENTRY_FURN_HEARTH = (() => {
   const id = 'c3_ms_furn_stained_heraldic_hearth';
-  const grid = Object.freeze({ sx: 32, sy: 46, sz: 28, voxelSizeMeters: 0.05, originY: 0 });
+  const grid = Object.freeze({ sx: 44, sy: 62, sz: 36, voxelSizeMeters: 0.038, originY: 0 });
   const iconRecipe = makeIconRecipe(id, 34, 26);
   const colliders = Object.freeze([
     makeAabbCollider(id, 'hearth_masonry', { x: -0.78, y: 0, z: -0.60 }, { x: 0.78, y: 2.25, z: 0.60 }, 0),
@@ -524,8 +524,8 @@ const ENTRY_FURN_HEARTH = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.80, y: 0, z: -0.70 }),
-      max: Object.freeze({ x: 0.80, y: 2.30, z: 0.70 }),
+      min: Object.freeze({ x: -0.779, y: 0, z: -0.551 }),
+      max: Object.freeze({ x: 0.779, y: 2.28, z: 0.551 }),
     }),
     colliders,
     interactionSockets,
@@ -533,14 +533,14 @@ const ENTRY_FURN_HEARTH = (() => {
       category: 'furnishing',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 96,
-      declaredPrimitives: 67,
+      declaredPrimitives: 24,
       maxVertices: 4800,
-      declaredVertices: 268,
+      declaredVertices: 2748,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_furnishing_shared']),
       instanced: false,
-      voxelSizeMeters: 0.05,
+      voxelSizeMeters: 0.038,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -601,7 +601,7 @@ const ENTRY_FURN_HEARTH = (() => {
 
 const ENTRY_GARMENT_SURCOAT = (() => {
   const id = 'c3_ms_garment_suncrest_chancellor_surcoat';
-  const grid = Object.freeze({ sx: 22, sy: 30, sz: 16, voxelSizeMeters: 0.04, originY: 0 });
+  const grid = Object.freeze({ sx: 22, sy: 34, sz: 18, voxelSizeMeters: 0.024, originY: 0 });
   const iconRecipe = makeIconRecipe(id, 32, 22);
   const colliders = Object.freeze([
     makeAabbCollider(id, 'surcoat_stand', { x: -0.40, y: 0, z: -0.24 }, { x: 0.40, y: 1.10, z: 0.24 }, 0),
@@ -622,22 +622,22 @@ const ENTRY_GARMENT_SURCOAT = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.44, y: 0, z: -0.32 }),
-      max: Object.freeze({ x: 0.44, y: 1.15, z: 0.32 }),
+      min: Object.freeze({ x: -0.18, y: 0, z: -0.096 }),
+      max: Object.freeze({ x: 0.18, y: 0.72, z: 0.096 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'garment',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 84,
-      declaredPrimitives: 69,
+      declaredPrimitives: 12,
       maxVertices: 4200,
-      declaredVertices: 276,
+      declaredVertices: 1516,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_garment_shared']),
       instanced: false,
-      voxelSizeMeters: 0.04,
+      voxelSizeMeters: 0.024,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -716,7 +716,7 @@ const ENTRY_GARMENT_SURCOAT = (() => {
 
 const ENTRY_GARMENT_CORONET = (() => {
   const id = 'c3_ms_garment_griffin_coronet_circlet';
-  const grid = Object.freeze({ sx: 18, sy: 16, sz: 18, voxelSizeMeters: 0.04, originY: 0 });
+  const grid = Object.freeze({ sx: 22, sy: 20, sz: 22, voxelSizeMeters: 0.020, originY: 0 });
   const iconRecipe = makeIconRecipe(id, 36, 30);
   const colliders = Object.freeze([
     makeAabbCollider(id, 'coronet_cushion', { x: -0.26, y: 0, z: -0.26 }, { x: 0.26, y: 0.54, z: 0.26 }, 0),
@@ -737,22 +737,22 @@ const ENTRY_GARMENT_CORONET = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.36, y: 0, z: -0.36 }),
-      max: Object.freeze({ x: 0.36, y: 0.58, z: 0.36 }),
+      min: Object.freeze({ x: -0.13, y: 0, z: -0.12 }),
+      max: Object.freeze({ x: 0.13, y: 0.34, z: 0.12 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'garment',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 84,
-      declaredPrimitives: 53,
+      declaredPrimitives: 8,
       maxVertices: 4200,
-      declaredVertices: 212,
+      declaredVertices: 1248,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_garment_shared']),
       instanced: false,
-      voxelSizeMeters: 0.04,
+      voxelSizeMeters: 0.02,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -822,7 +822,7 @@ const ENTRY_GARMENT_CORONET = (() => {
 
 const ENTRY_WEP_CLAYMORE = (() => {
   const id = 'c3_ms_wep_sunblade_ceremonial_claymore';
-  const grid = Object.freeze({ sx: 18, sy: 38, sz: 12, voxelSizeMeters: 0.04, originY: 0 });
+  const grid = Object.freeze({ sx: 24, sy: 80, sz: 16, voxelSizeMeters: 0.018, originY: 0 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'claymore_stand', { x: -0.28, y: 0, z: -0.16 }, { x: 0.28, y: 1.48, z: 0.16 }, 0),
   ]);
@@ -856,8 +856,8 @@ const ENTRY_WEP_CLAYMORE = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.36, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.36, y: 1.50, z: 0.24 }),
+      min: Object.freeze({ x: -0.171, y: 0, z: -0.081 }),
+      max: Object.freeze({ x: 0.171, y: 1.386, z: 0.081 }),
     }),
     colliders,
     interactionSockets,
@@ -866,14 +866,14 @@ const ENTRY_WEP_CLAYMORE = (() => {
       category: 'weapon_tool',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 64,
-      declaredPrimitives: 54,
+      declaredPrimitives: 8,
       maxVertices: 3000,
-      declaredVertices: 216,
+      declaredVertices: 1268,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_armament_shared']),
       instanced: false,
-      voxelSizeMeters: 0.04,
+      voxelSizeMeters: 0.018,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -924,7 +924,7 @@ const ENTRY_WEP_CLAYMORE = (() => {
 
 const ENTRY_INST_PSALTERY = (() => {
   const id = 'c3_ms_inst_abbey_chime_psaltery';
-  const grid = Object.freeze({ sx: 20, sy: 22, sz: 14, voxelSizeMeters: 0.04, originY: 0 });
+  const grid = Object.freeze({ sx: 36, sy: 38, sz: 20, voxelSizeMeters: 0.018, originY: 0 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'psaltery_body', { x: -0.32, y: 0, z: -0.16 }, { x: 0.32, y: 0.80, z: 0.16 }, 0),
   ]);
@@ -958,8 +958,8 @@ const ENTRY_INST_PSALTERY = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.40, y: 0, z: -0.28 }),
-      max: Object.freeze({ x: 0.40, y: 0.84, z: 0.28 }),
+      min: Object.freeze({ x: -0.261, y: 0, z: -0.081 }),
+      max: Object.freeze({ x: 0.261, y: 0.594, z: 0.081 }),
     }),
     colliders,
     interactionSockets,
@@ -968,14 +968,14 @@ const ENTRY_INST_PSALTERY = (() => {
       category: 'weapon_tool',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 64,
-      declaredPrimitives: 42,
+      declaredPrimitives: 64,
       maxVertices: 3000,
-      declaredVertices: 168,
+      declaredVertices: 2328,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_armament_shared']),
       instanced: false,
-      voxelSizeMeters: 0.04,
+      voxelSizeMeters: 0.018,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -1029,7 +1029,7 @@ const ENTRY_INST_PSALTERY = (() => {
 
 const ENTRY_DISH_WELLINGTON = (() => {
   const id = 'c3_ms_dish_gilded_venison_wellington';
-  const grid = Object.freeze({ sx: 20, sy: 12, sz: 16, voxelSizeMeters: 0.03, originY: 0 });
+  const grid = Object.freeze({ sx: 28, sy: 14, sz: 22, voxelSizeMeters: 0.015, originY: 0 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'platter', { x: -0.26, y: 0, z: -0.20 }, { x: 0.26, y: 0.28, z: 0.20 }, 0),
   ]);
@@ -1049,22 +1049,22 @@ const ENTRY_DISH_WELLINGTON = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.30, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.30, y: 0.32, z: 0.24 }),
+      min: Object.freeze({ x: -0.2025, y: 0, z: -0.1425 }),
+      max: Object.freeze({ x: 0.2025, y: 0.12, z: 0.1425 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'dish_tableware',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 48,
-      declaredPrimitives: 44,
+      declaredPrimitives: 9,
       maxVertices: 2400,
-      declaredVertices: 176,
+      declaredVertices: 1724,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_banquet_shared']),
       instanced: false,
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.015,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -1127,7 +1127,7 @@ const ENTRY_DISH_WELLINGTON = (() => {
 
 const ENTRY_DISH_MEAD = (() => {
   const id = 'c3_ms_dish_spiced_abbey_mead_carafe';
-  const grid = Object.freeze({ sx: 18, sy: 18, sz: 16, voxelSizeMeters: 0.03, originY: 0 });
+  const grid = Object.freeze({ sx: 26, sy: 26, sz: 22, voxelSizeMeters: 0.015, originY: 0 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'carafe_tray', { x: -0.22, y: 0, z: -0.18 }, { x: 0.22, y: 0.50, z: 0.18 }, 0),
   ]);
@@ -1147,22 +1147,22 @@ const ENTRY_DISH_MEAD = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.27, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.27, y: 0.52, z: 0.24 }),
+      min: Object.freeze({ x: -0.1725, y: 0, z: -0.1425 }),
+      max: Object.freeze({ x: 0.1725, y: 0.36, z: 0.1425 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'dish_tableware',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 48,
-      declaredPrimitives: 38,
+      declaredPrimitives: 15,
       maxVertices: 2400,
-      declaredVertices: 152,
+      declaredVertices: 1976,
       maxDrawCalls: 1,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_banquet_shared']),
       instanced: false,
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.015,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -1229,7 +1229,7 @@ const ENTRY_DISH_MEAD = (() => {
 
 const ENTRY_RELIC_SIGNET = (() => {
   const id = 'c3_ms_relic_first_king_sun_signet';
-  const grid = Object.freeze({ sx: 18, sy: 16, sz: 16, voxelSizeMeters: 0.03, originY: 0 });
+  const grid = Object.freeze({ sx: 24, sy: 22, sz: 22, voxelSizeMeters: 0.016, originY: 0 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'reliquary_box', { x: -0.20, y: 0, z: -0.18 }, { x: 0.20, y: 0.42, z: 0.18 }, 0),
   ]);
@@ -1249,22 +1249,22 @@ const ENTRY_RELIC_SIGNET = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.27, y: 0, z: -0.24 }),
-      max: Object.freeze({ x: 0.27, y: 0.45, z: 0.24 }),
+      min: Object.freeze({ x: -0.136, y: 0, z: -0.12 }),
+      max: Object.freeze({ x: 0.136, y: 0.32, z: 0.12 }),
     }),
     colliders,
     budget: Object.freeze({
       category: 'relic',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 72,
-      declaredPrimitives: 43,
+      declaredPrimitives: 14,
       maxVertices: 3600,
-      declaredVertices: 172,
+      declaredVertices: 940,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_relic_shared']),
       instanced: false,
-      voxelSizeMeters: 0.03,
+      voxelSizeMeters: 0.016,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -1316,7 +1316,7 @@ const ENTRY_RELIC_SIGNET = (() => {
 
 const ENTRY_QUEST_CHARTER = (() => {
   const id = 'c3_ms_quest_charter_of_wheatwind_valley';
-  const grid = Object.freeze({ sx: 22, sy: 18, sz: 18, voxelSizeMeters: 0.04, originY: 0 });
+  const grid = Object.freeze({ sx: 28, sy: 24, sz: 22, voxelSizeMeters: 0.020, originY: 0 });
   const colliders = Object.freeze([
     makeAabbCollider(id, 'charter_casket', { x: -0.34, y: 0, z: -0.26 }, { x: 0.34, y: 0.56, z: 0.26 }, 0),
   ]);
@@ -1388,8 +1388,8 @@ const ENTRY_QUEST_CHARTER = (() => {
     pivotOrigin: 'feet_bottom_center',
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
     bounds: Object.freeze({
-      min: Object.freeze({ x: -0.44, y: 0, z: -0.36 }),
-      max: Object.freeze({ x: 0.44, y: 0.60, z: 0.36 }),
+      min: Object.freeze({ x: -0.23, y: 0, z: -0.18 }),
+      max: Object.freeze({ x: 0.23, y: 0.42, z: 0.18 }),
     }),
     colliders,
     interactionSockets,
@@ -1397,14 +1397,14 @@ const ENTRY_QUEST_CHARTER = (() => {
       category: 'prop',
       geometryMode: 'greedy_micro_voxel',
       maxPrimitives: 64,
-      declaredPrimitives: 42,
+      declaredPrimitives: 27,
       maxVertices: 3200,
-      declaredVertices: 168,
+      declaredVertices: 1240,
       maxDrawCalls: 2,
       declaredDrawCalls: 1,
       sharedMaterialKeys: Object.freeze(['voxel_morningstar_relic_shared']),
       instanced: false,
-      voxelSizeMeters: 0.04,
+      voxelSizeMeters: 0.02,
       usesSmoothPrimitives: false,
       geometryPrimitives: ALLOWED_GEOMETRY_PRIMITIVES,
     }),
@@ -1471,6 +1471,7 @@ export const pack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c3_culture_kingdom_morningstar',
   packVersion: '1.0.0',
+  craftTier: 'v2_sculpted',
   domain: PACK_DOMAIN,
   polityIds: Object.freeze([POLITY_ID]),
   baseClassesUsed: BASE_CLASSES_USED,

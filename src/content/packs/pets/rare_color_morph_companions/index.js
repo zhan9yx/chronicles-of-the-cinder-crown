@@ -175,7 +175,7 @@ function createRareCompanionEntry(spec) {
   const isMount = spec.companionRole === 'mount';
   const i18nKey = `pack.c9.pets.${spec.id}.name`;
   const i18nLoreKey = `pack.c9.pets.${spec.id}.lore`;
-  const bounds = makeRarePetEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters);
+  const bounds = makeRarePetEnvelopeBounds(spec.gridDims, spec.voxelSizeMeters, spec.bounds);
   const colliders = makeColliders(spec.id, bounds, isMount);
   const sockets = makeSockets(spec, bounds);
   const iconRecipe = makeIconRecipe(spec);

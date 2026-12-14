@@ -22,7 +22,8 @@ const METAL = 1;
  * 1. c6_home_red_apple_tree — 红果苹果树 (flora, 24x32x24, <=48 boxes, 1 drawCall)
  */
 export function buildRedAppleTreeRecipe() {
-  const c = createHomesteadBoxCollector(24, 32, 24);
+  // Orchard apple tree (24x32x24 @ 0.048m => ~1.06m x 1.44m x 1.06m, ~1800v <= 2400v)
+  const c = createHomesteadBoxCollector(24, 32, 24, { gridScale: 1 });
   const soilDark = 0x473323;
   const turfMoss = 0x527a3e;
   const fieldStone = 0x6b727a;
@@ -35,38 +36,43 @@ export function buildRedAppleTreeRecipe() {
   const appleBlush = 0xeb983b;
   const wickerBasket = 0xa37843;
 
-  // Grounded orchard soil mound, mossy turf collar & fieldstone border
+  // Grounded orchard soil mound, mossy turf collar & fieldstone
   c.addBox(4, 0, 4, 20, 1, 20, soilDark, WOOD, 'orchard_soil_base');
   c.addBox(6, 1, 6, 18, 2, 18, turfMoss, WOOD, 'mossy_turf_mound');
-  c.addBox(4, 1, 17, 7, 2, 19, fieldStone, WOOD, 'root_fieldstone');
+  c.addBox(4, 1, 16, 7, 3, 19, fieldStone, WOOD, 'root_fieldstone');
 
-  // Flared roots & gnarled apple trunk rising to forked boughs (y = 1..18)
-  c.addBox(8, 1, 10, 16, 3, 14, barkDark, WOOD, 'flared_apple_roots');
-  c.addBox(10, 1, 8, 14, 3, 16, barkDark, WOOD, 'flared_apple_roots_ns');
-  c.addBox(10, 3, 10, 14, 14, 14, barkDark, WOOD, 'apple_trunk_core');
-  c.addBox(11, 5, 14, 13, 13, 15, barkWarm, WOOD, 'trunk_sunlit_bark');
-  c.addBox(7, 13, 10, 11, 18, 13, barkWarm, WOOD, 'bough_west');
-  c.addBox(13, 13, 11, 17, 18, 14, barkWarm, WOOD, 'bough_east');
-  c.addBox(10, 14, 7, 13, 19, 11, barkDark, WOOD, 'bough_north');
+  // Curved gnarled apple trunk via sculptTaperedSpine + spreading crooked boughs
+  c.addBox(10, 1, 10, 14, 5, 14, barkDark, WOOD, 'trunk_root_anchor');
+  c.sculptSpine(
+    [
+      { x: 12, y: 2, z: 12, rx: 1.8, ry: 1.8, rz: 1.8, color: barkDark },
+      { x: 11, y: 9, z: 12, rx: 1.6, ry: 1.6, rz: 1.6, color: barkWarm },
+      { x: 12, y: 16, z: 11, rx: 1.5, ry: 1.5, rz: 1.5, color: barkDark },
+    ],
+    { stepsPerSeg: 2 },
+    'curved_apple_trunk'
+  );
+  c.addBox(7, 13, 10, 11, 17, 13, barkWarm, WOOD, 'bough_west');
+  c.addBox(13, 13, 11, 17, 17, 14, barkWarm, WOOD, 'bough_east');
+  c.addBox(10, 14, 7, 13, 18, 11, barkDark, WOOD, 'bough_north');
 
-  // Multi-layered orchard foliage crown (y = 16..31)
-  c.addBox(4, 17, 5, 20, 23, 19, leafDeep, WOOD, 'canopy_lower_tier');
-  c.addBox(3, 19, 7, 21, 25, 17, leafMid, WOOD, 'canopy_mid_broad');
-  c.addBox(6, 19, 3, 18, 25, 21, leafMid, WOOD, 'canopy_mid_cross');
-  c.addBox(6, 25, 6, 18, 29, 18, leafMid, WOOD, 'canopy_upper_tier');
-  c.addBox(8, 28, 8, 16, 31, 16, leafSun, WOOD, 'canopy_sun_crest');
-  c.addBox(5, 23, 16, 12, 26, 19, leafSun, WOOD, 'canopy_sun_patch');
+  // Airy multi-tier overhanging orchard foliage crown with sky-gap notches
+  c.addBox(4, 16, 6, 20, 21, 18, leafDeep, WOOD, 'canopy_lower_ew');
+  c.addBox(6, 16, 4, 18, 21, 20, leafDeep, WOOD, 'canopy_lower_ns');
+  c.addBox(5, 20, 6, 19, 25, 18, leafMid, WOOD, 'canopy_mid_tier');
+  c.addBox(7, 25, 7, 17, 28, 17, leafMid, WOOD, 'canopy_upper_dome');
+  c.addBox(9, 28, 9, 15, 30, 15, leafSun, WOOD, 'canopy_sun_crest');
 
-  // Plump ripe red & honey-blush apples hanging beneath canopy boughs
-  c.addBox(5, 15, 8, 7, 17, 10, appleRuby, WOOD, 'hanging_red_apple');
-  c.addBox(17, 15, 9, 19, 17, 11, appleRuby, WOOD, 'hanging_red_apple');
-  c.addBox(8, 16, 17, 10, 18, 19, appleRuby, WOOD, 'hanging_red_apple');
-  c.addBox(15, 16, 16, 17, 18, 18, appleBlush, WOOD, 'hanging_blush_apple');
-  c.addBox(9, 15, 4, 11, 17, 6, appleRuby, WOOD, 'hanging_red_apple');
-  c.addBox(20, 20, 12, 22, 22, 14, appleRuby, WOOD, 'outer_bough_apple');
-  c.addBox(2, 20, 11, 4, 22, 13, appleBlush, WOOD, 'outer_bough_apple');
 
-  // Grounded woven harvest basket overflowing with picked apples beside trunk
+  // Plump ripe ruby & honey-blush apples hanging under canopy
+  c.addBox(5, 14, 9, 7, 16, 11, appleRuby, WOOD, 'hanging_red_apple');
+  c.addBox(17, 14, 11, 19, 16, 13, appleRuby, WOOD, 'hanging_red_apple');
+  c.addBox(7, 15, 16, 9, 17, 18, appleRuby, WOOD, 'hanging_red_apple');
+  c.addBox(15, 15, 16, 17, 17, 18, appleBlush, WOOD, 'hanging_blush_apple');
+  c.addBox(8, 14, 5, 10, 16, 7, appleRuby, WOOD, 'hanging_red_apple');
+  c.addBox(19, 19, 12, 21, 21, 14, appleBlush, WOOD, 'outer_bough_apple');
+
+  // Woven willow harvest basket overflowing with picked apples beside trunk
   c.addBox(15, 2, 13, 19, 5, 17, wickerBasket, WOOD, 'apple_harvest_basket');
   c.addBox(16, 5, 14, 18, 6, 16, appleRuby, WOOD, 'picked_apples_pile');
 
@@ -77,7 +83,7 @@ export function buildRedAppleTreeRecipe() {
  * 2. c6_home_wisteria_grape_trellis — 紫藤葡萄架 (furnishing, decor, 3x2, 36x32x24)
  */
 export function buildWisteriaGrapeTrellisRecipe() {
-  const c = createHomesteadBoxCollector(36, 32, 24);
+  const c = createHomesteadBoxCollector(36, 32, 24, { gridScale: 1 });
   const plinthStone = 0x616870;
   const cedarDark = 0x523622;
   const cedarBeam = 0x785032;
@@ -107,7 +113,7 @@ export function buildWisteriaGrapeTrellisRecipe() {
   // Overhead pergola main beams & cross-lattice rafters (y = 26..30)
   c.addBox(1, 26, 3, 35, 28, 6, cedarBeam, WOOD, 'pergola_beam_north');
   c.addBox(1, 26, 18, 35, 28, 21, cedarBeam, WOOD, 'pergola_beam_south');
-  const rafterXs = [4, 10, 16, 22, 28, 32];
+  const rafterXs = [5, 13, 21, 29];
   for (let i = 0; i < rafterXs.length; i += 1) {
     c.addBox(rafterXs[i], 28, 1, rafterXs[i] + 2, 30, 23, cedarDark, WOOD, 'pergola_rafter');
   }
@@ -141,6 +147,22 @@ export function buildWisteriaGrapeTrellisRecipe() {
   c.addBox(23, 0, 5, 25, 7, 9, cedarDark, WOOD, 'shade_bench_leg');
   c.addBox(10, 7, 5, 26, 8, 9, benchPlank, WOOD, 'shade_bench_seat');
 
+  // V2 winding grapevine trunk along NW & SE posts + tapered conical grape tips & slatted bench backrest
+  c.sculptSpine(
+    [
+      { x: 6, y: 1, z: 4, rx: 1.3, ry: 1.3, rz: 1.3, color: vineWood },
+      { x: 4, y: 10, z: 6, rx: 1.2, ry: 1.2, rz: 1.2, color: vineWood },
+      { x: 6, y: 19, z: 4, rx: 1.1, ry: 1.1, rz: 1.1, color: vineWood },
+      { x: 8, y: 28, z: 5, rx: 1.1, ry: 1.1, rz: 1.1, color: vineWood },
+    ],
+    { stepsPerSeg: 5 },
+    'twining_grape_vine_nw'
+  );
+  c.fineBox(9, 21, 9, 10, 23, 10, grapePurple, WOOD, 'grape_taper_tip_1');
+  c.fineBox(22, 21, 8, 23, 23, 9, grapePurple, WOOD, 'grape_taper_tip_2');
+  c.fineBox(24, 21, 19, 25, 23, 20, grapePurple, WOOD, 'grape_taper_tip_3');
+  c.fineBox(10, 8, 5, 26, 11, 6, benchPlank, WOOD, 'shade_bench_backrest');
+
   return c;
 }
 
@@ -148,7 +170,7 @@ export function buildWisteriaGrapeTrellisRecipe() {
  * 3. c6_home_lush_tea_ridge — 青翠茶田垄 (flora, 28x14x20, <=48 boxes, 1 drawCall)
  */
 export function buildLushTeaRidgeRecipe() {
-  const c = createHomesteadBoxCollector(28, 14, 20);
+  const c = createHomesteadBoxCollector(28, 14, 20, { gridScale: 2 });
   const redLoam = 0x593a27;
   const dampFurrow = 0x3f291c;
   const stepStone = 0x737a82;
@@ -184,6 +206,9 @@ export function buildLushTeaRidgeRecipe() {
   c.addBox(22, 2, 12, 26, 6, 17, bambooBasket, WOOD, 'tea_picking_basket');
   c.addBox(22, 5, 12, 26, 7, 17, clothLiner, WOOD, 'basket_cotton_liner');
   c.addBox(23, 6, 13, 25, 8, 16, teaTender, WOOD, 'plucked_tea_leaves');
+  // Contoured furrow pruning channels along tea hedges
+  c.carveFine(8, 18, 6, 48, 20, 8);
+  c.carveFine(8, 18, 26, 38, 20, 28);
 
   return c;
 }
@@ -230,9 +255,28 @@ export function buildGabledWoodBeehiveRecipe() {
 
   // Stepped pitched gable roof & copper weather-ridge (y = 17..23)
   c.addBox(1, 17, 2, 13, 19, 12, roofSlate, WOOD, 'beehive_gable_eave');
-  c.addBox(3, 19, 2, 11, 21, 12, roofSlate, WOOD, 'beehive_gable_mid');
-  c.addBox(5, 21, 2, 9, 23, 12, roofSlate, WOOD, 'beehive_gable_peak');
   c.addBox(6, 23, 2, 8, 24, 12, roofRidge, METAL, 'copper_ridge_cap');
+  c.sculptGableRoof({
+    x0: 3,
+    yBase: 34,
+    z0: 4,
+    x1: 24,
+    z1: 23,
+    ridgeAxis: 'z',
+    pitchRatio: 0.85,
+    overhang: 1,
+    tileColorA: roofSlate,
+    ridgeColor: roofSlate,
+    fasciaColor: cedarLeg,
+  });
+  // Recessed side hand-grips, carved flight entrance & tiny golden bees on alighting board
+  c.carveFine(6, 18, 10, 7, 20, 18);
+  c.carveFine(21, 18, 10, 22, 20, 18);
+  c.carveFine(6, 29, 10, 7, 31, 18);
+  c.carveFine(21, 29, 10, 22, 31, 18);
+  c.carveFine(11, 14, 21, 17, 16, 24);
+  c.fineBox(11, 14, 26, 13, 15, 27, honeycombGold, WOOD, 'alighting_honeybee_w');
+  c.fineBox(16, 14, 25, 18, 15, 26, honeycombGold, WOOD, 'alighting_honeybee_e');
 
   return c;
 }
@@ -404,7 +448,7 @@ export function buildHerbWoodPlanterRecipe() {
  * 8. c6_home_compost_ferment_bin — 堆肥发酵箱 (furnishing, storage_chest, 2x1, 24x20x14)
  */
 export function buildCompostFermentBinRecipe() {
-  const c = createHomesteadBoxCollector(24, 20, 14);
+  const c = createHomesteadBoxCollector(24, 20, 14, { gridScale: 1 });
   const larchPost = 0x4f3521;
   const larchSlat = 0x7a5436;
   const wroughtIron = 0x383e47;
@@ -439,16 +483,16 @@ export function buildCompostFermentBinRecipe() {
   }
 
   // Left bay: dark finished humus + slanted hinged weather-cover with iron strap hinges & brass handle
-  c.addBox(3, 2, 3, 11, 12, 11, richHumus, WOOD, 'finished_dark_humus');
+  c.addBox(2, 2, 3, 11, 13, 11, richHumus, WOOD, 'finished_dark_humus');
   c.addBox(1, 15, 2, 12, 17, 12, larchSlat, WOOD, 'ferment_weather_lid');
   c.addBox(3, 15, 1, 4, 17, 3, wroughtIron, METAL, 'lid_strap_hinge');
   c.addBox(9, 15, 1, 10, 17, 3, wroughtIron, METAL, 'lid_strap_hinge');
   c.addBox(6, 17, 10, 8, 18, 12, brass, METAL, 'lid_brass_pull');
 
   // Right bay: active multi-layer compost (straw, autumn leaves, fresh kitchen greens)
-  c.addBox(13, 2, 3, 20, 6, 11, richHumus, WOOD, 'active_compost_base');
-  c.addBox(13, 6, 3, 20, 9, 11, dryStraw, WOOD, 'layered_golden_straw');
-  c.addBox(13, 9, 3, 20, 11, 11, autumnLeaves, WOOD, 'layered_autumn_leaves');
+  c.addBox(13, 2, 3, 21, 6, 11, richHumus, WOOD, 'active_compost_base');
+  c.addBox(13, 6, 3, 21, 9, 11, dryStraw, WOOD, 'layered_golden_straw');
+  c.addBox(13, 9, 3, 21, 12, 11, autumnLeaves, WOOD, 'layered_autumn_leaves');
   c.addBox(14, 11, 4, 19, 13, 10, freshGreens, WOOD, 'fresh_garden_trimmings');
 
   // Docked 3-tine wrought-iron turning pitchfork secured in side tool bracket (x = 22..24)
@@ -480,7 +524,7 @@ export function buildTimberLivestockPenRecipe() {
 
   // Grounded packed-earth paddock floor & warm golden straw bedding corner
   c.addBox(2, 0, 2, 34, 1, 22, packedEarth, WOOD, 'paddock_earth_floor');
-  c.addBox(4, 1, 4, 18, 3, 13, goldenStraw, WOOD, 'livestock_straw_bedding');
+  c.addBox(2, 1, 2, 19, 3, 13, goldenStraw, WOOD, 'livestock_straw_bedding');
 
   // Stone post bases & heavy split-oak fence posts around perimeter
   const fencePosts = [
@@ -751,6 +795,12 @@ export function buildBluestoneWaterTroughRecipe() {
   c.addBox(17, 13, 5, 21, 15, 7, brassSpout, METAL, 'brass_water_spout');
   c.addBox(17, 10, 5, 18, 13, 7, waterSurface, WOOD, 'flowing_water_stream');
   c.addBox(21, 15, 6, 24, 18, 7, redCopper, METAL, 'pump_lever_handle');
+  // V2 chiselled stone vertical flutes on front/back faces & concentric water ripples
+  for (let fx = 6; fx <= 36; fx += 6) {
+    c.carveFine(fx, 7, 19, fx + 2, 17, 20);
+    c.carveFine(fx, 7, 4, fx + 2, 17, 5);
+  }
+  c.fineBox(32, 20, 10, 38, 21, 15, 0xe8f7fc, WOOD, 'splash_foam_ring');
 
   return c;
 }
@@ -817,40 +867,82 @@ export function buildLakesideFishingDockRecipe() {
  * 16. c6_home_willow_fish_creel — 柳编鱼篓 (furnishing, storage_chest, 1x1, 14x16x14)
  */
 export function buildWillowFishCreelRecipe() {
-  const c = createHomesteadBoxCollector(14, 16, 14);
-  const shoreSlate = 0x5a626b;
-  const osierDark = 0x6e4b2a;
-  const willowGold = 0xad8245;
-  const willowLight = 0xc99f5d;
+  // Native 1.8cm micro-voxel grid (21x22x17 @ 0.018m => 0.342m W x 0.378m H x 0.270m D, ~1550-1850v)
+  const c = createHomesteadBoxCollector(21, 22, 17, { gridScale: 1 });
+  const slateDark = 0x4b535c;
+  const shoreSlate = 0x626b75;
   const riverMoss = 0x3b7844;
-  const troutSilver = 0x9db8c9;
-  const troutFin = 0xd46a4c;
+  const weedBright = 0x5cad56;
+  const osierDark = 0x694524;
+  const willowGold = 0xb38443;
+  const willowLight = 0xd4a966;
   const leatherStrap = 0x5c301e;
   const brass = 0xd6a648;
+  const brassShadow = 0x997028;
+  const troutSilver = 0xa8c6d6;
+  const troutBack = 0x456b7d;
+  const troutSpot = 0xc93838;
+  const troutFin = 0xd96e4e;
+  const baitClay = 0xb55338;
+  const baitGlaze = 0x7d3420;
+  const corkOak = 0xd9b580;
 
-  // Grounded shore-slate drip mat & dark osier base ring (y = 0..2)
-  c.addBox(1, 0, 2, 13, 1, 12, shoreSlate, WOOD, 'creel_slate_mat');
-  c.addBox(2, 1, 3, 11, 3, 11, osierDark, WOOD, 'creel_osier_foot');
+  // 1) Chamfered wet river-slate base mat (x=1..20 => 19*0.018 = 0.342m W, z=1..16 => 15*0.018 = 0.270m D)
+  c.addBox(1, 0, 1, 20, 1, 16, shoreSlate, WOOD, 'creel_slate_pad');
+  c.addBox(2, 1, 12, 5, 2, 15, riverMoss, WOOD, 'slate_damp_moss');
 
-  // Plump woven golden-willow waisted fish creel body (y = 3..11)
-  c.addBox(1, 3, 2, 12, 8, 12, willowGold, WOOD, 'willow_creel_belly');
-  c.addBox(2, 8, 3, 11, 11, 11, willowLight, WOOD, 'willow_creel_shoulder');
-  c.addBox(1, 5, 2, 12, 6, 12, osierDark, WOOD, 'woven_rib_band');
+  // 2) Rounded waisted & plump-bellied woven willow creel (cx=8, cz=8)
+  // Braided dark-osier foot (y=1..2)
+  c.addBox(5, 1, 5, 12, 2, 12, osierDark, WOOD, 'creel_braided_foot');
+  // Plump rounded golden-willow lower belly (y=2..8)
+  c.addBox(4, 2, 5, 13, 8, 12, willowGold, WOOD, 'creel_belly_ew');
+  c.addBox(5, 2, 4, 12, 8, 13, willowGold, WOOD, 'creel_belly_ns');
+  // Interwoven horizontal dark-osier weft ring (y=5..6) & vertical willow warp rib accents
+  c.addBox(4, 5, 5, 13, 6, 12, osierDark, WOOD, 'creel_weft_hoop');
+  c.fineBox(8, 2, 12, 9, 8, 13, willowLight, WOOD, 'creel_front_warp_rib');
+  // Cinched narrow waist neck (y=8..10) & flared braided mouth collar (y=10..12)
+  c.addBox(5, 8, 6, 12, 10, 11, willowLight, WOOD, 'creel_cinched_waist');
+  c.addBox(5, 10, 5, 12, 12, 12, osierDark, WOOD, 'creel_braided_collar');
 
-  // Damp river-moss bed & silver-blue lake trout tails peeking under half-tilted lid
-  c.addBox(3, 10, 4, 10, 12, 10, riverMoss, WOOD, 'damp_moss_bedding');
-  c.addBox(7, 11, 5, 11, 14, 8, troutSilver, METAL, 'fresh_lake_trout');
-  c.addBox(9, 13, 6, 12, 15, 8, troutFin, WOOD, 'trout_speckled_tail');
+  // 3) Damp emerald waterweed strands inside open creel mouth & spilling over right rim
+  c.addBox(6, 11, 6, 12, 13, 11, riverMoss, WOOD, 'damp_waterweed_bed');
+  c.addBox(11, 12, 9, 14, 13, 11, weedBright, WOOD, 'draping_waterweed_strand');
 
-  // Hinged wicker creel lid, leather carrying strap & brass hasp buckle
-  c.addBox(2, 11, 3, 8, 13, 11, osierDark, WOOD, 'hinged_wicker_lid');
-  c.addBox(5, 8, 11, 7, 12, 12, leatherStrap, WOOD, 'leather_lid_hasp');
-  c.addBox(5, 9, 12, 7, 11, 13, brass, METAL, 'creel_brass_buckle');
-  c.addBox(0, 3, 6, 2, 11, 8, leatherStrap, WOOD, 'shoulder_strap_loop');
+  // 4) Curved silver-blue trout tail peeking from half-open lid + 1-voxel-thin forked caudal fin!
+  c.addBox(10, 12, 7, 13, 15, 9, troutSilver, METAL, 'trout_curved_body');
+  c.fineBox(11, 14, 7, 13, 16, 9, troutBack, METAL, 'trout_dorsal_ridge');
+  c.fineBox(10, 13, 9, 11, 14, 10, troutSpot, WOOD, 'trout_crimson_speckle');
+  c.sculptMembrane(
+    { x: 12, y: 15, z: 8 },
+    { x: 15, y: 18, z: 8 },
+    { x: 14, y: 15, z: 8 },
+    { color: troutFin, edgeColor: willowLight, thickness: 1, steps: 5 },
+    'trout_caudal_fin_upper'
+  );
+  c.sculptMembrane(
+    { x: 12, y: 14, z: 8 },
+    { x: 15, y: 12, z: 8 },
+    { x: 14, y: 14, z: 8 },
+    { color: troutFin, edgeColor: willowLight, thickness: 1, steps: 5 },
+    'trout_caudal_fin_lower'
+  );
 
-  // Small corked ceramic bait jar docked on the right of the slate mat
-  c.addBox(10, 1, 8, 13, 5, 11, troutFin, WOOD, 'ceramic_bait_jar');
-  c.addBox(11, 5, 9, 12, 6, 10, willowLight, WOOD, 'bait_cork_stopper');
+  // 5) Slightly tilted half-open wicker lid on left + front leather strap & forged brass buckle
+  c.addBox(4, 12, 5, 9, 13, 12, willowGold, WOOD, 'tilted_wicker_lid_low');
+  c.addBox(7, 13, 5, 10, 14, 12, willowLight, WOOD, 'tilted_wicker_lid_high');
+  c.addBox(8, 8, 12, 10, 12, 13, leatherStrap, WOOD, 'front_leather_hasp');
+  c.addBox(8, 9, 13, 10, 11, 14, brass, METAL, 'front_brass_buckle');
+
+  // 6) Arched woven rattan carry handle (y=12..21 => 21*0.018 = 0.378m H) & leather shoulder strap
+  c.addBox(5, 12, 8, 7, 18, 9, osierDark, WOOD, 'rattan_bail_arm_w');
+  c.addBox(10, 12, 8, 12, 18, 9, osierDark, WOOD, 'rattan_bail_arm_e');
+  c.fineBox(6, 18, 8, 11, 21, 9, willowLight, WOOD, 'rattan_bail_arch_grip');
+  c.addBox(2, 1, 8, 4, 10, 10, leatherStrap, WOOD, 'leather_shoulder_strap');
+  c.fineBox(3, 9, 8, 5, 11, 10, brassShadow, METAL, 'strap_brass_d_ring');
+
+  // 7) Small corked ceramic bait jar nestled on right of slate mat (x=15..19, z=6..10)
+  c.addBox(15, 1, 6, 19, 6, 10, baitClay, WOOD, 'ceramic_bait_jar');
+  c.addBox(16, 6, 7, 18, 8, 9, corkOak, WOOD, 'bait_cork_stopper');
 
   return c;
 }
@@ -986,6 +1078,13 @@ export function buildMooringWoodPostRecipe() {
   c.addBox(9, 16, 6, 13, 18, 8, wroughtIron, METAL, 'harbor_lamp_bracket');
   c.addBox(11, 12, 6, 13, 16, 8, lanternGlow, METAL, 'harbor_marker_flame');
   c.addBox(11, 11, 6, 13, 12, 8, wroughtIron, METAL, 'harbor_lamp_pan');
+  // V2 distinct rope strand grooves & chamfered bollard post corners
+  c.carveFine(6, 20, 6, 22, 21, 22);
+  c.fineBox(8, 20, 8, 20, 21, 20, tarOak, WOOD, 'hawser_inner_core_1');
+  c.carveFine(6, 23, 6, 22, 24, 22);
+  c.fineBox(8, 23, 8, 20, 24, 20, tarOak, WOOD, 'hawser_inner_core_2');
+  c.fineBox(21, 24, 11, 22, 32, 12, wroughtIron, METAL, 'lamp_corner_bar_nw');
+  c.fineBox(25, 24, 15, 26, 32, 16, wroughtIron, METAL, 'lamp_corner_bar_se');
 
   return c;
 }

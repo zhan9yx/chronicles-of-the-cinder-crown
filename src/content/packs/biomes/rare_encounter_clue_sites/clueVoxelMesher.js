@@ -1,20 +1,25 @@
 /**
  * @file src/content/packs/biomes/rare_encounter_clue_sites/clueVoxelMesher.js
- * Pure-ESM single-draw-call 3D micro-voxel volume builder, 6-connected BFS ground-anchor
- * connectivity verifier, terrain elevation/painter hooks, and 6-face 2D greedy quad mesher
- * for Wave 8 Round C9 Subagent 4 (`pack_c9_rare_encounter_clue_sites`, domain: 'biomes').
+ * Pure-ESM single-draw-call 3D voxel volume builder, 6-connected BFS ground-anchor
+ * connectivity verifier, terrain elevation/painter hooks, and VoxelCraftKernel 26-neighbor
+ * Baked AO greedy quad mesher for Wave 8 Round C9 (`pack_c9_rare_encounter_clue_sites`).
  *
  * Enforces:
  * - Feet / bottom-center pivot (0, 0, 0) with grounded anti-float plinth bounds.min.y === 0.
  * - 6-connected BFS from ground slice iy === 0 guaranteeing 0 floating voxels.
  * - Single vertex-colored shared material batch (declaredDrawCalls: 1, buffers.length === 1).
  * - High-contrast diegetic visual hooks exposing >= 12 distinct RGB colors on every site.
- * - 100% stepped micro-voxel boxes and greedy-merged quads (usesSmoothPrimitives: false).
+ * - 100% stepped voxel boxes and AO-baked greedy quads (usesSmoothPrimitives: false).
  * - Lazy construction inside buildVisual(ctx) with zero-leak ResourceScope dispose().
  */
 
-export const CLUE_PROP_VOXEL_M = 0.08;
-export const CLUE_WONDER_VOXEL_M = 0.12;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const CLUE_PROP_VOXEL_M = 0.04;
+export const CLUE_WONDER_VOXEL_M = 0.04;
 
 export const SHARED_CLUE_MATERIAL_KEY = 'voxel_biomes_rare_clue_shared';
 
@@ -133,23 +138,57 @@ export function modulateClueHex(hexColor, prosperityState = 'flourishing', varia
   return (r << 16) | (g << 8) | b;
 }
 
-function unpackRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
+function countDistinctRgbInFloatColors(colorArray) {
+  const seen = new Set();
+  for (let i = 0; i < colorArray.length; i += 3) {
+    const r = Math.round(colorArray[i] * 255);
+    const g = Math.round(colorArray[i + 1] * 255);
+    const b = Math.round(colorArray[i + 2] * 255);
+    seen.add((r << 16) | (g << 8) | b);
+  }
+  return seen.size;
 }
 
 /**
- * Accumulates stepped micro-voxel boxes and anomaly visual-hook dabs on an integer
- * grid [0..nx) x [0..ny) x [0..nz) anchored at y = 0.
+ * Clean macro geological / plank / vein band resolver with ZERO single-voxel random noise.
+ */
+function resolveCleanMacroBand(pattern, mx, my, mz, baseHex, altHex) {
+  if (!pattern || altHex === null || altHex === baseHex) return baseHex;
+  if (pattern === 'strata_band') {
+    return (my % 3) === 0 ? altHex : baseHex;
+  }
+  if (pattern === 'turf_mottle') {
+    return (((mx >> 2) + (mz >> 2)) & 1) === 1 ? altHex : baseHex;
+  }
+  if (pattern === 'rift_vein') {
+    return ((mx + my) % 4) === 0 ? altHex : baseHex;
+  }
+  if (pattern === 'claw_gash') {
+    return ((mx + my) % 3) === 0 ? altHex : baseHex;
+  }
+  if (pattern === 'plank_grain') {
+    return ((mz >> 1) & 1) === 1 ? altHex : baseHex;
+  }
+  if (pattern === 'ember_pulse') {
+    return (((mx >> 1) + (mz >> 1)) & 1) === 0 ? altHex : baseHex;
+  }
+  return baseHex;
+}
+
+/**
+ * Accumulates stepped voxel boxes, carved reliefs, tapered organic spines, and anomaly
+ * visual-hook dabs on a fine V2 VoxelCraftGrid (`gridScale` = 3 for wonders, 2 for props).
  */
 export function createClueVoxelCollector(nx = 24, ny = 24, nz = 24, options = {}) {
   const voxelSizeMeters =
     Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : CLUE_PROP_VOXEL_M;
+  const gridScale = Math.max(1, Math.round(Number(options.gridScale) || 2));
+  const fnx = nx * gridScale;
+  const fny = ny * gridScale;
+  const fnz = nz * gridScale;
 
   const boxes = [];
+  const fineOps = [];
   const dabs = [];
   const partTagSet = new Set();
 
@@ -207,6 +246,55 @@ export function createClueVoxelCollector(nx = 24, ny = 24, nz = 24, options = {}
     addBox(cx - radX, y0, cz - inZ, cx + radX, y1, cz + inZ, hexColor, partTag, pattern, altHex);
   }
 
+  function fineBox(fx0, fy0, fz0, fx1, fy1, fz1, hexColor, partTag = 'fine_detail') {
+    const ax0 = Math.max(0, Math.min(fnx, Math.round(fx0)));
+    const ay0 = Math.max(0, Math.min(fny, Math.round(fy0)));
+    const az0 = Math.max(0, Math.min(fnz, Math.round(fz0)));
+    const ax1 = Math.max(ax0, Math.min(fnx, Math.round(fx1)));
+    const ay1 = Math.max(ay0, Math.min(fny, Math.round(fy1)));
+    const az1 = Math.max(az0, Math.min(fnz, Math.round(fz1)));
+    if (ax1 <= ax0 || ay1 <= ay0 || az1 <= az0) return;
+    fineOps.push({
+      kind: 'fine_box',
+      x0: ax0,
+      y0: ay0,
+      z0: az0,
+      x1: ax1,
+      y1: ay1,
+      z1: az1,
+      hexColor: Number(hexColor) & 0xffffff,
+    });
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function carveFineBox(fx0, fy0, fz0, fx1, fy1, fz1) {
+    const ax0 = Math.max(0, Math.min(fnx, Math.round(fx0)));
+    const ay0 = Math.max(0, Math.min(fny, Math.round(fy0)));
+    const az0 = Math.max(0, Math.min(fnz, Math.round(fz0)));
+    const ax1 = Math.max(ax0, Math.min(fnx, Math.round(fx1)));
+    const ay1 = Math.max(ay0, Math.min(fny, Math.round(fy1)));
+    const az1 = Math.max(az0, Math.min(fnz, Math.round(fz1)));
+    if (ax1 <= ax0 || ay1 <= ay0 || az1 <= az0) return;
+    fineOps.push({
+      kind: 'carve_box',
+      x0: ax0,
+      y0: ay0,
+      z0: az0,
+      x1: ax1,
+      y1: ay1,
+      z1: az1,
+    });
+  }
+
+  function sculptSpine(points, spineOptions = {}, partTag = 'organic_spine') {
+    fineOps.push({
+      kind: 'spine',
+      points,
+      spineOptions,
+    });
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
   function dab(ix, iy, iz, hexColor, partTag = 'visual_hook') {
     const x = Math.round(ix);
     const y = Math.round(iy);
@@ -232,135 +320,60 @@ export function createClueVoxelCollector(nx = 24, ny = 24, nz = 24, options = {}
     nx,
     ny,
     nz,
+    fnx,
+    fny,
+    fnz,
+    gridScale,
     voxelSizeMeters,
     boxes,
+    fineOps,
     dabs,
     partTagSet,
     addBox,
     addOctSlab,
+    fineBox,
+    carveFineBox,
+    sculptSpine,
     dab,
     dabList,
   };
 }
 
 /**
- * 6-connected BFS seeded from ground slice iy === 0.
- * Prunes any disconnected floating voxels and returns the pruned count.
+ * Rasterizes a clue collector into a `VoxelCraftGrid` and verifies 6-connected ground BFS.
  */
-export function pruneFloatingClueGrid(grid, nx, ny, nz) {
-  const strideY = nx;
-  const strideZ = nx * ny;
-  const total = nx * ny * nz;
-  const visited = new Uint8Array(total);
-  const queue = new Int32Array(total);
-  let head = 0;
-  let tail = 0;
-
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let ix = 0; ix < nx; ix += 1) {
-      const idx = zOff + ix;
-      if (grid[idx] !== 0) {
-        visited[idx] = 1;
-        queue[tail] = idx;
-        tail += 1;
-      }
-    }
-  }
-
-  while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const iz = (curr / strideZ) | 0;
-    const rem = curr - iz * strideZ;
-    const iy = (rem / strideY) | 0;
-    const ix = rem - iy * strideY;
-
-    if (ix > 0) {
-      const n = curr - 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (ix + 1 < nx) {
-      const n = curr + 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iy + 1 < ny) {
-      const n = curr + strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-    if (iz + 1 < nz) {
-      const n = curr + strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
-    }
-  }
-
-  let pruned = 0;
-  for (let i = 0; i < total; i += 1) {
-    if (grid[i] !== 0 && !visited[i]) {
-      grid[i] = 0;
-      pruned += 1;
-    }
-  }
-  return pruned;
-}
-
-function resolveCluePattern(pattern, ix, iy, iz, baseTok, altTok) {
-  if (!pattern || altTok === baseTok) return baseTok;
-  if (pattern === 'strata_band') {
-    return ((iy % 3) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'turf_mottle') {
-    return ((((ix >> 1) + (iz >> 1)) & 1) === 1) ? altTok : baseTok;
-  }
-  if (pattern === 'rift_vein') {
-    return (((ix + iy + iz) % 3) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'claw_gash') {
-    return (((ix + iy) % 2 === 0) && (iz % 2 === 0)) ? altTok : baseTok;
-  }
-  if (pattern === 'plank_grain') {
-    return ((iz & 1) === 1 && ((ix >> 2) & 1) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'ember_pulse') {
-    return (((ix * 3 + iy + iz * 5) % 3) === 0) ? altTok : baseTok;
-  }
-  return baseTok;
-}
-
-export function rasterizeClueCollectorToGrid(collector, options = {}) {
-  const { nx, ny, nz, boxes, dabs } = collector;
+export function buildClueCraftGrid(collector, options = {}) {
+  const { fnx, fny, fnz, gridScale: k, voxelSizeMeters, boxes, fineOps, dabs } = collector;
   const prosperityState = options.prosperityState || 'flourishing';
   const variantSeed = Number(options.variantSeed ?? 0);
 
-  const totalCells = nx * ny * nz;
-  const grid = new Int32Array(totalCells);
-  const strideY = nx;
-  const strideZ = nx * ny;
+  const craftGrid = new VoxelCraftGrid(fnx, fny, fnz, {
+    voxelSizeMeters,
+    materialKeys: [SHARED_CLUE_MATERIAL_KEY],
+  });
 
   for (let b = 0; b < boxes.length; b += 1) {
     const box = boxes[b];
     const modBase = modulateClueHex(box.hexColor, prosperityState, variantSeed);
-    const baseTok = 0x01000000 | (modBase & 0xffffff);
-    const altTok =
+    const modAlt =
       box.altHex !== null
-        ? (0x01000000 | (modulateClueHex(box.altHex, prosperityState, variantSeed) & 0xffffff))
-        : baseTok;
+        ? modulateClueHex(box.altHex, prosperityState, variantSeed)
+        : null;
 
-    for (let iz = box.z0; iz < box.z1; iz += 1) {
-      const zOff = iz * strideZ;
-      for (let iy = box.y0; iy < box.y1; iy += 1) {
-        let idx = zOff + iy * strideY + box.x0;
-        for (let ix = box.x0; ix < box.x1; ix += 1) {
-          grid[idx] = resolveCluePattern(box.pattern, ix, iy, iz, baseTok, altTok);
-          idx += 1;
+    for (let mz = box.z0; mz < box.z1; mz += 1) {
+      for (let my = box.y0; my < box.y1; my += 1) {
+        for (let mx = box.x0; mx < box.x1; mx += 1) {
+          const hex = resolveCleanMacroBand(box.pattern, mx, my, mz, modBase, modAlt);
+          craftGrid.box(
+            mx * k,
+            my * k,
+            mz * k,
+            (mx + 1) * k - 1,
+            (my + 1) * k - 1,
+            (mz + 1) * k - 1,
+            hex,
+            1
+          );
         }
       }
     }
@@ -369,11 +382,45 @@ export function rasterizeClueCollectorToGrid(collector, options = {}) {
   for (let d = 0; d < dabs.length; d += 1) {
     const pt = dabs[d];
     const modHex = modulateClueHex(pt.hexColor, prosperityState, variantSeed);
-    grid[pt.z * strideZ + pt.y * strideY + pt.x] = 0x01000000 | (modHex & 0xffffff);
+    craftGrid.box(
+      pt.x * k,
+      pt.y * k,
+      pt.z * k,
+      (pt.x + 1) * k - 1,
+      (pt.y + 1) * k - 1,
+      (pt.z + 1) * k - 1,
+      modHex,
+      1
+    );
   }
 
-  const floatingVoxelsPruned = pruneFloatingClueGrid(grid, nx, ny, nz);
-  return { grid, floatingVoxelsPruned };
+  for (let i = 0; i < fineOps.length; i += 1) {
+    const op = fineOps[i];
+    if (op.kind === 'fine_box') {
+      const modHex = modulateClueHex(op.hexColor, prosperityState, variantSeed);
+      craftGrid.box(op.x0, op.y0, op.z0, op.x1 - 1, op.y1 - 1, op.z1 - 1, modHex, 1);
+    } else if (op.kind === 'carve_box') {
+      craftGrid.clearBox(op.x0, op.y0, op.z0, op.x1 - 1, op.y1 - 1, op.z1 - 1);
+    } else if (op.kind === 'spine') {
+      const modPoints = op.points.map((p) => ({
+        ...p,
+        color:
+          p.color !== undefined
+            ? modulateClueHex(p.color, prosperityState, variantSeed)
+            : undefined,
+      }));
+      craftGrid.sculptTaperedSpine(modPoints, {
+        matKey: 1,
+        stepsPerSeg: op.spineOptions.stepsPerSeg ?? 10,
+      });
+    }
+  }
+
+  const { kept: filledVoxelCount, pruned: floatingVoxelsPruned } = craftGrid.pruneFloatingVoxels({
+    policy: 'ground',
+  });
+
+  return { craftGrid, filledVoxelCount, floatingVoxelsPruned };
 }
 
 /**
@@ -404,22 +451,17 @@ export function stampClueSiteOntoPainter(recipeFn, painter, wx = 0, wy = 0, wz =
   if (!setFn) return 0;
 
   const collector = recipeFn({ variantSeed });
-  const { grid } = rasterizeClueCollectorToGrid(collector, { variantSeed });
-  const { nx, ny, nz } = collector;
-  const strideY = nx;
-  const strideZ = nx * ny;
-  const halfX = (nx >> 1);
-  const halfZ = (nz >> 1);
+  const { craftGrid } = buildClueCraftGrid(collector, { variantSeed });
+  const halfX = collector.fnx >> 1;
+  const halfZ = collector.fnz >> 1;
   let stamped = 0;
 
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        const tok = grid[yOff + ix];
-        if (tok !== 0) {
-          setFn(wx + ix - halfX, wy + iy, wz + iz - halfZ, tok & 0xffffff);
+  for (let iz = 0; iz < collector.fnz; iz += 1) {
+    for (let iy = 0; iy < collector.fny; iy += 1) {
+      for (let ix = 0; ix < collector.fnx; ix += 1) {
+        const raw = craftGrid.get(ix, iy, iz);
+        if (raw !== 0) {
+          setFn(wx + ix - halfX, wy + iy, wz + iz - halfZ, raw & 0xffffff);
           stamped += 1;
         }
       }
@@ -429,34 +471,29 @@ export function stampClueSiteOntoPainter(recipeFn, painter, wx = 0, wy = 0, wz =
 }
 
 /**
- * Emits a single-draw-call greedy-merged quad geometry buffer from a clue collector.
+ * Emits a single-draw-call AO-baked greedy quad geometry buffer via `VoxelCraftKernel`.
  */
 export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
-  const { nx, ny, nz, boxes, partTagSet } = collector;
+  const { fnx, fny, fnz, boxes, partTagSet } = collector;
   const voxelSize =
     Number(options.voxelSizeMeters) > 0
       ? Number(options.voxelSizeMeters)
       : collector.voxelSizeMeters;
+  const assetId = options.assetId || 'c9_clue_site';
 
-  const { grid, floatingVoxelsPruned } = rasterizeClueCollectorToGrid(collector, options);
-  const strideY = nx;
-  const strideZ = nx * ny;
+  const { craftGrid, filledVoxelCount, floatingVoxelsPruned } = buildClueCraftGrid(collector, options);
 
-  let filledVoxelCount = 0;
-  let minVx = nx;
-  let minVy = ny;
-  let minVz = nz;
+  let minVx = fnx;
+  let minVy = fny;
+  let minVz = fnz;
   let maxVx = 0;
   let maxVy = 0;
   let maxVz = 0;
 
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        if (grid[yOff + ix] !== 0) {
-          filledVoxelCount += 1;
+  for (let iz = 0; iz < fnz; iz += 1) {
+    for (let iy = 0; iy < fny; iy += 1) {
+      for (let ix = 0; ix < fnx; ix += 1) {
+        if (craftGrid.get(ix, iy, iz) !== 0) {
           if (ix < minVx) minVx = ix;
           if (iy < minVy) minVy = iy;
           if (iz < minVz) minVz = iz;
@@ -474,245 +511,39 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
     minVz = 0;
   }
 
-  const originOffsetX = -nx * 0.5 * voxelSize;
-  const originOffsetZ = -nz * 0.5 * voxelSize;
+  const craftHandle = buildCraftAssetHandle(assetId, craftGrid, {
+    lodLevel: 0,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const exposedColorSet = new Set();
-  let vertexCount = 0;
-  let quadCount = 0;
+  // Align horizontal origin to grid center (-fnx*0.5*vs, -fnz*0.5*vs) so bounds match descriptor
+  const kernelOffX = -((minVx + maxVx) * 0.5) * voxelSize;
+  const kernelOffY = -(minVy * voxelSize);
+  const kernelOffZ = -((minVz + maxVz) * 0.5) * voxelSize;
+  const targetOffX = -fnx * 0.5 * voxelSize;
+  const targetOffY = 0;
+  const targetOffZ = -fnz * 0.5 * voxelSize;
+  const shiftX = targetOffX - kernelOffX;
+  const shiftY = targetOffY - kernelOffY;
+  const shiftZ = targetOffZ - kernelOffZ;
 
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny || iz < 0 || iz >= nz) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
+  const kernelBuf = craftHandle.object3D.buffers[0];
+  const posArray = kernelBuf ? kernelBuf.positions : new Float32Array(0);
+  const normArray = kernelBuf ? kernelBuf.normals : new Float32Array(0);
+  const colArray = kernelBuf ? kernelBuf.colors : new Float32Array(0);
+  const idxArray = kernelBuf ? kernelBuf.indices : new Uint16Array(0);
+  const vertexCount = kernelBuf ? kernelBuf.vertexCount : 0;
+  const quadCount = kernelBuf ? kernelBuf.quadCount : 0;
 
-  function emitQuad(token, corners, nxNorm, nyNorm, nzNorm) {
-    const hex = token & 0xffffff;
-    exposedColorSet.add(hex);
-    const [cr, cg, cb] = unpackRgbNormalized(hex);
-    const baseVertex = vertexCount;
-
-    for (let c = 0; c < 4; c += 1) {
-      const pt = corners[c];
-      positions.push(
-        Math.round((originOffsetX + pt[0] * voxelSize) * 10000) / 10000,
-        Math.round(pt[1] * voxelSize * 10000) / 10000,
-        Math.round((originOffsetZ + pt[2] * voxelSize) * 10000) / 10000
-      );
-      normals.push(nxNorm, nyNorm, nzNorm);
-      colors.push(cr, cg, cb);
-    }
-
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    vertexCount += 4;
-    quadCount += 1;
-  }
-
-  function greedyMergeMask(mask, uSpan, vSpan, emitRectFn) {
-    for (let v = 0; v < vSpan; v += 1) {
-      for (let u = 0; u < uSpan; ) {
-        const idx = v * uSpan + u;
-        const token = mask[idx];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-
-        let w = 1;
-        while (u + w < uSpan && mask[v * uSpan + u + w] === token) {
-          w += 1;
-        }
-
-        let h = 1;
-        let canExtend = true;
-        while (v + h < vSpan && canExtend) {
-          const rowBase = (v + h) * uSpan + u;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowBase + k] !== token) {
-              canExtend = false;
-              break;
-            }
-          }
-          if (canExtend) h += 1;
-        }
-
-        emitRectFn(token, u, v, w, h);
-
-        for (let dv = 0; dv < h; dv += 1) {
-          const clearBase = (v + dv) * uSpan + u;
-          for (let du = 0; du < w; du += 1) {
-            mask[clearBase + du] = 0;
-          }
-        }
-        u += w;
-      }
+  if (Math.abs(shiftX) > 1e-7 || Math.abs(shiftY) > 1e-7 || Math.abs(shiftZ) > 1e-7) {
+    for (let i = 0; i < posArray.length; i += 3) {
+      posArray[i] = Math.round((posArray[i] + shiftX) * 10000) / 10000;
+      posArray[i + 1] = Math.round((posArray[i + 1] + shiftY) * 10000) / 10000;
+      posArray[i + 2] = Math.round((posArray[i + 2] + shiftZ) * 10000) / 10000;
     }
   }
 
-  // +X / -X faces
-  {
-    const maskPos = new Int32Array(nz * ny);
-    const maskNeg = new Int32Array(nz * ny);
-    for (let ix = 0; ix < nx; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let iz = 0; iz < nz; iz += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nz + iz;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const xPosPlane = ix + 1;
-      const xNegPlane = ix;
-      greedyMergeMask(maskPos, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xPosPlane, v, u + w],
-            [xPosPlane, v, u],
-            [xPosPlane, v + h, u],
-            [xPosPlane, v + h, u + w],
-          ],
-          1,
-          0,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xNegPlane, v, u],
-            [xNegPlane, v, u + w],
-            [xNegPlane, v + h, u + w],
-            [xNegPlane, v + h, u],
-          ],
-          -1,
-          0,
-          0
-        );
-      });
-    }
-  }
-
-  // +Y / -Y faces
-  {
-    const maskPos = new Int32Array(nx * nz);
-    const maskNeg = new Int32Array(nx * nz);
-    for (let iy = 0; iy < ny; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < nz; iz += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iz * nx + ix;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const yPosPlane = iy + 1;
-      const yNegPlane = iy;
-      greedyMergeMask(maskPos, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yPosPlane, v + h],
-            [u + w, yPosPlane, v + h],
-            [u + w, yPosPlane, v],
-            [u, yPosPlane, v],
-          ],
-          0,
-          1,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yNegPlane, v],
-            [u + w, yNegPlane, v],
-            [u + w, yNegPlane, v + h],
-            [u, yNegPlane, v + h],
-          ],
-          0,
-          -1,
-          0
-        );
-      });
-    }
-  }
-
-  // +Z / -Z faces
-  {
-    const maskPos = new Int32Array(nx * ny);
-    const maskNeg = new Int32Array(nx * ny);
-    for (let iz = 0; iz < nz; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nx + ix;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const zPosPlane = iz + 1;
-      const zNegPlane = iz;
-      greedyMergeMask(maskPos, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, v, zPosPlane],
-            [u + w, v, zPosPlane],
-            [u + w, v + h, zPosPlane],
-            [u, v + h, zPosPlane],
-          ],
-          0,
-          0,
-          1
-        );
-      });
-      greedyMergeMask(maskNeg, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u + w, v, zNegPlane],
-            [u, v, zNegPlane],
-            [u, v + h, zNegPlane],
-            [u + w, v + h, zNegPlane],
-          ],
-          0,
-          0,
-          -1
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
+  const distinctColors = countDistinctRgbInFloatColors(colArray);
 
   const singleBuffer = {
     materialKey: SHARED_CLUE_MATERIAL_KEY,
@@ -723,7 +554,7 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
     vertexCount,
     quadCount,
     triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+    distinctColors,
   };
 
   const geometry = {
@@ -738,7 +569,7 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
     vertexCount,
     quadCount,
     triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+    distinctColors,
     disposed: false,
     dispose() {
       if (this.disposed) return;
@@ -758,18 +589,19 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
 
   const computedBounds = {
     min: {
-      x: Math.round((originOffsetX + minVx * voxelSize) * 10000) / 10000,
+      x: Math.round((targetOffX + minVx * voxelSize) * 10000) / 10000,
       y: Math.round(minVy * voxelSize * 10000) / 10000,
-      z: Math.round((originOffsetZ + minVz * voxelSize) * 10000) / 10000,
+      z: Math.round((targetOffZ + minVz * voxelSize) * 10000) / 10000,
     },
     max: {
-      x: Math.round((originOffsetX + maxVx * voxelSize) * 10000) / 10000,
+      x: Math.round((targetOffX + maxVx * voxelSize) * 10000) / 10000,
       y: Math.round(maxVy * voxelSize * 10000) / 10000,
-      z: Math.round((originOffsetZ + maxVz * voxelSize) * 10000) / 10000,
+      z: Math.round((targetOffZ + maxVz * voxelSize) * 10000) / 10000,
     },
   };
 
   return {
+    craftHandle,
     primitiveCount: boxes.length,
     filledVoxelCount,
     floatingVoxelsPruned,
@@ -777,7 +609,7 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
     totalVertices: vertexCount,
     totalQuads: quadCount,
     totalTriangles: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+    distinctColors,
     drawCalls: vertexCount > 0 ? 1 : 0,
     voxelSizeMeters: voxelSize,
     computedBounds,
@@ -788,13 +620,14 @@ export function buildSingleBatchGreedyClueGeometry(collector, options = {}) {
 }
 
 /**
- * Lazily constructs a single-draw-call BuiltAssetHandle ({ assetId, buffers, object3D, dispose })
- * with deterministic ResourceScope lifecycle cleanup.
+ * Lazily constructs a V2 sculpted single-draw-call BuiltAssetHandle with Baked AO
+ * and deterministic ResourceScope lifecycle cleanup.
  */
 export function buildClueVisualHandle(entryId, recipeFn, ctx = {}) {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
   const collector = recipeFn(safeCtx);
   const meshData = buildSingleBatchGreedyClueGeometry(collector, {
+    assetId: entryId,
     voxelSizeMeters: collector.voxelSizeMeters,
     prosperityState: safeCtx.prosperityState || 'flourishing',
     variantSeed: safeCtx.variantSeed ?? 0,
@@ -830,6 +663,23 @@ export function buildClueVisualHandle(entryId, recipeFn, ctx = {}) {
   };
 
   const buffers = meshData.buffers;
+  const craftStats = meshData.craftHandle.stats;
+
+  const mergedStats = Object.freeze({
+    ...craftStats,
+    primitiveCount: meshData.primitiveCount,
+    filledVoxelCount: meshData.filledVoxelCount,
+    floatingVoxelsPruned: meshData.floatingVoxelsPruned,
+    zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
+    vertexCount: meshData.totalVertices,
+    quadCount: meshData.totalQuads,
+    triangleCount: meshData.totalTriangles,
+    distinctColors: meshData.distinctColors,
+    distinctColorCount: meshData.distinctColors,
+    drawCalls: meshData.drawCalls,
+    voxelSizeMeters: meshData.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+  });
 
   const rootObject3D = {
     isObject3D: true,
@@ -843,19 +693,7 @@ export function buildClueVisualHandle(entryId, recipeFn, ctx = {}) {
     bounds: meshData.computedBounds,
     partTags: meshData.partTags,
     buffers,
-    stats: Object.freeze({
-      primitiveCount: meshData.primitiveCount,
-      filledVoxelCount: meshData.filledVoxelCount,
-      floatingVoxelsPruned: meshData.floatingVoxelsPruned,
-      zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
-      vertexCount: meshData.totalVertices,
-      quadCount: meshData.totalQuads,
-      triangleCount: meshData.totalTriangles,
-      distinctColors: meshData.distinctColors,
-      drawCalls: meshData.drawCalls,
-      voxelSizeMeters: meshData.voxelSizeMeters,
-      usesSmoothPrimitives: false,
-    }),
+    stats: mergedStats,
     children: [batchedMesh],
     disposed: false,
     dispose() {
@@ -885,6 +723,9 @@ export function buildClueVisualHandle(entryId, recipeFn, ctx = {}) {
   let handleDisposed = false;
   const handle = {
     assetId: entryId,
+    craftTier: 'v2_sculpted',
+    bounds: meshData.computedBounds,
+    stats: mergedStats,
     buffers,
     object3D: rootObject3D,
     distinctColors: meshData.distinctColors,

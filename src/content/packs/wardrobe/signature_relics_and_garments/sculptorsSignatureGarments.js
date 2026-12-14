@@ -1,13 +1,14 @@
 /**
  * @file src/content/packs/wardrobe/signature_relics_and_garments/sculptorsSignatureGarments.js
- * Procedural 3D micro-voxel sculptors & Route C v2 specifications for the 20 Signature
- * Heirloom Garments (`category: 'garment'`, `rewardCategory: 'signature_appearance'`):
+ * V2 Micro-Voxel Sculptors & Route C v2 Specifications for the 20 Signature Heirloom
+ * Garments (`category: 'garment'`, `rewardCategory: 'signature_appearance'`, `voxelSizeMeters: 0.018-0.026m`):
  *   - Subgroup 1A (6 items): Grand Cloaks & Capes (`cloak_backpiece`)
  *   - Subgroup 1B (6 items): Regalia Coats & Pleated Skirts (`upper_outfit` / `lower_outfit`)
  *   - Subgroup 1C (8 items): Cultural Crowns, Starlight Scarves & Honor Waist Sashes
  *
- * Every garment exposes >= 10 distinct colors (5 primary dye shades + 4 secondary dye
- * shades + >= 3 fixed metallic/gemstone trim accents) and 0 floating voxels (6-BFS).
+ * Every garment uses 1-voxel thin `sculptThinMembrane` (`thickness: 1`) for billowing drapes,
+ * pleats, plumes, scarves, and streamers, exposes >= 10 distinct base colors, emits 2 draw calls,
+ * lands strictly inside `650..2400v`, and maintains 6-BFS `floatingVoxels === 0`.
  */
 
 import {
@@ -24,284 +25,358 @@ import {
   SignatureVoxelGrid,
 } from './signatureVoxelMesher.js';
 
-/**
- * Stamps 5 primary shade stops + 4 secondary shade stops + 3 fixed trim accents onto an
- * exposed border/emblem strip when a compact crown/sash needs guaranteed >= 12 exposed colors.
- */
 function stampSignatureTrimAccents(g, cx, vy, vz, hwA, hwB, hwC) {
-  g.setFixed(cx - 1, vy, vz, hwA);
-  g.setFixed(cx, vy, vz, hwB);
-  g.setFixed(cx + 1, vy, vz, hwC);
+  g.attachFixedZ(cx - 1, vy, vz, hwA, true);
+  g.attachFixedZ(cx, vy, vz, hwB, true);
+  g.attachFixedZ(cx + 1, vy, vz, hwC, true);
+}
+
+function sculptTailoredCapeShoulderYoke(g, cx, yShoulder, collarChannel = CH_SECONDARY) {
+  g.octagonalBand(cx, 7, yShoulder + 1, yShoulder + 2, 4, 3, 1, collarChannel, SHADE_BRIGHT);
+  g.box(cx - 2, yShoulder + 1, 9, cx + 2, yShoulder + 2, 11, CH_EMPTY);
+  g.octagonalBand(cx, 7, yShoulder - 1, yShoulder, 6, 3, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(cx - 3, yShoulder - 1, 9, cx + 3, yShoulder, 11, CH_EMPTY);
+  g.box(cx - 3, yShoulder, 9, cx + 3, yShoulder, 9, CH_SECONDARY, SHADE_DARK);
 }
 
 // ============================================================================
-// Subgroup 1A Sculptors: 6 Grand Cloaks & Capes (`cloak_backpiece`)
+// Subgroup 1A Sculptors: 6 Grand Cloaks & Capes (`cloak_backpiece`, 0.024-0.025m)
 // ============================================================================
 
 function sculptGoldthreadStarCape() {
-  const g = new SignatureVoxelGrid(22, 28, 14, 0.032);
-  g.sculptRichDrapePanel({ cx: 11, y0: 0, y1: 24, topHalfW: 6, bottomHalfW: 9, topZ: 7, flareBackSteps: 4, thick: 2 });
-  g.box(4, 24, 6, 18, 27, 10, CH_PRIMARY, SHADE_HIGHLIGHT);
-  g.box(6, 26, 7, 16, 27, 9, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(5, 25, 10, 7, 27, 11, CH_FIXED, HW_PALETTE.veinsilver);
-  g.box(15, 25, 10, 17, 27, 11, CH_FIXED, HW_PALETTE.veinsilver);
-  g.box(8, 25, 10, 14, 26, 11, CH_FIXED, HW_PALETTE.starGold);
-  g.setFixed(11, 26, 11, HW_PALETTE.lapisBlue);
+  const g = new SignatureVoxelGrid(20, 24, 12, 0.025);
+  g.sculptRichDrapePanel({
+    cx: 10,
+    y0: 0,
+    y1: 20,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareBackSteps: 2,
+  });
+  sculptTailoredCapeShoulderYoke(g, 10, 20, CH_SECONDARY);
+  g.attachFixedZ(6, 20, 10, HW_PALETTE.veinsilver, true);
+  g.attachFixedZ(7, 20, 10, HW_PALETTE.starGold, true);
+  g.attachFixedZ(13, 20, 10, HW_PALETTE.starGold, true);
+  g.attachFixedZ(14, 20, 10, HW_PALETTE.veinsilver, true);
+  g.attachFixedZ(10, 20, 10, HW_PALETTE.lapisBlue, true);
   return g;
 }
 
 function sculptFrostwolfBoneplumeCape() {
-  const g = new SignatureVoxelGrid(22, 28, 14, 0.032);
-  g.sculptRichDrapePanel({ cx: 11, y0: 0, y1: 23, topHalfW: 6, bottomHalfW: 9, topZ: 7, flareBackSteps: 3, thick: 3 });
-  g.octagonalBand(11, 8, 23, 27, 7, 4, 3, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(7, 23, 9, 15, 27, 13, CH_EMPTY);
-  for (const bx of [5, 8, 14, 17]) {
-    g.box(bx, 24, 10, bx, 26, 11, CH_FIXED, HW_PALETTE.carvedBone);
+  const g = new SignatureVoxelGrid(20, 24, 12, 0.025);
+  g.sculptRichDrapePanel({
+    cx: 10,
+    y0: 0,
+    y1: 19,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareBackSteps: 2,
+  });
+  g.octagonalBand(10, 7, 19, 20, 6, 3, 2, CH_SECONDARY, SHADE_BASE);
+  g.octagonalBand(10, 7, 21, 22, 5, 3, 2, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(7, 19, 9, 13, 22, 11, CH_EMPTY);
+  for (const bx of [6, 8, 12, 14]) {
+    g.attachFixedZ(bx, 20, 10, HW_PALETTE.carvedBone, true);
   }
-  g.setFixed(7, 25, 11, HW_PALETTE.darkIron);
-  g.setFixed(15, 25, 11, HW_PALETTE.darkIron);
-  g.setFixed(11, 23, 5, HW_PALETTE.agedBrass);
+  g.attachFixedZ(7, 19, 10, HW_PALETTE.darkIron, true);
+  g.attachFixedZ(13, 19, 10, HW_PALETTE.darkIron, true);
+  g.attachFixedZ(10, 19, 5, HW_PALETTE.agedBrass, true);
   return g;
 }
 
 function sculptCaptainScarletCape() {
-  const g = new SignatureVoxelGrid(22, 28, 14, 0.032);
-  g.sculptRichDrapePanel({ cx: 11, y0: 0, y1: 24, topHalfW: 5, bottomHalfW: 9, topZ: 7, flareBackSteps: 4, thick: 2 });
-  // Asymmetric admiral right-shoulder epaulette fringe + brass anchor clasps
-  g.box(4, 24, 6, 18, 27, 10, CH_PRIMARY, SHADE_BASE);
-  g.box(14, 26, 6, 19, 27, 10, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(18, 22, 7, 19, 26, 9, CH_FIXED, HW_PALETTE.starGold);
-  g.box(6, 25, 10, 8, 27, 11, CH_FIXED, HW_PALETTE.agedBrass);
-  g.box(14, 25, 10, 16, 27, 11, CH_FIXED, HW_PALETTE.agedBrass);
-  g.setFixed(11, 25, 10, HW_PALETTE.veinsilver);
+  const g = new SignatureVoxelGrid(20, 24, 12, 0.025);
+  g.sculptRichDrapePanel({
+    cx: 10,
+    y0: 0,
+    y1: 20,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareBackSteps: 2,
+  });
+  sculptTailoredCapeShoulderYoke(g, 10, 20, CH_PRIMARY);
+  g.box(13, 20, 6, 16, 21, 9, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(16, 18, 7, 16, 20, 8, CH_FIXED, HW_PALETTE.starGold);
+  g.attachFixedZ(6, 20, 10, HW_PALETTE.agedBrass, true);
+  g.attachFixedZ(14, 20, 10, HW_PALETTE.agedBrass, true);
+  g.attachFixedZ(10, 20, 10, HW_PALETTE.veinsilver, true);
   return g;
 }
 
 function sculptSilvermoonFeatherCloak() {
-  const g = new SignatureVoxelGrid(22, 28, 14, 0.030);
+  const g = new SignatureVoxelGrid(20, 24, 12, 0.024);
   g.sculptRichDrapePanel({
-    cx: 11,
+    cx: 10,
     y0: 0,
-    y1: 24,
-    topHalfW: 6,
-    bottomHalfW: 9,
-    topZ: 7,
-    flareBackSteps: 3,
-    thick: 2,
+    y1: 20,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareBackSteps: 2,
     centerSlitHalfW: 1,
     slitTopY: 8,
   });
-  g.box(4, 24, 6, 18, 27, 10, CH_SECONDARY, SHADE_BRIGHT);
-  stampSignatureTrimAccents(g, 11, 26, 10, HW_PALETTE.veinsilver, HW_PALETTE.moonstoneBlue, HW_PALETTE.pearlIvory);
-  g.setFixed(6, 25, 10, HW_PALETTE.veinsilverDark);
-  g.setFixed(16, 25, 10, HW_PALETTE.veinsilverDark);
+  sculptTailoredCapeShoulderYoke(g, 10, 20, CH_SECONDARY);
+  stampSignatureTrimAccents(g, 10, 20, 10, HW_PALETTE.veinsilver, HW_PALETTE.moonstoneBlue, HW_PALETTE.pearlIvory);
+  g.attachFixedZ(6, 20, 10, HW_PALETTE.veinsilverDark, true);
+  g.attachFixedZ(14, 20, 10, HW_PALETTE.veinsilverDark, true);
   return g;
 }
 
 function sculptCopperanvilScalesCloak() {
-  const g = new SignatureVoxelGrid(22, 26, 14, 0.030);
-  g.sculptRichDrapePanel({ cx: 11, y0: 0, y1: 22, topHalfW: 6, bottomHalfW: 8, topZ: 7, flareBackSteps: 3, thick: 2 });
-  g.box(4, 20, 5, 18, 25, 10, CH_PRIMARY, SHADE_DARK);
-  g.box(7, 21, 8, 15, 25, 11, CH_EMPTY);
-  // Riveted burnished brass & bronze scale plates anchored directly on upper back
-  for (const sy of [16, 19, 22]) {
-    for (const sx of [6, 9, 13, 16]) {
-      g.box(sx, sy, 5, sx, sy, 6, CH_FIXED, sy === 19 ? HW_PALETTE.starGold : HW_PALETTE.agedBrass);
+  const g = new SignatureVoxelGrid(20, 23, 12, 0.024);
+  g.sculptRichDrapePanel({
+    cx: 10,
+    y0: 0,
+    y1: 19,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareBackSteps: 2,
+  });
+  sculptTailoredCapeShoulderYoke(g, 10, 19, CH_SECONDARY);
+  for (const [sy, hw] of [
+    [13, HW_PALETTE.warmBronze],
+    [16, HW_PALETTE.agedBrass],
+    [18, HW_PALETTE.starGold],
+  ]) {
+    for (const sx of [7, 10, 13]) {
+      g.attachFixedZ(sx, sy, 4, hw, false);
     }
   }
-  g.setFixed(6, 23, 10, HW_PALETTE.warmBronze);
-  g.setFixed(16, 23, 10, HW_PALETTE.warmBronze);
-  g.setFixed(11, 21, 5, HW_PALETTE.darkIron);
+  g.attachFixedZ(6, 19, 10, HW_PALETTE.redCopper, true);
+  g.attachFixedZ(14, 19, 10, HW_PALETTE.redCopper, true);
+  g.attachFixedZ(10, 19, 10, HW_PALETTE.darkIron, true);
   return g;
 }
 
 function sculptDeepcrystalExplorerCloak() {
-  const g = new SignatureVoxelGrid(22, 26, 14, 0.030);
-  g.sculptRichDrapePanel({ cx: 11, y0: 0, y1: 22, topHalfW: 6, bottomHalfW: 8, topZ: 7, flareBackSteps: 3, thick: 2 });
-  g.octagonalBand(11, 8, 22, 25, 6, 4, 2, CH_SECONDARY, SHADE_BASE);
-  g.box(7, 22, 9, 15, 25, 12, CH_EMPTY);
-  // Embedded bioluminescent cyan-crystal hem markers & dark-iron clasp bridging collar cheeks
-  for (const cx of [4, 8, 14, 18]) {
-    g.box(cx, 1, 3, cx, 1, 4, CH_FIXED, HW_PALETTE.cyanCrystal);
+  const g = new SignatureVoxelGrid(20, 23, 12, 0.024);
+  g.sculptRichDrapePanel({
+    cx: 10,
+    y0: 0,
+    y1: 19,
+    topHalfW: 5,
+    bottomHalfW: 8,
+    topZ: 6,
+    flareBackSteps: 2,
+  });
+  g.octagonalBand(10, 7, 19, 21, 6, 3, 2, CH_SECONDARY, SHADE_BASE);
+  g.octagonalBand(10, 6, 21, 22, 4, 2, 2, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(7, 19, 9, 13, 22, 11, CH_EMPTY);
+  for (const cx of [4, 8, 12, 16]) {
+    g.attachFixedZ(cx, 1, 3, HW_PALETTE.cyanCrystal, false);
   }
-  g.box(6, 22, 10, 16, 23, 10, CH_FIXED, HW_PALETTE.darkIron);
-  g.setFixed(11, 23, 11, HW_PALETTE.agedBrass);
-  g.box(11, 2, 3, 11, 2, 4, CH_FIXED, HW_PALETTE.veinsilver);
+  g.attachFixedZ(7, 19, 10, HW_PALETTE.darkIron, true);
+  g.attachFixedZ(13, 19, 10, HW_PALETTE.darkIron, true);
+  g.attachFixedZ(10, 19, 10, HW_PALETTE.agedBrass, true);
+  g.attachFixedZ(10, 2, 3, HW_PALETTE.veinsilver, false);
   return g;
 }
 
 // ============================================================================
-// Subgroup 1B Sculptors: 6 Regalia Coats & Pleated Skirts
+// Subgroup 1B Sculptors: 6 Regalia Coats & Pleated Skirts (0.024-0.025m)
 // ============================================================================
 
-function sculptStructuredTorsoWithCoattail(g, hasLongTail = true) {
-  // Grounded coattail / lower hem (`y = 0..11`) seamlessly joined to fitted doublet (`y = 11..22`)
-  if (hasLongTail) {
+function sculptTailoredRegaliaCoatBase(g, hasSwallowtail = true) {
+  if (hasSwallowtail) {
     g.sculptRichDrapePanel({
-      cx: 10,
+      cx: 9,
       y0: 0,
-      y1: 12,
-      topHalfW: 5,
-      bottomHalfW: 8,
-      topZ: 6,
+      y1: 10,
+      topHalfW: 4,
+      bottomHalfW: 6,
+      topZ: 5,
       flareBackSteps: 2,
-      thick: 2,
       centerSlitHalfW: 1,
-      slitTopY: 8,
+      slitTopY: 7,
     });
   }
-  for (let vy = 11; vy <= 21; vy += 1) {
-    const pShade =
-      vy === 21
-        ? SHADE_HIGHLIGHT
-        : vy >= 18
-          ? SHADE_BRIGHT
-          : vy >= 14
-            ? SHADE_BASE
-            : SHADE_DARK;
-    g.octagonalBand(10, 9, vy, vy, 6, 5, 2, CH_PRIMARY, pShade);
-  }
-  g.pipingBorder(10, 9, 12, 6, 5, CH_SECONDARY);
-  g.pipingBorder(10, 9, 21, 6, 5, CH_SECONDARY);
-  // Front lapels & waist sash exposing all 4 secondary shades
-  g.box(8, 13, 13, 9, 21, 14, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(11, 13, 13, 12, 21, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(6, 11, 13, 14, 12, 14, CH_SECONDARY, SHADE_DARK);
-  g.box(6, 10, 13, 7, 11, 14, CH_SECONDARY, SHADE_DEEP);
-  g.box(9, 13, 13, 11, 20, 13, CH_PRIMARY, SHADE_DEEP);
+  g.octagonalBand(9, 7, 10, 11, 4, 3, 0, CH_SECONDARY, SHADE_DARK);
+  g.octagonalBand(9, 7, 12, 15, 5, 4, 0, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(9, 7, 16, 18, 6, 4, 0, CH_PRIMARY, SHADE_BRIGHT);
+  g.octagonalBand(9, 7, 18, 18, 6, 4, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.octagonalBand(9, 7, 19, 20, 4, 3, 1, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(8, 18, 6, 10, 20, 8, CH_EMPTY);
+  g.box(8, 19, 9, 10, 20, 11, CH_EMPTY);
+  g.box(4, 12, 6, 4, 15, 8, CH_PRIMARY, SHADE_DARK);
+  g.box(14, 12, 6, 14, 15, 8, CH_PRIMARY, SHADE_DARK);
+  g.box(7, 13, 11, 7, 18, 11, CH_SECONDARY, SHADE_BRIGHT);
+  g.box(11, 13, 11, 11, 18, 11, CH_SECONDARY, SHADE_BASE);
+  g.box(8, 12, 11, 10, 17, 11, CH_PRIMARY, SHADE_DEEP);
+  g.box(6, 10, 10, 7, 11, 10, CH_SECONDARY, SHADE_DEEP);
 }
 
 function sculptDawncrestRegalia() {
-  const g = new SignatureVoxelGrid(20, 24, 18, 0.028);
-  sculptStructuredTorsoWithCoattail(g, true);
-  for (const by of [14, 17, 20]) {
-    g.setFixed(8, by, 14, HW_PALETTE.veinsilver);
-    g.setFixed(12, by, 14, HW_PALETTE.veinsilver);
+  const g = new SignatureVoxelGrid(18, 22, 14, 0.025);
+  sculptTailoredRegaliaCoatBase(g, true);
+  for (const by of [13, 15, 17]) {
+    g.attachFixedZ(7, by, 12, HW_PALETTE.veinsilver, true);
+    g.attachFixedZ(11, by, 12, HW_PALETTE.veinsilver, true);
   }
-  g.box(9, 12, 14, 11, 13, 15, CH_FIXED, HW_PALETTE.starGold);
-  g.setFixed(10, 19, 14, HW_PALETTE.agedBrass);
+  stampSignatureTrimAccents(g, 9, 11, 11, HW_PALETTE.agedBrass, HW_PALETTE.starGold, HW_PALETTE.agedBrass);
   return g;
 }
 
 function sculptForestweaveShimmerSkirt() {
-  const g = new SignatureVoxelGrid(20, 22, 18, 0.026);
-  for (let vy = 0; vy <= 18; vy += 1) {
-    const rad = 6 + Math.floor((18 - vy) / 6);
-    const band = Math.floor(vy / 3) % 4;
-    const sh =
-      vy >= 16
-        ? SHADE_HIGHLIGHT
-        : band === 0
-          ? SHADE_BRIGHT
-          : band === 1
-            ? SHADE_BASE
-            : band === 2
-              ? SHADE_DARK
-              : SHADE_DEEP;
-    g.octagonalBand(10, 9, vy, vy, rad, rad - 1, 2, CH_PRIMARY, sh);
-  }
-  // Twin side leaf-slits + 4-shade secondary layered overskirt trim + amber vine clasp
-  g.box(0, 0, 8, 4, 11, 10, CH_EMPTY);
-  g.box(16, 0, 8, 19, 11, 10, CH_EMPTY);
-  g.pipingBorder(10, 9, 0, 9, 8, CH_SECONDARY);
-  g.pipingBorder(10, 9, 1, 9, 8, CH_SECONDARY);
-  g.octagonalBand(10, 9, 19, 20, 6, 5, 2, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(7, 18, 13, 13, 19, 14, CH_SECONDARY, SHADE_DEEP);
-  stampSignatureTrimAccents(g, 10, 19, 14, HW_PALETTE.amberGem, HW_PALETTE.forestAmber, HW_PALETTE.starGold);
+  const g = new SignatureVoxelGrid(18, 18, 16, 0.024);
+  // 1-voxel thin back layered leaf-petal drape (`y = 0..13`) + 1-voxel thin front petal apron (`sculptThinMembrane`)
+  g.sculptRichDrapePanel({
+    cx: 9,
+    y0: 0,
+    y1: 13,
+    topHalfW: 4,
+    bottomHalfW: 7,
+    topZ: 5,
+    flareBackSteps: 2,
+    centerSlitHalfW: 1,
+    slitTopY: 5,
+  });
+  // Cinched waist yoke (`y = 13..16`) bridging back drape and front shimmering overskirt
+  g.octagonalBand(9, 8, 13, 14, 5, 4, 0, CH_SECONDARY, SHADE_DEEP);
+  g.octagonalBand(9, 8, 15, 16, 5, 4, 1, CH_SECONDARY, SHADE_BRIGHT);
+  g.sculptThinMembrane(
+    { x: 5, y: 13, z: 11 },
+    { x: 3, y: 1, z: 13 },
+    { x: 9, y: 2, z: 13 },
+    { thickness: 1, steps: 16, channel: CH_PRIMARY, shade: SHADE_BRIGHT, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BRIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 13, y: 13, z: 11 },
+    { x: 9, y: 2, z: 13 },
+    { x: 15, y: 1, z: 13 },
+    { thickness: 1, steps: 16, channel: CH_PRIMARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BASE }
+  );
+  stampSignatureTrimAccents(g, 9, 15, 13, HW_PALETTE.amberGem, HW_PALETTE.forestAmber, HW_PALETTE.starGold);
   return g;
 }
 
 function sculptSyndicateTailcoat() {
-  const g = new SignatureVoxelGrid(20, 24, 18, 0.028);
-  sculptStructuredTorsoWithCoattail(g, true);
-  // Pocket-watch brass chain & lapel emblem across front waistcoat
-  g.box(7, 14, 14, 10, 15, 14, CH_FIXED, HW_PALETTE.starGold);
-  g.setFixed(10, 12, 14, HW_PALETTE.agedBrass);
-  g.setFixed(12, 19, 14, HW_PALETTE.veinsilver);
-  g.setFixed(8, 19, 14, HW_PALETTE.lapisBlue);
+  const g = new SignatureVoxelGrid(18, 22, 14, 0.025);
+  sculptTailoredRegaliaCoatBase(g, true);
+  g.attachFixedZ(7, 14, 12, HW_PALETTE.starGold, true);
+  g.attachFixedZ(8, 13, 12, HW_PALETTE.starGold, true);
+  g.attachFixedZ(9, 11, 11, HW_PALETTE.agedBrass, true);
+  g.attachFixedZ(11, 17, 12, HW_PALETTE.veinsilver, true);
+  g.attachFixedZ(7, 17, 12, HW_PALETTE.lapisBlue, true);
   return g;
 }
 
 function sculptWavecrestPleatedSkirt() {
-  const g = new SignatureVoxelGrid(20, 20, 18, 0.026);
-  for (let vy = 0; vy <= 16; vy += 1) {
-    const rad = 6 + Math.floor((16 - vy) / 5);
-    for (let dz = -(rad - 1); dz <= rad - 1; dz += 1) {
-      for (let dx = -rad; dx <= rad; dx += 1) {
-        const adx = Math.abs(dx);
-        const adz = Math.abs(dz);
-        const cut = Math.round((2 * rad - 1) * 0.76);
-        if (adx + adz > cut) continue;
-        if (adx <= rad - 2 && adz <= rad - 3 && adx + adz <= cut - 3) continue;
-        if (vy <= 1) {
-          g.setSecondary(10 + dx, vy, 9 + dz, ((dx + vy) & 1) === 0 ? SHADE_BRIGHT : SHADE_BASE);
-        } else if (vy === 2) {
-          g.setSecondary(10 + dx, vy, 9 + dz, ((dx + dz) & 1) === 0 ? SHADE_DARK : SHADE_DEEP);
-        } else {
-          const pleat = (dx + dz + 16) % 5;
-          const sh =
-            pleat === 0
-              ? SHADE_HIGHLIGHT
-              : pleat === 1
-                ? SHADE_BRIGHT
-                : pleat === 2
-                  ? SHADE_BASE
-                  : pleat === 3
-                    ? SHADE_DARK
-                    : SHADE_DEEP;
-          g.setPrimary(10 + dx, vy, 9 + dz, sh);
+  const g = new SignatureVoxelGrid(18, 18, 16, 0.024);
+  // 1-voxel thin accordion-pleated back kirtle (`y = 0..13`) + 1-voxel thin front pleated apron
+  g.sculptRichDrapePanel({
+    cx: 9,
+    y0: 0,
+    y1: 13,
+    topHalfW: 4,
+    bottomHalfW: 7,
+    topZ: 5,
+    flareBackSteps: 2,
+  });
+  g.octagonalBand(9, 8, 13, 14, 5, 4, 0, CH_SECONDARY, SHADE_DARK);
+  g.octagonalBand(9, 8, 15, 16, 5, 4, 1, CH_SECONDARY, SHADE_BASE);
+  g.sculptThinMembrane(
+    { x: 5, y: 13, z: 11 },
+    { x: 3, y: 0, z: 13 },
+    { x: 15, y: 0, z: 13 },
+    {
+      thickness: 1,
+      steps: 18,
+      styleFn: (u, v, _w, isEdge, ix, iy) => {
+        if (iy <= 1) {
+          return { channel: CH_SECONDARY, shadeOrHex: iy === 0 ? SHADE_BRIGHT : SHADE_DEEP };
         }
-      }
+        const band = Math.floor(ix / 3) % 4;
+        return {
+          channel: isEdge ? CH_SECONDARY : CH_PRIMARY,
+          shadeOrHex: isEdge ? SHADE_BRIGHT : band === 0 ? SHADE_HIGHLIGHT : band === 1 ? SHADE_BASE : SHADE_DARK,
+        };
+      },
     }
-  }
-  g.octagonalBand(10, 9, 17, 18, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
-  stampSignatureTrimAccents(g, 10, 17, 14, HW_PALETTE.agedBrass, HW_PALETTE.veinsilver, HW_PALETTE.cyanCrystal);
+  );
+  stampSignatureTrimAccents(g, 9, 15, 13, HW_PALETTE.agedBrass, HW_PALETTE.veinsilver, HW_PALETTE.cyanCrystal);
   return g;
 }
 
 function sculptGoldbuckleForgemasterRobe() {
-  const g = new SignatureVoxelGrid(20, 24, 18, 0.028);
-  sculptStructuredTorsoWithCoattail(g, true);
-  // Three forged-gold square chest clasps & copper rivets
-  for (const by of [13, 16, 19]) {
-    g.box(9, by, 14, 11, by, 15, CH_FIXED, HW_PALETTE.starGold);
+  const g = new SignatureVoxelGrid(18, 22, 14, 0.025);
+  sculptTailoredRegaliaCoatBase(g, true);
+  for (const by of [13, 15, 17]) {
+    g.attachFixedZ(8, by, 12, HW_PALETTE.starGold, true);
+    g.attachFixedZ(9, by, 12, HW_PALETTE.starGold, true);
+    g.attachFixedZ(10, by, 12, HW_PALETTE.starGold, true);
   }
-  g.setFixed(7, 12, 14, HW_PALETTE.warmBronze);
-  g.setFixed(13, 12, 14, HW_PALETTE.warmBronze);
-  g.setFixed(10, 11, 14, HW_PALETTE.darkIron);
+  g.attachFixedZ(6, 11, 11, HW_PALETTE.warmBronze, true);
+  g.attachFixedZ(12, 11, 11, HW_PALETTE.warmBronze, true);
+  g.attachFixedZ(9, 11, 11, HW_PALETTE.darkIron, true);
   return g;
 }
 
 function sculptFrontierFurHuntcoat() {
-  const g = new SignatureVoxelGrid(20, 24, 18, 0.028);
-  // Full pleated fur-bordered hunting skirt base (`y = 0..11`) + fitted deerskin torso (`y = 11..21`)
-  for (let vy = 0; vy <= 11; vy += 1) {
-    const rad = 6 + Math.floor((11 - vy) / 4);
-    const isFurHem = vy <= 2;
-    if (isFurHem) {
-      g.octagonalBand(10, 9, vy, vy, rad, rad - 1, 2, CH_SECONDARY, vy === 0 ? SHADE_BRIGHT : vy === 1 ? SHADE_BASE : SHADE_DARK);
-    } else {
-      const sh = vy === 10 ? SHADE_HIGHLIGHT : (vy & 1) === 0 ? SHADE_BASE : SHADE_DARK;
-      g.octagonalBand(10, 9, vy, vy, rad, rad - 1, 2, CH_PRIMARY, sh);
-    }
-  }
-  sculptStructuredTorsoWithCoattail(g, false);
-  stampSignatureTrimAccents(g, 10, 12, 14, HW_PALETTE.agedBrass, HW_PALETTE.warmBronze, HW_PALETTE.carvedBone);
+  const g = new SignatureVoxelGrid(18, 22, 14, 0.025);
+  // 1-voxel thin sable-trimmed riding skirt (`y = 0..10`) + fitted buckskin huntcoat torso (`y = 10..20`)
+  g.sculptRichDrapePanel({
+    cx: 9,
+    y0: 0,
+    y1: 10,
+    topHalfW: 4,
+    bottomHalfW: 6,
+    topZ: 5,
+    flareBackSteps: 2,
+  });
+  sculptTailoredRegaliaCoatBase(g, false);
+  // Sable fur cuff trim on front waist & hip flaps (`sculptThinMembrane`, `thickness: 1`)
+  g.sculptThinMembrane(
+    { x: 5, y: 10, z: 10 },
+    { x: 4, y: 3, z: 11 },
+    { x: 7, y: 4, z: 11 },
+    { thickness: 1, steps: 12, channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BASE }
+  );
+  g.sculptThinMembrane(
+    { x: 13, y: 10, z: 10 },
+    { x: 14, y: 3, z: 11 },
+    { x: 11, y: 4, z: 11 },
+    { thickness: 1, steps: 12, channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BASE }
+  );
+  stampSignatureTrimAccents(g, 9, 11, 11, HW_PALETTE.agedBrass, HW_PALETTE.warmBronze, HW_PALETTE.carvedBone);
   return g;
 }
 
 // ============================================================================
-// Subgroup 1C Sculptors: 8 Cultural Crowns, Starlight Scarves & Honor Waist Sashes
+// Subgroup 1C Sculptors: 8 Crowns, Visor, Scarves, Shawls & Waist Sashes (0.018-0.022m)
 // ============================================================================
 
-function sculptCrownBaseWithRibbons(g, crownHeight = 6) {
-  // Trailing rear silk ribbons grounded at vy = 0..5 + octagonal crown band at vy = 5..(5+crownHeight)
-  for (const rx of [6, 11]) {
-    g.box(rx, 0, 3, rx + 1, 1, 4, CH_SECONDARY, SHADE_BRIGHT);
-    g.box(rx, 2, 3, rx + 1, 3, 4, CH_SECONDARY, SHADE_BASE);
-    g.box(rx, 4, 4, rx + 1, 5, 5, CH_SECONDARY, SHADE_DARK);
-    g.setSecondary(rx, 5, 4, SHADE_DEEP);
-  }
+function sculptCrownCircletWithThinRibbons(g, cx, cz, crownHeight = 5) {
+  g.sculptThinMembrane(
+    { x: cx - 3, y: 7, z: cz - 4 },
+    { x: cx - 4, y: 0, z: cz - 5 },
+    { x: cx - 2, y: 0, z: cz - 4 },
+    {
+      thickness: 1,
+      steps: 16,
+      channel: CH_SECONDARY,
+      shade: SHADE_BASE,
+      edgeChannel: CH_SECONDARY,
+      edgeShade: SHADE_BRIGHT,
+    }
+  );
+  g.sculptThinMembrane(
+    { x: cx + 3, y: 7, z: cz - 4 },
+    { x: cx + 4, y: 0, z: cz - 5 },
+    { x: cx + 2, y: 0, z: cz - 4 },
+    {
+      thickness: 1,
+      steps: 16,
+      channel: CH_SECONDARY,
+      shade: SHADE_DARK,
+      edgeChannel: CH_SECONDARY,
+      edgeShade: SHADE_DEEP,
+    }
+  );
   for (let dy = 0; dy < crownHeight; dy += 1) {
     const sh =
       dy === crownHeight - 1
@@ -313,137 +388,220 @@ function sculptCrownBaseWithRibbons(g, crownHeight = 6) {
             : dy === 0
               ? SHADE_DEEP
               : SHADE_BASE;
-    g.octagonalBand(9, 9, 5 + dy, 5 + dy, 5, 5, 2, CH_PRIMARY, sh);
+    g.octagonalBand(cx, cz, 7 + dy, 7 + dy, 5, 5, 1, CH_PRIMARY, sh);
   }
 }
 
 function sculptWhitebirchSilverleafCrown() {
-  const g = new SignatureVoxelGrid(18, 16, 18, 0.022);
-  sculptCrownBaseWithRibbons(g, 5);
-  // Stepped silver-leaf crest points & emerald forest-amber brow jewel
-  for (const px of [5, 7, 9, 11, 13]) {
-    const topY = px === 9 ? 13 : 11;
-    g.box(px, 10, 13, px, topY, 14, CH_PRIMARY, px === 9 ? SHADE_HIGHLIGHT : SHADE_BRIGHT);
+  const g = new SignatureVoxelGrid(20, 18, 20, 0.018);
+  sculptCrownCircletWithThinRibbons(g, 10, 10, 4);
+  for (const [px, topY] of [
+    [7, 13],
+    [9, 14],
+    [10, 16],
+    [11, 14],
+    [13, 13],
+  ]) {
+    g.box(px, 11, 14, px, topY, 15, CH_PRIMARY, px === 10 ? SHADE_HIGHLIGHT : SHADE_BRIGHT);
   }
-  stampSignatureTrimAccents(g, 9, 9, 14, HW_PALETTE.veinsilver, HW_PALETTE.forestAmber, HW_PALETTE.starGold);
+  stampSignatureTrimAccents(g, 10, 9, 15, HW_PALETTE.veinsilver, HW_PALETTE.forestAmber, HW_PALETTE.starGold);
+  g.attachFixedZ(10, 10, 15, HW_PALETTE.veinsilverBright, true);
   return g;
 }
 
 function sculptDawncrestGildedShako() {
-  const g = new SignatureVoxelGrid(18, 20, 18, 0.022);
-  sculptCrownBaseWithRibbons(g, 8);
-  // Flat shako top crown, front visor & tall swaying side plume (`x = 14..15, y = 9..18`)
-  g.octagonalBand(9, 9, 13, 14, 5, 5, 5, CH_PRIMARY, SHADE_BRIGHT);
-  g.box(6, 5, 14, 12, 6, 16, CH_SECONDARY, SHADE_DEEP);
-  g.box(14, 9, 9, 15, 13, 10, CH_SECONDARY, SHADE_BASE);
-  g.box(14, 14, 8, 15, 18, 10, CH_SECONDARY, SHADE_BRIGHT);
-  stampSignatureTrimAccents(g, 9, 8, 14, HW_PALETTE.starGold, HW_PALETTE.veinsilver, HW_PALETTE.agedBrass);
+  const g = new SignatureVoxelGrid(20, 20, 20, 0.020);
+  sculptCrownCircletWithThinRibbons(g, 10, 10, 6);
+  g.octagonalBand(10, 10, 13, 14, 5, 5, 5, CH_PRIMARY, SHADE_BRIGHT);
+  g.box(7, 7, 15, 13, 7, 16, CH_SECONDARY, SHADE_DEEP);
+  g.sculptThinMembrane(
+    { x: 15, y: 10, z: 10 },
+    { x: 17, y: 18, z: 9 },
+    { x: 15, y: 17, z: 10 },
+    {
+      thickness: 1,
+      steps: 16,
+      channel: CH_SECONDARY,
+      shade: SHADE_BRIGHT,
+      edgeChannel: CH_SECONDARY,
+      edgeShade: SHADE_BASE,
+    }
+  );
+  stampSignatureTrimAccents(g, 10, 10, 15, HW_PALETTE.agedBrass, HW_PALETTE.veinsilver, HW_PALETTE.starGold);
   return g;
 }
 
 function sculptCopperanvilVisorCrest() {
-  const g = new SignatureVoxelGrid(18, 14, 18, 0.020);
-  sculptCrownBaseWithRibbons(g, 4);
-  // Riveted brass brow frame + twin amber-tinted crystal lenses at front (`z = 14..15`)
-  g.box(5, 6, 14, 13, 9, 15, CH_FIXED, HW_PALETTE.agedBrass);
-  g.box(6, 7, 15, 8, 8, 15, CH_FIXED, HW_PALETTE.amberLight);
-  g.box(10, 7, 15, 12, 8, 15, CH_FIXED, HW_PALETTE.amberLight);
-  g.setFixed(9, 7, 15, HW_PALETTE.darkIron);
+  const g = new SignatureVoxelGrid(20, 16, 20, 0.018);
+  sculptCrownCircletWithThinRibbons(g, 10, 10, 4);
+  g.box(6, 7, 15, 14, 10, 15, CH_FIXED, HW_PALETTE.agedBrass);
+  g.box(7, 8, 16, 8, 9, 16, CH_FIXED, HW_PALETTE.amberLight);
+  g.box(12, 8, 16, 13, 9, 16, CH_FIXED, HW_PALETTE.amberLight);
+  g.box(9, 8, 16, 11, 9, 16, CH_FIXED, HW_PALETTE.darkIron);
+  g.attachFixedZ(15, 8, 13, HW_PALETTE.starGold, true);
+  g.attachFixedZ(5, 8, 13, HW_PALETTE.warmBronze, true);
   return g;
 }
 
 function sculptFrostgateAntlerCap() {
-  const g = new SignatureVoxelGrid(20, 18, 18, 0.022);
-  // Thick fur earflaps with red tassels reaching vy = 0 + warm winter dome + carved horns
-  for (const ex of [3, 15]) {
-    g.box(ex, 0, 8, ex + 1, 2, 10, CH_SECONDARY, SHADE_BRIGHT);
-    g.box(ex, 2, 8, ex + 1, 4, 10, CH_SECONDARY, SHADE_DARK);
-    g.box(ex, 4, 7, ex + 2, 9, 11, CH_PRIMARY, SHADE_DARK);
+  const g = new SignatureVoxelGrid(20, 18, 18, 0.020);
+  for (const ex of [4, 15]) {
+    g.box(ex, 0, 8, ex, 3, 10, CH_SECONDARY, SHADE_BRIGHT);
+    g.box(ex, 3, 8, ex, 5, 10, CH_SECONDARY, SHADE_DARK);
+    g.box(ex, 5, 7, ex + 1, 8, 11, CH_PRIMARY, SHADE_DARK);
   }
-  g.octagonalBand(10, 9, 6, 10, 6, 6, 2, CH_SECONDARY, SHADE_BASE);
-  g.setSecondary(10, 6, 15, SHADE_DEEP);
-  g.octagonalBand(10, 9, 10, 13, 5, 5, 5, CH_PRIMARY, SHADE_BASE);
-  g.box(8, 13, 7, 12, 14, 11, CH_PRIMARY, SHADE_HIGHLIGHT);
-  g.box(7, 12, 12, 13, 13, 13, CH_PRIMARY, SHADE_BRIGHT);
-  g.box(7, 9, 3, 13, 10, 4, CH_PRIMARY, SHADE_DEEP);
-  // Symmetric stepped carved ram horns on left and right
-  g.box(1, 10, 8, 3, 15, 10, CH_FIXED, HW_PALETTE.carvedBone);
-  g.box(17, 10, 8, 19, 15, 10, CH_FIXED, HW_PALETTE.carvedBone);
-  g.setFixed(3, 10, 10, HW_PALETTE.agedBrass);
-  g.setFixed(17, 10, 10, HW_PALETTE.starGold);
+  g.octagonalBand(10, 9, 7, 9, 6, 5, 2, CH_SECONDARY, SHADE_BASE);
+  g.setSecondary(10, 7, 14, SHADE_DEEP);
+  g.octagonalBand(10, 9, 10, 12, 5, 4, 2, CH_PRIMARY, SHADE_BASE);
+  g.octagonalBand(10, 9, 13, 13, 4, 3, 4, CH_PRIMARY, SHADE_BRIGHT);
+  g.box(8, 14, 8, 12, 14, 10, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.box(7, 8, 4, 13, 8, 4, CH_PRIMARY, SHADE_DEEP);
+  g.box(2, 9, 8, 4, 11, 10, CH_FIXED, HW_PALETTE.carvedBone);
+  g.box(2, 11, 9, 3, 15, 10, CH_FIXED, HW_PALETTE.pearlIvory);
+  g.box(16, 9, 8, 18, 11, 10, CH_FIXED, HW_PALETTE.carvedBone);
+  g.box(17, 11, 9, 18, 15, 10, CH_FIXED, HW_PALETTE.pearlIvory);
+  g.attachFixedZ(4, 9, 11, HW_PALETTE.agedBrass, true);
+  g.attachFixedZ(16, 9, 11, HW_PALETTE.starGold, true);
   return g;
 }
 
 function sculptStarlightLongwrapScarf() {
-  const g = new SignatureVoxelGrid(20, 22, 18, 0.024);
-  // Lush double-wrapped neck coil (`y = 15..20`) + long star-flecked front & rear scarf tails (`y = 0..15`)
-  g.octagonalBand(10, 9, 15, 17, 5, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalBand(10, 9, 18, 20, 5, 5, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  g.pipingBorder(10, 9, 17, 5, 5, CH_SECONDARY);
-  for (let vy = 2; vy <= 15; vy += 1) {
-    const sh = (vy % 3) === 0 ? SHADE_BRIGHT : (vy % 3) === 1 ? SHADE_BASE : SHADE_DEEP;
-    g.box(6, vy, 13, 9, vy, 14, CH_PRIMARY, sh);
-    g.box(10, vy, 4, 13, vy, 5, CH_PRIMARY, sh);
-  }
-  g.box(6, 0, 13, 9, 1, 14, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(6, 1, 13, 9, 2, 14, CH_SECONDARY, SHADE_BASE);
-  g.box(10, 0, 4, 13, 1, 5, CH_SECONDARY, SHADE_DARK);
-  g.box(10, 1, 4, 13, 2, 5, CH_SECONDARY, SHADE_DEEP);
-  stampSignatureTrimAccents(g, 8, 0, 15, HW_PALETTE.starGold, HW_PALETTE.veinsilver, HW_PALETTE.agedBrass);
+  const g = new SignatureVoxelGrid(20, 24, 18, 0.020);
+  g.octagonalBand(10, 9, 16, 18, 5, 4, 1, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(10, 9, 19, 21, 5, 4, 1, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.pipingBorder(10, 9, 18, 5, 4, CH_SECONDARY, SHADE_BRIGHT, SHADE_DARK);
+  g.sculptThinMembrane(
+    { x: 7, y: 16, z: 13 },
+    { x: 5, y: 1, z: 15 },
+    { x: 9, y: 1, z: 14 },
+    {
+      thickness: 1,
+      steps: 20,
+      styleFn: (u, v, _w, isEdge) => ({
+        channel: u + v > 0.86 ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: u + v > 0.86 ? SHADE_BRIGHT : isEdge ? SHADE_BRIGHT : u > 0.45 ? SHADE_BASE : SHADE_DEEP,
+      }),
+    }
+  );
+  g.sculptThinMembrane(
+    { x: 12, y: 16, z: 5 },
+    { x: 10, y: 0, z: 3 },
+    { x: 15, y: 0, z: 4 },
+    {
+      thickness: 1,
+      steps: 20,
+      styleFn: (u, v, _w, isEdge) => ({
+        channel: u + v > 0.84 ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: u + v > 0.84 ? (isEdge ? SHADE_DARK : SHADE_DEEP) : isEdge ? SHADE_BASE : SHADE_DARK,
+      }),
+    }
+  );
+  g.box(6, 0, 14, 9, 1, 15, CH_SECONDARY, SHADE_BASE);
+  stampSignatureTrimAccents(g, 7, 0, 15, HW_PALETTE.starGold, HW_PALETTE.veinsilver, HW_PALETTE.agedBrass);
   return g;
 }
 
 function sculptMoondewVelvetShawl() {
-  const g = new SignatureVoxelGrid(22, 18, 18, 0.025);
-  g.sculptRichDrapePanel({ cx: 11, y0: 0, y1: 14, topHalfW: 6, bottomHalfW: 9, topZ: 6, flareBackSteps: 2, thick: 2 });
-  // Draped front shoulder points + pearl brooch clasp at throat
-  g.octagonalBand(11, 9, 13, 16, 7, 6, 2, CH_PRIMARY, SHADE_BRIGHT);
-  g.box(8, 5, 13, 10, 13, 14, CH_PRIMARY, SHADE_BASE);
-  g.box(12, 5, 13, 14, 13, 14, CH_PRIMARY, SHADE_DARK);
-  g.box(8, 3, 13, 14, 5, 14, CH_SECONDARY, SHADE_BRIGHT);
-  stampSignatureTrimAccents(g, 11, 14, 15, HW_PALETTE.pearlIvory, HW_PALETTE.veinsilver, HW_PALETTE.starGold);
+  const g = new SignatureVoxelGrid(22, 18, 16, 0.022);
+  g.sculptRichDrapePanel({
+    cx: 11,
+    y0: 0,
+    y1: 13,
+    topHalfW: 5,
+    bottomHalfW: 9,
+    topZ: 5,
+    flareBackSteps: 2,
+  });
+  g.octagonalBand(11, 8, 12, 15, 6, 4, 2, CH_PRIMARY, SHADE_BRIGHT);
+  g.sculptThinMembrane(
+    { x: 7, y: 12, z: 11 },
+    { x: 8, y: 4, z: 12 },
+    { x: 10, y: 12, z: 12 },
+    { thickness: 1, steps: 16, channel: CH_PRIMARY, shade: SHADE_BASE, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BRIGHT }
+  );
+  g.sculptThinMembrane(
+    { x: 15, y: 12, z: 11 },
+    { x: 14, y: 4, z: 12 },
+    { x: 12, y: 12, z: 12 },
+    { thickness: 1, steps: 16, channel: CH_PRIMARY, shade: SHADE_DARK, edgeChannel: CH_SECONDARY, edgeShade: SHADE_BRIGHT }
+  );
+  stampSignatureTrimAccents(g, 11, 14, 13, HW_PALETTE.pearlIvory, HW_PALETTE.veinsilver, HW_PALETTE.starGold);
   return g;
 }
 
 function sculptCompassUtilitySash() {
-  const g = new SignatureVoxelGrid(20, 22, 18, 0.024);
-  g.octagonalBand(10, 9, 18, 19, 6, 5, 2, CH_PRIMARY, SHADE_DARK);
-  g.octagonalBand(10, 9, 20, 20, 6, 5, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Two trailing navigator sash ribbons (`y = 0..18`) + hip-mounted brass compass pouch
-  for (let vy = 2; vy <= 18; vy += 1) {
-    const pSh = (vy % 3) === 0 ? SHADE_BRIGHT : (vy % 3) === 1 ? SHADE_BASE : SHADE_DEEP;
-    g.box(4, vy, 5, 6, vy, 6, CH_PRIMARY, pSh);
-    const sSh = (vy % 4) === 0 ? SHADE_BRIGHT : (vy % 4) === 1 ? SHADE_BASE : (vy % 4) === 2 ? SHADE_DARK : SHADE_DEEP;
-    g.box(14, vy, 5, 16, vy, 6, CH_SECONDARY, sSh);
-  }
-  g.box(4, 0, 5, 6, 2, 6, CH_SECONDARY, SHADE_BRIGHT);
-  g.box(14, 0, 5, 16, 2, 6, CH_PRIMARY, SHADE_BRIGHT);
-  // Brass compass dial & crystal lens mounted at right hip (`x = 16..17, y = 16..19`)
-  g.box(16, 16, 8, 17, 19, 11, CH_FIXED, HW_PALETTE.agedBrass);
+  const g = new SignatureVoxelGrid(20, 22, 18, 0.020);
+  g.octagonalBand(10, 9, 17, 18, 6, 5, 2, CH_PRIMARY, SHADE_DARK);
+  g.octagonalBand(10, 9, 19, 19, 6, 5, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
+  g.pipingBorder(10, 9, 18, 6, 5, CH_SECONDARY, SHADE_BRIGHT, SHADE_DARK);
+  g.sculptThinMembrane(
+    { x: 6, y: 17, z: 6 },
+    { x: 4, y: 0, z: 4 },
+    { x: 7, y: 0, z: 5 },
+    {
+      thickness: 1,
+      steps: 20,
+      styleFn: (u, v, _w, isEdge) => ({
+        channel: u + v > 0.85 ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: u + v > 0.85 ? SHADE_BRIGHT : isEdge ? SHADE_BRIGHT : u > 0.5 ? SHADE_BASE : SHADE_DEEP,
+      }),
+    }
+  );
+  g.sculptThinMembrane(
+    { x: 14, y: 17, z: 6 },
+    { x: 13, y: 0, z: 5 },
+    { x: 16, y: 0, z: 4 },
+    {
+      thickness: 1,
+      steps: 20,
+      styleFn: (u, v, _w, isEdge) => ({
+        channel: CH_SECONDARY,
+        shadeOrHex: u + v > 0.85 ? SHADE_DEEP : isEdge ? SHADE_BRIGHT : u > 0.5 ? SHADE_BASE : SHADE_DARK,
+      }),
+    }
+  );
+  g.box(16, 16, 8, 17, 19, 10, CH_FIXED, HW_PALETTE.agedBrass);
   g.setFixed(17, 17, 9, HW_PALETTE.cyanCrystal);
-  g.setFixed(10, 19, 14, HW_PALETTE.starGold);
+  g.setFixed(17, 18, 10, HW_PALETTE.veinsilver);
+  g.attachFixedZ(10, 18, 14, HW_PALETTE.starGold, true);
   return g;
 }
 
 function sculptMedalHonorSash() {
-  const g = new SignatureVoxelGrid(20, 22, 18, 0.024);
+  const g = new SignatureVoxelGrid(20, 22, 18, 0.020);
   g.octagonalBand(10, 9, 17, 19, 6, 5, 2, CH_PRIMARY, SHADE_BASE);
   g.octagonalBand(10, 9, 20, 20, 6, 5, 2, CH_PRIMARY, SHADE_HIGHLIGHT);
-  // Twin wide brocade ceremonial streamers at front-sides (`y = 0..17`)
-  for (const sx of [4, 13]) {
-    for (let vy = 2; vy <= 17; vy += 1) {
-      const sh = (vy % 4) === 0 ? SHADE_BRIGHT : (vy % 4) === 1 ? SHADE_BASE : (vy % 4) === 2 ? SHADE_DARK : SHADE_DEEP;
-      g.box(sx, vy, 13, sx + 2, vy, 14, sx === 4 ? CH_PRIMARY : CH_SECONDARY, sh);
-    }
-    g.box(sx, 0, 13, sx + 2, 2, 14, CH_SECONDARY, SHADE_BRIGHT);
-  }
   g.box(8, 17, 4, 12, 19, 5, CH_PRIMARY, SHADE_DEEP);
-  g.box(8, 15, 4, 12, 17, 5, CH_PRIMARY, SHADE_DARK);
-  // Three enamel valor medals pinned across front sash
-  g.setFixed(8, 19, 14, HW_PALETTE.starGold);
-  g.setFixed(10, 19, 14, HW_PALETTE.lapisBlue);
-  g.setFixed(12, 19, 14, HW_PALETTE.veinsilver);
-  g.setFixed(10, 18, 14, HW_PALETTE.hearthJade);
+  g.sculptThinMembrane(
+    { x: 6, y: 17, z: 12 },
+    { x: 4, y: 0, z: 14 },
+    { x: 7, y: 0, z: 13 },
+    {
+      thickness: 1,
+      steps: 20,
+      styleFn: (u, v, _w, isEdge) => ({
+        channel: u + v > 0.84 ? CH_SECONDARY : CH_PRIMARY,
+        shadeOrHex: u + v > 0.84 ? SHADE_BRIGHT : isEdge ? SHADE_BRIGHT : SHADE_DARK,
+      }),
+    }
+  );
+  g.sculptThinMembrane(
+    { x: 14, y: 17, z: 12 },
+    { x: 13, y: 0, z: 13 },
+    { x: 16, y: 0, z: 14 },
+    {
+      thickness: 1,
+      steps: 20,
+      styleFn: (u, v, _w, isEdge) => ({
+        channel: CH_SECONDARY,
+        shadeOrHex: u + v > 0.84 ? SHADE_BRIGHT : isEdge ? SHADE_BASE : u > 0.45 ? SHADE_DARK : SHADE_DEEP,
+      }),
+    }
+  );
+  g.attachFixedZ(8, 18, 14, HW_PALETTE.starGold, true);
+  g.attachFixedZ(10, 19, 14, HW_PALETTE.lapisBlue, true);
+  g.attachFixedZ(10, 18, 14, HW_PALETTE.hearthJade, true);
+  g.attachFixedZ(12, 18, 14, HW_PALETTE.veinsilver, true);
   return g;
 }
 
@@ -452,7 +610,6 @@ function sculptMedalHonorSash() {
 // ============================================================================
 
 export const SIGNATURE_GARMENT_SPECS = [
-  // Subgroup 1A: 6 Grand Cloaks & Capes
   {
     id: 'c9_sig_cape_goldthread_star',
     name: '金线星长氅',
@@ -477,12 +634,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'long_cape', 'morningstar'],
-    voxelSizeMeters: 0.032,
-    boundsHalfW: 0.36,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.90,
-    declaredPrimitives: 46,
-    declaredVertices: 2200,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptGoldthreadStarCape,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -522,12 +674,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'neck', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'long_cape', 'ironthorn'],
-    voxelSizeMeters: 0.032,
-    boundsHalfW: 0.36,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.90,
-    declaredPrimitives: 48,
-    declaredVertices: 2300,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptFrostwolfBoneplumeCape,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -567,12 +714,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'long_cape', 'greyharbor'],
-    voxelSizeMeters: 0.032,
-    boundsHalfW: 0.36,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.90,
-    declaredPrimitives: 46,
-    declaredVertices: 2200,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptCaptainScarletCape,
     clothSpec: {
       partArchetype: 'long_cape',
@@ -612,12 +754,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'traveler_cloak', 'astral'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.34,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.84,
-    declaredPrimitives: 46,
-    declaredVertices: 2240,
+    voxelSizeMeters: 0.024,
     sculptFn: sculptSilvermoonFeatherCloak,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -657,12 +794,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'traveler_cloak', 'copperanvil'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.34,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.78,
-    declaredPrimitives: 46,
-    declaredVertices: 2180,
+    voxelSizeMeters: 0.024,
     sculptFn: sculptCopperanvilScalesCloak,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -702,12 +834,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'neck'],
     incompatibleTags: ['heavy_back_siege_frame'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'traveler_cloak', 'deepwell'],
-    voxelSizeMeters: 0.030,
-    boundsHalfW: 0.34,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.78,
-    declaredPrimitives: 44,
-    declaredVertices: 2120,
+    voxelSizeMeters: 0.024,
     sculptFn: sculptDeepcrystalExplorerCloak,
     clothSpec: {
       partArchetype: 'traveler_cloak',
@@ -724,7 +851,6 @@ export const SIGNATURE_GARMENT_SPECS = [
     },
   },
 
-  // Subgroup 1B: 6 Regalia Coats & Pleated Skirts
   {
     id: 'c9_sig_upper_dawncrest_regalia',
     name: '圣冠绣礼衣',
@@ -749,12 +875,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'split_robe_tail', 'regalia'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.68,
-    declaredPrimitives: 52,
-    declaredVertices: 2450,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptDawncrestRegalia,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -794,12 +915,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'split_robe_tail', 'emeraldbough'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.56,
-    declaredPrimitives: 50,
-    declaredVertices: 2480,
+    voxelSizeMeters: 0.024,
     sculptFn: sculptForestweaveShimmerSkirt,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -839,12 +955,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'split_robe_tail', 'tailcoat'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.68,
-    declaredPrimitives: 52,
-    declaredVertices: 2450,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptSyndicateTailcoat,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -884,12 +995,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'thigh.L', 'thigh.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'pleated_skirt_hem', 'coastal'],
-    voxelSizeMeters: 0.026,
-    boundsHalfW: 0.26,
-    boundsHalfD: 0.24,
-    boundsHeight: 0.50,
-    declaredPrimitives: 54,
-    declaredVertices: 2800,
+    voxelSizeMeters: 0.024,
     sculptFn: sculptWavecrestPleatedSkirt,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -929,12 +1035,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'split_robe_tail', 'forgemaster'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.68,
-    declaredPrimitives: 52,
-    declaredVertices: 2460,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptGoldbuckleForgemasterRobe,
     clothSpec: {
       partArchetype: 'split_robe_tail',
@@ -974,12 +1075,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'pelvis'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'pleated_skirt_hem', 'steppe'],
-    voxelSizeMeters: 0.028,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.25,
-    boundsHeight: 0.68,
-    declaredPrimitives: 54,
-    declaredVertices: 2680,
+    voxelSizeMeters: 0.025,
     sculptFn: sculptFrontierFurHuntcoat,
     clothSpec: {
       partArchetype: 'pleated_skirt_hem',
@@ -996,7 +1092,6 @@ export const SIGNATURE_GARMENT_SPECS = [
     },
   },
 
-  // Subgroup 1C: 8 Cultural Crowns, Starlight Scarves & Honor Waist Sashes
   {
     id: 'c9_sig_crown_whitebirch_silverleaf',
     name: '白桦银叶冠',
@@ -1021,12 +1116,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'diadem'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.20,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.32,
-    declaredPrimitives: 38,
-    declaredVertices: 1380,
+    voxelSizeMeters: 0.018,
     sculptFn: sculptWhitebirchSilverleafCrown,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1066,12 +1156,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'hair_cluster', 'ceremonial_hat'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.42,
-    declaredPrimitives: 42,
-    declaredVertices: 1560,
+    voxelSizeMeters: 0.020,
     sculptFn: sculptDawncrestGildedShako,
     clothSpec: {
       partArchetype: 'hair_cluster',
@@ -1111,12 +1196,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'artisan_visor'],
-    voxelSizeMeters: 0.020,
-    boundsHalfW: 0.18,
-    boundsHalfD: 0.18,
-    boundsHeight: 0.26,
-    declaredPrimitives: 36,
-    declaredVertices: 1280,
+    voxelSizeMeters: 0.018,
     sculptFn: sculptCopperanvilVisorCrest,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1156,12 +1236,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['head', 'neck'],
     incompatibleTags: ['full_enclosed_greathelm'],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'winter_cap'],
-    voxelSizeMeters: 0.022,
-    boundsHalfW: 0.22,
-    boundsHalfD: 0.20,
-    boundsHeight: 0.36,
-    declaredPrimitives: 44,
-    declaredVertices: 1620,
+    voxelSizeMeters: 0.020,
     sculptFn: sculptFrostgateAntlerCap,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1201,12 +1276,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['neck', 'chest', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'starlight'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.52,
-    declaredPrimitives: 40,
-    declaredVertices: 1480,
+    voxelSizeMeters: 0.020,
     sculptFn: sculptStarlightLongwrapScarf,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1246,12 +1316,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['chest', 'spine', 'shoulder.L', 'shoulder.R'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'velvet_shawl'],
-    voxelSizeMeters: 0.025,
-    boundsHalfW: 0.28,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.44,
-    declaredPrimitives: 42,
-    declaredVertices: 1680,
+    voxelSizeMeters: 0.022,
     sculptFn: sculptMoondewVelvetShawl,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1291,12 +1356,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'navigator'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.52,
-    declaredPrimitives: 40,
-    declaredVertices: 1460,
+    voxelSizeMeters: 0.020,
     sculptFn: sculptCompassUtilitySash,
     clothSpec: {
       partArchetype: 'scarf_sash',
@@ -1336,12 +1396,7 @@ export const SIGNATURE_GARMENT_SPECS = [
     requiredBones: ['pelvis', 'spine'],
     incompatibleTags: [],
     tags: ['wardrobe', 'c9_signature', 'route_c_v2', 'scarf_sash', 'honor_medal'],
-    voxelSizeMeters: 0.024,
-    boundsHalfW: 0.24,
-    boundsHalfD: 0.22,
-    boundsHeight: 0.52,
-    declaredPrimitives: 42,
-    declaredVertices: 1520,
+    voxelSizeMeters: 0.020,
     sculptFn: sculptMedalHonorSash,
     clothSpec: {
       partArchetype: 'scarf_sash',

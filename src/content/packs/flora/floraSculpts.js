@@ -1,20 +1,88 @@
 /**
  * @file src/content/packs/flora/floraSculpts.js
- * Twenty-eight morphologically distinct micro-voxel botanical, fungal, mineral-crystal,
- * woodland-relic, aquatic, pergola, and agricultural sculpt definitions for
- * `pack_c1_flora_instanced_botany` (16 C1 canonical entries + 12 C5 refined seasonal
- * canopy, exposed-root woodland, waterside, and rural hedgerow expansions).
+ * V2 VoxelCraftKernel organic botanical, fungal, mineral-crystal, woodland-relic,
+ * aquatic, pergola, and agricultural micro-voxel sculpt definitions for
+ * `pack_c1_flora_instanced_botany` (16 C1 canonical entries + 12 C5 seasonal canopy,
+ * exposed-root woodland, waterside, and rural hedgerow expansions).
  *
- * Box tuple schema:
- *   [gx, gy, gz, sx, sy, sz, colorHex, tintChannel, keepInLod1]
- * All sculpts are grounded on y = 0 (min gy === 0) around bottom-center pivot (0, 0, 0),
- * pass 3D 6-BFS connectivity with 0 floating voxels, employ multi-shade organic color
- * layering, and stay strictly within 8..46 stepped micro-voxel box primitives (cap <= 48).
+ * Uses `sculptTaperedSpine`, `sculptLayeredCanopy`, and `sculptThinMembrane` to
+ * eliminate solid-cube and lollipop trees, keeping trees in 0.035-0.052m and
+ * shrubs/wildflowers/crops/rocks in 0.018-0.035m with LOD0 vertices strictly in 600-4800v.
  */
 
-export const FLORA_SCULPT_SPECS = Object.freeze([
+import {
+  FLORA_SHARED_MATERIAL_KEY,
+  VoxelCraftGrid,
+  polishBotanicalCraftGrid,
+} from './voxelFloraMesher.js';
+
+function createFloraGrid(dimX, dimY, dimZ, voxelSizeMeters) {
+  return new VoxelCraftGrid(dimX, dimY, dimZ, {
+    voxelSizeMeters,
+    materialKeys: [FLORA_SHARED_MATERIAL_KEY],
+  });
+}
+
+function addButtressRoots(grid, cx, cz, reach, liftY, colors, mossColors) {
+  const dirs = [
+    [-1, 0, 0, 1],
+    [1, 0, 0, -1],
+    [0, -1, -1, 0],
+    [0, 1, 1, 0],
+  ];
+  for (let i = 0; i < dirs.length; i += 1) {
+    const [dx, dz, tx, tz] = dirs[i];
+    grid.sculptTaperedSpine(
+      [
+        { x: cx + dx * reach + tx, y: 0, z: cz + dz * reach + tz, r: 0.75, color: colors[0] },
+        { x: cx + dx * (reach * 0.5), y: Math.max(1.5, liftY * 0.4), z: cz + dz * (reach * 0.5), r: 1.1, color: colors[1] },
+        { x: cx, y: liftY, z: cz, r: 1.48, color: colors[2] },
+      ],
+      { stepsPerSeg: 9, matKey: 1 }
+    );
+  }
+  grid.box(cx - 2, 0, cz - 2, cx + 2, 0, cz + 2, mossColors[0], 1);
+  grid.set(cx - 3, 0, cz + 2, mossColors[1], 1);
+  grid.set(cx + 3, 0, cz - 2, mossColors[1], 1);
+}
+
+function makeMacroStampBoxes(bounds, trunkHex, canopyHex, accentHex, count = 24) {
+  const boxes = [];
+  const w = Math.max(0.4, bounds.max.x - bounds.min.x);
+  const h = Math.max(0.4, bounds.max.y - bounds.min.y);
+  const d = Math.max(0.4, bounds.max.z - bounds.min.z);
+  for (let i = 0; i < count; i += 1) {
+    const t = i / count;
+    const col = i < 6 ? trunkHex : i % 5 === 0 ? accentHex : canopyHex;
+    const bw = +(w * (i < 6 ? 0.22 : 0.42 - t * 0.16)).toFixed(3);
+    const bh = +(h / count * 1.15).toFixed(3);
+    const bd = +(d * (i < 6 ? 0.22 : 0.42 - t * 0.16)).toFixed(3);
+    boxes.push([
+      +(-bw * 0.5).toFixed(3),
+      +(t * h * 0.88).toFixed(3),
+      +(-bd * 0.5).toFixed(3),
+      bw,
+      bh,
+      bd,
+      col,
+    ]);
+  }
+  return Object.freeze(boxes);
+}
+
+function finalizeTreeGrid(grid, palette, options = {}) {
+  polishBotanicalCraftGrid(grid, palette, {
+    ySmoothStart: options.ySmoothStart ?? 5,
+    passes: options.passes ?? 2,
+    prosperityState: options.prosperityState,
+  });
+  grid.pruneFloatingVoxels({ policy: 'ground' });
+  return grid;
+}
+
+const RAW_FLORA_SPECS = [
   // =========================================================================
-  // 1. C1 四季乔木 (Seasonal Trees - 4) -> refined bark & exposed root buttresses
+  // 1. C1 Seasonal Trees (4) -> 0.046m - 0.050m
   // =========================================================================
   {
     id: 'c1_flora_spring_blossom_cherry_tree',
@@ -23,17 +91,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '晨辉王冠领溪谷与古道两侧常见的百年春樱乔木，盘曲露根抓握青苔沃土，黑褐横纹曲干向阳斜展，层叠粉白花冠随春风飘落细碎花瓣。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'spring', 'cherry_blossom', 'deciduous', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 932,
+    voxelSizeMeters: 0.046,
+    declaredPrimitives: 32,
     lod1SwitchDistanceM: 36,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.48, y: 0, z: -0.48 },
-        max: { x: 0.48, y: 2.56, z: 0.48 },
-      },
+      bounds: { min: { x: -0.42, y: 0, z: -0.42 }, max: { x: 0.42, y: 2.35, z: 0.42 } },
     },
     biomeProfile: {
       biomeKey: 'morningstar_spring_sakura_vale',
@@ -56,46 +121,63 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.06,
       windPhaseSpeed: 1.25,
     },
-    boxes: [
-      // Exposed buttress root flare, moss collar & fallen petal drifts grounded at gy = 0
-      [-4, 0, -2, 8, 2, 4, 0x331f18, 'fixed', true],
-      [-2, 0, -4, 4, 2, 8, 0x472f24, 'fixed', true],
-      [-6, 0, -1, 2, 1, 2, 0x3b261d, 'fixed', false],
-      [4, 0, 0, 2, 1, 2, 0x3b261d, 'fixed', false],
-      [-1, 0, 4, 2, 1, 2, 0x3f6212, 'fixed', false],
-      [-3, 2, -2, 2, 1, 2, 0x4d7c0f, 'fixed', false],
-      [-5, 0, 2, 2, 1, 2, 0xfbcfe8, 'secondary', false],
-      [3, 0, -4, 2, 1, 2, 0xf9a8d4, 'secondary', false],
-      // Gnarled S-curved striated bark trunk segments
-      [-2, 2, -2, 4, 5, 4, 0x3b261d, 'fixed', true],
-      [1, 3, -2, 1, 4, 3, 0x593b2d, 'fixed', false],
-      [-1, 7, -2, 4, 5, 4, 0x472f24, 'fixed', true],
-      [-1, 8, 1, 3, 3, 1, 0x593b2d, 'fixed', false],
-      [0, 12, -1, 3, 4, 3, 0x3b261d, 'fixed', true],
-      // Four spreading structural boughs
-      [-5, 11, -1, 5, 2, 3, 0x472f24, 'fixed', true],
-      [2, 13, 0, 5, 2, 3, 0x472f24, 'fixed', true],
-      [-1, 13, -5, 3, 2, 4, 0x3b261d, 'fixed', true],
-      [-1, 14, 2, 3, 2, 4, 0x3b261d, 'fixed', false],
-      // Five-shade layered sakura blossom canopy tiers
-      [-9, 13, -5, 8, 3, 8, 0xdb2777, 'primary', true],
-      [-9, 16, -5, 8, 2, 8, 0xf472b6, 'primary', true],
-      [-8, 18, -4, 6, 2, 6, 0xfbcfe8, 'secondary', true],
-      [2, 15, -3, 8, 2, 8, 0xec4899, 'primary', true],
-      [2, 17, -3, 8, 2, 8, 0xf472b6, 'primary', true],
-      [3, 19, -2, 6, 2, 6, 0xfce7f3, 'secondary', true],
-      [-4, 15, -9, 8, 4, 7, 0xec4899, 'primary', true],
-      [-3, 16, 2, 8, 4, 7, 0xf472b6, 'primary', true],
-      // Upper central crown dome (stepped micro-voxel slabs)
-      [-5, 17, -5, 11, 4, 10, 0xf9a8d4, 'primary', true],
-      [-4, 21, -4, 9, 3, 8, 0xfbcfe8, 'secondary', true],
-      [-2, 24, -2, 5, 2, 5, 0xfdf2f8, 'secondary', false],
-      // Pendulous blossom fringe clusters face-joined to lower canopy
-      [-9, 11, -2, 2, 2, 3, 0xf9a8d4, 'secondary', false],
-      [8, 13, 1, 2, 2, 3, 0xf9a8d4, 'secondary', false],
-      [-2, 13, -9, 3, 2, 2, 0xfbcfe8, 'secondary', false],
-      [1, 14, 7, 3, 2, 2, 0xfbcfe8, 'secondary', false],
+    palette: [
+      0x2e1c15, 0x3b261d, 0x4b3125, 0x5f3f30, 0x3f6212, 0x65a30d,
+      0x9d174d, 0xbe185d, 0xdb2777, 0xec4899, 0xf472b6, 0xf9a8d4, 0xfbcfe8, 0xfdf2f8, 0xfef08a,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(54, 76, 54, 0.046);
+      const cx = 27, cz = 27;
+      addButtressRoots(g, cx, cz, 5, 4, [0x2e1c15, 0x3b261d, 0x4b3125], [0x3f6212, 0x65a30d]);
+      g.box(cx - 5, 0, cz + 2, cx - 4, 0, cz + 3, 0xfbcfe8, 1);
+      g.box(cx + 3, 0, cz - 4, cx + 4, 0, cz - 3, 0xf9a8d4, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.55 },
+          { x: cx - 1, y: 16, z: cz, r: 1.38 },
+          { x: cx + 1, y: 33, z: cz - 1, r: 1.25 },
+          { x: cx + 1, y: 48, z: cz, r: 1.18 },
+        ],
+        {
+          stepsPerSeg: 20,
+          matKey: 1,
+          colorFn: (x, y) => (y % 8 === 0 && (x & 1) === 0 ? 0x5f3f30 : y < 14 ? 0x2e1c15 : 0x3b261d),
+        }
+      );
+      const boughs = [
+        { from: [cx + 1, 30, cz], to: [cx - 8, 35, cz], r: 3.6, seed: 11 },
+        { from: [cx + 1, 34, cz - 1], to: [cx + 10, 39, cz], r: 3.6, seed: 23 },
+        { from: [cx + 1, 38, cz], to: [cx + 1, 42, cz + 8], r: 3.3, seed: 37 },
+      ];
+      for (const b of boughs) {
+        g.sculptTaperedSpine(
+          [
+            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.22, color: 0x3b261d },
+            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x4b3125 },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.56, b.r, {
+          matKey: 1,
+          baseColor: 0xec4899,
+          highlightColor: 0xfbcfe8,
+          shadowColor: 0x9d174d,
+          accentColor: 0xfdf2f8,
+          clusters: 4,
+          seed: b.seed,
+        });
+      }
+      g.sculptLayeredCanopy(cx + 1, 50, cz, 4.3, 2.9, 4.3, {
+        matKey: 1,
+        baseColor: 0xf472b6,
+        highlightColor: 0xfdf2f8,
+        shadowColor: 0xbe185d,
+        accentColor: 0xfef08a,
+        clusters: 5,
+        seed: 71,
+      });
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -105,17 +187,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '树龄逾两百载的宽冠白橡树，盘结板状露根深扎苔壤，银灰纵裂粗干稳立沃土，浓密翠绿与橄榄金交织的阶梯树冠可为商队遮蔽盛夏烈日。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'summer', 'white_oak', 'broadleaf', 'instanced'],
-    voxelSizeMeters: 0.18,
-    declaredVertices: 928,
+    voxelSizeMeters: 0.050,
+    declaredPrimitives: 34,
     lod1SwitchDistanceM: 40,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.54, y: 0, z: -0.54 },
-        max: { x: 0.54, y: 2.7, z: 0.54 },
-      },
+      bounds: { min: { x: -0.48, y: 0, z: -0.48 }, max: { x: 0.48, y: 2.6, z: 0.48 } },
     },
     biomeProfile: {
       biomeKey: 'highland_summer_oak_meadow',
@@ -138,46 +217,62 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.05,
       windPhaseSpeed: 1.1,
     },
-    boxes: [
-      // Stepped four-way buttress roots & mossy root spurs grounded at gy = 0
-      [-5, 0, -2, 10, 2, 4, 0x54463b, 'fixed', true],
-      [-2, 0, -5, 4, 2, 10, 0x6b5b4d, 'fixed', true],
-      [-7, 0, -1, 2, 1, 2, 0x473b31, 'fixed', false],
-      [5, 0, -1, 2, 1, 2, 0x473b31, 'fixed', false],
-      [-1, 0, -7, 2, 1, 2, 0x473b31, 'fixed', false],
-      [-1, 0, 5, 2, 1, 2, 0x3f6212, 'fixed', false],
-      [-3, 2, -3, 6, 3, 6, 0x6b5b4d, 'fixed', true],
-      [-3, 2, 2, 2, 2, 1, 0x4d7c0f, 'fixed', false],
-      // Heavy furrowed white-oak trunk with vertical silver-ash bark ridges
-      [-2, 5, -2, 4, 9, 4, 0x7c6a5a, 'fixed', true],
-      [-2, 5, -2, 1, 8, 2, 0x54463b, 'fixed', false],
-      [1, 6, 0, 1, 7, 2, 0x948270, 'fixed', false],
-      // Four sturdy lateral oak boughs
-      [-7, 12, -2, 5, 2, 4, 0x6b5b4d, 'fixed', true],
-      [2, 12, -2, 5, 2, 4, 0x6b5b4d, 'fixed', true],
-      [-2, 12, -7, 4, 2, 5, 0x6b5b4d, 'fixed', true],
-      [-2, 12, 2, 4, 2, 5, 0x6b5b4d, 'fixed', true],
-      // Broad lower shade foliage lobes
-      [-11, 14, -6, 8, 3, 12, 0x1e4d22, 'primary', true],
-      [-11, 17, -6, 8, 2, 12, 0x275e2b, 'primary', true],
-      [3, 14, -6, 8, 3, 12, 0x1e4d22, 'primary', true],
-      [3, 17, -6, 8, 2, 12, 0x275e2b, 'primary', true],
-      [-6, 14, -11, 12, 5, 8, 0x2f6f31, 'primary', true],
-      [-6, 14, 3, 12, 5, 8, 0x2f6f31, 'primary', true],
-      // Mid canopy dense emerald core
-      [-9, 17, -9, 18, 5, 18, 0x3b8238, 'primary', true],
-      // Sun-dappled upper crown plateaus
-      [-7, 22, -7, 14, 3, 14, 0x4d9a3f, 'secondary', true],
-      [-4, 25, -4, 8, 2, 8, 0x65b741, 'secondary', true],
-      [-2, 27, -2, 4, 1, 4, 0x84cc16, 'secondary', false],
-      // Outer leaf tufts & shaded lower bough pockets
-      [-12, 15, -3, 1, 3, 6, 0x1e4d22, 'primary', false],
-      [11, 15, -3, 1, 3, 6, 0x1e4d22, 'primary', false],
-      [-3, 15, -12, 6, 3, 1, 0x1e4d22, 'primary', false],
-      [-3, 15, 11, 6, 3, 1, 0x1e4d22, 'primary', false],
-      [-5, 13, 5, 3, 1, 3, 0x1e4d22, 'primary', false],
-      [2, 13, -8, 3, 1, 3, 0x1e4d22, 'primary', false],
+    palette: [
+      0x473b31, 0x54463b, 0x6b5b4d, 0x7c6a5a, 0x948270, 0x3f6212,
+      0x183d1b, 0x1e4d22, 0x275e2b, 0x2f6f31, 0x3b8238, 0x4d9a3f, 0x65b741, 0x84cc16, 0xa16207,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(58, 80, 58, 0.050);
+      const cx = 29, cz = 29;
+      addButtressRoots(g, cx, cz, 6, 5, [0x473b31, 0x54463b, 0x6b5b4d], [0x3f6212, 0x4d9a3f]);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.72 },
+          { x: cx + 1, y: 18, z: cz, r: 1.48 },
+          { x: cx, y: 35, z: cz, r: 1.3 },
+          { x: cx, y: 49, z: cz, r: 1.2 },
+        ],
+        {
+          stepsPerSeg: 20,
+          matKey: 1,
+          colorFn: (x, y) => (x % 3 === 0 ? 0x948270 : y < 12 ? 0x54463b : 0x7c6a5a),
+        }
+      );
+      const boughs = [
+        { from: [cx, 31, cz], to: [cx - 10, 35, cz], r: 3.6, seed: 13 },
+        { from: [cx, 33, cz], to: [cx + 10, 37, cz], r: 3.6, seed: 29 },
+        { from: [cx, 36, cz], to: [cx, 40, cz - 9], r: 3.3, seed: 41 },
+        { from: [cx, 37, cz], to: [cx, 41, cz + 9], r: 3.3, seed: 53 },
+      ];
+      for (const b of boughs) {
+        g.sculptTaperedSpine(
+          [
+            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.24, color: 0x6b5b4d },
+            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x54463b },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.54, b.r, {
+          matKey: 1,
+          baseColor: 0x2f6f31,
+          highlightColor: 0x65b741,
+          shadowColor: 0x183d1b,
+          accentColor: 0xa16207,
+          clusters: 4,
+          seed: b.seed,
+        });
+      }
+      g.sculptLayeredCanopy(cx, 52, cz, 4.4, 2.9, 4.4, {
+        matKey: 1,
+        baseColor: 0x3b8238,
+        highlightColor: 0x84cc16,
+        shadowColor: 0x1e4d22,
+        accentColor: 0xa16207,
+        clusters: 5,
+        seed: 79,
+      });
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -187,17 +282,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '霜降时节染遍山谷的层冠丹枫，外露虬根半覆青苔与落叶，双叉纵纹褐干托起五重错落有致的深红、朱红、赤橙与琥珀金水平叶层。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'autumn', 'crimson_maple', 'deciduous', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 872,
+    voxelSizeMeters: 0.046,
+    declaredPrimitives: 30,
     lod1SwitchDistanceM: 36,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.4, y: 0, z: -0.4 },
-        max: { x: 0.4, y: 2.56, z: 0.4 },
-      },
+      bounds: { min: { x: -0.4, y: 0, z: -0.4 }, max: { x: 0.4, y: 2.45, z: 0.4 } },
     },
     biomeProfile: {
       biomeKey: 'anchor_mill_autumn_maple_gorge',
@@ -220,37 +312,59 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.06,
       windPhaseSpeed: 1.35,
     },
-    boxes: [
-      // Exposed flared root spurs, moss pocket & fallen crimson leaf slabs at gy = 0
-      [-3, 0, -2, 6, 2, 4, 0x3d281c, 'fixed', true],
-      [-2, 0, -3, 4, 2, 6, 0x4a3123, 'fixed', true],
-      [-5, 0, -1, 2, 1, 2, 0x332016, 'fixed', false],
-      [3, 0, 0, 2, 1, 2, 0x3f6212, 'fixed', false],
-      [-5, 0, -4, 2, 1, 2, 0xb91c1c, 'primary', false],
-      [3, 0, 3, 2, 1, 2, 0xea580c, 'secondary', false],
-      // Slender twin-fork trunk with multi-tone bark ribs
-      [-1, 2, -1, 3, 8, 3, 0x4a3123, 'fixed', true],
-      [-1, 3, -1, 1, 6, 2, 0x332016, 'fixed', false],
-      [1, 4, 0, 1, 5, 2, 0x634432, 'fixed', false],
-      [-4, 10, -1, 4, 5, 2, 0x4a3123, 'fixed', true],
-      [1, 10, 0, 4, 6, 2, 0x573b2a, 'fixed', true],
-      [-1, 10, -4, 2, 7, 4, 0x4a3123, 'fixed', true],
-      [0, 12, 1, 2, 6, 4, 0x573b2a, 'fixed', false],
-      // Five distinct horizontal pagoda-like autumn maple foliage strata
-      [-10, 13, -4, 8, 1, 7, 0x7f1d1d, 'primary', true],
-      [-10, 14, -4, 8, 1, 7, 0x991b1b, 'primary', true],
-      [-9, 15, -3, 6, 2, 5, 0xdc2626, 'primary', true],
-      [2, 15, -3, 8, 2, 7, 0xb91c1c, 'primary', true],
-      [3, 17, -2, 6, 2, 5, 0xea580c, 'secondary', true],
-      [-5, 16, -9, 8, 2, 7, 0x991b1b, 'primary', true],
-      [-4, 18, -8, 6, 2, 5, 0xdc2626, 'primary', false],
-      [-4, 17, 2, 8, 2, 7, 0xc2410c, 'primary', true],
-      // Upper glowing crimson-amber crown tiers
-      [-6, 19, -5, 12, 3, 10, 0xdc2626, 'primary', true],
-      [-4, 22, -4, 9, 2, 8, 0xea580c, 'secondary', true],
-      [-3, 24, -3, 6, 2, 6, 0xf59e0b, 'secondary', true],
-      [-1, 26, -1, 3, 2, 3, 0xfbbf24, 'secondary', false],
+    palette: [
+      0x332016, 0x4a3123, 0x634432, 0x3f6212,
+      0x5c1414, 0x7f1d1d, 0x991b1b, 0xb91c1c, 0xdc2626, 0xea580c, 0xf97316, 0xf59e0b, 0xfbbf24,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(56, 80, 56, 0.046);
+      const cx = 28, cz = 28;
+      addButtressRoots(g, cx, cz, 6, 5, [0x332016, 0x4a3123, 0x634432], [0x3f6212, 0xb91c1c]);
+      g.box(cx - 5, 0, cz - 3, cx - 4, 0, cz - 2, 0xdc2626, 1);
+      g.box(cx + 3, 0, cz + 3, cx + 4, 0, cz + 4, 0xf59e0b, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.55, color: 0x332016 },
+          { x: cx, y: 20, z: cz, r: 1.35, color: 0x4a3123 },
+          { x: cx - 2, y: 38, z: cz, r: 1.22, color: 0x634432 },
+          { x: cx - 1, y: 52, z: cz, r: 1.18, color: 0x4a3123 },
+        ],
+        { stepsPerSeg: 20, matKey: 1 }
+      );
+      const boughs = [
+        { from: [cx, 24, cz], to: [cx + 9, 31, cz], r: 3.9, base: 0x991b1b, hi: 0xea580c, sh: 0x5c1414, seed: 15 },
+        { from: [cx - 1, 32, cz], to: [cx - 10, 38, cz], r: 4.0, base: 0xb91c1c, hi: 0xf97316, sh: 0x7f1d1d, seed: 27 },
+        { from: [cx - 2, 38, cz], to: [cx - 1, 43, cz - 9], r: 3.6, base: 0xdc2626, hi: 0xf59e0b, sh: 0x7f1d1d, seed: 39 },
+      ];
+      for (const b of boughs) {
+        g.sculptTaperedSpine(
+          [
+            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.24, color: 0x4a3123 },
+            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x634432 },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.48, b.r, {
+          matKey: 1,
+          baseColor: b.base,
+          highlightColor: b.hi,
+          shadowColor: b.sh,
+          accentColor: 0xfbbf24,
+          clusters: 4,
+          seed: b.seed,
+        });
+      }
+      g.sculptLayeredCanopy(cx - 1, 55, cz, 4.6, 2.7, 4.6, {
+        matKey: 1,
+        baseColor: 0xea580c,
+        highlightColor: 0xfbbf24,
+        shadowColor: 0x991b1b,
+        accentColor: 0xf59e0b,
+        clusters: 5,
+        seed: 61,
+      });
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -260,17 +374,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '铁荆北境与高寒山口挺立的耐寒针叶松，粗壮露根破雪抓岩，笔直鳞皮主干挂满五层下垂墨绿松枝，每层枝顶皆覆着厚实皑皑积雪。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'winter', 'snowladen_larch', 'evergreen_needle', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 840,
+    voxelSizeMeters: 0.048,
+    declaredPrimitives: 28,
     lod1SwitchDistanceM: 38,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.4, y: 0, z: -0.4 },
-        max: { x: 0.4, y: 3.2, z: 0.4 },
-      },
+      bounds: { min: { x: -0.4, y: 0, z: -0.4 }, max: { x: 0.4, y: 3.1, z: 0.4 } },
     },
     biomeProfile: {
       biomeKey: 'frostspine_winter_taiga_ridge',
@@ -293,40 +404,50 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.04,
       windPhaseSpeed: 0.95,
     },
-    boxes: [
-      // Exposed timber root spurs & snow-drifted root collar at gy = 0
-      [-4, 0, -1, 8, 1, 2, 0x3b281e, 'fixed', true],
-      [-1, 0, -4, 2, 1, 8, 0x3b281e, 'fixed', true],
-      [-3, 0, -2, 6, 1, 4, 0xcbd5e1, 'secondary', true],
-      [-2, 0, -3, 4, 1, 6, 0xf1f5f9, 'secondary', true],
-      // Tall straight vertical timber mast trunk with scaly bark plates
-      [-1, 0, -1, 2, 28, 2, 0x3b281e, 'fixed', true],
-      [-2, 1, -1, 4, 4, 2, 0x4a3326, 'fixed', true],
-      [-1, 1, -2, 2, 4, 4, 0x5c3f2e, 'fixed', true],
-      // Tier 1 lowest wide drooping pine needle skirt + snow cap slab
-      [-7, 6, -7, 14, 2, 14, 0x1b4332, 'primary', true],
-      [-8, 5, -3, 16, 1, 6, 0x143628, 'primary', false],
-      [-3, 5, -8, 6, 1, 16, 0x143628, 'primary', false],
-      [-7, 8, -7, 14, 1, 14, 0xcbd5e1, 'secondary', false],
-      [-6, 8, -6, 12, 1, 12, 0xf1f5f9, 'secondary', true],
-      // Tier 2 needle layer + snow cap slab
-      [-6, 11, -6, 12, 2, 12, 0x1f4e3b, 'primary', true],
-      [-5, 13, -5, 10, 1, 10, 0xf8fafc, 'secondary', true],
-      // Tier 3 needle layer + snow cap slab
-      [-5, 16, -5, 10, 2, 10, 0x245a44, 'primary', true],
-      [-4, 18, -4, 8, 1, 8, 0xf1f5f9, 'secondary', true],
-      // Tier 4 needle layer + snow cap slab
-      [-4, 21, -4, 8, 2, 8, 0x2b674f, 'primary', true],
-      [-3, 23, -3, 6, 1, 6, 0xf8fafc, 'secondary', true],
-      // Tier 5 upper spire crown + frost peak
-      [-3, 25, -3, 6, 2, 6, 0x2b674f, 'primary', true],
-      [-2, 27, -2, 4, 2, 4, 0xf1f5f9, 'secondary', true],
-      [-1, 29, -1, 2, 3, 2, 0xf8fafc, 'secondary', true],
+    palette: [
+      0x2c1d15, 0x3b281e, 0x4a3326, 0x5c3f2e, 0x475569,
+      0x143628, 0x1b4332, 0x1f4e3b, 0x2b674f, 0x3f8266,
+      0x94a3b8, 0xcbd5e1, 0xe2e8f0, 0xf1f5f9, 0xf8fafc,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(48, 86, 48, 0.048);
+      const cx = 24, cz = 24;
+      addButtressRoots(g, cx, cz, 5, 4, [0x2c1d15, 0x3b281e, 0x4a3326], [0xcbd5e1, 0xf1f5f9]);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.6, color: 0x3b281e },
+          { x: cx, y: 28, z: cz, r: 1.38, color: 0x4a3326 },
+          { x: cx + 1, y: 56, z: cz, r: 1.22, color: 0x5c3f2e },
+          { x: cx + 1, y: 74, z: cz, r: 0.95, color: 0xf8fafc },
+        ],
+        { stepsPerSeg: 24, matKey: 1 }
+      );
+      const tiers = [
+        [18, 6.0, 11],
+        [31, 5.0, 23],
+        [44, 4.1, 37],
+        [56, 3.3, 51],
+        [66, 2.4, 67],
+      ];
+      for (const [ty, rad, sd] of tiers) {
+        const tx = ty >= 44 ? cx + 1 : cx;
+        g.sculptLayeredCanopy(tx, ty, cz, rad, 2.2, rad, {
+          matKey: 1,
+          baseColor: 0x1f4e3b,
+          highlightColor: 0xf8fafc,
+          shadowColor: 0x143628,
+          accentColor: 0xe2e8f0,
+          clusters: 4,
+          seed: sd,
+        });
+        g.ellipsoid(tx, ty + 1.5, cz, rad * 0.72, 1.15, rad * 0.72, 0xf8fafc, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   // =========================================================================
-  // 2. C1 灌木与野生花卉 (Shrubs & Wildflowers - 4) -> castShadow: false
+  // 2. C1 Shrubs & Wildflowers (4) -> 0.020m - 0.028m
   // =========================================================================
   {
     id: 'c1_flora_moonlight_orchid_clump',
@@ -335,18 +456,15 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '生于翠环古林苔石阴翳处的野生月光幽兰，修长剑叶拱卫三支纤细花葶，入夜后垂落的青白花瓣泛起幽静微芒。',
     floraGroup: 'shrub_wildflower',
     tags: ['flora', 'wildflower', 'orchid', 'bioluminescent', 'emerald_bough', 'instanced'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 596,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 22,
     lod1SwitchDistanceM: 20,
     emissiveIntensity: 0.28,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.35, y: 0, z: -0.35 },
-        max: { x: 0.35, y: 0.85, z: 0.35 },
-      },
+      bounds: { min: { x: -0.32, y: 0, z: -0.32 }, max: { x: 0.32, y: 0.78, z: 0.32 } },
     },
     biomeProfile: {
       biomeKey: 'emerald_bough_moonlit_glen',
@@ -369,33 +487,49 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.035,
       windPhaseSpeed: 1.65,
     },
-    boxes: [
-      // Mossy root humus mound at gy = 0
-      [-3, 0, -3, 6, 2, 6, 0x264e36, 'fixed', true],
-      // Six arching stepped sword-leaf blades
-      [-6, 1, -1, 3, 3, 2, 0x1e5631, 'primary', true],
-      [-7, 4, -1, 2, 2, 2, 0x2e7d47, 'primary', false],
-      [3, 1, -1, 3, 3, 2, 0x1e5631, 'primary', true],
-      [5, 4, -1, 2, 2, 2, 0x2e7d47, 'primary', false],
-      [-1, 1, -6, 2, 3, 3, 0x1e5631, 'primary', true],
-      [-1, 4, -7, 2, 2, 2, 0x2e7d47, 'primary', false],
-      [-1, 1, 3, 2, 3, 3, 0x1e5631, 'primary', true],
-      [-4, 2, 2, 2, 4, 2, 0x2e7d47, 'primary', false],
-      [2, 2, -4, 2, 4, 2, 0x2e7d47, 'primary', false],
-      // Three slender curving flower scapes
-      [-1, 2, -1, 1, 11, 1, 0x3a8f5b, 'primary', true],
-      [0, 12, -1, 3, 2, 1, 0x4ea86e, 'primary', true],
-      [-2, 2, 1, 1, 9, 1, 0x3a8f5b, 'primary', true],
-      [-4, 10, 1, 2, 2, 1, 0x4ea86e, 'primary', false],
-      [1, 2, -2, 1, 8, 1, 0x3a8f5b, 'primary', true],
-      // Drooping moonlight cyan-pearl orchid petals & golden stamen hearts
-      [2, 13, -2, 3, 3, 3, 0xa5f3fc, 'secondary', true],
-      [3, 15, -1, 2, 2, 1, 0xf0f9ff, 'secondary', true],
-      [3, 12, -1, 1, 1, 1, 0xfef08a, 'fixed', false],
-      [-5, 10, 0, 2, 3, 3, 0xbae6fd, 'secondary', false],
-      [-4, 9, 1, 1, 1, 1, 0xfef08a, 'fixed', false],
-      [1, 9, -4, 3, 3, 2, 0xe0f2fe, 'secondary', true],
+    palette: [
+      0x2b211e, 0x1e5631, 0x264e36, 0x2e7d47, 0x3a8f5b, 0x4ea86e,
+      0x67e8f9, 0xa5f3fc, 0xbae6fd, 0xe0f2fe, 0xf0f9ff, 0xfef08a,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(32, 36, 32, 0.022);
+      const cx = 16, cz = 16;
+      g.ellipsoid(cx, 1, cz, 4.8, 1.5, 4.8, (_x, y) => (y === 0 ? 0x2b211e : 0x264e36), 1);
+      // 4 cardinal arching 1-voxel-thin sword leaves via sculptThinMembrane
+      const leaves = [
+        [cx - 2, cz, cx - 8, 9, cz, cx - 10, 5, cz + 1],
+        [cx + 2, cz, cx + 8, 9, cz, cx + 10, 5, cz - 1],
+        [cx, cz - 2, cx, 8, cz - 8, cx + 1, 4, cz - 10],
+        [cx, cz + 2, cx, 8, cz + 8, cx - 1, 4, cz + 10],
+      ];
+      for (const [x0, z0, xm, ym, zm, x1, y1, z1] of leaves) {
+        g.sculptThinMembrane(
+          { x: x0, y: 1, z: z0 },
+          { x: xm, y: ym, z: zm },
+          { x: x1, y: y1, z: z1 },
+          { color: 0x1e5631, edgeColor: 0x3a8f5b, thickness: 1, steps: 14, matKey: 1 }
+        );
+      }
+      // 3 graceful orchid scapes + drooping cyan-pearl petals & golden hearts
+      const scapes = [
+        { tx: cx + 3, ty: 26, tz: cz, pCol: 0xa5f3fc },
+        { tx: cx - 3, ty: 21, tz: cz + 1, pCol: 0xbae6fd },
+        { tx: cx, ty: 18, tz: cz - 3, pCol: 0xe0f2fe },
+      ];
+      for (const s of scapes) {
+        g.sculptTaperedSpine(
+          [
+            { x: cx, y: 1, z: cz, r: 0.9, color: 0x2e7d47 },
+            { x: s.tx, y: s.ty, z: s.tz, r: 0.8, color: 0x4ea86e },
+          ],
+          { stepsPerSeg: 18, matKey: 1 }
+        );
+        g.ellipsoid(s.tx, s.ty - 1, s.tz, 2.1, 1.8, 2.1, s.pCol, 1);
+        g.set(s.tx, s.ty + 1, s.tz, 0xf0f9ff, 1);
+        g.set(s.tx, s.ty - 2, s.tz, 0xfef08a, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 32, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -405,17 +539,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '乡间石墙与庄园篱笆旁丛生的多刺野蔷薇灌木，深绿锯齿叶丛间缀满绯红与金边交映的饱满花苞。',
     floraGroup: 'shrub_wildflower',
     tags: ['flora', 'shrub', 'briar_rose', 'flowering_bush', 'hedgerow', 'instanced'],
-    voxelSizeMeters: 0.08,
-    declaredVertices: 580,
+    voxelSizeMeters: 0.028,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 24,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.64, y: 0, z: -0.56 },
-        max: { x: 0.64, y: 1.2, z: 0.56 },
-      },
+      bounds: { min: { x: -0.52, y: 0, z: -0.46 }, max: { x: 0.52, y: 1.05, z: 0.46 } },
     },
     biomeProfile: {
       biomeKey: 'morningstar_hedgerow_pasture',
@@ -438,31 +569,42 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.03,
       windPhaseSpeed: 1.4,
     },
-    boxes: [
-      // Tangled woody briar stems grounded at gy = 0
-      [-3, 0, -2, 6, 3, 4, 0x4a3525, 'fixed', true],
-      [-5, 0, -1, 2, 3, 2, 0x3d2b1e, 'fixed', true],
-      [3, 0, -1, 2, 3, 2, 0x3d2b1e, 'fixed', true],
-      // Stepped multi-lobed green shrub foliage mound
-      [-7, 2, -5, 14, 5, 10, 0x265828, 'primary', true],
-      [-8, 3, -3, 16, 4, 6, 0x2f6b31, 'primary', true],
-      [-6, 7, -4, 12, 4, 8, 0x387d3a, 'primary', true],
-      [-4, 11, -3, 8, 2, 6, 0x459346, 'primary', true],
-      [-5, 3, -7, 10, 4, 2, 0x2f6b31, 'primary', false],
-      [-5, 3, 5, 10, 4, 2, 0x2f6b31, 'primary', false],
-      // Nine stepped crimson-coral & gold-edged briar rose blossoms dotted on shrub
-      [-6, 7, 4, 2, 2, 2, 0xe11d48, 'secondary', true],
-      [-5, 9, 4, 1, 1, 1, 0xfbbf24, 'fixed', false],
-      [4, 7, 3, 2, 2, 2, 0xf43f5e, 'secondary', true],
-      [5, 9, 3, 1, 1, 1, 0xfbbf24, 'fixed', false],
-      [-5, 8, -5, 2, 2, 2, 0xe11d48, 'secondary', true],
-      [3, 8, -5, 2, 2, 2, 0xfb7185, 'secondary', true],
-      [-2, 13, -1, 2, 2, 2, 0xe11d48, 'secondary', true],
-      [-1, 14, 0, 1, 1, 1, 0xfde047, 'fixed', false],
-      [1, 12, 1, 2, 2, 2, 0xf43f5e, 'secondary', true],
-      [-8, 5, -1, 1, 2, 2, 0xfb7185, 'secondary', false],
-      [7, 5, 0, 1, 2, 2, 0xe11d48, 'secondary', false],
+    palette: [
+      0x3d2b1e, 0x4a3525, 0x1b421d, 0x265828, 0x2f6b31, 0x387d3a, 0x459346,
+      0xbe123c, 0xe11d48, 0xf43f5e, 0xfb7185, 0xfbbf24, 0xfde047,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(36, 36, 34, 0.028);
+      const cx = 18, cz = 17;
+      g.ellipsoid(cx, 1, cz, 5.5, 1.5, 5.0, 0x3d2b1e, 1);
+      for (const [dx, dz] of [[-5, -1], [5, 1], [0, 4], [-1, -4]]) {
+        g.sculptTaperedSpine(
+          [
+            { x: cx, y: 0, z: cz, r: 1.3, color: 0x3d2b1e },
+            { x: cx + dx, y: 11, z: cz + dz, r: 1.15, color: 0x4a3525 },
+          ],
+          { stepsPerSeg: 12, matKey: 1 }
+        );
+      }
+      g.sculptLayeredCanopy(cx - 4, 12, cz, 5.6, 4.8, 5.2, {
+        matKey: 1, baseColor: 0x2f6b31, highlightColor: 0x459346, shadowColor: 0x1b421d, accentColor: 0xe11d48, clusters: 5, seed: 19,
+      });
+      g.sculptLayeredCanopy(cx + 4, 13, cz, 5.4, 4.8, 5.0, {
+        matKey: 1, baseColor: 0x387d3a, highlightColor: 0x459346, shadowColor: 0x265828, accentColor: 0xf43f5e, clusters: 5, seed: 31,
+      });
+      const blooms = [
+        [cx - 6, 15, cz + 3, 0xe11d48],
+        [cx + 6, 16, cz + 2, 0xf43f5e],
+        [cx - 2, 18, cz - 3, 0xfb7185],
+        [cx + 2, 19, cz + 1, 0xe11d48],
+        [cx, 14, cz + 5, 0xf43f5e],
+      ];
+      for (const [bx, by, bz, bc] of blooms) {
+        g.box(bx - 1, by - 1, bz - 1, bx + 1, by, bz + 1, bc, 1);
+        g.set(bx, by + 1, bz, 0xfde047, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 3, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -472,17 +614,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '扎根于霜脊高山砾石缝隙的绒毛草本花簇，银灰绿莲座叶丛托起星芒状厚实白绒苞片与金黄花蕊。',
     floraGroup: 'shrub_wildflower',
     tags: ['flora', 'wildflower', 'edelweiss', 'alpine', 'frost_hardy', 'instanced'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 616,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 18,
     lod1SwitchDistanceM: 18,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.3, y: 0, z: -0.3 },
-        max: { x: 0.3, y: 0.55, z: 0.3 },
-      },
+      bounds: { min: { x: -0.28, y: 0, z: -0.28 }, max: { x: 0.28, y: 0.52, z: 0.28 } },
     },
     biomeProfile: {
       biomeKey: 'frostspine_alpine_scree_slope',
@@ -505,30 +644,44 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.025,
       windPhaseSpeed: 1.8,
     },
-    boxes: [
-      // Grounded alpine gravel & silver-green basal leaf rosette at gy = 0
-      [-4, 0, -4, 8, 1, 8, 0x5c6f5a, 'primary', true],
-      [-6, 0, -2, 12, 1, 4, 0x6f856d, 'primary', true],
-      [-2, 0, -6, 4, 1, 12, 0x6f856d, 'primary', true],
-      [-3, 1, -3, 6, 2, 6, 0x7b9278, 'primary', true],
-      // Three fuzzy silver stems
-      [-1, 3, -1, 2, 6, 2, 0x8da38a, 'primary', true],
-      [-4, 2, 1, 1, 5, 1, 0x8da38a, 'primary', true],
-      [3, 2, -2, 1, 5, 1, 0x8da38a, 'primary', true],
-      // Central star-crossed stepped wool-white edelweiss bract blossom + gold pollen core
-      [-3, 9, -1, 6, 1, 2, 0xf1f5f9, 'secondary', true],
-      [-1, 9, -3, 2, 1, 6, 0xf1f5f9, 'secondary', true],
-      [-2, 9, -2, 4, 1, 4, 0xe2e8f0, 'secondary', false],
-      [-1, 10, -1, 2, 1, 2, 0xeab308, 'fixed', true],
-      // Left blossom star + gold center
-      [-6, 7, 1, 3, 1, 1, 0xf1f5f9, 'secondary', true],
-      [-5, 7, 0, 1, 1, 3, 0xf8fafc, 'secondary', false],
-      [-5, 8, 1, 1, 1, 1, 0xfacc15, 'fixed', true],
-      // Right blossom star + gold center
-      [2, 7, -2, 3, 1, 1, 0xf1f5f9, 'secondary', true],
-      [3, 7, -3, 1, 1, 3, 0xf8fafc, 'secondary', false],
-      [3, 8, -2, 1, 1, 1, 0xfacc15, 'fixed', true],
+    palette: [
+      0x475569, 0x64748b, 0x5c6f5a, 0x6f856d, 0x7b9278, 0x8da38a,
+      0xcbd5e1, 0xe2e8f0, 0xf1f5f9, 0xf8fafc, 0xeab308, 0xfacc15,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(32, 30, 32, 0.020);
+      const cx = 16, cz = 16;
+      g.ellipsoid(cx, 1, cz, 6.5, 1.8, 6.5, (_x, y) => (y === 0 ? 0x475569 : 0x5c6f5a), 1);
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2 + 0.2;
+        g.sculptThinMembrane(
+          { x: cx, y: 1, z: cz },
+          { x: cx + Math.cos(a) * 8, y: 3, z: cz + Math.sin(a) * 8 },
+          { x: cx + Math.cos(a + 0.45) * 6, y: 2, z: cz + Math.sin(a + 0.45) * 6 },
+          { color: 0x6f856d, edgeColor: 0x8da38a, thickness: 1, steps: 14, matKey: 1 }
+        );
+      }
+      const heads = [
+        [cx, 21, cz, 4],
+        [cx - 5, 16, cz + 3, 3],
+        [cx + 5, 17, cz - 3, 3],
+      ];
+      for (const [hx, hy, hz, br] of heads) {
+        g.sculptTaperedSpine(
+          [
+            { x: cx + Math.sign(hx - cx) * 2, y: 1, z: cz + Math.sign(hz - cz) * 2, r: 1.1, color: 0x7b9278 },
+            { x: hx, y: hy, z: hz, r: 0.9, color: 0x8da38a },
+          ],
+          { stepsPerSeg: 16, matKey: 1 }
+        );
+        g.box(hx - br, hy, hz - 1, hx + br, hy, hz + 1, 0xf1f5f9, 1);
+        g.box(hx - 1, hy, hz - br, hx + 1, hy, hz + br, 0xf8fafc, 1);
+        g.box(hx - 2, hy, hz - 2, hx + 2, hy, hz + 2, 0xe2e8f0, 1);
+        g.box(hx - 1, hy + 1, hz - 1, hx + 1, hy + 1, hz + 1, 0xfacc15, 1);
+        g.set(hx, hy + 2, hz, 0xeab308, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 28, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -538,18 +691,15 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '迷雾草泽浅滩成片摇曳的高秆香蒲与芦苇，绒褐棒状蒲槌顶端凝结着草泽药巫采撷入药的青绿微光露珠。',
     floraGroup: 'shrub_wildflower',
     tags: ['flora', 'reed', 'cattail', 'wetland', 'mistfen', 'bioluminescent', 'instanced'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 576,
+    voxelSizeMeters: 0.028,
+    declaredPrimitives: 20,
     lod1SwitchDistanceM: 26,
     emissiveIntensity: 0.24,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.42, y: 0, z: -0.42 },
-        max: { x: 0.42, y: 1.68, z: 0.42 },
-      },
+      bounds: { min: { x: -0.4, y: 0, z: -0.4 }, max: { x: 0.4, y: 1.45, z: 0.4 } },
     },
     biomeProfile: {
       biomeKey: 'mistfen_reed_marshland',
@@ -572,35 +722,46 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.07,
       windPhaseSpeed: 1.55,
     },
-    boxes: [
-      // Grounded peat-mud root rhizome clump & mossy marsh hummock at gy = 0
-      [-5, 0, -5, 11, 2, 11, 0x3f3728, 'fixed', true],
-      [-4, 1, -4, 8, 1, 8, 0x2d4a2b, 'fixed', true],
-      // Four tall cattail stalks with velvety brown seed spikes & glowing teal tips
-      [-1, 2, -1, 1, 15, 1, 0x4b7738, 'primary', true],
-      [-2, 17, -2, 3, 5, 3, 0x6b3410, 'fixed', true],
-      [-1, 22, -1, 1, 2, 1, 0x5eead4, 'secondary', true],
-      [2, 2, 1, 1, 13, 1, 0x4b7738, 'primary', true],
-      [1, 15, 0, 3, 4, 3, 0x7c3d12, 'fixed', true],
-      [2, 19, 1, 1, 2, 1, 0x5eead4, 'secondary', true],
-      [-3, 2, 2, 1, 11, 1, 0x3f6830, 'primary', true],
-      [-4, 13, 1, 3, 4, 3, 0x6b3410, 'fixed', true],
-      [-3, 17, 2, 1, 2, 1, 0x2dd4bf, 'secondary', false],
-      [2, 2, -3, 1, 10, 1, 0x3f6830, 'primary', false],
-      [1, 12, -4, 3, 3, 3, 0x7c3d12, 'fixed', false],
-      // Face-connected stepped narrow arching reed leaf blades surrounding stalks
-      [-5, 2, -1, 2, 8, 1, 0x365c28, 'primary', true],
-      [-6, 9, -1, 2, 6, 1, 0x558240, 'primary', false],
-      [4, 2, -1, 2, 9, 1, 0x365c28, 'primary', true],
-      [5, 10, -1, 1, 5, 1, 0x558240, 'primary', false],
-      [0, 2, -5, 1, 8, 2, 0x365c28, 'primary', true],
-      [0, 2, 4, 1, 9, 2, 0x365c28, 'primary', true],
-      [0, 10, 5, 1, 5, 1, 0x558240, 'primary', false],
+    palette: [
+      0x292524, 0x3f3728, 0x2d4a2b, 0x365c28, 0x4b7738, 0x558240,
+      0x5c2b0e, 0x6b3410, 0x7c3d12, 0x2dd4bf, 0x5eead4, 0x99f6e4,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(30, 50, 30, 0.028);
+      const cx = 15, cz = 15;
+      g.ellipsoid(cx, 1, cz, 6.5, 2.0, 6.5, (_x, y) => (y === 0 ? 0x3f3728 : 0x2d4a2b), 1);
+      const stalks = [
+        [cx - 1, cz - 1, 44],
+        [cx + 3, cz + 2, 38],
+        [cx - 4, cz + 3, 34],
+        [cx + 3, cz - 4, 31],
+      ];
+      for (const [sx, sz, sh] of stalks) {
+        g.box(sx, 1, sz, sx, sh - 8, sz, 0x4b7738, 1);
+        g.box(sx - 1, sh - 8, sz - 1, sx + 1, sh - 2, sz + 1, 0x6b3410, 1);
+        g.box(sx, sh - 2, sz, sx, sh, sz, 0x5eead4, 1);
+        g.set(sx, sh + 1, sz, 0x99f6e4, 1);
+      }
+      const blades = [
+        [cx - 2, cz, cx - 8, 22, cz - 1],
+        [cx + 2, cz, cx + 8, 24, cz + 1],
+        [cx, cz - 2, cx + 1, 20, cz - 8],
+        [cx, cz + 2, cx - 1, 23, cz + 8],
+      ];
+      for (const [x0, z0, x1, y1, z1] of blades) {
+        g.sculptThinMembrane(
+          { x: x0, y: 1, z: z0 },
+          { x: (x0 + x1) * 0.5, y: Math.floor(y1 * 0.7), z: (z0 + z1) * 0.5 },
+          { x: x1, y: y1, z: z1 },
+          { color: 0x365c28, edgeColor: 0x558240, thickness: 1, steps: 20, matKey: 1 }
+        );
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 48, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   // =========================================================================
-  // 3. C1 菌类与矿晶簇 (Fungi & Mineral Crystal Clusters - 4)
+  // 3. C1 Fungi & Mineral Crystal Clusters (4) -> 0.020m - 0.030m
   // =========================================================================
   {
     id: 'c1_flora_amber_chanterelle_cluster',
@@ -609,17 +770,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '白橡与丹枫腐殖落叶层下簇生的金黄鸡油菌，喇叭状外翻阶梯菌盖连着纵棱菌褶，散发淡淡杏果清香，是冒险者炖汤的上乘鲜材。',
     floraGroup: 'fungus_cluster',
     tags: ['flora', 'fungus', 'chanterelle', 'culinary_forage', 'forest_floor', 'instanced'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 432,
+    voxelSizeMeters: 0.020,
+    declaredPrimitives: 18,
     lod1SwitchDistanceM: 18,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.35, y: 0, z: -0.35 },
-        max: { x: 0.35, y: 0.6, z: 0.35 },
-      },
+      bounds: { min: { x: -0.28, y: 0, z: -0.28 }, max: { x: 0.28, y: 0.48, z: 0.28 } },
     },
     biomeProfile: {
       biomeKey: 'humus_oak_mushroom_understory',
@@ -642,30 +800,34 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.012,
       windPhaseSpeed: 1.0,
     },
-    boxes: [
-      // Damp moss & decaying bark base pad at gy = 0
-      [-4, 0, -4, 8, 1, 8, 0x3b2d1f, 'fixed', true],
-      [-5, 0, -2, 2, 1, 4, 0x365314, 'fixed', false],
-      // Tall primary trumpet chanterelle
-      [-2, 1, -2, 3, 5, 3, 0xd97706, 'primary', true],
-      [-3, 6, -3, 5, 2, 5, 0xf59e0b, 'primary', true],
-      [-5, 8, -5, 9, 2, 9, 0xfbbf24, 'secondary', true],
-      [-5, 10, -5, 9, 1, 2, 0xf59e0b, 'secondary', true],
-      [-5, 10, 2, 9, 1, 2, 0xf59e0b, 'secondary', true],
-      [-5, 10, -3, 2, 1, 5, 0xf59e0b, 'secondary', false],
-      [2, 10, -3, 2, 1, 5, 0xf59e0b, 'secondary', false],
-      // Medium secondary chanterelle on +X/+Z
-      [2, 1, 2, 2, 4, 2, 0xd97706, 'primary', true],
-      [1, 5, 1, 4, 1, 4, 0xf59e0b, 'primary', true],
-      [0, 6, 0, 6, 2, 6, 0xfbbf24, 'secondary', true],
-      [0, 8, 0, 6, 1, 1, 0xd97706, 'secondary', false],
-      // Small juvenile chanterelle sprout on -X/+Z
-      [-5, 1, 2, 2, 3, 2, 0xb45309, 'primary', true],
-      [-6, 4, 1, 4, 2, 4, 0xf59e0b, 'secondary', true],
-      // Tiny button sprout on +X/-Z
-      [3, 1, -4, 2, 2, 2, 0xb45309, 'primary', false],
-      [2, 3, -5, 4, 1, 4, 0xfbbf24, 'secondary', false],
+    palette: [
+      0x291c14, 0x3b2d1f, 0x365314, 0x4d7c0f,
+      0x92400e, 0xb45309, 0xd97706, 0xf59e0b, 0xfbbf24, 0xfcd34d, 0xfef3c7,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(28, 24, 28, 0.020);
+      const cx = 14, cz = 14;
+      g.ellipsoid(cx, 1, cz, 5.8, 1.4, 5.8, (_x, y, z) => ((z & 1) === 0 && y > 0 ? 0x365314 : 0x3b2d1f), 1);
+      const caps = [
+        { x: cx - 1, z: cz - 1, h: 17, r: 4.1 },
+        { x: cx + 3, z: cz + 3, h: 12, r: 3.0 },
+        { x: cx - 4, z: cz + 3, h: 10, r: 2.6 },
+        { x: cx + 3, z: cz - 4, h: 8, r: 2.2 },
+      ];
+      for (const c of caps) {
+        g.sculptTaperedSpine(
+          [
+            { x: c.x, y: 1, z: c.z, r: 1.15, color: 0xfef3c7 },
+            { x: c.x, y: Math.floor(c.h * 0.55), z: c.z, r: 1.4, color: 0xd97706 },
+            { x: c.x, y: c.h, z: c.z, r: c.r, color: 0xfbbf24 },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.ellipsoid(c.x, c.h + 1, c.z, Math.max(1.0, c.r * 0.52), 1.1, Math.max(1.0, c.r * 0.52), 0xb45309, 1);
+        g.clearBox(Math.round(c.x), c.h + 1, Math.round(c.z), Math.round(c.x), c.h + 2, Math.round(c.z));
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 4, passes: 1, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -675,18 +837,15 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '暗河溶洞与蕈人孢林湿岩上群生的三阶荧光伞菌，修长菌柄佩有淡青菌环，伞盖下的亮蓝菌褶持续散落柔和冷光孢子。',
     floraGroup: 'fungus_cluster',
     tags: ['flora', 'fungus', 'bioluminescent', 'azure_spore', 'subterranean', 'instanced'],
-    voxelSizeMeters: 0.06,
-    declaredVertices: 520,
+    voxelSizeMeters: 0.024,
+    declaredPrimitives: 18,
     lod1SwitchDistanceM: 24,
     emissiveIntensity: 0.55,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.42, y: 0, z: -0.42 },
-        max: { x: 0.42, y: 1.14, z: 0.42 },
-      },
+      bounds: { min: { x: -0.36, y: 0, z: -0.36 }, max: { x: 0.36, y: 0.88, z: 0.36 } },
     },
     biomeProfile: {
       biomeKey: 'karst_river_glowspore_terrace',
@@ -709,28 +868,43 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.02,
       windPhaseSpeed: 1.15,
     },
-    boxes: [
-      // Dark slate mycelial mat grounded at gy = 0
-      [-4, 0, -4, 8, 1, 8, 0x1e293b, 'fixed', true],
-      [-3, 1, -3, 6, 1, 6, 0x164e63, 'fixed', true],
-      // Tallest central parasol mushroom
-      [-1, 2, -1, 2, 11, 2, 0x38bdf8, 'secondary', true],
-      [-2, 9, -2, 4, 1, 4, 0x67e8f9, 'secondary', false],
-      [-4, 13, -4, 8, 1, 8, 0x22d3ee, 'secondary', true],
-      [-6, 14, -6, 12, 2, 12, 0x1d4ed8, 'primary', true],
-      [-4, 16, -4, 8, 2, 8, 0x2563eb, 'primary', true],
-      [-2, 18, -2, 4, 1, 4, 0x67e8f9, 'secondary', true],
-      // Medium twin parasol on +X/+Z
-      [3, 1, 2, 2, 7, 2, 0x38bdf8, 'secondary', true],
-      [1, 8, 0, 6, 1, 6, 0x22d3ee, 'secondary', true],
-      [0, 9, -1, 7, 2, 7, 0x1e40af, 'primary', true],
-      [2, 11, 1, 3, 1, 3, 0x67e8f9, 'secondary', false],
-      // Lower parasol on -X/-Z
-      [-5, 1, -4, 2, 5, 2, 0x0ea5e9, 'secondary', true],
-      [-7, 6, -6, 6, 1, 6, 0x67e8f9, 'secondary', false],
-      [-7, 7, -6, 6, 2, 6, 0x1d4ed8, 'primary', true],
-      [-5, 9, -4, 2, 1, 2, 0xa5f3fc, 'secondary', false],
+    palette: [
+      0x0f172a, 0x1e293b, 0x164e63, 0x1e40af, 0x1d4ed8, 0x2563eb,
+      0x0284c7, 0x0ea5e9, 0x38bdf8, 0x22d3ee, 0x67e8f9, 0xa5f3fc,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(28, 36, 28, 0.024);
+      const cx = 14, cz = 14;
+      g.ellipsoid(cx, 1, cz, 5.8, 1.5, 5.8, (_x, y) => (y === 0 ? 0x1e293b : 0x164e63), 1);
+      const shrooms = [
+        { x0: cx, z0: cz, x1: cx - 1, y1: 26, z1: cz, rCap: 4.8 },
+        { x0: cx + 3, z0: cz + 2, x1: cx + 4, y1: 18, z1: cz + 3, rCap: 3.6 },
+        { x0: cx - 3, z0: cz - 2, x1: cx - 4, y1: 12, z1: cz - 3, rCap: 3.0 },
+      ];
+      for (const s of shrooms) {
+        g.sculptTaperedSpine(
+          [
+            { x: s.x0, y: 1, z: s.z0, r: 1.2, color: 0x0ea5e9 },
+            { x: s.x1, y: s.y1, z: s.z1, r: 1.1, color: 0x38bdf8 },
+          ],
+          { stepsPerSeg: 18, matKey: 1 }
+        );
+        const ry = Math.floor(s.y1 * 0.68);
+        g.ellipsoid(s.x1, ry, s.z1, 1.8, 0.8, 1.8, 0x67e8f9, 1);
+        g.ellipsoid(s.x1, s.y1, s.z1, s.rCap * 0.84, 1.0, s.rCap * 0.84, 0x22d3ee, 1);
+        g.ellipsoid(
+          s.x1,
+          s.y1 + 1.6,
+          s.z1,
+          s.rCap,
+          2.4,
+          s.rCap,
+          (x, y, z) => (((x + z) % 4 === 0 && y > s.y1 + 2) ? 0xa5f3fc : y > s.y1 + 2.5 ? 0x2563eb : 0x1d4ed8),
+          1
+        );
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 34, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -740,8 +914,8 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '铜砧山脉深井与高寒断崖裸露的共生白石英矿簇，青灰玄武岩基座上斜向迸出五根棱角分明的银白阶梯方晶柱。',
     floraGroup: 'mineral_crystal',
     tags: ['flora', 'mineral_crystal', 'mithril_quartz', 'mining_node', 'copperanvil', 'instanced'],
-    voxelSizeMeters: 0.09,
-    declaredVertices: 532,
+    voxelSizeMeters: 0.030,
+    declaredPrimitives: 18,
     lod1SwitchDistanceM: 30,
     surfaceRoughness: 0.28,
     surfaceMetalness: 0.22,
@@ -750,10 +924,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_crystal_plinth',
-      bounds: {
-        min: { x: -0.54, y: 0, z: -0.54 },
-        max: { x: 0.54, y: 1.98, z: 0.54 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.45 }, max: { x: 0.45, y: 1.25, z: 0.45 } },
     },
     biomeProfile: {
       biomeKey: 'copperanvil_mithril_quartz_vein',
@@ -776,33 +947,33 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0,
       windPhaseSpeed: 0,
     },
-    boxes: [
-      // Grounded basalt-slate mineral matrix plinth at gy = 0
-      [-6, 0, -5, 12, 2, 10, 0x334155, 'fixed', true],
-      [-4, 2, -4, 8, 2, 8, 0x475569, 'fixed', true],
-      // Central tall stepped rectangular quartz prism spire
-      [-2, 4, -2, 4, 10, 4, 0xcbd5e1, 'primary', true],
-      [-2, 14, -1, 3, 5, 3, 0xe2e8f0, 'primary', true],
-      [-1, 19, -1, 2, 3, 2, 0xf8fafc, 'secondary', true],
-      // Oblique leaning crystal column (+X)
-      [2, 3, -1, 3, 4, 3, 0x94a3b8, 'primary', true],
-      [3, 7, -1, 3, 4, 3, 0xcbd5e1, 'primary', true],
-      [4, 11, 0, 2, 4, 2, 0xf1f5f9, 'secondary', true],
-      // Oblique leaning crystal column (-X)
-      [-5, 3, 0, 3, 4, 3, 0x94a3b8, 'primary', true],
-      [-6, 7, 0, 3, 4, 3, 0xe2e8f0, 'primary', true],
-      [-6, 11, 1, 2, 3, 2, 0xf8fafc, 'secondary', false],
-      // Oblique leaning crystal column (+Z)
-      [-1, 3, 2, 3, 4, 3, 0x93c5fd, 'secondary', true],
-      [-1, 7, 3, 3, 4, 3, 0xdbeafe, 'secondary', true],
-      [0, 11, 4, 2, 2, 2, 0xf8fafc, 'secondary', false],
-      // Oblique leaning crystal column (-Z)
-      [-1, 3, -5, 3, 3, 3, 0x93c5fd, 'secondary', true],
-      [-1, 6, -6, 2, 4, 2, 0xe2e8f0, 'primary', false],
-      // Mithril silver vein inlays at crystal base junctions
-      [1, 4, 1, 2, 3, 2, 0x60a5fa, 'secondary', false],
-      [-3, 4, -3, 2, 3, 2, 0x60a5fa, 'secondary', false],
+    palette: [
+      0x1e293b, 0x334155, 0x475569, 0x64748b, 0x60a5fa, 0x93c5fd,
+      0x94a3b8, 0xcbd5e1, 0xdbeafe, 0xe2e8f0, 0xf1f5f9, 0xf8fafc,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(30, 42, 30, 0.030);
+      const cx = 15, cz = 15;
+      g.ellipsoid(cx, 2, cz, 8.0, 2.8, 7.5, (_x, y) => (y <= 1 ? 0x1e293b : y === 2 ? 0x334155 : 0x475569), 1);
+      const spires = [
+        { x0: cx, z0: cz, x1: cx, y1: 38, z1: cz, r0: 2.8, c0: 0xcbd5e1, c1: 0xf8fafc },
+        { x0: cx + 3, z0: cz - 1, x1: cx + 7, y1: 26, z1: cz - 2, r0: 2.2, c0: 0x94a3b8, c1: 0xf1f5f9 },
+        { x0: cx - 3, z0: cz + 1, x1: cx - 7, y1: 24, z1: cz + 2, r0: 2.1, c0: 0x93c5fd, c1: 0xe2e8f0 },
+        { x0: cx - 1, z0: cz + 3, x1: cx - 2, y1: 21, z1: cz + 7, r0: 2.0, c0: 0x60a5fa, c1: 0xdbeafe },
+        { x0: cx + 1, z0: cz - 3, x1: cx + 2, y1: 19, z1: cz - 7, r0: 1.9, c0: 0x93c5fd, c1: 0xf8fafc },
+      ];
+      for (const s of spires) {
+        g.sculptTaperedSpine(
+          [
+            { x: s.x0, y: 2, z: s.z0, r: s.r0, color: s.c0 },
+            { x: s.x1, y: s.y1, z: s.z1, r: 0.9, color: s.c1 },
+          ],
+          { stepsPerSeg: 24, matKey: 1 }
+        );
+      }
+      g.box(cx + 2, 4, cz + 2, cx + 3, 7, cz + 3, 0x60a5fa, 1);
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 40, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -812,8 +983,8 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '地热裂隙与炉堡矿脉伴生的赤铁朱砂方解石晶簇，黑褐铁矿壳中交错耸立着殷红与炽橙色斜向方晶块，晶缝透出暖金余烬光泽。',
     floraGroup: 'mineral_crystal',
     tags: ['flora', 'mineral_crystal', 'cinnabar', 'ember_calcite', 'geothermal', 'instanced'],
-    voxelSizeMeters: 0.09,
-    declaredVertices: 448,
+    voxelSizeMeters: 0.030,
+    declaredPrimitives: 18,
     lod1SwitchDistanceM: 28,
     surfaceRoughness: 0.34,
     surfaceMetalness: 0.26,
@@ -822,10 +993,7 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_crystal_plinth',
-      bounds: {
-        min: { x: -0.54, y: 0, z: -0.54 },
-        max: { x: 0.54, y: 1.62, z: 0.54 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.45 }, max: { x: 0.45, y: 1.12, z: 0.45 } },
     },
     biomeProfile: {
       biomeKey: 'cinder_fissure_hematite_outcrop',
@@ -848,35 +1016,36 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0,
       windPhaseSpeed: 0,
     },
-    boxes: [
-      // Dark hematite slag crust grounded at gy = 0
-      [-6, 0, -6, 12, 2, 12, 0x292524, 'fixed', true],
-      [-5, 2, -4, 10, 2, 8, 0x44403c, 'fixed', true],
-      // Glowing ember seam core nestled inside base
-      [-2, 3, -2, 4, 3, 4, 0xfbbf24, 'secondary', true],
-      // Interlocking rhombohedral-stepped cubic cinnabar pillars
-      [-3, 4, -2, 4, 7, 4, 0x991b1b, 'primary', true],
-      [-2, 11, -2, 4, 4, 4, 0xdc2626, 'primary', true],
-      [-1, 15, -1, 3, 3, 3, 0xf97316, 'secondary', true],
-      // Secondary oblique cubic crystal block (+X/+Z)
-      [1, 4, 1, 4, 5, 4, 0xb91c1c, 'primary', true],
-      [2, 9, 2, 4, 4, 3, 0xef4444, 'primary', true],
-      [3, 13, 2, 2, 2, 2, 0xfb923c, 'secondary', false],
-      // Tertiary oblique cubic crystal block (-X/+Z)
-      [-6, 3, 1, 3, 5, 3, 0x7f1d1d, 'primary', true],
-      [-6, 8, 2, 3, 3, 3, 0xdc2626, 'primary', false],
-      // Quaternary oblique cubic crystal block (+X/-Z)
-      [2, 3, -5, 3, 5, 3, 0x991b1b, 'primary', true],
-      [3, 8, -5, 3, 3, 3, 0xea580c, 'secondary', true],
-      // Auxiliary stepped crystal cubes & glowing seam crevices
-      [-4, 3, -5, 3, 4, 3, 0x7f1d1d, 'primary', false],
-      [0, 4, -1, 2, 4, 2, 0xf59e0b, 'secondary', false],
-      [-1, 6, 2, 2, 3, 1, 0xfbbf24, 'secondary', false],
+    palette: [
+      0x1c1917, 0x292524, 0x44403c, 0x57534e,
+      0x7f1d1d, 0x991b1b, 0xb91c1c, 0xdc2626, 0xef4444, 0xea580c, 0xf97316, 0xf59e0b, 0xfbbf24,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(30, 38, 30, 0.030);
+      const cx = 15, cz = 15;
+      g.ellipsoid(cx, 2, cz, 8.2, 2.6, 8.0, (_x, y) => (y <= 1 ? 0x1c1917 : 0x44403c), 1);
+      g.box(cx - 2, 3, cz - 2, cx + 2, 6, cz + 2, 0xfbbf24, 1);
+      const prisms = [
+        { x0: cx - 1, z0: cz, x1: cx - 2, y1: 33, z1: cz - 1, r0: 2.7, c0: 0x991b1b, c1: 0xf97316 },
+        { x0: cx + 3, z0: cz + 2, x1: cx + 6, y1: 25, z1: cz + 4, r0: 2.3, c0: 0xb91c1c, c1: 0xf59e0b },
+        { x0: cx - 4, z0: cz + 2, x1: cx - 7, y1: 21, z1: cz + 4, r0: 2.0, c0: 0x7f1d1d, c1: 0xef4444 },
+        { x0: cx + 2, z0: cz - 3, x1: cx + 5, y1: 20, z1: cz - 6, r0: 2.0, c0: 0x991b1b, c1: 0xea580c },
+      ];
+      for (const p of prisms) {
+        g.sculptTaperedSpine(
+          [
+            { x: p.x0, y: 2, z: p.z0, r: p.r0, color: p.c0 },
+            { x: p.x1, y: p.y1, z: p.z1, r: 1.0, color: p.c1 },
+          ],
+          { stepsPerSeg: 22, matKey: 1 }
+        );
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 36, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   // =========================================================================
-  // 4. C1 农作物 (Agricultural Crops - 4) -> castShadow: false
+  // 4. C1 Agricultural Crops (4) -> 0.025m - 0.032m
   // =========================================================================
   {
     id: 'c1_flora_golden_wheat_ridge_row',
@@ -885,17 +1054,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '王畿平原农庄整齐起垄的秋收冬小麦，深褐肥沃垄土上并列挺立着两排金黄麦秆，沉甸甸的阶梯麦穗向阳微垂。',
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'wheat', 'farmland', 'harvest', 'instanced'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 520,
+    voxelSizeMeters: 0.026,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 26,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.56, y: 0, z: -0.35 },
-        max: { x: 0.56, y: 1.12, z: 0.35 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.28 }, max: { x: 0.45, y: 0.88, z: 0.28 } },
     },
     biomeProfile: {
       biomeKey: 'morningstar_golden_wheat_farmland',
@@ -918,34 +1084,28 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.055,
       windPhaseSpeed: 1.75,
     },
-    boxes: [
-      // Plowed dark-loam furrow ridge grounded at gy = 0 supporting all 10 culms
-      [-8, 0, -5, 16, 1, 10, 0x4a3328, 'fixed', true],
-      [-7, 1, -4, 15, 1, 8, 0x5c4033, 'fixed', true],
-      [-6, 1, -2, 13, 1, 4, 0x6e4e3e, 'fixed', false],
-      // Front row: 5 upright golden straw culms + nodding plump wheat ears
-      [-6, 2, 2, 1, 9, 1, 0xca8a04, 'primary', true],
-      [-6, 11, 2, 1, 4, 2, 0xfacc15, 'secondary', true],
-      [-3, 2, 2, 1, 10, 1, 0xca8a04, 'primary', true],
-      [-3, 12, 2, 1, 4, 2, 0xfde047, 'secondary', true],
-      [0, 2, 2, 1, 10, 1, 0xeab308, 'primary', true],
-      [0, 12, 2, 1, 4, 2, 0xfacc15, 'secondary', true],
-      [3, 2, 2, 1, 9, 1, 0xca8a04, 'primary', true],
-      [3, 11, 2, 1, 4, 2, 0xfde047, 'secondary', true],
-      [6, 2, 2, 1, 9, 1, 0xca8a04, 'primary', false],
-      [6, 11, 2, 1, 3, 2, 0xfacc15, 'secondary', false],
-      // Back row: 5 staggered golden straw culms + nodding plump wheat ears
-      [-5, 2, -3, 1, 9, 1, 0xca8a04, 'primary', true],
-      [-5, 11, -3, 1, 4, 2, 0xfacc15, 'secondary', true],
-      [-2, 2, -3, 1, 10, 1, 0xeab308, 'primary', true],
-      [-2, 12, -3, 1, 4, 2, 0xfde047, 'secondary', true],
-      [1, 2, -3, 1, 10, 1, 0xca8a04, 'primary', true],
-      [1, 12, -3, 1, 4, 2, 0xfacc15, 'secondary', true],
-      [4, 2, -3, 1, 9, 1, 0xeab308, 'primary', true],
-      [4, 11, -3, 1, 4, 2, 0xfde047, 'secondary', false],
-      [7, 2, -3, 1, 8, 1, 0xca8a04, 'primary', false],
-      [7, 10, -3, 1, 4, 2, 0xfacc15, 'secondary', false],
+    palette: [
+      0x3b281f, 0x4a3328, 0x5c4033, 0x6e4e3e, 0x65a30d,
+      0xa16207, 0xca8a04, 0xeab308, 0xfacc15, 0xfde047, 0xfef08a,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(34, 34, 22, 0.026);
+      g.box(3, 0, 4, 30, 1, 17, 0x3b281f, 1);
+      g.box(4, 1, 5, 29, 2, 16, (_x, _y, z) => (z === 10 || z === 11 ? 0x4a3328 : 0x5c4033), 1);
+      const rowsZ = [7, 14];
+      for (let r = 0; r < rowsZ.length; r += 1) {
+        const rz = rowsZ[r];
+        for (let k = 0; k < 5; k += 1) {
+          const sx = 6 + k * 5 + r;
+          const h = 25 + ((k + r) % 3) * 2;
+          g.box(sx, 2, rz, sx, h - 6, rz, k % 2 === 0 ? 0xca8a04 : 0xeab308, 1);
+          g.set(sx - 1, 7, rz, 0x65a30d, 1);
+          g.box(sx, h - 6, rz, sx + 1, h - 1, rz + 1, k % 2 === 0 ? 0xfacc15 : 0xfde047, 1);
+          g.set(sx + 1, h, rz + 1, 0xfef08a, 1);
+        }
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 32, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -955,17 +1115,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '南洋海港山坡与修道院酒庄架设的橡木横梁葡萄架，虬结老藤攀上顶梁铺开翠绿掌状叶蓬，架下悬垂五串饱满紫红酿酒葡萄。',
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'grape_vine', 'vineyard', 'trellis', 'instanced'],
-    voxelSizeMeters: 0.08,
-    declaredVertices: 608,
+    voxelSizeMeters: 0.032,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 28,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.72, y: 0, z: -0.32 },
-        max: { x: 0.72, y: 1.6, z: 0.32 },
-      },
+      bounds: { min: { x: -0.64, y: 0, z: -0.28 }, max: { x: 0.64, y: 1.35, z: 0.28 } },
     },
     biomeProfile: {
       biomeKey: 'greyharbor_sunlit_vineyard_terrace',
@@ -988,30 +1145,37 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.03,
       windPhaseSpeed: 1.3,
     },
-    boxes: [
-      // Two grounded oak trellis upright posts (gy = 0) + soil base strip
-      [-8, 0, -1, 2, 17, 2, 0x5c3a21, 'fixed', true],
-      [6, 0, -1, 2, 17, 2, 0x5c3a21, 'fixed', true],
-      [-7, 0, -2, 14, 1, 4, 0x4a3328, 'fixed', true],
-      // Lower & upper horizontal oak trellis crossbars
-      [-9, 8, 0, 18, 1, 1, 0x784c2c, 'fixed', true],
-      [-9, 15, -1, 18, 1, 2, 0x784c2c, 'fixed', true],
-      // Gnarled woody grape vine trunk climbing up center
-      [-1, 1, -1, 2, 8, 2, 0x4a2e1b, 'fixed', true],
-      [-3, 9, -1, 6, 6, 1, 0x4a2e1b, 'fixed', true],
-      // Sunlit stepped green vine-leaf canopy along upper rail
-      [-8, 15, -3, 16, 3, 6, 0x2e6f32, 'primary', true],
-      [-6, 18, -2, 12, 2, 4, 0x438a42, 'primary', true],
-      [-5, 13, -2, 10, 2, 4, 0x357a38, 'primary', false],
-      // Five pendulous stepped purple-burgundy grape clusters hanging below canopy
-      [-6, 11, -1, 2, 4, 2, 0x6b21a8, 'secondary', true],
-      [-6, 10, 0, 1, 1, 1, 0x9333ea, 'secondary', false],
-      [-3, 10, 0, 2, 4, 2, 0x581c87, 'secondary', true],
-      [1, 10, -1, 2, 4, 2, 0x7e22ce, 'secondary', true],
-      [1, 9, -1, 1, 1, 1, 0xa855f7, 'secondary', false],
-      [4, 11, 0, 2, 4, 2, 0x6b21a8, 'secondary', true],
-      [-1, 7, 1, 2, 3, 2, 0x7e22ce, 'secondary', false],
+    palette: [
+      0x3d2616, 0x4a3328, 0x5c3a21, 0x784c2c,
+      0x1e4d22, 0x2e6f32, 0x357a38, 0x438a42, 0x65a30d,
+      0x4c1d95, 0x581c87, 0x6b21a8, 0x7e22ce, 0x9333ea, 0xa855f7,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(40, 44, 20, 0.032);
+      g.box(5, 0, 7, 34, 1, 12, 0x4a3328, 1);
+      g.box(7, 0, 9, 9, 32, 10, 0x5c3a21, 1);
+      g.box(30, 0, 9, 32, 32, 10, 0x5c3a21, 1);
+      g.box(5, 16, 9, 34, 17, 10, 0x784c2c, 1);
+      g.box(4, 29, 8, 35, 30, 11, 0x784c2c, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: 19, y: 1, z: 9.5, r: 1.6, color: 0x3d2616 },
+          { x: 17, y: 15, z: 9.5, r: 1.35, color: 0x3d2616 },
+          { x: 20, y: 29, z: 9.5, r: 1.25, color: 0x5c3a21 },
+        ],
+        { stepsPerSeg: 18, matKey: 1 }
+      );
+      for (const lx of [11, 20, 28]) {
+        g.sculptLayeredCanopy(lx, 33, 9.5, 5.2, 3.0, 3.8, {
+          matKey: 1, baseColor: 0x2e6f32, highlightColor: 0x65a30d, shadowColor: 0x1e4d22, accentColor: 0x9333ea, clusters: 4, seed: lx,
+        });
+      }
+      for (const [gx, gy, gc] of [[11, 28, 0x6b21a8], [16, 27, 0x581c87], [23, 28, 0x7e22ce], [28, 27, 0x6b21a8], [20, 15, 0x9333ea]]) {
+        g.box(gx - 1, gy - 4, 9, gx + 1, gy, 10, gc, 1);
+        g.box(gx, gy - 6, 9, gx, gy - 4, 10, 0xa855f7, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 30, passes: 1, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1021,17 +1185,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '铜砧山麓与敕勒高原旱地耐寒生长的黑麦与大麦混播穗丛，粗壮琥珀铜色麦秆向外呈阶梯状舒展，顶生修长麦芒。',
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'barley', 'rye', 'highland', 'brewing_grain', 'instanced'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 576,
+    voxelSizeMeters: 0.026,
+    declaredPrimitives: 20,
     lod1SwitchDistanceM: 24,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.42, y: 0, z: -0.42 },
-        max: { x: 0.42, y: 1.05, z: 0.42 },
-      },
+      bounds: { min: { x: -0.38, y: 0, z: -0.38 }, max: { x: 0.38, y: 0.92, z: 0.38 } },
     },
     biomeProfile: {
       biomeKey: 'copperanvil_highland_barley_terrace',
@@ -1054,30 +1215,37 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.06,
       windPhaseSpeed: 1.85,
     },
-    boxes: [
-      // Stony highland loam clod grounded at gy = 0
-      [-4, 0, -4, 8, 2, 8, 0x57534e, 'fixed', true],
-      [-3, 2, -3, 6, 2, 6, 0x78350f, 'primary', true],
-      // Central upright bronze-amber rye & barley sheaf core
-      [-1, 4, -1, 2, 7, 2, 0xb45309, 'primary', true],
-      [-1, 11, -1, 2, 4, 2, 0xf59e0b, 'secondary', true],
-      // Four cardinal fanning stalks + face-connected bearded barley heads
-      [-4, 3, -1, 2, 5, 2, 0x92400e, 'primary', true],
-      [-5, 8, -1, 2, 4, 2, 0xd97706, 'secondary', true],
-      [-6, 11, 0, 2, 3, 1, 0xfcd34d, 'secondary', false],
-      [2, 3, -1, 2, 5, 2, 0x92400e, 'primary', true],
-      [3, 8, -1, 2, 4, 2, 0xd97706, 'secondary', true],
-      [4, 11, 0, 2, 3, 1, 0xfcd34d, 'secondary', false],
-      [-1, 3, -4, 2, 5, 2, 0x92400e, 'primary', true],
-      [-1, 8, -5, 2, 4, 2, 0xd97706, 'secondary', true],
-      [0, 11, -6, 1, 3, 2, 0xfcd34d, 'secondary', false],
-      [-1, 3, 2, 2, 5, 2, 0x92400e, 'primary', true],
-      [-1, 8, 3, 2, 4, 2, 0xd97706, 'secondary', true],
-      [0, 11, 4, 1, 3, 2, 0xfcd34d, 'secondary', false],
-      // Diagonal filler stalks
-      [-3, 4, -3, 1, 6, 1, 0xb45309, 'primary', false],
-      [2, 4, 2, 1, 6, 1, 0xb45309, 'primary', false],
+    palette: [
+      0x44403c, 0x57534e, 0x78716c, 0x78350f, 0x92400e,
+      0xb45309, 0xd97706, 0xf59e0b, 0xfbbf24, 0xfcd34d, 0xfef3c7,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(28, 36, 28, 0.026);
+      const cx = 14, cz = 14;
+      g.ellipsoid(cx, 1, cz, 5.5, 1.8, 5.5, (_x, y) => (y === 0 ? 0x44403c : 0x57534e), 1);
+      g.ellipsoid(cx, 3, cz, 3.8, 2.0, 3.8, 0x78350f, 1);
+      const culms = [
+        [0, 0, 32],
+        [-5, -1, 28],
+        [5, 1, 29],
+        [-1, -5, 27],
+        [1, 5, 28],
+        [-4, 4, 25],
+        [4, -4, 26],
+      ];
+      for (const [dx, dz, ty] of culms) {
+        g.sculptTaperedSpine(
+          [
+            { x: cx + Math.sign(dx), y: 2, z: cz + Math.sign(dz), r: 1.15, color: 0x92400e },
+            { x: cx + dx, y: ty - 6, z: cz + dz, r: 0.95, color: 0xb45309 },
+            { x: cx + dx + Math.sign(dx), y: ty, z: cz + dz + Math.sign(dz), r: 1.15, color: 0xf59e0b },
+          ],
+          { stepsPerSeg: 18, matKey: 1 }
+        );
+        g.box(cx + dx + Math.sign(dx), ty, cz + dz + Math.sign(dz), cx + dx + Math.sign(dx), ty + 2, cz + dz + Math.sign(dz), 0xfcd34d, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 34, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1087,17 +1255,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '药师庐舍与城镇后院以橡木板围拢的方形药草苗床，肥沃腐殖土上栽有四丛银绿绒叶鼠尾草，顶生馥郁紫蓝药用花穗。',
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'herb_bed', 'apothecary_sage', 'alchemy_ingredient', 'instanced'],
-    voxelSizeMeters: 0.06,
-    declaredVertices: 468,
+    voxelSizeMeters: 0.025,
+    declaredPrimitives: 22,
     lod1SwitchDistanceM: 22,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.48, y: 0, z: -0.36 },
-        max: { x: 0.48, y: 0.72, z: 0.36 },
-      },
+      bounds: { min: { x: -0.42, y: 0, z: -0.32 }, max: { x: 0.42, y: 0.62, z: 0.32 } },
     },
     biomeProfile: {
       biomeKey: 'apothecary_terrace_herb_garden',
@@ -1120,36 +1285,39 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.02,
       windPhaseSpeed: 1.45,
     },
-    boxes: [
-      // Grounded timber-framed raised herb bed box + dark humus soil fill at gy = 0
-      [-8, 0, -6, 16, 2, 1, 0x6b4423, 'fixed', true],
-      [-8, 0, 5, 16, 2, 1, 0x6b4423, 'fixed', true],
-      [-8, 0, -5, 1, 2, 10, 0x6b4423, 'fixed', true],
-      [7, 0, -5, 1, 2, 10, 0x6b4423, 'fixed', true],
-      [-7, 0, -5, 14, 2, 10, 0x3f2a1d, 'fixed', true],
-      // Four neat mounds of silvery-sage stepped foliage
-      [-6, 2, -4, 5, 3, 3, 0x5e7d6b, 'primary', true],
-      [-5, 5, -3, 3, 2, 2, 0x84a59d, 'primary', true],
-      [1, 2, -4, 5, 3, 3, 0x5e7d6b, 'primary', true],
-      [2, 5, -3, 3, 2, 2, 0x84a59d, 'primary', true],
-      [-6, 2, 1, 5, 3, 3, 0x5e7d6b, 'primary', true],
-      [-5, 5, 2, 3, 2, 2, 0x84a59d, 'primary', true],
-      [1, 2, 1, 5, 3, 3, 0x5e7d6b, 'primary', true],
-      [2, 5, 2, 3, 2, 2, 0x84a59d, 'primary', true],
-      // Upright violet-lavender medicinal sage flower spikes on each mound
-      [-4, 7, -3, 1, 4, 1, 0x7c3aed, 'secondary', true],
-      [-4, 11, -3, 1, 1, 1, 0xc4b5fd, 'secondary', false],
-      [3, 7, -3, 1, 5, 1, 0x6d28d9, 'secondary', true],
-      [3, 11, -2, 1, 1, 1, 0xc4b5fd, 'secondary', false],
-      [-4, 7, 2, 1, 5, 1, 0x6d28d9, 'secondary', true],
-      [-3, 8, 2, 1, 3, 1, 0x8b5cf6, 'secondary', false],
-      [3, 7, 2, 1, 4, 1, 0x7c3aed, 'secondary', true],
-      [4, 8, 2, 1, 3, 1, 0xa78bfa, 'secondary', false],
+    palette: [
+      0x291a10, 0x3f2a1d, 0x54361c, 0x6b4423,
+      0x3d5a4b, 0x5e7d6b, 0x84a59d, 0xa7c4bc,
+      0x5b21b6, 0x6d28d9, 0x7c3aed, 0x8b5cf6, 0xc4b5fd,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(34, 26, 26, 0.025);
+      g.box(4, 0, 4, 29, 3, 21, 0x6b4423, 1);
+      g.box(6, 0, 6, 27, 3, 19, 0x3f2a1d, 1);
+      g.box(4, 0, 4, 5, 4, 5, 0x54361c, 1);
+      g.box(28, 0, 4, 29, 4, 5, 0x54361c, 1);
+      g.box(4, 0, 20, 5, 4, 21, 0x54361c, 1);
+      g.box(28, 0, 20, 29, 4, 21, 0x54361c, 1);
+      const mounds = [
+        [11, 9, 11],
+        [22, 9, 17],
+        [11, 16, 23],
+        [22, 16, 31],
+      ];
+      for (const [mx, mz, sd] of mounds) {
+        g.sculptLayeredCanopy(mx, 6, mz, 3.8, 3.0, 3.2, {
+          matKey: 1, baseColor: 0x5e7d6b, highlightColor: 0xa7c4bc, shadowColor: 0x3d5a4b, clusters: 4, seed: sd,
+        });
+        g.box(mx, 8, mz, mx, 18, mz, 0x6d28d9, 1);
+        g.box(mx - 1, 12, mz, mx + 1, 16, mz, 0x8b5cf6, 1);
+        g.set(mx, 19, mz, 0xc4b5fd, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 22, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   // =========================================================================
-  // 5. C5 高频四季树冠与林间水畔微景扩展 (12 New Sculpt Families)
+  // 5. C5 Seasonal Canopy & Woodland/Waterside/Rural Expansions (12)
   // =========================================================================
   {
     id: 'c5_flr_autumn_crimson_maple_tree',
@@ -1158,17 +1326,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '扎根溪崖青苔磐石之上的数百年错层古枫，四爪苍劲露根紧扣岩缝，斜倚主干伸出悬挑横枝，托起深绛、绯红、赤金七重云片枫冠。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'autumn', 'ancient_maple', 'crimson_canopy', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 908,
+    voxelSizeMeters: 0.048,
+    declaredPrimitives: 32,
     lod1SwitchDistanceM: 38,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.56, y: 0, z: -0.48 },
-        max: { x: 0.56, y: 2.72, z: 0.48 },
-      },
+      bounds: { min: { x: -0.48, y: 0, z: -0.44 }, max: { x: 0.48, y: 2.55, z: 0.44 } },
     },
     biomeProfile: {
       biomeKey: 'autumn_crimson_ravine_terrace',
@@ -1191,43 +1356,46 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.06,
       windPhaseSpeed: 1.28,
     },
-    boxes: [
-      // Mossy cliff-stone foothold, 4 clawed exposed buttress roots & fallen leaf drifts at gy = 0
-      [-5, 0, -3, 10, 2, 6, 0x3b261a, 'fixed', true],
-      [-3, 0, -5, 6, 2, 10, 0x4d3324, 'fixed', true],
-      [-7, 0, -2, 2, 1, 3, 0x2e1d14, 'fixed', false],
-      [5, 0, 0, 3, 1, 2, 0x57534e, 'fixed', true],
-      [4, 1, -1, 3, 1, 3, 0x4d7c0f, 'fixed', false],
-      [-2, 0, 5, 3, 1, 2, 0x2e1d14, 'fixed', false],
-      [-6, 0, 3, 2, 1, 2, 0x991b1b, 'primary', false],
-      [4, 0, -4, 2, 1, 2, 0xea580c, 'secondary', false],
-      // Furrowed leaning trunk with dark bark crevices & moss bark patches
-      [-3, 2, -2, 5, 5, 4, 0x3b261a, 'fixed', true],
-      [-3, 3, 2, 3, 3, 1, 0x3f6212, 'fixed', false],
-      [-2, 7, -2, 4, 5, 4, 0x4d3324, 'fixed', true],
-      [1, 7, -1, 1, 5, 2, 0x664532, 'fixed', false],
-      [-1, 12, -1, 3, 5, 3, 0x3b261a, 'fixed', true],
-      // Asymmetric cantilevered boughs
-      [-8, 11, -1, 6, 2, 3, 0x4d3324, 'fixed', true],
-      [2, 13, -1, 6, 2, 3, 0x4d3324, 'fixed', true],
-      [-1, 14, -7, 3, 2, 6, 0x3b261a, 'fixed', true],
-      [-1, 15, 2, 3, 2, 5, 0x4d3324, 'fixed', true],
-      // Seven stepped crimson-scarlet-persimmon cloud canopy strata
-      [-12, 13, -5, 9, 2, 8, 0x7f1d1d, 'primary', true],
-      [-11, 15, -4, 8, 2, 6, 0xb91c1c, 'primary', true],
-      [-9, 17, -3, 5, 1, 4, 0xef4444, 'secondary', false],
-      [3, 15, -4, 9, 2, 8, 0x9f1239, 'primary', true],
-      [4, 17, -3, 7, 2, 6, 0xdc2626, 'primary', true],
-      [5, 19, -2, 4, 1, 4, 0xf97316, 'secondary', false],
-      [-5, 16, -10, 9, 2, 7, 0x991b1b, 'primary', true],
-      [-4, 18, -9, 7, 2, 5, 0xea580c, 'secondary', true],
-      [-4, 17, 3, 8, 2, 7, 0xb91c1c, 'primary', true],
-      // Central tiered crown pavilion
-      [-6, 17, -5, 12, 3, 10, 0xdc2626, 'primary', true],
-      [-5, 20, -4, 10, 2, 8, 0xea580c, 'secondary', true],
-      [-3, 22, -3, 7, 2, 6, 0xf97316, 'secondary', true],
-      [-2, 24, -2, 4, 2, 4, 0xf59e0b, 'secondary', false],
+    palette: [
+      0x2e1d14, 0x3b261a, 0x4d3324, 0x664532, 0x57534e, 0x4d7c0f,
+      0x5c1018, 0x7f1d1d, 0x9f1239, 0xb91c1c, 0xdc2626, 0xef4444, 0xea580c, 0xf97316, 0xf59e0b,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(58, 76, 54, 0.048);
+      const cx = 28, cz = 27;
+      g.ellipsoid(cx + 3, 1.2, cz, 3.6, 1.8, 3.2, 0x57534e, 1);
+      addButtressRoots(g, cx, cz, 6, 5, [0x2e1d14, 0x3b261a, 0x4d3324], [0x4d7c0f, 0x991b1b]);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.65, color: 0x3b261a },
+          { x: cx - 1, y: 18, z: cz, r: 1.4, color: 0x4d3324 },
+          { x: cx + 2, y: 36, z: cz, r: 1.26, color: 0x664532 },
+          { x: cx + 3, y: 49, z: cz, r: 1.18, color: 0x3b261a },
+        ],
+        { stepsPerSeg: 20, matKey: 1 }
+      );
+      const boughs = [
+        { from: [cx - 1, 26, cz], to: [cx - 11, 30, cz], r: 3.7, base: 0x9f1239, hi: 0xef4444, seed: 17 },
+        { from: [cx + 2, 33, cz], to: [cx + 12, 37, cz], r: 3.7, base: 0xb91c1c, hi: 0xf97316, seed: 29 },
+        { from: [cx + 2, 39, cz], to: [cx + 2, 43, cz - 9], r: 3.4, base: 0xdc2626, hi: 0xf59e0b, seed: 43 },
+      ];
+      for (const b of boughs) {
+        g.sculptTaperedSpine(
+          [
+            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.22, color: 0x4d3324 },
+            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x3b261a },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.48, b.r, {
+          matKey: 1, baseColor: b.base, highlightColor: b.hi, shadowColor: 0x5c1018, accentColor: 0xf59e0b, clusters: 4, seed: b.seed,
+        });
+      }
+      g.sculptLayeredCanopy(cx + 3, 52, cz, 4.3, 2.6, 4.3, {
+        matKey: 1, baseColor: 0xdc2626, highlightColor: 0xf59e0b, shadowColor: 0x7f1d1d, accentColor: 0xf97316, clusters: 5, seed: 73,
+      });
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1237,17 +1405,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '古刹庭院与王城书院大道旁巍然耸立的百年银杏，灰褐纵裂柱干挺拔向天，扇形枝桠层层擎起灿若纯金的秋叶华盖，树下铺满金黄落叶。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'autumn', 'ginkgo', 'golden_canopy', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 948,
+    voxelSizeMeters: 0.048,
+    declaredPrimitives: 30,
     lod1SwitchDistanceM: 40,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.48, y: 0, z: -0.48 },
-        max: { x: 0.48, y: 3.04, z: 0.48 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.45 }, max: { x: 0.45, y: 2.95, z: 0.45 } },
     },
     biomeProfile: {
       biomeKey: 'monastic_courtyard_golden_ginkgo',
@@ -1270,38 +1435,48 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.05,
       windPhaseSpeed: 1.2,
     },
-    boxes: [
-      // Flared grey-walnut buttress roots & golden fan-leaf carpet patches at gy = 0
-      [-4, 0, -2, 8, 2, 4, 0x4e433a, 'fixed', true],
-      [-2, 0, -4, 4, 2, 8, 0x615348, 'fixed', true],
-      [-6, 0, -3, 2, 1, 3, 0xeab308, 'secondary', false],
-      [4, 0, 2, 3, 1, 2, 0xfacc15, 'secondary', false],
-      [-2, 0, 4, 3, 1, 2, 0xca8a04, 'primary', false],
-      // Tall columnar furrowed trunk with vertical ash-bark ribs
-      [-2, 2, -2, 4, 12, 4, 0x615348, 'fixed', true],
-      [-3, 2, -1, 1, 6, 2, 0x4e433a, 'fixed', false],
-      [2, 2, -1, 1, 5, 2, 0x75665a, 'fixed', false],
-      [-1, 14, -1, 2, 8, 2, 0x4e433a, 'fixed', true],
-      // Upward-angled V-shaped structural boughs supporting fan lobes
-      [-6, 12, -1, 4, 3, 2, 0x615348, 'fixed', true],
-      [2, 12, -1, 4, 3, 2, 0x615348, 'fixed', true],
-      [-1, 13, -6, 2, 3, 5, 0x4e433a, 'fixed', true],
-      [-1, 13, 1, 2, 3, 5, 0x4e433a, 'fixed', true],
-      // Lower fan-shaped golden leaf lobes (bronze-ochre under-shade -> harvest gold)
-      [-9, 14, -4, 6, 3, 8, 0xa16207, 'primary', true],
-      [-10, 17, -5, 7, 3, 10, 0xca8a04, 'primary', true],
-      [3, 14, -4, 6, 3, 8, 0xa16207, 'primary', true],
-      [3, 17, -5, 7, 3, 10, 0xca8a04, 'primary', true],
-      [-4, 15, -9, 8, 3, 6, 0xb45309, 'primary', true],
-      [-5, 18, -10, 10, 3, 7, 0xeab308, 'primary', true],
-      [-4, 15, 3, 8, 3, 6, 0xb45309, 'primary', true],
-      [-5, 18, 3, 10, 3, 7, 0xeab308, 'primary', true],
-      // Rising flame-fan central spire canopy tiers
-      [-6, 19, -6, 12, 4, 12, 0xeab308, 'primary', true],
-      [-5, 23, -5, 10, 4, 10, 0xfacc15, 'secondary', true],
-      [-4, 27, -3, 8, 3, 6, 0xfde047, 'secondary', true],
-      [-2, 30, -2, 4, 2, 4, 0xfef08a, 'secondary', false],
+    palette: [
+      0x3d332c, 0x4e433a, 0x615348, 0x75665a, 0x4d7c0f,
+      0x854d0e, 0xa16207, 0xb45309, 0xca8a04, 0xeab308, 0xfacc15, 0xfde047, 0xfef08a,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(52, 84, 52, 0.048);
+      const cx = 26, cz = 26;
+      addButtressRoots(g, cx, cz, 5, 4, [0x3d332c, 0x4e433a, 0x615348], [0xeab308, 0xfacc15]);
+      g.box(cx - 5, 0, cz + 3, cx - 3, 0, cz + 4, 0xfacc15, 1);
+      g.box(cx + 3, 0, cz - 4, cx + 5, 0, cz - 3, 0xeab308, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.6, color: 0x4e433a },
+          { x: cx, y: 26, z: cz, r: 1.38, color: 0x615348 },
+          { x: cx, y: 50, z: cz, r: 1.25, color: 0x75665a },
+          { x: cx, y: 64, z: cz, r: 1.18, color: 0x4e433a },
+        ],
+        { stepsPerSeg: 22, matKey: 1 }
+      );
+      const boughs = [
+        { from: [cx, 32, cz], to: [cx - 7, 38, cz], r: 3.4, seed: 13 },
+        { from: [cx, 34, cz], to: [cx + 7, 40, cz], r: 3.4, seed: 29 },
+        { from: [cx, 38, cz], to: [cx, 44, cz - 7], r: 3.2, seed: 47 },
+        { from: [cx, 40, cz], to: [cx, 46, cz + 7], r: 3.2, seed: 59 },
+      ];
+      for (const b of boughs) {
+        g.sculptTaperedSpine(
+          [
+            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.22, color: 0x615348 },
+            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x4e433a },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.62, b.r, {
+          matKey: 1, baseColor: 0xca8a04, highlightColor: 0xfde047, shadowColor: 0x854d0e, accentColor: 0xfef08a, clusters: 4, seed: b.seed,
+        });
+      }
+      g.sculptLayeredCanopy(cx, 66, cz, 3.9, 3.8, 3.9, {
+        matKey: 1, baseColor: 0xeab308, highlightColor: 0xfef08a, shadowColor: 0xa16207, accentColor: 0xfde047, clusters: 5, seed: 83,
+      });
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1311,17 +1486,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '水榭石桥边斜卧探水的古种垂枝春樱，紫褐皮孔曲干盘旋而上，繁密如云的绯粉与雪白双色花瀑自枝头垂落。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'spring', 'weeping_sakura', 'cherry_blossom', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 920,
+    voxelSizeMeters: 0.046,
+    declaredPrimitives: 32,
     lod1SwitchDistanceM: 36,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.56, y: 0, z: -0.48 },
-        max: { x: 0.56, y: 2.56, z: 0.48 },
-      },
+      bounds: { min: { x: -0.48, y: 0, z: -0.44 }, max: { x: 0.48, y: 2.45, z: 0.44 } },
     },
     biomeProfile: {
       biomeKey: 'streamside_weeping_sakura_garden',
@@ -1344,43 +1516,46 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.07,
       windPhaseSpeed: 1.3,
     },
-    boxes: [
-      // Twisted exposed root base, mossy root collar & fallen sakura petal drifts at gy = 0
-      [-4, 0, -3, 8, 2, 6, 0x2e1d18, 'fixed', true],
-      [-6, 0, -1, 2, 1, 3, 0x452b24, 'fixed', true],
-      [4, 0, -2, 2, 1, 3, 0x452b24, 'fixed', false],
-      [-2, 0, 3, 3, 2, 2, 0x3f6212, 'fixed', false],
-      [3, 0, 3, 3, 1, 2, 0xfdf2f8, 'secondary', false],
-      [-6, 0, -4, 3, 1, 2, 0xfbcfe8, 'secondary', false],
-      // Sweeping crooked dark-cherry bark trunk leaning +X then arching back -X
-      [-2, 2, -2, 4, 4, 4, 0x3d251e, 'fixed', true],
-      [0, 6, -2, 4, 4, 4, 0x4f3229, 'fixed', true],
-      [3, 7, -1, 1, 3, 2, 0x694438, 'fixed', false],
-      [-1, 10, -1, 4, 4, 3, 0x3d251e, 'fixed', true],
-      [-3, 14, -1, 4, 3, 3, 0x4f3229, 'fixed', true],
-      // Spreading weeping bough arms
-      [-8, 13, -2, 5, 2, 3, 0x3d251e, 'fixed', true],
-      [1, 13, -1, 6, 2, 3, 0x4f3229, 'fixed', true],
-      [-2, 14, -7, 3, 2, 6, 0x3d251e, 'fixed', true],
-      [-2, 14, 2, 3, 2, 5, 0x4f3229, 'fixed', true],
-      // Billowing five-tone blossom domes (rose-carmine core -> blush pink -> snow-white crest)
-      [-11, 14, -5, 8, 3, 8, 0xec4899, 'primary', true],
-      [-10, 17, -4, 7, 2, 6, 0xf9a8d4, 'primary', true],
-      [3, 14, -4, 8, 3, 8, 0xf472b6, 'primary', true],
-      [4, 17, -3, 6, 2, 6, 0xfbcfe8, 'secondary', true],
-      [-5, 15, -10, 8, 3, 7, 0xdb2777, 'primary', true],
-      [-5, 15, 3, 8, 3, 7, 0xf472b6, 'primary', true],
-      [-6, 17, -5, 12, 3, 10, 0xf9a8d4, 'primary', true],
-      [-5, 20, -4, 10, 2, 8, 0xfbcfe8, 'secondary', true],
-      [-3, 22, -3, 6, 2, 6, 0xfdf2f8, 'secondary', true],
-      // Face-connected weeping sakura blossom curtains hanging below outer boughs
-      [-11, 10, -3, 2, 4, 2, 0xfbcfe8, 'secondary', false],
-      [-9, 9, 1, 2, 5, 2, 0xfdf2f8, 'secondary', false],
-      [9, 10, -2, 2, 4, 2, 0xf9a8d4, 'secondary', false],
-      [7, 9, 2, 2, 5, 2, 0xfdf2f8, 'secondary', false],
-      [-2, 11, -10, 2, 4, 2, 0xfbcfe8, 'secondary', false],
-      [1, 10, 8, 2, 5, 2, 0xfdf2f8, 'secondary', false],
+    palette: [
+      0x2e1d18, 0x3d251e, 0x4f3229, 0x694438, 0x3f6212,
+      0xbe185d, 0xdb2777, 0xec4899, 0xf472b6, 0xf9a8d4, 0xfbcfe8, 0xfce7f3, 0xfdf2f8,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(56, 74, 54, 0.046);
+      const cx = 28, cz = 27;
+      addButtressRoots(g, cx, cz, 5, 4, [0x2e1d18, 0x3d251e, 0x4f3229], [0x3f6212, 0xfbcfe8]);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.55, color: 0x2e1d18 },
+          { x: cx + 2, y: 16, z: cz, r: 1.38, color: 0x3d251e },
+          { x: cx - 1, y: 34, z: cz, r: 1.25, color: 0x4f3229 },
+          { x: cx - 1, y: 46, z: cz, r: 1.18, color: 0x694438 },
+        ],
+        { stepsPerSeg: 20, matKey: 1 }
+      );
+      const boughs = [
+        { from: [cx, 31, cz], to: [cx - 10, 35, cz], r: 3.6, seed: 19 },
+        { from: [cx, 33, cz], to: [cx + 9, 37, cz], r: 3.6, seed: 31 },
+        { from: [cx - 1, 37, cz], to: [cx - 1, 40, cz + 8], r: 3.3, seed: 43 },
+      ];
+      for (const b of boughs) {
+        g.sculptTaperedSpine(
+          [
+            { x: b.from[0], y: b.from[1], z: b.from[2], r: 1.22, color: 0x3d251e },
+            { x: b.to[0], y: b.to[1], z: b.to[2], r: 1.18, color: 0x4f3229 },
+          ],
+          { stepsPerSeg: 14, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(b.to[0], b.to[1] + 2, b.to[2], b.r, b.r * 0.55, b.r, {
+          matKey: 1, baseColor: 0xf472b6, highlightColor: 0xfdf2f8, shadowColor: 0xdb2777, accentColor: 0xfce7f3, clusters: 4, seed: b.seed,
+        });
+        g.box(b.to[0], b.to[1] - 6, b.to[2], b.to[0], b.to[1], b.to[2], 0xfbcfe8, 1);
+      }
+      g.sculptLayeredCanopy(cx - 1, 49, cz, 4.1, 2.8, 4.1, {
+        matKey: 1, baseColor: 0xf9a8d4, highlightColor: 0xfdf2f8, shadowColor: 0xec4899, accentColor: 0xfdf2f8, clusters: 5, seed: 89,
+      });
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 32, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1390,17 +1565,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '凛冬冰风雕琢的高山雾凇云杉，深褐根爪破开冻雪紧咬寒岩，十字层叠的墨绿松针上覆满皑皑厚雪与冰蓝雾凇晶挂。',
     floraGroup: 'seasonal_tree',
     tags: ['flora', 'tree', 'winter', 'rime_spruce', 'evergreen_needle', 'instanced'],
-    voxelSizeMeters: 0.16,
-    declaredVertices: 1020,
+    voxelSizeMeters: 0.048,
+    declaredPrimitives: 30,
     lod1SwitchDistanceM: 38,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_trunk',
-      bounds: {
-        min: { x: -0.48, y: 0, z: -0.48 },
-        max: { x: 0.48, y: 3.36, z: 0.48 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.45 }, max: { x: 0.45, y: 3.2, z: 0.45 } },
     },
     biomeProfile: {
       biomeKey: 'ironthorn_rime_spruce_snowfield',
@@ -1423,41 +1595,38 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.035,
       windPhaseSpeed: 0.9,
     },
-    boxes: [
-      // Exposed dark root spurs gripping frost-slate & drifted snow mound at gy = 0
-      [-5, 0, -1, 10, 1, 2, 0x362218, 'fixed', true],
-      [-1, 0, -5, 2, 1, 10, 0x362218, 'fixed', true],
-      [-4, 0, -3, 8, 1, 6, 0xcbd5e1, 'secondary', true],
-      [-3, 0, -4, 6, 2, 8, 0xf1f5f9, 'secondary', true],
-      // Sturdy resin-bark central spruce trunk mast
-      [-1, 0, -1, 2, 29, 2, 0x3b261b, 'fixed', true],
-      [-2, 2, -2, 4, 3, 4, 0x4f3526, 'fixed', true],
-      // Tier 1 cruciform spruce boughs + thick snow hood + rime-ice icicle fringes
-      [-8, 5, -4, 16, 2, 8, 0x112e24, 'primary', true],
-      [-4, 5, -8, 8, 2, 16, 0x163a2d, 'primary', true],
-      [-7, 7, -3, 14, 1, 6, 0xe2e8f0, 'secondary', true],
-      [-3, 7, -7, 6, 1, 14, 0xf8fafc, 'secondary', true],
-      [-8, 4, -2, 1, 1, 4, 0xbae6fd, 'secondary', false],
-      [7, 4, -2, 1, 1, 4, 0xbae6fd, 'secondary', false],
-      // Tier 2 cruciform spruce boughs + snow hood + rime fringe
-      [-7, 10, -3, 14, 2, 6, 0x1b4332, 'primary', true],
-      [-3, 10, -7, 6, 2, 14, 0x1b4332, 'primary', true],
-      [-6, 12, -3, 12, 1, 6, 0xf1f5f9, 'secondary', true],
-      [-3, 12, -6, 6, 1, 12, 0xf8fafc, 'secondary', true],
-      [-2, 9, -7, 4, 1, 1, 0xbae6fd, 'secondary', false],
-      [-2, 9, 6, 4, 1, 1, 0xbae6fd, 'secondary', false],
-      // Tier 3 spruce boughs + snow hood
-      [-5, 15, -5, 10, 2, 10, 0x22543d, 'primary', true],
-      [-4, 17, -4, 8, 2, 8, 0xe2e8f0, 'secondary', true],
-      [-5, 14, -2, 1, 1, 4, 0xe0f2fe, 'secondary', false],
-      // Tier 4 spruce boughs + snow hood
-      [-4, 20, -4, 8, 2, 8, 0x285e48, 'primary', true],
-      [-3, 22, -3, 6, 2, 6, 0xf8fafc, 'secondary', true],
-      // Tier 5 alpine rime spire apex
-      [-2, 25, -2, 4, 2, 4, 0x285e48, 'primary', true],
-      [-2, 27, -2, 4, 2, 4, 0xe0f2fe, 'secondary', true],
-      [-1, 29, -1, 2, 4, 2, 0xf8fafc, 'secondary', true],
+    palette: [
+      0x291a12, 0x362218, 0x4f3526, 0x112e24, 0x163a2d, 0x1b4332, 0x22543d, 0x285e48,
+      0x7dd3fc, 0xbae6fd, 0xe0f2fe, 0xcbd5e1, 0xe2e8f0, 0xf1f5f9, 0xf8fafc,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(50, 88, 50, 0.048);
+      const cx = 25, cz = 25;
+      addButtressRoots(g, cx, cz, 6, 4, [0x291a12, 0x362218, 0x4f3526], [0xcbd5e1, 0xf1f5f9]);
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 1.65, color: 0x362218 },
+          { x: cx, y: 34, z: cz, r: 1.38, color: 0x4f3526 },
+          { x: cx, y: 66, z: cz, r: 1.2, color: 0x362218 },
+          { x: cx, y: 78, z: cz, r: 0.95, color: 0xf8fafc },
+        ],
+        { stepsPerSeg: 26, matKey: 1 }
+      );
+      const whorls = [
+        [16, 6.4, 13],
+        [30, 5.4, 29],
+        [44, 4.4, 43],
+        [57, 3.5, 61],
+        [68, 2.5, 79],
+      ];
+      for (const [wy, wr, sd] of whorls) {
+        g.sculptLayeredCanopy(cx, wy, cz, wr, 2.2, wr, {
+          matKey: 1, baseColor: 0x1b4332, highlightColor: 0xf1f5f9, shadowColor: 0x112e24, accentColor: 0xbae6fd, clusters: 4, seed: sd,
+        });
+        g.ellipsoid(cx, wy + 1.6, cz, wr * 0.76, 1.2, wr * 0.76, 0xf8fafc, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1467,17 +1636,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '古林雷击或百年采伐留下的巨型古橡树桩，六道板状盘根如龙爪探入腐殖土，浅褐年轮截面上覆满绒绿青苔，根缝簇生琥珀小蕈。',
     floraGroup: 'woodland_relic',
     tags: ['flora', 'stump', 'buttress_roots', 'moss', 'woodland_micro_scene', 'instanced'],
-    voxelSizeMeters: 0.08,
-    declaredVertices: 656,
+    voxelSizeMeters: 0.030,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 26,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_stump',
-      bounds: {
-        min: { x: -0.64, y: 0, z: -0.64 },
-        max: { x: 0.64, y: 0.96, z: 0.64 },
-      },
+      bounds: { min: { x: -0.52, y: 0, z: -0.52 }, max: { x: 0.52, y: 0.78, z: 0.52 } },
     },
     biomeProfile: {
       biomeKey: 'emerald_bough_mossy_oldgrowth_floor',
@@ -1500,37 +1666,39 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.005,
       windPhaseSpeed: 0.8,
     },
-    boxes: [
-      // Forest humus pad & 6 radiating stepped buttress root claws grounded at gy = 0
-      [-6, 0, -6, 12, 1, 12, 0x2e2016, 'fixed', true],
-      [-9, 0, -2, 4, 2, 3, 0x3b281d, 'fixed', true],
-      [-7, 2, -2, 3, 2, 3, 0x4f3728, 'fixed', true],
-      [5, 0, -1, 4, 2, 3, 0x3b281d, 'fixed', true],
-      [4, 2, -1, 3, 2, 3, 0x4f3728, 'fixed', true],
-      [-2, 0, -9, 3, 2, 4, 0x3b281d, 'fixed', true],
-      [-2, 2, -7, 3, 2, 3, 0x4f3728, 'fixed', true],
-      [-1, 0, 5, 3, 2, 4, 0x3b281d, 'fixed', true],
-      [-1, 2, 4, 3, 2, 3, 0x4f3728, 'fixed', true],
-      [-7, 0, 4, 3, 2, 3, 0x3b281d, 'fixed', false],
-      [4, 0, -6, 3, 2, 3, 0x3b281d, 'fixed', false],
-      // Main furrowed bark stump body & jagged splintered outer bark rim
-      [-5, 1, -5, 10, 7, 10, 0x4f3728, 'fixed', true],
-      [-6, 1, -3, 1, 5, 6, 0x3b281d, 'fixed', false],
-      [5, 1, -3, 1, 5, 6, 0x634634, 'fixed', false],
-      [-5, 8, -5, 3, 3, 4, 0x4f3728, 'fixed', true],
-      [-5, 11, -4, 2, 2, 2, 0x9a6b43, 'fixed', false],
-      // Exposed sapwood & darker aged heartwood cut face
-      [-4, 8, -4, 8, 1, 8, 0xb88758, 'secondary', true],
-      [-2, 9, -2, 4, 1, 4, 0x855836, 'secondary', true],
-      // Velvet green moss cushions creeping up root flank onto cut rim
-      [1, 1, 4, 4, 4, 2, 0x365314, 'primary', true],
-      [1, 5, 3, 4, 4, 2, 0x4d7c0f, 'primary', true],
-      [1, 9, 0, 4, 1, 4, 0x65a30d, 'primary', true],
-      [-4, 1, -6, 3, 3, 1, 0x3f6212, 'primary', false],
-      // Small amber woodland mushrooms nestled in root hollow
-      [-6, 1, 2, 2, 2, 2, 0xd97706, 'secondary', false],
-      [-7, 3, 1, 3, 1, 3, 0xfbbf24, 'secondary', false],
+    palette: [
+      0x2e2016, 0x3b281d, 0x4f3728, 0x634634, 0x855836, 0x9a6b43, 0xb88758,
+      0x365314, 0x3f6212, 0x4d7c0f, 0x65a30d, 0xd97706, 0xfbbf24,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(34, 26, 34, 0.030);
+      const cx = 17, cz = 17;
+      for (let i = 0; i < 6; i += 1) {
+        const a = (i / 6) * Math.PI * 2 + 0.25;
+        g.sculptTaperedSpine(
+          [
+            { x: cx + Math.cos(a) * 10, y: 0, z: cz + Math.sin(a) * 10, r: 0.9, color: 0x2e2016 },
+            { x: cx + Math.cos(a) * 5, y: 3, z: cz + Math.sin(a) * 5, r: 1.4, color: 0x3b281d },
+            { x: cx + Math.cos(a) * 2.5, y: 8, z: cz + Math.sin(a) * 2.5, r: 2.0, color: 0x4f3728 },
+          ],
+          { stepsPerSeg: 12, matKey: 1 }
+        );
+      }
+      g.sculptTaperedSpine(
+        [
+          { x: cx, y: 0, z: cz, r: 5.8, color: 0x3b281d },
+          { x: cx, y: 14, z: cz, r: 4.8, color: 0x4f3728 },
+        ],
+        { stepsPerSeg: 14, matKey: 1 }
+      );
+      g.ellipsoid(cx, 14, cz, 4.0, 1.0, 4.0, 0xb88758, 1);
+      g.ellipsoid(cx, 14.5, cz, 2.3, 0.9, 2.3, 0x855836, 1);
+      g.box(cx - 4, 14, cz - 2, cx - 3, 19, cz - 1, 0x634634, 1);
+      g.ellipsoid(cx + 3, 13, cz + 2, 2.8, 2.0, 2.6, (_x, y) => (y >= 14 ? 0x65a30d : 0x4d7c0f), 1);
+      g.box(cx - 7, 1, cz + 3, cx - 6, 3, cz + 4, 0xd97706, 1);
+      g.box(cx - 8, 4, cz + 2, cx - 5, 4, cz + 5, 0xfbbf24, 1);
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 22, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1540,17 +1708,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '横卧林间阴湿苔地的百年空心倒木，中空树腹露出棕红腐木纹理，树背披覆厚实翠苔，两侧树皮层叠簇生橙褐镶白边的云芝扇菌。',
     floraGroup: 'woodland_relic',
     tags: ['flora', 'fallen_log', 'hollow_trunk', 'bracket_fungi', 'moss', 'instanced'],
-    voxelSizeMeters: 0.08,
-    declaredVertices: 564,
+    voxelSizeMeters: 0.032,
+    declaredPrimitives: 22,
     lod1SwitchDistanceM: 26,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_fallen_log',
-      bounds: {
-        min: { x: -0.88, y: 0, z: -0.4 },
-        max: { x: 0.88, y: 0.72, z: 0.4 },
-      },
+      bounds: { min: { x: -0.68, y: 0, z: -0.35 }, max: { x: 0.68, y: 0.56, z: 0.35 } },
     },
     biomeProfile: {
       biomeKey: 'oldgrowth_moss_fallen_timber_floor',
@@ -1573,35 +1738,44 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.004,
       windPhaseSpeed: 0.8,
     },
-    boxes: [
-      // Damp humus & fern-moss bedding grounding the fallen trunk along X at gy = 0
-      [-10, 0, -4, 20, 1, 8, 0x2e2016, 'fixed', true],
-      [-11, 0, -3, 22, 2, 6, 0x3b271b, 'fixed', true],
-      // Hollowed log lower heartwood trough + left/right outer bark walls (open hollow core along X)
-      [-11, 2, -3, 22, 1, 6, 0x7c4f2b, 'fixed', true],
-      [-11, 3, -4, 22, 4, 2, 0x4e3526, 'fixed', true],
-      [-11, 3, 2, 22, 4, 2, 0x4e3526, 'fixed', true],
-      // Arched upper bark roof spanning most of the log, leaving fractured hollow openings at ends
-      [-9, 7, -3, 17, 2, 6, 0x3b271b, 'fixed', true],
-      [8, 7, -3, 3, 1, 2, 0x634532, 'fixed', false],
-      [-11, 7, 1, 2, 1, 2, 0x634532, 'fixed', false],
-      // Broken branch stub rising from mid-log
-      [2, 9, -2, 3, 2, 2, 0x4e3526, 'fixed', true],
-      // Multi-shade emerald & chartreuse moss blanket along upper spine & damp flank
-      [-7, 9, -2, 9, 1, 4, 0x365314, 'primary', true],
-      [-5, 10, -1, 6, 1, 3, 0x4d7c0f, 'primary', true],
-      [-3, 10, 0, 3, 1, 2, 0x84cc16, 'primary', false],
-      [-8, 3, 4, 5, 3, 1, 0x3f6212, 'primary', false],
-      // Five stepped turkey-tail / cloud bracket fungi shelves fanning from bark sides
-      [-4, 5, 4, 4, 1, 2, 0x9a3412, 'secondary', true],
-      [-3, 5, 6, 3, 1, 1, 0xfef3c7, 'secondary', false],
-      [1, 4, 4, 4, 1, 2, 0xc2410c, 'secondary', true],
-      [2, 4, 6, 3, 1, 1, 0xfde68a, 'secondary', false],
-      [5, 6, 4, 3, 1, 2, 0xea580c, 'secondary', true],
-      [-6, 4, -6, 4, 1, 2, 0x9a3412, 'secondary', true],
-      [-5, 4, -7, 2, 1, 1, 0xfef3c7, 'secondary', false],
-      [2, 6, -6, 4, 1, 2, 0xea580c, 'secondary', true],
+    palette: [
+      0x2e2016, 0x3b271b, 0x4e3526, 0x634532, 0x7c4f2b,
+      0x365314, 0x4d7c0f, 0x84cc16,
+      0x9a3412, 0xc2410c, 0xea580c, 0xfde68a, 0xfef3c7,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(44, 22, 24, 0.032);
+      g.box(4, 0, 7, 39, 1, 16, 0x2e2016, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: 5, y: 5, z: 12, r: 5.0, color: 0x3b271b },
+          { x: 22, y: 5, z: 11, r: 5.2, color: 0x4e3526 },
+          { x: 38, y: 5, z: 12, r: 4.8, color: 0x3b271b },
+        ],
+        { stepsPerSeg: 24, matKey: 1 }
+      );
+      g.sculptTaperedSpine(
+        [
+          { x: 5, y: 5, z: 12, r: 3.4, color: 0x7c4f2b },
+          { x: 38, y: 5, z: 12, r: 3.2, color: 0x7c4f2b },
+        ],
+        { stepsPerSeg: 24, matKey: 1 }
+      );
+      g.clearBox(3, 3, 10, 40, 7, 13);
+      g.ellipsoid(20, 10, 11, 10.0, 1.8, 3.2, (_x, y) => (y >= 11 ? 0x84cc16 : 0x4d7c0f), 1);
+      g.sculptTaperedSpine(
+        [
+          { x: 28, y: 9, z: 11, r: 1.5, color: 0x4e3526 },
+          { x: 31, y: 15, z: 10, r: 1.0, color: 0x634532 },
+        ],
+        { stepsPerSeg: 10, matKey: 1 }
+      );
+      for (const [fx, fy, fz, fc] of [[12, 6, 16, 0x9a3412], [20, 5, 16, 0xc2410c], [27, 7, 16, 0xea580c], [16, 5, 6, 0xc2410c]]) {
+        g.box(fx - 2, fy, fz, fx + 2, fy, fz + (fz > 12 ? 2 : -2), fc, 1);
+        g.box(fx - 1, fy, fz + (fz > 12 ? 2 : -2), fx + 1, fy, fz + (fz > 12 ? 3 : -3), 0xfef3c7, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 20, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1611,17 +1785,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '清澈溪湾卵石浅滩丛生的野生香蒲与秋芦苇群，圆润褐绒香蒲棒与鹅黄芦花穗随水风轻摆，根际错落青灰鹅卵石与水苔。',
     floraGroup: 'aquatic_wetland',
     tags: ['flora', 'cattail', 'reed_bed', 'streamside', 'wetland', 'instanced'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 688,
+    voxelSizeMeters: 0.028,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 26,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.49, y: 0, z: -0.42 },
-        max: { x: 0.49, y: 1.68, z: 0.42 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.4 }, max: { x: 0.45, y: 1.45, z: 0.4 } },
     },
     biomeProfile: {
       biomeKey: 'brook_pebble_cattail_shallows',
@@ -1644,36 +1815,40 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.075,
       windPhaseSpeed: 1.6,
     },
-    boxes: [
-      // Wet streamside silt bank, shallow water-moss & river pebbles grounded at gy = 0
-      [-7, 0, -6, 14, 1, 12, 0x3b352c, 'fixed', true],
-      [-6, 1, -5, 12, 1, 10, 0x2d4f38, 'fixed', true],
-      [-7, 1, 3, 3, 1, 3, 0x64748b, 'fixed', false],
-      [4, 1, -4, 3, 1, 3, 0x78716c, 'fixed', false],
-      // Five staggered cattail stalks with dark velvety seed spikes & pale fluff tips
-      [-3, 2, -1, 1, 15, 1, 0x3f6830, 'primary', true],
-      [-4, 17, -2, 3, 5, 3, 0x5c2d16, 'fixed', true],
-      [-3, 22, -1, 1, 2, 1, 0xfef3c7, 'secondary', true],
-      [1, 2, 1, 1, 14, 1, 0x4d7c0f, 'primary', true],
-      [0, 16, 0, 3, 5, 3, 0x78350f, 'fixed', true],
-      [1, 21, 1, 1, 2, 1, 0xfde68a, 'secondary', true],
-      [4, 2, -1, 1, 12, 1, 0x3f6830, 'primary', true],
-      [3, 14, -2, 3, 4, 3, 0x5c2d16, 'fixed', true],
-      [-1, 2, -3, 1, 11, 1, 0x4d7c0f, 'primary', false],
-      [-2, 13, -4, 3, 4, 3, 0x78350f, 'fixed', false],
-      // Tall swaying reed culms topped with feathery golden-buff reed plumes
-      [-5, 2, 2, 1, 14, 1, 0x65a30d, 'primary', true],
-      [-6, 16, 2, 2, 4, 1, 0xd9be7a, 'secondary', true],
-      [-7, 19, 2, 2, 3, 1, 0xfef3c7, 'secondary', false],
-      [3, 2, 3, 1, 13, 1, 0x65a30d, 'primary', true],
-      [3, 15, 3, 2, 4, 1, 0xd9be7a, 'secondary', true],
-      // Arching sword-like basal reed leaves (all 6-face joined)
-      [-6, 2, -2, 2, 8, 1, 0x2f5a28, 'primary', true],
-      [-7, 9, -2, 2, 4, 1, 0x4d7c0f, 'primary', false],
-      [5, 2, 1, 1, 8, 2, 0x2f5a28, 'primary', true],
-      [5, 9, 2, 1, 4, 2, 0x4d7c0f, 'primary', false],
-      [0, 2, 4, 2, 7, 1, 0x2f5a28, 'primary', false],
+    palette: [
+      0x3b352c, 0x64748b, 0x78716c, 0x2d4f38, 0x2f5a28, 0x3f6830, 0x4d7c0f, 0x65a30d,
+      0x5c2d16, 0x78350f, 0xd9be7a, 0xfde68a, 0xfef3c7,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(32, 50, 28, 0.028);
+      const cx = 16, cz = 14;
+      g.ellipsoid(cx, 1, cz, 8.0, 1.8, 7.0, (_x, y) => (y === 0 ? 0x3b352c : 0x2d4f38), 1);
+      g.ellipsoid(cx - 5, 1.5, cz + 3, 2.2, 1.4, 2.0, 0x64748b, 1);
+      g.ellipsoid(cx + 5, 1.5, cz - 3, 2.0, 1.3, 1.8, 0x78716c, 1);
+      for (const [sx, sz, sh, cCol] of [[cx - 3, cz - 1, 44, 0x5c2d16], [cx + 2, cz + 1, 41, 0x78350f], [cx + 5, cz - 1, 35, 0x5c2d16], [cx - 1, cz - 4, 33, 0x78350f]]) {
+        g.box(sx, 1, sz, sx, sh - 8, sz, 0x3f6830, 1);
+        g.box(sx - 1, sh - 8, sz - 1, sx + 1, sh - 2, sz + 1, cCol, 1);
+        g.box(sx, sh - 2, sz, sx, sh, sz, 0xfef3c7, 1);
+      }
+      for (const [rx, rz, rh] of [[cx - 6, cz + 2, 42], [cx + 4, cz + 4, 39]]) {
+        g.box(rx, 1, rz, rx, rh - 7, rz, 0x65a30d, 1);
+        g.sculptThinMembrane(
+          { x: rx, y: rh - 7, z: rz },
+          { x: rx - 2, y: rh - 2, z: rz + 1 },
+          { x: rx - 3, y: rh + 1, z: rz },
+          { color: 0xd9be7a, edgeColor: 0xfef3c7, thickness: 1, steps: 14, matKey: 1 }
+        );
+      }
+      for (const [bx, bz] of [[-7, -2], [7, 2], [0, 6]]) {
+        g.sculptThinMembrane(
+          { x: cx + Math.sign(bx) * 2, y: 1, z: cz + Math.sign(bz) * 2 },
+          { x: cx + bx, y: 16, z: cz + bz },
+          { x: cx + bx + Math.sign(bx), y: 23, z: cz + bz },
+          { color: 0x2f5a28, edgeColor: 0x4d7c0f, thickness: 1, steps: 18, matKey: 1 }
+        );
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 48, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1683,17 +1858,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '水乡陂塘与园林浅池中亭亭净植的夏荷群落，肥厚碧绿荷叶高低错落承托晶莹水珠，盛放粉白荷花中露出金黄莲蓬，旁立含苞娇蕊。',
     floraGroup: 'aquatic_wetland',
     tags: ['flora', 'lotus', 'water_lily', 'pond', 'aquatic_bloom', 'instanced'],
-    voxelSizeMeters: 0.06,
-    declaredVertices: 664,
+    voxelSizeMeters: 0.025,
+    declaredPrimitives: 22,
     lod1SwitchDistanceM: 22,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.54, y: 0, z: -0.54 },
-        max: { x: 0.54, y: 0.9, z: 0.54 },
-      },
+      bounds: { min: { x: -0.45, y: 0, z: -0.45 }, max: { x: 0.45, y: 0.78, z: 0.45 } },
     },
     biomeProfile: {
       biomeKey: 'greyharbor_lotus_courtyard_pond',
@@ -1716,34 +1888,38 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.03,
       windPhaseSpeed: 1.15,
     },
-    boxes: [
-      // Shallow pond-silt & water-surface ripple base grounded at gy = 0
-      [-7, 0, -7, 14, 1, 14, 0x164e63, 'fixed', true],
-      // Low floating stepped octagonal emerald lotus pad (-X/-Z) + silver dewdrop
-      [-8, 1, -6, 7, 1, 5, 0x166534, 'primary', true],
-      [-7, 1, -7, 5, 1, 7, 0x15803d, 'primary', true],
-      [-5, 2, -5, 1, 1, 1, 0xe0f2fe, 'secondary', false],
-      // Mid-height emergent umbrella lotus pad (+X/+Z) on sturdy green petiole stem
-      [3, 1, 3, 2, 5, 2, 0x166534, 'primary', true],
-      [0, 6, 1, 8, 1, 6, 0x15803d, 'primary', true],
-      [1, 6, 0, 6, 1, 8, 0x22c55e, 'primary', true],
-      [2, 7, 2, 4, 1, 4, 0x4ade80, 'primary', false],
-      // Secondary low lotus pad (+X/-Z)
-      [2, 1, -7, 6, 1, 5, 0x166534, 'primary', true],
-      [3, 1, -8, 4, 1, 7, 0x22c55e, 'primary', false],
-      // Tall central-west blooming pink lotus flower + golden seed-pod receptacle
-      [-2, 1, 1, 2, 9, 2, 0x15803d, 'primary', true],
-      [-4, 10, 0, 6, 1, 4, 0xdb2777, 'secondary', true],
-      [-3, 10, -1, 4, 1, 6, 0xdb2777, 'secondary', true],
-      [-5, 11, 0, 8, 2, 4, 0xf472b6, 'secondary', true],
-      [-3, 11, -2, 4, 2, 8, 0xf9a8d4, 'secondary', true],
-      [-3, 13, 0, 4, 1, 4, 0xfdf2f8, 'secondary', false],
-      [-2, 11, 1, 2, 3, 2, 0xeab308, 'fixed', true],
-      // Slender pointed crimson-pink lotus bud rising on -X/+Z
-      [-6, 1, 4, 1, 10, 1, 0x15803d, 'primary', true],
-      [-7, 11, 3, 3, 2, 3, 0xec4899, 'secondary', true],
-      [-6, 13, 4, 1, 2, 1, 0xfbcfe8, 'secondary', true],
+    palette: [
+      0x164e63, 0x0e7490, 0x166534, 0x15803d, 0x22c55e, 0x4ade80, 0xe0f2fe,
+      0xbe185d, 0xdb2777, 0xec4899, 0xf472b6, 0xf9a8d4, 0xfdf2f8, 0xeab308,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(36, 32, 36, 0.025);
+      const cx = 18, cz = 18;
+      g.ellipsoid(cx, 0, cz, 12.0, 0.9, 12.0, (x, _y, z) => (((x + z) % 5 === 0) ? 0x0e7490 : 0x164e63), 1);
+      g.ellipsoid(cx - 5, 1, cz - 4, 5.5, 0.8, 5.2, 0x15803d, 1);
+      g.set(cx - 5, 2, cz - 4, 0xe0f2fe, 1);
+      g.ellipsoid(cx + 5, 1, cz - 5, 4.5, 0.8, 4.5, 0x22c55e, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: cx + 3, y: 0, z: cz + 3, r: 1.1, color: 0x166534 },
+          { x: cx + 5, y: 14, z: cz + 5, r: 0.95, color: 0x15803d },
+        ],
+        { stepsPerSeg: 16, matKey: 1 }
+      );
+      g.ellipsoid(cx + 5, 14, cz + 5, 5.8, 1.0, 5.8, (_x, y) => (y > 14 ? 0x4ade80 : 0x22c55e), 1);
+      g.sculptTaperedSpine(
+        [
+          { x: cx - 1, y: 0, z: cz + 1, r: 1.15, color: 0x166534 },
+          { x: cx - 2, y: 21, z: cz + 2, r: 0.95, color: 0x15803d },
+        ],
+        { stepsPerSeg: 18, matKey: 1 }
+      );
+      g.ellipsoid(cx - 2, 22, cz + 2, 4.4, 2.2, 4.4, (_x, y) => (y >= 23 ? 0xfdf2f8 : y === 22 ? 0xf472b6 : 0xdb2777), 1);
+      g.box(cx - 3, 23, cz + 1, cx - 1, 25, cz + 3, 0xeab308, 1);
+      g.box(cx - 8, 1, cz + 5, cx - 8, 22, cz + 5, 0x15803d, 1);
+      g.ellipsoid(cx - 8, 24, cz + 5, 1.8, 2.8, 1.8, (_x, y) => (y >= 25 ? 0xf9a8d4 : 0xec4899), 1);
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 30, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1753,17 +1929,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '庄园步道与茶亭入口搭建的榫卯杉木格栅花廊，苍劲紫藤老蔓顺立柱盘绕棚顶，浓密翠叶间垂落八串如紫云流瀑般的馥郁花穗。',
     floraGroup: 'pergola_flora',
     tags: ['flora', 'wisteria', 'pergola', 'trellis', 'hanging_blossom', 'instanced'],
-    voxelSizeMeters: 0.09,
-    declaredVertices: 1032,
+    voxelSizeMeters: 0.035,
+    declaredPrimitives: 32,
     lod1SwitchDistanceM: 32,
     colliderSpec: {
       isTrigger: false,
       layerMask: 1,
       tag: 'flora_solid_pergola_frame',
-      bounds: {
-        min: { x: -0.81, y: 0, z: -0.54 },
-        max: { x: 0.81, y: 2.16, z: 0.54 },
-      },
+      bounds: { min: { x: -0.72, y: 0, z: -0.48 }, max: { x: 0.72, y: 1.85, z: 0.48 } },
     },
     biomeProfile: {
       biomeKey: 'morningstar_estate_wisteria_walk',
@@ -1786,45 +1959,49 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.045,
       windPhaseSpeed: 1.35,
     },
-    boxes: [
-      // Four grounded cut-stone post plinths at gy = 0
-      [-9, 0, -6, 3, 2, 3, 0x57534e, 'fixed', true],
-      [6, 0, -6, 3, 2, 3, 0x57534e, 'fixed', true],
-      [-9, 0, 3, 3, 2, 3, 0x57534e, 'fixed', true],
-      [6, 0, 3, 3, 2, 3, 0x57534e, 'fixed', true],
-      // Four mortised cedar pergola corner posts
-      [-8, 2, -5, 2, 18, 2, 0x5c3a21, 'fixed', true],
-      [6, 2, -5, 2, 18, 2, 0x5c3a21, 'fixed', true],
-      [-8, 2, 3, 2, 18, 2, 0x5c3a21, 'fixed', true],
-      [6, 2, 3, 2, 18, 2, 0x5c3a21, 'fixed', true],
-      // Overhead longitudinal beams & transverse lattice rafters
-      [-10, 20, -5, 20, 1, 2, 0x784c2c, 'fixed', true],
-      [-10, 20, 3, 20, 1, 2, 0x784c2c, 'fixed', true],
-      [-8, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
-      [-3, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
-      [1, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
-      [6, 21, -6, 2, 1, 12, 0x8c5a36, 'fixed', true],
-      // Twisting woody wisteria vine trunks climbing two posts onto canopy
-      [-6, 0, -5, 1, 21, 2, 0x3f2818, 'fixed', true],
-      [5, 0, 3, 1, 21, 2, 0x3f2818, 'fixed', false],
-      // Lush multi-shade wisteria compound-leaf canopy mat atop rafters
-      [-9, 22, -6, 18, 2, 12, 0x275e2b, 'primary', true],
-      [-7, 24, -4, 14, 1, 8, 0x4d9a3f, 'primary', true],
-      // Eight tiered pendulous violet-lavender-pearl wisteria flower racemes hanging below canopy
-      [-6, 16, -4, 2, 6, 2, 0x6b21a8, 'secondary', true],
-      [-6, 13, -4, 1, 3, 1, 0xc084fc, 'secondary', true],
-      [-2, 15, -3, 2, 7, 2, 0x7e22ce, 'secondary', true],
-      [-2, 12, -3, 1, 3, 1, 0xe9d5ff, 'secondary', false],
-      [3, 16, -4, 2, 6, 2, 0x581c87, 'secondary', true],
-      [3, 13, -4, 1, 3, 1, 0xa855f7, 'secondary', false],
-      [-5, 15, 2, 2, 7, 2, 0x7e22ce, 'secondary', true],
-      [-5, 12, 2, 1, 3, 1, 0xf3e8ff, 'secondary', false],
-      [0, 14, 1, 2, 8, 2, 0x6b21a8, 'secondary', true],
-      [0, 11, 1, 1, 3, 1, 0xd8b4fe, 'secondary', true],
-      [4, 16, 2, 2, 6, 2, 0x7e22ce, 'secondary', true],
-      [-9, 17, -1, 2, 5, 2, 0x9333ea, 'secondary', false],
-      [7, 17, -1, 2, 5, 2, 0x9333ea, 'secondary', false],
+    palette: [
+      0x44403c, 0x57534e, 0x3f2818, 0x5c3a21, 0x784c2c, 0x8c5a36,
+      0x1e4d22, 0x275e2b, 0x4d9a3f, 0x65b741,
+      0x581c87, 0x6b21a8, 0x7e22ce, 0x9333ea, 0xc084fc, 0xe9d5ff,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(44, 54, 30, 0.035);
+      for (const [px, pz] of [[7, 6], [35, 6], [7, 22], [35, 22]]) {
+        g.box(px - 1, 0, pz - 1, px + 2, 2, pz + 2, 0x57534e, 1);
+        g.box(px, 3, pz, px + 1, 38, pz + 1, 0x5c3a21, 1);
+      }
+      g.box(4, 39, 6, 39, 40, 7, 0x784c2c, 1);
+      g.box(4, 39, 22, 39, 40, 23, 0x784c2c, 1);
+      for (const rx of [7, 14, 21, 28, 35]) {
+        g.box(rx, 41, 4, rx + 1, 41, 25, 0x8c5a36, 1);
+      }
+      g.sculptTaperedSpine(
+        [
+          { x: 9, y: 0, z: 7, r: 1.25, color: 0x3f2818 },
+          { x: 6, y: 20, z: 8, r: 1.15, color: 0x3f2818 },
+          { x: 9, y: 41, z: 7, r: 1.15, color: 0x3f2818 },
+        ],
+        { stepsPerSeg: 18, matKey: 1 }
+      );
+      for (const cx of [13, 22, 31]) {
+        g.sculptLayeredCanopy(cx, 44, 14.5, 6.2, 2.5, 7.5, {
+          matKey: 1, baseColor: 0x275e2b, highlightColor: 0x65b741, shadowColor: 0x1e4d22, accentColor: 0x9333ea, clusters: 4, seed: cx,
+        });
+      }
+      const racemes = [
+        [11, 10, 12], [17, 18, 14], [22, 12, 15], [27, 19, 13],
+        [32, 11, 12], [14, 15, 11], [25, 9, 12], [30, 16, 11],
+      ];
+      for (const [wx, wz, len] of racemes) {
+        for (let dy = 0; dy < len; dy += 1) {
+          const y = 41 - dy;
+          const col = dy < 4 ? 0x6b21a8 : dy < 8 ? 0x9333ea : dy < 11 ? 0xc084fc : 0xe9d5ff;
+          g.set(wx, y, wz, col, 1);
+          if (dy < 6) g.set(wx + 1, y, wz, col, 1);
+        }
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 42, passes: 1, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1834,17 +2011,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '农庄向阳田垄经典的立体混种作物群，高挑翠秆托起三朵朝南盛放的金黄向日葵花盘，垄下阔叶蔓藤间卧着两颗棱瓣饱满的橘金大南瓜。',
     floraGroup: 'agricultural_crop',
     tags: ['flora', 'crop', 'sunflower', 'pumpkin', 'farmland_ridge', 'instanced'],
-    voxelSizeMeters: 0.07,
-    declaredVertices: 760,
+    voxelSizeMeters: 0.030,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 28,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.63, y: 0, z: -0.42 },
-        max: { x: 0.63, y: 1.54, z: 0.42 },
-      },
+      bounds: { min: { x: -0.54, y: 0, z: -0.36 }, max: { x: 0.54, y: 1.32, z: 0.36 } },
     },
     biomeProfile: {
       biomeKey: 'morningstar_harvest_sunflower_patch',
@@ -1867,39 +2041,45 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.05,
       windPhaseSpeed: 1.45,
     },
-    boxes: [
-      // Raised plowed dark-loam ridge grounded at gy = 0
-      [-9, 0, -6, 18, 1, 12, 0x422d20, 'fixed', true],
-      [-8, 1, -5, 16, 1, 10, 0x5c4033, 'fixed', true],
-      // Sprawling pumpkin vine runners & broad lobed green pumpkin leaves
-      [-7, 2, -2, 14, 1, 4, 0x275e2b, 'primary', true],
-      [-8, 2, 1, 4, 2, 3, 0x3f7d32, 'primary', false],
-      [4, 2, -4, 4, 2, 3, 0x3f7d32, 'primary', false],
-      [-1, 2, 2, 3, 2, 3, 0x275e2b, 'primary', false],
-      // Plump ribbed orange-gold harvest pumpkin #1 (-X/-Z) + woody green stem
-      [-6, 2, -4, 5, 4, 3, 0xc2410c, 'secondary', true],
-      [-5, 2, -5, 3, 4, 5, 0xea580c, 'secondary', true],
-      [-4, 6, -3, 1, 2, 1, 0x365314, 'primary', true],
-      // Medium golden-amber harvest pumpkin #2 (+X/+Z) + stem
-      [3, 2, 1, 4, 3, 3, 0xea580c, 'secondary', true],
-      [4, 2, 0, 2, 3, 5, 0xf59e0b, 'secondary', true],
-      [4, 5, 2, 1, 2, 1, 0x365314, 'primary', false],
-      // Tall central sunflower stalk + stem leaves + stepped golden ray petals & dark seed disc
-      [-1, 2, -1, 2, 16, 2, 0x4d7c0f, 'primary', true],
-      [-4, 8, -1, 3, 1, 2, 0x3f7d32, 'primary', false],
-      [1, 11, -1, 3, 1, 2, 0x3f7d32, 'primary', false],
-      [-3, 17, 1, 6, 5, 1, 0xeab308, 'secondary', true],
-      [-4, 18, 1, 8, 3, 1, 0xfacc15, 'secondary', true],
-      [-2, 18, 2, 4, 3, 1, 0x451a03, 'fixed', true],
-      // Secondary sunflower (-X)
-      [-6, 2, 0, 1, 13, 1, 0x4d7c0f, 'primary', true],
-      [-8, 14, 1, 5, 4, 1, 0xfacc15, 'secondary', true],
-      [-7, 15, 2, 3, 2, 1, 0x451a03, 'fixed', true],
-      // Tertiary sunflower (+X)
-      [6, 2, -1, 1, 12, 1, 0x4d7c0f, 'primary', true],
-      [4, 13, 0, 5, 4, 1, 0xeab308, 'secondary', true],
-      [5, 14, 1, 3, 2, 1, 0x451a03, 'fixed', true],
+    palette: [
+      0x332218, 0x422d20, 0x5c4033, 0x451a03,
+      0x275e2b, 0x365314, 0x3f7d32, 0x4d7c0f, 0x65a30d,
+      0xc2410c, 0xea580c, 0xf59e0b, 0xeab308, 0xfacc15, 0xfde047,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(38, 46, 26, 0.030);
+      g.box(3, 0, 5, 34, 1, 20, 0x422d20, 1);
+      g.box(5, 1, 6, 32, 2, 19, 0x5c4033, 1);
+      g.sculptTaperedSpine(
+        [
+          { x: 8, y: 3, z: 10, r: 0.9, color: 0x275e2b },
+          { x: 19, y: 3, z: 13, r: 0.9, color: 0x275e2b },
+          { x: 29, y: 3, z: 15, r: 0.9, color: 0x275e2b },
+        ],
+        { stepsPerSeg: 14, matKey: 1 }
+      );
+      g.ellipsoid(11, 5, 10, 4.0, 3.0, 4.0, (x) => ((x & 1) === 0 ? 0xea580c : 0xc2410c), 1);
+      g.box(11, 8, 10, 11, 9, 10, 0x365314, 1);
+      g.ellipsoid(26, 4.5, 15, 3.4, 2.6, 3.4, (x) => ((x & 1) === 0 ? 0xf59e0b : 0xea580c), 1);
+      g.box(26, 7, 15, 26, 8, 15, 0x365314, 1);
+      const flowers = [
+        [19, 12, 38, 4],
+        [9, 14, 31, 3],
+        [29, 11, 29, 3],
+      ];
+      for (const [fx, fz, fh, fr] of flowers) {
+        g.box(fx, 2, fz, fx + 1, fh, fz, 0x4d7c0f, 1);
+        g.sculptThinMembrane(
+          { x: fx, y: Math.floor(fh * 0.45), z: fz },
+          { x: fx - 4, y: Math.floor(fh * 0.52), z: fz + 2 },
+          { x: fx - 2, y: Math.floor(fh * 0.40), z: fz + 3 },
+          { color: 0x3f7d32, edgeColor: 0x65a30d, thickness: 1, steps: 10, matKey: 1 }
+        );
+        g.ellipsoid(fx + 0.5, fh, fz + 1, fr + 0.6, fr + 0.6, 0.9, 0xfacc15, 1);
+        g.ellipsoid(fx + 0.5, fh, fz + 1.5, fr * 0.55, fr * 0.55, 0.9, 0x451a03, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 44, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1909,17 +2089,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '高寒山脊风化板岩裂隙间的微缩高山花园，错落青灰碎石披着橄榄绿垫状苔衣与残雪，岩缝间簇生四朵白绒星芒雪绒花。',
     floraGroup: 'alpine_rock_flora',
     tags: ['flora', 'edelweiss', 'alpine_outcrop', 'moss_lichen', 'scree', 'instanced'],
-    voxelSizeMeters: 0.05,
-    declaredVertices: 724,
+    voxelSizeMeters: 0.022,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 20,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.4, y: 0, z: -0.35 },
-        max: { x: 0.4, y: 0.65, z: 0.35 },
-      },
+      bounds: { min: { x: -0.36, y: 0, z: -0.32 }, max: { x: 0.36, y: 0.58, z: 0.32 } },
     },
     biomeProfile: {
       biomeKey: 'frostspine_lichen_scree_garden',
@@ -1942,36 +2119,30 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.02,
       windPhaseSpeed: 1.7,
     },
-    boxes: [
-      // Stepped fractured alpine slate outcrop & lingering snow pocket grounded at gy = 0
-      [-8, 0, -7, 16, 2, 14, 0x334155, 'fixed', true],
-      [-7, 2, -6, 9, 3, 8, 0x475569, 'fixed', true],
-      [-5, 5, -5, 5, 2, 5, 0x64748b, 'fixed', true],
-      [2, 2, -4, 5, 2, 7, 0x475569, 'fixed', true],
-      [-7, 2, 3, 5, 1, 3, 0xe2e8f0, 'secondary', false],
-      // Cushion moss & pale sage lichen pads wedged across slate ledges
-      [-3, 2, 0, 7, 2, 5, 0x4d6b3c, 'primary', true],
-      [-2, 4, 1, 5, 1, 3, 0x6b8e4e, 'primary', true],
-      [3, 4, -3, 3, 1, 4, 0x84a98c, 'primary', true],
-      [-6, 7, -4, 3, 1, 3, 0x6b8e4e, 'primary', true],
-      // Silvery woolly edelweiss stems rising from moss cushions
-      [0, 5, 2, 1, 6, 1, 0x8da38a, 'primary', true],
-      [-4, 8, -3, 1, 4, 1, 0x8da38a, 'primary', true],
-      [4, 5, -1, 1, 5, 1, 0x8da38a, 'primary', true],
-      [-2, 4, 4, 1, 4, 1, 0x8da38a, 'primary', false],
-      // Four star-crossed felt-white edelweiss bract blossoms + warm gold stamen hearts
-      [-2, 11, 2, 5, 1, 1, 0xf8fafc, 'secondary', true],
-      [0, 11, 0, 1, 1, 5, 0xf1f5f9, 'secondary', true],
-      [0, 12, 2, 1, 1, 1, 0xeab308, 'fixed', true],
-      [-6, 12, -3, 5, 1, 1, 0xf8fafc, 'secondary', true],
-      [-4, 12, -5, 1, 1, 5, 0xf1f5f9, 'secondary', false],
-      [-4, 13, -3, 1, 1, 1, 0xfacc15, 'fixed', true],
-      [2, 10, -1, 5, 1, 1, 0xf1f5f9, 'secondary', true],
-      [4, 10, -3, 1, 1, 5, 0xf8fafc, 'secondary', false],
-      [4, 11, -1, 1, 1, 1, 0xeab308, 'fixed', true],
-      [-3, 8, 4, 3, 1, 1, 0xf8fafc, 'secondary', false],
-      [-2, 9, 4, 1, 1, 1, 0xfacc15, 'fixed', false],
+    palette: [
+      0x1e293b, 0x334155, 0x475569, 0x64748b, 0x4d6b3c, 0x6b8e4e, 0x84a98c, 0x8da38a,
+      0xe2e8f0, 0xf1f5f9, 0xf8fafc, 0xeab308, 0xfacc15,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(34, 28, 30, 0.022);
+      g.ellipsoid(15, 2, 14, 10.0, 2.8, 8.5, (_x, y) => (y <= 1 ? 0x334155 : 0x475569), 1);
+      g.ellipsoid(11, 6, 12, 5.5, 3.2, 4.8, 0x64748b, 1);
+      g.ellipsoid(21, 4, 16, 5.0, 2.2, 4.5, 0x4d6b3c, 1);
+      g.ellipsoid(10, 4, 18, 4.0, 1.5, 3.0, 0xe2e8f0, 1);
+      const stars = [
+        [18, 20, 16, 3],
+        [11, 22, 12, 3],
+        [23, 17, 13, 3],
+        [14, 15, 20, 2],
+      ];
+      for (const [sx, sy, sz, sr] of stars) {
+        g.box(sx, 3, sz, sx, sy, sz, 0x8da38a, 1);
+        g.box(sx - sr, sy, sz, sx + sr, sy, sz, 0xf8fafc, 1);
+        g.box(sx, sy, sz - sr, sx, sy, sz + sr, 0xf1f5f9, 1);
+        g.set(sx, sy + 1, sz, 0xfacc15, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 26, passes: 0, prosperityState: ctx?.prosperityState });
+    },
   },
 
   {
@@ -1981,17 +2152,14 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
     lore: '乡野田埂与牧场边界自然盘结的带刺黑莓绿篱，拱曲荆条覆盖墨绿与秋铜色锯齿叶，枝间缀满紫黑熟莓、红润青果与粉白野蔷薇。',
     floraGroup: 'shrub_wildflower',
     tags: ['flora', 'shrub', 'blackberry', 'bramble_hedge', 'field_margin', 'instanced'],
-    voxelSizeMeters: 0.08,
-    declaredVertices: 588,
+    voxelSizeMeters: 0.028,
+    declaredPrimitives: 24,
     lod1SwitchDistanceM: 26,
     colliderSpec: {
       isTrigger: true,
       layerMask: 2,
       tag: 'flora_foliage_sway_sensor',
-      bounds: {
-        min: { x: -0.72, y: 0, z: -0.48 },
-        max: { x: 0.72, y: 1.12, z: 0.48 },
-      },
+      bounds: { min: { x: -0.62, y: 0, z: -0.42 }, max: { x: 0.62, y: 0.98, z: 0.42 } },
     },
     biomeProfile: {
       biomeKey: 'morningstar_bramble_field_boundary',
@@ -2014,33 +2182,84 @@ export const FLORA_SCULPT_SPECS = Object.freeze([
       windSwayAmplitudeM: 0.03,
       windPhaseSpeed: 1.4,
     },
-    boxes: [
-      // Raised earthen field bank & gnarled thorny cane bases grounded at gy = 0
-      [-8, 0, -4, 16, 2, 8, 0x3d281c, 'fixed', true],
-      [-6, 2, -2, 3, 3, 4, 0x523626, 'fixed', true],
-      [3, 2, -2, 3, 3, 4, 0x523626, 'fixed', true],
-      // Interlocking multi-shade bramble hedgerow foliage mounds + autumn-bronze cane tips
-      [-9, 2, -5, 18, 5, 10, 0x1e4620, 'primary', true],
-      [-8, 7, -4, 16, 3, 8, 0x2d632e, 'primary', true],
-      [-6, 10, -3, 5, 3, 6, 0x43853d, 'primary', true],
-      [1, 10, -3, 6, 2, 6, 0x43853d, 'primary', true],
-      [-2, 10, -2, 4, 2, 4, 0x7c4a27, 'primary', false],
-      [-10, 4, -2, 1, 3, 4, 0x2d632e, 'primary', false],
-      [9, 4, -2, 1, 3, 4, 0x2d632e, 'primary', false],
-      // Glossy purple-black ripe blackberries & ruby unripe berry clusters
-      [-7, 6, 5, 2, 2, 1, 0x1e1b4b, 'secondary', true],
-      [-3, 8, 4, 2, 2, 1, 0x3b0764, 'secondary', true],
-      [2, 7, 4, 2, 2, 1, 0x1e1b4b, 'secondary', true],
-      [6, 5, 5, 2, 2, 1, 0x9f1239, 'secondary', false],
-      [-5, 7, -5, 2, 2, 1, 0x3b0764, 'secondary', true],
-      [4, 8, -5, 2, 2, 1, 0x1e1b4b, 'secondary', true],
-      [-4, 13, -1, 2, 1, 2, 0x3b0764, 'secondary', false],
-      // Pale blush-pink wild dog-rose blossoms with golden pollen hearts
-      [-1, 12, 1, 2, 2, 2, 0xf9a8d4, 'secondary', true],
-      [0, 14, 1, 1, 1, 1, 0xfacc15, 'fixed', false],
-      [4, 12, -1, 2, 2, 2, 0xfce7f3, 'secondary', true],
-      [5, 14, -1, 1, 1, 1, 0xfacc15, 'fixed', false],
-      [-8, 9, -2, 2, 2, 2, 0xf472b6, 'secondary', false],
+    palette: [
+      0x3d281c, 0x523626, 0x7c4a27, 0x163618, 0x1e4620, 0x2d632e, 0x43853d,
+      0x1e1b4b, 0x3b0764, 0x9f1239, 0xf472b6, 0xf9a8d4, 0xfce7f3, 0xfacc15,
     ],
+    sculpt(ctx) {
+      const g = createFloraGrid(42, 32, 28, 0.028);
+      g.ellipsoid(21, 1, 14, 12.0, 1.5, 6.5, 0x3d281c, 1);
+      for (const cx of [14, 21, 28]) {
+        g.sculptTaperedSpine(
+          [
+            { x: cx - 2, y: 1, z: 14, r: 1.15, color: 0x523626 },
+            { x: cx, y: 12, z: 14, r: 1.05, color: 0x7c4a27 },
+            { x: cx + 3, y: 5, z: 15, r: 1.0, color: 0x523626 },
+          ],
+          { stepsPerSeg: 12, matKey: 1 }
+        );
+        g.sculptLayeredCanopy(cx, 10, 14, 5.0, 4.0, 4.3, {
+          matKey: 1, baseColor: 0x2d632e, highlightColor: 0x43853d, shadowColor: 0x163618, accentColor: 0x3b0764, clusters: 4, seed: cx,
+        });
+      }
+      for (const [bx, by, bz, bc] of [
+        [13, 11, 17, 0x1e1b4b], [19, 13, 17, 0x3b0764], [25, 12, 17, 0x9f1239],
+        [29, 10, 17, 0x1e1b4b], [17, 14, 14, 0xf9a8d4], [26, 14, 13, 0xfce7f3],
+      ]) {
+        g.box(bx, by, bz, bx + 1, by + 1, bz, bc, 1);
+        if (bc >= 0xf472b6) g.set(bx, by + 2, bz, 0xfacc15, 1);
+      }
+      return finalizeTreeGrid(g, this.palette, { ySmoothStart: 3, prosperityState: ctx?.prosperityState });
+    },
   },
-]);
+];
+
+export const FLORA_SCULPT_SPECS = Object.freeze(
+  RAW_FLORA_SPECS.map((raw) => {
+    let cachedBaseline = null;
+    function getBaseline() {
+      if (!cachedBaseline) {
+        const grid = raw.sculpt({ prosperityState: 'flourishing', variantSeed: 0 });
+        const meshed = grid.meshWithBakedAO({
+          lodStep: 1,
+          aoStrength: 1.0,
+          heightGroundShade: 0.12,
+          pivotOrigin: 'feet_bottom_center',
+        });
+        const bounds = {
+          min: {
+            x: meshed.bounds.min.x === 0 ? 0 : meshed.bounds.min.x,
+            y: meshed.bounds.min.y === 0 ? 0 : meshed.bounds.min.y,
+            z: meshed.bounds.min.z === 0 ? 0 : meshed.bounds.min.z,
+          },
+          max: {
+            x: meshed.bounds.max.x === 0 ? 0 : meshed.bounds.max.x,
+            y: meshed.bounds.max.y === 0 ? 0 : meshed.bounds.max.y,
+            z: meshed.bounds.max.z === 0 ? 0 : meshed.bounds.max.z,
+          },
+        };
+        const stampBoxes = makeMacroStampBoxes(
+          bounds,
+          raw.palette[1] || 0x4b3324,
+          raw.palette[Math.floor(raw.palette.length * 0.6)] || 0x3b8238,
+          raw.palette[raw.palette.length - 1] || 0xfacc15,
+          raw.declaredPrimitives
+        );
+        cachedBaseline = {
+          bounds,
+          measuredVertices: meshed.stats.vertexCount,
+          stampBoxes,
+        };
+      }
+      return cachedBaseline;
+    }
+
+    return Object.freeze({
+      ...raw,
+      buildGrid(ctx = {}) {
+        return raw.sculpt(ctx);
+      },
+      getBaseline,
+    });
+  })
+);

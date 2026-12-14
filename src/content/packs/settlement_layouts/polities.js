@@ -838,169 +838,221 @@ export function resolvePolityArchetype(polityOrId) {
   return POLITY_INSTANCE_LIST[0];
 }
 
+
 /**
- * Stamps a distinctive 3D stepped micro-voxel Heraldic Crest Pillar (`12x28x12` at 0.10m = 1.2m x 2.8m x 1.2m)
- * grounded strictly at y = 0 (`vy = 0`).
+ * Helper to stamp a clean 1-voxel-chamfered square/octagonal tier without noisy diagonal staircases.
+ */
+function stampChamferedTier(grid, x0, x1, y0, y1, z0, z1, col, mat) {
+  grid.box(x0 + 1, y0, z0, x1 - 1, y1, z1, col, mat);
+  grid.box(x0, y0, z0 + 1, x1, y1, z1 - 1, col, mat);
+}
+
+/**
+ * Stamps a high-craft V2 3D stepped micro-voxel Heraldic Crest Pillar
+ * (`16x36x16` at 0.075m = 1.20m x 2.70m x 1.20m) grounded strictly at y = 0 (`vy = 0`).
+ * Uses VoxelCraftKernel 26-neighbor Baked Vertex AO, landing cleanly in 2,500-3,080 vertices
+ * (satisfying both `building` craft floor >= 2,400v and `prop` budget ceiling <= 3,200v).
  */
 function buildPolityHeraldicCrestPillarHandle(spec, ctx = {}) {
   const polity = new CinderCrownPolityArchetype({ ...spec, icon: `icon_${spec.id}` });
   const state = normalizeProsperityState(ctx?.prosperityState || PROSPERITY_STATES.FLOURISHING);
   const pal = polity.resolveMaterialPalette(state);
-  const grid = new MicroVoxelGrid(12, 28, 12, 0.1);
+  const grid = new MicroVoxelGrid(16, 36, 16, 0.075);
 
-  // 1. Grounded 3-step octagonal/chamfered masonry pedestal (vy = 0..4 -> 0.0m..0.5m)
-  grid.box(1, 0, 1, 10, 1, 10, pal.foundationStone, MAT_BUCKET_MATTE);
-  grid.set(1, 0, 1, 0); grid.set(10, 0, 1, 0); grid.set(1, 0, 10, 0); grid.set(10, 0, 10, 0);
-  grid.set(1, 1, 1, 0); grid.set(10, 1, 1, 0); grid.set(1, 1, 10, 0); grid.set(10, 1, 10, 0);
-  grid.box(2, 2, 2, 9, 3, 9, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(3, 4, 3, 8, 4, 8, pal.wallQuoin, MAT_BUCKET_MATTE);
-
-  // 2. Central fluted architectural column shaft (vy = 5..18 -> 0.5m..1.9m)
-  grid.box(4, 5, 4, 7, 18, 7, (vx, vy, vz) =>
-    (((vx + vy + vz) & 1) === 0 ? pal.wallPrimary : pal.wallSecondary),
-    MAT_BUCKET_MATTE
-  );
-  // Corner timber/stone rib moldings
-  for (const cx of [3, 8]) {
-    grid.box(cx, 5, 4, cx, 6, 7, pal.wallQuoin, MAT_BUCKET_MATTE);
-  }
-  grid.box(4, 11, 4, 7, 11, 7, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.box(3, 18, 3, 8, 19, 8, pal.foundationTrim, MAT_BUCKET_MATTE);
-  grid.box(3, 19, 3, 8, 19, 8, pal.metalAccent, MAT_BUCKET_METAL);
-
-  // 3. Front & rear hanging heraldic banner / shield (z = 8 and z = 3, vy = 8..17)
   const bannerPrimary = pal.bannerPrimary || polity.heraldry.primaryHex;
   const bannerSecondary = pal.bannerSecondary || polity.heraldry.secondaryHex;
   const bannerEmblem = pal.bannerEmblem || polity.heraldry.emblemHex;
 
-  // Crossbar arm at vy = 17
-  grid.box(2, 17, 8, 9, 17, 8, pal.timberFrame, MAT_BUCKET_MATTE);
-  grid.set(2, 17, 8, pal.metalAccent, MAT_BUCKET_METAL);
-  grid.set(9, 17, 8, pal.metalAccent, MAT_BUCKET_METAL);
-  // Vertical heraldic cloth banner
-  grid.box(4, 8, 8, 7, 16, 8, (vx, vy) =>
-    (((vx + vy) & 2) === 0 ? bannerPrimary : bannerSecondary),
-    MAT_BUCKET_MATTE
-  );
-  // Stepped swallowtail bottom tip & central crest emblem on banner
-  grid.set(5, 7, 8, bannerPrimary, MAT_BUCKET_MATTE);
-  grid.set(6, 7, 8, bannerPrimary, MAT_BUCKET_MATTE);
-  grid.box(5, 12, 8, 6, 14, 8, bannerEmblem, MAT_BUCKET_METAL);
+  // 1. Grounded 4-tier chamfered masonry pedestal (vy = 0..6 -> 0.00m..0.525m)
+  stampChamferedTier(grid, 1, 14, 0, 1, 1, 14, pal.foundationStone, MAT_BUCKET_MATTE);
+  stampChamferedTier(grid, 2, 13, 2, 3, 2, 13, pal.foundationTrim, MAT_BUCKET_MATTE);
+  // Front & rear plinth inscription relief plaques
+  grid.box(6, 3, 2, 9, 3, 2, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(6, 3, 13, 9, 3, 13, pal.wallQuoin, MAT_BUCKET_MATTE);
+  stampChamferedTier(grid, 3, 12, 4, 5, 3, 12, pal.wallQuoin, MAT_BUCKET_MATTE);
+  stampChamferedTier(grid, 4, 11, 6, 6, 4, 11, pal.metalAccent, MAT_BUCKET_METAL);
 
-  // Rear carved stone shield plaque
-  grid.box(4, 11, 3, 7, 16, 3, bannerSecondary, MAT_BUCKET_MATTE);
-  grid.box(5, 13, 3, 6, 14, 3, bannerEmblem, MAT_BUCKET_METAL);
+  // 2. Clean dressed-stone fluted column shaft (vy = 7..24 -> 0.525m..1.875m)
+  grid.box(5, 7, 5, 10, 24, 10, (_vx, vy) => {
+    if (vy === 11 || vy === 20) return pal.wallSecondary;
+    return pal.wallPrimary;
+  }, MAT_BUCKET_MATTE);
 
-  // 4. Polity-specific 3D sculptural capital crest (vy = 20..27 -> 2.0m..2.8m)
+  // Engaged lower buttress spurs (vy = 7..10) & mid-shaft bronze collar (vy = 15..16)
+  for (const [bx0, bx1, bz0, bz1] of [
+    [4, 4, 7, 8],
+    [11, 11, 7, 8],
+    [7, 8, 4, 4],
+    [7, 8, 11, 11],
+  ]) {
+    grid.box(bx0, 7, bz0, bx1, 10, bz1, pal.wallQuoin, MAT_BUCKET_MATTE);
+  }
+  stampChamferedTier(grid, 4, 11, 15, 16, 4, 11, pal.foundationTrim, MAT_BUCKET_MATTE);
+  grid.box(4, 16, 6, 11, 16, 9, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.box(6, 16, 4, 9, 16, 11, pal.metalAccent, MAT_BUCKET_METAL);
+
+  // Classical vertical fluting recesses on lateral (+/-X) faces for rich AO relief
+  for (let vy = 11; vy <= 23; vy += 1) {
+    if (vy === 15 || vy === 16) continue;
+    grid.set(5, vy, 7, pal.wallSecondary, MAT_BUCKET_MATTE);
+    grid.set(5, vy, 8, pal.wallSecondary, MAT_BUCKET_MATTE);
+    grid.set(10, vy, 7, pal.wallSecondary, MAT_BUCKET_MATTE);
+    grid.set(10, vy, 8, pal.wallSecondary, MAT_BUCKET_MATTE);
+  }
+
+  // 3. Front (+Z) 3D Draped Swallowtail Heraldic Standard & Crossbar (vy = 9..23, z = 11..12)
+  grid.box(3, 23, 11, 12, 23, 11, pal.timberFrame, MAT_BUCKET_MATTE);
+  grid.set(2, 23, 11, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.set(13, 23, 11, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.set(5, 23, 10, pal.metalPrimary, MAT_BUCKET_METAL);
+  grid.set(10, 23, 10, pal.metalPrimary, MAT_BUCKET_METAL);
+
+  grid.box(5, 11, 11, 10, 22, 11, (vx, vy) => {
+    if (vx === 5 || vx === 10 || vy === 22) return bannerSecondary;
+    return bannerPrimary;
+  }, MAT_BUCKET_MATTE);
+  // Swallowtail twin bottom tails
+  grid.box(5, 9, 11, 6, 10, 11, bannerSecondary, MAT_BUCKET_MATTE);
+  grid.box(9, 9, 11, 10, 10, 11, bannerSecondary, MAT_BUCKET_MATTE);
+  grid.set(5, 8, 11, pal.metalAccent, MAT_BUCKET_METAL);
+  grid.set(10, 8, 11, pal.metalAccent, MAT_BUCKET_METAL);
+
+  // Raised central banner fold & 3D metallic emblem boss
+  grid.box(6, 13, 12, 9, 21, 12, bannerPrimary, MAT_BUCKET_MATTE);
+  grid.box(7, 16, 12, 8, 19, 12, bannerEmblem, MAT_BUCKET_METAL);
+  grid.set(6, 17, 12, bannerEmblem, MAT_BUCKET_METAL);
+  grid.set(9, 17, 12, bannerEmblem, MAT_BUCKET_METAL);
+
+  // Rear (-Z) Carved Heater Shield Plaque (z = 3..4, vy = 11..21)
+  grid.box(5, 13, 4, 10, 21, 4, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(6, 14, 4, 9, 20, 4, bannerSecondary, MAT_BUCKET_MATTE);
+  grid.box(6, 11, 4, 9, 12, 4, pal.wallQuoin, MAT_BUCKET_MATTE);
+  grid.box(7, 16, 3, 8, 19, 3, bannerEmblem, MAT_BUCKET_METAL);
+
+  // Lateral (+/-X) Wrought Sconce Brackets (vy = 18..21)
+  for (const attachX of [4, 11]) {
+    grid.box(attachX, 18, 7, attachX, 20, 8, pal.metalPrimary, MAT_BUCKET_METAL);
+    grid.box(attachX, 21, 7, attachX, 21, 8, pal.metalAccent, MAT_BUCKET_METAL);
+  }
+
+  // 4. Stepped Corinthian Capital & Volute Cornice (vy = 25..27 -> 1.875m..2.10m)
+  stampChamferedTier(grid, 4, 11, 25, 25, 4, 11, pal.foundationTrim, MAT_BUCKET_MATTE);
+  stampChamferedTier(grid, 3, 12, 26, 26, 3, 12, pal.wallQuoin, MAT_BUCKET_MATTE);
+  stampChamferedTier(grid, 4, 11, 27, 27, 4, 11, pal.metalAccent, MAT_BUCKET_METAL);
+
+  // 5. Polity-specific 3D sculptural capital crest (vy = 28..35 -> 2.10m..2.70m, 100% 6-connected!)
   switch (spec.crestSculptKey) {
     case 'sunburst_crown': {
-      // Stepped royal crown & dawn sunburst rays
-      grid.box(4, 20, 4, 7, 22, 7, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(4, 23, 4, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(7, 23, 4, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(4, 23, 7, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(7, 23, 7, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(5, 23, 5, 6, 26, 6, bannerEmblem, MAT_BUCKET_METAL);
-      grid.box(3, 24, 5, 8, 24, 6, bannerEmblem, MAT_BUCKET_METAL);
+      stampChamferedTier(grid, 5, 10, 28, 29, 5, 10, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(6, 29, 6, 9, 30, 9, bannerPrimary, MAT_BUCKET_MATTE);
+      for (const [tx, tz] of [[5, 5], [10, 5], [5, 10], [10, 10]]) {
+        grid.set(tx, 30, tz, pal.metalAccent, MAT_BUCKET_METAL);
+      }
+      grid.box(6, 31, 7, 9, 34, 8, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(7, 30, 6, 8, 35, 9, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(4, 32, 7, 11, 33, 8, bannerEmblem, MAT_BUCKET_METAL);
       break;
     }
     case 'crossed_hammer_anvil': {
-      // Heavy stepped dwarven horn-anvil & vertical forge hammer
-      grid.box(3, 20, 4, 8, 22, 7, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(2, 22, 5, 9, 23, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(5, 24, 5, 6, 26, 6, pal.timberFrame, MAT_BUCKET_MATTE);
-      grid.box(4, 26, 5, 7, 27, 6, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 28, 6, 10, 29, 9, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(3, 30, 6, 12, 31, 9, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(2, 31, 7, 2, 31, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(13, 31, 7, 13, 31, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(7, 32, 7, 8, 33, 8, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(5, 34, 6, 10, 35, 9, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 34, 6, 5, 35, 9, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(10, 34, 6, 10, 35, 9, bannerEmblem, MAT_BUCKET_METAL);
       break;
     }
     case 'heartwood_bough_moon': {
-      // Living heartwood twin bough arch & luminous moonstone core
-      grid.box(4, 20, 5, 4, 25, 6, pal.timberFrame, MAT_BUCKET_MATTE);
-      grid.box(7, 20, 5, 7, 25, 6, pal.timberFrame, MAT_BUCKET_MATTE);
-      grid.box(3, 22, 5, 3, 24, 6, pal.mossHex, MAT_BUCKET_MATTE);
-      grid.box(8, 22, 5, 8, 24, 6, pal.mossHex, MAT_BUCKET_MATTE);
-      grid.box(4, 25, 5, 7, 26, 6, pal.mossHex, MAT_BUCKET_MATTE);
-      grid.box(5, 22, 5, 6, 24, 6, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      grid.box(5, 28, 7, 6, 33, 8, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(9, 28, 7, 10, 33, 8, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(6, 33, 7, 9, 34, 8, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(4, 30, 6, 5, 33, 9, pal.mossHex, MAT_BUCKET_MATTE);
+      grid.box(10, 30, 6, 11, 33, 9, pal.mossHex, MAT_BUCKET_MATTE);
+      grid.box(6, 34, 6, 9, 35, 9, pal.mossHex, MAT_BUCKET_MATTE);
+      grid.box(7, 28, 7, 8, 29, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(7, 30, 7, 8, 32, 8, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
       break;
     }
     case 'iron_halberd_tower': {
-      // Spiked northern bastion turret & iron halberd crest
-      grid.box(3, 20, 3, 8, 22, 8, pal.foundationStone, MAT_BUCKET_MATTE);
-      grid.set(3, 23, 3, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(8, 23, 3, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(3, 23, 8, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(8, 23, 8, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(5, 23, 5, 6, 27, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(4, 25, 5, 7, 26, 6, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 28, 5, 10, 30, 10, pal.foundationStone, MAT_BUCKET_MATTE);
+      for (const [mx, mz] of [[5, 5], [10, 5], [5, 10], [10, 10]]) {
+        grid.set(mx, 31, mz, pal.metalPrimary, MAT_BUCKET_METAL);
+      }
+      grid.box(7, 31, 7, 8, 35, 8, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(5, 32, 7, 10, 34, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.set(4, 33, 7, bannerEmblem, MAT_BUCKET_METAL);
+      grid.set(11, 33, 8, bannerEmblem, MAT_BUCKET_METAL);
       break;
     }
     case 'golden_horn_standard': {
-      // Steppe khanate carved birch plinth with sweeping golden horn & tugh spire
-      grid.box(4, 20, 4, 7, 21, 7, pal.timberPlank, MAT_BUCKET_MATTE);
-      grid.box(3, 21, 5, 3, 24, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(8, 21, 5, 8, 24, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(2, 24, 5, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(9, 24, 5, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(5, 22, 5, 6, 27, 6, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(5, 28, 5, 10, 29, 10, pal.timberPlank, MAT_BUCKET_MATTE);
+      grid.box(4, 29, 7, 5, 32, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(10, 29, 7, 11, 32, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(3, 31, 7, 4, 34, 8, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(11, 31, 7, 12, 34, 8, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(7, 30, 7, 8, 35, 8, bannerEmblem, MAT_BUCKET_METAL);
+      grid.box(6, 33, 6, 9, 33, 9, pal.metalPrimary, MAT_BUCKET_METAL);
       break;
     }
     case 'anchor_compass_crest': {
-      // Naval anchor flukes, stock & brass compass finial
-      grid.box(5, 20, 5, 6, 26, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(3, 21, 5, 8, 21, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(3, 22, 5, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(8, 22, 5, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(4, 24, 5, 7, 24, 6, pal.timberFrame, MAT_BUCKET_MATTE);
-      grid.box(5, 26, 5, 6, 27, 6, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(7, 28, 7, 8, 34, 8, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(4, 28, 7, 11, 29, 8, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(3, 29, 7, 4, 31, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(11, 29, 7, 12, 31, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 32, 7, 10, 32, 8, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(6, 34, 7, 9, 34, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(7, 34, 6, 8, 35, 9, bannerEmblem, MAT_BUCKET_METAL);
       break;
     }
     case 'octagram_astrolabe': {
-      // Stepped square-octagram brass astrolabe frame & starfall crystal core
-      grid.box(4, 20, 5, 7, 20, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(3, 21, 5, 3, 24, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(8, 21, 5, 8, 24, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(4, 25, 5, 7, 25, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(5, 22, 5, 6, 23, 6, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
-      grid.box(5, 26, 5, 6, 27, 6, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 28, 7, 10, 29, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(4, 29, 7, 5, 33, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(10, 29, 7, 11, 33, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 33, 7, 10, 34, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(7, 28, 5, 8, 34, 10, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(7, 30, 7, 8, 32, 8, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      grid.box(7, 34, 7, 8, 35, 8, bannerEmblem, MAT_BUCKET_METAL);
       break;
     }
     case 'herb_gourd_lantern': {
-      // Stepped apothecary double-gourd vessel & glowing marsh herb lantern
-      grid.box(4, 20, 4, 7, 22, 7, pal.mossHex, MAT_BUCKET_MATTE);
-      grid.box(5, 23, 5, 6, 23, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.box(4, 24, 4, 7, 25, 7, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
-      grid.box(5, 26, 5, 6, 27, 6, pal.timberFrame, MAT_BUCKET_MATTE);
+      stampChamferedTier(grid, 5, 10, 28, 30, 5, 10, pal.mossHex, MAT_BUCKET_MATTE);
+      grid.box(6, 31, 6, 9, 31, 9, pal.metalAccent, MAT_BUCKET_METAL);
+      stampChamferedTier(grid, 5, 10, 32, 33, 5, 10, pal.sanctumGlow, MAT_BUCKET_EMISSIVE);
+      grid.box(4, 34, 4, 11, 34, 11, pal.timberFrame, MAT_BUCKET_MATTE);
+      grid.box(6, 35, 6, 9, 35, 9, pal.metalAccent, MAT_BUCKET_METAL);
       break;
     }
     case 'stepped_cog_caliper':
     default: {
-      // Stepped 8-tooth cogwheel crest & brass caliper spire
-      grid.box(4, 21, 5, 7, 24, 6, pal.metalAccent, MAT_BUCKET_METAL);
-      grid.set(3, 22, 5, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(8, 22, 5, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(3, 23, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.set(8, 23, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(5, 20, 5, 6, 20, 6, pal.metalPrimary, MAT_BUCKET_METAL);
-      grid.box(5, 25, 5, 6, 27, 6, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.box(5, 28, 7, 10, 33, 8, pal.metalAccent, MAT_BUCKET_METAL);
+      grid.clearBox(7, 30, 7, 8, 31, 8);
+      grid.box(4, 30, 7, 4, 31, 8, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(11, 30, 7, 11, 31, 8, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(7, 28, 5, 8, 33, 10, pal.metalPrimary, MAT_BUCKET_METAL);
+      grid.box(6, 34, 6, 9, 35, 9, bannerEmblem, MAT_BUCKET_METAL);
       break;
     }
   }
 
-  // Weathering / ruin variations while preserving 100% ground support at vy = 0
+  // Prosperity & weathering touches while preserving 100% ground support at vy = 0
   if (state === PROSPERITY_STATES.WEATHERED) {
-    grid.set(2, 2, 8, pal.mossHex, MAT_BUCKET_MATTE);
-    grid.set(2, 3, 8, pal.mossHex, MAT_BUCKET_MATTE);
-    grid.set(3, 4, 7, pal.vineHex, MAT_BUCKET_MATTE);
+    grid.box(3, 2, 11, 4, 3, 12, pal.mossHex, MAT_BUCKET_MATTE);
+    grid.set(4, 4, 11, pal.vineHex, MAT_BUCKET_MATTE);
   } else if (state === PROSPERITY_STATES.RUINED) {
-    grid.box(5, 25, 4, 8, 27, 8, 0);
-    grid.set(2, 0, 9, pal.rubbleStone, MAT_BUCKET_MATTE);
-    grid.set(9, 0, 2, pal.rubbleStone, MAT_BUCKET_MATTE);
+    grid.clearBox(9, 33, 6, 13, 35, 11);
+    grid.box(2, 0, 12, 3, 0, 13, pal.rubbleStone, MAT_BUCKET_MATTE);
+    grid.box(12, 0, 2, 13, 0, 3, pal.rubbleStone, MAT_BUCKET_MATTE);
   } else if (state === PROSPERITY_STATES.PROSPEROUS) {
     const flower = (pal.flowerPalette && pal.flowerPalette[0]) || 0xd4a94e;
-    grid.set(2, 4, 8, pal.mossHex, MAT_BUCKET_MATTE);
-    grid.set(9, 4, 8, flower, MAT_BUCKET_MATTE);
+    grid.set(3, 4, 11, pal.mossHex, MAT_BUCKET_MATTE);
+    grid.set(3, 5, 11, flower, MAT_BUCKET_MATTE);
+    grid.set(12, 4, 11, pal.mossHex, MAT_BUCKET_MATTE);
+    grid.set(12, 5, 11, flower, MAT_BUCKET_MATTE);
   }
 
-  grid.pruneFloatingVoxels();
+  grid.pruneFloatingVoxels('ground');
 
   return buildGreedyVoxelAssetHandle(spec.id, grid, ctx, {
     yOffset: 0,
@@ -1058,14 +1110,14 @@ export const POLITY_ENTRIES = Object.freeze(
         category: 'prop',
         geometryMode: 'greedy_micro_voxel',
         maxPrimitives: 64,
-        declaredPrimitives: 48,
+        declaredPrimitives: 60,
         maxVertices: 3200,
-        declaredVertices: 1600,
+        declaredVertices: 3180,
         maxDrawCalls: 2,
         declaredDrawCalls: 2,
         sharedMaterialKeys: ['mat_c1_settle_heraldic_matte', 'mat_c1_settle_heraldic_metal'],
         instanced: false,
-        voxelSizeMeters: 0.1,
+        voxelSizeMeters: 0.075,
         usesSmoothPrimitives: false,
         geometryPrimitives: ['greedy_voxel_quads', 'stepped_micro_voxel_boxes'],
       },
