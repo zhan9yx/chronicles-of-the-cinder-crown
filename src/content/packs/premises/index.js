@@ -21,6 +21,7 @@ import {
   isCompactHarborFishWarehouse,
   resolveBlueprintVoxelSizeMeters,
 } from './premisesGreedyVoxelBuilder.js';
+import { upgradePremisesEntry } from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -621,7 +622,9 @@ function createPremisesEntryDescriptor(spec, indexSeed) {
 }
 
 const PREMISES_ENTRIES = Object.freeze(
-  PREMISES_BLUEPRINT_SPECS.map((spec, idx) => createPremisesEntryDescriptor(spec, idx + 1))
+  PREMISES_BLUEPRINT_SPECS.map((spec, idx) =>
+    upgradePremisesEntry(createPremisesEntryDescriptor(spec, idx + 1))
+  )
 );
 
 export const pack = Object.freeze({
