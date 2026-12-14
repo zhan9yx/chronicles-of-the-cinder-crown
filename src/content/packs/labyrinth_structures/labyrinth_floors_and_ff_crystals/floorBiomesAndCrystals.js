@@ -1,19 +1,18 @@
 /**
  * @file src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/floorBiomesAndCrystals.js
- * Group 1 (6 multi-color labyrinth floor biome dioramas) + Group 2 (6 mana crystal ruin cores)
- * for pack_c6_labyrinth_floors_and_ff_crystals.
+ * V2 Sculpted Group 1 (6 multi-color labyrinth floor biome dioramas) + Group 2 (6 resonant
+ * mana crystal ruin cores) for `pack_c6_labyrinth_floors_and_ff_crystals`.
  *
  * Strict hygiene:
  * - Zero external IP terms, zero Unicode emoji, zero spaced middle-dots
  * - All Chinese names strictly 2-6 chars; all lore strictly 25-60 chars
- * - Zero smooth primitives; 100% stepped micro-voxel greedy meshes
+ * - Zero smooth primitives, zero checkerboard wall/plinth noise, V2 26-neighbor baked AO
  */
 
 import {
   LAB_MAT_MATTE,
   LAB_MAT_METAL,
   LAB_MAT_EMISSIVE,
-  hashLab3,
   stampSubterraneanPlinth,
   stampFacetedCrystalPrism,
   stampSteppedBrassGear,
@@ -22,11 +21,11 @@ import {
 } from './labyrinthVoxelEngine.js';
 
 /* ============================================================================
- * Group 1: 6 Differentiated Labyrinth Floor Ecology Dioramas (biome_wonder)
+ * Group 1: 6 Differentiated Labyrinth Floor Ecology Dioramas (biome_wonder, 0.03125m)
  * ========================================================================== */
 
 function sculptCrystalVeinStratum(vol) {
-  const bVy = vol.foundationVoxels; // 10 (-2.5m plinth)
+  const bVy = vol.foundationVoxels;
   stampSubterraneanPlinth(vol, 2, 2, 41, 41, {
     deepRockA: 0x241f38,
     deepRockB: 0x2f294a,
@@ -38,15 +37,14 @@ function sculptCrystalVeinStratum(vol) {
     mossOrAccent: 0x2d6a78,
   });
 
-  // Stepped purple-slate upper mining terrace on North-West quadrant
-  vol.box(3, bVy, 4, 22, bVy + 5, 22, (vx, vy, vz) =>
-    ((hashLab3(vx >> 1, vy, vz >> 1) & 1) === 0 ? 0x3f3861 : 0x514878)
-  );
+  // Clean stratified purple-slate upper mining terrace on North-West quadrant
+  vol.box(3, bVy, 4, 22, bVy + 2, 22, 0x3f3861);
+  vol.box(3, bVy + 3, 4, 21, bVy + 5, 21, 0x514878);
   vol.box(22, bVy, 10, 26, bVy + 2, 18, 0x625a8c);
 
-  // Dwarven oak sleeper & forged-iron minecart rail curving across lower floor
-  for (let vx = 6; vx <= 37; vx += 3) {
-    vol.box(vx, bVy, 28, vx + 1, bVy, 33, 0x6e4e34, LAB_MAT_MATTE);
+  // Dwarven oak sleeper & forged-iron minecart rail across lower floor
+  for (let vx = 6; vx <= 36; vx += 5) {
+    vol.box(vx, bVy, 28, vx + 2, bVy, 33, 0x6e4e34, LAB_MAT_MATTE);
   }
   vol.box(5, bVy + 1, 29, 38, bVy + 1, 29, 0x737c8c, LAB_MAT_METAL);
   vol.box(5, bVy + 1, 32, 38, bVy + 1, 32, 0x737c8c, LAB_MAT_METAL);
@@ -56,7 +54,6 @@ function sculptCrystalVeinStratum(vol) {
   vol.set(35, bVy + 6, 26, 0xc79846, LAB_MAT_METAL);
   vol.set(35, bVy + 5, 26, 0xffcf70, LAB_MAT_EMISSIVE);
 
-  // Soaring violet-magenta & sky-cyan refractive prism veins
   const cyanPrism = {
     collarDark: 0x26233b,
     collarTrim: 0x495c78,
@@ -72,15 +69,12 @@ function sculptCrystalVeinStratum(vol) {
     crystalTip: 0xf0abfc,
   };
 
-  stampFacetedCrystalPrism(vol, 12, bVy + 6, 12, 18, 4, violetPrism, 0.12, 0.08);
-  stampFacetedCrystalPrism(vol, 18, bVy + 6, 9, 13, 3, cyanPrism, 0.18, -0.05);
-  stampFacetedCrystalPrism(vol, 31, bVy, 14, 16, 4, cyanPrism, -0.14, 0.06);
-  stampFacetedCrystalPrism(vol, 27, bVy, 20, 11, 2, violetPrism, -0.1, 0.12);
-  stampFacetedCrystalPrism(vol, 10, bVy, 35, 10, 3, cyanPrism, 0.1, -0.12);
+  stampFacetedCrystalPrism(vol, 12, bVy + 6, 12, 16, 3, violetPrism, 0, 0);
+  stampFacetedCrystalPrism(vol, 31, bVy, 14, 14, 3, cyanPrism, 0, 0);
+  stampFacetedCrystalPrism(vol, 11, bVy, 35, 10, 2, cyanPrism, 0, 0);
 
-  // Glowing crystal geode seam embedded along terrace cliff face
   vol.box(8, bVy + 2, 22, 18, bVy + 3, 22, 0x38bdf8, LAB_MAT_EMISSIVE);
-  vol.box(11, bVy + 3, 22, 15, bVy + 4, 22, 0xe879f9, LAB_MAT_EMISSIVE);
+  vol.box(11, bVy + 3, 21, 15, bVy + 4, 22, 0xe879f9, LAB_MAT_EMISSIVE);
 }
 
 function sculptInvertedBelfryStratum(vol) {
@@ -96,42 +90,34 @@ function sculptInvertedBelfryStratum(vol) {
     mossOrAccent: 0x7d653b,
   });
 
-  // Chasm void carved into center of upper plinth (vy=6..9) while keeping vy=0..5 solid bedrock
   vol.box(10, 6, 8, 33, bVy - 1, 35, 0);
-  // Mid-level cut-stone walkway bridge spanning Z across the clockwork chasm
   vol.box(17, bVy, 3, 26, bVy + 1, 40, 0x7a766d);
   vol.box(17, bVy + 2, 3, 17, bVy + 3, 40, 0x969186);
   vol.box(26, bVy + 2, 3, 26, bVy + 3, 40, 0x969186);
 
-  // Twin monumental stone arch piers rising on West & East to carry overhead ceiling vault beam
   for (const px of [4, 36]) {
-    vol.box(px, bVy, 14, px + 3, bVy + 25, 29, (vx, vy) =>
-      ((vy >> 1) & 1) === 0 ? 0x686c7d : 0x828799
-    );
+    vol.box(px, bVy, 14, px + 3, bVy + 11, 29, 0x686c7d);
     vol.box(px - 1, bVy + 12, 13, px + 4, bVy + 13, 30, 0x9da2b5);
+    vol.box(px, bVy + 14, 14, px + 3, bVy + 25, 29, 0x828799);
   }
-  // Overhead vaulted ceiling bridge beam (vy = bVy + 24..27)
   vol.box(4, bVy + 24, 15, 39, bVy + 27, 28, 0x555969);
   vol.box(6, bVy + 23, 17, 37, bVy + 23, 26, 0x8a703d);
 
-  // Inverted stone belfry turret hanging DOWNWARD from ceiling vault!
+  // Inverted stone belfry turret hanging downward from ceiling vault
   vol.box(16, bVy + 15, 17, 27, bVy + 23, 26, 0x767b8f);
   vol.box(18, bVy + 15, 17, 25, bVy + 21, 26, 0);
   vol.box(18, bVy + 12, 19, 25, bVy + 14, 24, 0x454e63);
   vol.box(20, bVy + 10, 20, 23, bVy + 11, 23, 0xc99648, LAB_MAT_METAL);
 
-  // Interlocking brass clockwork gear train mounted to East & West of inverted belfry
   const gearPal = { ironDark: 0x3b424d, brassMain: 0xb8893d, brassBright: 0xe3b85f };
   stampSteppedBrassGear(vol, 14, bVy + 19, 27, 4, 'xy', gearPal);
   stampSteppedBrassGear(vol, 29, bVy + 18, 27, 3, 'xy', gearPal);
   vol.box(14, bVy + 19, 25, 29, bVy + 19, 26, 0x3b424d, LAB_MAT_METAL);
 
-  // Swinging heavy bronze pendulum rod & glowing time-crystal bob suspended over stone walkway
   vol.box(21, bVy + 8, 21, 22, bVy + 23, 22, 0x4a525e, LAB_MAT_METAL);
   vol.box(19, bVy + 6, 20, 24, bVy + 9, 23, 0xc79442, LAB_MAT_METAL);
   vol.box(20, bVy + 7, 20, 23, bVy + 8, 23, 0xfbbf24, LAB_MAT_EMISSIVE);
 
-  // Warm amber escapement lanterns on bridge posts
   for (const lz of [8, 34]) {
     vol.box(17, bVy + 4, lz, 17, bVy + 6, lz, 0x3b424d, LAB_MAT_METAL);
     vol.set(17, bVy + 7, lz, 0xffc864, LAB_MAT_EMISSIVE);
@@ -153,23 +139,15 @@ function sculptGlowFungalStratum(vol) {
     mossOrAccent: 0x4d8562,
   });
 
-  // Bioluminescent cyan-emerald spore stream meandering across floor (carved 1 voxel into plinth top)
   vol.box(15, bVy - 1, 3, 26, bVy - 1, 40, 0x2dd4bf, LAB_MAT_EMISSIVE);
-  // Pale cream mycelial root bridge overarching the glowing stream
-  for (let vx = 14; vx <= 27; vx += 1) {
-    const archLift = vx >= 18 && vx <= 23 ? 2 : 1;
-    vol.box(vx, bVy + archLift - 1, 19, vx, bVy + archLift, 24, 0xd8d2c1);
-  }
-  // Connect bridge abutments cleanly to West & East moss banks
-  vol.box(12, bVy, 18, 14, bVy + 1, 25, 0xc2bba8);
-  vol.box(27, bVy, 18, 29, bVy + 1, 25, 0xc2bba8);
+  vol.box(12, bVy, 18, 17, bVy + 1, 25, 0xc2bba8);
+  vol.box(17, bVy + 1, 19, 24, bVy + 2, 24, 0xd8d2c1);
+  vol.box(24, bVy, 18, 29, bVy + 1, 25, 0xc2bba8);
 
-  // Raised mossy fungal terrace on West bank
-  vol.box(3, bVy, 5, 14, bVy + 4, 17, (vx, vy, vz) =>
-    ((vx + vy + vz) & 1) === 0 ? 0x2f544d : 0x41705c
-  );
+  // Clean 2-tier mossy fungal terrace on West bank
+  vol.box(3, bVy, 5, 14, bVy + 2, 17, 0x2f544d);
+  vol.box(4, bVy + 3, 6, 13, bVy + 4, 16, 0x41705c);
 
-  // Multi-tier cobalt-blue & emerald-cyan giant umbrella mushrooms
   const cobaltCap = {
     mycelium: 0xc9c3b1,
     stalkLight: 0xe2dccb,
@@ -201,12 +179,11 @@ function sculptGlowFungalStratum(vol) {
     spotGlow: 0xf5d0fe,
   };
 
-  stampGlowUmbrellaMushroom(vol, 9, bVy + 5, 11, 13, 6, cobaltCap);
-  stampGlowUmbrellaMushroom(vol, 33, bVy, 12, 15, 6, emeraldCap);
-  stampGlowUmbrellaMushroom(vol, 32, bVy, 31, 10, 5, violetCap);
+  stampGlowUmbrellaMushroom(vol, 9, bVy + 5, 11, 12, 5, cobaltCap);
+  stampGlowUmbrellaMushroom(vol, 33, bVy, 12, 14, 5, emeraldCap);
+  stampGlowUmbrellaMushroom(vol, 32, bVy, 31, 10, 4, violetCap);
   stampGlowUmbrellaMushroom(vol, 9, bVy, 31, 8, 4, emeraldCap);
 
-  // Glowing golden spore-lantern bulbs sprouting beside trail
   for (const [bx, bz] of [[13, 27], [28, 16], [29, 26]]) {
     vol.set(bx, bVy, bz, 0x3f6e54);
     vol.set(bx, bVy + 1, bz, 0xfacc15, LAB_MAT_EMISSIVE);
@@ -226,54 +203,39 @@ function sculptMagmaIronbridgeStratum(vol) {
     mossOrAccent: 0x7a341d,
   });
 
-  // Carve blazing magma rift channel down the middle (z = 14..29, vy = 5..9), keeping solid basalt bed vy = 0..4
+  // Clean concentric blazing magma core channel (zero checkerboard fragmentation)
   vol.box(3, 5, 14, 40, bVy - 1, 29, 0);
-  vol.box(3, 5, 15, 40, 6, 28, (vx, _vy, vz) => {
-    const h = hashLab3(vx >> 1, 3, vz >> 1) % 3;
-    return h === 0 ? 0xff5500 : (h === 1 ? 0xff9914 : 0xfacc15);
-  }, LAB_MAT_EMISSIVE);
+  vol.box(3, 5, 15, 40, 6, 28, 0xff5500, LAB_MAT_EMISSIVE);
+  vol.box(3, 6, 18, 40, 6, 25, 0xff9914, LAB_MAT_EMISSIVE);
+  vol.box(3, 6, 20, 40, 6, 23, 0xfacc15, LAB_MAT_EMISSIVE);
 
-  // Stepped columnar dark-red basalt crags along North & South cliff banks
   for (const [cx, cz, h] of [[7, 7, 11], [11, 9, 8], [34, 7, 13], [36, 35, 12], [8, 36, 9]]) {
-    vol.box(cx - 2, bVy, cz - 2, cx + 2, bVy + h, cz + 2, (_vx, vy) =>
-      vy === bVy + h ? 0x6e3b30 : (((vy >> 1) & 1) === 0 ? 0x362423 : 0x4a2e2b)
-    );
+    vol.box(cx - 2, bVy, cz - 2, cx + 2, bVy + h - 2, cz + 2, 0x362423);
+    vol.box(cx - 1, bVy + h - 1, cz - 1, cx + 1, bVy + h, cz + 1, 0x6e3b30);
   }
 
-  // Twin riveted iron-and-ashlar bridgehead towers on North (z=10..13) & South (z=30..33) banks
   for (const pz of [10, 30]) {
     for (const px of [16, 25]) {
-      vol.box(px, bVy, pz, px + 2, bVy + 12, pz + 3, 0x474245);
+      vol.box(px, bVy, pz, px + 2, bVy + 11, pz + 3, 0x474245);
       vol.box(px, bVy + 11, pz, px + 2, bVy + 13, pz + 3, 0x2e3238, LAB_MAT_METAL);
       vol.set(px + 1, bVy + 14, pz + 1, 0xff7b24, LAB_MAT_EMISSIVE);
     }
   }
 
-  // Heavy riveted black-iron plank bridge deck + brass safety kerbs spanning z = 12..31
-  vol.box(18, bVy + 2, 12, 25, bVy + 2, 31, (vx, _vy, vz) =>
-    (((vx + vz) >> 1) & 1) === 0 ? 0x3a3f47 : 0x525863,
-    LAB_MAT_METAL
-  );
-  // Bridge abutment ramps down to bank level
+  vol.box(18, bVy + 2, 12, 25, bVy + 2, 31, 0x3a3f47, LAB_MAT_METAL);
+  vol.box(20, bVy + 2, 12, 23, bVy + 2, 31, 0x525863, LAB_MAT_METAL);
   vol.box(18, bVy, 9, 25, bVy + 1, 12, 0x594d4a);
   vol.box(18, bVy, 31, 25, bVy + 1, 34, 0x594d4a);
 
-  // Stepped wrought-iron suspension chains & vertical hanger rods connecting towers to bridge deck
-  for (let vz = 13; vz <= 30; vz += 1) {
-    const distMid = Math.abs(vz - 21.5);
-    const sagVy = bVy + 5 + Math.round((distMid * distMid) * 0.08);
-    vol.set(17, sagVy, vz, 0x2b3038, LAB_MAT_METAL);
-    vol.set(26, sagVy, vz, 0x2b3038, LAB_MAT_METAL);
-    if ((vz % 3) === 0) {
-      vol.box(17, bVy + 2, vz, 17, sagVy, vz, 0xb8863b, LAB_MAT_METAL);
-      vol.box(26, bVy + 2, vz, 26, sagVy, vz, 0xb8863b, LAB_MAT_METAL);
-    }
+  vol.box(17, bVy + 2, 12, 17, bVy + 4, 31, 0x2b3038, LAB_MAT_METAL);
+  vol.box(26, bVy + 2, 12, 26, bVy + 4, 31, 0x2b3038, LAB_MAT_METAL);
+  for (const vz of [15, 21, 27]) {
+    vol.box(17, bVy + 4, vz, 17, bVy + 8, vz, 0xb8863b, LAB_MAT_METAL);
+    vol.box(26, bVy + 4, vz, 26, bVy + 8, vz, 0xb8863b, LAB_MAT_METAL);
   }
-  // Connect bridge deck edge to hanger rod X=17 and X=26
-  vol.box(17, bVy + 2, 12, 17, bVy + 3, 31, 0x2b3038, LAB_MAT_METAL);
-  vol.box(26, bVy + 2, 12, 26, bVy + 3, 31, 0x2b3038, LAB_MAT_METAL);
+  vol.box(17, bVy + 8, 13, 17, bVy + 9, 30, 0x2b3038, LAB_MAT_METAL);
+  vol.box(26, bVy + 8, 13, 26, bVy + 9, 30, 0x2b3038, LAB_MAT_METAL);
 
-  // Sulfur-crusted fumarole vents on banks
   for (const [fx, fz] of [[30, 9], [13, 35]]) {
     vol.box(fx - 1, bVy, fz - 1, fx + 1, bVy + 2, fz + 1, 0x8c7a2b);
     vol.set(fx, bVy + 2, fz, 0xfde047, LAB_MAT_EMISSIVE);
@@ -293,19 +255,14 @@ function sculptSunkenTempleStratum(vol) {
     mossOrAccent: 0x4f7a5a,
   });
 
-  // Half-sunken temple reflecting pool (vy = 7..9) with submerged stone causeway & turquoise water
   vol.box(6, 7, 12, 37, bVy - 1, 37, 0);
-  vol.box(6, 7, 12, 37, 8, 37, (vx, _vy, vz) =>
-    (((vx >> 2) + (vz >> 2)) & 1) === 0 ? 0x2dd4bf : 0x38bdf8,
-    LAB_MAT_EMISSIVE
-  );
-  // Walkable white-marble central causeway & stepped North sanctum terrace rising out of the water
+  vol.box(6, 7, 12, 37, 8, 37, 0x2dd4bf, LAB_MAT_EMISSIVE);
+  vol.box(10, 8, 16, 33, 8, 33, 0x38bdf8, LAB_MAT_EMISSIVE);
   vol.box(18, 7, 12, 25, bVy, 38, 0xd8d4c5);
-  vol.box(8, bVy, 4, 35, bVy + 3, 14, (vx, vy, vz) =>
-    ((vx + vy + vz) % 4 === 0) ? 0x5c8562 : 0xe3dfd1
-  );
+  vol.box(8, bVy, 4, 35, bVy + 2, 14, 0xe3dfd1);
+  vol.box(9, bVy + 3, 5, 34, bVy + 3, 13, 0xcfcab8);
+  vol.box(8, bVy + 2, 14, 13, bVy + 3, 14, 0x5c8562);
 
-  // Fluted ivory-marble sanctuary columns (some intact supporting broken architrave, some half-collapsed in moss)
   const cols = [
     [11, 8, 14],
     [17, 8, 14],
@@ -317,17 +274,13 @@ function sculptSunkenTempleStratum(vol) {
   for (const [cx, cz, h] of cols) {
     const base = cz > 14 ? 7 : bVy + 4;
     vol.box(cx - 1, base, cz - 1, cx + 1, base + 1, cz + 1, 0xbdb8a6);
-    vol.box(cx, base + 2, cz, cx + 1, base + h, cz + 1, (_vx, vy) =>
-      vy < base + 4 ? 0x4d7856 : 0xebe7da
-    );
+    vol.box(cx, base + 2, cz, cx + 1, base + 4, cz + 1, 0x4d7856);
+    vol.box(cx, base + 5, cz, cx + 1, base + h, cz + 1, 0xebe7da);
     vol.box(cx - 1, base + h, cz - 1, cx + 2, base + h + 1, cz + 2, 0xcfcab8);
   }
-  // Moss-draped broken marble entablature beam bridging intact North colonnade
-  vol.box(10, bVy + 19, 7, 28, bVy + 21, 10, (vx, vy) =>
-    vy === bVy + 21 && (vx & 1) === 0 ? 0x58825e : 0xd9d4c3
-  );
+  vol.box(10, bVy + 19, 7, 28, bVy + 20, 10, 0xd9d4c3);
+  vol.box(12, bVy + 21, 7, 22, bVy + 21, 9, 0x58825e);
 
-  // Sunken sanctum bronze water-flame brazier & floating lotus pads
   vol.box(20, bVy + 4, 8, 23, bVy + 6, 11, 0x8c7648, LAB_MAT_METAL);
   vol.box(21, bVy + 7, 9, 22, bVy + 8, 10, 0x67e8f9, LAB_MAT_EMISSIVE);
   for (const [lx, lz] of [[11, 18], [14, 30], [29, 19], [30, 32]]) {
@@ -338,7 +291,6 @@ function sculptSunkenTempleStratum(vol) {
 
 function sculptSkywindErosionStratum(vol) {
   const bVy = vol.foundationVoxels;
-  // Wind-scoured canyon base on South-West mesa + stepped sandstone strata
   stampSubterraneanPlinth(vol, 3, 20, 24, 40, {
     deepRockA: 0x543b29,
     deepRockB: 0x694a33,
@@ -349,7 +301,6 @@ function sculptSkywindErosionStratum(vol) {
     floorB: 0xbf9263,
     mossOrAccent: 0x6b8252,
   });
-  // Second elevated North-East mesa rooted to seabed bedrock (vy = 0..bVy+7)
   stampSubterraneanPlinth(vol, 22, 3, 40, 21, {
     deepRockA: 0x543b29,
     deepRockB: 0x694a33,
@@ -360,25 +311,22 @@ function sculptSkywindErosionStratum(vol) {
     floorB: 0xc79a6b,
     mossOrAccent: 0x738c58,
   });
-  vol.box(23, bVy, 4, 39, bVy + 7, 20, (vx, vy, vz) => {
-    const band = (vy + (vx >> 3)) % 3;
-    return band === 0 ? 0xb5845b : (band === 1 ? 0xd4a878 : 0x8c6242);
-  });
+  vol.box(23, bVy, 4, 39, bVy + 3, 20, 0xb5845b);
+  vol.box(23, bVy + 4, 4, 39, bVy + 6, 20, 0x8c6242);
+  vol.box(23, bVy + 7, 4, 39, bVy + 7, 20, 0xd4a878);
 
-  // Wind-carved natural sandstone arch rib & timber plank spring-walk connecting SW mesa to NE elevated floating mesa
-  for (let s = 0; s <= 10; s += 1) {
+  for (let s = 0; s <= 10; s += 2) {
     const vx = 16 + s;
     const vz = 24 - s;
     const vy = bVy + Math.round(s * 0.7);
-    vol.box(vx - 1, vy, vz - 1, vx + 2, vy + 1, vz + 2, (x) => ((x & 1) === 0 ? 0x78553a : 0xc99c6e));
+    vol.box(vx - 1, vy, vz - 2, vx + 2, vy + 1, vz + 2, 0xc99c6e);
   }
 
-  // Hovering satellite wind-stone platform on North-West, anchored cleanly via taut forged-iron chain to SW mesa
   for (let c = 0; c <= 8; c += 1) {
     vol.box(10, Math.max(bVy - 1, bVy + c - 1), 24 - c, 10, bVy + c, 24 - c, 0x3f4652, LAB_MAT_METAL);
   }
-  vol.box(6, bVy + 8, 8, 15, bVy + 11, 16, (_vx, vy) => (vy === bVy + 11 ? 0xd9b082 : 0x966946));
-  // Glowing turquoise wind-rune anchor crystal beneath & atop hovering island
+  vol.box(6, bVy + 8, 8, 15, bVy + 10, 16, 0x966946);
+  vol.box(6, bVy + 11, 8, 15, bVy + 11, 16, 0xd9b082);
   vol.box(9, bVy + 7, 11, 12, bVy + 7, 13, 0x38bdf8, LAB_MAT_EMISSIVE);
   stampFacetedCrystalPrism(vol, 10, bVy + 12, 12, 8, 2, {
     collarDark: 0x4a382b,
@@ -388,61 +336,66 @@ function sculptSkywindErosionStratum(vol) {
     crystalTip: 0xbae6fd,
   });
 
-  // Wind-carved hoodoo pillar & brass wind-vane beacon on high NE mesa
-  vol.box(31, bVy + 8, 9, 35, bVy + 18, 13, (_vx, vy) =>
-    ((vy >> 1) & 1) === 0 ? 0xa87952 : 0xd4a878
-  );
+  vol.box(31, bVy + 8, 9, 35, bVy + 17, 13, 0xa87952);
+  vol.box(31, bVy + 13, 9, 35, bVy + 14, 13, 0xd4a878);
   vol.box(30, bVy + 18, 8, 36, bVy + 19, 14, 0xe0ba89);
   vol.box(33, bVy + 20, 11, 33, bVy + 24, 11, 0xc79846, LAB_MAT_METAL);
   vol.box(33, bVy + 22, 12, 33, bVy + 23, 15, 0x5eead4, LAB_MAT_EMISSIVE);
 }
 
 /* ============================================================================
- * Group 2: 6 Mana Crystal Ruin Cores (relic, <= 3600 verts, <= 2 draw calls)
+ * Group 2: 6 Resonant Mana Crystal Ruin Cores (relic, 0.025m, <= 3600v, <= 2 DC)
  * ========================================================================== */
 
 function sculptAetherMasterCrystal(vol) {
-  // Stepped octagonal obsidian & brass-clamped pedestal at y = 0 (vy = 0..5)
-  for (let vy = 0; vy <= 5; vy += 1) {
-    const r = vy <= 2 ? 8 : 6;
-    for (let dz = -r; dz <= r; dz += 1) {
-      for (let dx = -r; dx <= r; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) > Math.round(r * 1.4)) continue;
-        const isTrim = vy === 2 || vy === 5;
-        vol.set(11 + dx, vy, 11 + dz, isTrim ? 0xc79846 : (((dx + dz) & 1) === 0 ? 0x232533 : 0x34384d));
-      }
-    }
+  // Three-tier stepped octagonal rune-inlaid stone altar at y = 0 (vy = 0..7)
+  vol.box(2, 0, 4, 23, 2, 21, 0x232533);
+  vol.box(4, 0, 2, 21, 2, 23, 0x232533);
+  vol.box(4, 3, 5, 21, 4, 20, 0x34384d);
+  vol.box(5, 3, 4, 20, 4, 21, 0x34384d);
+  vol.box(6, 5, 6, 19, 7, 19, 0x484e69);
+  // Recessed glowing cyan rune channels & brass altar corner clamps
+  vol.box(12, 7, 4, 13, 7, 21, 0x38bdf8, LAB_MAT_EMISSIVE);
+  vol.box(4, 7, 12, 21, 7, 13, 0x38bdf8, LAB_MAT_EMISSIVE);
+  for (const [cx, cz] of [[4, 4], [20, 4], [4, 20], [20, 20]]) {
+    vol.box(cx, 2, cz, cx + 1, 5, cz + 1, 0xc79846);
   }
-  // Towering sky-cyan master prism (vy = 6..31)
-  stampFacetedCrystalPrism(vol, 11, 6, 11, 25, 4, {
+
+  // Multi-faceted sky-cyan resonant Aether Mother-Crystal (vy = 8..34)
+  stampFacetedCrystalPrism(vol, 12, 8, 12, 25, 4, {
     collarDark: 0x1e2230,
     collarTrim: 0xb88c42,
     crystalDeep: 0x0369a1,
     crystalMid: 0x38bdf8,
     crystalTip: 0xe0f2fe,
   });
-  // Three stepped brass mana-collector bands clamped directly around prism
-  for (const by of [11, 17, 23]) {
-    const br = by === 23 ? 3 : 4;
-    for (let d = -br; d <= br; d += 1) {
-      vol.set(11 + d, by, 11 - br, 0xd4a24c);
-      vol.set(11 + d, by, 11 + br, 0xd4a24c);
-      vol.set(11 - br, by, 11 + d, 0xd4a24c);
-      vol.set(11 + br, by, 11 + d, 0xd4a24c);
-    }
+
+  // Three stepped brass mana-collector rings + 4 orbiting suspended sub-crystals linked by energy arcs
+  for (const by of [13, 19, 25]) {
+    const br = by === 25 ? 3 : 4;
+    vol.box(12 - br, by, 12 - br, 12 + br, by, 12 - br, 0xd4a24c);
+    vol.box(12 - br, by, 12 + br, 12 + br, by, 12 + br, 0xd4a24c);
+    vol.box(12 - br, by, 12 - br, 12 - br, by, 12 + br, 0xd4a24c);
+    vol.box(12 + br, by, 12 - br, 12 + br, by, 12 + br, 0xd4a24c);
   }
-  // Four cardinal secondary stabilizer crystal spurs at pedestal corners
-  for (const [sx, sz] of [[5, 11], [17, 11], [11, 5], [11, 17]]) {
-    vol.box(sx, 3, sz, sx, 7, sz, 0x7dd3fc, LAB_MAT_EMISSIVE);
-    vol.set(sx, 2, sz, 0x8a6d3b);
+  for (const [sx, sz, ax, az] of [
+    [4, 12, 7, 12],
+    [20, 12, 17, 12],
+    [12, 4, 12, 7],
+    [12, 20, 12, 17],
+  ]) {
+    vol.box(Math.min(sx, ax), 15, Math.min(sz, az), Math.max(sx, ax), 15, Math.max(sz, az), 0xc79846);
+    vol.box(sx, 12, sz, sx, 20, sz, 0x7dd3fc, LAB_MAT_EMISSIVE);
+    vol.set(sx, 21, sz, 0xf0f9ff, LAB_MAT_EMISSIVE);
   }
 }
 
 function sculptResonanceSubCluster(vol) {
-  // Bronze & dark-slate grounding plinth (vy = 0..3)
-  vol.box(3, 0, 3, 18, 1, 18, (vx, _vy, vz) => (((vx + vz) & 1) === 0 ? 0x2d3042 : 0x3f4359));
-  vol.box(5, 2, 5, 16, 3, 16, 0x8c6d3f);
-  vol.box(6, 3, 6, 15, 3, 15, 0x262938);
+  // Clean stepped bronze & dark-slate grounding rune plinth (vy = 0..4, zero checkerboard noise)
+  vol.box(2, 0, 2, 19, 1, 19, 0x2d3042);
+  vol.box(4, 2, 4, 17, 3, 17, 0x8c6d3f);
+  vol.box(5, 4, 5, 16, 4, 16, 0x393d52);
+  vol.box(10, 4, 3, 11, 4, 18, 0x38bdf8, LAB_MAT_EMISSIVE);
 
   const amethyst = {
     collarDark: 0x261f38,
@@ -459,144 +412,122 @@ function sculptResonanceSubCluster(vol) {
     crystalTip: 0xbae6fd,
   };
 
-  stampFacetedCrystalPrism(vol, 9, 4, 10, 17, 3, amethyst, -0.12, -0.06);
-  stampFacetedCrystalPrism(vol, 13, 4, 11, 14, 3, iceCyan, 0.15, 0.08);
-  stampFacetedCrystalPrism(vol, 10, 4, 14, 10, 2, amethyst, 0.05, 0.16);
-  stampFacetedCrystalPrism(vol, 12, 4, 7, 9, 2, iceCyan, 0.08, -0.14);
+  stampFacetedCrystalPrism(vol, 9, 5, 10, 16, 3, amethyst, -0.1, -0.05);
+  stampFacetedCrystalPrism(vol, 13, 5, 11, 13, 3, iceCyan, 0.12, 0.06);
+  stampFacetedCrystalPrism(vol, 10, 5, 14, 9, 2, amethyst, 0.05, 0.12);
+  stampFacetedCrystalPrism(vol, 12, 5, 7, 8, 2, iceCyan, 0.06, -0.1);
 }
 
 function sculptRefractionConduitDias(vol) {
-  // Stepped carved stone pedestal (vy = 0..7)
-  vol.box(3, 0, 3, 16, 2, 16, 0x454959);
-  vol.box(5, 3, 5, 14, 6, 14, 0x5c6275);
-  // Brass azimuth degree dial plate (vy = 7..8)
-  vol.box(4, 7, 4, 15, 7, 15, 0xb88b3e);
-  vol.box(6, 8, 6, 13, 8, 13, 0x363b47);
-  // Twin brass gimbal fork arms rising from turntable (x = 5 & 14, vy = 8..17)
-  vol.box(5, 8, 9, 6, 17, 10, 0xd4a44e);
-  vol.box(13, 8, 9, 14, 17, 10, 0xd4a44e);
-  vol.box(6, 14, 9, 13, 15, 10, 0x474f5e);
+  vol.box(2, 0, 2, 19, 2, 19, 0x363a47);
+  vol.box(4, 3, 4, 17, 6, 17, 0x52586b);
+  // Stepped rune slots & rotatable brass degree dial plate (vy = 7..9)
+  vol.box(3, 7, 3, 18, 7, 18, 0xb88b3e);
+  vol.box(5, 8, 5, 16, 9, 16, 0x2e3340);
+  vol.box(10, 9, 3, 11, 9, 18, 0x38bdf8, LAB_MAT_EMISSIVE);
+
+  // Twin sculpted brass gimbal fork arms & elevation wheel (vy = 9..20)
+  vol.box(5, 9, 9, 6, 19, 12, 0xd4a44e);
+  vol.box(15, 9, 9, 16, 19, 12, 0xd4a44e);
+  vol.box(3, 14, 9, 4, 18, 12, 0x8c6b32);
+  vol.box(6, 15, 10, 15, 16, 11, 0x474f5e);
 
   // Multi-faceted white-cyan diamond refractive prism held in gimbal axle
   for (let dy = -4; dy <= 4; dy += 1) {
     const r = 4 - Math.abs(dy);
-    for (let dz = -r; dz <= r; dz += 1) {
-      for (let dx = -r; dx <= r; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) > r + 1) continue;
-        const hex = Math.abs(dy) <= 1 ? 0xf8fafc : (dy > 0 ? 0x67e8f9 : 0x38bdf8);
-        vol.set(9 + dx, 15 + dy, 9 + dz, hex, LAB_MAT_EMISSIVE);
-      }
-    }
+    const hex = Math.abs(dy) <= 1 ? 0xf8fafc : (dy > 0 ? 0x67e8f9 : 0x38bdf8);
+    vol.box(10 - r, 16 + dy, 10 - r, 11 + r, 16 + dy, 11 + r, hex, LAB_MAT_EMISSIVE);
   }
 }
 
 function sculptAstrolabeBrassAltar(vol) {
-  // Star-carved dark granite altar base with 4 corner brass celestial pins (vy = 0..5)
   vol.box(2, 0, 2, 19, 2, 19, 0x2d3240);
   vol.box(4, 3, 4, 17, 5, 17, 0x434a5c);
-  for (const [px, pz] of [[3, 3], [18, 3], [3, 18], [18, 18]]) {
-    vol.box(px, 2, pz, px, 6, pz, 0xc79846);
-    vol.set(px, 7, pz, 0x38bdf8, LAB_MAT_EMISSIVE);
+  vol.box(6, 6, 6, 15, 6, 15, 0x596278);
+  for (const [px, pz] of [[3, 3], [17, 3], [3, 17], [17, 17]]) {
+    vol.box(px, 2, pz, px + 1, 6, pz + 1, 0xc79846);
+    vol.box(px, 7, pz, px + 1, 8, pz + 1, 0x38bdf8, LAB_MAT_EMISSIVE);
   }
 
-  // Central brass vertical meridian pillar & three orthogonal stepped armillary frames (vy = 6..21)
   const cx = 10;
   const cz = 10;
-  const cy = 14;
-  vol.box(cx, 6, cz, cx + 1, 22, cz + 1, 0x8c6b32);
-  // Horizontal equatorial stepped brass frame at vy = cy
-  for (let d = -6; d <= 7; d += 1) {
-    vol.set(cx + d, cy, cz - 5, 0xd9a94e);
-    vol.set(cx + d, cy, cz + 6, 0xd9a94e);
-    vol.set(cx - 5, cy, cz + d, 0xd9a94e);
-    vol.set(cx + 6, cy, cz + d, 0xd9a94e);
-  }
-  // Orthogonal X-vertical & Z-vertical stepped brass frames
-  for (let s = -5; s <= 6; s += 1) {
-    vol.set(cx + s, cy - 6, cz, 0xb88938);
-    vol.set(cx + s, cy + 7, cz, 0xb88938);
-    vol.set(cx - 5, cy + s, cz, 0xb88938);
-    vol.set(cx + 6, cy + s, cz, 0xb88938);
+  const cy = 15;
+  vol.box(cx, 6, cz, cx + 1, 23, cz + 1, 0x8c6b32);
+  // Horizontal equatorial stepped brass frame
+  vol.box(cx - 6, cy, cz - 5, cx + 7, cy, cz - 5, 0xd9a94e);
+  vol.box(cx - 6, cy, cz + 6, cx + 7, cy, cz + 6, 0xd9a94e);
+  vol.box(cx - 5, cy, cz - 6, cx - 5, cy, cz + 7, 0xd9a94e);
+  vol.box(cx + 6, cy, cz - 6, cx + 6, cy, cz + 7, 0xd9a94e);
+  // Orthogonal X-vertical & Z-vertical stepped brass armillary rings
+  vol.box(cx - 5, cy - 6, cz, cx + 6, cy - 6, cz + 1, 0xb88938);
+  vol.box(cx - 5, cy + 7, cz, cx + 6, cy + 7, cz + 1, 0xb88938);
+  vol.box(cx - 5, cy - 5, cz, cx - 5, cy + 6, cz + 1, 0xb88938);
+  vol.box(cx + 6, cy - 5, cz, cx + 6, cy + 6, cz + 1, 0xb88938);
 
-    vol.set(cx, cy - 6, cz + s, 0xc99642);
-    vol.set(cx, cy + 7, cz + s, 0xc99642);
-    vol.set(cx, cy + s, cz - 5, 0xc99642);
-    vol.set(cx, cy + s, cz + 6, 0xc99642);
-  }
+  vol.box(cx, cy - 6, cz - 5, cx + 1, cy - 6, cz + 6, 0xc99642);
+  vol.box(cx, cy + 7, cz - 5, cx + 1, cy + 7, cz + 6, 0xc99642);
+  vol.box(cx, cy - 5, cz - 5, cx + 1, cy + 6, cz - 5, 0xc99642);
+  vol.box(cx, cy - 5, cz + 6, cx + 1, cy + 6, cz + 6, 0xc99642);
+
   // Radiant amber astral core suspended on meridian axle
-  vol.box(cx - 1, cy - 1, cz - 1, cx + 2, cy + 2, cz + 2, 0xfbbf24, LAB_MAT_EMISSIVE);
-  vol.box(cx, cy, cz - 2, cx + 1, cy + 1, cz + 3, 0xfef08a, LAB_MAT_EMISSIVE);
+  vol.box(cx - 2, cy - 1, cz - 2, cx + 3, cy + 2, cz + 3, 0xfbbf24, LAB_MAT_EMISSIVE);
+  vol.box(cx - 1, cy - 2, cz - 1, cx + 2, cy + 3, cz + 2, 0xfef08a, LAB_MAT_EMISSIVE);
 }
 
 function sculptLevitationAnchorStele(vol) {
-  // Basalt bedrock pad with 4 iron chain anchor bollards (vy = 0..3)
-  vol.box(2, 0, 2, 17, 2, 17, 0x262930);
-  vol.box(4, 2, 4, 15, 4, 15, 0x3a3f4a);
+  vol.box(2, 0, 2, 19, 2, 19, 0x262930);
+  vol.box(4, 2, 4, 17, 4, 17, 0x3a3f4a);
+  for (const [bx, bz] of [[3, 3], [17, 3], [3, 17], [17, 17]]) {
+    vol.box(bx, 2, bz, bx + 1, 5, bz + 1, 0xc49444);
+  }
 
-  // Split basalt monolith piers rising to capped lintel, framing an open levitation window
-  vol.box(5, 4, 7, 7, 22, 12, 0x484f5c);
-  vol.box(12, 4, 7, 14, 22, 12, 0x484f5c);
-  vol.box(5, 19, 7, 14, 24, 12, 0x596273);
-  vol.box(7, 24, 8, 12, 26, 11, 0x737e91);
+  // Split basalt monolith piers rising to carved rune pediment
+  vol.box(5, 4, 7, 8, 23, 14, 0x484f5c);
+  vol.box(13, 4, 7, 16, 23, 14, 0x484f5c);
+  vol.box(4, 20, 6, 17, 25, 15, 0x596273);
+  vol.box(7, 25, 8, 14, 28, 13, 0x737e91);
+  vol.box(9, 28, 9, 12, 30, 12, 0xc49444);
 
-  // Glowing emerald anti-gravity crystal core bridged horizontally by brass flux clamps inside window
-  vol.box(7, 13, 9, 12, 14, 10, 0xc49444);
-  vol.box(8, 10, 8, 11, 17, 11, 0x10b981, LAB_MAT_EMISSIVE);
-  vol.box(9, 9, 9, 10, 18, 10, 0xa7f3d0, LAB_MAT_EMISSIVE);
+  // Glowing emerald anti-gravity crystal core bridged horizontally inside window
+  vol.box(8, 13, 10, 13, 15, 11, 0xc49444);
+  vol.box(9, 9, 8, 12, 18, 13, 0x10b981, LAB_MAT_EMISSIVE);
+  vol.box(10, 8, 9, 11, 19, 12, 0xa7f3d0, LAB_MAT_EMISSIVE);
 
   // Four taut forged-iron anchor chains locking stele shoulders down to corner bollards
   for (let s = 0; s <= 4; s += 1) {
-    vol.box(4 + (s >> 1), 4 + s * 2, 4 + s, 5 + (s >> 1), 6 + s * 2, 5 + s, 0x2f3540);
-    vol.box(14 - (s >> 1), 4 + s * 2, 4 + s, 15 - (s >> 1), 6 + s * 2, 5 + s, 0x2f3540);
-    vol.box(4 + (s >> 1), 4 + s * 2, 14 - s, 5 + (s >> 1), 6 + s * 2, 15 - s, 0x2f3540);
-    vol.box(14 - (s >> 1), 4 + s * 2, 14 - s, 15 - (s >> 1), 6 + s * 2, 15 - s, 0x2f3540);
+    vol.box(4 + (s >> 1), 5 + s * 2, 4 + s, 5 + (s >> 1), 7 + s * 2, 5 + s, 0x2f3540);
+    vol.box(16 - (s >> 1), 5 + s * 2, 4 + s, 17 - (s >> 1), 7 + s * 2, 5 + s, 0x2f3540);
+    vol.box(4 + (s >> 1), 5 + s * 2, 16 - s, 5 + (s >> 1), 7 + s * 2, 17 - s, 0x2f3540);
+    vol.box(16 - (s >> 1), 5 + s * 2, 16 - s, 17 - (s >> 1), 7 + s * 2, 17 - s, 0x2f3540);
   }
 }
 
 function sculptCrystalCoolingBasin(vol) {
-  // Octagonal frost-stone basin (vy = 0..6)
-  for (let vy = 0; vy <= 6; vy += 1) {
-    for (let dz = -8; dz <= 8; dz += 1) {
-      for (let dx = -8; dx <= 8; dx += 1) {
-        const ax = Math.abs(dx);
-        const az = Math.abs(dz);
-        if (ax + az > 11) continue;
-        const isInner = vy >= 2 && ax <= 6 && az <= 6 && ax + az <= 8;
-        if (isInner) {
-          if (vy <= 4) {
-            vol.set(10 + dx, vy, 10 + dz, ((dx + dz) & 1) === 0 ? 0x38bdf8 : 0x7dd3fc, LAB_MAT_EMISSIVE);
-          }
-        } else {
-          vol.set(10 + dx, vy, 10 + dz, vy === 6 ? 0x94a3b8 : 0x526075);
-        }
-      }
-    }
-  }
+  // Clean octagonal frost-stone basin (vy = 0..6, zero water checkerboard noise)
+  vol.box(2, 0, 5, 18, 6, 15, 0x526075);
+  vol.box(5, 0, 2, 15, 6, 18, 0x526075);
+  vol.box(3, 0, 3, 17, 6, 17, 0x526075);
+  vol.box(3, 6, 3, 17, 6, 17, 0x94a3b8);
+  vol.clearBox(5, 2, 5, 15, 6, 15);
+  vol.box(5, 2, 5, 15, 4, 15, 0x38bdf8, LAB_MAT_EMISSIVE);
+  vol.box(7, 4, 7, 13, 4, 13, 0x7dd3fc, LAB_MAT_EMISSIVE);
 
   // Four radial copper heat-sink fin arrays clamping over basin rim
-  for (const [fx, fz] of [[2, 10], [18, 10], [10, 2], [10, 18]]) {
-    vol.box(fx, 1, fz, fx, 8, fz, 0xb87333);
-    vol.set(fx, 8, fz, 0xd99b52);
+  for (const [fx, fz] of [[2, 9], [17, 9], [9, 2], [9, 17]]) {
+    vol.box(fx, 1, fz, fx + 1, 8, fz + 2, 0xb87333);
+    vol.box(fx, 8, fz, fx + 1, 9, fz + 2, 0xd99b52);
   }
-  vol.box(3, 6, 10, 17, 6, 10, 0xb87333);
-  vol.box(10, 6, 3, 10, 6, 17, 0xb87333);
+  vol.box(3, 6, 10, 17, 7, 10, 0xb87333);
+  vol.box(10, 6, 3, 10, 7, 17, 0xb87333);
 
-  // Overheated crimson-orange mana core column immersed in cryo pool, cooling to cyan at base
-  for (let vy = 2; vy <= 17; vy += 1) {
-    const r = vy < 13 ? 2 : 1;
-    const hex = vy < 8 ? 0x22d3ee : (vy < 13 ? 0xf97316 : 0xfef08a);
-    for (let dz = -r; dz <= r; dz += 1) {
-      for (let dx = -r; dx <= r; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) <= r + 1) {
-          vol.set(10 + dx, vy, 10 + dz, hex, LAB_MAT_EMISSIVE);
-        }
-      }
-    }
-  }
+  // Overheated crimson-orange mana core column immersed in cryo pool
+  vol.box(8, 2, 8, 12, 8, 12, 0x22d3ee, LAB_MAT_EMISSIVE);
+  vol.box(8, 9, 8, 12, 14, 12, 0xf97316, LAB_MAT_EMISSIVE);
+  vol.box(9, 15, 9, 11, 18, 11, 0xfef08a, LAB_MAT_EMISSIVE);
 }
 
 export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
-  // Group 1: 6 Labyrinth Floor Ecology Dioramas
+  // Group 1: 6 Labyrinth Floor Ecology Dioramas (0.03125m <= 0.035m prop ceiling)
   {
     ownerNum: 601,
     id: 'c6_lab_crystal_vein_stratum',
@@ -607,13 +538,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'SubterraneanStratumBiomeBase',
     stratumIndex: 2,
     tags: ['labyrinth', 'floor_biome', 'crystal_vein', 'refractive_prism', 'mine_track'],
-    voxelSize: 0.25,
+    voxelSize: 0.03125,
     sx: 44,
     sy: 40,
     sz: 44,
     foundationVoxels: 10,
     declaredPrimitives: 165,
-    declaredVertices: 13500,
+    declaredVertices: 5600,
     socketRole: 'assay_vein',
     actionId: 'resonate_crystal_vein',
     sculptFn: sculptCrystalVeinStratum,
@@ -628,13 +559,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'SubterraneanStratumBiomeBase',
     stratumIndex: 3,
     tags: ['labyrinth', 'floor_biome', 'inverted_belfry', 'clockwork_gear', 'pendulum'],
-    voxelSize: 0.25,
+    voxelSize: 0.03125,
     sx: 44,
     sy: 40,
     sz: 44,
     foundationVoxels: 10,
     declaredPrimitives: 175,
-    declaredVertices: 14000,
+    declaredVertices: 5600,
     socketRole: 'listen_escapement',
     actionId: 'time_pendulum_crossing',
     sculptFn: sculptInvertedBelfryStratum,
@@ -649,13 +580,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'SubterraneanStratumBiomeBase',
     stratumIndex: 4,
     tags: ['labyrinth', 'floor_biome', 'glow_fungi', 'mycelium_bridge', 'bioluminescent'],
-    voxelSize: 0.25,
+    voxelSize: 0.03125,
     sx: 44,
     sy: 38,
     sz: 44,
     foundationVoxels: 10,
     declaredPrimitives: 170,
-    declaredVertices: 14500,
+    declaredVertices: 5600,
     socketRole: 'harvest_spores',
     actionId: 'cross_mycelium_span',
     sculptFn: sculptGlowFungalStratum,
@@ -670,13 +601,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'SubterraneanStratumBiomeBase',
     stratumIndex: 6,
     tags: ['labyrinth', 'floor_biome', 'magma_rift', 'iron_suspension_bridge', 'basalt'],
-    voxelSize: 0.25,
+    voxelSize: 0.03125,
     sx: 44,
     sy: 36,
     sz: 44,
     foundationVoxels: 10,
     declaredPrimitives: 170,
-    declaredVertices: 14000,
+    declaredVertices: 5600,
     socketRole: 'cross_iron_bridge',
     actionId: 'traverse_magma_span',
     sculptFn: sculptMagmaIronbridgeStratum,
@@ -691,13 +622,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'SubterraneanStratumBiomeBase',
     stratumIndex: 5,
     tags: ['labyrinth', 'floor_biome', 'sunken_temple', 'marble_colonnade', 'spring_water'],
-    voxelSize: 0.25,
+    voxelSize: 0.03125,
     sx: 44,
     sy: 36,
     sz: 44,
     foundationVoxels: 10,
     declaredPrimitives: 165,
-    declaredVertices: 13500,
+    declaredVertices: 5600,
     socketRole: 'wade_sanctum',
     actionId: 'inspect_sunken_altar',
     sculptFn: sculptSunkenTempleStratum,
@@ -712,19 +643,19 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'SubterraneanStratumBiomeBase',
     stratumIndex: 1,
     tags: ['labyrinth', 'floor_biome', 'floating_mesa', 'wind_erosion', 'sandstone_arch'],
-    voxelSize: 0.25,
+    voxelSize: 0.03125,
     sx: 44,
     sy: 38,
     sz: 44,
     foundationVoxels: 10,
     declaredPrimitives: 170,
-    declaredVertices: 14000,
+    declaredVertices: 5600,
     socketRole: 'read_updraft',
     actionId: 'glide_wind_arch',
     sculptFn: sculptSkywindErosionStratum,
   },
 
-  // Group 2: 6 Mana Crystal Ruin Cores
+  // Group 2: 6 Resonant Mana Crystal Ruin Cores (0.025m <= 0.035m, <= 3600v relic cap)
   {
     ownerNum: 607,
     id: 'c6_lab_aether_master_crystal',
@@ -735,13 +666,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     requiredGuildPlateRank: 'C',
     tags: ['labyrinth', 'mana_crystal', 'master_conduit', 'aether_pillar', 'ruin_core'],
-    voxelSize: 0.125,
-    sx: 22,
-    sy: 34,
-    sz: 22,
+    voxelSize: 0.025,
+    sx: 26,
+    sy: 36,
+    sz: 26,
     foundationVoxels: 0,
     declaredPrimitives: 56,
-    declaredVertices: 3200,
+    declaredVertices: 3400,
     socketRole: 'attune_master_crystal',
     actionId: 'attune_mana_pillar',
     sculptFn: sculptAetherMasterCrystal,
@@ -756,9 +687,9 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     requiredGuildPlateRank: 'D',
     tags: ['labyrinth', 'mana_crystal', 'resonance_cluster', 'relay_node'],
-    voxelSize: 0.125,
+    voxelSize: 0.025,
     sx: 22,
-    sy: 24,
+    sy: 26,
     sz: 22,
     foundationVoxels: 0,
     declaredPrimitives: 60,
@@ -777,13 +708,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     requiredGuildPlateRank: 'D',
     tags: ['labyrinth', 'mana_crystal', 'refraction_prism', 'light_puzzle'],
-    voxelSize: 0.125,
-    sx: 20,
-    sy: 22,
-    sz: 20,
+    voxelSize: 0.025,
+    sx: 22,
+    sy: 24,
+    sz: 22,
     foundationVoxels: 0,
     declaredPrimitives: 50,
-    declaredVertices: 2800,
+    declaredVertices: 3200,
     socketRole: 'rotate_prism_dais',
     actionId: 'align_refraction_beam',
     sculptFn: sculptRefractionConduitDias,
@@ -798,9 +729,9 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     requiredGuildPlateRank: 'C',
     tags: ['labyrinth', 'mana_crystal', 'brass_astrolabe', 'star_seal'],
-    voxelSize: 0.125,
+    voxelSize: 0.025,
     sx: 22,
-    sy: 24,
+    sy: 26,
     sz: 22,
     foundationVoxels: 0,
     declaredPrimitives: 58,
@@ -819,13 +750,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     requiredGuildPlateRank: 'C',
     tags: ['labyrinth', 'mana_crystal', 'gravity_anchor', 'floating_stele'],
-    voxelSize: 0.125,
-    sx: 20,
-    sy: 28,
-    sz: 20,
+    voxelSize: 0.025,
+    sx: 22,
+    sy: 32,
+    sz: 22,
     foundationVoxels: 0,
     declaredPrimitives: 54,
-    declaredVertices: 3000,
+    declaredVertices: 3200,
     socketRole: 'stabilize_anchor',
     actionId: 'charge_gravity_stele',
     sculptFn: sculptLevitationAnchorStele,
@@ -840,13 +771,13 @@ export const FLOOR_BIOME_AND_CRYSTAL_SPECS = [
     baseClass: 'IsekaiRelicAndGuildArtifactBase',
     requiredGuildPlateRank: 'D',
     tags: ['labyrinth', 'mana_crystal', 'cooling_basin', 'copper_heatsink'],
-    voxelSize: 0.125,
+    voxelSize: 0.025,
     sx: 21,
-    sy: 20,
+    sy: 21,
     sz: 21,
     foundationVoxels: 0,
     declaredPrimitives: 52,
-    declaredVertices: 3000,
+    declaredVertices: 3200,
     socketRole: 'vent_cryo_valve',
     actionId: 'stabilize_overheated_core',
     sculptFn: sculptCrystalCoolingBasin,

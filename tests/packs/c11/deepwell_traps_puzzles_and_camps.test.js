@@ -192,6 +192,7 @@ test('3. Source Hygiene, Copy/IP Zero-Warning, Zero Smooth Tokens & 4-Level Impo
   const allowedExternal = new Set([
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
+    '../../../../core/VoxelCraftKernel.js',
   ]);
 
   for (const file of files) {
@@ -294,6 +295,17 @@ test('5. 3D Micro-Voxel Precision Gate: >= 12 Exposed Colors, 6-BFS 0 Floating, 
 
     const ud = handle.object3D.userData;
     const cap = ASSET_BUDGETS[entry.category];
+
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(ud.craftTier, 'v2_sculpted');
+    assert.equal(ud.hasBakedAO, true);
+    if (entry.category === 'building') {
+      assert.ok(entry.budget.voxelSizeMeters <= 0.125);
+      assert.ok(ud.vertexCount >= 2400 && ud.vertexCount <= 18000);
+    } else {
+      assert.ok(entry.budget.voxelSizeMeters <= 0.035);
+      assert.ok(ud.vertexCount >= 420 && ud.vertexCount <= 6000);
+    }
 
     assert.equal(ud.floatingVoxelCount, 0, `${entry.id} has unsupported floating voxels`);
     assert.equal(ud.zeroFloatingVoxelsVerified, true);

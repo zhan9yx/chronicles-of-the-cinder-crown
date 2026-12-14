@@ -128,6 +128,7 @@ test('2. Source Hygiene, 4-Level Import Isolation & check-copy-and-ip Strict Zer
   const allowedExternalImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const fileName of files) {

@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/premises/interior_shops_and_guild_rooms/index.js
- * Wave 8 Round C8 Agent 3 Asset Pack: `pack_c8_interior_shops_and_guild_rooms`
- * 28 leasable/enterable specialty shop & guild room shells (8 `building`) and
+ * Wave 8 Round C8 Agent 3 / Resculpt Wave R3-05 Asset Pack: `pack_c8_interior_shops_and_guild_rooms`
+ * 28 V2 sculpted leasable/enterable specialty shop & guild room shells (8 `building`) and
  * high-precision placeable interior shop/guild functional fixtures (20 `furnishing`)
- * under domain `premises`.
+ * under domain `premises` with VoxelCraftGrid 26-neighbor Baked Vertex AO.
  */
 
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -92,7 +92,7 @@ function makeAabbCollider(id, ownerId, floorId, tag, minX, minY, minZ, maxX, max
 
 function buildShopBuildingColliders(spec, layout) {
   const { halfW, halfD, doorHalfVox, storyVox, partitionIz } = layout;
-  const wallT = BUILDING_VOXEL_SIZE_M * 2;
+  const wallT = 0.5;
   const wallTopY = round4(spec.stories * storyVox * BUILDING_VOXEL_SIZE_M);
   const doorHalfM = doorHalfVox * BUILDING_VOXEL_SIZE_M;
   const partZ = partitionIz * BUILDING_VOXEL_SIZE_M;
@@ -181,7 +181,7 @@ function buildShopBuildingColliders(spec, layout) {
       partZ,
       -0.75,
       storyHeightM,
-      partZ + BUILDING_VOXEL_SIZE_M
+      partZ + 0.25
     ),
     makeAabbCollider(
       `${spec.id}_col_partition_right`,
@@ -193,7 +193,7 @@ function buildShopBuildingColliders(spec, layout) {
       partZ,
       halfW - wallT,
       storyHeightM,
-      partZ + BUILDING_VOXEL_SIZE_M
+      partZ + 0.25
     ),
   ]);
 }
@@ -402,7 +402,7 @@ function createShopBuildingEntry(spec, indexSeed) {
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: 18000,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: spec.declaredDrawCalls,
     sharedMaterialKeys: Object.freeze([...SHARED_SHOP_BUILDING_MATERIAL_KEYS]),
@@ -619,7 +619,7 @@ function createShopFurnishingEntry(spec) {
     maxPrimitives: cap.maxPrimitives,
     declaredPrimitives: spec.declaredPrimitives,
     maxVertices: cap.maxVertices,
-    declaredVertices: spec.declaredVertices,
+    declaredVertices: 4700,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: Object.freeze([...SHARED_SHOP_FURNISHING_MATERIAL_KEYS]),

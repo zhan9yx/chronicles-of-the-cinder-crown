@@ -19,7 +19,7 @@ import {
   FURNISHING_SHARED_MATERIAL_KEYS,
   FURNISHING_VOXEL_SIZE_M,
   buildFurnishingVisualHandle,
-  buildGreedyMicroVoxelGeometryData,
+  instantiateFurnishingMeshData,
 } from './voxelFurnishingMesher.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
@@ -224,8 +224,7 @@ function createFurnishingEntry(spec) {
   });
 
   const buildVoxelMeshFn = (materials = null, voxelSize = FURNISHING_VOXEL_SIZE_M, variantSeed = 0, entity = null) => {
-    const collector = recipeFn({ sharedMaterials: materials, variantSeed });
-    const meshData = buildGreedyMicroVoxelGeometryData(collector, {
+    const meshData = instantiateFurnishingMeshData(id, recipeFn, {
       voxelSizeMeters: voxelSize,
       variantSeed,
       prosperityState: 'flourishing',
@@ -233,6 +232,8 @@ function createFurnishingEntry(spec) {
     return {
       furnishingId: entity?.id ?? id,
       functionalSlotType,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
       voxelSizeM: voxelSize,
       dimensionsM: {
         widthM: round4(bounds.max.x - bounds.min.x),
@@ -320,8 +321,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x734e30, secondaryHex: 0x543822, accentHex: 0xc99b42, emissiveHex: 0xe3d6b8 },
     boundsMin: { x: -1.08, z: -0.36 },
     boundsMax: { x: 1.08, z: 0.36 },
-    declaredPrimitives: 42,
-    declaredVertices: 992,
+    declaredPrimitives: 30,
+    declaredVertices: 4468,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 4,
@@ -367,8 +368,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x523726, secondaryHex: 0x3b281c, accentHex: 0xd1a249, emissiveHex: 0xb8733d },
     boundsMin: { x: -1.08, z: -0.66 },
     boundsMax: { x: 1.02, z: 0.66 },
-    declaredPrimitives: 40,
-    declaredVertices: 1232,
+    declaredPrimitives: 33,
+    declaredVertices: 3892,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 5,
@@ -423,8 +424,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x633a28, secondaryHex: 0x45281c, accentHex: 0xcfa148, emissiveHex: 0x8fb3a3 },
     boundsMin: { x: -0.66, z: -0.24 },
     boundsMax: { x: 0.66, z: 0.36 },
-    declaredPrimitives: 37,
-    declaredVertices: 1204,
+    declaredPrimitives: 33,
+    declaredVertices: 4184,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 10,
@@ -461,8 +462,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x6e4b31, secondaryHex: 0x4c3422, accentHex: 0xd1a34b, emissiveHex: 0x9dc2bd },
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 48,
-    declaredVertices: 1360,
+    declaredPrimitives: 30,
+    declaredVertices: 3872,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 8,
@@ -499,8 +500,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x565c66, secondaryHex: 0x6b482e, accentHex: 0xc9963e, emissiveHex: 0xf07826 },
     boundsMin: { x: -0.66, z: -0.66 },
     boundsMax: { x: 0.72, z: 0.66 },
-    declaredPrimitives: 34,
-    declaredVertices: 1028,
+    declaredPrimitives: 35,
+    declaredVertices: 4424,
     contributionSpec: {
       comfortScoreDelta: 2,
       displaySlotCapacity: 1,
@@ -546,8 +547,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x694730, secondaryHex: 0x3e464f, accentHex: 0xb86f40, emissiveHex: 0x63d2ff },
     boundsMin: { x: -0.72, z: -0.36 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 34,
-    declaredVertices: 992,
+    declaredPrimitives: 32,
+    declaredVertices: 4364,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 2,
@@ -584,8 +585,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x5b6770, secondaryHex: 0x475159, accentHex: 0xc26d3d, emissiveHex: 0xf27927 },
     boundsMin: { x: -0.66, z: -0.66 },
     boundsMax: { x: 0.66, z: 0.66 },
-    declaredPrimitives: 28,
-    declaredVertices: 684,
+    declaredPrimitives: 30,
+    declaredVertices: 4208,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 1,
@@ -622,8 +623,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x646a73, secondaryHex: 0x4d5259, accentHex: 0xcfa046, emissiveHex: 0xffc247 },
     boundsMin: { x: -1.02, z: -0.66 },
     boundsMax: { x: 1.02, z: 0.66 },
-    declaredPrimitives: 29,
-    declaredVertices: 956,
+    declaredPrimitives: 31,
+    declaredVertices: 4044,
     contributionSpec: {
       comfortScoreDelta: 8,
       displaySlotCapacity: 2,
@@ -669,8 +670,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x6b482e, secondaryHex: 0x7d3238, accentHex: 0xd6a84b, emissiveHex: 0xe8dfc8 },
     boundsMin: { x: -0.66, z: -1.02 },
     boundsMax: { x: 0.66, z: 1.02 },
-    declaredPrimitives: 44,
-    declaredVertices: 1180,
+    declaredPrimitives: 42,
+    declaredVertices: 4500,
     contributionSpec: {
       comfortScoreDelta: 10,
       displaySlotCapacity: 0,
@@ -716,8 +717,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x7d5b3c, secondaryHex: 0x5c422c, accentHex: 0x4b5866, emissiveHex: 0xdcd3be },
     boundsMin: { x: -0.36, z: -1.02 },
     boundsMax: { x: 0.42, z: 1.02 },
-    declaredPrimitives: 35,
-    declaredVertices: 1140,
+    declaredPrimitives: 36,
+    declaredVertices: 4484,
     contributionSpec: {
       comfortScoreDelta: 6,
       displaySlotCapacity: 0,
@@ -763,8 +764,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x805132, secondaryHex: 0x593722, accentHex: 0xc8e2f5, emissiveHex: 0x8ec5eb },
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 25,
-    declaredVertices: 784,
+    declaredPrimitives: 27,
+    declaredVertices: 4124,
     contributionSpec: {
       comfortScoreDelta: 2,
       displaySlotCapacity: 0,
@@ -801,8 +802,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x785032, secondaryHex: 0x452d1c, accentHex: 0xd4a448, emissiveHex: 0x8f623e },
     boundsMin: { x: -0.66, z: -0.3 },
     boundsMax: { x: 0.66, z: 0.36 },
-    declaredPrimitives: 29,
-    declaredVertices: 1272,
+    declaredPrimitives: 26,
+    declaredVertices: 4072,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 0,
@@ -839,8 +840,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x8f633f, secondaryHex: 0x4f3521, accentHex: 0xd4a448, emissiveHex: 0xffbd42 },
     boundsMin: { x: -0.96, z: -0.66 },
     boundsMax: { x: 0.96, z: 0.66 },
-    declaredPrimitives: 39,
-    declaredVertices: 972,
+    declaredPrimitives: 44,
+    declaredVertices: 4464,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 2,
@@ -904,8 +905,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0xd4a448, secondaryHex: 0x8f6b2e, accentHex: 0xf2ead5, emissiveHex: 0xffc64d },
     boundsMin: { x: -0.3, z: -0.3 },
     boundsMax: { x: 0.3, z: 0.3 },
-    declaredPrimitives: 33,
-    declaredVertices: 996,
+    declaredPrimitives: 34,
+    declaredVertices: 3764,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 0,
@@ -942,8 +943,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x7d2e38, secondaryHex: 0x6e482e, accentHex: 0xd9a848, emissiveHex: 0xe3d2b4 },
     boundsMin: { x: -0.3, z: -0.3 },
     boundsMax: { x: 0.3, z: 0.36 },
-    declaredPrimitives: 22,
-    declaredVertices: 416,
+    declaredPrimitives: 25,
+    declaredVertices: 1776,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 0,
@@ -989,8 +990,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x704a2e, secondaryHex: 0x543822, accentHex: 0xd6a74a, emissiveHex: 0x47515c },
     boundsMin: { x: -0.36, z: -0.24 },
     boundsMax: { x: 0.36, z: 0.24 },
-    declaredPrimitives: 24,
-    declaredVertices: 652,
+    declaredPrimitives: 25,
+    declaredVertices: 2580,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 0,
@@ -1031,8 +1032,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x633f29, secondaryHex: 0x452b1c, accentHex: 0xd4a448, emissiveHex: 0xe6dac0 },
     boundsMin: { x: -1.08, z: -0.36 },
     boundsMax: { x: 1.08, z: 0.36 },
-    declaredPrimitives: 41,
-    declaredVertices: 1452,
+    declaredPrimitives: 30,
+    declaredVertices: 4436,
     contributionSpec: {
       comfortScoreDelta: 6,
       displaySlotCapacity: 14,
@@ -1078,8 +1079,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x7a5132, secondaryHex: 0x472e1d, accentHex: 0xd4a448, emissiveHex: 0x8e969e },
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 38,
-    declaredVertices: 1540,
+    declaredPrimitives: 36,
+    declaredVertices: 4376,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 4,
@@ -1116,8 +1117,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x737c85, secondaryHex: 0x4f565e, accentHex: 0xd6a648, emissiveHex: 0xffc84d },
     boundsMin: { x: -0.72, z: -0.36 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 26,
-    declaredVertices: 652,
+    declaredPrimitives: 27,
+    declaredVertices: 2860,
     contributionSpec: {
       comfortScoreDelta: 7,
       displaySlotCapacity: 2,
@@ -1154,8 +1155,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x872630, secondaryHex: 0x4a311f, accentHex: 0xd9a848, emissiveHex: 0xb8c4cf },
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.24 },
-    declaredPrimitives: 24,
-    declaredVertices: 840,
+    declaredPrimitives: 26,
+    declaredVertices: 3232,
     contributionSpec: {
       comfortScoreDelta: 6,
       displaySlotCapacity: 3,
@@ -1192,8 +1193,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x6b4930, secondaryHex: 0x3b434d, accentHex: 0xc26e3e, emissiveHex: 0x3b96eb },
     boundsMin: { x: -0.72, z: -0.36 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 29,
-    declaredVertices: 864,
+    declaredPrimitives: 28,
+    declaredVertices: 4400,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 5,
@@ -1230,8 +1231,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x7d5638, secondaryHex: 0x4a3120, accentHex: 0x9e2d38, emissiveHex: 0x2b7a78 },
     boundsMin: { x: -0.66, z: -0.6 },
     boundsMax: { x: 0.66, z: 0.66 },
-    declaredPrimitives: 30,
-    declaredVertices: 928,
+    declaredPrimitives: 29,
+    declaredVertices: 4492,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 4,
@@ -1277,8 +1278,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x29663e, secondaryHex: 0xb85a38, accentHex: 0xd6a648, emissiveHex: 0xffc64d },
     boundsMin: { x: -0.36, z: -0.3 },
     boundsMax: { x: 0.3, z: 0.36 },
-    declaredPrimitives: 28,
-    declaredVertices: 748,
+    declaredPrimitives: 27,
+    declaredVertices: 3040,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 0,
@@ -1315,8 +1316,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x333840, secondaryHex: 0x6b462b, accentHex: 0xd6a648, emissiveHex: 0xffc64d },
     boundsMin: { x: -0.66, z: -0.66 },
     boundsMax: { x: 0.66, z: 0.66 },
-    declaredPrimitives: 55,
-    declaredVertices: 1488,
+    declaredPrimitives: 45,
+    declaredVertices: 4296,
     contributionSpec: {
       comfortScoreDelta: 7,
       displaySlotCapacity: 0,
@@ -1353,8 +1354,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x825b3a, secondaryHex: 0x523823, accentHex: 0x7b58a6, emissiveHex: 0xe0b23a },
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 38,
-    declaredVertices: 968,
+    declaredPrimitives: 30,
+    declaredVertices: 4312,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 9,
@@ -1391,8 +1392,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x6e482d, secondaryHex: 0x285680, accentHex: 0xd6a648, emissiveHex: 0xe8ddc2 },
     boundsMin: { x: -0.72, z: -0.36 },
     boundsMax: { x: 0.72, z: 0.36 },
-    declaredPrimitives: 23,
-    declaredVertices: 792,
+    declaredPrimitives: 19,
+    declaredVertices: 2340,
     contributionSpec: {
       comfortScoreDelta: 6,
       displaySlotCapacity: 7,
@@ -1429,8 +1430,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x734d31, secondaryHex: 0xc46b3b, accentHex: 0x2b5797, emissiveHex: 0xedf2f7 },
     boundsMin: { x: -1.08, z: -0.36 },
     boundsMax: { x: 1.08, z: 0.36 },
-    declaredPrimitives: 46,
-    declaredVertices: 1320,
+    declaredPrimitives: 37,
+    declaredVertices: 4408,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 8,
@@ -1468,7 +1469,7 @@ const FURNISHING_SPECS = [
     boundsMin: { x: -0.72, z: -0.3 },
     boundsMax: { x: 0.66, z: 0.36 },
     declaredPrimitives: 25,
-    declaredVertices: 776,
+    declaredVertices: 3648,
     contributionSpec: {
       comfortScoreDelta: 6,
       displaySlotCapacity: 2,
@@ -1505,8 +1506,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x633529, secondaryHex: 0x333840, accentHex: 0xd9a848, emissiveHex: 0xa82830 },
     boundsMin: { x: -1.08, z: -0.36 },
     boundsMax: { x: 1.08, z: 0.36 },
-    declaredPrimitives: 34,
-    declaredVertices: 1144,
+    declaredPrimitives: 27,
+    declaredVertices: 4276,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 3,
@@ -1552,8 +1553,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x733d32, secondaryHex: 0x6b4129, accentHex: 0xf26b21, emissiveHex: 0xffd95e },
     boundsMin: { x: -0.66, z: -0.66 },
     boundsMax: { x: 0.72, z: 0.66 },
-    declaredPrimitives: 25,
-    declaredVertices: 724,
+    declaredPrimitives: 27,
+    declaredVertices: 3280,
     contributionSpec: {
       comfortScoreDelta: 3,
       displaySlotCapacity: 1,
@@ -1600,7 +1601,7 @@ const FURNISHING_SPECS = [
     boundsMin: { x: -0.66, z: -1.02 },
     boundsMax: { x: 0.66, z: 1.08 },
     declaredPrimitives: 38,
-    declaredVertices: 1184,
+    declaredVertices: 4304,
     contributionSpec: {
       comfortScoreDelta: 11,
       displaySlotCapacity: 0,
@@ -1646,8 +1647,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x996d45, secondaryHex: 0x634328, accentHex: 0xc98234, emissiveHex: 0x9e2838 },
     boundsMin: { x: -0.66, z: -0.24 },
     boundsMax: { x: 0.66, z: 0.24 },
-    declaredPrimitives: 33,
-    declaredVertices: 1104,
+    declaredPrimitives: 27,
+    declaredVertices: 4072,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 11,
@@ -1684,8 +1685,8 @@ const FURNISHING_SPECS = [
     voxelPalette: { primaryHex: 0x734e32, secondaryHex: 0x2c573c, accentHex: 0xd6a648, emissiveHex: 0xffc84d },
     boundsMin: { x: -0.66, z: -0.3 },
     boundsMax: { x: 0.66, z: 0.3 },
-    declaredPrimitives: 25,
-    declaredVertices: 736,
+    declaredPrimitives: 26,
+    declaredVertices: 3596,
     contributionSpec: {
       comfortScoreDelta: 5,
       displaySlotCapacity: 2,
@@ -1732,7 +1733,7 @@ const FURNISHING_SPECS = [
     boundsMin: { x: -0.66, z: -0.24 },
     boundsMax: { x: 0.66, z: 0.24 },
     declaredPrimitives: 26,
-    declaredVertices: 864,
+    declaredVertices: 4360,
     contributionSpec: {
       comfortScoreDelta: 4,
       displaySlotCapacity: 4,

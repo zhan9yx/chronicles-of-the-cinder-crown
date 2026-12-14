@@ -129,6 +129,7 @@ test('2. 4-level import isolation & code hygiene across src/content/packs/premis
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
 
   for (const absFile of jsFiles) {
@@ -165,7 +166,8 @@ test('2. 4-level import isolation & code hygiene across src/content/packs/premis
         spec.endsWith('.js');
       const isFourLevelAllowed =
         (spec === '../../../../registry/PolymorphicBaseClasses.js' ||
-          spec === '../../../../contracts/validators.js') &&
+          spec === '../../../../contracts/validators.js' ||
+          spec === '../../../../core/VoxelCraftKernel.js') &&
         allowedExternalTargets.has(resolvedAbs);
       assert.ok(
         isSameDir || isFourLevelAllowed,
@@ -319,8 +321,11 @@ test('5. Live 3D greedy micro-voxel meshing, 0 floating voxels, >=12 colors, >=1
     const handle = entry.buildVisual({ scope, prosperityState: 'flourishing' });
 
     assert.equal(handle.assetId, entry.id);
-    assert.equal(handle.buffers.length, 1);
-    assert.equal(entry.budget.declaredDrawCalls, 1);
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(handle.object3D.stats.hasBakedAO, true);
+    assert.ok(handle.buffers.length >= 2 && handle.buffers.length <= 3);
+    assert.equal(handle.buffers.length, entry.budget.declaredDrawCalls);
+    assert.ok(entry.budget.declaredDrawCalls <= cap.maxDrawCalls);
 
     const st = handle.object3D.stats;
     assert.equal(st.floatingVoxelsPruned, 0, `${entry.id} pruned floating voxels`);

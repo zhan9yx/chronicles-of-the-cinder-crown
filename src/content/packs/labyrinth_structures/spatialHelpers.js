@@ -112,8 +112,8 @@ export function buildDwellingSpatialPackage({
   wallHeightM,
   foundationSkirtDepthM,
   doorSide = '+z',
-  doorClearWidthM = 1.25,
-  doorClearHeightM = 2.2,
+  doorClearWidthM = 1.8,
+  doorClearHeightM = 2.3,
   extraMargins = { minX: 0.6, maxX: 0.6, minZ: 0.6, maxZ: 0.6, roofH: 2.8 },
 }) {
   const halfW = footprintWidthM * 0.5;
@@ -177,7 +177,7 @@ export function buildDwellingSpatialPackage({
   ];
 
   if (doorSide === '+x') {
-    // South (+Z) solid wall, East (+X) split around 1.25m clear doorway
+    // South (+Z) solid wall, East (+X) split around >= 1.6m clear stone arch doorway
     colliders.push(
       makeAabbCollider(
         `${id}_col_wall_south`,
@@ -229,7 +229,7 @@ export function buildDwellingSpatialPackage({
       )
     );
   } else {
-    // East (+X) solid wall, South (+Z) split around 1.25m clear doorway
+    // East (+X) solid wall, South (+Z) split around >= 1.6m clear stone arch doorway
     colliders.push(
       makeAabbCollider(
         `${id}_col_wall_east`,
@@ -411,7 +411,7 @@ export function createVoxelBudget({
   declaredVertices,
   maxDrawCalls,
   declaredDrawCalls = 4,
-  voxelSizeMeters = 0.2,
+  voxelSizeMeters = 0.1,
 }) {
   return Object.freeze({
     category,

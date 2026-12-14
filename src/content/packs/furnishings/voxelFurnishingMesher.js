@@ -1,19 +1,30 @@
 /**
  * @file src/content/packs/furnishings/voxelFurnishingMesher.js
- * Pure-ESM stepped micro-voxel volume builder, 6-neighbor grounded connectivity auditor,
- * and 6-face 2D greedy quad mesher for Track C placeable interior furnishings (domain: furnishings).
+ * Pure-ESM V2 micro-voxel sculpting & 26-neighbor Baked-AO greedy meshing adapter
+ * for Track C placeable interior furnishings (pack_c1_furnishings_interior_fixtures).
  *
- * Enforces:
+ * Upgraded in Wave R3 (R3-01) onto VoxelCraftKernel:
+ * - Fine 0.030m sub-voxel sculpting resolution (2x subdivision of 0.06m macro coordinates).
+ * - 26-neighbor 4-corner Baked Vertex AO + directional hemisphere & height-grounding shading.
  * - Feet / bottom-center pivot at (0, 0, 0) with grounded bounds.min.y === 0.
- * - Strictly stepped micro-voxel boxes and greedy-merged quads (zero smooth primitives).
- * - 6-neighbor BFS floating-voxel verification (0 unsupported floating voxels) and rich palette tracking.
+ * - Strict 6-neighbor grounded BFS floating-voxel audit (0 unsupported floating voxels).
+ * - Bespoke fine joinery & tabletop prop builders (bead-by-bead abacus, twin-suspended-pan
+ *   brass balance scale, open cowhide master ledger, 3D U-loop drawer pulls, staggered book
+ *   spines, mortised cross-stretchers, and stepped diagonal knee braces).
  * - At most 2 draw calls mapped to shared material keys:
  *   0 -> voxel_furnishing_wood_shared
  *   1 -> voxel_furnishing_metal_shared
  * - Lazy execution strictly inside buildVisual(ctx) / buildVoxelMeshFn with deterministic dispose().
  */
 
-export const FURNISHING_VOXEL_SIZE_M = 0.06;
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+
+export const FURNISHING_VOXEL_SIZE_M = 0.03;
+const MACRO_SUBDIV = 2;
 
 export const SHARED_WOOD_MATERIAL_KEY = 'voxel_furnishing_wood_shared';
 export const SHARED_METAL_MATERIAL_KEY = 'voxel_furnishing_metal_shared';
@@ -36,16 +47,22 @@ function clampByte(v) {
   return v | 0;
 }
 
-/**
- * Deterministically modulates a 24-bit RGB hex color for prosperity state and variant seed
- * without altering color identity (keeps greedy merging coherent per color token).
- */
-export function modulateVoxelHex(hexColor, prosperityState = 'flourishing', variantSeed = 0) {
-  const base = Number(hexColor) & 0xffffff;
+function clampFloat01(v) {
+  if (v <= 0) return 0;
+  if (v >= 1) return 1;
+  return v;
+}
+
+function computeProsperitySeedFactor(prosperityState = 'flourishing', variantSeed = 0) {
   const lumScale = PROSPERITY_LUMINANCE_SCALE[prosperityState] ?? 1.0;
   const seedInt = Math.abs(Math.trunc(Number(variantSeed) || 0));
   const seedShift = seedInt === 0 ? 1.0 : 0.96 + (((seedInt * 2654435761) >>> 24) / 255) * 0.08;
-  const factor = lumScale * seedShift;
+  return lumScale * seedShift;
+}
+
+export function modulateVoxelHex(hexColor, prosperityState = 'flourishing', variantSeed = 0) {
+  const base = Number(hexColor) & 0xffffff;
+  const factor = computeProsperitySeedFactor(prosperityState, variantSeed);
   if (Math.abs(factor - 1.0) < 1e-4) {
     return base;
   }
@@ -55,18 +72,6 @@ export function modulateVoxelHex(hexColor, prosperityState = 'flourishing', vari
   return (r << 16) | (g << 8) | b;
 }
 
-function unpackRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
-}
-
-/**
- * Counts unsupported floating filled voxels in a 3D grid using strict 6-neighbor face-adjacency BFS
- * seeded from all occupied grounded cells at iy === 0.
- */
 export function countUnsupportedFloatingVoxelsInGrid(grid, nx, ny, nz, filledVoxelCount) {
   if (filledVoxelCount <= 0) {
     return 0;
@@ -152,21 +157,115 @@ export function countUnsupportedFloatingVoxelsInGrid(grid, nx, ny, nz, filledVox
   return filledVoxelCount - tail;
 }
 
+function countFloatingVoxelsOnCraftGrid(craftGrid) {
+  const { dimX, dimY, dimZ, cells } = craftGrid;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  let filled = 0;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] !== 0) filled += 1;
+  }
+  if (filled === 0) return { filledVoxelCount: 0, floatingVoxelCount: 0 };
+
+  const visited = new Uint8Array(cells.length);
+  const queue = new Int32Array(filled);
+  let head = 0;
+  let tail = 0;
+
+  for (let z = 0; z < dimZ; z += 1) {
+    const zBase = z * strideZ;
+    for (let x = 0; x < dimX; x += 1) {
+      const idx = zBase + x;
+      if (cells[idx] !== 0 && visited[idx] === 0) {
+        visited[idx] = 1;
+        queue[tail] = idx;
+        tail += 1;
+      }
+    }
+  }
+
+  while (head < tail) {
+    const cur = queue[head];
+    head += 1;
+    const iy = Math.floor(cur / strideY);
+    const rem = cur - iy * strideY;
+    const iz = Math.floor(rem / strideZ);
+    const ix = rem - iz * strideZ;
+
+    if (ix + 1 < dimX) {
+      const n = cur + 1;
+      if (cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (ix - 1 >= 0) {
+      const n = cur - 1;
+      if (cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iz + 1 < dimZ) {
+      const n = cur + strideZ;
+      if (cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iz - 1 >= 0) {
+      const n = cur - strideZ;
+      if (cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iy + 1 < dimY) {
+      const n = cur + strideY;
+      if (cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+    if (iy - 1 >= 0) {
+      const n = cur - strideY;
+      if (cells[n] !== 0 && visited[n] === 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    }
+  }
+
+  return {
+    filledVoxelCount: filled,
+    floatingVoxelCount: filled - tail,
+  };
+}
+
+function ensureOutwardCcwWinding(positions, normals, indices) {
+  for (let i = 0; i + 2 < indices.length; i += 3) {
+    const i0 = indices[i] * 3;
+    const i1 = indices[i + 1] * 3;
+    const i2 = indices[i + 2] * 3;
+    const ax = positions[i1] - positions[i0];
+    const ay = positions[i1 + 1] - positions[i0 + 1];
+    const az = positions[i1 + 2] - positions[i0 + 2];
+    const bx = positions[i2] - positions[i0];
+    const by = positions[i2 + 1] - positions[i0 + 1];
+    const bz = positions[i2 + 2] - positions[i0 + 2];
+    const cx = ay * bz - az * by;
+    const cy = az * bx - ax * bz;
+    const cz = ax * by - ay * bx;
+    const dot = cx * normals[i0] + cy * normals[i0 + 1] + cz * normals[i0 + 2];
+    if (dot < 0) {
+      const tmp = indices[i + 1];
+      indices[i + 1] = indices[i + 2];
+      indices[i + 2] = tmp;
+    }
+  }
+}
+
 /**
- * Helper used inside furnishing recipe functions to accumulate stepped micro-voxel boxes
- * on an integer grid [0..nx) x [0..ny) x [0..nz).
+ * Dual-scale V2 collector operating on a fine 0.030m sub-voxel grid (2x subdivision of macro
+ * [0..macroNx) x [0..macroNy) x [0..macroNz) coordinates).
  */
-export function createVoxelBoxCollector(nx, ny, nz) {
+export function createVoxelBoxCollector(macroNx, macroNy, macroNz) {
+  const nx = Math.round(macroNx * MACRO_SUBDIV);
+  const ny = Math.round(macroNy * MACRO_SUBDIV);
+  const nz = Math.round(macroNz * MACRO_SUBDIV);
   const boxes = [];
   const partTagSet = new Set();
+  let structuralPrimitiveCount = 0;
 
-  function addBox(x0, y0, z0, x1, y1, z1, hexColor, materialSlot = 0, partTag = 'frame') {
-    const ix0 = Math.max(0, Math.min(nx, Math.round(x0)));
-    const iy0 = Math.max(0, Math.min(ny, Math.round(y0)));
-    const iz0 = Math.max(0, Math.min(nz, Math.round(z0)));
-    const ix1 = Math.max(ix0, Math.min(nx, Math.round(x1)));
-    const iy1 = Math.max(iy0, Math.min(ny, Math.round(y1)));
-    const iz1 = Math.max(iz0, Math.min(nz, Math.round(z1)));
+  function addFineBox(fx0, fy0, fz0, fx1, fy1, fz1, hexColor, materialSlot = 0, partTag = 'frame', countAsPrimitive = false) {
+    const ix0 = Math.max(0, Math.min(nx, Math.round(fx0)));
+    const iy0 = Math.max(0, Math.min(ny, Math.round(fy0)));
+    const iz0 = Math.max(0, Math.min(nz, Math.round(fz0)));
+    const ix1 = Math.max(ix0, Math.min(nx, Math.round(fx1)));
+    const iy1 = Math.max(iy0, Math.min(ny, Math.round(fy1)));
+    const iz1 = Math.max(iz0, Math.min(nz, Math.round(fz1)));
 
     if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) {
       return;
@@ -186,408 +285,421 @@ export function createVoxelBoxCollector(nx, ny, nz) {
     if (partTag) {
       partTagSet.add(String(partTag));
     }
+    if (countAsPrimitive) {
+      structuralPrimitiveCount += 1;
+    }
+  }
+
+  function countAssembly(partTag) {
+    structuralPrimitiveCount += 1;
+    if (partTag) {
+      partTagSet.add(String(partTag));
+    }
+  }
+
+  function addBox(mx0, my0, mz0, mx1, my1, mz1, hexColor, materialSlot = 0, partTag = 'frame') {
+    addFineBox(
+      mx0 * MACRO_SUBDIV,
+      my0 * MACRO_SUBDIV,
+      mz0 * MACRO_SUBDIV,
+      mx1 * MACRO_SUBDIV,
+      my1 * MACRO_SUBDIV,
+      mz1 * MACRO_SUBDIV,
+      hexColor,
+      materialSlot,
+      partTag,
+      true
+    );
   }
 
   /**
-   * Builds a stepped octagonal barrel/cask approximation along X from overlapping orthogonal boxes.
+   * True 8-sided 3-band chamfered octagonal prism along X (zero 1-voxel stair noise).
    */
-  function addSteppedOctagonalPrismAlongX(x0, x1, cy, cz, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_cask') {
-    const r = Math.max(2, Math.round(radiusVox));
-    const inner = Math.max(1, r - 1);
-    addBox(x0, cy - inner, cz - r, x1, cy + inner, cz + r, hexColor, materialSlot, partTag);
-    addBox(x0, cy - r, cz - inner, x1, cy + r, cz + inner, hexColor, materialSlot, partTag);
-    if (r >= 3) {
-      const diag = Math.max(1, r - 1);
-      addBox(x0, cy - diag, cz - diag, x1, cy + diag, cz + diag, hexColor, materialSlot, partTag);
+  function addSteppedOctagonalPrismAlongX(mx0, mx1, mcy, mcz, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_cask') {
+    const fx0 = Math.round(mx0 * MACRO_SUBDIV);
+    const fx1 = Math.round(mx1 * MACRO_SUBDIV);
+    const fcy = Math.round(mcy * MACRO_SUBDIV);
+    const fcz = Math.round(mcz * MACRO_SUBDIV);
+    const fr = Math.max(3, Math.round(radiusVox * MACRO_SUBDIV));
+    const mid = Math.max(1, Math.round(fr * 0.46));
+    const diag = Math.max(2, Math.round(fr * 0.76));
+    countAssembly(partTag);
+
+    addFineBox(fx0, fcy - mid, fcz - fr, fx1, fcy + mid, fcz + fr, hexColor, materialSlot, partTag, false);
+    addFineBox(fx0, fcy - fr, fcz - mid, fx1, fcy + fr, fcz + mid, hexColor, materialSlot, partTag, false);
+    addFineBox(fx0, fcy - diag, fcz - diag, fx1, fcy + diag, fcz + diag, hexColor, materialSlot, partTag, false);
+  }
+
+  /**
+   * True 8-sided 3-band chamfered octagonal prism along Y (cauldrons, urns, alembics, globes, cheeses).
+   */
+  function addSteppedOctagonalPrismAlongY(my0, my1, mcx, mcz, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_pot') {
+    const fy0 = Math.round(my0 * MACRO_SUBDIV);
+    const fy1 = Math.round(my1 * MACRO_SUBDIV);
+    const fcx = Math.round(mcx * MACRO_SUBDIV);
+    const fcz = Math.round(mcz * MACRO_SUBDIV);
+    const fr = Math.max(3, Math.round(radiusVox * MACRO_SUBDIV));
+    const mid = Math.max(1, Math.round(fr * 0.46));
+    const diag = Math.max(2, Math.round(fr * 0.76));
+    countAssembly(partTag);
+
+    addFineBox(fcx - mid, fy0, fcz - fr, fcx + mid, fy1, fcz + fr, hexColor, materialSlot, partTag, false);
+    addFineBox(fcx - fr, fy0, fcz - mid, fcx + fr, fy1, fcz + mid, hexColor, materialSlot, partTag, false);
+    addFineBox(fcx - diag, fy0, fcz - diag, fcx + diag, fy1, fcz + diag, hexColor, materialSlot, partTag, false);
+  }
+
+  /**
+   * True 8-sided 3-band chamfered octagonal prism along Z (tavern casks, skillets, wheels).
+   */
+  function addSteppedOctagonalPrismAlongZ(mz0, mz1, mcx, mcy, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_cask') {
+    const fz0 = Math.round(mz0 * MACRO_SUBDIV);
+    const fz1 = Math.round(mz1 * MACRO_SUBDIV);
+    const fcx = Math.round(mcx * MACRO_SUBDIV);
+    const fcy = Math.round(mcy * MACRO_SUBDIV);
+    const fr = Math.max(3, Math.round(radiusVox * MACRO_SUBDIV));
+    const mid = Math.max(1, Math.round(fr * 0.46));
+    const diag = Math.max(2, Math.round(fr * 0.76));
+    countAssembly(partTag);
+
+    addFineBox(fcx - mid, fcy - fr, fz0, fcx + mid, fcy + fr, fz1, hexColor, materialSlot, partTag, false);
+    addFineBox(fcx - fr, fcy - mid, fz0, fcx + fr, fcy + mid, fz1, hexColor, materialSlot, partTag, false);
+    addFineBox(fcx - diag, fcy - diag, fz0, fcx + diag, fcy + diag, fz1, hexColor, materialSlot, partTag, false);
+  }
+
+  function addChamferedSlab(mx0, my0, mz0, mx1, my0Top, mz1, rimHex, centerHex, materialSlot = 0, partTag = 'chamfered_molding') {
+    const fx0 = Math.round(mx0 * MACRO_SUBDIV);
+    const fy0 = Math.round(my0 * MACRO_SUBDIV);
+    const fz0 = Math.round(mz0 * MACRO_SUBDIV);
+    const fx1 = Math.round(mx1 * MACRO_SUBDIV);
+    const fy1 = Math.round(my0Top * MACRO_SUBDIV);
+    const fz1 = Math.round(mz1 * MACRO_SUBDIV);
+    countAssembly(partTag);
+
+    addFineBox(fx0, fy0, fz0, fx1, fy1, fz1, rimHex, materialSlot, partTag, false);
+    if (fx1 - fx0 >= 6 && fz1 - fz0 >= 6) {
+      addFineBox(fx0 + 2, fy1 - 1, fz0 + 2, fx1 - 2, fy1, fz1 - 2, centerHex, materialSlot, `${partTag}_inlay`, false);
+    }
+  }
+
+  function addDiagonalKneeBracesX(fxLeftInner, fxRightInner, fyBeamUnder, fz0, fz1, stepsFine, hexColor, materialSlot = 0, partTag = 'diagonal_knee_brace') {
+    const steps = Math.max(2, Math.min(6, Math.round(stepsFine)));
+    countAssembly(partTag);
+    for (let s = 0; s < steps; s += 1) {
+      const span = steps - s;
+      const yRow = fyBeamUnder - 1 - s;
+      if (yRow < 0) break;
+      addFineBox(fxLeftInner, yRow, fz0, fxLeftInner + span, yRow + 1, fz1, hexColor, materialSlot, partTag, false);
+      addFineBox(fxRightInner - span, yRow, fz0, fxRightInner, yRow + 1, fz1, hexColor, materialSlot, partTag, false);
+    }
+  }
+
+  function addDiagonalKneeBracesZ(fzBackInner, fzFrontInner, fyBeamUnder, fx0, fx1, stepsFine, hexColor, materialSlot = 0, partTag = 'diagonal_knee_brace') {
+    const steps = Math.max(2, Math.min(6, Math.round(stepsFine)));
+    countAssembly(partTag);
+    for (let s = 0; s < steps; s += 1) {
+      const span = steps - s;
+      const yRow = fyBeamUnder - 1 - s;
+      if (yRow < 0) break;
+      addFineBox(fx0, yRow, fzBackInner, fx1, yRow + 1, fzBackInner + span, hexColor, materialSlot, partTag, false);
+      addFineBox(fx0, yRow, fzFrontInner - span, fx1, yRow + 1, fzFrontInner, hexColor, materialSlot, partTag, false);
+    }
+  }
+
+  function addCrossStretcherX(fx0, fy0, fz0, fx1, fy1, fz1, railHex, braceHex, materialSlot = 0, partTag = 'cross_stretcher') {
+    countAssembly(partTag);
+    addFineBox(fx0, fy0, fz0, fx1, fy1, fz1, railHex, materialSlot, partTag, false);
+    for (let s = 0; s < 3; s += 1) {
+      const span = 3 - s;
+      if (fy0 - 1 - s >= 0) {
+        addFineBox(fx0, fy0 - 1 - s, fz0, fx0 + span, fy0 - s, fz1, braceHex, materialSlot, `${partTag}_gusset`, false);
+        addFineBox(fx1 - span, fy0 - 1 - s, fz0, fx1, fy0 - s, fz1, braceHex, materialSlot, `${partTag}_gusset`, false);
+      }
+    }
+  }
+
+  function addDrawerFrontWithPull(fx0, fy0, fx1, fy1, fzFace, dirZ, faceHex, borderHex, brassHex, ironHex, pullTag = 'drawer_handle') {
+    countAssembly(pullTag);
+    const fz0 = dirZ > 0 ? fzFace : fzFace - 1;
+    const fz1 = fz0 + 1;
+    const pz0 = dirZ > 0 ? fz1 : fz0 - 1;
+    const pz1 = pz0 + 1;
+
+    addFineBox(fx0, fy0, fz0, fx1, fy1, fz1, faceHex, 0, 'drawer_panel', false);
+    const cx = Math.floor((fx0 + fx1) * 0.5);
+    const cy = Math.floor((fy0 + fy1) * 0.5);
+
+    if (fx1 - fx0 >= 10 && fy1 - fy0 >= 5) {
+      // 3D U-shaped projecting brass bail handle + keyhole plate
+      addFineBox(cx - 2, cy, pz0, cx - 1, cy + 1, pz1, brassHex, 1, pullTag, false);
+      addFineBox(cx + 1, cy, pz0, cx + 2, cy + 1, pz1, brassHex, 1, pullTag, false);
+      addFineBox(cx - 2, cy - 1, pz0, cx + 2, cy, pz1, brassHex, 1, pullTag, false);
+      if (ironHex && fy1 - 2 > cy) {
+        addFineBox(cx - 1, fy1 - 2, fz0, cx + 1, fy1 - 1, fz1, ironHex, 1, 'drawer_keyhole', false);
+      }
+    } else {
+      addFineBox(Math.max(fx0, cx - 1), cy, pz0, Math.min(fx1, cx + 2), cy + 1, pz1, brassHex, 1, pullTag, false);
     }
   }
 
   /**
-   * Builds a stepped octagonal urn/vessel approximation along Y from overlapping orthogonal boxes.
+   * Sculpts staggered multi-height, multi-hue bound book spines with gilt bands (zero noisy air-slits).
    */
-  function addSteppedOctagonalPrismAlongY(y0, y1, cx, cz, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_pot') {
-    const r = Math.max(2, Math.round(radiusVox));
-    const inner = Math.max(1, r - 1);
-    addBox(cx - inner, y0, cz - r, cx + inner, y1, cz + r, hexColor, materialSlot, partTag);
-    addBox(cx - r, y0, cz - inner, cx + r, y1, cz + inner, hexColor, materialSlot, partTag);
-  }
+  function addStaggeredBookRow(fx0, fyBase, fzBack, fx1, fzFront, paletteHexes, giltHex = 0xd4a448, partTag = 'staggered_book_spines') {
+    const colors = Array.isArray(paletteHexes) && paletteHexes.length > 0
+      ? paletteHexes
+      : [0x8f2d34, 0x2d4870, 0x2e6b4e, 0x73492b];
+    const heights = [9, 7, 10, 8, 9];
+    const widths = [4, 3, 4, 3, 4];
+    countAssembly(partTag);
 
-  /**
-   * Builds a stepped octagonal cask/mirror/wheel solid along Z from overlapping orthogonal boxes.
-   */
-  function addSteppedOctagonalPrismAlongZ(z0, z1, cx, cy, radiusVox, hexColor, materialSlot = 0, partTag = 'octagonal_cask') {
-    const r = Math.max(2, Math.round(radiusVox));
-    const inner = Math.max(1, r - 1);
-    addBox(cx - inner, cy - r, z0, cx + inner, cy + r, z1, hexColor, materialSlot, partTag);
-    addBox(cx - r, cy - inner, z0, cx + r, cy + inner, z1, hexColor, materialSlot, partTag);
-  }
+    let curX = fx0;
+    let idx = 0;
+    while (curX + 2 <= fx1) {
+      const w = Math.min(widths[idx % widths.length], fx1 - curX);
+      const h = heights[idx % heights.length];
+      const col = colors[idx % colors.length];
 
-  /**
-   * Adds a stepped chamfered molding slab (beveled outer rim + slightly raised or inlaid top center)
-   * to avoid flat featureless cabinet or tabletop surfaces.
-   */
-  function addChamferedSlab(x0, y0, z0, x1, y0Top, z1, rimHex, centerHex, materialSlot = 0, partTag = 'chamfered_molding') {
-    addBox(x0, y0, z0, x1, y0Top, z1, rimHex, materialSlot, partTag);
-    if (x1 - x0 >= 4 && z1 - z0 >= 4) {
-      addBox(x0 + 1, y0Top - 1, z0 + 1, x1 - 1, y0Top, z1 - 1, centerHex, materialSlot, `${partTag}_inlay`);
+      addFineBox(curX, fyBase, fzBack, curX + w, fyBase + h, fzFront, col, 0, partTag, false);
+      if (h >= 10 && fzFront - fzBack >= 2) {
+        addFineBox(curX, fyBase + h - 2, fzFront - 1, curX + w, fyBase + h - 1, fzFront, giltHex, 1, `${partTag}_gilt`, false);
+      }
+      curX += w;
+      idx += 1;
     }
+  }
+
+  /**
+   * Sculpts a wood-backed discrete bead-by-bead brass merchant abacus (11 x 2 x 9 fine voxels):
+   * hardwood tray base + mortised perimeter frame + transverse reckoning beam + 4 parallel rods
+   * with discrete separated brass heaven-beads and earth-bead clusters.
+   */
+  function addBeadedAbacus(fx0, fyBase, fz0, frameHex, rodHex, beadHex, partTag = 'abacus_beads') {
+    countAssembly('abacus_frame');
+    countAssembly(partTag);
+
+    const darkTray = shadeColorHex(frameHex, 0.78);
+    addFineBox(fx0, fyBase, fz0, fx0 + 11, fyBase + 1, fz0 + 9, darkTray, 0, 'abacus_tray', false);
+    addFineBox(fx0, fyBase + 1, fz0, fx0 + 11, fyBase + 2, fz0 + 1, frameHex, 0, 'abacus_frame', false);
+    addFineBox(fx0, fyBase + 1, fz0 + 8, fx0 + 11, fyBase + 2, fz0 + 9, frameHex, 0, 'abacus_frame', false);
+    addFineBox(fx0, fyBase + 1, fz0 + 1, fx0 + 1, fyBase + 2, fz0 + 8, frameHex, 0, 'abacus_frame', false);
+    addFineBox(fx0 + 10, fyBase + 1, fz0 + 1, fx0 + 11, fyBase + 2, fz0 + 8, frameHex, 0, 'abacus_frame', false);
+    addFineBox(fx0 + 1, fyBase + 1, fz0 + 3, fx0 + 10, fyBase + 2, fz0 + 4, shadeColorHex(frameHex, 1.15), 0, 'abacus_beam', false);
+
+    // 4 parallel iron reckoning wires + discrete separated brass heaven & earth bead clusters
+    const beadPatterns = [
+      { heavenZ: 2, earthSpans: [[4, 6], [7, 8]] },
+      { heavenZ: 1, earthSpans: [[4, 5], [6, 8]] },
+      { heavenZ: 2, earthSpans: [[4, 7]] },
+      { heavenZ: 1, earthSpans: [[5, 8]] },
+    ];
+    for (let col = 0; col < 4; col += 1) {
+      const rx = fx0 + 2 + col * 2;
+      addFineBox(rx, fyBase, fz0 + 1, rx + 1, fyBase + 1, fz0 + 8, rodHex, 1, 'abacus_rod', false);
+      const pat = beadPatterns[col];
+      addFineBox(rx, fyBase + 1, fz0 + pat.heavenZ, rx + 1, fyBase + 2, fz0 + pat.heavenZ + 1, beadHex, 1, partTag, false);
+      for (let k = 0; k < pat.earthSpans.length; k += 1) {
+        const [ez0, ez1] = pat.earthSpans[k];
+        addFineBox(rx, fyBase + 1, fz0 + ez0, rx + 1, fyBase + 2, fz0 + ez1, beadHex, 1, partTag, false);
+      }
+    }
+  }
+
+  /**
+   * Sculpts a twin-suspended-pan brass merchant balance scale (15 x 7 x 5 fine voxels):
+   * stepped weighted pedestal, tall center column + pointer needle sheath, horizontal beam,
+   * left & right hanging chains, and two dished weighing pans hovering 3cm above the desktop.
+   */
+  function addTwinPanBalanceScale(fxCenter, fyBase, fzCenter, brassHex, chainHex, weightHex, silverHex = 0xdbe4ed) {
+    countAssembly('scale_base');
+    countAssembly('scale_beam');
+    countAssembly('scale_suspended_pans');
+
+    addFineBox(fxCenter - 3, fyBase, fzCenter - 2, fxCenter + 4, fyBase + 1, fzCenter + 3, chainHex, 1, 'scale_base', false);
+    addFineBox(fxCenter - 2, fyBase + 1, fzCenter - 1, fxCenter + 3, fyBase + 2, fzCenter + 2, brassHex, 1, 'scale_base', false);
+    addFineBox(fxCenter, fyBase + 2, fzCenter, fxCenter + 1, fyBase + 7, fzCenter + 1, brassHex, 1, 'scale_stem', false);
+    addFineBox(fxCenter - 1, fyBase + 4, fzCenter, fxCenter + 2, fyBase + 6, fzCenter + 1, chainHex, 1, 'scale_pointer_sheath', false);
+
+    addFineBox(fxCenter - 7, fyBase + 6, fzCenter, fxCenter + 8, fyBase + 7, fzCenter + 1, brassHex, 1, 'scale_beam', false);
+
+    // Left & right hanging chains + mid-air dished brass pans (hovering at fyBase + 1 .. fyBase + 3)
+    const panCentersX = [fxCenter - 6, fxCenter + 6];
+    for (let side = 0; side < 2; side += 1) {
+      const px = panCentersX[side];
+      addFineBox(px, fyBase + 2, fzCenter, px + 1, fyBase + 6, fzCenter + 1, chainHex, 1, 'scale_suspension_chain', false);
+      addFineBox(px - 2, fyBase + 1, fzCenter - 2, px + 3, fyBase + 2, fzCenter + 3, brassHex, 1, 'scale_pan_dish', false);
+      addFineBox(px - 2, fyBase + 2, fzCenter - 2, px + 3, fyBase + 3, fzCenter - 1, brassHex, 1, 'scale_pan_rim', false);
+      addFineBox(px - 2, fyBase + 2, fzCenter + 2, px + 3, fyBase + 3, fzCenter + 3, brassHex, 1, 'scale_pan_rim', false);
+    }
+
+    addFineBox(fxCenter - 7, fyBase + 2, fzCenter - 1, fxCenter - 5, fyBase + 3, fzCenter + 1, weightHex, 1, 'scale_assay_weight', false);
+    addFineBox(fxCenter + 5, fyBase + 2, fzCenter - 1, fxCenter + 7, fyBase + 3, fzCenter + 1, silverHex, 1, 'scale_silver_ingot', false);
+  }
+
+  /**
+   * Sculpts an open splayed cowhide master ledger (15 x 3 x 10 fine voxels):
+   * dark leather covers, brass corner guards, sunken spine valley between splayed cream
+   * parchment pages, ruled ink script columns, and trailing crimson silk ribbon.
+   */
+  function addOpenCowhideLedger(fx0, fyBase, fz0, leatherHex, brassHex, pageHex, inkHex, ribbonHex) {
+    countAssembly('ledger_cover');
+    countAssembly('ledger_pages');
+
+    addFineBox(fx0, fyBase, fz0, fx0 + 15, fyBase + 1, fz0 + 10, leatherHex, 0, 'ledger_cover', false);
+    addFineBox(fx0 + 7, fyBase, fz0, fx0 + 8, fyBase + 2, fz0 + 10, shadeColorHex(leatherHex, 0.82), 0, 'ledger_spine', false);
+    addFineBox(fx0, fyBase, fz0, fx0 + 2, fyBase + 1, fz0 + 2, brassHex, 1, 'ledger_brass_corner', false);
+    addFineBox(fx0 + 13, fyBase, fz0, fx0 + 15, fyBase + 1, fz0 + 2, brassHex, 1, 'ledger_brass_corner', false);
+    addFineBox(fx0, fyBase, fz0 + 8, fx0 + 2, fyBase + 1, fz0 + 10, brassHex, 1, 'ledger_brass_corner', false);
+    addFineBox(fx0 + 13, fyBase, fz0 + 8, fx0 + 15, fyBase + 1, fz0 + 10, brassHex, 1, 'ledger_brass_corner', false);
+
+    addFineBox(fx0 + 1, fyBase + 1, fz0 + 1, fx0 + 7, fyBase + 3, fz0 + 9, pageHex, 0, 'ledger_pages', false);
+    addFineBox(fx0 + 8, fyBase + 1, fz0 + 1, fx0 + 14, fyBase + 3, fz0 + 9, pageHex, 0, 'ledger_pages', false);
+
+    addFineBox(fx0 + 2, fyBase + 2, fz0 + 3, fx0 + 6, fyBase + 3, fz0 + 4, inkHex, 0, 'ledger_ink_script', false);
+    addFineBox(fx0 + 2, fyBase + 2, fz0 + 6, fx0 + 6, fyBase + 3, fz0 + 7, inkHex, 0, 'ledger_ink_script', false);
+    addFineBox(fx0 + 9, fyBase + 2, fz0 + 3, fx0 + 13, fyBase + 3, fz0 + 4, inkHex, 0, 'ledger_ink_script', false);
+    addFineBox(fx0 + 9, fyBase + 2, fz0 + 6, fx0 + 13, fyBase + 3, fz0 + 7, inkHex, 0, 'ledger_ink_script', false);
+
+    addFineBox(fx0 + 7, fyBase, fz0 + 9, fx0 + 8, fyBase + 2, fz0 + 11, ribbonHex, 0, 'ledger_silk_ribbon', false);
   }
 
   return {
     nx,
     ny,
     nz,
+    macroNx,
+    macroNy,
+    macroNz,
     boxes,
     partTagSet,
+    get primitiveCount() {
+      return structuralPrimitiveCount;
+    },
+    addFineBox,
     addBox,
     addSteppedOctagonalPrismAlongX,
     addSteppedOctagonalPrismAlongY,
     addSteppedOctagonalPrismAlongZ,
     addChamferedSlab,
+    addDiagonalKneeBracesX,
+    addDiagonalKneeBracesZ,
+    addCrossStretcherX,
+    addDrawerFrontWithPull,
+    addStaggeredBookRow,
+    addBeadedAbacus,
+    addTwinPanBalanceScale,
+    addOpenCowhideLedger,
   };
 }
 
-/**
- * Rasterizes collected stepped micro-voxel boxes into a 3D grid and executes
- * 6-direction 2D greedy quad meshing separated into at most 2 material buckets.
- */
 export function buildGreedyMicroVoxelGeometryData(collector, options = {}) {
   const { nx, ny, nz, boxes, partTagSet } = collector;
   const voxelSize = Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : FURNISHING_VOXEL_SIZE_M;
   const prosperityState = options.prosperityState || 'flourishing';
   const variantSeed = Number(options.variantSeed ?? 0);
+  const colorFactor = computeProsperitySeedFactor(prosperityState, variantSeed);
 
-  const totalCells = nx * ny * nz;
-  // Packed int32 cell: 0 = empty, non-zero = 0x04000000 | (slot << 24) | rgb24
-  const grid = new Int32Array(totalCells);
-  const strideY = nx;
-  const strideZ = nx * ny;
+  const craftGrid = new VoxelCraftGrid(nx, ny, nz, {
+    voxelSizeMeters: voxelSize,
+    materialKeys: [SHARED_WOOD_MATERIAL_KEY, SHARED_METAL_MATERIAL_KEY],
+  });
 
-  for (let b = 0; b < boxes.length; b += 1) {
-    const box = boxes[b];
-    const modHex = modulateVoxelHex(box.hexColor, prosperityState, variantSeed);
-    const token = 0x04000000 | ((box.materialSlot & 1) << 24) | (modHex & 0xffffff);
-
-    for (let iz = box.z0; iz < box.z1; iz += 1) {
-      const zOff = iz * strideZ;
-      for (let iy = box.y0; iy < box.y1; iy += 1) {
-        let idx = zOff + iy * strideY + box.x0;
-        for (let ix = box.x0; ix < box.x1; ix += 1) {
-          grid[idx] = token;
-          idx += 1;
-        }
-      }
-    }
-  }
-
-  let filledVoxelCount = 0;
   let minVx = nx;
   let minVy = ny;
   let minVz = nz;
   let maxVx = 0;
   let maxVy = 0;
   let maxVz = 0;
-  const distinctColorSet = new Set();
 
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        const cell = grid[yOff + ix];
-        if (cell !== 0) {
-          filledVoxelCount += 1;
-          distinctColorSet.add(cell & 0xffffff);
-          if (ix < minVx) minVx = ix;
-          if (iy < minVy) minVy = iy;
-          if (iz < minVz) minVz = iz;
-          if (ix + 1 > maxVx) maxVx = ix + 1;
-          if (iy + 1 > maxVy) maxVy = iy + 1;
-          if (iz + 1 > maxVz) maxVz = iz + 1;
-        }
-      }
-    }
+  for (let b = 0; b < boxes.length; b += 1) {
+    const box = boxes[b];
+    if (box.x1 <= box.x0 || box.y1 <= box.y0 || box.z1 <= box.z0) continue;
+    const matKey = box.materialSlot === 1 ? SHARED_METAL_MATERIAL_KEY : SHARED_WOOD_MATERIAL_KEY;
+    craftGrid.box(
+      box.x0,
+      box.y0,
+      box.z0,
+      box.x1 - 1,
+      box.y1 - 1,
+      box.z1 - 1,
+      box.hexColor,
+      matKey
+    );
+    if (box.x0 < minVx) minVx = box.x0;
+    if (box.y0 < minVy) minVy = box.y0;
+    if (box.z0 < minVz) minVz = box.z0;
+    if (box.x1 > maxVx) maxVx = box.x1;
+    if (box.y1 > maxVy) maxVy = box.y1;
+    if (box.z1 > maxVz) maxVz = box.z1;
   }
 
+  const { filledVoxelCount, floatingVoxelCount } = countFloatingVoxelsOnCraftGrid(craftGrid);
   if (filledVoxelCount === 0) {
     minVx = 0;
     minVy = 0;
     minVz = 0;
   }
 
-  const floatingVoxelCount = countUnsupportedFloatingVoxelsInGrid(grid, nx, ny, nz, filledVoxelCount);
-  const distinctColorCount = distinctColorSet.size;
+  const craftHandle = buildCraftAssetHandle('furnishing_v2_bake', craftGrid, {
+    aoStrength: 0.96,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  const rawBuffers = craftHandle.object3D?.buffers || [];
 
-  const originOffsetX = -nx * 0.5 * voxelSize;
-  const originOffsetZ = -nz * 0.5 * voxelSize;
-
-  const buckets = [
-    {
-      materialKey: SHARED_WOOD_MATERIAL_KEY,
-      positions: [],
-      normals: [],
-      colors: [],
-      indices: [],
-      vertexCount: 0,
-      quadCount: 0,
-    },
-    {
-      materialKey: SHARED_METAL_MATERIAL_KEY,
-      positions: [],
-      normals: [],
-      colors: [],
-      indices: [],
-      vertexCount: 0,
-      quadCount: 0,
-    },
-  ];
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny || iz < 0 || iz >= nz) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  function emitQuad(token, corners, nxNorm, nyNorm, nzNorm) {
-    const slot = (token >> 24) & 1;
-    const hex = token & 0xffffff;
-    const [cr, cg, cb] = unpackRgbNormalized(hex);
-    const bucket = buckets[slot];
-    const baseVertex = bucket.vertexCount;
-
-    for (let c = 0; c < 4; c += 1) {
-      const pt = corners[c];
-      bucket.positions.push(
-        Math.round((originOffsetX + pt[0] * voxelSize) * 10000) / 10000,
-        Math.round(pt[1] * voxelSize * 10000) / 10000,
-        Math.round((originOffsetZ + pt[2] * voxelSize) * 10000) / 10000
-      );
-      bucket.normals.push(nxNorm, nyNorm, nzNorm);
-      bucket.colors.push(cr, cg, cb);
-    }
-
-    bucket.indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    bucket.vertexCount += 4;
-    bucket.quadCount += 1;
-  }
-
-  function greedyMergeMask(mask, uSpan, vSpan, emitRectFn) {
-    for (let v = 0; v < vSpan; v += 1) {
-      for (let u = 0; u < uSpan; ) {
-        const idx = v * uSpan + u;
-        const token = mask[idx];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-
-        let w = 1;
-        while (u + w < uSpan && mask[idx + w] === token) {
-          w += 1;
-        }
-
-        let h = 1;
-        outerH: while (v + h < vSpan) {
-          const rowBase = (v + h) * uSpan + u;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowBase + k] !== token) {
-              break outerH;
-            }
-          }
-          h += 1;
-        }
-
-        emitRectFn(token, u, v, w, h);
-
-        for (let dv = 0; dv < h; dv += 1) {
-          const clearBase = (v + dv) * uSpan + u;
-          for (let du = 0; du < w; du += 1) {
-            mask[clearBase + du] = 0;
-          }
-        }
-
-        u += w;
-      }
-    }
-  }
-
-  // +X and -X faces: slice along ix, u = iz [0..nz), v = iy [0..ny)
-  {
-    const maskPos = new Int32Array(nz * ny);
-    const maskNeg = new Int32Array(nz * ny);
-    for (let ix = 0; ix < nx; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let iz = 0; iz < nz; iz += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          const mIdx = iy * nz + iz;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[mIdx] = cur;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[mIdx] = cur;
-        }
-      }
-      const xPosPlane = ix + 1;
-      greedyMergeMask(maskPos, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xPosPlane, v, u + w],
-            [xPosPlane, v, u],
-            [xPosPlane, v + h, u],
-            [xPosPlane, v + h, u + w],
-          ],
-          1,
-          0,
-          0
-        );
-      });
-      const xNegPlane = ix;
-      greedyMergeMask(maskNeg, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xNegPlane, v, u],
-            [xNegPlane, v, u + w],
-            [xNegPlane, v + h, u + w],
-            [xNegPlane, v + h, u],
-          ],
-          -1,
-          0,
-          0
-        );
-      });
-    }
-  }
-
-  // +Y and -Y faces: slice along iy, u = ix [0..nx), v = iz [0..nz)
-  {
-    const maskPos = new Int32Array(nx * nz);
-    const maskNeg = new Int32Array(nx * nz);
-    for (let iy = 0; iy < ny; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < nz; iz += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          const mIdx = iz * nx + ix;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[mIdx] = cur;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[mIdx] = cur;
-        }
-      }
-      const yPosPlane = iy + 1;
-      greedyMergeMask(maskPos, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yPosPlane, v + h],
-            [u + w, yPosPlane, v + h],
-            [u + w, yPosPlane, v],
-            [u, yPosPlane, v],
-          ],
-          0,
-          1,
-          0
-        );
-      });
-      const yNegPlane = iy;
-      greedyMergeMask(maskNeg, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yNegPlane, v],
-            [u + w, yNegPlane, v],
-            [u + w, yNegPlane, v + h],
-            [u, yNegPlane, v + h],
-          ],
-          0,
-          -1,
-          0
-        );
-      });
-    }
-  }
-
-  // +Z and -Z faces: slice along iz, u = ix [0..nx), v = iy [0..ny)
-  {
-    const maskPos = new Int32Array(nx * ny);
-    const maskNeg = new Int32Array(nx * ny);
-    for (let iz = 0; iz < nz; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const cur = sampleCell(ix, iy, iz);
-          if (cur === 0) continue;
-          const mIdx = iy * nx + ix;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[mIdx] = cur;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[mIdx] = cur;
-        }
-      }
-      const zPosPlane = iz + 1;
-      greedyMergeMask(maskPos, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, v, zPosPlane],
-            [u + w, v, zPosPlane],
-            [u + w, v + h, zPosPlane],
-            [u, v + h, zPosPlane],
-          ],
-          0,
-          0,
-          1
-        );
-      });
-      const zNegPlane = iz;
-      greedyMergeMask(maskNeg, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u + w, v, zNegPlane],
-            [u, v, zNegPlane],
-            [u, v + h, zNegPlane],
-            [u + w, v + h, zNegPlane],
-          ],
-          0,
-          0,
-          -1
-        );
-      });
-    }
-  }
+  const kernelOffX = -((minVx + maxVx) * 0.5) * voxelSize;
+  const kernelOffZ = -((minVz + maxVz) * 0.5) * voxelSize;
+  const targetOriginX = -nx * 0.5 * voxelSize;
+  const targetOriginZ = -nz * 0.5 * voxelSize;
+  const shiftX = filledVoxelCount > 0 ? targetOriginX - kernelOffX : 0;
+  const shiftZ = filledVoxelCount > 0 ? targetOriginZ - kernelOffZ : 0;
 
   const subMeshes = [];
   let totalVertices = 0;
   let totalQuads = 0;
 
-  for (let s = 0; s < buckets.length; s += 1) {
-    const b = buckets[s];
-    if (b.vertexCount === 0) continue;
-    totalVertices += b.vertexCount;
-    totalQuads += b.quadCount;
+  for (let s = 0; s < rawBuffers.length; s += 1) {
+    const buf = rawBuffers[s];
+    if (!buf || buf.vertexCount === 0) continue;
 
+    const positions = new Float32Array(buf.positions);
+    const normals = new Float32Array(buf.normals);
+    const colors = new Float32Array(buf.colors);
+    const indices = buf.vertexCount > 65535
+      ? new Uint32Array(buf.indices)
+      : new Uint16Array(buf.indices);
+
+    if (Math.abs(shiftX) > 1e-6 || Math.abs(shiftZ) > 1e-6) {
+      for (let i = 0; i + 2 < positions.length; i += 3) {
+        positions[i] = Math.round((positions[i] + shiftX) * 10000) / 10000;
+        positions[i + 1] = Math.round(positions[i + 1] * 10000) / 10000;
+        positions[i + 2] = Math.round((positions[i + 2] + shiftZ) * 10000) / 10000;
+      }
+    }
+
+    if (Math.abs(colorFactor - 1.0) > 1e-4) {
+      for (let i = 0; i < colors.length; i += 1) {
+        colors[i] = clampFloat01(colors[i] * colorFactor);
+      }
+    }
+
+    ensureOutwardCcwWinding(positions, normals, indices);
+
+    totalVertices += buf.vertexCount;
+    totalQuads += buf.quadCount;
+
+    const emptyIdx = buf.vertexCount > 65535 ? new Uint32Array(0) : new Uint16Array(0);
     const geometry = {
       isBufferGeometry: true,
       type: 'GreedyMicroVoxelBufferGeometry',
       attributes: {
-        position: { itemSize: 3, count: b.vertexCount, array: new Float32Array(b.positions) },
-        normal: { itemSize: 3, count: b.vertexCount, array: new Float32Array(b.normals) },
-        color: { itemSize: 3, count: b.vertexCount, array: new Float32Array(b.colors) },
+        position: { itemSize: 3, count: buf.vertexCount, array: positions },
+        normal: { itemSize: 3, count: buf.vertexCount, array: normals },
+        color: { itemSize: 3, count: buf.vertexCount, array: colors },
       },
-      index: { itemSize: 1, count: b.indices.length, array: new Uint16Array(b.indices) },
-      vertexCount: b.vertexCount,
-      quadCount: b.quadCount,
-      triangleCount: b.quadCount * 2,
+      index: { itemSize: 1, count: indices.length, array: indices },
+      vertexCount: buf.vertexCount,
+      quadCount: buf.quadCount,
+      triangleCount: buf.quadCount * 2,
       disposed: false,
       dispose() {
         if (this.disposed) return;
@@ -595,34 +707,42 @@ export function buildGreedyMicroVoxelGeometryData(collector, options = {}) {
         this.attributes.position.array = new Float32Array(0);
         this.attributes.normal.array = new Float32Array(0);
         this.attributes.color.array = new Float32Array(0);
-        this.index.array = new Uint16Array(0);
+        this.index.array = emptyIdx;
       },
     };
 
     subMeshes.push({
-      materialKey: b.materialKey,
+      materialKey: buf.materialKey,
       geometry,
     });
   }
 
   const computedBounds = {
     min: {
-      x: Math.round((originOffsetX + minVx * voxelSize) * 10000) / 10000,
+      x: Math.round((targetOriginX + minVx * voxelSize) * 10000) / 10000,
       y: Math.round(minVy * voxelSize * 10000) / 10000,
-      z: Math.round((originOffsetZ + minVz * voxelSize) * 10000) / 10000,
+      z: Math.round((targetOriginZ + minVz * voxelSize) * 10000) / 10000,
     },
     max: {
-      x: Math.round((originOffsetX + maxVx * voxelSize) * 10000) / 10000,
+      x: Math.round((targetOriginX + maxVx * voxelSize) * 10000) / 10000,
       y: Math.round(maxVy * voxelSize * 10000) / 10000,
-      z: Math.round((originOffsetZ + maxVz * voxelSize) * 10000) / 10000,
+      z: Math.round((targetOriginZ + maxVz * voxelSize) * 10000) / 10000,
     },
   };
 
+  const logicalPrimitives = typeof collector.primitiveCount === 'number' && collector.primitiveCount > 0
+    ? collector.primitiveCount
+    : boxes.length;
+
   return {
-    primitiveCount: boxes.length,
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    aoModulatedVertexRatio: craftHandle.stats.aoModulatedVertexRatio,
+    greedyCompressionRatio: craftHandle.stats.greedyCompressionRatio,
+    primitiveCount: logicalPrimitives,
     filledVoxelCount,
     floatingVoxelCount,
-    distinctColorCount,
+    distinctColorCount: craftHandle.stats.distinctColorCount,
     totalVertices,
     totalQuads,
     totalTriangles: totalQuads * 2,
@@ -634,14 +754,125 @@ export function buildGreedyMicroVoxelGeometryData(collector, options = {}) {
   };
 }
 
-/**
- * Lazily builds a BuiltAssetHandle ({ assetId, object3D, dispose }) for a furnishing entry
- * and binds disposable geometry buffers into ctx.scope when provided.
- */
+const _cachedBaseRecipes = new Map();
+
+function getOrBakeCachedBaseMeshData(cacheKey, recipeFn, voxelSize) {
+  const fullKey = `${cacheKey}::${voxelSize}`;
+  if (_cachedBaseRecipes.has(fullKey)) {
+    return _cachedBaseRecipes.get(fullKey);
+  }
+  const collector = recipeFn({});
+  const baked = buildGreedyMicroVoxelGeometryData(collector, {
+    voxelSizeMeters: voxelSize,
+    prosperityState: 'flourishing',
+    variantSeed: 0,
+  });
+  const template = {
+    primitiveCount: baked.primitiveCount,
+    filledVoxelCount: baked.filledVoxelCount,
+    floatingVoxelCount: baked.floatingVoxelCount,
+    distinctColorCount: baked.distinctColorCount,
+    totalVertices: baked.totalVertices,
+    totalQuads: baked.totalQuads,
+    totalTriangles: baked.totalTriangles,
+    drawCalls: baked.drawCalls,
+    voxelSizeMeters: baked.voxelSizeMeters,
+    aoModulatedVertexRatio: baked.aoModulatedVertexRatio,
+    greedyCompressionRatio: baked.greedyCompressionRatio,
+    computedBounds: baked.computedBounds,
+    partTags: Object.freeze([...baked.partTags]),
+    rawSubMeshes: baked.subMeshes.map((sm) => ({
+      materialKey: sm.materialKey,
+      vertexCount: sm.geometry.vertexCount,
+      quadCount: sm.geometry.quadCount,
+      positions: new Float32Array(sm.geometry.attributes.position.array),
+      normals: new Float32Array(sm.geometry.attributes.normal.array),
+      colors: new Float32Array(sm.geometry.attributes.color.array),
+      indices: sm.geometry.vertexCount > 65535
+        ? new Uint32Array(sm.geometry.index.array)
+        : new Uint16Array(sm.geometry.index.array),
+    })),
+  };
+  _cachedBaseRecipes.set(fullKey, template);
+  return template;
+}
+
+export function instantiateFurnishingMeshData(entryId, recipeFn, options = {}) {
+  const voxelSize = Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : FURNISHING_VOXEL_SIZE_M;
+  const prosperityState = options.prosperityState || 'flourishing';
+  const variantSeed = Number(options.variantSeed ?? 0);
+  const colorFactor = computeProsperitySeedFactor(prosperityState, variantSeed);
+  const tpl = getOrBakeCachedBaseMeshData(entryId, recipeFn, voxelSize);
+
+  const subMeshes = tpl.rawSubMeshes.map((raw) => {
+    const positions = new Float32Array(raw.positions);
+    const normals = new Float32Array(raw.normals);
+    const colors = new Float32Array(raw.colors);
+    if (Math.abs(colorFactor - 1.0) > 1e-4) {
+      for (let i = 0; i < colors.length; i += 1) {
+        colors[i] = clampFloat01(colors[i] * colorFactor);
+      }
+    }
+    const indices = raw.vertexCount > 65535
+      ? new Uint32Array(raw.indices)
+      : new Uint16Array(raw.indices);
+    const emptyIdx = raw.vertexCount > 65535 ? new Uint32Array(0) : new Uint16Array(0);
+
+    const geometry = {
+      isBufferGeometry: true,
+      type: 'GreedyMicroVoxelBufferGeometry',
+      attributes: {
+        position: { itemSize: 3, count: raw.vertexCount, array: positions },
+        normal: { itemSize: 3, count: raw.vertexCount, array: normals },
+        color: { itemSize: 3, count: raw.vertexCount, array: colors },
+      },
+      index: { itemSize: 1, count: indices.length, array: indices },
+      vertexCount: raw.vertexCount,
+      quadCount: raw.quadCount,
+      triangleCount: raw.quadCount * 2,
+      disposed: false,
+      dispose() {
+        if (this.disposed) return;
+        this.disposed = true;
+        this.attributes.position.array = new Float32Array(0);
+        this.attributes.normal.array = new Float32Array(0);
+        this.attributes.color.array = new Float32Array(0);
+        this.index.array = emptyIdx;
+      },
+    };
+
+    return {
+      materialKey: raw.materialKey,
+      geometry,
+    };
+  });
+
+  return {
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    aoModulatedVertexRatio: tpl.aoModulatedVertexRatio,
+    greedyCompressionRatio: tpl.greedyCompressionRatio,
+    primitiveCount: tpl.primitiveCount,
+    filledVoxelCount: tpl.filledVoxelCount,
+    floatingVoxelCount: tpl.floatingVoxelCount,
+    distinctColorCount: tpl.distinctColorCount,
+    totalVertices: tpl.totalVertices,
+    totalQuads: tpl.totalQuads,
+    totalTriangles: tpl.totalTriangles,
+    drawCalls: tpl.drawCalls,
+    voxelSizeMeters: tpl.voxelSizeMeters,
+    computedBounds: {
+      min: { ...tpl.computedBounds.min },
+      max: { ...tpl.computedBounds.max },
+    },
+    partTags: [...tpl.partTags],
+    subMeshes,
+  };
+}
+
 export function buildFurnishingVisualHandle(entryId, recipeFn, ctx = {}) {
   const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
-  const collector = recipeFn(safeCtx);
-  const meshData = buildGreedyMicroVoxelGeometryData(collector, {
+  const meshData = instantiateFurnishingMeshData(entryId, recipeFn, {
     voxelSizeMeters: FURNISHING_VOXEL_SIZE_M,
     prosperityState: safeCtx.prosperityState || 'flourishing',
     variantSeed: safeCtx.variantSeed ?? 0,
@@ -666,6 +897,7 @@ export function buildFurnishingVisualHandle(entryId, recipeFn, ctx = {}) {
       type: 'GreedyMicroVoxelMesh',
       name: `${entryId}_mesh_${idx}_${sm.materialKey}`,
       materialKey: sm.materialKey,
+      sharedMaterialKey: sm.materialKey,
       material: sharedMat,
       geometry: sm.geometry,
       castShadow: true,
@@ -679,29 +911,42 @@ export function buildFurnishingVisualHandle(entryId, recipeFn, ctx = {}) {
     };
   });
 
+  const statsObj = Object.freeze({
+    craftTier: 'v2_sculpted',
+    hasBakedAO: true,
+    aoModulatedVertexRatio: meshData.aoModulatedVertexRatio,
+    greedyCompressionRatio: meshData.greedyCompressionRatio,
+    primitiveCount: meshData.primitiveCount,
+    filledVoxelCount: meshData.filledVoxelCount,
+    floatingVoxelCount: meshData.floatingVoxelCount,
+    distinctColorCount: meshData.distinctColorCount,
+    vertexCount: meshData.totalVertices,
+    quadCount: meshData.totalQuads,
+    triangleCount: meshData.totalTriangles,
+    drawCalls: meshData.drawCalls,
+    voxelSizeMeters: meshData.voxelSizeMeters,
+    usesSmoothPrimitives: false,
+  });
+
   const rootObject3D = {
     isObject3D: true,
     type: 'GreedyMicroVoxelFurnishingGroup',
     name: entryId,
     assetId: entryId,
+    craftTier: 'v2_sculpted',
     pivotOrigin: 'feet_bottom_center',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
     bounds: meshData.computedBounds,
     partTags: meshData.partTags,
-    stats: Object.freeze({
-      primitiveCount: meshData.primitiveCount,
-      filledVoxelCount: meshData.filledVoxelCount,
-      floatingVoxelCount: meshData.floatingVoxelCount,
-      distinctColorCount: meshData.distinctColorCount,
-      vertexCount: meshData.totalVertices,
-      quadCount: meshData.totalQuads,
-      triangleCount: meshData.totalTriangles,
-      drawCalls: meshData.drawCalls,
-      voxelSizeMeters: meshData.voxelSizeMeters,
-      usesSmoothPrimitives: false,
-    }),
+    stats: statsObj,
+    userData: {
+      assetId: entryId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: statsObj,
+    },
     children,
     disposed: false,
     dispose() {
@@ -737,6 +982,9 @@ export function buildFurnishingVisualHandle(entryId, recipeFn, ctx = {}) {
   let handleDisposed = false;
   const handle = {
     assetId: entryId,
+    craftTier: 'v2_sculpted',
+    stats: statsObj,
+    bounds: meshData.computedBounds,
     object3D: rootObject3D,
     get disposed() {
       return handleDisposed || rootObject3D.disposed;

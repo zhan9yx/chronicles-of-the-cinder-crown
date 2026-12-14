@@ -220,6 +220,16 @@ test('20 Deepwell Boss Arena mechanisms cover floors 20-100, >=9 distinct colors
     handles.push(handle);
 
     const ud = handle.object3D.userData;
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(ud.craftTier, 'v2_sculpted');
+    assert.equal(ud.hasBakedAO, true);
+    if (entry.category === 'building') {
+      assert.ok(entry.budget.voxelSizeMeters <= 0.125);
+      assert.ok(ud.vertexCount >= 2400 && ud.vertexCount <= 18000);
+    } else {
+      assert.ok(entry.budget.voxelSizeMeters <= 0.035);
+      assert.ok(ud.vertexCount >= 420 && ud.vertexCount <= 6000);
+    }
     assert.equal(ud.zeroFloatingVoxelsVerified, true);
     assert.equal(ud.floatingVoxelCount, 0);
     assert.equal(ud.computedBounds.min.y, 0);

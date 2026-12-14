@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/subterranean/index.js
- * Track C Carbon Subagent C1-03 (`subterranean`) isolated asset pack:
+ * Track C Carbon Subagent C1-03 (`subterranean`) isolated asset pack (Resculpt Wave R3 V2):
  * `pack_c1_subterranean_six_strata` — 12 subterranean geological biomes,
  * bioluminescent fungal canopies, karst rivers, frozen aquifers, and magma rifts
  * spanning Strata 1 through 6.
@@ -20,7 +20,19 @@ import { SUBTERRANEAN_STRATA_SPECS } from './strataDefinitions.js';
 import {
   buildSubterraneanWonderVisual,
   createSubterraneanWonderStamper,
+  SUBTERRANEAN_VOXEL_SIZE_M,
 } from './voxelSubterraneanMesher.js';
+
+const LEGACY_C1_VOXEL_M = 0.22;
+const V2_SCALE_RATIO = SUBTERRANEAN_VOXEL_SIZE_M / LEGACY_C1_VOXEL_M;
+
+function scaleVec3(vec, ratio) {
+  return Object.freeze({
+    x: +(vec.x * ratio).toFixed(4),
+    y: +(vec.y * ratio).toFixed(4),
+    z: +(vec.z * ratio).toFixed(4),
+  });
+}
 
 function createSubterraneanBiomeEntry(spec) {
   const stampWonderFn = createSubterraneanWonderStamper(spec);
@@ -36,6 +48,34 @@ function createSubterraneanBiomeEntry(spec) {
     return Math.round((raw * (1 - blend) + terraced * blend) * 1000) / 1000;
   }
 
+  const [nx, ny, nz] = spec.gridDims;
+  const halfX = +(nx * SUBTERRANEAN_VOXEL_SIZE_M * 0.5).toFixed(4);
+  const maxY = +(ny * SUBTERRANEAN_VOXEL_SIZE_M).toFixed(4);
+  const halfZ = +(nz * SUBTERRANEAN_VOXEL_SIZE_M * 0.5).toFixed(4);
+
+  const scaledBounds = Object.freeze({
+    min: Object.freeze({ x: -halfX, y: 0, z: -halfZ }),
+    max: Object.freeze({ x: halfX, y: maxY, z: halfZ }),
+  });
+
+  const scaledColliders = Object.freeze(
+    spec.colliders.map((col) =>
+      Object.freeze({
+        ...col,
+        bounds: Object.freeze({
+          min: scaleVec3(col.bounds.min, V2_SCALE_RATIO),
+          max: scaleVec3(col.bounds.max, V2_SCALE_RATIO),
+        }),
+      })
+    )
+  );
+
+  const syncedBudget = Object.freeze({
+    ...spec.budget,
+    voxelSizeMeters: SUBTERRANEAN_VOXEL_SIZE_M,
+    declaredVertices: Math.min(spec.budget.declaredVertices, 6000),
+  });
+
   return Object.freeze({
     id: spec.id,
     name: spec.name,
@@ -50,12 +90,9 @@ function createSubterraneanBiomeEntry(spec) {
     forwardAxis: CANONICAL_COORDINATES.characterForward,
     pivotOrigin: CANONICAL_COORDINATES.assetPivotOrigin,
     pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-    bounds: Object.freeze({
-      min: Object.freeze({ ...spec.bounds.min }),
-      max: Object.freeze({ ...spec.bounds.max }),
-    }),
-    colliders: Object.freeze([...spec.colliders]),
-    budget: spec.budget,
+    bounds: scaledBounds,
+    colliders: scaledColliders,
+    budget: syncedBudget,
     iconRecipe: spec.iconRecipe,
 
     createInstance() {

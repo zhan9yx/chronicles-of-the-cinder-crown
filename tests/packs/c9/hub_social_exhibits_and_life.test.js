@@ -2,7 +2,7 @@
  * @file tests/packs/c9/hub_social_exhibits_and_life.test.js
  * Verification suite for Wave 8 Track C Round C9 Subagent 3/10
  * (`pack_c9_hub_social_exhibits_and_life`):
- * 32 fine micro-voxel (0.05m-0.07m) hub & estate social exhibits (10), guild/shop social
+ * 32 fine micro-voxel (0.022m-0.040m) hub & estate social exhibits (10), guild/shop social
  * interaction boards & desks (10), and open-air plaza life & harbor machinery fixtures (12)
  * under domain `furnishings`.
  *
@@ -182,8 +182,8 @@ test('1. Contract validation: validateAssetPackDescriptor(pack) passes 100% (0 e
     assert.equal(entry.bounds.min.y, 0);
     assert.equal(entry.budget.usesSmoothPrimitives, false);
     assert.ok(
-      entry.budget.voxelSizeMeters >= 0.04 && entry.budget.voxelSizeMeters <= 0.08,
-      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be in [0.04, 0.08]`
+      entry.budget.voxelSizeMeters >= 0.02 && entry.budget.voxelSizeMeters <= 0.05,
+      `${entry.id} voxelSizeMeters ${entry.budget.voxelSizeMeters} must be in [0.02, 0.05]`
     );
     assert.ok(entry.furnishingMeta);
     assert.ok(
@@ -200,6 +200,7 @@ test('2. Source hygiene, zero middle-dot, zero smooth geometry words, and 4-leve
   const allowedExternalTargets = new Set([
     path.join(REPO_ROOT, 'src/registry/PolymorphicBaseClasses.js'),
     path.join(REPO_ROOT, 'src/contracts/validators.js'),
+    path.join(REPO_ROOT, 'src/core/VoxelCraftKernel.js'),
   ]);
   const smoothWordRe =
     /\b(sphere|cylinder|cone|torus|torusknot|icosahedron|dodecahedron|octahedron|tetrahedron|capsule|lathe|tube|ring|circle)\b/i;
@@ -414,7 +415,7 @@ test('4. WorldContentRegistry registration across all 10 FURNISHING_SLOT_TYPES, 
   rootScope.dispose();
 });
 
-test('5. Fine micro-voxel visual audit across 32x4 builds: >= 11 exposed colors, bounds.min.y === 0, 6-BFS 0 floating voxels, and 0-leak dispose()', () => {
+test('5. Fine V2 micro-voxel visual audit across 32x4 builds: >= 11 exposed colors, Baked AO, bounds.min.y === 0, 6-BFS 0 floating voxels, and 0-leak dispose()', () => {
   const cap = ASSET_BUDGETS.furnishing;
 
   for (let idx = 0; idx < pack.entries.length; idx += 1) {
@@ -429,6 +430,8 @@ test('5. Fine micro-voxel visual audit across 32x4 builds: >= 11 exposed colors,
       });
 
       assert.equal(handle.assetId, entry.id);
+      assert.equal(handle.craftTier, 'v2_sculpted');
+      assert.equal(handle.stats.hasBakedAO, true);
       assert.ok(handle.object3D && handle.object3D.isGroup === true);
       assert.equal(handle.object3D.children.length, 2);
 
@@ -448,8 +451,10 @@ test('5. Fine micro-voxel visual audit across 32x4 builds: >= 11 exposed colors,
         `${entry.id} (${state}) primitives ${va.mergedPrimitiveCount} exceeded ${entry.budget.declaredPrimitives}/${cap.maxPrimitives}`
       );
       assert.ok(
-        va.vertexCount <= entry.budget.declaredVertices &&
-          va.vertexCount <= cap.maxVertices
+        va.vertexCount >= 1100 &&
+          va.vertexCount <= entry.budget.declaredVertices &&
+          va.vertexCount <= cap.maxVertices,
+        `${entry.id} (${state}) vertices ${va.vertexCount} outside [1100, ${entry.budget.declaredVertices}]`
       );
       assert.ok(
         va.drawCallCount <= entry.budget.declaredDrawCalls &&

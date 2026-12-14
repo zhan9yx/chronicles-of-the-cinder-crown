@@ -1,13 +1,12 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/index.js
- * Wave 8 Track C Round C11 Subagent 9/10 Isolated Lazy Asset Pack:
+ * Wave 8 Track C Round C11 Subagent 9/10 Isolated Lazy Asset Pack (Resculpt Wave R3 V2):
  * pack_c11_deepwell_traps_puzzles_and_camps (32 entries under domain `labyrinth_structures`):
  * - 11 Deepwell Floors 1-100 3D physical trap mechanisms
  * - 11 Deepwell optical / hydraulic / runic 3D puzzle apparatuses
  * - 10 Stratum-themed safe houses, insulated rest tents, expedition supply carts & save beacons
  *
  * Strict isolation & hygiene compliance:
- * - Only imports ../../../../registry/PolymorphicBaseClasses.js and ../../../../contracts/validators.js
  * - Zero Unicode emoji, zero spaced middle-dots, zero external IP names, zero Mithril
  * - Zero smooth geometry words or Three.js smooth primitives
  * - Zero top-level Three.js instantiation
@@ -60,14 +59,17 @@ export const PACK_BASE_CLASSES_USED = Object.freeze([
 const SURFACE_FLAG_WALKABLE = 1;
 const SURFACE_FLAG_INDOOR = 16;
 
+const SAFE_BUILDING_VOXEL_M = 0.10;
+const MECHANISM_PROP_VOXEL_M = 0.032;
+
 const SAFE_BUILDING_BOUNDS = Object.freeze({
   min: Object.freeze({ x: -3.0, y: -2.5, z: -2.5 }),
   max: Object.freeze({ x: 3.0, y: 5.5, z: 2.5 }),
 });
 
 const MECHANISM_PROP_BOUNDS = Object.freeze({
-  min: Object.freeze({ x: -1.0, y: 0, z: -1.0 }),
-  max: Object.freeze({ x: 1.0, y: 2.5, z: 1.0 }),
+  min: Object.freeze({ x: -0.576, y: 0, z: -0.576 }),
+  max: Object.freeze({ x: 0.576, y: 1.472, z: 0.576 }),
 });
 
 function buildC11DiscoveryMeta(spec, i18nKey, i18nLoreKey) {
@@ -126,9 +128,9 @@ function makeBudget(category, voxelSizeMeters) {
     category,
     geometryMode: 'greedy_micro_voxel',
     maxPrimitives: cap.maxPrimitives,
-    declaredPrimitives: isBuilding ? 150 : 36,
+    declaredPrimitives: isBuilding ? 240 : 58,
     maxVertices: cap.maxVertices,
-    declaredVertices: isBuilding ? 4800 : 1400,
+    declaredVertices: isBuilding ? 16500 : 3100,
     maxDrawCalls: cap.maxDrawCalls,
     declaredDrawCalls: 2,
     sharedMaterialKeys: SHARED_C11_DEEPWELL_MATERIAL_KEYS,
@@ -144,7 +146,7 @@ function makeSafeHouseCollidersAndBuildingMeta(spec, ownerNum) {
   const halfD = 2.5;
   const minY = -2.5;
   const doorW = 2.0; // >= 1.8m gate
-  const doorH = 2.75;
+  const doorH = 2.8;
   const wallH = 3.5;
   const halfDoor = doorW * 0.5;
   const wallT = 0.5;
@@ -201,7 +203,7 @@ function makeSafeHouseCollidersAndBuildingMeta(spec, ownerNum) {
       id: `${spec.id}_portal_main`,
       fromRoom: 0,
       toRoom: 1,
-      center: Object.freeze({ x: 0, y: 1.375, z: halfD }),
+      center: Object.freeze({ x: 0, y: 1.4, z: halfD }),
       normal: Object.freeze({ x: 0, y: 0, z: 1 }),
       width: doorW,
       height: doorH,
@@ -264,7 +266,7 @@ function instantiateC11Entity(spec, iconRecipeId, i18nKey, i18nLoreKey, discover
     inst = new ArchitecturalBuildingBase({
       ...common,
       buildingRole: 'deepwell_safe_camp_shelter',
-      voxelSize: 0.25,
+      voxelSize: SAFE_BUILDING_VOXEL_M,
       stories: 1,
       hasDormers: false,
       hasChimney: true,
@@ -292,12 +294,12 @@ function instantiateC11Entity(spec, iconRecipeId, i18nKey, i18nLoreKey, discover
   } else {
     inst = new LabyrinthInhabitedStructureBase({
       ...common,
-      voxelSize: isBuilding ? 0.25 : 0.125,
+      voxelSize: isBuilding ? SAFE_BUILDING_VOXEL_M : MECHANISM_PROP_VOXEL_M,
       stories: 1,
       foundationSkirtDepthM: isBuilding ? 2.5 : 0,
-      footprintWidthM: isBuilding ? 6.0 : 2.0,
-      footprintDepthM: isBuilding ? 5.0 : 2.0,
-      wallHeightM: isBuilding ? 3.5 : 2.5,
+      footprintWidthM: isBuilding ? 6.0 : 4.4,
+      footprintDepthM: isBuilding ? 5.0 : 4.4,
+      wallHeightM: isBuilding ? 3.5 : 2.8,
       compatibleStrata: [1, 2, 3, 4, 5, 6],
     });
   }
@@ -317,7 +319,7 @@ function materializeC11Entry(spec) {
   NEXT_C11_OWNER_NUM += 1;
 
   const isBuilding = spec.category === 'building';
-  const voxelSizeMeters = isBuilding ? 0.25 : 0.125;
+  const voxelSizeMeters = isBuilding ? SAFE_BUILDING_VOXEL_M : MECHANISM_PROP_VOXEL_M;
   const i18nKey = `pack.c11.labyrinth_structures.${spec.id}.name`;
   const i18nLoreKey = `pack.c11.labyrinth_structures.${spec.id}.lore`;
   const discoveryMeta = buildC11DiscoveryMeta(spec, i18nKey, i18nLoreKey);

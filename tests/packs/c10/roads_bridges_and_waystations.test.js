@@ -256,6 +256,7 @@ test('auditPackJsSource, 4-level import isolation, and check-copy-and-ip scan al
   const allowedSharedImports = new Set([
     'src/registry/PolymorphicBaseClasses.js',
     'src/contracts/validators.js',
+    'src/core/VoxelCraftKernel.js',
   ]);
 
   for (const absFile of jsFiles) {

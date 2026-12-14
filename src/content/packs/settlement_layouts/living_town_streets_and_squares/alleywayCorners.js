@@ -1,12 +1,12 @@
 /**
  * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/alleywayCorners.js
- * Group 3 (10 everyday back-alley and neighborhood smoke-and-hearth street corners)
+ * V2 Sculpted Group 3 (10 everyday back-alley and neighborhood smoke-and-hearth street corners)
  * for pack_c8_living_town_streets_and_squares.
  *
  * Strict hygiene:
  * - Zero external IP terms, zero Mithril, zero Unicode emoji, zero spaced middle-dots
  * - All Chinese names strictly 2-6 chars; all lore strictly 25-60 chars
- * - Zero smooth primitives; 100% stepped micro-voxel greedy meshes
+ * - Zero smooth primitives; 100% V2 VoxelCraftKernel Baked-AO stepped micro-voxel meshes
  */
 
 import {
@@ -16,7 +16,6 @@ import {
   stampCobbleMicroPad,
   stampStreetSkirt,
   stampStreetHallShell,
-  carveStreetPortal,
   stampStreetWindowsZ,
   stampStreetWindowsX,
   stampStreetRoof,
@@ -25,253 +24,245 @@ import {
 } from './streetVoxelEngine.js';
 
 function sculptAlleyClotheslineRack(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 20, 14, pal);
-  // Twin braced timber A-posts + bamboo crossbar poles + dripping indigo/cream/russet garments + stone wash-tub
-  for (const px of [3, 18]) {
-    vol.box(px, 1, 5, px, 12, 5, pal.timberDark);
-    vol.box(px, 1, 10, px, 12, 10, pal.timberDark);
-    vol.box(px, 11, 4, px, 11, 11, pal.timberLight);
+  stampCobbleMicroPad(vol, 2, 2, 33, 25, pal, 'rich');
+  // Twin braced timber A-posts + crossed bamboo drying poles + dripping indigo/cream/russet garments + stone wash-tub
+  for (const px of [5, 29]) {
+    vol.box(px, 2, 7, px + 1, 20, 8, pal.timberDark);
+    vol.box(px, 2, 17, px + 1, 20, 18, pal.timberDark);
+    vol.box(px, 18, 6, px + 1, 19, 19, pal.timberLight);
   }
-  vol.box(3, 12, 5, 18, 12, 5, pal.wickerStraw);
-  vol.box(3, 12, 10, 18, 12, 10, pal.wickerStraw);
+  vol.box(5, 20, 7, 30, 20, 8, pal.wickerStraw);
+  vol.box(5, 20, 17, 30, 20, 18, pal.wickerStraw);
 
-  // Hanging freshly washed garments
-  vol.box(5, 6, 5, 8, 11, 5, pal.clothIndigo);
-  vol.box(10, 7, 5, 13, 11, 5, pal.clothCream);
-  vol.box(15, 6, 5, 17, 11, 5, pal.clothRed);
-  vol.box(6, 7, 10, 10, 11, 10, pal.clothOchre);
-  vol.box(12, 6, 10, 15, 11, 10, pal.celadon);
+  // Freshly laundered garments hanging cleanly from bamboo poles
+  vol.box(8, 10, 7, 13, 19, 8, pal.clothIndigo);
+  vol.box(15, 11, 7, 20, 19, 8, pal.clothCream);
+  vol.box(22, 10, 7, 27, 19, 8, pal.clothRed);
+  vol.box(9, 11, 17, 16, 19, 18, pal.clothOchre);
+  vol.box(19, 10, 17, 25, 19, 18, pal.celadon);
 
-  // Stone laundry basin, soapy water & angled wooden washboard underneath
-  vol.box(7, 1, 7, 11, 2, 9, pal.wallQuoin);
-  vol.box(8, 2, 8, 10, 2, 8, pal.waterGlow, MAT_EMISSIVE);
-  vol.box(11, 2, 8, 12, 3, 8, pal.crateWood);
+  // Carved stone laundry tub, soapy water & angled wooden washboard + lantern hook
+  vol.box(12, 2, 11, 21, 5, 15, pal.wallQuoin);
+  vol.box(14, 5, 12, 19, 5, 14, pal.waterGlow, MAT_EMISSIVE);
+  vol.box(20, 5, 12, 22, 7, 14, pal.crateWood);
+  vol.set(6, 17, 19, pal.windowGlow, MAT_EMISSIVE);
 }
 
 function sculptSlopedCellarHatch(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 20, 18, pal);
-  // Stone masonry wall backdrop & angled cut-stone cellar bulkhead curb
-  vol.box(2, 1, 2, 19, 12, 4, (vx, vy) => (((vx + vy) & 1) === 0 ? pal.wallPrimary : pal.wallSecondary));
-  vol.box(2, 12, 2, 19, 12, 5, pal.plinthTrim);
-  vol.box(5, 1, 5, 16, 4, 14, pal.plinthA);
-  // Descending cellar steps & warm subterranean lantern glow inside opening
-  vol.box(7, 2, 6, 14, 4, 12, 0);
-  vol.box(7, 1, 6, 14, 1, 8, pal.hearthGlow, MAT_EMISSIVE);
-  vol.box(7, 2, 9, 14, 2, 12, pal.plinthB);
-  // Iron-hinged oak double hatch leaves: West leaf closed slanted, East leaf propped half-open
-  vol.box(6, 5, 5, 10, 5, 13, pal.timberDark);
-  vol.box(6, 5, 8, 10, 5, 8, pal.metalIron);
-  for (let s = 0; s <= 4; s += 1) {
-    vol.box(12 + (s >> 1), 5 + s, 5, 13 + (s >> 1), 5 + s, 13, pal.timberLight);
+  stampCobbleMicroPad(vol, 2, 2, 33, 29, pal, 'standard');
+  // Coursed masonry tavern wall backdrop + cut-stone cellar bulkhead curb + descending steps & warm cellar glow
+  vol.box(4, 2, 4, 31, 16, 7, pal.wallSecondary);
+  vol.box(4, 9, 4, 31, 16, 7, pal.wallPrimary);
+  vol.box(4, 17, 4, 31, 18, 8, pal.plinthTrim);
+  vol.box(9, 2, 8, 26, 7, 22, pal.plinthA);
+  vol.box(12, 3, 9, 23, 7, 19, 0);
+  vol.box(12, 2, 9, 23, 3, 13, pal.hearthGlow, MAT_EMISSIVE);
+  vol.box(12, 3, 14, 23, 4, 19, pal.plinthB);
+  // Iron-hinged oak double hatch leaves: West leaf closed flat, East leaf propped open
+  vol.box(10, 8, 8, 17, 8, 21, pal.timberDark);
+  vol.box(10, 8, 13, 17, 8, 14, pal.metalIron);
+  for (let s = 0; s < 5; s += 1) {
+    vol.box(19 + s, 8 + s, 8, 20 + s, 9 + s, 21, pal.timberLight);
   }
-  // Rolled oak ale cask & terracotta jug beside bulkhead
-  vol.box(2, 1, 8, 4, 3, 10, pal.crateWood);
-  vol.set(3, 2, 10, pal.metalBronze);
-  vol.set(17, 1, 10, pal.terracotta);
-  vol.set(17, 2, 10, pal.foliageA);
+  // Rolled oak ale cask with bronze tap & terracotta herb jar beside bulkhead
+  vol.box(4, 2, 13, 8, 6, 17, pal.crateWood);
+  vol.set(6, 4, 18, pal.metalBronze);
+  vol.box(27, 2, 15, 29, 5, 17, pal.terracotta);
+  vol.box(27, 6, 15, 29, 7, 17, pal.foliageA);
 }
 
 function sculptSteppedStoneWell(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 20, 20, pal);
-  // Three concentric worn bluestone steps (vy = 1..3)
-  vol.box(3, 1, 3, 18, 1, 18, pal.plinthA);
-  vol.box(5, 2, 5, 16, 2, 16, pal.cobbleA);
-  vol.box(6, 3, 6, 15, 3, 15, pal.plinthTrim);
+  stampCobbleMicroPad(vol, 2, 2, 31, 31, pal, 'standard');
+  // Three concentric worn bluestone steps + rope-grooved octagonal stone well curb & shimmering spring water
+  vol.box(5, 2, 5, 28, 2, 28, pal.plinthA);
+  vol.box(8, 3, 8, 25, 3, 25, pal.cobbleA);
+  vol.box(10, 4, 10, 23, 4, 23, pal.plinthTrim);
+  vol.chamferedOctagon(16, 16, 5, 5, 10, pal.wallQuoin);
+  vol.chamferedOctagon(16, 16, 5, 11, 11, pal.wallPrimary);
+  vol.box(14, 6, 14, 18, 11, 18, 0);
+  vol.box(14, 6, 14, 18, 7, 18, pal.waterGlow, MAT_EMISSIVE);
 
-  // Rope-worn octagonal stone well curb & shimmering spring water
-  for (let vy = 4; vy <= 7; vy += 1) {
-    for (let dz = -3; dz <= 3; dz += 1) {
-      for (let dx = -3; dx <= 3; dx += 1) {
-        if (Math.abs(dx) + Math.abs(dz) > 4) continue;
-        const inner = Math.abs(dx) <= 1 && Math.abs(dz) <= 1;
-        if (inner) {
-          if (vy === 4) vol.set(10 + dx, vy, 10 + dz, pal.waterGlow, MAT_EMISSIVE);
-        } else {
-          vol.set(10 + dx, vy, 10 + dz, vy === 7 ? pal.wallPrimary : pal.wallQuoin);
-        }
-      }
-    }
-  }
-
-  // Wrought-iron pulley arch, brass wheel & cypress water bucket + mossy runoff gutter
-  vol.box(7, 8, 10, 7, 15, 10, pal.metalIron);
-  vol.box(13, 8, 10, 13, 15, 10, pal.metalIron);
-  vol.box(7, 15, 10, 13, 16, 10, pal.metalIron);
-  vol.set(10, 14, 10, pal.metalBronze);
-  vol.box(10, 9, 10, 10, 13, 10, pal.wickerStraw);
-  vol.box(9, 7, 10, 11, 8, 11, pal.crateWood);
-  vol.box(10, 1, 15, 11, 3, 19, pal.gutterWet);
-  vol.set(16, 2, 15, pal.terracotta);
+  // Wrought-iron pulley arch, bronze pulley sheave, hemp rope & cypress bucket + mossy runoff channel
+  vol.box(11, 12, 16, 12, 23, 17, pal.metalIron);
+  vol.box(20, 12, 16, 21, 23, 17, pal.metalIron);
+  vol.box(11, 23, 16, 21, 24, 17, pal.metalIron);
+  vol.box(16, 21, 16, 17, 22, 17, pal.metalBronze);
+  vol.box(16, 13, 16, 16, 20, 16, pal.wickerStraw);
+  vol.box(15, 10, 15, 17, 12, 17, pal.crateWood);
+  vol.box(15, 2, 24, 18, 4, 29, pal.gutterWet);
+  vol.box(25, 3, 22, 27, 6, 24, pal.terracotta);
+  vol.set(6, 3, 6, pal.foliageA);
+  vol.set(6, 4, 6, pal.bloomRed);
 }
 
 function sculptFirewoodStackCorner(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 20, 16, pal);
-  // Damp-proof stone sleepers + cross-stacked split birch/pine firewood under slate lean-to hood
-  vol.box(3, 1, 4, 14, 2, 11, pal.plinthTrim);
-  vol.box(3, 3, 5, 14, 8, 10, (vx, vy) =>
-    ((vx + vy) % 3 === 0) ? pal.clothCream : (((vx + vy) & 1) === 0 ? pal.timberLight : pal.crateWood)
-  );
-  // Timber lean-to posts & weathered blue-slate rain hood
-  for (const px of [2, 15]) {
-    vol.box(px, 1, 4, px, 11, 4, pal.timberDark);
-    vol.box(px, 1, 11, px, 9, 11, pal.timberDark);
+  stampCobbleMicroPad(vol, 2, 2, 33, 27, pal, 'standard');
+  // Damp-proof cut-stone sleepers + cross-stacked split birch/pine firewood courses + weathered blue-slate lean-to hood
+  vol.box(5, 2, 6, 23, 4, 19, pal.plinthTrim);
+  for (let ly = 5; ly <= 13; ly += 2) {
+    vol.box(6, ly, 7, 22, ly + 1, 18, ly % 4 === 1 ? pal.timberLight : ly === 9 ? pal.clothCream : pal.crateWood);
   }
-  vol.box(2, 11, 3, 15, 11, 7, pal.roofMain);
-  vol.box(2, 10, 7, 15, 10, 12, pal.roofWeather);
+  for (const px of [4, 24]) {
+    vol.box(px, 2, 6, px + 1, 18, 7, pal.timberDark);
+    vol.box(px, 2, 18, px + 1, 16, 19, pal.timberDark);
+  }
+  vol.box(4, 18, 5, 25, 19, 13, pal.roofMain);
+  vol.box(4, 16, 13, 25, 17, 20, pal.roofWeather);
 
-  // Old chopping tree stump, embedded iron splitting axe & kindling basket
-  vol.box(16, 1, 8, 18, 4, 10, pal.timberDark);
-  vol.set(17, 4, 9, pal.wickerStraw);
-  vol.box(17, 5, 9, 17, 6, 10, pal.metalIron);
-  vol.set(17, 7, 10, pal.crateWood);
-  vol.set(17, 1, 13, pal.windowGlow, MAT_EMISSIVE);
+  // Old chopping tree stump, embedded forged-iron splitting axe & kindling basket
+  vol.chamferedOctagon(28, 15, 2, 2, 7, pal.timberDark);
+  vol.box(27, 8, 15, 29, 8, 16, pal.wickerStraw);
+  vol.box(28, 9, 15, 29, 11, 16, pal.metalIron);
+  vol.box(28, 12, 16, 29, 14, 17, pal.crateWood);
+  vol.box(28, 2, 21, 29, 3, 22, pal.windowGlow, MAT_EMISSIVE);
 }
 
 function sculptEaveDovecoteStand(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 16, 16, pal);
-  // Carved bluestone plinth, tall timber post with climbing ivy & grain tray
-  vol.box(5, 1, 5, 12, 3, 12, pal.plinthA);
-  vol.box(7, 4, 7, 10, 14, 10, pal.timberDark);
-  for (let vy = 4; vy <= 12; vy += 1) {
-    vol.set(6, vy, 8, (vy & 1) === 0 ? pal.vineHex : pal.foliageA);
+  stampCobbleMicroPad(vol, 2, 2, 29, 29, pal, 'rich');
+  // Carved bluestone plinth, tall timber post wrapped in climbing ivy + multi-cubby wooden dovecote loft & copper roof
+  vol.box(9, 2, 9, 22, 5, 22, pal.plinthA);
+  vol.box(13, 6, 13, 18, 21, 18, pal.timberDark);
+  for (let vy = 6; vy <= 19; vy += 2) {
+    vol.box(12, vy, 14, 12, vy + 1, 16, (vy & 2) === 0 ? pal.vineHex : pal.foliageA);
   }
-
-  // Multi-compartment wooden dovecote loft (vy = 14..21) with perching ledges, millet grain & copper cap
-  vol.box(4, 14, 4, 13, 15, 13, pal.crateWood);
-  vol.box(5, 15, 5, 12, 20, 12, pal.wallPrimary);
-  // Dark pigeon entry cubbies & white perching doves
-  for (const cx of [7, 10]) {
-    vol.set(cx, 17, 12, pal.gutterWet);
-    vol.set(cx, 17, 5, pal.gutterWet);
-    vol.set(cx, 15, 13, pal.wickerStraw);
+  vol.box(8, 21, 8, 23, 23, 23, pal.crateWood);
+  vol.box(9, 24, 9, 22, 31, 22, pal.wallPrimary);
+  for (const cx of [12, 18]) {
+    vol.box(cx, 26, 22, cx + 1, 28, 22, pal.gutterWet);
+    vol.box(cx, 26, 9, cx + 1, 28, 9, pal.gutterWet);
+    vol.box(cx, 24, 23, cx + 1, 24, 23, pal.wickerStraw);
   }
-  vol.set(6, 15, 13, pal.clothCream);
-  vol.box(4, 21, 4, 13, 21, 13, pal.roofCopper);
-  vol.box(6, 22, 6, 11, 23, 11, pal.roofCopper);
-  vol.box(8, 24, 8, 9, 25, 9, pal.metalBronze);
-  vol.set(8, 13, 11, pal.windowGlow, MAT_EMISSIVE);
+  vol.box(10, 24, 23, 11, 25, 23, pal.clothCream);
+  vol.box(8, 32, 8, 23, 33, 23, pal.roofCopper);
+  vol.box(11, 34, 11, 20, 35, 20, pal.roofCopper);
+  vol.box(14, 36, 14, 17, 37, 17, pal.metalBronze);
+  vol.set(15, 20, 19, pal.windowGlow, MAT_EMISSIVE);
 }
 
 function sculptWallbasePlanterSteps(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 20, 14, pal);
-  // Sunny stone garden wall apron + 3-tier old blue-brick stepped flower shelves
-  vol.box(2, 1, 2, 19, 11, 3, (vx, vy) => (((vx + vy) & 1) === 0 ? pal.wallPrimary : pal.wallSecondary));
-  vol.box(2, 11, 2, 19, 11, 4, pal.plinthTrim);
+  stampCobbleMicroPad(vol, 2, 2, 33, 25, pal, 'standard');
+  // Sunny masonry garden wall + 3-tier old blue-brick stepped flower shelves + terracotta/celadon herb pots & copper can
+  vol.box(4, 2, 4, 31, 16, 6, pal.wallSecondary);
+  vol.box(4, 10, 4, 31, 16, 6, pal.wallPrimary);
+  vol.box(4, 17, 4, 31, 18, 7, pal.plinthTrim);
 
-  vol.box(3, 1, 4, 15, 6, 6, pal.roofMain);
-  vol.box(3, 1, 7, 15, 4, 9, pal.plinthA);
-  vol.box(3, 1, 10, 15, 2, 11, pal.roofAlt);
+  vol.box(5, 2, 7, 25, 10, 10, pal.roofMain);
+  vol.box(5, 2, 11, 25, 7, 14, pal.plinthA);
+  vol.box(5, 2, 15, 25, 4, 18, pal.roofAlt);
 
-  // Terracotta & celadon pots bursting with mint, rosemary, red geraniums & golden marigolds
   for (const [px, py, pz, potCol, flCol] of [
-    [4, 7, 5, pal.terracotta, pal.bloomRed],
-    [8, 7, 5, pal.celadon, pal.veggieGreen],
-    [12, 7, 5, pal.terracotta, pal.bloomGold],
-    [5, 5, 8, pal.terracotta, pal.foliageA],
-    [10, 5, 8, pal.celadon, pal.bloomRed],
-    [6, 3, 10, pal.terracotta, pal.bloomGold],
-    [12, 3, 10, pal.terracotta, pal.veggieGreen],
+    [7, 11, 8, pal.terracotta, pal.bloomRed],
+    [14, 11, 8, pal.celadon, pal.veggieGreen],
+    [21, 11, 8, pal.terracotta, pal.bloomGold],
+    [9, 8, 12, pal.terracotta, pal.foliageA],
+    [17, 8, 12, pal.celadon, pal.bloomRed],
+    [10, 5, 16, pal.terracotta, pal.bloomGold],
+    [19, 5, 16, pal.terracotta, pal.veggieGreen],
   ]) {
-    vol.box(px, py, pz, px + 1, py + 1, pz, potCol);
-    vol.box(px, py + 2, pz, px + 1, py + 2, pz, flCol);
+    vol.box(px, py, pz, px + 2, py + 2, pz + 1, potCol);
+    vol.box(px, py + 3, pz, px + 2, py + 3, pz + 1, flCol);
   }
 
-  // Long-spouted copper watering can & warm garden wall sconce on East end
-  vol.box(17, 1, 8, 18, 3, 9, pal.metalBronze);
-  vol.set(16, 3, 8, pal.metalBronze);
-  vol.set(17, 9, 4, pal.windowGlow, MAT_EMISSIVE);
+  vol.box(27, 2, 13, 30, 6, 16, pal.metalBronze);
+  vol.box(26, 5, 14, 27, 6, 14, pal.metalBronze);
+  vol.set(28, 14, 7, pal.windowGlow, MAT_EMISSIVE);
 }
 
 function sculptBarrelRainGutter(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 16, 16, pal);
-  // Corner masonry wall pilaster + iron-clamped vertical copper downspout
-  vol.box(2, 1, 2, 13, 19, 4, (vx, vy) => (((vx + vy) & 1) === 0 ? pal.wallPrimary : pal.wallSecondary));
-  vol.box(2, 19, 2, 14, 20, 6, pal.roofMain);
-  vol.box(4, 8, 5, 5, 19, 5, pal.roofCopper);
-  vol.box(3, 12, 4, 6, 12, 5, pal.metalIron);
-  vol.box(3, 16, 4, 6, 16, 5, pal.metalIron);
+  stampCobbleMicroPad(vol, 2, 2, 29, 29, pal, 'standard');
+  // Corner masonry wall + overhanging eave + iron-clamped vertical copper downspout + iron-hooped oak rain barrel
+  vol.box(4, 2, 4, 22, 27, 7, pal.wallSecondary);
+  vol.box(4, 14, 4, 22, 27, 7, pal.wallPrimary);
+  vol.box(4, 28, 4, 24, 29, 10, pal.roofMain);
+  vol.box(8, 14, 8, 9, 28, 9, pal.roofCopper);
+  vol.box(6, 18, 7, 11, 19, 9, pal.metalIron);
+  vol.box(6, 24, 7, 11, 25, 9, pal.metalIron);
 
-  // Large iron-hooped oak rain barrel on stone blocks + wooden spigot + flagstone overflow trough
-  vol.box(3, 1, 6, 8, 2, 11, pal.plinthTrim);
-  vol.box(3, 3, 6, 8, 9, 11, pal.crateWood);
-  vol.box(3, 5, 6, 8, 5, 11, pal.metalIron);
-  vol.box(3, 8, 6, 8, 8, 11, pal.metalIron);
-  vol.box(4, 9, 7, 7, 9, 10, pal.waterGlow, MAT_EMISSIVE);
-  vol.set(6, 4, 12, pal.metalBronze);
-  vol.box(9, 1, 8, 14, 2, 12, pal.wallQuoin);
-  vol.box(10, 2, 9, 13, 2, 11, pal.gutterWet);
-  vol.set(12, 1, 13, pal.foliageA);
+  vol.box(5, 2, 10, 14, 4, 19, pal.plinthTrim);
+  vol.box(6, 5, 11, 13, 14, 18, pal.crateWood);
+  vol.box(6, 7, 11, 13, 8, 18, pal.metalIron);
+  vol.box(6, 12, 11, 13, 13, 18, pal.metalIron);
+  vol.box(7, 14, 12, 12, 14, 17, pal.waterGlow, MAT_EMISSIVE);
+  vol.box(10, 6, 19, 11, 7, 20, pal.metalBronze);
+  vol.box(15, 2, 13, 25, 4, 21, pal.wallQuoin);
+  vol.box(17, 4, 15, 23, 4, 19, pal.gutterWet);
+  vol.box(22, 2, 22, 24, 4, 24, pal.foliageA);
+  vol.set(23, 5, 23, pal.bloomGold);
 }
 
 function sculptBackalleyCratePile(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 20, 16, pal);
-  // Slatted pine pallet + stacked stenciled shipping crates + canvas tarp + wagon wheel frame + cat cushion
-  vol.box(3, 1, 4, 17, 1, 12, pal.timberLight);
-  vol.box(4, 2, 5, 9, 6, 10, pal.crateWood);
-  vol.box(10, 2, 5, 15, 5, 10, pal.timberDark);
-  vol.box(6, 7, 6, 11, 10, 9, pal.wickerStraw);
-  // Folded indigo waterproof tarp weighted by stones + spare stepped wooden wheel frame
-  vol.box(10, 6, 6, 15, 6, 10, pal.clothIndigo);
-  vol.set(14, 7, 9, pal.wallQuoin);
-  vol.box(16, 2, 5, 16, 7, 10, (vx, vy, vz) =>
-    (vy === 2 || vy === 7 || vz === 5 || vz === 10) ? pal.timberDark : 0
-  );
-  vol.set(16, 4, 7, pal.metalIron);
-  // Warm tucked stray-cat straw nest & alley wall lantern stub
-  vol.box(4, 2, 11, 6, 2, 12, pal.clothRed);
-  vol.set(5, 3, 11, pal.clothOchre);
-  vol.box(3, 1, 3, 3, 9, 3, pal.metalIron);
-  vol.set(3, 9, 4, pal.windowGlow, MAT_EMISSIVE);
+  stampCobbleMicroPad(vol, 2, 2, 33, 27, pal, 'standard');
+  // Slatted pine pallet + stacked nailed cargo crates + indigo waterproof tarp + spare cart wheel frame & cat nest
+  vol.box(5, 2, 6, 29, 3, 21, pal.timberLight);
+  vol.box(6, 4, 7, 15, 11, 16, pal.crateWood);
+  vol.box(16, 4, 7, 25, 9, 16, pal.timberDark);
+  vol.box(9, 12, 9, 18, 17, 15, pal.wickerStraw);
+  vol.box(16, 10, 8, 25, 11, 16, pal.clothIndigo);
+  vol.box(22, 12, 13, 24, 13, 15, pal.wallQuoin);
+  // Leaning wooden wagon-wheel frame + iron hub
+  vol.box(27, 4, 8, 28, 13, 9, pal.timberDark);
+  vol.box(27, 4, 16, 28, 13, 17, pal.timberDark);
+  vol.box(27, 4, 8, 28, 5, 17, pal.timberDark);
+  vol.box(27, 12, 8, 28, 13, 17, pal.timberDark);
+  vol.box(27, 5, 12, 28, 12, 13, pal.timberDark);
+  vol.box(27, 8, 12, 28, 9, 13, pal.metalIron);
+  // Warm tucked tabby-cat cushion & alley iron lantern post
+  vol.box(7, 4, 17, 11, 4, 20, pal.clothRed);
+  vol.box(8, 5, 18, 10, 5, 19, pal.clothOchre);
+  vol.box(5, 2, 5, 6, 16, 6, pal.metalIron);
+  vol.box(5, 15, 7, 6, 16, 8, pal.windowGlow, MAT_EMISSIVE);
 }
 
 function sculptStoneArchSkybridge(vol, pal) {
   const bVy = vol.foundationVoxels;
-  stampStreetSkirt(vol, 4, 5, 31, 26, pal);
+  stampStreetSkirt(vol, 5, 6, 44, 39, pal);
 
-  // Twin flanking 2-story alley wall piers (West x=5..11, East x=24..30)
-  for (const [px0, px1] of [[5, 11], [24, 30]]) {
-    stampStreetHallShell(vol, px0, bVy, 7, px1, bVy + 18, 24, pal, {
+  // Twin flanking 2-story masonry alley piers (West x = 6..15, East x = 34..43)
+  for (const [px0, px1] of [[6, 15], [34, 43]]) {
+    stampStreetHallShell(vol, px0, bVy, 8, px1, bVy + 24, 36, pal, {
       wallThick: 2,
-      floorSlabVys: [bVy + 10],
+      floorSlabVys: [bVy + 13],
     });
   }
 
-  // Vaulted stone arch & 2-story half-timbered skybridge spanning x=10..25 over >= 2.25m cobblestone alley
-  stampStreetHallShell(vol, 9, bVy + 10, 9, 26, bVy + 19, 22, pal, { wallThick: 2 });
-  stampStreetRoof(vol, 6, 8, 29, 23, bVy + 20, pal, { overhang: 2 });
+  // Vaulted stone arch & 2-story half-timbered skybridge spanning x = 13..36 over clear cobblestone passage
+  stampStreetHallShell(vol, 13, bVy + 13, 11, 36, bVy + 25, 33, pal, { wallThick: 2, floorSlabVys: [bVy + 13] });
+  stampStreetRoof(vol, 8, 9, 41, 35, bVy + 26, pal, { overhang: 2, pitchRatio: 0.48 });
 
-  // Clear alley passage (x=12..23 = 3.0m wide) + stepped stone arch corbels + suspended storm lantern at keystone
-  vol.box(12, bVy, 5, 23, bVy + 9, 27, 0);
-  vol.box(12, bVy + 8, 9, 13, bVy + 9, 22, pal.wallQuoin);
-  vol.box(22, bVy + 8, 9, 23, bVy + 9, 22, pal.wallQuoin);
-  vol.set(17, bVy + 9, 15, pal.metalIron, MAT_METAL);
-  vol.set(17, bVy + 8, 15, pal.windowGlow, MAT_EMISSIVE);
+  // Clear alley passage (x = 16..33 = 1.8m+ clear) + stepped stone arch corbels + suspended keystone storm lantern
+  vol.box(16, bVy, 6, 33, bVy + 12, 40, 0);
+  vol.box(16, bVy + 10, 11, 18, bVy + 12, 33, pal.wallQuoin);
+  vol.box(31, bVy + 10, 11, 33, bVy + 12, 33, pal.wallQuoin);
+  vol.box(18, bVy + 11, 11, 20, bVy + 12, 33, pal.plinthTrim);
+  vol.box(29, bVy + 11, 11, 31, bVy + 12, 33, pal.plinthTrim);
+  vol.set(24, bVy + 12, 22, pal.metalIron, MAT_METAL);
+  vol.set(24, bVy + 11, 22, pal.windowGlow, MAT_EMISSIVE);
 
-  stampStreetWindowsZ(vol, 22, [14, 21], bVy + 13, bVy + 16, 1, pal);
-  stampStreetWindowsZ(vol, 9, [14, 21], bVy + 13, bVy + 16, -1, pal);
-  stampStreetWindowsX(vol, 5, [12, 19], bVy + 4, bVy + 15, -1, pal);
-  stampStreetWindowsX(vol, 30, [12, 19], bVy + 4, bVy + 15, 1, pal);
-  stampStreetIvyAndProps(vol, 4, 5, 31, 26, 17, 6, pal);
+  stampStreetWindowsZ(vol, 33, [19, 30], bVy + 17, bVy + 21, 1, pal);
+  stampStreetWindowsZ(vol, 11, [19, 30], bVy + 17, bVy + 21, -1, pal);
+  stampStreetWindowsX(vol, 6, [15, 28], bVy + 6, bVy + 19, -1, pal);
+  stampStreetWindowsX(vol, 43, [15, 28], bVy + 6, bVy + 19, 1, pal);
+  stampStreetIvyAndProps(vol, 5, 6, 44, 39, 24, 9, pal);
 }
 
 function sculptNightlampHitchingPost(vol, pal) {
-  stampCobbleMicroPad(vol, 1, 1, 18, 14, pal);
-  // Carved bluestone beast-head hitching bollard + horizontal iron tie bar + wooden fodder bucket
-  vol.box(4, 1, 6, 6, 8, 8, pal.plinthTrim);
-  vol.box(4, 9, 6, 6, 10, 9, pal.wallPrimary);
-  vol.set(5, 10, 9, pal.metalBronze);
-  vol.box(6, 5, 7, 11, 5, 7, pal.metalIron);
-  vol.box(7, 1, 9, 9, 3, 11, pal.crateWood);
-  vol.set(8, 3, 10, pal.wickerStraw);
+  stampCobbleMicroPad(vol, 2, 2, 31, 25, pal, 'rich');
+  // Carved bluestone beast-head hitching bollard + forged-iron tie bar + wooden fodder trough & gooseneck streetlamp
+  vol.box(7, 2, 10, 11, 14, 14, pal.plinthTrim);
+  vol.box(7, 15, 10, 11, 17, 16, pal.wallPrimary);
+  vol.box(8, 16, 16, 10, 17, 17, pal.metalBronze);
+  vol.box(11, 9, 12, 21, 10, 13, pal.metalIron);
+  vol.box(13, 2, 15, 18, 6, 19, pal.crateWood);
+  vol.box(14, 6, 16, 17, 7, 18, pal.wickerStraw);
 
   // Tall forged-iron gooseneck streetlamp post & warm glowing glass lantern cage
-  vol.box(12, 1, 6, 14, 2, 8, pal.plinthA);
-  vol.box(13, 3, 7, 13, 19, 7, pal.metalIron);
-  vol.box(13, 19, 7, 13, 20, 10, pal.metalIron);
-  vol.box(12, 16, 9, 14, 18, 11, pal.windowGlow, MAT_EMISSIVE);
-  vol.set(13, 19, 10, pal.metalBronze);
-  vol.set(3, 1, 10, pal.foliageA);
-  vol.set(3, 2, 10, pal.bloomRed);
+  vol.box(21, 2, 10, 25, 4, 14, pal.plinthA);
+  vol.box(22, 5, 11, 23, 29, 12, pal.metalIron);
+  vol.box(22, 29, 11, 23, 30, 17, pal.metalIron);
+  vol.box(21, 24, 15, 24, 28, 18, pal.windowGlow, MAT_EMISSIVE);
+  vol.box(22, 28, 16, 23, 29, 17, pal.metalBronze);
+  vol.box(5, 2, 17, 7, 4, 19, pal.foliageA);
+  vol.set(6, 5, 18, pal.bloomRed);
 }
 
 export const ALLEYWAY_CORNER_SPECS = [
@@ -284,9 +275,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'decor',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 22, sy: 14, sz: 16,
-    declaredPrimitives: 62, declaredVertices: 3100,
+    voxelSize: 0.06,
+    sx: 36, sy: 23, sz: 28,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'clothesline', 'laundry_tub'],
     scene: {
       districtRole: 'residential_alley',
@@ -305,9 +296,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'storage_chest',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 22, sy: 14, sz: 20,
-    declaredPrimitives: 66, declaredVertices: 3400,
+    voxelSize: 0.06,
+    sx: 36, sy: 21, sz: 32,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'cellar_hatch', 'ale_vault'],
     scene: {
       districtRole: 'tavern_backlane',
@@ -325,9 +316,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     lore: '三层磨滑的青石台阶托着刻满绳痕的老井栏，铁架滑轮悬着柏木水桶，井沿凹槽将溢水引向街边暗沟。',
     category: 'prop',
     baseClass: 'ArchitecturalBuildingBase',
-    voxelSize: 0.125,
-    sx: 22, sy: 18, sz: 22,
-    declaredPrimitives: 54, declaredVertices: 2700,
+    voxelSize: 0.055,
+    sx: 34, sy: 27, sz: 34,
+    declaredPrimitives: 62, declaredVertices: 3180,
     tags: ['town_street', 'alley_corner', 'neighborhood_well', 'pulley_bucket'],
     scene: {
       districtRole: 'residential_alley',
@@ -346,9 +337,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'storage_chest',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 22, sy: 13, sz: 18,
-    declaredPrimitives: 62, declaredVertices: 3100,
+    voxelSize: 0.06,
+    sx: 36, sy: 22, sz: 30,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'firewood_stack', 'chopping_block'],
     scene: {
       districtRole: 'residential_alley',
@@ -367,9 +358,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'pet_bed',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 18, sy: 27, sz: 18,
-    declaredPrimitives: 58, declaredVertices: 2900,
+    voxelSize: 0.06,
+    sx: 32, sy: 40, sz: 32,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'dovecote', 'carrier_pigeon'],
     scene: {
       districtRole: 'courtyard_lane',
@@ -388,9 +379,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'decor',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 22, sy: 13, sz: 16,
-    declaredPrimitives: 64, declaredVertices: 3200,
+    voxelSize: 0.06,
+    sx: 36, sy: 21, sz: 28,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'planter_steps', 'herb_pots'],
     scene: {
       districtRole: 'sunny_sidewalk',
@@ -408,9 +399,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     lore: '铁卡箍固定竖向铜皮落水管直通大号橡木接雨桶，桶腰装有木塞龙头，攒下的软水正好留给街坊浇花洗衣。',
     category: 'prop',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 18, sy: 22, sz: 18,
-    declaredPrimitives: 52, declaredVertices: 2600,
+    voxelSize: 0.055,
+    sx: 32, sy: 32, sz: 32,
+    declaredPrimitives: 62, declaredVertices: 3180,
     tags: ['town_street', 'alley_corner', 'rain_barrel', 'copper_downspout'],
     scene: {
       districtRole: 'residential_alley',
@@ -429,9 +420,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'storage_chest',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 22, sy: 12, sz: 18,
-    declaredPrimitives: 60, declaredVertices: 3000,
+    voxelSize: 0.06,
+    sx: 36, sy: 20, sz: 30,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'crate_stack', 'shop_backlane'],
     scene: {
       districtRole: 'shop_backlane',
@@ -451,8 +442,10 @@ export const ALLEYWAY_CORNER_SPECS = [
     baseClass: 'ArchitecturalBuildingBase',
     stories: 2,
     doorClearWidthM: 2.25,
-    sx: 36, sy: 38, sz: 32,
-    declaredPrimitives: 220, declaredVertices: 17500,
+    voxelSize: 0.1,
+    foundationVoxels: 25,
+    sx: 50, sy: 64, sz: 46,
+    declaredPrimitives: 235, declaredVertices: 17800,
     tags: ['town_street', 'alley_corner', 'stone_skybridge', 'covered_passage'],
     scene: {
       districtRole: 'covered_alley',
@@ -471,9 +464,9 @@ export const ALLEYWAY_CORNER_SPECS = [
     category: 'furnishing',
     functionalSlotType: 'lighting',
     baseClass: 'PlaceableInteriorFurnishingBase',
-    voxelSize: 0.125,
-    sx: 20, sy: 22, sz: 16,
-    declaredPrimitives: 58, declaredVertices: 2900,
+    voxelSize: 0.06,
+    sx: 34, sy: 33, sz: 28,
+    declaredPrimitives: 88, declaredVertices: 4600,
     tags: ['town_street', 'alley_corner', 'streetlamp', 'hitching_post'],
     scene: {
       districtRole: 'inn_forecourt',

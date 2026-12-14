@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/labyrinth_structures/inhabitedStructures.js
- * Eight enterable micro-voxel subterranean dwellings inheriting from
+ * Eight enterable V2 micro-voxel subterranean dwellings inheriting from
  * LabyrinthInhabitedStructureBase with mandatory >= 2.4m (-2.4m) anti-floating
- * foundation skirts, hearth smoke, warm window glow, cooking pot stations,
- * and readable left-behind journals.
+ * foundation skirts, 0.10m V2 resolution, >= 1.8m arched portals, hearth smoke,
+ * recessed warm mullion windows, cooking pot stations, and readable journals.
  */
 
 import { LabyrinthInhabitedStructureBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -37,8 +37,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'skylight_moss_cottage',
     hasCookingPotStation: true,
     extraMargins: { minX: 1.0, maxX: 0.8, minZ: 0.8, maxZ: 0.8, roofH: 3.0 },
-    declaredPrimitives: 240,
-    declaredVertices: 9600,
+    declaredPrimitives: 290,
+    declaredVertices: 15600,
     azimuthDeg: 36,
     elevationDeg: 28,
     tags: [
@@ -110,8 +110,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'watermill_wheel',
     hasCookingPotStation: true,
     extraMargins: { minX: 1.6, maxX: 0.8, minZ: 0.8, maxZ: 0.8, roofH: 3.1 },
-    declaredPrimitives: 268,
-    declaredVertices: 11200,
+    declaredPrimitives: 308,
+    declaredVertices: 16800,
     azimuthDeg: 44,
     elevationDeg: 26,
     tags: [
@@ -183,8 +183,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'monster_chef_cauldron',
     hasCookingPotStation: true,
     extraMargins: { minX: 0.9, maxX: 0.9, minZ: 0.9, maxZ: 0.9, roofH: 3.0 },
-    declaredPrimitives: 256,
-    declaredVertices: 10400,
+    declaredPrimitives: 296,
+    declaredVertices: 16200,
     azimuthDeg: 34,
     elevationDeg: 30,
     tags: [
@@ -256,8 +256,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'golden_farm_porch',
     hasCookingPotStation: true,
     extraMargins: { minX: 0.9, maxX: 0.9, minZ: 0.9, maxZ: 1.4, roofH: 3.2 },
-    declaredPrimitives: 272,
-    declaredVertices: 11400,
+    declaredPrimitives: 312,
+    declaredVertices: 17200,
     azimuthDeg: 40,
     elevationDeg: 27,
     tags: [
@@ -329,8 +329,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'dwarven_ward_pillars',
     hasCookingPotStation: true,
     extraMargins: { minX: 1.1, maxX: 1.1, minZ: 0.9, maxZ: 1.1, roofH: 3.1 },
-    declaredPrimitives: 264,
-    declaredVertices: 10800,
+    declaredPrimitives: 304,
+    declaredVertices: 16400,
     azimuthDeg: 38,
     elevationDeg: 29,
     tags: [
@@ -402,8 +402,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'orcish_granary_cribs',
     hasCookingPotStation: true,
     extraMargins: { minX: 1.0, maxX: 1.0, minZ: 1.0, maxZ: 1.0, roofH: 3.0 },
-    declaredPrimitives: 260,
-    declaredVertices: 10600,
+    declaredPrimitives: 300,
+    declaredVertices: 16200,
     azimuthDeg: 42,
     elevationDeg: 28,
     tags: [
@@ -475,8 +475,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'aquifer_crystal_beacon',
     hasCookingPotStation: true,
     extraMargins: { minX: 0.9, maxX: 1.3, minZ: 0.9, maxZ: 0.9, roofH: 3.1 },
-    declaredPrimitives: 252,
-    declaredVertices: 10200,
+    declaredPrimitives: 296,
+    declaredVertices: 16000,
     azimuthDeg: 35,
     elevationDeg: 29,
     tags: [
@@ -548,8 +548,8 @@ const STRUCTURE_SPECS = Object.freeze([
     featureKind: 'obsidian_forge_anvil',
     hasCookingPotStation: true,
     extraMargins: { minX: 0.9, maxX: 1.8, minZ: 0.9, maxZ: 0.9, roofH: 3.1 },
-    declaredPrimitives: 266,
-    declaredVertices: 11000,
+    declaredPrimitives: 306,
+    declaredVertices: 16600,
     azimuthDeg: 41,
     elevationDeg: 28,
     tags: [
@@ -617,8 +617,8 @@ function createStructureDescriptor(spec) {
     wallHeightM: spec.wallHeightM,
     foundationSkirtDepthM: spec.foundationSkirtDepthM,
     doorSide: spec.doorSide,
-    doorClearWidthM: 1.25,
-    doorClearHeightM: 2.2,
+    doorClearWidthM: 1.8,
+    doorClearHeightM: 2.3,
     extraMargins: spec.extraMargins,
   });
 
@@ -685,7 +685,7 @@ function createStructureDescriptor(spec) {
     declaredVertices: spec.declaredVertices,
     maxDrawCalls: 6,
     declaredDrawCalls: 4,
-    voxelSizeMeters: 0.2,
+    voxelSizeMeters: 0.1,
   });
 
   const iconRecipe = createAtlasIconRecipe(spec.id, {

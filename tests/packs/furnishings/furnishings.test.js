@@ -1,8 +1,8 @@
 /**
  * @file tests/packs/furnishings/furnishings.test.js
- * Unit and contract verification suite for Track C C1-07 / C5-08 (`furnishings`):
- * `pack_c1_furnishings_interior_fixtures` (34 placeable interior micro-voxel furnishings:
- * 16 refined C1 core fixtures + 18 Round C5 interior/wall-leaning/tabletop clusters).
+ * Unit and contract verification suite for Track C C1-07 / C5-08 / R3-01 (`furnishings`):
+ * `pack_c1_furnishings_interior_fixtures` (34 V2 0.030m placeable interior micro-voxel furnishings:
+ * 16 deep-sculpted C1 core fixtures + 18 Round C5 interior/wall-leaning/tabletop clusters).
  *
  * Run with:
  *   node --test tests/packs/furnishings/furnishings.test.js
@@ -140,7 +140,7 @@ test('auditPackJsSource scans all JS files under src/content/packs/furnishings/*
   }
 });
 
-test('all 34 entries preserve original 16 c1_furn_* IDs, add 18 c5_furn_* clusters, cover all 10 FURNISHING_SLOT_TYPES, and satisfy spatial/budget invariants', () => {
+test('all 34 entries preserve original 16 c1_furn_* IDs, add 18 c5_furn_* clusters, cover all 10 FURNISHING_SLOT_TYPES, and satisfy V2 0.024-0.036m spatial/budget invariants', () => {
   const actualSummary = pack.entries.map((e) => ({
     id: e.id,
     slot: e.furnishingMeta.functionalSlotType,
@@ -191,7 +191,7 @@ test('all 34 entries preserve original 16 c1_furn_* IDs, add 18 c5_furn_* cluste
     assert.ok(entry.colliders.length >= 1);
     assert.deepEqual(entry.furnishingMeta.colliders, entry.colliders);
 
-    // Budget checks
+    // Budget checks (R3-01 V2 fine 0.024-0.036m resolution & 1,200-4,500v target band)
     const b = entry.budget;
     assert.equal(b.maxPrimitives, ASSET_BUDGETS.furnishing.maxPrimitives);
     assert.equal(b.maxPrimitives, 96);
@@ -200,7 +200,10 @@ test('all 34 entries preserve original 16 c1_furn_* IDs, add 18 c5_furn_* cluste
       `${entry.id}: declaredPrimitives (${b.declaredPrimitives}) must be in [18, 96]`
     );
     assert.equal(b.maxVertices, 4800);
-    assert.ok(b.declaredVertices > 0 && b.declaredVertices <= 4800);
+    assert.ok(
+      b.declaredVertices >= 1200 && b.declaredVertices <= 4500,
+      `${entry.id}: declaredVertices (${b.declaredVertices}) must be in [1200, 4500]`
+    );
     assert.equal(b.maxDrawCalls, 2);
     assert.ok(b.declaredDrawCalls >= 1 && b.declaredDrawCalls <= 2);
     assert.deepEqual(b.sharedMaterialKeys, [
@@ -208,7 +211,11 @@ test('all 34 entries preserve original 16 c1_furn_* IDs, add 18 c5_furn_* cluste
       'voxel_furnishing_metal_shared',
     ]);
     assert.equal(b.instanced, false);
-    assert.equal(b.voxelSizeMeters, 0.06);
+    assert.ok(
+      b.voxelSizeMeters >= 0.024 && b.voxelSizeMeters <= 0.036,
+      `${entry.id}: voxelSizeMeters (${b.voxelSizeMeters}) must be in [0.024, 0.036]`
+    );
+    assert.equal(b.voxelSizeMeters, 0.03);
     assert.equal(b.usesSmoothPrimitives, false);
     assert.deepEqual(b.geometryPrimitives, [
       'greedy_voxel_quads',
@@ -280,13 +287,14 @@ test('registerIntoWorldContentRegistry and PackLoader register all 34 PlaceableI
     const builtVoxelData = inst.buildFurnishingMicroVoxelMesh(null, 7, 0.75);
     assert.equal(builtVoxelData.furnishingId, entry.id);
     assert.equal(builtVoxelData.isMicroVoxelConstruct, true);
+    assert.equal(builtVoxelData.craftTier, 'v2_sculpted');
+    assert.equal(builtVoxelData.hasBakedAO, true);
     assert.equal(builtVoxelData.primitiveCount, entry.budget.declaredPrimitives);
     assert.equal(builtVoxelData.floatingVoxelCount, 0, `${entry.id}: expected 0 floating voxels`);
-    assert.ok(builtVoxelData.distinctColorCount >= 5, `${entry.id}: expected >= 5 distinct voxel colors`);
-    assert.ok(builtVoxelData.vertexCount <= entry.budget.declaredVertices);
+    assert.ok(builtVoxelData.distinctColorCount >= 6, `${entry.id}: expected >= 6 distinct voxel colors`);
+    assert.equal(builtVoxelData.vertexCount, entry.budget.declaredVertices);
   }
 
-  // Verify end-to-end lazy loading via PackRegistry + PackLoader without mutating manifest.json on disk
   const packRegistry = new PackRegistry({
     manifest: {
       schemaVersion: 1,
@@ -301,7 +309,7 @@ test('registerIntoWorldContentRegistry and PackLoader register all 34 PlaceableI
       ],
     },
   });
-  const loader = new PackLoader({ registry: packRegistry, sessionId: 'test_furnishings_c5_08' });
+  const loader = new PackLoader({ registry: packRegistry, sessionId: 'test_furnishings_r3_01' });
   const loadedRecord = await loader.loadPack('pack_c1_furnishings_interior_fixtures');
   assert.equal(loadedRecord.loaded.instances.length, 34);
 
@@ -322,7 +330,6 @@ test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlace
   const bookcase = pack.entries.find((e) => e.id === 'c5_furn_scholar_bookcase_scattered_scrolls').createInstance(); // 3x1
   const cornerFern = pack.entries.find((e) => e.id === 'c5_furn_corner_terracotta_fern_candelabrum').createInstance(); // 1x1, requiresFrontAccessClearance = false
 
-  // Verify 90-degree orthogonal rotation invariants across every single one of the 34 entries
   const roomyGrid = { gridW: 12, gridD: 12, ceilingH: 3.4, entranceCell: { x: 11, z: 11 } };
   for (const entry of pack.entries) {
     const inst = entry.createInstance();
@@ -339,7 +346,6 @@ test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlace
     }
   }
 
-  // Specific clockwise frontAccessCell rotation checks
   const box0 = bookcase.getRotatedFootprintBox(2, 4, 0);
   assert.equal(box0.spanW, 3);
   assert.equal(box0.spanD, 1);
@@ -359,7 +365,6 @@ test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlace
   assert.equal(box270.quarterTurns, 3);
   assert.deepEqual(box270.frontAccessCell, { x: 1, z: 5 });
 
-  // Premises grid placement rules: valid, doorway block, overlap, south-wall front block, corner flush, ceiling height
   const shopGrid = {
     gridW: 10,
     gridD: 8,
@@ -397,8 +402,8 @@ test('PlaceableInteriorFurnishingBase 90-degree orthogonal rotation and canPlace
   assert.equal(ceilingOverflow.reason, 'exceeds_ceiling_height');
 });
 
-test('buildVisual(ctx) verifies >= 5 distinct colors, 6-BFS 0 floating voxels, anatomical parts, and 0 leaks on dispose() across all 34 entries', () => {
-  const scope = new ResourceScope('test_furnishing_visuals_c5');
+test('buildVisual(ctx) verifies V2 Baked AO, >= 6 distinct colors, 6-BFS 0 floating voxels, anatomical parts, and 0 leaks on dispose() across all 34 entries', () => {
+  const scope = new ResourceScope('test_furnishing_visuals_r3_01');
   const sharedMaterials = {
     voxel_furnishing_wood_shared: { key: 'voxel_furnishing_wood_shared', shared: true },
     voxel_furnishing_metal_shared: { key: 'voxel_furnishing_metal_shared', shared: true },
@@ -418,21 +423,26 @@ test('buildVisual(ctx) verifies >= 5 distinct colors, 6-BFS 0 floating voxels, a
     handlesById.set(entry.id, handle);
 
     assert.equal(handle.assetId, entry.id);
+    assert.equal(handle.craftTier, 'v2_sculpted');
     assert.equal(handle.disposed, false);
     assert.ok(handle.object3D && handle.object3D.isObject3D === true);
+    assert.equal(handle.object3D.craftTier, 'v2_sculpted');
     assert.equal(handle.object3D.bounds.min.y, 0, `${entry.id}: visual mesh bounds.min.y must sit at y = 0`);
+    assert.equal(handle.object3D.bounds.max.y, entry.furnishingMeta.heightM, `${entry.id}: visual mesh bounds.max.y must equal heightM`);
 
     const stats = handle.object3D.stats;
+    assert.equal(stats.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(stats.usesSmoothPrimitives, false);
     assert.equal(stats.floatingVoxelCount, 0, `${entry.id}: expected 0 floating voxels under 6-BFS, got ${stats.floatingVoxelCount}`);
     assert.ok(
-      stats.distinctColorCount >= 5,
-      `${entry.id}: expected >= 5 distinct voxel colors, got ${stats.distinctColorCount}`
+      stats.distinctColorCount >= 6,
+      `${entry.id}: expected >= 6 distinct voxel colors, got ${stats.distinctColorCount}`
     );
     assert.equal(stats.primitiveCount, entry.budget.declaredPrimitives);
     assert.ok(stats.primitiveCount >= 18 && stats.primitiveCount <= 96);
     assert.equal(stats.vertexCount, entry.budget.declaredVertices);
-    assert.ok(stats.vertexCount > 0 && stats.vertexCount <= 4800);
+    assert.ok(stats.vertexCount >= 1200 && stats.vertexCount <= 4500);
     assert.ok(stats.drawCalls >= 1 && stats.drawCalls <= 2);
     assert.equal(handle.object3D.children.length, stats.drawCalls);
 
@@ -450,9 +460,15 @@ test('buildVisual(ctx) verifies >= 5 distinct colors, 6-BFS 0 floating voxels, a
     }
   }
 
-  // Verify bespoke anatomical detail tags across refined C1 pieces and new C5 clusters
-  assert.ok(handlesById.get('c1_furn_oak_abacus_shop_counter').object3D.partTags.includes('riveted_corner_hinge'));
-  assert.ok(handlesById.get('c1_furn_oak_abacus_shop_counter').object3D.partTags.includes('drawer_handle'));
+  // Verify bespoke V2 anatomical detail tags (including #8 Oak Abacus Shop Counter spotlight sculptures)
+  const oakCounterTags = handlesById.get('c1_furn_oak_abacus_shop_counter').object3D.partTags;
+  assert.ok(oakCounterTags.includes('riveted_corner_hinge'));
+  assert.ok(oakCounterTags.includes('drawer_handle'));
+  assert.ok(oakCounterTags.includes('abacus_beads'));
+  assert.ok(oakCounterTags.includes('scale_suspended_pans'));
+  assert.ok(oakCounterTags.includes('ledger_pages'));
+  assert.ok(oakCounterTags.includes('wax_seal_pad'));
+
   assert.ok(handlesById.get('c1_furn_dwarven_bellows_forge_anvil').object3D.partTags.includes('anvil_horn_tip'));
   assert.ok(handlesById.get('c1_furn_masonry_copperpot_cooking_hearth').object3D.partTags.includes('octagonal_copper_pot'));
   assert.ok(handlesById.get('c1_furn_octagonal_oak_ale_cask_rack').object3D.partTags.includes('octagonal_cask'));

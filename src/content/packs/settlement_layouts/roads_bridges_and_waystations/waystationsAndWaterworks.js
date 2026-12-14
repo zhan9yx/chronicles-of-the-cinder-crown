@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/settlement_layouts/roads_bridges_and_waystations/waystationsAndWaterworks.js
- * Group 3: 11 Roadside Tea Sheds, Caravan Campfires, Post Pavilions, Aqueducts & Waterwheels
+ * V2 Sculpted Group 3: 11 Roadside Tea Sheds, Caravan Campfires, Post Pavilions, Aqueducts & Waterwheels
  * for `pack_c10_roads_bridges_and_waystations`.
  */
 
@@ -13,33 +13,38 @@ import {
   stampWaystationStructure,
 } from './roadWaystationVoxelEngine.js';
 
+/**
+ * Adds 100% 6-connected grounded waystation yard props outside the central >= 2.0m carriageway.
+ */
 function stampWaystationYardDetails(vol, x0, z0, x1, z1, pal) {
   const bVy = vol.foundationVoxels;
-  // Grounded stepped crates, banner poles, lantern posts & water barrel adding 12+ Y elevation planes
-  vol.box(x0 + 1, bVy + 1, z0 + 1, x0 + 2, bVy + 2, z0 + 2, pal.thatchGold);
-  vol.box(x0 + 1, bVy + 1, z1 - 1, x0 + 1, bVy + 4, z1 - 1, pal.thatchBrown);
-  vol.set(x1 - 1, bVy + 1, z0 + 1, pal.tileSlate);
-  vol.box(x1 - 1, bVy + 2, z0 + 1, x1 - 1, bVy + 5, z0 + 1, pal.tileGrey);
-  vol.box(x1 - 1, bVy + 1, z1 - 1, x1 - 1, bVy + 6, z1 - 1, pal.tileRidge);
-  vol.box(x0 + 2, bVy + 1, z0 + 2, x0 + 2, bVy + 3, z0 + 2, pal.redBrickB);
-  vol.box(x1 - 2, bVy + 1, z1 - 2, x1 - 2, bVy + 7, z1 - 2, pal.copperPatina);
-  vol.box(x0 + 2, bVy + 1, z1 - 2, x0 + 2, bVy + 9, z1 - 2, pal.timberDark);
-  vol.set(x0 + 2, bVy + 10, z1 - 2, pal.clothIndigo);
-  vol.box(x1 - 2, bVy + 1, z0 + 2, x1 - 2, bVy + 11, z0 + 2, pal.timberOak);
-  vol.set(x1 - 2, bVy + 12, z0 + 2, pal.clothCrimson);
-  vol.set(x0 + 1, bVy + 3, z0 + 1, pal.ironForged, MAT_METAL_HARDWARE);
-  vol.set(x1 - 1, bVy + 7, z1 - 1, pal.brassTrim, MAT_METAL_HARDWARE);
-  vol.box(x0 + 2, bVy + 1, z0 + 3, x0 + 2, bVy + 2, z0 + 3, pal.emberGlow, MAT_GLOW_WATER);
-  vol.set(x1 - 2, bVy + 1, z0 + 3, pal.waterCyan, MAT_GLOW_WATER);
+  // West yard cargo stack & indigo tea banner post (grounded at bVy)
+  vol.box(x0 + 1, bVy + 1, z0 + 2, x0 + 3, bVy + 4, z0 + 4, pal.thatchGold);
+  vol.set(x0 + 1, bVy + 5, z0 + 2, pal.ironForged, MAT_METAL_HARDWARE);
+  vol.box(x0 + 1, bVy + 1, z1 - 4, x0 + 2, bVy + 16, z1 - 3, pal.timberDark);
+  vol.box(x0 + 3, bVy + 13, z1 - 4, x0 + 5, bVy + 16, z1 - 4, pal.clothIndigo);
+  vol.set(x0 + 1, bVy + 17, z1 - 3, pal.lanternGlow, MAT_GLOW_WATER);
+
+  // East yard crimson courier pennant, brick stove plinth, copper water butt & brass tie-hook
+  vol.box(x1 - 2, bVy + 1, z0 + 2, x1 - 1, bVy + 18, z0 + 3, pal.timberOak);
+  vol.box(x1 - 5, bVy + 15, z0 + 2, x1 - 3, bVy + 18, z0 + 2, pal.clothCrimson);
+  vol.set(x1 - 1, bVy + 6, z0 + 3, pal.brassTrim, MAT_METAL_HARDWARE);
+  vol.box(x1 - 4, bVy + 1, z1 - 5, x1 - 2, bVy + 5, z1 - 3, pal.copperPatina);
+  vol.set(x1 - 3, bVy + 5, z1 - 4, pal.waterCyan, MAT_GLOW_WATER);
+  vol.box(x0 + 2, bVy + 1, z0 + 6, x0 + 3, bVy + 3, z0 + 7, pal.redBrickB);
+  vol.set(x0 + 2, bVy + 4, z0 + 6, pal.emberGlow, MAT_GLOW_WATER);
+  vol.set(x1 - 3, bVy + 1, z0 + 5, pal.tileSlate);
+  vol.set(x1 - 3, bVy + 2, z0 + 5, pal.tileGrey);
+  vol.set(x1 - 3, bVy + 3, z0 + 5, pal.tileRidge);
 }
 
 function stampSmallRoadsideCraft(vol, x0, z0, x1, z1, pal) {
-  vol.set(x0 + 1, 1, z0 + 2, pal.vineDark);
-  vol.set(x1 - 1, 1, z1 - 2, pal.timberDark);
-  vol.set(x0 + 2, 1, z1 - 1, pal.timberOak);
-  vol.set(x1 - 2, 1, z0 + 1, pal.mortarCream);
-  vol.set(x0 + 2, 1, z0 + 1, pal.redBrickA);
-  vol.set(x1 - 2, 1, z1 - 1, pal.brassTrim);
+  vol.box(x0 + 2, 2, z0 + 2, x0 + 3, 3, z0 + 3, pal.redBrickA);
+  vol.set(x0 + 2, 4, z0 + 2, pal.brassTrim);
+  vol.box(x1 - 3, 2, z1 - 3, x1 - 2, 3, z1 - 2, pal.mortarCream);
+  vol.set(x1 - 3, 4, z1 - 3, pal.copperPatina);
+  vol.set(x0 + 3, 2, z1 - 3, pal.vineDark);
+  vol.set(x1 - 4, 2, z0 + 3, pal.timberOak);
 }
 
 const GROUP3_WAYSTATION_SPECS = [
@@ -59,26 +64,31 @@ const GROUP3_WAYSTATION_SPECS = [
     variantId: 'fourpost_thatched_teashed_v1',
     doorClearWidthM: 2.25,
     hasChimney: true,
-    sx: 26, sy: 27, sz: 26,
-    declaredPrimitives: 200,
+    voxelSize: 0.1125,
+    sx: 56, sy: 60, sz: 56,
+    declaredPrimitives: 215,
     declaredVertices: 17000,
     tags: ['road_network', 'waystation', 'tea_shed', 'countryside'],
     sculptFn(vol, pal) {
       const bVy = vol.foundationVoxels;
-      stampRoadFoundationSkirt(vol, 3, 3, 22, 22, pal);
+      stampRoadFoundationSkirt(vol, 5, 5, 50, 50, pal);
       stampWaystationStructure(vol, {
-        x0: 5, z0: 5, x1: 20, z1: 20,
-        wallH: 9,
-        doorSpan: 8,
+        x0: 10, z0: 10, x1: 45, z1: 45,
+        wallH: 18,
+        doorSpan: 20,
         thatch: true,
         openSides: true,
       }, pal);
-      // Clay tea hearth, boiling brass kettle & rustic tea table/benches inside open shed
-      vol.box(7, bVy + 1, 7, 9, bVy + 3, 9, pal.redBrickA);
-      vol.set(8, bVy + 2, 10, pal.emberGlow, MAT_GLOW_WATER);
-      vol.box(8, bVy + 4, 8, 9, bVy + 5, 9, pal.brassTrim, MAT_METAL_HARDWARE);
-      vol.box(13, bVy + 1, 12, 17, bVy + 3, 15, (_vx, vy) => (vy === bVy + 3 ? pal.timberLight : pal.timberDark));
-      stampWaystationYardDetails(vol, 3, 3, 22, 22, pal);
+      vol.box(13, bVy + 1, 14, 17, bVy + 6, 18, pal.redBrickA);
+      vol.box(14, bVy + 3, 18, 16, bVy + 4, 19, pal.emberGlow, MAT_GLOW_WATER);
+      vol.box(14, bVy + 7, 15, 16, bVy + 10, 17, pal.brassTrim, MAT_METAL_HARDWARE);
+      vol.box(13, bVy + 1, 22, 16, bVy + 7, 25, pal.timberOak);
+      vol.box(36, bVy + 1, 20, 41, bVy + 6, 27, pal.timberLight);
+      vol.box(34, bVy + 1, 21, 35, bVy + 3, 26, pal.timberDark);
+      vol.box(42, bVy + 1, 21, 43, bVy + 3, 26, pal.timberDark);
+      vol.set(38, bVy + 7, 22, pal.copperPatina);
+      vol.set(39, bVy + 7, 25, pal.copperPatina);
+      stampWaystationYardDetails(vol, 5, 5, 50, 50, pal);
     },
   },
 
@@ -97,26 +107,33 @@ const GROUP3_WAYSTATION_SPECS = [
     familyId: 'caravan_bivouac_camp',
     variantId: 'twin_wagon_hearth_laager_v1',
     doorClearWidthM: 2.5,
-    sx: 28, sy: 25, sz: 28,
-    declaredPrimitives: 205,
+    voxelSize: 0.1125,
+    sx: 60, sy: 54, sz: 60,
+    declaredPrimitives: 220,
     declaredVertices: 17500,
     tags: ['road_network', 'caravan_camp', 'campfire', 'countryside'],
     sculptFn(vol, pal) {
       const bVy = vol.foundationVoxels;
-      stampRoadFoundationSkirt(vol, 3, 3, 24, 24, pal);
-      // Two covered merchant wagons forming protective L/U laager + canvas lean-to tent
-      vol.box(5, bVy + 1, 6, 9, bVy + 8, 19, (vx, vy) => {
-        if (vy <= bVy + 2) return pal.timberDark;
-        if (vy >= bVy + 6) return pal.plasterWarm;
-        return vx === 5 ? pal.timberOak : pal.timberLight;
-      });
-      vol.box(18, bVy + 1, 7, 22, bVy + 7, 18, (_vx, vy) => (vy >= bVy + 5 ? pal.clothIndigo : pal.timberOak));
-      // Central stone firepit, blazing embers & iron tripod cauldron
-      vol.box(12, bVy + 1, 12, 15, bVy + 2, 15, pal.graniteQuoin);
-      vol.box(13, bVy + 2, 13, 14, bVy + 3, 14, pal.emberGlow, MAT_GLOW_WATER);
-      vol.box(13, bVy + 4, 13, 14, bVy + 5, 14, pal.ironForged, MAT_METAL_HARDWARE);
-      vol.box(11, bVy + 1, 6, 16, bVy + 5, 9, (_vx, vy) => (vy >= bVy + 4 ? pal.thatchGold : pal.timberBirch));
-      stampWaystationYardDetails(vol, 3, 3, 24, 24, pal);
+      stampRoadFoundationSkirt(vol, 5, 5, 54, 54, pal);
+      for (const [wx0, wx1, canopyCol] of [[9, 18, pal.plasterWarm], [41, 50, pal.clothIndigo]]) {
+        for (const wz of [16, 36]) {
+          vol.box(wx0 - 1, bVy + 1, wz - 2, wx0, bVy + 6, wz + 2, pal.timberDark);
+          vol.box(wx1, bVy + 1, wz - 2, wx1 + 1, bVy + 6, wz + 2, pal.timberDark);
+        }
+        vol.box(wx0, bVy + 3, 13, wx1, bVy + 8, 41, pal.timberOak);
+        vol.box(wx0, bVy + 9, 14, wx1, bVy + 16, 40, canopyCol);
+        vol.box(wx0 + 1, bVy + 17, 15, wx1 - 1, bVy + 18, 39, canopyCol);
+      }
+      vol.box(22, bVy + 1, 9, 37, bVy + 9, 15, pal.timberBirch);
+      vol.box(21, bVy + 10, 8, 38, bVy + 12, 16, pal.thatchGold);
+      // Central stone campfire curb, blazing embers & connected iron tripod stew cauldron
+      vol.box(26, bVy + 1, 27, 33, bVy + 3, 34, pal.graniteQuoin);
+      vol.box(28, bVy + 3, 29, 31, bVy + 5, 32, pal.emberGlow, MAT_GLOW_WATER);
+      vol.box(27, bVy + 4, 30, 27, bVy + 11, 31, pal.ironForged, MAT_METAL_HARDWARE);
+      vol.box(32, bVy + 4, 30, 32, bVy + 11, 31, pal.ironForged, MAT_METAL_HARDWARE);
+      vol.box(27, bVy + 11, 30, 32, bVy + 11, 31, pal.ironForged, MAT_METAL_HARDWARE);
+      vol.box(28, bVy + 6, 29, 31, bVy + 10, 32, pal.ironForged, MAT_METAL_HARDWARE);
+      stampWaystationYardDetails(vol, 5, 5, 54, 54, pal);
     },
   },
 
@@ -134,25 +151,25 @@ const GROUP3_WAYSTATION_SPECS = [
     rarityTier: 0,
     familyId: 'roadside_livestock_station',
     variantId: 'carved_bluestone_trough_hitch_v1',
-    voxelSize: 0.125,
-    sx: 22, sy: 14, sz: 18,
-    declaredPrimitives: 54,
-    declaredVertices: 2600,
+    voxelSize: 0.0625,
+    sx: 40, sy: 24, sz: 32,
+    declaredPrimitives: 60,
+    declaredVertices: 3180,
     tags: ['road_network', 'horse_trough', 'waystation', 'countryside'],
     sculptFn(vol, pal) {
-      stampVignetteRoadPad(vol, 2, 2, 19, 15, pal);
-      // Hollowed stone water trough filled with clear water + timber hitching rail & fodder basket
-      vol.box(4, 1, 8, 15, 4, 12, (vx, vy, vz) => {
-        if (vy === 4 && vx >= 5 && vx <= 14 && vz >= 9 && vz <= 11) return 0;
-        return pal.graniteQuoin;
-      });
-      vol.box(5, 3, 9, 14, 3, 11, pal.waterCyan, MAT_GLOW_WATER);
-      vol.box(5, 1, 5, 6, 10, 6, pal.timberDark);
-      vol.box(14, 1, 5, 15, 10, 6, pal.timberDark);
-      vol.box(4, 9, 5, 16, 9, 6, pal.timberOak);
-      vol.box(16, 1, 8, 18, 4, 11, (_vx, vy) => (vy === 4 ? pal.thatchGold : pal.thatchBrown));
-      vol.set(5, 11, 5, pal.lanternGlow, MAT_GLOW_WATER);
-      stampSmallRoadsideCraft(vol, 2, 2, 19, 15, pal);
+      stampVignetteRoadPad(vol, 2, 2, 37, 29, pal);
+      vol.box(7, 2, 14, 27, 8, 22, pal.graniteQuoin);
+      vol.box(9, 5, 16, 25, 8, 20, 0);
+      vol.box(9, 6, 16, 25, 7, 20, pal.waterCyan, MAT_GLOW_WATER);
+      vol.box(8, 2, 8, 10, 19, 10, pal.timberDark);
+      vol.box(24, 2, 8, 26, 19, 10, pal.timberDark);
+      vol.box(6, 16, 8, 28, 18, 10, pal.timberOak);
+      vol.set(13, 16, 11, pal.brassTrim);
+      vol.set(21, 16, 11, pal.brassTrim);
+      vol.set(9, 20, 9, pal.lanternGlow, MAT_GLOW_WATER);
+      vol.box(29, 2, 14, 34, 7, 20, pal.thatchBrown);
+      vol.box(30, 8, 15, 33, 9, 19, pal.thatchGold);
+      stampSmallRoadsideCraft(vol, 2, 2, 37, 29, pal);
     },
   },
 
@@ -171,28 +188,30 @@ const GROUP3_WAYSTATION_SPECS = [
     familyId: 'countryside_waterworks',
     variantId: 'arched_masonry_flume_aqueduct_v1',
     doorClearWidthM: 2.5,
-    sx: 28, sy: 30, sz: 24,
-    declaredPrimitives: 205,
+    voxelSize: 0.1125,
+    sx: 60, sy: 62, sz: 52,
+    declaredPrimitives: 220,
     declaredVertices: 18000,
     tags: ['road_network', 'aqueduct', 'waterworks', 'countryside'],
     sculptFn(vol, pal) {
       const bVy = vol.foundationVoxels;
-      stampRoadFoundationSkirt(vol, 3, 3, 24, 20, pal);
-      // Tall East-West arched aqueduct piers flanking central North-South road (x = 9..18 open!)
-      for (const px of [4, 20]) {
-        vol.box(px, bVy + 1, 8, px + 3, bVy + 14, 15, (vx, vy, vz) => {
-          if (vy % 4 === 0) return pal.graniteLight;
-          return (vx + vz) % 2 === 0 ? pal.plinthLight : pal.graniteQuoin;
-        });
+      stampRoadFoundationSkirt(vol, 5, 5, 54, 46, pal);
+      for (const px of [8, 44]) {
+        vol.box(px, bVy + 1, 19, px + 7, bVy + 28, 32, pal.plinthLight);
+        vol.box(px - 1, bVy + 12, 18, px + 8, bVy + 13, 33, pal.graniteLight);
+        vol.box(px - 1, bVy + 24, 18, px + 8, bVy + 25, 33, pal.graniteLight);
       }
-      // Elevated flume channel & glowing blue water stream spanning x = 3..24 at vy = bVy + 13..17
-      vol.box(3, bVy + 13, 8, 24, bVy + 17, 15, (vx, vy, vz) => {
-        if (vy >= bVy + 16 && vz >= 10 && vz <= 13) return 0;
-        if (vy === bVy + 13) return pal.redBrickA;
-        return (vx + vy) % 2 === 0 ? pal.bluestoneA : pal.mortarCream;
-      });
-      vol.box(3, bVy + 15, 10, 24, bVy + 16, 13, pal.waterCyan, MAT_GLOW_WATER);
-      stampWaystationYardDetails(vol, 3, 3, 24, 20, pal);
+      for (let vx = 16; vx <= 43; vx += 1) {
+        const rise = Math.max(0, 5 - Math.floor(Math.abs(vx - 29.5) / 2.6));
+        vol.box(vx, bVy + 23 + rise, 20, vx, bVy + 28, 31, pal.graniteQuoin);
+      }
+      vol.box(5, bVy + 29, 18, 54, bVy + 30, 33, pal.redBrickA);
+      vol.box(5, bVy + 31, 19, 54, bVy + 36, 32, pal.mortarCream);
+      vol.box(5, bVy + 33, 22, 54, bVy + 36, 29, 0);
+      vol.box(5, bVy + 33, 22, 54, bVy + 35, 29, pal.waterCyan, MAT_GLOW_WATER);
+      vol.box(5, bVy + 35, 25, 54, bVy + 35, 26, pal.waterFoam, MAT_GLOW_WATER);
+      stampWaystationYardDetails(vol, 5, 5, 54, 46, pal);
+      vol.box(18, bVy + 1, 5, 41, bVy + 22, 46, 0);
     },
   },
 
@@ -211,32 +230,65 @@ const GROUP3_WAYSTATION_SPECS = [
     familyId: 'countryside_waterworks',
     variantId: 'overshot_timber_waterwheel_house_v1',
     doorClearWidthM: 2.0,
-    sx: 28, sy: 30, sz: 28,
-    declaredPrimitives: 220,
+    voxelSize: 0.1125,
+    sx: 60, sy: 62, sz: 60,
+    declaredPrimitives: 235,
     declaredVertices: 19500,
     tags: ['road_network', 'waterwheel', 'waterworks', 'river_crossing'],
     sculptFn(vol, pal) {
       const bVy = vol.foundationVoxels;
-      stampRoadFoundationSkirt(vol, 3, 3, 24, 24, pal);
-      // Stone gear-house on West side (x = 5..16)
+      stampRoadFoundationSkirt(vol, 5, 5, 54, 54, pal);
       stampWaystationStructure(vol, {
-        x0: 5, z0: 6, x1: 16, z1: 21,
-        wallH: 9,
-        doorSpan: 8,
+        x0: 10, z0: 13, x1: 35, z1: 46,
+        wallH: 18,
+        doorSpan: 18,
       }, pal);
-      // Stepped octagonal micro-voxel timber waterwheel & paddles on East side (x = 18..20) + millrace water
-      vol.box(17, bVy - 1, 4, 23, bVy, 23, pal.waterCyan, MAT_GLOW_WATER);
-      vol.box(16, bVy + 6, 13, 22, bVy + 7, 14, pal.ironForged, MAT_METAL_HARDWARE);
-      // Vertical + horizontal + diagonal stepped wooden wheel rim & bucket paddles (grounded at bVy)
-      vol.box(18, bVy, 9, 20, bVy + 13, 18, (_vx, vy, vz) => {
-        const dy = Math.abs(vy - (bVy + 6.5));
-        const dz = Math.abs(vz - 13.5);
-        const dist = dy + dz;
-        if (dist >= 5.5 && dist <= 8) return (vy + vz) % 2 === 0 ? pal.timberOak : pal.timberLight;
-        if (dy <= 1.5 || dz <= 1.5) return pal.timberDark;
-        return 0;
-      });
-      stampWaystationYardDetails(vol, 3, 3, 24, 24, pal);
+      vol.box(37, bVy - 2, 7, 51, bVy, 52, pal.waterCyan, MAT_GLOW_WATER);
+      vol.box(41, bVy, 24, 46, bVy, 35, pal.waterFoam, MAT_GLOW_WATER);
+      const hubY = bVy + 13;
+      const hubZ = 30;
+      vol.box(34, hubY - 1, hubZ - 1, 48, hubY + 1, hubZ + 1, pal.ironForged, MAT_METAL_HARDWARE);
+      // Support bearing pedestal on East bank
+      vol.box(47, bVy + 1, hubZ - 2, 49, hubY + 1, hubZ + 2, pal.graniteQuoin);
+      // 100% 6-connected chamfered octagonal twin timber rims (radius 12) + cross & 2x2 diagonal spokes
+      const r = 12;
+      const cut = 8;
+      for (const wx of [40, 45]) {
+        vol.box(wx, hubY + r - 1, hubZ - cut, wx, hubY + r, hubZ + cut, pal.timberOak);
+        vol.box(wx, hubY - r, hubZ - cut, wx, hubY - r + 1, hubZ + cut, pal.timberOak);
+        vol.box(wx, hubY - cut, hubZ - r, wx, hubY + cut, hubZ - r + 1, pal.timberOak);
+        vol.box(wx, hubY - cut, hubZ + r - 1, wx, hubY + cut, hubZ + r, pal.timberOak);
+        // Chamfer bridge blocks connecting top/bottom to left/right rims
+        vol.box(wx, hubY + cut, hubZ - r + 1, wx, hubY + r - 1, hubZ - cut, pal.timberOak);
+        vol.box(wx, hubY + cut, hubZ + cut, wx, hubY + r - 1, hubZ + r - 1, pal.timberOak);
+        vol.box(wx, hubY - r + 1, hubZ - r + 1, wx, hubY - cut, hubZ - cut, pal.timberOak);
+        vol.box(wx, hubY - r + 1, hubZ + cut, wx, hubY - cut, hubZ + r - 1, pal.timberOak);
+        // Cardinal + 2-voxel-thick diagonal spokes (6-connected!)
+        vol.box(wx, hubY - r + 1, hubZ, wx, hubY + r - 1, hubZ, pal.timberDark);
+        vol.box(wx, hubY, hubZ - r + 1, wx, hubY, hubZ + r - 1, pal.timberDark);
+        for (let d = 1; d <= 8; d += 1) {
+          vol.box(wx, hubY + d, hubZ + d, wx, hubY + d + 1, hubZ + d, pal.timberDark);
+          vol.box(wx, hubY + d, hubZ - d, wx, hubY + d + 1, hubZ - d, pal.timberDark);
+          vol.box(wx, hubY - d - 1, hubZ + d, wx, hubY - d, hubZ + d, pal.timberDark);
+          vol.box(wx, hubY - d - 1, hubZ - d, wx, hubY - d, hubZ - d, pal.timberDark);
+        }
+      }
+      // 8 transverse wooden bucket paddles attached directly onto the rim
+      for (const [py, pz] of [
+        [hubY + r, hubZ],
+        [hubY - r, hubZ],
+        [hubY, hubZ + r],
+        [hubY, hubZ - r],
+        [hubY + 9, hubZ + 9],
+        [hubY + 9, hubZ - 9],
+        [hubY - 9, hubZ + 9],
+        [hubY - 9, hubZ - 9],
+      ]) {
+        vol.box(40, py, pz - 1, 45, py + 1, pz + 1, pal.timberLight);
+      }
+      vol.box(47, bVy + 1, 10, 48, hubY + r, 11, pal.timberDark);
+      vol.box(38, hubY + r - 1, 10, 51, hubY + r, 26, pal.timberBirch);
+      stampWaystationYardDetails(vol, 5, 5, 54, 54, pal);
     },
   },
 
@@ -255,22 +307,25 @@ const GROUP3_WAYSTATION_SPECS = [
     familyId: 'roadside_waystation',
     variantId: 'tiled_courier_relay_kiosk_v1',
     doorClearWidthM: 2.25,
-    sx: 26, sy: 28, sz: 26,
-    declaredPrimitives: 205,
+    voxelSize: 0.1125,
+    sx: 56, sy: 60, sz: 56,
+    declaredPrimitives: 215,
     declaredVertices: 17500,
     tags: ['road_network', 'waystation', 'relay_pavilion', 'courier_post'],
     sculptFn(vol, pal) {
       const bVy = vol.foundationVoxels;
-      stampRoadFoundationSkirt(vol, 3, 3, 22, 22, pal);
+      stampRoadFoundationSkirt(vol, 5, 5, 50, 50, pal);
       stampWaystationStructure(vol, {
-        x0: 6, z0: 6, x1: 19, z1: 19,
-        wallH: 10,
-        doorSpan: 8,
+        x0: 11, z0: 11, x1: 44, z1: 44,
+        wallH: 19,
+        doorSpan: 20,
+        openSides: true,
+        withBenches: true,
       }, pal);
-      // Courier dispatch desk & hanging bronze relay bell
-      vol.box(8, bVy + 1, 10, 11, bVy + 3, 15, pal.timberOak);
-      vol.box(19, bVy + 8, 20, 20, bVy + 10, 20, pal.brassTrim, MAT_METAL_HARDWARE);
-      stampWaystationYardDetails(vol, 3, 3, 22, 22, pal);
+      vol.box(14, bVy + 1, 18, 17, bVy + 6, 28, pal.timberOak);
+      vol.box(15, bVy + 7, 21, 16, bVy + 8, 24, pal.clothCrimson);
+      vol.box(42, bVy + 15, 43, 44, bVy + 18, 44, pal.brassTrim, MAT_METAL_HARDWARE);
+      stampWaystationYardDetails(vol, 5, 5, 50, 50, pal);
     },
   },
 
@@ -288,30 +343,32 @@ const GROUP3_WAYSTATION_SPECS = [
     rarityTier: 1,
     familyId: 'roadside_peddler_stall',
     variantId: 'bamboo_pole_awning_baskets_v1',
-    voxelSize: 0.125,
-    sx: 22, sy: 18, sz: 20,
-    declaredPrimitives: 58,
-    declaredVertices: 2850,
+    voxelSize: 0.0625,
+    sx: 36, sy: 28, sz: 32,
+    declaredPrimitives: 60,
+    declaredVertices: 3180,
     tags: ['road_network', 'peddler_stall', 'waystation', 'countryside'],
     sculptFn(vol, pal) {
-      stampVignetteRoadPad(vol, 2, 2, 19, 17, pal);
-      // Four bamboo poles + slanted indigo-cream striped sun awning
-      for (const px of [4, 17]) {
-        for (const pz of [5, 14]) {
-          vol.box(px, 1, pz, px, pz === 14 ? 14 : 11, pz, pal.timberLight);
-        }
+      stampVignetteRoadPad(vol, 2, 2, 33, 29, pal);
+      // Four bamboo poles supporting 6-connected slanted striped sunshade panels
+      for (const px of [6, 28]) {
+        vol.box(px, 2, 7, px + 1, 19, 8, pal.timberLight);
+        vol.box(px, 2, 22, px + 1, 22, 23, pal.timberLight);
       }
-      for (let pz = 5; pz <= 14; pz += 1) {
-        const ay = 11 + Math.floor((pz - 5) / 4);
-        vol.box(4, ay, pz, 17, ay + 1, pz, (vx) => ((vx >> 1) % 2 === 0 ? pal.clothIndigo : pal.plasterWarm));
+      for (const [z0, z1, ay] of [[6, 16, 19], [16, 24, 20]]) {
+        vol.box(6, ay, z0, 17, ay + 1, z1, pal.clothIndigo);
+        vol.box(18, ay, z0, 29, ay + 1, z1, pal.plasterWarm);
       }
-      // Twin woven wicker cargo baskets + shoulder pole + folding wares table
-      vol.box(5, 1, 7, 8, 5, 10, (_vx, vy) => (vy === 5 ? pal.clothCrimson : pal.thatchGold));
-      vol.box(13, 1, 7, 16, 5, 10, (_vx, vy) => (vy === 5 ? pal.copperPatina : pal.thatchBrown));
-      vol.box(5, 5, 8, 16, 5, 8, pal.timberBirch);
-      vol.box(8, 1, 12, 13, 4, 14, pal.timberOak);
-      vol.set(17, 13, 14, pal.lanternGlow, MAT_GLOW_WATER);
-      stampSmallRoadsideCraft(vol, 2, 2, 19, 17, pal);
+      // Twin woven rattan cargo baskets linked by shoulder carrying-pole + folding display table
+      vol.box(8, 2, 10, 13, 9, 15, pal.thatchGold);
+      vol.box(9, 10, 11, 12, 11, 14, pal.clothCrimson);
+      vol.box(21, 2, 10, 26, 9, 15, pal.thatchBrown);
+      vol.box(22, 10, 11, 25, 11, 14, pal.copperPatina);
+      vol.box(8, 10, 12, 26, 10, 12, pal.timberBirch);
+      vol.box(13, 2, 18, 22, 7, 21, pal.timberOak);
+      vol.box(15, 8, 19, 17, 9, 20, pal.plasterWarm);
+      vol.set(28, 20, 24, pal.lanternGlow, MAT_GLOW_WATER);
+      stampSmallRoadsideCraft(vol, 2, 2, 33, 29, pal);
     },
   },
 
@@ -330,26 +387,53 @@ const GROUP3_WAYSTATION_SPECS = [
     familyId: 'roadside_waystation',
     variantId: 'fourpost_timber_watchtower_v1',
     doorClearWidthM: 2.0,
-    sx: 24, sy: 32, sz: 24,
-    declaredPrimitives: 205,
+    voxelSize: 0.1125,
+    sx: 52, sy: 66, sz: 52,
+    declaredPrimitives: 220,
     declaredVertices: 17500,
     tags: ['road_network', 'watchtower', 'waystation', 'road_security'],
     sculptFn(vol, pal) {
       const bVy = vol.foundationVoxels;
-      stampRoadFoundationSkirt(vol, 3, 3, 20, 20, pal);
-      // Four heavy corner timber legs with cross-braces leaving 2.0m clear ground pass-through
-      for (const px of [6, 17]) {
-        for (const pz of [6, 17]) {
-          vol.box(px, bVy + 1, pz, px + 1, bVy + 16, pz + 1, pal.timberDark);
+      stampRoadFoundationSkirt(vol, 5, 5, 46, 46, pal);
+      for (const px of [12, 37]) {
+        for (const pz of [12, 37]) {
+          vol.box(px - 1, bVy + 1, pz - 1, px + 3, bVy + 4, pz + 3, pal.graniteQuoin);
+          vol.box(px, bVy + 5, pz, px + 2, bVy + 36, pz + 2, pal.timberDark);
         }
       }
-      // Elevated watch deck at vy = bVy + 11, safety parapets, ladder & tiled sentry roof
-      vol.box(5, bVy + 11, 5, 18, bVy + 11, 18, pal.timberOak);
-      vol.box(5, bVy + 12, 5, 18, bVy + 13, 5, pal.timberLight);
-      vol.box(5, bVy + 12, 18, 18, bVy + 13, 18, pal.timberLight);
-      vol.box(5, bVy + 1, 11, 5, bVy + 11, 13, (_vx, vy) => (vy % 2 === 0 ? pal.timberBirch : pal.timberDark));
-      vol.box(4, bVy + 17, 4, 19, bVy + 20, 19, (vx, vy) => (vy === bVy + 20 ? pal.tileRidge : vx % 2 === 0 ? pal.tileSlate : pal.tileGrey));
-      stampWaystationYardDetails(vol, 3, 3, 20, 20, pal);
+      // 6-connected stepped side diagonal braces on East & West frames
+      for (const px of [12, 38]) {
+        for (let s = 0; s < 8; s += 1) {
+          vol.box(px, bVy + 5 + s * 2, 14 + s * 3, px + 1, bVy + 7 + s * 2, 17 + s * 3, pal.timberOak);
+        }
+      }
+      vol.box(10, bVy + 22, 10, 41, bVy + 23, 41, pal.timberOak);
+      vol.box(10, bVy + 24, 10, 41, bVy + 27, 11, pal.timberLight);
+      vol.box(10, bVy + 24, 40, 41, bVy + 27, 41, pal.timberLight);
+      vol.box(10, bVy + 24, 10, 11, bVy + 27, 41, pal.timberLight);
+      vol.box(40, bVy + 24, 10, 41, bVy + 27, 41, pal.timberLight);
+      // West climbing ladder
+      vol.box(9, bVy + 1, 23, 10, bVy + 23, 24, pal.timberDark);
+      vol.box(9, bVy + 1, 28, 10, bVy + 23, 29, pal.timberDark);
+      for (let ry = bVy + 3; ry <= bVy + 21; ry += 3) {
+        vol.box(9, ry, 24, 10, ry, 28, pal.timberBirch);
+      }
+      // Brass alarm gong hung directly from East corner tower post (x = 37..39, z = 37..39)
+      vol.box(37, bVy + 29, 36, 39, bVy + 32, 37, pal.brassTrim, MAT_METAL_HARDWARE);
+      vol.box(12, bVy + 24, 38, 14, bVy + 26, 39, pal.emberGlow, MAT_GLOW_WATER);
+      vol.sculptSolidGableRoof({
+        x0: 10,
+        x1: 41,
+        yBase: bVy + 37,
+        z0: 10,
+        z1: 41,
+        overhang: 2,
+        pitchSlope: 0.5,
+        ridgeAlongZ: false,
+        thatch: false,
+        pal,
+      });
+      stampWaystationYardDetails(vol, 5, 5, 46, 46, pal);
     },
   },
 
@@ -367,22 +451,26 @@ const GROUP3_WAYSTATION_SPECS = [
     rarityTier: 1,
     familyId: 'countryside_waterworks',
     variantId: 'granite_pier_winch_sluice_v1',
-    voxelSize: 0.125,
-    sx: 22, sy: 17, sz: 20,
-    declaredPrimitives: 58,
-    declaredVertices: 2800,
+    voxelSize: 0.0625,
+    sx: 40, sy: 30, sz: 36,
+    declaredPrimitives: 60,
+    declaredVertices: 3180,
     tags: ['road_network', 'sluice_gate', 'waterworks', 'countryside'],
     sculptFn(vol, pal) {
-      stampVignetteRoadPad(vol, 2, 2, 19, 17, pal);
-      // Stone channel walls, glowing canal water, grooved granite piers, oak sluice gate & overhead winch
-      vol.box(6, 1, 2, 15, 1, 17, pal.waterCyan, MAT_GLOW_WATER);
-      vol.box(4, 1, 7, 6, 12, 11, pal.graniteQuoin);
-      vol.box(15, 1, 7, 17, 12, 11, pal.graniteQuoin);
-      vol.box(7, 2, 9, 14, 9, 9, (_vx, vy) => (vy % 2 === 0 ? pal.timberOak : pal.timberDark));
-      vol.box(4, 13, 8, 17, 14, 10, pal.timberLight);
-      vol.box(9, 14, 8, 12, 15, 10, pal.brassTrim);
-      vol.set(5, 15, 9, pal.lanternGlow, MAT_GLOW_WATER);
-      stampSmallRoadsideCraft(vol, 2, 2, 19, 17, pal);
+      stampVignetteRoadPad(vol, 2, 2, 37, 33, pal);
+      vol.box(11, 2, 3, 28, 2, 32, pal.waterCyan, MAT_GLOW_WATER);
+      vol.box(13, 2, 19, 26, 2, 22, pal.waterFoam, MAT_GLOW_WATER);
+      vol.box(7, 2, 13, 12, 22, 20, pal.graniteQuoin);
+      vol.box(27, 2, 13, 32, 22, 20, pal.graniteQuoin);
+      vol.box(7, 22, 13, 12, 22, 20, pal.graniteLight);
+      vol.box(27, 22, 13, 32, 22, 20, pal.graniteLight);
+      vol.box(12, 3, 16, 27, 17, 17, pal.timberOak);
+      vol.box(12, 9, 15, 27, 10, 18, pal.timberDark);
+      vol.box(7, 23, 14, 32, 25, 19, pal.timberLight);
+      vol.box(16, 25, 15, 23, 27, 18, pal.ironForged);
+      vol.box(24, 24, 18, 25, 27, 20, pal.brassTrim);
+      vol.set(9, 26, 16, pal.lanternGlow, MAT_GLOW_WATER);
+      stampSmallRoadsideCraft(vol, 2, 2, 37, 33, pal);
     },
   },
 
@@ -400,29 +488,34 @@ const GROUP3_WAYSTATION_SPECS = [
     rarityTier: 0,
     familyId: 'roadside_charity_fixture',
     variantId: 'celadon_glazed_tea_urn_stand_v1',
-    voxelSize: 0.125,
-    sx: 18, sy: 17, sz: 18,
-    declaredPrimitives: 54,
-    declaredVertices: 2550,
+    voxelSize: 0.055,
+    sx: 36, sy: 32, sz: 36,
+    declaredPrimitives: 60,
+    declaredVertices: 3500,
     tags: ['road_network', 'tea_urn', 'wayfarer_rest', 'countryside'],
     sculptFn(vol, pal) {
-      stampVignetteRoadPad(vol, 2, 2, 15, 15, pal);
-      // Four corner bamboo posts, small tiled shade canopy, celadon tea jar, red charity notice & bowl shelf
-      for (const px of [4, 13]) {
-        for (const pz of [4, 13]) {
-          vol.box(px, 1, pz, px, 12, pz, pal.timberLight);
+      stampVignetteRoadPad(vol, 2, 2, 33, 33, pal);
+      // Four corner bamboo posts & 3-tier hipped grey-tile shade canopy
+      for (const px of [7, 27]) {
+        for (const pz of [7, 27]) {
+          vol.box(px, 2, pz, px + 1, 22, pz + 1, pal.timberLight);
         }
       }
-      vol.box(3, 13, 3, 14, 14, 14, (vx) => (vx % 2 === 0 ? pal.tileSlate : pal.tileGrey));
-      vol.box(6, 1, 6, 10, 7, 10, (vx, vy, vz) => {
-        if (vz === 10 && vy >= 4 && vy <= 5 && vx >= 7 && vx <= 9) return pal.clothCrimson;
-        return vy === 7 ? pal.timberBirch : pal.copperPatina;
-      });
-      // Bowl rack beside jar
-      vol.box(11, 1, 7, 12, 4, 10, pal.timberOak);
-      vol.set(11, 5, 8, pal.plasterWarm);
-      vol.set(4, 11, 13, pal.lanternGlow, MAT_GLOW_WATER);
-      stampSmallRoadsideCraft(vol, 2, 2, 15, 15, pal);
+      vol.box(6, 23, 6, 29, 24, 29, pal.tileSlate);
+      vol.box(9, 25, 9, 26, 26, 26, pal.tileGrey);
+      vol.box(13, 27, 13, 22, 28, 22, pal.tileRidge);
+      // Carved bluestone plinth + wide-bellied celadon-glazed herbal tea urn + red paper charity notice
+      vol.box(10, 2, 12, 20, 4, 22, pal.graniteQuoin);
+      vol.box(11, 5, 13, 19, 14, 21, pal.copperPatina);
+      vol.box(10, 7, 12, 20, 12, 22, pal.copperPatina);
+      vol.box(13, 8, 22, 17, 11, 22, pal.clothCrimson);
+      vol.box(11, 15, 13, 19, 15, 21, pal.timberBirch);
+      // Bamboo ladle & side wooden stand holding coarse porcelain bowls
+      vol.box(22, 2, 13, 26, 9, 21, pal.timberOak);
+      vol.box(23, 10, 14, 25, 11, 16, pal.plasterWarm);
+      vol.box(23, 10, 18, 25, 11, 20, pal.plasterWarm);
+      vol.set(8, 21, 27, pal.lanternGlow, MAT_GLOW_WATER);
+      stampSmallRoadsideCraft(vol, 2, 2, 33, 33, pal);
     },
   },
 
@@ -440,25 +533,33 @@ const GROUP3_WAYSTATION_SPECS = [
     rarityTier: 1,
     familyId: 'mountain_pass_shelter',
     variantId: 'dry_stone_windbreak_hearth_v1',
-    voxelSize: 0.125,
-    sx: 22, sy: 14, sz: 20,
-    declaredPrimitives: 56,
-    declaredVertices: 2700,
+    voxelSize: 0.0625,
+    sx: 40, sy: 24, sz: 36,
+    declaredPrimitives: 62,
+    declaredVertices: 3180,
     tags: ['road_network', 'windbreak_hearth', 'mountain_pass', 'wayfarer_rest'],
     sculptFn(vol, pal) {
-      stampVignetteRoadPad(vol, 2, 2, 19, 17, pal);
-      // Curved stepped dry-stone windbreak wall (North + West + East wings)
-      vol.box(4, 1, 4, 17, 7, 6, (vx, vy) => ((vx + vy) % 3 === 0 ? pal.graniteLight : pal.plinthMid));
-      vol.box(4, 1, 6, 6, 6, 13, pal.graniteQuoin);
-      vol.box(15, 1, 6, 17, 5, 12, pal.plinthLight);
-      // Glowing stone hearth, iron kettle crossbar & stacked dry firewood bundle
-      vol.box(9, 1, 9, 12, 2, 12, pal.bluestoneB);
-      vol.box(10, 2, 10, 11, 3, 11, pal.emberGlow, MAT_GLOW_WATER);
-      vol.box(9, 1, 10, 9, 6, 10, pal.ironForged);
-      vol.box(12, 1, 10, 12, 6, 10, pal.ironForged);
-      vol.box(9, 6, 10, 12, 6, 10, pal.brassTrim);
-      vol.box(6, 1, 7, 8, 3, 10, (_vx, vy) => (vy === 3 ? pal.thatchGold : pal.timberOak));
-      stampSmallRoadsideCraft(vol, 2, 2, 19, 17, pal);
+      stampVignetteRoadPad(vol, 2, 2, 37, 33, pal);
+      // Semi-crescent dry-stone windbreak wall with dressed coping slabs
+      vol.box(7, 2, 7, 32, 13, 10, pal.plinthMid);
+      vol.box(7, 14, 7, 32, 14, 10, pal.graniteLight);
+      vol.box(7, 2, 10, 10, 11, 24, pal.graniteQuoin);
+      vol.box(7, 12, 10, 10, 12, 24, pal.graniteLight);
+      vol.box(29, 2, 10, 32, 10, 22, pal.plinthLight);
+      vol.box(29, 11, 10, 32, 11, 22, pal.graniteLight);
+      // Sunken bluestone hearth pit, glowing embers, forged-iron kettle crossbar & hanging copper kettle (6-connected!)
+      vol.box(16, 2, 16, 23, 4, 23, pal.bluestoneB);
+      vol.box(18, 4, 18, 21, 5, 21, pal.emberGlow, MAT_GLOW_WATER);
+      vol.box(16, 2, 19, 16, 12, 20, pal.ironForged);
+      vol.box(23, 2, 19, 23, 12, 20, pal.ironForged);
+      vol.box(16, 12, 19, 23, 12, 20, pal.ironForged);
+      vol.box(19, 8, 19, 20, 11, 20, pal.brassTrim);
+      // Stacked dry firewood cord + traveler log seat facing hearth
+      vol.box(11, 2, 11, 14, 7, 17, pal.timberOak);
+      vol.box(11, 8, 11, 14, 8, 17, pal.thatchGold);
+      vol.box(14, 2, 26, 25, 5, 28, pal.timberDark);
+      vol.box(14, 5, 26, 25, 5, 28, pal.timberBirch);
+      stampSmallRoadsideCraft(vol, 2, 2, 37, 33, pal);
     },
   },
 ];

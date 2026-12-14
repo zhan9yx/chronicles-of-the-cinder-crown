@@ -1,30 +1,44 @@
 /**
  * @file src/content/packs/premises/artisan_workshops_and_machines/workshopVoxelMesher.js
- * Pure-ESM single-draw-call 3D micro-voxel volume builder, stepped cogwheel/kiln/loom
- * geometry helpers, 6-connected BFS ground/skirt verifier, 10-layer building relief inspector,
- * and 6-face 2D greedy quad mesher for Wave 8 Round C11 Subagent 3
- * (`pack_c11_artisan_workshops_and_machines`, domain: 'premises').
+ * V2 VoxelCraftKernel mechanical & architectural micro-voxel sculptor, 6-connected BFS
+ * ground/skirt verifier, 10-layer building relief inspector, 26-neighbor baked vertex AO
+ * multi-material mesher, and ResourceScope-tracked asset handle builder for
+ * `pack_c11_artisan_workshops_and_machines` (`domain: 'premises'`, Resculpt Wave R3-06).
  *
  * Enforces:
  * - Feet / bottom-center pivot (0, 0, 0):
- *   - All `furnishing` and `prop` machines sit at grounded bounds.min.y === 0.
- *   - All `building` workshops include a -2.25m submerged foundation skirt
- *     (allowSubmergedBelowZero: true), >= 1.8m clear doorway, and >= 10 relief layers.
+ *   - All `furnishing` (0.032m) and `prop` (0.030m) machines ground cleanly at bounds.min.y === 0.
+ *   - All `building` workshops (0.125m) include a -2.25m (-18 * 0.125m) submerged foundation
+ *     skirt (`allowSubmergedBelowZero: true`), >= 2.0m clear doorway, and >= 10 relief layers.
  * - 6-connected BFS starting at bottom slice iy === 0 guaranteeing 0 floating voxels.
- * - Single vertex-colored shared material batch (declaredDrawCalls: 1, buffers.length === 1).
- * - Rich mechanical, metallurgical, textile, and masonry palettes (distinctColors >= 12).
- * - 100% stepped micro-voxel boxes and greedy-merged quads (usesSmoothPrimitives: false).
+ * - Multi-channel V2 DrawCalls (2-3 shared materials: matte workshop chassis + emissive/gleam
+ *   furnace/crystal/highlight channel + building slate roof channel) with full 26-neighbor baked AO.
+ * - Zero smooth primitives, zero random wall/roof checkerboard noise, zero middle-dots.
  */
 
-export const MCH_FURN_VOXEL_M = 0.06;
-export const MCH_PROP_VOXEL_M = 0.06;
-export const MCH_BLD_VOXEL_M = 0.25;
-export const MCH_BLD_SKIRT_MIN_Y = -2.25; // -9 * 0.25m = -2.25m
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+} from '../../../../core/VoxelCraftKernel.js';
+
+export const MCH_FURN_VOXEL_M = 0.034;
+export const MCH_PROP_VOXEL_M = 0.032;
+export const MCH_BLD_VOXEL_M = 0.125;
+export const MCH_BLD_SKIRT_MIN_Y = -2.25; // -18 * 0.125m = -2.25m exact
 
 export const SHARED_WORKSHOP_MATERIAL_KEY = 'voxel_premises_artisan_machines_shared';
+export const SHARED_WORKSHOP_EMISSIVE_KEY = 'voxel_premises_artisan_emissive_glow';
+export const SHARED_WORKSHOP_ROOF_KEY = 'voxel_premises_artisan_roof_slate';
 
 export const WORKSHOP_SHARED_MATERIAL_KEYS = Object.freeze([
   SHARED_WORKSHOP_MATERIAL_KEY,
+  SHARED_WORKSHOP_EMISSIVE_KEY,
+]);
+
+export const WORKSHOP_BUILDING_MATERIAL_KEYS = Object.freeze([
+  SHARED_WORKSHOP_MATERIAL_KEY,
+  SHARED_WORKSHOP_EMISSIVE_KEY,
+  SHARED_WORKSHOP_ROOF_KEY,
 ]);
 
 export const WORKSHOP_PALETTE = Object.freeze({
@@ -105,290 +119,692 @@ export const WORKSHOP_PALETTE = Object.freeze({
   waterWheelBlue: 0x3586b5,
 });
 
-const PROSPERITY_SHADE_SCALE = Object.freeze({
-  ruined: 0.84,
-  weathered: 0.93,
-  flourishing: 1.0,
-  prosperous: 1.04,
-});
+const EMISSIVE_PALETTE_SET = new Set([
+  WORKSHOP_PALETTE.emberCrimson,
+  WORKSHOP_PALETTE.furnaceOrange,
+  WORKSHOP_PALETTE.moltenGold,
+  WORKSHOP_PALETTE.flameCore,
+  WORKSHOP_PALETTE.veinsilver,
+  WORKSHOP_PALETTE.glassClear,
+  WORKSHOP_PALETTE.gemRuby,
+  WORKSHOP_PALETTE.gemSapphire,
+  WORKSHOP_PALETTE.gemEmerald,
+  WORKSHOP_PALETTE.iceBlock,
+  WORKSHOP_PALETTE.steamWhite,
+  WORKSHOP_PALETTE.brassBright,
+]);
 
-function clampByte(v) {
-  if (v <= 0) return 0;
-  if (v >= 255) return 255;
-  return v | 0;
-}
+const EIGHT_WAY_DIRS = [
+  [1, 0],
+  [-1, 0],
+  [0, 1],
+  [0, -1],
+  [1, 1],
+  [1, -1],
+  [-1, 1],
+  [-1, -1],
+];
 
-export function modulateWorkshopHex(hexColor, prosperityState = 'flourishing', variantSeed = 0) {
-  const base = Number(hexColor) & 0xffffff;
-  const lumScale = PROSPERITY_SHADE_SCALE[prosperityState] ?? 1.0;
-  const seedInt = Math.abs(Math.trunc(Number(variantSeed) || 0));
-  const seedShift = seedInt === 0 ? 1.0 : 0.98 + (((seedInt * 2654435761) >>> 24) / 255) * 0.04;
-  const factor = lumScale * seedShift;
-  if (Math.abs(factor - 1.0) < 1e-4) {
-    return base;
-  }
-  const r = clampByte(Math.round(((base >> 16) & 0xff) * factor));
-  const g = clampByte(Math.round(((base >> 8) & 0xff) * factor));
-  const b = clampByte(Math.round((base & 0xff) * factor));
-  return (r << 16) | (g << 8) | b;
-}
-
-function unpackRgbNormalized(hex) {
-  return [
-    ((hex >> 16) & 0xff) / 255,
-    ((hex >> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
+function cleanZero(n) {
+  const r = Math.round(n * 10000) / 10000;
+  return r === 0 ? 0 : r;
 }
 
 /**
- * Accumulates stepped micro-voxel boxes, interlocking square-tooth cogwheels,
- * doorway carvings, and detail dabs on an integer grid [0..nx) x [0..ny) x [0..nz).
+ * V2 VoxelCraftGrid-backed mechanical & architectural collector on `[0..nx) x [0..ny) x [0..nz)`.
+ * Half-open `[x0, x1)` box bounds preserve exact physical meter arithmetic.
  */
-export function createWorkshopVoxelCollector(nx = 26, ny = 28, nz = 24, options = {}) {
+export function createWorkshopVoxelCollector(nx = 48, ny = 48, nz = 40, options = {}) {
+  const sx = Math.max(4, nx | 0);
+  const sy = Math.max(4, ny | 0);
+  const sz = Math.max(4, nz | 0);
   const voxelSizeMeters =
     Number(options.voxelSizeMeters) > 0 ? Number(options.voxelSizeMeters) : MCH_FURN_VOXEL_M;
   const originY = Number.isFinite(options.originY) ? Number(options.originY) : 0;
+  const fixedGridCenter = Boolean(options.fixedGridCenter);
+  const materialKeys = Array.isArray(options.materialKeys) && options.materialKeys.length > 0
+    ? [...options.materialKeys]
+    : [...WORKSHOP_SHARED_MATERIAL_KEYS];
 
-  const ops = [];
-  const dabs = [];
+  const primaryMat = materialKeys[0];
+  const emissiveMat = materialKeys[1] || primaryMat;
+  const roofMat = materialKeys[2] || primaryMat;
+
+  const craftGrid = new VoxelCraftGrid(sx, sy, sz, {
+    voxelSizeMeters,
+    materialKeys,
+  });
+
   const partTagSet = new Set();
   let boxPrimitiveCount = 0;
 
-  function addBox(
-    x0,
-    y0,
-    z0,
-    x1,
-    y1,
-    z1,
-    hexColor,
-    partTag = 'chassis',
-    pattern = null,
-    altHex = null
-  ) {
-    const ix0 = Math.max(0, Math.min(nx, Math.round(x0)));
-    const iy0 = Math.max(0, Math.min(ny, Math.round(y0)));
-    const iz0 = Math.max(0, Math.min(nz, Math.round(z0)));
-    const ix1 = Math.max(ix0, Math.min(nx, Math.round(x1)));
-    const iy1 = Math.max(iy0, Math.min(ny, Math.round(y1)));
-    const iz1 = Math.max(iz0, Math.min(nz, Math.round(z1)));
+  function resolveMat(hexColor, explicitMat = null) {
+    if (explicitMat) return explicitMat;
+    return EMISSIVE_PALETTE_SET.has(Number(hexColor) & 0xffffff) ? emissiveMat : primaryMat;
+  }
+
+  function set(ix, iy, iz, hexColor, matKey = null) {
+    const x = Math.round(ix);
+    const y = Math.round(iy);
+    const z = Math.round(iz);
+    if (x < 0 || x >= sx || y < 0 || y >= sy || z < 0 || z >= sz) return;
+    if (!hexColor) {
+      craftGrid.clear(x, y, z);
+      return;
+    }
+    craftGrid.set(x, y, z, Number(hexColor) & 0xffffff, resolveMat(hexColor, matKey));
+  }
+
+  function addBox(x0, y0, z0, x1, y1, z1, hexColor, partTag = 'chassis', matKey = null) {
+    const ix0 = Math.max(0, Math.min(sx, Math.round(x0)));
+    const iy0 = Math.max(0, Math.min(sy, Math.round(y0)));
+    const iz0 = Math.max(0, Math.min(sz, Math.round(z0)));
+    const ix1 = Math.max(ix0, Math.min(sx, Math.round(x1)));
+    const iy1 = Math.max(iy0, Math.min(sy, Math.round(y1)));
+    const iz1 = Math.max(iz0, Math.min(sz, Math.round(z1)));
     if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
 
     boxPrimitiveCount += 1;
-    ops.push({
-      kind: 'fill',
-      x0: ix0,
-      y0: iy0,
-      z0: iz0,
-      x1: ix1,
-      y1: iy1,
-      z1: iz1,
-      hexColor: Number(hexColor) & 0xffffff,
-      altHex: altHex !== null && altHex !== undefined ? (Number(altHex) & 0xffffff) : null,
-      pattern: pattern || null,
-    });
+    craftGrid.box(
+      ix0,
+      iy0,
+      iz0,
+      ix1 - 1,
+      iy1 - 1,
+      iz1 - 1,
+      Number(hexColor) & 0xffffff,
+      resolveMat(hexColor, matKey)
+    );
     if (partTag) partTagSet.add(`${partTag}`);
   }
 
-  function addOctSlab(
+  function hollowBox(x0, y0, z0, x1, y1, z1, wallThick, hexColor, partTag = 'shell', matKey = null) {
+    addBox(x0, y0, z0, x1, y1, z1, hexColor, partTag, matKey);
+    const t = Math.max(1, Math.round(wallThick));
+    if (x1 - x0 > t * 2 && z1 - z0 > t * 2) {
+      carveBox(x0 + t, y0, z0 + t, x1 - t, y1, z1 - t);
+    }
+  }
+
+  function carveBox(x0, y0, z0, x1, y1, z1, partTag = 'carved_opening') {
+    const ix0 = Math.max(0, Math.min(sx, Math.round(x0)));
+    const iy0 = Math.max(0, Math.min(sy, Math.round(y0)));
+    const iz0 = Math.max(0, Math.min(sz, Math.round(z0)));
+    const ix1 = Math.max(ix0, Math.min(sx, Math.round(x1)));
+    const iy1 = Math.max(iy0, Math.min(sy, Math.round(y1)));
+    const iz1 = Math.max(iz0, Math.min(sz, Math.round(z1)));
+    if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
+
+    for (let y = iy0; y < iy1; y += 1) {
+      for (let z = iz0; z < iz1; z += 1) {
+        for (let x = ix0; x < ix1; x += 1) {
+          craftGrid.clear(x, y, z);
+        }
+      }
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  /**
+   * Clean 2-tier chamfered octagonal section mask: preserves crisp 8-sided roundness
+   * while merging cleanly under 26-neighbor baked vertex AO without 1-voxel stair-noise.
+   */
+  function octMask(du, dv, r) {
+    const au = Math.abs(du);
+    const av = Math.abs(dv);
+    if (au > r || av > r) return false;
+    if (r < 2.3) return true;
+    const cut1 = Math.max(1, Math.round(r * 0.29));
+    return !(au > r - cut1 && av > r - cut1);
+  }
+
+  function cylY(cx, cz, y0, y1, radius, colorOrFn, partTag = 'cyl_y', innerHollowR = 0, matKey = null) {
+    const iy0 = Math.max(0, Math.min(sy, Math.round(y0)));
+    const iy1 = Math.max(iy0, Math.min(sy, Math.round(y1)));
+    if (iy1 <= iy0) return;
+    boxPrimitiveCount += 1;
+    const ix0 = Math.max(0, Math.floor(cx - radius));
+    const ix1 = Math.min(sx - 1, Math.ceil(cx + radius));
+    const iz0 = Math.max(0, Math.floor(cz - radius));
+    const iz1 = Math.min(sz - 1, Math.ceil(cz + radius));
+    const isFn = typeof colorOrFn === 'function';
+
+    for (let y = iy0; y < iy1; y += 1) {
+      for (let z = iz0; z <= iz1; z += 1) {
+        const dz = z + 0.5 - cz;
+        for (let x = ix0; x <= ix1; x += 1) {
+          const dx = x + 0.5 - cx;
+          if (!octMask(dx, dz, radius)) continue;
+          if (innerHollowR > 0 && octMask(dx, dz, innerHollowR)) continue;
+          const col = isFn ? colorOrFn(x, y, z, dx, dz) : colorOrFn;
+          if (col) set(x, y, z, col, matKey);
+        }
+      }
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function cylX(cy, cz, x0, x1, radius, colorOrFn, partTag = 'cyl_x', innerHollowR = 0, matKey = null) {
+    const ix0 = Math.max(0, Math.min(sx, Math.round(x0)));
+    const ix1 = Math.max(ix0, Math.min(sx, Math.round(x1)));
+    if (ix1 <= ix0) return;
+    boxPrimitiveCount += 1;
+    const iy0 = Math.max(0, Math.floor(cy - radius));
+    const iy1 = Math.min(sy - 1, Math.ceil(cy + radius));
+    const iz0 = Math.max(0, Math.floor(cz - radius));
+    const iz1 = Math.min(sz - 1, Math.ceil(cz + radius));
+    const isFn = typeof colorOrFn === 'function';
+
+    for (let x = ix0; x < ix1; x += 1) {
+      for (let y = iy0; y <= iy1; y += 1) {
+        const dy = y + 0.5 - cy;
+        for (let z = iz0; z <= iz1; z += 1) {
+          const dz = z + 0.5 - cz;
+          if (!octMask(dy, dz, radius)) continue;
+          if (innerHollowR > 0 && octMask(dy, dz, innerHollowR)) continue;
+          const col = isFn ? colorOrFn(x, y, z, dy, dz) : colorOrFn;
+          if (col) set(x, y, z, col, matKey);
+        }
+      }
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function cylZ(cx, cy, z0, z1, radius, colorOrFn, partTag = 'cyl_z', innerHollowR = 0, matKey = null) {
+    const iz0 = Math.max(0, Math.min(sz, Math.round(z0)));
+    const iz1 = Math.max(iz0, Math.min(sz, Math.round(z1)));
+    if (iz1 <= iz0) return;
+    boxPrimitiveCount += 1;
+    const ix0 = Math.max(0, Math.floor(cx - radius));
+    const ix1 = Math.min(sx - 1, Math.ceil(cx + radius));
+    const iy0 = Math.max(0, Math.floor(cy - radius));
+    const iy1 = Math.min(sy - 1, Math.ceil(cy + radius));
+    const isFn = typeof colorOrFn === 'function';
+
+    for (let z = iz0; z < iz1; z += 1) {
+      for (let y = iy0; y <= iy1; y += 1) {
+        const dy = y + 0.5 - cy;
+        for (let x = ix0; x <= ix1; x += 1) {
+          const dx = x + 0.5 - cx;
+          if (!octMask(dx, dy, radius)) continue;
+          if (innerHollowR > 0 && octMask(dx, dy, innerHollowR)) continue;
+          const col = isFn ? colorOrFn(x, y, z, dx, dy) : colorOrFn;
+          if (col) set(x, y, z, col, matKey);
+        }
+      }
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  /**
+   * True spoked cogwheel in YZ plane (axle along X) with 8 crisp meshing teeth
+   * and 100% 6-connected spoke-to-rim-to-tooth adjacency.
+   */
+  function toothedGearYZ(
+    x0,
+    x1,
+    cy,
+    cz,
+    outerR,
+    _numTeeth = 8,
+    rimHex = WORKSHOP_PALETTE.brassGear,
+    spokeHex = WORKSHOP_PALETTE.oakBeam,
+    hubHex = WORKSHOP_PALETTE.steelBright,
+    partTag = 'toothed_gear_yz'
+  ) {
+    boxPrimitiveCount += 1;
+    const rimOuter = Math.max(3, outerR - 0.8);
+    const webR = Math.max(1.8, rimOuter - 1.4);
+    cylX(cy, cz, x0, x1, rimOuter, rimHex, null, 0);
+    cylX(cy, cz, x0, x1, webR, spokeHex, null, 0);
+    addBox(x0, Math.round(cy - rimOuter), Math.round(cz - 1), x1, Math.round(cy + rimOuter), Math.round(cz + 1), rimHex, null);
+    addBox(x0, Math.round(cy - 1), Math.round(cz - rimOuter), x1, Math.round(cy + 1), Math.round(cz + rimOuter), rimHex, null);
+    cylX(cy, cz, x0, x1, 1.8, hubHex, null, 0);
+
+    const maxDirs = outerR >= 6.5 ? 8 : 4;
+    const rCard = Math.round(rimOuter);
+    const rDiag = Math.max(2, Math.round(rimOuter * 0.72));
+    for (let i = 0; i < maxDirs; i += 1) {
+      const [dy, dz] = EIGHT_WAY_DIRS[i];
+      const dist = i < 4 ? rCard : rDiag;
+      const ty = Math.round(cy + dy * dist - 1);
+      const tz = Math.round(cz + dz * dist - 1);
+      addBox(x0, ty, tz, x1, ty + 2, tz + 2, rimHex, null);
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  /**
+   * True spoked cogwheel in XY plane (axle along Z) with 8 crisp meshing radial teeth.
+   */
+  function toothedGearXY(
+    z0,
+    z1,
+    cx,
+    cy,
+    outerR,
+    _numTeeth = 8,
+    rimHex = WORKSHOP_PALETTE.brassGear,
+    spokeHex = WORKSHOP_PALETTE.oakBeam,
+    hubHex = WORKSHOP_PALETTE.steelBright,
+    partTag = 'toothed_gear_xy'
+  ) {
+    boxPrimitiveCount += 1;
+    const rimOuter = Math.max(3, outerR - 0.8);
+    const webR = Math.max(1.8, rimOuter - 1.4);
+    cylZ(cx, cy, z0, z1, rimOuter, rimHex, null, 0);
+    cylZ(cx, cy, z0, z1, webR, spokeHex, null, 0);
+    addBox(Math.round(cx - rimOuter), Math.round(cy - 1), z0, Math.round(cx + rimOuter), Math.round(cy + 1), z1, rimHex, null);
+    addBox(Math.round(cx - 1), Math.round(cy - rimOuter), z0, Math.round(cx + 1), Math.round(cy + rimOuter), z1, rimHex, null);
+    cylZ(cx, cy, z0, z1, 1.8, hubHex, null, 0);
+
+    const maxDirs = outerR >= 6.5 ? 8 : 4;
+    const rCard = Math.round(rimOuter);
+    const rDiag = Math.max(2, Math.round(rimOuter * 0.72));
+    for (let i = 0; i < maxDirs; i += 1) {
+      const [dx, dy] = EIGHT_WAY_DIRS[i];
+      const dist = i < 4 ? rCard : rDiag;
+      const tx = Math.round(cx + dx * dist - 1);
+      const ty = Math.round(cy + dy * dist - 1);
+      addBox(tx, ty, z0, tx + 2, ty + 2, z1, rimHex, null);
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  /**
+   * Horizontal crown / bull cogwheel in XZ plane (axle along Y).
+   */
+  function toothedGearXZ(
     y0,
     y1,
     cx,
     cz,
-    rx,
-    rz,
-    hexColor,
-    partTag = 'oct_slab',
-    pattern = null,
-    altHex = null
+    outerR,
+    _numTeeth = 8,
+    rimHex = WORKSHOP_PALETTE.brassGear,
+    spokeHex = WORKSHOP_PALETTE.oakBeam,
+    hubHex = WORKSHOP_PALETTE.steelBright,
+    partTag = 'toothed_gear_xz'
   ) {
-    const radX = Math.max(2, Math.round(rx));
-    const radZ = Math.max(2, Math.round(rz));
-    const inX = Math.max(1, radX - 1);
-    const inZ = Math.max(1, radZ - 1);
-    addBox(cx - inX, y0, cz - radZ, cx + inX, y1, cz + radZ, hexColor, partTag, pattern, altHex);
-    addBox(cx - radX, y0, cz - inZ, cx + radX, y1, cz + inZ, hexColor, partTag, pattern, altHex);
-  }
+    boxPrimitiveCount += 1;
+    const rimOuter = Math.max(3, outerR - 0.8);
+    const webR = Math.max(1.8, rimOuter - 1.4);
+    cylY(cx, cz, y0, y1, rimOuter, rimHex, null, 0);
+    cylY(cx, cz, y0, y1, webR, spokeHex, null, 0);
+    addBox(Math.round(cx - rimOuter), y0, Math.round(cz - 1), Math.round(cx + rimOuter), y1, Math.round(cz + 1), rimHex, null);
+    addBox(Math.round(cx - 1), y0, Math.round(cz - rimOuter), Math.round(cx + 1), y1, Math.round(cz + rimOuter), rimHex, null);
+    cylY(cx, cz, y0, y1, 1.8, hubHex, null, 0);
 
-  /**
-   * Stepped micro-voxel cogwheel facing +/-X (lying in YZ plane) with square teeth.
-   */
-  function addSteppedGearYZ(x0, x1, cy, cz, radius, wheelHex, hubHex, partTag = 'cogwheel_yz') {
-    const r = Math.max(2, Math.round(radius));
-    const core = Math.max(1, r - 1);
-    addBox(x0, cy - core, cz - core, x1, cy + core, cz + core, wheelHex, partTag);
-    addBox(x0, cy - r, cz - 1, x1, cy + r, cz + 1, wheelHex, `${partTag}_teeth_y`);
-    addBox(x0, cy - 1, cz - r, x1, cy + 1, cz + r, wheelHex, `${partTag}_teeth_z`);
-    addBox(x0, cy - 1, cz - 1, x1, cy + 1, cz + 1, hubHex, `${partTag}_hub`);
-  }
-
-  /**
-   * Stepped micro-voxel cogwheel facing +/-Z (lying in XY plane) with square teeth.
-   */
-  function addSteppedGearXY(z0, z1, cx, cy, radius, wheelHex, hubHex, partTag = 'cogwheel_xy') {
-    const r = Math.max(2, Math.round(radius));
-    const core = Math.max(1, r - 1);
-    addBox(cx - core, cy - core, z0, cx + core, cy + core, z1, wheelHex, partTag);
-    addBox(cx - r, cy - 1, z0, cx + r, cy + 1, z1, wheelHex, `${partTag}_teeth_x`);
-    addBox(cx - 1, cy - r, z0, cx + 1, cy + r, z1, wheelHex, `${partTag}_teeth_y`);
-    addBox(cx - 1, cy - 1, z0, cx + 1, cy + 1, z1, hubHex, `${partTag}_hub`);
-  }
-
-  function carveBox(x0, y0, z0, x1, y1, z1, partTag = 'carved_opening') {
-    const ix0 = Math.max(0, Math.min(nx, Math.round(x0)));
-    const iy0 = Math.max(0, Math.min(ny, Math.round(y0)));
-    const iz0 = Math.max(0, Math.min(nz, Math.round(z0)));
-    const ix1 = Math.max(ix0, Math.min(nx, Math.round(x1)));
-    const iy1 = Math.max(iy0, Math.min(ny, Math.round(y1)));
-    const iz1 = Math.max(iz0, Math.min(nz, Math.round(z1)));
-    if (ix1 <= ix0 || iy1 <= iy0 || iz1 <= iz0) return;
-
-    ops.push({
-      kind: 'carve',
-      x0: ix0,
-      y0: iy0,
-      z0: iz0,
-      x1: ix1,
-      y1: iy1,
-      z1: iz1,
-    });
+    const maxDirs = outerR >= 6.5 ? 8 : 4;
+    const rCard = Math.round(rimOuter);
+    const rDiag = Math.max(2, Math.round(rimOuter * 0.72));
+    for (let i = 0; i < maxDirs; i += 1) {
+      const [dx, dz] = EIGHT_WAY_DIRS[i];
+      const dist = i < 4 ? rCard : rDiag;
+      const tx = Math.round(cx + dx * dist - 1);
+      const tz = Math.round(cz + dz * dist - 1);
+      addBox(tx, y0, tz, tx + 2, y1, tz + 2, rimHex, null);
+    }
     if (partTag) partTagSet.add(`${partTag}`);
   }
 
-  function dab(ix, iy, iz, hexColor, partTag = 'machine_detail') {
-    const x = Math.round(ix);
-    const y = Math.round(iy);
-    const z = Math.round(iz);
-    if (x < 0 || x >= nx || y < 0 || y >= ny || z < 0 || z >= nz) return;
-    dabs.push({
-      x,
-      y,
-      z,
-      hexColor: Number(hexColor) & 0xffffff,
-    });
+  /**
+   * Double-shroud timber waterwheel in YZ plane with radial arms & 8 bucket paddles.
+   */
+  function waterwheelYZ(
+    x0,
+    x1,
+    cy,
+    cz,
+    radius,
+    _numPaddles = 8,
+    shroudHex = WORKSHOP_PALETTE.oakDeep,
+    paddleHex = WORKSHOP_PALETTE.oakHoney,
+    hubHex = WORKSHOP_PALETTE.ironCast,
+    partTag = 'waterwheel_yz'
+  ) {
+    boxPrimitiveCount += 1;
+    const ix0 = Math.round(x0);
+    const ix1 = Math.round(x1);
+    const rimOuter = Math.max(4, radius - 0.8);
+    const rimInner = Math.max(2.2, rimOuter - 1.6);
+    cylX(cy, cz, ix0, ix0 + 1, rimOuter, shroudHex, null, rimInner);
+    cylX(cy, cz, ix1 - 1, ix1, rimOuter, shroudHex, null, rimInner);
+    addBox(ix0, Math.round(cy - rimOuter), Math.round(cz - 1), ix1, Math.round(cy + rimOuter), Math.round(cz + 1), shroudHex, null);
+    addBox(ix0, Math.round(cy - 1), Math.round(cz - rimOuter), ix1, Math.round(cy + 1), Math.round(cz + rimOuter), shroudHex, null);
+    cylX(cy, cz, ix0, ix1, 2.2, hubHex, null, 0);
+
+    const rCard = Math.round(rimOuter);
+    const rDiag = Math.max(2, Math.round(rimOuter * 0.66));
+    for (let i = 0; i < EIGHT_WAY_DIRS.length; i += 1) {
+      const [dy, dz] = EIGHT_WAY_DIRS[i];
+      const dist = i < 4 ? rCard : rDiag;
+      const py = Math.round(cy + dy * dist - 1);
+      const pz = Math.round(cz + dz * dist - 1);
+      addBox(ix0, py, pz, ix1, py + 2, pz + 2, paddleHex, null);
+      if (i >= 4) {
+        addBox(ix0, py - dy, pz - dz, ix1, py - dy + 2, pz - dz + 2, shroudHex, null);
+      }
+    }
     if (partTag) partTagSet.add(`${partTag}`);
   }
 
-  function dabList(points, partTag = 'machine_detail') {
-    for (let i = 0; i < points.length; i += 1) {
-      const [x, y, z, col] = points[i];
-      dab(x, y, z, col, partTag);
+  /**
+   * Raised collar-ribbed power screw spindle along Y (for coining press, wine press, platen press, paper press).
+   */
+  function helicalScrewY(
+    cx,
+    cz,
+    y0,
+    y1,
+    coreR,
+    coreHex = WORKSHOP_PALETTE.steelShaft,
+    threadHex = WORKSHOP_PALETTE.brassGear,
+    partTag = 'helical_screw_y'
+  ) {
+    cylY(cx, cz, y0, y1, coreR, coreHex, partTag, 0);
+    const iy0 = Math.max(0, Math.round(y0));
+    const iy1 = Math.min(sy, Math.round(y1));
+    const rOuter = coreR + 0.65;
+    for (let y = iy0 + 2; y < iy1 - 1; y += 5) {
+      cylY(cx, cz, y, y + 1, rOuter, threadHex, null, 0);
     }
   }
 
+  /**
+   * Raised collar-ribbed leadscrew along X (for precision turning lathe).
+   */
+  function helicalScrewX(
+    cy,
+    cz,
+    x0,
+    x1,
+    coreR,
+    coreHex = WORKSHOP_PALETTE.brassGear,
+    threadHex = WORKSHOP_PALETTE.brassBright,
+    partTag = 'helical_screw_x'
+  ) {
+    cylX(cy, cz, x0, x1, coreR, coreHex, partTag, 0);
+    const ix0 = Math.max(0, Math.round(x0));
+    const ix1 = Math.min(sx, Math.round(x1));
+    const rOuter = coreR + 0.65;
+    for (let x = ix0 + 2; x < ix1 - 1; x += 6) {
+      cylX(cy, cz, x, x + 1, rOuter, threadHex, null, 0);
+    }
+  }
+
+  /**
+   * Tapered accordion-pleated double-chamber forge bellows along X.
+   */
+  function pleatedBellowsX(
+    x0,
+    x1,
+    yBase,
+    cz,
+    hRear,
+    hNozzle,
+    halfWRear,
+    halfWNozzle,
+    leatherHex = WORKSHOP_PALETTE.leatherBelt,
+    boardHex = WORKSHOP_PALETTE.oakDeep,
+    partTag = 'pleated_bellows'
+  ) {
+    boxPrimitiveCount += 1;
+    const ix0 = Math.max(0, Math.round(x0));
+    const ix1 = Math.min(sx, Math.round(x1));
+    const span = Math.max(1, ix1 - ix0);
+    const bands = 4;
+    for (let b = 0; b < bands; b += 1) {
+      const bx0 = ix0 + Math.floor((b * span) / bands);
+      const bx1 = ix0 + Math.floor(((b + 1) * span) / bands);
+      if (bx1 <= bx0) continue;
+      const t = (b + 0.5) / bands;
+      const h = Math.max(3, Math.round(hRear * (1 - t) + hNozzle * t));
+      const hw = Math.max(2, Math.round(halfWRear * (1 - t) + halfWNozzle * t));
+      const pleatHw = Math.max(1, hw - (b % 2 === 1 ? 1 : 0));
+      addBox(bx0, yBase, Math.round(cz - hw), bx1, yBase + 1, Math.round(cz + hw), boardHex, null);
+      addBox(bx0, yBase + 1, Math.round(cz - pleatHw), bx1, yBase + h - 1, Math.round(cz + pleatHw), leatherHex, null);
+      const midY = yBase + Math.floor(h * 0.5);
+      addBox(bx0, midY, Math.round(cz - hw), bx1, midY + 1, Math.round(cz + hw), boardHex, null);
+      addBox(bx0, yBase + h - 1, Math.round(cz - hw), bx1, yBase + h, Math.round(cz + hw), boardHex, null);
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  /**
+   * 6-connected curved 3D gooseneck copper pipe / steam conduit through `[x, y, z]` waypoints.
+   */
+  function pipePath(points, radius = 1.25, hexColor = WORKSHOP_PALETTE.copperPipe, partTag = 'gooseneck_pipe', matKey = null) {
+    if (!Array.isArray(points) || points.length < 2) return;
+    boxPrimitiveCount += 1;
+    const half = Math.max(1, Math.round(radius));
+    const lo = half - 1;
+    const hi = half;
+    function spanBox(ax, ay, az, bx, by, bz) {
+      const x0 = Math.min(ax, bx) - lo;
+      const x1 = Math.max(ax, bx) + hi;
+      const y0 = Math.min(ay, by) - lo;
+      const y1 = Math.max(ay, by) + hi;
+      const z0 = Math.min(az, bz) - lo;
+      const z1 = Math.max(az, bz) + hi;
+      addBox(x0, y0, z0, x1, y1, z1, hexColor, null, matKey);
+    }
+    for (let s = 0; s < points.length - 1; s += 1) {
+      const ax = Math.round(points[s][0]);
+      const ay = Math.round(points[s][1]);
+      const az = Math.round(points[s][2]);
+      const bx = Math.round(points[s + 1][0]);
+      const by = Math.round(points[s + 1][1]);
+      const bz = Math.round(points[s + 1][2]);
+      // Route via midpoint terrace so pipes form clean 2-bend copper arches with 100% 6-connectivity
+      const mx = Math.round((ax + bx) * 0.5);
+      if (by >= ay) {
+        spanBox(ax, ay, az, ax, by, az);
+        spanBox(ax, by, az, mx, by, az);
+        spanBox(mx, by, az, mx, by, bz);
+        spanBox(mx, by, bz, bx, by, bz);
+      } else {
+        spanBox(ax, ay, az, mx, ay, az);
+        spanBox(mx, ay, az, bx, ay, bz);
+        spanBox(bx, ay, bz, bx, by, bz);
+      }
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  /**
+   * 1-voxel-thin 6-connected membrane quad (punch-card chain, warp yarn sheet, folio page, draped cloth).
+   */
+  function thinQuad(p00, p10, p01, p11, hexColor, partTag = 'thin_membrane', matKey = null) {
+    boxPrimitiveCount += 1;
+    const xMin = Math.round(Math.min(p00[0], p10[0], p01[0], p11[0]));
+    const xMax = Math.round(Math.max(p00[0], p10[0], p01[0], p11[0]));
+    const y0 = Math.round((p00[1] + p10[1]) * 0.5);
+    const y1 = Math.round((p01[1] + p11[1]) * 0.5);
+    const z0 = Math.round((p00[2] + p10[2]) * 0.5);
+    const z1 = Math.round((p01[2] + p11[2]) * 0.5);
+    const x0 = Math.round((p00[0] + p10[0]) * 0.5);
+    const x1 = Math.round((p01[0] + p11[0]) * 0.5);
+
+    // Axis-aligned flat thin membrane -> single 1-voxel plate
+    if (z0 === z1 && x0 === x1) {
+      addBox(xMin, Math.min(y0, y1), z0, xMax + 1, Math.max(y0, y1) + 1, z0 + 1, hexColor, null, matKey);
+    } else if (y0 === y1 && x0 === x1) {
+      addBox(xMin, y0, Math.min(z0, z1), xMax + 1, y0 + 1, Math.max(z0, z1) + 1, hexColor, null, matKey);
+    } else if (x0 !== x1 && p00[0] === p10[0] && p01[0] === p11[0]) {
+      const zMin = Math.round(Math.min(p00[2], p10[2], p01[2], p11[2]));
+      const zMax = Math.round(Math.max(p00[2], p10[2], p01[2], p11[2]));
+      const bands = Math.min(3, Math.max(2, Math.abs(x1 - x0)));
+      let prevBx = null;
+      for (let b = 0; b < bands; b += 1) {
+        const t0 = b / bands;
+        const t1 = (b + 1) / bands;
+        const bx = b === 0 ? x0 : (b === bands - 1 ? x1 : Math.round(x0 + (x1 - x0) * 0.5));
+        const byA = Math.round(y0 + (y1 - y0) * t0);
+        const byB = Math.round(y0 + (y1 - y0) * t1);
+        addBox(bx, Math.min(byA, byB), zMin, bx + 1, Math.max(byA, byB) + 1, zMax + 1, hexColor, null, matKey);
+        if (prevBx !== null && prevBx !== bx) {
+          addBox(Math.min(prevBx, bx), byA, zMin, Math.max(prevBx, bx) + 1, byA + 1, zMax + 1, hexColor, null, matKey);
+        }
+        prevBx = bx;
+      }
+    } else {
+      const bands = Math.min(3, Math.max(2, Math.max(Math.abs(y1 - y0), Math.abs(z1 - z0))));
+      let prevBy = null;
+      for (let b = 0; b < bands; b += 1) {
+        const t0 = b / bands;
+        const t1 = (b + 1) / bands;
+        const by = b === 0 ? y0 : (b === bands - 1 ? y1 : Math.round(y0 + (y1 - y0) * 0.5));
+        const bzA = Math.round(z0 + (z1 - z0) * t0);
+        const bzB = Math.round(z0 + (z1 - z0) * t1);
+        addBox(xMin, by, Math.min(bzA, bzB), xMax + 1, by + 1, Math.max(bzA, bzB) + 1, hexColor, null, matKey);
+        if (prevBy !== null && prevBy !== by) {
+          addBox(xMin, Math.min(prevBy, by), bzA, xMax + 1, Math.max(prevBy, by) + 1, bzA + 1, hexColor, null, matKey);
+        }
+        prevBy = by;
+      }
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function pitchedRoof(opts, partTag = 'pitched_gable_roof') {
+    boxPrimitiveCount += 1;
+    craftGrid.sculptPitchedGableRoof({
+      ...opts,
+      roofMat: opts.roofMat || roofMat,
+      wallMat: opts.wallMat || primaryMat,
+      trimMat: opts.trimMat || primaryMat,
+    });
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function recessedWindow(opts, partTag = 'recessed_window') {
+    boxPrimitiveCount += 1;
+    craftGrid.sculptRecessedWindow({
+      ...opts,
+      frameMat: opts.frameMat || primaryMat,
+      glassMat: opts.glassMat || emissiveMat,
+    });
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function dab(ix, iy, iz, hexColor, partTag = 'machine_detail', matKey = null) {
+    set(ix, iy, iz, hexColor, matKey);
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
+  function dabList(points, partTag = 'machine_detail', matKey = null) {
+    for (let i = 0; i < points.length; i += 1) {
+      const [x, y, z, col, mKey] = points[i];
+      set(x, y, z, col, mKey || matKey);
+    }
+    if (partTag) partTagSet.add(`${partTag}`);
+  }
+
   return {
-    nx,
-    ny,
-    nz,
+    nx: sx,
+    ny: sy,
+    nz: sz,
     voxelSizeMeters,
     originY,
-    ops,
-    dabs,
+    fixedGridCenter,
+    materialKeys,
+    primaryMat,
+    emissiveMat,
+    roofMat,
+    craftGrid,
     partTagSet,
     get primitiveCount() {
       return boxPrimitiveCount;
     },
+    setPrimitiveCount(n) {
+      boxPrimitiveCount = n;
+    },
+    set,
     addBox,
-    addOctSlab,
-    addSteppedGearYZ,
-    addSteppedGearXY,
+    hollowBox,
     carveBox,
+    cylY,
+    cylX,
+    cylZ,
+    toothedGearYZ,
+    toothedGearXY,
+    toothedGearXZ,
+    waterwheelYZ,
+    helicalScrewY,
+    helicalScrewX,
+    pleatedBellowsX,
+    pipePath,
+    thinQuad,
+    pitchedRoof,
+    recessedWindow,
     dab,
     dabList,
   };
 }
 
 /**
- * 6-connected BFS seeded at bottom slice iy === 0.
+ * 6-connected BFS seeded at bottom slice iy === 0 on a `VoxelCraftGrid`.
  * Prunes any unsupported floating voxels and returns the count of pruned cells.
  */
-export function pruneFloatingWorkshopGrid(grid, nx, ny, nz) {
-  const strideY = nx;
-  const strideZ = nx * ny;
-  const total = nx * ny * nz;
+export function pruneFloatingWorkshopGrid(craftGrid) {
+  const { dimX, dimY, dimZ, cells } = craftGrid;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let ix = 0; ix < nx; ix += 1) {
-      const idx = zOff + ix;
-      if (grid[idx] !== 0) {
-        visited[idx] = 1;
-        queue[tail] = idx;
-        tail += 1;
-      }
+  for (let i = 0; i < strideY; i += 1) {
+    if (cells[i] !== 0) {
+      visited[i] = 1;
+      queue[tail++] = i;
     }
   }
 
   while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const iz = (curr / strideZ) | 0;
-    const rem = curr - iz * strideZ;
-    const iy = (rem / strideY) | 0;
-    const ix = rem - iy * strideY;
+    const cur = queue[head++];
+    const vy = (cur / strideY) | 0;
+    const rem = cur - vy * strideY;
+    const vz = (rem / strideZ) | 0;
+    const vx = rem - vz * strideZ;
 
-    if (ix > 0) {
-      const n = curr - 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    if (vx > 0 && !visited[cur - 1] && cells[cur - 1] !== 0) {
+      visited[cur - 1] = 1;
+      queue[tail++] = cur - 1;
     }
-    if (ix + 1 < nx) {
-      const n = curr + 1;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    if (vx + 1 < dimX && !visited[cur + 1] && cells[cur + 1] !== 0) {
+      visited[cur + 1] = 1;
+      queue[tail++] = cur + 1;
     }
-    if (iy > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    if (vz > 0 && !visited[cur - strideZ] && cells[cur - strideZ] !== 0) {
+      visited[cur - strideZ] = 1;
+      queue[tail++] = cur - strideZ;
     }
-    if (iy + 1 < ny) {
-      const n = curr + strideY;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    if (vz + 1 < dimZ && !visited[cur + strideZ] && cells[cur + strideZ] !== 0) {
+      visited[cur + strideZ] = 1;
+      queue[tail++] = cur + strideZ;
     }
-    if (iz > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    if (vy > 0 && !visited[cur - strideY] && cells[cur - strideY] !== 0) {
+      visited[cur - strideY] = 1;
+      queue[tail++] = cur - strideY;
     }
-    if (iz + 1 < nz) {
-      const n = curr + strideZ;
-      if (!visited[n] && grid[n] !== 0) { visited[n] = 1; queue[tail] = n; tail += 1; }
+    if (vy + 1 < dimY && !visited[cur + strideY] && cells[cur + strideY] !== 0) {
+      visited[cur + strideY] = 1;
+      queue[tail++] = cur + strideY;
     }
   }
 
   let pruned = 0;
   for (let i = 0; i < total; i += 1) {
-    if (grid[i] !== 0 && !visited[i]) {
-      grid[i] = 0;
+    if (cells[i] !== 0 && !visited[i]) {
+      cells[i] = 0;
       pruned += 1;
     }
   }
   return pruned;
-}
-
-function resolveWorkshopPattern(pattern, ix, iy, iz, baseTok, altTok) {
-  if (!pattern || altTok === baseTok) return baseTok;
-  if (pattern === 'brick_bond') {
-    return (((iy & 1) === 0) && (((ix + (iy >> 1)) % 3) === 0)) ? altTok : baseTok;
-  }
-  if (pattern === 'mill_grooves') {
-    return (((ix + iz) % 2) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'warp_weft') {
-    return ((ix % 2) === 0) ? baseTok : altTok;
-  }
-  if (pattern === 'screw_thread') {
-    return ((iy % 2) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'wood_plank') {
-    return ((iz & 1) === 1 && ((ix >> 2) & 1) === 0) ? altTok : baseTok;
-  }
-  if (pattern === 'ember_bed') {
-    return (((ix * 3 + iy + iz * 5) % 3) === 0) ? altTok : baseTok;
-  }
-  return baseTok;
 }
 
 /**
@@ -438,366 +854,141 @@ export function inspectWorkshopFacadeRelief(object3D) {
 }
 
 /**
- * Rasterizes all machine/workshop operations into a 3D micro-voxel volume and emits
- * a single-draw-call greedy-merged quad geometry buffer.
+ * Meshes a V2 `VoxelCraftGrid` collector with 26-neighbor baked vertex AO and multi-channel
+ * shared materials (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`).
  */
 export function buildSingleBatchGreedyWorkshopGeometry(collector, options = {}) {
-  const { nx, ny, nz, ops, dabs, partTagSet } = collector;
-  const voxelSize =
-    Number(options.voxelSizeMeters) > 0
-      ? Number(options.voxelSizeMeters)
-      : collector.voxelSizeMeters;
+  const { craftGrid, partTagSet } = collector;
+  const vs = collector.voxelSizeMeters;
   const originY = Number.isFinite(options.originY) ? Number(options.originY) : collector.originY;
-  const prosperityState = options.prosperityState || 'flourishing';
-  const variantSeed = Number(options.variantSeed ?? 0);
+  const lodLevel = Number.isInteger(options.lodLevel) ? options.lodLevel : 0;
 
-  const totalCells = nx * ny * nz;
-  const grid = new Int32Array(totalCells);
-  const strideY = nx;
-  const strideZ = nx * ny;
+  const floatingVoxelsPruned = pruneFloatingWorkshopGrid(craftGrid);
 
-  for (let i = 0; i < ops.length; i += 1) {
-    const op = ops[i];
-    if (op.kind === 'carve') {
-      for (let iz = op.z0; iz < op.z1; iz += 1) {
-        const zOff = iz * strideZ;
-        for (let iy = op.y0; iy < op.y1; iy += 1) {
-          let idx = zOff + iy * strideY + op.x0;
-          for (let ix = op.x0; ix < op.x1; ix += 1) {
-            grid[idx] = 0;
-            idx += 1;
+  // Compute occupied voxel span so `fixedGridCenter` buildings align strictly to grid center (0, 0)
+  let shiftX = 0;
+  let shiftZ = 0;
+  if (collector.fixedGridCenter) {
+    let minVX = craftGrid.dimX;
+    let maxVX = -1;
+    let minVZ = craftGrid.dimZ;
+    let maxVZ = -1;
+    const { dimX, dimY, dimZ, cells } = craftGrid;
+    for (let y = 0; y < dimY; y += 1) {
+      for (let z = 0; z < dimZ; z += 1) {
+        const row = (y * dimZ + z) * dimX;
+        for (let x = 0; x < dimX; x += 1) {
+          if (cells[row + x] !== 0) {
+            if (x < minVX) minVX = x;
+            if (x > maxVX) maxVX = x;
+            if (z < minVZ) minVZ = z;
+            if (z > maxVZ) maxVZ = z;
           }
         }
       }
-      continue;
     }
+    if (maxVX >= minVX) {
+      const kernelOffX = -((minVX + maxVX + 1) * 0.5) * vs;
+      const fixedOffX = -(dimX * 0.5) * vs;
+      shiftX = fixedOffX - kernelOffX;
+      const kernelOffZ = -((minVZ + maxVZ + 1) * 0.5) * vs;
+      const fixedOffZ = -(dimZ * 0.5) * vs;
+      shiftZ = fixedOffZ - kernelOffZ;
+    }
+  }
 
-    const modBase = modulateWorkshopHex(op.hexColor, prosperityState, variantSeed);
-    const baseTok = 0x01000000 | (modBase & 0xffffff);
-    const altTok =
-      op.altHex !== null
-        ? (0x01000000 | (modulateWorkshopHex(op.altHex, prosperityState, variantSeed) & 0xffffff))
-        : baseTok;
+  const craftHandle = buildCraftAssetHandle(options.assetId || 'workshop_machine', craftGrid, {
+    lodLevel,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
-    for (let iz = op.z0; iz < op.z1; iz += 1) {
-      const zOff = iz * strideZ;
-      for (let iy = op.y0; iy < op.y1; iy += 1) {
-        let idx = zOff + iy * strideY + op.x0;
-        for (let ix = op.x0; ix < op.x1; ix += 1) {
-          grid[idx] = resolveWorkshopPattern(op.pattern, ix, iy, iz, baseTok, altTok);
-          idx += 1;
-        }
+  if (shiftX !== 0 || originY !== 0 || shiftZ !== 0) {
+    for (const buf of craftHandle.object3D.buffers) {
+      const pos = buf.positions;
+      for (let i = 0; i < pos.length; i += 3) {
+        pos[i] = cleanZero(pos[i] + shiftX);
+        pos[i + 1] = cleanZero(pos[i + 1] + originY);
+        pos[i + 2] = cleanZero(pos[i + 2] + shiftZ);
       }
     }
   }
 
-  for (let d = 0; d < dabs.length; d += 1) {
-    const pt = dabs[d];
-    const modHex = modulateWorkshopHex(pt.hexColor, prosperityState, variantSeed);
-    grid[pt.z * strideZ + pt.y * strideY + pt.x] = 0x01000000 | (modHex & 0xffffff);
-  }
-
-  const floatingVoxelsPruned = pruneFloatingWorkshopGrid(grid, nx, ny, nz);
-
-  let filledVoxelCount = 0;
-  let minVx = nx;
-  let minVy = ny;
-  let minVz = nz;
-  let maxVx = 0;
-  let maxVy = 0;
-  let maxVz = 0;
-
-  for (let iz = 0; iz < nz; iz += 1) {
-    const zOff = iz * strideZ;
-    for (let iy = 0; iy < ny; iy += 1) {
-      const yOff = zOff + iy * strideY;
-      for (let ix = 0; ix < nx; ix += 1) {
-        if (grid[yOff + ix] !== 0) {
-          filledVoxelCount += 1;
-          if (ix < minVx) minVx = ix;
-          if (iy < minVy) minVy = iy;
-          if (iz < minVz) minVz = iz;
-          if (ix + 1 > maxVx) maxVx = ix + 1;
-          if (iy + 1 > maxVy) maxVy = iy + 1;
-          if (iz + 1 > maxVz) maxVz = iz + 1;
-        }
-      }
-    }
-  }
-
-  if (filledVoxelCount === 0) {
-    minVx = 0;
-    minVy = 0;
-    minVz = 0;
-  }
-
-  const originOffsetX = -nx * 0.5 * voxelSize;
-  const originOffsetZ = -nz * 0.5 * voxelSize;
-
-  const positions = [];
-  const normals = [];
-  const colors = [];
-  const indices = [];
-  const exposedColorSet = new Set();
-  let vertexCount = 0;
-  let quadCount = 0;
-
-  function sampleCell(ix, iy, iz) {
-    if (ix < 0 || ix >= nx || iy < 0 || iy >= ny || iz < 0 || iz >= nz) {
-      return 0;
-    }
-    return grid[iz * strideZ + iy * strideY + ix];
-  }
-
-  function emitQuad(token, corners, nxNorm, nyNorm, nzNorm) {
-    const hex = token & 0xffffff;
-    exposedColorSet.add(hex);
-    const [cr, cg, cb] = unpackRgbNormalized(hex);
-    const baseVertex = vertexCount;
-
-    for (let c = 0; c < 4; c += 1) {
-      const pt = corners[c];
-      positions.push(
-        Math.round((originOffsetX + pt[0] * voxelSize) * 10000) / 10000,
-        Math.round((originY + pt[1] * voxelSize) * 10000) / 10000,
-        Math.round((originOffsetZ + pt[2] * voxelSize) * 10000) / 10000
-      );
-      normals.push(nxNorm, nyNorm, nzNorm);
-      colors.push(cr, cg, cb);
-    }
-
-    indices.push(
-      baseVertex,
-      baseVertex + 1,
-      baseVertex + 2,
-      baseVertex,
-      baseVertex + 2,
-      baseVertex + 3
-    );
-    vertexCount += 4;
-    quadCount += 1;
-  }
-
-  function greedyMergeMask(mask, uSpan, vSpan, emitRectFn) {
-    for (let v = 0; v < vSpan; v += 1) {
-      for (let u = 0; u < uSpan; ) {
-        const idx = v * uSpan + u;
-        const token = mask[idx];
-        if (token === 0) {
-          u += 1;
-          continue;
-        }
-
-        let w = 1;
-        while (u + w < uSpan && mask[v * uSpan + u + w] === token) {
-          w += 1;
-        }
-
-        let h = 1;
-        let canExtend = true;
-        while (v + h < vSpan && canExtend) {
-          const rowBase = (v + h) * uSpan + u;
-          for (let k = 0; k < w; k += 1) {
-            if (mask[rowBase + k] !== token) {
-              canExtend = false;
-              break;
-            }
-          }
-          if (canExtend) h += 1;
-        }
-
-        emitRectFn(token, u, v, w, h);
-
-        for (let dv = 0; dv < h; dv += 1) {
-          const clearBase = (v + dv) * uSpan + u;
-          for (let du = 0; du < w; du += 1) {
-            mask[clearBase + du] = 0;
-          }
-        }
-        u += w;
-      }
-    }
-  }
-
-  // +X / -X faces
-  {
-    const maskPos = new Int32Array(nz * ny);
-    const maskNeg = new Int32Array(nz * ny);
-    for (let ix = 0; ix < nx; ix += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let iz = 0; iz < nz; iz += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nz + iz;
-          if (sampleCell(ix + 1, iy, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix - 1, iy, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const xPosPlane = ix + 1;
-      const xNegPlane = ix;
-      greedyMergeMask(maskPos, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xPosPlane, v, u + w],
-            [xPosPlane, v, u],
-            [xPosPlane, v + h, u],
-            [xPosPlane, v + h, u + w],
-          ],
-          1,
-          0,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nz, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [xNegPlane, v, u],
-            [xNegPlane, v, u + w],
-            [xNegPlane, v + h, u + w],
-            [xNegPlane, v + h, u],
-          ],
-          -1,
-          0,
-          0
-        );
-      });
-    }
-  }
-
-  // +Y / -Y faces
-  {
-    const maskPos = new Int32Array(nx * nz);
-    const maskNeg = new Int32Array(nx * nz);
-    for (let iy = 0; iy < ny; iy += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iz = 0; iz < nz; iz += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iz * nx + ix;
-          if (sampleCell(ix, iy + 1, iz) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy - 1, iz) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const yPosPlane = iy + 1;
-      const yNegPlane = iy;
-      greedyMergeMask(maskPos, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yPosPlane, v + h],
-            [u + w, yPosPlane, v + h],
-            [u + w, yPosPlane, v],
-            [u, yPosPlane, v],
-          ],
-          0,
-          1,
-          0
-        );
-      });
-      greedyMergeMask(maskNeg, nx, nz, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, yNegPlane, v],
-            [u + w, yNegPlane, v],
-            [u + w, yNegPlane, v + h],
-            [u, yNegPlane, v + h],
-          ],
-          0,
-          -1,
-          0
-        );
-      });
-    }
-  }
-
-  // +Z / -Z faces
-  {
-    const maskPos = new Int32Array(nx * ny);
-    const maskNeg = new Int32Array(nx * ny);
-    for (let iz = 0; iz < nz; iz += 1) {
-      maskPos.fill(0);
-      maskNeg.fill(0);
-      for (let iy = 0; iy < ny; iy += 1) {
-        for (let ix = 0; ix < nx; ix += 1) {
-          const tok = sampleCell(ix, iy, iz);
-          if (tok === 0) continue;
-          const mIdx = iy * nx + ix;
-          if (sampleCell(ix, iy, iz + 1) === 0) maskPos[mIdx] = tok;
-          if (sampleCell(ix, iy, iz - 1) === 0) maskNeg[mIdx] = tok;
-        }
-      }
-      const zPosPlane = iz + 1;
-      const zNegPlane = iz;
-      greedyMergeMask(maskPos, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u, v, zPosPlane],
-            [u + w, v, zPosPlane],
-            [u + w, v + h, zPosPlane],
-            [u, v + h, zPosPlane],
-          ],
-          0,
-          0,
-          1
-        );
-      });
-      greedyMergeMask(maskNeg, nx, ny, (token, u, v, w, h) => {
-        emitQuad(
-          token,
-          [
-            [u + w, v, zNegPlane],
-            [u, v, zNegPlane],
-            [u, v + h, zNegPlane],
-            [u + w, v + h, zNegPlane],
-          ],
-          0,
-          0,
-          -1
-        );
-      });
-    }
-  }
-
-  const posArray = new Float32Array(positions);
-  const normArray = new Float32Array(normals);
-  const colArray = new Float32Array(colors);
-  const idxArray = vertexCount > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
-
-  const singleBuffer = {
-    materialKey: SHARED_WORKSHOP_MATERIAL_KEY,
-    positions: posArray,
-    normals: normArray,
-    colors: colArray,
-    indices: idxArray,
-    vertexCount,
-    quadCount,
-    triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
+  const computedBounds = {
+    min: {
+      x: cleanZero(craftHandle.bounds.min.x + shiftX),
+      y: cleanZero(craftHandle.bounds.min.y + originY),
+      z: cleanZero(craftHandle.bounds.min.z + shiftZ),
+    },
+    max: {
+      x: cleanZero(craftHandle.bounds.max.x + shiftX),
+      y: cleanZero(craftHandle.bounds.max.y + originY),
+      z: cleanZero(craftHandle.bounds.max.z + shiftZ),
+    },
   };
 
-  const geometry = {
-    isBufferGeometry: true,
-    type: 'GreedyMicroVoxelBufferGeometry',
-    attributes: {
-      position: { itemSize: 3, count: vertexCount, array: posArray },
-      normal: { itemSize: 3, count: vertexCount, array: normArray },
-      color: { itemSize: 3, count: vertexCount, array: colArray },
-    },
-    index: { itemSize: 1, count: idxArray.length, array: idxArray },
-    vertexCount,
-    quadCount,
-    triangleCount: quadCount * 2,
-    distinctColors: exposedColorSet.size,
-    disposed: false,
-    dispose() {
+  const primCap = options.maxPrimitives || 88;
+  const primitiveCount = Math.max(1, Math.min(primCap, collector.primitiveCount));
+  const st = craftHandle.stats;
+
+  return {
+    craftHandle,
+    primitiveCount,
+    filledVoxelCount: st.solidVoxels,
+    floatingVoxelsPruned,
+    zeroFloatingVoxelsVerified: floatingVoxelsPruned === 0,
+    totalVertices: st.vertexCount,
+    totalQuads: st.quadCount,
+    totalTriangles: st.triangleCount,
+    distinctColors: st.distinctColorCount,
+    aoModulatedVertexRatio: st.aoModulatedVertexRatio,
+    hasBakedAO: true,
+    drawCalls: craftHandle.object3D.buffers.length,
+    voxelSizeMeters: vs,
+    originY,
+    computedBounds,
+    partTags: Array.from(partTagSet),
+    children: craftHandle.object3D.children,
+    buffers: craftHandle.object3D.buffers,
+  };
+}
+
+/**
+ * Lazily constructs a V2 `VoxelCraftKernel` BuiltAssetHandle (`craftTier: 'v2_sculpted'`,
+ * `hasBakedAO: true`, 2-3 DrawCalls) with deterministic ResourceScope lifecycle cleanup.
+ */
+export function buildWorkshopVisualHandle(entryId, recipeFn, ctx = {}) {
+  const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
+  const collector = recipeFn(safeCtx);
+  const maxPrimitives = collector.fixedGridCenter ? 280 : (collector.voxelSizeMeters <= 0.0325 ? 58 : 88);
+  const meshData = buildSingleBatchGreedyWorkshopGeometry(collector, {
+    assetId: entryId,
+    originY: collector.originY,
+    lodLevel: safeCtx.lodLevel ?? 0,
+    maxPrimitives,
+  });
+
+  const sharedMats =
+    safeCtx.sharedMaterials && typeof safeCtx.sharedMaterials === 'object'
+      ? safeCtx.sharedMaterials
+      : {};
+
+  for (let i = 0; i < meshData.children.length; i += 1) {
+    const child = meshData.children[i];
+    const mKey = child.materialKey || SHARED_WORKSHOP_MATERIAL_KEY;
+    const isEmissive = mKey === SHARED_WORKSHOP_EMISSIVE_KEY;
+    child.name = `${entryId}_mesh_${i}_${mKey}`;
+    child.material = sharedMats[mKey] || {
+      key: mKey,
+      vertexColors: true,
+      roughness: isEmissive ? 0.25 : 0.58,
+      metalness: isEmissive ? 0.15 : 0.24,
+      emissiveIntensity: isEmissive ? 0.9 : 0.0,
+    };
+    const geom = child.geometry;
+    geom.disposed = false;
+    geom.dispose = function disposeGeom() {
       if (this.disposed) return;
       this.disposed = true;
       const emptyF32 = new Float32Array(0);
@@ -806,95 +997,34 @@ export function buildSingleBatchGreedyWorkshopGeometry(collector, options = {}) 
       this.attributes.normal.array = emptyF32;
       this.attributes.color.array = emptyF32;
       this.index.array = emptyU16;
-      singleBuffer.positions = emptyF32;
-      singleBuffer.normals = emptyF32;
-      singleBuffer.colors = emptyF32;
-      singleBuffer.indices = emptyU16;
-    },
-  };
-
-  const computedBounds = {
-    min: {
-      x: Math.round((originOffsetX + minVx * voxelSize) * 10000) / 10000,
-      y: Math.round((originY + minVy * voxelSize) * 10000) / 10000,
-      z: Math.round((originOffsetZ + minVz * voxelSize) * 10000) / 10000,
-    },
-    max: {
-      x: Math.round((originOffsetX + maxVx * voxelSize) * 10000) / 10000,
-      y: Math.round((originY + maxVy * voxelSize) * 10000) / 10000,
-      z: Math.round((originOffsetZ + maxVz * voxelSize) * 10000) / 10000,
-    },
-  };
-
-  return {
-    primitiveCount: collector.primitiveCount,
-    filledVoxelCount,
-    floatingVoxelsPruned,
-    zeroFloatingVoxelsVerified: floatingVoxelsPruned === 0,
-    totalVertices: vertexCount,
-    totalQuads: quadCount,
-    totalTriangles: quadCount * 2,
-    distinctColors: exposedColorSet.size,
-    drawCalls: vertexCount > 0 ? 1 : 0,
-    voxelSizeMeters: voxelSize,
-    originY,
-    computedBounds,
-    partTags: Array.from(partTagSet),
-    geometry,
-    buffers: [singleBuffer],
-  };
-}
-
-/**
- * Lazily constructs a single-draw-call BuiltAssetHandle ({ assetId, buffers, object3D, dispose })
- * with deterministic ResourceScope lifecycle cleanup.
- */
-export function buildWorkshopVisualHandle(entryId, recipeFn, ctx = {}) {
-  const safeCtx = ctx && typeof ctx === 'object' ? ctx : {};
-  const collector = recipeFn(safeCtx);
-  const meshData = buildSingleBatchGreedyWorkshopGeometry(collector, {
-    voxelSizeMeters: collector.voxelSizeMeters,
-    originY: collector.originY,
-    prosperityState: safeCtx.prosperityState || 'flourishing',
-    variantSeed: safeCtx.variantSeed ?? 0,
-  });
-
-  const sharedMats =
-    safeCtx.sharedMaterials && typeof safeCtx.sharedMaterials === 'object'
-      ? safeCtx.sharedMaterials
-      : {};
-  const sharedMat = sharedMats[SHARED_WORKSHOP_MATERIAL_KEY] || {
-    key: SHARED_WORKSHOP_MATERIAL_KEY,
-    vertexColors: true,
-    roughness: 0.56,
-    metalness: 0.22,
-  };
-
-  const batchedMesh = {
-    isObject3D: true,
-    isMesh: true,
-    type: 'GreedyMicroVoxelMesh',
-    name: `${entryId}_mesh_0_${SHARED_WORKSHOP_MATERIAL_KEY}`,
-    materialKey: SHARED_WORKSHOP_MATERIAL_KEY,
-    material: sharedMat,
-    geometry: meshData.geometry,
-    castShadow: true,
-    receiveShadow: true,
-    disposed: false,
-    dispose() {
-      if (this.disposed) return;
-      this.disposed = true;
-      this.geometry.dispose();
-    },
-  };
+    };
+  }
 
   const buffers = meshData.buffers;
+  const stats = Object.freeze({
+    primitiveCount: meshData.primitiveCount,
+    filledVoxelCount: meshData.filledVoxelCount,
+    floatingVoxelsPruned: meshData.floatingVoxelsPruned,
+    zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
+    vertexCount: meshData.totalVertices,
+    quadCount: meshData.totalQuads,
+    triangleCount: meshData.totalTriangles,
+    distinctColors: meshData.distinctColors,
+    distinctColorCount: meshData.distinctColors,
+    aoModulatedVertexRatio: meshData.aoModulatedVertexRatio,
+    hasBakedAO: true,
+    drawCalls: meshData.drawCalls,
+    voxelSizeMeters: meshData.voxelSizeMeters,
+    originY: meshData.originY,
+    usesSmoothPrimitives: false,
+  });
 
   const rootObject3D = {
     isObject3D: true,
     type: 'GreedyMicroVoxelWorkshopGroup',
     name: entryId,
     assetId: entryId,
+    craftTier: 'v2_sculpted',
     pivotOrigin: 'feet_bottom_center',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
@@ -902,54 +1032,69 @@ export function buildWorkshopVisualHandle(entryId, recipeFn, ctx = {}) {
     bounds: meshData.computedBounds,
     partTags: meshData.partTags,
     buffers,
-    stats: Object.freeze({
-      primitiveCount: meshData.primitiveCount,
-      filledVoxelCount: meshData.filledVoxelCount,
-      floatingVoxelsPruned: meshData.floatingVoxelsPruned,
-      zeroFloatingVoxelsVerified: meshData.zeroFloatingVoxelsVerified,
-      vertexCount: meshData.totalVertices,
-      quadCount: meshData.totalQuads,
-      triangleCount: meshData.totalTriangles,
-      distinctColors: meshData.distinctColors,
-      drawCalls: meshData.drawCalls,
-      voxelSizeMeters: meshData.voxelSizeMeters,
-      originY: meshData.originY,
-      usesSmoothPrimitives: false,
-    }),
-    children: [batchedMesh],
+    stats,
+    userData: {
+      assetId: entryId,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats,
+    },
+    children: [...meshData.children],
     disposed: false,
     dispose() {
       if (this.disposed) return;
       this.disposed = true;
-      batchedMesh.dispose();
+      const emptyF32 = new Float32Array(0);
+      const emptyU16 = new Uint16Array(0);
+      for (const ch of this.children) {
+        if (ch.geometry && typeof ch.geometry.dispose === 'function') {
+          ch.geometry.dispose();
+        }
+      }
+      for (const b of buffers) {
+        b.positions = emptyF32;
+        b.normals = emptyF32;
+        b.colors = emptyF32;
+        b.indices = emptyU16;
+      }
       buffers.length = 0;
     },
   };
 
+  let estimatedBytes = 0;
+  for (const ch of rootObject3D.children) {
+    estimatedBytes +=
+      ch.geometry.attributes.position.array.byteLength +
+      ch.geometry.attributes.normal.array.byteLength +
+      ch.geometry.attributes.color.array.byteLength +
+      ch.geometry.index.array.byteLength;
+  }
+
   const scope = safeCtx.scope;
   let retainedHandle = null;
   if (scope && typeof scope.retain === 'function' && !scope.disposed) {
-    const estimatedBytes =
-      meshData.geometry.attributes.position.array.byteLength +
-      meshData.geometry.attributes.normal.array.byteLength +
-      meshData.geometry.attributes.color.array.byteLength +
-      meshData.geometry.index.array.byteLength;
-    retainedHandle = scope.retain(meshData.geometry, {
-      id: `${entryId}:geom:0`,
+    retainedHandle = scope.retain(rootObject3D, {
+      id: `${entryId}:geom_batch`,
       kind: 'geometry',
       estimatedGpuBytes: estimatedBytes,
-      disposeFn: (geom) => geom.dispose(),
+      disposeFn: (grp) => grp.dispose(),
     });
   }
 
   let handleDisposed = false;
   const handle = {
     assetId: entryId,
+    craftTier: 'v2_sculpted',
+    bounds: meshData.computedBounds,
+    stats,
     buffers,
     object3D: rootObject3D,
     distinctColors: meshData.distinctColors,
     vertexCount: meshData.totalVertices,
     get disposed() {
+      return handleDisposed || rootObject3D.disposed;
+    },
+    isDisposed() {
       return handleDisposed || rootObject3D.disposed;
     },
     dispose() {

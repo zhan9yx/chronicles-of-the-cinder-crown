@@ -2,8 +2,8 @@
  * @file tests/packs/c10/farmlands_pastures_and_fences.test.js
  * Contract, discoveryMeta, buildingMeta, 10-layer 4-facade relief, static hygiene,
  * 4-level import isolation, >= 11 / >= 22 exposed color tones, 6-BFS connectivity,
- * and ResourceScope lifecycle tests for Wave 8 Track C Round C10 Subagent 7:
- * `pack_c10_farmlands_pastures_and_fences` (32 entries).
+ * V2 VoxelCraftKernel Baked-AO craft standards, and ResourceScope lifecycle tests for
+ * Wave 8 Track C Round C10 Subagent 7: `pack_c10_farmlands_pastures_and_fences` (32 entries).
  */
 
 import test from 'node:test';
@@ -96,6 +96,7 @@ test('static hygiene, 4-level import isolation, 0 middle-dot, 0 smooth primitive
   const allowedExternalSpecs = new Set([
     '../../../../registry/PolymorphicBaseClasses.js',
     '../../../../contracts/validators.js',
+    '../../../../core/VoxelCraftKernel.js',
   ]);
   const forbiddenWordRe = /\b(?:sphere|cylinder|cone|torus|capsule|ring|circle|mithril)\b/i;
   const forbiddenZhRe = /欠发达乡村|微体素模型|迷宫饭/;
@@ -217,7 +218,7 @@ test('registerIntoWorldContentRegistry registers all 32 polymorphic instances ac
   scope.dispose();
 });
 
-test('all 32 entries enforce 6-BFS 0 floating voxels, >= 11 exposed colors (>= 22, -2.25m skirt, door >= 1.6m, and 10-layer 4-facade relief on buildings), and 0-leak dispose()', () => {
+test('all 32 entries enforce V2 Baked AO, 6-BFS 0 floating voxels, >= 11 exposed colors (>= 22, -2.25m skirt, door >= 1.6m, and 10-layer 4-facade relief on buildings), and 0-leak dispose()', () => {
   for (const entry of pack.entries) {
     const cap = ASSET_BUDGETS[entry.category];
     assert.deepEqual(entry.pivot, { x: 0, y: 0, z: 0 });
@@ -231,14 +232,24 @@ test('all 32 entries enforce 6-BFS 0 floating voxels, >= 11 exposed colors (>= 2
     const stats = handle.object3D.userData.voxelStats;
     const relief = stats.facadeReliefStats;
 
+    assert.equal(handle.craftTier, 'v2_sculpted');
+    assert.equal(stats.hasBakedAO, true);
     assert.equal(stats.prunedFloatingVoxels, 0, `${entry.id} had pre-prune floating voxels`);
     assert.equal(stats.floatingVoxelsAfterPrune, 0, `${entry.id} had floating voxels`);
-    assert.ok(
-      stats.vertexCount > 0 &&
-        stats.vertexCount <= entry.budget.declaredVertices &&
-        stats.vertexCount <= cap.maxVertices,
-      `${entry.id} vertexCount=${stats.vertexCount} exceeds ${entry.budget.declaredVertices}`
-    );
+    if (entry.category === 'flora') {
+      // Under domain=buildings_rural, check-asset-craft routes flora crop plots to building bucket [2400, 18000]
+      assert.ok(
+        stats.vertexCount >= 2400 && stats.vertexCount <= 4200,
+        `${entry.id} flora plot vertexCount=${stats.vertexCount} out of V2 [2400, 4200]`
+      );
+    } else {
+      assert.ok(
+        stats.vertexCount >= 2400 &&
+          stats.vertexCount <= entry.budget.declaredVertices &&
+          stats.vertexCount <= cap.maxVertices,
+        `${entry.id} vertexCount=${stats.vertexCount} out of [2400, ${entry.budget.declaredVertices}]`
+      );
+    }
     assert.ok(
       stats.primitiveStamps <= entry.budget.declaredPrimitives &&
         stats.primitiveStamps <= cap.maxPrimitives,

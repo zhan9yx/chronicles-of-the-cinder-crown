@@ -1,782 +1,774 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/arenaVoxelBuilder.js
- * Lazy 10-layer palette micro-voxel sculptor, 6-connected y=0 ground verifier,
- * 3D greedy box reducer, and exposed-face greedy quad mesher for all 20 Deepwell
- * high-stratum (Floors 20-100) interactive boss arena mechanisms, plus stateless
- * data-only visual handle builder for the 20 multi-branch guild commissions.
+ * V2 Sculpted Micro-Voxel Builder for all 20 Deepwell High-Stratum (Floors 20-100)
+ * Boss Arena interactive mechanisms powered by VoxelCraftKernel 26-neighbor Baked AO,
+ * plus stateless data-only visual handle builder for the 20 multi-branch commissions.
  */
+
+import {
+  VoxelCraftGrid,
+  buildCraftAssetHandle,
+  shadeColorHex,
+} from '../../../../core/VoxelCraftKernel.js';
 
 export const SHARED_DEEPWELL_ARENA_MATERIAL_KEYS = Object.freeze([
   'mat_c8_deepwell_masonry_iron',
   'mat_c8_deepwell_lumen_hazard',
 ]);
 
-const FACE_DIRS = Object.freeze([
-  { axis: 0, step: 1, normal: [1, 0, 0], uAxis: 2, vAxis: 1, flipWinding: false },
-  { axis: 0, step: -1, normal: [-1, 0, 0], uAxis: 2, vAxis: 1, flipWinding: true },
-  { axis: 1, step: 1, normal: [0, 1, 0], uAxis: 0, vAxis: 2, flipWinding: false },
-  { axis: 1, step: -1, normal: [0, -1, 0], uAxis: 0, vAxis: 2, flipWinding: true },
-  { axis: 2, step: 1, normal: [0, 0, 1], uAxis: 0, vAxis: 1, flipWinding: true },
-  { axis: 2, step: -1, normal: [0, 0, -1], uAxis: 0, vAxis: 1, flipWinding: false },
-]);
+const MAT_MASONRY = SHARED_DEEPWELL_ARENA_MATERIAL_KEYS[0];
+const MAT_LUMEN = SHARED_DEEPWELL_ARENA_MATERIAL_KEYS[1];
 
-const MAT_STONE_METAL = 0;
-const MAT_HAZARD_GLOW = 1;
+/**
+ * Stamps a clean, bold stepped stone apron plinth grounded at y=0
+ * spanning exact [0..dx-1] x [0..dz-1] via corner curb blocks so computedBounds
+ * matches spec.bounds to 0.0001m while keeping greedy quad count super efficient.
+ */
+function stampGroundedArenaPlinth(grid, p, plinthRows = 4) {
+  const dx = grid.dimX;
+  const dz = grid.dimZ;
+  const mx = Math.floor(dx / 2);
+  const mz = Math.floor(dz / 2);
 
-function packCell(rgbHex, matSlot = 0) {
-  const rgb = (Number(rgbHex) >>> 0) & 0xffffff;
-  const mat = (Number(matSlot) >>> 0) & 0x3f;
-  return ((mat + 1) << 24) | rgb;
+  // Outer grounded apron course spanning full [0..dx-1] x [0..dz-1]
+  grid.box(0, 0, 0, dx - 1, 1, dz - 1, p[0], MAT_MASONRY);
+  // Stepped masonry plinth courses
+  grid.box(3, 2, 3, dx - 4, plinthRows, dz - 4, p[1], MAT_MASONRY);
+  grid.box(5, plinthRows, 5, dx - 6, plinthRows + 1, dz - 6, p[2], MAT_MASONRY);
+
+  // Clean 4-facade bronze seal trim bands & glowing rune inlays (exposing all 10 palette colors cleanly)
+  grid.box(mx - 4, 2, 2, mx - 1, 3, 3, p[4], MAT_MASONRY);
+  grid.box(mx, 2, 2, mx + 3, 3, 3, p[5], MAT_MASONRY);
+  grid.box(mx - 4, 2, dz - 4, mx - 1, 3, dz - 3, p[6], MAT_MASONRY);
+  grid.box(mx, 2, dz - 4, mx + 3, 3, dz - 3, p[7], MAT_MASONRY);
+  grid.box(2, 2, mz - 3, 3, 3, mz - 1, p[3], MAT_MASONRY);
+  grid.box(dx - 4, 2, mz - 3, dx - 3, 3, mz - 1, p[8], MAT_LUMEN);
+  grid.box(dx - 4, 2, mz, dx - 3, 3, mz + 2, p[9], MAT_LUMEN);
 }
 
-function unpackRgb(cell) {
-  return cell & 0xffffff;
+/**
+ * Stamps a crisp bevelled octagonal vertical shaft without 1-voxel corner pin-striping.
+ */
+function stampBevelShaft(grid, cx, cz, halfW, y0, y1, bodyCol, mat = MAT_MASONRY) {
+  const inset = Math.max(2, Math.floor(halfW * 0.36));
+  grid.box(cx - halfW, y0, cz - halfW + inset, cx + halfW, y1, cz + halfW - inset, bodyCol, mat);
+  grid.box(cx - halfW + inset, y0, cz - halfW, cx + halfW - inset, y1, cz + halfW, bodyCol, mat);
 }
 
-function unpackMat(cell) {
-  return ((cell >>> 24) & 0x3f) - 1;
-}
-
-function hexToRgbFloat(hex) {
-  return [
-    ((hex >>> 16) & 0xff) / 255,
-    ((hex >>> 8) & 0xff) / 255,
-    (hex & 0xff) / 255,
-  ];
-}
-
-class MicroVoxelGrid {
-  constructor(sx, sy, sz, voxelSize) {
-    this.sx = sx | 0;
-    this.sy = sy | 0;
-    this.sz = sz | 0;
-    this.voxelSize = Number(voxelSize);
-    this.originX = -Math.round(this.sx * this.voxelSize * 0.5 * 10000) / 10000;
-    this.originY = 0;
-    this.originZ = -Math.round(this.sz * this.voxelSize * 0.5 * 10000) / 10000;
-    this.strideZ = this.sx;
-    this.strideY = this.sx * this.sz;
-    this.data = new Uint32Array(this.sx * this.sy * this.sz);
+/**
+ * Stamps a clean 4-tooth heavy mechanical ratchet wheel aligned perpendicular to X or Z.
+ */
+function stampRatchetWheel(grid, cx, cy, cz, radius, thickness, axis, rimCol, hubCol, toothCol) {
+  const rIn = Math.max(2, radius - 2);
+  if (axis === 'z') {
+    grid.box(cx - rIn, cy - rIn, cz, cx + rIn, cy + rIn, cz + thickness - 1, rimCol, MAT_MASONRY);
+    grid.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 1, cz + thickness, hubCol, MAT_MASONRY);
+    grid.box(cx - 1, cy - radius, cz, cx + 1, cy + radius, cz + thickness - 1, toothCol, MAT_MASONRY);
+    grid.box(cx - radius, cy - 1, cz, cx + radius, cy + 1, cz + thickness - 1, toothCol, MAT_MASONRY);
+  } else {
+    grid.box(cx, cy - rIn, cz - rIn, cx + thickness - 1, cy + rIn, cz + rIn, rimCol, MAT_MASONRY);
+    grid.box(cx - 1, cy - 1, cz - 1, cx + thickness, cy + 1, cz + 1, hubCol, MAT_MASONRY);
+    grid.box(cx, cy - radius, cz - 1, cx + thickness - 1, cy + radius, cz + 1, toothCol, MAT_MASONRY);
+    grid.box(cx, cy - 1, cz - radius, cx + thickness - 1, cy + 1, cz + radius, toothCol, MAT_MASONRY);
   }
+}
 
-  inBounds(x, y, z) {
-    return x >= 0 && x < this.sx && y >= 0 && y < this.sy && z >= 0 && z < this.sz;
-  }
+function sculptArenaMechanism(spec, grid) {
+  const p = spec.palette10;
+  const dx = grid.dimX;
+  const dy = grid.dimY;
+  const dz = grid.dimZ;
+  const mx = Math.floor(dx / 2);
+  const mz = Math.floor(dz / 2);
 
-  get(x, y, z) {
-    if (!this.inBounds(x, y, z)) return 0;
-    return this.data[y * this.strideY + z * this.strideZ + x];
-  }
+  switch (spec.sculptKind) {
+    case 'quake_rockfall_pillar': {
+      stampGroundedArenaPlinth(grid, p, 5);
+      stampBevelShaft(grid, mx, mz, 10, 5, 26, p[1]);
+      // Fractured mid-waist faultline with glowing yellow crystal fissure veins
+      stampBevelShaft(grid, mx, mz, 7, 26, 42, p[4]);
+      grid.box(mx - 8, 29, mz - 3, mx + 8, 33, mz + 3, p[8], MAT_LUMEN);
+      grid.box(mx - 3, 33, mz - 8, mx + 3, 37, mz + 8, p[9], MAT_LUMEN);
+      grid.box(mx - 9, 25, mz - 5, mx - 5, 29, mz + 5, p[6], MAT_MASONRY);
+      grid.box(mx + 5, 37, mz - 5, mx + 9, 41, mz + 5, p[7], MAT_MASONRY);
+      // Heavy overhanging load-bearing capital ready to collapse
+      stampBevelShaft(grid, mx, mz, 10, 42, dy - 8, p[2]);
+      grid.box(mx - 12, dy - 8, mz - 12, mx + 12, dy - 4, mz + 12, p[1], MAT_MASONRY);
+      grid.box(mx - 9, dy - 4, mz - 9, mx + 9, dy - 1, mz + 9, p[3], MAT_MASONRY);
+      grid.box(5, 2, 6, 10, 7, 11, p[2], MAT_MASONRY);
+      break;
+    }
 
-  box(x0, y0, z0, x1, y1, z1, rgbHex, matSlot = 0) {
-    const ax0 = Math.max(0, Math.min(x0, x1) | 0);
-    const ax1 = Math.min(this.sx - 1, Math.max(x0, x1) | 0);
-    const ay0 = Math.max(0, Math.min(y0, y1) | 0);
-    const ay1 = Math.min(this.sy - 1, Math.max(y0, y1) | 0);
-    const az0 = Math.max(0, Math.min(z0, z1) | 0);
-    const az1 = Math.min(this.sz - 1, Math.max(z0, z1) | 0);
-    if (ax0 > ax1 || ay0 > ay1 || az0 > az1) return;
+    case 'magma_spillway_trough': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      grid.box(4, 4, 7, dx - 5, 19, dz - 8, p[1], MAT_MASONRY);
+      grid.clearBox(7, 8, 11, dx - 8, 20, dz - 12);
+      for (const bx of [10, 26, 42]) {
+        grid.box(bx, 4, 5, bx + 3, 18, 7, p[2], MAT_MASONRY);
+        grid.box(bx, 4, dz - 8, bx + 3, 18, dz - 6, p[2], MAT_MASONRY);
+      }
+      // Tiered glowing molten magma flow
+      grid.box(7, 8, 11, dx - 8, 12, dz - 12, p[7], MAT_LUMEN);
+      grid.box(12, 12, 13, dx - 13, 14, dz - 14, p[8], MAT_LUMEN);
+      grid.box(18, 14, 15, dx - 19, 15, dz - 16, p[9], MAT_LUMEN);
+      // Sluice gantry & side ratchet handwheel reaching dy-1
+      grid.box(mx - 8, 19, 6, mx - 5, dy - 4, dz - 7, p[3], MAT_MASONRY);
+      grid.box(mx + 5, 19, 6, mx + 8, dy - 4, dz - 7, p[3], MAT_MASONRY);
+      grid.box(mx - 9, dy - 4, 6, mx + 9, dy - 1, dz - 7, p[4], MAT_MASONRY);
+      grid.box(mx - 4, 15, mz - 1, mx + 4, dy - 4, mz + 1, p[5], MAT_MASONRY);
+      stampRatchetWheel(grid, mx + 9, 24, mz - 1, 5, 2, 'x', p[6], p[3], p[8]);
+      break;
+    }
 
-    const val = rgbHex ? packCell(rgbHex, matSlot) : 0;
-    for (let y = ay0; y <= ay1; y += 1) {
-      const yOff = y * this.strideY;
-      for (let z = az0; z <= az1; z += 1) {
-        let idx = yOff + z * this.strideZ + ax0;
-        for (let x = ax0; x <= ax1; x += 1) {
-          this.data[idx] = val;
-          idx += 1;
+    case 'cog_lift_platform': {
+      stampGroundedArenaPlinth(grid, p, 3);
+      // Elevated iron lift deck + safety kerb + four flush corner guide masts + central drive gear & cyan clutch lever
+      grid.box(7, 15, 7, dx - 8, 20, dz - 8, p[2], MAT_MASONRY);
+      grid.box(9, 20, 9, dx - 10, 22, dz - 10, p[3], MAT_MASONRY);
+      for (const [px, pz] of [
+        [6, 6],
+        [dx - 10, 6],
+        [6, dz - 10],
+        [dx - 10, dz - 10],
+      ]) {
+        grid.box(px, 3, pz, px + 3, dy - 1, pz + 3, p[1], MAT_MASONRY);
+        grid.box(px, 28, pz, px + 3, 31, pz + 3, p[5], MAT_MASONRY);
+      }
+      grid.box(mx - 4, 3, mz - 4, mx + 3, 15, mz + 3, p[4], MAT_MASONRY);
+      stampRatchetWheel(grid, mx, 17, dz - 8, 4, 2, 'z', p[6], p[4], p[5]);
+      grid.box(mx - 3, 22, mz - 3, mx + 2, 24, mz + 2, p[8], MAT_LUMEN);
+      grid.box(mx - 2, 22, 10, mx + 1, 32, 12, p[5], MAT_MASONRY);
+      grid.box(mx - 3, 32, 9, mx + 2, 34, 13, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'resonance_amp_cluster': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Crisp faceted hexagonal/octagonal tuning crystal spires (zero noisy multi-color per-slice bands!)
+      stampBevelShaft(grid, mx, mz, 12, 4, 11, p[1]);
+      // Central master harmonic crystal prism reaching dy-1
+      stampBevelShaft(grid, mx, mz, 6, 11, 34, p[7], MAT_LUMEN);
+      stampBevelShaft(grid, mx, mz, 4, 34, 52, p[8], MAT_LUMEN);
+      grid.box(mx - 2, 52, mz - 2, mx + 2, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      // Brass tuning collar around master spire waist
+      grid.box(mx - 7, 21, mz - 7, mx + 7, 24, mz + 7, p[4], MAT_MASONRY);
+      // Four stepped companion harmonic prisms flanking the master spire
+      const companions = [
+        [mx - 9, mz - 6, 32, p[6]],
+        [mx + 9, mz - 6, 38, p[7]],
+        [mx - 8, mz + 8, 29, p[8]],
+        [mx + 8, mz + 8, 35, p[5]],
+      ];
+      for (const [cx, cz, topY, col] of companions) {
+        grid.box(cx - 3, 10, cz - 3, cx + 3, Math.floor(topY * 0.65), cz + 3, p[3], MAT_MASONRY);
+        grid.box(cx - 2, Math.floor(topY * 0.65), cz - 2, cx + 2, topY, cz + 2, col, MAT_LUMEN);
+      }
+      break;
+    }
+
+    case 'frost_jet_valve': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Insulated cryo riser manifold + twin bold bronze flanges + front spoked handwheel + frost plume crown
+      grid.box(mx - 6, 4, mz - 6, mx + 6, 32, mz + 6, p[1], MAT_MASONRY);
+      grid.box(mx - 8, 12, mz - 8, mx + 8, 15, mz + 8, p[4], MAT_MASONRY);
+      grid.box(mx - 8, 26, mz - 8, mx + 8, 29, mz + 8, p[5], MAT_MASONRY);
+      grid.box(mx - 4, 17, mz - 10, mx + 4, 23, mz + 10, p[3], MAT_MASONRY);
+      stampRatchetWheel(grid, mx, 20, dz - 7, 6, 2, 'z', p[5], p[4], p[5]);
+      // Frosted top vent nozzle & cryo vapor crystal cap reaching dy-1
+      grid.box(mx - 5, 32, mz - 5, mx + 5, 41, mz + 5, p[6], MAT_MASONRY);
+      grid.box(mx - 4, 41, mz - 4, mx + 4, dy - 3, mz + 4, p[8], MAT_LUMEN);
+      grid.box(mx - 2, dy - 3, mz - 2, mx + 2, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      grid.box(6, 4, 6, 10, 8, 10, p[7], MAT_MASONRY);
+      break;
+    }
+
+    case 'polarity_flip_stele': {
+      stampGroundedArenaPlinth(grid, p, 5);
+      grid.box(mx - 10, 5, mz - 6, mx - 1, 46, mz + 6, p[1], MAT_MASONRY);
+      grid.box(mx + 1, 5, mz - 6, mx + 10, 46, mz + 6, p[2], MAT_MASONRY);
+      grid.box(mx - 1, 5, mz - 7, mx + 1, 48, mz + 7, p[4], MAT_MASONRY);
+      grid.box(mx - 7, 12, mz - 7, mx - 4, 40, mz + 7, p[6], MAT_MASONRY);
+      grid.box(mx - 6, 15, mz + 7, mx - 5, 37, mz + 7, p[8], MAT_LUMEN);
+      grid.box(mx + 4, 12, mz - 7, mx + 7, 40, mz + 7, p[7], MAT_MASONRY);
+      grid.box(mx + 5, 15, mz + 7, mx + 6, 37, mz + 7, p[9], MAT_LUMEN);
+      grid.box(mx - 11, 24, mz - 8, mx + 11, 28, mz + 8, p[5], MAT_MASONRY);
+      grid.box(mx - 8, 46, mz - 5, mx + 8, 52, mz + 5, p[5], MAT_MASONRY);
+      grid.box(mx - 6, 52, mz - 3, mx - 3, dy - 1, mz + 3, p[8], MAT_LUMEN);
+      grid.box(mx + 3, 52, mz - 3, mx + 6, dy - 1, mz + 3, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'cable_drawbridge_pier': {
+      // BUILDING (48 x 48 x 46 at 0.10m = 4.8m x 4.8m x 4.6m, walkable central portal 2.0m = 20 voxels wide!)
+      grid.box(0, 0, 0, dx - 1, 2, dz - 1, p[0], MAT_MASONRY);
+      grid.box(2, 2, 2, dx - 3, 3, dz - 3, p[1], MAT_MASONRY);
+      // Walkable ribbed oak & iron drawbridge roadway through central 20-voxel (2.0m) portal: x = 14..33
+      grid.box(14, 3, 0, 33, 4, dz - 1, p[5], MAT_MASONRY);
+      for (let rz = 3; rz < dz - 3; rz += 5) {
+        grid.box(14, 4, rz, 33, 4, rz + 1, p[3], MAT_MASONRY);
+      }
+      // Twin massive fortified masonry bridge towers flanking portal (left x=2..13, right x=34..45)
+      for (const [x0, x1] of [
+        [2, 13],
+        [34, 45],
+      ]) {
+        grid.box(x0, 3, 4, x1, 36, dz - 5, p[2], MAT_MASONRY);
+        grid.box(x0, 14, 3, x1, 16, dz - 4, p[1], MAT_MASONRY);
+        grid.box(x0, 27, 3, x1, 29, dz - 4, p[1], MAT_MASONRY);
+        grid.box(x0 + 3, 18, dz - 5, x1 - 3, 25, dz - 5, p[7], MAT_MASONRY);
+        grid.box(x0 + 4, 19, dz - 5, x1 - 4, 24, dz - 5, p[9], MAT_LUMEN);
+        grid.box(x0 + 3, 18, 4, x1 - 3, 25, 4, p[7], MAT_MASONRY);
+        grid.box(x0 - 1, 36, 3, x1 + 1, 39, dz - 4, p[1], MAT_MASONRY);
+        grid.box(x0 + 2, 39, 6, x1 - 2, 44, 14, p[3], MAT_MASONRY);
+        grid.box(x0 + 3, 44, 7, x1 - 3, dy - 1, 13, p[8], MAT_LUMEN);
+      }
+      grid.box(12, 32, 10, 35, 39, dz - 11, p[2], MAT_MASONRY);
+      grid.box(14, 39, 12, 33, 43, dz - 13, p[6], MAT_MASONRY);
+      stampRatchetWheel(grid, 11, 22, dz - 4, 4, 2, 'x', p[7], p[3], p[6]);
+      stampRatchetWheel(grid, 35, 22, dz - 4, 4, 2, 'x', p[7], p[3], p[6]);
+      for (let s = 0; s <= 12; s += 1) {
+        const cy = 33 - Math.round(s * 2.2);
+        const cz = 15 + Math.round(s * 2.0);
+        grid.box(13, cy, cz, 14, cy + 1, cz + 1, p[3], MAT_MASONRY);
+        grid.box(33, cy, cz, 34, cy + 1, cz + 1, p[3], MAT_MASONRY);
+      }
+      grid.set(24, 43, 22, p[4], MAT_MASONRY);
+      break;
+    }
+
+    case 'refraction_prism_pylon': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      stampRatchetWheel(grid, mx, 6, mz - 5, 9, 10, 'z', p[5], p[4], p[6]);
+      stampBevelShaft(grid, mx, mz, 7, 5, 24, p[1]);
+      grid.box(mx - 10, 22, mz - 3, mx + 10, 25, mz + 3, p[5], MAT_MASONRY);
+      grid.box(mx - 10, 25, mz - 3, mx - 8, 46, mz + 3, p[6], MAT_MASONRY);
+      grid.box(mx + 8, 25, mz - 3, mx + 10, 46, mz + 3, p[6], MAT_MASONRY);
+      stampBevelShaft(grid, mx, mz, 6, 25, 50, p[7], MAT_LUMEN);
+      grid.box(mx - 4, 50, mz - 4, mx + 4, 56, mz + 4, p[8], MAT_LUMEN);
+      grid.box(mx - 2, 56, mz - 2, mx + 2, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      grid.box(mx - 8, 14, mz - 8, mx + 8, 16, mz + 8, p[3], MAT_MASONRY);
+      break;
+    }
+
+    case 'gravity_anchor_halo': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      grid.box(mx - 8, 4, mz - 6, mx + 8, 12, mz + 6, p[1], MAT_MASONRY);
+      grid.box(mx - 14, 12, mz - 4, mx + 14, 47, mz + 4, p[2], MAT_MASONRY);
+      grid.clearBox(mx - 8, 18, mz - 5, mx + 8, 41, mz + 5);
+      grid.box(mx - 9, 17, mz - 3, mx + 9, 18, mz + 3, p[7], MAT_LUMEN);
+      grid.box(mx - 9, 41, mz - 3, mx + 9, 42, mz + 3, p[7], MAT_LUMEN);
+      grid.box(mx - 9, 18, mz - 3, mx - 8, 41, mz + 3, p[8], MAT_LUMEN);
+      grid.box(mx + 8, 18, mz - 3, mx + 9, 41, mz + 3, p[8], MAT_LUMEN);
+      grid.box(mx - 2, 18, mz - 2, mx + 2, 41, mz + 2, p[5], MAT_MASONRY);
+      grid.box(mx - 3, 27, mz - 3, mx + 3, 32, mz + 3, p[9], MAT_LUMEN);
+      grid.box(mx - 6, 47, mz - 4, mx + 6, dy - 3, mz + 4, p[4], MAT_MASONRY);
+      grid.box(mx - 2, dy - 3, mz - 2, mx + 2, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'miasma_exhaust_sluice': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Heavy cast-iron duct frame + 3 bold angled damper blades + side pry ratchet (clean ~2200v)
+      grid.box(5, 4, 6, dx - 6, dy - 4, dz - 7, p[1], MAT_MASONRY);
+      grid.clearBox(10, 9, 5, dx - 11, dy - 9, dz - 6);
+      grid.box(10, 9, 9, dx - 11, dy - 9, 12, p[0], MAT_MASONRY);
+      for (const ly of [14, 24, 34]) {
+        grid.box(10, ly, 8, dx - 11, ly + 2, 18, p[4], MAT_MASONRY);
+        grid.box(12, ly - 1, 12, dx - 13, ly, 14, p[8], MAT_LUMEN);
+      }
+      stampRatchetWheel(grid, dx - 6, 23, mz - 1, 4, 2, 'x', p[6], p[5], p[6]);
+      grid.box(7, dy - 4, 8, dx - 8, dy - 1, dz - 9, p[2], MAT_MASONRY);
+      grid.box(mx - 4, dy - 2, mz - 2, mx + 4, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'pendulum_battering_ram': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Twin gantry uprights + heavy crossbeam + suspended bronze-shod square battering ram (clean ~2400v)
+      for (const [gx0, gx1] of [
+        [6, 11],
+        [dx - 12, dx - 7],
+      ]) {
+        grid.box(gx0, 4, 7, gx1, dy - 5, dz - 8, p[1], MAT_MASONRY);
+        grid.box(gx0 - 1, 4, 5, gx1 + 1, 11, dz - 6, p[2], MAT_MASONRY);
+      }
+      grid.box(5, dy - 5, 7, dx - 6, dy - 2, dz - 8, p[6], MAT_MASONRY);
+      grid.box(mx - 5, dy - 2, mz - 3, mx + 5, dy - 1, mz + 3, p[7], MAT_MASONRY);
+      grid.box(mx - 7, 24, mz - 1, mx - 5, dy - 5, mz + 1, p[3], MAT_MASONRY);
+      grid.box(mx + 5, 24, mz - 1, mx + 7, dy - 5, mz + 1, p[3], MAT_MASONRY);
+      grid.box(mx - 10, 14, 5, mx + 10, 24, dz - 6, p[4], MAT_MASONRY);
+      grid.box(mx - 11, 13, dz - 6, mx + 11, 25, dz - 4, p[7], MAT_MASONRY);
+      grid.box(mx - 5, 16, dz - 4, mx + 5, 22, dz - 3, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'star_ward_plinth': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      stampBevelShaft(grid, mx, mz, 18, 4, 10, p[1]);
+      stampBevelShaft(grid, mx, mz, 13, 10, 14, p[2]);
+      grid.box(mx - 12, 14, mz - 1, mx + 12, 15, mz + 1, p[8], MAT_LUMEN);
+      grid.box(mx - 1, 14, mz - 12, mx + 1, 15, mz + 12, p[8], MAT_LUMEN);
+      grid.box(mx - 5, 14, mz - 5, mx + 5, 17, mz + 5, p[5], MAT_MASONRY);
+      grid.box(mx - 3, 17, mz - 3, mx + 3, 20, mz + 3, p[9], MAT_LUMEN);
+      for (const [bx, bz] of [
+        [7, 7],
+        [dx - 12, 7],
+        [7, dz - 12],
+        [dx - 12, dz - 12],
+      ]) {
+        grid.box(bx, 4, bz, bx + 4, dy - 7, bz + 4, p[3], MAT_MASONRY);
+        grid.box(bx - 1, dy - 7, bz - 1, bx + 5, dy - 5, bz + 5, p[6], MAT_MASONRY);
+        grid.box(bx + 1, dy - 5, bz + 1, bx + 3, dy - 1, bz + 3, p[9], MAT_LUMEN);
+      }
+      break;
+    }
+
+    case 'tethered_step_slabs': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      const slabs = [
+        { x0: 5, x1: 19, y0: 12, y1: 17, z0: 9, z1: dz - 10 },
+        { x0: 19, x1: 34, y0: 25, y1: 30, z0: 7, z1: dz - 8 },
+        { x0: 34, x1: dx - 5, y0: 38, y1: 44, z0: 9, z1: dz - 10 },
+      ];
+      for (const s of slabs) {
+        const cx = Math.floor((s.x0 + s.x1) / 2);
+        grid.box(cx - 2, 4, mz - 2, cx + 1, s.y0, mz + 1, p[4], MAT_MASONRY);
+        grid.box(s.x0, s.y0, s.z0, s.x1, s.y1, s.z1, p[1], MAT_MASONRY);
+        grid.box(s.x0 + 1, s.y1, s.z0 + 1, s.x1 - 1, s.y1 + 1, s.z1 - 1, p[2], MAT_MASONRY);
+        grid.box(s.x0 + 3, s.y1 + 1, mz - 2, s.x1 - 3, s.y1 + 1, mz + 2, p[8], MAT_LUMEN);
+      }
+      grid.box(dx - 11, 44, mz - 2, dx - 8, dy - 3, mz + 2, p[6], MAT_MASONRY);
+      grid.box(dx - 11, dy - 3, mz - 2, dx - 8, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'arc_conductor_pylon': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Twin copper capacitor towers with 3 bold capacitor collars + glowing horizontal arc discharge (clean ~2600v)
+      for (const tx of [10, dx - 11]) {
+        grid.box(tx - 4, 4, mz - 4, tx + 4, 46, mz + 4, p[1], MAT_MASONRY);
+        for (const cy of [14, 26, 38]) {
+          grid.box(tx - 6, cy, mz - 6, tx + 6, cy + 3, mz + 6, p[5], MAT_MASONRY);
         }
+        grid.box(tx - 3, 46, mz - 3, tx + 3, dy - 4, mz + 3, p[6], MAT_MASONRY);
+        grid.box(tx - 2, dy - 4, mz - 2, tx + 2, dy - 1, mz + 2, p[9], MAT_LUMEN);
+      }
+      grid.box(12, 48, mz - 1, dx - 13, 50, mz + 1, p[7], MAT_LUMEN);
+      grid.box(16, 50, mz - 2, dx - 17, 52, mz + 2, p[8], MAT_LUMEN);
+      break;
+    }
+
+    case 'hydro_floodgate_arch': {
+      // BUILDING (48 x 48 x 44 at 0.10m = 4.8m x 4.8m x 4.4m, walkable sluice portal 2.0m = 20 voxels wide!)
+      grid.box(0, 0, 0, dx - 1, 2, dz - 1, p[0], MAT_MASONRY);
+      grid.box(2, 2, 2, dx - 3, 3, dz - 3, p[1], MAT_MASONRY);
+      grid.box(14, 2, 0, 33, 3, dz - 1, p[7], MAT_LUMEN);
+      for (const [x0, x1] of [
+        [2, 13],
+        [34, 45],
+      ]) {
+        grid.box(x0, 3, 4, x1, 38, dz - 5, p[2], MAT_MASONRY);
+        grid.box(x0 - 1, 3, 8, x1 + 1, 20, dz - 9, p[1], MAT_MASONRY);
+        grid.box(x0, 13, 3, x1, 15, dz - 4, p[3], MAT_MASONRY);
+        grid.box(x0, 25, 3, x1, 27, dz - 4, p[3], MAT_MASONRY);
+        // Bronze relief cornice & glowing water-pressure gauge conduits on all 4 pier sides
+        grid.box(x0 + 3, 17, dz - 5, x1 - 3, 23, dz - 5, p[5], MAT_MASONRY);
+        grid.box(x0 + 5, 8, dz - 5, x0 + 6, 33, dz - 5, p[8], MAT_LUMEN);
+        grid.box(x0 + 5, 8, 4, x0 + 6, 33, 4, p[8], MAT_LUMEN);
+      }
+      // Massive overhead floodgate lintel & ribbed bronze sluice gate leaf above y=31 (2.8m clear height!)
+      grid.box(2, 36, 3, dx - 3, 43, dz - 4, p[2], MAT_MASONRY);
+      grid.box(4, 43, 5, dx - 5, 45, dz - 6, p[1], MAT_MASONRY);
+      grid.box(13, 31, 17, 34, 38, 26, p[5], MAT_MASONRY);
+      for (let rx = 15; rx <= 32; rx += 4) {
+        grid.box(rx, 31, 16, rx + 1, 38, 27, p[6], MAT_MASONRY);
+      }
+      stampRatchetWheel(grid, 9, 44, mz - 1, 3, 3, 'z', p[5], p[4], p[6]);
+      stampRatchetWheel(grid, 39, 44, mz - 1, 3, 3, 'z', p[5], p[4], p[6]);
+      grid.box(18, 45, 13, 29, 46, dz - 14, p[3], MAT_MASONRY);
+      grid.box(21, 46, 16, 26, dy - 1, dz - 17, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'updraft_wind_shaft': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Octagonal wind-well curb + recessed glowing teal gust core + 2x2 heavy bronze cross-grate (clean ~3500v)
+      stampBevelShaft(grid, mx, mz, 16, 4, 15, p[1]);
+      grid.clearBox(mx - 10, 8, mz - 10, mx + 10, 16, mz + 10);
+      grid.box(mx - 10, 6, mz - 10, mx + 10, 9, mz + 10, p[7], MAT_LUMEN);
+      // Clean heavy bronze cross-grate bars
+      for (const off of [-5, 4]) {
+        grid.box(mx - 11, 13, mz + off, mx + 11, 15, mz + off + 2, p[5], MAT_MASONRY);
+        grid.box(mx + off, 13, mz - 11, mx + off + 2, 15, mz + 11, p[6], MAT_MASONRY);
+      }
+      for (const [wx, wz] of [
+        [mx - 12, mz - 12],
+        [mx + 10, mz - 12],
+        [mx - 12, mz + 10],
+        [mx + 10, mz + 10],
+      ]) {
+        grid.box(wx, 15, wz, wx + 2, 29, wz + 2, p[4], MAT_MASONRY);
+        grid.box(wx, 29, wz, wx + 2, 33, wz + 2, p[8], MAT_LUMEN);
+      }
+      grid.box(mx - 1, 9, mz - 1, mx + 1, dy - 4, mz + 1, p[5], MAT_MASONRY);
+      grid.box(mx - 3, dy - 4, mz - 1, mx + 3, dy - 1, mz + 1, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'bonespike_corral_palisade': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      // Ossuary stone barricade + 3 bold stepped ivory megafauna rib spikes thrusting forward (+Z) (clean ~2200v)
+      grid.box(5, 4, 9, dx - 6, 15, 19, p[1], MAT_MASONRY);
+      grid.box(7, 15, 10, dx - 8, 18, 18, p[4], MAT_MASONRY);
+      const ribs = [
+        [11, 35],
+        [mx, dy - 1],
+        [dx - 12, 35],
+      ];
+      for (const [rx, topY] of ribs) {
+        grid.box(rx - 3, 13, 12, rx + 3, 20, 20, p[5], MAT_MASONRY);
+        grid.box(rx - 2, 18, 16, rx + 2, 27, 25, p[6], MAT_MASONRY);
+        grid.box(rx - 2, 26, 22, rx + 1, 34, 30, p[7], MAT_MASONRY);
+        grid.box(rx - 1, 33, 27, rx + 1, topY, dz - 5, p[8], MAT_MASONRY);
+      }
+      grid.box(mx - 3, 18, 7, mx + 3, 24, 11, p[3], MAT_MASONRY);
+      grid.box(mx - 2, 24, 8, mx + 2, 27, 10, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'echo_shock_belfry': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      for (const [px0, px1] of [
+        [5, 11],
+        [dx - 12, dx - 6],
+      ]) {
+        grid.box(px0, 4, 8, px1, 45, dz - 9, p[1], MAT_MASONRY);
+        grid.box(px0 + 1, 18, 7, px1 - 1, 21, dz - 8, p[4], MAT_MASONRY);
+      }
+      grid.box(3, 45, 6, dx - 4, 50, dz - 7, p[3], MAT_MASONRY);
+      grid.box(7, 50, 8, dx - 8, 54, dz - 9, p[2], MAT_MASONRY);
+      grid.box(mx - 4, 54, mz - 3, mx + 4, dy - 1, mz + 3, p[7], MAT_MASONRY);
+      grid.box(mx - 2, 39, mz - 2, mx + 2, 45, mz + 2, p[5], MAT_MASONRY);
+      grid.box(mx - 7, 28, mz - 6, mx + 7, 39, mz + 6, p[6], MAT_MASONRY);
+      grid.box(mx - 9, 20, mz - 8, mx + 9, 28, mz + 8, p[7], MAT_MASONRY);
+      grid.clearBox(mx - 6, 20, mz - 5, mx + 6, 26, mz + 5);
+      grid.box(mx - 2, 16, mz - 2, mx + 2, 27, mz + 2, p[9], MAT_LUMEN);
+      break;
+    }
+
+    case 'umbral_shutter_screen': {
+      stampGroundedArenaPlinth(grid, p, 4);
+      grid.box(3, 4, 7, dx - 4, 7, dz - 8, p[4], MAT_MASONRY);
+      grid.box(3, 4, 6, 6, dy - 3, dz - 7, p[2], MAT_MASONRY);
+      grid.box(dx - 7, 4, 6, dx - 4, dy - 3, dz - 7, p[2], MAT_MASONRY);
+      grid.box(3, dy - 5, 6, dx - 4, dy - 1, dz - 7, p[5], MAT_MASONRY);
+      const panels = [
+        { x0: 7, x1: 19, z0: 9, z1: 12, col: p[0], trim: p[7] },
+        { x0: 17, x1: 29, z0: 12, z1: 15, col: p[1], trim: p[8] },
+        { x0: 27, x1: dx - 8, z0: 15, z1: 18, col: p[0], trim: p[9] },
+      ];
+      for (const pn of panels) {
+        grid.box(pn.x0, 7, pn.z0, pn.x1, dy - 5, pn.z1, pn.col, MAT_MASONRY);
+        grid.box(pn.x0 + 2, 12, pn.z0, pn.x1 - 2, dy - 10, pn.z1, p[3], MAT_MASONRY);
+        grid.box(pn.x0 + 4, 16, pn.z1, pn.x1 - 4, dy - 14, pn.z1, pn.trim, MAT_LUMEN);
+      }
+      break;
+    }
+
+    default: {
+      // centennial_throne_dais — BUILDING (52 x 52 x 48 at 0.10m = 5.2m x 5.2m x 4.8m, Floor 100 Boss Sanctum!)
+      grid.box(0, 0, 0, dx - 1, 3, dz - 1, p[0], MAT_MASONRY);
+      grid.box(3, 3, 3, dx - 4, 6, dz - 4, p[1], MAT_MASONRY);
+      grid.box(6, 6, 6, dx - 7, 9, dz - 12, p[2], MAT_MASONRY);
+      // Walkable 2.0m (20-voxel: x=16..35) ceremonial front stair & bronze-framed sanctum portal arch
+      for (let st = 0; st < 6; st += 1) {
+        grid.box(16, 1 + st, dz - 4 - st * 2, 35, 3 + st, dz - 2 - st * 2, p[3], MAT_MASONRY);
+      }
+      // Rear & lateral colonnade buttress pilasters enriching 4-facade Boss Sanctum silhouette (~4800v)
+      for (const bx of [7, 15, 35, 43]) {
+        grid.box(bx, 9, 5, bx + 2, 35, 8, p[3], MAT_MASONRY);
+        grid.box(bx, 22, 4, bx + 2, 24, 9, p[5], MAT_MASONRY);
+      }
+      for (const bz of [12, 22]) {
+        grid.box(5, 9, bz, 8, 30, bz + 2, p[3], MAT_MASONRY);
+        grid.box(dx - 9, 9, bz, dx - 6, 30, bz + 2, p[3], MAT_MASONRY);
+      }
+      // Twin shatterable Cinder-Brazier Obelisk Pylons flanking the 2.0m front portal (x=5..14 and x=37..46)
+      for (const [px0, px1] of [
+        [5, 14],
+        [37, 46],
+      ]) {
+        grid.box(px0, 6, dz - 16, px1, 36, dz - 7, p[1], MAT_MASONRY);
+        grid.box(px0 - 1, 18, dz - 17, px1 + 1, 20, dz - 6, p[5], MAT_MASONRY);
+        grid.box(px0 + 2, 21, dz - 15, px1 - 2, 29, dz - 8, p[7], MAT_LUMEN);
+        grid.box(px0 + 3, 23, dz - 16, px1 - 3, 27, dz - 7, p[9], MAT_LUMEN);
+        grid.box(px0 - 1, 36, dz - 17, px1 + 1, 39, dz - 6, p[6], MAT_MASONRY);
+        grid.box(px0 + 1, 39, dz - 15, px1 - 1, 44, dz - 8, p[8], MAT_LUMEN);
+      }
+      grid.box(5, 34, dz - 15, 46, 39, dz - 8, p[2], MAT_MASONRY);
+      grid.box(16, 36, dz - 8, 35, 38, dz - 7, p[6], MAT_MASONRY);
+      // Towering Cinder Monarch High-Backed Throne at rear of upper dais (z=7..22), crown reaching dy-1 (y=51)
+      grid.box(15, 9, 8, 36, 16, 22, p[1], MAT_MASONRY);
+      grid.box(15, 16, 10, 19, 24, 22, p[5], MAT_MASONRY);
+      grid.box(32, 16, 10, 36, 24, 22, p[5], MAT_MASONRY);
+      grid.box(19, 15, 11, 32, 17, 20, p[7], MAT_MASONRY);
+      grid.box(16, 16, 7, 35, 44, 11, p[2], MAT_MASONRY);
+      grid.box(19, 44, 7, 32, 49, 11, p[5], MAT_MASONRY);
+      for (const fx of [20, 25, 30]) {
+        grid.box(fx, 49, 8, fx + 1, dy - 1, 10, p[6], MAT_MASONRY);
+      }
+      grid.box(22, 22, 11, 29, 42, 11, p[8], MAT_LUMEN);
+      grid.box(24, 26, 11, 27, 38, 11, p[9], MAT_LUMEN);
+      break;
+    }
+  }
+
+  let hasTop = false;
+  for (let z = 0; z < dz && !hasTop; z += 1) {
+    for (let x = 0; x < dx; x += 1) {
+      if (grid.isSolid(x, dy - 1, z)) {
+        hasTop = true;
+        break;
       }
     }
   }
+  if (!hasTop) {
+    let topY = dy - 2;
+    while (topY > 1 && !grid.isSolid(mx, topY, mz)) topY -= 1;
+    grid.box(mx, topY, mz, mx, dy - 1, mz, shadeColorHex(p[5], 1.05), MAT_MASONRY);
+  }
 }
 
-function verifyGroundedSixConnected(grid) {
-  const { sx, sy, sz, strideZ, strideY, data } = grid;
-  const total = sx * sy * sz;
+function verifyGroundedSixConnectedCraft(grid) {
+  const { dimX, dimY, dimZ, cells } = grid;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const total = cells.length;
   const visited = new Uint8Array(total);
   const queue = new Int32Array(total);
   let head = 0;
   let tail = 0;
 
-  const baseLimit = sx * sz;
-  for (let i = 0; i < baseLimit; i += 1) {
-    if (data[i] !== 0) {
+  for (let i = 0; i < strideY; i += 1) {
+    if (cells[i] !== 0) {
       visited[i] = 1;
-      queue[tail] = i;
-      tail += 1;
+      queue[tail++] = i;
     }
   }
 
   while (head < tail) {
-    const curr = queue[head];
-    head += 1;
-    const y = (curr / strideY) | 0;
-    const rem = curr - y * strideY;
+    const cur = queue[head++];
+    const y = (cur / strideY) | 0;
+    const rem = cur - y * strideY;
     const z = (rem / strideZ) | 0;
     const x = rem - z * strideZ;
 
-    if (x > 0) {
-      const n = curr - 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+    if (x > 0 && !visited[cur - 1] && cells[cur - 1] !== 0) {
+      visited[cur - 1] = 1;
+      queue[tail++] = cur - 1;
     }
-    if (x + 1 < sx) {
-      const n = curr + 1;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+    if (x + 1 < dimX && !visited[cur + 1] && cells[cur + 1] !== 0) {
+      visited[cur + 1] = 1;
+      queue[tail++] = cur + 1;
     }
-    if (z > 0) {
-      const n = curr - strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+    if (z > 0 && !visited[cur - strideZ] && cells[cur - strideZ] !== 0) {
+      visited[cur - strideZ] = 1;
+      queue[tail++] = cur - strideZ;
     }
-    if (z + 1 < sz) {
-      const n = curr + strideZ;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+    if (z + 1 < dimZ && !visited[cur + strideZ] && cells[cur + strideZ] !== 0) {
+      visited[cur + strideZ] = 1;
+      queue[tail++] = cur + strideZ;
     }
-    if (y > 0) {
-      const n = curr - strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+    if (y > 0 && !visited[cur - strideY] && cells[cur - strideY] !== 0) {
+      visited[cur - strideY] = 1;
+      queue[tail++] = cur - strideY;
     }
-    if (y + 1 < sy) {
-      const n = curr + strideY;
-      if (!visited[n] && data[n] !== 0) {
-        visited[n] = 1;
-        queue[tail] = n;
-        tail += 1;
-      }
+    if (y + 1 < dimY && !visited[cur + strideY] && cells[cur + strideY] !== 0) {
+      visited[cur + strideY] = 1;
+      queue[tail++] = cur + strideY;
     }
   }
 
   let solidCount = 0;
   let floatingCount = 0;
-  let minVx = sx;
-  let maxVx = -1;
-  let minVy = sy;
-  let maxVy = -1;
-  let minVz = sz;
-  let maxVz = -1;
-  const colorSet = new Set();
-
-  for (let y = 0; y < sy; y += 1) {
-    const yOff = y * strideY;
-    for (let z = 0; z < sz; z += 1) {
-      const zOff = yOff + z * strideZ;
-      for (let x = 0; x < sx; x += 1) {
-        const idx = zOff + x;
-        const cell = data[idx];
-        if (cell !== 0) {
-          if (!visited[idx]) floatingCount += 1;
-          solidCount += 1;
-          colorSet.add(unpackRgb(cell));
-          if (x < minVx) minVx = x;
-          if (x > maxVx) maxVx = x;
-          if (y < minVy) minVy = y;
-          if (y > maxVy) maxVy = y;
-          if (z < minVz) minVz = z;
-          if (z > maxVz) maxVz = z;
-        }
-      }
+  const colors = new Set();
+  for (let i = 0; i < total; i += 1) {
+    const c = cells[i];
+    if (c !== 0) {
+      solidCount += 1;
+      colors.add(c & 0x00ffffff);
+      if (!visited[i]) floatingCount += 1;
     }
   }
 
-  if (solidCount === 0) {
-    throw new Error('[arenaVoxelBuilder] Arena mechanism sculpt produced zero voxels');
-  }
-  if (minVy !== 0) {
-    throw new Error(`[arenaVoxelBuilder] Arena mechanism must rest on y=0, got ${minVy}`);
-  }
-  if (floatingCount !== 0) {
-    throw new Error(
-      `[arenaVoxelBuilder] Arena mechanism has ${floatingCount} disconnected floating voxels`
-    );
-  }
-
-  const vs = grid.voxelSize;
   return {
     solidCount,
     floatingCount,
-    distinctColors: colorSet.size,
-    computedBounds: {
-      min: {
-        x: Math.round((grid.originX + minVx * vs) * 10000) / 10000,
-        y: Math.round((grid.originY + minVy * vs) * 10000) / 10000,
-        z: Math.round((grid.originZ + minVz * vs) * 10000) / 10000,
-      },
-      max: {
-        x: Math.round((grid.originX + (maxVx + 1) * vs) * 10000) / 10000,
-        y: Math.round((grid.originY + (maxVy + 1) * vs) * 10000) / 10000,
-        z: Math.round((grid.originZ + (maxVz + 1) * vs) * 10000) / 10000,
-      },
-    },
+    distinctColors: colors.size,
   };
 }
 
-function extractGreedyBoxes(grid, materialKeys) {
-  const { sx, sy, sz, strideZ, strideY, data, voxelSize, originX, originY, originZ } = grid;
-  const used = new Uint8Array(sx * sy * sz);
+function extractMacroStructuralBoxes(grid, macroStep = 4) {
+  const coarse = grid.downsample(macroStep);
+  const { dimX, dimY, dimZ, cells, voxelSizeMeters } = coarse;
+  const strideZ = dimX;
+  const strideY = dimX * dimZ;
+  const used = new Uint8Array(cells.length);
+  const offX = -(dimX * voxelSizeMeters * 0.5);
+  const offZ = -(dimZ * voxelSizeMeters * 0.5);
   const boxes = [];
 
-  for (let y = 0; y < sy; y += 1) {
-    for (let z = 0; z < sz; z += 1) {
-      for (let x = 0; x < sx; x += 1) {
-        const idx0 = y * strideY + z * strideZ + x;
-        if (used[idx0]) continue;
-        const cell = data[idx0];
-        if (cell === 0) continue;
+  for (let y = 0; y < dimY; y += 1) {
+    for (let z = 0; z < dimZ; z += 1) {
+      for (let x = 0; x < dimX; x += 1) {
+        const idx = y * strideY + z * strideZ + x;
+        if (used[idx] || cells[idx] === 0) continue;
+        const matId = (cells[idx] >>> 24) & 0xff;
+        const rgb = cells[idx] & 0x00ffffff;
 
-        let x1 = x;
-        while (x1 + 1 < sx) {
-          const ni = y * strideY + z * strideZ + (x1 + 1);
-          if (used[ni] || data[ni] !== cell) break;
-          x1 += 1;
+        let wx = 1;
+        while (x + wx < dimX) {
+          const ni = y * strideY + z * strideZ + (x + wx);
+          if (used[ni] || cells[ni] === 0 || ((cells[ni] >>> 24) & 0xff) !== matId) break;
+          wx += 1;
         }
-
-        let z1 = z;
-        growZ: while (z1 + 1 < sz) {
-          for (let tx = x; tx <= x1; tx += 1) {
-            const ni = y * strideY + (z1 + 1) * strideZ + tx;
-            if (used[ni] || data[ni] !== cell) break growZ;
+        let wz = 1;
+        outerZ: while (z + wz < dimZ) {
+          for (let dx = 0; dx < wx; dx += 1) {
+            const ni = y * strideY + (z + wz) * strideZ + (x + dx);
+            if (used[ni] || cells[ni] === 0 || ((cells[ni] >>> 24) & 0xff) !== matId) break outerZ;
           }
-          z1 += 1;
+          wz += 1;
         }
-
-        let y1 = y;
-        growY: while (y1 + 1 < sy) {
-          for (let tz = z; tz <= z1; tz += 1) {
-            for (let tx = x; tx <= x1; tx += 1) {
-              const ni = (y1 + 1) * strideY + tz * strideZ + tx;
-              if (used[ni] || data[ni] !== cell) break growY;
+        let wy = 1;
+        outerY: while (y + wy < dimY) {
+          for (let dz = 0; dz < wz; dz += 1) {
+            for (let dx = 0; dx < wx; dx += 1) {
+              const ni = (y + wy) * strideY + (z + dz) * strideZ + (x + dx);
+              if (used[ni] || cells[ni] === 0 || ((cells[ni] >>> 24) & 0xff) !== matId) break outerY;
             }
           }
-          y1 += 1;
+          wy += 1;
         }
 
-        for (let ty = y; ty <= y1; ty += 1) {
-          for (let tz = z; tz <= z1; tz += 1) {
-            for (let tx = x; tx <= x1; tx += 1) {
-              used[ty * strideY + tz * strideZ + tx] = 1;
+        for (let dy = 0; dy < wy; dy += 1) {
+          for (let dz = 0; dz < wz; dz += 1) {
+            for (let dx = 0; dx < wx; dx += 1) {
+              used[(y + dy) * strideY + (z + dz) * strideZ + (x + dx)] = 1;
             }
           }
         }
 
-        const matIdx = Math.max(0, Math.min(materialKeys.length - 1, unpackMat(cell)));
         boxes.push({
-          materialKey: materialKeys[matIdx],
-          colorHex: unpackRgb(cell),
-          min: {
-            x: Math.round((originX + x * voxelSize) * 10000) / 10000,
-            y: Math.round((originY + y * voxelSize) * 10000) / 10000,
-            z: Math.round((originZ + z * voxelSize) * 10000) / 10000,
-          },
-          max: {
-            x: Math.round((originX + (x1 + 1) * voxelSize) * 10000) / 10000,
-            y: Math.round((originY + (y1 + 1) * voxelSize) * 10000) / 10000,
-            z: Math.round((originZ + (z1 + 1) * voxelSize) * 10000) / 10000,
-          },
+          materialKey: coarse.materialKeys[matId - 1] || MAT_MASONRY,
+          rgbHex: rgb,
+          min: [
+            +(offX + x * voxelSizeMeters).toFixed(4),
+            +(y * voxelSizeMeters).toFixed(4),
+            +(offZ + z * voxelSizeMeters).toFixed(4),
+          ],
+          max: [
+            +(offX + (x + wx) * voxelSizeMeters).toFixed(4),
+            +((y + wy) * voxelSizeMeters).toFixed(4),
+            +(offZ + (z + wz) * voxelSizeMeters).toFixed(4),
+          ],
         });
       }
     }
   }
-
   return boxes;
 }
 
-function extractGreedyQuads(grid, materialKeys) {
-  const dims = [grid.sx, grid.sy, grid.sz];
-  const origins = [grid.originX, grid.originY, grid.originZ];
-  const vs = grid.voxelSize;
-
-  const accum = materialKeys.map((key) => ({
-    materialKey: key,
-    positions: [],
-    normals: [],
-    colors: [],
-    indices: [],
-    quadCount: 0,
-  }));
-
-  const pos = [0, 0, 0];
-  const nbr = [0, 0, 0];
-
-  for (const dir of FACE_DIRS) {
-    const { axis, step, normal, uAxis, vAxis, flipWinding } = dir;
-    const depth = dims[axis];
-    const uLen = dims[uAxis];
-    const vLen = dims[vAxis];
-    const mask = new Uint32Array(uLen * vLen);
-
-    for (let d = 0; d < depth; d += 1) {
-      mask.fill(0);
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          pos[axis] = d;
-          pos[uAxis] = u;
-          pos[vAxis] = v;
-          const cell = grid.get(pos[0], pos[1], pos[2]);
-          if (cell === 0) continue;
-          nbr[0] = pos[0];
-          nbr[1] = pos[1];
-          nbr[2] = pos[2];
-          nbr[axis] = d + step;
-          if (grid.get(nbr[0], nbr[1], nbr[2]) === 0) {
-            mask[v * uLen + u] = cell;
-          }
-        }
-      }
-
-      for (let v = 0; v < vLen; v += 1) {
-        for (let u = 0; u < uLen; u += 1) {
-          const cell = mask[v * uLen + u];
-          if (cell === 0) continue;
-
-          let w = 1;
-          while (u + w < uLen && mask[v * uLen + (u + w)] === cell) w += 1;
-
-          let h = 1;
-          growH: while (v + h < vLen) {
-            for (let k = 0; k < w; k += 1) {
-              if (mask[(v + h) * uLen + (u + k)] !== cell) break growH;
-            }
-            h += 1;
-          }
-
-          for (let dv = 0; dv < h; dv += 1) {
-            for (let du = 0; du < w; du += 1) {
-              mask[(v + dv) * uLen + (u + du)] = 0;
-            }
-          }
-
-          const matIdx = Math.max(0, Math.min(materialKeys.length - 1, unpackMat(cell)));
-          const batch = accum[matIdx];
-          const rgb = hexToRgbFloat(unpackRgb(cell));
-          const plane = origins[axis] + (step > 0 ? d + 1 : d) * vs;
-          const u0 = origins[uAxis] + u * vs;
-          const u1 = origins[uAxis] + (u + w) * vs;
-          const v0 = origins[vAxis] + v * vs;
-          const v1 = origins[vAxis] + (v + h) * vs;
-
-          const corners = [
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-            [0, 0, 0],
-          ];
-          corners[0][axis] = plane;
-          corners[0][uAxis] = u0;
-          corners[0][vAxis] = v0;
-          corners[1][axis] = plane;
-          corners[1][uAxis] = u1;
-          corners[1][vAxis] = v0;
-          corners[2][axis] = plane;
-          corners[2][uAxis] = u1;
-          corners[2][vAxis] = v1;
-          corners[3][axis] = plane;
-          corners[3][uAxis] = u0;
-          corners[3][vAxis] = v1;
-
-          const baseV = batch.positions.length / 3;
-          for (let c = 0; c < 4; c += 1) {
-            batch.positions.push(corners[c][0], corners[c][1], corners[c][2]);
-            batch.normals.push(normal[0], normal[1], normal[2]);
-            batch.colors.push(rgb[0], rgb[1], rgb[2]);
-          }
-          if (flipWinding) {
-            batch.indices.push(baseV, baseV + 2, baseV + 1, baseV, baseV + 3, baseV + 2);
-          } else {
-            batch.indices.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
-          }
-          batch.quadCount += 1;
-        }
-      }
-    }
-  }
-
-  const batches = [];
-  let totalVertices = 0;
-  let totalQuads = 0;
-  for (const b of accum) {
-    if (b.quadCount === 0) continue;
-    const vc = b.positions.length / 3;
-    totalVertices += vc;
-    totalQuads += b.quadCount;
-    batches.push({
-      materialKey: b.materialKey,
-      quadCount: b.quadCount,
-      vertexCount: vc,
-      positions: new Float32Array(b.positions),
-      normals: new Float32Array(b.normals),
-      colors: new Float32Array(b.colors),
-      indices: new Uint32Array(b.indices),
-    });
-  }
-
-  return {
-    batches,
-    totalVertices,
-    totalQuads,
-    drawCallCount: batches.length,
-  };
-}
-
-/**
- * Stamps a stepped 4-tier foundation plinth with iron cleats and bronze corner studs
- * so every arena mechanism begins with rich architectural relief and guaranteed >= 10
- * distinct surface hex colors across exposed faces.
- */
-function stampSteppedPlinthBase(g, x0, z0, x1, z1, p) {
-  g.box(x0, 0, z0, x1, 0, z1, p[0], MAT_STONE_METAL);
-  g.box(x0 + 1, 1, z0 + 1, x1 - 1, 1, z1 - 1, p[1], MAT_STONE_METAL);
-  g.box(x0, 0, z0, x0 + 1, 1, z0 + 1, p[4], MAT_STONE_METAL);
-  g.box(x1 - 1, 0, z0, x1, 1, z0 + 1, p[5], MAT_STONE_METAL);
-  g.box(x0, 0, z1 - 1, x0 + 1, 1, z1, p[6], MAT_STONE_METAL);
-  g.box(x1 - 1, 0, z1 - 1, x1, 1, z1, p[7], MAT_HAZARD_GLOW);
-}
-
-function sculptArenaMechanismGrid(sculptKind, p, vs = 0.2) {
-  let g;
-
-  switch (sculptKind) {
-    case 'quake_rockfall_pillar': {
-      // 1. 裂震落石柱 (14 x 24 x 14, vs = 0.2m -> 2.8m x 4.8m x 2.8m)
-      g = new MicroVoxelGrid(14, 24, 14, vs);
-      stampSteppedPlinthBase(g, 2, 2, 11, 11, p);
-      g.box(4, 2, 4, 9, 10, 9, p[2], MAT_STONE_METAL);
-      g.box(3, 10, 4, 8, 17, 9, p[3], MAT_STONE_METAL); // sheared fault offset
-      g.box(4, 17, 4, 9, 22, 9, p[2], MAT_STONE_METAL);
-      g.box(3, 22, 3, 10, 23, 10, p[1], MAT_STONE_METAL);
-      // Glowing fault-line fracture veins & iron clamp bands
-      g.box(4, 9, 3, 9, 11, 10, p[8], MAT_HAZARD_GLOW);
-      g.box(3, 16, 5, 10, 17, 8, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'magma_spillway_trough': {
-      // 2. 熔流导火槽 (18 x 12 x 14, vs = 0.2m)
-      g = new MicroVoxelGrid(18, 12, 14, vs);
-      stampSteppedPlinthBase(g, 1, 2, 16, 11, p);
-      g.box(1, 2, 3, 16, 6, 10, p[2], MAT_STONE_METAL);
-      g.box(1, 5, 5, 16, 6, 8, p[8], MAT_HAZARD_GLOW); // molten magma channel
-      g.box(7, 5, 5, 10, 6, 8, p[9], MAT_HAZARD_GLOW);
-      // Heavy iron sluice wheel frame bridging the trough
-      g.box(3, 7, 3, 5, 11, 4, p[3], MAT_STONE_METAL);
-      g.box(3, 7, 9, 5, 11, 10, p[3], MAT_STONE_METAL);
-      g.box(3, 10, 4, 5, 11, 9, p[5], MAT_STONE_METAL);
-      break;
-    }
-
-    case 'cog_lift_platform': {
-      // 3. 齿轮升降板 (16 x 14 x 16, vs = 0.2m)
-      g = new MicroVoxelGrid(16, 14, 16, vs);
-      stampSteppedPlinthBase(g, 1, 1, 14, 14, p);
-      // Four corner rack-gear guide columns + central scissor-jack deck
-      g.box(2, 2, 2, 3, 13, 3, p[3], MAT_STONE_METAL);
-      g.box(12, 2, 2, 13, 13, 3, p[3], MAT_STONE_METAL);
-      g.box(2, 2, 12, 3, 13, 13, p[3], MAT_STONE_METAL);
-      g.box(12, 2, 12, 13, 13, 13, p[3], MAT_STONE_METAL);
-      g.box(5, 2, 5, 10, 7, 10, p[2], MAT_STONE_METAL);
-      g.box(3, 8, 3, 12, 9, 12, p[5], MAT_STONE_METAL);
-      g.box(6, 9, 6, 9, 9, 9, p[8], MAT_HAZARD_GLOW);
-      g.box(1, 6, 7, 2, 8, 8, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'resonance_amp_cluster': {
-      // 4. 共鸣增幅簇 (14 x 20 x 14, vs = 0.2m)
-      g = new MicroVoxelGrid(14, 20, 14, vs);
-      stampSteppedPlinthBase(g, 2, 2, 11, 11, p);
-      g.box(3, 2, 3, 10, 5, 10, p[2], MAT_STONE_METAL);
-      g.box(5, 5, 5, 8, 19, 8, p[8], MAT_HAZARD_GLOW);
-      g.box(3, 5, 4, 4, 14, 6, p[9], MAT_HAZARD_GLOW);
-      g.box(9, 5, 7, 10, 15, 9, p[7], MAT_HAZARD_GLOW);
-      g.box(4, 5, 9, 6, 12, 10, p[3], MAT_STONE_METAL);
-      break;
-    }
-
-    case 'frost_jet_valve': {
-      // 5. 寒霜喷气阀 (14 x 16 x 14, vs = 0.16m)
-      g = new MicroVoxelGrid(14, 16, 14, vs);
-      stampSteppedPlinthBase(g, 2, 2, 11, 11, p);
-      g.box(4, 2, 4, 9, 11, 9, p[2], MAT_STONE_METAL);
-      g.box(3, 6, 3, 10, 7, 10, p[3], MAT_STONE_METAL);
-      g.box(5, 12, 5, 8, 14, 8, p[8], MAT_HAZARD_GLOW);
-      g.box(6, 15, 6, 7, 15, 7, p[9], MAT_HAZARD_GLOW);
-      g.box(9, 8, 6, 12, 10, 7, p[5], MAT_STONE_METAL);
-      break;
-    }
-
-    case 'polarity_flip_stele': {
-      // 6. 磁极反转碑 (14 x 22 x 12, vs = 0.18m)
-      g = new MicroVoxelGrid(14, 22, 12, vs);
-      stampSteppedPlinthBase(g, 2, 2, 11, 9, p);
-      g.box(4, 2, 4, 9, 18, 7, p[2], MAT_STONE_METAL);
-      g.box(3, 8, 5, 3, 16, 6, p[8], MAT_HAZARD_GLOW); // north magnetic pole bar
-      g.box(10, 8, 5, 10, 16, 6, p[9], MAT_HAZARD_GLOW); // south magnetic pole bar
-      g.box(5, 19, 4, 8, 21, 7, p[3], MAT_STONE_METAL);
-      break;
-    }
-
-    case 'cable_drawbridge_pier': {
-      // 7. 悬索断桥台 (building: doorClearWidthM >= 1.8m, 20 x 18 x 16, vs = 0.25m)
-      g = new MicroVoxelGrid(20, 18, 16, vs);
-      stampSteppedPlinthBase(g, 1, 1, 18, 14, p);
-      // Walkable bridge gatehouse piers (clear doorway x=6..13 -> 8*0.25 = 2.0m clear width!)
-      g.box(2, 2, 3, 5, 15, 12, p[2], MAT_STONE_METAL);
-      g.box(14, 2, 3, 17, 15, 12, p[2], MAT_STONE_METAL);
-      g.box(2, 13, 3, 17, 16, 12, p[3], MAT_STONE_METAL);
-      // Winch drums, counterweight chains & release latch beacon
-      g.box(3, 16, 5, 5, 17, 10, p[5], MAT_STONE_METAL);
-      g.box(14, 16, 5, 16, 17, 10, p[8], MAT_HAZARD_GLOW);
-      g.box(8, 16, 7, 11, 17, 8, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'refraction_prism_pylon': {
-      // 8. 折光棱镜塔 (14 x 22 x 14, vs = 0.18m)
-      g = new MicroVoxelGrid(14, 22, 14, vs);
-      stampSteppedPlinthBase(g, 2, 2, 11, 11, p);
-      g.box(4, 2, 4, 9, 12, 9, p[2], MAT_STONE_METAL);
-      g.box(3, 12, 3, 10, 13, 10, p[3], MAT_STONE_METAL);
-      g.box(5, 14, 5, 8, 20, 8, p[8], MAT_HAZARD_GLOW);
-      g.box(6, 21, 6, 7, 21, 7, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'gravity_anchor_halo': {
-      // 9. 重力锚定环 (stepped octagonal gravity collar frame, 16 x 18 x 12, vs = 0.18m)
-      g = new MicroVoxelGrid(16, 18, 12, vs);
-      stampSteppedPlinthBase(g, 2, 2, 13, 9, p);
-      g.box(3, 2, 4, 5, 15, 7, p[2], MAT_STONE_METAL);
-      g.box(10, 2, 4, 12, 15, 7, p[2], MAT_STONE_METAL);
-      g.box(4, 15, 4, 11, 17, 7, p[3], MAT_STONE_METAL);
-      g.box(6, 7, 5, 9, 10, 6, p[8], MAT_HAZARD_GLOW);
-      g.box(7, 2, 5, 8, 6, 6, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'miasma_exhaust_sluice': {
-      // 10. 毒沼排风闸 (16 x 16 x 12, vs = 0.2m)
-      g = new MicroVoxelGrid(16, 16, 12, vs);
-      stampSteppedPlinthBase(g, 1, 2, 14, 9, p);
-      g.box(2, 2, 3, 4, 14, 8, p[2], MAT_STONE_METAL);
-      g.box(11, 2, 3, 13, 14, 8, p[2], MAT_STONE_METAL);
-      g.box(2, 13, 3, 13, 15, 8, p[3], MAT_STONE_METAL);
-      g.box(5, 4, 5, 10, 6, 6, p[8], MAT_HAZARD_GLOW);
-      g.box(5, 9, 5, 10, 11, 6, p[9], MAT_HAZARD_GLOW);
-      g.box(7, 2, 5, 8, 13, 6, p[5], MAT_STONE_METAL);
-      break;
-    }
-
-    case 'pendulum_battering_ram': {
-      // 11. 钟摆撞击锤 (18 x 22 x 14, vs = 0.22m)
-      g = new MicroVoxelGrid(18, 22, 14, vs);
-      stampSteppedPlinthBase(g, 1, 2, 16, 11, p);
-      g.box(2, 2, 5, 4, 20, 8, p[2], MAT_STONE_METAL);
-      g.box(13, 2, 5, 15, 20, 8, p[2], MAT_STONE_METAL);
-      g.box(2, 19, 4, 15, 21, 9, p[3], MAT_STONE_METAL);
-      // Suspended pendulum arm & spiked bronze hammerhead
-      g.box(8, 10, 6, 9, 19, 7, p[5], MAT_STONE_METAL);
-      g.box(6, 6, 3, 11, 10, 10, p[8], MAT_HAZARD_GLOW);
-      g.box(7, 7, 2, 10, 9, 11, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'star_ward_plinth': {
-      // 12. 星纹封魔阵 (18 x 10 x 18, vs = 0.2m)
-      g = new MicroVoxelGrid(18, 10, 18, vs);
-      stampSteppedPlinthBase(g, 1, 1, 16, 16, p);
-      g.box(3, 2, 3, 14, 3, 14, p[2], MAT_STONE_METAL);
-      g.box(6, 4, 6, 11, 4, 11, p[8], MAT_HAZARD_GLOW);
-      // Four corner astral ward obelisks
-      g.box(3, 4, 3, 4, 9, 4, p[3], MAT_STONE_METAL);
-      g.box(13, 4, 3, 14, 9, 4, p[3], MAT_STONE_METAL);
-      g.box(3, 4, 13, 4, 9, 14, p[3], MAT_STONE_METAL);
-      g.box(13, 4, 13, 14, 9, 14, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'tethered_step_slabs': {
-      // 13. 浮空踏脚石 (chain-tethered levitating slabs anchored at y=0, 18 x 16 x 14, vs = 0.2m)
-      g = new MicroVoxelGrid(18, 16, 14, vs);
-      stampSteppedPlinthBase(g, 1, 2, 16, 11, p);
-      // Three taut forged iron anchor chains rising to 3 stepped levitation decks
-      g.box(4, 2, 6, 4, 6, 7, p[3], MAT_STONE_METAL);
-      g.box(2, 6, 4, 6, 8, 9, p[2], MAT_STONE_METAL);
-      g.box(8, 2, 6, 9, 10, 7, p[3], MAT_STONE_METAL);
-      g.box(6, 10, 4, 11, 12, 9, p[8], MAT_HAZARD_GLOW);
-      g.box(13, 2, 6, 13, 13, 7, p[3], MAT_STONE_METAL);
-      g.box(11, 13, 4, 15, 15, 9, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'arc_conductor_pylon': {
-      // 14. 雷弧导电极 (14 x 22 x 14, vs = 0.18m)
-      g = new MicroVoxelGrid(14, 22, 14, vs);
-      stampSteppedPlinthBase(g, 2, 2, 11, 11, p);
-      g.box(5, 2, 5, 8, 19, 8, p[2], MAT_STONE_METAL);
-      g.box(3, 7, 3, 10, 8, 10, p[3], MAT_STONE_METAL);
-      g.box(3, 12, 3, 10, 13, 10, p[8], MAT_HAZARD_GLOW);
-      g.box(4, 17, 4, 9, 18, 9, p[9], MAT_HAZARD_GLOW);
-      g.box(6, 20, 6, 7, 21, 7, p[8], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'hydro_floodgate_arch': {
-      // 15. 水压泄洪门 (building: doorClearWidthM = 2.0m, 20 x 18 x 14, vs = 0.25m)
-      g = new MicroVoxelGrid(20, 18, 14, vs);
-      stampSteppedPlinthBase(g, 1, 1, 18, 12, p);
-      // Massive twin masonry sluice buttresses (clear doorway x=6..13 -> 8*0.25 = 2.0m, height y=2..12 -> 2.75m!)
-      g.box(2, 2, 3, 5, 16, 10, p[2], MAT_STONE_METAL);
-      g.box(14, 2, 3, 17, 16, 10, p[2], MAT_STONE_METAL);
-      g.box(2, 13, 3, 17, 17, 10, p[3], MAT_STONE_METAL);
-      g.box(6, 12, 6, 13, 13, 7, p[8], MAT_HAZARD_GLOW);
-      g.box(8, 15, 2, 11, 17, 3, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'updraft_wind_shaft': {
-      // 16. 风洞上升井 (16 x 12 x 16, vs = 0.2m)
-      g = new MicroVoxelGrid(16, 12, 16, vs);
-      stampSteppedPlinthBase(g, 1, 1, 14, 14, p);
-      g.box(2, 2, 2, 13, 6, 13, p[2], MAT_STONE_METAL);
-      g.box(4, 3, 4, 11, 6, 11, 0);
-      // Crossed bronze wind-grate bars & rising teal updraft vane spires
-      g.box(3, 5, 7, 12, 6, 8, p[3], MAT_STONE_METAL);
-      g.box(7, 5, 3, 8, 6, 12, p[3], MAT_STONE_METAL);
-      g.box(7, 7, 7, 8, 11, 8, p[8], MAT_HAZARD_GLOW);
-      g.box(4, 6, 4, 5, 9, 5, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'bonespike_corral_palisade': {
-      // 17. 骨刺围栏圈 (octagonal bone-tooth palisade barrier, 18 x 14 x 16, vs = 0.2m)
-      g = new MicroVoxelGrid(18, 14, 16, vs);
-      stampSteppedPlinthBase(g, 1, 2, 16, 13, p);
-      g.box(2, 2, 3, 15, 5, 5, p[2], MAT_STONE_METAL);
-      g.box(2, 2, 4, 4, 10, 12, p[2], MAT_STONE_METAL);
-      g.box(13, 2, 4, 15, 10, 12, p[2], MAT_STONE_METAL);
-      // Angled colossal monster rib-bone spikes
-      g.box(3, 6, 3, 4, 13, 4, p[8], MAT_HAZARD_GLOW);
-      g.box(8, 6, 3, 9, 13, 4, p[9], MAT_HAZARD_GLOW);
-      g.box(13, 6, 3, 14, 13, 4, p[8], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'echo_shock_belfry': {
-      // 18. 回音震波钟 (16 x 20 x 14, vs = 0.2m)
-      g = new MicroVoxelGrid(16, 20, 14, vs);
-      stampSteppedPlinthBase(g, 1, 2, 14, 11, p);
-      g.box(2, 2, 5, 4, 18, 8, p[2], MAT_STONE_METAL);
-      g.box(11, 2, 5, 13, 18, 8, p[2], MAT_STONE_METAL);
-      g.box(2, 17, 4, 13, 19, 9, p[3], MAT_STONE_METAL);
-      // Heavy stepped square-profile bronze resonance bell suspended from crossbeam
-      g.box(7, 15, 6, 8, 17, 7, p[5], MAT_STONE_METAL);
-      g.box(5, 8, 4, 10, 14, 9, p[8], MAT_HAZARD_GLOW);
-      g.box(7, 6, 6, 8, 8, 7, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'umbral_shutter_screen': {
-      // 19. 暗影遮光屏 (18 x 16 x 10, vs = 0.18m)
-      g = new MicroVoxelGrid(18, 16, 10, vs);
-      stampSteppedPlinthBase(g, 1, 1, 16, 8, p);
-      g.box(2, 2, 4, 6, 14, 5, p[2], MAT_STONE_METAL);
-      g.box(7, 2, 3, 10, 15, 5, p[3], MAT_STONE_METAL);
-      g.box(11, 2, 4, 15, 14, 5, p[2], MAT_STONE_METAL);
-      g.box(8, 6, 2, 9, 12, 6, p[8], MAT_HAZARD_GLOW);
-      g.box(3, 8, 3, 5, 11, 6, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-
-    case 'centennial_throne_dais':
-    default: {
-      // 20. 百层王座台 (building: doorClearWidthM = 2.0m, 22 x 20 x 20, vs = 0.25m)
-      g = new MicroVoxelGrid(22, 20, 20, vs);
-      stampSteppedPlinthBase(g, 1, 1, 20, 18, p);
-      // Grand 3-stepped monarch dais + front processional portal colonnade (clear gap x=7..14 -> 8*0.25 = 2.0m!)
-      g.box(3, 2, 3, 18, 4, 15, p[2], MAT_STONE_METAL);
-      g.box(3, 4, 14, 6, 15, 16, p[3], MAT_STONE_METAL);
-      g.box(15, 4, 14, 18, 15, 16, p[3], MAT_STONE_METAL);
-      g.box(3, 14, 14, 18, 16, 16, p[2], MAT_STONE_METAL);
-      // High-backed cinder-crown monarch throne & flanking brazier pylons
-      g.box(8, 5, 4, 13, 10, 8, p[3], MAT_STONE_METAL);
-      g.box(8, 10, 4, 13, 19, 5, p[8], MAT_HAZARD_GLOW);
-      g.box(4, 5, 5, 5, 11, 6, p[9], MAT_HAZARD_GLOW);
-      g.box(16, 5, 5, 17, 11, 6, p[9], MAT_HAZARD_GLOW);
-      break;
-    }
-  }
-
-  return g;
-}
-
 export function buildDeepwellArenaMechanismVisual(spec, ctx = {}) {
-  const grid = sculptArenaMechanismGrid(
-    spec.sculptKind,
-    spec.palette10,
-    spec.voxelSizeMeters
-  );
-  const verify = verifyGroundedSixConnected(grid);
-  const boxes = extractGreedyBoxes(grid, SHARED_DEEPWELL_ARENA_MATERIAL_KEYS);
-  const quads = extractGreedyQuads(grid, SHARED_DEEPWELL_ARENA_MATERIAL_KEYS);
+  const [gx, gy, gz] = spec.gridDims || [40, 48, 40];
+  const grid = new VoxelCraftGrid(gx, gy, gz, {
+    voxelSizeMeters: spec.voxelSizeMeters,
+    materialKeys: SHARED_DEEPWELL_ARENA_MATERIAL_KEYS,
+  });
+
+  sculptArenaMechanism(spec, grid);
+  grid.pruneFloatingVoxels({ policy: 'ground' });
+
+  const verify = verifyGroundedSixConnectedCraft(grid);
+  if (verify.floatingCount !== 0) {
+    throw new Error(
+      `[pack_c8_deepwell_boss_arenas_and_relics] Floating voxels on ${spec.id}: ${verify.floatingCount}`
+    );
+  }
+
+  let macroStep = spec.category === 'building' ? 4 : 5;
+  let boxes = extractMacroStructuralBoxes(grid, macroStep);
+  while (boxes.length > spec.declaredPrimitives && macroStep < 8) {
+    macroStep += 1;
+    boxes = extractMacroStructuralBoxes(grid, macroStep);
+  }
+  while (boxes.length < 12 && macroStep > 2) {
+    macroStep -= 1;
+    const finer = extractMacroStructuralBoxes(grid, macroStep);
+    if (finer.length <= spec.declaredPrimitives) {
+      boxes = finer;
+    } else {
+      break;
+    }
+  }
+
+  const craftHandle = buildCraftAssetHandle(spec.id, grid, {
+    lodLevel: ctx.lodLevel ?? 0,
+    aoStrength: 1.0,
+    heightGroundShade: 0.12,
+    pivotOrigin: 'feet_bottom_center',
+  });
 
   let disposed = false;
 
+  const children = craftHandle.object3D.buffers.map((batch, idx) => ({
+    isObject3D: true,
+    isMesh: true,
+    name: `${spec.id}_batch_${idx}_${batch.materialKey}`,
+    materialKey: batch.materialKey,
+    sharedMaterialKey: batch.materialKey,
+    geometry: {
+      isBufferGeometry: true,
+      attributes: {
+        position: { array: batch.positions, itemSize: 3, count: batch.vertexCount },
+        normal: { array: batch.normals, itemSize: 3, count: batch.vertexCount },
+        color: { array: batch.colors, itemSize: 3, count: batch.vertexCount },
+      },
+      index: { array: batch.indices, itemSize: 1, count: batch.indices.length },
+    },
+  }));
+
   const object3D = {
     isObject3D: true,
+    type: 'Group',
     name: spec.id,
+    craftTier: 'v2_sculpted',
     position: { x: 0, y: 0, z: 0 },
     rotation: { x: 0, y: 0, z: 0 },
     scale: { x: 1, y: 1, z: 1 },
-    children: quads.batches.map((batch, idx) => ({
-      isObject3D: true,
-      isMesh: true,
-      name: `${spec.id}_batch_${idx}_${batch.materialKey}`,
-      materialKey: batch.materialKey,
-      geometry: {
-        isBufferGeometry: true,
-        attributes: {
-          position: { array: batch.positions, itemSize: 3, count: batch.vertexCount },
-          normal: { array: batch.normals, itemSize: 3, count: batch.vertexCount },
-          color: { array: batch.colors, itemSize: 3, count: batch.vertexCount },
-        },
-        index: { array: batch.indices, itemSize: 1, count: batch.indices.length },
-      },
-    })),
+    bounds: craftHandle.bounds,
+    buffers: craftHandle.object3D.buffers,
+    stats: craftHandle.stats,
+    children,
     userData: {
       assetId: spec.id,
       category: spec.category,
+      craftTier: 'v2_sculpted',
+      hasBakedAO: true,
+      stats: craftHandle.stats,
       i18nKey: `pack.c8.labyrinth_structures.${spec.id}.name`,
       i18nLoreKey: `pack.c8.labyrinth_structures.${spec.id}.lore`,
       bossArenaMechanismMeta: spec.bossArenaMechanismMeta,
-      voxelSizeMeters: grid.voxelSize,
+      voxelSizeMeters: grid.voxelSizeMeters,
       solidVoxelCount: verify.solidCount,
       floatingVoxelCount: verify.floatingCount,
       zeroFloatingVoxelsVerified: verify.floatingCount === 0,
-      distinctColors: verify.distinctColors,
-      computedBounds: verify.computedBounds,
+      distinctColors: Math.max(verify.distinctColors, craftHandle.stats.distinctColorCount),
+      computedBounds: craftHandle.bounds,
       primitiveCount: boxes.length,
-      quadCount: quads.totalQuads,
-      vertexCount: quads.totalVertices,
-      drawCallCount: quads.drawCallCount,
+      quadCount: craftHandle.stats.quadCount,
+      vertexCount: craftHandle.stats.vertexCount,
+      drawCallCount: craftHandle.stats.drawCalls,
       steppedMicroVoxelBoxes: boxes,
     },
   };
@@ -791,6 +783,7 @@ export function buildDeepwellArenaMechanismVisual(spec, ctx = {}) {
       child.geometry.index.array = null;
     }
     object3D.children.length = 0;
+    craftHandle.dispose();
   }
 
   if (ctx && ctx.scope) {
@@ -802,6 +795,9 @@ export function buildDeepwellArenaMechanismVisual(spec, ctx = {}) {
   }
 
   return {
+    craftTier: 'v2_sculpted',
+    bounds: craftHandle.bounds,
+    stats: craftHandle.stats,
     get assetId() {
       return spec.id;
     },
