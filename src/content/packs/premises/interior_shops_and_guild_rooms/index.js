@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/premises/interior_shops_and_guild_rooms/index.js
- * Wave 8 Round C8 Agent 3 / Resculpt Wave R3-05 Asset Pack: `pack_c8_interior_shops_and_guild_rooms`
- * 28 V2 sculpted leasable/enterable specialty shop & guild room shells (8 `building`) and
- * high-precision placeable interior shop/guild functional fixtures (20 `furnishing`)
- * under domain `premises` with VoxelCraftGrid 26-neighbor Baked Vertex AO.
+ * Wave 8 Round C8 Agent 3 / Resculpt Wave R3-05 / V3 Mastercraft Wave 01 Carbon-05:
+ * `pack_c8_interior_shops_and_guild_rooms` — 8 leasable/enterable specialty shop & guild
+ * room shells (`building`) and 20 placeable interior shop/guild functional fixtures
+ * (`furnishing`) under domain `premises`.
  */
 
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -28,6 +28,7 @@ import {
   computeShopBuildingLayout,
   inspectMeshReliefAndColorMetrics,
 } from './interiorShopsVoxelBuilder.js';
+import { upgradePart1Entry } from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -703,11 +704,15 @@ function createShopFurnishingEntry(spec) {
 }
 
 export const INTERIOR_SHOP_BUILDING_ENTRIES = Object.freeze(
-  INTERIOR_SHOP_BUILDING_SPECS.map((spec, idx) => createShopBuildingEntry(spec, idx + 1))
+  INTERIOR_SHOP_BUILDING_SPECS.map((spec, idx) =>
+    upgradePart1Entry(createShopBuildingEntry(spec, idx + 1))
+  )
 );
 
 export const INTERIOR_SHOP_FURNISHING_ENTRIES = Object.freeze(
-  INTERIOR_SHOP_FURNISHING_SPECS.map((spec) => createShopFurnishingEntry(spec))
+  INTERIOR_SHOP_FURNISHING_SPECS.map((spec) =>
+    upgradePart1Entry(createShopFurnishingEntry(spec))
+  )
 );
 
 export const INTERIOR_SHOPS_AND_GUILD_ROOMS_ENTRIES = Object.freeze([
