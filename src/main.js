@@ -69,6 +69,10 @@ import {
 } from './resources/index.js';
 import {
   createInputRouter,
+  createFiveStateInputRouter,
+  createCombatEndTurnGuard,
+  KEY_BINDING_PRESETS,
+  PC_INPUT_STATES,
   InputContextPriority,
   INPUT_ACTIONS
 } from './input/index.js';
@@ -76,9 +80,27 @@ import {
   createCameraOrbitController,
   createPlayerMovementController,
   createApproachInteractController,
+  createInteractionResolver,
+  createPcFiveStateController,
   CAMERA_PROFILE_NAMES,
   MOVEMENT_MODES
 } from './controllers/index.js';
+import {
+  getAction as getNormalizedCombatAction,
+  resolveTargetSelection,
+  isReactionDefinition,
+  createReactionResolver,
+  createEncounterCoordinator,
+  createTacticalPathPreview,
+  createCombatPresentationDirector,
+  evaluateElevationAdvantage,
+  HIGH_GROUND_THRESHOLD_M,
+  DEFAULT_TACTICAL_PATH_MAX_NODES
+} from './combat/index.js';
+import {
+  getCharacterBirthContext,
+  resolveBirthplace
+} from './worldgen/birth/index.js';
 import { KinematicCapsulePhysicsMotorAdapter } from './controllers/PlayerMovementController.js';
 import { CameraCollision } from './physics/CameraCollision.js';
 import { CutawayController } from './engine/CutawayController.js';
@@ -103,7 +125,9 @@ import { sanitizeCampaignId, signSaveEnvelope } from './save/index.js';
 import {
   createEventBus,
   createCommandBus,
-  createResourceScope
+  createResourceScope,
+  createPeerId,
+  isValidIdentityId
 } from './core/index.js';
 import {
   FeatureFlags,
@@ -1481,14 +1505,27 @@ class CinderCrownSteamApp {
       Object.assign(this.hud.state.creatorForm, defaultCreatorForm);
     }
 
+    const initTitleViewport = this.lifecycleGuard?.measureViewport?.() || null;
+    const initTitleWidth =
+      initTitleViewport?.width ||
+      this.viewportEl?.clientWidth ||
+      (typeof window !== 'undefined' && window.innerWidth) ||
+      1280;
+    const initTitleHeight =
+      initTitleViewport?.height ||
+      this.viewportEl?.clientHeight ||
+      (typeof window !== 'undefined' && window.innerHeight) ||
+      720;
+
     this.bootCoordinator = new BootCoordinator({
       titleStageOptions: {
-        mode: this.renderer3d?.isSoftwareRenderer
-          ? TITLE_STAGE_MODES.STATIC
-          : TITLE_STAGE_MODES.DIORAMA,
-        targetFps: 30,
-        width: (typeof window !== 'undefined' && window.innerWidth) || 1280,
-        height: (typeof window !== 'undefined' && window.innerHeight) || 720,
+        // Always use the ultra-lightweight 3D voxel diorama (<= 28 BoxGeometry meshes, <= 30 draw calls,
+        // 0 shadows, 0 world ticks) on both hardware and software WebGL so SwiftShader/headless never
+        // falls back to a flat static slab; throttle software WebGL gently to 20 FPS.
+        mode: TITLE_STAGE_MODES.DIORAMA,
+        targetFps: this.renderer3d?.isSoftwareRenderer ? 20 : 30,
+        width: initTitleWidth,
+        height: initTitleHeight,
         renderer: this.renderer3d?.renderer || null
       },
       shellLoaders: {
@@ -1609,8 +1646,11 @@ class CinderCrownSteamApp {
             recentSaveSummary: shell?.recentSaveSummary || null,
             isScanningSaves: false
           });
+          const showVp = this.lifecycleGuard?.measureViewport?.() || null;
           return this.bootCoordinator.showTitle({
             renderer: this.renderer3d?.renderer || null,
+            width: showVp?.width || this.viewportEl?.clientWidth || (typeof window !== 'undefined' && window.innerWidth) || 1280,
+            height: showVp?.height || this.viewportEl?.clientHeight || (typeof window !== 'undefined' && window.innerHeight) || 720,
             renderInitialFrame: true
           });
         })
@@ -2386,10 +2426,12 @@ class CinderCrownSteamApp {
     // Detach legacy direct DOM listeners on BG3CameraController so InputRouter is the sole authoritative hub
     this.renderer3d?.cameraController?.dispose?.();
 
-    this.inputRouter = createInputRouter({
+    this.inputRouter = createFiveStateInputRouter({
+      preset: KEY_BINDING_PRESETS.V20_FIVE_STATE,
       windowTarget: typeof window !== 'undefined' ? window : null,
       documentTarget: typeof document !== 'undefined' ? document : null,
       viewportElement: this.renderer3d?.renderer?.domElement || null,
+      dragThresholdPx: 5,
       gamepadOptions: {
         getCameraForwardXZ: () => {
           const basis = this.getActiveCameraHorizontalBasis();
@@ -2408,6 +2450,10 @@ class CinderCrownSteamApp {
       initialPitch: this.renderer3d?.cameraController?.pitch ?? 0.56,
       initialDistance: this.renderer3d?.cameraController?.distance ?? 24.0,
       collisionResolver: this.cameraCollision?.createResolver?.() || null
+    });
+    this.cameraOrbitController.setFollowTargetProvider?.(() => {
+      const hero = this._getSelectedUnit?.() || this.party?.[0];
+      return hero?.position || null;
     });
 
     this._runtimePhysicsMotor = this._createRuntimePhysicsMotor();
@@ -2433,8 +2479,14 @@ class CinderCrownSteamApp {
       }
     });
 
+    this.interactionResolver = createInteractionResolver();
+    this.combatEndTurnGuard = createCombatEndTurnGuard({
+      confirmUnusedResources: true
+    });
+
     this.approachInteractController = createApproachInteractController({
       movementController: this.playerMovementController,
+      interactionResolver: this.interactionResolver,
       resolveTarget: (targetOrId) => {
         if (targetOrId && typeof targetOrId === 'object') {
           if (targetOrId.removed || (targetOrId.unit && targetOrId.unit.hp <= 0)) return null;
@@ -2472,6 +2524,188 @@ class CinderCrownSteamApp {
       }
     });
 
+    // Wave 6 I6 (W6-A3): Unified PC 5-State Controller coordinating EXPLORATION, COMBAT_TURN,
+    // DIALOGUE, MODAL_UI, PLACEMENT_OR_FARM, CombatEndTurnGuard & Unified InteractionResolver.
+    this.pcFiveStateController = createPcFiveStateController({
+      inputRouter: this.inputRouter,
+      cameraController: this.cameraOrbitController,
+      movementController: this.playerMovementController,
+      approachController: this.approachInteractController,
+      interactionResolver: this.interactionResolver,
+      endTurnGuard: this.combatEndTurnGuard,
+      getCombatTurnState: () => this._buildCombatEndTurnGuardState(),
+      getInteractCandidates: () => this._collectUnifiedInteractCandidates(),
+      getFocusedTarget: () => this._getUnifiedFocusedTarget(),
+      callbacks: {
+        onHighlightChange: (state) => {
+          this._altHighlightHeld = Boolean(state?.active);
+        },
+        onPlanningPauseToggle: ({ active }) => {
+          this._planningPauseActive = Boolean(active);
+          this._syncWorldClockPauseTokens?.();
+        },
+        onTacticalAnalysisToggle: ({ active }) => {
+          this._tacticalAnalysisActive = Boolean(active);
+          this.hud?.spawnFloatingCallout?.(
+            this._getSelectedUnit?.()?.position || { x: 0, y: 0, z: 0 },
+            active ? '战术分析视图已开启' : '战术分析视图已关闭',
+            'info',
+            1000
+          );
+        },
+        onPauseMenuToggle: ({ open }) => {
+          if (open) {
+            this.hud?.toggleCodex?.('settings', this._buildCodexData?.());
+          } else if (this.hud?.state?.codexOpen) {
+            this.hud.closeCodex?.();
+          }
+        },
+        onEndTurn: () => {
+          this._endCurrentCombatTurn({ confirmedByGuard: true });
+        },
+        onEndTurnConfirmRequired: () => {
+          const hero = this._getSelectedUnit?.() || this.party?.[0];
+          this.hud?.spawnFloatingCallout?.(
+            hero?.position || { x: 0, y: 0, z: 0 },
+            '仍有未用行动或移动力，再按 Enter 确认结束回合',
+            'info',
+            1600
+          );
+        },
+        onEndTurnBlocked: (res) => {
+          const hero = this._getSelectedUnit?.() || this.party?.[0];
+          if (res?.messageZh || res?.reason) {
+            this.hud?.spawnFloatingCallout?.(
+              hero?.position || { x: 0, y: 0, z: 0 },
+              res.messageZh || '当前回合无法结束',
+              'info',
+              1200
+            );
+          }
+        },
+        onCancel: ({ layer }) => {
+          if (layer === 'combat_targeting') {
+            this._clearArmedState?.();
+          }
+        },
+        onCombatTargetConfirm: ({ pointerX, pointerY }) => {
+          if (Number.isFinite(pointerX) && Number.isFinite(pointerY)) {
+            this._handleViewportPrimaryClick?.(pointerX, pointerY);
+          }
+        },
+        onStealthToggle: ({ stealth, inCombat }) => {
+          const hero = this._getSelectedUnit?.() || this.party?.[0];
+          if (inCombat && hero) {
+            const hideDef = getNormalizedCombatAction('act_hide') || ALL_SPELLS_AND_ACTIONS?.act_hide;
+            if (hideDef) {
+              this._performCombatOrExploreAction?.(hero, hideDef, hero, hero.position);
+              return;
+            }
+          }
+          if (hero) {
+            hero.isStealth = Boolean(stealth);
+            this.hud?.spawnFloatingCallout?.(
+              hero.position,
+              hero.isStealth ? '进入潜行隐蔽' : '解除潜行状态',
+              'info',
+              1000
+            );
+          }
+        },
+        onJumpTarget: () => {
+          const jumpDef = ALL_SPELLS_AND_ACTIONS?.act_jump || getNormalizedCombatAction('act_jump');
+          if (jumpDef) {
+            this._onHotbarAbilityClicked?.(jumpDef, -1, true);
+          }
+        },
+        onMountToggle: () => {
+          this.toggleQuickMount?.();
+        },
+        onQuickRest: () => {
+          if (!this.combat?.inCombat) this._performRest?.('short');
+        },
+        onShipAnchor: () => {
+          this._toggleV19ShipAnchorOrMoor?.();
+        },
+        onCameraTacticalToggle: (res) => {
+          if (this.combat?.inCombat && this.renderer3d?.tacticalCombatCamera) {
+            this.renderer3d.tacticalCombatCamera.toggleTacticalTopDownOView?.();
+          } else if (res && this.renderer3d?.cameraController) {
+            this.renderer3d.cameraController.pitch = this.cameraOrbitController.targetPitch;
+          }
+        },
+        onCameraReset: () => {
+          const hero = this._getSelectedUnit?.() || this.party?.[0];
+          if (hero?.position) {
+            this.renderer3d?.focusOn?.(hero.position, {
+              distance: this.cameraOrbitController.targetDistance,
+              pitch: this.cameraOrbitController.targetPitch,
+              immediate: false
+            });
+          }
+        },
+        onPanelToggle: ({ panelId }) => {
+          if (panelId === 'combat_log') {
+            this.hud?.toggleCombatLog?.();
+          } else if (panelId === 'party_overview') {
+            this.hud?.toggleCodex?.('character', this._buildCodexData?.());
+          } else {
+            this.hud?.toggleCodex?.(panelId, this._buildCodexData?.());
+          }
+        },
+        onPartySelect: ({ index }) => {
+          const member = this.party?.[index];
+          if (member?.id) this._selectPartyMember?.(member.id);
+        },
+        onPartyCycle: ({ delta }) => {
+          this._cyclePartySelection?.(delta || 1);
+        },
+        onQuickSave: () => {
+          this._manualSaveToSlot?.('quicksave');
+        },
+        onQuickLoad: () => {
+          this._loadFromSlot?.('quicksave');
+        },
+        onActionBarSlot: ({ slot }) => {
+          const idx = Math.max(0, Number(slot) - 1);
+          const list = this.hud?.state?.hotbarAbilities || [];
+          const ab = list[idx];
+          if (!ab || ab.disabled) return;
+          if (typeof this.hud?._triggerHotbarAbility === 'function') {
+            this.hud._triggerHotbarAbility(ab, idx);
+          } else {
+            this._onHotbarAbilityClicked?.(ab.raw || ab, idx, true);
+          }
+        },
+        onTargetCycle: ({ delta }) => {
+          if (!this.combat?.inCombat) return;
+          const hostiles = (this.worldEntities || []).filter(
+            (e) => e.kind === 'enemy' && e.unit && e.unit.hp > 0 && !e.removed
+          );
+          if (hostiles.length === 0) return;
+          const curIdx = hostiles.findIndex((e) => e.id === this.hoveredEntity?.id);
+          const nextIdx = (curIdx + (delta || 1) + hostiles.length) % hostiles.length;
+          this.hoveredEntity = hostiles[nextIdx];
+          this._updateHoverTargetPlaque?.(this.hoveredEntity);
+        },
+        onContextAction: ({ pcState, target }) => {
+          if (pcState === PC_INPUT_STATES.COMBAT_TURN && this.armedAbility) {
+            this._clearArmedState?.();
+            return;
+          }
+          if (target?.entity) {
+            this._updateHoverTargetPlaque?.(target.entity);
+          }
+        },
+        onInteract: ({ result }) => {
+          const resolved = result?.resolution?.selected || result?.target || null;
+          if (resolved?.isWaterSpot && !this._fishingOverlayOpen) {
+            this.startOrToggleNearestFishing?.();
+          }
+        }
+      }
+    });
+
     this._modalInputTokens = [];
     this._dialogueInputToken = null;
     this._autoHudModalToken = null;
@@ -2502,6 +2736,99 @@ class CinderCrownSteamApp {
       this.modalManager.setInputRouter(this._modalInputRouterBridge);
     }
     this._bindHudInputContext();
+  }
+
+  _buildCombatEndTurnGuardState() {
+    const active = this.combat?.getActiveCombatant?.() || null;
+    const isPlayerControlled = Boolean(
+      active && (active.faction === 'party' || active.isPlayer)
+    );
+    const remainingActions =
+      Number(active?.action ?? active?.actionsRemaining ?? 0) +
+      Number(active?.bonusAction ?? active?.bonusActionsRemaining ?? 0);
+    const remainingMovementM = Number(
+      active?.moveRemainingMeters ?? active?.moveRemaining ?? 0
+    );
+    return {
+      turnId: this.combat?.getCurrentTurnId?.() || `r${this.combat?.round || 1}_${active?.id || 'none'}`,
+      actorId: active?.id || null,
+      isPlayerControlled,
+      remainingActions: Math.max(0, remainingActions),
+      remainingMovementM: Math.max(0, remainingMovementM),
+      hasPendingTarget: Boolean(this.armedAbility),
+      hasReactionWindow: Boolean(this._activeReactionWindow)
+    };
+  }
+
+  _collectUnifiedInteractCandidates() {
+    const hero = this._getSelectedUnit?.() || this.party?.[0];
+    if (!hero?.position) return [];
+    const out = [];
+    for (const ent of this.worldEntities || []) {
+      if (!ent || ent.removed || ent.kind === 'party') continue;
+      if (ent.unit && ent.unit.hp <= 0) continue;
+      const pos = ent.mesh?.position || ent.position || ent.unit?.position;
+      if (!pos) continue;
+      const d = distXZ(hero.position, pos);
+      if (d > 6.5) continue;
+      out.push({
+        id: ent.id,
+        kind: ent.kind || 'interactable',
+        labelZh: ent.name || ent.unit?.name || ent.id,
+        position: { x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0 },
+        distanceM: d,
+        entity: ent,
+        isWaterSpot: ent.kind === 'fishing_dock' || ent.kind === 'fishing_spot'
+      });
+    }
+    return out;
+  }
+
+  _getUnifiedFocusedTarget() {
+    const ent = this.hoveredEntity;
+    if (!ent || ent.removed) return null;
+    const pos = ent.mesh?.position || ent.position || ent.unit?.position;
+    if (!pos) return null;
+    return {
+      id: ent.id,
+      kind: ent.kind || 'interactable',
+      labelZh: ent.name || ent.unit?.name || ent.id,
+      position: { x: Number(pos.x) || 0, y: Number(pos.y) || 0, z: Number(pos.z) || 0 },
+      entity: ent
+    };
+  }
+
+  _triggerUnifiedContextualInteract(action = {}) {
+    if (action?.device === 'gamepad') {
+      this._onGamepadConfirm?.();
+      return true;
+    }
+    if (!this._fishingOverlayOpen && this._triggerV19DiegeticInteractionHotkeyF?.()) {
+      return true;
+    }
+    if (!this._fishingOverlayOpen && this._tryTriggerProximityContextHotkeyF?.()) {
+      return true;
+    }
+    if (this.approachInteractController?.requestUnifiedInteract) {
+      const candidates = this._collectUnifiedInteractCandidates();
+      const focused = this._getUnifiedFocusedTarget();
+      const pcState = this.combat?.inCombat
+        ? PC_INPUT_STATES.COMBAT_TURN
+        : PC_INPUT_STATES.EXPLORATION;
+      const res = this.approachInteractController.requestUnifiedInteract(candidates, {
+        pcState,
+        subMode: this.pcFiveStateController?.getActiveSubMode?.() || 'exploration',
+        focusedTarget: focused,
+        keyHint: action?.device === 'gamepad' ? 'A' : 'F'
+      });
+      const sel = res?.resolution?.selected || null;
+      if (sel?.isWaterSpot && !this._fishingOverlayOpen) {
+        this.startOrToggleNearestFishing?.();
+        return true;
+      }
+      return Boolean(res?.handled || sel);
+    }
+    return false;
   }
 
   _initWave4VisualAndMapProviders(options = {}) {
@@ -3129,6 +3456,30 @@ class CinderCrownSteamApp {
     } else if ((!dialogueOpen || dialogueOwnedByPortal) && this._dialogueInputToken) {
       this.popDialogueInputContext();
     }
+
+    // Wave 6 I6 (W6-A3): Keep PcFiveStateController synchronized with combat, targeting, & movement sub-modes
+    if (this.pcFiveStateController && !this.pcFiveStateController._disposed) {
+      const inCombat = Boolean(this.combat?.inCombat);
+      if (inCombat && !this.pcFiveStateController._combatToken) {
+        this.pcFiveStateController.enterCombatTurn();
+      } else if (!inCombat && this.pcFiveStateController._combatToken) {
+        this.pcFiveStateController.exitCombatTurn();
+      }
+      if (inCombat && this.armedAbility && !this.pcFiveStateController._combatTargetingToken) {
+        this.pcFiveStateController.enterCombatTargeting();
+      } else if ((!inCombat || !this.armedAbility) && this.pcFiveStateController._combatTargetingToken) {
+        this.pcFiveStateController.exitCombatTargeting();
+      }
+      const desiredSubMode = this._isV19SeafaringActive?.()
+        ? 'vehicle_ship'
+        : this.mountController?.isMounted
+          ? (this.mountController.flightMode === FLIGHT_MODES.AIRBORNE ? 'aerial_flight' : 'mounted')
+          : 'exploration';
+      if (this._lastFiveStateSubMode !== desiredSubMode) {
+        this._lastFiveStateSubMode = desiredSubMode;
+        this.pcFiveStateController.setExplorationSubMode(desiredSubMode);
+      }
+    }
   }
 
   _applyOrbitActionAndSyncRenderer(action) {
@@ -3136,6 +3487,8 @@ class CinderCrownSteamApp {
     const prevYaw = this.cameraOrbitController.targetYaw;
     const prevPitch = this.cameraOrbitController.targetPitch;
     const prevDist = this.cameraOrbitController.targetDistance;
+    const prevTx = this.cameraOrbitController.target?.x ?? 0;
+    const prevTz = this.cameraOrbitController.target?.z ?? 0;
 
     let handled = false;
     if (action.id === INPUT_ACTIONS.CAMERA_ORBIT_AXIS) {
@@ -3150,9 +3503,24 @@ class CinderCrownSteamApp {
       const dYaw = this.cameraOrbitController.targetYaw - prevYaw;
       const dPitch = this.cameraOrbitController.targetPitch - prevPitch;
       const dDist = this.cameraOrbitController.targetDistance - prevDist;
+      const dTx = (this.cameraOrbitController.target?.x ?? prevTx) - prevTx;
+      const dTz = (this.cameraOrbitController.target?.z ?? prevTz) - prevTz;
       if (Math.abs(dYaw) > 1e-7) cc.yaw += dYaw;
       if (Math.abs(dPitch) > 1e-7) cc.pitch = clamp(cc.pitch + dPitch, cc.minPitch, cc.maxPitch);
       if (Math.abs(dDist) > 1e-7) cc.distance = clamp(cc.distance + dDist, cc.minDistance, cc.maxDistance);
+      if ((Math.abs(dTx) > 1e-7 || Math.abs(dTz) > 1e-7) && cc.target) {
+        cc.target.x += dTx;
+        cc.target.z += dTz;
+      }
+      if (
+        Math.abs(dYaw) > 1e-5 ||
+        Math.abs(dPitch) > 1e-5 ||
+        Math.abs(dDist) > 1e-5 ||
+        Math.abs(dTx) > 1e-5 ||
+        Math.abs(dTz) > 1e-5
+      ) {
+        this.combatPresentationDirector?.notifyPlayerCameraInput?.();
+      }
     }
     return handled;
   }
@@ -3162,23 +3530,42 @@ class CinderCrownSteamApp {
     const prevYaw = this.cameraOrbitController.targetYaw;
     const prevPitch = this.cameraOrbitController.targetPitch;
     const prevDist = this.cameraOrbitController.targetDistance;
+    const prevTx = this.cameraOrbitController.target?.x ?? 0;
+    const prevTz = this.cameraOrbitController.target?.z ?? 0;
 
     this.cameraOrbitController.update(dt);
 
     const dYaw = this.cameraOrbitController.targetYaw - prevYaw;
     const dPitch = this.cameraOrbitController.targetPitch - prevPitch;
     const dDist = this.cameraOrbitController.targetDistance - prevDist;
+    const dTx = (this.cameraOrbitController.target?.x ?? prevTx) - prevTx;
+    const dTz = (this.cameraOrbitController.target?.z ?? prevTz) - prevTz;
     const cc = this.renderer3d?.cameraController;
     if (!cc || cc.inDialogue) return;
 
     if (Math.abs(dYaw) > 1e-7) cc.yaw += dYaw;
     if (Math.abs(dPitch) > 1e-7) cc.pitch = clamp(cc.pitch + dPitch, cc.minPitch, cc.maxPitch);
     if (Math.abs(dDist) > 1e-7) cc.distance = clamp(cc.distance + dDist, cc.minDistance, cc.maxDistance);
+    if ((Math.abs(dTx) > 1e-7 || Math.abs(dTz) > 1e-7) && cc.target) {
+      cc.target.x += dTx;
+      cc.target.z += dTz;
+    }
 
-    if (Math.abs(dYaw) <= 1e-7 && Math.abs(dPitch) <= 1e-7 && Math.abs(dDist) <= 1e-7) {
+    if (
+      Math.abs(dYaw) <= 1e-7 &&
+      Math.abs(dPitch) <= 1e-7 &&
+      Math.abs(dDist) <= 1e-7 &&
+      Math.abs(dTx) <= 1e-7 &&
+      Math.abs(dTz) <= 1e-7
+    ) {
       this.cameraOrbitController.setYaw(cc.yaw, true);
       this.cameraOrbitController.setPitch(cc.pitch, true);
       this.cameraOrbitController.setDistance(cc.distance, true);
+      if (cc.target && typeof this.cameraOrbitController.setTarget === 'function') {
+        this.cameraOrbitController.setTarget(cc.target.x, cc.target.y ?? 0, cc.target.z, true);
+      }
+    } else {
+      this.combatPresentationDirector?.notifyPlayerCameraInput?.();
     }
   }
 
@@ -3303,11 +3690,12 @@ class CinderCrownSteamApp {
       return false;
     }
 
-    // Camera orbit, right-drag, right-stick & wheel zoom
+    // Camera orbit, right-drag, MMB pan, right-stick & wheel zoom
     if (
       id === INPUT_ACTIONS.CAMERA_ORBIT_LEFT ||
       id === INPUT_ACTIONS.CAMERA_ORBIT_RIGHT ||
       id === INPUT_ACTIONS.CAMERA_ORBIT_DRAG ||
+      id === INPUT_ACTIONS.CAMERA_PAN_DRAG ||
       id === INPUT_ACTIONS.CAMERA_ORBIT_AXIS
     ) {
       return this._applyOrbitActionAndSyncRenderer(action);
@@ -3316,6 +3704,7 @@ class CinderCrownSteamApp {
     if (id === INPUT_ACTIONS.CAMERA_ZOOM) {
       if (this.combat?.inCombat && this.renderer3d?.tacticalCombatCamera) {
         this.renderer3d.tacticalCombatCamera.applyTacticalWheelZoom?.(action.axisY ?? action.value ?? 0);
+        this.combatPresentationDirector?.notifyPlayerCameraInput?.();
         return true;
       }
       return this._applyOrbitActionAndSyncRenderer(action);
@@ -3326,13 +3715,34 @@ class CinderCrownSteamApp {
         this.renderer3d.tacticalCombatCamera.toggleTacticalTopDownOView?.();
         return true;
       }
+      if (this.cameraOrbitController?.toggleTacticalOverhead) {
+        this.cameraOrbitController.toggleTacticalOverhead();
+        if (this.renderer3d?.cameraController) {
+          this.renderer3d.cameraController.pitch = this.cameraOrbitController.targetPitch;
+        }
+        return true;
+      }
       return false;
     }
 
     if (id === INPUT_ACTIONS.CAMERA_RESET && phase === 'pressed') {
       const hero = this._getSelectedUnit?.() || this.party?.[0];
+      const recenter = this.cameraOrbitController?.recenterOnFollowTarget?.();
       if (hero?.position) {
-        this.renderer3d?.focusOn?.(hero.position, { distance: 24.0, pitch: 0.56, immediate: false });
+        const rememberedDist =
+          recenter?.distance ??
+          this.cameraOrbitController?.targetDistance ??
+          this.renderer3d?.cameraController?.distance ??
+          24.0;
+        const rememberedPitch =
+          recenter?.pitch ??
+          this.cameraOrbitController?.targetPitch ??
+          0.56;
+        this.renderer3d?.focusOn?.(hero.position, {
+          distance: rememberedDist,
+          pitch: rememberedPitch,
+          immediate: false
+        });
       }
       return true;
     }
@@ -3355,20 +3765,10 @@ class CinderCrownSteamApp {
       return false;
     }
 
-    // Contextual interaction ([F] / Gamepad A)
+    // Unified contextual interaction ([F] / Gamepad A) via W6-A3 InteractionResolver
+    // (strict Tier 1 Focus > Tier 2 Entity > Tier 3 Facing Water; zero rogue fishing fallback!)
     if (id === INPUT_ACTIONS.INTERACT && phase === 'pressed') {
-      if (action.device === 'gamepad') {
-        this._onGamepadConfirm?.();
-        return true;
-      }
-      if (!this._fishingOverlayOpen && this._triggerV19DiegeticInteractionHotkeyF?.()) {
-        return true;
-      }
-      if (!this._fishingOverlayOpen && this._tryTriggerProximityContextHotkeyF?.()) {
-        return true;
-      }
-      this.startOrToggleNearestFishing?.();
-      return true;
+      return this._triggerUnifiedContextualInteract(action);
     }
 
     // Mount toggle ([V])
@@ -3387,10 +3787,23 @@ class CinderCrownSteamApp {
       return true;
     }
 
-    // Pause / End Combat Turn ([Space] / [P])
-    if (id === INPUT_ACTIONS.PAUSE_TOGGLE && phase === 'pressed') {
+    // Explicit End Turn ([Enter] in combat) guarded by CombatEndTurnGuard;
+    // Space (PLANNING_PAUSE) is cleanly delegated to PcFiveStateController (never ends turn!).
+    if (id === INPUT_ACTIONS.END_TURN && phase === 'pressed') {
       if (this.combat?.inCombat) {
-        this._endCurrentCombatTurn?.();
+        this._endCurrentCombatTurn?.({ repeat: Boolean(action.repeat) });
+        return true;
+      }
+      return false;
+    }
+
+    if (id === INPUT_ACTIONS.PAUSE_TOGGLE && phase === 'pressed') {
+      // Legacy Space fallback only honored if user explicitly opted into V20_CLASSIC_SPACE_END_TURN
+      if (
+        this.combat?.inCombat &&
+        this.keyBindings?.activePreset === KEY_BINDING_PRESETS.V20_CLASSIC_SPACE_END_TURN
+      ) {
+        this._endCurrentCombatTurn?.({ repeat: Boolean(action.repeat) });
         return true;
       }
       return false;
@@ -3706,17 +4119,32 @@ class CinderCrownSteamApp {
 
     const hero = this.party?.[0] || null;
     const localPeerId =
-      options.localPeerId ||
-      this._localCoopPeerId ||
-      `peer_${String(this.seed || 'hero').slice(0, 6).toLowerCase()}_01`;
+      (options.localPeerId && isValidIdentityId(options.localPeerId, 'peer') ? options.localPeerId : null) ||
+      (this._localCoopPeerId && isValidIdentityId(this._localCoopPeerId, 'peer') ? this._localCoopPeerId : null) ||
+      createPeerId();
     this._localCoopPeerId = localPeerId;
+
+    // Wave 6/8 I6 (Astra P0-2 & P0-5): Inject live authoritative WorldSession domain services
+    // so MultiplayerRuntime shares the single source of truth instead of creating shadow ledgers.
+    const liveWorldClock = this.worldClock && !this.worldClock.disposed ? this.worldClock : undefined;
+    const liveEconomyLedger = this.economyLedger && !this.economyLedger.disposed ? this.economyLedger : undefined;
+    const liveInventoryService =
+      this.inventoryService && !this.inventoryService.disposed ? this.inventoryService : undefined;
+    const liveCombatService = this.combatService && !this.combatService.disposed ? this.combatService : undefined;
+    const liveQuestService = this.questService && !this.questService.disposed ? this.questService : undefined;
 
     const runtime = createMultiplayerRuntime({
       localPeerId,
       localActorId: options.localActorId || hero?.id || 'player',
       sceneRoot: options.sceneRoot || this.remotePeerReplicator?.sceneRoot || null,
       experimental: options.experimental ?? MULTIPLAYER_EXPERIMENTAL_DEFAULT_ENABLED,
-      roomId: options.roomId || null
+      roomId: options.roomId || null,
+      worldClock: liveWorldClock,
+      economyLedger: liveEconomyLedger,
+      inventoryService: liveInventoryService,
+      combatService: liveCombatService,
+      questService: liveQuestService,
+      externalServicesOwnedByCaller: true
     });
     if (this._activeWorldSession) {
       try {
@@ -4677,6 +5105,97 @@ class CinderCrownSteamApp {
         ? options.revision
         : (this._canonicalSaveRev = (this._canonicalSaveRev || 1) + 1);
 
+    // Wave 6/8 I6 (Astra P0-1): Export live authoritative world/party/companion/RNG state
+    // and preserve all unrecognized extension namespaces instead of overwriting with blank defaults.
+    const birthRegion =
+      this.startingRegionContext ||
+      this.authoritativeCharacterRecord?.startingRegionContext ||
+      null;
+    const resolvedRegionId =
+      options.regionId ||
+      this.currentRegionId ||
+      birthRegion?.settlementId ||
+      birthRegion?.homelandId ||
+      'anchor_mill_gorge';
+    const resolvedRegionName =
+      options.regionName ||
+      this.currentRegionName ||
+      birthRegion?.settlementNameZh ||
+      birthRegion?.regionNameZh ||
+      '初生聚落';
+
+    const existingWorldDeltas =
+      this._liveWorldDeltas && typeof this._liveWorldDeltas === 'object'
+        ? structuredClone(this._liveWorldDeltas)
+        : {};
+    const liveWorldDeltas = {
+      ...existingWorldDeltas,
+      worldFlags: structuredClone(questSnap?.worldFlags || this.narrative?.worldFlags || existingWorldDeltas.worldFlags || {}),
+      visitedLocations: Array.isArray(this.visitedLocations)
+        ? [...this.visitedLocations]
+        : Array.isArray(existingWorldDeltas.visitedLocations)
+          ? [...existingWorldDeltas.visitedLocations]
+          : [],
+      lootedChestIds: Array.isArray(this.lootedChestIds)
+        ? [...this.lootedChestIds]
+        : Array.isArray(existingWorldDeltas.lootedChestIds)
+          ? [...existingWorldDeltas.lootedChestIds]
+          : [],
+      defeatedEnemyIds: Array.isArray(this.defeatedEnemyIds)
+        ? [...this.defeatedEnemyIds]
+        : Array.isArray(existingWorldDeltas.defeatedEnemyIds)
+          ? [...existingWorldDeltas.defeatedEnemyIds]
+          : []
+    };
+
+    const livePartyCompanions = Array.isArray(this.party)
+      ? this.party.slice(1).map((m) => ({
+          id: m.id,
+          name: m.name,
+          raceId: m.raceId || 'human',
+          subraceId: m.subraceId ?? null,
+          classId: m.classId || 'fighter',
+          subclassId: m.subclassId ?? null,
+          originId: m.originId || 'origin_border_hunter',
+          allegianceFactionId: m.allegianceFactionId ?? null,
+          level: Number.isFinite(Number(m.level)) ? Number(m.level) : 1,
+          xp: Number.isFinite(Number(m.xp)) ? Number(m.xp) : 0,
+          hp: Number.isFinite(Number(m.hp)) ? Number(m.hp) : Number(m.maxHp) || 1,
+          maxHp: Number.isFinite(Number(m.maxHp)) ? Number(m.maxHp) : 28,
+          tempHp: Number.isFinite(Number(m.tempHp)) ? Number(m.tempHp) : 0,
+          poise: Number.isFinite(Number(m.poise)) ? Number(m.poise) : 0,
+          maxPoise: Number.isFinite(Number(m.maxPoise)) ? Number(m.maxPoise) : 20,
+          abilities: m.abilities ? structuredClone(m.abilities) : undefined,
+          feats: Array.isArray(m.feats) ? [...m.feats] : [],
+          knownActions: Array.isArray(m.knownActions) ? [...m.knownActions] : [],
+          spawnWorldPos: m.position
+            ? { x: Number(m.position.x), y: Number(m.position.y), z: Number(m.position.z) }
+            : undefined
+        }))
+      : [];
+
+    const liveCompanionsSlice =
+      this.companionPetManager?.serializeState?.() ||
+      (this._preservedCompanionsState && typeof this._preservedCompanionsState === 'object'
+        ? structuredClone(this._preservedCompanionsState)
+        : {
+            activePetId: this.activePetId ?? null,
+            roster: Array.isArray(this.ownedPets) ? structuredClone(this.ownedPets) : []
+          });
+
+    const liveRngState =
+      this._canonicalRngState && typeof this._canonicalRngState === 'object'
+        ? structuredClone(this._canonicalRngState)
+        : {
+            algorithm: 'mulberry32',
+            state: Math.max(1, Number(this._rngCursorState || this.dayCount || 1) >>> 0)
+          };
+
+    const preservedUnknownExtensions =
+      this._preservedEnvelopeExtensions && typeof this._preservedEnvelopeExtensions === 'object'
+        ? structuredClone(this._preservedEnvelopeExtensions)
+        : {};
+
     const unsigned = {
       contractVersion: 1,
       schemaVersion: 20,
@@ -4685,6 +5204,16 @@ class CinderCrownSteamApp {
       slotId,
       revision: nextRev,
       savedAtUtc: options.savedAtUtc || new Date().toISOString(),
+      ...(this.activeProfileId || options.profileId ? { profileId: options.profileId || this.activeProfileId } : {}),
+      ...(this.activePassportRef || options.passportRef
+        ? { passportRef: structuredClone(options.passportRef || this.activePassportRef) }
+        : {}),
+      ...(this.activeWorldInstanceRef || options.worldInstanceRef
+        ? { worldInstanceRef: structuredClone(options.worldInstanceRef || this.activeWorldInstanceRef) }
+        : {}),
+      ...(this.activePassportRef || this.activeWorldInstanceRef || options.dualSliceVersion
+        ? { dualSliceVersion: Number(options.dualSliceVersion || 1) }
+        : {}),
       units: {
         length: 'meter',
         time: 'second',
@@ -4696,16 +5225,16 @@ class CinderCrownSteamApp {
       world: {
         seed: this.seed || 'CINDER-7042-GORGE',
         generatorVersion: options.generatorVersion ?? 2,
-        regionId: options.regionId || 'anchor_mill_gorge',
-        regionName: options.regionName || this.currentRegionName || '碎石水车峡谷驿',
+        regionId: resolvedRegionId,
+        regionName: resolvedRegionName,
         difficultyId: this.difficultyMode || 'balanced',
-        worldDeltas: {}
+        worldDeltas: liveWorldDeltas
       },
       character,
-      party: [],
+      party: livePartyCompanions,
       clock: clockState,
       systems: {
-        combat: { activeEncounterId: null },
+        combat: { activeEncounterId: this.combat?.inCombat ? (this.combat.encounterId || 'active_encounter') : null },
         quests: {
           activeIds: [...activeQuestIds],
           completedIds: [...completedQuestIds],
@@ -4733,12 +5262,9 @@ class CinderCrownSteamApp {
           balanceGp: goldGp,
           copperMinor: Math.round(goldGp * 100)
         },
-        companions: { activePetId: null, roster: [] }
+        companions: liveCompanionsSlice
       },
-      rngState: {
-        algorithm: 'mulberry32',
-        state: 1
-      },
+      rngState: liveRngState,
       v19Fidelity: {
         legacySourceVersion: 20,
         migratedFromLegacy: false,
@@ -4756,6 +5282,7 @@ class CinderCrownSteamApp {
         migrationConflicts: []
       },
       extensions: {
+        ...preservedUnknownExtensions,
         tier0Services: {
           economyLedger: this.economyLedger?.serialize?.() || null,
           inventoryService: this.inventoryService?.serialize?.() || null,
@@ -5411,6 +5938,8 @@ class CinderCrownSteamApp {
       this._unsubInputReset();
       this._unsubInputReset = null;
     }
+    this.pcFiveStateController?.dispose?.();
+    this.pcFiveStateController = null;
     this.inputRouter?.dispose?.();
     this.approachInteractController?.dispose?.();
     this.playerMovementController?.dispose?.();
@@ -5765,12 +6294,65 @@ class CinderCrownSteamApp {
       onHostileDomainEntered: (status) => this._onHostileDomainEnteredEvent(status)
     });
 
+    // Wave 6 I6 (W6-B6): Resolve authoritative cultural homeland spawn BEFORE priming chunks
+    // so chunks, ground elevation, and nearby town geometry load at the real homeland (not 0,0!).
+    let preResolvedBirth = null;
+    try {
+      const existingBirthCtx = getCharacterBirthContext(
+        creatorForm?.characterRecord || creatorForm || {}
+      );
+      if (existingBirthCtx?.spawnWorldPos && Number.isFinite(Number(existingBirthCtx.spawnWorldPos.x))) {
+        preResolvedBirth = existingBirthCtx;
+      } else if (this.macroGraph && typeof resolveBirthplace === 'function') {
+        const bpRes = resolveBirthplace(
+          {
+            raceId: creatorForm?.raceId || creatorForm?.characterRecord?.raceId || 'human',
+            subraceId: creatorForm?.subraceId || creatorForm?.characterRecord?.subraceId || null,
+            originId: creatorForm?.originId || creatorForm?.characterRecord?.originId || 'origin_border_hunter',
+            allegianceFactionId:
+              creatorForm?.allegianceFactionId || creatorForm?.characterRecord?.allegianceFactionId || null,
+            birthMode: creatorForm?.birthMode || 'recommended_homeland',
+            homelandId: creatorForm?.homelandId || null,
+            worldSeed: this.seed
+          },
+          this.macroGraph
+        );
+        if (bpRes?.spawnWorldPos && Number.isFinite(Number(bpRes.spawnWorldPos.x))) {
+          preResolvedBirth = {
+            spawnWorldPos: bpRes.spawnWorldPos,
+            startingRegionContext: bpRes.startingRegionContext || null
+          };
+        }
+      }
+    } catch (_bpErr) {
+      preResolvedBirth = null;
+    }
+
+    const explicitBootSpawn =
+      creatorForm?.characterRecord?.spawnWorldPos ||
+      creatorForm?.spawnWorldPos ||
+      preResolvedBirth?.spawnWorldPos ||
+      null;
+    const primeCenterX = Number.isFinite(Number(explicitBootSpawn?.x)) ? Number(explicitBootSpawn.x) : 0;
+    const primeCenterZ = Number.isFinite(Number(explicitBootSpawn?.z)) ? Number(explicitBootSpawn.z) : 0;
+    if (preResolvedBirth?.startingRegionContext) {
+      this.startingRegionContext = preResolvedBirth.startingRegionContext;
+      this.currentRegionId =
+        preResolvedBirth.startingRegionContext.settlementId ||
+        preResolvedBirth.startingRegionContext.homelandId ||
+        this.currentRegionId;
+      this.currentRegionName =
+        preResolvedBirth.startingRegionContext.settlementNameZh ||
+        preResolvedBirth.startingRegionContext.regionNameZh ||
+        this.currentRegionName;
+    }
+
     const bootChunkRadius = 1;
     if ((this.worldDirector.chunkStreamer?.loadedChunks?.size ?? 0) === 0) {
       if (typeof this.worldDirector.primeAround === 'function') {
-        this.worldDirector.primeAround(0, 0, bootChunkRadius, { fastBoot: true });
+        this.worldDirector.primeAround(primeCenterX, primeCenterZ, bootChunkRadius, { fastBoot: true });
       } else {
-        this.worldDirector.chunkStreamer?.primeInitialChunks?.(0, 0, bootChunkRadius, { fastBoot: true });
+        this.worldDirector.chunkStreamer?.primeInitialChunks?.(primeCenterX, primeCenterZ, bootChunkRadius, { fastBoot: true });
       }
     }
     this._bindUnifiedSpatialPhysicsChain();
@@ -5958,9 +6540,11 @@ class CinderCrownSteamApp {
     });
 
     // 4. Create Protagonist from Authoritative CharacterRecord (Lv.1 default, exact origin, abilities, morph, spawn & goldGp) + Starter Companion
+    const defaultSnappedSpawn = this._snapPos(primeCenterX, primeCenterZ);
     const canonicalHeroRecord = this._resolveAuthoritativeCharacterRecord(creatorForm, {
       id: creatorForm?.characterRecord?.id || creatorForm?.id || 'hero_0',
-      fallbackSpawn: this._snapPos(-5.4, 4.6)
+      spawnWorldPos: explicitBootSpawn ? this._snapPos(primeCenterX, primeCenterZ, Number(explicitBootSpawn.y) || 0) : undefined,
+      fallbackSpawn: defaultSnappedSpawn
     });
     const hero = createFullHeroCharacter({
       heroName: canonicalHeroRecord.name,
@@ -5973,6 +6557,14 @@ class CinderCrownSteamApp {
     });
     hero.isPlayer = true;
     this._applyAuthoritativeCharacterRecordToHero(hero, canonicalHeroRecord);
+    // Wave 6 I6: Always re-snap hero Y onto primed walkable ground at their actual homeland (X, Z)
+    // so the protagonist mesh NEVER sinks below terrain or drifts away from the selection ring.
+    if (hero.position && Number.isFinite(Number(hero.position.x)) && Number.isFinite(Number(hero.position.z))) {
+      const snappedHeroPos = this._snapPos(hero.position.x, hero.position.z, hero.position.y ?? 0);
+      hero.position = { ...snappedHeroPos };
+      hero.spawnWorldPos = { ...snappedHeroPos };
+      canonicalHeroRecord.spawnWorldPos = { ...snappedHeroPos };
+    }
     if (
       creatorForm?.goldGp !== undefined ||
       creatorForm?.characterRecord?.goldGp !== undefined
@@ -5985,7 +6577,14 @@ class CinderCrownSteamApp {
     this._primeUnitV10CombatStats(hero);
     this.party = [hero];
     this.selectedPartyId = hero.id;
-    this._spawnUnitEntity(hero, { kind: 'party', archetype: hero.classId, yaw: 1.35 });
+    const spawnedHeroEnt = this._spawnUnitEntity(hero, { kind: 'party', archetype: hero.classId, yaw: 1.35 });
+    if (spawnedHeroEnt?.mesh) {
+      spawnedHeroEnt.mesh.position.set(hero.position.x, hero.position.y, hero.position.z);
+      spawnedHeroEnt.mesh.visible = true;
+    }
+    if (this.renderer3d?.focusOn) {
+      this.renderer3d.focusOn(hero.position, { immediate: true });
+    }
     this._initTier0SessionServices({
       sessionId: this._activeSessionId,
       heroRecord: canonicalHeroRecord,
@@ -5994,7 +6593,12 @@ class CinderCrownSteamApp {
 
     const starterCompKey = hero.classId === 'fighter' ? 'serina_starash' : 'kallen_oathbreaker';
     const starterComp = PARTY_TEMPLATES[starterCompKey]();
-    starterComp.position = this._snapPos(-2.6, 4.4);
+    // Place starter companion cleanly beside the hero at their real homeland spawn (never stranded at 0,0)
+    starterComp.position = this._snapPos(
+      (hero.position?.x ?? 0) + 2.4,
+      (hero.position?.z ?? 0) - 1.2,
+      hero.position?.y ?? 0
+    );
     this._primeUnitV10CombatStats(starterComp);
     this.party.push(starterComp);
     this._spawnUnitEntity(starterComp, { kind: 'party', archetype: starterComp.classId, yaw: 1.35 });
@@ -6030,7 +6634,7 @@ class CinderCrownSteamApp {
     this.equipped = {
       mainHand: { name: hero.meleeWeapon?.name || '冷铁破甲长剑', stat: `${hero.meleeWeapon?.damage || '1d8'} 伤害`, icon: hero.icon || 'icon_sword' },
       offHand: { name: '鸦纹橡木护盾', stat: '+2 护甲等级', icon: 'icon_shield' },
-      armor: { name: '剑湾镶钉旅甲', stat: `AC ${getEffectiveAC(hero)}`, icon: 'icon_shield' },
+      armor: { name: '边疆镶钉旅甲', stat: `AC ${getEffectiveAC(hero)}`, icon: 'icon_shield' },
       relic: { name: '灰铁行商催货契', stat: '察觉与交涉 +1', icon: 'icon_scroll' }
     };
 
@@ -12189,6 +12793,22 @@ class CinderCrownSteamApp {
 
     if (ent.kind === 'enemy' || ent.kind === 'hazard_barrel') {
       if (ent.unit && ent.unit.hp <= 0) return;
+      // Wave 6 I6 (W6-B4 / P0-4): Out of combat, first click focuses & inspects the hostile
+      // target with range feedback instead of accidentally launching an attack!
+      if (!this.combat?.inCombat && ent.kind === 'enemy' && this._focusedEnemyId !== ent.id) {
+        this._focusedEnemyId = ent.id;
+        this.hoveredEntity = ent;
+        this._updateHoverTargetPlaque?.(ent);
+        const distNow = distXZ(actor.position, ent.mesh.position);
+        this.hud?.spawnFloatingCallout?.(
+          ent.mesh.position,
+          `已锁定目标 ${ent.name || '敌方单位'}（${distNow.toFixed(1)}m），再次点击或选技开战`,
+          'info',
+          1500
+        );
+        return;
+      }
+      this._focusedEnemyId = null;
       const dist = distXZ(actor.position, ent.mesh.position);
       const targetFootR = resolveEntityFootprintRadius(ent.unit || ent.mesh, 0.65);
       const meleeBand = 2.4 + Math.max(0, targetFootR - 0.65);
@@ -13199,7 +13819,8 @@ class CinderCrownSteamApp {
       return;
     }
 
-    if (def.cost === 'reaction') {
+    // Wave 6 I6 (W6-B3 / P0-3): Normalize reaction checks across both `cost` and `actionCost` fields
+    if (isReactionDefinition(def)) {
       this.armedAbility = null;
       this.hud.state.armedAbilityId = null;
       actor.autoUseShieldReaction = true;
@@ -13240,10 +13861,50 @@ class CinderCrownSteamApp {
       ? { x: targetEnt.mesh.position.x, y: targetEnt.mesh.position.y, z: targetEnt.mesh.position.z }
       : { x: hit.point.x, y: hit.point.y, z: hit.point.z };
 
-    if (!def.aoeRadius && def.targetType !== 'point') {
+    // Wave 6 I6 (W6-B2 / P0-2): Route ground/ally/enemy/AoE targeting through CombatTargetResolver
+    const normalizedAction = getNormalizedCombatAction(def.id) || null;
+    if (normalizedAction && typeof resolveTargetSelection === 'function') {
+      const targetKind = normalizedAction.targeting?.kind;
+      const isGroundLike = targetKind === 'ground' || targetKind === 'surface';
+      const isAllyLike = targetKind === 'ally';
+      if (isGroundLike) {
+        const groundCheck = resolveTargetSelection({
+          actionDef: normalizedAction,
+          actor,
+          hitEntity: null,
+          hitPoint: targetPoint,
+          combatants: this.combat?.combatants || this.party || [],
+          terrainSampler: {
+            getElevationAt: (x, z) => this._getActiveWalkableY(x, z, targetPoint.y ?? 0),
+            isWalkable: (x, z, y) => this.worldDirector?.isWalkable?.(x, z, y) ?? true
+          }
+        });
+        if (!groundCheck.ok) {
+          this.hud.spawnFloatingCallout(targetPoint, groundCheck.promptZh || '目标落点不可达', 'info');
+          return;
+        }
+        this._performCombatOrExploreAction(actor, def, null, groundCheck.resolvedPoint || targetPoint);
+        this._clearArmedState();
+        return;
+      }
+      if (isAllyLike && !def.aoeRadius) {
+        if (!targetUnit || targetUnit.faction !== 'party') {
+          this.hud.spawnFloatingCallout(targetPoint, '请点选一名友方目标进行施法', 'info');
+          return;
+        }
+        this._performCombatOrExploreAction(actor, def, targetUnit, targetUnit.position);
+        this._clearArmedState();
+        return;
+      }
+    }
+
+    if (!def.aoeRadius && def.targetType !== 'point' && def.targetType !== 'ground') {
       if (def.healFormula || def.id === 'haste' || def.id === 'bless' || def.id === 'bardic_inspiration') {
-        const ally = targetUnit && targetUnit.faction === 'party' ? targetUnit : actor;
-        this._performCombatOrExploreAction(actor, def, ally, ally.position);
+        if (!targetUnit || targetUnit.faction !== 'party') {
+          this.hud.spawnFloatingCallout(targetPoint, '请点选一名友方目标', 'info');
+          return;
+        }
+        this._performCombatOrExploreAction(actor, def, targetUnit, targetUnit.position);
         this._clearArmedState();
         return;
       }
@@ -14095,7 +14756,10 @@ class CinderCrownSteamApp {
       );
 
       const finishAiTurn = () => {
-        this.combat.runHostileTurn(active.id);
+        const turnIdBefore = this.combat.getCurrentTurnId?.() ?? null;
+        // Wave 6 I6 (W6-B1 / P0-1): Single-writer turn progression — execute hostile actions
+        // with autoEndTurn=false and advance strictly ONCE via advanceTurnOnce().
+        this.combat.runHostileTurn(active.id, { autoEndTurn: false });
         if (enemyEnt) {
           if (distXZ(prevPos, active.position) > 0.2) {
             this.worldDirector.sculptor.faceDirection(
@@ -14115,7 +14779,15 @@ class CinderCrownSteamApp {
         this.audio.playSpellOrAttack('sword');
         this._checkCombatVictoryOrDefeat();
         if (this.combat?.inCombat) {
-          this.combat.endTurn();
+          if (typeof this.combat.advanceTurnOnce === 'function') {
+            this.combat.advanceTurnOnce({
+              expectedTurnId: turnIdBefore,
+              expectedActorId: active.id,
+              reason: 'hostile_turn_complete'
+            });
+          } else if (this.combat.getActiveCombatant?.()?.id === active.id) {
+            this.combat.endTurn();
+          }
           this._syncHud();
           this._advanceIfAiTurn();
         }

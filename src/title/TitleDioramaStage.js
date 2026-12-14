@@ -121,6 +121,78 @@ function createProceduralWaterDataTexture(size = 16) {
 }
 
 /**
+ * Deterministic 32x32 painterly twilight & citadel silhouette DataTexture for
+ * ultra-light static backdrop mode (zero DOM dependency, <= 1 draw call).
+ */
+function createProceduralStaticTitleTexture(size = 32) {
+  const dim = Math.max(8, Math.min(32, Math.floor(size)));
+  const data = new Uint8Array(dim * dim * 4);
+
+  for (let y = 0; y < dim; y += 1) {
+    const v = y / Math.max(1, dim - 1); // 0 = bottom, 1 = top in Three.js DataTexture
+    for (let x = 0; x < dim; x += 1) {
+      const u = x / Math.max(1, dim - 1);
+      const idx = (y * dim + x) * 4;
+
+      // Twilight indigo zenith blending into warm amber-dusk horizon on the right two-thirds
+      const horizonBand = Math.exp(-Math.pow((v - 0.34) / 0.16, 2));
+      const rightGlow = Math.exp(-Math.pow((u - 0.68) / 0.28, 2));
+      const dither = (((x * 17 + y * 31) % 5) - 2) * 2;
+
+      let r = 16 + Math.round((1 - v) * 22 + horizonBand * 56 + horizonBand * rightGlow * 92) + dither;
+      let g = 23 + Math.round((1 - v) * 26 + horizonBand * 38 + horizonBand * rightGlow * 54) + dither;
+      let b = 38 + Math.round((1 - v) * 32 + horizonBand * 16 - rightGlow * 6) + dither;
+
+      // Stepped silhouette of gorge cliffs, archbridge & lantern-lit citadel tower on right two-thirds
+      const inGorgeBase = u >= 0.42 && u <= 0.92 && v <= 0.24;
+      const inCitadelKeep = u >= 0.56 && u <= 0.78 && v <= 0.44;
+      const inWatchTower = u >= 0.62 && u <= 0.70 && v <= 0.66;
+      const inTowerSpire = u >= 0.64 && u <= 0.68 && v <= 0.74;
+      const inEmberBeacon = u >= 0.65 && u <= 0.67 && v >= 0.75 && v <= 0.81;
+      const inLanternWindow = u >= 0.65 && u <= 0.67 && v >= 0.52 && v <= 0.58;
+      const inCascade = u >= 0.74 && u <= 0.79 && v >= 0.18 && v <= 0.36;
+
+      if (inEmberBeacon) {
+        r = 255;
+        g = 190;
+        b = 84;
+      } else if (inLanternWindow) {
+        r = 255;
+        g = 176;
+        b = 76;
+      } else if (inCascade) {
+        r = 96;
+        g = 186;
+        b = 216;
+      } else if (inTowerSpire || inWatchTower || inCitadelKeep || inGorgeBase) {
+        r = 22 + Math.round(v * 14);
+        g = 28 + Math.round(v * 14);
+        b = 42 + Math.round(v * 16);
+      } else if (v > 0.68 && ((x * 73856093) ^ (y * 19349663)) % 29 === 0) {
+        // Subtle twilight stars in upper sky
+        r = 215;
+        g = 228;
+        b = 250;
+      }
+
+      data[idx] = Math.max(0, Math.min(255, r));
+      data[idx + 1] = Math.max(0, Math.min(255, g));
+      data[idx + 2] = Math.max(0, Math.min(255, b));
+      data[idx + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, dim, dim, THREE.RGBAFormat);
+  tex.magFilter = THREE.NearestFilter;
+  tex.minFilter = THREE.NearestFilter;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/**
  * Self-contained lightweight Three.js voxel title diorama / static backdrop stage.
  */
 export class TitleDioramaStage {
@@ -196,14 +268,18 @@ export class TitleDioramaStage {
     this.scene = new THREE.Scene();
     this.scene.name = 'TitleDioramaScene';
     this.scene.background = new THREE.Color(this._backgroundColor);
-    this.scene.fog = new THREE.FogExp2(this._backgroundColor, 0.022);
+    this.scene.fog = new THREE.FogExp2(this._backgroundColor, 0.013);
 
-    this.camera = new THREE.PerspectiveCamera(40, this._width / this._height, 0.25, 120);
+    this.camera = new THREE.PerspectiveCamera(38, this._width / this._height, 0.25, 140);
     this.camera.name = 'TitleDioramaCamera';
-    this._orbitRadius = 15.6;
-    this._orbitElevation = 8.4;
-    this._orbitBaseYaw = 0.56;
-    this._lookTarget = new THREE.Vector3(0, 2.35, 0);
+    this._orbitRadius = 24.4;
+    this._orbitElevation = 11.8;
+    this._orbitBaseYaw = 0.52;
+    this._dioramaCenter = new THREE.Vector3(0, 3.85, 0);
+    // Shift camera target slightly to screen-left so the full diorama frames cleanly
+    // across the right two-thirds of 16:9 / 16:10 viewports while keeping the left title menu clear.
+    this._horizontalFramingShift = 4.2;
+    this._lookTarget = new THREE.Vector3(0, 3.85, 0);
     this._updateCameraPose(0);
 
     this.rootGroup = new THREE.Group();
@@ -212,6 +288,7 @@ export class TitleDioramaStage {
 
     this._beaconMesh = null;
     this._beaconLight = null;
+    this._lanternMesh = null;
     this._waterTexture = null;
     this._emberInstancedMesh = null;
     this._emberSeeds = [];
@@ -354,19 +431,19 @@ export class TitleDioramaStage {
   }
 
   _buildLights() {
-    const hemi = new THREE.HemisphereLight(0xffdfb0, 0x26354a, 0.92);
-    hemi.position.set(0, 14, 0);
+    const hemi = new THREE.HemisphereLight(0xd8e6ff, 0x233146, 0.96);
+    hemi.position.set(0, 18, 0);
     this.scene.add(hemi);
     this._lights.push(hemi);
 
-    const sun = new THREE.DirectionalLight(0xffcf94, 1.35);
-    sun.position.set(10, 15, 9);
+    const sun = new THREE.DirectionalLight(0xffd39a, 1.48);
+    sun.position.set(12, 17, 11);
     sun.castShadow = false;
     this.scene.add(sun);
     this._lights.push(sun);
 
-    const beaconLight = new THREE.PointLight(0xff9b3d, 1.6, 12, 1.6);
-    beaconLight.position.set(-2.3, 4.9, -1.6);
+    const beaconLight = new THREE.PointLight(0xff9f3f, 2.1, 16, 1.45);
+    beaconLight.position.set(-2.35, 8.2, -1.65);
     beaconLight.castShadow = false;
     this.scene.add(beaconLight);
     this._lights.push(beaconLight);
@@ -379,10 +456,10 @@ export class TitleDioramaStage {
       createProceduralVoxelDataTexture(
         16,
         [
-          [88, 96, 112, 255],
-          [78, 86, 102, 255],
-          [102, 110, 124, 255],
-          [70, 76, 92, 255],
+          [94, 102, 118, 255],
+          [82, 90, 106, 255],
+          [108, 116, 130, 255],
+          [72, 79, 96, 255],
         ],
         11
       ),
@@ -399,35 +476,43 @@ export class TitleDioramaStage {
 
     // Shared flat-shaded voxel materials (minimal shader variants)
     const matCliff = this._trackMaterial(
-      new THREE.MeshLambertMaterial({ color: 0x5c6678, map: stoneTex }),
+      new THREE.MeshLambertMaterial({ color: 0x5c687c, map: stoneTex }),
       'title_mat_cliff'
     );
     const matTurf = this._trackMaterial(
-      new THREE.MeshLambertMaterial({ color: 0x5e8a47 }),
+      new THREE.MeshLambertMaterial({ color: 0x5a8f49 }),
       'title_mat_turf'
     );
+    const matEmerald = this._trackMaterial(
+      new THREE.MeshLambertMaterial({ color: 0x3b7848 }),
+      'title_mat_emerald'
+    );
     const matStone = this._trackMaterial(
-      new THREE.MeshLambertMaterial({ color: 0x8f8a80, map: stoneTex }),
+      new THREE.MeshLambertMaterial({ color: 0xa09a8e, map: stoneTex }),
       'title_mat_stone'
     );
     const matTimber = this._trackMaterial(
-      new THREE.MeshLambertMaterial({ color: 0x734a2c }),
+      new THREE.MeshLambertMaterial({ color: 0x73492a }),
       'title_mat_timber'
     );
     const matRoof = this._trackMaterial(
-      new THREE.MeshLambertMaterial({ color: 0x8e3b2e }),
+      new THREE.MeshLambertMaterial({ color: 0x9b3c2f }),
       'title_mat_roof'
     );
     const matFoliage = this._trackMaterial(
-      new THREE.MeshLambertMaterial({ color: 0xc97b32 }),
+      new THREE.MeshLambertMaterial({ color: 0xd98434 }),
       'title_mat_foliage'
+    );
+    const matLantern = this._trackMaterial(
+      new THREE.MeshBasicMaterial({ color: 0xffd17a }),
+      'title_mat_lantern'
     );
     const matWater = this._trackMaterial(
       new THREE.MeshBasicMaterial({
         color: 0x7fd4ec,
         map: waterTex,
         transparent: true,
-        opacity: 0.88,
+        opacity: 0.9,
       }),
       'title_mat_water'
     );
@@ -435,7 +520,7 @@ export class TitleDioramaStage {
       new THREE.MeshBasicMaterial({
         color: 0xe6f8ff,
         transparent: true,
-        opacity: 0.82,
+        opacity: 0.86,
       }),
       'title_mat_foam'
     );
@@ -444,70 +529,98 @@ export class TitleDioramaStage {
       'title_mat_ember'
     );
 
-    // 1-3: Gorge foundation and stepped cliff terraces (strictly BoxGeometry)
-    const gBase = this._trackGeometry(new THREE.BoxGeometry(10.8, 1.8, 10.4), 'title_geo_base');
-    this._addVoxelMesh('gorge_cliff_base', gBase, matCliff, [0, 0.9, 0]);
+    // 1-4: Gorge foundation and stepped cliff terraces (strictly BoxGeometry)
+    const gBase = this._trackGeometry(new THREE.BoxGeometry(11.4, 1.7, 10.6), 'title_geo_base');
+    this._addVoxelMesh('gorge_cliff_base', gBase, matCliff, [0, 0.85, 0]);
 
-    const gTerraceW = this._trackGeometry(new THREE.BoxGeometry(4.6, 2.2, 8.6), 'title_geo_terrace_w');
-    this._addVoxelMesh('gorge_terrace_west', gTerraceW, matCliff, [-2.7, 2.1, -0.3]);
+    const gTerraceW = this._trackGeometry(new THREE.BoxGeometry(4.8, 2.2, 8.8), 'title_geo_terrace_w');
+    this._addVoxelMesh('gorge_terrace_west', gTerraceW, matCliff, [-2.85, 2.1, -0.25]);
 
-    const gTerraceE = this._trackGeometry(new THREE.BoxGeometry(3.8, 3.2, 7.6), 'title_geo_terrace_e');
-    this._addVoxelMesh('gorge_terrace_east', gTerraceE, matCliff, [3.1, 2.6, -0.8]);
+    const gTerraceE = this._trackGeometry(new THREE.BoxGeometry(4.0, 3.2, 7.8), 'title_geo_terrace_e');
+    this._addVoxelMesh('gorge_terrace_east', gTerraceE, matCliff, [3.2, 2.6, -0.7]);
 
-    // 4-5: Turf voxel caps
-    const gTurfW = this._trackGeometry(new THREE.BoxGeometry(4.5, 0.32, 8.4), 'title_geo_turf_w');
-    this._addVoxelMesh('meadow_cap_west', gTurfW, matTurf, [-2.7, 3.36, -0.3]);
+    const gCitadelPlinth = this._trackGeometry(new THREE.BoxGeometry(3.5, 1.25, 3.7), 'title_geo_citadel_plinth');
+    this._addVoxelMesh('citadel_terrace_high', gCitadelPlinth, matStone, [-2.45, 3.9, -1.65]);
 
-    const gTurfE = this._trackGeometry(new THREE.BoxGeometry(3.7, 0.32, 7.4), 'title_geo_turf_e');
-    this._addVoxelMesh('meadow_cap_east', gTurfE, matTurf, [3.1, 4.36, -0.8]);
+    // 5-7: Stepped meadow turf caps
+    const gTurfW = this._trackGeometry(new THREE.BoxGeometry(4.65, 0.3, 8.55), 'title_geo_turf_w');
+    this._addVoxelMesh('meadow_cap_west', gTurfW, matTurf, [-2.85, 3.35, -0.25]);
 
-    // 6-8: River basin, cascading waterfall curtain, and plunge foam
-    const gRiver = this._trackGeometry(new THREE.BoxGeometry(3.0, 0.24, 10.1), 'title_geo_river');
-    this._addVoxelMesh('river_basin', gRiver, matWater, [0.45, 1.86, 0.0]);
+    const gTurfE = this._trackGeometry(new THREE.BoxGeometry(3.85, 0.3, 7.55), 'title_geo_turf_e');
+    this._addVoxelMesh('meadow_cap_east', gTurfE, matTurf, [3.2, 4.35, -0.7]);
 
-    const gFall = this._trackGeometry(new THREE.BoxGeometry(1.9, 2.6, 0.42), 'title_geo_waterfall');
-    this._addVoxelMesh('waterfall_curtain', gFall, matWater, [1.2, 3.15, -3.7]);
+    const gTurfHigh = this._trackGeometry(new THREE.BoxGeometry(3.25, 0.24, 3.45), 'title_geo_turf_high');
+    this._addVoxelMesh('citadel_courtyard_turf', gTurfHigh, matTurf, [-2.45, 4.64, -1.65]);
 
-    const gFoam = this._trackGeometry(new THREE.BoxGeometry(2.3, 0.28, 1.45), 'title_geo_foam');
-    this._addVoxelMesh('waterfall_foam', gFoam, matFoam, [1.05, 1.98, -3.15]);
+    // 8-10: River basin, cascading waterfall curtain, and plunge foam
+    const gRiver = this._trackGeometry(new THREE.BoxGeometry(3.15, 0.24, 10.3), 'title_geo_river');
+    this._addVoxelMesh('river_basin', gRiver, matWater, [0.42, 1.82, 0.05]);
 
-    // 9-11: Stone arch footbridge spanning the gorge (parapets share geometry)
-    const gBridge = this._trackGeometry(new THREE.BoxGeometry(4.8, 0.38, 1.5), 'title_geo_bridge');
-    this._addVoxelMesh('stone_arch_bridge', gBridge, matStone, [0.45, 2.65, 1.45]);
+    const gFall = this._trackGeometry(new THREE.BoxGeometry(2.05, 2.85, 0.44), 'title_geo_waterfall');
+    this._addVoxelMesh('waterfall_curtain', gFall, matWater, [1.22, 3.25, -3.75]);
 
-    const gParapet = this._trackGeometry(new THREE.BoxGeometry(4.6, 0.34, 0.16), 'title_geo_parapet');
-    this._addVoxelMesh('bridge_parapet_north', gParapet, matStone, [0.45, 3.0, 0.78]);
-    this._addVoxelMesh('bridge_parapet_south', gParapet, matStone, [0.45, 3.0, 2.12]);
+    const gFoam = this._trackGeometry(new THREE.BoxGeometry(2.45, 0.28, 1.55), 'title_geo_foam');
+    this._addVoxelMesh('waterfall_foam', gFoam, matFoam, [1.05, 1.96, -3.15]);
 
-    // 12-15: Mill-Gorge Beacon Shrine & glowing Cinder Crown crystal
-    const gTower = this._trackGeometry(new THREE.BoxGeometry(2.0, 2.4, 2.0), 'title_geo_tower');
-    this._addVoxelMesh('shrine_tower_base', gTower, matStone, [-2.4, 4.7, -1.6]);
+    // 11-15: Stone arch footbridge spanning the gorge with twin arch piers & parapets
+    const gBridge = this._trackGeometry(new THREE.BoxGeometry(5.1, 0.38, 1.6), 'title_geo_bridge');
+    this._addVoxelMesh('stone_arch_bridge', gBridge, matStone, [0.42, 2.72, 1.55]);
 
-    const gRoofLow = this._trackGeometry(new THREE.BoxGeometry(2.6, 0.62, 2.6), 'title_geo_roof_low');
-    this._addVoxelMesh('shrine_roof_lower', gRoofLow, matRoof, [-2.4, 6.2, -1.6]);
+    const gPier = this._trackGeometry(new THREE.BoxGeometry(0.68, 1.15, 1.48), 'title_geo_bridge_pier');
+    this._addVoxelMesh('bridge_pier_west', gPier, matStone, [-0.88, 2.08, 1.55]);
+    this._addVoxelMesh('bridge_pier_east', gPier, matStone, [1.72, 2.08, 1.55]);
 
-    const gRoofTop = this._trackGeometry(new THREE.BoxGeometry(1.5, 0.56, 1.5), 'title_geo_roof_top');
-    this._addVoxelMesh('shrine_roof_upper', gRoofTop, matRoof, [-2.4, 6.78, -1.6]);
+    const gParapet = this._trackGeometry(new THREE.BoxGeometry(4.9, 0.34, 0.18), 'title_geo_parapet');
+    this._addVoxelMesh('bridge_parapet_north', gParapet, matStone, [0.42, 3.08, 0.84]);
+    this._addVoxelMesh('bridge_parapet_south', gParapet, matStone, [0.42, 3.08, 2.26]);
 
-    const gBeacon = this._trackGeometry(new THREE.BoxGeometry(0.52, 0.86, 0.52), 'title_geo_beacon');
+    // 16-21: Stepped Citadel Keep, Lantern-Lit Watchtower, Twin Roofs & Glowing Ember Crown
+    const gKeep = this._trackGeometry(new THREE.BoxGeometry(2.8, 1.45, 2.8), 'title_geo_citadel_keep');
+    this._addVoxelMesh('citadel_keep_base', gKeep, matStone, [-2.45, 5.42, -1.65]);
+
+    const gTower = this._trackGeometry(new THREE.BoxGeometry(1.75, 2.35, 1.75), 'title_geo_tower');
+    this._addVoxelMesh('shrine_tower_base', gTower, matStone, [-2.45, 6.72, -1.65]);
+
+    const gLanternBand = this._trackGeometry(new THREE.BoxGeometry(1.86, 0.42, 1.86), 'title_geo_tower_lanterns');
+    this._lanternMesh = this._addVoxelMesh('shrine_tower_lanterns', gLanternBand, matLantern, [-2.45, 7.12, -1.65]);
+
+    const gRoofLow = this._trackGeometry(new THREE.BoxGeometry(2.55, 0.52, 2.55), 'title_geo_roof_low');
+    this._addVoxelMesh('shrine_roof_lower', gRoofLow, matRoof, [-2.45, 8.12, -1.65]);
+
+    const gRoofTop = this._trackGeometry(new THREE.BoxGeometry(1.48, 0.52, 1.48), 'title_geo_roof_top');
+    this._addVoxelMesh('shrine_roof_upper', gRoofTop, matRoof, [-2.45, 8.64, -1.65]);
+
+    const gBeacon = this._trackGeometry(new THREE.BoxGeometry(0.56, 0.92, 0.56), 'title_geo_beacon');
     this._beaconMesh = this._addVoxelMesh(
       'cinder_beacon_core',
       gBeacon,
       matEmber,
-      [-2.4, 7.65, -1.6],
+      [-2.45, 9.52, -1.65],
       [0, Math.PI / 4, 0]
     );
 
-    // 16-17: Stylized autumn amber voxel tree
-    const gTrunk = this._trackGeometry(new THREE.BoxGeometry(0.38, 1.4, 0.38), 'title_geo_trunk');
-    this._addVoxelMesh('amber_tree_trunk', gTrunk, matTimber, [3.15, 5.2, 0.85]);
+    // 22-27: Tiered autumn-amber oak & emerald alpine pine trees
+    const gTrunk = this._trackGeometry(new THREE.BoxGeometry(0.38, 1.35, 0.38), 'title_geo_trunk');
+    this._addVoxelMesh('amber_tree_trunk', gTrunk, matTimber, [3.25, 5.15, 0.95]);
 
-    const gCanopy = this._trackGeometry(new THREE.BoxGeometry(1.75, 1.45, 1.75), 'title_geo_canopy');
-    this._addVoxelMesh('amber_tree_canopy', gCanopy, matFoliage, [3.15, 6.45, 0.85]);
+    const gCanopyLow = this._trackGeometry(new THREE.BoxGeometry(2.05, 1.15, 2.05), 'title_geo_canopy_low');
+    this._addVoxelMesh('amber_tree_canopy_low', gCanopyLow, matFoliage, [3.25, 6.22, 0.95]);
 
-    // 18: Single InstancedMesh for gently rising embers & autumn leaves (1 draw call)
+    const gCanopyTop = this._trackGeometry(new THREE.BoxGeometry(1.25, 0.85, 1.25), 'title_geo_canopy_top');
+    this._addVoxelMesh('amber_tree_canopy_top', gCanopyTop, matFoliage, [3.25, 7.15, 0.95]);
+
+    const gPineTrunk = this._trackGeometry(new THREE.BoxGeometry(0.34, 1.2, 0.34), 'title_geo_pine_trunk');
+    this._addVoxelMesh('emerald_tree_trunk', gPineTrunk, matTimber, [3.55, 5.05, -2.15]);
+
+    const gPineLow = this._trackGeometry(new THREE.BoxGeometry(1.85, 1.1, 1.85), 'title_geo_pine_low');
+    this._addVoxelMesh('emerald_tree_canopy_low', gPineLow, matEmerald, [3.55, 6.08, -2.15]);
+
+    const gPineTop = this._trackGeometry(new THREE.BoxGeometry(1.05, 1.05, 1.05), 'title_geo_pine_top');
+    this._addVoxelMesh('emerald_tree_canopy_top', gPineTop, matEmerald, [3.55, 7.08, -2.15]);
+
+    // 28: Single InstancedMesh for gently rising embers & autumn leaves (1 draw call; 28 <= 30 hard budget)
     if (this._emberCount > 0) {
-      const gEmber = this._trackGeometry(new THREE.BoxGeometry(0.14, 0.14, 0.14), 'title_geo_ember');
+      const gEmber = this._trackGeometry(new THREE.BoxGeometry(0.15, 0.15, 0.15), 'title_geo_ember');
       const inst = new THREE.InstancedMesh(gEmber, matEmber, this._emberCount);
       inst.name = 'floating_cinders_instanced';
       inst.castShadow = false;
@@ -515,8 +628,8 @@ export class TitleDioramaStage {
       this._emberSeeds = [];
       for (let i = 0; i < this._emberCount; i += 1) {
         const angle = (i / this._emberCount) * Math.PI * 2;
-        const radius = 1.6 + ((i * 37) % 100) * 0.042;
-        const baseY = 2.2 + ((i * 53) % 100) * 0.048;
+        const radius = 1.8 + ((i * 37) % 100) * 0.048;
+        const baseY = 2.0 + ((i * 53) % 100) * 0.062;
         const speed = 0.28 + ((i * 19) % 10) * 0.035;
         this._emberSeeds.push({ angle, radius, baseY, speed, phase: i * 0.71 });
       }
@@ -528,26 +641,17 @@ export class TitleDioramaStage {
   }
 
   _buildStaticBackdropGeometry() {
-    // Event-driven ultra-light static backdrop: 1 textured quad mesh (1 draw call)
+    // Event-driven ultra-light static backdrop: 1 textured BoxGeometry mesh (1 draw call)
     const skyTex = this._trackTexture(
-      createProceduralVoxelDataTexture(
-        16,
-        [
-          [20, 27, 42, 255],
-          [26, 35, 54, 255],
-          [34, 44, 66, 255],
-          [48, 42, 58, 255],
-        ],
-        29
-      ),
+      createProceduralStaticTitleTexture(32),
       'title_static_backdrop_tex'
     );
     const matBackdrop = this._trackMaterial(
       new THREE.MeshBasicMaterial({ color: 0xffffff, map: skyTex }),
       'title_static_backdrop_mat'
     );
-    const geoBackdrop = this._trackGeometry(new THREE.BoxGeometry(22, 13, 0.1), 'title_static_backdrop_geo');
-    this._addVoxelMesh('static_title_backdrop', geoBackdrop, matBackdrop, [0, 2.35, -6]);
+    const geoBackdrop = this._trackGeometry(new THREE.BoxGeometry(28, 16, 0.1), 'title_static_backdrop_geo');
+    this._addVoxelMesh('static_title_backdrop', geoBackdrop, matBackdrop, [0, 3.25, -6]);
   }
 
   _mountOptionalDomBackdrop() {
@@ -611,10 +715,30 @@ export class TitleDioramaStage {
   }
 
   _updateCameraPose(elapsedSec) {
-    const yaw = this._orbitBaseYaw + Math.sin(elapsedSec * 0.16) * 0.26;
-    const bobY = Math.sin(elapsedSec * 0.34) * 0.35;
-    const x = Math.sin(yaw) * this._orbitRadius;
-    const z = Math.cos(yaw) * this._orbitRadius;
+    if (this._mode === TITLE_STAGE_MODES.STATIC) {
+      this._lookTarget.set(0, 3.25, -6);
+      this.camera.position.set(0, 3.25, 13.5);
+      this.camera.lookAt(this._lookTarget);
+      this.camera.updateMatrixWorld();
+      return;
+    }
+    const yaw = this._orbitBaseYaw + Math.sin(elapsedSec * 0.14) * 0.18;
+    const bobY = Math.sin(elapsedSec * 0.32) * 0.28;
+    const aspect = this._width / Math.max(1, this._height);
+    const shiftWeight = clampNumber((aspect - 1.05) / 0.55, 0, 1, 1);
+    const rightX = Math.cos(yaw);
+    const rightZ = -Math.sin(yaw);
+    const leftOffset = this._horizontalFramingShift * shiftWeight;
+
+    // Look slightly screen-left of diorama center so the stepped citadel, bridge,
+    // waterfall, and trees compose cleanly in the right two-thirds of the viewport.
+    this._lookTarget.set(
+      this._dioramaCenter.x - rightX * leftOffset,
+      this._dioramaCenter.y,
+      this._dioramaCenter.z - rightZ * leftOffset
+    );
+    const x = this._lookTarget.x + Math.sin(yaw) * this._orbitRadius;
+    const z = this._lookTarget.z + Math.cos(yaw) * this._orbitRadius;
     this.camera.position.set(x, this._orbitElevation + bobY, z);
     this.camera.lookAt(this._lookTarget);
     this.camera.updateMatrixWorld();
@@ -661,10 +785,10 @@ export class TitleDioramaStage {
 
     if (this._beaconMesh) {
       this._beaconMesh.rotation.y += dt * 0.65;
-      this._beaconMesh.position.y = 7.65 + Math.sin(this._elapsed * 1.8) * 0.12;
+      this._beaconMesh.position.y = 9.52 + Math.sin(this._elapsed * 1.8) * 0.14;
     }
     if (this._beaconLight) {
-      this._beaconLight.intensity = 1.45 + Math.sin(this._elapsed * 2.4) * 0.28;
+      this._beaconLight.intensity = 1.9 + Math.sin(this._elapsed * 2.4) * 0.32;
     }
     if (this._waterTexture) {
       this._waterTexture.offset.y = (this._elapsed * 0.55) % 1;
@@ -816,6 +940,7 @@ export class TitleDioramaStage {
     this._height = h;
     this.camera.aspect = w / h;
     this.camera.updateProjectionMatrix();
+    this._updateCameraPose(this._elapsed);
     this._dirty = true;
   }
 
@@ -952,6 +1077,7 @@ export class TitleDioramaStage {
 
     this._beaconMesh = null;
     this._beaconLight = null;
+    this._lanternMesh = null;
     this._waterTexture = null;
     this._emberInstancedMesh = null;
     this._renderer = null;
