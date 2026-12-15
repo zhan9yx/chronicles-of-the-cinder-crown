@@ -14,6 +14,7 @@
 
 import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
 import { paella } from './paella.js';
+import { upgradePart1CulinaryEntry } from './mastercraftPart1.js';
 import { MonsterCulinaryIngredientAndDishBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { CULINARY_RECIPE_MAP } from './culinaryRecipes.js';
@@ -1187,5 +1188,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c2_dish_feast_greyharbor_seafood_paella_pan') return upgrade(entry, paella, 0.006, [67, 21, 53]);
-  return entry;
+  return upgradePart1CulinaryEntry(entry);
 }
