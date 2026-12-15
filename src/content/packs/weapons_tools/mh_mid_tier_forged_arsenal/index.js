@@ -1,6 +1,7 @@
 /**
  * @file src/content/packs/weapons_tools/mh_mid_tier_forged_arsenal/index.js
- * Wave 8 Track C Round C11 Subagent 7/10: `pack_c11_mh_mid_tier_forged_arsenal`.
+ * Wave 8 Track C Round C11 Subagent 7/10 + Voxel V3 Wave 13 Carbon-07 & Wave 16 Carbon-09 (32/32 Full-Pack V3):
+ * `pack_c11_mh_mid_tier_forged_arsenal`.
  *
  * Exports 32 bespoke mid-tier ecological monster-forged gear assets (`domain: 'weapons_tools'`,
  * ID prefix `c11_mhg_`, `iconRecipe.recipeId` prefix `icon_c11_mhg_`):
@@ -39,6 +40,7 @@ import {
   getCompiledMidTierGearRecord,
 } from './mhMidTierVoxelEngine.js';
 import { upgradeMidTierArsenalPart1Entry } from './mastercraftPart1.js';
+import { upgradeMidTierArsenalPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c11_mh_mid_tier_forged_arsenal';
 export const PACK_VERSION = '1.0.0';
@@ -199,7 +201,9 @@ function createMidTierMonsterGearDescriptor(spec) {
 
 export const entries = Object.freeze(
   ALL_32_MH_MID_TIER_SPECS.map((spec) =>
-    upgradeMidTierArsenalPart1Entry(createMidTierMonsterGearDescriptor(spec))
+    upgradeMidTierArsenalPart2Entry(
+      upgradeMidTierArsenalPart1Entry(createMidTierMonsterGearDescriptor(spec))
+    )
   )
 );
 
