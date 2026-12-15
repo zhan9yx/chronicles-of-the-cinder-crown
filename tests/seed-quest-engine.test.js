@@ -86,7 +86,7 @@ test('seed-specific scarcity, caps and scaling with private luck',()=>{
 function fixture(index=0) {
   const worldSeed='ferry',worldId=createWorldId({deterministicSeed:worldSeed});
   const passportId=createPassportId({deterministicSeed:'owner'});
-  const passport=ensurePassportRewardSlices({passportId,version:1,identity:{name:'苏禾'}},passportId);
+  const passport=ensurePassportRewardSlices({passportId,version:1,identity:{name:'艾伦'}},passportId);
   const rewards=new RewardGrantService({defaultWorldId:worldId,defaultWorldSeed:worldSeed,rewardCatalog:seedRewardCatalog});
   rewards.registerPassport(passport);
   const budget=new WorldRarityBudgetManager({worldId,worldSeed});
@@ -204,14 +204,14 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     assert.ok(scene.children.every(g=>g.children.some(o=>o.userData.vertexCount>0)));
     hero.position=live.binder.entities[0].position;
     assert.ok(live.interact(hero));
-    assert.equal(view.speakerName,'万七');
+    assert.equal(view.speakerName,'加里克');
     const bid=seedQuests[2].stages[0];
     assert.equal(view.aside,bid.clueFlavorZh);
     view.choices.find(c=>c.label==='翻看旅途笔记').onSelect();
     assert.equal(view.text,bid.journalZh);
     assert.equal(view.speakerTitle,bid.objectiveZh);
     view.choices[0].onSelect();
-    assert.equal(view.speakerName,'万七');
+    assert.equal(view.speakerName,'加里克');
     view.choices[0].onSelect();view.choices[0].onSelect();
     assert.equal(scene.children.length,0);
     const save=JSON.parse(JSON.stringify(live.serialize()));
@@ -219,7 +219,7 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     live=start();live.restore(save,hero);live.update(hero);
     hero.position=live.binder.entities[0].position;
     live.interact(hero);
-    assert.equal(view.speakerName,'裴屑');
+    assert.equal(view.speakerName,'托尔加');
     assert.match(view.choices[1].label,/^\[物品：铁凿\]/);
     view.choices.find(c=>c.label==='翻看旅途笔记').onSelect();
     view.choices.find(c=>c.label==='上一页').onSelect();
@@ -231,7 +231,7 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     view.choices[2].onSelect();
     const home=seedQuests[2].stages.find(s=>s.id==='home');
     assert.equal(view.text,home.reactionZh);
-    assert.equal(view.speakerName,'裴屑');
+    assert.equal(view.speakerName,'托尔加');
     assert.ok(view.aside.includes(seedRewardCatalog.get(home.reward).flavorZh));
     assert.equal(banners.length,before);
     const delayed=view.choices[0].onSelect;
