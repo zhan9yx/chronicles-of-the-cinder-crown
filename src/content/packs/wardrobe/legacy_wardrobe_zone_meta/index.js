@@ -1,16 +1,16 @@
 /**
  * @file src/content/packs/wardrobe/legacy_wardrobe_zone_meta/index.js
- * Wave 7 Round C7 / Resculpt Wave R2-04a Lazy-Loadable Asset Pack:
+ * Wave 7 Round C7 / Resculpt Wave R2-04a + Voxel V3 Wave 16 Carbon-01 Full-Pack 24/24 Lazy-Loadable Asset Pack:
  * `pack_c7_legacy_wardrobe_zone_meta` (domain: 'wardrobe').
  *
  * Deliverables:
  * A. Complete rigid micro-voxel vs Route C soft-cloth partition index (`LEGACY_WARDROBE_ZONE_INDEX`
  *    & `resolveGarmentRigidSoftZones`) covering all 119 historical C1-C6 garments across the 50
  *    manifest packs, all 140 core 7-slot x 20-set wardrobe garments, and 20 C7 garments,
- *    packaged into 4 slot-group `category: 'narrative'` atlas entries + direct module/pack exports.
- * B. 20 V2-sculpted multi-cultural daily casual & occupational workwear 3D micro-voxel garments
- *    (`category: 'garment'`, `voxelSizeMeters: 0.018-0.022m`) with 26-neighbor Baked Vertex AO,
- *    1-voxel thin draped aprons/slickers/mantles, dual-channel dyeing, and `hybridRenderHints`.
+ *    packaged into 4 slot-group `category: 'narrative'` V3 tailor-mannequin & codex atlas entries + direct module/pack exports.
+ * B. 20 V3-mastercraft multi-cultural daily casual & occupational workwear 3D micro-voxel garments
+ *    (`category: 'garment'`) with Baked Vertex AO, continuous draped aprons/slickers/mantles,
+ *    dual-channel dyeing, `{ contractBudget: true }` `budgetVariant`, and `hybridRenderHints`.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -30,6 +30,7 @@ import {
   parseDyeHex,
 } from './workwearVoxelMesher.js';
 import { C7_DAILY_WORKWEAR_SPECS } from './dailyWorkwearSculptors.js';
+import { upgradeLegacyWardrobeEntry } from './mastercraftPart1.js';
 
 export {
   LEGACY_WARDROBE_ZONE_INDEX,
@@ -383,11 +384,11 @@ function createWorkwearGarmentEntry(spec) {
 }
 
 export const ZONE_ATLAS_NARRATIVE_ENTRIES = Object.freeze(
-  ZONE_ATLAS_NARRATIVE_SPECS.map((spec) => createZoneAtlasNarrativeEntry(spec))
+  ZONE_ATLAS_NARRATIVE_SPECS.map((spec) => upgradeLegacyWardrobeEntry(createZoneAtlasNarrativeEntry(spec)))
 );
 
 export const DAILY_WORKWEAR_GARMENT_ENTRIES = Object.freeze(
-  C7_DAILY_WORKWEAR_SPECS.map((spec) => createWorkwearGarmentEntry(spec))
+  C7_DAILY_WORKWEAR_SPECS.map((spec) => upgradeLegacyWardrobeEntry(createWorkwearGarmentEntry(spec)))
 );
 
 export const LEGACY_WARDROBE_PACK_ENTRIES = Object.freeze([
