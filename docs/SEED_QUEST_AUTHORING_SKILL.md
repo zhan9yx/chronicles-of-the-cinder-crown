@@ -1,20 +1,31 @@
-# 烬冠之门 · 种子任务写作与验收 v3.1
+# 烬冠之门 · 种子任务写作与验收 v3.2
 
-面向 Session 3 的编剧、关卡作者与审稿人。动笔前请先熟悉本地参考语料库：
-- 风格与世界观：[异世界轻小说语料](narrative_reference/03_isekai_lightnovel_corpus.md)、[真实 RPG 官中实录](narrative_reference/04_real_rpg_quest_transcripts.md)、[Q1 病理复盘](narrative_reference/05_round_q1_tone_postmortem.md)
-- 文笔与去 AI 味技法：[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md)、[RPG 中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)
-- 历史补充：[物证与因果](narrative_reference/01_western_crpg_quest_corpus.md)、[世界事件](narrative_reference/02_mmorpg_isekai_quest_corpus.md)
+面向 Session 3 的编剧、关卡作者与审稿人。动笔前请按需加载世界观与技法参考：
+- **模块化世界观（渐进按需加载）**：先看 [世界观加载索引](world_bible/INDEX.md)，**每次必载** [通用世界观底座](world_bible/00_CORE_WORLD_LORE.md)，再按故事发生地**选择加载**对应地区档案（`docs/world_bible/regions/01`–`06`）与 [势力与角色认知分层](world_bible/07_factions_and_epistemic_boundaries.md)（确保村口路人不会张口背全大陆机密）。
+- **风格与文笔参考**：[异世界轻小说语料](narrative_reference/03_isekai_lightnovel_corpus.md)、[真实 RPG 官中实录](narrative_reference/04_real_rpg_quest_transcripts.md)、[Q1 病理复盘](narrative_reference/05_round_q1_tone_postmortem.md)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md)、[RPG 中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。
+- **历史补充**：[物证与因果](narrative_reference/01_western_crpg_quest_corpus.md)、[世界事件](narrative_reference/02_mmorpg_isekai_quest_corpus.md)。
 
 出现口径分歧时，一律以本页与当前校验器为准。所有参考语料只学结构、节奏与人物塑造，严禁把外部作品的角色名、专有名词、原句或标题带入游戏。
 
 ---
 
-## 交稿流程，先审故事，再做任务
+## 交稿流程：先自由写完整故事，再拆解成游戏任务
 
-1. **故事稿**由编剧照[纯中文模板](SEED_QUEST_SCRIPT_TEMPLATE.md)写到 `docs/quest_scripts/` 下，以 `.story.md` 收尾。先把人和事写顺，给检定失败留清楚的去向，专属模型只写外观、尺寸和可用的替代物。审稿人遮名盲读、朗读，再跑 `npm run eng:quest-scripts`。对白、选项、手札、物证、回应与余波一律零分号。通过检查后仍须人工定稿，未通过的稿件留在这一阶段。
-2. **入包**由结构化作者把定稿逐句录入 `seed_*_packNN.js`，包括原有的逗号、顿号和破折号。此时才绑定程序编号、场景锚点、检定数值、奖励、发现方式和模型。长度或分支不合规就标出原句交还编剧，禁止在入包时顺手润色。逐句比对，跑 `npm run eng:quests`、`npm run eng:quest-assets` 和 `node --test tests/seed-quest*.test.js`。
+创作与结构化彻底解耦，让氢模型编剧在动笔时**不受任何表单字段、JSON 语法或引擎拍数束缚**：
 
-对照[猎杀裂颚狼原稿](quest_scripts/examples/splitjaw_contract.story.md)、[第十二包](../src/content/quest_packs/seed_v3_exemplars_pack12.js)与[交接及追踪规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)。下文的构思与独立审稿都属于故事稿阶段，程序接口与三份可执行示例留给入包作者。
+1. **阶段 A · 自由体完整故事（`docs/quest_stories/<主题>/<故事名>.md`）**：
+   - 加载 `00_CORE_WORLD_LORE.md` + 1–2 份对应地区档案 + 角色认知分层后，直接像写一篇真正的多分支奇幻小说或互动剧本一样，把世界气氛、人物私心、多轮自然对话、中段误导与反转、关键抉择分叉、不同走向与结局余波完整写活。
+   - 不填表单栏目，不写程序 ID，不数拍数限制，末尾顺手附一句“若需专属建模的标志物/场景”即可。
+   - **故事篇幅与流程体量必须拉出层次**（绝不清一色 2–3 拍短平快）：
+     - **短篇遭遇（约 25%）**：约 800–1,500 字故事，适合街头急案、路边冲突、限时抢险，后续拆成 **2–3 拍**；
+     - **中篇完整支线（约 50%）**：约 2,000–4,000 字故事，包含多场景奔波、多人盘问、线索反转、真实战斗或潜入博弈，后续拆成 **5–8 拍**；
+     - **长篇多幕 / 跨区连环史诗（约 25%）**：约 4,500–10,000 字多幕或多章故事，适合深井异象、势力阴谋与香格里拉式独特剧情，后续拆成 **8–15 拍** 或 **3–5 章**跨日跨区系列。
+2. **阶段 B · 结构化拆解与入包（`docs/quest_scripts/` 可选拆解单 → `src/content/quest_packs/seed_*_packNN.js`）**：
+   - 故事本身读顺定稿后，再由结构化作者将其拆解为可执行的 `beats`、`combatBeat`、`seriesSpec`、`timeLimitSpec`、`discoverySpec`、`customAssetRequests` 与奖励绑定；需要逐拍抽查时可先经 [拆解单模板](SEED_QUEST_SCRIPT_TEMPLATE.md) 并跑 `npm run eng:quest-scripts`。
+   - 拆解时**完整保留原稿中写活的对白口吻与自然标点**（逗号、顿号、破折号、零分号），若某句因 HUD/按钮长度上限必须精简，须标回原句由作者收束，禁止机械剁成电报体。
+   - 入包后跑完 `npm run eng:quests`、`npm run eng:quest-assets` 与 `node --test tests/seed-quest*.test.js`。
+
+拆解单与入包对照见 [猎杀裂颚狼原稿](quest_scripts/examples/splitjaw_contract.story.md)、[第十二包](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 与 [交接及追踪规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)。下文的构思与独立审稿用于把关故事质量，程序接口与三份可执行示例供阶段 B 入包作者使用。
 
 ## 一、先立住人与事（写改硬分离，两段式作业）
 
