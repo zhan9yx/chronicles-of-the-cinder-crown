@@ -9,6 +9,7 @@
  * - Every `labelZh` strictly < 12 chars; every `name` 2-6 pure CJK; every `lore` 25-60 chars.
  */
 
+import { upgradeStoryCluePart1Entry } from './mastercraftPart1.js';
 import {
   MAT_EMISSIVE,
   stampClueBaseMat,
@@ -820,5 +821,5 @@ const JOURNEY_AND_URBAN_SPECS = [
 ];
 
 export const JOURNEY_AND_URBAN_CLUE_ENTRIES = Object.freeze(
-  JOURNEY_AND_URBAN_SPECS.map((spec) => createLivingStoryClueDescriptor(spec))
+  JOURNEY_AND_URBAN_SPECS.map((spec) => upgradeStoryCluePart1Entry(createLivingStoryClueDescriptor(spec)))
 );
