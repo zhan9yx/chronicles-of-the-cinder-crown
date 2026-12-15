@@ -12,8 +12,8 @@
 | Phase 1（Astra 金标） | 11 金标 | 11 | 全 7 类示范件 | 已完成并上线 | `efc805e` | 11/11 严格准入 PASS，66/66 回归 PASS |
 | Wave 01 | 10 | 152 | 建筑与室内结构 10 | 已合入并上线 | `7046c3a` | 152/152 严格准入 PASS，新增非住宅结构准入校验 (`0633ab0`) |
 | Wave 02 | 10 | 195 | 建筑与室内结构 10 | 已合入并上线 | `cdb944a` | 195/195（10 整包 224/224）PASS，累计 358 件 V3 资产上线 |
-| Wave 03 | 10 | 175 | 建筑 1 + 餐饮与遗物 9 | 进行中（3/10 已交付） | 待合并 | Carbon-01/03/04 已过检，其余 7 路并行推进中 |
-| Wave 04 | 10 | 181 | 餐饮与小型遗物 10 | 滑动窗口预补位中 | 待合并 | 已开启零空转跨波次补位 |
+| Wave 03 | 10 | 175 | 建筑 1 + 餐饮与遗物 9 | 10/10 已收齐并跑终检中 | 待出包 | 10 路已无冲突 cherry-pick，正在跑 8 道工程与 `--strict-v3` 门禁 |
+| Wave 04 | 10 | 181 | 餐饮与小型遗物 10 | 7+ 路并行推进中 | 待合并 | 滑动窗口零空转补位（`wt-w4-c01..c07`）运行中，零新弹窗 |
 | Wave 05 | 10 | 163 | 餐饮与小型遗物 10 | 待开始 | — | — |
 | Wave 06 | 10 | 172 | 餐饮与小型遗物 10 | 待开始 | — | — |
 | Wave 07 | 10 | 168 | 家具 8 + 生物骨骼 2 | 待开始 | — | — |
@@ -30,4 +30,13 @@
 ## 自动守望记录
 
 - `2026-12-15 01:55`：完成 `origin/main`（`a707c53`）与 `gh-pages`（`060b1ef`）推送，并向 Session 2 投递 Wave 01 ~ 16 启动指令，确认其进入 `正在深入思考…`。
-- `2026-12-15 10:28`：自动下载并 SHA-256 验真 `voxel-v3-waves01-02-08640a1-to-cdb944a.zip`，无损快进合入 Wave 01（`7046c3a`，152 项）与 Wave 02（`cdb944a`，195 项），累计 358 项 Voxel V3 资产全绿通过门禁并重部署在线画廊。
+- `2026-12-15 10:28`：自动下载并 SHA-256 验真 `voxel-v3-waves01-02-08640a1-to-cdb944a.zip`，无损快进合入 Wave 01（`7046c3a`，152 项）与 Wave 02（`cdb944a`，195 项），补齐 Session 1 提示的 `src/main.js` `set currentRegionName` 修复（`bca349e`），累计 355 件唯一 Voxel V3 资产通过全量门禁并重部署在线画廊（`gh-pages` `151bb27`）。
+- `2026-12-15 10:45`：守望 #3 确认 Session 2 零新弹窗全速运转——Wave 03 全部 10/10 提交已收齐无冲突 cherry-pick 正在跑最终 8 项门禁，Wave 04 同步滑动补位 7+ 路并行推进中。
+- **在线预览入口**：
+  - 门户：`https://zhan9yx.github.io/chronicles-of-the-cinder-crown/`
+  - Voxel V3 画廊（355 件实时上线，含剖切与骨骼动画）：`https://zhan9yx.github.io/chronicles-of-the-cinder-crown/asset-viewer.html?craft=v3&spin=0`
+  - 3D 混合展厅（7 代码 3D + 3 本地 MLX 图生 3D）：`https://zhan9yx.github.io/chronicles-of-the-cinder-crown/3d-pilot-viewer.html`
+- **关键本地环境与后台任务**：
+  - 本地轻量 Vite 服务：`http://localhost:1420`（daemon `task-3204`）
+  - Session 2 每 15 分钟自动守望：`task-3205`（复用浏览器子代理 `f681978f-deb5-4cae-a57d-cb509ae4898a`；本地画廊截图子代理 `d0a8e07d-8cef-40f9-9cb0-8118b6fedbf6`）
+  - 待后续推进的主城画面整治清单（源自 Session 1 终版图复盘）：① 换装 Voxel V3 建筑与植被（Wave 10–12）；② 主世界接入 Astra 实时阴影 + `WarmLightPool` 光影与重构 UI；③ 替换主城绿白棋盘格地面并升级室内剖切。
