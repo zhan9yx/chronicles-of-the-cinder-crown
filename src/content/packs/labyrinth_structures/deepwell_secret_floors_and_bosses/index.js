@@ -18,6 +18,7 @@ import {
   buildC9DeepwellAssetVisual,
   computeExactC9DeepwellBounds,
   upgradePart1DeepwellEntry,
+  upgradePart2DeepwellEntry,
 } from './secretFloorVoxelEngine.js';
 import {
   BREAKABLE_MONSTER_RELIC_SPECS,
@@ -484,7 +485,9 @@ export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
 );
 
 export const LOST_ENCLAVE_DWELLING_ENTRIES = Object.freeze(
-  LOST_ENCLAVE_DWELLING_SPECS.map((spec) => upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
+  LOST_ENCLAVE_DWELLING_SPECS.map((spec) =>
+    upgradePart2DeepwellEntry(upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
+  )
 );
 
 export const SECRET_STRUCTURE_ENTRIES = Object.freeze([
@@ -497,7 +500,9 @@ export const SECRET_MONSTER_ENTRIES = Object.freeze(
 );
 
 export const BREAKABLE_RELIC_ENTRIES = Object.freeze(
-  BREAKABLE_MONSTER_RELIC_SPECS.map((spec) => materializeBreakableRelicEntry(spec))
+  BREAKABLE_MONSTER_RELIC_SPECS.map((spec) =>
+    upgradePart2DeepwellEntry(materializeBreakableRelicEntry(spec))
+  )
 );
 
 export const entries = Object.freeze([

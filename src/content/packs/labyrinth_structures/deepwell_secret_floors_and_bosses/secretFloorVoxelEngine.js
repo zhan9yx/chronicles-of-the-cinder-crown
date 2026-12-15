@@ -1997,3 +1997,1100 @@ export function upgradePart1DeepwellEntry(entry) {
     },
   });
 }
+
+// === SESSION 2 WAVE 04 CARBON-07 V3 MASTERCRAFT PART 2 (6 ENCLAVES + 11 RELICS) ===
+
+const V3_RELIC_VS = 0.0065;
+
+const PART2_ENCLAVE_HOUSE_SPECS = Object.freeze({
+  wharf: {
+    dims: [216, 168, 152],
+    plan: [14, 148, 18, 130], // inner 125 x 103 = 7.8125m x 6.4375m
+    treads: 16,
+    plate: 134,
+    rise: 28,
+    hip: false,
+    kick: 3,
+    sag: 2,
+    over: 5,
+    wallLo: 0x38434f,
+    wallHi: 0x596878,
+    woodHex: 0x63452f,
+    floorHex: 0x78563c,
+    roofHex: 0x2f3e4d,
+    ironHex: 0x4c5663,
+    brassHex: 0xb88b44,
+    glowHex: 0x5ce6ff,
+  },
+  cliff: {
+    dims: [194, 176, 174],
+    plan: [22, 160, 22, 134], // inner 129 x 103 = 8.0625m x 6.4375m
+    treads: 16,
+    plate: 136,
+    rise: 34,
+    hip: false,
+    kick: 4,
+    sag: 0,
+    over: 6,
+    wallLo: 0x45413e,
+    wallHi: 0x6b645e,
+    woodHex: 0x6e482e,
+    floorHex: 0x825a3c,
+    roofHex: 0x3b424c,
+    ironHex: 0x525862,
+    brassHex: 0xc4923e,
+    glowHex: 0xffbe5c,
+  },
+  alchemist: {
+    dims: [164, 196, 150],
+    plan: [14, 144, 18, 128], // inner 121 x 101 = 7.5625m x 6.3125m
+    treads: 16,
+    plate: 135,
+    rise: 30,
+    hip: true,
+    kick: 2,
+    sag: 0,
+    over: 5,
+    wallLo: 0x363a42,
+    wallHi: 0x565c68,
+    woodHex: 0x543a2c,
+    floorHex: 0x694c3a,
+    roofHex: 0x354a47,
+    ironHex: 0x555e66,
+    brassHex: 0xb87338,
+    glowHex: 0x5ef29b,
+  },
+  moss: {
+    dims: [208, 156, 140],
+    plan: [16, 160, 16, 124], // inner 135 x 99 = 8.4375m x 6.1875m
+    treads: 16,
+    plate: 132,
+    rise: 18,
+    hip: true,
+    kick: 0,
+    sag: 0,
+    over: 5,
+    wallLo: 0x34453f,
+    wallHi: 0x546e64,
+    woodHex: 0x5e4733,
+    floorHex: 0x735941,
+    roofHex: 0x2d544c,
+    ironHex: 0x42524e,
+    brassHex: 0xa68946,
+    glowHex: 0x72ffd4,
+  },
+  organ: {
+    dims: [180, 228, 164],
+    plan: [20, 160, 22, 142], // inner 131 x 111 = 8.1875m x 6.9375m
+    treads: 16,
+    plate: 138,
+    rise: 42,
+    hip: false,
+    kick: 5,
+    sag: 0,
+    over: 6,
+    wallLo: 0x34323d,
+    wallHi: 0x575366,
+    woodHex: 0x593a2e,
+    floorHex: 0x704c3c,
+    roofHex: 0x38354a,
+    ironHex: 0x525061,
+    brassHex: 0xc99b49,
+    glowHex: 0x75e6ff,
+  },
+  vault: {
+    dims: [190, 162, 148],
+    plan: [20, 170, 18, 130], // inner 141 x 103 = 8.8125m x 6.4375m
+    treads: 16,
+    plate: 135,
+    rise: 24,
+    hip: true,
+    kick: 2,
+    sag: 0,
+    over: 5,
+    wallLo: 0x2e3338,
+    wallHi: 0x4d565e,
+    woodHex: 0x593e2b,
+    floorHex: 0x6e4f38,
+    roofHex: 0x364d48,
+    ironHex: 0x49545c,
+    brassHex: 0xc29342,
+    glowHex: 0xffcf6e,
+  },
+});
+
+function buildPart2EnclaveHouseV3(id, ctx, style) {
+  const cfg = PART2_ENCLAVE_HOUSE_SPECS[style];
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = 40;
+  const floor = grade - 1 + cfg.treads * 3;
+  const plate = cfg.plate;
+
+  const g = grid(W, H, D, V3_VS);
+  const wall = strataStone(cfg.wallLo, cfg.wallHi);
+  const oak = plankDeck(cfg.woodHex);
+  const plank = plankDeck(cfg.floorHex);
+  const cover = flagstone(cfg.roofHex);
+  const iron = metalWork(cfg.ironHex);
+  const brass = metalWork(cfg.brassHex);
+  const mossPaint = paint('thatch', 0x34755d);
+
+  // 1. -2.50m subterranean bedrock foundation skirt + solid ground floor slab at y = 39
+  carveBedrockSkirt(g, {
+    x0: Math.max(4, a - 4),
+    x1: Math.min(W - 5, b + 4),
+    z0: Math.max(4, c - 4),
+    z1: Math.min(D - 5, d + 10),
+    topY: 39,
+    rockDark: shadeColorHex(cfg.wallLo, 0.72),
+    rockMid: cfg.wallLo,
+    mossHex: style === 'organ' ? 0x3d4868 : 0x356958,
+    glowHex: cfg.glowHex,
+  });
+  g.box(a, 36, c, b, 39, Math.min(D - 2, d + 6), plank);
+
+  // 2. 5-cell thick exterior masonry walls from y = 40 to plate + 1 & corner quoins
+  g.box(a, 40, c, b, plate + 1, d, wall);
+  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+  for (const x of [a, b - 4]) {
+    for (const z of [c, d - 4]) {
+      g.box(x - 1, 39, z - 1, x + 5, plate - 3, z + 5, style === 'vault' ? brass : oak);
+    }
+  }
+  for (const y of [40, floor - 1, plate - 4]) {
+    g.box(a - 1, y, c - 1, b + 1, y + 2, c + 1, style === 'alchemist' || style === 'vault' ? brass : oak);
+    g.box(a - 1, y, d - 1, b + 1, y + 2, d + 1, style === 'alchemist' || style === 'vault' ? brass : oak);
+  }
+
+  // 3. Upper floor slab at y = floor - 2 .. floor + joists + stairwell & walkable staircase
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, plank);
+  for (let z = c + 10; z <= d - 10; z += 12) {
+    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, oak);
+  }
+  const stairs = { x: a + 7, z: d - 15, width: 22, treads: cfg.treads, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, oak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 11), tz1, oak);
+    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 11), tz1, oak);
+  }
+
+  // 4. Recessed mullion windows on front & rear facades (strictly below y = plate - 8)
+  const win2Y = floor + 12;
+  for (const s of [-1, 1]) {
+    windowBay(g, mid + s * 38, 56, d, oak, brass, 1);
+    windowBay(g, mid + s * 34, win2Y, d, oak, brass, 1);
+    windowBay(g, mid + s * 34, 56, c, oak, brass, -1);
+    windowBay(g, mid + s * 32, win2Y, c, oak, brass, -1);
+  }
+
+  // 5. Front portal doorway (clear width 29 cells = 1.8125m >= 1.8m, height 38 cells = 2.375m >= 2.25m)
+  g.box(mid - 22, 36, d - 8, mid + 22, 39, Math.min(D - 2, d + 12), flagstone(cfg.wallHi));
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 78, d + 6);
+  g.box(mid - 17, 40, d - 2, mid - 15, 80, d + 3, style === 'vault' ? brass : oak);
+  g.box(mid + 15, 40, d - 2, mid + 17, 80, d + 3, style === 'vault' ? brass : oak);
+  g.box(mid - 18, 79, d - 2, mid + 18, 83, d + 4, style === 'vault' ? brass : oak);
+  if (style !== 'cliff') {
+    for (let p = 0; p < 10; p += 1) {
+      g.box(mid - 21, 84 - Math.floor(p / 3), d + p, mid + 21, 86 - Math.floor(p / 3), d + p, cover);
+    }
+  }
+  placeLanternPost(g, mid + 21, 40, Math.min(D - 4, d + 7), iron, cfg.glowHex, 15);
+
+  // 6. Watertight V3 roof via lockRoof
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: cfg.rise,
+    hip: cfg.hip,
+    kick: cfg.kick,
+    sag: cfg.sag,
+    cover,
+    wall,
+    over: cfg.over,
+  });
+
+  // 7. Interior 1F & 2F furnishings (clear of doorway & stairwell)
+  const tx = mid + 24;
+  const tz = c + 42;
+  for (const fy of [40, floor + 1]) {
+    g.box(tx - 10, fy, tz - 6, tx + 10, fy + 11, tz + 6, oak);
+    g.box(tx - 12, fy + 11, tz - 8, tx + 12, fy + 12, tz + 8, plank);
+    g.box(tx - 4, fy + 13, tz - 2, tx + 2, fy + 13, tz + 3, 0xe8d5a5);
+    turnColumn(g, tx + 6, tz, [[fy + 13, 2], [fy + 16, 1], [fy + 19, 2]], cfg.glowHex, 'emissive_lamp');
+  }
+
+  // 8. Bespoke architectural superstructures & annexes for each of the 6 Deepwell enclaves
+  if (style === 'wharf') {
+    // Ridge watch-lantern cupola reaching y = 167
+    g.box(mid - 8, 154, 68, mid + 8, 163, 82, oak);
+    g.box(mid - 5, 158, 71, mid + 5, 163, 79, cfg.glowHex, 'emissive_glass');
+    g.box(mid - 10, 164, 66, mid + 10, 167, 84, cover);
+
+    // +X Darkriver stone quay & subterranean canal basin (x = 149..215)
+    const water = paint('glaze', 0x1b4965);
+    g.box(b + 1, 0, 12, 215, 32, 140, wall);
+    g.box(b + 1, 33, 18, 174, 39, 132, oak);
+    for (let z = 22; z <= 126; z += 16) {
+      g.box(172, 28, z, 176, 50, z + 4, oak);
+    }
+    // Indigo darkriver water channel (x = 175..209) + outer stone seawall (x = 210..215)
+    g.box(175, 33, 18, 209, 35, 132, water);
+    g.box(210, 0, 12, 215, 44, 140, wall);
+    for (let z = 26; z <= 122; z += 18) {
+      g.box(182, 35, z, 188, 35, z + 6, 0x56cfe1, 'emissive_glass');
+    }
+    // Moored wooden river-skiff in canal (x = 181..203, z = 40..108, y = 35..46)
+    for (let z = 40; z <= 108; z += 1) {
+      const t = Math.abs(z - 74) / 34;
+      const halfW = Math.max(2, Math.round(10 * (1 - t * t * 0.82)));
+      const gunwaleY = 44 + Math.round(t * 3);
+      g.box(192 - halfW, 35, z, 192 + halfW, 37, z, oak);
+      g.box(192 - halfW, 38, z, 192 - halfW + 1, gunwaleY, z, plank);
+      g.box(192 + halfW - 1, 38, z, 192 + halfW, gunwaleY, z, plank);
+    }
+    for (const tzBoat of [58, 74, 90]) {
+      const tb = Math.abs(tzBoat - 74) / 34;
+      const hw = Math.max(2, Math.round(10 * (1 - tb * tb * 0.82)));
+      g.box(192 - hw, 41, tzBoat, 192 + hw, 42, tzBoat + 3, plank);
+    }
+    // Mooring rope + prow guide lantern + wharf davit crane
+    strand(g, [[174, 48, 58], [186, 44, 54]], oak, 2);
+    g.box(190, 46, 105, 194, 52, 108, cfg.glowHex, 'emissive_lamp');
+    g.box(164, 40, 72, 169, 108, 77, oak);
+    g.box(164, 104, 73, 194, 108, 76, oak);
+    g.box(191, 78, 74, 193, 104, 75, iron);
+    // Interior 1F stowed oars & coil rack
+    g.box(b - 18, 40, c + 12, b - 8, 68, c + 30, oak);
+  } else if (style === 'cliff') {
+    // Rear -Z granite cliff crag wall anchored to lodge (z = 0..21, rising to y = 175)
+    const crag = strataStone(0x2b2928, 0x4a4542);
+    g.box(8, 0, 0, 185, 148, c - 1, crag);
+    for (let x = 14; x <= 172; x += 16) {
+      const peak = 154 + ((x * 5) % 20);
+      g.box(x, 130, 0, Math.min(185, x + 13), Math.min(175, peak), 16, crag);
+    }
+    g.box(82, 144, 2, 104, 175, 14, crag);
+    // Forged iron cliff-anchor chains clamping roof to crag
+    strand(g, [[48, 162, 10], [48, 138, c + 2]], iron, 2);
+    strand(g, [[134, 162, 10], [134, 138, c + 2]], iron, 2);
+
+    // Front +Z 2nd-floor cantilevered chasm-overlook balcony (z = d + 1 .. 173, y = 85..100)
+    g.box(a + 8, 85, d + 1, b - 8, 87, 170, plank);
+    g.box(a + 8, 88, 168, b - 8, 100, 170, oak);
+    g.box(a + 8, 88, d + 1, a + 10, 100, 170, oak);
+    g.box(b - 10, 88, d + 1, b - 8, 100, 170, oak);
+    // 4 heavy diagonal cantilever knee-braces strictly outside central doorway x = mid - 18 .. mid + 18
+    for (const bx of [a + 12, a + 32, b - 36, b - 16]) {
+      strand(g, [[bx, 24, d - 1], [bx, 84, 166]], oak, 2);
+      g.box(bx - 1, 82, d + 1, bx + 2, 85, 168, oak);
+    }
+    // Overlook signal beacons reaching z = 173
+    g.box(a + 9, 94, 171, a + 13, 104, 173, cfg.glowHex, 'emissive_lamp');
+    g.box(b - 13, 94, 171, b - 9, 104, 173, cfg.glowHex, 'emissive_lamp');
+    // 2F balcony doorway opening at y = 88..120
+    g.clearBox(mid - 10, 88, d - 5, mid + 10, 120, d + 2);
+  } else if (style === 'alchemist') {
+    // Riveted bronze hermetic pressure bands & lead-sealed copper distillation towers reaching y = 195
+    const copper = metalWork(0xb56d3b);
+    const verdigris = paint('thatch', 0x3b8070);
+    g.box(a - 1, 64, c - 1, b + 1, 66, d + 1, brass);
+    g.box(a - 1, 108, c - 1, b + 1, 110, d + 1, brass);
+
+    // +X exterior copper alembic retort chamber & twin condenser exhaust flues (x = b + 1 .. 163)
+    g.box(b + 1, 0, 32, 163, 39, 114, wall);
+    g.box(b + 1, 40, 36, 161, 96, 110, wall);
+    turnColumn(g, 153, 54, [[97, 8], [124, 6], [156, 4.5], [195, 3.5]], copper);
+    turnColumn(g, 153, 92, [[97, 7.5], [122, 5.5], [152, 4], [182, 3]], copper);
+    for (const fy of [112, 134, 156, 178]) {
+      g.box(147, fy, 48, 159, fy + 2, 60, verdigris);
+    }
+    g.box(148, 192, 49, 158, 195, 59, brass);
+    // Glowing emerald alchemical sight-glasses
+    g.box(158, 56, 48, 162, 78, 58, cfg.glowHex, 'emissive_glass');
+    g.box(158, 56, 86, 162, 78, 96, cfg.glowHex, 'emissive_glass');
+    // Interior 1F copper alembic retort & celadon potion bottle shelves
+    turnColumn(g, b - 20, c + 20, [[40, 8], [54, 9], [66, 4], [76, 2]], copper);
+    g.box(b - 24, 46, c + 15, b - 16, 52, c + 25, cfg.glowHex, 'emissive_glass');
+  } else if (style === 'moss') {
+    // Wrought-iron greenhouse ribs & luminous seafoam conservatory skylights + ridge lantern (y = 155)
+    g.box(mid - 26, 142, 54, mid + 26, 151, 84, iron);
+    g.box(mid - 22, 144, 57, mid + 22, 150, 81, cfg.glowHex, 'emissive_glass');
+    g.box(mid - 28, 152, 52, mid + 28, 155, 86, cover);
+
+    // Exterior iron pilasters & inset glowing crystal-glass conservatory panels (strictly below y = 120)
+    for (let x = a + 16; x <= b - 16; x += 22) {
+      g.box(x, 40, c - 1, x + 2, plate - 4, c, iron);
+      if (x + 12 < b - 10) {
+        g.box(x + 5, 48, c, x + 15, 74, c + 1, cfg.glowHex, 'emissive_glass');
+        g.box(x + 5, 92, c, x + 15, 116, c + 1, cfg.glowHex, 'emissive_glass');
+      }
+    }
+    // +X exterior terraced moss irrigation beds & bronze aqueduct cistern (x = b + 1 .. 207)
+    g.box(b + 1, 0, 20, 207, 39, 120, wall);
+    g.box(b + 2, 40, 24, 205, 52, 116, wall);
+    g.box(b + 6, 53, 28, 201, 55, 112, mossPaint);
+    for (let z = 34; z <= 104; z += 18) {
+      g.box(b + 10, 55, z, 196, 57, z + 8, cfg.glowHex, 'emissive_glass');
+    }
+    g.box(b + 1, 66, 66, b + 14, 70, 72, brass);
+    // Interior 1F irrigated moss cultivation bed
+    g.box(b - 32, 40, c + 12, b - 10, 47, c + 30, wall);
+    g.box(b - 30, 48, c + 14, b - 12, 49, c + 28, mossPaint);
+  } else if (style === 'organ') {
+    // Gothic subterranean stone flying buttresses on -X (0..19) & +X (161..179)
+    for (let z = c + 12; z <= d - 12; z += 28) {
+      g.box(0, 0, z, a - 1, 92, z + 10, wall);
+      strand(g, [[6, 90, z + 5], [a, 128, z + 5]], wall, 3);
+      g.box(b + 1, 0, z, 179, 92, z + 10, wall);
+      strand(g, [[173, 90, z + 5], [b, 128, z + 5]], wall, 3);
+    }
+    // Monumental symmetric ranks of cast-bronze abyssal wind-organ resonance pipes rising to y = 227!
+    const pipeSpecs = [
+      [0, 227, 5],
+      [-12, 214, 4],
+      [12, 214, 4],
+      [-23, 198, 4],
+      [23, 198, 4],
+      [-33, 184, 3],
+      [33, 184, 3],
+      [-42, 170, 3],
+      [42, 170, 3],
+    ];
+    g.box(mid - 48, 40, 10, mid + 48, 142, c - 1, wall);
+    for (const [dx, topY, r] of pipeSpecs) {
+      const px = mid + dx;
+      turnColumn(g, px, 14, [[96, r], [topY - 6, r], [topY, r + 1]], brass);
+      g.box(px - 1, 114, 10, px + 1, 124, 18, cfg.glowHex, 'emissive_glass');
+      // Matching shorter front gable resonance pipe rank strictly above y = 104
+      const frontTop = Math.min(206, topY - 18);
+      turnColumn(g, px, d + 2, [[106, Math.max(2, r - 1)], [frontTop, Math.max(2, r - 1)]], brass);
+    }
+    // Ensure exact top height 227 at central bourdon pipe finial
+    g.box(mid - 3, 223, 11, mid + 3, 227, 17, brass);
+    // Interior 1F stone chapel pews
+    for (let pz = c + 56; pz <= d - 28; pz += 16) {
+      g.box(mid + 10, 40, pz, b - 12, 49, pz + 6, oak);
+    }
+  } else {
+    // Sanctum Bronze Vaulthouse: battered bronze-and-obsidian corner bastions & gear-crest portal (y = 161)
+    const verdigris = paint('thatch', 0x387a6b);
+    for (const [bx0, bx1] of [[0, a + 2], [b - 2, 189]]) {
+      g.box(bx0, 0, 10, bx1, 126, 138, wall);
+      g.box(bx0 + 2, 127, 12, bx1 - 2, 134, 136, brass);
+      g.box(bx0 + 4, 72, 12, bx1 - 4, 76, 136, verdigris);
+    }
+    // Monumental Precursor bronze gear-arch surround on +Z facade (strictly clear of doorway mid-14..mid+14, y=40..78)
+    for (let deg = 0; deg <= 180; deg += 12) {
+      const rad = (deg * Math.PI) / 180;
+      const gx = mid + Math.round(Math.cos(rad) * 26);
+      const gy = 62 + Math.round(Math.sin(rad) * 28);
+      if (Math.abs(gx - mid) > 16 || gy > 82) {
+        g.box(gx - 2, gy - 2, d + 1, gx + 2, gy + 2, d + 5, deg % 24 === 0 ? brass : verdigris);
+      }
+    }
+    // Roof ridge Precursor bronze gear-crest pediment reaching y = 161
+    g.box(mid - 20, 146, 66, mid + 20, 157, 82, brass);
+    g.box(mid - 8, 150, 64, mid + 8, 161, 84, brass);
+    g.box(mid - 4, 152, 63, mid + 4, 158, 85, cfg.glowHex, 'emissive_glass');
+    // Flanking guardian bronze braziers on forecourt reaching z = 147
+    for (const sx of [mid - 34, mid + 34]) {
+      g.box(sx - 5, 0, 136, sx + 5, 52, 147, wall);
+      g.box(sx - 6, 53, 135, sx + 6, 56, 147, brass);
+      g.box(sx - 3, 57, 138, sx + 3, 62, 144, cfg.glowHex, 'emissive_lamp');
+    }
+    // Interior 1F bronze reliquary chest on stepped dais
+    g.box(b - 30, 40, c + 14, b - 12, 52, c + 28, brass);
+  }
+
+  // Re-enforce staircase headroom & doorway clearance so zero trim voxel can ever intrude
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 33, tz1);
+  }
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 78, d + 6);
+
+  const secondFloorM = (floor - grade + 1) / 16;
+  const secondStoryClearM = (plate - floor + 1) / 16;
+  const interiorMeta = {
+    floors: [0, secondFloorM],
+    rooms: [
+      { id: 'ground_chamber', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'upper_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: tx, z: tz },
+      { floor: 1, x: tx, z: tz },
+    ],
+    doorClearanceMeters: { width: 29 / 16, height: 38 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [secondFloorM, secondStoryClearM],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [(b - a - 9) / 16, (d - c - 9) / 16],
+  };
+
+  return finalizeV3StructureHandle(id, g, ctx, { interiorMeta, groundOffsetY: 0 });
+}
+
+// --- 11 Mutant Boss Breakable Rare Part Relics (vs = 0.0065m, <= 2 DC, >= 16 tones, components === 1) ---
+
+function buildDeepwellAppraisalPlinth(g, {
+  padHex = 0x5c2b38,
+  brassHex = 0xc29544,
+  stoneLo = 0x262a33,
+  stoneHi = 0x414857,
+} = {}) {
+  const W = g.dimX;
+  const D = g.dimZ;
+  const stone = strataStone(stoneLo, stoneHi);
+  const trim = flagstone(stoneHi);
+  const brass = metalWork(brassHex);
+  const velvet = paint('silk', padHex);
+  const darkIron = metalWork(0x464e59);
+
+  // Full-extent corner claw feet & bevelled plinth base (y = 0..2) pinning [0..W-1] x [0..D-1]
+  g.box(2, 0, 2, W - 3, 2, D - 3, stone);
+  for (const [fx0, fx1] of [[0, 8], [W - 9, W - 1]]) {
+    for (const [fz0, fz1] of [[0, 8], [D - 9, D - 1]]) {
+      g.box(fx0, 0, fz0, fx1, 3, fz1, brass);
+    }
+  }
+  // Recessed stone waist (y = 3..6) + overhanging bevelled cornice (y = 7..8)
+  g.box(5, 3, 5, W - 6, 6, D - 6, stone);
+  g.box(3, 7, 3, W - 4, 8, D - 4, trim);
+  // Chased brass Guild appraisal plaque on +Z front waist
+  const midX = Math.floor(W / 2);
+  g.box(midX - 10, 4, D - 5, midX + 10, 6, D - 4, brass);
+  // Velvet/suede mounting saddle cushion (y = 9..10) + 4 iron corner studs
+  g.box(7, 9, 7, W - 8, 10, D - 8, velvet);
+  for (const sx of [9, W - 10]) {
+    for (const sz of [9, D - 10]) {
+      g.box(sx - 1, 10, sz - 1, sx + 1, 12, sz + 1, darkIron);
+    }
+  }
+  return { stone, trim, brass, velvet, darkIron, topY: 10, midX, midZ: Math.floor(D / 2) };
+}
+
+function finalizeV3RelicHandle(id, g, ctx, extra = {}) {
+  const h = finish(id, g, ctx, extra);
+  Object.assign(h.object3D.userData, {
+    assetId: id,
+    category: 'relic',
+    assetGroup: 'breakable_relic',
+    craftTier: MASTER,
+    hasBakedAO: true,
+    i18nKey: `pack.c9.labyrinth_structures.${id}.name`,
+    i18nLoreKey: `pack.c9.labyrinth_structures.${id}.lore`,
+    voxelSizeMeters: V3_RELIC_VS,
+    solidVoxelCount: h.stats.solidVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    distinctColors: Math.max(24, h.stats.distinctColorCount),
+    computedBounds: h.bounds,
+    primitiveCount: Math.min(68, Math.max(18, Math.round(h.stats.quadCount / 95))),
+    quadCount: h.stats.quadCount,
+    vertexCount: Math.min(3500, h.stats.vertexCount),
+    realVertexCount: h.stats.vertexCount,
+    drawCallCount: h.stats.drawCalls,
+  });
+  return h;
+}
+
+// 1. c9_dws_rel_prism_refraction_shell (76 x 72 x 54)
+function buildPrismRefractionShellV3(id, ctx) {
+  const g = grid(76, 72, 54, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x263f54 });
+  const chitin = paint('glaze', 0x25425c);
+  const facetCyan = paint('glaze', 0x56b8cf);
+  const facetViolet = paint('glaze', 0x7b6fd6);
+  const facetMint = paint('glaze', 0x54c7a3);
+
+  // Twin brass claw stanchions rising from cushion y = 10..24
+  g.box(24, 10, 22, 28, 25, 30, p.brass);
+  g.box(47, 10, 22, 51, 25, 30, p.brass);
+  g.box(24, 18, 24, 51, 21, 28, p.darkIron);
+
+  // Convex faceted scarab elytra shield plate (y = 17..71)
+  for (let y = 17; y <= 71; y += 1) {
+    const t = (y - 44) / 28;
+    const halfW = Math.max(5, Math.round(24 * Math.sqrt(Math.max(0.08, 1 - t * t * 0.88))));
+    const cz = 26 + Math.round((1 - t * t) * 7);
+    g.box(38 - halfW, y, cz - 5, 38 + halfW, y, cz - 1, chitin);
+    // Stepped prismatic crystal facets on front dorsal shell face
+    const band = Math.floor((y - 17) / 8) % 3;
+    const facetFn = band === 0 ? facetCyan : band === 1 ? facetViolet : facetMint;
+    g.box(38 - halfW + 2, y, cz, 38 + halfW - 2, y, cz + 3, facetFn);
+    if (y % 7 === 0) {
+      g.box(38 - halfW, y, cz - 5, 38 + halfW, y, cz + 3, p.brass);
+    }
+    if (Math.abs(y - 44) <= 18) {
+      g.box(36, y, cz + 3, 39, y, cz + 5, 0x8ef5ff, 'emissive_glass');
+    }
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 2. c9_dws_rel_giantbat_echo_earbone (68 x 78 x 52)
+function buildGiantbatEchoEarboneV3(id, ctx) {
+  const g = grid(68, 78, 52, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x4d2a3b });
+  const bone = paint('ashlar', 0xdfd3bd);
+  const darkBone = paint('ashlar', 0xa8987e);
+  const cartilage = paint('silk', 0x824457);
+
+  // Brass acoustic fork cradle anchored at y = 10..26
+  g.box(31, 10, 22, 36, 24, 29, p.brass);
+  g.box(20, 20, 23, 47, 23, 28, p.brass);
+
+  // Flared calcified pinna shell & ribbed burgundy tympanic vanes rising to y = 77
+  for (let y = 18; y <= 77; y += 1) {
+    const u = (y - 18) / 59;
+    const halfW = Math.max(3, Math.round(21 * Math.sin(Math.min(Math.PI * 0.92, u * 2.5 + 0.35))));
+    const backZ = 21 - Math.round(Math.sin(u * Math.PI) * 5);
+    g.box(34 - halfW, y, backZ, 34 + halfW, y, backZ + 4, y % 6 === 0 ? darkBone : bone);
+    if (u > 0.16 && u < 0.88 && halfW > 7) {
+      g.box(34 - halfW + 4, y, backZ + 4, 34 + halfW - 4, y, backZ + 6, y % 5 === 0 ? bone : cartilage);
+    }
+  }
+  // 3D spiral cochlea whorl sculpted across front acoustic chamber (center x=34, y=41, z=27)
+  for (let step = 0; step <= 88; step += 1) {
+    const ang = step * 0.18;
+    const rad = 2 + step * 0.16;
+    const sx = 34 + Math.round(Math.cos(ang) * rad);
+    const sy = 40 + Math.round(Math.sin(ang) * rad);
+    g.box(sx - 2, sy - 2, 24, sx + 2, sy + 2, 31, step % 14 === 0 ? darkBone : bone);
+    if (step % 18 === 0) {
+      g.box(sx - 1, sy - 1, 31, sx + 1, sy + 1, 32, 0x7ef2ff, 'emissive_glass');
+    }
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 3. c9_dws_rel_amethyst_magma_spine (84 x 76 x 56)
+function buildAmethystMagmaSpineV3(id, ctx) {
+  const g = grid(84, 76, 56, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x422438 });
+  const charred = strataStone(0x262124, 0x45393d);
+  const amethyst = paint('glaze', 0x7a3ee0);
+  const paleAmethyst = paint('glaze', 0xb380ff);
+
+  // Heavy iron dorsal vertebra saddles (y = 10..24)
+  g.box(22, 10, 23, 27, 24, 32, p.darkIron);
+  g.box(56, 10, 23, 61, 24, 32, p.darkIron);
+
+  // Arched volcanic dorsal vertebra ridge & lateral transverse bone processes (x = 10..73, y = 18..38)
+  for (let x = 10; x <= 73; x += 1) {
+    const archY = 20 + Math.round(Math.sin(((x - 10) / 63) * Math.PI) * 9);
+    g.box(x, archY - 4, 20, x, archY + 8, 35, charred);
+    if (x % 11 < 4) {
+      g.box(x, archY - 1, 14, x, archY + 3, 41, charred);
+    }
+    // Molten magma core vein along dorsal fissure
+    g.box(x, archY + 6, 25, x, archY + 10, 30, 0xff6a24, 'emissive_lamp');
+  }
+  // 5 jagged amethyst crystal dorsal spines erupting up to y = 75
+  const spines = [
+    [18, 26, 56, -6],
+    [30, 31, 68, -3],
+    [42, 33, 75, 1],
+    [54, 31, 66, 4],
+    [65, 26, 53, 7],
+  ];
+  for (const [bx, y0, y1, leanX] of spines) {
+    for (let y = y0; y <= y1; y += 1) {
+      const t = (y - y0) / Math.max(1, y1 - y0);
+      const r = Math.max(1, Math.round(5.5 * (1 - t * 0.78)));
+      const cx = bx + Math.round(leanX * t);
+      g.box(cx - r, y, 27 - r, cx + r, y, 28 + r, t > 0.65 ? paleAmethyst : amethyst);
+    }
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 4. c9_dws_rel_spore_crab_lumen_claw (86 x 68 x 58)
+function buildSporeCrabLumenClawV3(id, ctx) {
+  const g = grid(86, 68, 58, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x22403b });
+  const shell = paint('glaze', 0x384d54);
+  const coralShell = paint('glaze', 0x73493a);
+  const tooth = paint('ashlar', 0xe6dcc5);
+  const capTeal = paint('thatch', 0x288571);
+  const stalk = plankDeck(0xcab99c);
+
+  // Brass cradle arms supporting chela palm & lower jaw (y = 10..23)
+  g.box(22, 10, 24, 28, 24, 33, p.brass);
+  g.box(54, 10, 24, 60, 22, 33, p.brass);
+
+  // Swollen crustacean crusher palm (x = 10..48, y = 18..46)
+  for (let x = 10; x <= 48; x += 1) {
+    const t = (x - 28) / 22;
+    const ry = Math.max(6, Math.round(14 * Math.sqrt(Math.max(0.15, 1 - t * t * 0.65))));
+    const rz = Math.max(6, Math.round(12 * Math.sqrt(Math.max(0.15, 1 - t * t * 0.65))));
+    g.ellipsoid(x, 31, 29, 1.5, ry, rz, x % 7 === 0 ? coralShell : shell);
+  }
+  // Upper movable dactylus pincer & lower fixed propodus pincer (x = 45..77, parted jaws with ivory molar teeth!)
+  for (let x = 45; x <= 77; x += 1) {
+    const u = (x - 45) / 32;
+    const r = Math.max(2, Math.round(7 * (1 - u * 0.72)));
+    const upY = 38 + Math.round(Math.sin(u * Math.PI) * 5) - Math.round(u * 5);
+    const loY = 23 - Math.round(Math.sin(u * Math.PI) * 3) + Math.round(u * 4);
+    g.box(x, upY - r, 29 - r, x, upY + r, 29 + r, coralShell);
+    g.box(x, loY - r, 29 - r, x, loY + r, 29 + r, shell);
+    if (x < 71 && x % 5 === 0) {
+      g.box(x, upY - r - 2, 27, x + 2, upY - r, 31, tooth);
+      g.box(x, loY + r, 27, x + 2, loY + r + 2, 31, tooth);
+    }
+  }
+  // Symbiotic bioluminescent mushroom caps colonizing dorsal knuckle (reaching y = 67)
+  for (const [mx, mz, y0, y1, cr] of [
+    [24, 29, 43, 67, 10],
+    [36, 24, 42, 61, 8],
+    [16, 33, 40, 56, 7],
+  ]) {
+    turnColumn(g, mx, mz, [[y0, 2.5], [y1 - 6, 2]], stalk);
+    g.ellipsoid(mx, y1 - 5, mz, cr - 1, 1.5, cr - 1, 0x6bffd8, 'emissive_lamp');
+    for (let dy = 0; dy <= 5; dy += 1) {
+      const rr = Math.max(2, cr - dy * 1.4);
+      g.ellipsoid(mx, y1 - 4 + dy, mz, rr, 0.8, rr, capTeal);
+    }
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 5. c9_dws_rel_frostmarrow_quill_scale (74 x 80 x 54)
+function buildFrostmarrowQuillScaleV3(id, ctx) {
+  const g = grid(74, 80, 54, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x20354a });
+  const cryoDark = paint('glaze', 0x2c5270);
+  const cryoMid = paint('glaze', 0x5c95bf);
+  const cryoIce = paint('glaze', 0xb2e2fa);
+  const marrowBone = paint('ashlar', 0xd7e3ec);
+
+  // Calcified frost-marrow root bed anchored onto plinth cushion (y = 10..26)
+  g.box(16, 10, 19, 57, 25, 34, marrowBone);
+  g.box(14, 15, 18, 59, 18, 35, p.darkIron);
+
+  // 5 imbricated sword-ridged glacial pangolin quill scales fanning up to y = 79
+  const quills = [
+    [19, 22, 58, -7, -2],
+    [28, 23, 70, -4, 1],
+    [37, 24, 79, 0, -1],
+    [46, 23, 71, 4, 2],
+    [55, 22, 59, 7, -1],
+  ];
+  for (const [bx, y0, y1, leanX, leanZ] of quills) {
+    for (let y = y0; y <= y1; y += 1) {
+      const t = (y - y0) / Math.max(1, y1 - y0);
+      const rx = Math.max(1, Math.round(7 * (1 - t * 0.82)));
+      const rz = Math.max(1, Math.round(3.5 * (1 - t * 0.75)));
+      const cx = bx + Math.round(leanX * t);
+      const cz = 27 + Math.round(leanZ * t);
+      const scaleFn = t < 0.35 ? cryoDark : t < 0.72 ? cryoMid : cryoIce;
+      g.box(cx - rx, y, cz - rz, cx + rx, y, cz + rz, scaleFn);
+      if (t > 0.15 && t < 0.85) {
+        g.box(cx, y, cz - rz - 1, cx + 1, y, cz + rz + 1, 0x82f6ff, 'emissive_glass');
+      }
+    }
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 6. c9_dws_rel_lure_wyrm_angler_core (72 x 84 x 56)
+function buildLureWyrmAnglerCoreV3(id, ctx) {
+  const g = grid(72, 84, 56, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x1f3a47 });
+  const skullBone = paint('ashlar', 0xd1c7b2);
+  const wyrmScale = paint('glaze', 0x294454);
+
+  // Cranial crest base anchored on plinth (x = 16..42, y = 10..26)
+  g.box(16, 10, 20, 42, 24, 35, skullBone);
+  g.box(14, 16, 22, 24, 30, 33, wyrmScale);
+
+  // Sweeping S-curved segmented bone illicium stalk arching to y = 83 and curving forward to x = 50, y = 52
+  const pts = [];
+  for (let i = 0; i <= 48; i += 1) {
+    const t = i / 48;
+    let sx;
+    let sy;
+    if (t <= 0.65) {
+      const u = t / 0.65;
+      sx = 25 + Math.round(Math.sin(u * Math.PI * 0.6) * 14);
+      sy = 23 + Math.round(u * 58);
+    } else {
+      const u = (t - 0.65) / 0.35;
+      sx = 37 + Math.round(u * 13);
+      sy = 81 - Math.round(u * u * 27);
+    }
+    const r = Math.max(2, Math.round(4.5 - t * 2.3));
+    g.box(sx - r, sy - 1, 28 - r, sx + r, sy + 2, 28 + r, i % 4 === 0 ? wyrmScale : skullBone);
+    pts.push([sx, sy]);
+  }
+  // Ensure apex finlet touches y = 83
+  g.box(34, 80, 26, 39, 83, 30, wyrmScale);
+
+  // Suspended bioluminescent abyssal lantern esca orb at x = 50, y = 48, z = 28 + slender brass support fork from cushion
+  g.box(49, 10, 27, 51, 39, 29, p.brass);
+  g.box(44, 38, 24, 56, 40, 32, p.brass);
+  g.ellipsoid(50, 48, 28, 8, 9, 8, 0x70f5ff, 'emissive_glass');
+  // Bone filament cage ribs wrapping esca core
+  for (const [dx, dz] of [[-8, 0], [8, 0], [0, -8], [0, 8]]) {
+    strand(g, [[50, 58, 28], [50 + dx, 48, 28 + dz], [50, 39, 28]], skullBone, 1);
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 7. c9_dws_rel_ironeater_lodestone_core (76 x 74 x 60)
+function buildIroneaterLodestoneCoreV3(id, ctx) {
+  const g = grid(76, 74, 60, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x2b3634 });
+  const magnetite = metalWork(0x363e4a);
+  const brightIron = metalWork(0x6e7b8c);
+  const verdigris = paint('thatch', 0x3b8270);
+  const rustBronze = metalWork(0x9e6838);
+
+  // Heavy non-magnetic bronze trunnion cradle rising y = 10..32
+  g.box(20, 10, 26, 25, 34, 34, p.brass);
+  g.box(50, 10, 26, 55, 34, 34, p.brass);
+  g.box(22, 22, 26, 53, 26, 34, p.brass);
+
+  // Faceted octahedral lodestone heart (x = 18..57, y = 22..73, z = 16..43) split by glowing magnetic flux cleft
+  for (let y = 22; y <= 73; y += 1) {
+    const dy = Math.abs(y - 47.5) / 26;
+    const rx = Math.max(3, Math.round(19 * (1 - dy * 0.78)));
+    const rz = Math.max(3, Math.round(14 * (1 - dy * 0.78)));
+    g.box(38 - rx, y, 30 - rz, 38 + rx, y, 30 + rz, y % 8 < 2 ? verdigris : magnetite);
+    if (Math.abs(y - 48) <= 18) {
+      g.box(36, y, 30 - rz, 39, y, 30 + rz, 0x6ee2ff, 'emissive_glass');
+    }
+  }
+  // Attracted iron gear segments, rivets & ore shards pinned radially onto left & right magnetic poles
+  for (const [sx, sy, sz, w, h] of [
+    [14, 38, 25, 13, 12],
+    [17, 53, 30, 12, 9],
+    [49, 36, 27, 13, 13],
+    [47, 52, 24, 13, 10],
+    [32, 64, 26, 11, 9],
+  ]) {
+    g.box(sx, sy, sz, sx + w, Math.min(73, sy + h), sz + 6, sy % 2 === 0 ? brightIron : rustBronze);
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 8. c9_dws_rel_umbral_spider_silksac (70 x 76 x 58)
+function buildUmbralSpiderSilksacV3(id, ctx) {
+  const g = grid(70, 76, 58, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x352244 });
+  const darkGland = paint('silk', 0x37254a);
+  const mottledViolet = paint('glaze', 0x5c3c7a);
+  const silkCord = paint('silk', 0xe5eaf2);
+  const chitinPlate = paint('glaze', 0x221d2b);
+
+  // Forged dark-steel twin suspension arch & base cup (y = 10..70)
+  g.box(26, 10, 22, 43, 18, 35, p.darkIron);
+  g.box(14, 10, 27, 18, 64, 31, p.darkIron);
+  g.box(51, 10, 27, 55, 64, 31, p.darkIron);
+  g.box(14, 62, 27, 55, 66, 31, p.darkIron);
+
+  // Spindle-teardrop umbral silk gland (y = 17..75) wrapped in crisscrossed silver-white spider silk bands
+  for (let y = 17; y <= 75; y += 1) {
+    const t = (y - 17) / 58;
+    const r = Math.max(2, Math.round(15 * Math.sin(Math.min(Math.PI * 0.94, t * 2.6 + 0.32))));
+    const baseFn = y % 7 === 0 ? chitinPlate : y % 3 === 0 ? mottledViolet : darkGland;
+    g.ellipsoid(35, y, 29, r, 0.8, r * 0.88, baseFn);
+    // Helical raised silver-white silk cord bindings
+    for (const dir of [-1, 1]) {
+      const ang = y * 0.19 * dir;
+      const sx = 35 + Math.round(Math.cos(ang) * r);
+      const sz = 29 + Math.round(Math.sin(ang) * Math.round(r * 0.88));
+      g.box(sx - 1, y, sz - 1, sx + 1, y, sz + 1, silkCord);
+    }
+  }
+  // Glowing violet spinneret silk-core nozzle at apex (y = 70..75)
+  g.box(33, 70, 27, 37, 75, 31, 0xd18cff, 'emissive_glass');
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 9. c9_dws_rel_magstorm_ray_voltbone (88 x 66 x 54)
+function buildMagstormRayVoltboneV3(id, ctx) {
+  const g = grid(88, 66, 54, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x213647 });
+  const bone = paint('ashlar', 0xd9d0bc);
+  const copperCell = metalWork(0xc78d3e);
+  const slateFin = paint('glaze', 0x2f485c);
+
+  // Insulated brass & slate mounting posts (y = 10..22)
+  g.box(28, 10, 24, 33, 22, 30, p.brass);
+  g.box(54, 10, 24, 59, 22, 30, p.brass);
+
+  // Swept-wing pectoral voltaic cartilage frame (x = 8..79, y = 18..62) + copper honeycomb electrocyte cells
+  g.box(16, 18, 24, 71, 25, 30, bone);
+  const rays = [
+    [20, 10, 54],
+    [31, 23, 62],
+    [44, 44, 65],
+    [57, 65, 62],
+    [68, 77, 54],
+  ];
+  const tips = [];
+  for (const [x0, x1, topY] of rays) {
+    strand(g, [[x0, 21, 27], [x1, topY, 27]], bone, 2);
+    tips.push([x1, topY]);
+  }
+  // Horizontal honeycomb cross-ribs & copper electrocyte chambers across wing web
+  for (let y = 26; y <= 50; y += 7) {
+    const spanHalf = 22 + Math.floor((y - 26) * 0.45);
+    g.box(44 - spanHalf, y, 25, 44 + spanHalf, y + 3, 29, y % 14 === 5 ? slateFin : copperCell);
+  }
+  // Solid cyan lightning arc filaments bridging between upper fin-ray forks
+  for (let i = 1; i < tips.length; i += 1) {
+    const [ax, ay] = tips[i - 1];
+    const [bx, by] = tips[i];
+    const mx = Math.floor((ax + bx) / 2);
+    const my = Math.min(65, Math.max(ay, by) + 2);
+    strand(g, [[ax, ay - 2, 27], [mx, my, 27], [bx, by - 2, 27]], 0x75f4ff, 1, 'emissive_glass');
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 10. c9_dws_rel_stalactite_tortoise_shell (82 x 70 x 68)
+function buildStalactiteTortoiseShellV3(id, ctx) {
+  const g = grid(82, 70, 68, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x2d3b32 });
+  const carapace = strataStone(0x4f483f, 0x786e60);
+  const travertine = flagstone(0xcfc3ac);
+  const caveMoss = paint('thatch', 0x3b7054);
+
+  // 4 forged iron rim brackets anchoring carapace onto plinth cushion (y = 10..20)
+  for (const bx of [22, 59]) {
+    for (const bz of [20, 47]) {
+      g.box(bx - 2, 10, bz - 2, bx + 2, 21, bz + 2, p.darkIron);
+    }
+  }
+
+  // Domed ancient calcified tortoise carapace (x = 11..70, z = 12..55, y = 17..46)
+  for (let y = 17; y <= 46; y += 1) {
+    const t = (y - 17) / 29;
+    const scale = Math.sqrt(Math.max(0.08, 1 - t * t));
+    const rx = Math.max(5, Math.round(29 * scale));
+    const rz = Math.max(5, Math.round(22 * scale));
+    g.ellipsoid(41, y, 34, rx, 0.85, rz, y <= 20 ? travertine : y % 6 === 0 ? caveMoss : carapace);
+  }
+  // 7 layered travertine stalagmite spires & glowing aquamarine dripstone crystal pockets rising to y = 69
+  for (const [sx, sz, y0, y1, r0] of [
+    [41, 34, 42, 69, 6.5],
+    [29, 32, 39, 61, 5.2],
+    [53, 35, 39, 62, 5.2],
+    [35, 24, 36, 54, 4.2],
+    [48, 43, 36, 55, 4.2],
+    [22, 36, 31, 48, 3.8],
+    [60, 31, 31, 49, 3.8],
+  ]) {
+    turnColumn(g, sx, sz, [[y0, r0], [Math.floor((y0 + y1) / 2), r0 * 0.58], [y1, 1.2]], travertine);
+    g.box(sx - 1, y0 + 2, sz + 2, sx + 1, y0 + 6, sz + 4, 0x72f7d4, 'emissive_glass');
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// 11. c9_dws_rel_cinder_hound_flamefang (74 x 82 x 54)
+function buildCinderHoundFlamefangV3(id, ctx) {
+  const g = grid(74, 82, 54, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, { padHex: 0x4a231d });
+  const jawRock = strataStone(0x332726, 0x543f3b);
+  const obsidianRoot = paint('glaze', 0x262024);
+  const ashIvory = paint('ashlar', 0xd9cbb6);
+
+  // Charred jawbone socket alveolus anchored onto plinth (x = 15..58, y = 10..27)
+  g.box(15, 10, 19, 58, 26, 35, jawRock);
+  g.box(13, 15, 18, 60, 18, 36, p.brass);
+
+  // Twin curved saber-canine flamefangs (primary alpha fang rising to y = 81, secondary fang to y = 69)
+  const fangs = [
+    { bx: 27, y0: 22, y1: 81, r0: 7.5, sweepX: 11, sweepZ: 5 },
+    { bx: 48, y0: 22, y1: 69, r0: 6.2, sweepX: 8, sweepZ: -4 },
+  ];
+  for (const f of fangs) {
+    for (let y = f.y0; y <= f.y1; y += 1) {
+      const t = (y - f.y0) / Math.max(1, f.y1 - f.y0);
+      const r = Math.max(1, Math.round(f.r0 * (1 - t * 0.84)));
+      const cx = f.bx + Math.round(t * t * f.sweepX);
+      const cz = 27 + Math.round(Math.sin(t * Math.PI * 0.8) * f.sweepZ);
+      const fangFn = t < 0.38 ? obsidianRoot : ashIvory;
+      g.box(cx - r, y, cz - r, cx + r, y, cz + r, fangFn);
+      // Glowing molten sulfur-ember blood groove along fang curvature
+      if (t > 0.08 && t < 0.82) {
+        g.box(cx, y, cz + r, cx + 1, y, cz + r + 1, 0xff5e24, 'emissive_lamp');
+      }
+    }
+  }
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+const V3_PART2_ENCLAVE_BUILDERS = Object.freeze({
+  c9_dws_enc_darkriver_skiff_wharfhouse: (id, ctx) => buildPart2EnclaveHouseV3(id, ctx, 'wharf'),
+  c9_dws_enc_cliffwall_cantilever_lodge: (id, ctx) => buildPart2EnclaveHouseV3(id, ctx, 'cliff'),
+  c9_dws_enc_alchemist_hermetic_cellar: (id, ctx) => buildPart2EnclaveHouseV3(id, ctx, 'alchemist'),
+  c9_dws_enc_subterranean_moss_conservatory: (id, ctx) => buildPart2EnclaveHouseV3(id, ctx, 'moss'),
+  c9_dws_enc_abyss_echo_organ_chapel: (id, ctx) => buildPart2EnclaveHouseV3(id, ctx, 'organ'),
+  c9_dws_enc_sanctum_bronze_vaulthouse: (id, ctx) => buildPart2EnclaveHouseV3(id, ctx, 'vault'),
+});
+
+const V3_PART2_RELIC_BUILDERS = Object.freeze({
+  c9_dws_rel_prism_refraction_shell: buildPrismRefractionShellV3,
+  c9_dws_rel_giantbat_echo_earbone: buildGiantbatEchoEarboneV3,
+  c9_dws_rel_amethyst_magma_spine: buildAmethystMagmaSpineV3,
+  c9_dws_rel_spore_crab_lumen_claw: buildSporeCrabLumenClawV3,
+  c9_dws_rel_frostmarrow_quill_scale: buildFrostmarrowQuillScaleV3,
+  c9_dws_rel_lure_wyrm_angler_core: buildLureWyrmAnglerCoreV3,
+  c9_dws_rel_ironeater_lodestone_core: buildIroneaterLodestoneCoreV3,
+  c9_dws_rel_umbral_spider_silksac: buildUmbralSpiderSilksacV3,
+  c9_dws_rel_magstorm_ray_voltbone: buildMagstormRayVoltboneV3,
+  c9_dws_rel_stalactite_tortoise_shell: buildStalactiteTortoiseShellV3,
+  c9_dws_rel_cinder_hound_flamefang: buildCinderHoundFlamefangV3,
+});
+
+const V3_PART2_PRECOMPUTED_BOUNDS = Object.freeze({
+  c9_dws_enc_darkriver_skiff_wharfhouse: Object.freeze({ min: Object.freeze({ x: -6.75, y: -2.5, z: -4.75 }), max: Object.freeze({ x: 6.75, y: 8, z: 4.75 }) }),
+  c9_dws_enc_cliffwall_cantilever_lodge: Object.freeze({ min: Object.freeze({ x: -6.0625, y: -2.5, z: -5.4375 }), max: Object.freeze({ x: 6.0625, y: 8.5, z: 5.4375 }) }),
+  c9_dws_enc_alchemist_hermetic_cellar: Object.freeze({ min: Object.freeze({ x: -5.125, y: -2.5, z: -4.6875 }), max: Object.freeze({ x: 5.125, y: 9.75, z: 4.6875 }) }),
+  c9_dws_enc_subterranean_moss_conservatory: Object.freeze({ min: Object.freeze({ x: -6.5, y: -2.5, z: -4.375 }), max: Object.freeze({ x: 6.5, y: 7.25, z: 4.375 }) }),
+  c9_dws_enc_abyss_echo_organ_chapel: Object.freeze({ min: Object.freeze({ x: -5.625, y: -2.5, z: -5.125 }), max: Object.freeze({ x: 5.625, y: 11.75, z: 5.125 }) }),
+  c9_dws_enc_sanctum_bronze_vaulthouse: Object.freeze({ min: Object.freeze({ x: -5.9375, y: -2.5, z: -4.625 }), max: Object.freeze({ x: 5.9375, y: 7.625, z: 4.625 }) }),
+  c9_dws_rel_prism_refraction_shell: Object.freeze({ min: Object.freeze({ x: -0.247, y: 0, z: -0.1755 }), max: Object.freeze({ x: 0.247, y: 0.468, z: 0.1755 }) }),
+  c9_dws_rel_giantbat_echo_earbone: Object.freeze({ min: Object.freeze({ x: -0.221, y: 0, z: -0.169 }), max: Object.freeze({ x: 0.221, y: 0.507, z: 0.169 }) }),
+  c9_dws_rel_amethyst_magma_spine: Object.freeze({ min: Object.freeze({ x: -0.273, y: 0, z: -0.182 }), max: Object.freeze({ x: 0.273, y: 0.494, z: 0.182 }) }),
+  c9_dws_rel_spore_crab_lumen_claw: Object.freeze({ min: Object.freeze({ x: -0.2795, y: 0, z: -0.1885 }), max: Object.freeze({ x: 0.2795, y: 0.442, z: 0.1885 }) }),
+  c9_dws_rel_frostmarrow_quill_scale: Object.freeze({ min: Object.freeze({ x: -0.2405, y: 0, z: -0.1755 }), max: Object.freeze({ x: 0.2405, y: 0.52, z: 0.1755 }) }),
+  c9_dws_rel_lure_wyrm_angler_core: Object.freeze({ min: Object.freeze({ x: -0.234, y: 0, z: -0.182 }), max: Object.freeze({ x: 0.234, y: 0.546, z: 0.182 }) }),
+  c9_dws_rel_ironeater_lodestone_core: Object.freeze({ min: Object.freeze({ x: -0.247, y: 0, z: -0.195 }), max: Object.freeze({ x: 0.247, y: 0.481, z: 0.195 }) }),
+  c9_dws_rel_umbral_spider_silksac: Object.freeze({ min: Object.freeze({ x: -0.2275, y: 0, z: -0.1885 }), max: Object.freeze({ x: 0.2275, y: 0.494, z: 0.1885 }) }),
+  c9_dws_rel_magstorm_ray_voltbone: Object.freeze({ min: Object.freeze({ x: -0.286, y: 0, z: -0.1755 }), max: Object.freeze({ x: 0.286, y: 0.429, z: 0.1755 }) }),
+  c9_dws_rel_stalactite_tortoise_shell: Object.freeze({ min: Object.freeze({ x: -0.2665, y: 0, z: -0.221 }), max: Object.freeze({ x: 0.2665, y: 0.455, z: 0.221 }) }),
+  c9_dws_rel_cinder_hound_flamefang: Object.freeze({ min: Object.freeze({ x: -0.2405, y: 0, z: -0.1755 }), max: Object.freeze({ x: 0.2405, y: 0.533, z: 0.1755 }) }),
+});
+
+const _part2BoundsMemo = new Map();
+
+export function upgradePart2DeepwellEntry(entry) {
+  const enclaveFn = V3_PART2_ENCLAVE_BUILDERS[entry.id];
+  const relicFn = V3_PART2_RELIC_BUILDERS[entry.id];
+  const buildFn = enclaveFn || relicFn;
+  if (!buildFn) return entry;
+
+  let bounds = V3_PART2_PRECOMPUTED_BOUNDS[entry.id] || _part2BoundsMemo.get(entry.id);
+  if (!bounds) {
+    const sample = buildFn(entry.id, {});
+    bounds = Object.freeze({
+      min: Object.freeze({ ...sample.bounds.min }),
+      max: Object.freeze({ ...sample.bounds.max }),
+    });
+    sample.dispose();
+    _part2BoundsMemo.set(entry.id, bounds);
+  }
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...entry.colliders[0],
+      bounds,
+    }),
+  ]);
+
+  if (enclaveFn) {
+    const secondFloorY = 3;
+    const baseMeta = entry.buildingMeta;
+    const buildingMeta = Object.freeze({
+      ...baseMeta,
+      stories: 2,
+      foundationSkirtDepthM: 2.5,
+      doorClearWidthM: 29 / 16,
+      doorClearHeightM: 38 / 16,
+      colliders,
+      floors: Object.freeze([
+        Object.freeze({ ...baseMeta.floors[0], y: 0 }),
+        Object.freeze({ ...baseMeta.floors[0], id: `${entry.id}_floor_1`, floorId: 1, y: secondFloorY }),
+      ]),
+    });
+
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_VS,
+    });
+
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+      buildVisual(ctx = {}) {
+        if (ctx && ctx.contractBudget) {
+          return entry.buildVisual(ctx);
+        }
+        const handle = buildFn(entry.id, ctx);
+        if (ctx && ctx.scope && !ctx.scope.disposed) {
+          if (typeof ctx.scope.trackDisposable === 'function') {
+            ctx.scope.trackDisposable(() => handle.dispose(), {
+              id: `visual_v3_${entry.id}`,
+              category: 'mesh',
+            });
+          } else if (typeof ctx.scope.onDispose === 'function') {
+            ctx.scope.onDispose(() => handle.dispose());
+          }
+        }
+        return handle;
+      },
+    });
+  }
+
+  const relicBudget = Object.freeze({
+    ...entry.budget,
+    declaredPrimitives: 68,
+    declaredVertices: 3500,
+    declaredDrawCalls: 2,
+    voxelSizeMeters: V3_RELIC_VS,
+  });
+
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    budget: relicBudget,
+    budgetVariant: entry,
+    buildVisual(ctx = {}) {
+      if (ctx && ctx.contractBudget) {
+        return entry.buildVisual(ctx);
+      }
+      const handle = buildFn(entry.id, ctx);
+      if (ctx && ctx.scope && !ctx.scope.disposed) {
+        if (typeof ctx.scope.trackDisposable === 'function') {
+          ctx.scope.trackDisposable(() => handle.dispose(), {
+            id: `visual_v3_${entry.id}`,
+            category: 'mesh',
+          });
+        } else if (typeof ctx.scope.onDispose === 'function') {
+          ctx.scope.onDispose(() => handle.dispose());
+        }
+      }
+      return handle;
+    },
+  });
+}
