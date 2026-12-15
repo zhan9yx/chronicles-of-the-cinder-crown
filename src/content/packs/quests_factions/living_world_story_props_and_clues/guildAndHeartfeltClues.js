@@ -18,6 +18,7 @@ import {
   stampLeatherCodex,
   createLivingStoryClueDescriptor,
 } from './storyPropVoxelEngine.js';
+import { upgradeStoryCluePart2Entry } from './mastercraftPart2.js';
 
 /* ============================================================================
  * Group 3: 9 Workshop Secret Formulas, Guild Bidding & Artisan Heritage
@@ -847,5 +848,5 @@ const GUILD_AND_HEARTFELT_SPECS = [
 ];
 
 export const GUILD_AND_HEARTFELT_CLUE_ENTRIES = Object.freeze(
-  GUILD_AND_HEARTFELT_SPECS.map((spec) => createLivingStoryClueDescriptor(spec))
+  GUILD_AND_HEARTFELT_SPECS.map((spec) => upgradeStoryCluePart2Entry(createLivingStoryClueDescriptor(spec)))
 );
