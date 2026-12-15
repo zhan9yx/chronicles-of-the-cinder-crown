@@ -16,6 +16,7 @@ import {
 } from '../../../contracts/validators.js';
 import { FURNISHING_RECIPE_MAP } from './furnishingRecipes.js';
 import { upgradeFurnishingPart1Entry } from './mastercraftPart1.js';
+import { upgradeFurnishingPart2Entry } from './mastercraftPart2.js';
 import {
   FURNISHING_SHARED_MATERIAL_KEYS,
   FURNISHING_VOXEL_SIZE_M,
@@ -1757,7 +1758,7 @@ const FURNISHING_SPECS = [
 ];
 
 export const FURNISHING_ENTRIES = Object.freeze(
-  FURNISHING_SPECS.map((spec) => upgradeFurnishingPart1Entry(createFurnishingEntry(spec)))
+  FURNISHING_SPECS.map((spec) => upgradeFurnishingPart2Entry(upgradeFurnishingPart1Entry(createFurnishingEntry(spec))))
 );
 
 // Sanity invariant check covering all 10 canonical FURNISHING_SLOT_TYPES
