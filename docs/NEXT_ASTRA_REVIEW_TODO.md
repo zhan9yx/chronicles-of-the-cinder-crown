@@ -1,17 +1,18 @@
 # 后续 Astra (`01a277a9`) 复用评审与系统演进 TODO 清单
 
-> 记录时间：2026-12-15 15:00  
+> 更新时间：2026-12-15 15:56  
 > 关联保留会话：`01a277a9-6c87-7961-977f-9a0d05663f25`（已原生 compact，命名 `dod-astra-architect-main`，详见 [ASTRA_SESSION_REGISTRY.md](ASTRA_SESSION_REGISTRY.md)）  
-> 前置等待：Session 2 完成 Waves 11–16 全量资产 + Session 3（`https://gemini.google.com/u/1/app/32e80153cb90dc06`）交付 Round Q1 批量剧情包。
+> 前置进度：Session 3 Round Q1 **已交付并合入 `main`**（10 包 / 39 条剧情 / 117 结局，全 6 项门禁 0 违规）；等待 Session 2 完成 Waves 11–16 全量资产（或由用户确认先启动 TODO 1+2）。
 
 ---
 
-## TODO 1：Session 3 产出后，联同用户文风反馈做统一复盘与 Skill 迭代
-- **触发时机**：Session 3 交付 Round Q1（10 个 Seed 剧情包 / 约 35–40 条剧情）并合入本地后。
-- **审校重点（结合用户全部反馈）**：
-  1. **文化语体**：确认主体大陆（90%+ 区域）稳定保持纯正西幻 CRPG（博德之门3 / 巫师3 / 天国拯救）+ 日式奇幻 RPG/MMO（FF14 / 魔兽世界 / 怪物猎人 / 香格里拉·边境）中文化语感，不滑向古风武侠腔；中式/东方风土仅作为特定东方飞地或远东旅商的点缀。
-  2. **任务命名多样性**：拒绝清一色“XX的YY”偏正剧透短语，检查短促留白悬念型、口语幽默吐槽型、干脆直叙型、克制意象型的真实混搭效果。
+## TODO 1：Session 3 Round Q1 复盘、文风微调与 Skill 迭代（已具备启动条件）
+- **状态**：Round Q1（`pack02`..`pack11`，39 条剧情 / 117 结局，`tests/seed-quest-packs-q1.test.js` 21/21 PASS）已合入 `main`，可随时启动复盘。
+- **审校重点（结合用户全部反馈 + 人工抽检初评）**：
+  1. **文化语体**：确认主体大陆（90%+ 区域）稳定保持纯正西幻 CRPG（博德之门3 / 巫师3 / 天国拯救）+ 日式奇幻 RPG/MMO（FF14 / 魔兽世界 / 怪物猎人 / 香格里拉·边境）中文化语感，不滑向古风武侠腔；中式/东方风土仅作为特定东方飞地或远东旅商的点缀（Round Q1 已做到 38/39 纯正奇幻 + 1/39 远东跨海瓷商客卿 `ag_east_sea_celadon_crack`）。
+  2. **任务命名多样性**：拒绝清一色“XX的YY”偏正剧透短语，检查短促留白悬念型、口语幽默吐槽型、干脆直叙型、克制意象型的真实混搭效果（Round Q1 39 个标题无偏正堆砌，如《雾钟慢半拍》《海鸥不收假币》《箱子比我先跑了》《烧瓶里的药水变方了》）。
   3. **去生僻词、去定语堆砌、学会留白**：淘汰生硬造词（如普通水手口中的“黄铜星盘”改为“铜罗盘”等常见词），削减连环“的”字修饰，表达留白不写满，把余味留给玩家。
+  4. **已发现的引擎约束瓶颈**：人工抽检发现当前 `src/domain/quests/seed/QuestVoice.js` 强制 `spokenLineZh` 不少于 50 字，客观上迫使部分 NPC 台词把话讲得偏满；建议 Astra 评估放宽下限（例如允许 16–95 字短促有力对白），同时仍靠语义/重复度规则防注水，从而真正释放 BG3/巫师3 式的短句留白与冷幽默。
 - **产出**：对 Round Q1 实际成稿做抽检评议，升级 `docs/SEED_QUEST_AUTHORING_SKILL.md` 与 `QuestVoice.js` 校验规则，并把精修反馈同步给后续 Round Q2+。
 
 ---
@@ -34,5 +35,5 @@
 ---
 
 ## 并行后台工厂跟踪（15 分钟自动守望）
-- **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— Waves 01–10（1,717 件）已上线，Wave 11 全 9 门禁已通过，正跑 Wave 12–13 并于 Wave 13 结束后吐包。
-- **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— 已在 `任务`（Agent）模式成功克隆 `6446811` 并通读全部 v2.2 规范与语料，正推进 Round Q1（10 Carbon 并行 / 10 包 / 35–40 条剧情）。
+- **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— Waves 01–10（1,717 件）已上线，Wave 11 & Wave 12 全 9 门禁均已通过，当前正跑 Wave 13（`3/7` 子智能体运行中），完成后立刻导出 `voxel-v3-waves11-13-*.zip`。
+- **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— **Round Q1 已圆满交付并合入 `main`**（`seed-quests-round-q1-6446811-to-3311e2e.zip`，10 包 / 39 条剧情 / 117 结局，全 6 项门禁与 21/21 集成测试通过），当前静待用户审阅与 TODO 1+2 架构升级后再开启 Round Q2。
