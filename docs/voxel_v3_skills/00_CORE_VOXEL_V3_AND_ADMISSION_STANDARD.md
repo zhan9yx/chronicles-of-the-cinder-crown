@@ -69,3 +69,17 @@ npm run eng:v3-scan -- --all-v3 --json
 ~~~
 
 `--waves` 按排期筛选，`--all-v3` 逐包发现实际升级，跳过的旧资产单列。可叠加 `--pack`、`--category`、`--entry` 与 `--severity P0,P1`。快速模式只测 LOD0，最终派工跑完整模式。默认排入有 P0/P1 的资产，同件附 P2，`--include-p2` 或显式选择 P2 可另排纯 P2。每波至多 10 人，每人至多 12 件。按包和写入路径互斥，待原波合入后再派工。扫描成功表示取得证据，验收另看缺陷清单和人工复核。
+
+<a id="v32"></a>
+## V3.2 组合能力索引
+
+沿用 01–07 的类别和 Tier A / B 数值。一件素材可以同时用多份扩展规范，按实际使用能力选读。新声明是可选的纯数据。包内仍禁顶层 Three 对象、私有计时器、着色器和自行驱动的更新循环。
+
+| 使用场景 | 先读 | 加读 |
+|---|---|---|
+| 城门、圣殿、深井、桥港 | [01 建筑](01_SKILL_BUILDINGS_AND_INTERIORS.md) | [08 巨构与地标](08_MONUMENTAL_STRUCTURES_AND_LANDMARKS.md) |
+| 机械、软织物、窗、水景 | [07 载具与机械](07_SKILL_VEHICLES_SHIPS_AND_MECHANISMS.md) | [09 机构与混合材质](09_KINETICS_CLOTH_GLASS_AND_WATER.md) |
+| 箱柜、坐卧、工位 | [03 家具](03_SKILL_FURNITURE_AND_DECOR.md) | [10 关节家具](10_INTERACTIVE_ARTICULATED_FURNITURE.md) |
+| 物种动作、栖息和警戒 | [04 骨架](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md) | [11 参数动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) |
+
+先用 [运行时示范](../../src/core/asset_runtime/NextGenExemplarBuilders.js) 对照数据形状，再按 [桌面整体验收](../ASSET_NEXTGEN_ARCHITECTURE_AND_PERF.md) 报告可见实例和逐档成本。执行 `node --test tests/asset-nextgen-runtime.test.js` 验证共享能力，另测自己的条目。原准入器与返修扫描器继续检查各自覆盖的项目。

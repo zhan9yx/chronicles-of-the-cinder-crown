@@ -29,10 +29,10 @@ export function indexInteriorAssets(entries) {
   for (const e of entries) {
     const meta = e.furnishingMeta || {};
     if (/dock|outdoor|_swing|_alley_|lamppost|awning|_row$|_canopy$/.test(e.id)) continue;
-    const role = meta.role || roles.find(([re]) => re.test(e.id+' '+(meta.functionalSlotType==='dining_table'?'':meta.functionalSlotType)))?.[1];
+    const role = meta.role || (meta.storageProfile && 'storage') || roles.find(([re]) => re.test(e.id+' '+(meta.functionalSlotType==='dining_table'?'':meta.functionalSlotType)))?.[1];
     if (!role || !e.bounds || (!e.furnishingMeta && !['rug','clutter'].includes(role))) continue;
     const { min,max } = e.bounds;
-    const hx = Math.max(Math.abs(min.x),Math.abs(max.x)), hz = Math.max(Math.abs(min.z),Math.abs(max.z));
+    const hx = Math.max(Math.abs(min.x),Math.abs(max.x)), hz = Math.max(Math.abs(min.z),Math.abs(max.z)) + (meta.motionClearanceM??0);
     // Known bare oak tabletop rects on trestle table (legacy y=.84, V3 mastercraft y=.816 away from baked runner/plates).
     const isTrestle = e.id==='c1_furn_trestle_feast_dining_table';
     const trestleLegacy = isTrestle && e.craftTier!=='v3_mastercraft';
@@ -45,6 +45,7 @@ export function indexInteriorAssets(entries) {
     const surfaceTopY = meta.surfaceTopY ?? (trestleLegacy ? .84 : trestleV3 ? .816 : null);
     const approaches = (meta.interactionSockets || []).map(s=>clearApproach(s.approachLocal?.position,hx,hz));
     const item = { assetId:e.id,role,hx,hz,height:max.y-min.y,base:min.y,
+      articulations:meta.articulations, storageProfile:meta.storageProfile, interactionSockets:meta.interactionSockets,
       footprint:[hx*2,hz*2],wallAffinity:meta.wallAffinity ?? !['chair','table','clutter','rug'].includes(role),
       surfaceTopY, supports, supportsClutter:Number.isFinite(surfaceTopY)&&supports.length>0,
       interactionType:meta.interactionType || actions[role] || null, culture:meta.culture || e.polityId,

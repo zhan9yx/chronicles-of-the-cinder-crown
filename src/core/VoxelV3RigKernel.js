@@ -1,3 +1,4 @@
+import { CreatureMotionDriver } from './creature_motion/CreatureMotionDriver.js';
 import {grid,MASTER} from './VoxelV3SurfaceCraft.js';
 
 export const profiles=Object.freeze({
@@ -62,14 +63,13 @@ export function rig(id,vs,archetype,ctx={},options={}){
     Object.assign(root,{assetId:id,craftTier:MASTER,rigSchema:schema,bounds,stats,userData:{hasBakedAO:true}});
     let disposed=false;
     const {pace,special}=profile;
-    function animate(t,clip='idle',params=empty){
-      if(disposed)return;
+    function sample(pose,t,clip='idle',params=empty){
       if(clip==='special')clip=special;
       const run=clip==='run',speed=run?1.85:1;
       const stride=run?.63:clip==='walk'||clip==='scuttle'?.36:0;
       const beat=t*pace*speed,breath=Math.sin(2*t),attack=clip==='attack'?Math.pow((1-Math.cos(5*t))*.5,3):0;
-      for(let i=0;i<nodes.length;i++){
-        const n=nodes[i],key=n.name,r=n.rotation,p=n.position,b=n.pivotLocal;
+      for(let i=0;i<pose.length;i++){
+        const n=pose[i],key=n.name,r=n.rotation,p=n.position,b=n.pivotLocal;
         p.x=b.x;p.y=b.y;p.z=b.z;r.x=0;r.y=0;r.z=0;
         const swing=Math.sin(beat+n.phase);
         if(key==='pelvis'||key==='torso'||key==='body'){
@@ -103,10 +103,27 @@ export function rig(id,vs,archetype,ctx={},options={}){
         }
       }
     }
-    return {assetId:id,object3D:root,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
+    function animate(t,clip,params){
+      if(!disposed) sample(nodes,t,clip,params);
+    }
+    // A zone clone borrows the skeleton and solver only. Its pose must survive raw buffer disposal.
+    function bindMotion(group,dna,instanceId){
+      const pose=nodes.map(n=>({...n,rotation:vec(),position:{...n.pivotLocal},
+        object3D:group.getObjectByName(n.name)}));
+      const clone={assetId:id,archetype,joints:pose,animate:(t,clip,params)=>sample(pose,t,clip,params)};
+      return new CreatureMotionDriver(clone,dna,instanceId,pace);
+    }
+    const handle={assetId:id,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
       clips:['idle','walk','run','attack',special],animate,
       get disposed(){return disposed;},isDisposed:()=>disposed,
       dispose(){disposed=true;for(const n of nodes){n.object3D=null;n.buffers.length=0;n.children.length=0;}}};
+    const dna=ctx.motionProfile??options.motionProfile;
+    if(dna){
+      const driver=new CreatureMotionDriver(handle,dna,ctx.instanceId??id,pace);
+      handle.motionProfile=driver.dna;
+      handle.animate=driver.update.bind(driver);
+    }
+    return handle;
   }
   return {bone,complete};
 }

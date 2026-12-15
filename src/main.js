@@ -184,7 +184,7 @@ import {
 } from './domain/worldevents/index.js';
 import { queueSeedRestore, tickSeedQuests } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
-import { connectInteriorRuntime, interactWithInterior } from './app/InteriorFurnishingRuntimeAdapter.js';
+import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
 import {
   FeatureFlags,
   FEATURE_TIERS,
@@ -4174,12 +4174,14 @@ class CinderCrownSteamApp {
     if (this.serialFeatureActivator) {
       Object.assign(base, this.serialFeatureActivator.collectSerializedSlices());
     }
+    base.furniture = this.interiorFurnitureController?.articulated?.serialize() ?? this.pendingFurniture ?? base.furniture;
     return base;
   }
 
   restoreWave5ExtensionSlices(slices) {
     if (!slices || typeof slices !== 'object') return false;
     this._wave5PreservedSlices = structuredClone(slices);
+    restoreFurniture(this, slices.furniture);
     if (this.serialFeatureActivator) {
       this.serialFeatureActivator.seedSavedSlices(this._wave5PreservedSlices);
     }

@@ -1,3 +1,4 @@
+import { ArticulatedFurnitureController } from '../world/interior/ArticulatedFurnitureController.js';
 import { extractShell } from '../world/interior/InteriorShellSpec.js';
 import { indexInteriorAssets, interiorPacks } from '../world/interior/InteriorAssetCatalogIndex.js';
 import { furnishInterior } from '../world/interior/ProceduralInteriorFurnisher.js';
@@ -582,7 +583,7 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
 
   // 1. Seats, Chairs, Benches & Dining Table Seats -> `'seated'`
   if (
-    isBenchNotBed ||
+    rawAction === 'sit' || isBenchNotBed ||
     /sit_|_seat|dining_table|feast_bench|boot_bench|alley_bench|cafe_table/.test(combined) &&
       (rawSocketSpec.actorAnchor === 'pelvis' ||
         /sit|seat|bench|stool|chair|dining|feast/.test(`${assetId} ${rawAction}`))
@@ -604,7 +605,7 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
 
   // 2. Beds, Bunks & Daybeds -> `'resting'`
   if (
-    (slotType === 'bed_rest' && !isBenchNotBed) ||
+    rawAction === 'lie' || (slotType === 'bed_rest' && !isBenchNotBed) ||
     (/sleep|bunk|four_poster_bed|daybed|rest_on_bed|rest_recovery_bed/.test(combined) &&
       slotType !== 'pet_bed')
   ) {
@@ -624,7 +625,7 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
 
   // 3. Chests, Cabinets, Lockers & Storage Racks -> `'storage_open'`
   if (
-    slotType === 'storage_chest' ||
+    rawAction === 'store' || slotType === 'storage_chest' ||
     /open_.*chest|stow_entryway|retrieve_larder|dossier_cabinet|herb_drying_cabinet|dough_proof_cabinet|camphor_chest|archive_chest/.test(
       combined
     )
@@ -636,16 +637,16 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
       socketKind: INTERACTION_KINDS.SHOP_COUNTER,
       actorAnchor: 'feet',
       craftingStationType: null,
-      actionLabelZh: '开启箱柜',
-      exitLabelZh: '合上箱盖',
-      promptZh: `[F] 开启箱柜：${assetNameZh}`,
+      actionLabelZh: rawSocketSpec.labelZh || '开启箱柜',
+      exitLabelZh: rawSocketSpec.exitLabelZh || '合上箱盖',
+      promptZh: `[F] ${rawSocketSpec.labelZh || '开启箱柜'}：${assetNameZh}`,
       defaultContactY: 0,
     };
   }
 
   // 4. Workstations, Hearths, Ovens, Looms, Anvils & Shop Counters -> `'crafting'`
   if (
-    slotType === 'workbench_anvil' ||
+    rawAction === 'craft' || slotType === 'workbench_anvil' ||
     slotType === 'cooking_hearth' ||
     slotType === 'counter' ||
     /forge|anvil|bellows|loom|tailor|alchem|mortar|oven|bake|cook|counter|wicket|assay|lathe|press|kiln/.test(
@@ -690,7 +691,10 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
   // 5. Companion Pet Beds, Display Shelves, Lamps & Decorative Fixtures -> `'interacting'`
   let utilActionId = 'read_journal_book';
   let utilLabelZh = '检视陈设';
-  if (slotType === 'pet_bed' || /pet|animal|dove|falcon/.test(combined)) {
+  if (rawAction === 'kindle') {
+    utilActionId = 'warm_hands_by_fire';
+    utilLabelZh = '点燃炉火';
+  } else if (slotType === 'pet_bed' || /pet|animal|dove|falcon/.test(combined)) {
     utilActionId = 'crouch_pet_and_feed_animal';
     utilLabelZh = '照料灵宠窝垫';
   } else if (slotType === 'lighting' || /lamp|lantern|candelabr|chandelier/.test(combined)) {
@@ -1256,7 +1260,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
     /** @type {Map<string, object>} actorId -> active furniture interaction context */
     this._activeActorSessions = new Map();
     /** @type {Map<string, object>} containerId -> persistent storage container ledger */
-    this._persistentContainers = new Map();
+    this.articulated = new ArticulatedFurnitureController({onSound:options.onFurnitureSound});
+    this._persistentContainers = this.articulated.containers;
     /** @type {Map<string, object>} buildingId -> active loaded interior session */
     this._activeInteriors = new Map();
 
@@ -1429,6 +1434,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       ? spec.instanceId.trim()
       : `furn_inst_${assetId}_${this._instanceSeq++}`;
 
+    if (this._placedFurniture.has(instanceId)) throw Error('Duplicate furniture instance '+instanceId);
     const position = {
       x: Number(spec.position?.x ?? spec.x ?? 0),
       y: Number(spec.position?.y ?? spec.y ?? 0),
@@ -1465,13 +1471,18 @@ export class InteriorFurnishingAndFurnitureInteraction {
       }
     }
 
+    const containerId = spec.containerId || `${buildingId ? `${buildingId}::` : ''}${instanceId}`;
+    if (object3D && (fm.articulations || fm.storageProfile)) {
+      this.articulated.bind(instanceId,object3D,fm,containerId);
+      targetScope.trackDisposable(()=>this.articulated.unbind(instanceId));
+    }
     const rawSockets =
       Array.isArray(fm.interactionSockets) && fm.interactionSockets.length > 0
         ? fm.interactionSockets
         : [
             {
               id: `sock_${assetId}_front`,
-              actionId: 'interact_furnishing',
+              actionId: fm.storageProfile ? 'store' : 'interact_furnishing',
               approachLocal: { position: { x: 0, y: 0, z: halfZ + 0.58 }, yaw: Math.PI },
               contactLocal: { position: { x: 0, y: 0, z: halfZ + 0.34 }, yaw: Math.PI },
               exitLocal: { position: { x: 0, y: 0, z: halfZ + 0.72 }, yaw: Math.PI },
@@ -1538,6 +1549,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
         socketId,
         instanceId,
         assetId,
+        part: rawSock.part,
         assetNameZh: rawEntry.name || rawEntry.nameZh || assetId,
         functionalSlotType: fm.functionalSlotType || 'decor',
         profile,
@@ -1545,10 +1557,10 @@ export class InteriorFurnishingAndFurnitureInteraction {
     }
 
     const primaryProfile = this._socketMetaById.get(socketIds[0]).profile;
-    const containerId = spec.containerId || `${buildingId ? `${buildingId}::` : ''}${instanceId}`;
-
-    if (primaryProfile.interactionMode === 'storage' && !this._persistentContainers.has(containerId)) {
-      const cap = Math.max(
+    const storage = socketIds.some(s=>this._socketMetaById.get(s).profile.interactionMode==='storage');
+    let initialContainer;
+    if (storage) {
+      const cap = fm.storageProfile?.slots ?? Math.max(
         4,
         Number(fm.contributionSpec?.storageSlotCapacity || spec.storageCapacity || 12)
       );
@@ -1559,17 +1571,22 @@ export class InteriorFurnishingAndFurnitureInteraction {
             quantity: Math.max(1, Math.floor(Number(it.quantity) || 1)),
           }))
         : [];
-      this._persistentContainers.set(containerId, {
+      initialContainer = {
         containerId,
         assetId,
         titleZh: rawEntry.name || rawEntry.nameZh || '储物箱柜',
         capacitySlots: cap,
+        profile: fm.storageProfile,
+        locked: fm.storageProfile?.locked===true,
         lidState: 'closed',
         items: seedItems,
         processedCommands: new Map(),
-      });
+      };
+      if (!this._persistentContainers.has(containerId))
+        this._persistentContainers.set(containerId,structuredClone(initialContainer));
     }
 
+    const lidState = this._persistentContainers.get(containerId)?.lidState ?? 'closed';
     if (object3D) {
       object3D.userData = {
         ...object3D.userData,
@@ -1579,7 +1596,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
         functionalSlotType: fm.functionalSlotType || 'decor',
         interactionMode: primaryProfile.interactionMode,
         craftingStationType: primaryProfile.craftingStationType,
-        lidState: 'closed',
+        lidState,
         socketIds: [...socketIds],
       };
     }
@@ -1591,8 +1608,9 @@ export class InteriorFurnishingAndFurnitureInteraction {
       functionalSlotType: fm.functionalSlotType || 'decor',
       interactionMode: primaryProfile.interactionMode,
       craftingStationType: primaryProfile.craftingStationType,
-      containerId: primaryProfile.interactionMode === 'storage' ? containerId : null,
-      lidState: 'closed',
+      containerId: storage ? containerId : null,
+      initialContainer,
+      lidState,
       buildingId,
       roomId,
       floorId,
@@ -1651,6 +1669,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
     if (rec.object3D?.parent && typeof rec.object3D.parent.remove === 'function') {
       rec.object3D.parent.remove(rec.object3D);
     }
+    this.articulated.unbind(instanceId);
     this._placedFurniture.delete(instanceId);
     return true;
   }
@@ -1723,7 +1742,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
             keyHint: '[F]',
             promptZh: isOccupied
               ? `[F] ${meta.assetNameZh}（已占用）`
-              : profile.promptZh,
+              : this._persistentContainers.get(rec.containerId)?.locked
+                ? `[F] ${meta.assetNameZh}（已上锁）` : profile.promptZh,
             actionLabelZh: profile.actionLabelZh,
             exitLabelZh: profile.exitLabelZh,
             socketId: socket.id,
@@ -1841,6 +1861,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       dispatchActorActionTransition(targetActor, 'idle_breathing_look');
     }
 
+    if (rec) this.articulated.setOpen(rec.instanceId,false);
     if (rec && sess.interactionMode === 'storage') {
       rec.lidState = 'closed';
       if (rec.object3D) rec.object3D.userData.lidState = 'closed';
@@ -1902,6 +1923,13 @@ export class InteriorFurnishingAndFurnitureInteraction {
     let meta = null;
     let rec = null;
 
+    if (options.hitObject) {
+      const hit = this.articulated.pick(options.hitObject);
+      const socketId = this._placedFurniture.get(hit?.id)?.socketIds
+        .find(s=>this._socketMetaById.get(s)?.part===hit.node);
+      if (!socketId) return {ok:false,code:'SOCKET_NOT_FOUND'};
+      options = {...options,socketId};
+    }
     if (isNonEmptyString(options.socketId)) {
       targetSocket = this.socketRegistry.getSocket(options.socketId);
       meta = targetSocket ? this._socketMetaById.get(targetSocket.id) : null;
@@ -1955,6 +1983,11 @@ export class InteriorFurnishingAndFurnitureInteraction {
         nextState: 'idle',
       };
     }
+
+    if (this._persistentContainers.get(rec.containerId)?.locked)
+      return {ok:false,code:'CONTAINER_LOCKED'};
+    if (rec.containerId && rec.sockets.some(s=>s.occupancy!=='free'))
+      return {ok:false,code:'SOCKET_OCCUPIED'};
 
     // 3. Exclusive reservation check (prevent multi-actor seat/workstation overlap!)
     if (targetSocket.occupancy !== 'free') {
@@ -2023,6 +2056,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
 
     // Align actor coordinates directly to `contactLocal` world projection for deterministic assertions
     writeActorCoords(actorState, contactWorldPos, contactYaw);
+    if (meta.part || profile.interactionMode==='storage')
+      this.articulated.setOpen(rec.instanceId,true,meta.part);
     actorState.interactionState = profile.targetActorState;
     actorState.activeSocketId = targetSocket.id;
     actorState.activeFurnitureInstanceId = rec.instanceId;
@@ -2180,6 +2215,19 @@ export class InteriorFurnishingAndFurnitureInteraction {
    * D. Idempotent Persistent Container Storage & Workstation Crafting APIs
    * ---------------------------------------------------------------------- */
 
+  restoreFurniture(snapshot) {
+    for (const [actorId,s] of this._activeActorSessions)
+      this._releaseActorInteractionInternal(actorId,s.actorRef,'USER_CANCELLED');
+    this.articulated.restore(snapshot);
+    for (const rec of this._placedFurniture.values()) {
+      if (!rec.containerId) continue;
+      if (!this._persistentContainers.has(rec.containerId))
+        this._persistentContainers.set(rec.containerId,structuredClone(rec.initialContainer));
+      rec.lidState = this._persistentContainers.get(rec.containerId).lidState;
+      if (rec.object3D) rec.object3D.userData.lidState = rec.lidState;
+    }
+  }
+
   getContainerState(containerId) {
     const c = this._persistentContainers.get(containerId);
     if (!c) return null;
@@ -2202,48 +2250,45 @@ export class InteriorFurnishingAndFurnitureInteraction {
     if (!container) {
       return { ok: false, code: 'CONTAINER_NOT_FOUND' };
     }
+    if (container.locked) return {ok:false,code:'CONTAINER_LOCKED'};
+    if (container.profile && container.lidState!=='open') return {ok:false,code:'CONTAINER_CLOSED'};
     if (isNonEmptyString(commandId) && container.processedCommands.has(commandId)) {
       return { ...container.processedCommands.get(commandId), idempotentReplay: true };
     }
 
     const itemId = String(itemSpec?.itemId || itemSpec?.id || '').trim();
-    const qty = Math.max(1, Math.floor(Number(itemSpec?.quantity) || 1));
+    const qty = Number(itemSpec?.quantity ?? 1);
     if (!itemId) {
       return { ok: false, code: 'INVALID_ITEM_ID' };
     }
-
-    // Deduct from actorInventory first so item duplication is structurally impossible
+    const existing = container.items.find((it) => it.itemId === itemId);
+    if (!Number.isSafeInteger(qty) || qty < 1 || !Number.isSafeInteger((existing?.quantity ?? 0) + qty))
+      return { ok: false, code: 'INVALID_QUANTITY' };
+    // Check capacity before touching the original stack and its item-specific metadata.
+    if (!existing && container.items.length >= container.capacitySlots) {
+      return { ok: false, code: 'CONTAINER_FULL', capacitySlots: container.capacitySlots };
+    }
     if (Array.isArray(actorInventory)) {
       const slotIdx = actorInventory.findIndex(
-        (it) => it && (it.itemId === itemId || it.id === itemId) && Number(it.quantity || 1) >= qty
+        (it) => it && (it.itemId === itemId || it.id === itemId) &&
+          Number.isSafeInteger(Number(it.quantity ?? 1)) && Number(it.quantity ?? 1) >= qty
       );
       if (slotIdx < 0) {
         return { ok: false, code: 'INSUFFICIENT_ACTOR_ITEM', itemId, required: qty };
       }
       const slot = actorInventory[slotIdx];
-      const rem = Number(slot.quantity || 1) - qty;
+      const rem = Number(slot.quantity ?? 1) - qty;
       if (rem <= 0) actorInventory.splice(slotIdx, 1);
       else slot.quantity = rem;
     } else if (isPlainObject(actorInventory)) {
       const avail = Number(actorInventory[itemId] || 0);
-      if (avail < qty) {
+      if (!Number.isSafeInteger(avail) || avail < qty) {
         return { ok: false, code: 'INSUFFICIENT_ACTOR_ITEM', itemId, required: qty };
       }
       actorInventory[itemId] = avail - qty;
       if (actorInventory[itemId] <= 0) delete actorInventory[itemId];
     } else {
       return { ok: false, code: 'INVALID_ACTOR_INVENTORY' };
-    }
-
-    const existing = container.items.find((it) => it.itemId === itemId);
-    if (!existing && container.items.length >= container.capacitySlots) {
-      // Roll back deduction cleanly if container is full
-      if (Array.isArray(actorInventory)) {
-        actorInventory.push({ itemId, titleZh: itemSpec.titleZh || itemId, quantity: qty });
-      } else {
-        actorInventory[itemId] = (actorInventory[itemId] || 0) + qty;
-      }
-      return { ok: false, code: 'CONTAINER_FULL', capacitySlots: container.capacitySlots };
     }
 
     if (existing) {
@@ -2279,31 +2324,38 @@ export class InteriorFurnishingAndFurnitureInteraction {
     if (!container) {
       return { ok: false, code: 'CONTAINER_NOT_FOUND' };
     }
+    if (container.locked) return {ok:false,code:'CONTAINER_LOCKED'};
+    if (container.profile && container.lidState!=='open') return {ok:false,code:'CONTAINER_CLOSED'};
     if (isNonEmptyString(commandId) && container.processedCommands.has(commandId)) {
       return { ...container.processedCommands.get(commandId), idempotentReplay: true };
     }
 
+    if (!Array.isArray(actorInventory) && !isPlainObject(actorInventory))
+      return {ok:false,code:'INVALID_ACTOR_INVENTORY'};
     const targetId = String(itemId || '').trim();
-    const qty = Math.max(1, Math.floor(Number(quantity) || 1));
+    const qty = Number(quantity);
+    if (!Number.isSafeInteger(qty) || qty < 1) return { ok: false, code: 'INVALID_QUANTITY' };
     const idx = container.items.findIndex((it) => it.itemId === targetId);
     if (idx < 0 || container.items[idx].quantity < qty) {
       return { ok: false, code: 'INSUFFICIENT_CONTAINER_ITEM', itemId: targetId, required: qty };
     }
 
+    const array = Array.isArray(actorInventory);
+    const hit = array && actorInventory.find((it) => it && (it.itemId === targetId || it.id === targetId));
+    const count = Number(array ? (hit ? hit.quantity ?? 1 : 0) : actorInventory[targetId] ?? 0);
+    if (!Number.isSafeInteger(count) || count < 0 || !Number.isSafeInteger(count + qty))
+      return { ok: false, code: 'INVALID_QUANTITY' };
     const titleZh = container.items[idx].titleZh;
     container.items[idx].quantity -= qty;
     if (container.items[idx].quantity <= 0) {
       container.items.splice(idx, 1);
     }
 
-    if (Array.isArray(actorInventory)) {
-      const hit = actorInventory.find((it) => it && (it.itemId === targetId || it.id === targetId));
-      if (hit) hit.quantity = Number(hit.quantity || 1) + qty;
+    if (array) {
+      if (hit) hit.quantity = count + qty;
       else actorInventory.push({ itemId: targetId, titleZh, quantity: qty });
-    } else if (isPlainObject(actorInventory)) {
-      actorInventory[targetId] = Number(actorInventory[targetId] || 0) + qty;
     } else {
-      return { ok: false, code: 'INVALID_ACTOR_INVENTORY' };
+      actorInventory[targetId] = count + qty;
     }
 
     const res = {
@@ -2587,6 +2639,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       for (const sid of placed.socketIds) {
         this._socketMetaById.delete(sid);
       }
+      this.articulated.unbind(placed.instanceId);
       this._placedFurniture.delete(placed.instanceId);
       releasedFurnitureCount += 1;
     }

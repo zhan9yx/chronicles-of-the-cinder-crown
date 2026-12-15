@@ -1,3 +1,4 @@
+import { PackAssetRuntime } from '../core/asset_runtime/PackAssetRuntime.js';
 import { ribbonPath } from './terrain/index.js';
 import { captureShellRooms } from './interior/InteriorShellSpec.js';
 import { createZoneBlending } from '../app/WorldBlendingRuntimeAdapter.js';
@@ -1104,6 +1105,7 @@ export class PackWorldHydrator {
       this._rootScope.track(this.rootGroup, { kind: 'mesh', category: 'scene_root' });
     }
 
+    this.assetRuntime = new PackAssetRuntime(options.desktopProfile,this.worldDirector);
     this._materials = new Map();
     this._packEntryMapCache = new Map();
     this._packLoadPromises = new Map();
@@ -1220,7 +1222,7 @@ export class PackWorldHydrator {
     const resolvedId = entry.assetId || entry.id || assetId;
     const polityKey = String(buildCtx.polityId || 'morningstar');
     const variantSlot = Math.abs(Number(buildCtx.seed || 1)) % 3;
-    const monumentFlag = buildCtx.isMonumentCenterpiece ? 'monument' : 'std';
+    const monumentFlag = buildCtx.isMonumentCenterpiece ? 'monument' : buildCtx.streamShell ? 'shell' : 'std';
     const interiorMode = entry.shellOnly ? 'procedural' : entry.interiorMode || entry.shellSpec?.mode;
     const protoKey = `${packId}::${resolvedId}::${polityKey}::${variantSlot}::${monumentFlag}`;
 
@@ -1230,6 +1232,7 @@ export class PackWorldHydrator {
       try {
         visual = entry.buildVisual({
           inspectGrid: g => { grid=g; },
+          motionProfile:entry.motionProfile,
           interiorMode, shellOnly: interiorMode === 'procedural',
           seed: 101 + variantSlot * 37,
           polityId: polityKey,
@@ -1243,6 +1246,8 @@ export class PackWorldHydrator {
         resolvedId,
         Boolean(buildCtx.isMonumentCenterpiece)
       );
+      this.assetRuntime.prepare(template,visual,buildCtx.streamShell ? grid : null,
+        this._prototypeScope,buildBufferGeometryFromRawArrays);
       if (template && visual?.interiorMeta) {
         template.userData.interiorMeta = captureShellRooms(visual.interiorMeta,grid);
       }
@@ -1370,7 +1375,7 @@ export class PackWorldHydrator {
             : {}),
         });
         const mesh = new THREE.Mesh(geom, mat);
-        mesh.name = `${labelId}_sub_${i}`;
+        mesh.name = sm.name || `${labelId}_sub_${i}`;
         mesh.castShadow = true;
         mesh.receiveShadow = true;
         group.add(mesh);
@@ -2468,7 +2473,7 @@ export class PackWorldHydrator {
     }
 
     this._hydratedZones.set(desc.zoneKey, builtZone);
-    this._notifyInteractivePropsRegistry(builtZone);
+    this._notifyInteractivePropsRegistry(builtZone,worldPos);
 
     if (!allRequiredPacksReady || (desc.isL0Masterplan && !builtZone.fromFixedHubModule)) {
       this._scheduleAsyncPackUpgrade(desc, { x: px, y: py, z: pz }, context, options);
@@ -2530,11 +2535,13 @@ export class PackWorldHydrator {
         for (const d of preservedTouches) upgraded.districtViewsTouched.add(d);
         if (preservedDistrictId) upgraded.districtId = preservedDistrictId;
         this._hydratedZones.set(desc.zoneKey, upgraded);
-        this._notifyInteractivePropsRegistry(upgraded);
+        this._notifyInteractivePropsRegistry(upgraded,worldPos);
       });
   }
 
-  _notifyInteractivePropsRegistry(zone) {
+  _notifyInteractivePropsRegistry(zone,focus) {
+    this.assetRuntime.mount(zone);
+    if (focus) this.assetRuntime.update(focus,this._elapsedSec,this.worldDirector?._hourOfDay??12);
     if (this._onHydratedInteractivePropsChanged) {
       try {
         this._onHydratedInteractivePropsChanged(zone);
@@ -2820,6 +2827,7 @@ export class PackWorldHydrator {
       const entry = this._lookupPackEntrySync(packId, assetId);
       const packObj = useLoadedPacks
         ? this._instantiatePackAssetSync(packId, assetId, {
+            streamShell: true,
             seed: baseSeed + bIdx * 17,
             polityId: profile.polityKey,
             isMonumentCenterpiece: isCenterpiece,
@@ -3735,6 +3743,7 @@ export class PackWorldHydrator {
         const entry = this._lookupPackEntrySync(bSpec.packId, bSpec.assetId);
         const protoObj = useLoadedPacks
           ? this._instantiatePackAssetSync(bSpec.packId, bSpec.assetId, {
+              streamShell: true,
               seed: baseSeed + bIdx * 19 + sTry,
               polityId: profile.polityKey,
             })
@@ -4449,6 +4458,8 @@ export class PackWorldHydrator {
       }
     }
 
+    if (worldPos) this.assetRuntime.update(worldPos,this._elapsedSec,
+      context?.hourOfDay ?? this.worldDirector?._hourOfDay ?? 12);
     for (const zone of this._hydratedZones.values()) {
       const actors = zone.animatedActors;
       for (let i = 0; i < actors.length; i += 1) {
@@ -4561,6 +4572,7 @@ export class PackWorldHydrator {
       l0MasterplanZones,
       packBackedZones,
       loadedPackCount: this._packEntryMapCache.size,
+      renderedBuildings: { ...this.assetRuntime.budget.frame },
       cachedPrototypeCount: this._prototypeTemplateCache.size,
       buildings,
       trees,
@@ -4580,6 +4592,7 @@ export class PackWorldHydrator {
       this.unloadZone(key);
     }
     this._hydratedZones.clear();
+    this.assetRuntime.dispose();
     this._prototypeTemplateCache.clear();
     this._proceduralGeometryCache.clear();
     this._materials.clear();
