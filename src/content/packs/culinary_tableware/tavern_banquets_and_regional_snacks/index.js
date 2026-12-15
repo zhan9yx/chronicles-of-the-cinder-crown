@@ -17,6 +17,7 @@ import { MonsterCulinaryIngredientAndDishBase } from '../../../../registry/Polym
 import { BANQUET_DISH_SCULPTORS } from './banquetDishSculptors.js';
 import { BANQUETS_AND_DESSERTS_CATALOG } from './banquetsAndDessertsCatalog.js';
 import { SNACKS_AND_RATIONS_CATALOG } from './snacksAndRationsCatalog.js';
+import { upgradePart1SnackEntry } from './mastercraftPart1.js';
 import {
   SHARED_BANQUET_MATERIAL_KEYS,
   buildBanquetVisualHandle,
@@ -260,7 +261,7 @@ function createCulinaryEntryDescriptor(spec) {
 }
 
 export const entries = Object.freeze(
-  ALL_36_CULINARY_SPECS.map(createCulinaryEntryDescriptor)
+  ALL_36_CULINARY_SPECS.map(createCulinaryEntryDescriptor).map(upgradePart1SnackEntry)
 );
 
 const activePackRecords = new Set();
