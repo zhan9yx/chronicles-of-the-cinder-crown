@@ -1,3 +1,4 @@
+import { sampleFootprint, warp as weathering } from './terrain/index.js';
 /**
  * src/world/ProceduralKingdomsAndSettlements3D.js
  * Chronicles of the Cinder Crown (《烬冠之门》) — V13 Anti-Clipping Leveling Foundation Plinths,
@@ -19963,15 +19964,13 @@ function sampleFootprintTerrainReliefWorld(samplerFn, wxMin, wxMax, wzMin, wzMax
   const cx = (wxMin + wxMax) * 0.5;
   const cz = (wzMin + wzMax) * 0.5;
 
-  let hMin = Infinity;
-  let hMax = -Infinity;
-  const hc = samplerFn(cx, cz);
-  const hCenter = typeof hc === 'number' && Number.isFinite(hc) ? hc : fallbackY;
-  if (typeof hc === 'number' && Number.isFinite(hc)) {
-    hMin = hc;
-    hMax = hc;
-  }
-
+  // Retain the interior samples for ridgelines. Sample the full rim independently of that coarse grid.
+  const rim = sampleFootprint({ x:cx,z:cz,hx:spanX/2,hz:spanZ/2 }, (x,z) => {
+    const y = samplerFn(x,z);
+    return Number.isFinite(y) ? y : fallbackY;
+  }, Math.max(1,spanX/32,spanZ/32));
+  let hMin = rim.minY, hMax = rim.maxY;
+  const hCenter = rim.center.y;
   for (let iz = 0; iz <= nz; iz++) {
     const wz = wzMin + (spanZ * iz) / nz;
     for (let ix = 0; ix <= nx; ix++) {
@@ -19986,7 +19985,7 @@ function sampleFootprintTerrainReliefWorld(samplerFn, wxMin, wxMax, wzMin, wzMax
   if (!Number.isFinite(hMin) || !Number.isFinite(hMax)) {
     return { hMin: fallbackY, hMax: fallbackY, hCenter: fallbackY };
   }
-  return { hMin, hMax, hCenter };
+  return { hMin, hMax, hCenter, slopeDeg:rim.slopeDeg };
 }
 
 /**
@@ -20330,6 +20329,7 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
     if (samplerFn && wy0 + localGroundY < MIN_SAFE_COASTAL_BUILDING_Y) {
       localGroundY = MIN_SAFE_COASTAL_BUILDING_Y - wy0;
     }
+    if (samplerFn) localGroundY = Math.max(localGroundY, relief.hMax - wy0 + .015);
     const floorWorldY = wy0 + localGroundY;
     const minRequiredBottomWorldY = Math.min(floorWorldY - MIN_DEEP_SKIRT_M, relief.hMin - 0.72);
     const skirtBottomWorldY = floorWorldY - FOUNDATION_SKIRT_DEPTH_M;
@@ -20344,6 +20344,7 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
       extraSubPlinthDepth,
       totalFoundationDepthM: round3Fast(FOUNDATION_SKIRT_DEPTH_M + extraSubPlinthDepth),
       footprintBox: fullBox,
+      slopeDeg: relief.slopeDeg || 0,
       terrainMinWorldY: round3Fast(relief.hMin),
       terrainMaxWorldY: round3Fast(relief.hMax),
     };
@@ -20446,7 +20447,7 @@ function computeSettlementSlopeGrounding(layout, polity, worldPos, samplerFn, ca
       localTopY: padTopY,
       localBottomY: padBotY,
       skirtDepthM: padDepth,
-      batteredFlareM: round3Fast(Math.min(1.55, Math.max(0.55, padDepth * 0.24))),
+      batteredFlareM: round3Fast(Math.min(1.55, Math.max(0.55, padDepth * (lg.slopeDeg > 28 ? .38 : .24)))),
       hasDrainageGutter: planningTier !== URBAN_PLANNING_TIERS.UNDERDEVELOPED,
     });
 
@@ -20699,6 +20700,7 @@ function buildConnectedUrbanGroundFabricGeometry(spec, polity) {
 
         const h = hash3i(i * 13 + ix + 7, iz * 19 + 3, ix * 7 + iz);
         const isEdge = ix === 0 || ix === nx - 1 || iz === 0 || iz === nz - 1;
+        const worn = weathering(x0+spec.worldPos.x,z0+spec.worldPos.z,0) + ((h & 15)-7)*.025;
         let tileHex;
 
         if (pad.surfaceKind === 'village_loam_yard') {
@@ -20707,7 +20709,7 @@ function buildConnectedUrbanGroundFabricGeometry(spec, polity) {
           } else if (((h >>> 3) & 7) === 0) {
             tileHex = ashPal.liveryHayHex;
           } else {
-            tileHex = ((ix + iz + (h & 1)) & 1) ? ashPal.villageYardLoamA : ashPal.villageYardLoamB;
+            tileHex = worn > 0 ? ashPal.villageYardLoamA : ashPal.villageYardLoamB;
           }
         } else if (pad.surfaceKind === 'iron_slag_apron') {
           const m = (ix + iz + (h & 3)) & 3;
@@ -20720,9 +20722,9 @@ function buildConnectedUrbanGroundFabricGeometry(spec, polity) {
           tileHex = m === 0 ? ashPal.porphyryBrickA : (m === 1 ? ashPal.sandstoneWarmA : (m === 2 ? ashPal.porphyryBrickB : ashPal.tones[1]));
         } else if (pad.surfaceKind === 'bluestone_loam_court') {
           if (((h >>> 4) & 7) === 3) continue;
-          tileHex = ((ix + iz + (h & 1)) & 1) ? ashPal.bluestoneFlagA : ashPal.bluestoneFlagB;
+          tileHex = worn > 0 ? ashPal.bluestoneFlagA : ashPal.bluestoneFlagB;
         } else {
-          const m = (ix + iz) & 3;
+          const m = Math.max(0,Math.min(3,Math.floor(2+worn*2)));
           tileHex = m === 0 ? ashPal.sandstoneWarmA : (m === 1 ? ashPal.granitePaleB : ashPal.tones[m]);
           if (isEdge && ((h >>> 3) & 3) === 0) {
             tileHex = blendHexRgb(tileHex, ashPal.mossJointHex, 0.30);

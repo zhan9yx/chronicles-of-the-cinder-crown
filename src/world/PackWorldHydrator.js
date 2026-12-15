@@ -1,3 +1,6 @@
+import { ribbonPath } from './terrain/index.js';
+import { captureShellRooms } from './interior/InteriorShellSpec.js';
+import { createZoneBlending } from '../app/WorldBlendingRuntimeAdapter.js';
 /**
  * src/world/PackWorldHydrator.js
  * Wave 8 Track B Round B7 (W8-B7-01B + W8-B7-02A):
@@ -1203,6 +1206,12 @@ export class PackWorldHydrator {
     return entryMap.get(assetId) || Array.from(entryMap.values())[0] || null;
   }
 
+  /** Borrow cached buffers for a zone-independent scripted scene. Never substitute another entry. */
+  cloneLoadedAsset(packId, assetId) {
+    return this._packEntryMapCache.get(packId)?.has(assetId)
+      ? this._instantiatePackAssetSync(packId, assetId) : null;
+  }
+
   _instantiatePackAssetSync(packId, assetId, buildCtx = {}) {
     if (this._disposed || !packId) return null;
     const entry = this._lookupPackEntrySync(packId, assetId);
@@ -1212,13 +1221,16 @@ export class PackWorldHydrator {
     const polityKey = String(buildCtx.polityId || 'morningstar');
     const variantSlot = Math.abs(Number(buildCtx.seed || 1)) % 3;
     const monumentFlag = buildCtx.isMonumentCenterpiece ? 'monument' : 'std';
+    const interiorMode = entry.shellOnly ? 'procedural' : entry.interiorMode || entry.shellSpec?.mode;
     const protoKey = `${packId}::${resolvedId}::${polityKey}::${variantSlot}::${monumentFlag}`;
 
     let template = this._prototypeTemplateCache.get(protoKey);
     if (!template) {
-      let visual = null;
+      let visual = null, grid;
       try {
         visual = entry.buildVisual({
+          inspectGrid: g => { grid=g; },
+          interiorMode, shellOnly: interiorMode === 'procedural',
           seed: 101 + variantSlot * 37,
           polityId: polityKey,
           prosperityState: buildCtx.prosperityState || 'flourishing',
@@ -1231,6 +1243,9 @@ export class PackWorldHydrator {
         resolvedId,
         Boolean(buildCtx.isMonumentCenterpiece)
       );
+      if (template && visual?.interiorMeta) {
+        template.userData.interiorMeta = captureShellRooms(visual.interiorMeta,grid);
+      }
       if (typeof visual?.dispose === 'function') {
         try {
           visual.dispose();
@@ -1297,8 +1312,36 @@ export class PackWorldHydrator {
       return totalVertices > 0 ? group : null;
     }
 
+    // V3 articulated assets put buffers at joint-local pivots, without mock mesh children.
+    if (visual?.object3D?.isBone) {
+      const appendJoint = (joint, parent) => {
+        const pivot = new THREE.Group();
+        pivot.name = joint.name;
+        pivot.position.copy(joint.position);
+        pivot.rotation.set(joint.rotation.x, joint.rotation.y, joint.rotation.z);
+        parent.add(pivot);
+        for (const raw of joint.buffers || []) {
+          const geometry = buildBufferGeometryFromRawArrays(raw);
+          if (!geometry) continue;
+          this._prototypeScope.track(geometry);
+          const material = this._getOrCreateMaterial(raw.materialKey || 'rig', {
+            vertexColors: !!geometry.getAttribute('color'),
+          });
+          const mesh = new THREE.Mesh(geometry, material);
+          mesh.castShadow = mesh.receiveShadow = true;
+          totalVertices += geometry.getAttribute('position').count;
+          pivot.add(mesh);
+        }
+        for (const child of joint.children || []) appendJoint(child, pivot);
+      };
+      appendJoint(visual.object3D, group);
+      group.userData.vertexCount = totalVertices;
+      return totalVertices > 0 ? group : null;
+    }
+
     // Layout 2: subMeshes array
-    const subMeshes = visual?.mesh?.subMeshes || visual?.object3D?.mesh?.subMeshes;
+    const subMeshes = visual?.mesh?.subMeshes || visual?.object3D?.mesh?.subMeshes ||
+      visual?.object3D?.buffers;
     if (Array.isArray(subMeshes) && subMeshes.length > 0) {
       for (let i = 0; i < subMeshes.length; i += 1) {
         const sm = subMeshes[i];
@@ -1544,255 +1587,6 @@ export class PackWorldHydrator {
     this._prototypeScope.track(geom);
     this._proceduralGeometryCache.set(fullKey, geom);
     return geom;
-  }
-
-  _buildL0HubGroundPlinthApron(
-    canonicalHubId,
-    hubOrigin,
-    plazaCenter,
-    plazaRadiusM,
-    avenueSegments,
-    pavingPalette,
-    fallbackY
-  ) {
-    const isFreeport = canonicalHubId === 'hub_grand_freeport';
-    const spanX = isFreeport ? 236.0 : 176.0;
-    const spanZ = isFreeport ? 192.0 : 176.0;
-    const cols = isFreeport ? 20 : 16;
-    const rows = 16;
-    const tileW = spanX / cols;
-    const tileD = spanZ / rows;
-
-    const lawnPaletteByHub = {
-      hub_grand_freeport: 0x567f4c,
-      capital_morningstar_dawncrest: 0x58824c,
-      capital_emeraldbough_whitebirch: 0x4c7f54,
-      capital_copperanvil_ironvein: 0x516846,
-      capital_ironthorn_frostgate: 0x53694f,
-    };
-    const baseStoneHex = pavingPalette.primaryHex;
-    const stoneHexA = shiftHexLuminanceSubtle(baseStoneHex, 0.012);
-    const stoneHexB = shiftHexLuminanceSubtle(baseStoneHex, -0.012);
-    const baseLawnHex = lawnPaletteByHub[canonicalHubId] || 0x547c4b;
-    const lawnHexA = shiftHexLuminanceSubtle(baseLawnHex, 0.013);
-    const lawnHexB = shiftHexLuminanceSubtle(baseLawnHex, -0.013);
-
-    const matPlinth = this._getOrCreateMaterial('l0_hub_ground_plinth_apron', {
-      roughness: 0.88,
-      metalness: 0.04,
-      polygonOffsetFactor: -1,
-      polygonOffsetUnits: -2,
-    });
-
-    const apronGroup = new THREE.Group();
-    apronGroup.name = `hydrator_l0_ground_plinth_apron_${canonicalHubId}`;
-
-    const slabThickness = 0.52;
-    const geomStoneA = this._getOrBuildScopedBoxGeometry(
-      `l0_plinth_stA_${canonicalHubId}`,
-      tileW + 0.10,
-      slabThickness,
-      tileD + 0.10,
-      stoneHexA
-    );
-    const geomStoneB = this._getOrBuildScopedBoxGeometry(
-      `l0_plinth_stB_${canonicalHubId}`,
-      tileW + 0.10,
-      slabThickness,
-      tileD + 0.10,
-      stoneHexB
-    );
-    const geomLawnA = this._getOrBuildScopedBoxGeometry(
-      `l0_plinth_lwA_${canonicalHubId}`,
-      tileW + 0.10,
-      slabThickness,
-      tileD + 0.10,
-      lawnHexA
-    );
-    const geomLawnB = this._getOrBuildScopedBoxGeometry(
-      `l0_plinth_lwB_${canonicalHubId}`,
-      tileW + 0.10,
-      slabThickness,
-      tileD + 0.10,
-      lawnHexB
-    );
-
-    let vertexCount = 0;
-    for (let r = 0; r < rows; r += 1) {
-      const lz = -spanZ * 0.5 + (r + 0.5) * tileD;
-      const wz = hubOrigin.z + lz;
-      for (let col = 0; col < cols; col += 1) {
-        const lx = -spanX * 0.5 + (col + 0.5) * tileW;
-        const wx = hubOrigin.x + lx;
-        const ty = this._sampleGroundY(wx, wz, fallbackY);
-
-        // Preserve open ocean bay water south of Freeport harbor quay breakwater
-        if (isFreeport && lz > 81.0 && ty < 3.65) {
-          continue;
-        }
-
-        const distPlaza = Math.hypot(wx - plazaCenter.x, wz - plazaCenter.z);
-        let nearAvenue = false;
-        for (let a = 0; a < avenueSegments.length; a += 1) {
-          const av = avenueSegments[a];
-          const halfW = Math.max(2.4, (Number(av.widthM) || 8.5) * 0.5);
-          if (distancePointToSegment2D(wx, wz, av.ax, av.az, av.bx, av.bz) <= halfW + 4.8) {
-            nearAvenue = true;
-            break;
-          }
-        }
-
-        let isLawnZone = false;
-        if (!nearAvenue && distPlaza > plazaRadiusM + 8.5) {
-          if (isFreeport) {
-            // Coastal Harbor Garden Walk & Upper Crown green courtyard belts
-            isLawnZone =
-              Math.abs(lx) >= 16.0 &&
-              Math.abs(lx) <= 104.0 &&
-              ((lz >= 14.0 && lz <= 45.0) || (lz >= -48.0 && lz <= -16.0));
-          } else if (canonicalHubId === 'capital_copperanvil_ironvein') {
-            // Dwarven foundry keeps dressed basalt core, with outer alpine moss-turf court pockets
-            isLawnZone = distPlaza > 54.0 && Math.abs(lx) >= 18.0 && Math.abs(lz) >= 18.0;
-          } else {
-            // Royal Capital manicured palace/sylvan park lawn quadrants framed by stone avenues
-            isLawnZone =
-              distPlaza > plazaRadiusM + 13.5 &&
-              Math.abs(lx) >= 15.0 &&
-              Math.abs(lx) <= 78.0 &&
-              Math.abs(lz) >= 15.0 &&
-              Math.abs(lz) <= 78.0;
-          }
-        }
-
-        const parity = (r + col) & 1;
-        const geom = isLawnZone
-          ? parity === 0
-            ? geomLawnA
-            : geomLawnB
-          : parity === 0
-            ? geomStoneA
-            : geomStoneB;
-
-        const tileMesh = new THREE.Mesh(geom, matPlinth);
-        // Top surface sits cleanly above raw mud/horizon steps while below avenues (+0.04m), compass (+0.07m), and curbs (+0.16m)
-        tileMesh.position.set(wx, ty - 0.06 - slabThickness * 0.5 + 0.075, wz);
-        tileMesh.castShadow = false;
-        tileMesh.receiveShadow = true;
-        apronGroup.add(tileMesh);
-        vertexCount += 24;
-      }
-    }
-
-    apronGroup.userData = {
-      isHubGroundPlinthApron: true,
-      hubId: canonicalHubId,
-      spanX,
-      spanZ,
-      referenceOffsetY: -0.06,
-      vertexCount,
-    };
-    return apronGroup;
-  }
-
-  _buildCurbedCulturalAvenueSegment(ax, az, bx, bz, widthM, pavingPalette, fallbackY) {
-    const dx = bx - ax;
-    const dz = bz - az;
-    const totalLen = Math.hypot(dx, dz);
-    if (totalLen < 1.0) return null;
-
-    const aveGroup = new THREE.Group();
-    aveGroup.name = 'hydrator_curbed_stone_avenue';
-    const matPave = this._getOrCreateMaterial('l0_avenue_paving', {
-      roughness: 0.78,
-      metalness: 0.06,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -4,
-    });
-    const matCurb = this._getOrCreateMaterial('l0_avenue_curb', {
-      roughness: 0.72,
-      metalness: 0.08,
-      polygonOffsetFactor: -3,
-      polygonOffsetUnits: -5,
-    });
-
-    const yaw = Math.atan2(dx, dz);
-    const slabTargetLen = 4.2;
-    const spanCount = Math.max(1, Math.ceil(totalLen / slabTargetLen));
-    const spanLen = totalLen / spanCount;
-    const w = Math.max(3.6, Number(widthM) || 8.5);
-    const curbW = 0.36;
-    const curbH = 0.14;
-    const innerW = Math.max(2.4, w - curbW * 2);
-    const centerStripW = +(innerW * 0.44).toFixed(2);
-    const sideStripW = +((innerW - centerStripW) * 0.5).toFixed(2);
-
-    const nx = Math.cos(yaw);
-    const nz = -Math.sin(yaw);
-    let vertexCount = 0;
-
-    for (let s = 0; s < spanCount; s += 1) {
-      const t = (s + 0.5) / spanCount;
-      const mx = ax + dx * t;
-      const mz = az + dz * t;
-      const my = this._sampleGroundY(mx, mz, fallbackY);
-
-      const spanHolder = new THREE.Group();
-      spanHolder.position.set(mx, my, mz);
-      spanHolder.rotation.y = yaw;
-
-      const crownHex = (s & 1) === 0 ? pavingPalette.primaryHex : pavingPalette.secondaryHex;
-      const inlayHex = (s & 1) === 0 ? pavingPalette.secondaryHex : pavingPalette.primaryHex;
-
-      const centerMesh = new THREE.Mesh(
-        this._getOrBuildScopedBoxGeometry('ave_crown', centerStripW, 0.08, spanLen + 0.06, crownHex),
-        matPave
-      );
-      centerMesh.position.set(0, 0.04, 0);
-      centerMesh.receiveShadow = true;
-      spanHolder.add(centerMesh);
-
-      const leftOffset = -(centerStripW * 0.5 + sideStripW * 0.5);
-      const rightOffset = -leftOffset;
-      for (const sideX of [leftOffset, rightOffset]) {
-        const sideMesh = new THREE.Mesh(
-          this._getOrBuildScopedBoxGeometry('ave_side', sideStripW, 0.075, spanLen + 0.06, inlayHex),
-          matPave
-        );
-        sideMesh.position.set(sideX, 0.038, 0);
-        sideMesh.receiveShadow = true;
-        spanHolder.add(sideMesh);
-      }
-
-      if (s % 3 === 1) {
-        const bandMesh = new THREE.Mesh(
-          this._getOrBuildScopedBoxGeometry('ave_band', innerW * 0.92, 0.086, 0.34, pavingPalette.accentHex),
-          matCurb
-        );
-        bandMesh.position.set(0, 0.046, 0);
-        bandMesh.receiveShadow = true;
-        spanHolder.add(bandMesh);
-      }
-
-      const curbOffset = innerW * 0.5 + curbW * 0.5;
-      for (const cxOff of [-curbOffset, curbOffset]) {
-        const curbGroundY = this._sampleGroundY(mx + nx * cxOff, mz + nz * cxOff, my);
-        const relY = Math.max(-0.35, Math.min(0.35, curbGroundY - my));
-        const curbMesh = new THREE.Mesh(
-          this._getOrBuildScopedBoxGeometry('ave_curb', curbW, curbH + 0.10, spanLen + 0.08, pavingPalette.curbHex),
-          matCurb
-        );
-        curbMesh.position.set(cxOff, relY + curbH * 0.5 + 0.02, 0);
-        curbMesh.castShadow = true;
-        curbMesh.receiveShadow = true;
-        spanHolder.add(curbMesh);
-      }
-
-      vertexCount += spanHolder.children.length * 24;
-      aveGroup.add(spanHolder);
-    }
-
-    aveGroup.userData.vertexCount = vertexCount;
-    return aveGroup;
   }
 
   _buildMultiRingInlaidCompassPlaza(plazaX, plazaZ, radiusM, pavingPalette, fallbackY) {
@@ -2507,7 +2301,7 @@ export class PackWorldHydrator {
         const mz = (az + bz) * 0.5;
         if (Math.hypot(mx - cx, mz - cz) > reachM + 36.0) continue;
         const hw = Math.max(2.0, Number(seg.halfWidth ?? (seg.widthM ? seg.widthM * 0.5 : (seg.fullWidth ? seg.fullWidth * 0.5 : 3.6))));
-        roadSegments.push({ ax, az, bx, bz, halfWidth: hw, id: seg.id || `road_${i}` });
+        roadSegments.push({ ax, az, bx, bz, halfWidth: hw, isBridgeSpan: Boolean(seg.isBridgeSpan), id: seg.id || `road_${i}` });
       }
     } else if (Array.isArray(macroGraph?.roads)) {
       for (const rd of macroGraph.roads) {
@@ -2814,10 +2608,21 @@ export class PackWorldHydrator {
       const widthM = Math.max(3.6, Number(av.widthM ?? av.width ?? 8.5));
       const pts = av.worldPoints || av.points || av.waypoints || av.polyline;
       if (Array.isArray(pts) && pts.length >= 2) {
-        for (let k = 0; k + 1 < pts.length; k += 1) {
-          const p0 = this._normalizePlanWorldCoords(pts[k], hubOrigin);
-          const p1 = this._normalizePlanWorldCoords(pts[k + 1], hubOrigin);
-          out.push({ id: `${av.id || av.avenueId || `ave_${i}`}_${k}`, ax: p0.x, az: p0.z, bx: p1.x, bz: p1.z, widthM });
+        const anchors = pts.map(p => this._normalizePlanWorldCoords(p, hubOrigin));
+        const path = ribbonPath(anchors, points => new THREE.CatmullRomCurve3(
+          points.map(p => new THREE.Vector3(p.x, 0, p.z)), false, 'centripetal'
+        ));
+        // Both neighbouring strips must use the same normal at a shared section.
+        const normals = path.map((p, k) => {
+          const a = path[k - 1] || p, b = path[k + 1] || p;
+          const len = Math.hypot(b.x - a.x, b.z - a.z) || 1;
+          return { x: (b.z - a.z) / len, z: (a.x - b.x) / len };
+        });
+        for (let k = 0; k + 1 < path.length; k += 1) {
+          const p0 = path[k], p1 = path[k + 1];
+          if (p0.x === p1.x && p0.z === p1.z) continue;
+          out.push({ id: `${av.id || av.avenueId || `ave_${i}`}_${k}`, ax: p0.x, az: p0.z, bx: p1.x, bz: p1.z,
+            widthM, startNormal: normals[k], endNormal: normals[k + 1] });
         }
         continue;
       }
@@ -2879,20 +2684,7 @@ export class PackWorldHydrator {
     const placedPropCircles = [];
     let totalVertices = 0;
 
-    // 0. Render Continuous Hub Ground Plinth Apron (236m x 192m Freeport / 176m x 176m Royal Capitals)
-    const plinthApronGroup = this._buildL0HubGroundPlinthApron(
-      canonicalHubId,
-      hubOrigin,
-      plazaCenter,
-      plazaRadiusM,
-      avenueSegments,
-      pavingPalette,
-      fallbackY
-    );
-    if (plinthApronGroup) {
-      zoneGroup.add(plinthApronGroup);
-      totalVertices += Number(plinthApronGroup.userData.vertexCount || 0);
-    }
+    const blending = createZoneBlending({ seed:baseSeed, sample:(x,z) => this._sampleGroundY(x,z,fallbackY) });
 
     // 1. Render Multi-Ring Inlaid Compass Central Plaza
     const plazaGroup = this._buildMultiRingInlaidCompassPlaza(
@@ -2909,19 +2701,6 @@ export class PackWorldHydrator {
     const avenueCorridors = [];
     for (let i = 0; i < avenueSegments.length; i += 1) {
       const av = avenueSegments[i];
-      const aveMesh = this._buildCurbedCulturalAvenueSegment(
-        av.ax,
-        av.az,
-        av.bx,
-        av.bz,
-        av.widthM,
-        pavingPalette,
-        fallbackY
-      );
-      if (aveMesh) {
-        zoneGroup.add(aveMesh);
-        totalVertices += Number(aveMesh.userData.vertexCount || 0);
-      }
       const hw = Math.max(2.0, av.widthM * 0.5);
       avenueCorridors.push({ id: av.id, ax: av.ax, az: av.az, bx: av.bx, bz: av.bz, halfWidth: hw });
       placements.avenues.push({ ...av, halfWidth: hw });
@@ -3058,7 +2837,7 @@ export class PackWorldHydrator {
         isCenterpiece,
         item.id || `${assetId}_${bIdx}`
       );
-      const wy = this._sampleGroundY(solved.wx, solved.wz, fallbackY);
+      const wy = blending.ground(solved.obb, assetId, !isCenterpiece);
       const obb = createRotatedObb2D({
         cx: solved.wx,
         cz: solved.wz,
@@ -3116,6 +2895,8 @@ export class PackWorldHydrator {
 
       placements.buildings.push({
         id: placementId,
+        interiorMeta:bldObj.userData.interiorMeta,
+        shellSpec:bldObj.userData.packEntry?.shellSpec,
         placementId,
         role: item.role || null,
         interiorRoomType,
@@ -3425,7 +3206,7 @@ export class PackWorldHydrator {
       const safePos = isLarge
         ? { wx: fCoords.x, wz: fCoords.z }
         : pushClearOfBuildingObbs(fCoords.x, fCoords.z, isStall ? 1.4 : 0.65, 0.22);
-      const wy = this._sampleGroundY(safePos.wx, safePos.wz, fallbackY);
+      let wy = this._sampleGroundY(safePos.wx, safePos.wz, fallbackY);
 
       const entry = this._lookupPackEntrySync(packId, assetId);
       const packFurn = useLoadedPacks
@@ -3464,6 +3245,13 @@ export class PackWorldHydrator {
         baseY: wy,
       });
 
+      if (kind !== 'harbor_vessel') {
+        const before = wy;
+        wy = blending.ground(furnObb,kind,false);
+        furnObb.aabb.minY += wy - before;
+        furnObb.aabb.maxY += wy - before;
+        furnObj.position.y = wy;
+      }
       const furnishingMeta = entry?.furnishingMeta || fItem.furnishingMeta || null;
       const interactionSockets = entry?.interactionSockets || fItem.interactionSockets || [];
 
@@ -3764,6 +3552,17 @@ export class PackWorldHydrator {
       }
     }
 
+    const surface = blending.surface({
+      origin:hubOrigin, spanX:(plan.footprintM?.width || 220)+22, spanZ:(plan.footprintM?.depth || 180)+22,
+      roads:avenueSegments, plaza:{...plazaCenter,radiusM:plazaRadiusM}, palette:pavingPalette,
+      material:this._getOrCreateMaterial('graded_ground'), scope:zoneScope,
+      clear:(x,z,r) => Math.hypot(x-plazaCenter.x,z-plazaCenter.z)>plazaRadiusM+2 &&
+        !placedBuildingObbs.some(o => doesCircleOverlapObb2D(x,z,r,o,2)) &&
+        ![...placements.trees,...placements.props,...placements.npcs].some(p => Math.hypot(x-p.x,z-p.z)<(p.radius||1)+r),
+    });
+    zoneGroup.add(surface);
+    totalVertices += surface.userData.vertexCount;
+    blending.finish(zoneGroup,zoneScope);
     const spawnSpec = plazaRaw.worldSpawnPoint || plazaRaw.spawnPoint || null;
     const resolvedSpawnPoint = spawnSpec
       ? (() => {
@@ -3805,6 +3604,7 @@ export class PackWorldHydrator {
       scope: zoneScope,
       group: zoneGroup,
       placements,
+      supportY: blending.supportY,
       roadCorridors: avenueCorridors,
       animatedActors,
       totalVertices,
@@ -3828,6 +3628,7 @@ export class PackWorldHydrator {
     const cx = Number(worldPos.x);
     const cz = Number(worldPos.z);
     const fallbackY = Number(worldPos.y ?? 5.5);
+    const blending = createZoneBlending({ seed:baseSeed, sample:(x,z) => this._sampleGroundY(x,z,fallbackY) });
     const plazaFocusX = Number(desc.anchorX ?? cx);
     const plazaFocusZ = Number(desc.anchorZ ?? cz);
     const usePlayerRing = Math.hypot(plazaFocusX - cx, plazaFocusZ - cz) > 22.0;
@@ -4017,7 +3818,7 @@ export class PackWorldHydrator {
               continue;
             }
 
-            const wy = this._sampleGroundY(wx, wz, fallbackY);
+            const wy = blending.ground(candObb,resolvedAssetId);
             const groundedObb = createRotatedObb2D({
               cx: wx,
               cz: wz,
@@ -4057,6 +3858,8 @@ export class PackWorldHydrator {
 
             placements.buildings.push({
               id: `${desc.zoneKey}_bld_${bIdx}`,
+              interiorMeta:bldObj.userData.interiorMeta,
+              shellSpec:bldObj.userData.packEntry?.shellSpec,
               x: Number(wx.toFixed(2)),
               y: Number(wy.toFixed(2)),
               z: Number(wz.toFixed(2)),
@@ -4081,7 +3884,7 @@ export class PackWorldHydrator {
 
     const mountSimpleProp = (obj3d, wx, wz, yawRad, bucket, meta) => {
       if (!obj3d) return null;
-      const wy = this._sampleGroundY(wx, wz, fallbackY);
+      let wy = this._sampleGroundY(wx, wz, fallbackY);
       obj3d.position.set(wx, wy, wz);
       obj3d.rotation.y = yawRad;
       if (meta.scale && meta.scale !== 1) {
@@ -4098,6 +3901,13 @@ export class PackWorldHydrator {
         kind: meta.category,
         baseY: wy,
       });
+      if (bucket === placements.props || bucket === placements.streetFurniture || bucket === placements.stalls) {
+        const before = wy;
+        wy = blending.ground(obb,meta.category,false);
+        obb.aabb.minY += wy - before;
+        obb.aabb.maxY += wy - before;
+        obj3d.position.y = wy;
+      }
       obj3d.userData = {
         ...obj3d.userData,
         hydratorZoneKey: desc.zoneKey,
@@ -4384,6 +4194,17 @@ export class PackWorldHydrator {
       });
     }
 
+    if (context.settlementId && !isPointInL0ProtectedZone(plazaFocusX,plazaFocusZ,5.5)) {
+      const surface = blending.outerSurface({
+        origin:{x:plazaFocusX,z:plazaFocusZ},segments:exclusion.roadSegments,
+        palette:{primaryHex:profile.stoneHex,curbHex:profile.woodHex ?? 0x78604b},
+        material:this._getOrCreateMaterial('graded_ground'),scope:zoneScope,
+        clear:(x,z,r)=>isPropCircleClear(x,z,r,1),
+      });
+      zoneGroup.add(surface);
+      totalVertices+=surface.userData.vertexCount;
+    }
+    blending.finish(zoneGroup,zoneScope);
     return {
       zoneKey: desc.zoneKey,
       isL0Masterplan: false,
@@ -4404,6 +4225,7 @@ export class PackWorldHydrator {
       scope: zoneScope,
       group: zoneGroup,
       placements,
+      supportY: blending.supportY,
       roadCorridors: exclusion.roadSegments,
       animatedActors,
       totalVertices,
@@ -4413,6 +4235,15 @@ export class PackWorldHydrator {
   /* ==========================================================================
    * OBB Inspection & Automated Clearance Verification API
    * ========================================================================== */
+
+  /** Overlay the active zone without changing the underlying world height cache. */
+  supportY(x, z, base) {
+    let y = base;
+    for (const zone of this._hydratedZones.values()) {
+      if (zone.supportY) y = Math.max(y, zone.supportY(x, z, base));
+    }
+    return y;
+  }
 
   /**
    * Returns all placed building 2D OBB records across active hydrated zones,
@@ -4586,7 +4417,7 @@ export class PackWorldHydrator {
     const interactiveProps = [];
     for (const zone of this._hydratedZones.values()) {
       for (const b of zone.placements.buildings || []) {
-        if ((Array.isArray(b.rooms) && b.rooms.length > 0) || (Array.isArray(b.interactionSockets) && b.interactionSockets.length > 0) || b.buildingMeta) {
+        if (b.shellSpec || b.interiorMeta || (Array.isArray(b.rooms) && b.rooms.length > 0) || (Array.isArray(b.interactionSockets) && b.interactionSockets.length > 0) || b.buildingMeta) {
           buildingsWithRooms.push({ ...b, zoneKey: zone.zoneKey, hubId: zone.hubId });
         }
       }

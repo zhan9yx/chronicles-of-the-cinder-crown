@@ -1,0 +1,123 @@
+import { DeterministicPrngStream } from '../generation/WorldRngStreams.js';
+import { roomGrammar } from './RoomArchetypeGrammar.js';
+import { circulation, fits, floodRoom, overlaps, reachable } from './InteriorCirculation.js';
+
+const halfTurn=Math.PI, quarter=halfTurn/2;
+function at(asset,x,z,yaw,room,y=room.floorY) {
+  const s=Math.sin(yaw),c=Math.cos(yaw);
+  const hx=Math.abs(c)*asset.hx+Math.abs(s)*asset.hz;
+  const hz=Math.abs(s)*asset.hx+Math.abs(c)*asset.hz;
+  const p=asset.approach || {x:0,z:asset.hz+.5};
+  const transform=q=>q && ({x:x+c*q.x+s*q.z,z:z-s*q.x+c*q.z});
+  return {...asset,x,z,hx,hz,y:y-asset.base,yaw,roomId:room.roomId,floorId:room.floorId,
+    access:transform(p),socketPoints:(asset.approaches||[]).map(transform)};
+}
+
+function candidates(asset,room,rng) {
+  const out=[];
+  if(asset.role==='table') {
+    for(const dx of [-1,1]) for(const dz of [-1,1]) {
+      out.push(at(asset,room.x+dx*(room.hx*.5+rng.range(-.17,.17)),room.z+dz*room.hz*.28,0,room));
+    }
+    return rng.shuffle(out);
+  }
+  const door=room.doors[0]||{x:room.x,z:room.z+room.hz};
+  for(const [side,yaw] of [['north',0],['south',halfTurn],['west',quarter],['east',-quarter]]) {
+    const lateral=side==='west'||side==='east';
+    const span=(lateral?room.hz:room.hx)-asset.hx-.16;
+    for(let i=-2;i<=2;i++){
+      const shift=span*(i*.44+rng.range(-.06,.06));
+      const back=(lateral?room.hx:room.hz)-asset.hz-(asset.role==='wall'?0:.13);
+      const x=room.x+(lateral?-Math.sin(yaw)*back:shift);
+      const z=room.z+(lateral?shift:-Math.cos(yaw)*back);
+      const b=at(asset,x,z,yaw,room,asset.role==='wall'?room.floorY+room.ceiling-asset.height-.14:room.floorY);
+      let score=rng.nextFloat()*2;
+      if(asset.role==='bed') score+=Math.hypot(door.x-x,door.z-z);
+      if(['bar','counter','tailor'].includes(asset.role)) score+=Math.sin(yaw)*(door.x-x)+Math.cos(yaw)*(door.z-z)-Math.abs(shift);
+      if(['hearth','forge','anvil'].includes(asset.role) && side===room.flue) score+=20;
+      if(['shelf','books'].includes(asset.role)&&lateral) score+=2;
+      out.push({...b,score});
+    }
+  }
+  return out.sort((a,b)=>b.score-a.score);
+}
+
+function planRoom(shell,room,catalog,key) {
+  const rng=new DeterministicPrngStream(key);
+  const {exclusions}=circulation(room);
+  const placed=[];
+  if(!reachable(room,[])) return {room,items:[],walkable:false};
+  function select(role) {
+    const options=(catalog.get(role)||[]).filter(a=>a.height<=room.ceiling && a.wealthTier<=shell.wealthTier &&
+      (!room.furnishingAssetIds?.length || room.furnishingAssetIds.includes(a.assetId)));
+    const local=options.filter(a=>a.culture && a.culture===shell.culture);
+    return rng.pick(local.length?local:options);
+  }
+  function accept(b) {
+    const wall=b.role==='wall';
+    if(!fits(room,b,wall?-.00001:.08)||exclusions.some(e=>overlaps(b,e,.055))) return false;
+    const intersects=p=>overlaps(b,p,.09) && b.y+b.base<p.y+p.base+p.height+.03 && p.y+p.base<b.y+b.base+b.height+.03;
+    if(placed.some(intersects)) return false;
+    b.decorative=!b.interactionType;
+    if(!wall && !reachable(room,[...placed,b])) return false;
+    b.id=room.roomId+'_'+placed.length;
+    placed.push(b);
+    return true;
+  }
+  const grammar=roomGrammar[room.kind] || roomGrammar.cottage;
+  const roles=room.furnishingAssetIds?.length ? [...catalog].filter(([,list])=>list.some(a=>room.furnishingAssetIds.includes(a.assetId))).map(([k])=>k) : grammar;
+  for (const role of [...roles,'wall']) {
+    if (role==='clutter' || role==='rug') continue;
+    const asset=select(role);
+    if(!asset) continue;
+    const primary=candidates(asset,room,rng).find(accept);
+    if(!primary || !['table','desk'].includes(role)) continue;
+    for(const side of role==='desk'?[1]:[-1,1]){
+      const seat=select('chair');
+      if(!seat) continue;
+      const angle=primary.yaw+(side===1?halfTurn:0)+rng.range(-.045,.045);
+      for(const gap of [.89,1.07,1.24]) {
+        const r=side*(asset.hz+seat.hz+gap);
+        if(accept(at(seat,primary.x+Math.sin(primary.yaw)*r+rng.range(-.09,.09),
+          primary.z+Math.cos(primary.yaw)*r,angle,room))) break;
+      }
+    }
+  }
+  for(const parent of placed.slice()) {
+    if(!parent.supportsClutter) continue;
+    for(const surface of parent.supports) {
+      const clutter=rng.pick((catalog.get('clutter')||[]).filter(a=>a.hx<=surface.hx && a.hz<=surface.hz &&
+        (!room.furnishingAssetIds?.length || room.furnishingAssetIds.includes(a.assetId)) &&
+        a.wealthTier<=shell.wealthTier &&
+        parent.surfaceTopY+a.height<=room.ceiling));
+      if(!clutter) continue;
+      const c=Math.cos(parent.yaw),s=Math.sin(parent.yaw);
+      const child=at(clutter,parent.x+c*surface.x+s*surface.z,parent.z-s*surface.x+c*surface.z,
+        parent.yaw,room,parent.y+parent.surfaceTopY);
+      child.parentId=parent.id;
+      child.id=room.roomId+'_'+placed.length;
+      child.decorative=true;
+      if(fits(room,child) && !placed.some(p=>p!==parent && overlaps(p,child,.01))) placed.push(child);
+    }
+  }
+  // Keep secondary seats only if the final layout still has a path to that specific socket.
+  const {walkable,canReach}=floodRoom(room,placed);
+  for(const item of placed) {
+    if(!item.decorative && item.socketPoints.length) {
+      item.socketIndices=item.socketPoints.flatMap((point,i)=>canReach(point)?[i]:[]);
+    }
+  }
+  return {room,items:placed,walkable};
+}
+
+/**
+ * Pure diagnostic hook and live planner share the same local-space result.
+ * @param {import('./InteriorShellSpec.js').InteriorShellSpec} shell
+ * @param {ReturnType<typeof import('./InteriorAssetCatalogIndex.js').indexInteriorAssets>} catalog
+ * @param {{worldSeed:string|number,buildingId:string}} options
+ */
+export function furnishInterior(shell,catalog,{ worldSeed,buildingId }) {
+  const rooms=shell.rooms.map(room=>planRoom(shell,room,shell.mode==='baked'?new Map():catalog,
+    JSON.stringify([worldSeed,buildingId,room.kind,shell.wealthTier,room.roomId])));
+  return {rooms,items:rooms.flatMap(r=>r.items),walkable:rooms.every(r=>r.walkable)};
+}

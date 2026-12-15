@@ -1,3 +1,4 @@
+import { smooth as roadFeather } from './terrain/SettlementGradingSolver.js';
 /**
  * src/world/ContinuousHorizonAndRoadside3D.js
  * Chronicles of the Cinder Crown (《烬冠之门》) — Distant Horizons 64-Chunk Voxel Engine V2:
@@ -4839,6 +4840,7 @@ export class FarHorizonTerrainSkirt3D {
 
     // 4-Tier Winding Distant Road Ribbons (Ashlar Highway / Caravan Gravel / Horse Track / Wild Trail)
     if (!isWater && !isVolcanicLava && roadFactor > 0.28) {
+      const groundHex = topHex;
       const rTone = patchTone > 0.62 ? 2 : patchTone > 0.30 ? 0 : 1;
       if (roadTier === DISTANT_HORIZONS_ROAD_TIERS.IMPERIAL_HIGHWAY) {
         topHex = ROAD_TIER1_HIGHWAY_BLOCKS[rTone];
@@ -4855,6 +4857,9 @@ export class FarHorizonTerrainSkirt3D {
           : ROAD_TIER4_TRAIL_BLOCKS[rTone & 1];
         roleCode = 0;
       }
+      const start = roadTier === DISTANT_HORIZONS_ROAD_TIERS.WILD_FOOTPATH ? .42
+        : roadTier === DISTANT_HORIZONS_ROAD_TIERS.RURAL_HORSE_TRACK ? .36 : .28;
+      topHex = lerpHexColor(groundHex, topHex, roadFeather((roadFactor-start)/.38));
     }
 
     // Water Seabeds: Vast Indigo Ocean -> Cerulean Shelf -> Cyan Turquoise Shallows -> Inland Mirror Lake -> Riverbed

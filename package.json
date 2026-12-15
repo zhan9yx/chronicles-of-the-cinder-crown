@@ -22,6 +22,7 @@
     "eng:scan": "node scripts/engineering/scan-modules.mjs",
     "eng:contracts": "node scripts/engineering/check-contracts.mjs",
     "eng:ownership": "node scripts/engineering/check-ownership.mjs --check-matrix",
+    "eng:quests": "node scripts/engineering/validate-quest-packs.mjs",
     "eng:packs": "node scripts/engineering/validate-asset-packs.mjs",
     "eng:v3-admission": "node scripts/engineering/check-voxel-v3-admission.mjs",
     "eng:craft-audit": "node scripts/engineering/check-asset-craft.mjs",

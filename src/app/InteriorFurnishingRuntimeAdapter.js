@@ -1,0 +1,85 @@
+import { InteriorFurnishingAndFurnitureInteraction } from '../systems/InteriorFurnishingAndFurnitureInteraction.js';
+
+/** Serializes entry/exit across async pack loads. A cancelled entry releases its scope. */
+export function createInteriorRuntime(controller,worldSeed) {
+  let current=null, desired=null, busy=false, elapsed=1;
+  async function reconcile() {
+    if(busy) return;
+    busy=true;
+    try {
+      while(current?.id!==desired?.id) {
+        if(current) {
+          await controller.leaveBuildingInterior(current.id);
+          current=null;
+        }
+        const next=desired;
+        if(next && !controller._disposed) {
+          await controller.enterBuildingInterior({...next,buildingId:next.id,worldSeed});
+          current=next;
+        } else break;
+      }
+    } finally { busy=false; }
+  }
+  return {
+    controller,
+    async update(dt,world,hero) {
+      elapsed+=dt;
+      if(elapsed<.25) return;
+      elapsed=0;
+      const p=hero?.position;
+      const buildings=p && world?.getHydratedInteractiveProps?.({x:p.x,z:p.z,radiusM:26})?.buildingsWithRooms;
+      desired=buildings?.find(b=>{
+        if(!b.shellSpec && !b.interiorMeta && !b.rooms?.length) return false;
+        const dx=p.x-b.x,dz=p.z-b.z,c=Math.cos(b.yaw||0),s=Math.sin(b.yaw||0);
+        const scale=b.scale??1, u=(dx*c-dz*s)/scale,v=(dx*s+dz*c)/scale;
+        if(b.shellSpec?.rooms) return b.shellSpec.rooms.some(r=>
+          Math.abs(u-(r.x||0))<r.hx && Math.abs(v-(r.z||0))<r.hz &&
+          Math.abs((p.y-b.y)/scale-(r.floorY??0))<(r.ceiling??3));
+        const [w,d]=b.interiorMeta?.footprintMeters || [b.obb?.hx*1.6,b.obb?.hz*1.6];
+        return Math.abs(u)<w/2 && Math.abs(v)<d/2 &&
+          Math.abs(p.y-b.y)<(b.interiorMeta?.floors?.at(-1)||3)+3;
+      }) || null;
+      if(!controller._disposed) await reconcile();
+    },
+    dispose(){ desired=null; return reconcile(); },
+  };
+}
+
+export function connectInteriorRuntime(game,worldId,seed,rebuild) {
+  const world=game.worldDirector;
+  const scene=game.renderer3d?.scene;
+  const shared=world?.interiorFurnishingController || world?.interiorInteractionSystem;
+  let controller=game.interiorFurnitureController;
+  if(shared && !shared._disposed) controller=shared;
+  else if(rebuild || !controller || controller._disposed) {
+    void controller?.dispose();
+    controller=new InteriorFurnishingAndFurnitureInteraction({scene,sessionId:'furnishing_'+worldId});
+  }
+  if(!controller.scene && scene) {
+    controller.scene=scene;
+    const halo=controller.getBrassHaloObject3D?.();
+    if(halo && !halo.parent) scene.add(halo);
+  }
+  if(world && world.interiorInteractionSystem!==controller) world.setInteriorInteractionSystem?.(controller);
+  if(game.interiorRuntime?.controller!==controller || rebuild) {
+    void game.interiorRuntime?.dispose();
+    game.interiorRuntime=createInteriorRuntime(controller,seed);
+  }
+  game.interiorFurnitureController=controller;
+}
+
+/** Route only successful entries. A second press still releases the occupied socket. */
+export function interactWithInterior(game) {
+  const hero=game._getSelectedUnit?.()||game.party?.[0];
+  if(!hero?.position||game.combat?.inCombat||game._fishingOverlayOpen) return false;
+  if(!hero.activeSocketId && game.seedQuestRuntime?.interact(hero)) return true;
+  const ctrl=game.interiorFurnitureController||game.worldDirector?.interiorInteractionSystem;
+  if(!ctrl||ctrl._disposed) return false;
+  const result=ctrl.handleKeyFInteraction(hero,{maxRangeM:2.6});
+  if(!result.ok) return false;
+  if(result.transitioned==='entered') {
+    if(result.craftingStationType==='exchange_counter') game.openRegionalTrade?.();
+    else if(result.prompt) game.hud?.showRegionBanner?.(result.prompt.promptZh,result.craftingSession?.stationTypeZh||'');
+  }
+  return true;
+}

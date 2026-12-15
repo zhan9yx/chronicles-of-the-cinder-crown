@@ -1,3 +1,6 @@
+import { extractShell } from '../world/interior/InteriorShellSpec.js';
+import { indexInteriorAssets, interiorPacks } from '../world/interior/InteriorAssetCatalogIndex.js';
+import { furnishInterior } from '../world/interior/ProceduralInteriorFurnisher.js';
 /**
  * @file src/systems/InteriorFurnishingAndFurnitureInteraction.js
  * Wave 8 Track B Round B7 (W8-B7-05):
@@ -31,6 +34,7 @@ import {
   composeRigidMat4,
   dispatchActorActionTransition,
   extractPositionFromMat4,
+  extractRigidSE3Mat4,
   extractYawFromMat4,
   multiplyMat4,
   quatFromYaw,
@@ -573,7 +577,7 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
   const assetNameZh = entry.name || entry.nameZh || '室内家具';
 
   const isBenchNotBed =
-    /bench|chair|stool|pew|seat/.test(`${assetId} ${rawAction}`) &&
+    slotType !== 'workbench_anvil' && /bench|chair|stool|pew|seat/.test(`${assetId} ${rawAction}`) &&
     !/bed|bunk|daybed|cot|hammock|sleep/.test(rawAction);
 
   // 1. Seats, Chairs, Benches & Dining Table Seats -> `'seated'`
@@ -933,9 +937,10 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
         if (scope) scope.trackMaterial(node.material);
       }
     });
-  } else if (obj && Array.isArray(obj.children) && obj.children.length > 0) {
-    for (let i = 0; i < obj.children.length; i += 1) {
-      const child = obj.children[i];
+  } else if (obj?.buffers?.length || obj?.children?.length) {
+    const parts = obj.buffers?.length ? obj.buffers.map(geometry => ({geometry})) : obj.children;
+    for (let i = 0; i < parts.length; i += 1) {
+      const child = parts[i];
       const geom = buildBufferGeometryFromRaw(child.geometry || child.geometryData, scope);
       if (!geom) continue;
       const hasColor = Boolean(geom.getAttribute('color'));
@@ -1089,30 +1094,6 @@ export function buildBrassInteractionHalo3D(scope = null, options = {}) {
  * 4. Interior Room Type Resolution & 2D OBB Non-Overlapping Layout Solver
  * ========================================================================== */
 
-function inferRoomTypeFromDescriptor(buildingInstance = {}, archetype = null, roomIndex = 0) {
-  const explicit =
-    buildingInstance.rooms?.[roomIndex]?.roomType ||
-    buildingInstance.interiorRoomType ||
-    buildingInstance.roomType ||
-    '';
-  const raw = `${explicit} ${buildingInstance.archetypeId || ''} ${buildingInstance.assetId || ''} ${
-    archetype?.id || ''
-  } ${archetype?.buildingMeta?.buildingRole || ''} ${(archetype?.tags || []).join(' ')}`.toLowerCase();
-
-  if (/apothecary|alchem|herb|mistfen/.test(raw)) return 'apothecary';
-  if (/bakery|bread|oven|bake|granary|mill/.test(raw)) return 'bakery';
-  if (/tailor|couture|brocade|silk|loom|wardrobe/.test(raw)) return 'tailor';
-  if (/armory|fitting_hall|smith|forge|anvil|foundry/.test(raw)) return 'armory_smithy';
-  if (/book|archive|scriptorium|library/.test(raw)) return 'bookhall';
-  if (/tavern|inn|waystation|banquet|bar/.test(raw)) {
-    return roomIndex > 0 ? 'residence_bedroom' : 'tavern';
-  }
-  if (/guild|bounty|garrison/.test(raw)) return 'guild_hall';
-  if (/exchange|auction|bullion|vault|pawnbroker/.test(raw)) return 'exchange_house';
-  if (/luthier|lute|chord|music/.test(raw)) return 'luthier';
-  return 'residence_bedroom';
-}
-
 function deriveRoomsAndPortals(buildingInstance = {}, archetype = null) {
   const bm = buildingInstance.buildingMeta || archetype?.buildingMeta || {};
   const rawRooms =
@@ -1132,10 +1113,11 @@ function deriveRoomsAndPortals(buildingInstance = {}, archetype = null) {
       const r = rawRooms[i];
       const cx = Number(r.bounds?.center?.x ?? r.center?.x ?? 0);
       const cz = Number(r.bounds?.center?.z ?? r.center?.z ?? 0);
-      const hx = Math.max(2.2, Number(r.bounds?.halfExtents?.x ?? r.halfExtents?.x ?? 4.0));
-      const hz = Math.max(1.8, Number(r.bounds?.halfExtents?.z ?? r.halfExtents?.z ?? 3.2));
+      const hx = Number(r.bounds?.halfExtents?.x ?? r.halfExtents?.x ?? 4.0);
+      const hz = Number(r.bounds?.halfExtents?.z ?? r.halfExtents?.z ?? 3.2);
       const floorY = Number(r.floorY ?? (r.floorId ? r.floorId * 3.2 : 0));
       roomRects.push({
+        ...r,
         roomId: r.roomId ?? i + 1,
         floorId: Number.isInteger(r.floorId) ? r.floorId : 0,
         floorY,
@@ -1176,43 +1158,7 @@ function deriveRoomsAndPortals(buildingInstance = {}, archetype = null) {
     });
   }
 
-  // Build >= 1.4m doorway keep-out zones inside rooms so portals are NEVER obstructed
-  const doorwayZones = [];
-  if (rawPortals.length > 0) {
-    for (const p of rawPortals) {
-      const clearWidth = Math.max(DOORWAY_MIN_CLEARANCE_M, Number(p.width || bm.doorClearWidthM || 1.6));
-      const px = Number(p.center?.x ?? 0);
-      const pz = Number(p.center?.z ?? roomRects[0].maxZ);
-      const nx = Number(p.normal?.x ?? 0);
-      const nz = Number(p.normal?.z ?? 1);
-      // Extend keep-out zone 1.6m inward & outward across threshold so door swing + player entry are unobstructed
-      const keepDepth = 1.65;
-      const isSideDoor = Math.abs(nx) > Math.abs(nz);
-      doorwayZones.push({
-        portalId: p.id || 'portal_main',
-        floorId: 0,
-        cx: px - nx * 0.45,
-        cz: pz - nz * 0.45,
-        halfX: isSideDoor ? keepDepth * 0.5 : clearWidth * 0.5 + 0.08,
-        halfZ: isSideDoor ? clearWidth * 0.5 + 0.08 : keepDepth * 0.5,
-        yaw: 0,
-      });
-    }
-  } else {
-    const firstRoom = roomRects[0];
-    const clearWidth = Math.max(DOORWAY_MIN_CLEARANCE_M, Number(bm.doorClearWidthM || 1.6));
-    doorwayZones.push({
-      portalId: 'portal_default_front',
-      floorId: firstRoom.floorId,
-      cx: firstRoom.cx,
-      cz: firstRoom.maxZ - 0.75,
-      halfX: clearWidth * 0.5 + 0.08,
-      halfZ: 0.9,
-      yaw: 0,
-    });
-  }
-
-  return { roomRects, doorwayZones };
+  return { roomRects, portals: rawPortals };
 }
 
 function getAssetHalfExtentsXZ(entry) {
@@ -1498,8 +1444,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
     const obb2D = {
       cx: position.x,
       cz: position.z,
-      halfX,
-      halfZ,
+      halfX: halfX * (spec.scale || 1),
+      halfZ: halfZ * (spec.scale || 1),
       yaw,
     };
 
@@ -1510,6 +1456,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       object3D = materializePackVisualToThreeGroup(rawEntry, targetScope, spec);
       object3D.position.set(position.x, position.y, position.z);
       object3D.rotation.set(0, yaw, 0);
+      object3D.scale.multiplyScalar(spec.scale || 1);
       object3D.updateMatrixWorld(true);
 
       const parentHost = spec.parentGroup || (buildingId === null ? this.scene : null);
@@ -1537,6 +1484,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
     const socketIds = [];
 
     for (let sIdx = 0; sIdx < rawSockets.length; sIdx += 1) {
+      if (spec.socketIndices && !spec.socketIndices.includes(sIdx)) continue;
       const rawSock = rawSockets[sIdx];
       const profile = classifyFurnitureInteractionProfile(
         { ...rawEntry, furnishingMeta: fm },
@@ -1562,6 +1510,10 @@ export class InteriorFurnishingAndFurnitureInteraction {
         rawSock.exitLocal ?? { x: 0, y: 0, z: halfZ + 0.72, yaw: Math.PI }
       );
 
+      if (spec.scale && spec.scale !== 1) {
+        for (const m of [approachLocalMat,contactLocalMat,exitLocalMat])
+          for (const i of [12,13,14]) m[i] *= spec.scale;
+      }
       const socketId = `${instanceId}::${rawSock.id || `slot_${sIdx}`}`;
       const registered = this.socketRegistry.registerSocket({
         id: socketId,
@@ -1675,7 +1627,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
     if (rec.object3D && typeof rec.object3D.updateMatrixWorld === 'function') {
       rec.object3D.updateMatrixWorld(true);
       if (rec.object3D.matrixWorld?.elements) {
-        return Array.from(rec.object3D.matrixWorld.elements);
+        // Socket offsets already include the building scale. Match the alignment driver.
+        return extractRigidSE3Mat4(Array.from(rec.object3D.matrixWorld.elements));
       }
     }
     return composeRigidMat4(rec.position, quatFromYaw(rec.yaw));
@@ -1746,6 +1699,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
         const worldContactPos = extractPositionFromMat4(contactWorldMat);
         const worldExitPos = extractPositionFromMat4(exitWorldMat);
 
+        if (rec.buildingId && Math.abs(worldApproachPos.y - pos.y) > 1.5) continue;
         const dApproach = Math.hypot(worldApproachPos.x - pos.x, worldApproachPos.z - pos.z);
         const dContact = Math.hypot(worldContactPos.x - pos.x, worldContactPos.z - pos.z);
         const dCenter = Math.hypot(rec.position.x - pos.x, rec.position.z - pos.z);
@@ -1967,7 +1921,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       const maxR = isFiniteNumber(options.maxRangeM)
         ? options.maxRangeM
         : DEFAULT_FURNITURE_INTERACT_RANGE_M;
-      if (dist > maxR && !options.ignoreRange) {
+      if ((dist > maxR || (rec.buildingId && Math.abs(approachPos.y - actorPos.y) > 1.5)) && !options.ignoreRange) {
         return {
           ok: false,
           code: 'OUT_OF_RANGE',
@@ -2478,16 +2432,13 @@ export class InteriorFurnishingAndFurnitureInteraction {
     }
 
     // Load required interior furnishing packs on demand
-    const requiredPacks = [
-      'pack_c8_interior_shops_and_guild_rooms',
-      'pack_c1_furnishings_interior_fixtures',
-      'pack_c11_artisan_workshops_and_machines',
-    ];
-    for (const pid of requiredPacks) {
-      if (this.packRegistry.has(pid)) {
-        const rec = await this.packLoader.loadPack(pid);
-        this.indexLoadedPack(rec);
-      }
+    const entries = new Map();
+    for (const pid of interiorPacks) {
+      if (!this.packRegistry.has(pid)) continue;
+      const rec = await this.packLoader.loadPack(pid);
+      if (this._disposed) throw Error('Interior closed during loading');
+      this.indexLoadedPack(rec);
+      for (const entry of rec.descriptor.entries) entries.set(entry.id,entry);
     }
 
     const archetypeId = buildingInstance.archetypeId || buildingInstance.assetId || null;
@@ -2501,7 +2452,16 @@ export class InteriorFurnishingAndFurnitureInteraction {
     }
 
     const archetype = archetypeId ? this._buildingArchetypeCatalog.get(archetypeId) : null;
-    const { roomRects, doorwayZones } = deriveRoomsAndPortals(buildingInstance, archetype);
+    const legacy = deriveRoomsAndPortals(buildingInstance, archetype);
+    const shell = extractShell({...buildingInstance,portals:legacy.portals,
+      interiorMode:options.interiorMode || buildingInstance.interiorMode},legacy);
+    const plan = furnishInterior(shell,indexInteriorAssets(entries.values()),{
+      worldSeed:buildingInstance.worldSeed ?? options.worldSeed ?? 'default',buildingId,
+    });
+    const roomRects = shell.rooms.map(r=>({...r,cx:r.x,cz:r.z,halfX:r.hx,halfZ:r.hz,
+      minX:r.x-r.hx,maxX:r.x+r.hx,minZ:r.z-r.hz,maxZ:r.z+r.hz}));
+    const doorwayZones = shell.rooms.flatMap(r=>r.doors.map(d=>({cx:d.x,cz:d.z,
+      halfX:d.hx,halfZ:d.hz,yaw:0,floorId:r.floorId})));
 
     const worldOrigin = {
       x: Number(buildingInstance.position?.x ?? buildingInstance.x ?? 0),
@@ -2539,93 +2499,38 @@ export class InteriorFurnishingAndFurnitureInteraction {
     const placedRuntimeRecords = [];
     const allSocketIds = [];
 
-    for (let rIdx = 0; rIdx < roomRects.length; rIdx += 1) {
-      const room = roomRects[rIdx];
-      const roomType = room.roomType || inferRoomTypeFromDescriptor(buildingInstance, archetype, rIdx);
-      const preset =
-        INTERIOR_ROOM_TYPE_PRESETS[roomType] || INTERIOR_ROOM_TYPE_PRESETS.residence_bedroom;
-
-      const desiredAssetIds =
-        Array.isArray(room.furnishingAssetIds) && room.furnishingAssetIds.length > 0
-          ? room.furnishingAssetIds
-          : rIdx === 0
-            ? preset.primaryAssets
-            : preset.backRoomAssets;
-
-      const candidateSlots = this._generateRoomCandidateAnchorSlots(room);
-
-      for (let aIdx = 0; aIdx < desiredAssetIds.length; aIdx += 1) {
-        const assetId = desiredAssetIds[aIdx];
-        const catEntry = this._furnishingCatalog.get(assetId);
-        if (!catEntry) continue;
-
-        const { halfX, halfZ } = getAssetHalfExtentsXZ(catEntry.entry);
-        let chosenSlot = null;
-
-        for (let s = 0; s < candidateSlots.length; s += 1) {
-          const slot = candidateSlots[(s + aIdx * 3) % candidateSlots.length];
-          const trialObb = {
-            cx: slot.x,
-            cz: slot.z,
-            halfX,
-            halfZ,
-            yaw: slot.yaw,
-          };
-
-          if (!is2DObbInsideRoom(trialObb, room, 0.22)) continue;
-
-          let blockedByDoor = false;
-          for (const dz of doorwayZones) {
-            if ((dz.floorId ?? 0) === room.floorId && do2DObbsOverlap(trialObb, dz, 0.04)) {
-              blockedByDoor = true;
-              break;
-            }
-          }
-          if (blockedByDoor) continue;
-
-          let overlapsExisting = false;
-          for (const prev of placedLocalRecords) {
-            if (prev.floorId === room.floorId && do2DObbsOverlap(trialObb, prev.obb2D, 0.08)) {
-              overlapsExisting = true;
-              break;
-            }
-          }
-          if (overlapsExisting) continue;
-
-          chosenSlot = { ...slot, obb2D: trialObb };
-          break;
+    try {
+      for (const item of plan.items) {
+        const { assetId,roomId,floorId } = item;
+        const entry = entries.get(assetId);
+        const instanceId = buildingId + '_r' + item.id + '_' + assetId;
+        const scale = buildingInstance.scale || 1;
+        const position = {
+          x:worldOrigin.x + (item.x*cosB + item.z*sinB)*scale,
+          z:worldOrigin.z + (-item.x*sinB + item.z*cosB)*scale,
+          y:worldOrigin.y + item.y*scale,
+        };
+        const yaw = normalizeAngleRad(buildingYaw + item.yaw);
+        if (item.decorative) {
+          const mesh = materializePackVisualToThreeGroup(entry,interiorScope);
+          mesh.position.copy(position);
+          mesh.rotation.y = yaw;
+          mesh.scale.setScalar(scale);
+          interiorRootGroup.add(mesh);
+          continue;
         }
-
-        if (!chosenSlot) continue;
-
-        // Transform local building coordinates into world space
-        const wx = worldOrigin.x + chosenSlot.x * cosB + chosenSlot.z * sinB;
-        const wz = worldOrigin.z - chosenSlot.x * sinB + chosenSlot.z * cosB;
-        const wy = worldOrigin.y + room.floorY;
-        const worldYaw = normalizeAngleRad(buildingYaw + chosenSlot.yaw);
-
-        const instId = `${buildingId}_r${room.roomId}_${aIdx}_${assetId}`;
-        const placed = this.placeFurnitureInstance({
-          instanceId: instId,
-          assetId,
-          position: { x: wx, y: wy, z: wz },
-          yaw: worldYaw,
-          floorId: room.floorId,
-          buildingId,
-          roomId: room.roomId,
-          scope: interiorScope,
-          parentGroup: interiorRootGroup,
-        });
-
-        placedLocalRecords.push({
-          instanceId: instId,
-          roomId: room.roomId,
-          floorId: room.floorId,
-          obb2D: chosenSlot.obb2D,
-        });
+        const placed = this.placeFurnitureInstance({ instanceId,assetId,entry,position,yaw,
+          floorId,buildingId,roomId,scope:interiorScope,parentGroup:interiorRootGroup,scale,
+          socketIndices:item.socketIndices });
+        placedLocalRecords.push({instanceId,roomId,floorId,
+          obb2D:{cx:item.x,cz:item.z,halfX:item.hx,halfZ:item.hz,yaw:0}});
         placedRuntimeRecords.push(placed);
         allSocketIds.push(...placed.socketIds);
       }
+    } catch(error) {
+      for (const placed of placedRuntimeRecords) await this.removeFurnitureInstance(placed.instanceId);
+      await interiorScope.dispose();
+      throw error;
     }
 
     const layoutValidation = validateInteriorLayout(placedLocalRecords, doorwayZones, roomRects);
@@ -2639,6 +2544,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       roomsCount: roomRects.length,
       roomRects,
       doorwayZones,
+      plan,
       placedItems: placedRuntimeRecords,
       socketIds: allSocketIds,
       layoutValidation,
@@ -2646,45 +2552,6 @@ export class InteriorFurnishingAndFurnitureInteraction {
 
     this._activeInteriors.set(buildingId, interiorSession);
     return interiorSession;
-  }
-
-  _generateRoomCandidateAnchorSlots(room) {
-    const slots = [];
-    const insetWall = 0.78;
-    const westX = room.minX + insetWall;
-    const eastX = room.maxX - insetWall;
-    const northZ = room.minZ + insetWall;
-    const southZ = room.maxZ - insetWall;
-
-    // 1. Back (North) wall slots facing +Z (yaw = 0)
-    for (let x = westX + 0.4; x <= eastX - 0.4; x += 1.55) {
-      slots.push({ x: Number(x.toFixed(2)), z: Number(northZ.toFixed(2)), yaw: 0 });
-    }
-    // 2. West wall slots facing +X (yaw = +PI/2)
-    for (let z = northZ + 1.1; z <= southZ - 1.1; z += 1.55) {
-      slots.push({ x: Number(westX.toFixed(2)), z: Number(z.toFixed(2)), yaw: Math.PI * 0.5 });
-    }
-    // 3. East wall slots facing -X (yaw = -PI/2)
-    for (let z = northZ + 1.1; z <= southZ - 1.1; z += 1.55) {
-      slots.push({ x: Number(eastX.toFixed(2)), z: Number(z.toFixed(2)), yaw: -Math.PI * 0.5 });
-    }
-    // 4. Front (South) corners away from central doorway facing -Z (yaw = PI)
-    slots.push({ x: Number((westX + 0.35).toFixed(2)), z: Number(southZ.toFixed(2)), yaw: Math.PI });
-    slots.push({ x: Number((eastX - 0.35).toFixed(2)), z: Number(southZ.toFixed(2)), yaw: Math.PI });
-    // 5. Interior central island / counter / dining table slots
-    slots.push({ x: Number(room.cx.toFixed(2)), z: Number((room.cz - 0.25).toFixed(2)), yaw: 0 });
-    slots.push({
-      x: Number((room.cx - 1.35).toFixed(2)),
-      z: Number((room.cz + 0.15).toFixed(2)),
-      yaw: 0,
-    });
-    slots.push({
-      x: Number((room.cx + 1.35).toFixed(2)),
-      z: Number((room.cz + 0.15).toFixed(2)),
-      yaw: 0,
-    });
-
-    return slots;
   }
 
   /**

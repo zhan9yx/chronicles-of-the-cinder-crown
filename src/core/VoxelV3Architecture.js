@@ -49,7 +49,7 @@ function workshop(g,x,z,apiary,refuge){
   }
 }
 
-function tower(g,x,z){
+function tower(g,x,z,shellOnly){
   // Open western passage into the workshop and study, with eight clipped corners.
   for(let i=-32;i<=32;i++) for(let j=-32;j<=32;j++){
     const r=Math.max(Math.abs(i),Math.abs(j),Math.abs(i)+Math.abs(j)-19);
@@ -70,10 +70,12 @@ function tower(g,x,z){
     for(const j of [-1,7,15])g.box(x+30,y+j,z-10,x+34,y+j+1,z+10,oak);
   }
   // Writing desk, bookcase and a reading lamp in the octagonal study.
-  g.box(x-13,52,z-23,x+13,65,z-15,oak);
-  g.box(x-15,65,z-26,x+15,67,z-12,plank);
-  for(let i=-12;i<=10;i+=3)g.box(x+i,68,z-23,x+i+2,74+i%4,z-19,i%2?0x723329:0x204d45);
-  lathe(g,x+10,z-14,[[68,2],[72,1],[76,3]],0xffbf52,'emissive_lamp');
+  if(!shellOnly){
+    g.box(x-13,52,z-23,x+13,65,z-15,oak);
+    g.box(x-15,65,z-26,x+15,67,z-12,plank);
+    for(let i=-12;i<=10;i+=3)g.box(x+i,68,z-23,x+i+2,74+i%4,z-19,i%2?0x723329:0x204d45);
+    lathe(g,x+10,z-14,[[68,2],[72,1],[76,3]],0xffbf52,'emissive_lamp');
+  }
   windowBay(g,x,98,z+32,oak,0x246758);
   g.clearBox(x-9,52,z+27,x+9,90,z+34);
   for(let i=-42;i<=42;i++) for(let j=-42;j<=42;j++){
@@ -99,7 +101,8 @@ function tower(g,x,z){
 }
 const paintLime=paint('plaster',0xe4d6a4), emerald=paint('tile',0x257262);
 
-export function buildHouse(id,ctx,style){
+export function buildHouse(id,ctx={},style){
+  const shellOnly=ctx.shellOnly || ctx.interiorMode==='procedural';
   const [a,b,c,d,room,loft]=layouts[style], api=style==='apiary', inn=style==='refuge';
   const g=grid(api?253:204,180,182,1/16), mid=Math.floor((a+b)/2);
   const wall=inn?stone:api?paintLime:paint('plaster',0xcba374);
@@ -124,7 +127,7 @@ export function buildHouse(id,ctx,style){
     g.box(mid+15,y,c+4,mid+17,y+39,c+36,plank);
     g.box(mid+14,y+38,c+4,mid+18,y+42,c+38,oak);
   }
-  for(let i=0;i<(inn?3:1);i++){
+  if(!shellOnly) for(let i=0;i<(inn?3:1);i++){
     const x=mid+29+i*19;
     g.box(x,52,c+16,x+16,58,c+48,oak);
     g.box(x,59,c+16,x+16,62,c+48,paint('silk',0x477975));
@@ -195,7 +198,7 @@ export function buildHouse(id,ctx,style){
   }
   if(api){
     g.clearBox(b-6,4,d-46,b+2,92,d-22);
-    tower(g,b+32,d-34);
+    tower(g,b+32,d-34,shellOnly);
     for(const y of [4,52])g.clearBox(b-5,y,d-46,b+6,y+38,d-22);
   }else hearth(g,mid-16,c+4,inn);
   if(inn){
@@ -214,18 +217,20 @@ export function buildHouse(id,ctx,style){
     }
   }
   // Keep the front-to-stair route clear. The low writing table and stools sit to its right.
-  const tx=mid+27,tz=c+54;
-  for(const y of [4,52]){
-    g.box(tx-14,y,tz-14,tx+14,y,tz+15,api?0x285647:inn?0x713e2f:0x7e482f);
-    g.box(tx-12,y,tz-12,tx+12,y,tz+13,api?0xc29a4c:0xc09968);
-    for(const s of [-1,1]){
-      g.box(tx+s*7,y+1,tz-4,tx+s*7+1,y+11,tz+4,0x583729);
-      g.box(tx-3,y+1,tz+s*11-2,tx+3,y+6,tz+s*11+2,0x613924);
-      g.box(tx-4,y+7,tz+s*11-3,tx+4,y+8,tz+s*11+3,0x9d6337);
+  if(!shellOnly){
+    const tx=mid+27,tz=c+54;
+    for(const y of [4,52]){
+      g.box(tx-14,y,tz-14,tx+14,y,tz+15,api?0x285647:inn?0x713e2f:0x7e482f);
+      g.box(tx-12,y,tz-12,tx+12,y,tz+13,api?0xc29a4c:0xc09968);
+      for(const s of [-1,1]){
+        g.box(tx+s*7,y+1,tz-4,tx+s*7+1,y+11,tz+4,0x583729);
+        g.box(tx-3,y+1,tz+s*11-2,tx+3,y+6,tz+s*11+2,0x613924);
+        g.box(tx-4,y+7,tz+s*11-3,tx+4,y+8,tz+s*11+3,0x9d6337);
+      }
+      g.box(tx-10,y+12,tz-6,tx+10,y+13,tz+6,plank);
+      g.box(tx-5,y+14,tz-3,tx+3,y+14,tz+3,0xe6ce94);
+      lathe(g,tx+6,tz,[[y+14,2],[y+17,1],[y+20,2]],0xffc959,'emissive_lamp');
     }
-    g.box(tx-10,y+12,tz-6,tx+10,y+13,tz+6,plank);
-    g.box(tx-5,y+14,tz-3,tx+3,y+14,tz+3,0xe6ce94);
-    lathe(g,tx+6,tz,[[y+14,2],[y+17,1],[y+20,2]],0xffc959,'emissive_lamp');
   }
   if(api){
     // The front loggia runs into the corner balcony, with a separate upstairs exit.
@@ -244,9 +249,10 @@ export function buildHouse(id,ctx,style){
       g.ellipsoid(x+3,68,d+19,2,1,1,i%2?0xffc830:0xff9771);
     }
   }
-  workshop(g,b-34,d-36,api,inn);
+  if(!shellOnly) workshop(g,b-34,d-36,api,inn);
   const interiorMeta={floors:[0,3],rooms:[room,loft],stairwell:stairs,
-    furnitureZones:[{floor:0,x:b-34,z:d-36},{floor:1,x:mid+29,z:c+16}],
+    interiorMode:shellOnly?'procedural':ctx.interiorMode||'baked',
+    furnitureZones:shellOnly?[]:[{floor:0,x:b-34,z:d-36},{floor:1,x:mid+29,z:c+16}],
     doorClearanceMeters:{width:27/16,height:38/16},doorBaseY:0,storyHeightsMeters:[3,3],
     plan:{a,b,c,d,mid,grade:4,plate:97},footprintMeters:[(b-a-9)/16,(d-c-9)/16]};
   const h=finish(id,g,ctx,{interiorMeta,groundOffsetY:0});

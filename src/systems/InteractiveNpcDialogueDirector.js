@@ -3369,7 +3369,7 @@ export class InteractiveNpcDialogueDirector {
             originPos: npcSpec.position || { x: 0, y: 0, z: 0 }
           });
 
-    this.affinityEngine.registerNpcPersonaReference(persona);
+    if (!npcSpec.transient) this.affinityEngine.registerNpcPersonaReference(persona);
 
     const record = {
       npcId,
@@ -3383,6 +3383,12 @@ export class InteractiveNpcDialogueDirector {
     };
     this._npcRegistry.set(npcId, record);
     return record;
+  }
+
+  unregisterNpc(npcId) {
+    if (!this._npcRegistry.has(npcId)) return false;
+    this.endDialogueSession(npcId);
+    return this._npcRegistry.delete(npcId);
   }
 
   _ensureNpcRecord(npcIdOrSpec) {

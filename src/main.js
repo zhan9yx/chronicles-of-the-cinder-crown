@@ -182,7 +182,9 @@ import {
   WarfrontAndCalamityDirector,
   evaluatePlayerWarfrontProtection
 } from './domain/worldevents/index.js';
-import { InteriorFurnishingAndFurnitureInteraction } from './systems/InteriorFurnishingAndFurnitureInteraction.js';
+import { queueSeedRestore, tickSeedQuests } from './app/SeedQuestRuntimeAdapter.js';
+import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
+import { connectInteriorRuntime, interactWithInterior } from './app/InteriorFurnishingRuntimeAdapter.js';
 import {
   FeatureFlags,
   FEATURE_TIERS,
@@ -4599,6 +4601,7 @@ class CinderCrownSteamApp {
       this.eventBus && !this.eventBus.disposed ? this.eventBus : null;
     if (needsWorldScopedRebuild || !this.rewardGrantService) {
       this.rewardGrantService = new RewardGrantService({
+        rewardCatalog: seedRewardCatalog,
         claimBoxService: this.claimBoxService,
         inventoryService: liveInvSvc,
         eventBus: liveEventBus,
@@ -4680,37 +4683,7 @@ class CinderCrownSteamApp {
       });
     }
 
-    const existingWorldFurnitureCtrl =
-      this.worldDirector?.interiorFurnishingController ||
-      this.worldDirector?.interiorInteractionSystem ||
-      null;
-    if (existingWorldFurnitureCtrl && !existingWorldFurnitureCtrl._disposed) {
-      this.interiorFurnitureController = existingWorldFurnitureCtrl;
-    } else if (
-      needsWorldScopedRebuild ||
-      !this.interiorFurnitureController ||
-      this.interiorFurnitureController._disposed
-    ) {
-      if (this.interiorFurnitureController && !this.interiorFurnitureController._disposed) {
-        void this.interiorFurnitureController.dispose?.();
-      }
-      this.interiorFurnitureController = new InteriorFurnishingAndFurnitureInteraction({
-        scene: this.renderer3d?.scene || null,
-        sessionId: `furnishing_${resolvedWorldId}`
-      });
-    }
-    if (this.worldDirector && this.interiorFurnitureController) {
-      if (!this.interiorFurnitureController.scene && this.renderer3d?.scene) {
-        this.interiorFurnitureController.scene = this.renderer3d.scene;
-        const brassHalo = this.interiorFurnitureController.getBrassHaloObject3D?.();
-        if (brassHalo && !brassHalo.parent) {
-          this.renderer3d.scene.add(brassHalo);
-        }
-      }
-      if (this.worldDirector.interiorInteractionSystem !== this.interiorFurnitureController) {
-        this.worldDirector.setInteriorInteractionSystem?.(this.interiorFurnitureController);
-      }
-    }
+    connectInteriorRuntime(this, resolvedWorldId, resolvedSeed, needsWorldScopedRebuild);
 
     if (!this.plotLayoutService) {
       this.plotLayoutService = new PlotLayoutService();
@@ -6474,6 +6447,7 @@ class CinderCrownSteamApp {
   }
 
   _disposeTier0SessionServices() {
+    queueSeedRestore(this, null);
     if (this.factionStandingService) {
       try {
         this.factionStandingService.dispose?.();
@@ -7091,6 +7065,7 @@ class CinderCrownSteamApp {
           equipmentService: this.equipmentService?.serialize?.() || null,
           productionService: this.productionService?.serialize?.() || null,
           questService: questSnap,
+          seedQuests: this.seedQuestRuntime?.serialize() || this.pendingSeedQuests || null,
           factionStanding: this.factionStandingService?.serialize?.() || null
         },
         wave5Extensions: {
@@ -7375,6 +7350,7 @@ class CinderCrownSteamApp {
         if (t0.equipmentService) this.equipmentService?.restore?.(t0.equipmentService);
         if (t0.productionService) this.productionService?.restore?.(t0.productionService);
         if (t0.questService) this.questService?.restore?.(t0.questService);
+        queueSeedRestore(this, t0.seedQuests);
         if (t0.factionStanding) this.factionStandingService?.restore?.(t0.factionStanding);
       } catch (_e) {}
     }
@@ -7735,6 +7711,8 @@ class CinderCrownSteamApp {
     if (this.interiorFurnitureController && !this.interiorFurnitureController._disposed) {
       void this.interiorFurnitureController.dispose?.();
     }
+    void this.interiorRuntime?.dispose();
+    this.interiorRuntime = null;
     this.interiorFurnitureController = null;
     if (this.sharedHubPresenceChannel && !this.sharedHubPresenceChannel._disposed) {
       this.sharedHubPresenceChannel.dispose?.();
@@ -8299,6 +8277,7 @@ class CinderCrownSteamApp {
 
     // 12-Market Dynamic Regional Trade, 3D Waystation Warehouses & 4-Polity Caravan System
     this.tradeSystem = new SwordCoastTradeAndCaravanSystem({
+      localPriceFactor: id => this.seedQuestRuntime?.marketFactor(id) ?? 1,
       worldSeed: this.seed,
       dayCount: this.dayCount,
       economyManager: this.economy,
@@ -11577,6 +11556,7 @@ class CinderCrownSteamApp {
 
   _onFishingCatchCompleted(catchResult) {
     if (!catchResult) return;
+    this.seedQuestRuntime?.record('catch');
     this.campaignStats.fishCaughtCount += 1;
     const fishDef = FISH_BY_ID[catchResult.fishId] || {};
     const fishName = catchResult.fishName || fishDef.name || '鲜鱼';
@@ -12667,6 +12647,9 @@ class CinderCrownSteamApp {
             feedItem: peaceful.preferredFeedId || 'bait_dwarven_malt_dough'
           });
           this.audio.playSpellOrAttack('heal');
+          if (res?.success && ['red_stag', 'spotted_deer', 'sylvan_white_stag'].includes(fauna.creatureId)) {
+            this.seedQuestRuntime?.record('tended_stag');
+          }
           const rewardNames = [];
           for (const rw of res?.hiddenCache?.rewards || []) {
             const rid = rw.itemId || rw.id;
@@ -12937,6 +12920,7 @@ class CinderCrownSteamApp {
               equipmentService: this.equipmentService?.serialize?.() || null,
               productionService: this.productionService?.serialize?.() || null,
               questService: this.questService?.serialize?.() || null,
+              seedQuests: this.seedQuestRuntime?.serialize() || this.pendingSeedQuests || null,
               factionStanding: this.factionStandingService?.serialize?.() || null
             }
           : undefined,
@@ -13351,6 +13335,7 @@ class CinderCrownSteamApp {
         if (data.tier0Services.equipmentService) this.equipmentService?.restore?.(data.tier0Services.equipmentService);
         if (data.tier0Services.productionService) this.productionService?.restore?.(data.tier0Services.productionService);
         if (data.tier0Services.questService) this.questService?.restore?.(data.tier0Services.questService);
+        queueSeedRestore(this, data.tier0Services.seedQuests);
         if (data.tier0Services.factionStanding) this.factionStandingService?.restore?.(data.tier0Services.factionStanding);
       } catch (_e) {}
     } else if (this.economyLedger && !this.economyLedger.disposed && this.party?.[0]?.id) {
@@ -13852,7 +13837,7 @@ class CinderCrownSteamApp {
           id: it.id,
           name: it.name,
           desc: it.description || '',
-          price: it.price || 65,
+          price: this.seedQuestRuntime?.price(it.price || 65) ?? (it.price || 65),
           icon: it.icon || 'icon_pack'
         };
       }).filter(Boolean)
@@ -17630,7 +17615,7 @@ class CinderCrownSteamApp {
   _handleBuyMerchantItem(itemId) {
     const def = ALL_ITEMS_CATALOG[itemId];
     if (!def) return;
-    const rawPrice = Number(def.price || 65);
+    const rawPrice = this.seedQuestRuntime?.price(def.price || 65) ?? Number(def.price || 65);
     const price = this.guildSystem?.isRegistered
       ? this.guildSystem.applyMerchantDiscount(rawPrice).discountedGold
       : rawPrice;
@@ -23935,15 +23920,7 @@ class CinderCrownSteamApp {
   }
 
   _tryTriggerInteriorFurnitureHotkeyF() {
-    const ctrl = this.interiorFurnitureController || this.worldDirector?.interiorInteractionSystem || null;
-    if (!ctrl || ctrl._disposed || this.combat?.inCombat || this._fishingOverlayOpen) {
-      return false;
-    }
-    const hero = this._getSelectedUnit?.() || this.party?.[0] || null;
-    if (!hero?.position) return false;
-    const res = ctrl.handleKeyFInteraction(hero, { maxRangeM: 2.6 });
-    if (!res?.ok) return false;
-    return true;
+    return interactWithInterior(this);
   }
 
   _resolveShowcaseTourTargets() {
@@ -30332,6 +30309,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   _tickV19MasterSystems(dt, nowMs, hero, camTarget, inLabyrinthNow, frameId = null) {
     const activeFrameId = frameId ?? this._currentSimFrameId ?? this._worldSimFrameId ?? 1;
 
+    tickSeedQuests(this, dt, hero, inLabyrinthNow);
+    this.interiorRuntime?.update(dt, this.worldDirector, inLabyrinthNow ? null : hero)
+      .catch(error => console.error('Interior entry', error));
     // 1. 8-School 4-Stage Micro-Voxel Spell Point Lights & Ground Ember/Frost Decals
     this.combatSkillVfx?.update?.(dt);
 

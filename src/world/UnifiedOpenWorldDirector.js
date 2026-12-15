@@ -2509,7 +2509,10 @@ export class UnifiedOpenWorldDirector {
             hydrationRadiusM: Number(options.packHydrationRadiusM ?? 60.0),
             unloadRadiusM: Number(options.packUnloadRadiusM ?? 96.0),
             l0UnloadRadiusM: Number(options.packL0UnloadRadiusM ?? L0_MASTERPLAN_UNLOAD_RADIUS_M),
-            sampleGroundY: (wx, wz) => this.getWalkableY(wx, wz),
+            sampleGroundY: (wx, wz) => {
+              const terrain = this.macroGraph.sampleMacro(wx, wz);
+              return terrain.isWater ? terrain.height : this._baseWalkableY(wx, wz);
+            },
             getExclusionBoxes: (ax, az, radM) => this._collectPackHydratorExclusionBoxes(ax, az, radM),
             onHydratedInteractivePropsChanged: (zone) => this.registerHydratedInteractiveProps(zone),
           });
@@ -11817,6 +11820,12 @@ export class UnifiedOpenWorldDirector {
   }
 
   getWalkableY(wx, wz, refY = null) {
+    const base = this._baseWalkableY(wx, wz, refY);
+    if (this.isInsideSubterraneanLabyrinth()) return base;
+    return this.packWorldHydrator?.supportY?.(wx, wz, base) ?? base;
+  }
+
+  _baseWalkableY(wx, wz, refY = null) {
     if (
       !this._inLabyrinthWalkableYGuard &&
       this.isInsideSubterraneanLabyrinth() &&

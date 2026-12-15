@@ -1,3 +1,5 @@
+import { gradingWeight, phaseOf } from './terrain/SettlementGradingSolver.js';
+import { resolveWorldFixedHubSitePlan } from './FixedHubSitePlans.js';
 /**
  * MacroWorldGraph.js
  * Deterministic 2816m x 2816m (+-1408m, 176 x 176 chunks of 16m x 16m) Causal Continent Tectonics,
@@ -1010,6 +1012,12 @@ function smoothstep(edge0, edge1, x) {
   if (edge0 === edge1) return x < edge0 ? 0 : 1;
   const t = clamp((x - edge0) / (edge1 - edge0), 0, 1);
   return t * t * (3 - 2 * t);
+}
+
+function roadbedWeight(seg, t, ratio, shoulder, weight) {
+  if (seg.isBridgeSpan) return 0;
+  const bank = lerp(seg.bankA ?? 6, seg.bankB ?? 6, t);
+  return weight * smootherstep(0, 6, bank) * (1 - smoothstep(.78, shoulder, ratio));
 }
 
 function smootherstep(edge0, edge1, x) {
@@ -5861,6 +5869,7 @@ export class MacroWorldGraph {
   }
 
   _indexRoadDef(road, stepsPerSpan = 9) {
+    const firstSegment = this.roadSegments.length;
     const pts = this._subdivideCatmullRom(road.points, stepsPerSpan);
     const n = pts.length;
     const rawElevs = new Float32Array(n);
@@ -6025,6 +6034,24 @@ export class MacroWorldGraph {
       }
     }
 
+    // Fade roadbed earthworks along the last six metres before a span. Keep the
+    // riverbed under the entire bridge, including beyond its drivable width.
+    let run = 6;
+    for (let i = firstSegment; i < this.roadSegments.length; i++) {
+      const seg = this.roadSegments[i];
+      if (seg.isBridgeSpan) run = 0;
+      seg.bankA = run;
+      run = seg.isBridgeSpan ? 0 : Math.min(6, run + seg.segLen);
+      seg.bankB = run;
+    }
+    run = 6;
+    for (let i = this.roadSegments.length - 1; i >= firstSegment; i--) {
+      const seg = this.roadSegments[i];
+      if (seg.isBridgeSpan) run = 0;
+      seg.bankB = Math.min(run, seg.bankB);
+      run = seg.isBridgeSpan ? 0 : Math.min(6, run + seg.segLen);
+      seg.bankA = Math.min(run, seg.bankA);
+    }
     road.lengthM = +totalLen.toFixed(2);
     road.maxGrade = +peakGrade.toFixed(4);
     road.bridgeCount = bridgeCount;
@@ -6801,6 +6828,13 @@ export class MacroWorldGraph {
       });
     }
 
+    for (const pad of pads) {
+      if (!['settlement_foundation_terrace','neutral_enclave_terrace'].includes(pad.zoneTag)) continue;
+      const id = pad.id.slice('foundation_'.length);
+      const plan = resolveWorldFixedHubSitePlan(id === 'enclave_caravan_greysail_cove_port' ? 'hub_grand_freeport' : id, pad);
+      pad.phase = phaseOf(this.seed + '/' + id);
+      pad.roads = plan?.avenues || [];
+    }
     this.levelingPads = pads;
     for (let i = 0; i < pads.length; i++) {
       const p = pads[i];
@@ -6882,7 +6916,8 @@ export class MacroWorldGraph {
       }
       if (distOver >= p.blendM) continue;
 
-      let w = distOver <= 0 ? 1.0 : cosineFalloff(distOver, p.blendM);
+      let w = p.phase !== undefined ? gradingWeight(p, wx, wz)
+        : distOver <= 0 ? 1.0 : cosineFalloff(distOver, p.blendM);
 
       if (p.protectMillBridge) {
         if (wz >= 1.8 && wz <= 7.1 && wx >= -13.6 && wx <= 13.6) {
@@ -6893,7 +6928,9 @@ export class MacroWorldGraph {
           w = 0;
         }
       }
-      if (p.respectOuterWater && out.isWater && distOver > 2.5) {
+      // A binary river flag can flip mid-apron. Grade through the bank using the same
+      // continuous weight on both sides and classify the water again after grading.
+      if (p.phase === undefined && p.respectOuterWater && out.isWater && distOver > 2.5) {
         w *= smoothstep(waterY - 1.15, waterY + 0.25, out.height);
       }
       if (w <= 0.0001) continue;
@@ -6919,7 +6956,7 @@ export class MacroWorldGraph {
       if (w > 0.55 && p.zoneTag) {
         out.zoneTag = p.zoneTag;
       }
-      if (w > 0.35 && out.height >= waterY + 0.14) {
+      if ((p.phase !== undefined || w > 0.35) && out.height >= waterY + 0.14) {
         out.isWater = false;
         out.isWaterfall = false;
       }
@@ -7604,7 +7641,7 @@ export class MacroWorldGraph {
             roadTier = bestSeg.roadTier;
           } else if (outerGradeW > 0.02) {
             const shoulderSpan = bestSeg.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 1.55 : 2.10;
-            const shoulderFlatten = (1.0 - smoothstep(0.78, shoulderSpan, bestRatio)) * outerGradeW;
+            const shoulderFlatten = roadbedWeight(bestSeg, segT, bestRatio, shoulderSpan, outerGradeW);
             const flattenStrength = bestSeg.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 0.62 : 0.88;
             height = lerp(height, gradeTargetY, shoulderFlatten * flattenStrength);
             cliffiness *= (1.0 - shoulderFlatten * 0.78);
@@ -8075,7 +8112,7 @@ export class MacroWorldGraph {
       out.roadFactor = Math.max(out.roadFactor, 0.94);
     } else if (outerGradeW > 0.02) {
       const shoulderSpan = bestSeg.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 1.55 : 2.10;
-      const shoulderFlatten = (1.0 - smoothstep(0.78, shoulderSpan, bestRatio)) * outerGradeW;
+      const shoulderFlatten = roadbedWeight(bestSeg, segT, bestRatio, shoulderSpan, outerGradeW);
       const flattenStrength = bestSeg.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 0.62 : 0.88;
       out.height = lerp(out.height, gradeTargetY, shoulderFlatten * flattenStrength);
       out.cliffiness *= (1.0 - shoulderFlatten * 0.78);
@@ -9893,7 +9930,7 @@ export class MacroWorldGraph {
               roadFactor = Math.max(roadFactor, 0.94);
             } else if (outerGradeW > 0.02) {
               const shoulderSpan = bestSeg.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 1.55 : 2.10;
-              const shoulderFlatten = (1.0 - smoothstep(0.78, shoulderSpan, bestRatio)) * outerGradeW;
+              const shoulderFlatten = roadbedWeight(bestSeg, segT, bestRatio, shoulderSpan, outerGradeW);
               const flattenStrength = bestSeg.roadTier === ROAD_TIERS.WILD_FOOTPATH ? 0.62 : 0.88;
               height = lerp(height, gradeTargetY, shoulderFlatten * flattenStrength);
               cliffiness *= (1.0 - shoulderFlatten * 0.78);

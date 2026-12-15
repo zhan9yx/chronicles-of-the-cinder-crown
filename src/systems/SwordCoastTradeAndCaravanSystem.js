@@ -6279,6 +6279,7 @@ AUTHORITATIVE_TRADE_REGISTRY.registerCatalogSlice(
 export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSystem {
   constructor(options = {}) {
     super(options);
+    this.localPriceFactor = options.localPriceFactor;
     this.waystationConfigs = CANONICAL_TRADE_WAYSTATION_CONFIGS;
     this.vehicleArchetypes = CARAVAN_VEHICLE_ARCHETYPES;
     this.transportBeastOffers = WAYSTATION_TRANSPORT_BEAST_OFFERS;
@@ -7458,6 +7459,9 @@ export class SwordCoastTradeAndCaravanSystem extends RegionalTradeAndCaravanSyst
       }
     }
 
+    // Apply local changes after calibration, equally to buying and selling.
+    const factor = this.localPriceFactor?.(marketId) ?? 1;
+    if (factor !== 1) unitPrice = Math.max(1, Math.round(unitPrice * clamp(factor, .75, 1.25)));
     return {
       ...rawQuote,
       baseValue: calBase,
