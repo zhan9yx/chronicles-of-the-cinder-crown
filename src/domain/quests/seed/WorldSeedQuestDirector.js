@@ -1,3 +1,4 @@
+import { discoveryPolicy } from './QuestDiscovery.js';
 import { computeLogicalRegionHash } from '../../../world/generation/DeterministicWorldHasher.js';
 import { DeterministicPrngStream } from '../../../world/generation/WorldRngStreams.js';
 import { chapterReady } from './QuestTopology.js';
@@ -49,37 +50,78 @@ export class WorldSeedQuestDirector {
     return this.binder.advanceClock(context);
   }
 
+  /** Event producers can describe a specific source. They never bypass allocation,
+   * chapter prerequisites, weather, private checks, cooldown or the hourly roll. */
+  recordLead(id,sourceSummaryZh,context=this.binder.context) {
+    if(this.binder.pending.has(id)) return {ok:this.binder.recordLead(id,sourceSummaryZh)};
+    return this.tryDiscover(this.pool.get(id),context,'lead',sourceSummaryZh);
+  }
+  offerQuest(id,context=this.binder.context) {
+    if(this.binder.pending.has(id)) return {ok:this.binder.offerQuest(id)};
+    return this.tryDiscover(this.pool.get(id),context,'offered');
+  }
+  inspectObject(id,context=this.binder.context) {
+    const q=this.pool.get(id);
+    if(q?.discoverySpec?.mode!=='object_inspect') return null;
+    return this.tryDiscover(q,{...context,previewDiscovery:false});
+  }
+  tryDiscover(q,ctx,requestedStatus,summary) {
+    const b=this.binder;
+    if(!q || !Number.isFinite(ctx?.hour) || b.log.rows.has(q.id)) return null;
+    const {hour}=ctx,policy=discoveryPolicy(q,ctx);
+    if(requestedStatus && policy.status==='active') return null;
+    if(ctx.previewDiscovery && policy.mode==='object_inspect' && !requestedStatus &&
+      !q.triggerSpec.behavioralHooks.some(h=>h==='read_auction_marks'||h==='inspected_unmarked_shrine')) return null;
+    if(!chapterReady(q,b.aftermath.outcomes,hour) || (scarce(q)&&b.claimed(q.id))) return null;
+    const h=Object.hasOwn(this.history,q.id)?this.history[q.id]:{count:0};
+    const declined=b.declines.get(q.id);
+    if(declined ? !(hour>=declined.reofferAt) :
+      h.count>=q.worldSeedAllocation.cap || hour-h.last<q.triggerSpec.cooldownHours) return null;
+    const probability=evaluateTrigger(q,{...ctx,followupHooks:b.aftermath.hooks},this.config);
+    if(!probability || h.roll===Math.floor(hour)) return null;
+    this.history[q.id]=h;
+    h.roll=Math.floor(hour);
+    const roll=this.rng.fork('trigger/'+q.id+'/'+h.roll).nextFloat();
+    this.telemetry({id:q.id,roll,probability});
+    if(roll>=probability) return null;
+    const instance=declined?.instance??q.id+'_'+h.count;
+    const active=b.active;
+    const result=b.discover(q,instance,ctx,summary,requestedStatus);
+    if(result.ok) {
+      if(!declined) h.count++;
+      h.last=hour;
+      b.declines.delete(q.id);
+      // Preserve the old ambient-interruption rule only for direct encounters.
+      const interrupt=active?.q.tier==='emergent_local' && q.tier!=='emergent_local';
+      if((interrupt || policy.mode==='ambush_encounter') && b.background.has(q.id) &&
+        !b.busy() && !b.inEncounter()) b.focus(q.id,ctx);
+    }
+    return result;
+  }
+
   tick(context) {
     const expired=this.advanceClock(context);
     if(expired) return expired;
-    const active=this.binder.active;
-    if(active && (active.q.tier!=='emergent_local'||this.binder.dialogue?.isActive()||this.binder.inEncounter()))
-      return this.binder.sync(context);
-    if(!active && this.binder.pausedLocal) return this.binder.resumeLocal(context);
-    const hour=context.hour;
-    const signals={...context,followupHooks:this.binder.aftermath?.hooks};
-    // Give a rare discovery priority over an ambient incident, without losing its state.
-    for(const q of this.order) {
-      if(!chapterReady(q,this.binder.aftermath.outcomes,hour)) continue;
-      if(active && q.tier==='emergent_local') continue;
-      const h=this.history[q.id]||{count:0};
-      if(h.count>=q.worldSeedAllocation.cap || hour-h.last<q.triggerSpec.cooldownHours ||
-        (scarce(q)&&this.binder.claimed(q.id))) continue;
-      const probability=evaluateTrigger(q,signals,this.config);
-      if(!probability || h.roll===Math.floor(hour)) continue;
-      this.history[q.id]=h;
-      h.roll=Math.floor(hour);
-      const roll=this.rng.fork('trigger/'+q.id+'/'+h.roll).nextFloat();
-      this.telemetry({id:q.id,roll,probability});
-      if(roll>=probability) continue;
-      const instance=q.id+'_'+h.count;
-      if(active) this.binder.suspendLocal();
-      const result=this.binder.activate(q,instance,context);
-      if(!result.ok && active) this.binder.resumeLocal(context);
-      if(result.ok){ h.count++; h.last=hour; }
-      return result;
+    const b=this.binder,active=b.active;
+    if(!active && b.background.size) {
+      b.focus(b.trackedQuestId??b.log.preferredId(),context);
+      return {ok:true,stage:b.active?.stage};
     }
-    if(active) return this.binder.sync(context);
+    const hour=context.hour;
+    let notice=null;
+    for(const q of this.order) {
+      if(active && !q.discoverySpec && (active.q.tier!=='emergent_local' || b.busy() ||
+        b.inEncounter() || q.tier==='emergent_local')) continue;
+      const result=this.tryDiscover(q,context);
+      if(!result) continue;
+      if(result.status==='offered' || result.status==='lead') {
+        notice=result;
+        continue;
+      }
+      if(!active || b.active!==active) return result;
+    }
+    if(active) return b.sync(context);
+    if(notice) return notice;
     if(hour-this.lastLocal<(this.config.localInterval??24)) return null;
     const q=composeLocalQuest({worldSeed:this.worldSeed,context,sequence:this.sequence,previous:this.previous});
     if(!q) return null;

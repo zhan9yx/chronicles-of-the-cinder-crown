@@ -1,4 +1,4 @@
-import { actor,beat,combatBeat,ending,ledger,port,scene,story } from '../../domain/quests/seed/StoryBuilder.js';
+import { actor,beat,combatBeat,ending,ledger,port,requestedProp,scene,story } from '../../domain/quests/seed/StoryBuilder.js';
 
 const harbor='kingdom_greyharbor_south',crown='kingdom_morningstar',forest='concord_emerald_bough';
 const boots='rew_rel_t1_ferryman_oilskin_boots',ration='rew_lif_t0_stone_hearth_sourdough';
@@ -7,12 +7,32 @@ const pouch='c2_relic_e_wayfarer_canvas_fold_pouch';
 const skill=(key,value=3)=>({type:'skill',key,value});
 const item=key=>({type:'item',key,value:1});
 
+const cart={
+  assetId:'qst_splitjaw_overturned_cart',targetPackId:'pack_c12_quest_bespoke_props',
+  category:'vehicles_ships_and_mechanisms',nameZh:'南沟翻倒的牧车',dimensionsMeters:[2.6,1.9,4],placement:'slope',
+  styleBriefZh:'按 00、07、09 制作，灰橡木车厢向左侧翻，断辐陷在湿泥里，车板下留出能藏下一个人的空隙。',
+  dynamicHints:{clothParts:'后栏钉住半幅旧毡布，只有撕开的下摆随风动。'},
+  fallbackAssetId:'c6_mnt_merchant_four_wheel_wagon',fallbackPackId:'pack_c6_wow_mounts_caravans_companions',
+};
+const hatch={
+  assetId:'qst_white_falcon_dry_hold',targetPackId:'pack_c12_quest_bespoke_props',
+  category:'furnishings_and_interiors',nameZh:'白隼号底舱盖',dimensionsMeters:[2.2,1.2,2.4],placement:'quay',
+  styleBriefZh:'按 00、03、10 制作，盐蚀的铁箍嵌进湿木，舱缝里夹着干麦秆，盖下的泥土仍带着新根。',
+  dynamicHints:{articulations:'铜环与木盖一同绕远端横轴翻起，留出近侧落脚处。'},
+  fallbackAssetId:'c8_str_sloped_cellar_hatch',fallbackPackId:'pack_c8_living_town_streets_and_squares',
+};
+const gully=scene('gully','roadside','c6_mnt_northland_frost_wolf','slope','pack_c6_wow_mounts_caravans_companions','encounter');
+gully.props.push(requestedProp(cart,3.4,-1.5));
+const customs=scene('customs','breakwater',ledger,'quay');
+customs.props.push(requestedProp(hatch,-2.4,1.6,'clue'));
+
 const hunt=story({
   voiceVersion:3,id:'splitjaw_contract',title:'猎杀裂颚狼',tier:'rare_chain',
+  discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'board_notice',guidanceMode:'exact_anchor',
+    sourceSummaryZh:'牧场贴了猎狼的悬赏，管事布伦让接活的人先去认一双靴子。'},
   trigger:{regions:['wilderness'],timeOfDay:['dusk','night'],worldStatePredicates:[{key:'monsterPopulation',op:'gte',value:2}]},
   cast:[actor('bren','布伦','牧场管事','不到谈赔偿那一刻，绝不肯把死伤者的姓名说全。','roadside','terms')],
-  scenes:[scene('fold','roadside',pouch),
-    scene('gully','roadside','c6_mnt_northland_frost_wolf','slope','pack_c6_wow_mounts_caravans_companions','encounter')],
+  scenes:[scene('fold','roadside',pouch),gully],customAssetRequests:[cart],
   beats:[
     beat('terms','investigation','fold','bren','查验裂颚狼的悬赏',
       '牧场挂出悬赏要猎杀一头吃人的裂颚狼，管事布伦递来死者的旧靴当凭证，可鞋底还沾着湿泥。',
@@ -43,6 +63,8 @@ const hunt=story({
 
 const hearing=story({
   voiceVersion:3,id:'royal_witness',title:'王后的证人',tier:'rare_chain',
+  discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'npc_hail',guidanceMode:'region_hint',
+    sourceSummaryZh:'王庭书记官伊瑟拦住了我，想找个局外人帮忙核对一份口供。'},
   trigger:{regions:['capital_morningstar_dawncrest'],timeOfDay:['day']},
   cast:[actor('ise','伊瑟','王庭书记官','说话温吞客气，归档前照例请每一位证人核对自己的死期。','nearby','oath')],
   scenes:[scene('court','nearby',ledger)],
@@ -81,10 +103,12 @@ const hearing=story({
 const series={seriesId:'grey_reef',seriesTitleZh:'灰礁走私线',totalChapters:2};
 const chart=story({
   voiceVersion:3,id:'grey_reef_manifest',title:'查扣白隼号',tier:'unique_scenario',probability:.22,
+  discoverySpec:{mode:'hidden_unique_trigger',guidanceMode:'fuzzy_mystery',
+    sourceSummaryZh:'外堤泊着一条吃水很深的空船，缉私官维拉在等人上船。'},
   seriesSpec:{...series,chapterIndex:1},
   trigger:{regions:[port],weather:['fog','rain','storm'],minHiddenLuck:.58,luckWeightCurve:{base:.15,gain:.7,exponent:2}},
   cast:[actor('vera','维拉','缉私官','习惯把查扣的脏物原样摆回柜台，等着失主按捺不住自己找上门。','breakwater','hold')],
-  scenes:[scene('customs','breakwater',ledger,'quay')],
+  scenes:[customs],customAssetRequests:[hatch],
   beats:[
     beat('hold','investigation','customs','vera','搜查白隼号的货舱',
       '白隼号报关时填的是空舱，可吃水线却硬生生沉下去四尺，掀开苫布，底舱竟铺满新割下来的干麦秆。',
@@ -116,6 +140,8 @@ const field=scene('field','private_trail','c2_relic_c_greyharbor_black_pearl_ast
 
 const warrant=story({
   voiceVersion:3,id:'reef_warrant',title:'第二张拘票',tier:'rare_chain',
+  discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'courier_followup',guidanceMode:'exact_anchor',
+    sourceSummaryZh:'信差送来了第二张拘票，维拉约我去荒野麦田碰面。'},
   seriesSpec:nextChapter('raid','reef_warrant'),trigger:{regions:['wilderness']},
   cast:[actor('vera','维拉','停职缉私官','把那张拘票对折在胸袋里，唯独把自己签名的那一面朝外露着。','private_trail','arrest')],
   scenes:[field],
@@ -147,6 +173,8 @@ const warrant=story({
 
 const wake=story({
   voiceVersion:3,id:'reef_white_wake',title:'麦田里的沉船',tier:'rare_chain',
+  discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'rumor_overhear',guidanceMode:'region_hint',
+    sourceSummaryZh:'赶路人说麦田里有条白印，和我刷在龙骨上的白灰很像。'},
   seriesSpec:nextChapter('tail','reef_tail'),trigger:{regions:['wilderness']},
   cast:[actor('olin','奥林','白隼号船医','过目不忘每个乘客的病容和伤口，却从不多问一句姓名。','private_trail','wreck')],
   scenes:[field],
@@ -178,6 +206,8 @@ const wake=story({
 
 const evacuation=story({
   voiceVersion:3,id:'north_cut',title:'撤离北隘口',tier:'emergent_local',
+  discoverySpec:{mode:'environmental_event',guidanceMode:'exact_anchor',
+    sourceSummaryZh:'北隘口快封关了，守军还没等到最后一班雪橇。'},
   trigger:{regions:['capital_ironthorn_frostgate'],timeOfDay:['dusk','night'],weather:['snow']},
   timeLimitSpec:{durationHours:12,deadlineWindow:'dawn',urgencyLabelZh:'限期：天亮前，至多十二小时',
     expiredAftermath:{journalZh:'天刚放亮，北隘口便按军令彻底封死，换岗时守军面无表情地把留在山外的六个名字从点名册上划掉了。',

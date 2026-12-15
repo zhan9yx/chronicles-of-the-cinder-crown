@@ -1,3 +1,4 @@
+import { collectQuestRequests } from '../../domain/quests/seed/QuestAssets.js';
 import { validateTopology } from '../../domain/quests/seed/QuestTopology.js';
 import exemplars from './seed_v3_exemplars_pack12.js';
 import starter from './seed_unique_scenarios_pack01.js';
@@ -14,6 +15,7 @@ export function registerQuestPacks(packs,refs) {
     }
     quests.push(...pack.quests);
   }
+  collectQuestRequests(quests,refs);
   return validateTopology(quests);
 }
 const modules=import.meta.env ? import.meta.glob('./seed_*.js',{eager:true,import:'default'}) : {starter,exemplars};

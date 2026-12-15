@@ -1,3 +1,5 @@
+import { validateDiscovery } from './QuestDiscovery.js';
+import { validateRequests } from './QuestAssets.js';
 import { publicCopy,requireText,validateVoice } from './QuestVoice.js';
 import { seedRewardCatalog as catalog } from './SeedRewards.js';
 import { MechanicAffixRegistry } from '../../rewards/MechanicAffixRegistry.js';
@@ -6,7 +8,7 @@ import { assertZeroAffinityExposure } from '../DialogueSession.js';
 
 /** @typedef {{id:string,version:1,quests:SeedQuestBlueprint[]}} SeedQuestPack
  * @typedef {{id:string,title:string,tier:string,worldSeedAllocation:object,triggerSpec:object,
- * cast:object[],scenes:object[],start:string,stages:object[],dialogues:object[],rewards:string[]}} SeedQuestBlueprint
+ * discoverySpec?:object,customAssetRequests?:object[],cast:object[],scenes:object[],start:string,stages:object[],dialogues:object[],rewards:string[]}} SeedQuestBlueprint
  */
 export const tiers=['emergent_local','rare_chain','mythic_omen','unique_scenario'];
 export const regions=[...FIXED_HUB_IDS,'wilderness','deepwell'];
@@ -222,10 +224,11 @@ function validateGraph(q,cast,scenes) {
 }
 
 export function validateBlueprint(q,refs) {
-  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion schemaVersion topology seriesSpec timeLimitSpec setting');
+  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion schemaVersion topology seriesSpec timeLimitSpec setting discoverySpec customAssetRequests');
   id(q.id);prose(q.title);check(tiers.includes(q.tier),'Unknown tier');
   trigger(q.triggerSpec,q.worldSeedAllocation);
   validateSpecs(q);
+  validateDiscovery(q.discoverySpec,{shape,check,prose,bounded});
   if(['unique_scenario','mythic_omen'].includes(q.tier)) check(!q.triggerSpec.repeatable,'Scarce repeats');
   const cast=mapById(q.cast),scenes=mapById(q.scenes);
   for(const a of cast.values()){
@@ -237,11 +240,12 @@ export function validateBlueprint(q,refs) {
     shape(s,'id anchor placement props');check(anchors.includes(s.anchor),'Unknown scene anchor');
     check(['dry','quay','slope'].includes(s.placement)&&Array.isArray(s.props)&&s.props.length,'Invalid scene');
     for(const p of s.props){
-      shape(p,'packId assetId kind x z');asset(p,refs);
+      shape(p,'packId assetId kind x z','customAssetRef');asset(p,refs);
       check(['clue','prop','encounter'].includes(p.kind),'Unknown spawn kind');
       bounded(p.x,-36,36); bounded(p.z,-36,36);
     }
   }
+  validateRequests(q,refs,{shape,check,id,prose});
   check(Array.isArray(q.rewards)&&q.rewards.length&&new Set(q.rewards).size===q.rewards.length,'Bad rewards');
   q.rewards.forEach(checkReward);assertZeroAffinityExposure(q.dialogues);
   validateGraph(q,cast,scenes);

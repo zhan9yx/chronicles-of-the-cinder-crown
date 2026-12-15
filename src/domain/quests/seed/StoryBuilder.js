@@ -11,6 +11,10 @@ export function actor(id,name,role,traits,anchor,entry,assetId=human,schedule=[]
 export function scene(id,anchor,assetId,placement='dry',packId=relics,kind='clue') {
   return {id,anchor,placement,props:[{assetId,packId,kind,x:1.2,z:.6}]};
 }
+/** A plain prop also usable in combat scenery. Legacy readers see its verified fallback. */
+export function requestedProp(request,x,z,kind='prop') {
+  return {packId:request.fallbackPackId,assetId:request.fallbackAssetId,customAssetRef:request.assetId,kind,x,z};
+}
 /** v2 keeps the compact v1 tuple prefix for saved blueprints and old authors. */
 export function beat(key,kind,where,speaker,objectiveZh,journalZh,clueFlavorZh,text,choices,requires=[]) {
   return [key,kind,where,speaker,text,choices,requires,{objectiveZh,journalZh,...(clueFlavorZh==null?{}:{clueFlavorZh})}];
@@ -23,7 +27,7 @@ export function ending(key,reactionZh,text,reward,faction,delta,price=0,follow) 
   return [key,text,reward,faction,delta,price,follow,reactionZh];
 }
 export function story({id,title,tier,probability=1,exclusiveGroup,trigger={},cast,scenes,beats,endings,
-  voiceVersion,schemaVersion,seriesSpec,timeLimitSpec,topology=seriesSpec?'series':'standalone',setting}) {
+  voiceVersion,schemaVersion,seriesSpec,timeLimitSpec,discoverySpec,customAssetRequests,topology=seriesSpec?'series':'standalone',setting}) {
   const triggerSpec={minHiddenLuck:0,luckWeightCurve:{base:1,gain:0,exponent:1},regions:[],biomes:[],
     timeOfDay:[],weather:[],behavioralHooks:[],worldStatePredicates:[],cooldownHours:0,repeatable:false,...trigger};
   const worldSeedAllocation={probability,cap:triggerSpec.repeatable?365:1,regions:triggerSpec.regions,
@@ -47,7 +51,7 @@ export function story({id,title,tier,probability=1,exclusiveGroup,trigger={},cas
   }
   const voice={voiceVersion:voiceVersion??(schemaVersion>=3?3:beats.some(row=>row[7])?2:undefined)};
   if(voice.voiceVersion===undefined) delete voice.voiceVersion;
-  const specs=Object.fromEntries(Object.entries({topology,seriesSpec,timeLimitSpec,schemaVersion,setting})
+  const specs=Object.fromEntries(Object.entries({topology,seriesSpec,timeLimitSpec,schemaVersion,setting,discoverySpec,customAssetRequests})
     .filter(([,value])=>value!==undefined));
   return {id,title,tier,...voice,...specs,triggerSpec,worldSeedAllocation,cast,scenes,start:beats[0].id??beats[0][0],stages,dialogues,rewards:[...rewards]};
 }

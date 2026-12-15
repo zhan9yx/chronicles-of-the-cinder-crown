@@ -83,10 +83,15 @@ export function readQuestContext(game,hero,passportId,events) {
   const fortune=game.rareEncounterEngine.exportPrivateFortuneForPersistence(passportId);
   const hiddenLuck=Math.max(0,Math.min(1,.5+fortune.baseLuck*.5+fortune.blessingShift*.25+fortune.karmaStreak*.1));
   const policy=game.getActiveRealmPolicy({worldPos:position,hubId:regionId});
-  return {hour,regionId,weather,position,hub,waterY:3.8,playerProfile:{hiddenLuck},
+  return {hour,regionId,weather,position,hub,waterY:3.8,previewDiscovery:true,playerProfile:{hiddenLuck},
     privateWorld:policy.realmScope==='private_outer_world' && game._resolveActiveOwnerPassportId()===passportId,
     biome:regionId===port?'ocean_coast':world.macroGraph.sampleMacro(position.x,position.z).macroZone,
     timeOfDay:h<5||h>=20?'night':h<8?'dawn':h<17?'day':'dusk',
     recentBehaviors:Object.keys(events).filter(k=>hour>=events[k]&&hour-events[k]<24),
     worldState:pressures(game,position,weather,hour),...adventurerChecks(hero,game.inventory)};
+}
+
+/** Deliberately separate player telemetry from the director's private roll stream. */
+export function questHudTelemetry(binder) {
+  return binder.getTrackedQuestHud();
 }

@@ -1,0 +1,60 @@
+{
+  "version": 1,
+  "summary": {
+    "total": 2,
+    "pending": 2,
+    "fulfilled": 0
+  },
+  "requests": [
+    {
+      "assetId": "qst_splitjaw_overturned_cart",
+      "category": "vehicles_ships_and_mechanisms",
+      "dimensionsMeters": [
+        2.6,
+        1.9,
+        4
+      ],
+      "dynamicHints": {
+        "clothParts": "后栏钉住半幅旧毡布，只有撕开的下摆随风动。"
+      },
+      "fallbackAssetId": "c6_mnt_merchant_four_wheel_wagon",
+      "fallbackPackId": "pack_c6_wow_mounts_caravans_companions",
+      "nameZh": "南沟翻倒的牧车",
+      "placement": "slope",
+      "styleBriefZh": "按 00、07、09 制作，灰橡木车厢向左侧翻，断辐陷在湿泥里，车板下留出能藏下一个人的空隙。",
+      "targetPackId": "pack_c12_quest_bespoke_props",
+      "uses": [
+        {
+          "questId": "splitjaw_contract",
+          "sceneId": "gully"
+        }
+      ],
+      "status": "pending"
+    },
+    {
+      "assetId": "qst_white_falcon_dry_hold",
+      "category": "furnishings_and_interiors",
+      "dimensionsMeters": [
+        2.2,
+        1.2,
+        2.4
+      ],
+      "dynamicHints": {
+        "articulations": "铜环与木盖一同绕远端横轴翻起，留出近侧落脚处。"
+      },
+      "fallbackAssetId": "c8_str_sloped_cellar_hatch",
+      "fallbackPackId": "pack_c8_living_town_streets_and_squares",
+      "nameZh": "白隼号底舱盖",
+      "placement": "quay",
+      "styleBriefZh": "按 00、03、10 制作，盐蚀的铁箍嵌进湿木，舱缝里夹着干麦秆，盖下的泥土仍带着新根。",
+      "targetPackId": "pack_c12_quest_bespoke_props",
+      "uses": [
+        {
+          "questId": "grey_reef_manifest",
+          "sceneId": "customs"
+        }
+      ],
+      "status": "pending"
+    }
+  ]
+}

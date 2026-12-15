@@ -1,11 +1,12 @@
 import { createEncounterId } from '../../../core/IdentityIds.js';
-import { applyConsequences,expireRun } from './QuestConsequences.js';
-import { deadlineAt,hasExpired,questHeading } from './QuestTopology.js';
+import { applyConsequences } from './QuestConsequences.js';
+import { hasExpired,questHeading } from './QuestTopology.js';
 import { checkTag } from './QuestVoice.js';
 import { DialogueSession } from '../DialogueSession.js';
 import { adaptFoundation } from '../../../world/terrain/index.js';
 import { resolveChoice,stageAvailable } from './UniqueScenarioEvaluator.js';
-import { validateBlueprint } from './SeedQuestSchema.js';
+import { QuestAcquisition } from './QuestAcquisition.js';
+import { resolveQuestAsset } from './QuestAssets.js';
 
 /** Project just the selected edge onto QuestService's single-successor stage model. */
 function definition(q,instance,current,next,deadlineHour) {
@@ -17,18 +18,21 @@ function definition(q,instance,current,next,deadlineHour) {
 }
 
 /** Save only domain values. Hosts own visual objects, resource scopes and player input. */
-export class QuestWorldBinder {
-  constructor({quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,notify=()=>{}}) {
-    Object.assign(this,{quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,notify});
-    this.active=null;
-    this.pausedLocal=null;
+export class QuestWorldBinder extends QuestAcquisition {
+  constructor({quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,hasAsset=()=>false,notify=()=>{}}) {
+    super(quests);
+    Object.assign(this,{hasAsset,quests,rewards,budget,passportId,sample,anchor,spawn,startCombat,npcs,standing,notify});
     this.aftermath={prices:{},flags:[],hooks:[],standings:{},claimed:[],outcomes:{}};
     this.entities=[];
     this.journal=[];
   }
   // Retain visited text only, never undiscovered stages, checks or trigger conditions.
   recordPage(page,run=this.active) {
-    this.journal.push({title:run.q.title,...questHeading(run.q,run.deadlineHour),...page});
+    if(page.status==='expired'||page.rewardNameZh) {
+      const row=this.log.archive.find(r=>r.instance===run.instance);
+      if(row) Object.assign(row,page);
+    }
+    this.journal.push({questId:run.q.id,title:run.q.title,...questHeading(run.q,run.deadlineHour),...page});
     if(this.journal.length>100) this.journal.shift();
   }
   snapshot() {
@@ -39,32 +43,24 @@ export class QuestWorldBinder {
       journalZh:stage.journalZh,clueFlavorZh:stage.clueFlavorZh};
   }
   inEncounter() {return !!this.active?.q.stages.find(s=>s.id===this.active.stage)?.combat;}
-  advanceClock(ctx) {
-    let result=null;
-    for(const slot of ['pausedLocal','active']) {
-      const run=this[slot];
-      if(run && hasExpired(run,ctx)) result=expireRun(this,slot,ctx);
-    }
-    return result;
-  }
   claimed(id){return this.budget.hasClaimedWorldUnique('scenario_'+id);}
-  suspendLocal() {
-    this.clear();
-    this.pausedLocal=this.active;
-    this.active=null;
+  definition(run) {return definition(run.q,run.instance,null,null,run.deadlineHour);}
+  spawnProp(spec,scene,origin,ctx,prefix) {
+    const request=this.active.q.customAssetRequests?.find(r=>r.assetId===spec.customAssetRef);
+    const resolution=resolveQuestAsset(spec,request,this.hasAsset);
+    const x=origin.x+spec.x,z=origin.z+spec.z;
+    const size=spec.kind==='npc' ? .28 : spec.kind==='encounter' ? .65 : .24;
+    const [w,,d]=request?.dimensionsMeters??[size*2,0,size*2];
+    const base=adaptFoundation({x,z,hx:w/2,hz:d/2},this.sample,{
+      waterY:scene.placement==='quay'?ctx.waterY:undefined,door:false,
+    });
+    const entity={id:prefix+'_'+this.entities.length,spec:{...spec,...resolution},request,resolution,
+      position:{x,z,y:base.floorY},blocks:base.blocks};
+    this.entities.push(entity);
+    entity.remove=this.spawn(entity);
   }
-  resumeLocal(ctx) {
-    this.active=this.pausedLocal;
-    this.pausedLocal=null;
-    return this.sync(ctx);
-  }
-  activate(q,instance,ctx) {
-    if(this.active||this.claimed(q.id)) return {ok:false,code:'UNAVAILABLE'};
-    const deadlineHour=deadlineAt(q.timeLimitSpec,ctx.hour);
-    const accepted=this.quests.acceptQuest({questDef:definition(q,instance,null,null,deadlineHour),actorId:this.passportId});
-    if(!accepted.ok) return accepted;
-    this.active={q,instance,stage:q.start,region:ctx.regionId,anchors:{},turn:0,acceptedHour:ctx.hour,deadlineHour};
-    return this.sync(ctx);
+  assetDiagnostics() {
+    return this.entities.filter(e=>e.request).map(e=>({...e.resolution}));
   }
 
   syncCombat(s,scene,ctx) {
@@ -82,23 +78,28 @@ export class QuestWorldBinder {
     const base=adaptFoundation({x,z,hx:.65,hz:.65},this.sample,{door:false});
     const position={x,z,y:base.floorY};
     const spec=scene.props.find(p=>p.kind==='encounter');
+    const request=a.q.customAssetRequests?.find(r=>r.assetId===spec.customAssetRef);
+    const scenery=()=>scene.props.filter(p=>p!==spec).forEach(p=>this.spawnProp(p,scene,origin,ctx,id));
     const id='seed_enemy_'+a.instance+'_'+s.id;
     const close=ctx.position && Math.hypot(ctx.position.x-x,ctx.position.z-z)<9 && Math.abs(ctx.position.y-position.y)<4;
     if((close || a.battle?.tactical) && this.startCombat) {
       this.clear();
       this.encounter=this.startCombat({id,spec,position,combat:s.combat,saved:a.battle});
-      if(this.encounter) return {ok:true,combat:true,stage:s.id};
+      if(this.encounter) {scenery();return {ok:true,combat:true,stage:s.id};}
     }
     if(!this.entities.length) {
-      const marker={id,spec,position,blocks:base.blocks};
+      const resolution=resolveQuestAsset(spec,request,this.hasAsset);
+      const marker={id,spec:{...spec,...resolution},resolution,request,position,blocks:base.blocks};
       this.entities.push(marker);
       marker.remove=this.spawn(marker);
-      this.notify({...this.snapshot(),text:s.objectiveZh,position,combat:true});
+      scenery();
+      this.notify({...this.snapshot(),text:s.objectiveZh,sceneReady:true,combat:true});
     }
     return {ok:true,waiting:true,objectiveZh:s.objectiveZh,combat:true};
   }
 
   sync(ctx) {
+    this.context=ctx;
     const a=this.active;
     if(!a) return null;
     if(hasExpired(a,ctx)) return this.advanceClock(ctx);
@@ -120,20 +121,10 @@ export class QuestWorldBinder {
     if(!origin) return {ok:true,waiting:true,objectiveZh:s.objectiveZh};
     const npcId='seed_'+a.instance+'_'+actor.id;
     const specs=[{...actor,kind:'npc',x:0,z:0},...scene.props];
-    for(const spec of specs) {
-      const x=origin.x+spec.x,z=origin.z+spec.z;
-      const size=spec.kind==='npc' ? .28 : spec.kind==='encounter' ? .65 : .24;
-      const base=adaptFoundation({x,z,hx:size,hz:size},this.sample,{
-        waterY:scene.placement==='quay'?ctx.waterY:undefined,door:false,
-      });
-      const position={x,z,y:base.floorY};
-      const entity={id:npcId+'_'+this.entities.length,spec,position,blocks:base.blocks};
-      this.entities.push(entity);
-      entity.remove=this.spawn(entity);
-    }
+    for(const spec of specs) this.spawnProp(spec,scene,origin,ctx,npcId);
     this.npcId=npcId;
     this.npcs?.registerNpc({npcId,transient:true,nameZh:actor.name,titleZh:actor.role,position:this.entities[0].position});
-    this.notify({...this.snapshot(),text:s.objectiveZh||actor.name,position:this.entities[0].position});
+    this.notify({...this.snapshot(),text:s.objectiveZh||actor.name,sceneReady:true});
     return {ok:true,stage:s.id};
   }
 
@@ -223,30 +214,16 @@ export class QuestWorldBinder {
     this.entities=[];
   }
   serialize(){
-    const active=this.encounter ? {...this.active,battle:this.encounter.snapshot()} : this.active;
-    return structuredClone({active,pausedLocal:this.pausedLocal,aftermath:this.aftermath,journal:this.journal,passportId:this.passportId});
+    return structuredClone({...this.saveRuns(),aftermath:this.aftermath,journal:this.journal,passportId:this.passportId});
   }
   restore(save,ctx,{deferScene=false}={}){
     if(save.passportId!==this.passportId) throw Error('Wrong quest owner');
     this.clear();
-    this.active=structuredClone(save.active);
-    this.pausedLocal=structuredClone(save.pausedLocal||null);
-    if(this.pausedLocal) {
-      const {q,instance,stage}=this.pausedLocal;
-      validateBlueprint(q);
-      this.quests.registerQuest(definition(q,instance,null,null,this.pausedLocal.deadlineHour));
-      if(this.quests.getQuestState(instance)?.currentStageId!==stage) throw Error('Mismatched local quest');
-    }
+    this.restoreRuns(structuredClone(save),ctx);
     this.journal=structuredClone(save.journal??[]);
     this.aftermath=structuredClone(save.aftermath);
     this.aftermath.outcomes??={};
     for(const id of this.aftermath.claimed) this.budget.registerWorldUniqueClaim('scenario_'+id);
-    if(this.active) {
-      const {q,instance,stage}=this.active;
-      validateBlueprint(q);
-      this.quests.registerQuest(definition(q,instance,null,null,this.active.deadlineHour));
-      if(this.quests.getQuestState(instance)?.currentStageId!==stage) throw Error('Mismatched quest save');
-    }
     this.advanceClock(ctx);
     if(!deferScene) this.sync(ctx);
   }

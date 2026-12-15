@@ -1,3 +1,4 @@
+import { renderSeedJournal, renderQuestTracker } from './hud/SeedQuestJournalView.js';
 import { CreatorTurntable } from './hud/CreatorTurntable.js';
 /* ============================================================================
  * 《烬冠之门》Chronicles of the Cinder Crown
@@ -3374,6 +3375,7 @@ export function buildGameDomShell(rootEl = document.body) {
         aria-label="共享核心区·联机可见"
       ><span class="crpg-realm-crest-icon" data-hook="hudRealmCrestIcon">${REALM_CREST_LANTERN_SVG}</span><span class="crpg-realm-crest-label" data-hook="hudRealmCrestLabel">共享核心</span></div>
 
+      <div class="seed-quest-tracker" data-hook="seedTracker" hidden></div>
       <div class="v13-journey-drawer is-hidden" data-hook="journeyDrawer" role="menu" aria-label="旅途收纳面板">
         <div class="v15-journey-transport-box" data-hook="journeyTransportMicroBar"></div>
         <div class="v15-quick-tour-drawer-box" data-hook="journeyQuickTourBar"></div>
@@ -4287,6 +4289,15 @@ export class DiegeticHudController {
     }
 
     codexModal.addEventListener('click', (e) => {
+      const action = e.target.closest?.('[data-seed-action]');
+      if (action && this.seedJournal) {
+        const {seedAction,seedId} = action.dataset;
+        if (Object.hasOwn(this.seedJournal.actions,seedAction)) {
+          this.seedJournal.actions[seedAction](seedId);
+          this.renderCodex('quests');
+        }
+        return;
+      }
       if (e.target === codexModal) {
         this.closeCodex();
       }
@@ -7304,6 +7315,23 @@ export class DiegeticHudController {
    *    (deduction | quests | inventory | map | character | saves)
    * ========================================================================== */
 
+  bindQuestJournal(source) {
+    this.seedJournal = source;
+    return () => {
+      if (source !== this.seedJournal) return;
+      this.seedJournal = null;
+      this.updateQuestTracker(null);
+    };
+  }
+
+  updateQuestTracker(row) {
+    const tracker = this.els.seedTracker;
+    if (!tracker) return;
+    const html = renderQuestTracker(row, escapeHtml);
+    tracker.hidden = !html;
+    if (html !== tracker.innerHTML) tracker.innerHTML = html;
+  }
+
   openCodex(tabId = 'deduction', codexData = null, callbacks = {}) {
     const normCheck = String(tabId || '').trim().toLowerCase();
     if (
@@ -7342,6 +7370,7 @@ export class DiegeticHudController {
   }
 
   toggleCodex(tabId = 'deduction', codexData = null, callbacks = {}) {
+    if (tabId === 'journal') tabId = 'quests';
     if (this.state.codexOpen && this.state.codexTab === tabId) {
       this.closeCodex();
     } else {
@@ -7684,6 +7713,7 @@ export class DiegeticHudController {
       tabId = 'inventory';
     }
     const validTabs = ['deduction', 'quests', 'inventory', 'map', 'character', 'saves'];
+    if (tabId === 'journal') tabId = 'quests';
     const resolvedTab = validTabs.includes(tabId) ? tabId : 'deduction';
     this.state.codexTab = resolvedTab;
     if (codexData) this.state.codexData = codexData;
@@ -7998,6 +8028,7 @@ export class DiegeticHudController {
     return `
       <div class="v13-quests-open-grid">
         <div class="v13-quests-left-col">
+          ${renderSeedJournal(this.seedJournal?.listJournalByCategory(),escapeHtml)}
           <div>
             <div class="v13-pane-head-row">
               <h3 class="forge-title">主线卷宗</h3>

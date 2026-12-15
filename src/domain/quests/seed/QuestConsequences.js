@@ -23,17 +23,20 @@ export function applyConsequences(binder,run,endingId,hour,effects) {
   }
 }
 
-export function expireRun(binder,slot,ctx) {
-  const run=binder[slot],{q,instance}=run;
+export function expireRun(binder,run,ctx) {
+  const {q,instance}=run;
+  const wasActive=binder.active===run;
   const at=Math.min(ctx.hour,run.deadlineHour??Infinity);
   if(!binder.quests.expireQuest(instance,binder.passportId,at)) throw Error('Invalid expiry '+instance);
   const effects=q.timeLimitSpec.expiredAftermath;
-  if(slot==='active') binder.clear();
-  binder[slot]=null;
+  if(wasActive) {
+    binder.clear();
+    binder.active=null;
+  } else binder.background.delete(q.id);
   applyConsequences(binder,run,'expired',at,effects);
   const page={...questHeading(q,run.deadlineHour),title:q.title,status:'expired',journalZh:effects.journalZh,
     ...(effects.reactionZh?{reactionZh:effects.reactionZh}:{})};
   binder.recordPage(page,run);
-  binder.notify({...page,text:page.journalZh,wasActive:slot==='active'});
+  binder.notify({...page,text:page.journalZh,wasActive});
   return {ok:true,expired:true,instance,...page};
 }

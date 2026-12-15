@@ -1,0 +1,23 @@
+.seed-quest-tracker {
+  max-width: min(22rem, 45vw);
+  padding: 6px 12px;
+  border-inline-end: 2px solid var(--cc-ochre);
+  background: var(--hud-plate);
+  font: 13px/1.5 var(--cc-copy);
+  pointer-events: none;
+  overflow-wrap: anywhere;
+}
+.seed-quest-tracker strong { color: var(--cc-ochre); }
+.seed-quest-tracker small { display: block; font-size: 12px; }
+.seed-journal-text { margin-block: 4px; color: #463422; font-size: 14px; line-height: 1.65; }
+.seed-journal-action {
+  margin: 8px 8px 0 0;
+  padding: 5px 12px;
+  font: 600 13px var(--cc-copy);
+  color: #442817;
+  background: #f1dfba;
+  border: 1px solid #87683e;
+  cursor: pointer;
+}
+.seed-journal-action:first-of-type, .seed-journal-action:hover { background: #603325; color: #fff4d8; }
+.seed-journal-action:focus-visible { outline: 2px solid #342319; outline-offset: 2px; }

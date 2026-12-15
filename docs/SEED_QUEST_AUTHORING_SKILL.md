@@ -9,6 +9,13 @@
 
 ---
 
+## 交稿流程，先审故事，再做任务
+
+1. **故事稿**由编剧照[纯中文模板](SEED_QUEST_SCRIPT_TEMPLATE.md)写到 `docs/quest_scripts/` 下，以 `.story.md` 收尾。先把人和事写顺，给检定失败留清楚的去向，专属模型只写外观、尺寸和可用的替代物。审稿人遮名盲读、朗读，再跑 `npm run eng:quest-scripts`。对白、选项、手札、物证、回应与余波一律零分号。通过检查后仍须人工定稿，未通过的稿件留在这一阶段。
+2. **入包**由结构化作者把定稿逐句录入 `seed_*_packNN.js`，包括原有的逗号、顿号和破折号。此时才绑定程序编号、场景锚点、检定数值、奖励、发现方式和模型。长度或分支不合规就标出原句交还编剧，禁止在入包时顺手润色。逐句比对，跑 `npm run eng:quests`、`npm run eng:quest-assets` 和 `node --test tests/seed-quest*.test.js`。
+
+对照[猎杀裂颚狼原稿](quest_scripts/examples/splitjaw_contract.story.md)、[第十二包](../src/content/quest_packs/seed_v3_exemplars_pack12.js)与[交接及追踪规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)。下文的构思与独立审稿都属于故事稿阶段，程序接口与三份可执行示例留给入包作者。
+
 ## 一、先立住人与事（写改硬分离，两段式作业）
 
 借鉴 `oh-story-claudecode`、`ximen-aimazi`、`MAXCUK/renwei`、`haowjy/creative-writing-skills` 等开源写作工作流的核心经验，批量创作必须拆成**构思起草**与**独立审修**两步，不要在起草时把禁词表塞满脑子（否则模型容易被吓成僵硬电报体）：

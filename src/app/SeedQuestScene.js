@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { resolveQuestAsset } from '../domain/quests/seed/QuestAssets.js';
 import { ResourceScope } from '../core/ResourceScope.js';
 import { DeterministicPrngStream } from '../world/generation/WorldRngStreams.js';
 import { resolveWorldFixedHubSitePlan } from '../world/FixedHubSitePlans.js';
@@ -29,7 +30,8 @@ export function findSceneAnchor(world,seed,name,ctx,instance) {
 }
 
 /** Cloned meshes borrow shared buffers from the world. Only the local supports are owned. */
-export function spawnQuestEntity(game,{id,spec,position,blocks}) {
+export function spawnQuestEntity(game,entity) {
+  const {id,spec,position,blocks,request}=entity;
   const scope=new ResourceScope(id);
   const group=new THREE.Group();
   group.name=id;
@@ -37,16 +39,36 @@ export function spawnQuestEntity(game,{id,spec,position,blocks}) {
   game.renderer3d.scene.add(group);
   mountBlocks(blocks,group,scope);
   const hydrator=game.worldDirector.packWorldHydrator;
-  hydrator.preloadPacks([spec.packId]).then(()=>{
-    if(scope.disposed) return;
-    const obj=hydrator.cloneLoadedAsset(spec.packId,spec.assetId);
-    if(!obj) throw Error('Missing scene model '+spec.assetId);
+  async function mount() {
+    let obj;
+    if(request && hydrator.registry?.get?.(request.targetPackId)?.enabled!==false &&
+      hydrator.registry?.has?.(request.targetPackId)!==false) {
+      try {
+        await hydrator.preloadPacks([request.targetPackId]);
+        if(scope.disposed) return;
+        obj=hydrator.cloneLoadedAsset(request.targetPackId,request.assetId);
+      } catch {
+        // Partial delivery or a stale chunk must not block the verified fallback.
+      }
+    }
+    const fallback=request ? {packId:request.fallbackPackId,assetId:request.fallbackAssetId} : spec;
+    const resolution=resolveQuestAsset(fallback,request,()=>!!obj);
+    if(!obj) {
+      await hydrator.preloadPacks([resolution.packId]);
+      if(scope.disposed) return;
+      obj=hydrator.cloneLoadedAsset(resolution.packId,resolution.assetId);
+    }
+    if(!obj) throw Error('Missing scene model '+resolution.assetId);
+    entity.resolution=resolution;
+    entity.spec={...spec,...resolution};
+    group.userData.questAsset=resolution;
     const bounds=new THREE.Box3().setFromObject(obj);
     const height=bounds.max.y-bounds.min.y;
     if(spec.kind==='npc'&&height>0) obj.scale.multiplyScalar(1.74/height);
     obj.position.set(position.x,position.y-bounds.min.y*obj.scale.y,position.z);
     group.add(obj);
-  }).catch(error=>{ if(!scope.disposed) console.error('Quest scene',error); });
+  }
+  entity.ready=mount().catch(error=>{ if(!scope.disposed) console.error('Quest scene',error); });
   return ()=>scope.dispose();
 }
 

@@ -16,6 +16,7 @@
  *    If external settlement fails without ClaimBox fallback, rolls back cleanly with zero item loss.
  */
 
+import { QuestJournal } from './QuestJournal.js';
 import { CONTRACT_VERSION, validateTextHygiene } from '../../contracts/validators.js';
 import {
   computeRewardClaimKey,
@@ -437,6 +438,7 @@ export class QuestService {
     this._definitions = new Map();
     /** @type {Map<string, object>} */
     this._questStates = new Map();
+    this.journal = new QuestJournal();
     /** @type {Map<string, object>} */
     this._claimedRewardLocks = new Map();
     /** @type {Map<string, object>} claimKey -> lockRecord */
@@ -531,12 +533,17 @@ export class QuestService {
     return deepFreeze(out);
   }
 
+  listJournalByCategory() {
+    return this.journal.listJournalByCategory();
+  }
+
   /** Close an accepted quest without completing objectives or creating reward locks. */
   expireQuest(questId, actorId, expiredAtHour) {
     const state = this._questStates.get(questId);
     if (state?.status !== 'ACTIVE' || state.acceptedByActorId !== actorId || !Number.isFinite(expiredAtHour)) return false;
     state.status = 'EXPIRED';
     state.expiredAtHour = expiredAtHour;
+    this.journal.close(questId, 'expired', {closedHour:expiredAtHour});
     state.expiredAtRevision = this._advanceRevision();
     return true;
   }
@@ -1801,6 +1808,7 @@ export class QuestService {
 
     if (isFinalStage) {
       state.status = 'COMPLETED';
+      this.journal.close(questId, 'completed');
       state.completedAtRevision = nextRev;
     }
 
@@ -1885,6 +1893,7 @@ export class QuestService {
       contractVersion: CONTRACT_VERSION,
       revision: this.getRevision(),
       quests: questsObj,
+      journal: this.journal.serialize(),
       claimedRewardLocks: locksObj,
       scopedClaimKeyLocks: scopedLocksObj,
       rewardGrantLedger: deepCloneJson(this._rewardGrantLedger),
@@ -1907,6 +1916,7 @@ export class QuestService {
       throw new Error(`Unsupported QuestService snapshot contractVersion: ${snapshot.contractVersion}`);
     }
 
+    this.journal.restore(snapshot.journal);
     this._questStates.clear();
     this._claimedRewardLocks.clear();
     this._scopedClaimKeyLocks.clear();
