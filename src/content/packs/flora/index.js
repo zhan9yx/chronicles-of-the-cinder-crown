@@ -11,6 +11,7 @@
 import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
 import { cherry } from './cherry.js';
 import { upgradeC1FloraPart1Entry } from './mastercraftPart1.js';
+import { upgradeC1FloraPart2Entry } from './mastercraftPart2.js';
 import { BiomeAndLandformBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import {
@@ -204,5 +205,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c1_flora_spring_blossom_cherry_tree') return upgrade(entry, cherry, 0.04, [164, 145, 146]);
-  return upgradeC1FloraPart1Entry(entry);
+  return upgradeC1FloraPart2Entry(upgradeC1FloraPart1Entry(entry));
 }
