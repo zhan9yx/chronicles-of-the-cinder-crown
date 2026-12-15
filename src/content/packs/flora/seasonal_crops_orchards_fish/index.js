@@ -22,6 +22,7 @@ import { AQUATIC_FISH_SPECS } from './aquaticFishCatalog.js';
 import { CROPS_ORCHARDS_SPECS } from './cropsOrchardsCatalog.js';
 import { SLOW_LIFE_SCULPTORS } from './slowLifeSculptors.js';
 import { SLOW_LIFE_TOOLS_SPECS } from './slowLifeToolsCatalog.js';
+import { upgradeSlowLifePart1Entry } from './mastercraftPart1.js';
 import {
   SHARED_SLOW_LIFE_MATERIALS,
   VALID_GROWTH_STAGES,
@@ -270,7 +271,9 @@ function createSlowLifeEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
-const SLOW_LIFE_ENTRIES = Object.freeze(ALL_54_SPECS.map(createSlowLifeEntryDescriptor));
+const SLOW_LIFE_ENTRIES = Object.freeze(
+  ALL_54_SPECS.map((spec) => upgradeSlowLifePart1Entry(createSlowLifeEntryDescriptor(spec)))
+);
 
 const activePackRecords = new Set();
 
