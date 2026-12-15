@@ -2,7 +2,7 @@ import { VoxelCraftGrid } from '../../../src/core/VoxelCraftKernel.js';
 import { buildShellGrids } from '../../../src/core/asset_runtime/PackAssetRuntime.js';
 import { visualEvidence } from './v3-visual.mjs';
 import { replacementSystem } from '../../../src/core/asset_runtime/WorldAssetPolicy.js';
-import { anatomy } from './v3-anatomy.mjs';
+import { anatomy, posedJointGapAudit } from './v3-anatomy.mjs';
 import { rotorClearance } from './v3-kinetics.mjs';
 import { profiles } from '../../../src/core/VoxelV3RigKernel.js';
 import { categories } from '../../../src/core/VoxelV3Standards.js';
@@ -138,7 +138,13 @@ export function measure(entry,packId,fast=false) {
     }
     if(!fast) {
       // Rebuild through the LOD1 entry point to respect bespoke distant shells.
-      lod=entry.buildVisual({...context,lodLevel:1});
+      const distant=new Map();
+      lod=entry.buildVisual({...context,lodLevel:1,
+        inspectMeshGrid:(g,name,origin,step)=>distant.set(name,{g,origin,step})});
+      if(kind===3 && lod.joints && distant.size) {
+        row.rig.distant=posedJointGapAudit(lod,distant);
+        for(const issue of row.rig.distant.issues) issue.lod=1;
+      }
       row.lod1=costs(lod);
       if(kind===0 && g && h.object3D?.buffers?.length) {
         row.shell=buildShellGrids(g).map(proxy=>{

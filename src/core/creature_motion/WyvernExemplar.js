@@ -1,5 +1,6 @@
 import { rig } from '../VoxelV3RigKernel.js';
-import { axialProfile, sculptor } from './AnatomyLoft.js';
+import { oralSculpt } from './OralSculpt.js';
+import { axialProfile, sculptor, loftSocketPlug } from './AnatomyLoft.js';
 
 const red=0x9d3328,dark=0x50202a,rust=0xbe4a2b,ivory=0xe1c095,gold=0xd28d4b;
 const sections=axialProfile([
@@ -69,8 +70,11 @@ function limb(part,s,side,front) {
 }
 
 export function buildFourFoldWyvernExemplar(ctx={}) {
+  const hinge=[0,99,85];
+  const mouth=oralSculpt(sections,{hinge,lip:()=>100,tip:122,baleen:false,
+    skin:scales,gum:0x682331,palate:0x813442,tongue:0xda6570});
   const r=rig('exemplar_fourfold_wyvern',.025,'winged_drake',ctx,{
-    lodStep:3, motionProfile:{archetype:'avian_winged',strideHz:1.17,wingLag:.67,glideRatio:.47,curiosity:.08,
+    oral:mouth.meta,lodStep:3, motionProfile:{archetype:'avian_winged',strideHz:1.17,wingLag:.67,glideRatio:.47,curiosity:.08,
       tailLag:.74,windup:.64,strike:.22,recovery:.68},
     availableActions:['prowl','backstep','takeoff','fly_flap','fly_glide','land','attack_bite',
       'attack_claw_l','attack_claw_r','attack_tail_sweep','attack_charge','attack_pounce',
@@ -78,13 +82,21 @@ export function buildFourFoldWyvernExemplar(ctx={}) {
   });
   const part=sculptor(r);
   const chain=[
-    ['pelvis','root',-45,3,-20],['torso','pelvis',-2,42,0],
-    ['neck_0','torso',38,61,40],['neck_1','neck_0',57,80,59],
-    ['tail_0','pelvis',-73,-41,-43],['tail_1','tail_0',-100,-69,-71],
-    ['tail_2','tail_1',-127,-96,-98],['tail_3','tail_2',-154,-123,-125],
+    ['pelvis','root',-42,-1,-20],['torso','pelvis',0,39,0],
+    ['neck_0','torso',40,58,40],['neck_1','neck_0',59,77,59],
+    ['tail_0','pelvis',-70,-43,-43],['tail_1','tail_0',-97,-71,-71],
+    ['tail_2','tail_1',-124,-98,-98],['tail_3','tail_2',-154,-125,-125],
   ];
   for(const [name,parent,from,to,pivot] of chain) {
-    part(name,parent,[0,Math.round(sections(pivot)[0]),pivot],[-24,24,from-7],[24,129,to],({loft,rod})=>{
+    const tail=name.startsWith('tail');
+    const plug=parent==='root'?null:loftSocketPlug(sections,pivot,tail?1:-1,tail?.42:name==='torso'?.24:.36);
+    part(name,parent,[0,Math.round(sections(pivot)[0]),pivot],
+      [-24,24,Math.min(from-7,plug?.from??from)],[24,129,Math.max(to,plug?.to??to)],({loft,rod})=>{
+      plug?.draw(loft,(x,y,z,v)=>v<-.5?0xb46a3e:dark);
+      if(tail) {
+        const [cy,w,h]=sections(pivot),radius=Math.min(w,h)-.5;
+        rod([[0,cy,pivot,radius],[0,cy,pivot+1,radius-.25]],dark);
+      }
       loft(sections,from,to,scales);
       for(let z=from+6;z<to;z+=10) {
         const [cy,,ry]=sections(z),y=cy+ry-1;
@@ -92,8 +104,11 @@ export function buildFourFoldWyvernExemplar(ctx={}) {
       }
     });
   }
-  part('head','neck_1',[0,101,78],[-22,88,54],[22,137,122],({loft,rod})=>{
-    loft(sections,77,122,(x,y,z,v)=>y<100?null:scales(x,y,z,v));
+  part('head','neck_1',[0,103,78],[-22,88,54],[22,137,122],({loft,rod,point})=>{
+    loftSocketPlug(sections,78,-1,.45).draw(loft,dark);
+    rod([[0,103,78,10],[0,102,77,9]],dark);
+    loft(sections,78,122,mouth.upper);
+    mouth.dentition({point},true);
     for(const s of [-1,1]) {
       rod([[s*8,112,92,4],[s*14,125,78,2.6],[s*18,135,60,1]],ivory);
       rod([[s*9,108,102,3],[s*14,110,87,3],[s*19,112,72,1]],dark);
@@ -101,12 +116,14 @@ export function buildFourFoldWyvernExemplar(ctx={}) {
       rod([[s*5,105,115,2.5],[s*6,110,117,1]],dark);
     }
   });
-  part('jaw','head',[0,99,84],[-15,87,77],[15,105,122],({loft,rod})=>{
-    loft(sections,77,122,(x,y,z,v)=>y>=100?null:v<-.6?gold:dark);
-    for(const s of [-1,1]) for(let z=98;z<=117;z+=6) {
-      const x=s*(z>108?7:9);
-      rod([[x,98,z,1.6],[x,102,z,1]],ivory);
-    }
+  part('jaw','head',hinge,[-15,87,79],[15,105,122],({loft,rod,point})=>{
+    mouth.condyle({rod});
+    const mandible=z=>{
+      const [cy,w,h]=sections(z);
+      return [cy-2,w,h+2];
+    };
+    loft(mandible,88,122,mouth.lower);
+    mouth.dentition({point},false);
   });
   for(const s of [-1,1]) {
     const side=s<0?'L':'R';

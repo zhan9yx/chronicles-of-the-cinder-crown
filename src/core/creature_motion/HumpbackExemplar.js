@@ -1,11 +1,16 @@
 import { rig } from '../VoxelV3RigKernel.js';
-import { axialProfile, sculptor } from './AnatomyLoft.js';
+import { oralSculpt } from './OralSculpt.js';
+import { axialProfile, sculptor, loftSocketPlug } from './AnatomyLoft.js';
 
 const slate=0x344e63,deep=0x23394d,ivory=0xe5e7dc,groove=0x91a4ad;
-const sections=axialProfile([
+const sleeve=(x,y,z,v)=>v<-.28?groove:slate;
+const contour=axialProfile([
   [-181,44,6,5],[-150,44,8,8],[-107,42,13,14],[-47,39,23,25],[10,39,33,34],
   [66,40,40,38],[107,41,39,34],[155,44,34,24],[194,46,26,15],[211,46,15,10],[218,46,4,4],
 ]);
+
+// The nearly parallel flanks use short runs. Retain single slices at the rostrum and flukes.
+const sections=z=>contour(z>=-145 && z<194?Math.floor(z/4)*4:z);
 
 function skin(x,y,z,v,u,fromBelly) {
   if(v<-.27+.09*Math.sin(.047*z)) {
@@ -20,7 +25,12 @@ function skin(x,y,z,v,u,fromBelly) {
 
 /** +Z faces forward. 458 cells along the body including the trailing flukes, 35 mm per cell. */
 export function buildColossalHumpbackWhaleExemplar(ctx={}) {
+  const distant=ctx.lodLevel>=1;
+  const hinge=[0,35,128];
+  const mouth=oralSculpt(sections,{hinge,lip:z=>Math.round(42+(z-128)*.047),tip:218,baleen:true,
+    skin:distant?(x,y,z,v)=>v<-.3?ivory:slate:skin,gum:0x694354,palate:0x5b3642,tongue:0xb47681});
   const r=rig('exemplar_humpback',.035,'serpentine_aquatic',ctx,{
+    limits:{jaw:{rx:[0,.58]},head:{bend:.13}},oral:mouth.meta,
     lodStep:3, motionProfile:{archetype:'aquatic',strideHz:.29,tailLag:.79,sway:.04,curiosity:.018,
       breath:.008,windup:1.04,strike:.42,recovery:1.2},
     availableActions:['swim','dive','surface','bank','attack_breach_slam','attack_tail_sweep','attack_charge',
@@ -29,9 +39,11 @@ export function buildColossalHumpbackWhaleExemplar(ctx={}) {
   const part=sculptor(r);
   const cuts=[114,55,-6,-66,-123,-178];
   for(let i=0;i<5;i++) {
-    const from=cuts[i+1]-3,to=cuts[i]+2;
+    const from=i===4?-181:cuts[i+1]+1,to=i?cuts[i]:113;
+    const plug=i?loftSocketPlug(sections,to,1,.26):null;
     part('spine_'+i,i?'spine_'+(i-1):'root',[0,Math.round(sections(cuts[i])[0]),cuts[i]],
-      [-41,0,from],[41,82,to],({loft,rod})=>{
+      [-41,0,from],[41,82,plug?.to??to],({loft,rod})=>{
+        plug?.draw(loft,sleeve);
         loft(sections,from,to,skin);
         if(i===2) {
           rod([[0,62,-33,4],[0,70,-43,3],[0,74,-50,1]],deep);
@@ -39,27 +51,29 @@ export function buildColossalHumpbackWhaleExemplar(ctx={}) {
         }
       });
   }
-  part('head','spine_0',[0,42,114],[-41,3,111],[41,82,218],({loft,rod,point})=>{
-    loft(sections,111,218,(x,y,z,v,u)=>{
-      if(y<41+(z-111)*.047) return null;
+  const plug=loftSocketPlug(sections,114,-1,.13);
+  part('head','spine_0',[0,42,114],[-41,3,plug.from],[41,82,218],({loft,rod,point})=>{
+    plug.draw(loft,sleeve);
+    loft(sections,114,218,(x,y,z,...rest)=>{
       if(Math.abs(x)>33 && (z-131)**2+(y-47)**2<16) return null;
-      return skin(x,y,z,v,u);
+      return mouth.upper(x,y,z,...rest);
     });
+    mouth.dentition({point},true);
     for(const s of [-1,1]) {
       rod([[s*32,47,131,2.4],[s*35,47,131,2.1]],0x101b23);
       point(s*37,48,131,0xd7dfda);
-      for(let z=157;z<=207;z+=10) {
+      if(!distant) for(let z=157;z<=207;z+=10) {
         const [cy,rx,ry]=sections(z);
         rod([[s*rx*.55,cy+ry*.8,z,1.75],[s*rx*.55,cy+ry*.86,z,1.2]],0x879aa0);
       }
     }
     rod([[0,71,116,2],[0,62,164,1.5],[0,55,207,1]],0x496373);
   });
-  part('jaw','head',[0,41,114],[-40,3,111],[40,48,218],({loft})=>{
-    loft(sections,111,218,(x,y,z,v,u,depth)=>{
-      const lip=41+(z-111)*.047;
-      if(y>=lip) return null;
-      return y>=lip-1?deep:skin(x,y,z,v,u,depth);
+  part('jaw','head',hinge,[-40,3,114],[40,49,218],({loft,rod})=>{
+    mouth.condyle({rod});
+    loft(sections,128,218,(x,y,z,v,u,depth)=>{
+      if(z<=mouth.meta.back && (v<-.43 || Math.abs(u)>.88)) return null;
+      return mouth.lower(x,y,z,v,u,depth);
     });
   });
   for(const s of [-1,1]) {
@@ -67,7 +81,7 @@ export function buildColossalHumpbackWhaleExemplar(ctx={}) {
       [s<0?-26:158,46,104],({point})=>{
         for(let i=0;i<=127;i++) {
           const t=i/127,cy=30-Math.round(15*Math.sin(t*2.7)),axis=81-68*t**1.4;
-          const width=3+15*(1-t)**.65,scallop=1.8*Math.sin(i*.46);
+          const width=3+15*(1-t)**.65,scallop=distant?0:1.8*Math.sin(i*.46);
           for(let z=Math.ceil(axis-width);z<=axis+width*.65+scallop;z++) {
             const h=1+Math.round(3*(1-t));
             for(let y=-h;y<=h;y++) point(s*(27+i),cy+y,z,y<0?0xd4dedb:z>axis+width*.38?ivory:slate);
@@ -77,7 +91,7 @@ export function buildColossalHumpbackWhaleExemplar(ctx={}) {
   }
   part('tail_5','spine_4',[0,44,-176],[-83,28,-243],[83,66,-162],({point})=>{
     for(let x=-81;x<=81;x++) {
-      const t=Math.abs(x)/81,lead=-167-65*t**1.45;
+      const t=Math.min(1,Math.round(Math.abs(x)/2)*2/81),lead=-167-65*t**1.45;
       const chord=6+33*(1-t)**.6-14*Math.max(0,1-t*8);
       for(let j=0;j<=chord;j++) {
         const thick=1+Math.round(3*(1-t)*Math.sin(Math.PI*j/chord));

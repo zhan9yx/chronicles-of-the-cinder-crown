@@ -1,4 +1,5 @@
-import { ActionPose } from './CreatureActions.js';
+import { commitJoint, jointLimits } from './JointConstraints.js';
+import { ActionPose, actionKey } from './CreatureActions.js';
 import { animationDue } from '../asset_runtime/AssetCadence.js';
 import { motionDNA, phaseFor } from './CreatureMotionDNA.js';
 
@@ -17,12 +18,14 @@ function classify(joint) {
     rear:role==='pelvis',limb:/^(leg|arm|claw)$/.test(role)};
 }
 
-function idlePose(joint,role,idle,pulse,beat) {
+function idlePose(joint,role,idle,pulse,beat,share) {
   const r = joint.rotation;
+  if ((role==='head'||role==='neck') && idle==='preen') {
+    r.y+=pulse*.86*share;r.z+=pulse*.36*share;
+  }
   if (role==='head') {
     switch (idle) {
       case 'graze': r.x += pulse*0.63; break;
-      case 'preen': r.y += pulse*0.86; r.z += pulse*0.36; break;
       case 'prowl': r.x += 0.2*pulse; r.y += 0.18*sin(beat); break;
       case 'perch': r.z += 0.19*pulse; break;
       case 'guard': r.x -= 0.15*pulse; break;
@@ -42,9 +45,19 @@ export class CreatureMotionDriver {
     this.dna=motionDNA(profile,handle.archetype);
     this.joints=Object.values(handle.joints).map(classify);
     this.action=new ActionPose();
-    const main=this.joints.find(b=>b.joint.parentId==='root' && b.body)??
-      this.joints.find(b=>b.body)??this.joints.find(b=>b.role==='root');
-    if(main) main.main=true;
+    const roots=this.joints.filter(b=>b.joint.parentId==='root');
+    const main=roots.find(b=>b.joint.main)??roots.find(b=>b.body)??roots[0]??
+      this.joints.find(b=>b.body && b.joint.parentId==null);
+    const trunks=this.joints.filter(b=>b.body);
+    const waves=this.joints.filter(b=>/^(tail|spine|segment)$/.test(b.role) && b!==main);
+    const total=waves.reduce((n,b)=>n+b.segment+1,0);
+    for(const b of this.joints) {
+      const j=b.joint;
+      b.main=j.main=b===main;
+      b.share=j.neckShare??(b.body?1/trunks.length:1);
+      b.sweepShare=(b.segment+1)/(total||1);
+      j.limits??=jointLimits(j.name,j.main);
+    }
     this.phase=phaseFor(instanceId);
     this.pace=pace;
     this.last=-Infinity;
@@ -53,7 +66,7 @@ export class CreatureMotionDriver {
 
   update(t,clip='idle',params=empty) {
     if (this.handle.disposed) return false;
-    if(clip==='special') clip=this.handle.special??clip;
+    clip=actionKey(clip,this.handle.special);
     const distance=params.distance??0;
     if (distance>=95 || (this.clip===clip && !animationDue(distance,t,this.last))) return false;
     if (clip!==this.clip || t<this.last) this.start=t;
@@ -65,28 +78,32 @@ export class CreatureMotionDriver {
     const beat=t*tau*d.strideHz*speed+this.phase;
     const breath=sin(t*tau*d.breathHz+this.phase);
     const pulse=Math.pow((1+sin(t*0.93+this.phase))/2,4);
-    const attackTime=Math.max(0,params.attackElapsed??params.actionElapsed??(t-this.start));
+    const elapsed=Math.max(0,params.attackElapsed??params.actionElapsed??(t-this.start));
+    let attackTime=elapsed;
+    if(clip==='attack' && params.attackElapsed==null && params.actionElapsed==null)
+      attackTime%=d.windup+d.strike+d.recovery;
     const baseClip=this.action.sample(clip,attackTime,beat,d);
-    const windup=clip==='attack' && attackTime<d.windup;
-    const baseTime=clip==='attack'?Math.max(0,attackTime-d.windup):
-      travelling?beat/((clip==='run'?1.85:1)*this.pace):t+this.phase;
-    this.base(baseTime,windup?'idle':baseClip,params);
+    const windup=clip==='attack' && elapsed<d.windup;
+    const baseTime=travelling?beat/((clip==='run'?1.85:1)*this.pace):t+this.phase;
+    this.base(baseTime,windup?'idle':clip==='attack'?'attack':baseClip,params,true);
     const motion=travelling?1:0.18;
     const wave=sin(beat)*motion;
     for (const bone of this.joints) {
       const {joint,role,side,segment}=bone;
       const r=joint.rotation, p=joint.position;
-      if (bone.body) {
+      if (bone.main) {
         p.y+=d.breath*breath;
         p.x+=d.lateral*wave;
-        r.z+=d.sway*wave;
-        r.y+=(bone.rear?-1:1)*d.counter*wave;
-        if (windup) r.x-=0.29*Math.sin(attackTime/d.windup*Math.PI/2);
         if (type==='floating_ethereal') p.y+=0.09*sin(beat);
         if (type==='colossal_boss') p.y+=0.065*motion*(1-Math.abs(cos(beat)));
         if (type==='aquatic') r.x+=0.08*cos(beat);
         if (type==='biped') r.x+=0.045*motion;
         if (type==='quadruped') r.x+=0.034*motion*cos(2*beat);
+      }
+      if (bone.body) {
+        r.z+=d.sway*wave*bone.share;
+        r.y+=(bone.rear?-1:1)*d.counter*wave*bone.share;
+        if (clip==='attack') r.x+=(-.29*this.action.load+.16*this.action.force)*bone.share;
       }
       if (bone.limb && type==='crustacean_arachnid') {
         r.z+=side*motion*0.29*sin(beat+segment*1.7);
@@ -99,10 +116,9 @@ export class CreatureMotionDriver {
         r.y+=d.sway*motion*bend*(type==='serpentine'?1.85:1);
         if (type==='aquatic') r.z+=0.075*bend;
       }
-      if (clip==='idle') idlePose(joint,role,d.idle,pulse,beat);
+      if (clip==='idle'||clip==='preen') idlePose(joint,role,clip==='preen'?'preen':d.idle,pulse,beat,bone.share);
       this.action.apply(bone);
-      joint.object3D?.rotation.set(r.x,r.y,r.z);
-      joint.object3D?.position.set(p.x,p.y,p.z);
+      commitJoint(joint);
     }
     return true;
   }

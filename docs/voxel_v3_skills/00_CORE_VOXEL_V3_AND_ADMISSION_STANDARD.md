@@ -83,6 +83,9 @@ npm run eng:v3-scan -- --all-v3 --json
 | 机械、软织物、窗、水景 | [07 载具与机械](07_SKILL_VEHICLES_SHIPS_AND_MECHANISMS.md) | [09 机构与混合材质](09_KINETICS_CLOTH_GLASS_AND_WATER.md) |
 | 箱柜、坐卧、工位 | [03 家具](03_SKILL_FURNITURE_AND_DECOR.md) | [10 关节家具](10_INTERACTIVE_ARTICULATED_FURNITURE.md) |
 | 物种动作、栖息和警戒 | [04 骨架](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) | [11 参数动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) |
+| 玩家骨架、盔甲与衣摆 | [06 装备](06_SKILL_WEAPONS_TOOLS_AND_WARDROBE.md) | [12 角色与穿戴](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md) |
+| 凝胶、晶体、鳞片与符文 | [09 混合材质](09_KINETICS_CLOTH_GLASS_AND_WATER.md) | [13 特殊材质](13_SPECIAL_SHADERS_SLIME_AND_EMISSIVE.md) |
+| 营地日程、地域变体与交涉 | [11 参数动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) | [14 怪物生态](14_LIVING_MONSTER_ECOLOGY_AND_AI.md) |
 
 先用 [运行时示范](../../src/core/asset_runtime/NextGenExemplarBuilders.js) 对照数据形状，再按 [桌面整体验收](../ASSET_NEXTGEN_ARCHITECTURE_AND_PERF.md) 报告可见实例和逐档成本。执行 `node --test tests/asset-nextgen-runtime.test.js` 验证共享能力，另测自己的条目。原准入器与返修扫描器继续检查各自覆盖的项目。
 

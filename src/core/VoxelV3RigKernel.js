@@ -1,4 +1,5 @@
-import { actionsFor } from './creature_motion/CreatureActions.js';
+import { commitJoint, jointLimits } from './creature_motion/JointConstraints.js';
+import { actionsFor, actionKey, jawAngle } from './creature_motion/CreatureActions.js';
 import { CreatureMotionDriver } from './creature_motion/CreatureMotionDriver.js';
 import {grid,MASTER} from './VoxelV3SurfaceCraft.js';
 
@@ -31,9 +32,11 @@ export function rig(id,vs,archetype,ctx={},options={}){
     if(!sculpt)return;
     const g=grid(...dims,vs);
     sculpt(g,...anchor);
-    ctx.inspectGrid?.(g,name,origin.map((n,i)=>n-anchor[i]));
+    const offset=origin.map((n,i)=>n-anchor[i]);
+    ctx.inspectGrid?.(g,name,offset);
     // Preserve the true joint pivot when the greedy mesher recentres occupied cells.
     const meshGrid=step===1?g:g.downsample(step);
+    ctx.inspectMeshGrid?.(meshGrid,name,offset,step);
     const mesh=meshGrid.meshWithBakedAO();
     if(!mesh.buffers.length)throw Error('Empty bone '+name);
     const lo=[Infinity,Infinity,Infinity];
@@ -55,6 +58,14 @@ export function rig(id,vs,archetype,ctx={},options={}){
 
   function complete(){
     const root=joints.root;
+    const main=archetype==='wagon'?null:
+      root.children.find(n=>/^(body|pelvis|torso|spine|chest|segment)(_|$)/.test(n.name))??root.children[0];
+    const necks=nodes.filter(n=>/^(head|neck)(_|$)/.test(n.name));
+    for(const n of nodes) {
+      n.main=n===main;
+      n.limits=jointLimits(n.name,n.main,profile.limits?.[n.name]);
+      if(necks.includes(n)) n.neckShare=necks.length===3?[.4,.35,.25][necks.indexOf(n)]:1/necks.length;
+    }
     stats.voxelSizeMeters=vs*step;
     for(const k of axes){
       const shift=k==='y'?bounds.min[k]:(bounds.min[k]+bounds.max[k])/2;
@@ -70,16 +81,16 @@ export function rig(id,vs,archetype,ctx={},options={}){
       const outer='wing_'+side+'_outer',wrist=joints['wing_'+side+'_wrist'];
       if(wrist && !joints[outer]) Object.defineProperty(joints,outer,{value:wrist});
     }
-    function sample(pose,t,clip='idle',params=empty){
-      if(clip==='special')clip=special;
+    function sample(pose,t,clip='idle',params=empty,defer=false){
+      clip=actionKey(clip,special);
       const run=clip==='run',speed=run?1.85:1;
       const stride=run?.63:clip==='walk'||clip==='scuttle'?.36:0;
-      const beat=t*pace*speed,breath=Math.sin(2*t),attack=clip==='attack'?Math.pow((1-Math.cos(5*t))*.5,3):0;
+      const beat=t*pace*speed,breath=Math.sin(2*t),attack=!defer && clip==='attack'?Math.pow((1-Math.cos(5*t))*.5,3):0;
       for(let i=0;i<pose.length;i++){
         const n=pose[i],key=n.name,r=n.rotation,p=n.position,b=n.pivotLocal;
         p.x=b.x;p.y=b.y;p.z=b.z;r.x=0;r.y=0;r.z=0;
         const swing=Math.sin(beat+n.phase);
-        if(key==='pelvis'||key==='torso'||key==='body'){
+        if(n.main && archetype!=='wagon'){
           p.y+=vs*(.5*breath+stride*Math.abs(swing)*2+ (clip==='fly'?5*Math.sin(4*t):0));
           r.x=.018*breath-.16*attack;
           if(archetype==='slime_elemental'||archetype==='serpentine_aquatic'){
@@ -92,9 +103,9 @@ export function rig(id,vs,archetype,ctx={},options={}){
           if(clip==='scuttle')r.z=n.side*.3*Math.cos(beat+n.phase);
           if(clip==='fly')r.x=.7;
         }else if(key.startsWith('neck')||key==='head'){
-          r.x=.036*breath+.25*attack+(clip==='graze'?.68+.07*Math.sin(3*t):0)+(params.headLook?.pitch??0)*.33;
-          r.y=.05*Math.sin(t*1.5)+(params.headLook?.yaw??0)*.33;
-        }else if(key==='jaw')r.x=.04+.04*breath+.63*attack+(clip==='roar'?.65:0);
+          r.x=(.036*breath+.25*attack+(clip==='graze'?.68+.07*Math.sin(3*t):0)+(params.headLook?.pitch??0))*n.neckShare;
+          r.y=(.05*Math.sin(t*1.5)+(params.headLook?.yaw??0))*n.neckShare;
+        }else if(key==='jaw')r.x=jawAngle(clip,t,n.limits.rx[1],.04+.04*breath);
         else if(key.startsWith('ear'))r.z=n.side*(.15+.12*Math.sin(4*t+n.side));
         else if(key.startsWith('tail')||key.startsWith('segment')){
           r.y=(clip==='swim'?.4:.14)*Math.sin(t*(2+stride*5)-i*.63);
@@ -104,23 +115,20 @@ export function rig(id,vs,archetype,ctx={},options={}){
           r.z=n.side*((clip==='fly'?.62:.055)*Math.sin(t*(clip==='fly'?5:2)-(outer?.8:0))+.22*attack);
         }else if(key.startsWith('wheel'))r.x=t*(run?7:clip==='idle'?.65:clip==='roll'?5:3);
         profile.solve?.(n,t,clip,params);
-        if(n.object3D){
-          n.object3D.rotation.set(r.x,r.y,r.z);
-          n.object3D.position.set(p.x,p.y,p.z);
-        }
+        if(!defer) commitJoint(n);
       }
     }
-    function animate(t,clip,params){
-      if(!disposed) sample(nodes,t,clip,params);
+    function animate(t,clip,params,defer){
+      if(!disposed) sample(nodes,t,clip,params,defer);
     }
     // A zone clone borrows the skeleton and solver only. Its pose must survive raw buffer disposal.
     function bindMotion(group,dna,instanceId){
       const pose=nodes.map(n=>({...n,rotation:vec(),position:{...n.pivotLocal},
         object3D:group.getObjectByName(n.name)}));
-      const clone={assetId:id,archetype,special,joints:pose,animate:(t,clip,params)=>sample(pose,t,clip,params)};
+      const clone={assetId:id,archetype,special,joints:pose,animate:(t,k,p,defer)=>sample(pose,t,k,p,defer)};
       return new CreatureMotionDriver(clone,dna,instanceId,pace);
     }
-    const handle={assetId:id,special,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
+    const handle={assetId:id,special,oral:profile.oral,lodStep:step,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
       clips:['idle','walk','run','attack',special],animate,
       get disposed(){return disposed;},isDisposed:()=>disposed,
       dispose(){disposed=true;for(const n of nodes){n.object3D=null;n.buffers.length=0;n.children.length=0;}}};
@@ -135,11 +143,12 @@ export function rig(id,vs,archetype,ctx={},options={}){
       // Catalogue rigs retain their original pose solver and timing for the five slots.
       let extra;
       handle.animate=(t,clip='idle',params)=>{
+        clip=actionKey(clip,special);
         if(handle.clips.includes(clip) || clip==='special' || !handle.availableActions.includes(clip)){
           if(extra) extra.clip=null;
           return animate(t,clip,params);
         }
-        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,animate,
+        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,special,animate,
           get disposed(){return disposed;}},{},id,pace);
         return extra.update(t,clip,params);
       };

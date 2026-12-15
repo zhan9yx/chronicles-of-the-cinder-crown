@@ -7,6 +7,10 @@ import { DesktopRenderBudgetManager, desktopProfiles, distanceLevel, measureRend
   from '../src/core/asset_runtime/DesktopRenderBudgetManager.js';
 import { assembleMonument } from '../src/core/asset_runtime/MonumentalModularAssembler.js';
 import { inspect } from '../scripts/engineering/check-voxel-v3-admission.mjs';
+import { posedJointGapAudit, oralCavityIntegrityAudit } from '../scripts/engineering/lib/v3-anatomy.mjs';
+import { countMesh } from '../scripts/engineering/lib/v3-mesh.mjs';
+import { VoxelCraftGrid } from '../src/core/VoxelCraftKernel.js';
+import { rig } from '../src/core/VoxelV3RigKernel.js';
 import { measure } from '../scripts/engineering/lib/v3-measure.mjs';
 import { actionNames, actionsFor } from '../src/core/creature_motion/CreatureActions.js';
 import { AssetMuseumViewer, convertHandleToThreeGroup } from '../src/dev/assetViewerApp.js';
@@ -467,7 +471,9 @@ test('ten distinct attacks wind up, strike, recover and replay, jaw and spine ar
         attacks.set(k,strike);
       }
       pose(h,'roar',.5);
-      assert.ok(h.joints.jaw.rotation.x>.6);
+      const max=h.joints.spine_0 ? .58 : .72;
+      assert.equal(h.joints.jaw.limits.rx[1],max);
+      assert.ok(h.joints.jaw.rotation.x>=.91*max && h.joints.jaw.rotation.x<=max);
       if(h.joints.spine_0) {
         pose(h,'swim',1);
         const bends=Array.from({length:5},(_,i)=>h.joints['spine_'+i].rotation.x);
@@ -477,7 +483,7 @@ test('ten distinct attacks wind up, strike, recover and replay, jaw and spine ar
         assert.ok(!h.availableActions.includes('fly_glide'));
       } else {
         pose(h,'attack_bite',w);
-        assert.ok(h.joints.jaw.rotation.x>.75);
+        close(h.joints.jaw.rotation.x,.72);
         pose(h,'attack_breath',w+s);
         assert.ok(h.joints.jaw.rotation.x>.55);
         assert.notEqual(h.joints.leg_FR_lower.side,h.joints.leg_FL_lower.side);
@@ -521,5 +527,169 @@ test('four hinged panels tuck on the ground, glide and flap, with selectable vie
     if(old) globalThis.document=old;
     else delete globalThis.document;
     cv.dispose();h.dispose();
+  }
+});
+
+function inspectedRig(build,lodLevel=0) {
+  const grids=new Map();
+  const h=build({lodLevel,inspectMeshGrid:(g,k,origin,step)=>grids.set(k,{g,origin,step})});
+  return {h,grids};
+}
+
+test('both real LOD grids retain posed socket contact across every action, alias and bend limit',t=>{
+  for(const build of [buildColossalHumpbackWhaleExemplar,buildFourFoldWyvernExemplar]) {
+    for(const lod of [0,1]) {
+      const {h,grids}=inspectedRig(build,lod);
+      const cv=convertHandleToThreeGroup(h);
+      try {
+        const audit=posedJointGapAudit(h,grids);
+        const whale=!!h.joints.spine_0;
+        t.diagnostic([h.assetId,lod,audit.frames,audit.joints,h.stats.vertexCount].join(' / '));
+        assert.deepEqual(audit.issues,[]);
+        assert.equal(audit.joints,Object.keys(h.joints).length-2);
+        const aliases=whale?['swim','breach_slam','tail_sweep']:['fly','preen','breath_fire','bite'];
+        for(const key of [...h.availableActions,...aliases]) assert.ok(audit.clips.includes(key));
+        const nodes=Object.values(h.joints);
+        assert.deepEqual(nodes.filter(n=>n.main).map(n=>n.name),[whale?'spine_0':'pelvis']);
+        for(const key of audit.clips) {
+          const t=h.motionProfile.windup;
+          h.animate(t,key,{actionElapsed:t,headLook:{pitch:8,yaw:-12}});
+          cv.group.updateMatrixWorld(true);
+          for(const j of nodes) {
+            if(!j.main) assert.deepEqual(j.position,j.pivotLocal,j.name);
+            for(const axis of ['x','y','z']) {
+              const v=j.rotation[axis],[lo,hi]=j.limits['r'+axis];
+              assert.ok(v>=lo && v<=hi,j.name);
+              close(j.object3D.rotation[axis],v);
+              close(j.object3D.position[axis],j.position[axis]);
+            }
+            if(!j.main && j.parentId) {
+              const p=new THREE.Vector3().copy(j.pivotLocal).applyMatrix4(j.object3D.parent.matrixWorld);
+              close(p.distanceTo(j.object3D.getWorldPosition(new THREE.Vector3())),0);
+            }
+          }
+        }
+      } finally {cv.dispose();h.dispose();}
+    }
+  }
+});
+
+test('socket audit rejects local shear and a missing recessed sleeve even when bind centres touch',()=>{
+  const {h,grids}=inspectedRig(buildColossalHumpbackWhaleExemplar);
+  try {
+    const animate=h.animate;
+    h.animate=(t,k,p)=>{
+      animate(t,k,p);
+      if(k==='attack') h.joints.spine_1.position.y+=.12;
+    };
+    assert.ok(posedJointGapAudit(h,grids).issues.some(i=>i.code==='rig_child_joint_dislocation'));
+    h.animate=animate;
+    const {g,origin}=grids.get('spine_1');
+    const cut=h.joints.spine_1.origin[2]-origin[2];
+    for(let y=0;y<g.dimY;y++) for(let z=cut+1;z<g.dimZ;z++)
+      for(let x=0;x<g.dimX;x++) g.clear(x,y,z);
+    assert.ok(posedJointGapAudit(h,grids).issues.some(i=>i.code==='posed_joint_split_gap' && i.bone==='spine_1'));
+  } finally {h.dispose();}
+});
+
+test('all wagon wheels keep continuous rotation outside anatomical torso limits',()=>{
+  const builder=rig('wheel_fixture',.05,'wagon');
+  builder.bone('root',null,[0,0,0]);
+  for(const side of [-1,1]) builder.bone('wheel_'+side,'root',[side,0,0],[2,2,2],[1,1,1],
+    g=>g.box(0,0,0,1,1,1,0xffffff));
+  const h=builder.complete();
+  h.animate(4,'run');
+  for(const wheel of h.joints.root.children) {
+    assert.equal(wheel.main,false);
+    close(wheel.rotation.x,28);
+    assert.deepEqual(wheel.position,wheel.pivotLocal);
+  }
+  h.dispose();
+});
+
+test('legacy custom solvers and zone clones cannot move a child off its pivot or override jaw limits',()=>{
+  const r=rig('clamp_probe',.02,'biped',{},{
+    solve(n){if(n.name==='jaw') {n.position.y+=3;n.rotation.x=4;n.rotation.y=-2;}},
+  });
+  r.bone('root',null,[0,0,0]);
+  const cube=g=>g.box(0,0,0,3,3,3,0x998877);
+  r.bone('body','root',[0,0,0],[4,4,4],[2,2,2],cube);
+  r.bone('jaw','body',[0,1,1],[4,4,4],[2,2,2],cube);
+  const h=r.complete(),cv=convertHandleToThreeGroup(h);
+  try {
+    h.animate(.5,'walk');
+    assert.deepEqual(h.joints.jaw.position,h.joints.jaw.pivotLocal);
+    assert.deepEqual(h.joints.jaw.rotation,{x:.72,y:0,z:0});
+    const copy=cv.group.clone(),driver=h.bindMotion(copy,{},'a');
+    h.dispose();
+    driver.update(.75,'walk');
+    close(copy.getObjectByName('jaw').position.y,.02);
+    close(copy.getObjectByName('jaw').rotation.y,0);
+    close(copy.getObjectByName('jaw').rotation.x,.72);
+  } finally {cv.dispose();h.dispose();}
+});
+
+test('open mouths have a sealed pharynx, vaulted palate, tongue, gum and species dentition',()=>{
+  for(const build of [buildColossalHumpbackWhaleExemplar,buildFourFoldWyvernExemplar]) {
+    const {h,grids}=inspectedRig(build);
+    try {
+      const spec=h.oral,jaw=h.joints.jaw;
+      assert.deepEqual(jaw.origin,spec.baleen?[0,35,128]:[0,99,85]);
+      const report=oralCavityIntegrityAudit(h,grids);
+      assert.deepEqual(report.issues,[]);
+      assert.ok(report.roof>=.85 && report.trough>=.85);
+      assert.ok(report.openRays>=15 && report.leaks===0 && report.exposed===0);
+      const count=(part,color)=>grids.get(part).g.cells.reduce((n,v)=>n+((v&0xffffff)===color),0);
+      assert.ok(count('head',spec.palate)>50 && count('jaw',spec.tongue)>50);
+      assert.ok(count('jaw',spec.gum)>20 && count('head',spec.teeth)>(spec.baleen?100:20));
+      if(!spec.baleen) assert.ok(count('jaw',spec.teeth)>20);
+      const {g,origin}=grids.get('head');
+      for(let z=jaw.origin[2];z<=spec.back;z++) g.clear(-origin[0],jaw.origin[1]-origin[1],z-origin[2]);
+      assert.equal(oralCavityIntegrityAudit(h,grids).leaks,1);
+      const lower=grids.get('jaw');
+      lower.g.set(0,0,0,0xabcdff);
+      assert.ok(oralCavityIntegrityAudit(h,grids).issues.some(i=>i.code==='jaw_hinge_throat_tear'));
+      lower.g.cells.fill(0);
+      assert.ok(oralCavityIntegrityAudit(h,grids).issues.some(i=>i.code==='flat_unsculpted_mouth_interior'));
+    } finally {h.dispose();}
+  }
+});
+
+test('anticipation, faster closure, small rebound and settled gape follow an absolute action clock',()=>{
+  for(const h of [buildColossalHumpbackWhaleExemplar(),buildFourFoldWyvernExemplar()]) {
+    try {
+      const {windup:w,strike:s,recovery:r}=h.motionProfile;
+      const max=h.joints.jaw.limits.rx[1];
+      for(const key of ['attack','attack_charge',h.joints.spine_0?'attack_breach_slam':'attack_bite']) {
+        const at=t=>{h.animate(t,key,{actionElapsed:t});return h.joints.jaw.rotation.x;};
+        const rest=at(0),peak=at(w);
+        assert.ok(at(.5*w)>rest && at(.5*w)<peak && peak>.6*max && peak<=max);
+        assert.ok(at(w+.5*s)>.65*peak && at(w+.95*s)<.2*peak);
+        close(at(w+s),rest);
+        assert.ok(at(w+s+.4*r)>rest);
+        close(at(w+s+r),rest);
+        let prev=rest;
+        for(let i=1;i<=300;i++) {
+          const value=at(i*(w+s+r)/300);
+          assert.ok(Math.abs(value-prev)<.06 && value>=0 && value<=max);
+          prev=value;
+        }
+      }
+    } finally {h.dispose();}
+  }
+});
+
+test('an opaque nucleus owns six faces inside gel, transparent neighbours never emit internal slices',()=>{
+  const opaque=['waterproof_leather','brass_glass_glaze_gloss'];
+  for(const shell of ['translucent_gel','slime_gel','translucent_crystal','emissive_glass','glass_window','water_surface',...opaque]) {
+    const g=new VoxelCraftGrid(3,3,3);
+    for(let y=0;y<3;y++) for(let z=0;z<3;z++) for(let x=0;x<3;x++) g.set(x,y,z,0x326479,shell);
+    g.set(1,1,1,0xffee55,'emissive_rune');
+    const mesh=g.meshWithBakedAO(),core=mesh.buffers.find(b=>b.materialKey==='emissive_rune');
+    const clear=!opaque.includes(shell);
+    assert.equal(mesh.stats.rawExposedFaceCount,clear?60:54);
+    assert.equal(core?.positions.length??0,clear?72:0);
+    assert.equal(mesh.stats.vertexCount,countMesh(g).stats.vertexCount);
+    assert.equal(mesh.stats.drawCalls,clear?2:1);
   }
 });

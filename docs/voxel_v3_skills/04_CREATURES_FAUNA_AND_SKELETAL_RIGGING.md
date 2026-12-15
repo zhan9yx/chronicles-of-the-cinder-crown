@@ -19,7 +19,7 @@
 
 ## 怎么雕
 
-- **禁止椭圆体拼接造成串珠收腰。** 在同一格系沿 +Z 记录截面，包含 z、中心高、左右半径、上下半径。用 [axialProfile 与 sculptor](../../src/core/creature_motion/AnatomyLoft.js) 的分段三次插值，极值处切向归零。各骨按同一截面函数取样，在枢轴两侧多留 2–3 格重叠。每骨各轴 ≤256 格，父子须相连。改变轮廓靠局部截面和鳍根过渡，不能用独立圆球遮缝。
+- **禁止椭圆体拼接造成串珠收腰。** 在同一格系沿 +Z 记录截面，包含 z、中心高、左右半径、上下半径。用 [axialProfile 与 sculptor](../../src/core/creature_motion/AnatomyLoft.js) 的分段三次插值，极值处切向归零。各骨按同一截面函数取样，在枢轴处按最大弯角算套芯深度。每骨各轴 ≤256 格，父子须相连。改变轮廓靠局部截面和鳍根过渡，不能用独立圆球遮缝。
 - [座头鲸](../../src/core/creature_motion/HumpbackExemplar.js) 用 0.035 m 格距，登记 colossal_megafauna。五节脊柱共用一条背腹线，头、颌分离，刻凹眼和腹褶，胸鳍前缘带波节，水平尾鳍中央留缺口。游动时俯仰波依次过五节和尾柄。沿轴长 14% 邻域找双侧峰，两个相隔的谷底均 ≤较低邻峰的 80% 时回查侧影。自然细尾柄只出现一次，不应修成圆柱。
 - [飞龙](../../src/core/creature_motion/WyvernExemplar.js) 用 0.025 m 格距。禁止僵硬双折板翼。左右各按 shoulder → inner → wrist → tip 建父子链，例如 wing_L_shoulder 至 wing_L_tip，右侧换为 R。四段分别承重、抬升、折腕、泄力。各分片逐弦补面，相邻段共用铰线，肩关节后掠，肘腕沿弦折叠。翼膜在关节处弧高归零。旧 outer 挂点指向真实 wrist，不重复提交。大飞龙交四段，鸟类至少三段，昆虫薄翼另审。耳、颌、双节颈、四节棘尾、四肢 upper → lower → paw 单独驱动。
 - 用 [示范入口](../../src/core/asset_runtime/NextGenExemplarBuilders.js) 的 buildColossalHumpbackWhaleExemplar 与 buildFourFoldWyvernExemplar 重放。开发服打开 [鲸](../../asset-viewer.html?asset=exemplar_humpback&craft=v3&scale=1&spin=0&panel=0) 或 [飞龙](../../asset-viewer.html?asset=exemplar_fourfold_wyvern&craft=v3&scale=1&spin=0&panel=0)。仅显式请求时加入预览，原 100 包保持独立。
@@ -27,3 +27,14 @@
 ## 验收
 
 提交绑定、侧视、腹视、收翼、展翼、振翅上下止点和攻击三阶段。慢放检查后缘漏光、上臂穿胸、颈部裂口、尾尖反折和脚掌滑动。每只声明 motionProfile 和 availableActions，动作选自 [11 的完整清单](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。执行 `node --test tests/asset-nextgen-runtime.test.js tests/voxel-v3.test.js`，再用自己的 ID 跑准入与双档扫描。大体型单体需要独立的同屏预算，不能把样板铺成群。
+
+## 动态接缝与口腔硬门槛
+
+**交付两档实网格。** 绑定时相邻只能证明静止连通。用 [套芯放样](../../src/core/creature_motion/AnatomyLoft.js) 的 `loftSocketPlug(profile,zPivot,dir,bend,lodStep)` 延长子骨内芯，朝父骨取正负 Z，按返回的 from、to 扩容，先 draw 再刻表皮。父子外皮在切面相接，禁止整圈共面重叠。每骨独立连通，套芯要和该骨皮下实体相连。
+
+- 令 R 为切面两半径的较大值，θ 为 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 最终合成的俯仰偏航上限，s 为最大动画降采样步长。深度至少 `ceil(R × tan(θ)) + s` 格。R=38、θ=0.26、s=3 时取 14 格。距根归一化为 t，内缩比例 `(1−1.5/max(5,R)) × sqrt(1−0.72t²)`。随父段中心线走，半径不超过父子较小截面。隐藏芯可按 s 分环，同侧腹色过渡。
+- 小关节加围绕真枢轴的圆髁，不能以大球覆盖整段。大幅折叠的翼膜沿整条铰线连续，不能把超过直角的翼腕代进躯干公式。肢端以共心骨帽检查屈伸，禁止用单根细线连接两个空壳。
+- 下颌沿局部 +X 开口，鼻端 +Z。[鲸](../../src/core/creature_motion/HumpbackExemplar.js) 以后髁 [0,35,128]、13 格髁鼓支撑，颈根腹褶留在头躯。上颚凹 7 格，沿双缘每两格垂一列鲸须，深 6 格，深根浅梢。[飞龙](../../src/core/creature_motion/WyvernExemplar.js) 用 [0,99,85]、4 格髁鼓与 4 格拱顶，上下齿交错、舌尖分叉，颌底留实体厚度。
+- 参照 [OralSculpt](../../src/core/creature_motion/OralSculpt.js)，上颚和咽壁归 head，后髁前 1–5 格封实，深色内壁覆盖整个喉口。下颌为有厚度的 U 形槽，牙龈隆起，舌有中沟，禁止舌色透出腹面。把 mouth.meta 传给 rig 的 oral，标明 back、tip、lipY、throat、palate、tongue、gum、teeth 与 baleen。不能靠涂黑平切面过关。
+
+**交付证据** 用 `npm run eng:v3-scan -- --entry <资产ID> --json` 查 rig.posed、rig.distant 和 rig.oral。原 Tier A 准入器保持独立。实际 LOD0、LOD1 的枢轴邻域和纵向关节公共半径 72% 处的 16 向条带须接触，容差为原格距的 max(1.5,0.75s) 倍。上下颌内表面各自高度标准差 ≥0.85 格，有至少两色，须找到指定腭色、舌色。最大张口检查 5×5 咽壁射线，漏光数 0，后髁穿出 2 格以上的采样数 0。带 motionProfile 的新作六类异常均阻断，旧非标准轴向的诊断先人工对照。用正侧、腹面、口内逆光和收翼慢放复核，离散采样不能证明任意视角永不穿插。

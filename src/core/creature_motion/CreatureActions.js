@@ -7,6 +7,12 @@ export const actionNames = Object.freeze({
   attack_breath:'吐息',attack_stomp:'踏击',attack_breach_slam:'跃水拍击',
   hit_flinch:'受击',stagger:'踉跄',roar:'长啸',graze:'低头觅食',sleep:'休息',death:'倒下',
 });
+const aliases={breath_fire:'attack_breath',breach_slam:'attack_breach_slam',tail_sweep:'attack_tail_sweep',bite:'attack_bite'};
+export function actionKey(key,special) {
+  if(key==='special') return special??key;
+  return Object.hasOwn(aliases,key)?aliases[key]:key;
+}
+
 const wings=['takeoff','fly_flap','fly_glide','land','attack_wing_gust'];
 const claws=['attack_claw_l','attack_claw_r'];
 const defaults={
@@ -43,6 +49,27 @@ const extended=new Set(['dive','surface','bank','roar','hit_flinch','stagger','s
 const smooth=v=>v<=0?0:v>=1?1:v*v*(3-2*v);
 const {sin,PI}=Math;
 
+// The legacy attack loops at the viewer's cadence. Explicit action time samples a single strike.
+const bites=new Set(['attack','attack_bite','attack_breach_slam','attack_charge']);
+const legacy={windup:.48,strike:.19,recovery:.59};
+export function jawAngle(key,t,max,rest,dna=legacy) {
+  const {windup:w,strike:s,recovery:r}=dna;
+  if(dna===legacy) t%=w+s+r;
+  let open;
+  if(key==='roar') {
+    const u=t%1;
+    open=smooth(u/.22)*(1-smooth((u-.75)/.25))*(.96+.04*sin(22*u));
+  } else if(key==='attack_breath') {
+    open=smooth(t/w)*(1-smooth((t-w-s)/r));
+  } else if(bites.has(key)) {
+    const u=(t-w)/s,v=(t-w-s)/r;
+    open=smooth(Math.max(0,t/w)**.7)*(1-smooth(Math.max(0,u)**1.9));
+    if(v>0 && v<1) open+=.09*sin(PI*v)**2*(1-v);
+    if(key==='attack_charge') open*=.65;
+  } else return rest;
+  return rest+(max-rest)*open;
+}
+
 /** One mutable sampler per driver. Poses never move the world entity or adjudicate hits. */
 export class ActionPose {
   sample(key,elapsed,beat,dna) {
@@ -50,7 +77,7 @@ export class ActionPose {
     this.elapsed=elapsed;
     this.beat=beat;
     this.dna=dna;
-    const hit=key.startsWith('attack_');
+    const hit=key==='attack'||key.startsWith('attack_');
     const t=elapsed-dna.windup;
     const strike=hit?smooth(t/dna.strike):0;
     this.load=hit?smooth(elapsed/dna.windup)*(1-strike):0;
@@ -60,6 +87,7 @@ export class ActionPose {
     this.air=key==='takeoff'?rise:key==='land'?1-rise:
       key==='fly_flap'||key==='fly_glide'||key==='fly'?1:key==='attack_wing_gust'?this.load+this.force:0;
     this.extended=hit||extended.has(key);
+    this.gape=jawAngle(key,elapsed,1,0,dna);
     return this.travel?'walk':this.extended?'idle':key;
   }
 
@@ -80,12 +108,12 @@ export class ActionPose {
       const wave=sin(beat-i*d.tailLag);
       const aquatic=d.archetype==='aquatic';
       if(aquatic) {
-        r.x=(k==='swim'||k==='dive'||k==='run'?.17:.048)*wave;
+        r.x+=(k==='swim'||k==='dive'||k==='run'?.42:.15)*wave*b.share;
         r.y=.022*wave;
-        if(k==='dive') r.x+=i===0?.48:.035;
+        if(k==='dive') r.x+=body?.48:.035*b.share;
       } else if(role==='spine') r.y+=d.sway*wave;
-      if(k==='attack_tail_sweep') r.y+=(load*.27-f*.58)*(i+1)/4;
-      if(k==='attack_breach_slam') r.x+=.15*(load-f);
+      if(k==='attack_tail_sweep' && !body) r.y+=(load*.45-f*.86)*b.sweepShare;
+      if(k==='attack_breach_slam') r.x+=.35*(load-f)*b.share;
     }
     if(neck) r.x+=.024*sin(beat-i*d.crestLag);
     if(b.limb || role==='paw' || role==='hoof') {
@@ -102,13 +130,9 @@ export class ActionPose {
         r.y+=s*(.55*load-.86*f);
       }
     }
-    if(role==='jaw') {
-      if(k==='attack_bite') r.x+=.83*load-.03*f;
-      if(k==='attack_breath') r.x+=.26*load+.62*f;
-      if(k==='roar') r.x+=.66*Math.pow(sin(t*3),2);
-    }
-    if(neck && (k==='roar'||k==='attack_breath')) r.x-=.14*(k==='roar'?sin(t*3)**2:load+f);
-    if(neck && k==='attack_bite') r.x+=-.19*load+.24*f;
+    if(role==='jaw' && this.extended) r.x=.018+((joint.limits?.rx[1]??.72)-.018)*this.gape;
+    if(neck && (k==='roar'||k==='attack_breath')) r.x-=.32*b.share*(k==='roar'?sin(t*PI)**2:load+f);
+    if(neck && (k==='attack_bite'||k==='attack')) r.x+=(-.19*load+.24*f)*b.share;
     if(!body) return;
     if(k==='surface') {p.y+=.58*smooth(t);r.x-=.31*smooth(t);}
     if(k==='bank') r.z+=.78*sin(beat*.5);

@@ -1,5 +1,5 @@
 /** Count greedy AO rectangles without allocating render buffers. Only used inside CLI workers. */
-import { computeCornerAOIndex as corner } from '../../../src/core/VoxelCraftKernel.js';
+import { computeCornerAOIndex as corner, translucentMask } from '../../../src/core/VoxelCraftKernel.js';
 
 function shade(c,i,u,v,x,y,w,h) {
   const l=x>0 && !!c[i-u], r=x+1<w && !!c[i+u];
@@ -16,13 +16,16 @@ export function countMesh(grid,{lodStep=1,pivotOrigin='feet_bottom_center'}={}) 
   const g=lodStep>1 ? grid.downsample(lodStep) : grid;
   const {dimX:w,dimY:h,dimZ:d,cells:c,voxelSizeMeters:p}=g,s=w*d;
   const mask=new Uint8Array(c.length);
+  const clear=translucentMask(g.materialKeys);
+  const opaque=clear.includes(1)?c.map(v=>clear[v>>>24]?0:v):c;
   let loX=w,loY=h,loZ=d,hiX=-1,hiY=-1,hiZ=-1,solid=0,n=0;
   let faces=new Uint32Array(Math.min(c.length,262144));
   for(let y=0,i=0;y<h;y++) for(let z=0;z<d;z++) for(let x=0;x<w;x++,i++) {
     if(!c[i]) continue;
     solid++;
-    const bits=+(x===0 || !c[i-1]) | ((x+1===w || !c[i+1])<<1) |
-      ((!c[i-s])<<2) | ((!c[i+s])<<3) | ((z===0 || !c[i-w])<<4) | ((z+1===d || !c[i+w])<<5);
+    const block=opaque[i]?opaque:c;
+    const bits=+(x===0 || !block[i-1]) | ((x+1===w || !block[i+1])<<1) |
+      ((!block[i-s])<<2) | ((!block[i+s])<<3) | ((z===0 || !block[i-w])<<4) | ((z+1===d || !block[i+w])<<5);
     if(!bits) continue;
     loX=Math.min(loX,x); hiX=Math.max(hiX,x);
     loY=Math.min(loY,y); hiY=Math.max(hiY,y);
@@ -47,12 +50,12 @@ export function countMesh(grid,{lodStep=1,pivotOrigin='feet_bottom_center'}={}) 
       const x=Math.floor(i/u)%width,y=Math.floor(i/v)%height;
       const slice=Math.floor(i/Math.abs(step))%depth;
       const border=step<0 ? slice===0 : slice===depth-1;
-      const key=c[i],ao=border ? 255 : shade(c,i+step,u,v,x,y,width,height);
+      const key=c[i],ao=border ? 255 : shade(opaque,i+step,u,v,x,y,width,height);
       let span=1;
       while(x+span<width) {
         const k=i+span*u;
         if(!(mask[k]&bit) || c[k]!==key ||
-          (!border && shade(c,k+step,u,v,x+span,y,width,height)!==ao)) break;
+          (!border && shade(opaque,k+step,u,v,x+span,y,width,height)!==ao)) break;
         span++;
       }
       rows: for(let dy=0;y+dy<height;dy++) {
@@ -60,7 +63,7 @@ export function countMesh(grid,{lodStep=1,pivotOrigin='feet_bottom_center'}={}) 
         if(dy) for(let dx=0;dx<span;dx++) {
           const k=start+dx*u;
           if(!(mask[k]&bit) || c[k]!==key ||
-            (!border && shade(c,k+step,u,v,x+dx,y+dy,width,height)!==ao)) break rows;
+            (!border && shade(opaque,k+step,u,v,x+dx,y+dy,width,height)!==ao)) break rows;
         }
         for(let dx=0;dx<span;dx++) mask[start+dx*u]&=~bit;
       }

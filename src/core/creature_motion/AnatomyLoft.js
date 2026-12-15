@@ -48,3 +48,24 @@ export function sculptor({bone}) {
     });
   };
 }
+
+/** Continue the child's core into its parent. Sample the parent centreline even on a rising neck.
+ * The full-resolution collar is long enough to survive the coarsest animated LOD. */
+export function loftSocketPlug(profile,zPivot,dir,bend,lodStep=3) {
+  const [,rx,ry]=profile(zPivot);
+  const radius=Math.max(rx,ry);
+  if(Math.abs(dir)!==1 || !(bend>0 && bend<Math.PI/2)) throw RangeError('Invalid socket');
+  const length=Math.ceil(radius*Math.tan(bend))+lodStep;
+  const end=zPivot+dir*length;
+  const plug=z=>{
+    // Coarse internal rings share faces along the axis, with no per-cell noise.
+    const run=Math.abs(z-zPivot);
+    const depth=Math.min(length,1+Math.floor((run-1)/lodStep)*lodStep);
+    const [cy,w,h]=profile(zPivot+dir*depth);
+    const t=depth/length;
+    const inset=(1-1.5/Math.max(5,radius))*Math.sqrt(1-.72*t*t);
+    return [cy,Math.min(w,rx)*inset,Math.min(h,ry)*inset];
+  };
+  return {length,from:Math.min(zPivot,end),to:Math.max(zPivot,end),
+    draw(loft,color){loft(plug,Math.min(zPivot+dir,end),Math.max(zPivot+dir,end),typeof color==='function'?color:()=>color);}};
+}

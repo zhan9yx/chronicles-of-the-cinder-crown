@@ -49,7 +49,17 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
     return f.metric;
   };
   const a=byId.c9_fpt_octagonal_auction_hall,b=byId.c6_guild_bounty_board_hall,c=byId.c9_cap_iv_brass_gear_clocktower;
-  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[342836,134416],[231760,114304],[152620,68548]]);
+  // Both halls use emissive_glass. The opaque wall behind it must survive at both LODs.
+  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[343152,136768],[235568,117324],[152620,68548]]);
+  for(const [row,folder] of [[a,'grand_freeport_landmarks'],[b,'guild_and_frontier_halls']]) {
+    const {pack}=await import(`../src/content/packs/buildings_civic/${folder}/index.js`);
+    const entry=pack.entries.find(e=>e.id===row.id);
+    for(const lodLevel of [0,1]) {
+      const h=entry.buildVisual({lodLevel});
+      try {assert.equal(h.stats.vertexCount,row['lod'+lodLevel].vertices);}
+      finally {h.dispose();}
+    }
+  }
   finding(a,'hub_vertex_budget_bloat',0);
   for(const r of [a,b]) {
     finding(r,'missing_shell_spec');finding(r,'baked_interior_coupling');

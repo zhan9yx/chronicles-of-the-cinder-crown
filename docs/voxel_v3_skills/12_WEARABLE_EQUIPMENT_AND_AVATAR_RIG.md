@@ -1,0 +1,38 @@
+# 12 可穿戴装备与玩家骨架 V3.2
+
+适用角色、同伴和兼容人形怪物。先读 [基础准入](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md)、[关节验收](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。下述双模式由 [WP-E](../ASTRA_FLEET_WORKPACKAGES.md) 实现，接入前不要移除旧展台入口。
+
+## 从一件衣服开始
+
+1. 在标准人形绑定姿势刻一版，适配参考身高 1.76 m，资产单位米，+Y 向上、+Z 向前。沿用 Tier A 的服装格距上限 0.010 m。把胸、腰、上臂、前臂、手、股、胫、足分别制成本骨局部硬壳。手肘、肩、膝或腰线不能焊死。每件硬壳做六邻域检查，内侧折边跨枢轴，按最大弯角与 LOD 复测。
+2. `buildVisual({mode:'wearable'})` 返回可穿戴描述，任何格都不能含人台、支柱、木底。`mode:'exhibit'` 用同一组零件和独立的 `__display_stand` 子组，标 `userData.isDisplayStand=true`。借用支架须归还池。穿戴、预览换装和卸装只操作实例，不移除共享原型节点。未改造的旧展品不能直接挂到人身上。
+3. 编号和矩阵遵循 [Rig.d.ts](../../src/contracts/Rig.d.ts)。参考结构如下，`chestBuffer`、`upperArmBuffer` 与 `panelBuffer` 代表构建器的局部缓冲。单个 socket 可有多块。作者交数据，不在包中创建渲染器或逐帧回调。
+
+~~~js
+const jacket = {
+  rigSchema:'voxel_v3_wearable',
+  wearableParts:{chest:[chestBuffer], 'upperArm.L':[upperArmBuffer]},
+  garmentMeta:{
+    id:'coast_jacket',slot:'upper_outfit',layer:2,
+    requiredBones:['chest','upperArm.L'],
+    coverageMask:['CHEST','UPPER_ARM_L'],preserveMask:['NECK','HAND_L'],
+    clearanceByRegion:{CHEST:0.023,UPPER_ARM_L:0.021},incompatibleTags:[]
+  },
+  clothPanels:[{socketId:'cape.root',buffer:panelBuffer,channel:'cloth_wearable',pinnedEdge:'top'}]
+}
+~~~
+
+旧目录的 bodyMask、shellOffsetMeters、gripSockets 仍按原规则提供，适配时从同一份定义生成。不要把区域名当骨名。缺挂点或发生排他冲突，返回错误且保持原穿戴状态，不能静默吸附到原点。
+
+## 适配顺序
+
+- 从 [RigAttachmentResolver](../../src/physics/RigAttachmentResolver.js) 读取 CANONICAL_BONE_IDS。主干 root → pelvis → spine → chest → neck → head，双侧 shoulder、upperArm、forearm、hand、thigh、shin、foot 共 20 骨。额外挂点 grip.L/R、belt.L/R、back.high、back.low、cape.root 使用标准矩阵。异形物种必须交显式映射和覆盖范围，缺肢禁用对应装备。
+- 按本地单位 → 标准绑定 → 种族体型 → 衣壳拟合 → 骨骼动作 → 挂点 → 世界变换。调用 [GarmentFitResolver](../../src/physics/GarmentFitResolver.js) 的现有体型、缓存键和遮罩计算。17 种族 × 0.88、1.00、1.14 三档身高至少 51 个组合。衣壳非均匀缩放仅在换装时烘入顶点。拟合缓存需含种族、形变哈希、物件、层级和骨架版本，换色不污染同款实例。
+- 贴身、外衣、重甲、披挂分别取 8–15、18–30、32–50、52–90 mm，逐层增大。上衣可遮盖胸背，禁止整块剔除 HEAD、NECK、HAND_L/R。17 个契约区域加运行时 HEAD 共 18 分区。边界保留 8–15 mm 过渡环，静姿可见穿透 ≤3 mm。肩甲在胸骨和上臂之间以 0.45 插值，另验抬臂不穿颈。
+- 手持物按 AttachmentProfile 声明 primarySocket、primaryGrip、可选 secondarySocket/secondaryGrip 和 stowSocket/stowGrip，指定 clearanceShapes、exclusiveChannels。刚体 inheritScale=false，调用 solveRigidSocketMatrix4，`W_item = W_bone × L_socket × inverse(L_grip)`，矩阵列正交，无非均匀拉伸。占用 HAND_L/R、BACK_CENTER 等通道时先验证再一次性替换。展示用底座永不参与。
+- 软摆用 6×8 至 10×12 面片，领口固定，UV 顶端权重为零。12 m 内主角用 [近景软布](../../src/engine/hybrid/SoftClothAttachment3D.js) 跟随大腿胶囊，12–95 m 用 [13](13_SPECIAL_SHADERS_SLIME_AND_EMISSIVE.md) 的共享布料，95 m 外冻结。切档不移动固定边，暂停后重建上一帧约束。
+- 给第一人称交 `firstPersonViewmodel:{offset:[0,0,0],euler:[0,0,0],scale:1,swayGain:0.3}` 和独立前臂、手套、手持物。与第三人称共享物品 ID、持握矩阵和动作时钟，不共享可变骨姿。视角切换不更改装备或判定。头盔和第一人称替换掉的手臂仍需完整投影。
+
+## 交付检查
+
+WP-E 落地后运行 `node --test tests/avatar-wearables-materials.test.js`。提交 51 组适配结果、极端身材正侧视、深蹲、奔跑、抬臂和握持的关节图。连续换装 100 次，支架残留、重复骨、缺失挂点、重复投影、遗留布料求解器均为零。原型可被两名不同体型的角色同时使用，卸下一件不能破坏另一件。

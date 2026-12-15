@@ -74,3 +74,21 @@ h.dispose()
 1. 新作在条目上并列声明两字段，并原样透传 ctx 至 rig。也可传 rig 第五参。ctx 优先，未知动作报错，五个兼容入口自动补齐。world 实例用独立时钟和骨架，切换 root.userData.clip，单次动作结束由玩法切回 idle。重复同一击可显式重置 actionElapsed，旧 attackElapsed 优先。不可依赖渲染次数触发命中。
 2. windup、strike、recovery 皆为正秒数。前摇重心后移或张口，到达出击峰后平滑回收。逐击对比收身、命中与回位，验左右爪反相、尾扫从根到尖、咬合闭颌、吐息持续张颌、跃水时整条脊柱俯仰。受击和死亡不取代战斗判定。
 3. 机翼按肩、内翼、腕、翼尖传播，阶段差为 wingLag 弧度。地面 idle、walk、prowl 三态验收翼，滑翔保留弧度。腹尾按 tailLag，颈与冠按 crestLag。对照 [鲸](../../src/core/creature_motion/HumpbackExemplar.js) 的五节背线及 [飞龙](../../src/core/creature_motion/WyvernExemplar.js) 的四段翼和棘尾，禁串珠躯干与两段板翼。用 1.80 m 人像复核成年鲸 14–24 m、飞龙展翼 4.5–9 m。
+
+## V3.2 动态连续性
+
+[内核](../../src/core/VoxelV3RigKernel.js) 从绑定姿态开始采样，[驱动](../../src/core/creature_motion/CreatureMotionDriver.js) 叠加习性和动作，最后由 [commitJoint](../../src/core/creature_motion/JointConstraints.js) 限位并同步 Three.js。每条链只有一个 root 直系主躯干 main。飞龙用 pelvis，鲸用 spine_0。呼吸、振翅升降、横摆位移、冲刺前探只作用于 main，所有其他骨的 position 等于 pivotLocal。世界位移仍归移动裁决。禁止 solve 或克隆回调在提交后挪骨。
+
+| 局部关节 | rx 弧度 | ry 弧度 | rz 弧度 | 俯仰偏航合成上限 |
+|---|---|---|---|---|
+| torso、chest | −0.24 至 0.20 | ±0.22 | ±0.18 | 0.24 |
+| spine 子段 | ±0.24 | ±0.26 | ±0.14 | 0.26 |
+| neck | −0.32 至 0.36 | ±0.35 | ±0.20 | 0.36 |
+| head | −0.35 至 0.40 | ±0.45 | ±0.24 | 0.45，鲸收紧至 0.13 |
+| tail、segment | ±0.32 | ±0.42 | ±0.22 | 0.42 |
+| jaw | 鲸 0–0.58，飞龙 0–0.72 | 0 | 0 | 单轴髁铰链 |
+
+每轴截断后按比例限制 hypot(rx,ry)。更改 rig 第五参 limits 时同时重算 [04 套芯和颌腔](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md)。躯干前摇总量按节数分摊，尾扫按节序归一化，保留传播时差。梳羽转头由颈根、颈梢、头按 40%、35%、25% 分担，不许每节重复整段角度。手写旧求解器也要走同一提交步骤。
+
+- attack、attack_bite、attack_breach_slam 预张、快合、衰减回弹，attack_charge 使用 65% 张幅。attack_breath 保持至出击结束再闭，roar 一秒一周期，前 22% 张开，75% 后收束。显式 actionElapsed 为单次动作，普通 attack 的展台循环使用完整三段时长。别名 bite、breath_fire、tail_sweep、breach_slam 复用对应动作。不要在同一帧再叠一条下颌曲线。
+- `node --test tests/asset-nextgen-runtime.test.js` 同时验证原句柄、场景克隆、极端视线、别名和两档实际网格。每个入口取 13 个时间样本，含步频四分点、蓄力峰、快合和回收，另扫八向极限。检查 rig_child_joint_dislocation、joint_limit_exceeded、posed_joint_split_gap、flat_unsculpted_mouth_interior、hollow_mouth_see_through、jaw_hinge_throat_tear 均为零。调用扫描前提供一次性句柄，审计会播放动作。

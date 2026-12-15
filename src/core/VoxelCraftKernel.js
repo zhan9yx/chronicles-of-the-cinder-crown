@@ -106,6 +106,15 @@ function deterministicHash(x, y, z, seed = 1) {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
+// IDs occupy the high byte. Match channel names, not arbitrary words inside a
+// legacy mixed finish such as brass_glass_glaze_gloss. Air remains index zero.
+export function translucentMask(keys) {
+  const mask = new Uint8Array(keys.length + 1);
+  const translucent = /^(?:translucent(?:_.+)?|(?:slime_|ooze_)?gel|(?:ice_)?crystal|(?:emissive_|stained_)?glass|glass_window|water(?:_surface(?:_jet)?)?|amber_gem|frost_web)$/i;
+  keys.forEach((key, i) => { mask[i + 1] = Number(translucent.test(key)); });
+  return mask;
+}
+
 /**
  * High-craft 3D micro-voxel sculpting canvas with packed material+RGB cells,
  * organic/architectural sculpting primitives, and 26-neighbor AO greedy meshing.
@@ -787,7 +796,11 @@ export class VoxelCraftGrid {
     let totalAoVertices = 0;
     let modulatedAoVertices = 0;
 
-    const sampleAt = (coord) => grid.isSolid(coord[0], coord[1], coord[2]);
+    const transparent = translucentMask(grid.materialKeys);
+    const sampleAt = (coord) => {
+      const neighbor = grid.get(coord[0], coord[1], coord[2]);
+      return neighbor !== 0 && !transparent[neighbor >>> 24];
+    };
 
     for (const dir of DIR_SPECS) {
       const dAxis = dir.axis;
@@ -821,7 +834,9 @@ export class VoxelCraftGrid {
             nPos[1] = c[1];
             nPos[2] = c[2];
             nPos[dAxis] = d + dir.sign;
-            if (grid.isSolid(nPos[0], nPos[1], nPos[2])) continue;
+            const neighbor = grid.get(nPos[0], nPos[1], nPos[2]);
+            // Only the opaque side owns a mixed interface. A gel shell cannot hide its core.
+            if (neighbor && (transparent[vox >>> 24] || !transparent[neighbor >>> 24])) continue;
 
             rawExposedFaceCount += 1;
             anyFace = true;
