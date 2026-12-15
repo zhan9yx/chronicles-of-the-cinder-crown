@@ -33,6 +33,7 @@ import {
   applyNaadamBuildingProsperity,
   buildNaadamVisualHandle,
 } from './naadamVoxelEngine.js';
+import { upgradeNaadamBazaarEntry } from './mastercraftPart1.js';
 
 const POLITY_ID = 'neutral_steppe_nomad_khanate';
 const PACK_DOMAIN = 'cultures';
@@ -1485,7 +1486,8 @@ function createSkyEagleRelayQuestEntry() {
  * Export Frozen 12-Asset Array for pack_c4_culture_steppe_naadam_caravan_bazaar
  * ========================================================================== */
 
-export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
+export const NAADAM_BAZAAR_ENTRIES = Object.freeze(
+  [
   // 1-2: Caravan Exchange Building & Leasable Feltweaver Yurt Shop
   createCaravanExchangeBuildingEntry(),
   createLeasableFeltweaverYurtShopEntry(),
@@ -1716,4 +1718,5 @@ export const NAADAM_BAZAAR_ENTRIES = Object.freeze([
   // 11-12: Bactrian Wool Camel & Naadam Golden-Arrow Relay Quest
   createBactrianWoolCamelEntry(),
   createSkyEagleRelayQuestEntry(),
-]);
+  ].map(upgradeNaadamBazaarEntry)
+);
