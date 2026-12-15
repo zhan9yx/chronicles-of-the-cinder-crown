@@ -23,6 +23,7 @@ import {
 import { SIGNATURE_GARMENT_SPECS } from './sculptorsSignatureGarments.js';
 import { SIGNATURE_RELIC_SPECS } from './sculptorsSignatureRelics.js';
 import { upgradeSignaturePart1Entry } from './mastercraftPart1.js';
+import { MASTER, upgradeSignaturePart2Entry } from './mastercraftPart2.js';
 
 export const SIGNATURE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -355,10 +356,12 @@ function createSignatureEntry(spec) {
     descriptor.interactionSockets = interactionSockets;
   }
 
-  return upgradeSignaturePart1Entry(
-    Object.freeze(descriptor),
-    spec,
-    buildRelicPedestalSockets
+  return upgradeSignaturePart2Entry(
+    upgradeSignaturePart1Entry(
+      Object.freeze(descriptor),
+      spec,
+      buildRelicPedestalSockets
+    )
   );
 }
 
@@ -381,6 +384,7 @@ const activePackDisposers = new Set();
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
+  craftTier: MASTER,
   packId: 'pack_c9_signature_relics_and_garments',
   packVersion: '1.0.0',
   domain: 'wardrobe',
