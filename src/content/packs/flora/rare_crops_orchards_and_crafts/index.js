@@ -43,6 +43,7 @@ import {
   buildRareHarvestVisualHandle,
   normalizeGrowthStage,
 } from './rareHarvestVoxelMesher.js';
+import { upgradePart1RareHarvestEntry } from './mastercraftPart1.js';
 
 export {
   VALID_GROWTH_STAGES,
@@ -339,11 +340,11 @@ export const RARE_CROP_ENTRIES = Object.freeze(
 );
 
 export const SECRET_CULINARY_ENTRIES = Object.freeze(
-  SECRET_DISHES_AND_BREWS_SPECS.map((s) => createRareHarvestEntry(s, 'culinary'))
+  SECRET_DISHES_AND_BREWS_SPECS.map((s) => upgradePart1RareHarvestEntry(createRareHarvestEntry(s, 'culinary')))
 );
 
 export const MASTERCRAFT_BLUEPRINT_ENTRIES = Object.freeze(
-  MASTERCRAFT_BLUEPRINTS_SPECS.map((s) => createRareHarvestEntry(s, 'blueprint'))
+  MASTERCRAFT_BLUEPRINTS_SPECS.map((s) => upgradePart1RareHarvestEntry(createRareHarvestEntry(s, 'blueprint')))
 );
 
 export const ALL_RARE_HARVEST_ENTRIES = Object.freeze([
