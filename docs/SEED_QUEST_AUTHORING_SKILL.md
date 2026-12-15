@@ -1,132 +1,161 @@
-# 烬冠之门支线制作与准入 v2.1（西幻 CRPG + 日式奇幻 RPG/VRMMO 语体）
+# 烬冠之门 · 种子任务写作与验收 v3.0
 
-## 零、世界观语言基调与地域文化红线（严禁漂移成古风武侠！）
+面向 Session 3 的编剧、关卡作者和审稿人。先读 [异世界叙事研究](narrative_reference/03_isekai_lightnovel_corpus.md)、[任务名与对话实录](narrative_reference/04_real_rpg_quest_transcripts.md)、[Q1 复盘](narrative_reference/05_round_q1_tone_postmortem.md)。前两辑 [物证与因果](narrative_reference/01_western_crpg_quest_corpus.md) 和 [世界事件](narrative_reference/02_mmorpg_isekai_quest_corpus.md) 用于查技法。出现分歧以本页和当前校验器为准。只研究节奏与结构，外部角色、设定、原句和标题不得带入游戏。
 
-本游戏的主体世界观是 **D&D 奇幻大陆 + 日式异世界/VRMMO 活世界冒险**，语言基调必须对标 **《博德之门3》《巫师3》《上古卷轴5》《最终幻想14》《魔兽世界》《怪物猎人》《香格里拉·边境》** 的地道中文奇幻本地化：
-- **默认主调（灰帆自由港、晨星晨冠、翡翠白桦、铜砧铁脉、铁荆霜门、野外荒野、百层深井等 90%+ 区域）**：
-  - **人名**：采用自然、好记的西幻/日式奇幻译名（如 `布兰姆`、`塔利亚`、`艾兰妮`、`加里克`、`托尔加`、`米拉`、`芬恩`、`弗蕾雅`、`奥德里克`、`赛琳娜`、`梅芙`、`罗兰`），禁止默认使用古风姓名（如 `宋砚`、`柳枝`、`陶小满`、`万七`、`裴屑`、`季素`）。
-  - **对白与风物**：用自然、鲜活、说人话的奇幻本地化口语（`冒险者`、`酒馆`、`旅店`、`巡林客`、`公会`、`悬赏`、`银币`、`麦酒`、`热果酒`、`锻炉`、`星盘`、`营地`、`魔物`、`商队`）。人物说话直爽、带点幽默、吐槽或情绪温度，就像在酒馆里跟队友或怪才工匠聊天。
-  - **严禁无故漂移成《燕云十六声》式古风武侠 / 明清市井评书腔**：非东方飞地区域禁止堆砌 `客官`、`掌柜`、`劳驾`、`半更`、`拜堂`、`喜服`、`舞狮`、`戏班子`、`师娘`、`拜年`、`茶摊`、`松针茶`、`凉茶`、`县官`、`公差`、`账房`、`咱俩/老夫/姑娘` 等强古风民俗词。
-- **东方文化风土的正确用法**：允许存在少量中式/东方风情人物或故事，但**仅限明确设定为“东方飞地/远东跨海旅商/东方行者”的局部地区或客卿**，作为多元异世界的风土点缀，绝不能让整座西幻大陆的矮人、精灵、海港水手都说出古装剧台词。
+## 先写玩家要承担的风险
 
-### 命名多样性与去堆砌留白法则（极重要！）
+动笔前写三句话。谁想在今天办成什么事？玩家能抓住哪条规则或证据改变局面？玩家走后，谁要付代价？先写不干预的结果，再写两条值得犹豫的路线。把陌生的魔法落到一个可重复观察的现象上。让玩家早于 NPC 说破真相，给他插话的机会。
 
-- **拒绝全部写成“XX的YY”偏正短语剧透标题**：每批任务标题必须混搭 4 种风格，禁止清一色“修饰语+名词”：
-  - **短促留白 / 悬念型**（2–5 字，不剧透全貌）：如 `退潮之后`、`第十三把`、`借道过桥`、`多出的一盏`
-  - **口语 / 幽默 / 吐槽型**：如 `谁喊的免单？`、`面粉长腿了`、`这叫靛蓝，不叫黑`、`限载一人半`、`第三口再夸`、`二楼不让住`
-  - **干脆直叙 / 动作型**：如 `石头会唱歌`、`池塘搬家`、`锅里下雪了`、`别回头，看鹿`
-  - **克制意象型**（每包最多 1 条）：如 `沉海航标`、`白鹿之约`
-- **用大白话和常见名词，不要刻意堆砌生僻词与连环定语**：
-  - 优先用玩家耳朵听得顺口的词（如说 `铜罗盘` 而不是普通水手嘴里硬塞 `黄铜星盘`；说 `一头白鹿` 而不是 `一头通体雪白的巨鹿`；说 `梨酒` 而不是 `浓醇香料梨酒`）。
-  - **学会留白，表达别太满**：每个名词最多带 0–1 个必要定语，砍掉连续的“的”字堆叠；笑点、伏笔和情绪讲到八分就停，把余味留给玩家自己脑补，不要替玩家把情绪和道理全部说破。
+每批约四分之三写危险、调查、政治、谋生或牺牲，约四分之一可用冷幽默。二十篇可安排五篇魔物或深井危机、四篇行会与宫廷暗斗、三篇遗迹探险、三篇边境抉择、五篇职业摩擦。每批都要有**可战斗的真实威胁、恶意或背叛、利益冲突、不能兼得的选择**。同一批最多一条靠声音机关破局。喜剧来自职业立场、执念与信息差。去掉夸张动作后仍成立，才值得留。允许有人拒绝感谢玩家。
 
-## Session 3 批量交付
+- **地方事件** `emergent_local` 关乎路、粮、治安或营生。小事也有人承担后果。
+- **罕见支线** `rare_chain` 要有可查证的变化与第二层动机。它是稀有度，不等于多任务系列。
+- **世界预兆** `mythic_omen` 让不同地点或不同代人共同面对同一条异常规律。用迁徙、封路、遗址或失踪队伍证明规模。
+- **独特剧情** `unique_scenario` 需要难以替代的发现、隐秘资格和真实损失。触发行为本身应能解释为何有人愿意开门。不要向玩家透露幸运、抽取、概率、分配或未发现篇章。
 
-每个 Carbon 只新增自己获分配的 `src/content/quest_packs/seed_<主题>_packNN.js`，默认导出一个无副作用的纯数据包。使用现成素材、奖励和下面的构造器。保留包版本 1，所有新任务用 `beat` 自动生成 `voiceVersion: 2`。老元组只供旧存档兼容。不要改注册表、开局、主线、契约或素材包，不调用网络、计时器或随机数。Vite 收集同目录所有 `seed_*.js`，Node 门禁从磁盘逐包加载。直接用 Node 导入 index 的后备列表仅含首包。
+大陆通用语以港口、王庭、矿区、公会和远征队的身份为准。只有明确写明来历的远东旅客或指定聚居区能标 `setting:'eastern_traveler'` 或 `'eastern_enclave'`。这条例外只适用于当地文化与相应角色，不能让全队改说武侠行话。
 
-动笔前读 [西式角色扮演任务和对白研究](narrative_reference/01_western_crpg_quest_corpus.md) 与 [多人冒险与异世界叙事研究](narrative_reference/02_mmorpg_isekai_quest_corpus.md)。从前者学习人物怎样试探陌生人、物证怎样改变谈判、当面反应怎样兑现选择。从后者学习职业玩笑、生态惊奇、偶然发现与失败的用途。只借方法。不得移用原句、翻译腔、专名、角色或标志性场景。参考库只读。
+## 标题与声口
 
-### 主编按整批分配情绪
+标题首选 **4–8 字**，门禁 4–12 字，允许自然使用“的”。隔三天再读，玩家应记得人、事、地方或风险中的两项。
 
-每条选一种主色，小批跨包累计。以下是每 20 条的编辑配额，与世界分配率和玩家遇见顺序无关。
-
-| 主色 | 占比 | 条数 | 开场到兑现 |
-| --- | ---: | ---: | --- |
-| 市井与酒馆喜剧 | 25% | 5 | 一场闹错对象的招呼，让玩家有机会将错就错或给人台阶下。 |
-| 荒野生态奇观 | 25% | 5 | 先看见反常足迹，再弄清动物为什么这样生活。允许耐心观察。 |
-| 手艺与生活突破 | 20% | 4 | 让行家也有一次意外。让手感、声音或味道决定下一步实验。 |
-| 隐秘奇遇 | 20% | 4 | 罕见行为碰上恰好的环境，眼前熟悉的地方突然多了一条路。保留一个只有当事人才懂的纪念物。 |
-| 温情与灰度 | 10% | 2 | 给双方各一个说得通的愿望，决定之后仍能看见对方怎么生活。 |
-
-先写下“我隔着半条街为什么会停步”“我亲手试了什么才知道更多”“我离开后还会记住哪一个声音”。不要求每条都有苦主、欠款或丧亲。连续两条不要复用起因、口头禅、解法和收尾。
-
-## 四种语体与结尾的先后
-
-按 Unicode 码点计数，含标点，不计运行时附加的检定标签。下表的长度由 [语体验收器](../src/domain/quests/seed/QuestVoice.js) 检查。口吻、逻辑和惊喜须由编辑逐路朗读。
-
-| 交付字段 | 长度 | 怎么写 |
+| 写法 | 本作示例 | 检查 |
 | --- | --- | --- |
-| NPC 口述 `text` | 50–120 | 先招呼、避让、认错人或忙手边的活。给一个能回应的细节，等玩家取得信任再泄底。可打断自己、改口、说半句再补一句。估价师先报价敲槌，精灵巡林客先让你屏息，旅团厨师等你喝下第三口才肯听评价。 |
-| 追踪目标 `objectiveZh` | 4–22 | 祈使句，动作加地点或对象。例“趁退潮前往外堤潮洞找塔利亚”。禁止对白、技术 ID、尚未到手的答案。 |
-| 旅途笔记 `journalZh` | 12–160 | 玩家用白话记下已看到的变化和下一步疑问。汇合节点只能引用所有来路都知道的事。换区或等待时说清往哪里走。 |
-| 物证 `clueFlavorZh` 和奖励 `flavorZh` | 各 8–120 | 黄字写一处可摸、可闻、会响的细节。物证能帮助推理，奖励能唤回一件往事。称号也要有风味。实际属性留给机制描述，目录里的降级奖励用自己的文字。 |
+| 动宾 | 猎杀裂颚狼、撤离北隘口 | 行动和对象清楚 |
+| 地标、实体、委托 | 白桦林的水权、无名石匠 | 有地缘或职业 |
+| 熟语 | 先斩后奏、借刀杀人 | 事件能兑现双关 |
+| 悬案与戏剧 | 王后的证人、截获军邮 | 直指利害，保留动机 |
+| 冷面反差 | 军官的晚餐、温泉旅店 | 看完才明白笑在何处 |
 
-选择落地，先让最后一位在场人说 `reactionZh`（8–120 字）。接住玩家刚说的话，允许惊叫、笑场、讨还东西。玩家收起对白后才展示结局 `text`，写日后发生的具体改变，不能复制当面反应。当前对白可翻看最近 100 页已走过的笔记，禁止写出未遇到的剧情清单。
+❌ 禁止堆叠宏大形容词、为回避“的”强截半句话、用数量词拼谜面、用器具的反常动作充当整篇卖点。禁止物件撒娇、魔物以孩童羞怯代替求生本能、食物飞入口中破案、摔倒正好得到重奖、人人鼓掌的结尾。异族也有领地、契约、食性和底线。
 
-### 玩家手段与失败
+| 语域 | 门禁与写法 |
+| --- | --- |
+| NPC 台词 | 12–95 字，通常 14–48 字。每轮只做一件事。先开价、试探、拒绝或求助，隐情留到追问。连续长说明退回重写。 |
+| 按钮 | 4–34 字，通常 8–24 字。每拍 2–3 个，直接说出口或当下行动，可省略“我”。允许质疑、拒绝、讨价还价。关键选择至少两个不同去向。 |
+| HUD | `objectiveZh` 4–22 字，动词加目标或地点。 |
+| 手札 | `journalZh` 12–160 字，通常 20–55 字，已知事实加下一步。不写玩家没见过的答案。 |
+| 物证与奖励 | `clueFlavorZh` 可传 null，无需每次塞道具。有则 8–120 字，触感、磨损、温度任选。目录 `flavorZh` 8–120 字，需与获得方式相容。 |
+| 收束 | `reactionZh` 8–120 字，先给当事人一句话。结局正文再记后来发生的事。角色可撒谎，手札要分清猜测与事实。 |
 
-- 每拍给 2–3 条真正能说出口的回应。关键决定尽量设三轨，分别让玩家直接动手、按自己的立场谈条件、凭专长或意外办法绕路。换一个故事要换手段。第一人称可以省略主语。“您先松手，我来接！”可以用。“玩家上前检查”“点击继续”或“替他选第二项”退回。
-- `choice` 至少有两个不同的成功目标。禁用假分支、同句改标点、单按钮翻页和只有失败才能看见的第二条路。删掉选项标签再朗读，读者应能说清想做什么、在帮谁。
-- 不手写方括号。运行时按 `skill` 的 `perception / persuasion / stealth / nature` 显示 [察觉]、[游说]、[潜行]、[自然]，按 `item` 的 `chisel` 显示 [物品：铁凿]。每次检定指定不同的 `failTo`。另保留无需专长的路。让失手触发尴尬的新线索、临时伙伴或偏门配方。别只扣钱重试。
-- 发现机制只在私有配置中。公开对白、按钮、笔记、黄字、标题与余波不得出现幸运门槛、种子、几率、调参键和好感数值。新作禁止用 luck 作对话检定。不要写空泛预言、万能赞美、数字猎杀填充或说明书式结案。
+`failTo` 必须去不同节点，可直接失去资格、涨价、遭伏击、被迫撤离或丢失证物。失败代价要能从之前的线索理解。不要靠巧合补发更好的奖励。先读 [猎场与王庭](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 和 [首发四篇](../src/content/quest_packs/seed_unique_scenarios_pack01.js)，分别检查失败、沉默和言外之意。
 
-## 可直接执行的最小样例
+## 编写接口
 
-将下面的模块放在任务包目录即可使用。验收测试也会直接加载此代码块。示范包不要重复提交。跨区、多角色与持续后果见 [首包](../src/content/quest_packs/seed_unique_scenarios_pack01.js)。改正文时保留已发放的 ID。
+在 `src/content/quest_packs/seed_<主题>_packNN.js` 默认导出纯数据包。使用 `version:1,voiceVersion:3`，每条 story 也显式写 `voiceVersion:3`。包或任务标 `schemaVersion>=3` 同样启用严审。旧 Q1 保留 v2 读取能力。只用 [StoryBuilder](../src/domain/quests/seed/StoryBuilder.js) 与 [Schema](../src/domain/quests/seed/SeedQuestSchema.js) 已支持的字段。ID 满足 `^[a-z][a-z0-9_]{0,95}$`。包和任务 ID 全局唯一，节点 ID 在各自任务内唯一，`expired` 保留。Vite 自动收集，Node 门禁逐文件加载。
+
+- `actor(id,name,role,traits,anchor,entry,assetId?,schedule?)` 的 entry 指向该角色第一段对白。锚点须匹配。schedule 空数组表示全天。
+- `scene(id,anchor,assetId,placement?,packId?,kind?)` 用真实包与条目。placement 为 dry、quay 或 slope。kind 为 clue、prop 或 encounter。默认道具包是 pack_c2_relics_artifacts_curios。附加 props 的 x、z 各在 ±36 米内。
+- `beat(id,kind,scene,speaker,objectiveZh,journalZh,clueFlavorZh,text,choices,requires?)` 第一拍为入口。类型有 dialogue、investigation、discovery、craft、stealth、escort、choice。requires 可用 lowTide、privateWorld、night。非地方任务至少三个非结局节点、一次实际行动、一个分支、两个结局。禁止循环与孤点。
+- `combatBeat(id,scene,objectiveZh,journalZh,{archetype,nameZh,victoryTo,defeatTo},requires?)` 是无对白节点。专用场景放一个 encounter 作预览，在锚点附近切入原生战术回合。可选 dire_wolf、goblin_iron_raider、false_seal_pikeman。获胜和失利走不同边，撤退按失利。伏击和狩猎用同一接口。把潜入、威吓或谈判放在前一拍。普通场景的 encounter 仅摆景。
+- 选项为 `[id,text,to]` 或 `[id,text,to,{type,key,value},failTo]`。skill 用 perception、persuasion、stealth、nature、intimidation、deception、insight、arcana、might。item 用 chisel、lockpick、torch、rope、antidote、silver_oil、guild_seal、rations。无需手写方括号。检定为实际加值或件数达到 value，范围 0–100，物品为正整数且不消耗。只有已接入库存的物品才可作必要条件，务必给缺物路线。
+- `ending(id,reactionZh,text,rewardId,factionId,delta,priceDelta?,spawnFollowupHook?)` 从 [奖励目录](../src/domain/quests/seed/SeedRewards.js) 取真实 ID。区分各路线的代价和报酬，允许低阶补给。声望 ±20，价格变化 ±0.25。结局自动写入 `任务ID_结局ID`。独特剧情和预兆每世界只完成一次。
+
+### 世界条件
+
+`probability` 为世界分配率 0–1，默认 1。exclusiveGroup 同组只保留其一。trigger 内 minHiddenLuck 为 0–1，luckWeightCurve 用 base、gain、exponent。每个绝对游戏整点区间最多一次抽取。repeatable 为 true 需 cooldownHours 至少 1，默认上限 365 次。不得重复系列或世界稀缺剧情。
+
+- regions 使用 hub_grand_freeport、capital_morningstar_dawncrest、capital_emeraldbough_whitebirch、capital_copperanvil_ironvein、capital_ironthorn_frostgate、wilderness。锚点用 nearby、roadside、auction、breakwater、tidal_cave、private_trail、glade。港口专用锚点限自由港。私人场景用后两种。深井地表写自由港，地下暂停新场景，时限照常结算。
+- weather 可用 storm、rain、snow、clear、fog。timeOfDay 用 dawn、day、dusk、night。biomes 以 Schema 和实际地貌输出交集为准。一个列表内任选，不同列表同时满足。
+- behavioralHooks 全部满足。已有 fished_during_storm、tended_stag、read_auction_marks，保留 24 游戏小时。carried_item_tag 需指定 itemTag。其余行为先证明生产者接入。worldStatePredicates 每项为 `{key,op,value}`，op 用 gte、lte、eq。可读 factionTension、monsterPopulation、tradeShortage、routeDisruption、migration、lowTide、tremor。缺值不触发，tremor 需外部信号。
+- 阵营用 kingdom_greyharbor_south、concord_emerald_bough、commonwealth_copperanvil、kingdom_morningstar、marches_ironthorn。不要暴露内部数值。
+
+## 三种写法与可执行样例
+
+以下三个代码块各自是完整模块，由引擎测试直接导入。生产任务请重新选取人物和冲突。
+
+### 一 · 独立任务
+
+省略 topology 默认 standalone。一次完整事件可以有多个内部阶段。无系列关系的余波可用 trigger.afterHook 等待原任务产生的键。
 
 ```js
-import { actor, beat, ending, scene, story } from '../../domain/quests/seed/StoryBuilder.js';
-
-const town = 'kingdom_morningstar';
-const bun = 'rew_lif_t0_stone_hearth_sourdough';
-const kettle = story({
-  id: 'whistling_kettle', title: '别碰那只铜壶', tier: 'emergent_local',
-  trigger: { regions: ['wilderness'], timeOfDay: ['day', 'dusk'] },
-  cast: [actor('polly', '波莉', '路边旅店老板娘', '每有冒险者推门就会多温一只锡杯，总觉得对方带了旅伴。', 'roadside', 'steam')],
-  scenes: [scene('stall', 'roadside', 'c5_cul_earthen_stove_spiced_mulled_wine',
-    'dry', 'pack_c2_culinary_tableware_feasts', 'prop')],
-  beats: [
-    beat('steam', 'choice', 'stall', 'polly', '听听吧台铜壶的口哨声',
-      '刚在吧台坐下，铜水壶就吹起一段酒馆小调。老板娘波莉发誓壁炉底下的火早灭了。',
-      '壶嘴探出半根湿蓝羽，正跟着拍子一抖一抖。',
-      '嘿，冒险者，喝苹果酒还是听独奏？我也想清静做生意啊，可这铜壶天一亮就唱上了，火越灭嗓门越大。刚才有佣兵点首行军歌，它连副歌都没跑调！帮我看看里面藏着谁？', [
-        ['coax', '我吹一声鸟哨，看壶里那位肯不肯合唱。', 'duet',
-          { type: 'skill', key: 'nature', value: 2 }, 'crumb'],
-        ['wait', '别打扰人家唱完。给我倒杯苹果酒就好。', 'concert'],
-        ['open', '我拿碟子把盖支起来，它想飞就让它走。', 'flight'],
-      ]),
-  ],
-  endings: [
-    ending('duet', '它接上了！别停，你吹高音，我拿木勺敲酒桶打拍子！',
-      '我和一只蓝雀在吧台合唱了半个下午。波莉换来排小铜铃，给它搭了个落脚架。', bun, town, 2),
-    ending('crumb', '哈哈，你这声像营地开饭的铜锣！快拦住它，把我藏壶里的蜂蜜酥全叼出来了！',
-      '我吹跑了调，倒替旅店找回包失踪的蜂蜜酥。此后客人一吹口哨，蓝雀就下来分饼干。', bun, town, 1),
-    ending('concert', '坐稳，这首长着呢。来，先把你杯里的苹果酒续满。',
-      '我们在吧台听完了整首谣曲。此后过路的吟游诗人总爱在这儿歇脚。', bun, town, 1),
-    ending('flight', '慢走啊小家伙！哟，还留了根蓝尾羽。等我把这壶好好擦擦。',
-      '蓝雀飞回林里。旅店安静下来，只有晚风掠过壶嘴时偶尔还响两声。', bun, town, 1),
-  ],
-});
-export default {id: 'tavern_kettle_pack01', version: 1, quests: [kettle]};
+import {actor,beat,ending,ledger,scene,story} from '../../domain/quests/seed/StoryBuilder.js';
+const court='kingdom_morningstar';
+const q=story({
+  id:'guest_list',voiceVersion:3,title:'使节名单',tier:'emergent_local',
+  trigger:{regions:['capital_morningstar_dawncrest']},
+  cast:[actor('clerk','达伦','使馆门吏','从不替人补签。','nearby','pass')],
+  scenes:[scene('door','nearby',ledger)],
+  beats:[beat('pass','choice','door','clerk','设法进入使馆',
+    '使节名册上有人冒用了我的名字。门吏只肯放一个人进去。',null,
+    '您来晚了。您已经进去半个钟头了。',[
+      ['bluff','那是我的译员。你还想再耽误多久？','inside',{type:'skill',key:'deception',value:3},'barred'],
+      ['wait','把名单摊开。我们等他出来。','waited']])],
+  endings:[
+    ending('inside','那您最好先问问他，您是哪国人。','我混进了使馆。冒名者已从侧门离开。','rew_rel_t3_ember_surface_signet',court,1),
+    ending('barred','您二位都说对方是译员。卫兵。','门吏扣下了我的证件。使馆拒绝再接待我。','rew_lif_t0_stone_hearth_sourdough',court,-3),
+    ending('waited','他出来了。您要我先喊哪位？','我们堵住了冒名者。他交出一张领事亲签的请柬。','rew_ttl_t1_court_witness',court,2)]});
+export default {id:'embassy_example',version:1,voiceVersion:3,quests:[q]};
 ```
 
-## 数据包版本 1 与语体版本 2 的字段表
+### 二 · 跨任务系列
 
-以 [SeedQuestSchema.js](../src/domain/quests/seed/SeedQuestSchema.js) 和 [StoryBuilder.js](../src/domain/quests/seed/StoryBuilder.js) 为准。标识符匹配 `^[a-z][a-z0-9_]{0,95}$`。包 ID 和任务 ID 在所有包中唯一。节点、对白、角色、场景各自域内唯一。角色名、职业、性格、台词、选项、结局须有实义中文。未知字段拒收。
+`topology:'series'` 可由 seriesSpec 推断。seriesId、seriesTitleZh、totalChapters 全系列一致，至少两章，从 1 开始。一个首章，后续必须指向上一章，按需加更早的祖先条件。prereqQuestIds 全部满足，同一任务的 prereqEndings 任一满足，不同任务同时满足。seriesSpec.afterHook 指定上一章实际发出的钩子，可独立使用。minDelayHours 从上一章结算时起算。
 
-| 对象 | 写法和约束 |
-| --- | --- |
-| 根 | `{id,version:1,quests:[...]}`。每条新 story 展开为 `id,title,voiceVersion:2,tier,worldSeedAllocation,triggerSpec,cast,scenes,start,stages,dialogues,rewards`。首行 beat 是 start。 |
-| tier | `emergent_local` 地方事务、`rare_chain` 罕见支线、`mythic_omen` 预兆、`unique_scenario` 独特剧情。后两类每世界只能完成一次，禁止 repeatable。 |
-| 分配 | `probability` 为 0 到 1 的每世界抽取率，默认 1。可选 `exclusiveGroup` 在同组仅保留一条。构造器把 regions 同步到分配层。非重复 cap 为 1，重复默认 365，展开后可调到 1 至 1000000 的整数。 |
-| trigger | `minHiddenLuck` 取 0 到 1。概率为 `clamp((base + gain * luck ** exponent) * triggerMultiplier, 0, 1)`，base、gain 各 0 到 1，exponent 为 0.1 至 10。先验行为、地点与环境，满足后每游戏整点区间只抽一次。repeatable 为 true 时 cooldownHours 至少为 1，至多 87600。 |
-| 角色 | `actor(id,name,role,traits,anchor,entry,assetId?,schedule?)`。默认人类，默认包 `pack_c2_races_classes_builds`。schedule 为时段数组，空表示全天。entry 为该角色的对白 ID，初场锚点须与场景相同。换装或外观用真实素材，不拼虚构 ID。 |
-| 场景 | `scene(id,anchor,assetId,placement?,packId?,kind?)`。默认 dry、`pack_c2_relics_artifacts_curios`、clue。可追加 `props: [{packId,assetId,kind,x,z}]`，坐标是相对 NPC 的米数，各轴在 ±36 内。kind 可为 clue、prop、encounter。placement 可为 dry、quay、slope。 |
-| 节点 | `beat(id,kind,sceneId,speakerId,objectiveZh,journalZh,clueFlavorZh,text,choices,requires?)`。kind 可为 dialogue、investigation、choice、stealth、combat、craft、escort、discovery。requires 由 lowTide、privateWorld、night 组成。每个节点都是一次对话决定，场景改变要去找下一人。combat 等为叙事类型，独立战斗或护送 AI 须另接事件，不能只写类型就承诺已触发。 |
-| 选项 | `[id,text,to]` 或 `[id,text,to,{type,key,value},failTo]`。新作 type 只用 skill、item。数值范围 0 至 100。未达到 value 或缺少物品会走不同节点。物品检查不消耗。choice 至少两个选项、两个不同目标。 |
-| 结局 | `ending(id,reactionZh,text,rewardId,factionId,delta,tradePriceDelta?,spawnFollowupHook?)`。delta 在 ±20 内，价格增减用小数，单次及累计限制 ±0.25。unlockFlag 默认 `任务ID_结局ID`。followup 写入存档，续篇用 trigger.afterHook 指定该键，只有出现相应结局后才进入抽取。引用不存在的键会被门禁拒收。rewardId 必须已注册，高稀有度受本世界可用池限制。 |
+同章不同版本必须按结局互斥，不能靠先后抽取抢占。可有提前终止的结局。只有首章参与分配，后章保持 probability 为 1，不写 exclusiveGroup 和 trigger.afterHook，仍可设地区、天气等触发条件。世界、角色、时间相同时路径可重放。完整双分支见《查扣白隼号》。
 
-### 受控词表
+```js
+import {actor,beat,ending,ledger,port,scene,story} from '../../domain/quests/seed/StoryBuilder.js';
+const arc={seriesId:'salt_route',seriesTitleZh:'私盐商路',totalChapters:2};
+const guild='kingdom_greyharbor_south';
+const first=story({
+  id:'salt_convoy',title:'失窃的盐车',tier:'emergent_local',voiceVersion:3,
+  seriesSpec:{...arc,chapterIndex:1},trigger:{regions:[port]},
+  cast:[actor('driver','伯恩','车夫','拒绝出卖同伴。','nearby','road')],
+  scenes:[scene('cart','nearby',ledger)],
+  beats:[beat('road','choice','cart','driver','寻找失窃的盐车',
+    '载盐的车失踪了。车夫藏了一份通往旧渡口的路单。',null,
+    '你要是穿着这身衣服去，连渡船都见不到。',[
+      ['tail','给我件旧外套。明晚我去。','trail'],['law','交给港务厅处理。','report']])],
+  endings:[
+    ending('trail','别走桥。桥上全是他们的人。','我拿到路单，约好一天后在荒野渡口碰面。','rew_app_t2_whitebirch_dyed_shawl',guild,-1,0,'old_ferry'),
+    ending('report','好。记得别把我写成证人。','港务厅封锁了渡口，车夫也丢了工作。','rew_lif_t0_stone_hearth_sourdough',guild,1)]});
+const second=story({
+  id:'salt_ferry',title:'旧渡口的买主',tier:'emergent_local',voiceVersion:3,
+  seriesSpec:{...arc,chapterIndex:2,minDelayHours:24,prereqQuestIds:['salt_convoy'],
+    prereqEndings:[{questId:'salt_convoy',endingId:'trail'}],afterHook:'old_ferry'},
+  trigger:{regions:['wilderness']},
+  cast:[actor('buyer','芮娜','盐商','一手交货，一手撕毁路单。','private_trail','bid')],
+  scenes:[scene('shore','private_trail',ledger,'slope')],
+  beats:[beat('bid','choice','shore','buyer','查明谁买走了私盐',
+    '盐被运往染疫的村子。盐商要我对收货人保密。',null,
+    '我卖盐给他们腌肉。你们封村的时候，打算让他们吃什么？',[
+      ['take','我带盐进村。','feed'],['arrest','货留下。你跟我回港。','court']])],
+  endings:[
+    ending('feed','我去叫船夫。你还有时间后悔。','盐送进了村子。我也被隔离了十天。','rew_rel_t1_ferryman_oilskin_boots',guild,-2),
+    ending('court','等你见了法官，替我问声好。','法官认出了收货印，当庭释放了盐商。','rew_rel_t3_ember_surface_signet',guild,1)]});
+export default {id:'salt_example',version:1,voiceVersion:3,quests:[first,second]};
+```
 
-- 地区有 `hub_grand_freeport`、`capital_morningstar_dawncrest`、`capital_emeraldbough_whitebirch`、`capital_copperanvil_ironvein`、`capital_ironthorn_frostgate`、`wilderness`、`deepwell`。私人荒野用 private_trail 或 glade 并写 privateWorld。当前地表适配器在地下暂停，勿交付仅地下触发的包。
-- biomes 可用 ocean_coast、inland_lake、river_network、alluvial_plain、rolling_hills、alpine_mountain、snow_mountain、high_plateau、active_volcano、forest。按当前世界实际暴露的地貌选词，勿把植被直接当成地貌。天气用 clear、rain、storm、snow、fog。时段用 dawn、day、dusk、night。列表内任选，空列表不限，不同字段同时满足。
-- behavioralHooks 全部满足。现成行为有 fished_during_storm、tended_stag、read_auction_marks，记忆 24 游戏小时。carried_item_tag 同时要求 trigger.itemTag。inspected_unmarked_shrine、spared_wounded_beast、entered_deepwell_solo、followed_caravan 需生产者调用 `seedQuestRuntime.record(hook)`，先证实接入再交付。
-- worldStatePredicates 全部满足。每项为 `{key,op,value}`，op 为 gte、lte、eq。key 可用 factionTension、monsterPopulation、tradeShortage、routeDisruption、migration、lowTide、tremor。缺值不触发。tremor 需通过 seedQuestWorldSignals 提供。低潮默认每 12 游戏小时的头 3 小时。
-- 锚点可用 nearby、roadside、auction、breakwater、tidal_cave、private_trail、glade。港口锚点要限定自由港。潮洞是外堤附近的退潮地点，作者需另给洞门等布景。encounter 可摆放生物模型，不能用它暗示已有战斗逻辑。
-- 声望使用 kingdom_greyharbor_south、concord_emerald_bough、commonwealth_copperanvil、kingdom_morningstar。技能和物品只用上文的公开词表。现成奖励例有 `rew_ttl_t1_half_watch`、`rew_app_t2_whitebirch_dyed_shawl`、`rew_afx_t4_saltwind_surface_shift`。自定义奖励须先在奖励目录落地，不得改造已有奖励语义。
+### 三 · 限时任务
 
-## 交付门禁
+timeLimitSpec 可以叠加在独立任务或任一章上。任务触发并被服务接取时开始计时，打开对话、休息、暂停地方任务和读档都不会重置。durationHours 为正数。deadlineWindow 选 dawn（下一次 05:00，跳时也算）或 storm_clears（风暴期间触发，首次观测到非风暴天气时到期）。两者可单用或并用，先到即止。urgencyLabelZh 4–22 字。
 
-1. 扫描真实 pack 与 entry 的组合，运行 `npm run eng:quests`。脚本覆盖全部新包、六类信号下的十二组动态事件、物件和奖励引用、机制词缀、文案与图可达性。禁止闭环、孤立结局和无解路径。非地方故事至少三个演出节点、一个非纯对话行动、一个真实分支、两个结局。
-2. 执行 `npm run eng:copy-ip`、`npm run eng:astra-standards`、`node --test tests/seed-quest-engine.test.js` 和两种构建。为新包补独立测试，强制概率只在测试夹具生效。走完每个结局，验证奖励回执、失败路线、跨区等待、重载后无重复结算。
-3. 交付一份仅给审校者的分支表，逐条写下触发证据、手段和得失、现场可见变化及后续钩子消费者。正文不能出现调参说明。不要生成未遇到的剧情列表。
+必须写 expiredAftermath.journalZh，允许 reactionZh、unlockFlag、priceDelta、成对的 factionId 与 factionRepDelta，以及有消费方的 spawnFollowupHook。过期不发奖，撤场并写入手札。普通前置不把错过当作通关。错过后有新剧情时显式引用 endingId 为 expired 或该过期钩子，验证按时完成不会误开此线。
+
+```js
+import {actor,beat,ending,ledger,port,scene,story} from '../../domain/quests/seed/StoryBuilder.js';
+const harbor='kingdom_greyharbor_south';
+const q=story({
+  id:'storm_pilot',title:'风暴引航',tier:'emergent_local',voiceVersion:3,
+  trigger:{regions:[port],weather:['storm']},
+  timeLimitSpec:{durationHours:6,deadlineWindow:'storm_clears',urgencyLabelZh:'限期：风停前，至多六小时',
+    expiredAftermath:{journalZh:'风停后，货船搁浅在港外。码头停工三天，船员名单贴满了海关外墙。',
+      factionId:harbor,factionRepDelta:-3,priceDelta:.1,unlockFlag:'ship_aground'}},
+  cast:[actor('pilot','薇恩','引航员','不肯让学徒独自出海。','breakwater','pilot')],
+  scenes:[scene('pier','breakwater',ledger,'quay')],
+  beats:[beat('pilot','choice','pier','pilot','赶在风停前引船入港',
+    '满载的船只能靠风暴抬高的水位越过沙洲。引航员需要人手。',null,
+    '风一停，水就退。到那时我只好步行过去接他们了。',[
+      ['light','我点灯。让他们抛货。','light'],['guide','我跟你上船。','pilotage']])],
+  endings:[
+    ending('light','看，第一箱香料已经漂过来了。','货船卸重脱险。港外几日都能闻到肉桂味。','rew_rel_t1_ferryman_oilskin_boots',harbor,1,.04),
+    ending('pilotage','记住这条水道。下次你来领船。','我们跟着引航员越过沙洲，保住了整船货。','rew_ttl_t1_harbor_seasoned_captain',harbor,3,-.04)]});
+export default {id:'pilot_example',version:1,voiceVersion:3,quests:[q]};
+```
+
+## 出厂检查
+
+1. 用 `npm run eng:quests` 核对所有包、系列图、过期路径、奖励和真实模型。用 `node --test tests/seed-quest*.test.js` 跑完旧档、每条结局、失败边、对战、跳时与跨区重载。不要修改锁定契约和资产包。
+2. 对新增文件执行 `node scripts/engineering/check-copy-and-ip.mjs --strict <文件>` 与 `node scripts/engineering/check-astra-standards.mjs --strict <文件>`，再执行构建。
+3. 交审时附每条任务触发证据、玩家手段、得失、接续条件和未干预结果。标题能否回想起事件、对白是否像不同的人、讽刺是否成立、世界是否付出了代价，都需要人工通读。通过正则检查不能代替审稿。

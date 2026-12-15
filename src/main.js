@@ -15414,7 +15414,7 @@ class CinderCrownSteamApp {
    * ========================================================================== */
 
   _checkProximityCombatTrigger() {
-    if (this.combat?.inCombat || this.inTitleFlythrough) return;
+    if (this.combat?.inCombat || this.inTitleFlythrough || this.seedQuestRuntime?.hasQuestBattle) return;
     const leader = this._getSelectedUnit();
     if (!leader) return;
     const nearby = this.worldEntities.filter(
@@ -15449,7 +15449,7 @@ class CinderCrownSteamApp {
     }
 
     const hostiles = this.worldEntities
-      .filter((e) => e.kind === 'enemy' && e.unit && e.unit.hp > 0 && distXZ(e.unit.position, centerPos) <= radius)
+      .filter((e) => e.kind === 'enemy' && !e.removed && e.unit && e.unit.hp > 0 && distXZ(e.unit.position, centerPos) <= radius)
       .map((e) => e.unit);
 
     if (hostiles.length === 0) {
@@ -16736,9 +16736,10 @@ class CinderCrownSteamApp {
   }
 
   _checkCombatVictoryOrDefeat() {
-    if (!this.combat?.inCombat) return;
+    if (!this.combat?.inCombat && !this.seedQuestRuntime?.combatPending) return;
     const status = this.combat.checkEncounterEnd();
     if (status?.ended || !this.combat.inCombat) {
+      this.seedQuestRuntime?.captureCombatResult?.();
       this.renderer3d?.exitTacticalCombatCamera?.();
       this.mountController?.onExitTurnBasedCombat?.();
       this.party.forEach((p) => {

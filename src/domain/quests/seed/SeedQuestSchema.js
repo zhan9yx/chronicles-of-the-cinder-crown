@@ -18,7 +18,7 @@ export const metrics=['factionTension','monsterPopulation','tradeShortage','rout
 export const periods=['dawn','day','dusk','night'];
 export const weather=['storm','rain','snow','clear','fog'];
 export const anchors=['nearby','breakwater','auction','private_trail','glade','tidal_cave','roadside'];
-export const factions=['kingdom_greyharbor_south','concord_emerald_bough','commonwealth_copperanvil','kingdom_morningstar'];
+export const factions=['kingdom_greyharbor_south','concord_emerald_bough','commonwealth_copperanvil','kingdom_morningstar','marches_ironthorn'];
 const kinds=['investigation','dialogue','choice','stealth','combat','craft','escort','discovery','ending'];
 
 const affixes=new MechanicAffixRegistry({rewardCatalog:catalog});
@@ -84,12 +84,63 @@ function checkReward(reward){
   check(definition,'Unknown reward '+reward);
   if(definition.category==='rare_affix') check(affixes.has(definition.affixSpec.affixId),'Unknown affix');
 }
+function validateSpecs(q) {
+  const {seriesSpec:s,timeLimitSpec:t}=q;
+  if(q.schemaVersion!==undefined) check(Number.isSafeInteger(q.schemaVersion)&&q.schemaVersion>=1,'Unknown schema version');
+  if(q.voiceVersion!==undefined) check([2,3].includes(q.voiceVersion),'Unknown voice version');
+  if(q.setting!==undefined) check(['mainland','eastern_traveler','eastern_enclave'].includes(q.setting),'Unknown setting');
+  if(q.topology!==undefined) check(q.topology===(s?'series':'standalone'),'Mismatched topology');
+  if(s!==undefined) {
+    shape(s,'seriesId seriesTitleZh chapterIndex totalChapters','prereqQuestIds prereqEndings afterHook minDelayHours');
+    id(s.seriesId);prose(s.seriesTitleZh);requireText(s.seriesTitleZh,4,12,'series title');
+    check(Number.isSafeInteger(s.chapterIndex)&&Number.isSafeInteger(s.totalChapters)&&s.totalChapters>=2 &&
+      s.chapterIndex>=1&&s.chapterIndex<=s.totalChapters,'Invalid chapter index');
+    check(!q.triggerSpec.repeatable,'Repeatable series chapter');
+    if(s.chapterIndex>1) check(!q.triggerSpec.afterHook && !q.worldSeedAllocation.exclusiveGroup &&
+      q.worldSeedAllocation.probability===1,'Continuation must inherit allocation and use series afterHook');
+    if(s.minDelayHours!==undefined) bounded(s.minDelayHours,0,87600);
+    if(s.afterHook!==undefined) id(s.afterHook);
+    if(s.prereqQuestIds!==undefined) {
+      check(Array.isArray(s.prereqQuestIds)&&new Set(s.prereqQuestIds).size===s.prereqQuestIds.length,'Invalid prerequisites');
+      s.prereqQuestIds.forEach(id);
+    }
+    if(s.prereqEndings!==undefined) {
+      check(Array.isArray(s.prereqEndings),'Invalid prerequisite endings');
+      const pairs=new Set();
+      for(const e of s.prereqEndings) {
+        shape(e,'questId endingId');id(e.questId);id(e.endingId);
+        pairs.add(e.questId+'/'+e.endingId);
+      }
+      check(pairs.size===s.prereqEndings.length,'Duplicate prerequisite ending');
+    }
+  }
+  if(t===undefined) return;
+  shape(t,'urgencyLabelZh expiredAftermath','durationHours deadlineWindow');
+  check(t.deadlineWindow!==undefined || t.durationHours!==undefined,'Missing deadline');
+  if(t.durationHours!==undefined) check(Number.isFinite(t.durationHours)&&t.durationHours>0,'Invalid durationHours');
+  if(t.deadlineWindow!==undefined) check(['dawn','storm_clears'].includes(t.deadlineWindow),'Unknown deadline window');
+  if(t.deadlineWindow==='storm_clears') check(!q.triggerSpec.weather.length || q.triggerSpec.weather.includes('storm'),'Impossible storm window');
+  requireText(t.urgencyLabelZh,4,22,'urgencyLabelZh');prose(t.urgencyLabelZh);
+  const a=t.expiredAftermath;
+  shape(a,'journalZh','reactionZh factionId factionRepDelta priceDelta spawnFollowupHook unlockFlag');
+  requireText(a.journalZh,12,160,'expired journalZh');prose(a.journalZh);
+  if(a.reactionZh!==undefined) {requireText(a.reactionZh,8,120,'expired reactionZh');prose(a.reactionZh);}
+  if(a.factionId!==undefined || a.factionRepDelta!==undefined) {
+    check(factions.includes(a.factionId),'Invalid expiry faction');
+    bounded(a.factionRepDelta,-20,20);
+  }
+  if(a.priceDelta!==undefined) bounded(a.priceDelta,-.25,.25);
+  if(a.spawnFollowupHook!==undefined) id(a.spawnFollowupHook);
+  if(a.unlockFlag!==undefined) id(a.unlockFlag);
+}
+
 function validateGraph(q,cast,scenes) {
   const stages=mapById(q.stages), dialogue=mapById(q.dialogues);
   const edges=new Map(), endings=new Set(),used=new Set(),usedRewards=new Set(),usedScenes=new Set();
   let branches=0;
   for(const s of stages.values()) {
     check(kinds.includes(s.kind),'Unknown stage '+s.kind);
+    check(s.id!=='expired','Reserved expiry id');
     if(s.kind==='ending') {
       shape(s,'id kind textKey text reward aftermath','reactionZh');
       if(s.reactionZh!==undefined) prose(s.reactionZh);
@@ -102,6 +153,19 @@ function validateGraph(q,cast,scenes) {
       if(a.spawnFollowupHook!==undefined) id(a.spawnFollowupHook);
       if(a.tradePriceDelta!==undefined) bounded(a.tradePriceDelta,-.25,.25);
       endings.add(s.id);edges.set(s.id,[]);continue;
+    }
+    if(s.kind==='combat' && (s.combat || q.voiceVersion===3 || q.schemaVersion>=3)) {
+      shape(s,'id kind scene combat objectiveZh journalZh','requires');
+      const encounter=s.combat;
+      shape(encounter,'archetype nameZh victoryTo defeatTo');
+      check(['dire_wolf','goblin_iron_raider','false_seal_pikeman'].includes(encounter.archetype),'Unknown combatant');
+      prose(encounter.nameZh);prose(s.objectiveZh);prose(s.journalZh);
+      if(s.requires) list(s.requires,['lowTide','privateWorld','night']);
+      check(scenes.get(s.scene)?.props.filter(p=>p.kind==='encounter').length===1,'Combat requires one encounter anchor');
+      const routes=[encounter.victoryTo,encounter.defeatTo];
+      check(routes[0]!==routes[1] && routes.every(k=>stages.has(k)),'Invalid combat outcomes');
+      edges.set(s.id,routes);usedScenes.add(s.scene);
+      continue;
     }
     shape(s,'id kind scene dialogue','requires objectiveZh journalZh clueFlavorZh');
     for(const key of ['objectiveZh','journalZh','clueFlavorZh']) if(s[key]!==undefined) prose(s[key]);
@@ -153,14 +217,15 @@ function validateGraph(q,cast,scenes) {
   const live=new Set(endings);
   for(const target of live) for(const [k,next] of edges) if(next.includes(target)) live.add(k);
   check(live.size===stages.size,'No path to ending');
-  if(q.tier!=='emergent_local') check(endings.size>=2 && branches && used.size>=3 &&
-    q.stages.some(s=>['investigation','discovery','escort','craft','stealth'].includes(s.kind)),'Thin rare story');
+  if(q.tier!=='emergent_local') check(endings.size>=2 && branches && stages.size-endings.size>=3 &&
+    q.stages.some(s=>['investigation','discovery','escort','craft','stealth','combat'].includes(s.kind)),'Thin rare story');
 }
 
 export function validateBlueprint(q,refs) {
-  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion');
+  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion schemaVersion topology seriesSpec timeLimitSpec setting');
   id(q.id);prose(q.title);check(tiers.includes(q.tier),'Unknown tier');
   trigger(q.triggerSpec,q.worldSeedAllocation);
+  validateSpecs(q);
   if(['unique_scenario','mythic_omen'].includes(q.tier)) check(!q.triggerSpec.repeatable,'Scarce repeats');
   const cast=mapById(q.cast),scenes=mapById(q.scenes);
   for(const a of cast.values()){
@@ -180,15 +245,22 @@ export function validateBlueprint(q,refs) {
   check(Array.isArray(q.rewards)&&q.rewards.length&&new Set(q.rewards).size===q.rewards.length,'Bad rewards');
   q.rewards.forEach(checkReward);assertZeroAffinityExposure(q.dialogues);
   validateGraph(q,cast,scenes);
-  if(q.voiceVersion!==undefined) {
+  if(q.voiceVersion!==undefined || q.schemaVersion>=3) {
     validateVoice(q,catalog);
     for(const reward of q.rewards) prose(catalog.get(reward).flavorZh);
   }
   return q;
 }
 export function validateQuestPack(pack,refs) {
-  shape(pack,'version id quests');id(pack.id);check(pack.version===1,'Unknown pack version');
+  shape(pack,'version id quests','voiceVersion schemaVersion');id(pack.id);check(pack.version===1,'Unknown pack version');
   mapById(pack.quests);
-  for (const q of pack.quests) validateBlueprint(q,refs);
-  return pack;
+  if(pack.voiceVersion!==undefined) check([2,3].includes(pack.voiceVersion),'Unknown pack voice');
+  if(pack.schemaVersion!==undefined) check(Number.isSafeInteger(pack.schemaVersion)&&pack.schemaVersion>0,'Invalid schema version');
+  const quests=pack.quests.map(q=>{
+    const strict=pack.voiceVersion===3 || pack.schemaVersion>=3 || q.schemaVersion>=3;
+    const version=strict?3:(q.voiceVersion??pack.voiceVersion);
+    return validateBlueprint({...q,topology:q.topology??(q.seriesSpec?'series':'standalone'),
+      ...(version?{voiceVersion:version}:{})},refs);
+  });
+  return {...pack,quests};
 }

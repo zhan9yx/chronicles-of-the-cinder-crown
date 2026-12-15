@@ -8930,7 +8930,7 @@ export class BG3CombatEngine {
     }
 
     // 1. Bonus Action: Dip weapon if near fire/brazier
-    if (actor.hp > 0 && actor.bonusAction > 0 && !actor.dippedWeapon) {
+    if (actor.hp > 0 && actor.bonusAction > 0 && !actor.dippedWeapon && (!known.length || known.includes('act_dip'))) {
       const canDip = this.surfaces.some(
         (s) => (s.type === 'fire' || s.type === 'brazier') && this.distance2D(actor.position, s) <= s.radius + 1.8
       );
@@ -8978,6 +8978,7 @@ export class BG3CombatEngine {
       actor.hp > 0 &&
       primary.hp > 0 &&
       actor.bonusAction > 0 &&
+      (!known.length || known.includes('act_shove')) &&
       this.distance2D(actor.position, primary.position) <= meleeReachToPrimary + 0.25
     ) {
       this.executeAction({ actorId: actor.id, actionId: 'act_shove', targetId: primary.id });
@@ -9015,7 +9016,7 @@ export class BG3CombatEngine {
       } else if (this.distance2D(actor.position, primary.position) <= meleeReachToPrimary + 0.35) {
         this.executeAction({ actorId: actor.id, actionId: 'basic_melee', targetId: primary.id });
         executedActions.push('basic_melee');
-      } else {
+      } else if (actor.rangedWeapon) {
         this.executeAction({ actorId: actor.id, actionId: 'basic_ranged', targetId: primary.id });
         executedActions.push('basic_ranged');
       }

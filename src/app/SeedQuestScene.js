@@ -49,3 +49,5 @@ export function spawnQuestEntity(game,{id,spec,position,blocks}) {
   }).catch(error=>{ if(!scope.disposed) console.error('Quest scene',error); });
   return ()=>scope.dispose();
 }
+
+export { startQuestCombat } from './SeedQuestCombat.js';

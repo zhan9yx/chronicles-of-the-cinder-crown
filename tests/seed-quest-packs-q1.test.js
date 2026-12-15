@@ -26,7 +26,7 @@ const __dirname = path.dirname(__filename);
 const QUEST_PACKS_DIR = path.resolve(__dirname, '../src/content/quest_packs');
 
 const PACK_FILES = readdirSync(QUEST_PACKS_DIR)
-  .filter((name) => /^seed_.*\.js$/.test(name))
+  .filter((name) => /^seed_.*_pack(0[1-9]|1[01])\.js$/.test(name))
   .sort();
 
 const LOADED_ENTRIES = await Promise.all(
@@ -255,7 +255,7 @@ test('Q1 registry admits all 11 packs (43 quests) with global uniqueness and top
     assert.ok(!packIds.has(pack.id), `Duplicate pack.id ${pack.id}`);
     packIds.add(pack.id);
     for (const q of pack.quests) {
-      assert.equal(q.voiceVersion, 2, `Quest ${q.id} must be voiceVersion 2`);
+      assert.equal(q.voiceVersion, pack === STARTER_ENTRY.pack ? 3 : 2, q.id);
       validateBlueprint(q);
       validateVoice(q, seedRewardCatalog);
 

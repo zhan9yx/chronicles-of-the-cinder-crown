@@ -3,6 +3,7 @@ export function evaluateTrigger(q,context,config={}) {
   const {triggerSpec:t,worldSeedAllocation:a}=q;
   const luck=Math.max(0,Math.min(1,context.playerProfile?.hiddenLuck ?? 0));
   const behaviors=new Set(context.recentBehaviors);
+  if(q.timeLimitSpec?.deadlineWindow==='storm_clears' && context.weather!=='storm') return 0;
   if (t.afterHook && !context.followupHooks?.includes(t.afterHook)) return 0;
   const allowed=(list,value)=>!list.length||list.includes(value);
   if(!allowed(a.regions,context.regionId)||!allowed(t.regions,context.regionId)||

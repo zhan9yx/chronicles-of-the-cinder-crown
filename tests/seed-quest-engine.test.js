@@ -22,7 +22,7 @@ const ctx={regionId:'hub_grand_freeport',biome:'ocean_coast',weather:'storm',tim
 const boosted={allocationMultiplier:100,triggerMultiplier:100};
 const pool=(worldSeed,config={})=>new WorldSeedQuestDirector({worldSeed,blueprints:seedQuests,rarityConfig:config}).pool;
 test('strict schema, invalid transitions, empty choices, bad IDs and orphan endings',()=>{
-  assert.equal(registerQuestPacks(seedQuestPacks).length,4);
+  assert.equal(registerQuestPacks(seedQuestPacks).length,10);
   for(const mutate of [
     q=>q.dialogues[0].choices=[],
     q=>q.dialogues[0].choices[0].to=q.start,
@@ -334,35 +334,41 @@ test('an authored follow-up waits for the saved consequence, and unknown hooks f
   assert.equal(f.binder.active.q.id,continuation.id);
 });
 
-test('v2 registers, playable edges, public checks and fallback reward flavors cover the full batch',()=>{
+test('v3 registers, playable edges, public checks and fallback reward flavors cover the full batch',()=>{
   const locals=localSignals.flatMap(signal=>Array.from({length:incidentCount(signal)},(_,sequence)=>
     composeLocalQuest({worldSeed:'voice',sequence,context:{...ctx,worldState:{[signal]:10}}})));
   assert.equal(locals.length,12);
   const tags=new Set(),voices=new Set();
   for(const q of [...seedQuests,...locals]) {
-    assert.equal(validateBlueprint(q).voiceVersion,2);
+    assert.equal(validateBlueprint(q).voiceVersion,3);
     for(const s of q.stages) {
       if(s.kind==='ending') {
         assert.notEqual(s.reactionZh,s.text);
         assert.ok(seedRewardCatalog.get(s.reward).flavorZh);
         continue;
       }
+      if(s.combat) {
+        assert.equal(s.kind,'combat');
+        assert.equal(s.dialogue,undefined);
+        continue;
+      }
       const d=q.dialogues.find(d=>d.id===s.dialogue);
       assert.ok([...s.objectiveZh].length<=22);
-      assert.ok([...d.text].length>=50 && [...d.text].length<=120);
+      assert.ok([...d.text].length>=12 && [...d.text].length<=95);
       assert.ok(!voices.has(d.text));voices.add(d.text);
       assert.equal(new Set([s.objectiveZh,s.journalZh,s.clueFlavorZh,d.text]).size,4);
       assert.ok([2,3].includes(d.choices.length));
       for(const c of d.choices) if(c.check) tags.add(checkTag(c.check));
     }
   }
-  assert.deepEqual(tags,new Set(['[察觉]','[游说]','[自然]','[潜行]','[物品：铁凿]']));
+  assert.deepEqual(tags,new Set(['[察觉]','[游说]','[自然]','[潜行]','[物品：铁凿]',
+    '[威吓]','[欺瞒]','[洞察]','[奥术]','[体魄]','[物品：撬锁器]','[物品：绳索]','[物品：公会印章]','[物品：干粮]']));
   for(const reward of seedRewardCatalog.listAll()) validateRewardCopy(reward);
   assert.throws(()=>validateVoice(seedQuests[0],new Map()),/flavorZh/);
   assert.throws(()=>validateRewardCopy({nameZh:'青瓷杯',flavorZh:'触发率提高了五成，快来试试。'}),/Private/);
 });
 
-test('v2 admission rejects page turns, cosmetic choices, leaks and missing or duplicated registers',()=>{
+test('v3 admission rejects page turns, cosmetic choices, leaks and missing or duplicated registers',()=>{
   for(const mutate of [
     q=>q.stages[0].objectiveZh='找'.repeat(23),
     q=>q.stages[0].objectiveZh='去',
@@ -429,16 +435,25 @@ test('versionless saved v1 tuples without a journal can still be restored and co
   assert.equal(g.rewards.serialize().receipts.length,1);
 });
 
-test('the v2 authoring example is an executable pack with a distinct failure ending',async()=>{
+test('all three v3 authoring examples are executable packs and the first has a costly failure',async()=>{
   const doc=readFileSync(new URL('../docs/SEED_QUEST_AUTHORING_SKILL.md',import.meta.url),'utf8');
   const path=new URL('../src/domain/quests/seed/StoryBuilder.js',import.meta.url);
-  const source=doc.split('```js\n')[1].split('```')[0].replace('../../domain/quests/seed/StoryBuilder.js',path.href);
-  const mod=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(source));
-  const [example]=registerQuestPacks([mod.default]);
-  assert.equal(example.voiceVersion,2);
+  const examples=doc.split('```js\n').slice(1);
+  assert.equal(examples.length,3);
+  const packs=[];
+  for(const part of examples) {
+    const source=part.split('```')[0].replace('../../domain/quests/seed/StoryBuilder.js',path.href);
+    const mod=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(source));
+    packs.push(mod.default);
+  }
+  const [example,first,last,timed]=registerQuestPacks(packs);
+  assert.equal(example.voiceVersion,3);
+  assert.equal(first.seriesSpec.seriesId,last.seriesSpec.seriesId);
+  assert.ok(timed.timeLimitSpec.expiredAftermath.journalZh);
   const f=fixture();
   assert.ok(f.binder.activate(example,'sample_0',ctx).ok);
-  assert.equal(choose(f,'coax').ending,'crumb');
+  assert.equal(choose(f,'bluff').ending,'barred');
+  assert.ok(f.binder.aftermath.standings.kingdom_morningstar<0);
 });
 
 test('every composed incident can be played through either resolution with a distinct response',()=>{

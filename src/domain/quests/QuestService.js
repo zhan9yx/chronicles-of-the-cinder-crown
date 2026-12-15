@@ -366,6 +366,7 @@ function normalizeQuestDefinition(rawDef) {
   const normalized = {
     id: questId,
     title: sanitizeText(rawDef.title || rawDef.name || questId, questId),
+    ...publicQuestFields(rawDef),
     turnInNpcId: isNonEmptyString(rawDef.turnInNpcId) ? rawDef.turnInNpcId.trim() : null,
     prerequisiteFlags: Array.isArray(rawDef.prerequisiteFlags)
       ? rawDef.prerequisiteFlags.filter(isNonEmptyString).map((f) => f.trim())
@@ -380,6 +381,11 @@ function normalizeQuestDefinition(rawDef) {
     throw new Error(`Quest definition "${questId}" failed text hygiene: ${hygiene.errors[0].message}`);
   }
   return normalized;
+}
+
+function publicQuestFields(source) {
+  const keys = ['topology', 'seriesId', 'seriesTitleZh', 'chapterIndex', 'totalChapters', 'urgencyLabelZh', 'deadlineHour'];
+  return Object.fromEntries(keys.filter(k => typeof source[k] === 'string' || Number.isFinite(source[k])).map(k => [k, source[k]]));
 }
 
 export class QuestService {
@@ -523,6 +529,16 @@ export class QuestService {
       }
     }
     return deepFreeze(out);
+  }
+
+  /** Close an accepted quest without completing objectives or creating reward locks. */
+  expireQuest(questId, actorId, expiredAtHour) {
+    const state = this._questStates.get(questId);
+    if (state?.status !== 'ACTIVE' || state.acceptedByActorId !== actorId || !Number.isFinite(expiredAtHour)) return false;
+    state.status = 'EXPIRED';
+    state.expiredAtHour = expiredAtHour;
+    state.expiredAtRevision = this._advanceRevision();
+    return true;
   }
 
   setWorldFlag(flagKey, value = true) {
@@ -790,6 +806,7 @@ export class QuestService {
     const state = {
       questId: def.id,
       title: def.title,
+      ...publicQuestFields(def),
       status: immediatelyReady ? 'READY_TO_TURN_IN' : 'ACTIVE',
       currentStageId: firstStage.id,
       visitedStageIds: [firstStage.id],
@@ -1362,6 +1379,9 @@ export class QuestService {
       return fail;
     }
 
+    if (state.status === 'EXPIRED') {
+      return this._makeFailureResult(generatedCommandId, 'QUEST_EXPIRED', '任务已经过期。');
+    }
     if (!stageDef) {
       const fail = this._makeFailureResult(
         generatedCommandId,

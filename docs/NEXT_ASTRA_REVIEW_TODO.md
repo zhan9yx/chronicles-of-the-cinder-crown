@@ -1,8 +1,10 @@
 # 后续 Astra (`01a277a9`) 复用评审与系统演进 TODO 清单
 
-> 更新时间：2026-12-15 15:56  
+> 更新时间：2026-12-15 16:38  
 > 关联保留会话：`01a277a9-6c87-7961-977f-9a0d05663f25`（已原生 compact，命名 `dod-astra-architect-main`，详见 [ASTRA_SESSION_REGISTRY.md](ASTRA_SESSION_REGISTRY.md)）  
-> 前置进度：Session 3 Round Q1 **已交付并合入 `main`**（10 包 / 39 条剧情 / 117 结局，全 6 项门禁 0 违规）；等待 Session 2 完成 Waves 11–16 全量资产（或由用户确认先启动 TODO 1+2）。
+> **双线分治策略（保持上下文干净）**：
+> - **Astra 任务线 A（剧情与任务系统）**：当前正运行 Turn 3（`TODO 1 + TODO 2`），完成后追加 **TODO 2.5（任务专属素材生产衔接 + 任务触发/接取/日志追踪 UX）**；
+> - **Astra 任务线 B（Session 2 V3 素材质检）**：待 Session 2 Waves 14–16 跑完 **2,661 / 2,661 = 100%** 后单独发起 **TODO 3（0 Token 全扫 + 7 大类每类 1 件 WebGL2 精审）**，并同步把“任务专属建模需求单”并入 Session 2 后续产线。
 
 ---
 
@@ -13,11 +15,11 @@
   2. **强行搞笑、莫名其妙**：例如《烧瓶里的药水变方了》里的“隔壁酒馆突然爆出一声齐吼干杯，琥珀方冻直接弹进了我嘴里——薄荷柑橘味，打了个嗝后连暗处木纹都看得清清楚楚”——卡通闹剧式失手旁路出戏，破坏世界观沉浸感。
   3. **任务标题莫名其妙**：例如《滴水兽朝里看》《两枚家徽一辆车》《烧瓶里的药水变方了》《雾钟慢半拍》《退潮前别拔塞》《空泊位系着缆》——为避开“XX的YY”偏正短语而矫枉过正，集体滑向怪诞脑筋急转弯/故弄玄虚的怪标题（根源也包括 v2.2 Skill 示例里自带的《面粉长腿了》《锅里下雪了》《池塘搬家》带偏了 Session 3）。
   4. **引擎硬限制导致对白写满**：`src/domain/quests/seed/QuestVoice.js` 强限 `spokenLineZh >= 50` 字，导致 NPC 无法像 BG3 / 巫师3 / 芙莉莲 / 刀剑神域那样说短促有力、留白克制的 10–40 字对白。
-- **补充语料底座（3 路 Neon subagent 并行收集中）**：
-  - `docs/narrative_reference/03_isekai_lightnovel_corpus.md`：穿越日漫/轻小说（刀剑神域、转生史莱姆、Overlord、记录的地平线、盾之勇者、香格里拉·边境、无职转生、格林姆迦尔、芙莉莲、迷宫饭）真实文本、篇章/事件命名与克制幽默/冒险张力范式；
-  - `docs/narrative_reference/04_real_rpg_quest_transcripts.md`：BG3 / 巫师3 / 魔兽世界 / FF14 / 上古卷轴5 / 天国：拯救 / 怪物猎人 80+ 真实官中任务标题与多轮短句对白原稿；
-  - `docs/narrative_reference/05_round_q1_tone_postmortem.md`：Round Q1 全 43 条任务的逐条标题与文风病理诊断 + Skill 根因追溯。
-- **产出**：由 Astra (`01a277a9`) 结合 `01`–`05` 全部语料、Round Q1 实际成稿与用户反馈，彻底重构 `docs/SEED_QUEST_AUTHORING_SKILL.md`（v3.0）、`QuestVoice.js` 字数与文风规则、示范样本与 Round Q1 精修/重写清单，在文风完全校准前不开 Round Q2。
+- **补充语料底座（全部收集完成并已交付 Astra Turn 3）**：
+  - `docs/narrative_reference/03_isekai_lightnovel_corpus.md`：穿越日漫/轻小说（刀剑神域、转生史莱姆、Overlord、记录的地平线、盾之勇者、香格里拉·边境、无职转生、格林姆迦尔、芙莉莲、迷宫饭）66 条真实标题与 18 段实录对白；
+  - `docs/narrative_reference/04_real_rpg_quest_transcripts.md`：BG3 / 巫师3 / 魔兽世界 / FF14 / 上古卷轴5 / 天国：拯救 / 怪物猎人 140 条真实官中任务标题与 18 段短句对白原稿；
+  - `docs/narrative_reference/05_round_q1_tone_postmortem.md`：Round Q1 全 43 条任务的逐条标题与文风病理诊断 + 7 条源码根因定位。
+- **状态**：**Astra Turn 3 正在执行中**（已改完 11 个核心引擎/语体/拓扑文件，正在编写 v3.0 金标示范任务、Skill v3.0 与测试）。
 
 ---
 
@@ -26,18 +28,51 @@
   1. **独立任务（Standalone）**：单篇自洽、可独立触发完结的支线或奇遇。
   2. **多任务连续系列（Multi-Quest Arc / Series）**：不仅限于单条任务内部多阶段，而是由 **多条先后衔接的独立任务（A → B → C）** 组成的长线系列（支持跨数个游戏日冷却/延迟、跨主城与私人荒野演化、基于上一篇具体结局分支开启不同下一篇、香格里拉式连环独特剧情线），明确区别于零散 `afterHook` 彩蛋，具备系列归属、阶段演化与防断链校验。
   3. **时效性任务（Time-Sensitive / Expiring / Windowed）**：支持明确时间窗口与截止期限（例如“下次退潮前 / 3 个游戏日内 / 庆典闭幕前 / 暴雪封路前”），**超时不卡死在任务栏**，而是自动触发自然的“错过/未干预世界后果”（`expiredAftermath` / 替代后续钩子），并有清晰的 HUD/手札紧迫感提示。
-- **产出**：由 Astra (`01a277a9`) 设计并实现缺失的引擎与 Schema 字段，同步升级 `SEED_QUEST_AUTHORING_SKILL.md`、批量生产 workflow 与 `npm run eng:quests` 自动门禁（含系列拓扑无环与超时分支可达性检验）。
+- **产出**：由 Astra (`01a277a9`) 设计并实现缺失的引擎与 Schema 字段，同步升级 `SEED_QUEST_AUTHORING_SKILL.md`、批量生产 workflow 与 `npm run eng:quests` 自动门禁（含系列拓扑无环与超时分支可达性检验）。（**当前正在 Astra Turn 3 中落地**）
 
 ---
 
-## TODO 3：Session 2 全量完工后的零 Token 全库扫描 + 每类 1 件精抽（共 7 件）
-- **触发时机**：Session 2 完成 Waves 11–16（全部 2,661 件 Voxel V3 资产合入 `main`）后。
+## TODO 2.5：任务专属素材生产链路 + 真实游戏级任务触发、接取与追踪系统（Turn 3 之后紧接推进）
+1. **任务专属素材建模链路（打通 Session 3 剧情工厂 ↔ Session 2 素材工厂）**：
+   - 不再局限于只能复用通用素材库；为高记忆点奇遇/长线系列任务设计标准化的**专属资产需求单契约**（例如 `customAssetRequests` / `quest_asset_manifest.json`，声明专属场景建筑/遗迹布景、关键任务道具/信物、独特怪物或 NPC 外观的尺寸、类别、风格锚点与挂载位点）。
+   - Session 3 写剧情时先复用成熟通用资产，确需专属标志物时开出标准化资产需求单（先以受控占位或校验标识解耦），由 **Session 2（Voxel V3 / 或后续 3D 产线）** 按统一准入规范批量建模并合入对应 pack，实现剧情与专属美术资产的双向闭环。
+2. **任务多样化触发方式、进入任务日志规则与追踪体验（Discovery → Journal → Tracking UX）**：
+   - **多样化触发入口**：梳理并实装真实 RPG 的多种发现/触发途径——公会悬赏板/酒馆布告（`board_notice`）、酒馆/街巷偷听传闻与 NPC 主动搭话（`rumor_overhear` / `npc_hail`）、场景物件/尸体/残页/兽迹调查触发（`object_inspect`）、野外突发伏击/奇遇/天象事件（`ambush_encounter` / `environmental_event`）、隐藏条件/幸运值触发的独特剧情（`hidden_unique_trigger`）、跨日信使/回信推送长线续章（`courier_followup`）。
+   - **进入任务日志与状态分层**：区分**线索/传闻（Lead/Rumor）**、**待接取/可拒绝委托（Offer: Accept/Decline/Defer）**、**进行中（Active）**、**当前置顶追踪（Tracked/Pinned）**、**已完结/已过期归档（Completed/Expired/Failed）**，避免路过就硬塞满屏任务。
+   - **追踪任务（Quest Tracking）机制**：支持玩家手动切换主追踪任务（单选/置顶）、右侧紧凑 HUD 追踪条（任务名 + 当前一步简洁目标 + 限时任务倒计时紧迫提示 + 区域/罗盘方向指引，且对悬疑/独特剧情支持“模糊区域指引、不剧透谜底”模式）。
+
+---
+
+## TODO 3：Session 2 全量完工质检 + 资产表达/交互/渲染性能底层架构升级（Astra Turn 3 Compact 后即刻推进）
+> 本段包含两部分：**Part 3A（底层资产/材质/交互/生物动作/桌面性能架构与代码，无需等 Wave 16 即可在 Turn 3 Compact 后直接开工）** + **Part 3B（等 Session 2 Waves 14–16 达成 2,661/2,661 后执行 0 Token 全扫 + 7 大类每类 1 件精抽）**。
+
+### Part 3A：超大建筑、动态构件、非体素材质、可交互家具、差异化生物逻辑与桌面级渲染性能（方案 + Skill + 实装代码）
+1. **超大建筑规格 & Skill 体系拓宽**：
+   - 打破“所有建筑规格相近”的局限，新增**巨构/地标建筑 Skill**（皇宫王座厅、大教堂/圣殿、百层深井主塔、大型公会总部、城门堡垒、跨海石桥/大型船坞等）：采用模块化分翼/分跨拼装（Modular Bays/Wings）、重复柱廊/飞扶壁实例化（`InstancedMesh`）、内外壳分离与流式按需加载，而非塞进单个超重体素网格；并据此盘点拓宽 Skill 品类与缺失素材清单。
+2. **动态构件与软体渲染（构建时声明契约 + 运行时统一驱动）**：
+   - **机械转动/摆动件**：风车叶片、水车、钟表指针、酒馆挂牌、港务吊机、吊桥等，在资产构造期通过标准化子组/轴心声明（`kineticParts` / pivot sockets），由运行时共享驱动器统一旋转摆动（零逐帧重建几何体）。
+   - **软体布料（旗帜、帘子、帐篷遮棚、挂毯、床被）**：独立布料材质通道 + 顶点着色器风场扰动（带钉固权重 vertex wind shader，不靠僵硬静态体素也不做昂贵 CPU 物理布料），按材质合批零额外 DrawCall。
+3. **非体素混合材质通道（玻璃窗 + 非体素水体）**：
+   - **透明/彩绘窗户**：与墙体不透明体素材质解耦，采用专用玻璃窗材质通道（半透明着色/低 overdraw + 夜间室内暖光自发光窗效 + 窗棂体素框），兼顾阴影与半透明渲染性能。
+   - **水体（喷泉、水池、水渠、瀑布、浴池）**：绝不用死板体素堆水；在资产构造期声明 `waterFeatures` 水面/水柱锚点与轮廓，由运行时统一绑定轻量级共享水体 Shader（法线流动、菲涅耳反射、涟漪/水花泡沫、浅深渐变）。
+   - **职责边界明确**：资产构造期只声明**几何壳体 + 材质通道标签 + 结构化挂点/关节契约**，运行时由统一可复用引擎系统驱动，绝不在 2,661 个资产文件里各自硬编码 `update()` 逻辑。
+4. **家具深度交互逻辑（开抽屉 / 开柜门 / 掀箱盖 / 存物 / 坐躺 / 点炉）**：
+   - 构造期声明关节活动子部件（`articulations`：平移抽屉轴与行程、合页柜门/箱盖旋转轴与角度）与容器/交互属性（`storageProfile`、`interactionSockets`）；
+   - 运行时由统一交互与容器控制器承接射线拾取、E 键提示、平滑阻尼开关动画、音效钩子与储物格持久化——高度复用但外观与动作轨迹随资产声明各异。
+5. **生物动作与行为逻辑（可复用但绝不千篇一律）**：
+   - 构建**步态原型库 × 物种参数化运动 DNA（`motionProfile`）× 叠加次级动作与待机微行为**：涵盖两足/四足/羽翼飞禽/蛇形/节肢甲壳/水生游动/悬浮灵体/重型巨兽等原型，结合物种专属步频、脊柱摆动、振翅非对称度、尾羽延迟、呼吸幅度、觅食/警觉/栖息微动作与战斗前摇，做到框架复用而个体鲜活不雷同。
+6. **客户端安装后的真实桌面渲染性能架构（Tauri 打包 / Mac & PC 60 FPS 目标）**：
+   - 针对自由港 31 栋 LOD0 实测已达 631 万顶点的现况，落地多级 **LOD0/LOD1/LOD2/远景代理**、共享材质桶合批与实例化（`opaque_voxel / cloth_wind / glass_window / water_surface / emissive`）、室内家具按进屋/临近动态水合与卸载、视锥/距离剔除、阴影级联与 Shader 变体预算守卫，以及自动化性能基线验证。
+7. **交付物**：完整架构方案 + 扩展 Voxel V3.2 Skill 集 + 真实可复用运行时引擎代码（动态机械/风场布料/玻璃/水体/关节家具交互/参数化生物运动/性能与 LOD 守卫）+ 示范资产端到端验证与单测。
+
+### Part 3B：Session 2 全量完工后的零 Token 全库扫描 + 每类 1 件精抽（共 7 件）
+- **触发时机**：Session 2 完成 Waves 14–16（全部 **2,661 / 2,661 = 100%** Voxel V3 资产合入 `main`）后。
 - **省 Token 精准流程**：
   1. **全库自动化扫描（0 LLM Token）**：本地直接运行 `npm run eng:v3-scan -- --all-v3 --emit-plan docs/voxel_v3/ALL_WAVES_REMEDIATION_PLAN.md --emit-schedule docs/voxel_v3/all_waves_remediation_schedule.json`，十几秒全扫 2,661 件并生成零冲突 Session 2 返修排期。
-  2. **每类抽 1 件给 Astra 精审（仅 7 件，极省 Token）**：从 Session 2 新产出的全部 **7 个资产类别**（建筑与室内、小道具/美食/遗物、家具与陈设、生物与骨骼、植被与地貌、装备与服饰、载具与机构）各抽 1 件代表资产，拍 WebGL2 实机图 + 对应源码交给保留的 Astra 会话 (`01a277a9`) 复核，校准扫描器阈值与盲区后，再将最终精简精准的返修单交回 Session 2 统一返工。
+  2. **每类抽 1 件给 Astra 精审（仅 7 件，极省 Token）**：从 Session 2 新产出的全部 **7 个资产类别**各抽 1 件代表资产，拍 WebGL2 实机图 + 源码交 Astra 复核并校准扫描器阈值，随后将“全库返修单 + Part 3A 新规范精细化单 + TODO 2.5 任务专属素材单”统一发回 Session 2 推进。
 
 ---
 
 ## 并行后台工厂跟踪（15 分钟自动守望）
-- **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— Waves 01–10（1,717 件）已上线，Wave 11 & Wave 12 全 9 门禁均已通过，当前正跑 Wave 13（`3/7` 子智能体运行中），完成后立刻导出 `voxel-v3-waves11-13-*.zip`。
-- **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— **Round Q1 已圆满交付并合入 `main`**（`seed-quests-round-q1-6446811-to-3311e2e.zip`，10 包 / 39 条剧情 / 117 结局，全 6 项门禁与 21/21 集成测试通过），当前静待用户审阅与 TODO 1+2 架构升级后再开启 Round Q2。
+- **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— Waves 01–13（**2,217 / 2,661 = 83.3%**）已合入并部署至 `gh-pages`（`ba2e548`）；当前正跑最后三波 **Waves 14–16** 收官冲刺。
+- **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— Round Q1 已落盘但文风未达标，**已暂停 Round Q2**，待 Astra 完成 v3.0 校准 + 用户确认示范文本后再派发返修与新批次。
