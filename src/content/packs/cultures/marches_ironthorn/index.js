@@ -41,6 +41,8 @@ import {
   IRONTHORN_RELIC_SPEC,
   IRONTHORN_WEAPON_INSTRUMENT_SPECS,
 } from './ironthornSpecs.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgradeIronthornEntry } from './mastercraftPart1.js';
 
 const PACK_ID = 'pack_c3_culture_marches_ironthorn';
 const PACK_DOMAIN = 'cultures';
@@ -2233,15 +2235,17 @@ const REGISTRY_DISPATCH_BY_BASE = Object.freeze({
 });
 
 function buildAllIronthornEntries() {
-  return Object.freeze([
-    ...IRONTHORN_BUILDING_SPECS.map((spec, idx) => createBuildingEntry(spec, idx)),
-    ...IRONTHORN_FURNISHING_SPECS.map((spec) => createFurnishingEntry(spec)),
-    ...IRONTHORN_GARMENT_SPECS.map((spec) => createGarmentEntry(spec)),
-    ...IRONTHORN_WEAPON_INSTRUMENT_SPECS.map((spec) => createWeaponOrInstrumentEntry(spec)),
-    ...IRONTHORN_DISH_SPECS.map((spec) => createDishEntry(spec)),
-    createRelicEntry(IRONTHORN_RELIC_SPEC),
-    createMastiffEntry(IRONTHORN_PET_SPEC),
-  ]);
+  return Object.freeze(
+    [
+      ...IRONTHORN_BUILDING_SPECS.map((spec, idx) => createBuildingEntry(spec, idx)),
+      ...IRONTHORN_FURNISHING_SPECS.map((spec) => createFurnishingEntry(spec)),
+      ...IRONTHORN_GARMENT_SPECS.map((spec) => createGarmentEntry(spec)),
+      ...IRONTHORN_WEAPON_INSTRUMENT_SPECS.map((spec) => createWeaponOrInstrumentEntry(spec)),
+      ...IRONTHORN_DISH_SPECS.map((spec) => createDishEntry(spec)),
+      createRelicEntry(IRONTHORN_RELIC_SPEC),
+      createMastiffEntry(IRONTHORN_PET_SPEC),
+    ].map((entry) => upgradeIronthornEntry(entry))
+  );
 }
 
 const IRONTHORN_ENTRIES = buildAllIronthornEntries();
@@ -2250,6 +2254,7 @@ export const pack = Object.freeze({
   contractVersion: 1,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: PACK_DOMAIN,
   polityIds: Object.freeze([IRONTHORN_POLITY_ID]),
   baseClassesUsed: PACK_BASE_CLASSES_USED,
