@@ -42,6 +42,7 @@ import {
   FROSTPASS_POLITY_ID,
   FROSTPASS_WEAPON_INSTRUMENT_SPECS,
 } from './frostpassSpecs.js';
+import { MASTER, upgradeFrostpassEntry } from './mastercraftPart1.js';
 
 const PACK_ID = 'pack_c4_culture_ironthorn_frostpass_garrison';
 const PACK_DOMAIN = 'cultures';
@@ -2042,15 +2043,17 @@ const REGISTRY_DISPATCH_BY_BASE = Object.freeze({
 });
 
 function buildAllFrostpassEntries() {
-  return Object.freeze([
-    ...FROSTPASS_BUILDING_SPECS.map((spec, idx) => createBuildingEntry(spec, idx)),
-    ...FROSTPASS_FURNISHING_SPECS.map((spec) => createFurnishingEntry(spec)),
-    ...FROSTPASS_GARMENT_SPECS.map((spec) => createGarmentEntry(spec)),
-    ...FROSTPASS_WEAPON_INSTRUMENT_SPECS.map((spec) => createWeaponOrInstrumentEntry(spec)),
-    ...FROSTPASS_DISH_SPECS.map((spec) => createDishEntry(spec)),
-    createFactionPropEntry(FROSTPASS_FACTION_PROP_SPEC),
-    createWendigoMonsterEntry(FROSTPASS_MONSTER_SPEC),
-  ]);
+  return Object.freeze(
+    [
+      ...FROSTPASS_BUILDING_SPECS.map((spec, idx) => createBuildingEntry(spec, idx)),
+      ...FROSTPASS_FURNISHING_SPECS.map((spec) => createFurnishingEntry(spec)),
+      ...FROSTPASS_GARMENT_SPECS.map((spec) => createGarmentEntry(spec)),
+      ...FROSTPASS_WEAPON_INSTRUMENT_SPECS.map((spec) => createWeaponOrInstrumentEntry(spec)),
+      ...FROSTPASS_DISH_SPECS.map((spec) => createDishEntry(spec)),
+      createFactionPropEntry(FROSTPASS_FACTION_PROP_SPEC),
+      createWendigoMonsterEntry(FROSTPASS_MONSTER_SPEC),
+    ].map((entry) => upgradeFrostpassEntry(entry))
+  );
 }
 
 const FROSTPASS_ENTRIES = buildAllFrostpassEntries();
@@ -2059,6 +2062,7 @@ export const pack = Object.freeze({
   contractVersion: 1,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: PACK_DOMAIN,
   polityIds: Object.freeze([FROSTPASS_POLITY_ID]),
   baseClassesUsed: PACK_BASE_CLASSES_USED,
