@@ -10,71 +10,71 @@ const item=key=>({type:'item',key,value:1});
 const hunt=story({
   voiceVersion:3,id:'splitjaw_contract',title:'猎杀裂颚狼',tier:'rare_chain',
   trigger:{regions:['wilderness'],timeOfDay:['dusk','night'],worldStatePredicates:[{key:'monsterPopulation',op:'gte',value:2}]},
-  cast:[actor('bren','布伦','牧场管事','谈到赔偿才肯把人名说全。','roadside','terms')],
+  cast:[actor('bren','布伦','牧场管事','不到谈赔偿那一刻，绝不肯把死伤者的姓名说全。','roadside','terms')],
   scenes:[scene('fold','roadside',pouch),
     scene('gully','roadside','c6_mnt_northland_frost_wolf','slope','pack_c6_wow_mounts_caravans_companions','encounter')],
   beats:[
     beat('terms','investigation','fold','bren','查验裂颚狼的悬赏',
-      '牧场悬赏一头吃人的裂颚狼。布伦拿出了死者的靴子，鞋底还沾着湿泥。',
-      '靴筒里塞着半张纸。墨迹没干。',
-      '赏金凭狼皮领。那双靴子放下，家属还没来认。',[
-        ['read','死者还给你写了封信？','witness'],
-        ['name','报个名字。否则我请巡林队来问。','witness',skill('intimidation',2),'ravine'],
-        ['hunt','带路。别让它闻见咱们。','ravine']]),
+      '牧场挂出悬赏要猎杀一头吃人的裂颚狼，管事布伦递来死者的旧靴当凭证，可鞋底还沾着湿泥。',
+      '靴筒里塞着半张折起来的纸条，上面的墨迹都还没干透。',
+      '赏金按规矩凭狼皮现结，至于那双靴子你放回桌上吧，家属还没过来认呢。',[
+        ['read','死人还能顺手给你写封墨迹未干的信？','witness'],
+        ['name','把遇害者的名字报出来，不然我这就请巡林队过来问。','witness',skill('intimidation',2),'ravine'],
+        ['hunt','前头带路，顺风走别让那畜生闻见血味。','ravine']]),
     beat('witness','dialogue','fold','bren','问清牧人的下落',
-      '牧人还活着。布伦把求救信压在靴底，催我先去猎狼。',null,
-      '信是我弟弟写的。我已经派了两个人下去。他们也没回来。',[
-        ['cover','我引开狼。你把人拖上来。','ravine'],
-        ['bluff','巡林队在坡上。你的人最好比他们先到。','rescue',skill('deception'),'ravine'],
-        ['leave','我从背坡下去，不走兽径。','rescue',skill('stealth',4),'ravine']]),
+      '牧人其实还活着，布伦把求救信压在靴底，急着催我先去把裂颚狼干掉。',null,
+      '信是我弟弟写的，可我已经先后打发了两个伙计下沟，到现在也没见人回来。',[
+        ['cover','我去沟口把狼引开，你趁空带人把伤员拖上来。','ravine'],
+        ['bluff','巡林队就在西坡巡逻，你的人最好赶在他们之前把沟清干净。','rescue',skill('deception'),'ravine'],
+        ['leave','我不走兽径，直接从背坡绕下去接人。','rescue',skill('stealth',4),'ravine']]),
     combatBeat('ravine','gully','在沟底迎战裂颚狼',
-      '狼还守在沟口。断腿的牧人趴在一辆翻倒的货车下。',
+      '裂颚狼还堵在南沟口不肯挪步，断了腿的牧人正死死趴在一辆翻倒的货车底下。',
       {archetype:'dire_wolf',nameZh:'裂颚狼',victoryTo:'kill',defeatTo:'rout'}),
   ],
   endings:[
-    ending('kill','少一张皮也照付。把它盖在他身上吧。',
-      '狼死了。我们抬回了牧人，另两个人只找到了一个。布伦付了三份赔偿。','rew_ttl_t1_gorge_hunter',forest,4,-.03),
-    ending('rescue','我替弟弟谢你。赏金……你签的是猎狼的契约。',
-      '牧人被救了上来。布伦承认他谎报了死讯，好让公会提高悬赏。南沟依然封着。',boots,forest,2,.04),
-    ending('rout','你能走就先走。那副担架已经有人用了。',
-      '我没能守住沟口。牧场撤到石墙以内，悬赏翻了一倍。',ration,forest,-4,.09),
+    ending('kill','少一张完整狼皮也照全额付你，拿这块布先盖在他身上吧。',
+      '裂颚狼伏诛了，我们把断腿的牧人抬回谷口，另外两个先下去的伙计只找回一个。回到牧场后，布伦没再辩解，照单付了三份抚恤。','rew_ttl_t1_gorge_hunter',forest,4,-.03),
+    ending('rescue','人算救回来了，我替我弟弟谢你，不过赏金另说——你签的是猎狼的契约。',
+      '牧人总算活着被抬了上来，布伦这才承认自己谎报了死讯，好逼公会把悬赏往上提一档，只是南沟依旧封着没人敢进。',boots,forest,2,.04),
+    ending('rout','你还走得动就先撤回石墙吧，场子里那副担架已经有人用上了。',
+      '没能守住沟口，牧场连夜把牲口全赶回了石墙以内，第二天清早，公会布告栏上的悬赏直接翻了一倍。',ration,forest,-4,.09),
   ],
 });
 
 const hearing=story({
   voiceVersion:3,id:'royal_witness',title:'王后的证人',tier:'rare_chain',
   trigger:{regions:['capital_morningstar_dawncrest'],timeOfDay:['day']},
-  cast:[actor('ise','伊瑟','王庭书记官','照例请证人核对自己的死期。','nearby','oath')],
+  cast:[actor('ise','伊瑟','王庭书记官','说话温吞客气，归档前照例请每一位证人核对自己的死期。','nearby','oath')],
   scenes:[scene('court','nearby',ledger)],
   beats:[
     beat('oath','dialogue','court','ise','向伊瑟索取庭审记录',
-      '禁卫队长被控在王后酒里下毒。唯一的证人死在开庭前，卷宗里却有今天的口供。',
-      '两张纸钉在一起。昨天的死亡证明，今天的宣誓书。',
-      '我替死者录口供。偶尔也替活人录。后者改得多些。',[
-        ['law','王庭准许召回亡者？','wax'],
-        ['test','我想看看你用的招魂蜡。','wax',skill('arcana',2),'recuse']]),
+      '禁卫队长被控在王后酒里下毒，唯一的证人早在开庭前断了气，卷宗里却夹着今天刚签的口供。',
+      '两张羊皮纸用铜钉扣在一处，前页是昨天的死亡证明，后页竟是今早的宣誓书。',
+      '我干的就是替死人录口供的差事，偶尔也替活人记两笔，只不过活人的供词通常要多改几遍。',[
+        ['law','王庭的律法什么时候准许召回亡者作证了？','wax'],
+        ['test','让我验一眼你封卷用的那块招魂蜡。','wax',skill('arcana',2),'recuse']]),
     beat('wax','investigation','court','ise','核对死者的原话',
-      '招魂蜡要含在舌下，只能复述死者听见的最后一句话。有人趁蜡还软，咬过第二次。',
-      '两排齿印一深一浅。浅的那排，左门牙缺了一角。',
-      '“是队长下的毒。”你听清了？好。现在想想，这话是谁说给他听的。',[
-        ['teeth','让递酒的侍从张嘴。','seal',skill('insight',2),'recuse'],
-        ['record','把蜡和原话都呈上去。','open']]),
+      '招魂蜡要含在死者舌下，只能原样复述他临终前听见的最后一句话，可有人趁蜡还软着又咬过第二次。',
+      '蜡块边缘留着两排一深一浅的齿印，浅的那排左门牙明显缺了一角。',
+      '“是队长下的毒。”话你是听真切了，可你不妨再想想，临死前到底是谁把这五个字念给他听的。',[
+        ['teeth','叫那个替王后递酒的侍从张开嘴看看。','seal',skill('insight',2),'recuse'],
+        ['record','把原蜡和复述词一并呈给法官就是了。','open']]),
     beat('seal','choice','court','ise','决定是否传唤侍从',
-      '第二道齿印与侍从的缺牙吻合。伊瑟承认，那孩子是王后的私生子。未成年证人须由生父具名。',null,
-      '传票上得写父名。这一栏，我已经空了十七年。',[
-        ['sign','我签传唤令。父名这一栏，你填。','trial'],
-        ['close','只交蜡。让法官自己问。','open'],
-        ['burn','替我向王后讨个人情。','silence']]),
+      '第二道齿印和侍从的缺牙严丝合缝，伊瑟终于承认那孩子是王后的私生子，而按王庭旧例，未成年证人必须由生父具名传唤。',null,
+      '传票最底下那一栏得写上生父的名字，可我提着笔，已经把它空了整整十七年。',[
+        ['sign','传唤令由我来签，生父那一栏你自己填吧。','trial'],
+        ['close','我只呈交招魂蜡，剩下的留给法官当庭去问。','open'],
+        ['burn','这事就烂在卷宗房里，替我向王后讨个人情。','silence']]),
   ],
   endings:[
-    ending('trial','笔还给我。做父亲的总得签一次。',
-      '伊瑟在父名栏签了字。队长获释，侍从与书记官一同被带走。','rew_ttl_t1_court_witness',crown,-5),
-    ending('open','法官会听出疑点。他的耳朵一向看座次办事。',
-      '我呈交了原蜡。王庭延期审理，队长仍被关押，侍从调往边境。',seal,crown,1),
-    ending('silence','王后说你会开这个价。收好，她只认一次。',
-      '蜡在壁炉里熔尽。队长被判流放，我得到一次不必通报的觐见。',cloak,crown,5,.03),
-    ending('recuse','你连蜡的正反都认错了。下一位。',
-      '书记官撤掉了我的旁听席。庭审照旧，那份口供再也没人质疑。',ration,crown,-2),
+    ending('trial','把笔还给我吧，横竖做父亲的，这一生总得老老实实签上一次。',
+      '伊瑟在生父栏写下了自己的名字，禁卫队长当庭获释，那名年轻侍从与书记官一同被卫兵带离了议事厅。','rew_ttl_t1_court_witness',crown,-5),
+    ending('open','法官自然能听出蜡里的蹊跷，只不过他那双耳朵，向来是看座次远近办事的。',
+      '我把原蜡交上了王庭，主审官随即宣布延期再审，禁卫队长仍被押在塔楼，那名侍从则被悄无声息调去了北境。',seal,crown,1),
+    ending('silence','王后早猜到你会开这个价，这枚信物收好，她只认这一次。',
+      '那块招魂蜡很快在壁炉里化得干干净净，禁卫队长被判流放，而我换来了一次不必经人通报的觐见。',cloak,crown,5,.03),
+    ending('recuse','连招魂蜡的正反两面都认不准，还谈什么复核证词——下一位。',
+      '书记官直接撤掉了我的旁听席，庭审照旧走完了过场，那份古怪的口供此后便再没人提过。',ration,crown,-2),
   ],
 });
 
@@ -83,31 +83,31 @@ const chart=story({
   voiceVersion:3,id:'grey_reef_manifest',title:'查扣白隼号',tier:'unique_scenario',probability:.22,
   seriesSpec:{...series,chapterIndex:1},
   trigger:{regions:[port],weather:['fog','rain','storm'],minHiddenLuck:.58,luckWeightCurve:{base:.15,gain:.7,exponent:2}},
-  cast:[actor('vera','维拉','缉私官','把每一件查扣品放回原位，等失主自己来找。','breakwater','hold')],
+  cast:[actor('vera','维拉','缉私官','习惯把查扣的脏物原样摆回柜台，等着失主按捺不住自己找上门。','breakwater','hold')],
   scenes:[scene('customs','breakwater',ledger,'quay')],
   beats:[
     beat('hold','investigation','customs','vera','搜查白隼号的货舱',
-      '白隼号申报空舱，吃水却深了四尺。船底铺着新割的麦秆。',
-      '秆间有黑土和一截生根的麦穗。海水没浸过这里。',
-      '船长说他从内陆来的。我查了地图。最近的河离那片麦田有九十里。',[
-        ['open','把底板撬开。','port'],
-        ['key','我来开船长的图匣。','port',item('lockpick'),'raid']]),
+      '白隼号报关时填的是空舱，可吃水线却硬生生沉下去四尺，掀开苫布，底舱竟铺满新割下来的干麦秆。',
+      '麦秆缝里夹着湿黑土和一截刚生根的麦穗，完全没有半点海水浸过的潮气。',
+      '船长一口咬定这船是从内陆开过来的，可我翻过海图，离那片麦田最近的一条河也隔着九十里地。',[
+        ['open','找根撬棍把底舱木板整个掀开。','port'],
+        ['key','别惊动水手，船长室的图匣我来撬。','port',item('lockpick'),'raid']]),
     beat('port','discovery','customs','vera','辨认舱底的第二座码头',
-      '掀起舱板，底下竟是晴天。麦田间竖着系船柱，有人正在解缆。',null,
-      '把手伸回来。你看那块日历，撕到明天了。',[
-        ['how','你来过这里。谁没回来？','terms'],
-        ['raid','扣船。我替你守住舱口。','raid']]),
+      '底板一掀开，涌上来的竟是大晴天的热风，麦田尽头竖着几根系船木桩，远处还有人正忙着解缆。',null,
+      '先把伸进去的手收回来，你仔细看桩边挂着的那块日历，都已经撕到明天了。',[
+        ['how','你之前来过这儿吧，到底是谁没能回来？','terms'],
+        ['raid','立刻按走私扣船，舱口这边我替你守着。','raid']]),
     beat('terms','choice','customs','vera','决定白隼号的去向',
-      '维拉的搭档昨天过了舱口。一天后，内陆那座码头才会与我们处在同一刻。',null,
-      '明天这个时候，到荒野的麦田找我。带上拘票，或者一身便衣。',[
-        ['badge','我带拘票。连你一起查。','raid'],
-        ['free','放船。我想知道他们运的是什么。','tail']]),
+      '维拉的搭档昨天钻进了舱口一直未归，再过整整一天，内陆那座麦田码头才会与自由港重合在同一刻。',null,
+      '明天这个钟点到荒野西边的麦田找我，至于你带不带港务拘票，全凭你自己拿主意。',[
+        ['badge','我带拘票过去，真要查就连你一并查清。','raid'],
+        ['free','先放船出港，我想看清楚他们到底在运什么。','tail']]),
   ],
   endings:[
-    ending('raid','我把名字也填上了。明天，去荒野的麦田见。',
-      '白隼号遭到扣押。一天后，我得去荒野的麦田执行第二张拘票。',seal,harbor,3,0,'reef_warrant'),
-    ending('tail','那就换双靴子。缉私队的鞋跟上全钉着黄铜。',
-      '我放走白隼号，在龙骨上刷了白灰。一天后去荒野追它留下的痕迹。',boots,harbor,-4,0,'reef_tail'),
+    ending('raid','行，我把自己的名字也签在拘票上了，明天去荒野麦田见吧。',
+      '白隼号被当场查扣，按维拉留下的约定，二十四小时后我得赶去荒野麦田执行第二张拘票。',seal,harbor,3,0,'reef_warrant'),
+    ending('tail','那就趁早换双鞋吧，缉私队的靴跟底下全钉着黄铜片，踩在田埂上一听就露馅。',
+      '我放走了白隼号，临行前悄悄在龙骨底下刷了一道白灰，打算一天后顺着痕迹追进荒野。',boots,harbor,-4,0,'reef_tail'),
   ],
 });
 const nextChapter=(endingId,afterHook)=>({...series,chapterIndex:2,minDelayHours:24,
@@ -117,56 +117,62 @@ const field=scene('field','private_trail','c2_relic_c_greyharbor_black_pearl_ast
 const warrant=story({
   voiceVersion:3,id:'reef_warrant',title:'第二张拘票',tier:'rare_chain',
   seriesSpec:nextChapter('raid','reef_warrant'),trigger:{regions:['wilderness']},
-  cast:[actor('vera','维拉','停职缉私官','拘票对折过，自己的名字朝外。','private_trail','arrest')],
+  cast:[actor('vera','维拉','停职缉私官','把那张拘票对折在胸袋里，唯独把自己签名的那一面朝外露着。','private_trail','arrest')],
   scenes:[field],
   beats:[
     beat('arrest','escort','field','vera','到荒野麦田与维拉会合',
-      '拘票上的两个名字都到了。维拉站在田埂上。界碑下面是她搭档的坟。',null,
-      '昨晚我睡在这里。他的墓是今早才有的。',[
-        ['grave','把碑上的泥擦掉。','stone'],['charge','我得先收走你的徽章。','hearing']]),
+      '拘票上记着的两个名字都在场了，维拉独自站在荒野田埂边，脚下界碑旁新起了一座她搭档的坟。',null,
+      '昨晚我就在这道田埂上守了一夜，可他这座坟，是今天天亮之后才凭空多出来的。',[
+        ['grave','把碑面上的浮土擦干净看看。','stone'],
+        ['charge','按规矩，我得先把你的缉私徽章收起来。','hearing']]),
     beat('stone','investigation','field','vera','核实墓碑上的日期',
-      '墓碑写着明天的日期。碑文说，缉私队押解证人时遇上海难。',
-      '石屑沾在维拉袖口，与碑上的刻痕一样白。',
-      '字是我刻的。舱口那边的我。她还不知道你扣了船。',[
-        ['stop','让押船改道。','hearing'],['wait','错开押期。守在碑旁等他。','hide']]),
+      '墓碑上刻的竟是明天的日子，短短几行碑文写明缉私队押解证人出海时遇上了海难。',
+      '维拉袖口沾着几粒细白石屑，与碑面上新凿的刻痕如出一辙。',
+      '碑文是我刻的，准确说是舱口那边那个我刻的——她大概还不知道，你已经提前把船扣下了。',[
+        ['stop','趁现在还来得及，立刻通知港务押船改道。','hearing'],
+        ['wait','干脆错开押期，我们就守在界碑旁等他自己走过来。','hide']]),
     beat('hearing','choice','field','vera','决定如何执行拘票',
-      '押船按令会在明天出海。撤回拘票能保住证人，也足够让船主脱罪。',null,
-      '这回轮到你签字。想清楚，伪造日期算重罪。',[
-        ['date','改成昨天。我们守着墓碑等他。','hide'],['order','照令押解。我也上船。','obey']]),
+      '港务押船照令会在明天一早起航，撤回拘票或许能保住证人的命，可也足够让背后的船东彻底脱罪。',null,
+      '这回轮到你落笔签字了，先想清楚，在港务拘票上伪造日期可是要下大狱的重罪。',[
+        ['date','把日期改到昨天，我们就守在墓碑边等他回来。','hide'],
+        ['order','照原令按期押解，明天那条船我也跟着一起上。','obey']]),
   ],
   endings:[
-    ending('hide','看麦子。有人正往这边走。',
-      '我错开押期，接到了活着的证人。墓碑还在，刻着我的名字。','rew_rel_t4_deepwell_lantern_compass',harbor,-6),
-    ending('obey','上船吧。我的救生衣借你。',
-      '海难如期发生。我交回了证词，维拉留在海上找她的搭档。',cloak,harbor,3),
+    ending('hide','别说话，看麦浪那边——已经有人顺着田埂往这儿走了。',
+      '我私自改期错开了出航，果然在田埂尽头接到了活着的证人，只是回头再看时，那座新墓碑仍在原地，上面已经换成了我的名字。','rew_rel_t4_deepwell_lantern_compass',harbor,-6),
+    ending('obey','既然主意定了就上船吧，我舱里多备了一件救生衣，先借你穿着。',
+      '海难终究还是如期而至，我拼死把证词带回了岸上，维拉却执意留在外礁海域，继续打捞她搭档的下落。',cloak,harbor,3),
   ],
 });
 
 const wake=story({
   voiceVersion:3,id:'reef_white_wake',title:'麦田里的沉船',tier:'rare_chain',
   seriesSpec:nextChapter('tail','reef_tail'),trigger:{regions:['wilderness']},
-  cast:[actor('olin','奥林','白隼号船医','认得每个乘客的脸，却从不问姓名。','private_trail','wreck')],
+  cast:[actor('olin','奥林','白隼号船医','过目不忘每个乘客的病容和伤口，却从不多问一句姓名。','private_trail','wreck')],
   scenes:[field],
   beats:[
     beat('wreck','discovery','field','olin','循白灰寻找白隼号',
-      '白灰一直延伸到麦田尽头。白隼号搁浅在土里，船医正背着人往外走。',
-      '泥里的舷窗透出日光，有人在另一边敲玻璃。',
-      '维拉说你肯帮忙。过来搭把手，这人明天才会落水。',[
-        ['aid','把人给我。下面还有几个？','list'],['spy','我奉命清点走私品。','list',skill('deception'),'seal']]),
+      '龙骨留下的白灰一路拖到了麦田尽头，白隼号半截船身斜插在泥地里，船医奥林正背着个湿淋淋的人往外挪。',
+      '埋在黑土里的铜框舷窗透出刺眼日光，玻璃另一侧还有人在焦急地拍打。',
+      '维拉提前捎信说你肯搭把手，快过来搭肩扶一下，背上这位按日历算明天才该落水呢。',[
+        ['aid','把伤员交给我吧，底舱里头还困着几个？','list'],
+        ['spy','港务厅派我来清点这批走私货，把名单交出来。','list',skill('deception'),'seal']]),
     beat('list','investigation','field','olin','核对遇难者名册',
-      '船医从明天的海难中往回偷运活人。名册最后一人正是下令让难船出港的船东。',null,
-      '船东也在底下。他出的钱，条件是头一个救他。你猜我排他第几？',[
-        ['last','最后一个。轮到他了？','hold'],['all','我有绳索。一起拉上来。','save',item('rope'),'hold']]),
+      '船医一直在趁时间错位从明天的海难里往回偷渡活人，而名册最末一行，写着下令强行出港的船东本人。',null,
+      '船东这会儿也卡在底舱里，当年他出钱修这条暗道，唯一的条件就是出事得头一个救他——你猜我把他排在了第几？',[
+        ['last','八成是最后一个，现在总算轮到他了吧？','hold'],
+        ['all','我带了整盘麻绳，帮着一块拉上来再说。','save',item('rope'),'hold']]),
     beat('hold','choice','field','olin','决定是否救出船东',
-      '船东被困在海水漫入的底舱里。只要救他上岸，他愿意撤销明天的航令。',null,
-      '船一旦不出港，这些人还会记得我们替谁卖过命吗？',[
-        ['save','我宁可他们不记得。','save'],['stop','关舱。让他的航令算数。','seal']]),
+      '海水正顺着舷窗缝倒灌进底舱，船东在里面声嘶力竭地喊话，发誓只要拉他上岸，就立刻撤销明天的出航令。',null,
+      '话是这么说，可明天那条船一旦改期不出港，今天捡回命的这些人，还会记得我们替谁卖过命吗？',[
+        ['save','拉他上来，我宁可他们一辈子都不记得这回事。','save'],
+        ['stop','把舱盖扣死吧，既然航令是他签的，就让它算数。','seal']]),
   ],
   endings:[
-    ending('save','他问我诊费多少。看来是真忘了。',
-      '次日船队留港。麦田里只剩两道白灰，和一张从未有人签过字的病历。','rew_afx_t4_saltwind_surface_shift',harbor,4,-.05),
-    ending('seal','那你去告诉他女儿。她就在外头。',
-      '我们封住了底舱。船东失踪后，再没人有权撤回航令。',boots,harbor,-6,.08),
+    ending('save','上岸头一句话居然问我诊费怎么算，看来是真把底舱里的事忘干净了。',
+      '次日船队果然留港停航，荒野麦田里只剩下两道被露水冲淡的白灰，还有一张从未有人签过字的病历。','rew_afx_t4_saltwind_surface_shift',harbor,4,-.05),
+    ending('seal','那这份交代就由你去说吧，他女儿这会儿还等在麦田外头呢。',
+      '我们合力压死了底舱盖，船东凭空失踪之后，港务厅里再没人有资格撤回那道出航令。',boots,harbor,-6,.08),
   ],
 });
 
@@ -174,30 +180,30 @@ const evacuation=story({
   voiceVersion:3,id:'north_cut',title:'撤离北隘口',tier:'emergent_local',
   trigger:{regions:['capital_ironthorn_frostgate'],timeOfDay:['dusk','night'],weather:['snow']},
   timeLimitSpec:{durationHours:12,deadlineWindow:'dawn',urgencyLabelZh:'限期：天亮前，至多十二小时',
-    expiredAftermath:{journalZh:'天亮后，北隘口按军令封死。换岗时，守军把留在山外的六个人从点名册上划掉了。',
-      reactionZh:'别敲了。门轴已经浇上了铁。',factionId:'marches_ironthorn',factionRepDelta:-4,priceDelta:.12,unlockFlag:'north_cut_sealed'}},
-  cast:[actor('ruth','露丝','北隘守军下士','每说一个名字便折下一根手指。','nearby','count')],
+    expiredAftermath:{journalZh:'天刚放亮，北隘口便按军令彻底封死，换岗时守军面无表情地把留在山外的六个名字从点名册上划掉了。',
+      reactionZh:'别再砸铁门了，门轴刚刚浇上了融铁，谁也推不开。',factionId:'marches_ironthorn',factionRepDelta:-4,priceDelta:.12,unlockFlag:'north_cut_sealed'}},
+  cast:[actor('ruth','露丝','北隘守军下士','点名时每念完一个人的名字，就会习惯性折下一根手指。','nearby','count')],
   scenes:[scene('post','nearby','c9_exh_party_recruit_board','dry','pack_c9_hub_social_exhibits_and_life','prop')],
   beats:[
     beat('count','escort','post','ruth','天亮前接回六名矿工',
-      '天亮封关。六名矿工还在关外，最后一班雪橇原定运回哨所的御寒物资。',null,
-      '六个人，四个座位。车夫肯让出自己的。还差一个。',[
-        ['back','算我一个。我背伤员。','carry',skill('might',2),'shelter'],
-        ['goods','把炉炭卸了，车上还能坐两人。','cold'],
-        ['pass','看印章。征用军官的雪橇。','carry',item('guild_seal'),'shelter']]),
+      '天一亮北隘口就会按令封关，六名矿工还困在山外，而最后一班雪橇原本装满了哨所过冬用的御寒炉炭。',null,
+      '山外还有六条命，可雪橇上满打满算只挤得出四个空位，连车夫都肯把座位让出来，横竖还是差一个。',[
+        ['back','算我一个吧，最重那名伤员由我背着走。','carry',skill('might',2),'shelter'],
+        ['goods','把雪橇上的炉炭先卸一半，腾出来的位子够坐两人。','cold'],
+        ['pass','看看这枚公会印章，我现在征用军官的备用雪橇。','carry',item('guild_seal'),'shelter']]),
     beat('shelter','choice','post','ruth','安排留在隘口的人过夜',
-      '雪橇上挤不下最后一人。旧哨楼能避风，里面没有粮食。',null,
-      '我留下。跟我妹妹说一声，明早不用给我留门。',[
-        ['stay','分我半条毯子。我带了干粮。','camp',item('rations'),'cold'],
-        ['return','你也上车。炉炭留给哨楼。','cold']]),
+      '雪橇终究挤不下最后一个人，路边的旧哨楼勉强能挡风雪，可里头连半块干粮也没剩。',null,
+      '我留下来看着伤员，回去要是在巷口碰见我妹妹，跟她说一声明早不用替我留门。',[
+        ['stay','把毡毯分我半条，我包里还带了干粮，陪你熬过今夜。','camp',item('rations'),'cold'],
+        ['return','别逞强了，你也赶紧上车，把炉炭留给旧哨楼就是。','cold']]),
   ],
   endings:[
-    ending('carry','一，二，三……六。好，关门。',
-      '六名矿工赶在封关前进了城。露丝在火炉边数到第七遍才肯坐下。','rew_ttl_t1_north_pass','marches_ironthorn',4,-.03),
-    ending('cold','明晚轮你值夜。记得多穿一件。',
-      '人全回来了。哨所断炭，值夜的守军拆了两座岗亭取暖。',cloak,'marches_ironthorn',-2,.05),
-    ending('camp','毯子给你。我得站着，不然就睡着了。',
-      '我和露丝守着伤员熬过长夜。封关后，我们又走了三天山路才回到城里。',boots,'marches_ironthorn',1,.03),
+    ending('carry','一、二、三……六个全齐了，行，把铁门落锁吧。',
+      '六名矿工赶在封关前踉跄着进了城，露丝坐在火炉边反复清点了七遍人数，才肯摘下手套歇口气。','rew_ttl_t1_north_pass','marches_ironthorn',4,-.03),
+    ending('cold','人倒是都保住了，明晚轮到你值夜哨，记着多套一件皮袄。',
+      '矿工全数安全回城，可哨所因断炭冻得刺骨，值夜的守军不得不拆了两座旧岗亭来生火取暖。',cloak,'marches_ironthorn',-2,.05),
+    ending('camp','毯子你先裹紧，我得靠着墙站会儿，不然一坐下准得睡死过去。',
+      '我和露丝守着伤员在旧哨楼里熬过了长夜，封关之后，我们又踩着齐膝深的雪走了三天山路才绕回城里。',boots,'marches_ironthorn',1,.03),
   ],
 });
 

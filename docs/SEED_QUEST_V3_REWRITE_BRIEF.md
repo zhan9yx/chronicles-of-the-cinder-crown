@@ -1,6 +1,8 @@
 # Session 3 · Round Q1 返修单
 
-**待用户审过 v3 样章后再派发。Q2 尚未启动。** 先读 [写作与验收 v3.0](SEED_QUEST_AUTHORING_SKILL.md) 和 [样章六篇](../src/content/quest_packs/seed_v3_exemplars_pack12.js)。依据 [Q1 逐条复盘 §2.2](narrative_reference/05_round_q1_tone_postmortem.md)，范围仅 pack02–11，共 39 篇，保留 2、精修 12、重写 25。以逐项 ID 为准。首发四篇已单独处理。
+**待用户审过 v3.1 样章后再派发。Q2 尚未启动。** 先读 [写作与验收 v3.1](SEED_QUEST_AUTHORING_SKILL.md)、[样章六篇](../src/content/quest_packs/seed_v3_exemplars_pack12.js)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md) 与 [中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。依据 [Q1 逐条复盘 §2.2](narrative_reference/05_round_q1_tone_postmortem.md)，范围仅 pack02–11，共 39 篇，保留 2、精修 12、重写 25。以逐项 ID 为准，首发四篇已单独按 v3.1 精修。
+
+> **v3.1 文风铁律（氢模型原生发挥，双极防偏）**：既严禁 Q1 式的低龄童话与无厘头闹剧，也严禁 GPT 式的句号碎切电报体与分号堆砌；对话零分号 `；`，手札尽量零分号、并列用顿号 `、`，保持自然意合逗号流水与长短句交错，并写前做 4 行角色声纹卡、完稿做遮名盲测。
 
 ## 派工表
 
