@@ -1,14 +1,14 @@
-import { actor,ledger,port,scene,story } from '../../domain/quests/seed/StoryBuilder.js';
+import { actor,beat,ending,ledger,port,scene,story } from '../../domain/quests/seed/StoryBuilder.js';
 
-const harbor='kingdom_greyharbor_south', wood='concord_emerald_bough', guild='commonwealth_copperanvil';
+const harbor='kingdom_greyharbor_south',wood='concord_emerald_bough',guild='commonwealth_copperanvil';
 const rareLuck={base:.07,gain:.68,exponent:2};
 const tidal=story({
-  id:'salt_notches',title:'少一盏的海图',tier:'unique_scenario',probability:.14,exclusiveGroup:'outer_reef',
+  id:'salt_notches',title:'钓起一整片夜空',tier:'unique_scenario',probability:.14,exclusiveGroup:'outer_reef',
   trigger:{minHiddenLuck:.64,luckWeightCurve:rareLuck,timeOfDay:['night'],weather:['storm'],
     regions:[port],behavioralHooks:['fished_during_storm']},
   cast:[
-    actor('song','宋砚','海图刻工','失明后用指甲量线，听见错数便要打断。','breakwater','line'),
-    actor('liu','柳枝','守灯人','每晚灌灯前，先给失船人家留一杯油。','tidal_cave','oil'),
+    actor('song','宋砚','海图刻工','失明后凭声音辨船。哪怕刚喝了半肚子海水，也要纠正别人报错的风向。','breakwater','line'),
+    actor('liu','柳枝','守灯人','会跟远处的船打招呼，生起气来把灯罩擦得吱吱响。','tidal_cave','oil'),
   ],
   scenes:[
     scene('jetty','breakwater','c2_relic_c_greyharbor_black_pearl_astrolabe','quay'),
@@ -16,106 +16,212 @@ const tidal=story({
     scene('register','breakwater',ledger,'quay'),
   ],
   beats:[
-    ['line','dialogue','jetty','song','别拽。你钓上来的是我的袖子。摸摸铜盘断口，硌手的有几个？',[
-      ['count','六个。缝里还有一粒盐。','wax'],['wash','拿雨水洗净，替他数一道。','print']]],
-    ['wax','investigation','jetty','song','盐下头是蜡。每沉一条船，行会就叫我填平一道。你拿指甲试试。',[
-      ['lift','顺着刀痕挑开蜡。','print'],['ask','你怎么还替他们刻图？','debt']]],
-    ['debt','dialogue','jetty','song','我家小子在第七条船上。得有人付钱给我，才好接着找。',[
-      ['follow','让他把第七道刻在我的钓竿上。','print']]],
-    ['print','discovery','jetty','song','退潮去外堤下。往水声小的一边走。石室里有盏灯，芯子还没烧过。',[
-      ['ebb','等水退下，沿着第七道刻痕找灯。','oil']]],
-    ['oil','choice','vault','liu','灯一亮，行会就能派船进来收税。灯一灭，偷渡的孩子只能摸着礁石游。你替我选个时辰。',[
-      ['daybook','把海图和沉船名册一同交给行会，当众点名。','roll'],
-      ['pocket','抄走航线，把铜盘沉回水里。','secret'],
-      ['watch','每逢小潮我来掌灯，只照半个时辰。','pact',{type:'luck',key:'fortune',value:.8},'witness'],
-    ],['lowTide']],
-    ['witness','dialogue','register','song','你脚上的油味隔两条街都闻得见。巡夜人追来了，先把名册给我。',[
-      ['trust','帮他藏起名册，自己领路。','roll'],['keep','用空图引开巡夜人，留下航线。','secret']]],
+    beat('line','dialogue','jetty','song','去外堤帮宋砚解开鱼线',
+      '我在风暴里甩了一竿，鱼线缠住了一个落水老人的袖子。他紧紧攥着一枚还在滴水的星盘。',
+      '线绕了七圈。铜盘贴在掌心，每隔一阵就轻轻往海里扯一下。',
+      '慢点收！我这把年纪，按斤卖也不值你一根好竿子。咳……多谢。劳驾看看，我袖口底下那只盘子还在吧？刚才它一响，海鸥全往水底下扎。我眼睛瞧不见，可我听得出翅膀往哪儿扇。',[
+        ['count','您先坐稳。我数数盘沿上有几道缺口。','wax'],
+        ['wash','我拿雨水冲冲看。您可别跟着它再下去一回。','print'],
+        ['listen','我听见盘里有人报水深。您认得这个声音吗？','debt',{type:'skill',key:'perception',value:3},'wax']]),
+    beat('wax','investigation','jetty','song','检查星盘边缘的白蜡',
+      '宋砚是港里的海图刻工。他说盘上该有七道槽，我只摸到六道。最后一道让人封了起来。',
+      '蜡底下冒出一个小气泡，破的时候，能听见远远的一声船笛。',
+      '六道？我就知道。你把指甲搁在最宽的那一处，轻点儿，别抠。听见船笛没有？这蜡是我亲手封的。唉，你要问我怎么又来捞它，最好先答应我一件事，别在码头上吹那一声。',[
+        ['lift','我保证。您搭把手，咱们一起揭开它。','print'],
+        ['ask','您亲手封的东西，怎么舍得拿命来捞？','debt']]),
+    beat('debt','dialogue','jetty','song','问宋砚第七条船去了哪儿',
+      '第七道槽里藏着引水船的回音。宋砚认出了船上的人，想让我帮忙找到回港的路。',
+      '盘背刻着七个船名。最后一个字被拇指磨得发亮。',
+      '那声短的，是我家姑娘在催我开门。她小时候两手够不着门环，就吹这个。七条引水船失踪以后，行会赔了钱，叫我封航。可她刚刚还在报水深啊，水深三丈，底下全是星星！',[
+        ['follow','我去接她。您把进礁的路指给我。','print'],
+        ['proof','您别急着信回声。等潮退了，我去找守灯人问个明白。','oil']]),
+    beat('print','discovery','jetty','song','对照海面和盘上的星路',
+      '星盘洗净后，海底出现一条光带。沿外堤下去能找到柳枝，她知道怎样把船引回来。',
+      '七点白光从铜槽里落进水中。浪把倒影揉碎，水底的星星却纹丝不动。',
+      '哎，别告诉我天放晴了，我头上还浇着雨呢！那是船上的灯，隔着海底照上来的。等潮退，沿外堤下去找柳枝。她要问谁让你来的，就说宋老头肯把他那盏宝贝灯借出去了。',[
+        ['ebb','我等潮退了再走。那盏灯，算我借的。','oil'],
+        ['quiet','我沿背风的礁缝摸过去，省得巡夜艇跟来。','oil',{type:'skill',key:'stealth',value:3},'witness']]),
+    beat('oil','choice','vault','liu','趁退潮前往外堤潮洞找柳枝',
+      '退潮时我在潮洞找到了柳枝。灯能把船引回港，也能让大船找到这处只有小艇知道的入口。',
+      '石顶吊着一滴海水，里面七艘拇指大的船正绕灯芯打转。',
+      '老宋舍得借灯了？那我可得坐下来听。你看，灯罩一转，那几条小船也跟着转。把图交回去，港里能派船来接，可明天采珠的大船就会把洞口挤塌。你要是会掌灯，咱们倒能赶在天亮前偷偷跑几趟。',[
+        ['daybook','我把航图送回行会。让全港的船都来接人。','roll'],
+        ['pocket','我只记下星路，亲自领小艇进来。图就留在海里。','secret'],
+        ['watch','您来转灯罩，我看潮。半更一换，咱俩把他们领回来。','pact'],
+      ],['lowTide']),
+    beat('witness','dialogue','register','song','回外堤找宋砚借巡夜艇',
+      '我踩响了礁缝里的空贝壳。巡夜艇掉头靠岸，宋砚居然认得船上的人。',
+      '巡夜簿上歪歪扭扭地添了一行小字，写的是“奉命接爹”。',
+      '整片滩的响螺都给你踩醒了！你听，艇上有人笑得直打嗝。那是我的小徒弟，她小时候就这毛病。我跟她借了条艇，够你去探路。要叫上行会的大船么？你一声令下，她就敢吹号。',[
+        ['trust','我来作证。吹号吧，让港里把引水船都接回来。','roll'],
+        ['keep','别吹号。我跟您徒弟走一趟，路只记在脑子里。','secret']]),
   ],
   endings:[
-    ['roll','第七家领到了抚恤。宋砚把收条压在图板下，第二天没开铺。','rew_ttl_t1_harbor_seasoned_captain',harbor,6,-.04,'families_paid'],
-    ['secret','新图上只留一道浅痕。每回过礁，你都得自己数到七。','rew_afx_t4_saltwind_surface_shift',harbor,-5,.03],
-    ['pact','柳枝把半截灯芯缝进你的袖口。下一次小潮，岸上多了七双干鞋。','rew_ttl_t1_half_watch',harbor,-2,0,'half_watch'],
+    ending('roll','来了，来了！你听最前头那条船，催得多急。快把门打开，别叫人家在自家门口等着！',
+      '我公布了星路。七船归港，船员家属领齐了补偿。采珠船也进了礁湾，柳枝只得搬走那盏灯。','rew_ttl_t1_harbor_seasoned_captain',harbor,6,-.04,'families_paid'),
+    ending('secret','记牢了？那我松手了。嚯，沉得真快！下回你要是迷了路，可别指望我下去捞。',
+      '我领小艇分批接回了船员。行会没拿到航图，暂停了外礁货运。如今只有我们记得那条路。','rew_afx_t4_saltwind_surface_shift',harbor,-5,.03),
+    ending('pact','手伸来，我教你这一拧。对！瞧见没，头一条船上的姑娘正拿帽子朝咱们挥呢！你先守着，我去把老宋叫来。',
+      '我和柳枝轮了两班，七条船赶在天亮前出了洞。行会还在找引水人，小潮那晚的灯却一直归我管。','rew_ttl_t1_half_watch',harbor,-2,0,'half_watch'),
   ],
 });
 
 const stag=story({
-  id:'milk_tooth',title:'鹿群里的一只铜铃',tier:'unique_scenario',probability:.11,exclusiveGroup:'birch_spring',
+  id:'milk_tooth',title:'白鹿把我认成了谁',tier:'unique_scenario',probability:.11,exclusiveGroup:'birch_spring',
   trigger:{regions:['wilderness'],minHiddenLuck:.59,luckWeightCurve:rareLuck,behavioralHooks:['tended_stag'],
     worldStatePredicates:[{key:'monsterPopulation',op:'lte',value:12}]},
-  cast:[actor('lin','林芮','采脂人','习惯把听来的话刻在桦皮背面，不肯说孩子的乳名。','glade','chime','c2_rc_race_wood_elf')],
+  cast:[actor('lin','林芮','采脂人','学鸟叫比说话还像样，给每头鹿都起了绰号。','glade','chime','c2_rc_race_wood_elf')],
   scenes:[scene('gnaw','glade','c10_amb_forest_sika_deer','slope','pack_c10_ambient_wildlife_and_critters','encounter'),
     scene('hollow','private_trail','c5_rel_petrified_heartwood_amber_core','slope')],
   beats:[
-    ['chime','escort','gnaw','lin','你喂过的鹿带了头白鹿回来。别去牵它。它后腿有旧伤，怕绳。',[
-      ['wait','绕到下风口，等它自己走。','bark'],['ring','学一声幼鹿叫。','hush',{type:'skill',key:'nature',value:3},'bark']]],
-    ['hush','dialogue','gnaw','lin','它应你了。铃铛里塞的那颗乳牙，是我儿子的。旱年里我靠这铃找水。',[
-      ['spring','顺着它踩塌的苔藓去看。','bark']]],
-    ['bark','investigation','hollow','lin','这棵树上有两行刻度。上面一行记水，下面一行记他的个头。水已经低过他三岁那年了。',[
-      ['dig','拨开树根下压住的石片。','ditch'],['read','把背面的字拓在布上。','writ']]],
-    ['writ','dialogue','hollow','lin','村里给过我钱，叫我把水引下去。昨天才知道，他们顺手还订了十二副鹿套。',[
-      ['return','把契纸折好交还给她。','ditch']]],
-    ['ditch','choice','hollow','lin','石片一掀，鹿就得另找水喝。你手底下压着两条沟，只能通一条。',[
-      ['wood','堵上新沟，解掉铃，把泉眼留给鹿群。','herd'],
-      ['town','通往村里的旧沟只挖半尺，留下浅滩。','ford'],
-      ['sell','把拓片交给林税官，让他封林查契。','seal']]],
+    beat('chime','escort','gnaw','lin','在林间空地听林芮唤鹿',
+      '我照料过的伤鹿回来了，身后还跟着一头白鹿。采脂人林芮示意我站在原地等它们靠近。',
+      '包扎伤腿的布条搭在一截白角上，打的还是我那个歪结。',
+      '嘘，手别动……好啦，可以喘气了。瞧见那块布没？你给瘸脚包的。它带了白婆婆来谢你，算你有面子！我在这儿割了九年树脂，她老人家连屁股都懒得转过来给我看一眼。',[
+        ['wait','我把手背在身后，等她老人家先来闻我。','bark'],
+        ['ring','我小时候学过幼鹿讨奶的声音。听听像不像？','hush',{type:'skill',key:'nature',value:3},'sneeze']]),
+    beat('sneeze','discovery','hollow','lin','跟着白鹿找到林芮的帽子',
+      '我把鹿叫学成了喷嚏。白鹿叼着林芮的帽子跑到桦树下，把帽子扣在了一处冒水的石缝上。',
+      '湿透的帽檐悬在半空。石缝里的一股细泉正把它往上顶。',
+      '哈哈，你一叫，她就过来舔我的鼻子！先别忙着再叫一声，帮我捡捡帽子。嗬，水怎么往树上流？你看帽檐底下，那块石头一晃，远处两条干沟里就有一条开始冒泡。',[
+        ['dig','我来按住石片。您快把帽子捞起来！','ditch'],
+        ['marks','我想先看看树上的手印。有人动过这块石头。','writ']]),
+    beat('hush','dialogue','gnaw','lin','跟着铜铃声穿过白桦林',
+      '白鹿应了我的叫声。林芮认出它颈下的铜铃，铃舌居然是鹿自己换下来的牙。',
+      '乳牙上有一圈淡蓝的水垢，铜壳里却干得能擦着火。',
+      '再来一声！哎哟，我可算听见它答话了。那铃原先是我挂在树上的，没装铃舌。它自己塞了颗乳牙进去，叮一声，底下的泉水就跟着冒一口。你说，咱俩还能跟它学点什么？',[
+        ['spring','我跟着她走。您听听，水声从哪边来的？','bark'],
+        ['marks','我想先看看您挂铃的那棵树，树皮上有字。','writ']]),
+    beat('bark','investigation','hollow','lin','沿鹿蹄印找到冒水的桦根',
+      '白鹿把我们领到一棵空心桦树下。水沿树干往上爬，落在两条干沟之间的石片上。',
+      '苔藓里四个蹄窝，旁边两个深坑恰好能放下我的靴子。',
+      '噗，你瞧它学你！你一抬腿，它就照着样子在泥里踩一下。难怪我听着像有两个人在走。咦，这底下空的……你来按一下那片石头。轻些，刚才一股水从树梢上浇了我满领子。',[
+        ['dig','我按住这头，您离树梢远一点。','ditch'],
+        ['read','我先看看树背上的刻痕，免得再洗一次澡。','writ']]),
+    beat('writ','dialogue','hollow','lin','辨认桦树背面的引水记号',
+      '树上的图指向旧水槽。林芮小时候跟村里人来过这里，当时鹿群肯和人共用这口泉。',
+      '两排浅刻痕，一排像鹿角，一排像小孩张开手掌量过的指距。',
+      '怪不得眼熟，这个手印是我的！我娘说，小时候我嫌鹿把水喝光了，非要按个印留一瓢给自己。后来村里修了长水槽，鹿群就再也没来过。你猜它今天把咱们带回来，是想重谈一回么？',[
+        ['return','我也按个手印。咱们去看看那两条水沟。','ditch'],
+        ['leave','她肯带我来，我就不带别人来。把泉留给鹿群吧。','herd']]),
+    beat('ditch','choice','hollow','lin','和林芮决定泉水的去向',
+      '挪动石片就能改变泉水流向。村里等水浇苗，林中的幼鹿得靠浅水过冬，我也可以请护林人封住入口。',
+      '铜铃没有响，石片下却传来一声细细的鹿鸣。',
+      '你压着它，我把头发拧干。好，长沟通菜园，短沟通鹿滩。要两边都沾点水嘛，得有人每天天没亮就来掏淤泥。别这么看我，我起得来！就是……下雨那几天，你能替我来一趟吗？',[
+        ['wood','我堵上长沟。小鹿还够不着深水，让它们先喝。','herd'],
+        ['town','我来值雨天的班。咱们把水槽垫高，分一道浅滩。','ford'],
+        ['sell','我去请护林人封住泉口，等幼鹿长大再议。','seal']]),
   ],
   endings:[
-    ['herd','入冬后，白鹿领着一头小鹿停在你营火外。小鹿认得你袖口的松脂味。','rew_lif_t3_white_eared_reedhorn_fawn',wood,7,0,'winter_tracks'],
-    ['ford','林芮在沟上架了道窄桥。鹿蹄和赤脚踩出的泥印，隔天又重在一起。','rew_ttl_t1_spring_watcher',wood,4,-.03],
-    ['seal','林税官带走契纸，也带走了采脂刀。林芮托人捎回一袋没有铃舌的铜铃。','rew_app_t2_whitebirch_dyed_shawl',wood,-5,.05],
+    ending('herd','别回头。好吧，你还是回头瞧瞧。那只白耳朵的小东西跟你走了三步了，看来你得给它起个名字了！',
+      '我把泉留给鹿群，村里改从山下挑水。一头白耳小鹿跟我回了营地，先占了我的毯子。','rew_lif_t3_white_eared_reedhorn_fawn',wood,7,0,'winter_tracks'),
+    ending('ford','成交！等等，今天就在下雨嘛。来，铲子归你，我去给咱俩烧壶松针茶。',
+      '我和林芮轮流清沟。菜园喝上了水，鹿群每天清早都会来浅滩踩一遍新泥。','rew_ttl_t1_spring_watcher',wood,4,-.03),
+    ending('seal','那你最好把这条披肩裹紧点。村里人骂起来，我可不替你挡。等开春了，记得跟我一起来拆栅栏。',
+      '护林人封了泉口。新苗少了一季水，白鹿却趁人走后领着幼崽穿过了栅栏。','rew_app_t2_whitebirch_dyed_shawl',wood,-5,.05),
   ],
 });
 
 const mason=story({
-  id:'left_stamp',title:'左手凿的姓氏',tier:'rare_chain',probability:.8,
+  id:'left_stamp',title:'这块石头要唱十二声',tier:'rare_chain',probability:.8,
   trigger:{regions:[port],behavioralHooks:['read_auction_marks'],luckWeightCurve:{base:.52,gain:.3,exponent:1}},
-  cast:[actor('wan','万七','拍卖厅估价师','估价时咬自己的指节。左手戴着一只右手套。','auction','bid'),
-    actor('pei','裴屑','石匠学徒','把每块废料的工钱记在围裙上。','private_trail','lintel','c2_rc_race_copperanvil_shield_dwarf')],
+  cast:[actor('wan','万七','拍卖厅估价师','开口就要敲槌，遇上真好东西反倒捂着不让人出价。','auction','bid'),
+    actor('pei','裴屑','石匠学徒','给石头分高低嗓，遇到好音色会忘记手里还捧着热茶。','private_trail','lintel','c2_rc_race_copperanvil_shield_dwarf')],
   scenes:[scene('lot','auction',ledger),scene('shed','private_trail','c2_relic_b_copperanvil_slag_fire_heartstone','slope')],
   beats:[
-    ['bid','dialogue','lot','wan','这块门楣，卖家要八十。你肯把它翻个面，我倒给你两枚。',[
-      ['turn','垫好麻袋，翻给他看。','stamp'],['glove','先让他脱手套。','thumb']]],
-    ['thumb','dialogue','lot','wan','少了根拇指，印就按不全。那年送我去学估价的师傅，名字也少了一笔。',[
-      ['look','在旧石灰里找缺的那一笔。','stamp']]],
-    ['stamp','investigation','lot','wan','这是学徒的反手印。收下这张炭拓，出港回你自己的林地找缺角的石棚。别带拍卖厅的人。',[
-      ['depart','把炭拓卷进衣襟，去找石棚。','lintel']]],
-    ['lintel','discovery','shed','pei','师傅死前教大伙儿反手凿字，好让领工的看不出来。看，十二个人的姓，拼起来才是他的印。',[
-      ['rub','用湿纸把十二个姓都拓下来。','sign'],['trace','试着把反印凿正。','sign',{type:'item',key:'chisel',value:1},'chip'],
-    ],['privateWorld']],
-    ['chip','craft','shed','pei','角崩了。把石粉和松胶拌在一起，我扶着，你来补。',[
-      ['patch','留一道细缝，叫买家看得见修补处。','sign']]],
-    ['sign','choice','shed','pei','写师傅一个人，卖得上价。写十二个人，兴许一个铜子也换不来。',[
-      ['crew','刻十二个姓，让学徒自己定价。','names'],['master','保留旧印，把钱分给十二户。','coin'],['return','把门楣装回工棚，撤拍。','home']]],
+    beat('bid','dialogue','lot','wan','去拍卖厅找万七看门楣',
+      '我在拍卖厅读到一枚反刻的匠印。估价师万七正想悄悄翻过这块没人肯抬的门楣。',
+      '拍卖簿上写着“石料一件”。末尾又有人添了个小小的问号。',
+      '八十银，第一次！八十银，第……哎，您刚才是举手还是挠痒？挠痒好，挠痒好。趁他们去喝茶，劳烦您帮我翻个面。方才我敲了一槌，这东西在底下回了我一整段婚礼进行曲。',[
+        ['turn','我抬左边。它要是唱起来，您可得跟我跳一支。','stamp'],
+        ['glove','您先把手套摘了。谁知道音乐是不是从那儿来的？','thumb']]),
+    beat('thumb','dialogue','lot','wan','请万七试敲门楣',
+      '万七把手套翻给我看，里面缝着厚绒。他怕别人听出这是一件失传的石匠乐器。',
+      '手套拇指那一块磨出了洞，绒毛间嵌着一粒细白石屑。',
+      '冤枉，我这副嗓子连叫卖都得靠厅里的回声。手套是拿来捂住它的！我从前跟石匠学过两年，这调子一传出去，隔壁那位收藏家连我的桌子都肯买走。您真想听全的？',[
+        ['look','想。您只管敲，我来盯着那几道刻痕。','stamp'],
+        ['deal','我替您挡住收藏家。您把去工坊的路拓在纸上，好吗？','lintel',{type:'skill',key:'persuasion',value:2},'stamp']]),
+    beat('stamp','investigation','lot','wan','向万七索取石棚的炭拓',
+      '十二枚反印凑成一幅路图。我要离开自由港，回自己的林地找缺角石棚，问问学徒裴屑。',
+      '炭纸被震出一圈圈白点。对折起来，恰好连成一条穿林小路。',
+      '慢着，先别拍灰！哎呀，十二个姓，合起来是张路图。您林地里有座缺角的石棚吧？拿着这张拓片去找裴屑。他若说自己不会唱歌，千万别信。他只是非得拿块花岗岩给自己伴奏。',[
+        ['depart','我回林地找裴屑。槌子先收起来，等我回来再卖。','lintel'],
+        ['hurry','我想先听您敲一遍。万一有人出价，我来拦。','encore']]),
+    beat('encore','choice','lot','wan','替万七解围或接下邀约',
+      '万七敲了三下，藏在帘后的乐师抢着出价。他们要租门楣一晚，给散了伙的戏班子送行。',
+      '出价牌的背面画着十二张笑脸，最边上那个缺了颗门牙。',
+      '好好好，没人要买，是要租！您别拦那位瘸腿的，他是教我唱戏的师兄。今晚他们唱最后一场，缺个能压住满堂彩的好尾音。我能借一晚，明儿照旧送还。您说……我能不能也上去唱一句？',[
+        ['stage','我替您举牌。唱吧，今晚这最后一句归您。','farewell'],
+        ['trail','我先去问问刻印的学徒。那可是他们十二个人的声音。','lintel']]),
+    beat('lintel','discovery','shed','pei','回自己的林地找石棚里的裴屑',
+      '我在自家林地找到了裴屑。石棚的门框留着十二个音孔，要把炭拓上的姓氏逐个对上。',
+      '缺角里有一片薄得透光的云母。说话时，石缝里就有东西跟着颤。',
+      '哎哎哎，拓片给我！茶你拿着，烫……算了，泼地上吧。师傅那块门楣找着了！我们十二个学徒一人刻一个姓，合上门就能听见全班点名。差的这个高音，得从背面试，你手够稳吗？',[
+        ['rub','我把湿纸贴上去找音孔。您可别又把茶递给我。','sign'],
+        ['trace','我找找包里的铁凿。您唱到最高那一声，我来试试。','sign',{type:'item',key:'chisel',value:1},'chip'],
+      ],['privateWorld']),
+    beat('chip','craft','shed','pei','和裴屑试听崩角的回声',
+      '我没带合用的铁凿，石角却自己掉了下来。裴屑发现这块碎片能让两道回声同时响起。',
+      '碎片像一枚小小的石哨。拇指捂住裂口，低音立刻变成了和声。',
+      '你翻包翻得石头都等不及了。听！这角一掉，怎么多出个低嗓子？我找这声找了六年，六年啊！别粘死，让我拿松胶给它做个活扣。下回师傅再说我跑调，我就把这块塞他手里。',[
+        ['patch','我扶着活扣，您再唱一遍。咱们把新调也记下来。','sign'],
+        ['teach','我想让大家都学会这招。撤拍吧，咱们把门装回来。','home']]),
+    beat('sign','choice','shed','pei','决定门楣的署名和去处',
+      '十二个声音已经凑齐。用师傅的旧印能把门楣卖出好价，也能让学徒署名，或把它留在石棚。',
+      '十二个印窝里，最后一个还留着半截没擦干净的粉笔头。',
+      '嘿，最后应声的那个是我。你听得出来吧？万七说，挂师傅的名，卖的钱够我们换一屋子好工具。可要是挂咱们自己的名……我想带我娘去看一次。她一直以为我在这儿给人搬石头。',[
+        ['crew','我去找万七印十二张名牌。第一排留给您母亲。','names'],
+        ['master','我按旧印成交，钱分十二份。先让大家有趁手的工具。','coin'],
+        ['return','我去撤拍。门楣装回这儿，以后开门就能点名。','home']]),
   ],
   endings:[
-    ['names','头一次，万七把估价单写到了背面。十二人各拿一份底稿。','rew_skl_t1_river_channel_masonry',guild,6,0,'open_workshop'],
-    ['coin','卖了八十。第十二封钱一直没人来领，压在那只空手套底下。','rew_rel_t3_ember_surface_signet',guild,-3,.02],
-    ['home','开春时，棚里又有了敲石声。门楣朝里，过路的人得进去才看得见名字。','rew_ttl_t1_stone_witness',guild,3,-.02],
+    ending('farewell','一晚，成交！咳，咳……您别走啊，我上了台就犯怵，劳您在底下帮我起个头。',
+      '我给万七起了调。门楣把最后一声拖到了街上，连收摊的车夫也跟着唱了两句。第二天，租金和门楣一起送回了石棚。','rew_lif_t0_stone_hearth_sourdough',guild,1),
+    ending('names','十二张？那得用大字！我娘坐头一排也看不清小字。来，我教你听石头底下有没有水。',
+      '十二个学徒第一次署了自己的名。门楣没拍出高价，倒有人请他们去给水渠做一套会报水位的石闸。','rew_skl_t1_river_channel_masonry',guild,6,0,'open_workshop'),
+    ending('coin','成交就成交。可得让万七答应我，买主每次关门，都得老老实实听我们唱完。',
+      '十二份钱换了新工具。拍卖簿上只有师傅的名字，裴屑把十二枚小印藏在了给我的印戒里。','rew_rel_t3_ember_surface_signet',guild,-3,.02),
+    ending('home','好！你再搭把手。嘿哟……好了，进来吧。听见了吗？我给你也留了个声部。',
+      '我替学徒们撤了拍。石棚重新开课，每天清早门一响，林子里的鸟也跟着点名。','rew_ttl_t1_stone_witness',guild,3,-.02),
   ],
 });
 
 const flour=story({
-  id:'wet_flour',title:'雨里的干面粉',tier:'emergent_local',
+  id:'wet_flour',title:'面包还没烤就逃了',tier:'emergent_local',
   trigger:{repeatable:true,cooldownHours:72,worldStatePredicates:[{key:'routeDisruption',op:'gte',value:1}]},
-  cast:[actor('ji','季素','车队押秤人','只认秤盘，惦记滞在山口的弟弟。','roadside','weigh')],
+  cast:[actor('ji','季素','车队押秤人','总想给货物称个准重，连打嗝也习惯数着来。','roadside','weigh')],
   scenes:[scene('axle','roadside','c10_urb_roped_cargo_crate_pile','dry','pack_c10_urban_streets_lanterns_and_clutter','prop'),
     scene('ferry','nearby','c2_relic_e_wayfarer_canvas_fold_pouch')],
   beats:[
-    ['weigh','investigation','axle','ji','桥断了三天。面袋子一滴水没沾，倒比发车时重了六斤。你掂掂。',[
-      ['seam','沿着底缝摸一圈。','sand'],['ask','去渡口问搬货的。','toll']]],
-    ['sand','discovery','axle','ji','湿沙装在夹层里。收过桥钱的人按斤抽成，连车夫的饭都算上了。',[
-      ['dock','把夹层带去渡口。','toll']]],
-    ['toll','choice','ferry','ji','守渡的是我弟弟。他说上游那帮人扣着他的船。今晚再不走，面就生虫。',[
-      ['bargain','当众复秤，只付实重的渡资。','fair'],
-      ['watch','把空车留在桥头，伏在车底等收钱的人。','caught',{type:'skill',key:'stealth',value:3},'loss'],
-      ['ford','卸下车轮，趁夜从盐滩过。','smuggle']]],
+    beat('weigh','investigation','axle','ji','到路边帮季素按住面袋',
+      '商路中断，面车困在渡口。季素说车上多了六斤分量，偏偏那六斤还会自己挪地方。',
+      '麻袋顶端鼓起两只尖耳朵。伸手一捏，只摸到一把温热的面粉。',
+      '劳驾，坐一下！对，就坐这袋面上。别怕，咬不疼……我没说它会咬！车困在这儿三天，今早过秤多了六斤。刚才这六斤从头一袋跑到末一袋，还打了个带葱花味的嗝。',[
+        ['seam','我按住了。您解开袋口，让我跟早饭打个招呼。','sand'],
+        ['ask','我去问船家，六斤重的客人上船要不要买票？','toll']]),
+    beat('sand','discovery','axle','ji','找出面袋夹层里的小客人',
+      '一窝暖砂鼠把湿沙和老面揉成了窝。它们喜欢跟着热气跑，渡船的厨房正好在生火。',
+      '湿沙里滚着一小团发酵的面，侧面印了五个针眼大的爪尖。',
+      '暖砂鼠！怪不得我昨晚梦见有人在我枕头底下揉面。瞧，把老面也偷来了。得赶在它们把一车面都发起来以前过河。船家有个烤炉，可他上回让这群东西上船，连船名都给啃掉半截。',[
+        ['dock','我去跟船家说。咱们给他烤块能吃的船牌。','toll'],
+        ['bake','我有个主意。先留一袋开炉，请全渡口尝鲜。','fair']]),
+    beat('toll','choice','ferry','ji','去渡口替面车找条过河路',
+      '船家怕暖砂鼠啃坏渡船，不肯装面。我们可以拿烤饼谈条件、偷偷引走鼠群，或者绕盐滩走。',
+      '船家递来的布袋扎着三个死结。里面那只小鼻子已经从第四个洞探了出来。',
+      '他肯开船，条件是每只暖砂鼠都得让我拴上绳。你见过老鼠伸脖子等人给它套绳吗？我倒有一炉葱饼能拿去跟他谈。要不你帮我悄悄把鼠王引到空车上？它一走，小的全得跟过去。',[
+        ['bargain','我拿葱饼去换个舱位。您负责让饼别自己跑了。','fair'],
+        ['watch','我藏到空车底下学两声，悄悄把鼠王哄出来。','caught',{type:'skill',key:'stealth',value:3},'loss'],
+        ['ford','我知道盐滩有条近道。趁船家数老鼠，咱们走。','smuggle']]),
   ],
   endings:[
-    ['fair','季素当街磨了第一袋面。面铺把涨价的木牌翻了过去。','rew_skl_t2_dry_cure_caravan_provisions',harbor,4,-.1],
-    ['caught','收钱人交出了船钥匙。季素把六斤湿沙倒进他的靴子。','rew_ttl_t1_harbor_seasoned_captain',harbor,6,-.08],
-    ['loss','车轴响了一声，人跑了。剩下的面只够烤两炉。','rew_lif_t0_stone_hearth_sourdough',harbor,-2,.08],
-    ['smuggle','盐滩多了一行车辙。第一车面赶上了早市，渡口贴出了查车的告示。','rew_rel_t1_ferryman_oilskin_boots',harbor,-4,-.05],
+    ending('fair','他要再来一块！成了，快装车。哎，给我留半块啊，我今早光闻见葱花了！',
+      '船家吃完葱饼，挪出了大半个货舱。第一车面赶上了早市，面铺把涨价的牌子收了。','rew_skl_t2_dry_cure_caravan_provisions',harbor,4,-.1),
+    ending('caught','它上车了，快数！一、二、三……怎么还有个穿靴子的？哦，抱歉，把你也算进去了。',
+      '我把鼠群引上空车。渡船恢复运面，船家请我站在船头指挥了一趟靠岸。','rew_ttl_t1_harbor_seasoned_captain',harbor,6,-.08),
+    ending('loss','你那声学的是求偶吧？它送了你一窝老面！先别抹，闻闻，是梨子味的。快给我掰一小块！',
+      '鼠群跟着我跑散了，面车误了早市。季素用鼠王送的老面试出了一炉带梨香的脆皮面包。','rew_lif_t0_stone_hearth_sourdough',harbor,-2,.08),
+    ending('smuggle','我这双靴子先借你。什么，漏水？那就送你了！快走，趁他还没数到第六只！',
+      '面车从盐滩赶上了早市，货价跟着回落。渡口多了个专门认车辙的伙计。','rew_rel_t1_ferryman_oilskin_boots',harbor,-4,-.05),
   ],
 });
 

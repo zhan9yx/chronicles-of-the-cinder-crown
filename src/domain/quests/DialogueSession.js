@@ -139,6 +139,9 @@ function normalizeDialogueNodes(rawNodes, startNodeId, npcId, speakerNameZh) {
       speakerNpcId: isNonEmptyString(raw.speakerNpcId) ? raw.speakerNpcId.trim() : npcId,
       speakerNameZh: sanitizeText(raw.speakerNameZh || speakerNameZh, speakerNameZh),
       spokenLineZh: line,
+      // Only the current beat's public copy travels with the dialogue.
+      registers:Object.fromEntries(['objectiveZh','journalZh','clueFlavorZh']
+        .filter(key=>isNonEmptyString(raw[key])).map(key=>[key,sanitizeText(raw[key])])),
       choices
     });
   }
@@ -347,6 +350,7 @@ export class DialogueSession {
         speakerNameZh: node?.speakerNameZh || this._speakerNameZh,
         speakerTitleZh: this._speakerTitleZh,
         gestureCueZh: sanitizeText(gestureCueZh, ''),
+        ...node?.registers,
         spokenLineZh: sanitizeText(spokenLineOverride || node?.spokenLineZh || '', ''),
         choices: Object.freeze(choices)
       });

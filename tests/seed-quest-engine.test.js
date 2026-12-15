@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { seedQuests,seedQuestPacks,registerQuestPacks } from '../src/content/quest_packs/index.js';
-import { validateBlueprint } from '../src/domain/quests/seed/SeedQuestSchema.js';
+import { readFileSync } from 'node:fs';
+import { actor, ledger, scene as questScene, story } from '../src/domain/quests/seed/StoryBuilder.js';
+import { checkTag, validateVoice } from '../src/domain/quests/seed/QuestVoice.js';
+import { validateBlueprint, validateRewardCopy } from '../src/domain/quests/seed/SeedQuestSchema.js';
 import { seedRewardCatalog } from '../src/domain/quests/seed/SeedRewards.js';
 import { composeLocalQuest, localSignals, incidentCount } from '../src/domain/quests/seed/ProceduralQuestComposer.js';
 import { WorldSeedQuestDirector } from '../src/domain/quests/seed/WorldSeedQuestDirector.js';
@@ -137,7 +140,8 @@ test('wilderness mercy, auction crossing, skill failure and price consequences',
   const f=fixture(1);
   const wild={...ctx,regionId:'wilderness',privateWorld:true,recentBehaviors:['tended_stag'],worldState:{monsterPopulation:4}};
   f.director.tick(wild);
-  for(const key of ['ring','dig','town']) choose(f,key,wild);
+  assert.equal(choose(f,'ring',wild).stage,'sneeze');
+  for(const key of ['dig','town']) choose(f,key,wild);
   assert.ok(f.passport.possessions.titleIds.includes('rew_ttl_t1_spring_watcher'));
   const g=fixture(2);
   g.director.tick({...ctx,recentBehaviors:['read_auction_marks']});
@@ -165,6 +169,7 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
   const hero={position:{x:-26,z:-16,y:6},abilities:{WIS:16,DEX:18}};
   const hub={hubId:ctx.regionId,worldOrigin:{x:0,y:6,z:0}};
   let wild=false,view;
+  const banners=[];
   const game={
     renderer3d:{scene},worldDirector:{packWorldHydrator:hydrator,isWalkable:()=>true,getWalkableY:(x,z)=>6+x*.01,
       macroGraph:{fixedCoreHubs:[hub],classifyTopologyLayerAt:()=>wild?'L2_procedural':'L0_fixed_core',
@@ -175,7 +180,8 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     questService:f.quests,rewardGrantService:f.rewards,worldRarityBudgetManager:f.budget,
     rareEncounterEngine:new RareEncounterEngine({budgetManager:f.budget}),
     npcDialogueDirector:f.binder.npcs,factionStandingService:createFactionStandingService(),
-    _exitDialogue:()=>{view=null;},hud:{showRegionBanner(){},openCinematicDialogue(v){view=v;}},
+    _exitDialogue:()=>{view=null;},hud:{getHudMode:()=>view?'dialogue':'exploration',
+      showRegionBanner(title,text){banners.push({title,text});},openCinematicDialogue(v){view=v;}},
   };
   const standingBefore=game.factionStandingService.getInternalStandingScore('commonwealth_copperanvil');
   const start=()=>createSeedRuntime(game,f.passport.passportId,{rarityConfig:boosted,blueprints:[seedQuests[2]]});
@@ -199,6 +205,13 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     hero.position=live.binder.entities[0].position;
     assert.ok(live.interact(hero));
     assert.equal(view.speakerName,'万七');
+    const bid=seedQuests[2].stages[0];
+    assert.equal(view.aside,bid.clueFlavorZh);
+    view.choices.find(c=>c.label==='翻看旅途笔记').onSelect();
+    assert.equal(view.text,bid.journalZh);
+    assert.equal(view.speakerTitle,bid.objectiveZh);
+    view.choices[0].onSelect();
+    assert.equal(view.speakerName,'万七');
     view.choices[0].onSelect();view.choices[0].onSelect();
     assert.equal(scene.children.length,0);
     const save=JSON.parse(JSON.stringify(live.serialize()));
@@ -207,7 +220,26 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     hero.position=live.binder.entities[0].position;
     live.interact(hero);
     assert.equal(view.speakerName,'裴屑');
-    view.choices[0].onSelect();view.choices[2].onSelect();
+    assert.match(view.choices[1].label,/^\[物品：铁凿\]/);
+    view.choices.find(c=>c.label==='翻看旅途笔记').onSelect();
+    view.choices.find(c=>c.label==='上一页').onSelect();
+    assert.equal(view.text,live.binder.journal.at(-1).journalZh);
+    view.choices.find(c=>c.label==='下一页').onSelect();
+    view.choices[0].onSelect();
+    view.choices[0].onSelect();
+    const before=banners.length;
+    view.choices[2].onSelect();
+    const home=seedQuests[2].stages.find(s=>s.id==='home');
+    assert.equal(view.text,home.reactionZh);
+    assert.equal(view.speakerName,'裴屑');
+    assert.ok(view.aside.includes(seedRewardCatalog.get(home.reward).flavorZh));
+    assert.equal(banners.length,before);
+    const delayed=view.choices[0].onSelect;
+    game._exitDialogue();
+    live.update(hero);
+    delayed();
+    assert.equal(banners.length,before+1);
+    assert.equal(banners.at(-1).text,home.text);
     assert.equal(live.binder.active,null);
     assert.equal(scene.children.length,0);
     assert.equal(game.factionStandingService.getInternalStandingScore('commonwealth_copperanvil'),standingBefore+3);
@@ -217,6 +249,8 @@ test('live scene adapter mounts real packs, handles the F dialogue and persists 
     const final=JSON.parse(JSON.stringify(live.serialize()));
     live.dispose();live=start();live.restore(final,hero);
     assert.equal(live.serialize().rewards.receipts.length,1);
+    assert.equal(live.binder.journal.at(-1).journalZh,home.text);
+    assert.equal(live.binder.journal.at(-1).flavorZh,seedRewardCatalog.get(home.reward).flavorZh);
   } finally {live.dispose();await hydrator.dispose();game.factionStandingService.dispose();}
 });
 
@@ -224,7 +258,7 @@ test('all remaining endings use the native reward path and preserve the selected
   for(const [index,choices,ending] of [
     [0,['wash','ebb','pocket'],'secret'],[0,['wash','ebb','daybook'],'roll'],
     [1,['wait','dig','wood'],'herd'],[1,['wait','read','return','sell'],'seal'],
-    [2,['glove','look','depart','rub','crew'],'names'],[2,['turn','depart','trace','master'],'coin'],
+    [2,['turn','hurry','stage'],'farewell'],[2,['glove','look','depart','rub','crew'],'names'],[2,['turn','depart','trace','master'],'coin'],
     [3,['seam','dock','bargain'],'fair'],[3,['ask','watch'],'caught'],[3,['ask','ford'],'smuggle'],
   ]) {
     const f=fixture(index);
@@ -298,4 +332,132 @@ test('an authored follow-up waits for the saved consequence, and unknown hooks f
   director.restore(save,storm);
   director.tick({...storm,hour:24});
   assert.equal(f.binder.active.q.id,continuation.id);
+});
+
+test('v2 registers, playable edges, public checks and fallback reward flavors cover the full batch',()=>{
+  const locals=localSignals.flatMap(signal=>Array.from({length:incidentCount(signal)},(_,sequence)=>
+    composeLocalQuest({worldSeed:'voice',sequence,context:{...ctx,worldState:{[signal]:10}}})));
+  assert.equal(locals.length,12);
+  const tags=new Set(),voices=new Set();
+  for(const q of [...seedQuests,...locals]) {
+    assert.equal(validateBlueprint(q).voiceVersion,2);
+    for(const s of q.stages) {
+      if(s.kind==='ending') {
+        assert.notEqual(s.reactionZh,s.text);
+        assert.ok(seedRewardCatalog.get(s.reward).flavorZh);
+        continue;
+      }
+      const d=q.dialogues.find(d=>d.id===s.dialogue);
+      assert.ok([...s.objectiveZh].length<=22);
+      assert.ok([...d.text].length>=50 && [...d.text].length<=120);
+      assert.ok(!voices.has(d.text));voices.add(d.text);
+      assert.equal(new Set([s.objectiveZh,s.journalZh,s.clueFlavorZh,d.text]).size,4);
+      assert.ok([2,3].includes(d.choices.length));
+      for(const c of d.choices) if(c.check) tags.add(checkTag(c.check));
+    }
+  }
+  assert.deepEqual(tags,new Set(['[察觉]','[游说]','[自然]','[潜行]','[物品：铁凿]']));
+  for(const reward of seedRewardCatalog.listAll()) validateRewardCopy(reward);
+  assert.throws(()=>validateVoice(seedQuests[0],new Map()),/flavorZh/);
+  assert.throws(()=>validateRewardCopy({nameZh:'青瓷杯',flavorZh:'触发率提高了五成，快来试试。'}),/Private/);
+});
+
+test('v2 admission rejects page turns, cosmetic choices, leaks and missing or duplicated registers',()=>{
+  for(const mutate of [
+    q=>q.stages[0].objectiveZh='找'.repeat(23),
+    q=>q.stages[0].objectiveZh='去',
+    q=>q.stages[0].journalZh=q.dialogues[0].text,
+    q=>q.stages[0].clueFlavorZh='幸运点数够了就会看到这里。',
+    q=>q.dialogues[0].text='一声船笛。',
+    q=>q.dialogues[0].choices[0].text='点此继续。',
+    q=>q.dialogues[0].choices[0].text='玩家替他检查外衣口袋。',
+    q=>q.dialogues[0].choices[0].text=q.dialogues[0].choices[1].text+'！',
+    q=>q.dialogues[0].choices[2].check.key='unlisted',
+    q=>q.dialogues[0].choices[2].check={type:'luck',key:'fortune',value:.5},
+    q=>q.dialogues[0].choices=q.dialogues[0].choices.slice(0,1),
+    q=>q.stages.at(-1).reactionZh=q.stages.at(-1).text,
+    q=>q.stages.at(-1).reactionZh='今天有９０％的机会找到我的宝贝。',
+    q=>q.title='隐藏幸运够高才可见',
+  ]) {
+    const q=structuredClone(seedQuests[0]);
+    mutate(q);
+    assert.throws(()=>validateBlueprint(q));
+  }
+  const q=structuredClone(seedQuests[0]);
+  q.dialogues.find(d=>d.id==='oil').choices.forEach(c=>{c.to='roll';});
+  assert.throws(()=>validateVoice(q,seedRewardCatalog),/Duplicate choice/);
+});
+
+test('current beat reaches the HUD, failed stealth opens a playable detour, no second private check',()=>{
+  const f=fixture();
+  f.director.tick(ctx);
+  const view=f.binder.open(ctx),s=seedQuests[0].stages[0];
+  const current=f.quests.getQuestDefinition('salt_notches_0').stages[0];
+  assert.equal(current.title,s.objectiveZh);
+  assert.equal(current.objectives[0].description,s.objectiveZh);
+  for(const key of ['objectiveZh','journalZh','clueFlavorZh']) assert.equal(view[key],s[key]);
+  assert.match(view.choices[2].labelZh,/^\[察觉\]/);
+  assert.doesNotMatch(JSON.stringify(view),/failTo|hiddenLuck|worldSeed|probability|triggerSpec/);
+  choose(f,'wash');
+  assert.equal(choose(f,'quiet').stage,'witness');
+  assert.equal(choose(f,'trust').ending,'roll');
+  assert.equal(f.binder.journal.length,4);
+  const g=fixture();
+  g.director.tick(ctx);
+  choose(g,'wash');choose(g,'ebb');
+  const r=choose(g,'watch',{...ctx,playerProfile:{hiddenLuck:0}});
+  assert.equal(r.ending,'pact');
+  assert.equal(r.flavorZh,seedRewardCatalog.get('rew_ttl_t1_half_watch').flavorZh);
+  assert.equal(g.binder.journal.at(-1).journalZh,r.text);
+});
+
+test('versionless saved v1 tuples without a journal can still be restored and completed',()=>{
+  const q=story({id:'old_trip',title:'一趟旧差事',tier:'emergent_local',
+    cast:[actor('porter','田杏','脚夫','习惯用左肩挑担。','nearby','talk')],
+    scenes:[questScene('road','nearby',ledger)],
+    beats:[['talk','dialogue','road','porter','你的东西到了。',[['take','收下。','home']]]],
+    endings:[['home','我把行李带回了家。','rew_lif_t0_stone_hearth_sourdough','kingdom_morningstar',1]]});
+  assert.equal(validateBlueprint(q).voiceVersion,undefined);
+  const f=fixture(),g=fixture();
+  assert.ok(f.binder.activate(q,'old_trip_0',ctx).ok);
+  const old=f.binder.serialize();
+  delete old.journal;
+  g.quests.restore(f.quests.serialize());
+  g.binder.restore(old,ctx);
+  assert.equal(g.binder.open(ctx).spokenLineZh,'你的东西到了。');
+  assert.equal(choose(g,'take').ending,'home');
+  assert.equal(g.rewards.serialize().receipts.length,1);
+});
+
+test('the v2 authoring example is an executable pack with a distinct failure ending',async()=>{
+  const doc=readFileSync(new URL('../docs/SEED_QUEST_AUTHORING_SKILL.md',import.meta.url),'utf8');
+  const path=new URL('../src/domain/quests/seed/StoryBuilder.js',import.meta.url);
+  const source=doc.split('```js\n')[1].split('```')[0].replace('../../domain/quests/seed/StoryBuilder.js',path.href);
+  const mod=await import('data:text/javascript;charset=utf-8,'+encodeURIComponent(source));
+  const [example]=registerQuestPacks([mod.default]);
+  assert.equal(example.voiceVersion,2);
+  const f=fixture();
+  assert.ok(f.binder.activate(example,'sample_0',ctx).ok);
+  assert.equal(choose(f,'coax').ending,'crumb');
+});
+
+test('every composed incident can be played through either resolution with a distinct response',()=>{
+  for(const signal of localSignals) for(let sequence=0;sequence<incidentCount(signal);sequence++) {
+    const context={...ctx,worldState:{[signal]:10}};
+    const q=composeLocalQuest({worldSeed:'play',sequence,context});
+    const replies=new Set();
+    for(const option of ['first','second']) {
+      const f=fixture();
+      assert.ok(f.binder.activate(q,q.id,context).ok);
+      for(const c of ['walk','ask']) choose(f,c,context);
+      const result=choose(f,option,context);
+      replies.add(result.reactionZh);
+      assert.equal(result.ending,option==='first'?'public':'private');
+      assert.ok(result.flavorZh && result.journalZh);
+      assert.equal(f.binder.journal.length,4);
+      assert.equal(f.entities.size,0);
+      assert.equal(f.rewards.serialize().receipts.length,1);
+    }
+    assert.equal(replies.size,2);
+  }
 });

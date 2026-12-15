@@ -1,3 +1,4 @@
+import { publicCopy,requireText,validateVoice } from './QuestVoice.js';
 import { seedRewardCatalog as catalog } from './SeedRewards.js';
 import { MechanicAffixRegistry } from '../../rewards/MechanicAffixRegistry.js';
 import { FIXED_HUB_IDS } from '../../../world/FixedHubSitePlans.js';
@@ -25,7 +26,7 @@ const idPattern=/^[a-z][a-z0-9_]{0,95}$/;
 const proseBan=/命运的齿轮|命运的交织|命运的召唤|史诗般的|谱写.*篇章|勇敢的冒险者|古老而神秘|踏上.*征程|击杀\s*\d+\s*只|待补充|占位符|TODO|lorem ipsum/i;
 function check(ok,message){ if(!ok) throw TypeError(message); }
 function id(value){check(typeof value==='string'&&idPattern.test(value),'Invalid id '+value);}
-function prose(s){check(typeof s==='string'&&/[\u3400-\u9fff]/.test(s)&&!proseBan.test(s),'Invalid copy '+s);}
+function prose(s){check(typeof s==='string'&&/[\u3400-\u9fff]/.test(s)&&!proseBan.test(s),'Invalid copy '+s);publicCopy(s);assertZeroAffinityExposure(s);}
 function shape(obj,required,optional='') {
   check(obj && typeof obj==='object'&&!Array.isArray(obj),'Expected object');
   const keys=required.split(' ').filter(Boolean);
@@ -72,6 +73,12 @@ function asset(a,refs){
   id(a.assetId); id(a.packId);
   if(refs) check(refs.get(a.assetId)===a.packId,'Unknown pack/asset '+a.assetId);
 }
+/** Check the complete quest reward catalogue, including world-specific fallbacks. */
+export function validateRewardCopy({rewardId,nameZh,flavorZh}) {
+  prose(nameZh);
+  requireText(flavorZh,8,120,'flavorZh '+rewardId);
+  prose(flavorZh);
+}
 function checkReward(reward){
   const definition=catalog.get(reward);
   check(definition,'Unknown reward '+reward);
@@ -84,7 +91,9 @@ function validateGraph(q,cast,scenes) {
   for(const s of stages.values()) {
     check(kinds.includes(s.kind),'Unknown stage '+s.kind);
     if(s.kind==='ending') {
-      shape(s,'id kind textKey text reward aftermath'); id(s.textKey);prose(s.text);
+      shape(s,'id kind textKey text reward aftermath','reactionZh');
+      if(s.reactionZh!==undefined) prose(s.reactionZh);
+      id(s.textKey);prose(s.text);
       check(q.rewards.includes(s.reward),'Undeclared reward');usedRewards.add(s.reward);
       const a=s.aftermath;
       shape(a,'factionDelta unlockFlag','spawnFollowupHook tradePriceDelta');
@@ -94,7 +103,8 @@ function validateGraph(q,cast,scenes) {
       if(a.tradePriceDelta!==undefined) bounded(a.tradePriceDelta,-.25,.25);
       endings.add(s.id);edges.set(s.id,[]);continue;
     }
-    shape(s,'id kind scene dialogue','requires');
+    shape(s,'id kind scene dialogue','requires objectiveZh journalZh clueFlavorZh');
+    for(const key of ['objectiveZh','journalZh','clueFlavorZh']) if(s[key]!==undefined) prose(s[key]);
     check(scenes.has(s.scene)&&dialogue.has(s.dialogue),'Missing stage reference '+s.id);
     if(s.requires) list(s.requires,['lowTide','privateWorld','night']);
     usedScenes.add(s.scene);
@@ -148,7 +158,7 @@ function validateGraph(q,cast,scenes) {
 }
 
 export function validateBlueprint(q,refs) {
-  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards');
+  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion');
   id(q.id);prose(q.title);check(tiers.includes(q.tier),'Unknown tier');
   trigger(q.triggerSpec,q.worldSeedAllocation);
   if(['unique_scenario','mythic_omen'].includes(q.tier)) check(!q.triggerSpec.repeatable,'Scarce repeats');
@@ -170,6 +180,10 @@ export function validateBlueprint(q,refs) {
   check(Array.isArray(q.rewards)&&q.rewards.length&&new Set(q.rewards).size===q.rewards.length,'Bad rewards');
   q.rewards.forEach(checkReward);assertZeroAffinityExposure(q.dialogues);
   validateGraph(q,cast,scenes);
+  if(q.voiceVersion!==undefined) {
+    validateVoice(q,catalog);
+    for(const reward of q.rewards) prose(catalog.get(reward).flavorZh);
+  }
   return q;
 }
 export function validateQuestPack(pack,refs) {

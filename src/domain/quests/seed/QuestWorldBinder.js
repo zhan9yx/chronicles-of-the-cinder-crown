@@ -1,4 +1,5 @@
 import { createEncounterId } from '../../../core/IdentityIds.js';
+import { checkTag } from './QuestVoice.js';
 import { DialogueSession } from '../DialogueSession.js';
 import { adaptFoundation } from '../../../world/terrain/index.js';
 import { resolveChoice,stageAvailable } from './UniqueScenarioEvaluator.js';
@@ -7,9 +8,9 @@ import { validateBlueprint } from './SeedQuestSchema.js';
 /** Project just the selected edge onto QuestService's single-successor stage model. */
 function definition(q,instance,current,next) {
   return {id:instance,title:q.title,startStageId:q.start,stages:q.stages.map(s=>({
-    id:s.id,title:s.kind==='ending'?q.title:q.dialogues.find(d=>d.id===s.dialogue).text,
+    id:s.id,title:s.kind==='ending'?q.title:(s.objectiveZh||q.dialogues.find(d=>d.id===s.dialogue).text),
     nextStageId:s.id===current ? next : null,
-    objectives:s.kind==='ending'?[]:[{id:s.id,eventType:'seed/choice',targetId:s.id}],
+    objectives:s.kind==='ending'?[]:[{id:s.id,eventType:'seed/choice',targetId:s.id,description:s.objectiveZh||q.title}],
   }))};
 }
 
@@ -21,6 +22,12 @@ export class QuestWorldBinder {
     this.pausedLocal=null;
     this.aftermath={prices:{},flags:[],hooks:[],standings:{},claimed:[]};
     this.entities=[];
+    this.journal=[];
+  }
+  // Retain visited text only, never undiscovered stages, checks or trigger conditions.
+  recordPage(page) {
+    this.journal.push({title:this.active.q.title,...page});
+    if(this.journal.length>100) this.journal.shift();
   }
   claimed(id){return this.budget.hasClaimedWorldUnique('scenario_'+id);}
   suspendLocal() {
@@ -53,11 +60,11 @@ export class QuestWorldBinder {
     if(!stageAvailable(s,ctx)||(privateScene?!ctx.privateWorld:ctx.regionId!==a.region)||
       (actor.schedule.length&&!actor.schedule.includes(ctx.timeOfDay))) {
       this.clear();
-      return {ok:true,waiting:true};
+      return {ok:true,waiting:true,objectiveZh:s.objectiveZh};
     }
     if(this.entities.length) return {ok:true,stage:s.id};
     const origin=a.anchors[scene.id] ||= this.anchor(scene.anchor,ctx,a.instance);
-    if(!origin) return {ok:true,waiting:true};
+    if(!origin) return {ok:true,waiting:true,objectiveZh:s.objectiveZh};
     const npcId='seed_'+a.instance+'_'+actor.id;
     const specs=[{...actor,kind:'npc',x:0,z:0},...scene.props];
     for(const spec of specs) {
@@ -73,7 +80,7 @@ export class QuestWorldBinder {
     }
     this.npcId=npcId;
     this.npcs?.registerNpc({npcId,transient:true,nameZh:actor.name,titleZh:actor.role,position:this.entities[0].position});
-    this.notify({title:a.q.title,text:actor.name,position:this.entities[0].position});
+    this.notify({title:a.q.title,text:s.objectiveZh||actor.name,position:this.entities[0].position});
     return {ok:true,stage:s.id};
   }
 
@@ -88,7 +95,9 @@ export class QuestWorldBinder {
     this.dialogue=new DialogueSession({dialogueSessionId:instance+'_'+turn,actorId:this.passportId,director:this.npcs});
     const result=this.dialogue.start({npcId:this.npcId,speakerNameZh:actor.name,speakerTitleZh:actor.role,
       playerPosition:ctx.position,npcPosition:this.entities[0].position,startNodeId:d.id,
-      nodes:[{...d,choices:d.choices.map(c=>({id:c.id,label:c.text,endsDialogue:true,effects:{}}))}]});
+      nodes:[{id:d.id,text:d.text,objectiveZh:s.objectiveZh,journalZh:s.journalZh,clueFlavorZh:s.clueFlavorZh,
+        choices:d.choices.map(c=>({id:c.id,label:[checkTag(c.check),c.text].filter(Boolean).join(' '),
+          endsDialogue:true,effects:{}}))}]});
     return result.uiView;
   }
 
@@ -107,6 +116,8 @@ export class QuestWorldBinder {
       payload:{questId:a.instance,targetId:s.id,choiceId}});
     if(!result.ok || this.quests.getQuestState(a.instance)?.currentStageId!==next)
       throw Error('Quest state out of sync '+a.instance);
+    if(s.journalZh) this.recordPage({journalZh:s.journalZh,clueFlavorZh:s.clueFlavorZh});
+    a.lastSpeaker=a.q.dialogues.find(t=>t.id===s.dialogue).speaker;
     this.clear();
     a.turn++;
     a.stage=next;
@@ -138,9 +149,13 @@ export class QuestWorldBinder {
       this.budget.registerWorldUniqueClaim('scenario_'+q.id);
       ledger.claimed.push(q.id);
     }
+    const speaker=q.cast.find(p=>p.id===this.active.lastSpeaker);
+    const flavorZh=this.rewards.catalog.get(reward.rewardId)?.flavorZh || reward.descriptionZh;
+    const page={journalZh:ending.text,rewardNameZh:reward.nameZh,flavorZh};
+    this.recordPage(page);
     this.active=null;
-    this.notify({title:q.title,text:ending.text+'　'+reward.nameZh});
-    return {ok:true,ending:ending.id,text:ending.text,grant};
+    this.notify({title:q.title,text:ending.text,...page,reactionZh:ending.reactionZh,speakerNameZh:speaker?.name});
+    return {ok:true,ending:ending.id,text:ending.text,grant,reactionZh:ending.reactionZh,...page};
   }
   clear(){
     this.dialogue?.dispose();
@@ -150,7 +165,7 @@ export class QuestWorldBinder {
     for(const e of this.entities) e.remove?.();
     this.entities=[];
   }
-  serialize(){return structuredClone({active:this.active,pausedLocal:this.pausedLocal,aftermath:this.aftermath,passportId:this.passportId});}
+  serialize(){return structuredClone({active:this.active,pausedLocal:this.pausedLocal,aftermath:this.aftermath,journal:this.journal,passportId:this.passportId});}
   restore(save,ctx){
     if(save.passportId!==this.passportId) throw Error('Wrong quest owner');
     this.clear();
@@ -162,6 +177,7 @@ export class QuestWorldBinder {
       this.quests.registerQuest(definition(q,instance));
       if(this.quests.getQuestState(instance)?.currentStageId!==stage) throw Error('Mismatched local quest');
     }
+    this.journal=structuredClone(save.journal??[]);
     this.aftermath=structuredClone(save.aftermath);
     for(const id of this.aftermath.claimed) this.budget.registerWorldUniqueClaim('scenario_'+id);
     if(this.active) {

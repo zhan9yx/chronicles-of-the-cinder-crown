@@ -11,25 +11,33 @@ export function actor(id,name,role,traits,anchor,entry,assetId=human,schedule=[]
 export function scene(id,anchor,assetId,placement='dry',packId=relics,kind='clue') {
   return {id,anchor,placement,props:[{assetId,packId,kind,x:1.2,z:.6}]};
 }
+/** v2 keeps the compact v1 tuple prefix for saved blueprints and old authors. */
+export function beat(key,kind,where,speaker,objectiveZh,journalZh,clueFlavorZh,text,choices,requires=[]) {
+  return [key,kind,where,speaker,text,choices,requires,{objectiveZh,journalZh,clueFlavorZh}];
+}
+export function ending(key,reactionZh,text,reward,faction,delta,price=0,follow) {
+  return [key,text,reward,faction,delta,price,follow,reactionZh];
+}
 export function story({id,title,tier,probability=1,exclusiveGroup,trigger={},cast,scenes,beats,endings}) {
   const triggerSpec={minHiddenLuck:0,luckWeightCurve:{base:1,gain:0,exponent:1},regions:[],biomes:[],
     timeOfDay:[],weather:[],behavioralHooks:[],worldStatePredicates:[],cooldownHours:0,repeatable:false,...trigger};
   const worldSeedAllocation={probability,cap:triggerSpec.repeatable?365:1,regions:triggerSpec.regions,
     ...(exclusiveGroup?{exclusiveGroup}:{})};
   const dialogues=[],stages=[];
-  for(const [key,kind,where,speaker,text,choices,requires=[]] of beats) {
+  for(const [key,kind,where,speaker,text,choices,requires=[],registers] of beats) {
     const textKey=id+'_'+key;
-    stages.push({id:key,kind,scene:where,dialogue:key,requires});
+    stages.push({id:key,kind,scene:where,dialogue:key,requires,...registers});
     dialogues.push({id:key,speaker,textKey,text,choices:choices.map(([choice,text,to,check,failTo])=>({
       id:choice,textKey:textKey+'_'+choice,text,to,...(check?{check,failTo}:{})
     }))});
   }
   const rewards=new Set();
-  for(const [key,text,reward,faction,delta,tradePriceDelta=0,follow] of endings) {
+  for(const [key,text,reward,faction,delta,tradePriceDelta=0,follow,reactionZh] of endings) {
     rewards.add(reward);
     const textKey=id+'_'+key;
-    stages.push({id:key,kind:'ending',textKey,text,reward,aftermath:{unlockFlag:textKey,
+    stages.push({id:key,kind:'ending',textKey,text,reward,...(reactionZh?{reactionZh}:{}),aftermath:{unlockFlag:textKey,
       factionDelta:{id:faction,delta},tradePriceDelta,...(follow?{spawnFollowupHook:follow}:{})}});
   }
-  return {id,title,tier,triggerSpec,worldSeedAllocation,cast,scenes,start:beats[0][0],stages,dialogues,rewards:[...rewards]};
+  const voice=beats.some(row=>row[7])?{voiceVersion:2}:{};
+  return {id,title,tier,...voice,triggerSpec,worldSeedAllocation,cast,scenes,start:beats[0][0],stages,dialogues,rewards:[...rewards]};
 }

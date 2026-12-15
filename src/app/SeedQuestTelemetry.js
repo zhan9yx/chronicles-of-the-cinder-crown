@@ -62,5 +62,5 @@ export function readQuestContext(game,hero,passportId,events) {
     timeOfDay:h<5||h>=20?'night':h<8?'dawn':h<17?'day':'dusk',
     recentBehaviors:Object.keys(events).filter(k=>hour>=events[k]&&hour-events[k]<24),
     worldState:pressures(game,position,weather,hour),items,itemTags:[...tags],
-    skills:{nature:mod('WIS'),stealth:mod('DEX'),...hero.skills}};
+    skills:{perception:mod('WIS'),persuasion:mod('CHA'),nature:mod('WIS'),stealth:mod('DEX'),...hero.skills}};
 }

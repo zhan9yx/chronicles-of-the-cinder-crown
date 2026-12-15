@@ -38,5 +38,37 @@ npm run eng:packs
 1. **先看剪影**。提交前、侧、俯三张无色正交图和一张同街区远景。俯视占比超过 90% 且较窄立面仍超过 72% 时，解释平面为何需要完整矩形。八角厅应从门厅、主厅转角、内廊、屋架读出八边。仅加一个八边屋顶亭无法通过题材验收。行会大厅应能从等候廊、张榜面、递交窗口与货栈分辨，不能只靠换招牌。
 2. **机构要讲得通**。钟面逐向检查读数。画出轴心、转向和相切节圆。无法传动的外露齿轮只能标为静态纹章。用局部磨蚀、檐下积灰、沿海铜绿和门口踩亮的石材区分用途，避免满墙等距重复细线。
 3. **把三种高度分别标清**。注明门槛标高、地下勒脚深度和碰撞范围。沿长轴正反各试 12% 坡及一处岸线，测门外落脚点、下坡角和桥头。脚本的缺口估算超过 0.20 m 要复核。不要加高整栋或把水面当河床。固定城引用尺寸改变后，由集成人员运行 `node scripts/engineering/sync-fixed-hub-bounds.mjs --write` 更新世界侧缓存，复测五城。
-4. **壳体优先**。新建筑可令描述符 `shellOnly: true` 并让 `buildVisual(ctx)` 传递上下文。保留楼板、门窗、柱、楼梯、烟道、承重灶与碰撞。删除可移动的桌、床、柜与散物，保留空的 `furnitureZones`。用 `shellSpec.rooms` 以局部米填写 `x,z,hx,hz,floorId,floorY,ceiling,kind,doors,stairs,windows,obstacles`。斜墙补 `polygon`。门扇扫过范围必须包含在门区内，楼梯提供可站立的 `approach`。旧建筑选 `hybrid` 时把固定物纳入障碍，`baked` 不再增摆。新桌需写明 `surfaceTopY` 与无装饰的 `supportRects`，绝不把烛台顶部当作桌面。
+4. **壳体优先**。新建筑可令描述符 `shellOnly: true` 并让 `buildVisual(ctx)` 传递上下文。保留楼板、门窗、柱、楼梯、烟道、承重灶与碰撞。删除可移动的桌、床、柜与散物，显式空壳视图可返回空的 `furnitureZones`，默认准入构建按下文保留功能预留区。用 `shellSpec.rooms` 以局部米填写 `x,z,hx,hz,floorId,floorY,ceiling,kind,doors,stairs,windows,obstacles`。斜墙补 `polygon`。门扇扫过范围必须包含在门区内，楼梯提供可站立的 `approach`。旧建筑选 `hybrid` 时把固定物纳入障碍，`baked` 不再增摆。新桌需写明 `surfaceTopY` 与无装饰的 `supportRects`，绝不把烛台顶部当作桌面。
 5. **剖切与成本分开验**。同一朝向分别看封顶、首层、楼板下方与楼梯拐角。记录切口是否有裸露背面、悬空杆、遮眼残墙或碰撞未消失。用 30 栋街区的可见顶点、材质批次和相机实测帧时验收。脚本中的 box 次数代表建造操作，几何缓冲数只是单遍绘制估计。两者均不能代替帧时。
+
+<a id="v31"></a>
+## V3.1 街区复核与修正
+
+[双级预算表](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md#v31) 中地标、中型、小型的 LOD0 阻断上限分别为 300000、260000、180000 顶点，LOD1 为 150000、125000、85000。交两级相同机位截图。远景只留街道可见的壳、洞口、屋脊、必要支撑和功能剪影。
+
+1. 俯视填充 >90% 且正面 >90%，或俯视 >90%、较窄立面 >72% 且较满立面 >88%，记 P1。街面取门槛上 0.5–2 m，按每行首尾实体之间跨度计算外轮廓面积，再除以紧包围矩形。屋顶取有效高度最上 24% 同法测量。八角、圆厅、圆塔等题名的街面填充 >94% 记 P1，屋顶再低逾 5 个百分点标记仅屋顶兑现。一般塔楼还要结合正面 >72% 与屋顶收尖判读。交同街剪影，拒收整排同盒。
+2. 八角大拍卖厅实测 342836 / 134416 顶点，街面 100%、屋顶 86.56%。让投标廊、外墙和首层转角共同成八边，拍卖台保留为固定障碍，长凳进入摆设目录。旧门禁按矩形 plan 检查整圈屋檐与楼板，先保住连续内圈，在圈外改变翼廊与转角，逐层检查踏步、楼板和剖面。
+3. 悬赏大厅正面 93.07%，侧面 74.49%。前庭 X=48、172 的两块榜各 2796 实格。留一块遮雨榜，把另一侧变成递交窗口与后退的等候廊。扫描复核墙外 ≥0.35 m、宽高各 ≥0.6 m、至少 120 格的落地独立组件。相对中线成对且平移后占用相同记 P1。连墙件、镜像异形及同街相似件另做目检。
+4. 蒸汽齿轮楼正面 38.58%，保留开放构架。两块钟面逐面补齐可读时针、分针，画出轴线、节圆接触和传动方向。空转装饰注明用途。12% 坡中心安装缺口约 0.503 m，做阶梯基座并保留落脚面。
+5. 施工筛查取 `max(0, 0.06 * max(width, depth) + minY)`。超过 0.20 m 记 P1，除非 `foundationMeta.slopeAnchors` 的四个局部米制点分别距 XZ 四角各轴 ≤0.20 m 且各点 Y ≤0.20−0.06×长边。锚点是送审证据，实物仍须接上连续裙脚或桥墩。调用 AssetFoundationAdaptor 在正反坡和岸线复测门槛、台阶、桥头和水下支撑，岸线基底量到河床。
+
+### 房壳描述符示例
+
+~~~js
+const stair = { x: -3, z: 0, hx: .6, hz: 2, landing: 'south', approach: {x:-3,z:2.45} }
+const shell = {
+  shellOnly: true, interiorMode: 'procedural',
+  shellSpec: { culture: 'freeport', wealthTier: 2, rooms: [
+    { floorId: 0, floorY: 0, ceiling: 3.2, kind: 'guild', x:0, z:0, hx:5, hz:4,
+      doors: [{x:0,z:3.2,hx:1,hz:.8}], windows:[{x:4.6,z:0,hx:.4,hz:1}],
+      stairs:[stair], fixed:[], obstacles:[] },
+    { floorId: 1, floorY: 3.2, ceiling: 3, kind: 'library', x:0, z:0, hx:5, hz:4,
+      doors:[], windows:[{x:4.6,z:0,hx:.4,hz:1}],
+      stairs:[{...stair,landing:'north',approach:{x:-3,z:-2.45}}], fixed:[], obstacles:[] }
+  ] }
+}
+~~~
+
+`doors` 对应 doorways，覆盖门扇扫区，`stairs` 对应 stairwells。窗区标采光通道，矩形用半宽深，非矩形补 polygon。每层有房间及有效入口，多层逐层登记楼梯。新壳用 `shellOnly:true` 或 `interiorMode:'procedural'` 并将模式传入构建器。混合模式去掉 shellOnly，给保留物登记 `fixed`。逐间运行 ProceduralInteriorFurnisher 并从入口验算到站位、楼梯的可达性。
+
+Tier A 的 house 检查仍要求 `interiorMeta.furnitureZones` 非空。默认准入构建保留真实功能预留区，如 `[{floor:0,x:80,z:64,tag:'clerk',reservedOnly:true}]`，坐标仍用旧网格。纯壳不烘焙桌椅，显式空壳视图可返回空数组。不得把存在的家具标为预留区。扫描根据模式、区与障碍提示耦合，人工核验首层、夹层和屋顶剖切。

@@ -13,13 +13,33 @@ export function createSeedRuntime(game,passportId,options={}) {
   const owner=passport?.passportId===passportId?passport:rewards.getPassport(passportId)||{passportId};
   rewards.registerPassport(owner);
   const events={};
+  let closing=null;
+  function notify({title,text,position,speakerNameZh,reactionZh,rewardNameZh,flavorZh}) {
+    if(position) {
+      game.hud.showRegionBanner(title,text+'　'+Math.round(position.x)+'，'+Math.round(position.z)+'　靠近交谈 [F]');
+      return;
+    }
+    const epilogue=()=>game.hud.showRegionBanner(title,text,6500);
+    if(!reactionZh) {epilogue();return;}
+    // The HUD may also leave dialogue via Escape, bypassing the choice callback.
+    function finish(exit) {
+      if(closed || closing!==finish) return;
+      closing=null;
+      if(exit) game._exitDialogue();
+      epilogue();
+    }
+    closing=finish;
+    game.hud.openCinematicDialogue({
+      speakerName:speakerNameZh,speakerTitle:title,text:reactionZh,aside:rewardNameZh+'　'+flavorZh,
+      choices:[{label:'收好东西，记下这次见闻。',onSelect:()=>finish(true)}],
+    });
+  }
   const binder=new QuestWorldBinder({
     passportId,budget,rewards,quests:game.questService,npcs:game.npcDialogueDirector,
     standing:game.factionStandingService,sample:(x,z)=>world.getWalkableY(x,z),
     anchor:(name,ctx,id)=>findSceneAnchor(world,budget.worldSeed,name,ctx,id),
     spawn:entity=>spawnQuestEntity(game,entity),
-    notify:({title,text,position})=>game.hud.showRegionBanner(title,position?
-      text+'　'+Math.round(position.x)+'，'+Math.round(position.z)+'　靠近交谈 [F]':text),
+    notify,
   });
   const director=new WorldSeedQuestDirector({worldSeed:budget.worldSeed,binder,
     blueprints:seedQuests,rarityConfig:game.seedQuestRarityConfig,...options});
@@ -33,7 +53,7 @@ export function createSeedRuntime(game,passportId,options={}) {
     events[hook]=gameHour(game);
   }
   function interact(hero,explicit=true) {
-    if(closed||game.combat?.inCombat||game._fishingOverlayOpen||!hero?.position) return false;
+    if(closed||closing||game.combat?.inCombat||game._fishingOverlayOpen||!hero?.position) return false;
     const ctx=context(hero);
     const person=binder.entities[0]?.position;
     if(!nearby(hero.position,person,3.1) || Math.abs(hero.position.y-person.y)>2.2) {
@@ -48,17 +68,29 @@ export function createSeedRuntime(game,passportId,options={}) {
     const view=binder.open(ctx);
     if(!view) return false;
     const session=binder.dialogue;
-    game.hud.openCinematicDialogue({
+    const show=()=>game.hud.openCinematicDialogue({
+      aside:view.clueFlavorZh,
       speakerName:view.speakerNameZh,speakerTitle:view.speakerTitleZh,text:view.spokenLineZh,
       choices:[...view.choices.map(c=>({label:c.labelZh,onSelect:()=>{
         if(closed||session!==binder.dialogue) return;
         game._exitDialogue();
         const result=binder.choose(c.choiceId,context(hero));
         if(!result.ok) game.hud.showRegionBanner('先等一等','眼下办不成，稍后再来。');
-        else if(result.waiting) game.hud.showRegionBanner('暂别','等约好的时候，到说好的地方碰面。');
+        else if(result.waiting) game.hud.showRegionBanner('暂别',result.objectiveZh||'等约好的时候，到说好的地方碰面。');
         else if(!result.ending) interact(hero,false);
-      }})),{label:'我过会儿再来。',onSelect:()=>{session.cancel();game._exitDialogue();}}],
+      }})),...(view.journalZh?[{label:'翻看旅途笔记',onSelect:()=>notes(binder.journal.length)}]:[]),
+      {label:'我过会儿再来。',onSelect:()=>{session.cancel();game._exitDialogue();}}],
     });
+    function notes(index) {
+      if(closed || session!==binder.dialogue) return;
+      const page=binder.journal[index]??view;
+      const choices=[{label:'回到交谈',onSelect:show}];
+      if(index>0) choices.push({label:'上一页',onSelect:()=>notes(index-1)});
+      if(index<binder.journal.length) choices.push({label:'下一页',onSelect:()=>notes(index+1)});
+      game.hud.openCinematicDialogue({speakerName:page.title||binder.active.q.title,
+        speakerTitle:page.objectiveZh||page.rewardNameZh,text:page.journalZh,aside:page.clueFlavorZh||page.flavorZh,choices});
+    }
+    show();
     return true;
   }
   return {
@@ -68,7 +100,9 @@ export function createSeedRuntime(game,passportId,options={}) {
     update(hero) {
       const ctx=context(hero);
       regionId=ctx.regionId;
-      return director.tick(ctx);
+      if(closed) return;
+      if(!closing) return director.tick(ctx);
+      if(game.hud.getHudMode && game.hud.getHudMode()!=='dialogue') closing(false);
     },
     marketFactor:id=>id===game._resolveCurrentSettlementMarketId?.()?1+(binder.aftermath.prices[regionId]||0):1,
     price:base=>Math.max(1,Math.round(base*(1+(binder.aftermath.prices[regionId]||0)))),
@@ -80,6 +114,7 @@ export function createSeedRuntime(game,passportId,options={}) {
     restore(save,hero) {
       if(save.worldId!==budget.worldId || save.director.digest!==director.digest ||
         save.director.binder.passportId!==passportId) throw Error('Incompatible seed quest owner or world');
+      closing=null;
       Object.assign(events,save.events);
       Object.assign(owner,structuredClone(save.slices));
       rewards.restore(save.rewards);

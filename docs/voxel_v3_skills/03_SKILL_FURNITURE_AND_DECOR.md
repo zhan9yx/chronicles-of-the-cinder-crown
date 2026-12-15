@@ -22,3 +22,22 @@ npm run eng:packs
 ```
 
 - `c4_eb_furn_moss_canopy_cradle_daybed` 实测 1.8×2.376×2.376 m，100×132×132 格。
+
+<a id="v31"></a>
+## V3.1 摆设目录与交互
+
+按 [furniture](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md#v31) 控制 LOD0 / LOD1 目标 30000 / 10000 顶点。使用 InteriorAssetCatalogIndex 读取的 `entry.furnishingMeta`，保留已有完整 socket、collider 和功能字段。下例在原插槽上更新接近点，局部坐标单位为米。
+
+~~~js
+const furnishingMeta = {
+  ...oldMeta, role:'desk', interactionType:'read', wallAffinity:true,
+  surfaceTopY:.84, supportRects:[{x:-.24,z:0,hx:.25,hz:.2}],
+  interactionSockets:oldMeta.interactionSockets.map(socket=>({
+    ...socket, approachLocal:{...socket.approachLocal,position:{x:0,y:0,z:.82}}
+  }))
+}
+~~~
+
+- 椅面 seatY 约 0.45 m，容许 0.38–0.52 m，普通餐桌 tableY 即 surfaceTopY 为 0.78–0.85 m。桌、书桌、柜台、工作台、陈列架必须显式给出裸面高度和至少一个完整落入 XZ 边界的正半径矩形。逐格核对下方实心、上方 ≥0.25 m 净空。多层架只声明选中的承托层。检查盘、杯和账册底面实际贴合。
+- 正面 +Z。每个站位 z ≥ 深度/2 + 0.30 m，横向偏移 ≤ 半宽 + 0.30 m。清空站位周围半径 0.30 m，复核 approachLocal、contactLocal、exitLocal 和朝向。功能按 sit、sleep、craft、trade、store、read 或 tailor 选，落实原 actionId，逐个按 F 并走回入口。门扇、采光通道及楼梯井不得被占。
+- 铺地毯沿 XZ 展开，高 ≤0.08 m 且 ≤短边 15%。存放卷毯声明 `rugState:'rolled'`，使用独立 ID 和 storage 角色，勿混入铺地候选。Tier A 家具最少 28 格厚与内核最小 0.005 m 格距意味着单层薄毯不能同时满足两档。不得借空画布充数，保留符合 Tier A 的独立展示态，将铺地形态作为明确标识的运行时变体并另验。
