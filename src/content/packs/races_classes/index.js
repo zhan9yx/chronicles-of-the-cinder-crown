@@ -13,6 +13,7 @@ import {
   RaceAndSubraceBase,
 } from '../../../registry/PolymorphicBaseClasses.js';
 import { CLASS_SPECS } from './classSpecs.js';
+import { upgradeRacesClassesPart1Entry } from './mastercraftPart1.js';
 import { RACE_SPECS } from './raceSpecs.js';
 import {
   buildLazyVoxelHandle,
@@ -372,8 +373,8 @@ function createClassEntryDescriptor(spec) {
 }
 
 const ALL_ENTRIES = Object.freeze([
-  ...RACE_SPECS.map(createRaceEntryDescriptor),
-  ...CLASS_SPECS.map(createClassEntryDescriptor),
+  ...RACE_SPECS.map((spec) => upgradeRacesClassesPart1Entry(createRaceEntryDescriptor(spec))),
+  ...CLASS_SPECS.map((spec) => upgradeRacesClassesPart1Entry(createClassEntryDescriptor(spec))),
 ]);
 
 const activePackDisposers = new Set();
