@@ -18,6 +18,7 @@ import {
   SAGA_ARC_ID_CINDER_GOLDEN_ECHOES,
   SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT,
 } from './questsAndSagaData.js';
+import { upgradeQuestsFactionsEntry } from './mastercraftPart1.js';
 import {
   NINE_CANONICAL_POLITY_IDS,
   FACTION_TERRITORY_ENTRIES,
@@ -27,12 +28,14 @@ import {
 export const PACK_ID = 'pack_c2_quests_factions_contracts';
 export { SAGA_ARC_ID_CINDER_GOLDEN_ECHOES, SAGA_ARC_ID_POST_ROAD_WARDENS_COMPACT };
 
-export const QUESTS_FACTIONS_ENTRIES = Object.freeze([
-  ...QUEST_CHAIN_ENTRIES,
-  ...SAGA_NODE_ENTRIES,
-  ...FACTION_TERRITORY_ENTRIES,
-  ...HIRED_STAFF_CONTRACT_ENTRIES,
-]);
+export const QUESTS_FACTIONS_ENTRIES = Object.freeze(
+  [
+    ...QUEST_CHAIN_ENTRIES,
+    ...SAGA_NODE_ENTRIES,
+    ...FACTION_TERRITORY_ENTRIES,
+    ...HIRED_STAFF_CONTRACT_ENTRIES,
+  ].map(upgradeQuestsFactionsEntry)
+);
 
 const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   QuestChainGraphBase: 'registerQuestChain',
