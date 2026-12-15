@@ -19,6 +19,7 @@ import {
 import { CLOAKS_AND_GEAR_SPECS } from './sculptorsCloaksAndGear.js';
 import { FACE_AND_HAIR_SPECS } from './sculptorsFaceAndHair.js';
 import { upgradeRouteCPart1Entry } from './mastercraftPart1.js';
+import { upgradeRouteCPart2Entry } from './mastercraftPart2.js';
 
 export const ROUTE_C_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -222,7 +223,10 @@ const ALL_ROUTE_C_SPECS = [...CLOAKS_AND_GEAR_SPECS, ...FACE_AND_HAIR_SPECS];
 
 export const ROUTE_C_ENTRIES = Object.freeze(
   ALL_ROUTE_C_SPECS.map((spec) =>
-    upgradeRouteCPart1Entry(createRouteCWardrobeEntry(spec), spec)
+    upgradeRouteCPart2Entry(
+      upgradeRouteCPart1Entry(createRouteCWardrobeEntry(spec), spec),
+      spec
+    )
   )
 );
 
