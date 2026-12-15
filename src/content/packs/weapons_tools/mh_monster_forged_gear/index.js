@@ -7,6 +7,7 @@
 
 import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { frosthorn } from './frosthorn.js';
+import { upgradeMonsterForgedPart1Entry } from './mastercraftPart1.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { MONSTER_FORGED_ARMOR_SPECS } from './armorSpecs.js';
@@ -302,5 +303,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c6_mhg_wep_frosthorn_greatsword') return upgrade(entry, frosthorn, 0.008, [59, 211, 19]);
-  return entry;
+  return upgradeMonsterForgedPart1Entry(entry);
 }
