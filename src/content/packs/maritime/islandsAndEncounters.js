@@ -22,6 +22,7 @@ import {
   makeIconRecipe,
   makeInteractionSocket,
 } from './voxelMesher.js';
+import { upgradeMaritimeEntry } from './mastercraftPart1.js';
 
 export class CinderOffshoreSiteArchetype extends OffshoreIslandAndSeaEncounterBase {
   constructor(config = {}) {
@@ -668,7 +669,7 @@ export const ISLAND_AND_ENCOUNTER_ENTRIES = Object.freeze(
     );
 
     const cove = spec.landingCoveLocalOffset;
-    return Object.freeze({
+    return upgradeMaritimeEntry(Object.freeze({
       id: spec.id,
       name: spec.name,
       nameEn: spec.nameEn,
@@ -739,6 +740,6 @@ export const ISLAND_AND_ENCOUNTER_ENTRIES = Object.freeze(
           landingCoveLocalOffset: spec.landingCoveLocalOffset,
         }),
       buildVisual: (ctx = {}) => spec.buildFn(ctx),
-    });
+    }));
   })
 );

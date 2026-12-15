@@ -23,6 +23,7 @@ import {
   makeInteractionSocket,
   plankCourseColor,
 } from './voxelMesher.js';
+import { upgradeMaritimeEntry } from './mastercraftPart1.js';
 
 export class CinderMaritimeVesselArchetype extends SeafaringVesselArchetypeBase {
   constructor(config = {}) {
@@ -685,7 +686,7 @@ export const VESSEL_ENTRIES = Object.freeze(
       false
     );
 
-    return Object.freeze({
+    return upgradeMaritimeEntry(Object.freeze({
       id: spec.id,
       name: spec.name,
       nameEn: spec.nameEn,
@@ -745,6 +746,6 @@ export const VESSEL_ENTRIES = Object.freeze(
           deckStationAnchors: stations,
         }),
       buildVisual: (ctx = {}) => spec.buildFn(ctx),
-    });
+    }));
   })
 );
