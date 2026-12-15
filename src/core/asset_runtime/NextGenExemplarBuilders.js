@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { drawerPort, hostSpec } from '../../world/interaction/AtomicTemplates.js';
 import { assembleMonument } from './MonumentalModularAssembler.js';
 
 const stone=0xa39b87, chalk=0xd6c9ad, slate=0x3d525a, oak=0x674738, brass=0xc99d58;
@@ -117,13 +118,15 @@ export function furnitureEntry(chest=false) {
   return {
     id:chest?'ironbound_chest':'apothecary_cabinet', nameZh:chest?'包铁储物箱':'药材柜',
     bounds:{min:{x:-0.6,y:0,z:-0.4},max:{x:0.6,y:0.9,z:0.43}},
+    atomicSpec:hostSpec(...parts.map(({node})=>drawerPort(node,node,node,[0,0,0],chest?8:1,['herb']))),
     furnishingMeta:{
       role:'storage',functionalSlotType:'storage_chest',motionClearanceM:chest?0:0.36,
       articulations:parts,storageProfile:{slots:chest?8:2,kind:chest?'chest':'cabinet',lockable:true,lootTags:['herb']},
       interactionSockets:parts.map(({node},i)=>({id:node,part:node,actionId:'store',
         labelZh:chest?'掀开箱盖':i?'拉开下屉':'拉开上屉',exitLabelZh:chest?'合上箱盖':'推回抽屉',
         approachLocal:{position:{x:chest?0:i*0.6-0.3,y:0,z:1.15},yaw:Math.PI},
-        contactLocal:{position:{x:0,y:0,z:1},yaw:Math.PI}})),
+        contactLocal:{position:{x:0,y:0,z:1},yaw:Math.PI},
+        exitLocal:{position:{x:0,y:0,z:1.4},yaw:Math.PI}})),
     },
     buildVisual(){
       const root=new THREE.Group();

@@ -1,0 +1,78 @@
+# 16 可拆素材与交互挂点
+
+[总控排期](../PRODUCTION_WORKFLOW.md) · [声明校验](../../src/world/interaction/AtomicSpec.js) · [可复制模板](../../src/world/interaction/AtomicTemplates.js) · [库存事务](../../src/world/interaction/AtomicTransfer.js) · [验收测试](../../tests/atomic-interaction.test.js)
+
+## 先画一张空架
+
+遮住全部货物，架子是否仍有完整背面、受力点、承托面和清楚的用途？再把一件货放到别处，它应能单独摆放、拾取、交易或穿戴。两个问题分别决定底座和物件的边界。空架、半满、换货、拿空用同一模型。换租户、换季、补货只改布置和库存。
+
+| 层 | 判据 | 制作结果 |
+|---|---|---|
+| 固定细节 | 无独立身份、从不移动，拆掉也无玩法 | 卯榫、铆钉、刻纹、固定托钩、钉死的铭牌随底座。可合批。 |
+| 宿主活动件 | 始终属于同一宿主，仅关节、光照或材质状态改变 | 屉面、拉手、门、炉盖、井轮按 [10](10_INTERACTIVE_ARTICULATED_FURNITURE.md) 和 [09](09_KINETICS_CLOTH_GLASS_AND_WATER.md) 命名。拉手跟屉，开合本身不产物。 |
+| 独立物品 | 能离开原位、改变所有者，或能单独消耗、交换、修理、染色、成为证物 | 给独立目录条目、真实尺度和放置姿态。刀、杯、货箱、书、药袋与衣物不写入底座体素。外观变体仍共用物品定义。 |
+| 组合与捆包 | 作为整体出售或消耗，操作永远只指向整体 | 一份餐食、一捆草可整体建。若能拿走其中某件，该件要拆，盘可回收时单独交盘。可独立拆包的产出归配方。 |
+| 整体陈设 | 明确无法操作内部件，且不会在场景中暗示可拾取 | 浮雕、固定标本、远景摊位代理可合并，审图说明为何固定。近景可用物件移走后远景不得重现。 |
+| 世界组合 | 相对独立的子系统或可变陈列 | 房壳、店具、商品分三层。车体与座位、货位分开。预览满载由场景配方组装，存档中空位就是空位。 |
+
+`assetId` 指样式，`hostId` 指世界放置实例，`port.id` 在实例内稳定，`itemId` 指物品定义，`instanceId` 指唯一物。人物接触点、物品挂点、角色骨骼槽分属三套坐标。禁止用数组顺序、显示名、网格 UUID、相机距离或演员 ID 代替放置 ID。v1 每个描述符选宿主或物品之一。可搬动且有内部库存的整箱按可迁移宿主处理，连宿主 ID 一起迁移，暂不允许容器套容器。
+
+## 声明一把尺子
+
+只在包入口提供可序列化的 `entry.atomicSpec`。旧件缺省返回 null，继续走原交互。新声明与现有 `entry.furnishingMeta` 同级。模板为普通数据，禁止资产作者启动事件循环、读背包或保存场景引用。
+
+~~~js
+import { hostSpec, itemSpec, displayPort, drawerPort } from '../../src/world/interaction/AtomicTemplates.js'
+
+const rack = hostSpec(
+  displayPort('left','front',[-0.24,0.9,0],[0.30,1.5,0.18],['long_gear']),
+  displayPort('right','front',[0.24,0.9,0],[0.30,1.5,0.18],['long_gear']))
+const gear = itemSpec(['long_gear'],{kind:'display',at:[0,0.64,0],sizeM:[0.20,1.28,0.10]})
+const cabinet = hostSpec(
+  drawerPort('upper','upper','upper',[0,0,0],1,['herb']),
+  drawerPort('lower','lower','lower',[0,0,0],1,['herb']))
+~~~
+
+- `hostSpec(...ports)` 生成 `{version:1,ports}`。`id` 用小写下划线，`socket` 指本件 `furnishingMeta.interactionSockets`，缺省才读顶层同名数组。每个被引用的接触点给齐 `approachLocal/contactLocal/exitLocal.position.{x,y,z}`。一位玩家站在 front 可操作左右两个挂点。`socket.part` 若存在必须匹配 `port.node`，后者只能指唯一的 articulation 或 kineticPart。无 node 时相对宿主。不要靠名字猜哪个抽屉开了。
+- `at` 是父局部米，Y 向上、+Z 朝前。可选 `rotation:[x,y,z,w]` 为单位四元数。`clearanceM` 和 `sizeM` 是挂接姿态下的 XYZ 全尺寸。陈列和货位用居中包络，桌面用底面中心，桌面点必须在裸面矩形内。运行时用 `T_port × inverse(T_itemMount)`，作为对应节点的局部矩阵。禁用缩小货物过检。净空只是初筛，还要在关、半开、全开与邻位全满时测真实碰撞。不同承托方式各交一个姿态。
+- `itemSpec(tags,...mounts)` 生成 `{version:1,item:{tags,mounts}}`。每种可见 kind 至多一个挂法。纯抽象库存物可以只有标签。标签取交集，不自动把任何商品视作装备。穿戴走 [12](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)，展台 `__display_stand`、价签与底座不得跟人走。
+- 容量按不同物品堆数。一个物理挂位只能持有一件。柜体各 storage 的 slots 之和等于原 storageProfile.slots。单一箱盖可以对应多堆。20 个独立药屉可以各一格，不要把原 20 格复制 20 遍。不同门共看一个柜腔时只建一个 storage，额外门用 door 控制。旧存档先迁移一次，账实不符就中止，保留旧档。
+
+## 动作分派表
+
+每个操作只走一个处理器。所有动作键由 `portVerbs` 导出，`kind` 不等于动画 actionId。人物姿势继续用 InteractionSocketRegistry 和标准动作。下表指派 WP 为下一批执行目标，当前库存核可直接跑 place/take/deposit/withdraw，其余动作由旧系统或待接适配器处理。
+
+| kind | verb | 行为边界 |
+|---|---|---|
+| display / surface / cargo | place, take | A 校验占位和权限，B 在固定或随动挂点显示同一件。放回时再测净空。 |
+| storage | open, close, deposit, withdraw | C 查锁与指定活动件，关门不清物。 |
+| input / fuel / output | deposit, withdraw，output 只许 withdraw | D 工料、燃料和产出分账。工位开工前复核，一次产出，满格回滚。 |
+| station / counter | begin, craft, leave / trade, leave | station 必填 domain。D 按既有工艺域调配方，E 柜台转交交易服务。 |
+| seat / rest | sit, leave / rest, leave | E 骨盆对位、站起净空，时间和恢复由主机判。 |
+| passenger / helm | board, leave / pilot, leave | E 跟随载具，分开乘员和操纵权。 |
+| light / control / door | light, extinguish / activate, reset / open, close | E 灯、闸、栓与杠杆需权限和扫掠净空，燃料扣除归 D。 |
+| water / resource | draw, fill / gather | D 判水量和容器、成熟度与采集周期，来源须可追。 |
+| text / clue | read / inspect | E 公告、文书、遗迹线索只投递已确认事实，发现任务由剧情系统决定。 |
+
+## 一次物品转移
+
+主机创建一个 `AtomicTransfer({inventory,lookupItem,authorize})`。目录回调返回 `readAtomicSpec(itemEntry).item` 或 null。authorize 必须同步返回 true，核对发起角色、有效占用、距离、遮挡、锁、产权、穿戴占用和真实空隙。禁止把测试里的常量放行带入游戏。`bind(hostId,entry)` 返回卸载函数。卸载只断开引用，恢复时先还原 InventoryService，再还原转移回执，最后绑定场景。
+
+~~~js
+const result = transfer.execute({
+  actorId:'hero', sequence:1, commandId:'put_1', expectedRevision:inventory.getRevision(),
+  hostId:'shop/3/rack', portId:'left', verb:'place',
+  itemId:'gear', instanceId:'gear_17', quantity:1
+})
+~~~
+
+`sequence` 是每个角色在物品转移流内的单调序号，重试不得换序号或请求体。只缓存每人末次成功，老序拒绝。`expectedRevision` 是库存全局修订号。失败重读，不得盲重发。仅主机读取 `inspect` 的 owner 和 items，向外只投影已获准的可见内容。`port/` 前缀归库存服务内部使用，玩家、NPC 不得冒用。手持物先经装备系统解除占用。不可由网络调用者提交任意源或目标账户。多端合流前，使用测试中的真实 InventoryService 做离线验收。
+
+## 历史件拆解顺序
+
+1. 跑 `npm run --silent eng:atoms -- --entry ID`，再看同一 ID 的 V3 报告、正背面和原 build 函数。候选只是线索，尤其要复核被误标工位的长凳、宠物床、仿箱生物和固定广告。记录 `keep_fixed / add_ports / split_payload / split_joint / split_both / route_elsewhere` 及证据。旧对象无声明不能直接判失败。
+2. 在原构建函数里按用途提取绘制段和局部原点。优先复用已登记单品，保留主体 ID、比例、原预算版、材质、磨损与碰撞。可复用的支撑留在空架。抽屉与货物分离时补足柜腔、内壁、导轨、托架背面和被遮挡的断面。不要用按色抠图、整体清空再画或强删连通域来拆件。
+3. 在无库存的独立实例检查空架。放一件、换另一种、拿空、切远近、加载存档，另一架不应受影响。批处理按原型、材质与 LOD，临时实例释放不得销毁共享几何。原满载展示由只读预览配方组装，游戏首次配货必须有已结算的物源事件。反复加载不再配货。
+4. 交 `eng:atoms -- --entry ID --require host` 或 `--require item`，以及 V3 双档、预算、正背面、空架和满载同机位图、操作后净空、双人争用、背包满、存读和卸载零残留证据。目录兼容不证明已接入库存、网格无穿插或物品实际可获得。最终要在主线实测。
+
+**先核三件**　`c9_exh_carved_twinblade_rack` 保留两层托架，分出两件展品与可取小瓶。`c4_ms_furn_heraldic_lance_armor_rack` 保留柱架，分开陈列、穿戴与底屉。`c4_it_furn_halberd_shield_armory_stand` 保留横梁与挂钩，五个长位、三个圆位、双屉各有身份。具体来源见[总控复核表](../PRODUCTION_WORKFLOW.md)。待云端同 ID 的最终版本入库后再核，已分离就只做验收。

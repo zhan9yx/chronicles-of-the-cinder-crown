@@ -1,5 +1,7 @@
 # 14 活物、营地与怪物决策 V3.2
 
+本页的 T0–T4 和守岗规则用于营地。新接入的群猎、独居、群落与家养生物按 [17](17_CREATURE_FAMILIES_AND_VARIANTS.md) 分别定义体龄、群位与关系，禁止套用营地晋升。旧战役按原有身份恢复。
+
 代码入口见[族群定义](../../src/ai/ecology/SpeciesEcology.js)、[营地模拟](../../src/ai/ecology/CampSimulation.js)和[地表流送](../../src/app/WildernessStream.js)。先读 [04 骨架](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md)、[11 动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 和 [12 穿戴](12_WEARABLE_EQUIPMENT_AND_AVATAR_RIG.md)。模型交能力，生态表交偏好，世界主机按已知信息选择行动。资产和故事脚本都不自行起时钟、刷怪、扣血或发奖。
 
 ## 从山脊能读出一个营地

@@ -157,7 +157,10 @@ export function measure(entry,packId,fast=false) {
     }
     const defects=diagnose(row),tier=tierFor(row);
     const {id,name,category,minY,density,lod0,lod1,shell,shape,rig}=row;
-    return {id,name,packId,category,tier,replacement,size,minY,boxes:row.boxes,density,lod0,lod1,shell,shape,rig,defects};
+    const complexWork=Boolean(entry.atomicSpec || entry.furnishingMeta?.articulations?.length ||
+      entry.kineticParts?.length || entry.waterFeatures?.length || entry.clothParts?.length ||
+      entry.glassPanes?.length || h.joints);
+    return {id,name,packId,category,tier,complexWork,replacement,size,minY,boxes:row.boxes,density,lod0,lod1,shell,shape,rig,defects};
   } catch(error) {
     const row={id:entry.id,name:entry.name,packId,kind,replacement,error:error.message};
     return {...row,category:categories[kind],defects:diagnose(row)};

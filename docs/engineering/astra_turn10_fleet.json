@@ -1,0 +1,12 @@
+[
+  {"id":"WP-A","name":"主机交互路由与占位","files":["src/world/interaction/InteractionAuthority.js","src/world/interaction/PortLease.js"],"test":"tests/port-authority.test.js"},
+  {"id":"WP-B","name":"架具与随动物品显示","files":["src/world/interaction/AtomicMounts.js","src/world/interaction/MountProjection.js"],"test":"tests/atomic-mounts.test.js"},
+  {"id":"WP-C","name":"开合锁与旧库存迁移","files":["src/world/interaction/DrawerAccess.js","src/world/interaction/LegacyStockMigration.js"],"test":"tests/drawer-access.test.js"},
+  {"id":"WP-D","name":"工位与物源结算","files":["src/world/interaction/StationRecipes.js","src/world/interaction/ResourceActions.js"],"test":"tests/port-production.test.js"},
+  {"id":"WP-E","name":"坐卧乘用与设施","files":["src/world/interaction/OccupantActions.js","src/world/interaction/FacilityActions.js"],"test":"tests/port-occupants.test.js"},
+  {"id":"WP-F","name":"历史嵌合物体几何复核","files":["scripts/engineering/inspect-fused-assets.mjs","scripts/engineering/lib/payload-evidence.mjs"],"test":"tests/payload-evidence.test.js"},
+  {"id":"WP-G","name":"群居敌对族群与阶级分工","files":["src/ai/ecology/families/HostileFamilies.js","src/ai/ecology/families/CampDuties.js"],"test":"tests/hostile-families.test.js"},
+  {"id":"WP-H","name":"野外族群和非营地模拟","files":["src/ai/ecology/families/WildFamilies.js","src/ai/ecology/families/WildPopulation.js"],"test":"tests/wild-population.test.js"},
+  {"id":"WP-I","name":"家养动物、伙伴与信任","files":["src/ai/ecology/families/DomesticFamilies.js","src/ai/ecology/families/AnimalBonds.js"],"test":"tests/domestic-bonds.test.js"},
+  {"id":"WP-J","name":"形态与动作模型绑定","files":["src/core/creature_motion/FamilyVisuals.js","src/core/creature_motion/FamilyCoverage.js"],"test":"tests/family-visuals.test.js"}
+]

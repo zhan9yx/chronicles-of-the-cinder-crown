@@ -1,6 +1,6 @@
 import { CANONICAL_DAY_PHASES, enumerateCrossedPhaseBoundaries, SECONDS_PER_DAY } from '../../time/CalendarRules.js';
 import { SPECIES, scheduleAt } from './SpeciesEcology.js';
-import { rollCamp, promoteSurvivors, appearance } from './VariantSpawner.js';
+import { rollCamp, promoteSurvivors, appearance, campEligible } from './VariantSpawner.js';
 import { allocateSight, cadenceHz, sense } from './CampPerception.js';
 import { assignRoles, decideMonster } from './MonsterTactics.js';
 import { openParley, resolveParley } from './MonsterParley.js';
@@ -62,7 +62,7 @@ function validate(data,species) {
           (r.memory.lastKnown && !validPoint(r.memory.lastKnown)) ||
           (r.anchorId !== null && !s.anchors.some(anchor => anchor.id === r.anchorId)) ||
           look.actorId !== a.actorId || !Object.hasOwn(species, look.speciesId) ||
-          !count(look.tier) || look.tier > 4 || !id(look.morphHash) || !id(look.appearanceHash) ||
+          !count(look.tier) || look.tier > 4 || !campEligible(species[look.speciesId],look.tier) || !id(look.morphHash) || !id(look.appearanceHash) ||
           !ids(look.equippedIds) || !id(look.paletteId) || !id(look.biomeId)) throw RangeError('Invalid camp actor');
       assigned.add(a.actorId);
       if (look.tier === 4 && !data.lords.some(l => l.family === look.speciesId && l.owner === a.actorId)) {

@@ -30,11 +30,21 @@ function occupied(ledger, family) {
     ['roaming', 'slain'].includes(ledger.apexCreatureStates?.[family]);
 }
 
+export function specialtyFor(spec, tier, actorId) {
+  if (tier !== 2 || !spec.specialistRoles.length) return null;
+  const index = parseInt(hash(actorId, 'specialist'), 16) % spec.specialistRoles.length;
+  return spec.specialistRoles[index];
+}
+
 function roleAt(spec, tier, actorId) {
   if (tier >= 3) return 'SUPPORT';
-  if (tier !== 2 || !spec.specialistRoles.length) return 'DPS';
-  const index = parseInt(hash(actorId, 'specialist'), 16) % spec.specialistRoles.length;
-  return ({ heavy: 'TANK', shaman: 'HEALER', mage: 'CC', archer: 'DPS' })[spec.specialistRoles[index]] ?? 'DPS';
+  return ({ heavy: 'TANK', shaman: 'HEALER', mage: 'CC', archer: 'DPS' })[specialtyFor(spec,tier,actorId)] ?? 'DPS';
+}
+
+// Legacy definitions keep their original tables. Bound wildlife belongs to a separate population.
+export function campEligible(spec,tier) {
+  return !spec.family || (spec.family.relation==='hostile' && spec.family.social==='camp' &&
+    tier<spec.family.ranks.length);
 }
 
 function draw(remaining, u, weights) {
@@ -61,11 +71,12 @@ export function rollCamp(spawn, { roll, species = SPECIES, worldRarity = {}, loa
   const campKey = JSON.stringify([regionId, campId]);
   const pool = typeof species === 'string' ? [SPECIES[species]]
     : species.speciesId ? [species] : Object.values(species);
-  const candidates = pool.filter(s => !validateSpecies(s).length && (!s.biomes || s.biomes.includes(biomeId)))
+  const candidates = pool.filter(s => !validateSpecies(s).length && campEligible(s,0) && (!s.biomes || s.biomes.includes(biomeId)))
     .sort((a, b) => a.speciesId < b.speciesId ? -1 : a.speciesId > b.speciesId ? 1 : 0);
   if (!candidates.length || !remaining.some(Boolean)) return { actors, appearances, claims };
   const spec = candidates[Math.floor(roll(campKey + '/species') * candidates.length)];
   const { speciesId } = spec;
+  for (let t=0;t<remaining.length;t++) if (!campEligible(spec,t)) remaining[t]=0;
   if (occupied(worldRarity, speciesId)) remaining[4] = 0;
   for (let index = 0; index < capacity; index++) {
     const slot = String(index).padStart(8, '0');
@@ -108,12 +119,13 @@ export function promoteSurvivors(camp, dayEvent, worldRarity = {}) {
     const { actorId, speciesId, biomeId, tier, morphHash } = look;
     const actor = actors.get(actorId);
     const record = records.get(actorId) ?? actor;
+    const spec = (worldRarity.species ?? SPECIES)[speciesId];
+    if (spec && !campEligible(spec,tier+1)) continue;
     if (!actor?.alive || ![1, 2].includes(tier) || !(record.survivalWins >= 2) ||
         remaining[tier + 1] <= 0) continue;
     remaining[tier + 1]--;
     remaining[tier]++;
     record.survivalWins -= 2;
-    const spec = (worldRarity.species ?? SPECIES)[speciesId];
     if (spec) actor.role = roleAt(spec, tier + 1, actorId);
     if (worldRarity.loadouts) {
       actor.equippedIds = uniqueIds(worldRarity.loadouts(speciesId, biomeId, tier + 1, actorId) ?? []);

@@ -1,5 +1,7 @@
 # 04 生物体型、连续解剖与关节验收 V3.2
 
+新族群先按 [17](17_CREATURE_FAMILIES_AND_VARIANTS.md) 查卡、旧模和必需动作，按可达变体逐个验收。
+
 先过 [五态和网格准入](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md)，再按本页交解剖，按 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 交动作。登记每只成体、幼体或幻想变体的量尺、栖地和运动方式。远近档共享同一绑定骨架。进入世界前同步 bounds、碰撞、骑乘、脚底和水线。
 
 ## 成体量尺表

@@ -1,5 +1,7 @@
 # 家具与陈设制作与验收
 
+先按 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 区分固定纹饰、活动件与独立可取物。空架和空柜应能单独成立，满载场景由布置与库存合成。
+
 `furnishings_and_interiors` 以 1.75 m 人像为尺。格距上限 0.020 m。实际 X×Y×Z 至少 32×28×32 格。可见基色 ≥18 种，LOD0 ≤250,000 顶点、≤4 次绘制。最长边 0.35–4 m。床的 Z 向长度 ≥1.8 m。
 
 参照 `cultures/emerald_bough_starlight_sanctum/wisteria.js`。睡眠面置于角色可坐下的高度，前方留出抽屉与站立空间。先搭床架、四柱与拱梁，后铺带绗缝点的垫面、双枕与折毯。timber 沿横梁，silk 沿帘褶，metal 描环扣。用 lathe 改变柱截面，strand 将花藤逐格绕柱。

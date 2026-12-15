@@ -1,5 +1,7 @@
 # 12 可穿戴装备与玩家骨架 V3.2
 
+展架上的可取装备另按 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 交独立挂接姿态，穿戴使用同一物品实例。
+
 适用角色、同伴和兼容人形怪物。先读 [基础准入](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md)、[关节验收](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。参照[港灯巡守样板](../../src/avatar/WearableAvatarExemplar.js)及[挂接器](../../src/avatar/WearableMounts.js)。旧展品继续陈列，只有带有独立穿戴描述的物件能上身。
 
 ## 从一件衣服开始

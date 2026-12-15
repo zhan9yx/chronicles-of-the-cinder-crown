@@ -15,9 +15,9 @@ const expected=new Set(schedule.waves.flatMap(w=>w.assignments.flatMap(job=>job.
 const done=new Set();
 for(const jobs of waves) {
   const lock=new Set();
-  if(jobs.length!==10) throw Error('Review staffing for the new snapshot');
+  if(!jobs.length || jobs.length>10) throw Error('Review staffing for the new snapshot');
   for(const job of jobs) {
-    if(job.entries.length>12) throw Error('Over capacity');
+    if(job.entries.some(t=>job.entries.length>t.limit)) throw Error('Over capacity');
     for(const k of [job.packId,...job.paths]) {
       const key=k.normalize('NFC').toLowerCase();
       if(lock.has(key)) throw Error('Conflicting ownership '+k);
@@ -53,7 +53,7 @@ refresh('PACK_GRANULARITY_DISPOSITION_AUDIT',audit);
 const hybrid=tasks.filter(t=>t.features.length),required=tasks.filter(t=>t.repair);
 const manual=tasks.filter(t=>t.manual && !t.repair && !t.features.length);
 const dispatch=[
-  '本轮合计 **'+done.size+' 件，'+waves.length+' 波，每波 10 席**。'+required.length+' 件 P0/P1，'+
+  '本轮合计 **'+done.size+' 件，'+waves.length+' 波，每波最多 10 个写入席**。'+required.length+' 件 P0/P1，'+
   hybrid.length+' 件带升级，其中 '+hybrid.filter(t=>t.repair).length+' 件与必修重合。另有 '+manual.length+
   ' 件纯目检返修、'+additions.length+' 件新任务资产。','',
   count(hybrid.flatMap(t=>t.features),key=>key)+'。同件可叠加多项。','',

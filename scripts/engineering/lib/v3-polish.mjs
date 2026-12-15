@@ -1,5 +1,5 @@
 /** Session 2 handoff. Only plan from complete evidence. A feature and a repair share one owner. */
-import { dedicatedBuilding } from './v3-rules.mjs';
+import { seatLimit } from './production-load.mjs';
 
 const spotlights=[
   'c1_civic_dawn_crown_twin_belfry_sanctuary','c2_fauna_coastal_humpback_whale','c6_mhe_redscale_wyvern',
@@ -38,42 +38,42 @@ function task(row) {
   const features=upgrades(row);
   if(focus<0 && !repair && !features.length) return;
   const rank=focus>=0?focus:repair==='P0'?20:features.length && repair?21:repair?22:23;
-  return {id,packId,writePaths,rank,repair,features,dedicated:dedicatedBuilding(row),manual:focus===9};
+  return {id,packId,writePaths,rank,repair,features,limit:features.length?1:seatLimit(row),manual:focus===9};
 }
 
 function questTask({assetId:id,targetPackId:packId}) {
   if(!/^pack_c12_quest_bespoke_props$/.test(packId)) throw Error('Review new quest target '+packId);
   const dir='src/content/packs/quests_factions/quest_bespoke_props/';
-  return {id,packId,rank:-1,features:['Q'],writePaths:[dir+'index.js',dir+'bespoke.js','src/content/packs/manifest.json']};
+  return {id,packId,rank:-1,limit:1,features:['Q'],writePaths:[dir+'index.js',dir+'bespoke.js','src/content/packs/manifest.json']};
 }
 
 const byRank=(a,b)=>a.rank-b.rank || a.id.localeCompare(b.id);
 const normalized=p=>p.normalize('NFC').toLowerCase();
 
 function assign(tasks) {
+  // Preserve capacity classes inside a pack and split lighter work to fill otherwise idle seats.
   const groups=Object.values(Object.groupBy(tasks,t=>t.packId)).map(list=>{
-    const single=list.filter(t=>t.dedicated), batch=list.filter(t=>!t.dedicated).sort(byRank);
-    return {list,single,batch,count:single.length+Math.ceil(batch.length/12)};
+    const chunks=[];
+    for(const batch of Object.values(Object.groupBy(list,t=>t.limit))) {
+      batch.sort(byRank);
+      while(batch.length) chunks.push(batch.splice(0,batch[0].limit));
+    }
+    return chunks;
   });
-  // One queue per pack. Only split the ordinary batches when filling spare slots.
-  const n=Math.max(Math.ceil(groups.reduce((sum,g)=>sum+g.count,0)/10),...groups.map(g=>g.count));
-  let seats=groups.reduce((n,a)=>n+a.count,0);
+  const n=Math.max(Math.ceil(groups.reduce((sum,g)=>sum+g.length,0)/10),...groups.map(g=>g.length));
+  let seats=groups.reduce((sum,g)=>sum+g.length,0);
   while(seats<10*n) {
-    const g=groups.filter(a=>a.count<Math.min(n,a.list.length) && a.batch[0]?.rank!==-1)
-      .sort((a,b)=>b.list.length/b.count-a.list.length/a.count)[0];
-    if(!g) break;
-    g.count++;
+    const group=groups.filter(g=>g.length<n && g.some(a=>a.length>1))
+      .sort((a,b)=>a.length-b.length)[0];
+    if(!group) break;
+    const batch=group.find(a=>a.length>1);
+    group.push(batch.splice(Math.ceil(batch.length/2)));
     seats++;
   }
-  const queues=groups.map(({batch:list,single,count})=>{
-    const chunks=single.map(t=>({id:t.id,packId:t.packId,rank:t.rank,entries:[t],paths:t.writePaths}));
-    for(let k=count-single.length;k>0;k--) {
-      const entries=list.splice(0,Math.ceil(list.length/k)),first=entries[0];
-      const paths=[...new Set(entries.flatMap(t=>t.writePaths))].sort();
-      chunks.push({id:first.id,packId:first.packId,rank:first.rank,entries,paths});
-    }
-    return chunks.sort(byRank);
-  });
+  const queues=groups.map(chunks=>chunks.map(entries=>{
+    const first=entries[0],paths=[...new Set(entries.flatMap(t=>t.writePaths))].sort();
+    return {id:first.id,packId:first.packId,rank:first.rank,entries,paths};
+  }).sort(byRank));
   const waves=[];
   while(queues.length) {
     const occupied=new Set(),jobs=[],remaining=n-waves.length;
@@ -100,7 +100,7 @@ export function polishPlan(scan,requests) {
   const all=[...tasks,...additions];
   if(new Set(all.map(t=>t.id)).size!==all.length) throw Error('Duplicate polish ID');
   const waves=assign(all);
-  if(additions.some(t=>!waves[0]?.some(job=>job.entries.includes(t)))) throw Error('Reserve quest pack in wave 1');
+  if(additions.length && !waves[0]?.some(job=>job.rank===-1)) throw Error('Reserve first quest seat');
   const packs=Object.entries(Object.groupBy(scan.rows,r=>r.packId)).sort(([a],[b])=>a.localeCompare(b))
     .map(([packId,rows])=>{
       const work=tasks.filter(t=>t.packId===packId);
