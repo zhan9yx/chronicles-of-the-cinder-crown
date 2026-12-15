@@ -23,6 +23,7 @@ import {
   DEEPWELL_COMMISSION_NARRATIVE_SPECS,
   FIVE_COMMISSION_THEMES,
 } from './commissionNarrativeSpecs.js';
+import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
 
 export const PACK_ID = 'pack_c8_deepwell_boss_arenas_and_relics';
 export const PACK_VERSION = '1.0.0';
@@ -447,11 +448,15 @@ function materializeCommissionNarrativeEntry(spec) {
 }
 
 export const DEEPWELL_BOSS_ARENA_ENTRIES = Object.freeze(
-  DEEPWELL_ARENA_MECHANISM_SPECS.map((spec) => materializeArenaMechanismEntry(spec))
+  DEEPWELL_ARENA_MECHANISM_SPECS.map((spec) =>
+    upgradeDeepwellPart1Entry(materializeArenaMechanismEntry(spec))
+  )
 );
 
 export const HIGH_TIER_COMMISSION_ENTRIES = Object.freeze(
-  DEEPWELL_COMMISSION_NARRATIVE_SPECS.map((spec) => materializeCommissionNarrativeEntry(spec))
+  DEEPWELL_COMMISSION_NARRATIVE_SPECS.map((spec) =>
+    upgradeDeepwellPart1Entry(materializeCommissionNarrativeEntry(spec))
+  )
 );
 
 export const entries = Object.freeze([
