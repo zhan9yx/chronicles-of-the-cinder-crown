@@ -24,6 +24,7 @@ import {
 } from './mhVoxelMesher.js';
 import { MH_MONSTER_SPECS } from './monsterSpecs.js';
 import { MH_PART_AND_TRACK_SPECS } from './partAndTrackSpecs.js';
+import { upgradeMhEcologyPart1Entry } from './mastercraftPart1.js';
 
 export { MH_MONSTER_SPECS, MH_PART_AND_TRACK_SPECS };
 
@@ -312,7 +313,7 @@ function createMhPartOrTrackEntry(spec) {
 
 const ALL_ENTRIES = Object.freeze([
   ...MH_MONSTER_SPECS.map(createMhMonsterEntry),
-  ...MH_PART_AND_TRACK_SPECS.map(createMhPartOrTrackEntry),
+  ...MH_PART_AND_TRACK_SPECS.map((spec) => upgradeMhEcologyPart1Entry(createMhPartOrTrackEntry(spec))),
 ]);
 
 export const pack = Object.freeze({
