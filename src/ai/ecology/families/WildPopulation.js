@@ -1,0 +1,531 @@
+import { sourcesFor } from '../../../domain/world/WorldSources.js';
+import { CANONICAL_DAY_PHASES } from '../../../time/CalendarRules.js';
+import { cadenceHz } from '../CampPerception.js';
+import { familyLook } from '../FamilyProfile.js';
+import { scheduleAt } from '../SpeciesEcology.js';
+import { appearance } from '../VariantSpawner.js';
+import { wildDefinitions } from './WildFamilies.js';
+
+const definitions = new Map(wildDefinitions.map(row => [row.spec.speciesId, row]));
+const compare = (a, b) => a < b ? -1 : a > b ? 1 : 0;
+const byActor = (a, b) => compare(a.actorId, b.actorId);
+const id = x => typeof x === 'string' && !!x.trim();
+const count = x => Number.isSafeInteger(x) && x >= 0;
+const ids = xs => Array.isArray(xs) && new Set(xs).size === xs.length && xs.every(id);
+const validPoint = p => p && [p.x, p.y, p.z].every(Number.isFinite);
+const point = ({ x, y, z }) => ({ x, y, z });
+const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+const inside = (site, pos) => validPoint(pos) && distance(site.center, pos) <= site.radiusM;
+const water = a => a.water !== false && ['water', 'current', 'shallows', 'deep_water'].includes(a.kind);
+const at = (pos, anchor) => distance(pos, anchor.pos) <= 0.35;
+const inWater = (site, pos) => site.anchors.some(a => a.active && a.slots && water(a) && at(pos, a));
+const empty = () => ({ decisions: [], appearances: [], events: [] });
+
+function check(ok, field) {
+  if (!ok) throw RangeError('Invalid wild ' + field);
+}
+
+function sample(roll, ...key) {
+  const value = roll(JSON.stringify(key));
+  check(Number.isFinite(value) && value >= 0 && value < 1, 'roll');
+  return value;
+}
+
+function readSite({ id: siteId, center, radiusM, capacity, habitatId, biomeId, anchors }) {
+  check(id(siteId) && id(habitatId) && id(biomeId) && validPoint(center) &&
+    Number.isFinite(radiusM) && radiusM > 0 && count(capacity) &&
+    Array.isArray(anchors) && ids(anchors.map(a => a.id)), 'site');
+  const site = { id: siteId, center: point(center), radiusM, capacity, habitatId, biomeId };
+  site.anchors = anchors.map(({ id: key, kind, slots, pos, active = true, roofed = false, water: wet }) => {
+    check(id(kind) && count(slots) && inside(site, pos) && typeof active === 'boolean' &&
+      typeof roofed === 'boolean' && (wet === undefined || typeof wet === 'boolean'), 'anchor');
+    return { id: key, kind, slots, pos: point(pos), active, roofed, ...(wet === undefined ? {} : { water: wet }) };
+  }).sort((a, b) => compare(a.id, b.id));
+  return site;
+}
+
+function readMember(site, actor, look, profiles, saved) {
+  const { actorId, pos, alive, hpRatio, brokenParts, parts, availableActions } = actor;
+  check(id(actorId) && actorId === look?.actorId && inside(site, pos), 'actor');
+  const { speciesId, biomeId, tier, morphHash, equippedIds } = look;
+  const row = definitions.get(speciesId), spec = profiles[speciesId];
+  check(row && spec?.family?.id === row.key && spec.family.social === row.definition.social &&
+    spec.family.relation === row.definition.relation && spec.family.habitats.includes(site.habitatId) &&
+    biomeId === site.biomeId && row.spec.habitatBiomes[site.habitatId]?.includes(biomeId), 'habitat');
+  familyLook(spec, look);
+  check(ids(equippedIds) && (saved || (ids(actor.equippedIds) && actor.equippedIds.length === equippedIds.length &&
+    actor.equippedIds.every((key, i) => equippedIds[i] === key))), 'equipment');
+  const view = appearance(actorId, speciesId, biomeId, tier, morphHash, equippedIds);
+  check(look.appearanceHash === view.appearanceHash && look.paletteId === view.paletteId, 'appearance');
+  check(typeof alive === 'boolean' && Number.isFinite(hpRatio) && hpRatio >= 0 && hpRatio <= 1 && (!alive || hpRatio > 0) &&
+    ids(parts) && ids(brokenParts) && brokenParts.every(k => parts.includes(k)) &&
+    ids(availableActions) && availableActions.includes('idle'), 'actor state');
+  if (row.key === 'brook_fish') check(inWater(site, pos), 'water position');
+  const member = {
+    actorId, look: view, pos: point(pos), alive, hpRatio, parts: [...parts], brokenParts: [...brokenParts],
+    availableActions: [...availableActions], returning: false, lastSight: -1, lastMoltDay: -1, trail: null,
+  };
+  if (row.key === 'slime') {
+    // One mass unit is indivisible. Only the original core carries the harvest right.
+    const mass = saved ? actor.mass : actor.mass ?? 2 ** tier;
+    const rootId = saved ? actor.rootId : actorId;
+    check(count(mass) && mass > 0 && id(rootId), 'slime mass');
+    member.mass = mass;
+    member.rootId = rootId;
+    if (rootId === actorId) member.initialMass = saved ? actor.initialMass : mass;
+  }
+  if (saved) {
+    const { returning, lastSight, lastMoltDay, trail } = actor;
+    check(typeof returning === 'boolean' && (lastSight === -1 || count(lastSight)) &&
+      (lastMoltDay === -1 || (row.key === 'sand_crab' && count(lastMoltDay))) &&
+      (trail === null || (row.key === 'wolf' && inside(site, trail.pos) && count(trail.untilMs))), 'memory');
+    Object.assign(member, { returning, lastSight, lastMoltDay,
+      trail: trail && { pos: point(trail.pos), untilMs: trail.untilMs } });
+  }
+  return member;
+}
+
+function readGroup(raw, profiles, roster) {
+  const site = readSite(raw.site);
+  const { lastTick, simMs, seen } = raw;
+  check((lastTick === -1 || count(lastTick)) && count(simMs) && ids(seen), 'clock or receipts');
+  let members;
+  if (roster) {
+    const { actors, appearances } = roster;
+    check(Array.isArray(actors) && Array.isArray(appearances) && actors.length === appearances.length &&
+      ids(appearances.map(a => a.actorId)), 'roster');
+    const looks = new Map(appearances.map(a => [a.actorId, a]));
+    members = actors.map(a => readMember(site, a, looks.get(a.actorId), profiles, false));
+  } else {
+    check(Array.isArray(raw.members), 'members');
+    members = raw.members.map(m => readMember(site, m, m.look, profiles, true));
+  }
+  check(members.length <= site.capacity && ids(members.map(m => m.actorId)) &&
+    members.every(m => m.lastSight <= lastTick), 'capacity or identity');
+  const totals = new Map();
+  for (const m of members) {
+    if (m.rootId) totals.set(m.rootId, (totals.get(m.rootId) ?? 0) + m.mass);
+  }
+  for (const [rootId, total] of totals) {
+    const core = members.find(m => m.actorId === rootId);
+    check(core?.rootId === rootId && count(total) && core.initialMass === total, 'slime lineage');
+  }
+  return { site, members: members.sort(byActor), lastTick, simMs, seen: new Set(seen) };
+}
+
+function validateGroups(groups) {
+  check(ids(groups.map(g => g.site.id)) && ids(groups.flatMap(g => g.members.map(m => m.actorId))) &&
+    ids(groups.flatMap(g => [...g.seen])), 'duplicate identity');
+  return groups.sort((a, b) => compare(a.site.id, b.site.id));
+}
+
+function snapshot(groups) {
+  return structuredClone({ schemaVersion: 1, data: {
+    sites: groups.map(g => ({ ...g, seen: [...g.seen].sort() })),
+  } });
+}
+
+function readSave(save, profiles) {
+  check(save?.schemaVersion === 1 && Array.isArray(save.data?.sites), 'save');
+  return validateGroups(save.data.sites.map(g => readGroup(g, profiles)));
+}
+
+const weather = frame => frame.weather?.kind ?? frame.weather;
+const highTide = frame => frame.highTide === true || frame.weather?.highTide === true;
+function canMolt(site, frame, m) {
+  const flags = frame.conditions ?? [];
+  return site.habitatId === 'salt_pool' && frame.date.day > m.lastMoltDay && !highTide(frame) &&
+    (frame.highTide === false || flags.includes('low_tide')) && flags.includes('dry_spell') &&
+    !['rain', 'storm', 'blizzard'].includes(weather(frame));
+}
+
+function opportunity(site, m, eventId, event, output) {
+  const from = definitions.get(m.look.speciesId).key;
+  const payload = { via: 'drop', from: [from], where: site.habitatId, event,
+    conditions: event === 'molt' ? ['low_tide', 'dry_spell'] : [] };
+  if (sourcesFor(payload).length) output.events.push({
+    eventId: JSON.stringify(['wild', site.id, m.actorId, eventId]),
+    type: 'wild.harvestOpportunity', actorId: m.actorId, payload,
+  });
+}
+
+function split(group, m, eventId, index, roll) {
+  if (m.mass < 2 || m.brokenParts.includes('core') || group.members.length >= group.site.capacity) return;
+  const childId = 'split/' + JSON.stringify([m.rootId, eventId]);
+  if (index.has(childId)) return;
+  const { speciesId, biomeId, tier, morphHash, equippedIds } = m.look;
+  const hash = Math.floor(sample(roll, m.actorId, eventId, 'morph') * 2 ** 32).toString(16).padStart(8, '0');
+  const rank = Math.max(0, tier - 1);
+  const child = { ...m, actorId: childId, mass: Math.floor(m.mass / 2), lastSight: -1,
+    look: appearance(childId, speciesId, biomeId, rank, hash, []) };
+  delete child.initialMass;
+  m.mass -= child.mass;
+  m.look = appearance(m.actorId, speciesId, biomeId, rank, morphHash, equippedIds);
+  group.members.push(child);
+  index.set(childId, { group, m: child });
+}
+
+// Host events are ordered. An invalidated split or molt cannot be replayed later
+// when there is more space, the tide has receded or a different actor is nearby.
+function project(event, frame, batch, ports, output) {
+  const { eventId, type, actorId, payload } = event ?? {};
+  if (!id(eventId) || !payload || typeof payload !== 'object' || Array.isArray(payload) ||
+      event.ok === false || payload.ok === false) return;
+  const { index, groups, hits, receipts } = batch;
+  const target = index.get(payload.targetId ?? actorId);
+  if (!target || !target.m.alive || target.group.lastTick >= frame.tick ||
+      receipts.has(eventId) || groups.some(g => g.seen.has(eventId))) return;
+  const { group, m } = target, { site } = group;
+  if (payload.siteId !== undefined && payload.siteId !== site.id) return;
+  const key = definitions.get(m.look.speciesId).key;
+  switch (type) {
+    case 'actor.moved':
+      if (inside(site, payload.pos) && (key !== 'brook_fish' || inWater(site, payload.pos))) m.pos = point(payload.pos);
+      break;
+    case 'combat.partBroken':
+      if (m.parts.includes(payload.partId) && !m.brokenParts.includes(payload.partId))
+        m.brokenParts = [...m.brokenParts, payload.partId].sort();
+      break;
+    case 'combat.damage':
+      if (Number.isFinite(payload.hpRatio) && payload.hpRatio > 0 && payload.hpRatio <= 1) m.hpRatio = payload.hpRatio;
+      hits.set(m.actorId, { kind: 'damage', sourceId: eventId,
+        origin: validPoint(payload.origin) ? point(payload.origin) : m.pos });
+      break;
+    case 'combat.death':
+      m.alive = false;
+      m.hpRatio = 0;
+      if (!m.rootId || m.rootId === m.actorId) opportunity(site, m, eventId, 'harvest', output);
+      break;
+    case 'slime.split':
+      if (key === 'slime') split(group, m, eventId, index, ports.roll);
+      break;
+    case 'wild.molt': {
+      const anchor = site.anchors.find(a => a.id === payload.anchorId);
+      if (key === 'sand_crab' && canMolt(site, frame, m) && anchor?.active && anchor.slots &&
+          anchor.kind === 'salt_pool' && at(m.pos, anchor) && ports.reachable(m.actorId, point(anchor.pos)) === true) {
+        m.lastMoltDay = frame.date.day;
+        opportunity(site, m, eventId, 'molt', output);
+      }
+      break;
+    }
+    default: return;
+  }
+  receipts.set(eventId, group);
+}
+
+// observe supplies evidence for this listener only. Players determine simulation
+// detail, never a target position. Sound carries a disturbance, not an identity.
+function observeMember(m, observations, hit) {
+  const cues = observations.filter(s => {
+    if (!id(s?.sourceId) || s.sourceId === m.actorId || !validPoint(s.origin) || s.alive === false) return false;
+    const d = distance(m.pos, s.origin);
+    if (s.kind === 'sound') return d <= (s.strength ?? 14) * 0.5 ** Number(s.occlusion ?? 0);
+    return d <= 24 && !s.occlusion && s.visible !== false && s.strength !== 0 && (s.kind !== 'sight' || s.light !== 0);
+  }).sort((a, b) => distance(m.pos, a.origin) - distance(m.pos, b.origin) || compare(a.sourceId, b.sourceId));
+  const find = (...kinds) => cues.find(s => kinds.includes(s.kind));
+  return { danger: hit ?? find('threat', 'hazard', 'sight', 'sound', 'fire'),
+    prey: find('prey'), food: find('food'), cub: find('cub'), fire: find('fire'),
+    light: find('light', 'fire'), vibration: find('vibration'), hit };
+}
+
+function packSigns(m, peers, signs) {
+  const own = signs.get(m.actorId);
+  const key = definitions.get(m.look.speciesId).key;
+  const field = key === 'wolf' ? 'prey' : 'danger';
+  if (own[field] || !['wolf', 'deer', 'wild_boar', 'sparrow', 'brook_fish'].includes(key)) return own;
+  // A short-range herd alarm or pack trail cannot cross a site or species boundary.
+  const peer = peers.find(p => distance(m.pos, p.pos) <= 12 && signs.get(p.actorId)[field]);
+  return peer ? { ...own, [field]: signs.get(peer.actorId)[field] } : own;
+}
+
+const homes = {
+  wolf: ['den', 'route'], bear: ['den'], wild_boar: ['den', 'grove'], deer: ['grove', 'meadow'],
+  hare: ['burrow'], red_fox: ['den'], sparrow: ['branch', 'perch'], frog: ['reeds', 'bank'],
+  brook_fish: ['deep_water', 'water', 'current'], sand_crab: ['burrow', 'sand'],
+  slime: ['vent', 'ore'], cave_spider: ['nest', 'alcove'], giant_bat: ['roost', 'ceiling'],
+};
+const flight = ['takeoff', 'fly_flap', 'fly_glide', 'land'];
+
+function decide(m, peers, signs, site, frame, seats, ports) {
+  const { actorId, pos, look } = m, spec = ports.profiles[look.speciesId];
+  const key = spec.family.id, index = peers.indexOf(m);
+  const { danger, prey, cub, food, fire, light, vibration, hit } = signs;
+  const reachable = p => inside(site, p) && ports.reachable(actorId, point(p)) === true;
+  const anchors = site.anchors.filter(a => a.active && a.slots > (seats.get(a.id) ?? 0) &&
+    (!highTide(frame) || a.kind !== 'shallows') && (key !== 'brook_fish' || water(a)) && reachable(a.pos))
+    .sort((a, b) => distance(pos, a.pos) - distance(pos, b.pos) || compare(a.id, b.id));
+  const choose = (...kinds) => kinds.map(kind => anchors.find(a => a.kind === kind)).find(Boolean);
+  const idle = { actorId, kind: 'idle', activity: 'idle', anchorId: null, destination: null,
+    clip: 'idle', action: null, dialogue: null };
+  const intact = part => m.parts.includes(part) && !m.brokenParts.includes(part);
+  function act(activity, clip, anchor, dest = anchor?.pos) {
+    if (!spec.availableActions.includes(clip) || !m.availableActions.includes(clip) ||
+        (flight.includes(clip) && !intact('wing')) || (clip === 'attack_charge' && !intact('leg')) ||
+        (clip === 'roar' && m.brokenParts.includes('throat'))) return idle;
+    if (dest && !anchor && (key === 'brook_fish' || !reachable(dest))) return idle;
+    if (anchor) seats.set(anchor.id, (seats.get(anchor.id) ?? 0) + 1);
+    return { ...idle, activity, clip, kind: dest && distance(pos, dest) > 0.35 ? 'move' : 'interact',
+      anchorId: anchor?.id ?? null, destination: dest ? point(dest) : null };
+  }
+  const seek = (activity, clip, ...kinds) => {
+    const anchor = choose(...kinds);
+    return anchor ? act(activity, clip, anchor) : idle;
+  };
+  function home() {
+    m.trail = null;
+    const anchor = choose(...homes[key]);
+    if (!anchor) return idle;
+    const arrived = at(pos, anchor);
+    m.returning = !arrived;
+    if (key === 'sparrow' && arrived) return act('land', 'land', anchor);
+    return act('return', spec.animationMap.return, anchor);
+  }
+  function escape(activity, threat, clip = 'run') {
+    const bearing = Math.atan2(pos.z - threat.origin.z, pos.x - threat.origin.x);
+    const jitter = sample(ports.roll, actorId, threat.eventId ?? threat.sourceId, 'escape') - 0.5;
+    const spread = (index + 0.5 + jitter * 0.5) / peers.length - 0.5;
+    const turn = key === 'hare' ? (Math.floor(frame.simMs / 500) % 2 ? 1 : -1) * 0.9 : spread * 1.9;
+    for (const length of [6, 3, 1]) {
+      const dest = { x: pos.x + Math.cos(bearing + turn) * length, y: pos.y,
+        z: pos.z + Math.sin(bearing + turn) * length };
+      const step = act(activity, clip, null, dest);
+      if (step.destination) return step;
+    }
+    return idle;
+  }
+
+  if (danger) m.returning = true;
+  switch (key) {
+    case 'deer':
+      if (danger) return escape('scatter', danger);
+      break;
+    case 'hare':
+      if (danger) return escape('veer', danger);
+      break;
+    case 'sparrow':
+      if (danger) return seek('flush', 'takeoff', 'branch', 'perch');
+      break;
+    case 'red_fox':
+      if (danger) return seek('detour', 'run', 'brush', 'den');
+      break;
+    case 'wild_boar':
+      if (danger) {
+        if (cub && !hit) return act('protect', 'idle', null, cub.origin);
+        const away = escape('yield', danger);
+        if (!hit && away.destination) return away;
+        return act('counter', 'attack_charge');
+      }
+      break;
+    case 'bear':
+      if (danger && cub) {
+        const between = { x: (cub.origin.x * 3 + danger.origin.x) / 4, y: cub.origin.y,
+          z: (cub.origin.z * 3 + danger.origin.z) / 4 };
+        const block = act('guard_cub', 'roar', null, between);
+        if (block.destination) return block;
+      }
+      if (danger) return act('warn', 'roar');
+      break;
+    case 'wolf': {
+      if (fire || hit || danger?.kind === 'sound' || m.hpRatio < 0.35) {
+        m.returning = true;
+        return home();
+      }
+      if (food && distance(pos, food.origin) <= 4) {
+        m.trail = null;
+        return act('guard_food', 'roar');
+      }
+      const track = prey && act('track', 'prowl', null, prey.origin);
+      if (track?.destination) {
+        m.trail = { pos: point(prey.origin), untilMs: frame.simMs + 8000 };
+        m.returning = true;
+        const flank = index > 0 && choose('flank');
+        return flank ? act('flank', 'run', flank) : track;
+      }
+      if (m.trail && !prey && frame.simMs < m.trail.untilMs) {
+        const search = act('search', 'prowl', null, m.trail.pos);
+        if (search.destination) return search;
+      }
+      if (prey || m.trail) return home();
+      break;
+    }
+    case 'frog':
+      if (danger) {
+        const pool = anchors.find(water);
+        if (!pool) return act('hide', 'idle');
+        return at(pos, pool) ? act('dive', 'dive', pool) : act('jump', 'swim', pool);
+      }
+      break;
+    case 'brook_fish':
+      if (danger || spec.weatherOverrides[weather(frame)]) return seek('dive', 'dive', 'deep_water', 'water');
+      break;
+    case 'sand_crab':
+      if (danger || highTide(frame)) return seek('burrow', 'idle', 'sand', 'burrow');
+      if (canMolt(site, frame, m) && choose('salt_pool')) return seek('molt', 'idle', 'salt_pool');
+      break;
+    case 'slime':
+      if (hit) return escape('rebound', hit, 'hit_flinch');
+      if (['drought', 'heat'].includes(weather(frame)) || frame.conditions?.includes('dry_spell'))
+        return seek('shelter', 'walk', 'vent', 'shelter');
+      if (food) return act('adhere', 'graze', null, food.origin);
+      break;
+    case 'cave_spider':
+      if (danger) return seek('retreat', 'run', 'nest', 'alcove');
+      if (vibration) {
+        m.returning = true;
+        return seek('ambush', 'prowl', 'web');
+      }
+      break;
+    case 'giant_bat':
+      if (light || danger) {
+        m.returning = true;
+        return seek('avoid_light', 'fly_flap', 'roost', 'ceiling');
+      }
+      break;
+  }
+  if (m.returning) return home();
+  const watch = key === 'deer' && peers.length > 1 &&
+    index === (frame.date.day * CANONICAL_DAY_PHASES.length + CANONICAL_DAY_PHASES.indexOf(frame.date.phase)) % peers.length;
+  const task = scheduleAt(spec, frame, watch ? 'sentry' : null, anchors);
+  const anchor = anchors.find(a => a.id === task.anchorId);
+  if (anchor) return act(task.activity, task.clip, anchor);
+  if (watch) return act('guard', 'idle');
+  return home();
+}
+
+function detail(site, players = []) {
+  const nearest = players.reduce((d, p) =>
+    p.alive === false ? d : Math.min(d, distance(p.pos, site.center)), Infinity);
+  return cadenceHz(nearest, false);
+}
+
+function plan(groups, frame, hits, ports, output) {
+  const tasks = [], observers = [];
+  for (const { group: { site, members }, hz } of groups) {
+    const families = new Map();
+    for (const m of members) {
+      if (!m.alive) continue;
+      const { speciesId } = m.look;
+      if (!families.has(speciesId)) families.set(speciesId, []);
+      families.get(speciesId).push(m);
+      if (hz >= 5) observers.push(m);
+    }
+    tasks.push({ site, families });
+  }
+  observers.sort((a, b) => a.lastSight - b.lastSight || byActor(a, b));
+  for (const m of observers.slice(0, 4)) m.lastSight = frame.tick;
+  for (const { site, families } of tasks) {
+    const seats = new Map();
+    for (const peers of families.values()) {
+      const signs = new Map(peers.map(m => {
+        const cues = m.lastSight === frame.tick ? ports.observe(m.actorId) : [];
+        return [m.actorId, observeMember(m, cues, hits.get(m.actorId))];
+      }));
+      for (const m of peers) {
+        output.decisions.push(decide(m, peers, packSigns(m, peers, signs), site, frame, seats, ports));
+        output.appearances.push(structuredClone(m.look));
+      }
+    }
+  }
+  output.decisions.sort(byActor);
+  output.appearances.sort(byActor);
+}
+
+/**
+ * Host schedules the shared clock frame (tick, simMs, date, weather) with
+ * players [{pos, alive}], highTide and confirmed conditions. No players means
+ * event processing only. observe(actorId) returns {kind, sourceId, origin} cues.
+ * A wild.molt event must name the occupied salt_pool anchor. slime.split takes
+ * no parameters. The host alone can settle a wild.harvestOpportunity.
+ */
+export class WildPopulation {
+  #groups = [];
+  #ports;
+  #busy = false;
+
+  constructor({ profiles, roll, reachable, observe = () => [] }) {
+    check(profiles && [roll, reachable, observe].every(fn => typeof fn === 'function'), 'ports');
+    this.#ports = { profiles, roll, reachable, observe };
+  }
+
+  mount(site, roster) {
+    check(!this.#busy, 'reentry');
+    const { profiles } = this.#ports;
+    let group;
+    if (roster?.schemaVersion !== undefined) {
+      const saved = readSave(roster, profiles);
+      check(saved.length === 1 && JSON.stringify(saved[0].site) === JSON.stringify(readSite(site)), 'site mismatch');
+      group = saved[0];
+    } else {
+      group = readGroup({ site, lastTick: -1, simMs: 0, seen: [] }, profiles, roster);
+    }
+    this.#groups = validateGroups([...this.#groups, group]);
+  }
+
+  step(frame, events = []) {
+    check(!this.#busy, 'reentry');
+    const output = empty();
+    check(count(frame.tick) && count(frame.simMs) && count(frame.date?.day) &&
+      CANONICAL_DAY_PHASES.includes(frame.date.phase) && Array.isArray(events) &&
+      ids(frame.conditions ?? []), 'frame');
+    if (frame.dtMs <= 0) return output;
+    this.#busy = true;
+    try {
+      // Stage changed records. Callbacks see only points and identities. A failed
+      // observation must not consume a death, a split or an opportunity receipt.
+      const active = [], visible = [];
+      const next = this.#groups.map(g => {
+        if (frame.tick <= g.lastTick) return g;
+        check(frame.simMs >= g.simMs, 'time reversal');
+        const hz = detail(g.site, frame.players);
+        const group = { ...g };
+        if (hz || events.length) group.members = g.members.map(m => ({ ...m }));
+        if (hz) visible.push({ group, hz });
+        active.push(group);
+        return group;
+      });
+      const hits = new Map(), receipts = new Map();
+      if (events.length && active.length) {
+        const index = new Map();
+        for (const group of next) for (const m of group.members) index.set(m.actorId, { group, m });
+        const batch = { index, groups: next, hits, receipts };
+        for (const event of events) project(event, frame, batch, this.#ports, output);
+        for (const group of active) group.members.sort(byActor);
+      }
+      plan(visible, frame, hits, this.#ports, output);
+      // Append only after the last callback succeeds. Historical receipts can
+      // stay in place instead of being recopied on every movement event.
+      for (const [eventId, group] of receipts) group.seen.add(eventId);
+      for (const group of active) {
+        group.lastTick = frame.tick;
+        group.simMs = frame.simMs;
+      }
+      this.#groups = next;
+      return output;
+    } finally {
+      this.#busy = false;
+    }
+  }
+
+  unmount(siteId) {
+    check(!this.#busy, 'reentry');
+    const group = this.#groups.find(g => g.site.id === siteId);
+    check(group, 'unknown site');
+    const save = snapshot([group]);
+    this.#groups = this.#groups.filter(g => g !== group);
+    return save;
+  }
+
+  serialize() {
+    return snapshot(this.#groups);
+  }
+
+  restore(save) {
+    check(!this.#busy, 'reentry');
+    this.#groups = readSave(save, this.#ports.profiles);
+  }
+
+  dispose() {
+    check(!this.#busy, 'reentry');
+    this.#groups = [];
+  }
+}
