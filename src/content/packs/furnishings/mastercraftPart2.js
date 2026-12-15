@@ -21,6 +21,129 @@ function finalizeGrid(id, g, ctx) {
   return finish(id, g, ctx);
 }
 
+function measureGridOffsets(g) {
+  const { cells, dimX: X, dimZ: Z, _strideY: S, voxelSizeMeters: vs } = g;
+  let minX = 1e9;
+  let maxX = -1;
+  let minY = 1e9;
+  let maxY = -1;
+  let minZ = 1e9;
+  let maxZ = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] === 0) continue;
+    const x = i % X;
+    const z = Math.floor(i / X) % Z;
+    const y = Math.floor(i / S);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureGridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return { positions, normals, colors, indices };
+}
+
+function buildArticulatedDualHandle(id, fullGrid, bodyGrid, partEntries, ctx) {
+  fullGrid.pruneFloatingVoxels({ policy: 'largest_component' });
+  const fullHandle = finish(id, fullGrid, ctx);
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+  const fullOffsets = measureGridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    },
+    ...partEntries.map((part) => ({
+      name: part.node,
+      geometry: meshSubGridInFullFrame(part.grid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    })),
+  ];
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
+}
+
 // 18. Tavern Double-Tier Oak Cask & Hanging Tankard Hutch (storage_chest, 2x1)
 function buildTavernDoubleCaskTankardRack(id, ctx) {
   const vs = 0.015;
@@ -719,10 +842,9 @@ function buildApothecaryRafterHerbDryingFrame(id, ctx) {
   return finalizeGrid(id, g, ctx);
 }
 
-// 26. Navigator Stepped Octagonal Celestial Globe & Sea-Chart Drawer Chest (display_shelf, 2x1)
-function buildNavigatorOctagonalGlobeChartChest(id, ctx) {
+// 26. Navigator Stepped Octagonal Celestial Globe & Articulated Sea-Chart Drawer Chest (storage_chest, 2x1)
+function buildNavigatorOctagonalGlobeChartChest(id, ctx = {}) {
   const vs = 0.015;
-  const g = grid(98, 106, 52, vs);
   const teak = paint('timber', 0x6f472b);
   const darkTeak = paint('timber', 0x452b19);
   const brass = paint('metal', 0xdba946);
@@ -732,83 +854,113 @@ function buildNavigatorOctagonalGlobeChartChest(id, ctx) {
   const crimson = paint('silk', 0x962932);
   const rugNavy = paint('silk', 0x223859);
 
-  // Unified cabin rug plinth connecting tripod globe stand & brass-bound sea-chart chest (y = 0..2)
-  for (let z = 4; z <= 47; z += 1) {
-    for (let x = 4; x <= 93; x += 1) {
-      const border = x < 8 || x > 89 || z < 7 || z > 44;
-      g.box(x, 0, z, x, 1, z, border ? brass : rugNavy);
+  const stampStaticBody = (target, includeClosedDrawers) => {
+    // Unified cabin rug plinth connecting tripod globe stand & brass-bound sea-chart chest (y = 0..1)
+    target.box(4, 0, 4, 93, 1, 47, brass);
+    target.box(8, 0, 7, 89, 1, 44, rugNavy);
+
+    // Left: Carved tripod floor stand & big meridian-ring celestial/terrestrial globe (center x = 23, z = 25)
+    lathe(target, 23, 25, [[2, 10], [6, 4], [38, 3], [44, 6]], darkTeak);
+    for (const [dx, dz] of [[-10, -8], [10, -8], [0, 12]]) {
+      strand(target, [[23, 14, 25], [23 + dx, 2, 25 + dz]], darkTeak, 2);
     }
+    for (let deg = 0; deg < 360; deg += 4) {
+      const rad = (deg * Math.PI) / 180;
+      target.box(
+        23 + Math.round(17 * Math.cos(rad)),
+        65,
+        25 + Math.round(17 * Math.sin(rad)),
+        23 + Math.round(18 * Math.cos(rad)),
+        67,
+        25 + Math.round(18 * Math.sin(rad)),
+        teak
+      );
+      target.box(
+        23 + Math.round(17 * Math.cos(rad)),
+        66 + Math.round(17 * Math.sin(rad)),
+        25,
+        24 + Math.round(17 * Math.cos(rad)),
+        67 + Math.round(17 * Math.sin(rad)),
+        26,
+        brass
+      );
+    }
+    target.box(22, 44, 24, 24, 86, 26, brass);
+    target.ellipsoid(23, 66, 25, 14, 14, 14, (x, y, z) => {
+      const cont = Math.sin(x * 0.28 + y * 0.14) + Math.cos(z * 0.31 - y * 0.18);
+      return cont > 0.45 ? landJade(x, y, z) : oceanLapis(x, y, z);
+    });
+    lathe(target, 23, 25, [[83, 2], [88, 1]], brass);
+
+    // Right: Brass-armored teak sea-chart drawer chest & scroll cubby (x = 42..91, z = 8..43, y = 2..55)
+    target.box(42, 2, 8, 91, 52, 43, teak);
+    for (const cx of [42, 89]) {
+      for (const cz of [8, 41]) {
+        target.box(cx, 2, cz, cx + 2, 52, cz + 2, brass);
+      }
+    }
+    for (let row = 0; row < 3; row += 1) {
+      const dy = 7 + row * 14;
+      if (includeClosedDrawers) {
+        target.box(45, dy, 43, 69, dy + 10, 44, darkTeak);
+        relief(target, 46, dy + 1, 44, 22, 8, teak);
+        target.box(55, dy + 4, 45, 59, dy + 6, 46, brass);
+      } else {
+        target.clearBox(45, dy, 13, 69, dy + 10, 44);
+      }
+    }
+
+    // Recessed sea-chart pigeonhole cubby on right half (x = 72..88) with horizontal shelves & ribboned map scrolls
+    target.clearBox(72, 7, 14, 87, 47, 44);
+    target.box(72, 20, 14, 87, 21, 43, darkTeak);
+    target.box(72, 32, 14, 87, 33, 43, darkTeak);
+    for (const [sx, sy] of [[74, 7], [81, 7], [75, 22], [82, 22], [74, 34], [81, 34]]) {
+      target.box(sx, sy, 16, sx + 4, sy + 5, 45, parchment);
+      target.box(sx, sy, 41, sx + 4, sy + 5, 42, crimson);
+    }
+
+    // Chest top (y = 52..55 -> surfaceTopY = 56 * 0.015 = 0.84m): chart at rear-left leaving front x = 44..71, z = 27..43 bare
+    target.box(40, 52, 6, 93, 55, 45, darkTeak);
+    target.box(43, 56, 8, 66, 57, 24, parchment);
+    strand(target, [[46, 57, 12], [54, 57, 17], [62, 57, 21]], oceanLapis, 0);
+    strand(target, [[56, 57, 12], [59, 63, 14], [62, 57, 16]], brass, 0);
+    // Open mahogany sextant box + mounted brass astrolabe quadrant stand reaching y = 103
+    target.box(75, 56, 22, 89, 62, 36, darkTeak);
+    target.box(77, 62, 24, 87, 64, 34, brass);
+    lathe(target, 81, 14, [[56, 4], [64, 2], [90, 2], [103, 3]], brass);
+    target.ellipsoid(81, 90, 14, 8, 8, 1, brass);
+  };
+
+  const fullGrid = grid(98, 106, 52, vs);
+  stampStaticBody(fullGrid, true);
+  if ('lodLevel' in ctx) {
+    return finalizeGrid(id, fullGrid, ctx);
   }
 
-  // Left: Carved tripod floor stand & big meridian-ring celestial/terrestrial globe (center x = 23, z = 25)
-  lathe(g, 23, 25, [[2, 10], [6, 4], [38, 3], [44, 6]], darkTeak);
-  for (const [dx, dz] of [[-10, -8], [10, -8], [0, 12]]) {
-    strand(g, [[23, 14, 25], [23 + dx, 2, 25 + dz]], darkTeak, 2);
-  }
-  // Wooden horizon ring, brass meridian arc & rotating lapis/jade globe sphere (center y = 66, r = 15)
-  for (let deg = 0; deg < 360; deg += 4) {
-    const rad = (deg * Math.PI) / 180;
-    g.box(
-      23 + Math.round(17 * Math.cos(rad)),
-      65,
-      25 + Math.round(17 * Math.sin(rad)),
-      23 + Math.round(18 * Math.cos(rad)),
-      67,
-      25 + Math.round(18 * Math.sin(rad)),
-      teak
-    );
-    g.box(
-      23 + Math.round(17 * Math.cos(rad)),
-      66 + Math.round(17 * Math.sin(rad)),
-      25,
-      24 + Math.round(17 * Math.cos(rad)),
-      67 + Math.round(17 * Math.sin(rad)),
-      26,
-      brass
-    );
-  }
-  g.box(22, 44, 24, 24, 86, 26, brass);
-  g.ellipsoid(23, 66, 25, 14, 14, 14, (x, y, z) => {
-    const cont = Math.sin(x * 0.28 + y * 0.14) + Math.cos(z * 0.31 - y * 0.18);
-    return cont > 0.45 ? landJade(x, y, z) : oceanLapis(x, y, z);
-  });
-  lathe(g, 23, 25, [[83, 2], [88, 1]], brass);
+  const bodyGrid = grid(98, 106, 52, vs);
+  stampStaticBody(bodyGrid, false);
+  bodyGrid.pruneFloatingVoxels({ policy: 'largest_component' });
 
-  // Right: Brass-armored teak sea-chart drawer chest & scroll cubby (x = 42..91, z = 8..43, y = 2..54)
-  g.box(42, 2, 8, 91, 52, 43, teak);
-  for (const cx of [42, 89]) {
-    for (const cz of [8, 41]) {
-      g.box(cx, 2, cz, cx + 2, 52, cz + 2, brass);
-    }
-  }
-  // Three shallow chart drawers on left half (x = 45..69)
+  const drawerParts = [];
   for (let row = 0; row < 3; row += 1) {
+    const node = `chart_drawer_${row}`;
+    const dg = grid(98, 106, 52, vs);
     const dy = 7 + row * 14;
-    g.box(45, dy, 43, 69, dy + 10, 44, darkTeak);
-    relief(g, 46, dy + 1, 44, 22, 8, teak);
-    g.box(55, dy + 4, 45, 59, dy + 6, 46, brass);
-  }
-  // Recessed sea-chart pigeonhole cubby on right half (x = 72..88) with horizontal shelves & ribboned map scrolls
-  g.clearBox(72, 7, 14, 87, 47, 44);
-  g.box(72, 20, 14, 87, 21, 43, darkTeak);
-  g.box(72, 32, 14, 87, 33, 43, darkTeak);
-  for (const [sx, sy] of [[74, 7], [81, 7], [75, 22], [82, 22], [74, 34], [81, 34]]) {
-    g.box(sx, sy, 16, sx + 4, sy + 5, 45, parchment);
-    g.box(sx, sy, 41, sx + 4, sy + 5, 42, crimson);
+    // 3D teak chart-drawer tray + rolled sea-charts inside
+    dg.box(45, dy, 14, 69, dy + 1, 42, teak);
+    dg.box(45, dy + 2, 14, 45, dy + 8, 42, darkTeak);
+    dg.box(69, dy + 2, 14, 69, dy + 8, 42, darkTeak);
+    dg.box(46, dy + 2, 14, 68, dy + 8, 15, darkTeak);
+    dg.box(47, dy + 2, 18, 66, dy + 3, 40, parchment);
+    dg.box(50, dy + 4, 24, 62, dy + 4, 26, row % 2 === 0 ? oceanLapis : crimson);
+    // Carved front drawer face & brass pull
+    dg.box(45, dy, 43, 69, dy + 10, 44, darkTeak);
+    relief(dg, 46, dy + 1, 44, 22, 8, teak);
+    dg.box(55, dy + 4, 45, 59, dy + 6, 46, brass);
+    drawerParts.push({ node, grid: dg });
   }
 
-  // Chest top: unrolled parchment nautical chart, brass compass dividers & sextant display case (y = 53..104)
-  g.box(40, 52, 6, 93, 55, 45, darkTeak);
-  g.box(44, 56, 12, 72, 57, 39, parchment);
-  strand(g, [[48, 57, 18], [58, 57, 26], [67, 57, 33]], oceanLapis, 0);
-  strand(g, [[64, 57, 18], [67, 63, 20], [70, 57, 22]], brass, 0);
-  // Open mahogany sextant box + mounted brass astrolabe quadrant stand reaching y = 103
-  g.box(75, 56, 22, 89, 62, 36, darkTeak);
-  g.box(77, 62, 24, 87, 64, 34, brass);
-  lathe(g, 81, 14, [[56, 4], [64, 2], [90, 2], [103, 3]], brass);
-  g.ellipsoid(81, 90, 14, 8, 8, 1, brass);
-
-  return finalizeGrid(id, g, ctx);
+  return buildArticulatedDualHandle(id, fullGrid, bodyGrid, drawerParts, ctx);
 }
 
 // 27. Kitchen Hanging Red-Copper Skillets & Blue-and-White Porcelain Hutch (counter, 3x1)

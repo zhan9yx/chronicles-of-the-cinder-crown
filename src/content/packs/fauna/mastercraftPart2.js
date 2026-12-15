@@ -1,24 +1,24 @@
 /**
  * @file src/content/packs/fauna/mastercraftPart2.js
- * Session 2 Voxel V3 Mastercraft Wave 09 (Carbon-04):
+ * Session 2 Voxel V3.2 Mastercraft (Wave W01 Carbon-03):
  * Part 2 / 2 articulated V3 natural wildlife rework (final 13 species -> full pack 26/26 completion)
  * for `pack_c2_fauna_natural_wildlife`:
  *
  *  Large Beasts & Colossal Megafauna:
  *   14. `c2_fauna_plow_water_ox` (河谷耕牛 — `quadruped`, 24 nodes, `0.022m`)
  *   15. `c2_fauna_tundra_antler_elk` (苔原大麋鹿 — `quadruped`, 24 nodes, `0.022m`)
- *   16. `c2_fauna_coastal_humpback_whale` (近海座头鲸 — `serpentine_aquatic`, 13 nodes, `0.025m`)
- *   17. `c2_fauna_frost_woolly_mammoth` (寒原长毛猛犸 — `quadruped`, 26 nodes w/ curling trunk, `0.025m`)
- *   18. `c2_fauna_pelagic_reef_turtle` (远洋巨海龟 — `serpentine_aquatic`, 13 nodes, `0.020m`)
+ *   16. `c2_fauna_coastal_humpback_whale` (近海座头鲸 — `serpentine_aquatic`, 11 nodes, 16.03m continuous loft, `0.035m`)
+ *   17. `c2_fauna_frost_woolly_mammoth` (寒原长毛猛犸 — `quadruped`, 26 nodes w/ curling trunk & grounded soles, `0.025m`)
+ *   18. `c2_fauna_pelagic_reef_turtle` (远洋巨海龟 — `serpentine_aquatic`, 14 nodes, `0.020m`)
  *
  *  High-Frequency Riverbank, Woodland, Crag & Wetland Wildlife:
  *   19. `c5_fau_riverbank_otter` (水獭 — `quadruped`, 24 nodes, `0.0080m`)
  *   20. `c5_fau_woodland_red_fox` (红狐 — `quadruped`, 24 nodes, `0.0100m`)
  *   21. `c5_fau_cliff_mountain_goat` (山羊 — `quadruped`, 24 nodes, `0.0140m`)
- *   22. `c5_fau_pond_white_goose` (白鹅 — `avian`, 16 nodes, `0.0110m`)
+ *   22. `c5_fau_pond_white_goose` (白鹅 — `avian`, 20 nodes, 4-fold wings, `0.0110m`)
  *   23. `c5_fau_forest_spotted_deer` (林鹿 — `quadruped`, 24 nodes, `0.0145m`)
  *   24. `c5_fau_thicket_hedgehog` (刺猬 — `quadruped`, 24 nodes, `0.0058m`)
- *   25. `c5_fau_wetland_grey_crane` (灰鹤 — `avian`, 16 nodes, `0.0140m`)
+ *   25. `c5_fau_wetland_grey_crane` (灰鹤 — `avian`, 20 nodes, 4-fold wings, `0.0140m`)
  *   26. `c5_fau_meadow_brown_hare` (野兔 — `quadruped`, 24 nodes, `0.0080m`)
  *
  * Strict hygiene: zero Unicode emoji, zero middle-dots, zero smooth geometry primitives.
@@ -26,6 +26,7 @@
 
 import { rig } from '../../../core/VoxelV3RigKernel.js';
 import { paint, strand, upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
+import { axialProfile, sculptor } from '../../../core/creature_motion/AnatomyLoft.js';
 
 function setC(g, x, y, z, mat) {
   if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
@@ -33,16 +34,17 @@ function setC(g, x, y, z, mat) {
 }
 
 /**
- * Stamps a `2x2x2` solid joint core at `(ax, ay, az)` so:
+ * Stamps a solid joint core (`coreSpan` = 2 or 3) at `(ax, ay, az)` so:
  *  1. Global bind-pose coordinate `bone.origin` is occupied (0 `DETACHED_*`).
- *  2. `downsample(2)` at `lodLevel === 1` retains >= 2 voxels in its anchor cell (0 `Empty bone`).
+ *  2. `downsample(lodStep)` at `lodLevel === 1` retains >= 1 voxel in its anchor cell (0 `Empty bone`).
  * Then prunes any stray unattached voxel so every bone grid has `components === 1` (0 `DISCONNECTED`).
  */
-function sealBone(g, ax, ay, az, coreMat) {
-  const x0 = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
-  const y0 = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
-  const z0 = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
-  g.box(x0, y0, z0, x0 + 1, y0 + 1, z0 + 1, coreMat);
+function sealBone(g, ax, ay, az, coreMat, coreSpan = 2) {
+  const span = Math.max(2, coreSpan);
+  const x0 = Math.max(0, Math.min(g.dimX - span, Math.round(ax)));
+  const y0 = Math.max(0, Math.min(g.dimY - span, Math.round(ay)));
+  const z0 = Math.max(0, Math.min(g.dimZ - span, Math.round(az)));
+  g.box(x0, y0, z0, x0 + span - 1, y0 + span - 1, z0 + span - 1, coreMat);
 
   const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
   const S = X * Z;
@@ -94,6 +96,151 @@ function sealBone(g, ax, ay, az, coreMat) {
     }
   }
 }
+
+/* ============================================================================
+ * V3.2 Species Motion Profiles & Action Repertoires (Part 2 Target Species)
+ * ========================================================================== */
+
+const WHALE_MOTION_PROFILE = Object.freeze({
+  archetype: 'aquatic',
+  strideHz: 0.28,
+  sway: 0.045,
+  lateral: 0.018,
+  counter: 0.03,
+  tailLag: 0.81,
+  crestLag: 0.34,
+  breathHz: 0.16,
+  breath: 0.012,
+  curiosity: 0.022,
+  idle: 'prowl',
+  windup: 1.06,
+  strike: 0.44,
+  recovery: 1.22,
+});
+
+const WHALE_AVAILABLE_ACTIONS = Object.freeze([
+  'swim',
+  'dive',
+  'surface',
+  'bank',
+  'prowl',
+  'backstep',
+  'attack_breach_slam',
+  'attack_tail_sweep',
+  'attack_charge',
+  'attack_stomp',
+  'attack_bite',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const MAMMOTH_MOTION_PROFILE = Object.freeze({
+  archetype: 'colossal_boss',
+  strideHz: 0.58,
+  sway: 0.052,
+  lateral: 0.035,
+  counter: 0.045,
+  tailLag: 0.72,
+  crestLag: 0.42,
+  breathHz: 0.22,
+  breath: 0.018,
+  curiosity: 0.09,
+  idle: 'graze',
+  windup: 0.98,
+  strike: 0.36,
+  recovery: 1.05,
+});
+
+const MAMMOTH_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_stomp',
+  'attack_tail_sweep',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const GOOSE_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 1.95,
+  sway: 0.068,
+  wingLag: 0.58,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.46,
+  tailLag: 0.6,
+  crestLag: 0.34,
+  curiosity: 0.24,
+  breathHz: 0.48,
+  breath: 0.006,
+  idle: 'preen',
+  windup: 0.38,
+  strike: 0.18,
+  recovery: 0.44,
+});
+
+const GOOSE_AVAILABLE_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'swim',
+  'surface',
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_wing_gust',
+  'attack_bite',
+  'attack_charge',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const CRANE_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 1.32,
+  sway: 0.042,
+  wingLag: 0.68,
+  wingAsymmetry: 0.04,
+  glideRatio: 0.64,
+  tailLag: 0.66,
+  crestLag: 0.44,
+  curiosity: 0.26,
+  breathHz: 0.38,
+  breath: 0.006,
+  idle: 'guard',
+  windup: 0.48,
+  strike: 0.2,
+  recovery: 0.56,
+});
+
+const CRANE_AVAILABLE_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_wing_gust',
+  'attack_bite',
+  'attack_pounce',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
 
 /* ============================================================================
  * GROUP A: 9 QUADRUPED MAMMALS (Water Ox, Elk, Mammoth, Otter, Fox, Goat, Deer, Hedgehog, Hare)
@@ -172,6 +319,9 @@ const QUADRUPED_SPECS = Object.freeze({
 
   c2_fauna_frost_woolly_mammoth: {
     vs: 0.025,
+    lodStep: 3,
+    motionProfile: MAMMOTH_MOTION_PROFILE,
+    availableActions: MAMMOTH_AVAILABLE_ACTIONS,
     coat: paint('fur', 0x593724),
     coatAlt: paint('fur', 0x3b2316),
     belly: paint('fur', 0x7d563c),
@@ -416,7 +566,9 @@ const QUADRUPED_SPECS = Object.freeze({
 
 function buildPart2Quadruped(id, ctx = {}) {
   const cfg = QUADRUPED_SPECS[id];
-  const { bone, complete } = rig(id, cfg.vs, 'quadruped', ctx, {
+  const isMammoth = cfg.variant === 'mammoth';
+  const coreSpan = isMammoth ? 3 : 2;
+  const rigOptions = {
     solve(n, t, clip) {
       if (n.name === 'trunk_0') {
         n.rotation.x = (clip === 'graze' ? -0.35 : 0.16) + 0.22 * Math.sin(t * 2.6) - (clip === 'attack' ? 0.55 * Math.abs(Math.sin(4 * t)) : 0);
@@ -425,7 +577,12 @@ function buildPart2Quadruped(id, ctx = {}) {
         n.rotation.x = 0.24 * Math.sin(t * 2.6 - 0.7) - (clip === 'attack' ? 0.45 * Math.abs(Math.sin(4 * t)) : 0);
       }
     },
-  });
+  };
+  if (cfg.lodStep) rigOptions.lodStep = cfg.lodStep;
+  if (cfg.motionProfile) rigOptions.motionProfile = ctx.motionProfile ?? cfg.motionProfile;
+  if (cfg.availableActions) rigOptions.availableActions = ctx.availableActions ?? cfg.availableActions;
+
+  const { bone, complete } = rig(id, cfg.vs, 'quadruped', ctx, rigOptions);
 
   bone('root', null, [0, 0, 0]);
 
@@ -434,7 +591,6 @@ function buildPart2Quadruped(id, ctx = {}) {
   bone('pelvis', 'root', cfg.pelvisOrigin, [42, 54, 48], [21, 27, 24], (g, x, y, z) => {
     g.ellipsoid(x, y, z, prx, pry, prz, (u, v, w) => (v < y - pry * 0.45 ? cfg.belly(u, v, w) : cfg.coat(u, v, w)));
     if (cfg.variant === 'mammoth') {
-      // Long shaggy frost-tipped mammoth flank hair skirt hanging down!
       for (const s of [-1, 1]) {
         for (let dz = -15; dz <= 14; dz += 4) {
           strand(g, [[x + s * (prx - 2), y - 4, z + dz], [x + s * (prx - 1), y - pry - 8, z + dz]], dz % 8 === 0 ? cfg.frostTip : cfg.coatAlt, 2.2);
@@ -460,7 +616,7 @@ function buildPart2Quadruped(id, ctx = {}) {
         }
       }
     }
-    sealBone(g, x, y, z, cfg.coat);
+    sealBone(g, x, y, z, cfg.coat, coreSpan);
   });
 
   // Torso
@@ -482,13 +638,10 @@ function buildPart2Quadruped(id, ctx = {}) {
     );
 
     if (cfg.variant === 'elk') {
-      // Towering dark winter moose shoulder hump!
       g.ellipsoid(x, y + tryy - 1, z + 6, 7.5, 6.5, 10, cfg.coatAlt);
     } else if (cfg.variant === 'water_ox') {
-      // Broad muscular draft shoulders & dark dorsal ridge
       g.ellipsoid(x, y + tryy - 2, z + 7, 9, 5, 11, cfg.coatAlt);
     } else if (cfg.variant === 'mammoth') {
-      // Massive woolly shoulder dome & frost-rimmed shaggy belly fringe!
       g.ellipsoid(x, y + tryy - 2, z + 7, 12, 9, 13, cfg.coatAlt);
       for (const s of [-1, 1]) {
         for (let dz = -18; dz <= 18; dz += 4) {
@@ -516,7 +669,7 @@ function buildPart2Quadruped(id, ctx = {}) {
         }
       }
     }
-    sealBone(g, x, y, z, cfg.coat);
+    sealBone(g, x, y, z, cfg.coat, coreSpan);
   });
 
   // Neck_0 & Neck_1
@@ -527,23 +680,21 @@ function buildPart2Quadruped(id, ctx = {}) {
   bone('neck_0', 'torso', cfg.neck0Origin, [34, 38, 34], [17, 19, 14], (g, x, y, z) => {
     strand(g, [[x, y, z], [x + dN01[0], y + dN01[1], z + dN01[2]]], cfg.coat, neckR);
     if (cfg.variant === 'water_ox') {
-      // Pendulous water-ox throat dewlap fold!
       for (let i = 0; i <= 8; i += 2) {
         strand(g, [[x, y - 3, z + i], [x, y - 12, z + i + 1]], cfg.belly, 2.2);
       }
     } else if (cfg.variant === 'red_fox' || cfg.variant === 'spotted_deer') {
       strand(g, [[x, y - 2, z + 2], [x + dN01[0], y + dN01[1] - 2, z + dN01[2] + 2]], cfg.belly, Math.max(2, neckR - 1.5));
     }
-    sealBone(g, x, y, z, cfg.coat);
+    sealBone(g, x, y, z, cfg.coat, coreSpan);
   });
 
   bone('neck_1', 'neck_0', cfg.neck1Origin, [32, 36, 32], [16, 18, 14], (g, x, y, z) => {
     strand(g, [[x, y, z], [x + dN1H[0], y + dN1H[1], z + dN1H[2]]], cfg.coat, Math.max(2.6, neckR - 0.6));
     if (cfg.variant === 'elk') {
-      // Hanging dark moose throat bell beard (髯毛)!
       strand(g, [[x, y - 4, z + 2], [x, y - 16, z + 3]], cfg.coatAlt, 2.4);
     }
-    sealBone(g, x, y, z, cfg.coat);
+    sealBone(g, x, y, z, cfg.coat, coreSpan);
   });
 
   // Head (+ species horns, palmate antlers, spiraled mammoth tusks, or otter whiskers)
@@ -555,7 +706,6 @@ function buildPart2Quadruped(id, ctx = {}) {
   bone('head', 'neck_1', cfg.headOrigin, headCanvas, headAnchor, (g, x, y, z) => {
     g.ellipsoid(x, y + 1, z + 3, hrx, hry, hrz, cfg.variant === 'c5_hedgehog' ? cfg.belly : cfg.coat);
     if (cfg.variant === 'mammoth') {
-      // High conical woolly mammoth skull crown!
       g.ellipsoid(x, y + 11, z + 1, 9.5, 8.5, 9, cfg.coatAlt);
     }
     g.ellipsoid(
@@ -572,14 +722,12 @@ function buildPart2Quadruped(id, ctx = {}) {
       g.ellipsoid(x, y - 2, noseZ, cfg.variant === 'water_ox' ? 5.5 : 2.5, cfg.variant === 'water_ox' ? 4 : 2.2, 2.2, cfg.noseCol);
     }
 
-    // Eyes & species head ornaments
     for (const s of [-1, 1]) {
       const ex = x + s * Math.max(2, Math.round(hrx - 1));
       g.ellipsoid(ex, y + 2, z + 5, 1.7, 1.9, 2, cfg.eyeCol);
       setC(g, ex + s, y + 3, z + 6, 0xffffff);
 
       if (cfg.variant === 'water_ox') {
-        // Wide sweeping crescent-curved ribbed water-buffalo horns with black tips!
         strand(
           g,
           [
@@ -593,15 +741,12 @@ function buildPart2Quadruped(id, ctx = {}) {
         );
         strand(g, [[x + s * 35, y + 9, z - 10], [x + s * 40, y + 19, z - 22]], cfg.hornTip, 2.1);
       } else if (cfg.variant === 'elk') {
-        // Broad palmate multi-tined northern moose/elk shovel antlers!
         strand(g, [[x + s * 6, y + 6, z + 2], [x + s * 16, y + 12, z]], cfg.accent, 2.5);
-        // Broad palmate shovel plate
         for (let u = 0; u <= 18; u += 1) {
           const px = x + s * (15 + u);
           const py = y + 12 + Math.round(u * 0.55);
           g.box(px, py - 1, z - 8, px, py + 2, z + 6, cfg.accent);
         }
-        // Upward & forward tines along palmate rim
         for (const [tx, ty, tz] of [
           [19, 17, 9],
           [24, 24, 7],
@@ -612,7 +757,6 @@ function buildPart2Quadruped(id, ctx = {}) {
           strand(g, [[x + s * (tx - 3), y + ty - 7, z + tz - 2], [x + s * tx, y + ty, z + tz]], cfg.accent, 1.5);
         }
       } else if (cfg.variant === 'mammoth') {
-        // Magnificent upward-and-inward spiraled ivory mammoth tusks!
         strand(
           g,
           [
@@ -626,7 +770,6 @@ function buildPart2Quadruped(id, ctx = {}) {
           3.2
         );
       } else if (cfg.variant === 'mountain_goat') {
-        // Backward-swept ribbed black alpine goat horns
         strand(
           g,
           [
@@ -638,15 +781,13 @@ function buildPart2Quadruped(id, ctx = {}) {
           2.0
         );
       } else if (cfg.variant === 'spotted_deer') {
-        // Young 2-tined woodland fork antlers (distinct from 4-tine sika deer!)
         strand(g, [[x + s * 3, y + 5, z + 1], [x + s * 7, y + 14, z - 3], [x + s * 8, y + 21, z - 6]], cfg.coatAlt, 1.4);
         strand(g, [[x + s * 6, y + 12, z - 2], [x + s * 8, y + 17, z + 3]], cfg.coatAlt, 1.1);
       } else if (cfg.variant === 'otter') {
-        // Stiff white river-otter vibrissae whiskers
         strand(g, [[x + s * 3, y - 1, noseZ - 2], [x + s * 8, y - 2, noseZ - 1]], cfg.accent, 0.9);
       }
     }
-    sealBone(g, x, y, z, cfg.coat);
+    sealBone(g, x, y, z, cfg.coat, coreSpan);
   });
 
   // Articulated Curling Mammoth Trunk (`trunk_0` -> `trunk_1`)
@@ -655,11 +796,11 @@ function buildPart2Quadruped(id, ctx = {}) {
     const t1Origin = [0, t0Origin[1] - 24, t0Origin[2] + 10];
     bone('trunk_0', 'head', t0Origin, [24, 38, 26], [12, 30, 8], (g, x, y, z) => {
       strand(g, [[x, y, z], [x, y - 13, z + 7], [x, y - 24, z + 10]], cfg.coat, 4.8);
-      sealBone(g, x, y, z, cfg.coat);
+      sealBone(g, x, y, z, cfg.coat, coreSpan);
     });
     bone('trunk_1', 'trunk_0', t1Origin, [22, 30, 28], [11, 22, 10], (g, x, y, z) => {
       strand(g, [[x, y, z], [x, y - 13, z + 4], [x, y - 15, z - 3], [x, y - 9, z - 6]], cfg.coatAlt, 3.6);
-      sealBone(g, x, y, z, cfg.coatAlt);
+      sealBone(g, x, y, z, cfg.coatAlt, coreSpan);
     });
   }
 
@@ -670,7 +811,7 @@ function buildPart2Quadruped(id, ctx = {}) {
     if (cfg.variant === 'mountain_goat') {
       strand(g, [[x, y - 1, z + 6], [x, y - 10, z + 5]], cfg.belly, 1.8);
     }
-    sealBone(g, x, y, z, cfg.belly);
+    sealBone(g, x, y, z, cfg.belly, coreSpan);
   });
 
   // Ears & 4 Articulated 3-Segment Limbs
@@ -683,7 +824,7 @@ function buildPart2Quadruped(id, ctx = {}) {
       if (cfg.blackEarTip) {
         g.ellipsoid(x + s * edx, y + edy, z + edz, 1.9, 2.2, 1.9, cfg.coatAlt);
       }
-      sealBone(g, x, y, z, cfg.coat);
+      sealBone(g, x, y, z, cfg.coat, coreSpan);
     });
 
     for (const front of [true, false]) {
@@ -698,19 +839,34 @@ function buildPart2Quadruped(id, ctx = {}) {
       bone(prefix + '_upper', front ? 'torso' : 'pelvis', hip, [28, 38, 30], [14, 28, 15], (g, x, y, z) => {
         strand(g, [[x, y, z], [x + (knee[0] - hip[0]), y + (knee[1] - hip[1]), z + (knee[2] - hip[2])]], cfg.coat, rUp);
         g.ellipsoid(x, y - 2, z, rUp + 0.8, rUp + 1.2, rUp + 0.8, cfg.coat);
-        sealBone(g, x, y, z, cfg.coat);
+        sealBone(g, x, y, z, cfg.coat, coreSpan);
       });
 
       bone(prefix + '_lower', prefix + '_upper', knee, [26, 36, 28], [13, 26, 14], (g, x, y, z) => {
         const lowerMat = cfg.variant === 'red_fox' ? cfg.coatAlt : cfg.variant === 'mammoth' ? cfg.coat : cfg.coatAlt;
-        strand(g, [[x, y, z], [x + (paw[0] - knee[0]), y + (paw[1] - knee[1]), z + (paw[2] - knee[2])]], lowerMat, rLo);
-        sealBone(g, x, y, z, lowerMat);
+        const endDy = isMammoth ? paw[1] + 4 - knee[1] : paw[1] - knee[1];
+        strand(g, [[x, y, z], [x + (paw[0] - knee[0]), y + endDy, z + (paw[2] - knee[2])]], lowerMat, rLo);
+        if (isMammoth) {
+          const minLocalY = Math.max(0, 1 - (knee[1] - y));
+          if (minLocalY > 0) g.clearBox(0, 0, 0, g.dimX - 1, minLocalY - 1, g.dimZ - 1);
+        }
+        sealBone(g, x, y, z, lowerMat, coreSpan);
       });
 
       bone(pawName, prefix + '_lower', paw, [22, 16, 24], [11, 7, 9], (g, x, y, z) => {
         const footLen = !front && cfg.longHindFoot ? 6 : Math.max(3.2, rLo + 1.2);
-        g.ellipsoid(x, y, z + Math.round(footLen * 0.4), rLo + 0.9, Math.max(2.1, rLo * 0.65), footLen, cfg.pawCol);
-        sealBone(g, x, y, z, cfg.pawCol);
+        if (isMammoth) {
+          const soleY = y - paw[1];
+          g.ellipsoid(x, y, z + 2, rLo + 1.0, 4.2, footLen, cfg.pawCol);
+          g.ellipsoid(x, soleY + 1, z + 2, rLo + 0.8, 1.5, footLen - 0.4, cfg.pawCol);
+          for (const nailX of [-3, 0, 3]) {
+            g.box(x + nailX - 1, soleY, z + Math.round(footLen) - 1, x + nailX + 1, soleY + 1, z + Math.round(footLen) + 1, cfg.accent);
+          }
+          if (soleY > 0) g.clearBox(0, 0, 0, g.dimX - 1, soleY - 1, g.dimZ - 1);
+        } else {
+          g.ellipsoid(x, y, z + Math.round(footLen * 0.4), rLo + 0.9, Math.max(2.1, rLo * 0.65), footLen, cfg.pawCol);
+        }
+        sealBone(g, x, y, z, cfg.pawCol, coreSpan);
       });
     }
   }
@@ -725,7 +881,7 @@ function buildPart2Quadruped(id, ctx = {}) {
         : cfg.coat;
     bone('tail_' + tIdx, tIdx === 0 ? 'pelvis' : 'tail_' + (tIdx - 1), seg.origin, [26, 28, 30], [13, 14, 15], (g, x, y, z) => {
       strand(g, [[x, y, z], [x + dx, y + dy, z + dz]], tMat, seg.r);
-      sealBone(g, x, y, z, tMat);
+      sealBone(g, x, y, z, tMat, coreSpan);
     });
   }
 
@@ -733,142 +889,203 @@ function buildPart2Quadruped(id, ctx = {}) {
 }
 
 /* ============================================================================
- * GROUP B: COASTAL HUMPBACK WHALE & PELAGIC REEF SEA TURTLE (`serpentine_aquatic`)
+ * GROUP B: 16.03M CONTINUOUS-LOFT COASTAL HUMPBACK WHALE & PELAGIC REEF TURTLE
  * ========================================================================== */
 
+const WHALE_ABYSS = 0x1e3042;
+const WHALE_DEEP = 0x273e54;
+const WHALE_SLATE = 0x355066;
+const WHALE_STEEL = 0x486478;
+const WHALE_MIST = 0x5d798a;
+const WHALE_FLANK = 0x738e9c;
+const WHALE_PLEAT = 0x8ea3ad;
+const WHALE_SILVER = 0xa9bbc1;
+const WHALE_FOAM = 0xc7d4d6;
+const WHALE_IVORY = 0xe6e8de;
+const WHALE_BARNACLE = 0xd4c8ae;
+const WHALE_OCHRE = 0xb5a489;
+const WHALE_OBSIDIAN = 0x101a22;
+const WHALE_SCLERA = 0xd9e2dd;
+
+const COASTAL_HUMPBACK_SECTIONS = axialProfile([
+  [-181, 36, 5, 5],
+  [-150, 36, 7, 7],
+  [-107, 34, 11, 12],
+  [-47, 32, 18.5, 20],
+  [10, 32, 26.5, 27],
+  [66, 33, 30.5, 29.5],
+  [107, 34, 29.5, 26.5],
+  [155, 36, 25.5, 19],
+  [194, 38, 19.5, 12],
+  [211, 38, 11.5, 8],
+  [218, 38, 4, 3.6],
+]);
+
+function coastalWhaleSkin(x, y, z, v, u, fromBelly) {
+  const band = Math.floor(z / 8);
+  if (v < -0.26 + 0.07 * Math.sin(0.38 * band)) {
+    if (z > 36 && Math.abs(u) < 0.92) {
+      const grooveIdx = Math.floor(Math.abs(u) * 8);
+      if (z > 64 && grooveIdx % 4 === 1) return fromBelly < 1 ? null : WHALE_PLEAT;
+      if (grooveIdx % 2 === 1) return WHALE_PLEAT;
+    }
+    if (z > 148 && Math.abs(u) < 0.42 && Math.floor(z / 11) % 3 === 0) return WHALE_BARNACLE;
+    return v < -0.72 ? WHALE_IVORY : z < 0 ? WHALE_SILVER : WHALE_FOAM;
+  }
+  if (v > 0.74) return z > 124 ? WHALE_DEEP : WHALE_ABYSS;
+  if (v > 0.32) return z < -70 ? WHALE_STEEL : WHALE_SLATE;
+  return z < -56 ? WHALE_MIST : WHALE_FLANK;
+}
+
 /**
- * 16. `c2_fauna_coastal_humpback_whale` (近海座头鲸 — `vs = 0.025m`, ~8.3m length, ~190,000v <= 280,000v)
+ * 16. `c2_fauna_coastal_humpback_whale` (近海座头鲸 — `vs = 0.035m`, 16.03m continuous Hermite loft, 0 pinches)
  */
 function buildCoastalHumpbackWhale(id, ctx = {}) {
-  const vs = 0.025;
-  const whaleSlate = paint('scale', 0x2c3e52);
-  const whaleIndigo = paint('glaze', 0x3f566e);
-  const whaleBelly = paint('plaster', 0xedf2f7);
-  const pleatShadow = paint('tile', 0x9aa9ba);
-  const barnacleIvory = paint('ashlar', 0xe6dec8);
-
-  const { bone, complete } = rig(id, vs, 'serpentine_aquatic', ctx, {
-    solve(n, t, clip) {
-      const rate = clip === 'run' ? 4.8 : clip === 'swim' ? 3.6 : 2.0;
-      const amp = clip === 'idle' ? 0.1 : 0.28;
-      if (n.name.startsWith('fin_L') || n.name.startsWith('fin_R')) {
-        const outer = n.name.endsWith('outer');
-        n.rotation.z = n.side * (amp * Math.sin(t * rate - (outer ? 0.6 : 0)));
-        n.rotation.x = 0.08 * Math.cos(t * rate);
-      } else if (n.name === 'tail_1') {
-        n.rotation.x = (clip === 'swim' || clip === 'run' ? 0.36 : 0.14) * Math.sin(t * rate - 1.4);
-      }
-    },
+  const r = rig(id, 0.035, 'serpentine_aquatic', ctx, {
+    lodStep: 3,
+    motionProfile: ctx.motionProfile ?? WHALE_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? WHALE_AVAILABLE_ACTIONS,
   });
+  const part = sculptor(r);
+  const cuts = [114, 55, -6, -66, -123, -178];
 
-  bone('root', null, [0, 0, 0]);
-
-  // Main cavernous ribbed torso (`torso`, center y=36, z=28 -> ~8.1m full whale length!)
-  bone('torso', 'root', [0, 36, 28], [72, 68, 124], [36, 34, 62], (g, x, y, z) => {
-    g.ellipsoid(x, y, z, 26, 27, 54, (u, v, w) => {
-      if (v < y - 3) {
-        return Math.abs(u - x) % 3 === 0 ? pleatShadow(u, v, w) : whaleBelly(u, v, w);
+  for (let i = 0; i < 5; i += 1) {
+    const from = cuts[i + 1] - 3;
+    const to = cuts[i] + 2;
+    part(
+      'spine_' + i,
+      i ? 'spine_' + (i - 1) : 'root',
+      [0, Math.round(COASTAL_HUMPBACK_SECTIONS(cuts[i])[0]), cuts[i]],
+      [-35, 0, from],
+      [35, 72, to],
+      ({ loft, rod }) => {
+        loft(COASTAL_HUMPBACK_SECTIONS, from, to, coastalWhaleSkin);
+        if (i === 2) {
+          rod(
+            [
+              [0, 50, -32, 3.4],
+              [0, 57, -43, 2.5],
+              [0, 61, -50, 1.2],
+            ],
+            WHALE_ABYSS
+          );
+          rod(
+            [
+              [0, 53, -20, 2],
+              [0, 55, -34, 2],
+              [0, 51, -55, 1.2],
+            ],
+            WHALE_SLATE
+          );
+        }
       }
-      return (u + w) % 9 === 0 ? whaleIndigo(u, v, w) : whaleSlate(u, v, w);
-    });
-    sealBone(g, x, y, z, whaleSlate);
-  });
-
-  // Broad tubercled rostrum (`head`) & pleated arched lower baleen `jaw`
-  bone('head', 'torso', [0, 38, 76], [58, 44, 92], [29, 18, 14], (g, x, y, z) => {
-    g.ellipsoid(x, y, z + 30, 20, 10.5, 42, whaleSlate);
-    g.ellipsoid(x, y + 10, z + 8, 5.5, 3, 9, whaleIndigo);
-    for (let bz = 14; bz <= 66; bz += 10) {
-      g.ellipsoid(x, y + 6 - Math.floor(bz * 0.07), z + bz, 2.3, 2.3, 2.3, barnacleIvory);
-      for (const sideS of [-1, 1]) {
-        g.ellipsoid(x + sideS * Math.max(4, 16 - Math.floor(bz * 0.18)), y + 2, z + bz, 2.1, 2.1, 2.1, barnacleIvory);
-      }
-    }
-    for (const sideS of [-1, 1]) {
-      g.ellipsoid(x + sideS * 19, y - 1, z + 10, 2, 2, 2.5, 0x12161c);
-      setC(g, x + sideS * 20, y, z + 11, 0xffffff);
-    }
-    sealBone(g, x, y, z, whaleSlate);
-  });
-
-  bone('jaw', 'head', [0, 30, 78], [56, 40, 92], [28, 22, 14], (g, x, y, z) => {
-    g.ellipsoid(x, y - 2, z + 30, 19, 12.5, 40, (u, v, w) => (Math.abs(u - x) % 3 === 0 ? pleatShadow(u, v, w) : whaleBelly(u, v, w)));
-    g.ellipsoid(x, y - 3, z + 68, 4.8, 3.6, 3.8, barnacleIvory);
-    sealBone(g, x, y, z, whaleBelly);
-  });
-
-  // Iconic ultra-long scalloped white-edged wing-like pectoral flippers (`fin_L/R_inner` + `fin_L/R_outer`)!
-  for (const sideS of [-1, 1]) {
-    const side = sideS < 0 ? 'L' : 'R';
-    bone(`fin_${side}_inner`, 'torso', [sideS * 22, 24, 40], [74, 34, 48], [37, 20, 24], (g, x, y, z) => {
-      for (let i = 0; i <= 30; i += 1) {
-        const t = i / 30;
-        const fx = x + sideS * i;
-        const fy = y - Math.round(t * 10);
-        const fz = z - Math.round(t * 6);
-        const chord = Math.round(12 - t * 1.5);
-        const bump = i % 5 === 0 ? 2 : 0;
-        g.box(fx, fy - 2, fz - chord, fx, fy + 1, fz + 3 + bump, whaleSlate);
-        g.box(fx, fy - 2, fz + 1, fx, fy + 1, fz + 3 + bump, whaleBelly);
-      }
-      sealBone(g, x, y, z, whaleSlate);
-    });
-
-    bone(`fin_${side}_outer`, `fin_${side}_inner`, [sideS * 52, 14, 34], [82, 32, 46], [41, 18, 24], (g, x, y, z) => {
-      for (let i = 0; i <= 34; i += 1) {
-        const t = i / 34;
-        const fx = x + sideS * i;
-        const fy = y - Math.round(t * 11);
-        const fz = z - Math.round(t * 10);
-        const chord = Math.max(3, Math.round(10.5 * (1 - t * 0.68)));
-        const bump = i % 5 === 0 ? 2 : 0;
-        g.box(fx, fy - 1, fz - chord, fx, fy + 1, fz + 2 + bump, t > 0.55 ? whaleBelly : whaleSlate);
-        g.box(fx, fy - 1, fz, fx, fy + 1, fz + 2 + bump, whaleBelly);
-      }
-      sealBone(g, x, y, z, whaleBelly);
-    });
+    );
   }
 
-  // Characteristic low humpback dorsal fin seated solidly inside dorsal ridge (y=58 inside torso y<=62!)
-  bone('fin_dorsal', 'torso', [0, 56, 2], [18, 22, 34], [9, 6, 20], (g, x, y, z) => {
-    for (let i = 0; i <= 18; i += 1) {
-      const h = Math.max(3, Math.round(11 * Math.sin((i / 18) * Math.PI)));
-      g.box(x - 1, y - 2, z - i + 4, x + 1, y + h, z - i + 4, whaleIndigo);
+  part('head', 'spine_0', [0, 35, 114], [-33, 3, 111], [33, 68, 218], ({ loft, rod, point }) => {
+    loft(COASTAL_HUMPBACK_SECTIONS, 111, 218, (x, y, z, v, u, depth) => {
+      if (y < 34 + (z - 111) * 0.042) return null;
+      if (Math.abs(x) > 25 && (z - 131) ** 2 + (y - 39) ** 2 < 15) return null;
+      return coastalWhaleSkin(x, y, z, v, u, depth);
+    });
+    for (const s of [-1, 1]) {
+      rod(
+        [
+          [s * 24, 39, 131, 2.2],
+          [s * 27, 39, 131, 2.0],
+        ],
+        WHALE_OBSIDIAN
+      );
+      point(s * 29, 40, 131, WHALE_SCLERA);
+      for (let z = 155; z <= 207; z += 10) {
+        const [cy, rx, ry] = COASTAL_HUMPBACK_SECTIONS(z);
+        rod(
+          [
+            [s * rx * 0.54, cy + ry * 0.78, z, 1.7],
+            [s * rx * 0.54, cy + ry * 0.86, z, 1.2],
+          ],
+          z % 20 === 5 ? WHALE_BARNACLE : WHALE_OCHRE
+        );
+      }
     }
-    sealBone(g, x, y, z, whaleIndigo);
+    rod(
+      [
+        [0, 58, 118, 2],
+        [0, 50, 164, 1.5],
+        [0, 45, 207, 1.1],
+      ],
+      WHALE_STEEL
+    );
   });
 
-  // Tapering posterior body & caudal stock (`segment_0` -> `segment_1` -> `tail_0` -> `tail_1` flukes!)
-  bone('segment_0', 'torso', [0, 36, -22], [52, 50, 74], [26, 25, 42], (g, x, y, z) => {
-    g.ellipsoid(x, y, z - 16, 19.5, 20.5, 32, (u, v, w) => (v < y - 5 ? whaleBelly(u, v, w) : whaleSlate(u, v, w)));
-    sealBone(g, x, y, z, whaleSlate);
+  part('jaw', 'head', [0, 34, 114], [-32, 3, 111], [32, 42, 218], ({ loft, rod }) => {
+    loft(COASTAL_HUMPBACK_SECTIONS, 111, 218, (x, y, z, v, u, depth) => {
+      const lip = 34 + (z - 111) * 0.042;
+      if (y >= lip) return null;
+      return y >= lip - 1 ? WHALE_DEEP : coastalWhaleSkin(x, y, z, v, u, depth);
+    });
+    rod(
+      [
+        [0, 33, 211, 3.0],
+        [0, 34, 215, 2.1],
+      ],
+      WHALE_BARNACLE
+    );
   });
 
-  bone('segment_1', 'segment_0', [0, 36, -66], [42, 42, 68], [21, 21, 40], (g, x, y, z) => {
-    g.ellipsoid(x, y, z - 15, 13.5, 15, 28, (u, v, w) => (v < y - 5 ? whaleBelly(u, v, w) : whaleSlate(u, v, w)));
-    sealBone(g, x, y, z, whaleSlate);
-  });
+  for (const s of [-1, 1]) {
+    part(
+      s < 0 ? 'fin_L' : 'fin_R',
+      'spine_0',
+      [s * 24, 26, 83],
+      [s < 0 ? -144 : 19, 1, -15],
+      [s < 0 ? -19 : 144, 40, 104],
+      ({ point }) => {
+        for (let i = 0; i <= 118; i += 1) {
+          const t = i / 118;
+          const cy = 24 - Math.round(12 * Math.sin(t * 2.65));
+          const axis = 81 - 66 * t ** 1.4;
+          const width = 3 + 13.5 * (1 - t) ** 0.65;
+          const scallop = 1.8 * Math.sin(i * 0.48);
+          for (let z = Math.ceil(axis - width); z <= axis + width * 0.65 + scallop; z += 1) {
+            const h = 1 + Math.round(2.6 * (1 - t));
+            for (let y = -h; y <= h; y += 1) {
+              const col =
+                y < 0
+                  ? WHALE_FOAM
+                  : z > axis + width * 0.36
+                    ? i % 14 < 3
+                      ? WHALE_BARNACLE
+                      : WHALE_IVORY
+                    : WHALE_SLATE;
+              point(s * (21 + i), cy + y, z, col);
+            }
+          }
+        }
+      }
+    );
+  }
 
-  bone('tail_0', 'segment_1', [0, 36, -106], [28, 30, 58], [14, 15, 36], (g, x, y, z) => {
-    g.ellipsoid(x, y, z - 14, 8, 10, 23, whaleSlate);
-    sealBone(g, x, y, z, whaleSlate);
-  });
-
-  // Broad serrated butterfly-notched horizontal tail flukes (`tail_1`)!
-  bone('tail_1', 'tail_0', [0, 36, -140], [118, 28, 56], [59, 14, 40], (g, x, y, z) => {
-    for (let dx = -52; dx <= 52; dx += 1) {
-      const u = Math.abs(dx) / 52;
-      const zLead = z - Math.round(u * 17);
-      const chord = Math.max(4, Math.round(21 * (1 - u * 0.72) - (Math.abs(dx) < 4 ? 5 - Math.abs(dx) : 0)));
-      const serrate = Math.abs(dx) % 4 === 0 ? 2 : 0;
-      const liftY = y + Math.round(u * u * 6);
-      g.box(x + dx, liftY, zLead - chord - serrate, x + dx, liftY + 2, zLead, whaleSlate);
-      g.box(x + dx, liftY - 1, zLead - chord + 2, x + dx, liftY, zLead - 2, u > 0.35 ? whaleBelly : pleatShadow);
+  part('tail_5', 'spine_4', [0, 36, -176], [-78, 22, -243], [78, 56, -162], ({ point }) => {
+    for (let x = -76; x <= 76; x += 1) {
+      const t = Math.abs(x) / 76;
+      const lead = -167 - 65 * t ** 1.45;
+      const chord = 6 + 32 * (1 - t) ** 0.6 - 14 * Math.max(0, 1 - t * 8);
+      for (let j = 0; j <= chord; j += 1) {
+        const thick = 1 + Math.round(2.8 * (1 - t) * Math.sin((Math.PI * j) / chord));
+        for (let y = -thick; y <= thick; y += 1) {
+          point(
+            x,
+            36 + y + Math.round(6 * t * t),
+            lead - j,
+            j > chord - 2 ? WHALE_IVORY : y < 0 ? WHALE_FLANK : WHALE_ABYSS
+          );
+        }
+      }
     }
-    sealBone(g, x, y, z, whaleSlate);
   });
 
-  return complete();
+  return r.complete();
 }
 
 /**
@@ -899,7 +1116,6 @@ function buildPelagicReefTurtle(id, ctx = {}) {
 
   bone('root', null, [0, 0, 0]);
 
-  // Domed polygonal-scute anterior & posterior shell (`torso` + `segment_0`)
   bone('torso', 'root', [0, 20, 8], [68, 38, 66], [34, 18, 33], (g, x, y, z) => {
     g.ellipsoid(x, y, z, 25, 13, 26, (u, v, w) => {
       if (v < y - 3) return plastronCream(u, v, w);
@@ -919,7 +1135,6 @@ function buildPelagicReefTurtle(id, ctx = {}) {
     sealBone(g, x, y, z, scuteMahogany);
   });
 
-  // Neck, rounded parrot-beaked sea-turtle `head` & `jaw`
   bone('neck_0', 'torso', [0, 19, 31], [24, 22, 24], [12, 11, 8], (g, x, y, z) => {
     strand(g, [[x, y, z], [x, y + 2, z + 9]], skinOlive, 6);
     sealBone(g, x, y, z, skinOlive);
@@ -927,7 +1142,6 @@ function buildPelagicReefTurtle(id, ctx = {}) {
 
   bone('head', 'neck_0', [0, 21, 39], [28, 26, 32], [14, 12, 8], (g, x, y, z) => {
     g.ellipsoid(x, y + 1, z + 8, 8.5, 7.5, 11, (u, v, w) => ((u + v + w) % 4 === 0 ? scuteMahogany(u, v, w) : skinOlive(u, v, w)));
-    // Hooked horny sea-turtle upper beak
     g.ellipsoid(x, y - 1, z + 18, 4.5, 4, 3.5, scuteAmber);
     for (const s of [-1, 1]) {
       g.ellipsoid(x + s * 7, y + 2, z + 10, 1.8, 2, 2, 0x141714);
@@ -941,7 +1155,6 @@ function buildPelagicReefTurtle(id, ctx = {}) {
     sealBone(g, x, y, z, plastronCream);
   });
 
-  // Long wing-like scaled front swimming flippers (`fin_L/R_inner` + `fin_L/R_outer`, swept in graceful dihedral!)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
     bone(`fin_${side}_inner`, 'torso', [s * 22, 17, 20], [46, 30, 36], [23, 14, 18], (g, x, y, z) => {
@@ -968,7 +1181,6 @@ function buildPelagicReefTurtle(id, ctx = {}) {
       sealBone(g, x, y, z, skinOlive);
     });
 
-    // Rear steering paddles (`paddle_L`, `paddle_R`, descending to y=0..2 so bounds stay grounded cleanly)
     bone(`paddle_${side}`, 'segment_0', [s * 15, 13, -26], [32, 26, 34], [16, 16, 18], (g, x, y, z) => {
       for (let i = 0; i <= 13; i += 1) {
         const t = i / 13;
@@ -981,7 +1193,6 @@ function buildPelagicReefTurtle(id, ctx = {}) {
     });
   }
 
-  // Short sea-turtle tail (`tail_0` -> `tail_1`)
   bone('tail_0', 'segment_0', [0, 16, -31], [16, 16, 20], [8, 8, 12], (g, x, y, z) => {
     strand(g, [[x, y, z], [x, y - 3, z - 7]], skinOlive, 3.2);
     sealBone(g, x, y, z, skinOlive);
@@ -996,12 +1207,14 @@ function buildPelagicReefTurtle(id, ctx = {}) {
 }
 
 /* ============================================================================
- * GROUP C: POND WHITE GOOSE & WETLAND RED-CROWNED GREY CRANE (`avian`, 16 nodes)
+ * GROUP C: POND WHITE GOOSE & WETLAND RED-CROWNED GREY CRANE (`avian`, 20 nodes, 4-fold wings)
  * ========================================================================== */
 
 const PART2_AVIAN_SPECS = Object.freeze({
   c5_fau_pond_white_goose: {
     vs: 0.011,
+    motionProfile: GOOSE_MOTION_PROFILE,
+    availableActions: GOOSE_AVAILABLE_ACTIONS,
     backMat: paint('feather', 0xedf1f7),
     breastMat: paint('feather', 0xf7f4ec),
     headMat: paint('feather', 0xf5f7fb),
@@ -1020,8 +1233,10 @@ const PART2_AVIAN_SPECS = Object.freeze({
     beakLen: 8,
     flatBill: true,
     orangeKnob: true,
-    wingSpan: [12, 11],
-    wingLift: [5, 3],
+    wingCuts: [6, 15, 25, 35, 44],
+    wingArch: 3,
+    wingSweep: 7,
+    wingBaseChord: 13,
     legHipY: 13,
     kneeY: 6,
     tailLen: 11,
@@ -1031,6 +1246,8 @@ const PART2_AVIAN_SPECS = Object.freeze({
 
   c5_fau_wetland_grey_crane: {
     vs: 0.014,
+    motionProfile: CRANE_MOTION_PROFILE,
+    availableActions: CRANE_AVAILABLE_ACTIONS,
     backMat: paint('feather', 0x7b8694),
     breastMat: paint('feather', 0x9aa5b3),
     headMat: paint('feather', 0x282d36),
@@ -1048,8 +1265,10 @@ const PART2_AVIAN_SPECS = Object.freeze({
     headOrigin: [0, 73, 13],
     headR: [4.8, 4.8, 5.5],
     beakLen: 12,
-    wingSpan: [14, 14],
-    wingLift: [4, 1],
+    wingCuts: [5, 16, 28, 40, 51],
+    wingArch: 4,
+    wingSweep: 8,
+    wingBaseChord: 15,
     legHipY: 34,
     kneeY: 17,
     tailLen: 15,
@@ -1060,7 +1279,10 @@ const PART2_AVIAN_SPECS = Object.freeze({
 
 function buildPart2Avian(id, ctx = {}) {
   const cfg = PART2_AVIAN_SPECS[id];
-  const { bone, complete } = rig(id, cfg.vs, 'avian', ctx);
+  const { bone, complete } = rig(id, cfg.vs, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? cfg.motionProfile,
+    availableActions: ctx.availableActions ?? cfg.availableActions,
+  });
   bone('root', null, [0, 0, 0]);
 
   const [trx, tryy, trz] = cfg.torsoR;
@@ -1115,7 +1337,7 @@ function buildPart2Avian(id, ctx = {}) {
     sealBone(g, x, y, z, cfg.headMat);
   });
 
-  // Head + orange goose frontal knob OR crimson crane crown patch!
+  // Head + orange goose frontal knob OR crimson crane crown patch
   const [hrx, hry, hrz] = cfg.headR;
   bone('head', 'neck_1', cfg.headOrigin, [28, 28, 38], [14, 12, 12], (g, x, y, z) => {
     g.ellipsoid(x, y + 1, z + 2, hrx, hry, hrz, cfg.headMat);
@@ -1128,7 +1350,6 @@ function buildPart2Avian(id, ctx = {}) {
       strand(g, [[x, y, z + Math.round(hrz)], [x, y - 1, z + Math.round(hrz) + cfg.beakLen]], cfg.beakCol, 1.8);
     }
     if (cfg.variant === 'crane') {
-      // Iconic vivid cinnabar-crimson crane crown patch & white cheek band!
       g.ellipsoid(x, y + 5, z + 2, 3.2, 1.8, 3.6, cfg.accentMat);
       for (const s of [-1, 1]) {
         g.ellipsoid(x + s * 4, y + 1, z + 1, 1.4, 2, 3, cfg.stripeMat);
@@ -1147,37 +1368,70 @@ function buildPart2Avian(id, ctx = {}) {
     sealBone(g, x, y, z, cfg.beakCol);
   });
 
-  // Inner/Outer Articulated Wings & Legs
-  const [spanIn, spanOut] = cfg.wingSpan;
-  const [liftIn, liftOut] = cfg.wingLift;
+  // Four-fold Articulated Wings (`shoulder -> inner -> wrist -> tip`) & Grounded Legs
+  const cuts = cfg.wingCuts;
+  const uMin = cuts[0];
+  const uSpan = cuts[4] - uMin;
+  const baseWingY = cfg.torsoOrigin[1] + 2;
+  const baseWingZ = cfg.torsoOrigin[2] + 4;
+  const ridge = (u) => baseWingY + Math.round(cfg.wingArch * Math.sin(((u - uMin) / uSpan) * Math.PI));
+  const lead = (u) => baseWingZ - Math.round(cfg.wingSweep * ((u - uMin) / uSpan));
+  const chordAt = (u) => Math.max(5, Math.round(cfg.wingBaseChord * (1 - 0.54 * ((u - uMin) / uSpan))));
+  const wingNames = ['shoulder', 'inner', 'wrist', 'tip'];
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    const inOrigin = [s * Math.max(4, Math.round(trx - 2)), cfg.torsoOrigin[1] + 2, cfg.torsoOrigin[2] + 2];
-    const outOrigin = [inOrigin[0] + s * spanIn, inOrigin[1] + liftIn, inOrigin[2] - 2];
+    for (let wIdx = 0; wIdx < 4; wIdx += 1) {
+      const uStart = cuts[wIdx];
+      const uEnd = cuts[wIdx + 1];
+      const wName = `wing_${side}_${wingNames[wIdx]}`;
+      const wParent = wIdx === 0 ? 'torso' : `wing_${side}_${wingNames[wIdx - 1]}`;
+      const origin = [s * uStart, ridge(uStart), lead(uStart)];
 
-    bone(`wing_${side}_inner`, 'torso', inOrigin, [36, 28, 36], [18, 12, 20], (g, x, y, z) => {
-      for (let i = 0; i <= spanIn; i += 1) {
-        const t = i / spanIn;
-        const wx = x + s * i;
-        const wy = y + Math.round(liftIn * t);
-        const wz = z - Math.round(2 * t);
-        const chord = Math.round(9 + t * 4);
-        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz + 1, cfg.wingInnerMat);
-      }
-      sealBone(g, x, y, z, cfg.wingInnerMat);
-    });
-
-    bone(`wing_${side}_outer`, `wing_${side}_inner`, outOrigin, [38, 28, 38], [19, 12, 22], (g, x, y, z) => {
-      for (let i = 0; i <= spanOut; i += 1) {
-        const t = i / spanOut;
-        const wx = x + s * i;
-        const wy = y + Math.round(liftOut * t);
-        const wz = z - Math.round(4 * t);
-        const chord = Math.max(3, Math.round(12 * (1 - t * 0.65)));
-        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz, cfg.wingOuterMat);
-      }
-      sealBone(g, x, y, z, cfg.wingOuterMat);
-    });
+      bone(wName, wParent, origin, [34, 24, 34], [17, 12, 22], (g, x, y, z) => {
+        for (let u = uStart - 1; u <= uEnd; u += 1) {
+          const along = (u - uStart) / Math.max(1, uEnd - uStart);
+          const lx = x + s * (u - uStart);
+          const top = y + (ridge(u) - origin[1]);
+          const front = z + (lead(u) - origin[2]);
+          const chord = chordAt(u);
+          let prevY = top;
+          for (let dz = 0; dz <= chord; dz += 1) {
+            const frac = dz / Math.max(1, chord);
+            const drop = Math.round(3 * (frac * 0.7 + 0.3 * Math.sin(Math.PI * frac)) * (0.4 + 0.6 * Math.sin(Math.PI * along)));
+            const curY = top - drop;
+            const yLo = Math.min(prevY, curY) - 1;
+            const yHi = dz <= 1 ? Math.max(prevY, curY) + 1 : Math.max(prevY, curY);
+            const mat =
+              cfg.variant === 'crane'
+                ? wIdx >= 2 || dz >= Math.floor(chord * 0.62)
+                  ? cfg.wingOuterMat
+                  : wIdx === 0
+                    ? cfg.backMat
+                    : cfg.wingInnerMat
+                : wIdx === 0
+                  ? cfg.backMat
+                  : wIdx === 1
+                    ? cfg.wingInnerMat
+                    : dz >= Math.floor(chord * 0.55)
+                      ? cfg.wingOuterMat
+                      : cfg.wingInnerMat;
+            g.box(lx, yLo, front - dz, lx, yHi, front - dz, mat);
+            prevY = curY;
+          }
+        }
+        strand(
+          g,
+          [
+            [x, y, z],
+            [x + s * (uEnd - uStart), y + (ridge(uEnd) - origin[1]), z + (lead(uEnd) - origin[2])],
+          ],
+          wIdx >= 2 && cfg.variant === 'crane' ? cfg.wingOuterMat : cfg.wingInnerMat,
+          1.2
+        );
+        sealBone(g, x, y, z, wIdx >= 2 ? cfg.wingOuterMat : cfg.wingInnerMat);
+      });
+    }
 
     const lx = s * Math.max(3, Math.round(trx * 0.52));
     const hipOrigin = [lx, cfg.legHipY, cfg.pelvisOrigin[2] + 2];
@@ -1193,7 +1447,6 @@ function buildPart2Avian(id, ctx = {}) {
       strand(g, [[x, y, z], [x, y - (cfg.kneeY - 1), z + 1]], cfg.legCol, 1.6);
       const fy = y - (cfg.kneeY - 1);
       if (cfg.variant === 'goose') {
-        // Broad orange webbed goose feet
         g.box(x - 3, fy, z + 1, x + 3, fy + 1, z + 7, cfg.legCol);
       } else {
         for (const td of [-2, 0, 2]) {
@@ -1205,7 +1458,7 @@ function buildPart2Avian(id, ctx = {}) {
     });
   }
 
-  // Tail (`tail_0` — drooping ink-black bustle plumes on grey crane!)
+  // Tail (`tail_0` — drooping ink-black bustle plumes on grey crane)
   const tail0Origin = [0, cfg.pelvisOrigin[1] + 1, cfg.pelvisOrigin[2] - Math.round(trz * 0.6)];
   bone('tail_0', 'pelvis', tail0Origin, [28, 28, 38], [14, 16, 26], (g, x, y, z) => {
     for (let i = 0; i <= cfg.tailLen; i += 1) {
@@ -1238,13 +1491,17 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
   },
   c2_fauna_coastal_humpback_whale: {
     build: buildCoastalHumpbackWhale,
-    vs: 0.025,
-    span: [173, 66, 315],
+    vs: 0.035,
+    span: [279, 59, 458],
+    motionProfile: WHALE_MOTION_PROFILE,
+    availableActions: WHALE_AVAILABLE_ACTIONS,
   },
   c2_fauna_frost_woolly_mammoth: {
     build: buildPart2Quadruped,
     vs: 0.025,
-    span: [41, 92, 150],
+    span: [41, 90, 150],
+    motionProfile: MAMMOTH_MOTION_PROFILE,
+    availableActions: MAMMOTH_AVAILABLE_ACTIONS,
   },
   c2_fauna_pelagic_reef_turtle: {
     build: buildPelagicReefTurtle,
@@ -1269,7 +1526,9 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
   c5_fau_pond_white_goose: {
     build: buildPart2Avian,
     vs: 0.011,
-    span: [61, 55, 55],
+    span: [91, 55, 55],
+    motionProfile: GOOSE_MOTION_PROFILE,
+    availableActions: GOOSE_AVAILABLE_ACTIONS,
   },
   c5_fau_forest_spotted_deer: {
     build: buildPart2Quadruped,
@@ -1284,7 +1543,9 @@ export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
   c5_fau_wetland_grey_crane: {
     build: buildPart2Avian,
     vs: 0.014,
-    span: [69, 80, 61],
+    span: [105, 80, 61],
+    motionProfile: CRANE_MOTION_PROFILE,
+    availableActions: CRANE_AVAILABLE_ACTIONS,
   },
   c5_fau_meadow_brown_hare: {
     build: buildPart2Quadruped,
@@ -1299,5 +1560,8 @@ export function upgradeC2FaunaPart2Entry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
   const spec = PART2_FAUNA_V3_CONFIGS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const overrides = {};
+  if (spec.motionProfile) overrides.motionProfile = spec.motionProfile;
+  if (spec.availableActions) overrides.availableActions = spec.availableActions;
+  return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }

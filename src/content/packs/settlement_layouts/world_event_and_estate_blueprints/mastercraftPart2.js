@@ -1157,6 +1157,766 @@ function buildPennantGuildExchangeV3(id, ctx) {
 }
 
 /* ============================================================================
+ * V3.2 Wave W01 (Carbon-09 / L009) Architectural Upgrades for 3 Part-2 Blueprints
+ * - c9_blp_redredged_canal_watermill (P1 + K)
+ * - c9_blp_lantern_gala_tavern (P1 + G + C)
+ * - c9_blp_pennant_guild_exchange (P1 + G + C)
+ * ========================================================================== */
+
+const GRADE_P2_W01 = 14; // 0.875m stone plinth -> minY = -0.875m
+const ORIGIN_Y_P2_W01 = -(GRADE_P2_W01 * VS);
+const MAT_P2_METAL = 'forged_metal';
+const MAT_P2_LAMP = 'emissive_lamp';
+
+function makeP2MicroVariants(baseHex) {
+  const base = baseHex & 0xf8f8f8;
+  return [
+    base | 0x010101,
+    base | 0x030302,
+    base | 0x050504,
+    base | 0x070605,
+  ];
+}
+
+function p2StoneBand(loHex, hiHex = null) {
+  const pA = makeP2MicroVariants(loHex);
+  const pB = makeP2MicroVariants(hiHex ?? shadeColorHex(loHex, 1.08));
+  return (x, y, z) => {
+    const bandY = Math.floor(y / 16);
+    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
+    const pal = bandY % 5 === 0 ? pB : pA;
+    return pal[(bandY + blk) & 3];
+  };
+}
+
+function p2TimberBand(baseHex) {
+  const pal = makeP2MicroVariants(baseHex);
+  return (x, y, z) => pal[(Math.floor(y / 14) + Math.floor(x / 18) + Math.floor(z / 18)) & 3];
+}
+
+function p2RoofBand(baseHex) {
+  const pA = makeP2MicroVariants(baseHex);
+  const pB = makeP2MicroVariants(shadeColorHex(baseHex, 0.88));
+  return (x, y, z) => {
+    const course = Math.floor(y / 12);
+    const pal = course % 5 === 0 ? pB : pA;
+    return pal[(Math.floor(x / 18) + Math.floor(z / 16) + course) & 3];
+  };
+}
+
+function fillP2SpanX(g, x0, x1, y, z, colFn, mat = 1) {
+  const lo = Math.max(0, x0);
+  const hi = Math.min(g.dimX - 1, x1);
+  if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  for (let x = lo; x <= hi; x += 1) {
+    g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, mat);
+  }
+}
+
+function fillP2Box(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+  for (let y = Math.max(0, y0); y <= Math.min(g.dimY - 1, y1); y += 1) {
+    for (let z = Math.max(0, z0); z <= Math.min(g.dimZ - 1, z1); z += 1) {
+      fillP2SpanX(g, x0, x1, y, z, colFn, mat);
+    }
+  }
+}
+
+function clearP2Box(g, x0, y0, z0, x1, y1, z1) {
+  for (let y = Math.max(0, y0); y <= Math.min(g.dimY - 1, y1); y += 1) {
+    for (let z = Math.max(0, z0); z <= Math.min(g.dimZ - 1, z1); z += 1) {
+      for (let x = Math.max(0, x0); x <= Math.min(g.dimX - 1, x1); x += 1) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
+function sculptP2SeamedRoof(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        for (let y = Math.min(plate - 2, low); y <= Math.max(plate, low); y += 1) {
+          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall);
+        }
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      for (let y = low; y <= h; y += 1) {
+        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover);
+      }
+    }
+  }
+}
+
+function carveP2OpenWindowZ(g, wx, wy, zWall, dirZ, halfW, height, woodFn, sillFn, panesList = null, tint = 0xd8eff7) {
+  const zIn = dirZ > 0 ? zWall - 4 : zWall;
+  const zOut = dirZ > 0 ? zWall : zWall + 4;
+  const zMullion = dirZ > 0 ? zWall - 2 : zWall + 2;
+  const zFace = dirZ > 0 ? zWall + 1 : zWall - 1;
+  for (let dx = -halfW; dx <= halfW; dx += 1) {
+    const arch = Math.round((dx * dx) / Math.max(4, halfW * 1.8));
+    const topY = wy + height - arch;
+    clearP2Box(g, wx + dx, wy, zIn - 1, wx + dx, topY, zOut + 1);
+    for (let y = topY + 1; y <= topY + 2; y += 1) {
+      g.set(wx + dx, y, zFace, woodFn(wx + dx, y, zFace));
+      g.set(wx + dx, y, zWall, woodFn(wx + dx, y, zWall));
+    }
+    if (dx === 0) {
+      for (let y = wy; y <= topY; y += 1) {
+        g.set(wx, y, zMullion, woodFn(wx, y, zMullion));
+      }
+    }
+  }
+  const barY = wy + Math.floor(height * 0.52);
+  for (let dx = -halfW; dx <= halfW; dx += 1) {
+    g.set(wx + dx, barY, zMullion, woodFn(wx + dx, barY, zMullion));
+  }
+  fillP2Box(g, wx - halfW - 2, wy - 2, Math.min(zMullion, zFace), wx + halfW + 2, wy - 1, Math.max(zMullion, zFace), sillFn);
+  for (const s of [-1, 1]) {
+    const jx = wx + s * (halfW + 1);
+    fillP2Box(g, jx, wy, Math.min(zWall, zFace), jx, wy + height, Math.max(zWall, zFace), woodFn);
+  }
+  if (panesList) {
+    panesList.push({
+      gx: wx + 0.5,
+      gy: wy + height * 0.48,
+      gz: zMullion + (dirZ > 0 ? -0.35 : 1.35),
+      rot: [0, 0, 0],
+      size: [+((halfW * 2) * VS).toFixed(3), +((height - 1) * VS).toFixed(3)],
+      tint,
+    });
+  }
+}
+
+function carveP2OpenWindowX(g, xWall, wy, wz, dirX, halfD, height, woodFn, sillFn, panesList = null, tint = 0xd8eff7) {
+  const xIn = dirX > 0 ? xWall - 4 : xWall;
+  const xOut = dirX > 0 ? xWall : xWall + 4;
+  const xMullion = dirX > 0 ? xWall - 2 : xWall + 2;
+  const xFace = dirX > 0 ? xWall + 1 : xWall - 1;
+  for (let dz = -halfD; dz <= halfD; dz += 1) {
+    const arch = Math.round((dz * dz) / Math.max(4, halfD * 1.8));
+    const topY = wy + height - arch;
+    clearP2Box(g, xIn - 1, wy, wz + dz, xOut + 1, topY, wz + dz);
+    for (let y = topY + 1; y <= topY + 2; y += 1) {
+      g.set(xFace, y, wz + dz, woodFn(xFace, y, wz + dz));
+      g.set(xWall, y, wz + dz, woodFn(xWall, y, wz + dz));
+    }
+    if (dz === 0) {
+      for (let y = wy; y <= topY; y += 1) {
+        g.set(xMullion, y, wz, woodFn(xMullion, y, wz));
+      }
+    }
+  }
+  const barY = wy + Math.floor(height * 0.52);
+  for (let dz = -halfD; dz <= halfD; dz += 1) {
+    g.set(xMullion, barY, wz + dz, woodFn(xMullion, barY, wz + dz));
+  }
+  fillP2Box(g, Math.min(xMullion, xFace), wy - 2, wz - halfD - 2, Math.max(xMullion, xFace), wy - 1, wz + halfD + 2, sillFn);
+  for (const s of [-1, 1]) {
+    const jz = wz + s * (halfD + 1);
+    fillP2Box(g, Math.min(xWall, xFace), wy, jz, Math.max(xWall, xFace), wy + height, jz, woodFn);
+  }
+  if (panesList) {
+    panesList.push({
+      gx: xMullion + (dirX > 0 ? -0.35 : 1.35),
+      gy: wy + height * 0.48,
+      gz: wz + 0.5,
+      rot: [0, 1.570796, 0],
+      size: [+((halfD * 2) * VS).toFixed(3), +((height - 1) * VS).toFixed(3)],
+      tint,
+    });
+  }
+}
+
+function buildP2W01ShellCore(cfg) {
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = GRADE_P2_W01;
+  const treads = 17;
+  const floor = grade + treads * 3 - 1; // 64
+  const plate = cfg.plate;
+
+  const g = grid(W, H, D, VS);
+  const wall = p2StoneBand(cfg.wallHi, cfg.wallLo);
+  const quoin = p2StoneBand(cfg.wallLo, shadeColorHex(cfg.wallHi, 1.05));
+  const cobble = p2StoneBand(cfg.cobbleHex ?? 0x736d64);
+  const oak = p2TimberBand(cfg.woodHex);
+  const plank = p2TimberBand(cfg.floorHex);
+  const cover = p2RoofBand(cfg.roofHex);
+  const iron = p2TimberBand(cfg.ironHex ?? 0x454c56);
+  const brass = p2TimberBand(cfg.brassHex ?? 0xc79a42);
+  const panes = cfg.collectGlass ? [] : null;
+
+  // Stepped building foundation plinth (NOT full-canvas box -> plan < 0.88!)
+  fillP2Box(g, a - 3, 0, c - 3, b + 3, grade - 1, d + 3, quoin);
+  clearP2Box(g, a + 10, 4, c + 10, b - 10, grade - 4, d - 10);
+  fillP2Box(g, mid - 24, 0, d, mid + 24, grade - 1, d + 12, cobble);
+  fillP2Box(g, a + 1, grade - 2, c + 1, b - 1, grade - 1, d - 1, plank);
+
+  // 5-cell thick exterior walls
+  for (let y = grade; y <= plate + 1; y += 1) {
+    for (let z = c; z <= d; z += 1) {
+      if (z < c + 5 || z > d - 5) {
+        fillP2SpanX(g, a, b, y, z, wall);
+      } else {
+        fillP2SpanX(g, a, a + 4, y, z, wall);
+        fillP2SpanX(g, b - 4, b, y, z, wall);
+      }
+    }
+  }
+  for (const x of [a, b - 4]) {
+    for (const z of [c, d - 4]) {
+      fillP2Box(g, x - 1, grade, z - 1, x + 5, plate - 3, z + 5, cfg.halfTimber ? oak : quoin);
+    }
+  }
+  for (const by of [grade, floor - 1, plate - 4]) {
+    fillP2Box(g, a - 1, by, c - 1, b + 1, by + 2, c + 1, cfg.halfTimber ? oak : quoin);
+    fillP2Box(g, a - 1, by, d - 1, b + 1, by + 2, d + 1, cfg.halfTimber ? oak : quoin);
+    fillP2Box(g, a - 1, by, c - 1, a + 1, by + 2, d + 1, cfg.halfTimber ? oak : quoin);
+    fillP2Box(g, b - 1, by, c - 1, b + 1, by + 2, d + 1, cfg.halfTimber ? oak : quoin);
+  }
+
+  // Upper floor slab + walkable 17-tread staircase
+  fillP2Box(g, a + 3, floor - 2, c + 3, b - 3, floor, d - 3, plank);
+  const stairs = { x: a + 8, z: d - 15, width: 22, treads: 17, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  clearP2Box(g, stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  fillP2Box(g, stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 12, stairs.z, oak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    fillP2Box(g, stairs.x, Math.max(grade, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+    fillP2Box(g, stairs.x, grade, tz0, stairs.x + 1, Math.min(plate - 8, ty + 10), tz1, oak);
+    fillP2Box(g, stairs.x + stairs.width - 2, grade, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 10), tz1, oak);
+  }
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    clearP2Box(g, stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 34, tz1);
+  }
+
+  // Real through-wall open windows (ZERO emissive_glass!)
+  const wxOff = Math.max(30, Math.floor((b - a) * 0.28));
+  for (const s of [-1, 1]) {
+    carveP2OpenWindowZ(g, mid + s * wxOff, grade + 14, d, 1, 7, 16, oak, quoin, panes);
+    carveP2OpenWindowZ(g, mid + s * wxOff, floor + 10, d, 1, 7, 16, oak, quoin, panes);
+    carveP2OpenWindowZ(g, mid + s * wxOff, grade + 14, c, -1, 7, 16, oak, quoin, panes);
+    carveP2OpenWindowZ(g, mid + s * wxOff, floor + 10, c, -1, 7, 16, oak, quoin, panes);
+  }
+  for (const wz of [c + 30, d - 32]) {
+    if (wz > c + 20 && wz < d - 20) {
+      carveP2OpenWindowX(g, b, grade + 14, wz, 1, 6, 15, oak, quoin, panes);
+      carveP2OpenWindowX(g, b, floor + 10, wz, 1, 6, 15, oak, quoin, panes);
+    }
+  }
+
+  // Front portal
+  fillP2Box(g, mid - 20, 0, d - 8, mid + 20, grade - 1, d + 10, cobble);
+  clearP2Box(g, mid - 15, grade, d - 6, mid + 15, grade + 44, d + 5);
+  fillP2Box(g, mid - 18, grade, d - 2, mid - 16, grade + 46, d + 3, quoin);
+  fillP2Box(g, mid + 16, grade, d - 2, mid + 18, grade + 46, d + 3, quoin);
+  fillP2Box(g, mid - 19, grade + 45, d - 2, mid + 19, grade + 47, d + 4, brass, MAT_P2_METAL);
+
+  // Watertight roof
+  sculptP2SeamedRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: cfg.rise,
+    hip: cfg.hip ?? false,
+    kick: cfg.kick ?? 0,
+    sag: cfg.sag ?? 0,
+    cover,
+    wall,
+    over: cfg.over ?? 5,
+  });
+
+  return { g, wall, quoin, cobble, oak, plank, cover, iron, brass, mid, grade, floor, plate, stairs, panes };
+}
+
+function finalizeP2W01House(id, ctx, cfg, core, specExtras = {}) {
+  const [a, b, c, d] = cfg.plan;
+  const { g, cobble, mid, grade, floor, plate, stairs, panes } = core;
+
+  fillP2Box(g, mid - 16, 0, d - 6, mid + 16, grade - 1, d + 5, cobble);
+  clearP2Box(g, mid - 15, grade, d - 6, mid + 15, grade + 44, d + 5);
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    clearP2Box(g, stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 34, tz1);
+  }
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+
+  let minX = g.dimX;
+  let minY = g.dimY;
+  let minZ = g.dimZ;
+  let maxX = -1;
+  let maxY = -1;
+  let maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  const span = [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1];
+  const cx = (minX + maxX + 1) * 0.5;
+  const cz = (minZ + maxZ + 1) * 0.5;
+  const lx = (gx) => +(((gx - cx) * VS).toFixed(4));
+  const lz = (gz) => +(((gz - cz) * VS).toFixed(4));
+  const ly = (gy) => +(((gy - grade) * VS).toFixed(4));
+
+  const storyM = +((floor - grade + 1) * VS).toFixed(4); // 51/16 = 3.1875m
+  const ceil1 = +(((floor - 2 - grade) * VS).toFixed(4));
+  const ceil2 = +(((plate - floor - 1) * VS).toFixed(4));
+  const rx0 = lx(a + 5);
+  const rx1 = lx(b - 4);
+  const rz0 = lz(c + 5);
+  const rz1 = lz(d - 4);
+  const roomX = +((rx0 + rx1) * 0.5).toFixed(4);
+  const roomZ = +((rz0 + rz1) * 0.5).toFixed(4);
+  const roomHx = +Math.max(1.5, (rx1 - rx0) * 0.5).toFixed(4);
+  const roomHz = +Math.max(1.5, (rz1 - rz0) * 0.5).toFixed(4);
+  const sEndZ = stairs.z - stairs.treads * stairs.run;
+  const stairRect = Object.freeze({
+    x: +(((stairs.x + stairs.width * 0.5 - cx) * VS).toFixed(4)),
+    z: +((((sEndZ + stairs.z) * 0.5 - cz) * VS).toFixed(4)),
+    hx: +((stairs.width * 0.5 * VS).toFixed(4)),
+    hz: +(((stairs.treads * 2) * VS).toFixed(4)),
+  });
+  const doorRect = Object.freeze({
+    x: lx(mid + 0.5),
+    z: lz(d - 1),
+    hx: +(15 * VS).toFixed(4),
+    hz: +(3 * VS).toFixed(4),
+  });
+  const winRects = Object.freeze([
+    Object.freeze({ x: lx(a + 32), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) }),
+    Object.freeze({ x: lx(b - 32), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) }),
+  ]);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_hall',
+        kind: 'festival_or_renewal_hall_1f',
+        floorId: 0,
+        floorY: 0,
+        ceiling: Math.max(2.65, ceil1),
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([doorRect]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'upper_loft',
+        kind: 'festival_or_renewal_loft_2f',
+        floorId: 1,
+        floorY: storyM,
+        ceiling: Math.max(2.65, ceil2),
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const halfWM = +((span[0] * VS) * 0.5).toFixed(4);
+  const halfDM = +((span[2] * VS) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: +(grade * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_P2_W01, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_P2_W01, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_P2_W01, z: halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_P2_W01, z: halfDM }),
+    ]),
+  });
+
+  const rawPanes = [...(panes || []), ...(specExtras.extraGridPanes || [])];
+  const glassPanes =
+    rawPanes.length > 0
+      ? Object.freeze(
+          rawPanes.map((p) =>
+            Object.freeze({
+              position: Object.freeze([lx(p.gx), ly(p.gy), lz(p.gz)]),
+              rotation: Object.freeze([...p.rot]),
+              size: Object.freeze([...p.size]),
+              tint: p.tint ?? 0xd8eff7,
+            })
+          )
+        )
+      : undefined;
+
+  const clothParts =
+    specExtras.gridClothParts && specExtras.gridClothParts.length > 0
+      ? Object.freeze(
+          specExtras.gridClothParts.map((cp, idx) =>
+            Object.freeze({
+              position: Object.freeze([lx(cp.gx), ly(cp.gy), lz(cp.gz)]),
+              ...(cp.rot ? { rotation: Object.freeze([...cp.rot]) } : {}),
+              size: Object.freeze([...cp.size]),
+              tint: cp.tint,
+              pin: cp.pin ?? 'top',
+              amplitude: cp.amplitude ?? 0.1,
+              phase: cp.phase ?? +(idx * 0.71).toFixed(2),
+            })
+          )
+        )
+      : undefined;
+
+  const kineticParts =
+    specExtras.gridKineticParts && specExtras.gridKineticParts.length > 0
+      ? Object.freeze(
+          specExtras.gridKineticParts.map((kp) =>
+            Object.freeze({
+              node: kp.node,
+              mode: kp.mode ?? 'rotate',
+              axis: Object.freeze([...kp.axis]),
+              pivot: Object.freeze([lx(kp.gx), ly(kp.gy), lz(kp.gz)]),
+              speed: kp.speed ?? 0.72,
+            })
+          )
+        )
+      : undefined;
+
+  const tx = mid + Math.max(18, Math.floor((b - a) * 0.18));
+  const tz = c + Math.max(26, Math.floor((d - c) * 0.36));
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
+    floors: [0, storyM],
+    rooms: [
+      { id: 'ground_hall', floor: 0, bounds: [a + 5, grade, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'upper_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: tx, z: tz, reservedOnly: true },
+      { floor: 1, x: tx, z: tz, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: 31 * VS, height: 45 * VS },
+    doorBaseY: 0,
+    storyHeightsMeters: [storyM, +((plate - floor - 1) * VS).toFixed(4)],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
+  };
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+    ...(glassPanes ? { glassPanes } : {}),
+    ...(clothParts ? { clothParts } : {}),
+    ...(kineticParts ? { kineticParts } : {}),
+  });
+
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += ORIGIN_Y_P2_W01;
+    }
+    if (specExtras.namedSubmeshes && specExtras.namedSubmeshes[buf.materialKey]) {
+      const subName = specExtras.namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + ORIGIN_Y_P2_W01).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + ORIGIN_Y_P2_W01).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+// W01 #8: c9_blp_redredged_canal_watermill (P1 + K -> named 'canal_waterwheel' submesh + kineticParts)
+function buildRedredgedCanalWatermillW01(id, ctx) {
+  const MAT_WHEEL = 'canal_waterwheel';
+  const cfg = {
+    dims: [216, 190, 156],
+    plan: [54, 200, 18, 130],
+    plate: 112,
+    rise: 38,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    wallLo: 0x5d666b,
+    wallHi: 0xded8ca,
+    woodHex: 0x5c3f2a,
+    floorHex: 0x855f40,
+    roofHex: 0x3b5263,
+    ironHex: 0x414952,
+    brassHex: 0xc49844,
+    collectGlass: false,
+  };
+  const core = buildP2W01ShellCore(cfg);
+  const { g, oak, iron, brass, mid, grade } = core;
+  const canalStone = p2StoneBand(0xd8d2c3, 0xbdb6a6);
+  const freshOak = p2TimberBand(0xd6b47c);
+
+  // West Cut-Ashlar Canal Lock & Footbridge (stepped Z=16..140 so plan < 0.87)
+  fillP2Box(g, 8, 0, 16, 53, grade - 1, 140, canalStone);
+  clearP2Box(g, 14, 4, 22, 47, grade - 4, 134);
+  fillP2Box(g, 8, grade, 16, 52, grade + 16, 140, canalStone);
+  clearP2Box(g, 13, grade + 2, 20, 46, grade + 17, 136);
+  fillP2Box(g, 8, grade + 17, 112, 53, grade + 20, 126, freshOak);
+  fillP2Box(g, 8, grade + 21, 112, 53, grade + 29, 114, oak);
+
+  // Stationary iron drive axle piercing West mill wall (x = 40..58)
+  const wy = grade + 34; // 48
+  const wz = 68;
+  const wr = 26;
+  fillP2Box(g, 40, wy - 2, wz - 2, 58, wy + 2, wz + 2, iron, MAT_P2_METAL);
+
+  // Named 'canal_waterwheel' submesh (x = 30..39, touching axle x = 40!)
+  fillP2Box(g, 30, wy - 3, wz - 3, 39, wy + 3, wz + 3, iron, MAT_WHEEL);
+  for (let dy = -wr; dy <= wr; dy += 1) {
+    for (let dz = -wr; dz <= wr; dz += 1) {
+      const r = Math.hypot(dy, dz);
+      if (r >= 21 && r <= wr) {
+        fillP2SpanX(g, 31, 38, wy + dy, wz + dz, (dy + dz) & 4 ? freshOak : oak, MAT_WHEEL);
+      } else if (r < 21 && (Math.abs(dy) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dy) - Math.abs(dz)) <= 1)) {
+        fillP2SpanX(g, 33, 36, wy + dy, wz + dz, iron, MAT_WHEEL);
+      }
+    }
+  }
+
+  // Roof ridge millwright brass finial
+  fillP2Box(g, mid - 2, 150, 72, mid + 2, 180, 76, brass, MAT_P2_METAL);
+
+  return finalizeP2W01House(id, ctx, cfg, core, {
+    namedSubmeshes: { [MAT_WHEEL]: 'canal_waterwheel' },
+    gridKineticParts: [
+      { node: 'canal_waterwheel', mode: 'rotate', axis: [1, 0, 0], gx: 35, gy: wy + 0.5, gz: wz + 0.5, speed: 0.72 },
+    ],
+  });
+}
+
+// W01 #9: c9_blp_lantern_gala_tavern (P1 + G + C, hall=true >= 10.0m x 8.0m!)
+function buildLanternGalaTavernW01(id, ctx) {
+  const cfg = {
+    dims: [228, 202, 192],
+    plan: [26, 202, 20, 162], // (167/16 = 10.44m >= 10.0m) x (133/16 = 8.31m >= 8.0m)
+    plate: 114,
+    rise: 38,
+    hip: true,
+    kick: 4,
+    over: 5,
+    halfTimber: true,
+    wallLo: 0x8f7a66,
+    wallHi: 0xe3d4be,
+    woodHex: 0x633824,
+    floorHex: 0x8c5c3b,
+    roofHex: 0x7d2d34,
+    ironHex: 0x454a52,
+    brassHex: 0xd4a446,
+    collectGlass: true,
+  };
+  const core = buildP2W01ShellCore(cfg);
+  const { g, oak, plank, cover, brass, mid, grade, floor } = core;
+  const garland = p2TimberBand(0x356e3d);
+
+  // Front Festive Veranda Terrace (x = 40..188, z = 163..178 — stepped narrower than main hall so plan < 0.88!)
+  fillP2Box(g, 40, 0, 163, 188, grade - 1, 178, core.cobble);
+  fillP2Box(g, 40, floor - 1, 163, 188, floor + 1, 176, plank);
+  for (const px of [44, 82, 146, 184]) {
+    fillP2Box(g, px - 2, grade, 172, px + 2, floor - 1, 176, oak);
+  }
+  fillP2Box(g, 40, floor + 2, 175, mid - 20, floor + 11, 176, oak);
+  fillP2Box(g, mid + 20, floor + 2, 175, 188, floor + 11, 176, oak);
+  for (let x = 48; x <= 180; x += 22) {
+    if (Math.abs(x - mid) < 20) continue;
+    fillP2Box(g, x - 2, floor - 7, 175, x + 2, floor - 2, 177, 0xffca5c, MAT_P2_LAMP);
+  }
+  fillP2Box(g, mid - 21, grade + 48, 163, mid + 21, grade + 53, 166, garland);
+
+  // Crowning festival lantern cupola spire reaching y = 194
+  stampOctagonalDrum(g, mid, 91, 148, 172, 15, 3, oak, brass);
+  fillP2Box(g, mid - 5, 156, 77, mid + 5, 168, 105, 0xffd26e, MAT_P2_LAMP);
+  stampOctagonalSpire(g, mid, 91, 173, 16, 14, cover, brass, 194);
+
+  // Wind-driven festive banners & canopies via clothParts (C)
+  const gridClothParts = [
+    { gx: 63, gy: floor + 1, gz: 177.2, rot: [0, 0, 0], size: [1.85, 0.72], tint: 0xc42b3b, pin: 'top', amplitude: 0.08 },
+    { gx: 165, gy: floor + 1, gz: 177.2, rot: [0, 0, 0], size: [1.85, 0.72], tint: 0xe6b43c, pin: 'top', amplitude: 0.08 },
+    { gx: 44, gy: floor + 28, gz: 165, rot: [-0.42, 0, 0], size: [1.6, 0.65], tint: 0xc42b3b, pin: 'top', amplitude: 0.06 },
+    { gx: 184, gy: floor + 28, gz: 165, rot: [-0.42, 0, 0], size: [1.6, 0.65], tint: 0xc42b3b, pin: 'top', amplitude: 0.06 },
+    { gx: mid + 1.5, gy: 191, gz: 91, rot: [0, 0, 0], size: [1.1, 0.32], tint: 0xd4a446, pin: 'left', amplitude: 0.12 },
+  ];
+
+  return finalizeP2W01House(id, ctx, cfg, core, {
+    gridClothParts,
+  });
+}
+
+// W01 #10: c9_blp_pennant_guild_exchange (P1 + G + C -> open clerestory + glassPanes + 5 wind-driven guild pennants)
+function buildPennantGuildExchangeW01(id, ctx) {
+  const cfg = {
+    dims: [208, 226, 172],
+    plan: [20, 188, 20, 144],
+    plate: 116,
+    rise: 36,
+    hip: true,
+    kick: 4,
+    over: 5,
+    halfTimber: false,
+    wallLo: 0x7d766b,
+    wallHi: 0xcfc5b4,
+    woodHex: 0x573b28,
+    floorHex: 0x825b3e,
+    roofHex: 0x314863,
+    ironHex: 0x434a54,
+    brassHex: 0xd4a446,
+    collectGlass: true,
+  };
+  const core = buildP2W01ShellCore(cfg);
+  const { g, quoin, oak, cover, brass, mid, grade } = core;
+
+  // 4 projecting cornice flagstaffs (flags animated dynamically via clothParts!)
+  const flagXs = [38, 72, 136, 170];
+  for (const fx of flagXs) {
+    fillP2Box(g, fx - 1, 108, 144, fx + 1, 110, 165, oak);
+  }
+
+  // Asymmetric West forecourt charter podium (breaks symmetry & steps front footprint -> plan < 0.87, 0 twins)
+  fillP2Box(g, 34, 0, 145, 58, grade - 1, 164, quoin);
+  fillP2Box(g, 36, grade, 148, 56, grade + 14, 160, quoin);
+  fillP2Box(g, 42, grade + 15, 152, 50, grade + 22, 156, 0x8ef2ff, MAT_P2_LAMP);
+
+  // Mansard 3rd-tier clerestory cupola with REAL through-wall open glazing (ZERO emissive_glass!) + tall ridge spire
+  fillP2Box(g, mid - 34, 142, 60, mid + 34, 176, 104, quoin);
+  clearP2Box(g, mid - 29, 144, 65, mid + 29, 174, 99);
+  // Carve open N & S clerestory window bays with oak mullions
+  clearP2Box(g, mid - 18, 150, 59, mid + 18, 166, 66);
+  clearP2Box(g, mid - 18, 150, 98, mid + 18, 166, 105);
+  for (const mx of [mid - 9, mid, mid + 9]) {
+    fillP2Box(g, mx, 150, 61, mx, 166, 62, oak);
+    fillP2Box(g, mx, 150, 102, mx, 166, 103, oak);
+  }
+  for (let i = 0; i <= 17; i += 1) {
+    fillP2Box(g, mid - 36 + i * 2, 177 + i, 58 + i, mid + 36 - i * 2, 179 + i, 106 - i, cover);
+  }
+  fillP2Box(g, mid - 2, 195, 81, mid + 2, 220, 83, brass, MAT_P2_METAL);
+
+  const extraGridPanes = [
+    { gx: mid + 0.5, gy: 158, gz: 61.5, rot: [0, 0, 0], size: [2.25, 1.0], tint: 0xdcf0f8 },
+    { gx: mid + 0.5, gy: 158, gz: 102.5, rot: [0, 0, 0], size: [2.25, 1.0], tint: 0xdcf0f8 },
+  ];
+
+  const bannerTints = [0xc22d3a, 0x2d548a, 0x2e754c, 0xd99b2e];
+  const gridClothParts = [
+    ...flagXs.map((fx, i) => ({
+      gx: fx + 0.5,
+      gy: 96,
+      gz: 156,
+      rot: [0, 1.570796, 0],
+      size: [1.05, 1.45],
+      tint: bannerTints[i],
+      pin: 'top',
+      amplitude: 0.11,
+      phase: +(i * 0.78).toFixed(2),
+    })),
+    {
+      gx: mid + 2,
+      gy: 214,
+      gz: 82.5,
+      rot: [0, 0, 0],
+      size: [1.35, 0.38],
+      tint: 0xc22d3a,
+      pin: 'left',
+      amplitude: 0.14,
+      phase: 2.4,
+    },
+  ];
+
+  return finalizeP2W01House(id, ctx, cfg, core, {
+    extraGridPanes,
+    gridClothParts,
+  });
+}
+
+const W01_PART2_CACHE = new Map();
+function getW01Part2CachedMeta(id, cfg) {
+  if (!W01_PART2_CACHE.has(id)) {
+    const probe = cfg.build(id, { lodLevel: 0 });
+    const meta = {
+      shellSpec: probe.shellSpec,
+      foundationMeta: probe.foundationMeta,
+      interiorMode: 'procedural',
+      ...(probe.glassPanes ? { glassPanes: probe.glassPanes } : {}),
+      ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
+      ...(probe.waterFeatures ? { waterFeatures: probe.waterFeatures } : {}),
+      ...(probe.kineticParts ? { kineticParts: probe.kineticParts } : {}),
+    };
+    probe.dispose();
+    W01_PART2_CACHE.set(id, meta);
+  }
+  return W01_PART2_CACHE.get(id);
+}
+
+/* ============================================================================
  * Part 2 Descriptor Upgrade Registry (14 / 14 Entries -> Pack Total 28 / 28)
  * ========================================================================== */
 
@@ -1169,19 +1929,20 @@ export const PART2_BLUEPRINT_SPECS = Object.freeze({
   c9_blp_rebraced_timber_granary: { span: [186, 164, 152], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRebracedTimberGranaryV3 },
   c9_blp_peace_arbor_memorial_arch: { span: [196, 152, 134], isHouse: false, doorW: 2.5, doorH: 3.25, build: buildPeaceArborMemorialArchV3 },
   c9_blp_reopened_hearth_smithy: { span: [212, 168, 146], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildReopenedHearthSmithyV3 },
-  c9_blp_redredged_canal_watermill: { span: [216, 174, 156], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRedredgedCanalWatermillV3 },
-  c9_blp_lantern_gala_tavern: { span: [228, 186, 192], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildLanternGalaTavernV3 },
+  c9_blp_redredged_canal_watermill: { span: [198, 181, 130], isHouse: true, isW01: true, doorW: 31 * VS, doorH: 45 * VS, build: buildRedredgedCanalWatermillW01 },
+  c9_blp_lantern_gala_tavern: { span: [187, 195, 164], isHouse: true, isW01: true, doorW: 31 * VS, doorH: 45 * VS, build: buildLanternGalaTavernW01 },
   c9_blp_garland_ribbon_belltower: { span: [152, 248, 146], isHouse: false, doorW: 1.875, doorH: 2.8125, build: buildGarlandRibbonBelltowerV3 },
   c9_blp_wheatsheaf_festive_hall: { span: [246, 176, 184], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildWheatsheafFestiveHallV3 },
   c9_blp_pinebough_lantern_waystation: { span: [218, 162, 164], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPineboughLanternWaystationV3 },
-  c9_blp_pennant_guild_exchange: { span: [208, 212, 168], isHouse: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPennantGuildExchangeV3 },
+  c9_blp_pennant_guild_exchange: { span: [179, 221, 151], isHouse: true, isW01: true, doorW: 31 * VS, doorH: 45 * VS, build: buildPennantGuildExchangeW01 },
 });
 
 export function upgradePart2BlueprintEntry(entry) {
   const cfg = PART2_BLUEPRINT_SPECS[entry.id];
   if (!cfg) return entry;
 
-  const { span, isHouse, doorW, doorH, build } = cfg;
+  const { span, isHouse, isW01, doorW, doorH, build } = cfg;
+  const minY = isW01 ? ORIGIN_Y_P2_W01 : -0.25;
   const base = entry.buildingMeta;
   const floor0 = base.floors[0];
   const [w, h, d] = span.map((n) => +(n * VS).toFixed(5));
@@ -1204,23 +1965,23 @@ export function upgradePart2BlueprintEntry(entry) {
     )
   );
 
-  const mkCol = (suffix, tag, minX, minY, minZ, maxX, maxY, maxZ) =>
+  const mkCol = (suffix, tag, minX, minYc, minZ, maxX, maxYc, maxZ) =>
     Object.freeze({
       ...base.colliders[0],
       id: `${entry.id}_v3_${suffix}`,
       tag,
       isTrigger: false,
       bounds: Object.freeze({
-        min: Object.freeze({ x: +minX.toFixed(4), y: +minY.toFixed(4), z: +minZ.toFixed(4) }),
-        max: Object.freeze({ x: +maxX.toFixed(4), y: +maxY.toFixed(4), z: +maxZ.toFixed(4) }),
+        min: Object.freeze({ x: +minX.toFixed(4), y: +minYc.toFixed(4), z: +minZ.toFixed(4) }),
+        max: Object.freeze({ x: +maxX.toFixed(4), y: +maxYc.toFixed(4), z: +maxZ.toFixed(4) }),
       }),
     });
 
   const fh = doorW * 0.5;
   const wallT = 0.4;
-  const wallTop = Math.max(5.5, +(h - 0.25 - 1.5).toFixed(3));
+  const wallTop = Math.max(5.5, +(h + minY - 1.5).toFixed(3));
   const frozenColliders = Object.freeze([
-    mkCol('plinth', 'foundation_plinth', -halfW, -0.25, -halfD, halfW, 0, halfD),
+    mkCol('plinth', 'foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD),
     mkCol('back', 'wall_masonry', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT),
     mkCol('west', 'wall_masonry', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT),
     mkCol('east', 'wall_masonry', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT),
@@ -1233,7 +1994,7 @@ export function upgradePart2BlueprintEntry(entry) {
     ? Object.freeze([
         Object.freeze({
           ...floor0,
-          bottomY: -0.25,
+          bottomY: minY,
           topY: 0,
           y: 0,
           minX: +(-halfW + 0.75).toFixed(3),
@@ -1262,28 +2023,31 @@ export function upgradePart2BlueprintEntry(entry) {
     voxelSizeMeters: VS,
     doorClearWidthM: doorW,
     doorClearHeightM: doorH,
-    foundationSkirtMeters: -0.25,
+    foundationSkirtMeters: minY,
     colliders: frozenColliders,
     portals,
     floors,
     zeroFloatingVoxelsVerified: true,
   });
 
+  const w01Extra = isW01 ? getW01Part2CachedMeta(entry.id, cfg) : {};
+
   const upgraded = upgrade(entry, build, VS, span, {
     colliders: frozenColliders,
     buildingMeta,
     allowSubmergedBelowZero: true,
+    ...w01Extra,
   });
 
   const shiftedBounds = Object.freeze({
     min: Object.freeze({
       x: upgraded.bounds.min.x,
-      y: -0.25,
+      y: minY,
       z: upgraded.bounds.min.z,
     }),
     max: Object.freeze({
       x: upgraded.bounds.max.x,
-      y: +(upgraded.bounds.max.y - 0.25).toFixed(5),
+      y: +(upgraded.bounds.max.y + minY).toFixed(5),
       z: upgraded.bounds.max.z,
     }),
   });

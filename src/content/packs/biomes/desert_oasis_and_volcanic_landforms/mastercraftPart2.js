@@ -1,13 +1,12 @@
 /**
  * @file src/content/packs/biomes/desert_oasis_and_volcanic_landforms/mastercraftPart2.js
- * Session 2 Wave 12 Carbon-05 V3 Mastercraft Part 2/2 (16 entries -> Full-Pack 32/32 Completion):
+ * Session 2 Voxel V3.2 Mastercraft Part 2/2 (16 entries -> Full-Pack 32/32 Completion):
  * - 8 Redrock Canyon Hoodoos, Slot Gorges, Stepped Mesas, Dry Washes, Cliff Brambles & Fault Strata
  * - 8 Volcanic Hexagonal Basalt Columns, Sulfur Fumaroles, Scoria Fissures, Pahoehoe Flows, Mud Pots & Skylights
  *
  * Strict hygiene:
  * - Zero smooth Three.js primitives or smooth geometry tokens
  * - Zero middle-dot characters, zero Unicode emoji, zero external IP names
- * - 100% zero-diff preservation of `mastercraftPart1.js`
  * - 100% 6-connected grounded single-component landforms (`0 DISCONNECTED`)
  */
 
@@ -31,6 +30,13 @@ function canyonStrata(paletteHexes, bandHeight = 6) {
     const idx = Math.abs(Math.floor((y + warp) / bandHeight)) % shaders.length;
     return shaders[idx](x, y, z);
   };
+}
+
+function fillCol(g, x, y0, y1, z, fn, mat = 1) {
+  const top = Math.min(g.dimY - 1, y1);
+  for (let y = Math.max(0, y0); y <= top; y += 1) {
+    g.set(x, y, z, typeof fn === 'function' ? fn(x, y, z) : fn, mat);
+  }
 }
 
 function pruneSingleComponent(g) {
@@ -96,9 +102,19 @@ function pruneSingleComponent(g) {
   }
 }
 
-function finalizeLandform(id, g, ctx) {
+function finalizeLandform(id, g, ctx, sinkM = 0) {
   pruneSingleComponent(g);
-  return finish(id, g, ctx);
+  const h = finish(id, g, ctx);
+  if (sinkM > 0) {
+    for (const buf of h.object3D.buffers || []) {
+      for (let i = 1; i < buf.positions.length; i += 3) {
+        buf.positions[i] -= sinkM;
+      }
+    }
+    h.bounds.min.y = +(h.bounds.min.y - sinkM).toFixed(5);
+    h.bounds.max.y = +(h.bounds.max.y - sinkM).toFixed(5);
+  }
+  return h;
 }
 
 function sweepOrganicSpan(g, pts, color, mat = 1) {
@@ -206,7 +222,6 @@ function buildLayeredSandstoneHoodooV3(id, ctx) {
   const g = grid(126, 124, 122, 0.036);
   const strata = canyonStrata([0x4a2419, 0x63434d, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b, 0xf2d9a6], 5);
 
-  // Rippled desert sand & redrock talus pediment (y = 0..15)
   for (let z = 6; z <= 115; z += 1) {
     for (let x = 6; x <= 119; x += 1) {
       const nx = (x - 62) / 56;
@@ -218,8 +233,6 @@ function buildLayeredSandstoneHoodooV3(id, ctx) {
     }
   }
 
-  // Main towering mushroom hoodoo (cx = 54, cz = 58, y = 10..118):
-  // Wide ironstone pedestal -> wind-scoured narrow purple-shale neck -> wide overhanging banded caprock!
   for (let y = 10; y <= 118; y += 1) {
     let rx;
     let rz;
@@ -261,14 +274,12 @@ function buildLayeredSandstoneHoodooV3(id, ctx) {
     }
   }
 
-  // Secondary companion hoodoo pinnacle on SE bedrock shelf (cx = 92, cz = 74, y = 9..64)
   for (let y = 9; y <= 64; y += 1) {
     const neck = y > 24 && y < 42 ? -3.2 : y >= 42 ? 4.5 * Math.sin(((y - 42) / 22) * Math.PI) : 0;
     const r = Math.max(4.5, 13 - (y - 9) * 0.1 + neck);
     g.ellipsoid(92, y, 74, r * 1.1, 1.0, r * 0.95, y > 56 ? S.calicheCream : strata);
   }
 
-  // Fallen caprock slabs & desert scrub tufts at base
   g.ellipsoid(30, 13, 84, 9, 5, 7, S.redrockRust);
   g.ellipsoid(74, 13, 34, 8, 4.5, 6, S.scrubOlive);
   g.ellipsoid(38, 12, 38, 7, 4, 6, S.scrubSage);
@@ -284,7 +295,6 @@ function buildRedrockSlotSkylineV3(id, ctx) {
   const g = grid(134, 122, 128, 0.038);
   const strata = canyonStrata([0x3b221c, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b], 6);
 
-  // Continuous canyon gravel & golden sand floor bed (y = 0..10)
   for (let z = 5; z <= 122; z += 1) {
     for (let x = 6; x <= 127; x += 1) {
       const floorH = 6 + Math.round(Math.sin(z * 0.09) * 1.5);
@@ -292,14 +302,12 @@ function buildRedrockSlotSkylineV3(id, ctx) {
     }
   }
 
-  // Twin undulating wave-sculpted slot canyon walls closing inward overhead to frame a narrow sky ribbon!
   for (let z = 6; z <= 121; z += 1) {
     const slotCenter = 67 + Math.sin(z * 0.058) * 11;
     const wallTopW = 115 - Math.round(Math.abs(z - 64) * 0.16 + Math.sin(z * 0.11) * 3);
     const wallTopE = 118 - Math.round(Math.abs(z - 60) * 0.15 + Math.cos(z * 0.1) * 3);
 
     for (let y = 6; y <= Math.max(wallTopW, wallTopE); y += 1) {
-      // Undulating flash-flood wave ribs bulge inward most strongly at y ~ 68..96 ("一线天" pinch)
       const pinch = Math.sin((y / 118) * Math.PI * 0.92) * 7.5;
       const waveW = Math.sin(z * 0.09 + y * 0.085) * 4.2;
       const waveE = Math.cos(z * 0.085 - y * 0.08) * 4.2;
@@ -321,7 +329,6 @@ function buildRedrockSlotSkylineV3(id, ctx) {
     }
   }
 
-  // Rounded flash-flood river boulders & sunbeam-lit sandbars inside the slot floor
   g.ellipsoid(63, 9, 34, 6, 4, 5, S.cobbleWarm);
   g.ellipsoid(72, 9, 88, 6.5, 4.5, 5.5, S.gravelGrey);
   g.ellipsoid(18, 12, 114, 7, 5, 6, S.scrubOlive);
@@ -338,7 +345,6 @@ function buildOchreSteppedMesaRockV3(id, ctx) {
   const cx = 71;
   const cz = 66;
 
-  // 4-tier flat-topped stepped sedimentary mesa with angular Spur buttresses & sand talus fans
   const tiers = [
     { y0: 0, y1: 14, rx: 63, rz: 58, body: S.sandGold, rim: S.ironband },
     { y0: 14, y1: 36, rx: 52, rz: 47, body: S.ironband, rim: S.redrockDeep },
@@ -360,7 +366,6 @@ function buildOchreSteppedMesaRockV3(id, ctx) {
       for (let dz = -maxZ; dz <= maxZ; dz += 1) {
         for (let dx = -maxX; dx <= maxX; dx += 1) {
           const ang = Math.atan2(dz, dx);
-          // Blocky canyon mesa spurs & eroded drainage gullies
           const spur = 1 + 0.11 * Math.cos(ang * 4 + 0.4) - 0.07 * Math.sin(ang * 7);
           const norm = Math.max(
             Math.abs(dx) / (rx * spur),
@@ -375,7 +380,6 @@ function buildOchreSteppedMesaRockV3(id, ctx) {
     }
   }
 
-  // Wind-drifted golden sand talus ramps & collapsed caprock boulders on the benches
   sweepOrganicSpan(g, [[cx - 56, 8, cz + 26, 12, 6, 12], [cx - 32, 36, cz + 18, 7, 5, 7]], S.sandGold);
   sweepOrganicSpan(g, [[cx + 54, 8, cz - 24, 11, 6, 11], [cx + 30, 36, cz - 16, 7, 5, 7]], S.sandTan);
   g.ellipsoid(cx + 36, 40, cz + 20, 7, 5, 6, S.ochreGold);
@@ -394,26 +398,22 @@ function buildDryCanyonGravelWashV3(id, ctx) {
   const g = grid(140, 84, 134, 0.036);
   const strata = canyonStrata([0x4a2419, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xe8b46b], 5);
 
-  // Dry gravel & boulder arroyo wash bed flanked by high stratified redrock canyon escarpments (Y ~ 76 >= 52!)
   for (let z = 6; z <= 127; z += 1) {
     const washCenter = 70 + Math.sin(z * 0.048) * 16;
     for (let x = 6; x <= 133; x += 1) {
       const dist = x - washCenter;
       const absD = Math.abs(dist);
       if (absD <= 26) {
-        // Dry cobble & gravel wash channel with subtle flood bars
         const bar = Math.round(Math.cos((dist / 26) * Math.PI) * -2 + Math.sin(x * 0.2 + z * 0.18) * 1.2);
         const h = Math.max(3, 9 + bar);
         const fn = absD < 10 ? S.gravelGrey : absD < 19 ? S.cobbleWarm : S.sandGold;
         g.box(x, 0, z, x, h, z, fn);
       } else {
-        // Steep redrock canyon banks rising to y = 76 on NW and y = 64 on SE!
         const bankT = Math.min(1, (absD - 26) / 28);
         const maxCliff = dist < 0
           ? 76 - Math.round(Math.abs(z - 58) * 0.22)
           : 64 - Math.round(Math.abs(z - 74) * 0.2);
         const stepH = Math.round(9 + Math.pow(bankT, 0.58) * (maxCliff - 9) + Math.sin(z * 0.12) * 2);
-        // Flash-flood undercut notch along y = 11..16 right at bank toe
         g.box(x, 0, z, x, Math.max(8, stepH), z, stepH >= maxCliff - 3 ? S.calicheCream : strata);
         if (absD < 30 && stepH > 20) {
           g.clearBox(x, 10, z, x, 15, z);
@@ -422,12 +422,10 @@ function buildDryCanyonGravelWashV3(id, ctx) {
     }
   }
 
-  // Rounded mid-wash flash-flood boulder bar & wedged bleached driftwood trunks!
   g.ellipsoid(66, 13, 62, 10, 6.5, 8, S.gravelGrey);
   g.ellipsoid(75, 12, 56, 7.5, 5.5, 6.5, S.redrockRust);
   g.ellipsoid(58, 11, 86, 8, 5, 7, S.cobbleWarm);
 
-  // Gnarled sun-bleached driftwood trunk & forked roots jammed against the boulder bar
   sweepOrganicSpan(
     g,
     [
@@ -441,7 +439,6 @@ function buildDryCanyonGravelWashV3(id, ctx) {
   strand(g, [[49, 11, 45], [41, 16, 39]], S.driftwood, 1.8);
   strand(g, [[49, 11, 45], [43, 13, 52]], S.driftwoodBleached, 1.6);
 
-  // Hardy desert scrub perched on canyon ledges
   g.ellipsoid(24, 52, 96, 8, 5, 7, S.scrubOlive);
   g.ellipsoid(116, 48, 42, 7, 5, 7, S.scrubSage);
 
@@ -449,38 +446,51 @@ function buildDryCanyonGravelWashV3(id, ctx) {
 }
 
 // ============================================================================
-// 5. `c10_dsv_cliff_draped_bramble_bush` (赤壁悬垂荆丛 — `0.028m`)
+// 5. `c10_dsv_cliff_draped_bramble_bush` (赤壁悬垂荆丛 — `0.028m`, submerged 8 cells -> minY = -0.224m)
 // ============================================================================
 
 function buildCliffDrapedBrambleBushV3(id, ctx) {
-  const g = grid(122, 108, 112, 0.028);
+  const vs = 0.028;
+  const sink = 8;
+  const g = grid(122, 116, 112, vs);
   const strata = canyonStrata([0x4a2419, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xf2d9a6], 6);
 
-  // Steep fissured redrock cliff escarpment (z = 10..62, y = 0..102) + rocky talus toe apron (z = 56..102)
+  // Steep fissured redrock cliff escarpment + subterranean cliff bedrock anchor (y = 0..sink = -0.224m..0m)
   for (let z = 10; z <= 100; z += 1) {
     for (let x = 10; x <= 111; x += 1) {
       const nx = (x - 60.5) / 51;
       if (Math.abs(nx) > 1.0) continue;
+      const notch = Math.sin(x * 0.18 + z * 0.14) * 3.5;
       if (z <= 60) {
-        const cliffTop = Math.round(101 - nx * nx * 24 - Math.max(0, z - 38) * 0.45 + Math.sin(x * 0.14) * 2.5);
-        g.box(x, 0, z, x, Math.max(12, cliffTop), z, cliffTop > 92 ? S.calicheCream : strata);
+        if (Math.abs(nx) > 0.88 && z > 46 + notch) continue;
+        const cliffTop = sink + Math.round(101 - nx * nx * 24 - Math.max(0, z - 38) * 0.45 + Math.sin(x * 0.14) * 2.5);
+        fillCol(g, x, 0, Math.max(sink + 12, cliffTop), z, cliffTop > sink + 92 ? S.calicheCream : strata);
       } else {
         const apronT = (z - 60) / 40;
-        if (apronT + nx * nx * 0.55 <= 1.05) {
-          const h = Math.max(3, Math.round((1 - apronT) * 20 + Math.sin(x * 0.19 + z * 0.17) * 1.6));
-          g.box(x, 0, z, x, h, z, apronT > 0.45 ? S.sandGold : strata);
+        const lobeLimit = 0.92 + 0.16 * Math.cos(nx * 4.2);
+        if (apronT + nx * nx * 0.62 <= lobeLimit) {
+          const h = sink + Math.max(2, Math.round((1 - apronT) * 19 + Math.sin(x * 0.19 + z * 0.17) * 1.6));
+          fillCol(g, x, 0, h, z, apronT > 0.45 ? S.sandGold : strata);
         }
       }
     }
   }
-  // Vertical rock crevice cleft down the front cliff face where roots anchor
-  g.clearBox(55, 42, 54, 66, 94, 62);
+  g.clearBox(55, sink + 42, 54, 66, sink + 94, 62);
 
-  // Gnarled woody crown rootstock wedged into the upper cliff cleft (y = 84..98)
-  g.ellipsoid(60, 90, 56, 12, 6, 8, S.scrubOlive);
-  sweepOrganicSpan(g, [[50, 92, 52, 3.2, 3.0, 3.2], [60, 88, 59, 4.0, 3.5, 4.0], [72, 93, 53, 3.0, 2.8, 3.0]], S.brambleBark);
+  // Gnarled woody crown rootstock wedged into the upper cliff cleft & deep anchor roots below grade
+  g.ellipsoid(60, sink + 90, 56, 12, 6, 8, S.scrubOlive);
+  sweepOrganicSpan(
+    g,
+    [
+      [50, sink + 92, 52, 3.2, 3.0, 3.2],
+      [60, sink + 88, 59, 4.0, 3.5, 4.0],
+      [72, sink + 93, 53, 3.0, 2.8, 3.0],
+    ],
+    S.brambleBark
+  );
+  strand(g, [[46, sink + 14, 64], [38, 2, 74]], S.brambleBark, 2.2);
+  strand(g, [[74, sink + 14, 64], [84, 2, 72]], S.brambleBark, 2.2);
 
-  // 7 Cascading thorny bramble vine curtains draping down the sheer redrock wall (y = 90 -> 20)
   const vines = [
     [34, 84, 24],
     [44, 88, 19],
@@ -492,17 +502,16 @@ function buildCliffDrapedBrambleBushV3(id, ctx) {
   ];
   for (let v = 0; v < vines.length; v += 1) {
     const [vx, yTop, yBot] = vines[v];
-    const pts = [[60 + (vx - 60) * 0.45, yTop + 3, 57]];
+    const pts = [[60 + (vx - 60) * 0.45, sink + yTop + 3, 57]];
     for (let s = 1; s <= 6; s += 1) {
       const t = s / 6;
       const sway = Math.sin(t * Math.PI * 2 + v * 1.1) * 4;
-      const py = Math.round(yTop - t * (yTop - yBot));
+      const py = sink + Math.round(yTop - t * (yTop - yBot));
       const pz = 60 + Math.round(Math.sin(t * Math.PI) * 5) + (t > 0.8 ? 3 : 0);
       pts.push([vx + sway, py, pz]);
     }
     strand(g, pts, S.brambleBark, 1.8);
 
-    // Foliage pads, ivory thorns & drought wildflowers along each hanging vine!
     for (let s = 1; s <= 5; s += 1) {
       const [px, py, pz] = pts[s];
       g.ellipsoid(px, py, pz + 1, 5.8, 4.2, 4.0, (s + v) % 2 === 0 ? S.scrubOlive : S.scrubSage);
@@ -513,7 +522,7 @@ function buildCliffDrapedBrambleBushV3(id, ctx) {
     }
   }
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -524,7 +533,6 @@ function buildWeatheredSandstoneButteV3(id, ctx) {
   const g = grid(128, 126, 122, 0.038);
   const strata = canyonStrata([0x4a2419, 0x63434d, 0x7d2918, 0xa63f24, 0xcc5630, 0xd98a3c, 0xf2d9a6], 5);
 
-  // Rippled desert gravel & red-talus pediment base (y = 0..16)
   for (let z = 6; z <= 115; z += 1) {
     for (let x = 6; x <= 121; x += 1) {
       const nx = (x - 64) / 57;
@@ -536,7 +544,6 @@ function buildWeatheredSandstoneButteV3(id, ctx) {
     }
   }
 
-  // Soaring isolated sandstone tower butte (cx = 52, cz = 60, y = 12..120) with natural wind-window!
   for (let y = 12; y <= 120; y += 1) {
     const t = (y - 12) / 108;
     const stepLedge = (Math.floor(y / 13) % 2) * 2.2;
@@ -556,7 +563,6 @@ function buildWeatheredSandstoneButteV3(id, ctx) {
       }
     }
   }
-  // Natural wind-eroded sky-window aperture pierced cleanly through upper-middle spire (y = 64..82)
   for (let y = 64; y <= 82; y += 1) {
     const wy = (y - 73) / 9;
     const halfW = Math.round(Math.sqrt(Math.max(0, 1 - wy * wy)) * 6.5);
@@ -565,7 +571,6 @@ function buildWeatheredSandstoneButteV3(id, ctx) {
     }
   }
 
-  // Serrated saddle ridge & companion stone fang pinnacle on East flank (cx = 92, cz = 64, y = 12..76)
   sweepOrganicSpan(g, [[66, 28, 61, 12, 12, 12], [90, 24, 63, 13, 11, 13]], strata);
   for (let y = 12; y <= 76; y += 1) {
     const t = (y - 12) / 64;
@@ -594,7 +599,6 @@ function buildRustBandedStrataWallV3(id, ctx) {
     S.calicheCream,
   ];
 
-  // Tilted & folded sedimentary fault-scarp cliff with a crisp geological normal-fault offset at x = 76!
   const foldedStrataPaint = (x, y, z) => {
     const faultThrow = x >= 76 ? 11 : 0;
     const dip = (x - 73) * 0.24 + Math.sin(x * 0.055) * 6.5 + Math.cos(z * 0.07) * 2.0;
@@ -602,7 +606,6 @@ function buildRustBandedStrataWallV3(id, ctx) {
     return bandShaders[hIdx](x, y, z);
   };
 
-  // Talus gravel & golden sand apron along front & rear of fault wall (y = 0..15)
   for (let z = 8; z <= 101; z += 1) {
     for (let x = 8; x <= 137; x += 1) {
       const nx = (x - 72.5) / 65;
@@ -613,7 +616,6 @@ function buildRustBandedStrataWallV3(id, ctx) {
     }
   }
 
-  // Main tilted escarpment wall mass (x = 12..133, z = 22..74, y = 10..96) + 2 projecting rock buttresses
   for (let x = 12; x <= 133; x += 1) {
     const faultStep = x >= 76 ? -7 : 4;
     const crestY = Math.min(97, Math.max(58, Math.round(88 + faultStep + Math.sin(x * 0.06) * 6 - Math.pow((x - 73) / 64, 2) * 18)));
@@ -630,7 +632,6 @@ function buildRustBandedStrataWallV3(id, ctx) {
     }
   }
 
-  // Fault-line breccia rib & hardy scrub bushes along toe scree
   strand(g, [[75, 12, 68], [76, 52, 60], [77, 84, 49]], S.ironband, 2.2);
   g.ellipsoid(30, 14, 82, 8, 4.5, 6, S.scrubOlive);
   g.ellipsoid(116, 13, 80, 7, 4.5, 6, S.scrubSage);
@@ -646,14 +647,12 @@ function buildRedEarthWhiteThornV3(id, ctx) {
   const g = grid(120, 78, 116, 0.028);
   const strata = canyonStrata([0x4a2419, 0x7d2918, 0xa63f24, 0xd98a3c, 0xf2d9a6], 5);
 
-  // Desiccated polygonal mud-cracked iron-red clay badlands terrace (y = 0..15)
   for (let z = 8; z <= 107; z += 1) {
     for (let x = 8; x <= 111; x += 1) {
       const nx = (x - 60) / 52;
       const nz = (z - 58) / 50;
       const d = Math.hypot(nx, nz);
       if (d > 1.0) continue;
-      // Polygonal mud-crack network
       const crackA = Math.abs(Math.sin(x * 0.14 + Math.cos(z * 0.11) * 1.4));
       const crackB = Math.abs(Math.cos(z * 0.15 - Math.sin(x * 0.1) * 1.3));
       const isCrack = crackA < 0.09 || crackB < 0.09;
@@ -662,7 +661,6 @@ function buildRedEarthWhiteThornV3(id, ctx) {
     }
   }
 
-  // Banded red-sandstone badlands hoodoo pier & boulder on NW corner anchoring silhouette to Y ~ 68 >= 52!
   for (let y = 10; y <= 68; y += 1) {
     const t = (y - 10) / 58;
     const r = Math.max(6, 20 * (1 - t * 0.55) + Math.sin(y * 0.35) * 1.5);
@@ -670,7 +668,6 @@ function buildRedEarthWhiteThornV3(id, ctx) {
   }
   g.ellipsoid(52, 18, 32, 11, 7, 9, S.ochreGold);
 
-  // 3 Dense white-thorn desert cushion shrubs bristling with bone-white long spines & crimson buds!
   const shrubs = [
     { cx: 68, cz: 64, rx: 22, ry: 16, rz: 20, spines: 20 },
     { cx: 38, cz: 76, rx: 15, ry: 12, rz: 14, spines: 12 },
@@ -697,7 +694,6 @@ function buildRedEarthWhiteThornV3(id, ctx) {
     }
   }
 
-  // Fleshy blue-green desert succulent rosette mat nestled beside the main shrub
   for (let p = 0; p < 8; p += 1) {
     const a = (p / 8) * Math.PI * 2;
     sweepOrganicSpan(
@@ -720,7 +716,6 @@ function buildRedEarthWhiteThornV3(id, ctx) {
 function buildBasaltHexColumnClusterV3(id, ctx) {
   const g = grid(130, 118, 130, 0.036);
 
-  // Dark scoria & volcanic ash base shelf (y = 0..10)
   for (let z = 8; z <= 121; z += 1) {
     for (let x = 8; x <= 121; x += 1) {
       const d = Math.hypot((x - 65) / 56, (z - 65) / 56);
@@ -730,7 +725,6 @@ function buildBasaltHexColumnClusterV3(id, ctx) {
     }
   }
 
-  // True hexagonal-lattice organ-pipe basalt column cluster (stepped from y = 20 up to y = 112!)
   const spacing = 16.5;
   const rowStepZ = spacing * 0.866;
   for (let row = -3; row <= 3; row += 1) {
@@ -740,20 +734,17 @@ function buildBasaltHexColumnClusterV3(id, ctx) {
       const dist = Math.hypot(cx - 65, cz - 65);
       if (dist > 49) continue;
 
-      // Asymmetric organ-pipe spire peak slightly NW of center
       const peakDist = Math.hypot(cx - 57, cz - 58);
       const rawH = Math.round(112 - peakDist * 1.55 + Math.sin(col * 2.3 + row * 1.7) * 8);
       const topY = Math.max(20, Math.min(112, rawH));
       stampHexPrism(g, cx, cz, 4, topY, 9.2, S.basaltDark, S.basaltMid, S.basaltEdge);
 
-      // Thermophilic golden-orange fire-moss cushions in column joint crevices
       if ((row + col) % 3 === 0 && topY < 86) {
         g.ellipsoid(cx + 3, topY + 1, cz - 2, 4.2, 2.0, 4.2, row % 2 === 0 ? S.fireMossOrange : S.fireMossGold);
       }
     }
   }
 
-  // Glowing cooling-fissure seam at toe of lower columns
   strand(g, [[46, 10, 96], [64, 12, 92], [82, 10, 98]], S.lavaOrange, 1.4, EMISSIVE);
 
   return finalizeLandform(id, g, ctx);
@@ -768,7 +759,6 @@ function buildSulfurCrystalFumaroleV3(id, ctx) {
   const cx = 58;
   const cz = 62;
 
-  // Volcanic scoria & ash base mound rising into a steep solfatara fumarole vent (y = 0..58)
   for (let z = 6; z <= 119; z += 1) {
     for (let x = 6; x <= 119; x += 1) {
       const dMain = Math.hypot(x - cx, z - cz);
@@ -786,11 +776,9 @@ function buildSulfurCrystalFumaroleV3(id, ctx) {
     }
   }
 
-  // Hollowed glowing crimson-orange fumarole vent throat (y = 40..58)
   lathe(g, cx, cz, [[40, 6], [52, 9], [59, 12]], 0);
   lathe(g, cx, cz, [[38, 7], [46, 8]], S.lavaOrange, EMISSIVE);
 
-  // Radial bright lemon-yellow & canary native sulfur crystal spires encrusting the vent rim!
   for (let k = 0; k < 12; k += 1) {
     const a = (k / 12) * Math.PI * 2;
     const bx = cx + Math.cos(a) * 13;
@@ -808,7 +796,6 @@ function buildSulfurCrystalFumaroleV3(id, ctx) {
     );
   }
 
-  // Continuous billowy geothermal steam plume rising solidly from inside the vent throat (y = 46..110, 0 floating!)
   const steamBillows = [
     [cx, 48, cz, 6.5, 6.0],
     [cx + 2, 57, cz - 1, 7.5, 6.5],
@@ -826,70 +813,100 @@ function buildSulfurCrystalFumaroleV3(id, ctx) {
 }
 
 // ============================================================================
-// 11. `c10_dsv_ember_fissure_scoria_rock` (余烬暗红裂岩 — `0.035m`)
+// 11. `c10_dsv_ember_fissure_scoria_rock` (余烬暗红裂岩 — `0.035m`, submerged 8 cells -> minY = -0.28m, zero disk)
 // ============================================================================
 
 function buildEmberFissureScoriaRockV3(id, ctx) {
-  const g = grid(136, 92, 128, 0.035);
+  const vs = 0.035;
+  const sink = 8;
+  const g = grid(136, 100, 128, vs);
   const cx = 68;
   const cz = 64;
 
-  // Continuous magma-heated basal volcanic bedrock & incandescent magma core bed (y = 0..16)
-  for (let z = 6; z <= 121; z += 1) {
-    for (let x = 6; x <= 129; x += 1) {
-      const d = Math.hypot((x - cx) / 60, (z - cz) / 56);
-      if (d > 1.0) continue;
-      g.box(x, 0, z, x, 9, z, S.scoriaBlack);
+  // Jagged asymmetric 4-spur fractured scoria bedrock with deep re-entrant bays (zero elliptical base disk)
+  const spurs = [
+    { ax: cx, az: cz, bx: 24, bz: 28, w0: 17, w1: 12, h0: sink + 14, h1: sink + 6 },
+    { ax: cx, az: cz, bx: 114, bz: 34, w0: 16, w1: 11, h0: sink + 14, h1: sink + 5 },
+    { ax: cx, az: cz, bx: 30, bz: 106, w0: 16, w1: 11, h0: sink + 13, h1: sink + 5 },
+    { ax: cx, az: cz, bx: 108, bz: 102, w0: 17, w1: 12, h0: sink + 14, h1: sink + 6 },
+  ];
+  for (let z = 10; z <= 120; z += 1) {
+    for (let x = 10; x <= 126; x += 1) {
+      let bestH = -1;
+      for (const sp of spurs) {
+        const vx = sp.bx - sp.ax;
+        const vz = sp.bz - sp.az;
+        const t = Math.max(0, Math.min(1, ((x - sp.ax) * vx + (z - sp.az) * vz) / (vx * vx + vz * vz)));
+        const px = sp.ax + vx * t;
+        const pz = sp.az + vz * t;
+        const jag = Math.sin(x * 0.12 + z * 0.10) * 1.6;
+        const halfW = sp.w0 + (sp.w1 - sp.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round((sp.h0 + (sp.h1 - sp.h0) * t) * Math.pow(frac, 0.45));
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        fillCol(g, x, 0, bestH, z, bestH > sink + 7 ? S.scoriaCharcoal : S.scoriaBlack);
+      }
     }
   }
 
-  // Four massive heaved vesicular scoria crag quadrants split by a cross-shaped glowing magma canyon!
+  // Four angular asymmetric heaved vesicular scoria crags rising along the 4 jagged bedrock spurs
   const crags = [
-    { qx: cx - 23, qz: cz - 21, h: 82, rx: 28, rz: 26 },
-    { qx: cx + 24, qz: cz - 20, h: 74, rx: 27, rz: 25 },
-    { qx: cx - 22, qz: cz + 22, h: 68, rx: 27, rz: 25 },
-    { qx: cx + 23, qz: cz + 21, h: 78, rx: 28, rz: 26 },
+    { qx: cx - 20, qz: cz - 18, h: sink + 68, rx: 19, rz: 18 },
+    { qx: cx + 21, qz: cz - 17, h: sink + 60, rx: 18, rz: 17 },
+    { qx: cx - 18, qz: cz + 20, h: sink + 55, rx: 17, rz: 17 },
+    { qx: cx + 19, qz: cz + 18, h: sink + 64, rx: 19, rz: 18 },
   ];
   for (const cr of crags) {
-    for (let y = 9; y <= cr.h; y += 1) {
-      const t = (y - 9) / (cr.h - 9);
-      const rx = cr.rx * (1 - t * 0.58) + Math.sin(y * 0.33) * 1.6;
-      const rz = cr.rz * (1 - t * 0.58) + Math.cos(y * 0.31) * 1.6;
-      const shiftX = cr.qx + Math.sign(cr.qx - cx) * t * 5;
-      const shiftZ = cr.qz + Math.sign(cr.qz - cz) * t * 5;
-      g.ellipsoid(
-        shiftX,
-        y,
-        shiftZ,
-        Math.max(4, rx),
-        1.2,
-        Math.max(4, rz),
-        y % 7 === 0 ? S.ashDark : y > cr.h - 10 ? S.scoriaBlack : S.scoriaCharcoal
-      );
+    for (let y = sink + 6; y <= cr.h; y += 1) {
+      const t = (y - (sink + 6)) / (cr.h - (sink + 6));
+      const rx = Math.max(4, cr.rx * (1 - t * 0.58));
+      const rz = Math.max(4, cr.rz * (1 - t * 0.58));
+      const sx = cr.qx + Math.sign(cr.qx - cx) * t * 4;
+      const sz = cr.qz + Math.sign(cr.qz - cz) * t * 4;
+      const maxX = Math.ceil(rx + 2);
+      const maxZ = Math.ceil(rz + 2);
+      const fn = y % 7 === 0 ? S.ashDark : y > cr.h - 10 ? S.scoriaBlack : S.scoriaCharcoal;
+      for (let dz = -maxZ; dz <= maxZ; dz += 1) {
+        for (let dx = -maxX; dx <= maxX; dx += 1) {
+          const ang = Math.atan2(dz, dx);
+          const facet = 1 + 0.14 * Math.cos(ang * 5 + 0.3) - 0.09 * Math.sin(ang * 3);
+          if (Math.hypot(dx / (rx * facet), dz / (rz * facet)) <= 1.0) {
+            g.set(Math.round(sx + dx), y, Math.round(sz + dz), fn(Math.round(sx + dx), y, Math.round(sz + dz)));
+          }
+        }
+      }
     }
   }
 
-  // Carve & paint the cross-shaped incandescent magma fissure seams deep between the 4 crags!
-  for (let z = 14; z <= 114; z += 1) {
+  // Incandescent magma fissure seams glowing inside the split scoria canyon
+  for (let z = 24; z <= 104; z += 1) {
     const wiggleX = cx + Math.round(Math.sin(z * 0.09) * 4);
-    g.clearBox(wiggleX - 5, 14, z, wiggleX + 5, 86, z);
-    g.box(wiggleX - 5, 9, z, wiggleX + 5, 12, z, S.emberRed, EMISSIVE);
-    g.box(wiggleX - 3, 12, z, wiggleX + 3, 14, z, S.lavaOrange, EMISSIVE);
-    g.box(wiggleX - 1, 14, z, wiggleX + 1, 15, z, S.lavaCore, EMISSIVE);
+    g.clearBox(wiggleX - 4, sink + 14, z, wiggleX + 4, sink + 84, z);
+    if (g.get(wiggleX, sink + 6, z)) {
+      g.box(wiggleX - 4, sink + 8, z, wiggleX + 4, sink + 11, z, S.emberRed, EMISSIVE);
+      g.box(wiggleX - 2, sink + 11, z, wiggleX + 2, sink + 13, z, S.lavaOrange, EMISSIVE);
+      g.box(wiggleX - 1, sink + 13, z, wiggleX + 1, sink + 14, z, S.lavaCore, EMISSIVE);
+    }
   }
-  for (let x = 14; x <= 122; x += 1) {
+  for (let x = 24; x <= 112; x += 1) {
     const wiggleZ = cz + Math.round(Math.cos(x * 0.085) * 4);
-    g.clearBox(x, 14, wiggleZ - 5, x, 86, wiggleZ + 5);
-    g.box(x, 9, wiggleZ - 5, x, 12, wiggleZ + 5, S.emberRed, EMISSIVE);
-    g.box(x, 12, wiggleZ - 3, x, 14, wiggleZ + 3, S.lavaOrange, EMISSIVE);
-    g.box(x, 14, wiggleZ - 1, x, 15, wiggleZ + 1, S.lavaCore, EMISSIVE);
+    g.clearBox(x, sink + 14, wiggleZ - 4, x, sink + 84, wiggleZ + 4);
+    if (g.get(x, sink + 6, wiggleZ)) {
+      g.box(x, sink + 8, wiggleZ - 4, x, sink + 11, wiggleZ + 4, S.emberRed, EMISSIVE);
+      g.box(x, sink + 11, wiggleZ - 2, x, sink + 13, wiggleZ + 2, S.lavaOrange, EMISSIVE);
+      g.box(x, sink + 13, wiggleZ - 1, x, sink + 14, wiggleZ + 1, S.lavaCore, EMISSIVE);
+    }
   }
 
-  // Secondary glowing ember veins climbing up the fractured scoria crag walls
-  strand(g, [[cx - 6, 15, cz - 14], [cx - 18, 34, cz - 18], [cx - 25, 52, cz - 22]], S.lavaOrange, 1.5, EMISSIVE);
-  strand(g, [[cx + 6, 15, cz + 14], [cx + 19, 36, cz + 19], [cx + 26, 54, cz + 23]], S.emberRed, 1.5, EMISSIVE);
+  strand(g, [[cx - 5, sink + 14, cz - 12], [cx - 17, sink + 34, cz - 17], [cx - 24, sink + 52, cz - 21]], S.lavaOrange, 1.5, EMISSIVE);
+  strand(g, [[cx + 5, sink + 14, cz + 12], [cx + 18, sink + 36, cz + 18], [cx + 25, sink + 54, cz + 22]], S.emberRed, 1.5, EMISSIVE);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -899,33 +916,26 @@ function buildEmberFissureScoriaRockV3(id, ctx) {
 function buildCooledRopyPahoehoeCrustV3(id, ctx) {
   const g = grid(138, 78, 130, 0.035);
 
-  // High basalt fault-ledge cascade on North-West headwall (y = 0..70, Y >= 70 >= 52!)
-  // spilling into a braided parabolic ropy pahoehoe lava lobe fan across the SE floor!
   for (let z = 6; z <= 123; z += 1) {
     for (let x = 6; x <= 131; x += 1) {
       const nx = (x - 69) / 62;
       const nz = (z - 65) / 58;
       if (Math.hypot(nx, nz) > 1.04) continue;
 
-      // Diagonal fault-step coordinate u running from NW (-1) to SE (+1)
       const u = (x - 69 + (z - 65)) / 118;
       const v = (x - 69 - (z - 65)) / 118;
 
       let baseH;
       if (u < -0.28) {
-        // High volcanic basalt bench & fractured scoria cliff wall (y = 42..70)
         const cliffT = Math.min(1, (-0.28 - u) / 0.55);
         baseH = Math.round(38 + cliffT * 30 + Math.sin(v * 11) * 3);
       } else if (u < 0.05) {
-        // Steep frozen pahoehoe lava cascade draped down the fault scarp (y = 16..40)
         const cascadeT = (u + 0.28) / 0.33;
         baseH = Math.round(38 - cascadeT * 23);
       } else {
-        // Braided lower pahoehoe flow lobe fan (y = 6..16)
         baseH = Math.max(4, Math.round(15 - u * 9));
       }
 
-      // Parabolic braided rope ridges characteristic of advancing pahoehoe lava lobes!
       const arcCoord = u * 26 - v * v * 14;
       const ropeWave = Math.sin(arcCoord * 1.45);
       const ropeH = Math.abs(v) < 0.62 ? Math.round((ropeWave + 1) * 1.9) : 0;
@@ -943,7 +953,6 @@ function buildCooledRopyPahoehoeCrustV3(id, ctx) {
     }
   }
 
-  // Domed lava-tumulus pressure blister on lower lobe (cx = 84, cz = 78, y = 14..38) cracked with glowing magma!
   g.ellipsoid(84, 22, 78, 20, 14, 18, S.obsidianSatin);
   g.clearBox(79, 26, 70, 89, 38, 86);
   g.box(80, 22, 72, 88, 26, 84, S.emberRed, EMISSIVE);
@@ -954,91 +963,114 @@ function buildCooledRopyPahoehoeCrustV3(id, ctx) {
 }
 
 // ============================================================================
-// 13. `c10_dsv_ash_charred_snag_trunk` (火山灰焦枯木 — `0.028m`)
+// 13. `c10_dsv_ash_charred_snag_trunk` (火山灰焦枯木 — `0.028m`, submerged 8 cells -> minY = -0.224m, zero disk)
 // ============================================================================
 
 function buildAshCharredSnagTrunkV3(id, ctx) {
-  const g = grid(122, 116, 118, 0.028);
+  const vs = 0.028;
+  const sink = 8;
+  const g = grid(122, 124, 118, vs);
   const cx = 60;
   const cz = 59;
 
-  // Drifted silver-grey volcanic ash ridge & jagged obsidian boulders (y = 0..16)
-  for (let z = 8; z <= 109; z += 1) {
-    for (let x = 8; x <= 113; x += 1) {
-      const d = Math.hypot((x - cx) / 52, (z - cz) / 50);
-      if (d > 1.0) continue;
-      const drift = Math.round((1 - d * d) * 14 + Math.sin(x * 0.12 + z * 0.09) * 2);
-      g.box(x, 0, z, x, Math.max(3, drift), z, x < cx - 6 ? S.ashSilver : S.ashDark);
+  // Asymmetric crooked volcanic clods & root-gripped scoria spurs (zero circular ash coaster disc)
+  const clodSpurs = [
+    { ax: cx, az: cz, bx: 24, bz: 78, w0: 14, w1: 9, h0: sink + 11, h1: sink + 4 },
+    { ax: cx, az: cz, bx: 94, bz: 38, w0: 14, w1: 9, h0: sink + 10, h1: sink + 4 },
+    { ax: cx, az: cz, bx: 76, bz: 98, w0: 12, w1: 7, h0: sink + 9, h1: sink + 3 },
+  ];
+  for (let z = 18; z <= 106; z += 1) {
+    for (let x = 14; x <= 106; x += 1) {
+      let bestH = -1;
+      for (const sp of clodSpurs) {
+        const vx = sp.bx - sp.ax;
+        const vz = sp.bz - sp.az;
+        const t = Math.max(0, Math.min(1, ((x - sp.ax) * vx + (z - sp.az) * vz) / (vx * vx + vz * vz)));
+        const px = sp.ax + vx * t;
+        const pz = sp.az + vz * t;
+        const jag = Math.sin(x * 0.26 + z * 0.19) * 2.2 + Math.cos(x * 0.15 - z * 0.24) * 1.8;
+        const halfW = sp.w0 + (sp.w1 - sp.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round((sp.h0 + (sp.h1 - sp.h0) * t) * Math.pow(frac, 0.52));
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        fillCol(g, x, 0, bestH, z, x < cx - 5 ? S.ashSilver : S.ashDark);
+      }
     }
   }
-  g.ellipsoid(32, 15, 76, 10, 7, 8, S.obsidianSatin);
-  g.ellipsoid(88, 14, 40, 9, 6, 8, S.scoriaBlack);
+  g.ellipsoid(30, sink + 6, 76, 9, 6, 7, S.obsidianSatin);
+  g.ellipsoid(88, sink + 5, 40, 8, 6, 7, S.scoriaBlack);
 
-  // 6 Spreading charred buttress roots + pioneer thermophilic fire-moss cushions
-  for (let r = 0; r < 6; r += 1) {
-    const a = (r / 6) * Math.PI * 2 + 0.25;
+  // 5 Asymmetric crooked charred buttress roots plunging below grade to y = 0..2 (-0.224m)
+  const rootAngles = [0.18, 1.32, 2.58, 3.74, 5.05];
+  const rootReaches = [38, 31, 42, 29, 36];
+  for (let r = 0; r < rootAngles.length; r += 1) {
+    const a = rootAngles[r];
+    const reach = rootReaches[r];
     sweepOrganicSpan(
       g,
       [
-        [cx + Math.cos(a) * 6, 20, cz + Math.sin(a) * 6, 5.2, 4.5, 5.2],
-        [cx + Math.cos(a) * 20, 14, cz + Math.sin(a) * 20, 3.6, 3.2, 3.6],
-        [cx + Math.cos(a) * 34, 9, cz + Math.sin(a) * 34, 2.0, 2.0, 2.0],
+        [cx + Math.cos(a) * 5, sink + 18, cz + Math.sin(a) * 5, 5.2, 4.8, 5.2],
+        [cx + Math.cos(a + 0.16) * (reach * 0.55), sink + 9, cz + Math.sin(a + 0.16) * (reach * 0.55), 3.6, 3.5, 3.6],
+        [cx + Math.cos(a - 0.12) * reach, 2, cz + Math.sin(a - 0.12) * reach, 2.2, 2.2, 2.2],
       ],
       r % 2 === 0 ? S.charcoalBark : S.ashCrustedBark
     );
     if (r % 2 === 0) {
-      g.ellipsoid(cx + Math.cos(a + 0.35) * 16, 15, cz + Math.sin(a + 0.35) * 16, 5.5, 3.0, 5.5, S.fireMossOrange);
+      g.ellipsoid(cx + Math.cos(a + 0.32) * 15, sink + 11, cz + Math.sin(a + 0.32) * 15, 5.2, 3.0, 5.2, S.fireMossOrange);
     }
   }
 
-  // Crooked charred ancient trunk bole with windward (-X) pale volcanic ash coat (y = 14..88)
+  // Crooked charred ancient trunk bole with windward (-X) pale volcanic ash coat
   const barkPaint = (x, y, z) => (x < cx - 3 ? S.ashCrustedBark(x, y, z) : S.charcoalBark(x, y, z));
   sweepOrganicSpan(
     g,
     [
-      [cx, 14, cz, 12.5, 6.0, 12.0],
-      [cx - 4, 38, cz + 3, 10.0, 6.0, 9.5],
-      [cx + 3, 64, cz - 2, 8.0, 5.5, 7.8],
-      [cx + 6, 88, cz - 4, 5.2, 4.5, 5.2],
+      [cx, sink + 8, cz, 12.5, 8.5, 12.0],
+      [cx - 4, sink + 38, cz + 3, 10.0, 6.0, 9.5],
+      [cx + 3, sink + 64, cz - 2, 8.0, 5.5, 7.8],
+      [cx + 6, sink + 88, cz - 4, 5.2, 4.5, 5.2],
     ],
     barkPaint
   );
 
-  // Hollowed smoldering heartwood cavity on +Z face glowing internally with red-orange embers!
-  g.clearBox(cx - 5, 26, cz + 2, cx + 4, 52, cz + 14);
-  g.box(cx - 4, 26, cz + 1, cx + 3, 50, cz + 3, S.emberRed, EMISSIVE);
-  g.box(cx - 2, 32, cz + 2, cx + 1, 44, cz + 4, S.lavaOrange, EMISSIVE);
+  g.clearBox(cx - 5, sink + 26, cz + 2, cx + 4, sink + 52, cz + 14);
+  g.box(cx - 4, sink + 26, cz + 1, cx + 3, sink + 50, cz + 3, S.emberRed, EMISSIVE);
+  g.box(cx - 2, sink + 32, cz + 2, cx + 1, sink + 44, cz + 4, S.lavaOrange, EMISSIVE);
 
-  // Three jagged lightning-splintered dead boughs reaching widely across X & Z (y up to 112)
   sweepOrganicSpan(
     g,
     [
-      [cx + 4, 78, cz - 3, 4.8, 4.5, 4.8],
-      [cx + 22, 96, cz - 14, 3.2, 3.2, 3.2],
-      [cx + 36, 110, cz - 22, 1.5, 1.8, 1.5],
+      [cx + 4, sink + 78, cz - 3, 4.8, 4.5, 4.8],
+      [cx + 22, sink + 96, cz - 14, 3.2, 3.2, 3.2],
+      [cx + 36, sink + 110, cz - 22, 1.5, 1.8, 1.5],
     ],
     barkPaint
   );
   sweepOrganicSpan(
     g,
     [
-      [cx - 2, 62, cz + 2, 4.6, 4.2, 4.6],
-      [cx - 24, 78, cz + 18, 3.0, 3.0, 3.0],
-      [cx - 38, 92, cz + 28, 1.5, 1.8, 1.5],
+      [cx - 2, sink + 62, cz + 2, 4.6, 4.2, 4.6],
+      [cx - 24, sink + 78, cz + 18, 3.0, 3.0, 3.0],
+      [cx - 38, sink + 92, cz + 28, 1.5, 1.8, 1.5],
     ],
     barkPaint
   );
   sweepOrganicSpan(
     g,
     [
-      [cx + 5, 84, cz - 3, 4.0, 4.0, 4.0],
-      [cx - 8, 102, cz - 20, 2.4, 2.4, 2.4],
-      [cx - 14, 112, cz - 30, 1.3, 1.5, 1.3],
+      [cx + 5, sink + 84, cz - 3, 4.0, 4.0, 4.0],
+      [cx - 8, sink + 102, cz - 20, 2.4, 2.4, 2.4],
+      [cx - 14, sink + 112, cz - 30, 1.3, 1.5, 1.3],
     ],
     S.charcoalBark
   );
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -1050,7 +1082,6 @@ function buildBubblingAshMudPotV3(id, ctx) {
   const cx = 67;
   const cz = 68;
 
-  // Hydrothermal sinter cauldron rimmed on the North-East shoulder by a tall sulfur-stained volcanic scoria crag (Y ~ 74 >= 52!)
   for (let z = 6; z <= 125; z += 1) {
     for (let x = 6; x <= 127; x += 1) {
       const dx = x - cx;
@@ -1062,12 +1093,10 @@ function buildBubblingAshMudPotV3(id, ctx) {
       let h;
       let fn;
       if (r < 34) {
-        // Sunken viscous boiling lead-grey mud cauldron floor (y = 14)
         h = 14;
         const ripple = Math.sin(r * 0.55);
         fn = ripple > 0.35 ? S.mudBlister : S.mudLead;
       } else {
-        // Raised sinter & sulfur-crusted mud embankment wall (y = 16..30)
         const rimPeak = Math.exp(-Math.pow((r - 39) / 8, 2)) * 16;
         h = Math.max(4, Math.round(12 * (1 - Math.min(1, (r - 34) / 24)) + rimPeak));
         fn = r < 43 ? S.sinterPale : (x + z) % 11 === 0 ? S.sulfurCrust : S.ashDark;
@@ -1084,7 +1113,6 @@ function buildBubblingAshMudPotV3(id, ctx) {
     }
   }
 
-  // 5 Viscous boiling mud-blister domes & concentric mud-splash collars across the cauldron!
   const blisters = [
     [cx - 8, cz + 4, 11, 9],
     [cx + 12, cz - 6, 9, 7.5],
@@ -1097,7 +1125,6 @@ function buildBubblingAshMudPotV3(id, ctx) {
     g.ellipsoid(bx, 15, bz, br + 3, 2.5, br + 3, S.sinterPale);
     g.ellipsoid(bx, 15 + bh * 0.45, bz, br, bh, br, S.mudBlister);
     if (i === 0) {
-      // Bursting main mud dome revealing glowing hydrothermal throat & grounded rising steam wisp!
       g.clearBox(bx - 3, 19, bz - 3, bx + 3, 28, bz + 3);
       g.ellipsoid(bx, 18, bz, 3.2, 2.2, 3.2, S.lavaOrange, EMISSIVE);
       sweepOrganicSpan(
@@ -1112,7 +1139,6 @@ function buildBubblingAshMudPotV3(id, ctx) {
     }
   }
 
-  // Secondary fumarole sulfur crystals & steam wisp on the NE hydrothermal crag
   g.ellipsoid(86, 44, 40, 5, 3, 5, S.sulfurBright);
   sweepOrganicSpan(g, [[86, 45, 40, 3.8, 3.5, 3.8], [83, 60, 43, 5.0, 4.5, 5.0]], S.steamWarm);
 
@@ -1120,43 +1146,49 @@ function buildBubblingAshMudPotV3(id, ctx) {
 }
 
 // ============================================================================
-// 15. `c10_dsv_lava_cavern_collapsed_skylight` (熔岩坍塌天窗 — `0.036m`)
+// 15. `c10_dsv_lava_cavern_collapsed_skylight` (熔岩坍塌天窗 — `0.036m`, submerged 8 cells -> minY = -0.288m)
 // ============================================================================
 
 function buildLavaCavernCollapsedSkylightV3(id, ctx) {
-  const g = grid(138, 88, 134, 0.036);
+  const vs = 0.036;
+  const sink = 8;
+  const g = grid(138, 96, 134, vs);
   const cx = 69;
   const cz = 67;
 
-  // Arched basaltic volcanic roof dome (y = 0..80) over a hollowed subterranean lava river chamber!
+  // Jagged fractured basaltic volcanic roof dome & deep subterranean cavern anchor (zero elliptical base disk)
   for (let z = 6; z <= 127; z += 1) {
     for (let x = 6; x <= 131; x += 1) {
-      const nx = (x - cx) / 62;
-      const nz = (z - cz) / 60;
-      const d = Math.hypot(nx, nz);
+      const dx = x - cx;
+      const dz = z - cz;
+      const ang = Math.atan2(dz, dx);
+      const lobe = 0.72 + 0.28 * Math.cos(ang * 3 + 0.5) - 0.14 * Math.sin(ang * 5);
+      const d = Math.hypot(dx / (61 * lobe), dz / (59 * lobe));
       if (d > 1.0) continue;
 
-      const outerTop = Math.max(8, Math.round((1 - Math.pow(d, 1.65)) * 79 + Math.sin(x * 0.13 + z * 0.11) * 2.4));
-      const fn = outerTop > 62 ? S.basaltMid : d > 0.78 ? S.scoriaBlack : S.basaltDark;
-      g.box(x, 0, z, x, outerTop, z, fn);
+      const outerTop = sink + Math.max(8, Math.round((1 - Math.pow(d, 1.55)) * 78 + Math.sin(x * 0.13 + z * 0.11) * 2.4));
+      const fn = outerTop > sink + 60 ? S.basaltMid : d > 0.76 ? S.scoriaBlack : S.basaltDark;
+      fillCol(g, x, 0, outerTop, z, fn);
     }
   }
 
-  // Carve the subterranean lava-river cavern tunnel (running N-S along X ~ cx) + collapsed central skylight!
-  for (let z = 14; z <= 120; z += 1) {
+  // Carve the subterranean lava-river cavern channel (open N-S portals from y = 0..sink+52 so base footprint splits cleanly)
+  for (let z = 6; z <= 127; z += 1) {
     const riverX = cx + Math.round(Math.sin(z * 0.055) * 9);
-    for (let y = 11; y <= 54; y += 1) {
-      const archT = (y - 11) / 43;
-      const halfW = Math.round(Math.sqrt(Math.max(0, 1 - archT * archT)) * 28);
+    const portalOpen = z < 20 || z > 114;
+    const yFloor = portalOpen ? 0 : sink + 11;
+    for (let y = yFloor; y <= sink + 54; y += 1) {
+      const archT = Math.max(0, (y - (sink + 11)) / 43);
+      const halfW = Math.round(Math.sqrt(Math.max(0, 1 - archT * archT)) * 27);
       if (halfW >= 2) {
         g.clearBox(riverX - halfW, y, z, riverX + halfW, y, z);
       }
     }
   }
 
-  // Collapsed irregular skylight opening punched down through the upper basalt roof crown (y = 44..84)
-  for (let y = 44; y <= 84; y += 1) {
-    const flare = 1 + ((y - 44) / 40) * 0.25;
+  // Collapsed irregular skylight opening punched down through the upper basalt roof crown
+  for (let y = sink + 42; y <= sink + 86; y += 1) {
+    const flare = 1 + ((y - (sink + 42)) / 44) * 0.25;
     const rx = 25 * flare;
     const rz = 22 * flare;
     for (let dz = -34; dz <= 34; dz += 1) {
@@ -1170,88 +1202,105 @@ function buildLavaCavernCollapsedSkylightV3(id, ctx) {
     }
   }
 
-  // Paint the blazing subterranean lava river across the cavern floor visible through the skylight & portal!
-  for (let z = 16; z <= 118; z += 1) {
+  // Blazing subterranean lava river across the sunken cavern bed bridging both basalt side walls
+  for (let z = 20; z <= 114; z += 1) {
     const riverX = cx + Math.round(Math.sin(z * 0.055) * 9);
-    g.box(riverX - 22, 8, z, riverX + 22, 11, z, S.emberRed, EMISSIVE);
-    g.box(riverX - 14, 11, z, riverX + 14, 13, z, S.lavaOrange, EMISSIVE);
-    g.box(riverX - 5, 13, z, riverX + 5, 14, z, S.lavaCore, EMISSIVE);
+    g.box(riverX - 28, 3, z, riverX + 28, sink + 7, z, S.basaltDark);
+    g.box(riverX - 22, sink + 8, z, riverX + 22, sink + 11, z, S.emberRed, EMISSIVE);
+    g.box(riverX - 14, sink + 11, z, riverX + 14, sink + 13, z, S.lavaOrange, EMISSIVE);
+    g.box(riverX - 5, sink + 13, z, riverX + 5, sink + 14, z, S.lavaCore, EMISSIVE);
   }
 
-  // Cooled basaltic drip-teeth around the overhanging skylight rim & pioneer fire-moss on outer rim
   for (let k = 0; k < 10; k += 1) {
     const a = (k / 10) * Math.PI * 2;
     const tx = Math.round(cx + Math.cos(a) * 26);
     const tz = Math.round(cz + Math.sin(a) * 23);
-    strand(g, [[tx, 62, tz], [tx, 51 - (k % 3) * 3, tz]], S.basaltEdge, 1.8);
+    if (g.get(tx, sink + 58, tz)) {
+      strand(g, [[tx, sink + 60, tz], [tx, sink + 49 - (k % 3) * 3, tz]], S.basaltEdge, 1.8);
+    }
   }
-  g.ellipsoid(cx - 36, 62, cz + 12, 8, 3, 7, S.fireMossOrange);
-  g.ellipsoid(cx + 34, 60, cz - 16, 7, 3, 6, S.fireMossGold);
+  g.ellipsoid(cx - 34, sink + 58, cz + 12, 8, 3, 7, S.fireMossOrange);
+  g.ellipsoid(cx + 32, sink + 56, cz - 16, 7, 3, 6, S.fireMossGold);
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
-// 16. `c10_dsv_fire_moss_basalt_boulder` (火苔玄武岩块 — `0.028m`, Y >= 52!)
+// 16. `c10_dsv_fire_moss_basalt_boulder` (火苔玄武岩块 — `0.028m`, submerged 8 cells -> minY = -0.224m, zero disk)
 // ============================================================================
 
 function buildFireMossBasaltBoulderV3(id, ctx) {
-  const g = grid(124, 82, 120, 0.028);
-  const cx = 62;
-  const cz = 60;
+  const vs = 0.028;
+  const sink = 8;
+  const g = grid(124, 92, 120, vs);
 
-  // Geothermally warmed scoria & volcanic ash floor bed (y = 0..13)
-  for (let z = 8; z <= 111; z += 1) {
-    for (let x = 8; x <= 115; x += 1) {
-      const d = Math.hypot((x - cx) / 53, (z - cz) / 51);
-      if (d <= 1.0) {
-        g.box(x, 0, z, x, Math.max(3, Math.round((1 - d * d) * 12)), z, d > 0.75 ? S.ashDark : S.scoriaBlack);
-      }
-    }
-  }
-
-  // Angular faceted volcanic basalt erratic crag (peaking at y = 74, Y >= 74 >= 52!) + split companion boulder
-  for (let y = 10; y <= 74; y += 1) {
-    const t = (y - 10) / 64;
-    const rx = Math.max(8, 34 * (1 - t * 0.62));
-    const rz = Math.max(7, 30 * (1 - t * 0.6));
-    const bx = 54 - Math.round(t * 7);
-    const bz = 56 - Math.round(t * 4);
+  // Angular faceted main basalt erratic crag extending down to y = 0 (-0.224m below grade, zero base coaster pad)
+  for (let y = 0; y <= sink + 74; y += 1) {
+    const t = Math.max(0, y - sink) / 74;
+    const rx = Math.max(8, 33 * (1 - t * 0.62));
+    const rz = Math.max(7, 29 * (1 - t * 0.6));
+    const bx = 48 - Math.round(t * 6);
+    const bz = 50 - Math.round(t * 4);
     for (let dz = -34; dz <= 34; dz += 1) {
       for (let dx = -36; dx <= 36; dx += 1) {
         const ang = Math.atan2(dz, dx);
-        const facet = 1 + 0.13 * Math.cos(ang * 5 + 0.5) - 0.08 * Math.sin(ang * 3);
+        const facet = 1 + 0.16 * Math.cos(ang * 5 + 0.5) - 0.12 * Math.sin(ang * 3);
         if (Math.hypot(dx / (rx * facet), dz / (rz * facet)) <= 1.0) {
-          const fn = (dx + dz) > rx * 0.45 ? S.basaltEdge : S.basaltDark;
+          const fn = (dx + dz) > rx * 0.42 ? S.basaltEdge : S.basaltDark;
           g.set(bx + dx, y, bz + dz, fn(bx + dx, y, bz + dz));
         }
       }
     }
   }
-  // Companion split basalt slab on SE side (y = 10..44) leaving a warm geothermal cleft between them
-  g.ellipsoid(86, 24, 72, 20, 18, 17, S.basaltMid);
-  strand(g, [[66, 12, 76], [72, 16, 64], [78, 13, 50]], S.lavaOrange, 1.5, EMISSIVE);
 
-  // Lush velvety thermophilic fire-moss cushions (crimson, fiery orange, solar gold & olive) blanketing ledges!
+  // Clustered hexagonal basalt columns on the NE shoulder & split SE companion basalt boulder (L-shaped mass, zero disk)
+  const hexCols = [
+    [76, 36, 56],
+    [88, 32, 44],
+    [86, 48, 38],
+    [68, 28, 42],
+  ];
+  for (const [hx, hz, hTop] of hexCols) {
+    stampHexPrism(g, hx, hz, 0, sink + hTop, 9.5, S.basaltDark, S.basaltMid, S.basaltEdge);
+  }
+
+  // Offset SE split basalt boulder linked by an angular scoria rock bridge
+  for (let y = 0; y <= sink + 42; y += 1) {
+    const t = Math.max(0, y - sink) / 42;
+    const rx = Math.max(7, 21 * (1 - t * 0.48));
+    const rz = Math.max(6, 18 * (1 - t * 0.48));
+    for (let dz = -20; dz <= 20; dz += 1) {
+      for (let dx = -22; dx <= 22; dx += 1) {
+        const ang = Math.atan2(dz, dx);
+        const facet = 1 + 0.14 * Math.sin(ang * 4);
+        if (Math.hypot(dx / (rx * facet), dz / (rz * facet)) <= 1.0) {
+          g.set(84 + dx, y, 78 + dz, S.basaltMid(84 + dx, y, 78 + dz));
+        }
+      }
+    }
+  }
+  g.box(58, 0, 56, 74, sink + 14, 72, S.scoriaBlack);
+  strand(g, [[62, sink + 15, 72], [70, sink + 17, 63], [78, sink + 15, 54]], S.lavaOrange, 1.5, EMISSIVE);
+
+  // Velvety thermophilic fire-moss cushions blanketing ledges and hexagonal column crevices
   const mossPads = [
-    [48, 73, 52, 11, 4.0, 10, S.fireMossGold],
-    [54, 58, 66, 13, 4.5, 9, S.fireMossOrange],
-    [38, 46, 62, 12, 4.5, 10, S.fireMossCrimson],
-    [62, 36, 72, 11, 4.0, 9, S.fireMossOlive],
-    [86, 41, 71, 13, 4.0, 11, S.fireMossOrange],
-    [82, 34, 82, 10, 3.8, 8, S.fireMossGold],
-    [44, 24, 78, 11, 3.5, 9, S.fireMossOlive],
-    [70, 20, 40, 10, 3.5, 8, S.fireMossCrimson],
+    [43, sink + 73, 47, 10, 4.0, 9, S.fireMossGold],
+    [50, sink + 56, 60, 12, 4.5, 9, S.fireMossOrange],
+    [34, sink + 44, 56, 11, 4.5, 9, S.fireMossCrimson],
+    [64, sink + 18, 64, 10, 3.8, 9, S.fireMossOlive],
+    [84, sink + 41, 78, 11, 4.0, 10, S.fireMossOrange],
+    [76, sink + 57, 36, 8, 3.2, 8, S.fireMossGold],
+    [88, sink + 45, 32, 7.5, 3.0, 7.5, S.fireMossCrimson],
+    [40, sink + 22, 72, 10, 3.5, 8, S.fireMossOlive],
   ];
   for (const [mx, my, mz, rx, ry, rz, fn] of mossPads) {
     g.ellipsoid(mx, my, mz, rx, ry, rz, fn);
   }
-  // Glowing fiery spore-tips along the warmest crest moss cushions
-  for (const [gx, gy, gz] of [[48, 77, 52], [55, 62, 67], [86, 45, 71]]) {
+  for (const [gx, gy, gz] of [[43, sink + 77, 47], [51, sink + 60, 61], [84, sink + 45, 78]]) {
     g.ellipsoid(gx, gy, gz, 3.0, 1.8, 3.0, S.lavaCore, EMISSIVE);
   }
 
-  return finalizeLandform(id, g, ctx);
+  return finalizeLandform(id, g, ctx, sink * vs);
 }
 
 // ============================================================================
@@ -1281,8 +1330,9 @@ export const V3_PART2_SPECS = Object.freeze({
   }),
   c10_dsv_cliff_draped_bramble_bush: Object.freeze({
     vs: 0.028,
+    sinkCells: 8,
     build: buildCliffDrapedBrambleBushV3,
-    span: Object.freeze([102, 104, 91]),
+    span: Object.freeze([102, 112, 91]),
   }),
   c10_dsv_weathered_sandstone_butte: Object.freeze({
     vs: 0.038,
@@ -1311,8 +1361,9 @@ export const V3_PART2_SPECS = Object.freeze({
   }),
   c10_dsv_ember_fissure_scoria_rock: Object.freeze({
     vs: 0.035,
+    sinkCells: 8,
     build: buildEmberFissureScoriaRockV3,
-    span: Object.freeze([121, 84, 113]),
+    span: Object.freeze([111, 77, 100]),
   }),
   c10_dsv_cooled_ropy_pahoehoe_crust: Object.freeze({
     vs: 0.035,
@@ -1321,8 +1372,9 @@ export const V3_PART2_SPECS = Object.freeze({
   }),
   c10_dsv_ash_charred_snag_trunk: Object.freeze({
     vs: 0.028,
+    sinkCells: 8,
     build: buildAshCharredSnagTrunkV3,
-    span: Object.freeze([105, 114, 101]),
+    span: Object.freeze([90, 122, 85]),
   }),
   c10_dsv_bubbling_ash_mud_pot: Object.freeze({
     vs: 0.034,
@@ -1331,21 +1383,51 @@ export const V3_PART2_SPECS = Object.freeze({
   }),
   c10_dsv_lava_cavern_collapsed_skylight: Object.freeze({
     vs: 0.036,
+    sinkCells: 8,
     build: buildLavaCavernCollapsedSkylightV3,
-    span: Object.freeze([125, 68, 121]),
+    span: Object.freeze([112, 70, 105]),
   }),
   c10_dsv_fire_moss_basalt_boulder: Object.freeze({
     vs: 0.028,
+    sinkCells: 8,
     build: buildFireMossBasaltBoulderV3,
-    span: Object.freeze([107, 79, 103]),
+    span: Object.freeze([95, 87, 80]),
   }),
 });
 
 export const PART2_DESERT_VOLCANIC_IDS = Object.freeze(Object.keys(V3_PART2_SPECS));
 
+const _part2SpanCache = new Map();
+function resolvePart2Span(id, spec) {
+  if (spec.span) return spec.span;
+  if (_part2SpanCache.has(id)) return _part2SpanCache.get(id);
+  const sample = spec.build(id, {});
+  const span = Object.freeze([
+    Math.round((sample.bounds.max.x - sample.bounds.min.x) / spec.vs),
+    Math.round((sample.bounds.max.y - sample.bounds.min.y) / spec.vs),
+    Math.round((sample.bounds.max.z - sample.bounds.min.z) / spec.vs),
+  ]);
+  sample.dispose();
+  _part2SpanCache.set(id, span);
+  return span;
+}
+
 export function upgradePart2DesertVolcanicEntry(entry) {
   if (!entry) return entry;
   const spec = V3_PART2_SPECS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const span = resolvePart2Span(entry.id, spec);
+  const sinkM = spec.sinkCells ? +(spec.sinkCells * spec.vs).toFixed(5) : 0;
+  if (sinkM > 0) {
+    const [w, h, d] = span.map((n) => +(n * spec.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: -w / 2, y: -sinkM, z: -d / 2 }),
+      max: Object.freeze({ x: w / 2, y: +(h - sinkM).toFixed(5), z: d / 2 }),
+    });
+    return upgrade(entry, spec.build, spec.vs, span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+    });
+  }
+  return upgrade(entry, spec.build, spec.vs, span);
 }

@@ -9,7 +9,7 @@
  */
 
 import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
-import { cherry } from './cherry.js';
+import { CHERRY_ORIGIN_Y, cherry } from './cherry.js';
 import { upgradeC1FloraPart1Entry } from './mastercraftPart1.js';
 import { upgradeC1FloraPart2Entry } from './mastercraftPart2.js';
 import { BiomeAndLandformBase } from '../../../registry/PolymorphicBaseClasses.js';
@@ -21,6 +21,8 @@ import {
   stampFloraBoxesIntoPainter,
 } from './voxelFloraMesher.js';
 import { FLORA_SCULPT_SPECS } from './floraSculpts.js';
+
+const CHERRY_SPAN = [143, 145, 132];
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -204,6 +206,21 @@ export const pack = Object.freeze({
 export default pack;
 
 function masterEntry(entry) {
-  if (entry.id === 'c1_flora_spring_blossom_cherry_tree') return upgrade(entry, cherry, 0.04, [164, 145, 146]);
+  if (entry.id === 'c1_flora_spring_blossom_cherry_tree') {
+    const vs = 0.04;
+    const [w, h, d] = CHERRY_SPAN.map((n) => +(n * vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: CHERRY_ORIGIN_Y, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + CHERRY_ORIGIN_Y).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    return upgrade(entry, cherry, vs, CHERRY_SPAN, {
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+    });
+  }
   return upgradeC1FloraPart2Entry(upgradeC1FloraPart1Entry(entry));
 }

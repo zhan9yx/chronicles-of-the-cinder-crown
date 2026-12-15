@@ -1,15 +1,15 @@
 /**
  * @file src/content/packs/fauna/mastercraftPart1.js
- * Session 2 Voxel V3 Mastercraft Wave 07 (Carbon-10):
+ * Session 2 Voxel V3.2 Mastercraft (Wave W01 Carbon-03):
  * Part 1 / 2 articulated V3 wildlife rework (13 species) for `pack_c2_fauna_natural_wildlife`:
- *  1. `c2_fauna_tree_sparrow` (红褐麻雀 — `avian`, 16 bones, `0.006m`)
+ *  1. `c2_fauna_tree_sparrow` (红褐麻雀 — `avian`, 20 bones, 4-fold wings, `0.006m`)
  *  2. `c2_fauna_pond_green_frog` (溪畔青蛙 — `quadruped`, 19 bones, `0.006m`)
- *  3. `c2_fauna_pine_red_squirrel` (松林红松鼠 — `quadruped`, 19 bones, `0.0075m`)
+ *  3. `c2_fauna_pine_red_squirrel` (松林红松鼠 — `quadruped`, 19 bones, grounded 4-paw stance, `0.0075m`)
  *  4. `c2_fauna_tidal_sand_crab` (潮间沙蟹 — `arachnid`, 25 bones, `0.0065m`)
  *  5. `c2_fauna_meadow_grey_hare` (草甸灰野兔 — `quadruped`, 19 bones, `0.0095m`)
- *  6. `c2_fauna_reed_mallard_duck` (芦苇绿头野鸭 — `avian`, 16 bones, `0.011m`)
+ *  6. `c2_fauna_reed_mallard_duck` (芦苇绿头野鸭 — `avian`, 20 bones, 4-fold wings, `0.011m`)
  *  7. `c2_fauna_thicket_hedgehog` (灌丛小刺猬 — `quadruped`, 19 bones, `0.0065m`)
- *  8. `c2_fauna_speckled_farm_hen` (农庄芦花母鸡 — `avian`, 16 bones, `0.011m`)
+ *  8. `c2_fauna_speckled_farm_hen` (农庄芦花母鸡 — `avian`, 20 bones, 4-fold wings, `0.011m`)
  *  9. `c2_fauna_highland_wool_sheep` (高地绵羊 — `quadruped`, 19 bones, `0.015m`)
  * 10. `c2_fauna_forest_sika_deer` (林间梅花鹿 — `quadruped`, 20 bones, `0.015m`)
  * 11. `c2_fauna_bramble_wild_boar` (灌木野猪 — `quadruped`, 19 bones, `0.016m`)
@@ -68,11 +68,66 @@ function stampVane(g, p0, p1, p2, fillCol, tipCol, rad = 0.95, mat = 1) {
   }
 }
 
+function sealLocalGrid(g, ax, ay, az, coreMat) {
+  const x0 = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
+  const y0 = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
+  const z0 = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
+  g.box(x0, y0, z0, x0 + 1, y0 + 1, z0 + 1, coreMat);
+
+  const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
+  const S = X * Z;
+  const seed = Math.round(ay) * S + Math.round(az) * X + Math.round(ax);
+  const start = cells[seed] ? seed : y0 * S + z0 * X + x0;
+  if (!cells[start]) return;
+
+  const vis = new Uint8Array(cells.length);
+  const q = new Uint32Array(cells.length);
+  let head = 0;
+  let tail = 0;
+  vis[start] = 1;
+  q[tail++] = start;
+
+  while (head < tail) {
+    const cur = q[head++];
+    const x = cur % X;
+    const z = Math.floor(cur / X) % Z;
+    const y = Math.floor(cur / S);
+    if (x > 0 && cells[cur - 1] && !vis[cur - 1]) {
+      vis[cur - 1] = 1;
+      q[tail++] = cur - 1;
+    }
+    if (x + 1 < X && cells[cur + 1] && !vis[cur + 1]) {
+      vis[cur + 1] = 1;
+      q[tail++] = cur + 1;
+    }
+    if (z > 0 && cells[cur - X] && !vis[cur - X]) {
+      vis[cur - X] = 1;
+      q[tail++] = cur - X;
+    }
+    if (z + 1 < Z && cells[cur + X] && !vis[cur + X]) {
+      vis[cur + X] = 1;
+      q[tail++] = cur + X;
+    }
+    if (y > 0 && cells[cur - S] && !vis[cur - S]) {
+      vis[cur - S] = 1;
+      q[tail++] = cur - S;
+    }
+    if (y + 1 < Y && cells[cur + S] && !vis[cur + S]) {
+      vis[cur + S] = 1;
+      q[tail++] = cur + S;
+    }
+  }
+
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] && !vis[i]) cells[i] = 0;
+  }
+}
+
 function createWorldRig(id, vs, archetype, ctx = {}, options = {}) {
   const { bone, complete } = rig(id, vs, archetype, ctx, options);
   bone('root', null, [0, 0, 0]);
 
-  function wBone(name, parent, pivot, wBox, sculptFn) {
+  function wBone(name, parent, pivot, wBox, sculptFn, sealMat = null) {
     const wx0 = Math.min(wBox[0], pivot[0] - 3);
     const wx1 = Math.max(wBox[1], pivot[0] + 3);
     const wy0 = Math.min(wBox[2], pivot[1] - 3);
@@ -139,19 +194,244 @@ function createWorldRig(id, vs, archetype, ctx = {}, options = {}) {
         },
       };
       sculptFn(wg);
+      if (sealMat) {
+        sealLocalGrid(g, anchor[0], anchor[1], anchor[2], wrap(sealMat));
+      }
     });
   }
 
   return { wBone, complete };
 }
 
+/**
+ * Builds a 4-fold articulated avian wing chain (`shoulder -> inner -> wrist -> tip`)
+ * spread in bind space so `ActionPose` folds it neatly against the flank at rest
+ * and unfolds all 4 hinged panels with delayed phase lag during flight.
+ */
+function buildFourFoldAvianWing(wBone, s, side, cfg) {
+  const names = ['shoulder', 'inner', 'wrist', 'tip'];
+  const { cuts, ridge, lead, chordAt, camber, minY, maxY, minZ, maxZ, sparMat, shadeFn } = cfg;
+  for (let i = 0; i < 4; i += 1) {
+    const uStart = cuts[i];
+    const uEnd = cuts[i + 1];
+    const boneName = `wing_${side}_${names[i]}`;
+    const parentName = i === 0 ? 'torso' : `wing_${side}_${names[i - 1]}`;
+    const pivot = [s * uStart, ridge(uStart), lead(uStart)];
+    const xLo = s < 0 ? -uEnd - 3 : uStart - 3;
+    const xHi = s < 0 ? -uStart + 3 : uEnd + 3;
+
+    wBone(
+      boneName,
+      parentName,
+      pivot,
+      [xLo, xHi, minY, maxY, minZ, maxZ],
+      (wg) => {
+        for (let u = uStart - 1; u <= uEnd; u += 1) {
+          const along = (u - uStart) / Math.max(1, uEnd - uStart);
+          const top = ridge(u);
+          const front = lead(u);
+          const chord = chordAt(u, i, along);
+          let prevY = top;
+          for (let dz = 0; dz <= chord; dz += 1) {
+            const frac = dz / Math.max(1, chord);
+            const drop = Math.round(camber * (frac * 0.7 + 0.3 * Math.sin(Math.PI * frac)) * (0.4 + 0.6 * Math.sin(Math.PI * along)));
+            const curY = top - drop;
+            const yLo = Math.min(prevY, curY) - 1;
+            const yHi = dz <= 1 ? Math.max(prevY, curY) + 1 : Math.max(prevY, curY);
+            for (let yy = yLo; yy <= yHi; yy += 1) {
+              const col = shadeFn(s * u, yy, front - dz, i, dz, chord, u);
+              if (col != null) wg.set(s * u, yy, front - dz, col);
+            }
+            prevY = curY;
+          }
+        }
+        wg.line(
+          [
+            [s * uStart, ridge(uStart), lead(uStart)],
+            [s * uEnd, ridge(uEnd), lead(uEnd)],
+          ],
+          sparMat,
+          1.2
+        );
+      },
+      sparMat
+    );
+  }
+}
+
 /* ============================================================================
- * 1. `c2_fauna_tree_sparrow` (红褐麻雀 — `avian`, `0.006m`, 16 nodes)
- * Chestnut-russet crown, black cheek spot on white cheek patch, black throat bib,
- * streaked buff-brown mantle, layered folded/poised wings, cocked tail & nimble claws.
+ * V3.2 Species Motion Profiles & Action Repertoires (Part 1 Target Species)
  * ========================================================================== */
 
-function buildTreeSparrow(id, ctx) {
+const SPARROW_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 3.6,
+  sway: 0.038,
+  wingLag: 0.42,
+  wingAsymmetry: 0.06,
+  glideRatio: 0.22,
+  tailLag: 0.48,
+  crestLag: 0.18,
+  curiosity: 0.36,
+  breathHz: 1.1,
+  breath: 0.003,
+  idle: 'perch',
+  windup: 0.2,
+  strike: 0.11,
+  recovery: 0.25,
+});
+
+const SPARROW_AVAILABLE_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'backstep',
+  'graze',
+  'attack_pounce',
+  'attack_wing_gust',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const SQUIRREL_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 3.15,
+  sway: 0.065,
+  counter: 0.075,
+  tailLag: 0.92,
+  crestLag: 0.22,
+  curiosity: 0.34,
+  breathHz: 0.95,
+  breath: 0.004,
+  idle: 'forage',
+  windup: 0.22,
+  strike: 0.12,
+  recovery: 0.28,
+});
+
+const SQUIRREL_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_bite',
+  'attack_pounce',
+  'attack_tail_sweep',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const DUCK_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 2.35,
+  sway: 0.072,
+  wingLag: 0.52,
+  wingAsymmetry: 0.07,
+  glideRatio: 0.38,
+  tailLag: 0.56,
+  crestLag: 0.28,
+  curiosity: 0.22,
+  breathHz: 0.58,
+  breath: 0.005,
+  idle: 'preen',
+  windup: 0.32,
+  strike: 0.16,
+  recovery: 0.38,
+});
+
+const DUCK_AVAILABLE_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'swim',
+  'dive',
+  'surface',
+  'backstep',
+  'graze',
+  'attack_wing_gust',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const HEN_MOTION_PROFILE = Object.freeze({
+  archetype: 'avian_winged',
+  strideHz: 2.65,
+  sway: 0.064,
+  wingLag: 0.48,
+  wingAsymmetry: 0.11,
+  glideRatio: 0.16,
+  tailLag: 0.5,
+  crestLag: 0.24,
+  curiosity: 0.29,
+  breathHz: 0.66,
+  breath: 0.005,
+  idle: 'forage',
+  windup: 0.28,
+  strike: 0.14,
+  recovery: 0.34,
+});
+
+const HEN_AVAILABLE_ACTIONS = Object.freeze([
+  'takeoff',
+  'fly_flap',
+  'fly_glide',
+  'land',
+  'backstep',
+  'graze',
+  'attack_pounce',
+  'attack_wing_gust',
+  'attack_bite',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+const BOAR_MOTION_PROFILE = Object.freeze({
+  archetype: 'quadruped',
+  strideHz: 1.92,
+  sway: 0.058,
+  counter: 0.085,
+  tailLag: 0.52,
+  crestLag: 0.26,
+  curiosity: 0.16,
+  breathHz: 0.54,
+  breath: 0.008,
+  idle: 'forage',
+  windup: 0.46,
+  strike: 0.18,
+  recovery: 0.52,
+});
+
+const BOAR_AVAILABLE_ACTIONS = Object.freeze([
+  'prowl',
+  'backstep',
+  'graze',
+  'attack_charge',
+  'attack_bite',
+  'attack_stomp',
+  'roar',
+  'hit_flinch',
+  'stagger',
+  'sleep',
+  'death',
+]);
+
+/* ============================================================================
+ * 1. `c2_fauna_tree_sparrow` (红褐麻雀 — `avian`, `0.006m`, 20 nodes, 4-fold wings)
+ * Chestnut-russet crown, black cheek spot on white cheek patch, black throat bib,
+ * streaked buff-brown mantle, 4-fold feathered wings, cocked tail & nimble claws.
+ * ========================================================================== */
+
+function buildTreeSparrow(id, ctx = {}) {
   const crown = paint('feather', 0x823d24);
   const mantle = paint('feather', 0x8f633e);
   const wingDark = paint('feather', 0x453123);
@@ -162,6 +442,8 @@ function buildTreeSparrow(id, ctx) {
   const tarsus = paint('scale', 0xa6744c);
 
   const { wBone, complete } = createWorldRig(id, 0.006, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? SPARROW_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SPARROW_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (clip === 'walk' || clip === 'run') {
         if (n.name === 'torso' || n.name === 'pelvis') {
@@ -180,12 +462,12 @@ function buildTreeSparrow(id, ctx) {
     wg.ellipsoid(0, 15, 1, 2.2, 2.2, 2.2, mantle);
   });
 
-  // Plump sparrow breast & streaked mantle torso (y = 16, z = 2)
+  // Plump sparrow breast & streaked mantle torso (y = 16, z = 3)
   wBone('torso', 'pelvis', [0, 15, 1], [-10, 10, 9, 24, -5, 11], (wg) => {
     wg.ellipsoid(0, 16, 3, 7.2, 6.4, 7.5, (x, y, z) =>
       y < 15 && z > 2 ? belly(x, y, z) : Math.abs(x) % 3 === 0 && y > 17 ? wingDark(x, y, z) : mantle(x, y, z)
     );
-    wg.ellipsoid(0, 17, 9, 4.2, 3.6, 2.5, bibBlack); // black throat bib collar
+    wg.ellipsoid(0, 17, 9, 4.2, 3.6, 2.5, bibBlack);
   });
 
   // Short feathered neck_0
@@ -208,13 +490,10 @@ function buildTreeSparrow(id, ctx) {
       return mantle(x, y, z);
     });
     for (const s of [-1, 1]) {
-      // Iconic tree-sparrow black cheek spot centered on white cheek!
       wg.ellipsoid(s * 4.6, 24, 11, 1.4, 1.6, 1.8, bibBlack);
-      // Glossy dark eye + white catchlight
       wg.ellipsoid(s * 4.2, 26.5, 13.5, 1.4, 1.5, 1.5, 0x161416);
       wg.set(s * 5, 27, 14, 0xffffff);
     }
-    // Conical dark horn upper beak
     wg.sweep(
       [
         [0, 25, 15, 2.4, 2.0, 1.8],
@@ -235,33 +514,32 @@ function buildTreeSparrow(id, ctx) {
     );
   });
 
-  // Two-stage poised wings (`wing_L/R_inner` + `wing_L/R_outer`) with buff wing-bars
+  // Four-fold articulated wings (`shoulder -> inner -> wrist -> tip`) with buff wing-bars
+  const sparrowWingCfg = {
+    cuts: [5, 9, 14, 19, 24],
+    ridge: (u) => 19 + Math.round(1.6 * Math.sin(((u - 5) / 19) * Math.PI)),
+    lead: (u) => 6 - Math.round(((u - 5) / 19) * 5),
+    chordAt: (u) => Math.max(4, Math.round(10 - ((u - 5) / 19) * 5.2)),
+    camber: 2,
+    minY: 13,
+    maxY: 24,
+    minZ: -10,
+    maxZ: 9,
+    sparMat: mantle,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (foldIdx <= 1 && dz >= Math.floor(chord * 0.48) && dz <= Math.floor(chord * 0.68)) {
+        return wingBar(wx, wy, wz);
+      }
+      if (foldIdx >= 2 || dz >= chord - 1) return wingDark(wx, wy, wz);
+      return mantle(wx, wy, wz);
+    },
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 6, 18, 4], [-22, 22, 11, 24, -8, 9], (wg) => {
-      wg.ellipsoid(s * 6, 18, 4, 2.2, 2.2, 2.4, mantle);
-      wg.vane(
-        [s * 6, 19, 5],
-        [s * 13, 17, 1],
-        [s * 9, 14, -5],
-        mantle,
-        wingBar,
-        1.25
-      );
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 12, 17, 0], [-24, 24, 9, 22, -16, 5], (wg) => {
-      wg.ellipsoid(s * 12, 17, 0, 1.8, 1.8, 2.0, wingBar);
-      wg.vane(
-        [s * 12, 17, 1],
-        [s * 18, 15, -6],
-        [s * 11, 12, -12],
-        wingDark,
-        mantle,
-        1.1
-      );
-    });
+    buildFourFoldAvianWing(wBone, s, side, sparrowWingCfg);
 
-    // Slender perching legs & 4-toed sparrow claws grounded at y = 0..2
+    // Slender perching legs & 4-toed sparrow claws grounded evenly
     wBone(`leg_${side}_upper`, 'pelvis', [s * 3, 11, -1], [-9, 9, 4, 15, -6, 5], (wg) => {
       wg.sweep(
         [
@@ -279,7 +557,6 @@ function buildTreeSparrow(id, ctx) {
         ],
         tarsus
       );
-      // Three forward toes + one rear hallux grounded on y = 1
       for (const tx of [-1.5, 0, 1.5]) {
         wg.line(
           [
@@ -353,7 +630,6 @@ function buildPondGreenFrog(id, ctx) {
   const { wBone, complete } = createWorldRig(id, 0.006, 'quadruped', ctx, {
     solve(n, t, clip) {
       if (n.name === 'jaw') {
-        // Pulsing vocal-sac croak inflation
         const pulse = clip === 'graze' ? 0.45 + 0.25 * Math.sin(t * 9) : 0.12 * (1 + Math.sin(t * 4));
         n.rotation.x += pulse;
       }
@@ -378,7 +654,6 @@ function buildPondGreenFrog(id, ctx) {
       ],
       frogBack
     );
-    // Dorsolateral golden-bronze skin folds
     for (const s of [-1, 1]) {
       wg.line(
         [
@@ -405,12 +680,11 @@ function buildPondGreenFrog(id, ctx) {
       ],
       frogBack
     );
-    // Prominent bulging dorsolateral golden-black frog eyes rising to y = 29!
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 5.2, 25.5, 11.5, 3.4, 3.8, 3.6, goldStripe);
       wg.ellipsoid(s * 6.0, 25.8, 12.2, 2.2, 2.6, 2.6, 0x141814);
       wg.set(s * 7, 27, 13, 0xffffff);
-      wg.set(s * 2, 20, 19, 0x182618); // nostrils
+      wg.set(s * 2, 20, 19, 0x182618);
     }
   });
 
@@ -427,7 +701,6 @@ function buildPondGreenFrog(id, ctx) {
       wg.ellipsoid(s * 8.2, 20, 8, 1.4, 1.8, 1.8, darkSpot);
     });
 
-    // Front brace legs (`leg_FL/FR_upper` + `leg_FL/FR_lower`) planted forward at y = 0..2
     wBone(`leg_F${side}_upper`, 'torso', [s * 7, 12, 5], [-15, 15, 5, 16, 1, 12], (wg) => {
       wg.sweep(
         [
@@ -457,7 +730,6 @@ function buildPondGreenFrog(id, ctx) {
       }
     });
 
-    // Muscular Z-folded hind jumping legs (`leg_BL/BR_upper` + `leg_BL/BR_lower`)
     wBone(`leg_B${side}_upper`, 'pelvis', [s * 7, 7, -8], [-19, 19, 3, 16, -15, 3], (wg) => {
       wg.sweep(
         [
@@ -468,7 +740,6 @@ function buildPondGreenFrog(id, ctx) {
       );
     });
     wBone(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 13, 10, -1], [-20, 20, 0, 14, -13, 11], (wg) => {
-      // Folded calf back to heel (-9), then long webbed foot forward to z = +7 on y = 0..2
       wg.sweep(
         [
           [s * 13, 10, -1, 2.8, 2.8, 2.8],
@@ -506,11 +777,12 @@ function buildPondGreenFrog(id, ctx) {
 
 /* ============================================================================
  * 3. `c2_fauna_pine_red_squirrel` (松林红松鼠 — `quadruped`, `0.0075m`, 19 nodes)
- * Semi-upright alert forest squirrel: fiery chestnut-rufous fur, snow-white belly,
- * high lynx-like ear tufts, nimble forepaws, and a giant S-curved plumed brush tail!
+ * Grounded agile foraging forest squirrel: fiery chestnut-rufous fur, snow-white belly,
+ * high lynx-like ear tufts, all four paws planted cleanly at y = 0 (`footGap === 0`),
+ * and a giant S-curved plumed brush tail arching high over the back!
  * ========================================================================== */
 
-function buildPineRedSquirrel(id, ctx) {
+function buildPineRedSquirrel(id, ctx = {}) {
   const rufous = paint('fur', 0xb84a24);
   const darkRusset = paint('fur', 0x7d2e16);
   const tailPlume = paint('fur', 0xc95a2b);
@@ -518,9 +790,11 @@ function buildPineRedSquirrel(id, ctx) {
   const noseDark = paint('glaze', 0x261d1a);
 
   const squirrelCoat = (x, y, z) =>
-    Math.abs(x) <= 3.5 && z >= 1 && y <= 24 ? creamBelly(x, y, z) : rufous(x, y, z);
+    Math.abs(x) <= 3.5 && y <= 8 && z >= -4 ? creamBelly(x, y, z) : rufous(x, y, z);
 
   const { wBone, complete } = createWorldRig(id, 0.0075, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? SQUIRREL_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? SQUIRREL_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (n.name.startsWith('tail_')) {
         n.rotation.x += 0.14 * Math.sin(t * (clip === 'run' ? 10 : 4));
@@ -528,122 +802,144 @@ function buildPineRedSquirrel(id, ctx) {
     },
   });
 
-  // Rounded haunches (`pelvis`, y = 10, z = -4)
-  wBone('pelvis', 'root', [0, 10, -4], [-10, 10, 3, 18, -12, 4], (wg) => {
-    wg.ellipsoid(0, 10, -4, 6.6, 6.2, 6.8, squirrelCoat);
-    wg.ellipsoid(0, 14, 1, 4.5, 4.0, 3.5, squirrelCoat);
+  // Rounded haunches (`pelvis`, y = 10, z = -5)
+  wBone('pelvis', 'root', [0, 10, -5], [-10, 10, 3, 18, -13, 4], (wg) => {
+    wg.ellipsoid(0, 10, -5, 6.8, 6.0, 6.8, squirrelCoat);
+    wg.ellipsoid(0, 11, 1, 4.8, 4.4, 3.5, squirrelCoat);
   });
 
-  // Alert semi-upright torso (y = 14..23, z = 2)
-  wBone('torso', 'pelvis', [0, 14, 0], [-10, 10, 8, 26, -5, 10], (wg) => {
+  // Arched agile foraging squirrel torso (`torso`, y = 11..13, z = 0..8)
+  wBone('torso', 'pelvis', [0, 11, 0], [-10, 10, 5, 19, -4, 12], (wg) => {
     wg.sweep(
       [
-        [0, 14, 0, 6.2, 5.5, 5.5],
-        [0, 21, 4, 5.4, 5.2, 5.2],
+        [0, 11, 0, 6.2, 5.4, 5.2],
+        [0, 12, 7, 5.6, 5.2, 5.4],
       ],
       squirrelCoat
     );
   });
 
-  wBone('neck_0', 'torso', [0, 23, 5], [-7, 7, 19, 29, 1, 11], (wg) => {
-    wg.ellipsoid(0, 24, 6, 4.5, 3.8, 4.2, squirrelCoat);
+  wBone('neck_0', 'torso', [0, 14, 9], [-7, 7, 10, 21, 5, 15], (wg) => {
+    wg.sweep(
+      [
+        [0, 13.5, 8.5, 4.8, 4.2, 3.8],
+        [0, 17, 11.5, 4.3, 4.0, 3.8],
+      ],
+      (x, y, z) => (y < 14 && Math.abs(x) <= 3 ? creamBelly(x, y, z) : rufous(x, y, z))
+    );
   });
 
-  // Expressive rodent head with glossy black eyes & rounded cheeks
-  wBone('head', 'neck_0', [0, 26, 7], [-8, 8, 22, 35, 2, 19], (wg) => {
-    wg.ellipsoid(0, 28, 9, 5.0, 4.8, 5.5, rufous);
-    wg.ellipsoid(0, 26.5, 14, 3.2, 2.8, 3.2, rufous);
-    wg.ellipsoid(0, 27, 17, 1.5, 1.4, 1.5, noseDark);
+  // Expressive raised rodent head with glossy black eyes & rounded cheeks
+  wBone('head', 'neck_0', [0, 18, 12], [-8, 8, 14, 27, 7, 23], (wg) => {
+    wg.ellipsoid(0, 19.5, 13.5, 5.0, 4.8, 5.4, rufous);
+    wg.ellipsoid(0, 18, 18.2, 3.2, 2.8, 3.2, rufous);
+    wg.ellipsoid(0, 18.5, 21, 1.5, 1.4, 1.5, noseDark);
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 4.2, 29, 11, 1.5, 1.8, 1.8, 0x171313);
-      wg.set(s * 5, 30, 12, 0xffffff);
+      wg.ellipsoid(s * 4.2, 20.5, 15.5, 1.5, 1.8, 1.8, 0x171313);
+      wg.set(s * 5, 21, 16, 0xffffff);
     }
   });
 
-  wBone('jaw', 'head', [0, 24, 11], [-5, 5, 21, 28, 8, 18], (wg) => {
-    wg.ellipsoid(0, 24.5, 13, 2.6, 1.8, 3.2, creamBelly);
-    wg.box(-1, 25, 15, 1, 26, 16, 0xf7edd4); // tiny incisors
+  wBone('jaw', 'head', [0, 16, 15], [-5, 5, 13, 20, 12, 22], (wg) => {
+    wg.ellipsoid(0, 16.2, 17, 2.6, 1.8, 3.2, creamBelly);
+    wg.box(-1, 17, 19, 1, 18, 20, 0xf7edd4);
   });
 
-  // Tall pointed ears with winter rufous fur tufts (`ear_L/R` reaching y = 39)
+  // Tall pointed ears with winter rufous fur tufts (`ear_L/R`) & 4 grounded paws (`y = 0`)
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`ear_${side}`, 'head', [s * 4, 31, 7], [-9, 9, 28, 41, 3, 11], (wg) => {
+    wBone(`ear_${side}`, 'head', [s * 4, 23, 12], [-9, 9, 20, 33, 8, 16], (wg) => {
       wg.sweep(
         [
-          [s * 4, 31, 7, 1.8, 2.0, 1.8],
-          [s * 5.2, 36, 6, 1.4, 2.2, 1.4],
-          [s * 5.8, 39, 5, 0.9, 1.6, 0.9],
+          [s * 4, 23, 12, 1.8, 2.0, 1.8],
+          [s * 5.2, 28, 11, 1.4, 2.2, 1.4],
+          [s * 5.8, 31, 10, 0.9, 1.6, 0.9],
         ],
         darkRusset
       );
     });
 
-    // Nimble forelimbs poised forward (`leg_FL/FR`)
-    wBone(`leg_F${side}_upper`, 'torso', [s * 5, 19, 5], [-10, 10, 11, 23, 1, 12], (wg) => {
+    // Grounded nimble forelimbs (`leg_FL/FR`, sole planted on y = 0)
+    wBone(`leg_F${side}_upper`, 'torso', [s * 5, 10, 7], [-10, 10, 3, 14, 3, 12], (wg) => {
       wg.sweep(
         [
-          [s * 5, 19, 5, 2.2, 2.4, 2.2],
-          [s * 4.5, 14, 8, 1.8, 1.8, 2.0],
+          [s * 5, 10, 7, 2.2, 2.6, 2.3],
+          [s * 5, 5, 8, 1.8, 1.9, 2.0],
         ],
         rufous
       );
     });
-    wBone(`leg_F${side}_lower`, `leg_F${side}_upper`, [s * 4, 14, 8], [-9, 9, 8, 18, 5, 16], (wg) => {
-      wg.sweep(
-        [
-          [s * 4.2, 14, 8, 1.7, 1.7, 1.8],
-          [s * 3.2, 12, 13, 1.6, 1.5, 2.2],
-        ],
-        darkRusset
-      );
-    });
+    wBone(
+      `leg_F${side}_lower`,
+      `leg_F${side}_upper`,
+      [s * 5, 5, 8],
+      [-10, 10, 0, 9, 4, 15],
+      (wg) => {
+        wg.sweep(
+          [
+            [s * 5, 5, 8, 1.7, 1.7, 1.8],
+            [s * 5, 1.5, 10, 1.7, 1.4, 2.3],
+          ],
+          darkRusset
+        );
+        wg.box(s * 5 - 1, 0, 8, s * 5 + 1, 1, 12, darkRusset);
+      },
+      darkRusset
+    );
 
-    // Grounded muscular hind legs & long squirrel feet (`leg_BL/BR`, y = 0..10)
-    wBone(`leg_B${side}_upper`, 'pelvis', [s * 6, 10, -4], [-12, 12, 3, 15, -9, 3], (wg) => {
+    // Grounded muscular hind legs & long squirrel feet (`leg_BL/BR`, sole planted on y = 0)
+    wBone(`leg_B${side}_upper`, 'pelvis', [s * 6, 10, -5], [-12, 12, 3, 15, -10, 2], (wg) => {
       wg.sweep(
         [
-          [s * 6, 10, -4, 2.8, 3.6, 3.4],
-          [s * 6.5, 5, -1, 2.2, 2.4, 2.4],
+          [s * 6, 10, -5, 2.8, 3.6, 3.4],
+          [s * 6.5, 5, -2, 2.2, 2.4, 2.4],
         ],
         rufous
       );
     });
-    wBone(`leg_B${side}_lower`, `leg_B${side}_upper`, [s * 6, 5, -1], [-12, 12, 0, 9, -5, 9], (wg) => {
-      wg.sweep(
-        [
-          [s * 6.2, 5, -1, 1.9, 1.9, 2.0],
-          [s * 6.2, 1.5, 4, 2.0, 1.4, 3.8],
-        ],
-        darkRusset
-      );
-    });
+    wBone(
+      `leg_B${side}_lower`,
+      `leg_B${side}_upper`,
+      [s * 6, 5, -2],
+      [-12, 12, 0, 9, -6, 8],
+      (wg) => {
+        wg.sweep(
+          [
+            [s * 6.2, 5, -2, 1.9, 1.9, 2.0],
+            [s * 6.2, 1.5, 2, 2.0, 1.4, 3.4],
+          ],
+          darkRusset
+        );
+        wg.box(s * 6 - 1, 0, -1, s * 6 + 1, 1, 5, darkRusset);
+      },
+      darkRusset
+    );
   }
 
   // Giant S-curved plumed squirrel brush tail rising high over the back (`tail_0..2`, up to y = 43!)
-  wBone('tail_0', 'pelvis', [0, 9, -9], [-9, 9, 5, 24, -20, -6], (wg) => {
+  wBone('tail_0', 'pelvis', [0, 10, -10], [-9, 9, 5, 24, -21, -6], (wg) => {
     wg.sweep(
       [
-        [0, 9, -9, 3.6, 3.6, 3.4],
-        [0, 18, -15, 5.8, 5.6, 5.6],
+        [0, 10, -10, 3.6, 3.6, 3.4],
+        [0, 18, -16, 5.8, 5.6, 5.6],
       ],
       tailPlume
     );
   });
-  wBone('tail_1', 'tail_0', [0, 18, -15], [-10, 10, 15, 36, -24, -8], (wg) => {
+  wBone('tail_1', 'tail_0', [0, 18, -16], [-10, 10, 15, 36, -25, -9], (wg) => {
     wg.sweep(
       [
-        [0, 18, -15, 5.8, 5.5, 5.5],
-        [0, 31, -17, 6.8, 6.8, 6.4],
+        [0, 18, -16, 5.8, 5.5, 5.5],
+        [0, 31, -18, 6.8, 6.8, 6.4],
       ],
       (x, y, z) => (Math.abs(x) > 4 ? creamBelly(x, y, z) : tailPlume(x, y, z))
     );
   });
-  wBone('tail_2', 'tail_1', [0, 31, -17], [-10, 10, 28, 44, -22, -6], (wg) => {
+  wBone('tail_2', 'tail_1', [0, 31, -18], [-10, 10, 28, 44, -23, -7], (wg) => {
     wg.sweep(
       [
-        [0, 31, -17, 6.4, 6.0, 5.8],
-        [0, 40, -12, 5.2, 4.8, 5.2],
+        [0, 31, -18, 6.4, 6.0, 5.8],
+        [0, 40, -13, 5.2, 4.8, 5.2],
       ],
       (x, y, z) => (y > 38 ? darkRusset(x, y, z) : tailPlume(x, y, z))
     );
@@ -706,13 +1002,11 @@ function buildTidalSandCrab(id, ctx) {
   // Broad serrated fan-shaped cephalothorax carapace (`torso`, y = 8..19)
   wBone('torso', 'pelvis', [0, 12, -2], [-20, 20, 6, 21, -12, 14], (wg) => {
     wg.ellipsoid(0, 13, 1, 15.5, 5.4, 10.5, shellPaint);
-    // Serrated anterolateral carapace margin teeth
     for (const s of [-1, 1]) {
       for (let i = 0; i < 4; i += 1) {
         wg.ellipsoid(s * (12 + i * 1.3), 13, 8 - i * 3, 2.2, 1.5, 1.8, carapaceMottle);
       }
     }
-    // Buccal mouthframe
     wg.box(-4, 9, 9, 4, 13, 11, bellyShell);
   });
 
@@ -732,7 +1026,7 @@ function buildTidalSandCrab(id, ctx) {
     });
 
     // Raised defensive cheliped arms (`arm_L/R_upper` -> `arm_L/R_lower`, reaching y = 30!)
-    const big = s > 0 ? 1.15 : 0.95; // natural slight crusher/cutter claw asymmetry!
+    const big = s > 0 ? 1.15 : 0.95;
     wBone(`arm_${side}_upper`, 'torso', [s * 11, 13, 8], [-24, 24, 9, 25, 4, 19], (wg) => {
       wg.sweep(
         [
@@ -743,7 +1037,6 @@ function buildTidalSandCrab(id, ctx) {
       );
     });
     wBone(`arm_${side}_lower`, `arm_${side}_upper`, [s * 16, 20, 14], [-26, 26, 16, 32, 9, 25], (wg) => {
-      // Swollen orange palm grading to ivory-white open pincer dactyl & pollex reaching y = 30!
       wg.sweep(
         [
           [s * 16, 20, 14, 3.0 * big, 2.8 * big, 3.0 * big],
@@ -751,7 +1044,6 @@ function buildTidalSandCrab(id, ctx) {
         ],
         clawOrange
       );
-      // Upper & lower open pincer fingers with serrated white crushing teeth
       wg.sweep(
         [
           [s * 13, 26, 18, 2.2 * big, 2.0 * big, 2.2 * big],
@@ -879,7 +1171,6 @@ function buildMeadowGreyHare(id, ctx) {
       );
     });
 
-    // Slender agile forelegs (`leg_FL/FR`)
     wBone(`leg_F${side}_upper`, 'torso', [s * 4, 16, 8], [-9, 9, 7, 20, 4, 13], (wg) => {
       wg.sweep(
         [
@@ -899,7 +1190,6 @@ function buildMeadowGreyHare(id, ctx) {
       );
     });
 
-    // Long muscular vaulting hind legs & elongated lever feet (`leg_BL/BR`)
     wBone(`leg_B${side}_upper`, 'pelvis', [s * 6, 15, -7], [-12, 12, 5, 20, -13, 1], (wg) => {
       wg.sweep(
         [
@@ -936,13 +1226,13 @@ function buildMeadowGreyHare(id, ctx) {
 }
 
 /* ============================================================================
- * 6. `c2_fauna_reed_mallard_duck` (芦苇绿头野鸭 — `avian`, `0.011m`, 16 nodes)
+ * 6. `c2_fauna_reed_mallard_duck` (芦苇绿头野鸭 — `avian`, `0.011m`, 20 nodes, 4-fold wings)
  * Iridescent emerald-green drake head & neck, crisp white neck collar, rich
- * chestnut breast, silver-grey flanks, royal-blue wing speculum bars, bright
+ * chestnut breast, silver-grey flanks, 4-fold royal-blue speculum wings, bright
  * yellow flat duck bill, orange webbed feet & curled black drake tail feather.
  * ========================================================================== */
 
-function buildReedMallardDuck(id, ctx) {
+function buildReedMallardDuck(id, ctx = {}) {
   const emeraldHead = paint('glaze', 0x167848);
   const chestnutBreast = paint('feather', 0x7a3824);
   const greyFlank = paint('feather', 0xc8c5bd);
@@ -954,9 +1244,11 @@ function buildReedMallardDuck(id, ctx) {
   const curlBlack = paint('feather', 0x1d2024);
 
   const { wBone, complete } = createWorldRig(id, 0.011, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? DUCK_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? DUCK_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if (clip === 'walk' && (n.name === 'torso' || n.name === 'pelvis')) {
-        n.rotation.z = 0.09 * Math.sin(t * 7); // classic duck waddle!
+        n.rotation.z = 0.09 * Math.sin(t * 7);
       }
     },
   });
@@ -967,7 +1259,7 @@ function buildReedMallardDuck(id, ctx) {
     wg.ellipsoid(0, 16, 1, 5.0, 4.5, 3.0, greyFlank);
   });
 
-  // Full rounded waterfowl torso with chestnut drake breast (`torso`, y = 16, z = 4)
+  // Full rounded waterfowl torso with chestnut drake breast (`torso`, y = 16, z = 5)
   wBone('torso', 'pelvis', [0, 15, 0], [-12, 12, 8, 25, -5, 16], (wg) => {
     wg.ellipsoid(0, 16, 5, 9.0, 6.8, 9.8, (x, y, z) => {
       if (z >= 7) return chestnutBreast(x, y, z);
@@ -995,7 +1287,6 @@ function buildReedMallardDuck(id, ctx) {
       wg.ellipsoid(s * 4.1, 36, 15.5, 1.3, 1.5, 1.5, 0x181412);
       wg.set(s * 5, 37, 16, 0xffffff);
     }
-    // Broad flat yellow upper duck bill with black nail tip
     wg.sweep(
       [
         [0, 34, 18, 3.0, 1.6, 2.2],
@@ -1016,33 +1307,35 @@ function buildReedMallardDuck(id, ctx) {
     );
   });
 
-  // Layered waterfowl wings featuring royal-blue white-bordered speculum (`wing_L/R_inner/outer`)
+  // Four-fold waterfowl wings featuring royal-blue white-bordered speculum (`shoulder -> inner -> wrist -> tip`)
+  const duckWingCfg = {
+    cuts: [7, 14, 21, 28, 35],
+    ridge: (u) => 19 + Math.round(2.4 * Math.sin(((u - 7) / 28) * Math.PI)),
+    lead: (u) => 8 - Math.round(((u - 7) / 28) * 7),
+    chordAt: (u) => Math.max(4, Math.round(13 - ((u - 7) / 28) * 7.5)),
+    camber: 3,
+    minY: 12,
+    maxY: 25,
+    minZ: -12,
+    maxZ: 11,
+    sparMat: darkBack,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (foldIdx === 1) {
+        if (dz === Math.floor(chord * 0.36) || dz === chord - 1) return whiteTrim(wx, wy, wz);
+        if (dz > Math.floor(chord * 0.36) && dz < chord - 1) return blueSpeculum(wx, wy, wz);
+      }
+      if (foldIdx >= 2) {
+        return dz >= chord - 1 ? greyFlank(wx, wy, wz) : darkBack(wx, wy, wz);
+      }
+      return darkBack(wx, wy, wz);
+    },
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 8, 18, 6], [-23, 23, 11, 24, -7, 11], (wg) => {
-      wg.ellipsoid(s * 8, 18, 6, 2.4, 2.4, 2.6, darkBack);
-      wg.vane(
-        [s * 8, 19, 7],
-        [s * 15, 17, 1],
-        [s * 11, 14, -4],
-        (x, y, z) => (z >= -2 && z <= 2 ? blueSpeculum(x, y, z) : darkBack(x, y, z)),
-        whiteTrim,
-        1.35
-      );
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 14, 17, 0], [-25, 25, 10, 22, -17, 5], (wg) => {
-      wg.ellipsoid(s * 14, 17, 0, 2.0, 1.8, 2.2, whiteTrim);
-      wg.vane(
-        [s * 14, 17, 1],
-        [s * 20, 16, -8],
-        [s * 12, 13, -14],
-        darkBack,
-        greyFlank,
-        1.2
-      );
-    });
+    buildFourFoldAvianWing(wBone, s, side, duckWingCfg);
 
-    // Orange webbed duck legs & broad paddles grounded at y = 0..2
+    // Orange webbed duck legs & broad paddles grounded evenly
     wBone(`leg_${side}_upper`, 'pelvis', [s * 4, 10, -3], [-10, 10, 4, 14, -8, 3], (wg) => {
       wg.sweep(
         [
@@ -1060,7 +1353,6 @@ function buildReedMallardDuck(id, ctx) {
         ],
         webOrange
       );
-      // Broad triangular webbed duck foot resting at y = 1
       wg.vane([s * 4.5, 1.2, -1], [s * 4.5 - 3, 1.2, 6], [s * 4.5 + 3, 1.2, 6], webOrange, webOrange, 0.9);
     });
   }
@@ -1109,7 +1401,6 @@ function buildThicketHedgehog(id, ctx) {
   // Domed rear spine mantle (`pelvis`, y = 12, z = -6, quills rising to y = 30!)
   wBone('pelvis', 'root', [0, 11, -6], [-16, 16, 4, 32, -18, 4], (wg) => {
     wg.ellipsoid(0, 13, -6, 11.0, 8.8, 9.5, (x, y, z) => (y < 9 ? bellySoft(x, y, z) : quillDark(x, y, z)));
-    // Layered 3D bristling dorsal spines pointing up and backward!
     for (let lat = -10; lat <= 10; lat += 4) {
       for (let lon = -13; lon <= -1; lon += 4) {
         if (lat * lat + (lon + 6) * (lon + 6) <= 105) {
@@ -1162,7 +1453,7 @@ function buildThicketHedgehog(id, ctx) {
       ],
       (x, y, z) => (y > 14 && Math.abs(x) >= 2 && z < 18 ? quillMid(x, y, z) : faceBuff(x, y, z))
     );
-    wg.ellipsoid(0, 11.8, 24, 1.6, 1.5, 1.6, 0x171516); // wet black nose tip
+    wg.ellipsoid(0, 11.8, 24, 1.6, 1.5, 1.6, 0x171516);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 4.5, 14.5, 16.5, 1.3, 1.5, 1.5, 0x141214);
       wg.set(s * 5, 15, 17, 0xffffff);
@@ -1225,13 +1516,13 @@ function buildThicketHedgehog(id, ctx) {
 }
 
 /* ============================================================================
- * 8. `c2_fauna_speckled_farm_hen` (农庄芦花母鸡 — `avian`, `0.011m`, 16 nodes)
+ * 8. `c2_fauna_speckled_farm_hen` (农庄芦花母鸡 — `avian`, `0.011m`, 20 nodes, 4-fold wings)
  * Plump barred-Plymouth-Rock black-and-white speckled hen, bright crimson
- * serrated single comb & hanging red wattles, golden pointed beak, tucked wings,
- * high arched fan tail, and yellow scaled legs.
+ * serrated single comb & hanging red wattles, golden pointed beak, 4-fold barred
+ * galliform wings, high arched fan tail, and yellow scaled legs.
  * ========================================================================== */
 
-function buildSpeckledFarmHen(id, ctx) {
+function buildSpeckledFarmHen(id, ctx = {}) {
   const charcoalFeather = paint('feather', 0x2c3038);
   const creamBar = paint('feather', 0xebe7df);
   const hackleSilver = paint('feather', 0xd8d5ce);
@@ -1239,14 +1530,15 @@ function buildSpeckledFarmHen(id, ctx) {
   const beakGold = paint('glaze', 0xe6af32);
   const shankYellow = paint('scale', 0xdba232);
 
-  // Classic barred芦花 transverse black-and-white feather pattern!
   const barredPlumage = (x, y, z) =>
     (Math.floor(y * 0.7 + z * 0.6 + Math.abs(x) * 0.3) % 2 === 0 ? charcoalFeather : creamBar)(x, y, z);
 
   const { wBone, complete } = createWorldRig(id, 0.011, 'avian', ctx, {
+    motionProfile: ctx.motionProfile ?? HEN_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? HEN_AVAILABLE_ACTIONS,
     solve(n, t, clip) {
       if ((clip === 'walk' || clip === 'run') && n.name === 'head') {
-        n.position.z += 0.011 * 1.8 * Math.sin(t * 10); // chicken pecking head-bob!
+        n.position.z += 0.011 * 1.8 * Math.sin(t * 10);
       }
     },
   });
@@ -1273,10 +1565,9 @@ function buildSpeckledFarmHen(id, ctx) {
     );
   });
 
-  // Hen head crowned with 5-point serrated crimson comb & golden beak (`head`, reaching y = 45!)
+  // Hen head crowned with serrated crimson comb & golden beak (`head`, reaching y = 45!)
   wBone('head', 'neck_0', [0, 33, 11], [-8, 8, 29, 46, 6, 22], (wg) => {
     wg.ellipsoid(0, 35, 12, 4.2, 4.2, 4.8, hackleSilver);
-    // Serrated bright crimson single comb along skull midline (y = 38..44)
     for (let i = 0; i < 4; i += 1) {
       const cz = 9 + i * 2;
       wg.sweep(
@@ -1290,7 +1581,7 @@ function buildSpeckledFarmHen(id, ctx) {
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 3.6, 36, 13.5, 1.2, 1.4, 1.4, 0x24140e);
       wg.set(s * 4, 37, 14, 0xffffff);
-      wg.ellipsoid(s * 3.5, 33.5, 12, 1.2, 1.4, 1.4, combCrimson); // red ear-lobes
+      wg.ellipsoid(s * 3.5, 33.5, 12, 1.2, 1.4, 1.4, combCrimson);
     }
     wg.sweep(
       [
@@ -1315,19 +1606,29 @@ function buildSpeckledFarmHen(id, ctx) {
     }
   });
 
-  // Rounded barred wings & sturdy yellow scratching drumsticks (`wing_*`, `leg_*`)
+  // Rounded 4-fold barred galliform wings (`shoulder -> inner -> wrist -> tip`) & yellow legs
+  const henWingCfg = {
+    cuts: [7, 12, 18, 24, 29],
+    ridge: (u) => 21 + Math.round(2.0 * Math.sin(((u - 7) / 22) * Math.PI)),
+    lead: (u) => 6 - Math.round(((u - 7) / 22) * 5),
+    chordAt: (u) => Math.max(5, Math.round(11.5 - ((u - 7) / 22) * 5.8)),
+    camber: 3,
+    minY: 13,
+    maxY: 27,
+    minZ: -11,
+    maxZ: 10,
+    sparMat: charcoalFeather,
+    shadeFn(wx, wy, wz, foldIdx, dz, chord) {
+      if (dz === chord && foldIdx <= 2) return creamBar(wx, wy, wz);
+      if (foldIdx === 3 && dz >= chord - 1) return charcoalFeather(wx, wy, wz);
+      return barredPlumage(wx, wy, wz);
+    },
+  };
+
   for (const s of [-1, 1]) {
     const side = s < 0 ? 'L' : 'R';
-    wBone(`wing_${side}_inner`, 'torso', [s * 9, 20, 5], [-21, 21, 13, 26, -6, 10], (wg) => {
-      wg.ellipsoid(s * 9, 20, 5, 2.4, 2.4, 2.6, barredPlumage);
-      wg.vane([s * 9, 22, 6], [s * 14, 19, 0], [s * 10, 15, -4], barredPlumage, creamBar, 1.4);
-    });
-    wBone(`wing_${side}_outer`, `wing_${side}_inner`, [s * 13, 19, -1], [-22, 22, 12, 24, -13, 4], (wg) => {
-      wg.ellipsoid(s * 13, 19, -1, 2.0, 2.0, 2.0, creamBar);
-      wg.vane([s * 13, 20, 0], [s * 17, 17, -7], [s * 11, 14, -10], barredPlumage, charcoalFeather, 1.2);
-    });
+    buildFourFoldAvianWing(wBone, s, side, henWingCfg);
 
-    // Feathered drumstick (`leg_*_upper`) & yellow scaled tarsus + 4 scratching toes (`leg_*_lower`)
     wBone(`leg_${side}_upper`, 'pelvis', [s * 4, 13, -1], [-10, 10, 5, 17, -6, 5], (wg) => {
       wg.sweep(
         [
@@ -1408,7 +1709,6 @@ function buildHighlandWoolSheep(id, ctx) {
   // Billowing woolly hindquarters (`pelvis`, y = 30, z = -12)
   wBone('pelvis', 'root', [0, 30, -12], [-18, 18, 17, 45, -26, 2], (wg) => {
     wg.ellipsoid(0, 30, -12, 13.5, 12.0, 12.0, woolCloud);
-    // Cloud-tufted wool puffs around haunches
     for (const s of [-1, 1]) {
       for (const pz of [-17, -8]) {
         wg.ellipsoid(s * 11, 31, pz, 5.0, 5.5, 5.2, fleeceCream);
@@ -1441,7 +1741,7 @@ function buildHighlandWoolSheep(id, ctx) {
 
   // Jet-black Highland sheep face crowned with a fluffy white wool topknot (`head`)
   wBone('head', 'neck_0', [0, 42, 23], [-11, 11, 35, 54, 18, 37], (wg) => {
-    wg.ellipsoid(0, 48, 24, 6.2, 4.5, 5.5, fleeceCream); // wool forehead cap!
+    wg.ellipsoid(0, 48, 24, 6.2, 4.5, 5.5, fleeceCream);
     wg.sweep(
       [
         [0, 43, 24, 5.6, 5.4, 5.2],
@@ -1450,7 +1750,7 @@ function buildHighlandWoolSheep(id, ctx) {
       blackFace
     );
     for (const s of [-1, 1]) {
-      wg.ellipsoid(s * 5.0, 44, 27, 1.5, 1.5, 1.8, 0xd9a838); // warm horizontal-pupil amber sheep eye
+      wg.ellipsoid(s * 5.0, 44, 27, 1.5, 1.5, 1.8, 0xd9a838);
       wg.set(s * 6, 44, 27, 0x141212);
     }
   });
@@ -1596,11 +1896,10 @@ function buildForestSikaDeer(id, ctx) {
       ],
       sikaTawny
     );
-    wg.ellipsoid(0, 69, 40, 1.8, 1.5, 1.6, darkHoof); // wet black nose
+    wg.ellipsoid(0, 69, 40, 1.8, 1.5, 1.6, darkHoof);
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 4.8, 72, 30, 1.6, 2.0, 2.2, 0x1b1514);
       wg.set(s * 5, 73, 31, 0xffffff);
-      // Four-tine branched stag antlers sweeping back and up to y = 95
       wg.line(
         [
           [s * 3, 75, 26],
@@ -1611,7 +1910,6 @@ function buildForestSikaDeer(id, ctx) {
         antlerBone,
         2
       );
-      // Forward brow tine & middle royal tine tipped in ivory
       wg.line([[s * 6, 79, 23], [s * 9, 84, 29]], antlerTip, 1);
       wg.line([[s * 11, 85, 18], [s * 16, 92, 22]], antlerTip, 1);
     }
@@ -1675,7 +1973,7 @@ function buildForestSikaDeer(id, ctx) {
  * jagged black razorback dorsal mane, long rooting nasal disc, and upturned ivory tusks!
  * ========================================================================== */
 
-function buildBrambleWildBoar(id, ctx) {
+function buildBrambleWildBoar(id, ctx = {}) {
   const bristleUmber = paint('fur', 0x4f3d32);
   const bristleGrizzle = paint('fur', 0x6b584a);
   const razorBlack = paint('thatch', 0x211d1c);
@@ -1684,7 +1982,10 @@ function buildBrambleWildBoar(id, ctx) {
 
   const boarHide = (x, y, z) => ((x + y + z) % 5 === 0 ? bristleGrizzle : bristleUmber)(x, y, z);
 
-  const { wBone, complete } = createWorldRig(id, 0.016, 'quadruped', ctx);
+  const { wBone, complete } = createWorldRig(id, 0.016, 'quadruped', ctx, {
+    motionProfile: ctx.motionProfile ?? BOAR_MOTION_PROFILE,
+    availableActions: ctx.availableActions ?? BOAR_AVAILABLE_ACTIONS,
+  });
 
   // Compact sloping hindquarters (`pelvis`, y = 22, z = -14)
   wBone('pelvis', 'root', [0, 22, -14], [-14, 14, 12, 34, -26, 0], (wg) => {
@@ -1701,7 +2002,6 @@ function buildBrambleWildBoar(id, ctx) {
       ],
       boarHide
     );
-    // Jagged dark razorback dorsal bristle crest rising to y = 44!
     for (let z = -3; z <= 16; z += 3) {
       const crestTop = 39 + Math.round(Math.max(0, 5 - Math.abs(z - 8) * 0.45));
       wg.sweep([[0, 35, z, 2.2, 2.2, 2.0], [0, crestTop, z - 1, 1.1, 2.0, 1.5]], razorBlack);
@@ -1724,11 +2024,10 @@ function buildBrambleWildBoar(id, ctx) {
       ],
       boarHide
     );
-    // Flat fleshy rooting snout disc with twin nostrils
     wg.ellipsoid(0, 21.5, 39.5, 3.5, 3.0, 1.6, snoutFlesh);
     for (const s of [-1, 1]) {
       wg.set(s * 1.4, 22, 41, 0x291a18);
-      wg.ellipsoid(s * 5.6, 28, 27, 1.4, 1.4, 1.6, 0xd47a28); // fierce amber boar eye
+      wg.ellipsoid(s * 5.6, 28, 27, 1.4, 1.4, 1.6, 0xd47a28);
       wg.set(s * 6, 28, 28, 0x141010);
     }
   });
@@ -1736,7 +2035,6 @@ function buildBrambleWildBoar(id, ctx) {
   // Lower jaw armed with sweeping curved ivory-white tusks (`jaw`)
   wBone('jaw', 'head', [0, 19, 25], [-13, 13, 15, 30, 22, 39], (wg) => {
     wg.sweep([[0, 19.5, 25, 4.2, 2.4, 4.0], [0, 19, 35, 2.6, 1.8, 3.5]], bristleUmber);
-    // Outward-and-upward curved ivory boar tusks!
     for (const s of [-1, 1]) {
       wg.line(
         [
@@ -1822,7 +2120,6 @@ function buildNorthernGreyWolf(id, ctx) {
       ],
       wolfCoat
     );
-    // Shaggy winter shoulder & chest ruff
     wg.ellipsoid(0, 30, 15, 10.4, 9.5, 6.2, (x, y, z) => (y < 30 ? frostWhite(x, y, z) : silverGrey(x, y, z)));
   });
 
@@ -1836,7 +2133,6 @@ function buildNorthernGreyWolf(id, ctx) {
     wg.ellipsoid(0, 42, 26, 6.8, 6.0, 6.5, (x, y, z) =>
       y < 41 && Math.abs(x) >= 4 ? frostWhite(x, y, z) : y > 44 ? saddleCharcoal(x, y, z) : silverGrey(x, y, z)
     );
-    // Cheek fur flares
     for (const s of [-1, 1]) {
       wg.ellipsoid(s * 6.8, 40, 25, 2.2, 3.2, 3.5, frostWhite);
       wg.ellipsoid(s * 4.4, 44, 29.5, 1.5, 1.4, 1.8, amberEye);
@@ -1932,7 +2228,6 @@ function buildMountainBrownBear(id, ctx) {
       ],
       bearCoat
     );
-    // Signature grizzly muscular dorsal shoulder hump rising to y = 57!
     wg.ellipsoid(0, 48, 13, 12.0, 9.2, 10.5, (x, y, z) => (y > 50 ? humpGold(x, y, z) : bearCinnamon(x, y, z)));
   });
 
@@ -1972,7 +2267,6 @@ function buildMountainBrownBear(id, ctx) {
       });
       wBone(`leg_${fKey}${side}_lower`, `leg_${fKey}${side}_upper`, [s * 11, 13, lz], [-20, 20, 0, 17, lz - 8, lz + 13], (wg) => {
         wg.sweep([[s * 11.5, 13, lz, 4.4, 4.2, 4.4], [s * 11.5, 3, lz + 1, 4.6, 3.2, 5.2]], limbDark);
-        // Broad plantigrade bear paw pad + 5 curved ivory digging claws at y = 0..2
         wg.ellipsoid(s * 11.5, 2, lz + 3, 5.0, 2.2, 5.8, limbDark);
         for (let c = -2; c <= 2; c += 1) {
           wg.line(
@@ -2010,7 +2304,9 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
   c2_fauna_tree_sparrow: {
     build: buildTreeSparrow,
     vs: 0.006,
-    span: [39, 31, 44],
+    span: [51, 31, 44],
+    motionProfile: SPARROW_MOTION_PROFILE,
+    availableActions: SPARROW_AVAILABLE_ACTIONS,
   },
   c2_fauna_pond_green_frog: {
     build: buildPondGreenFrog,
@@ -2020,7 +2316,9 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
   c2_fauna_pine_red_squirrel: {
     build: buildPineRedSquirrel,
     vs: 0.0075,
-    span: [17, 44, 42],
+    span: [17, 45, 47],
+    motionProfile: SQUIRREL_MOTION_PROFILE,
+    availableActions: SQUIRREL_AVAILABLE_ACTIONS,
   },
   c2_fauna_tidal_sand_crab: {
     build: buildTidalSandCrab,
@@ -2035,7 +2333,9 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
   c2_fauna_reed_mallard_duck: {
     build: buildReedMallardDuck,
     vs: 0.011,
-    span: [43, 39, 54],
+    span: [73, 39, 54],
+    motionProfile: DUCK_MOTION_PROFILE,
+    availableActions: DUCK_AVAILABLE_ACTIONS,
   },
   c2_fauna_thicket_hedgehog: {
     build: buildThicketHedgehog,
@@ -2045,7 +2345,9 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
   c2_fauna_speckled_farm_hen: {
     build: buildSpeckledFarmHen,
     vs: 0.011,
-    span: [37, 45, 46],
+    span: [61, 45, 46],
+    motionProfile: HEN_MOTION_PROFILE,
+    availableActions: HEN_AVAILABLE_ACTIONS,
   },
   c2_fauna_highland_wool_sheep: {
     build: buildHighlandWoolSheep,
@@ -2061,6 +2363,8 @@ export const PART1_FAUNA_V3_CONFIGS = Object.freeze({
     build: buildBrambleWildBoar,
     vs: 0.016,
     span: [25, 47, 74],
+    motionProfile: BOAR_MOTION_PROFILE,
+    availableActions: BOAR_AVAILABLE_ACTIONS,
   },
   c2_fauna_northern_grey_wolf: {
     build: buildNorthernGreyWolf,
@@ -2080,5 +2384,8 @@ export function upgradeC2FaunaPart1Entry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
   const spec = PART1_FAUNA_V3_CONFIGS[entry.id];
   if (!spec) return entry;
-  return upgrade(entry, spec.build, spec.vs, spec.span);
+  const overrides = {};
+  if (spec.motionProfile) overrides.motionProfile = spec.motionProfile;
+  if (spec.availableActions) overrides.availableActions = spec.availableActions;
+  return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }

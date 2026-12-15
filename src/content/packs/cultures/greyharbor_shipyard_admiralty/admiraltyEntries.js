@@ -835,8 +835,8 @@ function createGildedMerchantBrigantineEntry() {
   const nameEn = 'Greyharbor Gilded Sea-Lion Twin-Mast Armed Merchant Brigantine';
   const lore = '自由海商同盟远洋护航主力双桅横纵混合帆武装商船，二点三零米包铜深龙骨稳压大洋风浪，前桅挂双层横帆抢顺风极速，主桅配纵帆兼顾侧风机动，船首昂立鎏金咆哮海狮像，艉楼齐备舵轮与双盏金灯。';
   const draftDepthM = 2.3;
-  const hullLengthM = 16.56;
-  const beamWidthM = 5.52;
+  const hullLengthM = 4.78;
+  const beamWidthM = 1.61;
 
   const { bounds, budget } = measureAdmiraltyLod0(
     id,
@@ -851,12 +851,12 @@ function createGildedMerchantBrigantineEntry() {
   ]);
 
   const deckStationAnchors = [
-    { stationId: 'helm_poop_wheel', role: 'helm', labelZh: '艉楼鎏金舵轮掌舵位', localOffset: { x: 0, y: 2.07, z: -4.35 } },
-    { stationId: 'mainmast_brig_trim', role: 'sail_trim', labelZh: '主桅纵横帆缭绳操帆位', localOffset: { x: 0, y: 1.15, z: -2.1 } },
-    { stationId: 'foremast_yard_trim', role: 'sail_trim', labelZh: '前桅横帆桁索操帆位', localOffset: { x: 0, y: 1.15, z: 2.25 } },
-    { stationId: 'port_gunwale_deck', role: 'crew_deck', labelZh: '左舷护航炮甲板警戒位', localOffset: { x: -1.45, y: 1.15, z: 0.25 } },
-    { stationId: 'starboard_gunwale_deck', role: 'crew_deck', labelZh: '右舷海商押运观海位', localOffset: { x: 1.45, y: 1.15, z: 0.25 } },
-    { stationId: 'lion_prow_pet_perch', role: 'pet_station', labelZh: '鎏金狮首斜桅伴侣宠物站位', localOffset: { x: 0, y: 1.61, z: 6.2 } },
+    { stationId: 'helm_poop_wheel', role: 'helm', labelZh: '艉楼鎏金舵轮掌舵位', localOffset: { x: 0, y: 0.96, z: -1.85 } },
+    { stationId: 'mainmast_brig_trim', role: 'sail_trim', labelZh: '主桅纵横帆缭绳操帆位', localOffset: { x: 0, y: 0.6, z: -0.78 } },
+    { stationId: 'foremast_yard_trim', role: 'sail_trim', labelZh: '前桅横帆桁索操帆位', localOffset: { x: 0, y: 0.6, z: 0.72 } },
+    { stationId: 'port_gunwale_deck', role: 'crew_deck', labelZh: '左舷护航炮甲板警戒位', localOffset: { x: -0.58, y: 0.6, z: 0.08 } },
+    { stationId: 'starboard_gunwale_deck', role: 'crew_deck', labelZh: '右舷海商押运观海位', localOffset: { x: 0.58, y: 0.6, z: 0.08 } },
+    { stationId: 'lion_prow_pet_perch', role: 'pet_station', labelZh: '鎏金狮首斜桅伴侣宠物站位', localOffset: { x: 0, y: 1.02, z: 2.18 } },
   ];
 
   const interactionSockets = Object.freeze(
@@ -880,10 +880,10 @@ function createGildedMerchantBrigantineEntry() {
     beamMeters: beamWidthM,
     draftMeters: draftDepthM,
     samplePointsLocal: Object.freeze([
-      Object.freeze({ x: 0, y: -draftDepthM, z: 6.6 }),
-      Object.freeze({ x: 0, y: -draftDepthM, z: -6.4 }),
-      Object.freeze({ x: -2.1, y: -1.1, z: 0 }),
-      Object.freeze({ x: 2.1, y: -1.1, z: 0 }),
+      Object.freeze({ x: 0, y: -draftDepthM, z: 2.15 }),
+      Object.freeze({ x: 0, y: -draftDepthM, z: -2.05 }),
+      Object.freeze({ x: -0.74, y: -1.1, z: 0 }),
+      Object.freeze({ x: 0.74, y: -1.1, z: 0 }),
       Object.freeze({ x: 0, y: -draftDepthM, z: 0 }),
     ]),
     deckFloors: Object.freeze([
@@ -892,8 +892,8 @@ function createGildedMerchantBrigantineEntry() {
         domainId: 3,
         floorId: 0,
         ownerId: 851,
-        bottomY: 0.8,
-        topY: 1.15,
+        bottomY: 0.4,
+        topY: 0.6,
         normalX: 0,
         normalY: 1,
         normalZ: 0,
@@ -903,8 +903,6 @@ function createGildedMerchantBrigantineEntry() {
     ]),
     colliders,
   });
-
-
 
   const iconRecipe = createAdmiraltyIconRecipe(id, {
     azimuthDeg: 42,

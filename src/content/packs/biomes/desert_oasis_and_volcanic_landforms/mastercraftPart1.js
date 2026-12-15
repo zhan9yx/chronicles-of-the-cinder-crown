@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/biomes/desert_oasis_and_volcanic_landforms/mastercraftPart1.js
- * Session 2 Wave 10 Carbon-08 V3 Mastercraft Part 1/2 (16 entries):
+ * Session 2 Voxel V3.2 Mastercraft Part 1/2 (16 entries):
  * - 7 Desert & Volcanic Mineral Micro-Landscapes (small_props_culinary_relics, vs = 0.0075m..0.0078m, max side <= 1.14m)
  * - 9 Oasis Founts, Date Palms, Golden Poplar & Redrock Arch Landforms (flora_and_landforms, vs = 0.026m..0.040m)
  */
@@ -28,8 +28,59 @@ function canyonStrata(paletteHexes) {
   };
 }
 
+function fillCol(g, x, y0, y1, z, fn) {
+  const top = Math.min(g.dimY - 1, y1);
+  for (let y = Math.max(0, y0); y <= top; y += 1) {
+    g.set(x, y, z, typeof fn === 'function' ? fn(x, y, z) : fn);
+  }
+}
+
 function finalizeGrounded(id, g, ctx) {
   g.pruneFloatingVoxels({ policy: 'ground' });
+  return finish(id, g, ctx);
+}
+
+function finalizeSingleGrounded(id, g, ctx) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const { cells, dimX: X, dimZ: Z } = g;
+  const S = X * Z;
+  const total = cells.length;
+  const comp = new Int32Array(total);
+  const queue = new Uint32Array(total);
+  let compId = 0;
+  let bestId = 0;
+  let bestCount = 0;
+
+  for (let i = 0; i < total; i += 1) {
+    if (!cells[i] || comp[i]) continue;
+    compId += 1;
+    let head = 0;
+    let tail = 0;
+    comp[i] = compId;
+    queue[tail++] = i;
+    while (head < tail) {
+      const cur = queue[head++];
+      const x = cur % X;
+      const y = (cur / S) | 0;
+      const z = ((cur / X) | 0) % Z;
+      if (x > 0 && cells[cur - 1] && !comp[cur - 1]) { comp[cur - 1] = compId; queue[tail++] = cur - 1; }
+      if (x + 1 < X && cells[cur + 1] && !comp[cur + 1]) { comp[cur + 1] = compId; queue[tail++] = cur + 1; }
+      if (z > 0 && cells[cur - X] && !comp[cur - X]) { comp[cur - X] = compId; queue[tail++] = cur - X; }
+      if (z + 1 < Z && cells[cur + X] && !comp[cur + X]) { comp[cur + X] = compId; queue[tail++] = cur + X; }
+      if (y > 0 && cells[cur - S] && !comp[cur - S]) { comp[cur - S] = compId; queue[tail++] = cur - S; }
+      if (y + 1 < g.dimY && cells[cur + S] && !comp[cur + S]) { comp[cur + S] = compId; queue[tail++] = cur + S; }
+    }
+    if (tail > bestCount) {
+      bestCount = tail;
+      bestId = compId;
+    }
+  }
+
+  if (compId > 1) {
+    for (let i = 0; i < total; i += 1) {
+      if (cells[i] && comp[i] !== bestId) cells[i] = 0;
+    }
+  }
   return finish(id, g, ctx);
 }
 
@@ -84,31 +135,61 @@ function buildBleachedBoneSandMoundV3(id, ctx) {
   return finalizeGrounded(id, g, ctx);
 }
 
-// 2. c10_dsv_desert_rose_gypsum_cluster (max side ~0.88m <= 0.96m)
+// 2. c10_dsv_desert_rose_gypsum_cluster (max side ~0.82m <= 1.2m, minY === 0, zero platter disk)
 function buildDesertRoseGypsumClusterV3(id, ctx) {
-  const g = grid(120, 70, 114, PROP_VS);
-  const saltCrust = paint('ashlar', 0xe8dfd0);
-  const sabkhaSand = paint('tile', 0xcfa16b);
-  const brineClay = paint('plaster', 0x8f6942);
-  const roseDeep = paint('plaster', 0xc47e58);
-  const roseMid = paint('plaster', 0xdfa684);
-  const roseWarm = paint('ashlar', 0xebc09e);
-  const roseRim = paint('ashlar', 0xf6eadb);
+  const g = grid(112, 66, 102, PROP_VS);
+  const hostRedrock = canyonStrata([0x7a341e, 0xa34d2c, 0xc77d48, 0xdfb17b]);
+  const fractureSand = paint('tile', 0xc99960);
+  const matrixOchre = paint('plaster', 0x91663f);
+  const roseCore = paint('plaster', 0xb86e49);
+  const roseDeep = paint('plaster', 0xc9825c);
+  const roseMid = paint('plaster', 0xe0a885);
+  const roseWarm = paint('ashlar', 0xedc4a2);
+  const roseRim = paint('ashlar', 0xf7ece0);
 
-  for (let z = 3; z <= 110; z += 1) {
-    for (let x = 3; x <= 116; x += 1) {
-      const nx = (x - 60) / 56;
-      const nz = (z - 57) / 53;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 9));
-      const fn = d > 0.78 ? saltCrust : d < 0.35 ? brineClay : sabkhaSand;
-      g.box(x, 0, z, x, h, z, fn);
+  // Asymmetric fractured L-and-spur sandstone host-rock matrix of uneven thickness (zero round platter)
+  const rockSpurs = [
+    { ax: 26, az: 70, bx: 56, bz: 48, w0: 11, w1: 15, h0: 5, h1: 12 },
+    { ax: 56, az: 48, bx: 90, bz: 36, w0: 14, w1: 10, h0: 12, h1: 6 },
+    { ax: 52, az: 52, bx: 76, bz: 80, w0: 11, w1: 8, h0: 10, h1: 4 },
+  ];
+  for (let z = 6; z <= 95; z += 1) {
+    for (let x = 8; x <= 105; x += 1) {
+      let bestH = -1;
+      let edgeDist = 0;
+      for (const sp of rockSpurs) {
+        const vx = sp.bx - sp.ax;
+        const vz = sp.bz - sp.az;
+        const t = Math.max(0, Math.min(1, ((x - sp.ax) * vx + (z - sp.az) * vz) / (vx * vx + vz * vz)));
+        const px = sp.ax + vx * t;
+        const pz = sp.az + vz * t;
+        const jag = Math.sin(x * 0.14 + z * 0.11) * 1.6;
+        const halfW = sp.w0 + (sp.w1 - sp.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const stepShelf = Math.floor((sp.h0 + (sp.h1 - sp.h0) * t) * Math.pow(frac, 0.45));
+          if (stepShelf > bestH) {
+            bestH = stepShelf;
+            edgeDist = frac;
+          }
+        }
+      }
+      if (bestH >= 1) {
+        const fn = bestH >= 8 ? hostRedrock : edgeDist < 0.32 ? fractureSand : matrixOchre;
+        fillCol(g, x, 0, bestH, z, fn);
+      }
     }
   }
 
-  // Watertight implicit grid-space lenticular gypsum petal blade (zero forward-splat Moire pinholes)
-  const stampPetal = (cx, cy, cz, radius, yaw, tilt, thick = 2.6, shadeFn = roseMid) => {
+  // Angular fractured red-sandstone cleavage blocks emerging from the asymmetric matrix
+  g.box(46, 0, 38, 66, 15, 56, hostRedrock);
+  g.box(22, 0, 62, 40, 11, 78, hostRedrock);
+  g.box(78, 0, 28, 94, 10, 43, matrixOchre);
+  g.clearBox(61, 8, 38, 67, 16, 44);
+
+  // Watertight implicit grid-space lenticular selenite gypsum petal blade
+  const stampPetal = (cx, cy, cz, radius, yaw, tilt, thick = 2.4, shadeFn = roseMid) => {
     const ca = Math.cos(yaw);
     const sa = Math.sin(yaw);
     const ct = Math.cos(tilt);
@@ -125,7 +206,7 @@ function buildDesertRoseGypsumClusterV3(id, ctx) {
     const bound = Math.ceil(radius + thick + 1);
     const x0 = Math.max(1, Math.floor(cx - bound));
     const x1 = Math.min(g.dimX - 2, Math.ceil(cx + bound));
-    const y0 = Math.max(2, Math.floor(cy - bound));
+    const y0 = Math.max(1, Math.floor(cy - bound));
     const y1 = Math.min(g.dimY - 2, Math.ceil(cy + bound));
     const z0 = Math.max(1, Math.floor(cz - bound));
     const z1 = Math.min(g.dimZ - 2, Math.ceil(cz + bound));
@@ -144,7 +225,7 @@ function buildDesertRoseGypsumClusterV3(id, ctx) {
           if (rho > 1.0) continue;
           const halfT = thick * (1 - rho * rho * 0.55);
           if (Math.abs(dw) <= halfT) {
-            const fn = rho > 0.85 ? roseRim : rho < 0.36 ? roseDeep : shadeFn;
+            const fn = rho > 0.84 ? roseRim : rho < 0.34 ? roseCore : rho < 0.54 ? roseDeep : shadeFn;
             g.set(px, py, pz, fn(px, py, pz));
           }
         }
@@ -153,24 +234,25 @@ function buildDesertRoseGypsumClusterV3(id, ctx) {
   };
 
   for (const ros of [
-    { cx: 60, cy: 29, cz: 56, scale: 1.0, petals: 7 },
-    { cx: 34, cy: 20, cz: 66, scale: 0.58, petals: 4 },
-    { cx: 85, cy: 21, cz: 46, scale: 0.60, petals: 4 },
+    { cx: 56, cy: 26, cz: 48, scale: 0.88, petals: 6 },
+    { cx: 31, cy: 18, cz: 69, scale: 0.52, petals: 4 },
+    { cx: 84, cy: 18, cz: 36, scale: 0.50, petals: 4 },
+    { cx: 70, cy: 14, cz: 74, scale: 0.40, petals: 3 },
   ]) {
-    g.ellipsoid(ros.cx, Math.round(ros.cy * 0.52), ros.cz, 11 * ros.scale, 8 * ros.scale, 11 * ros.scale, roseDeep);
+    g.ellipsoid(ros.cx, Math.max(6, Math.round(ros.cy * 0.48)), ros.cz, 9.5 * ros.scale, 7.5 * ros.scale, 9.5 * ros.scale, roseDeep);
     for (let i = 0; i < ros.petals; i += 1) {
-      const yaw = i * 2.39996;
+      const yaw = i * 2.39996 + ros.cx * 0.05;
       const tier = i / ros.petals;
-      const tilt = 0.36 + tier * 0.76;
-      const rad = (17 - tier * 3.5) * ros.scale;
-      const ox = ros.cx + Math.cos(yaw) * 5 * ros.scale;
-      const oy = ros.cy + tier * 13 * ros.scale - 4;
-      const oz = ros.cz + Math.sin(yaw) * 5 * ros.scale;
-      stampPetal(ox, oy, oz, rad, yaw + 0.35, tilt, 2.5 * ros.scale + 0.7, i % 2 === 0 ? roseMid : roseWarm);
+      const tilt = 0.34 + tier * 0.78;
+      const rad = (16.5 - tier * 3.2) * ros.scale;
+      const ox = ros.cx + Math.cos(yaw) * 4.5 * ros.scale;
+      const oy = ros.cy + tier * 12 * ros.scale - 4;
+      const oz = ros.cz + Math.sin(yaw) * 4.5 * ros.scale;
+      stampPetal(ox, oy, oz, rad, yaw + 0.35, tilt, 2.3 * ros.scale + 0.65, i % 2 === 0 ? roseMid : roseWarm);
     }
   }
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSingleGrounded(id, g, ctx);
 }
 
 // 3. c10_dsv_oasis_terracotta_flume (max side 1.05m <= 1.14m)
@@ -474,13 +556,13 @@ function buildHematiteVeinOutcropV3(id, ctx) {
 // Group B: 9 Oasis Founts, Date Palms, Golden Poplar & Redrock Arch (rule.index === 4)
 // ============================================================================
 
-// 8. c10_dsv_fruiting_date_palm_clump (y >= 3.2m, min(w,d) >= 0.65 * y)
+// 8. c10_dsv_fruiting_date_palm_clump (asymmetric rocky oasis bank, zero coaster disk, LOD0 <= 158k, LOD1 <= 48k)
 function buildFruitingDatePalmClumpV3(id, ctx) {
-  const vs = 0.032; // 140x124x136 -> ~4.48m x 3.97m x 4.35m (min(w,d)/y = 1.10 >> 0.65!)
+  const vs = 0.032;
   const g = grid(142, 126, 138, vs);
   const sand = duneSand(0xdcae62, 0xf0ca86);
   const loam = paint('plaster', 0x523c26);
-  const sandstone = paint('ashlar', 0xc99655);
+  const sandstone = canyonStrata([0x9e5c2b, 0xc99655, 0xe8c488]);
   const water = paint('glaze', 0x28b5b8);
   const palmBark = (x, y, z) =>
     ((y + ((x + z) & 1) * 2) % 5 === 0 ? paint('ashlar', 0x4d311c) : paint('timber', 0x7a5333))(x, y, z);
@@ -490,41 +572,61 @@ function buildFruitingDatePalmClumpV3(id, ctx) {
   const dateGold = paint('glaze', 0xe0851f);
   const dateRed = paint('glaze', 0xa62c24);
 
-  // Broad oasis spring-margin hummock with sandstone boulders & turquoise seep puddle (y = 0..13)
-  for (let z = 3; z <= 134; z += 1) {
-    for (let x = 3; x <= 138; x += 1) {
-      const nx = (x - 71) / 67;
-      const nz = (z - 69) / 65;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.02) continue;
-      const h = Math.max(2, Math.round((1 - Math.min(1, d * d)) * 10 + Math.sin(x * 0.12 + z * 0.1) * 1.4));
-      const inPool = Math.hypot(x - 86, z - 82) < 17;
-      if (inPool) {
-        g.box(x, 0, z, x, 5, z, loam);
-        g.box(x, 6, z, x, 7, z, water);
-      } else {
-        g.box(x, 0, z, x, h, z, d < 0.45 ? loam : sand);
+  // Asymmetric crescent rocky oasis bank & palm root-mound (deep concave SE & NW cutouts, zero disk)
+  const bankSpurs = [
+    { ax: 44, az: 54, bx: 72, bz: 66, w0: 15, w1: 19, h0: 8, h1: 13 },
+    { ax: 72, az: 66, bx: 78, bz: 102, w0: 18, w1: 13, h0: 12, h1: 7 },
+    { ax: 72, az: 66, bx: 106, bz: 58, w0: 16, w1: 12, h0: 11, h1: 9 },
+  ];
+  for (let z = 24; z <= 120; z += 1) {
+    for (let x = 22; x <= 122; x += 1) {
+      let bestH = -1;
+      for (const sp of bankSpurs) {
+        const vx = sp.bx - sp.ax;
+        const vz = sp.bz - sp.az;
+        const t = Math.max(0, Math.min(1, ((x - sp.ax) * vx + (z - sp.az) * vz) / (vx * vx + vz * vz)));
+        const px = sp.ax + vx * t;
+        const pz = sp.az + vz * t;
+        const jag = Math.sin(x * 0.21 + z * 0.16) * 2.6 + Math.cos(x * 0.12 - z * 0.23) * 2.0;
+        const halfW = sp.w0 + (sp.w1 - sp.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round((sp.h0 + (sp.h1 - sp.h0) * t) * Math.pow(frac, 0.5));
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        const inSeep = Math.hypot(x - 86, z - 78) < 10 && bestH >= 4;
+        if (inSeep) {
+          fillCol(g, x, 0, 3, z, loam);
+          fillCol(g, x, 4, 5, z, water);
+        } else {
+          fillCol(g, x, 0, bestH, z, bestH >= 9 ? loam : x > 86 ? sandstone : sand);
+        }
       }
     }
   }
-  g.ellipsoid(104, 10, 74, 10, 5, 8, sandstone);
-  g.ellipsoid(52, 11, 88, 9, 5, 7, frondMid);
+
+  // Jagged sandstone outcrop ledges & fibrous root buttresses
+  g.box(94, 0, 50, 112, 13, 66, sandstone);
+  g.ellipsoid(50, 7, 56, 9, 5, 7, frondMid);
+  for (const [rx0, rz0, rx1, rz1] of [[68, 66, 54, 42], [68, 66, 86, 46], [62, 68, 38, 72], [68, 74, 88, 98]]) {
+    strand(g, [[rx0, 11, rz0], [Math.round((rx0 + rx1) * 0.5), 6, Math.round((rz0 + rz1) * 0.5)], [rx1, 1, rz1]], palmBark, 2.2);
+  }
 
   // Helper sculpting a diamond-scaled leaning date palm with arching pinnate fronds & ripe date clusters
   const growDatePalm = (pts, crownPt, frondLen, frondCount, rBase) => {
     strand(g, pts, palmBark, rBase);
-    // Persistent diamond leaf-base husks below crownheart
     g.ellipsoid(crownPt[0], crownPt[1] - 3, crownPt[2], rBase + 1.8, 3.5, rBase + 1.8, palmBark);
 
-    // Hanging heavy golden-amber & crimson ripe date fruit stalks beneath frond crown
     for (let b = 0; b < 4; b += 1) {
       const ba = b * (Math.PI / 2) + 0.4;
       const fx = Math.round(crownPt[0] + Math.cos(ba) * 6);
       const fz = Math.round(crownPt[2] + Math.sin(ba) * 6);
-      strand(g, [crownPt, [fx, crownPt[1] - 3, fz], [fx, crownPt[1] - 11, fz]], b % 2 === 0 ? dateGold : dateRed, 2.2);
+      strand(g, [crownPt, [fx, crownPt[1] - 3, fz], [fx, crownPt[1] - 11, fz]], b % 2 === 0 ? dateGold : dateRed, 2.1);
     }
 
-    // Arching feather-pinnate palm fronds radiating in 2 tiers
     for (let i = 0; i < frondCount; i += 1) {
       const a = (i / frondCount) * Math.PI * 2 + (frondCount % 2) * 0.25;
       const upper = i % 2 === 0;
@@ -536,7 +638,7 @@ function buildFruitingDatePalmClumpV3(id, ctx) {
       const spineFn = i % 3 === 0 ? frondLime : upper ? frondMid : frondDeep;
 
       let prev = crownPt;
-      const segs = 10;
+      const segs = 9;
       for (let s = 1; s <= segs; s += 1) {
         const t = s / segs;
         const r = len * t;
@@ -546,44 +648,24 @@ function buildFruitingDatePalmClumpV3(id, ctx) {
           Math.round(crownPt[1] + rise),
           Math.round(crownPt[2] + sa * r),
         ];
-        strand(g, [prev, cur], spineFn, t < 0.35 ? 1.4 : 1.0);
-        // Drooping pinnate V-leaflets along both sides of frond rachis
-        if (s >= 2 && s <= 9) {
-          const pinLen = Math.max(2, Math.round(7.5 * Math.sin(t * Math.PI)));
+        strand(g, [prev, cur], spineFn, t < 0.38 ? 1.5 : 1.1);
+        if (s >= 2 && s <= 8 && s % 2 === 0) {
+          const pinLen = Math.max(2, Math.round(7.0 * Math.sin(t * Math.PI)));
           const drop = Math.max(1, Math.round(pinLen * 0.55));
-          const leafFn = s % 2 === 0 ? frondMid : frondDeep;
-          strand(g, [cur, [Math.round(cur[0] + px * pinLen), cur[1] - drop, Math.round(cur[2] + pz * pinLen)]], leafFn, 0);
-          strand(g, [cur, [Math.round(cur[0] - px * pinLen), cur[1] - drop, Math.round(cur[2] - pz * pinLen)]], leafFn, 0);
+          const leafFn = s % 4 === 0 ? frondMid : frondDeep;
+          strand(g, [cur, [Math.round(cur[0] + px * pinLen), cur[1] - drop, Math.round(cur[2] + pz * pinLen)]], leafFn, 0.9);
+          strand(g, [cur, [Math.round(cur[0] - px * pinLen), cur[1] - drop, Math.round(cur[2] - pz * pinLen)]], leafFn, 0.9);
         }
         prev = cur;
       }
     }
   };
 
-  // Three leaning palms splaying into a broad lush oasis canopy (spanning full ~138 x 124 x 134)
-  growDatePalm(
-    [[68, 8, 66], [74, 38, 63], [83, 74, 60], [90, 108, 58]],
-    [90, 108, 58],
-    46,
-    12,
-    4.2
-  );
-  growDatePalm(
-    [[62, 8, 68], [52, 32, 62], [43, 60, 54], [38, 84, 49]],
-    [38, 84, 49],
-    35,
-    10,
-    3.5
-  );
-  growDatePalm(
-    [[67, 8, 73], [70, 26, 84], [73, 48, 94], [75, 66, 99]],
-    [75, 66, 99],
-    34,
-    9,
-    3.0
-  );
+  growDatePalm([[68, 8, 66], [74, 38, 63], [83, 74, 60], [90, 108, 58]], [90, 108, 58], 45, 10, 4.2);
+  growDatePalm([[62, 8, 68], [52, 32, 62], [43, 60, 54], [38, 84, 49]], [38, 84, 49], 34, 9, 3.5);
+  growDatePalm([[69, 8, 74], [71, 26, 84], [73, 48, 94], [75, 66, 99]], [75, 66, 99], 33, 8, 3.0);
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSingleGrounded(id, g, ctx);
 }
 
 // 9. c10_dsv_oasis_clear_stone_fount
@@ -599,7 +681,6 @@ function buildOasisClearStoneFountV3(id, ctx) {
   const fern = paint('thatch', 0x3b853c);
   const lily = paint('thatch', 0x6abf4b);
 
-  // Rippled desert sand apron + terraced travertine spring basin (y = 0..18)
   for (let z = 3; z <= 134; z += 1) {
     for (let x = 3; x <= 138; x += 1) {
       const nx = (x - 71) / 67;
@@ -620,18 +701,15 @@ function buildOasisClearStoneFountV3(id, ctx) {
     }
   }
 
-  // Stratified redrock artesian springhead cliff on NW rim (peaking at y = 75)
   g.ellipsoid(42, 28, 42, 26, 24, 22, redrock);
   g.ellipsoid(36, 52, 38, 19, 23, 17, redrock);
   g.box(22, 62, 26, 50, 68, 48, travertine);
 
-  // Two-step cascading turquoise & white-foam waterfall pouring into fount pool
   g.box(43, 34, 42, 53, 52, 52, turquoise);
   g.box(46, 13, 49, 57, 36, 60, turquoise);
   strand(g, [[46, 51, 46], [50, 35, 53], [54, 14, 60]], foam, 2.2);
   g.ellipsoid(56, 13, 62, 9, 2, 8, foam);
 
-  // Floating lotus lily pads with pink blooms & lush waterside fern clusters
   for (const [lx, lz] of [[78, 66], [90, 78], [68, 86]]) {
     g.ellipsoid(lx, 14, lz, 5.5, 1.0, 5.5, lily);
     g.ellipsoid(lx, 15, lz, 2.0, 1.6, 2.0, 0xf5698c);
@@ -643,11 +721,12 @@ function buildOasisClearStoneFountV3(id, ctx) {
   return finalizeGrounded(id, g, ctx);
 }
 
-// 10. c10_dsv_dune_columnar_cactus (y >= 3.2m, min(w,d) >= 0.65 * y)
+// 10. c10_dsv_dune_columnar_cactus (jagged desert flagstones & irregular gravel spurs, zero coaster disk)
 function buildDuneColumnarCactusV3(id, ctx) {
-  const vs = 0.030; // 122x120x118 -> ~3.66m x 3.60m x 3.54m (min(w,d)/y = 0.98 >> 0.65!)
+  const vs = 0.030;
   const g = grid(124, 122, 120, vs);
   const sand = duneSand(0xdcae62, 0xf2cc88);
+  const gravel = paint('ashlar', 0xa89274);
   const redrock = canyonStrata([0x993a22, 0xc7542e, 0xdba058]);
   const cactusBody = paint('scale', 0x2d8246);
   const cactusShade = paint('scale', 0x1b572e);
@@ -655,26 +734,45 @@ function buildDuneColumnarCactusV3(id, ctx) {
   const bloomPink = paint('glaze', 0xf2577b);
   const bloomGold = paint('glaze', 0xfad648);
 
-  // Broad rocky desert sand & redrock slab hummock spanning full ~120 x 116 base (y = 0..16)
-  for (let z = 3; z <= 116; z += 1) {
-    for (let x = 3; x <= 120; x += 1) {
-      const nx = (x - 62) / 58;
-      const nz = (z - 60) / 56;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 14 + Math.sin(x * 0.15 + z * 0.12) * 1.5));
-      g.box(x, 0, z, x, h, z, d < 0.35 ? redrock : sand);
+  // Asymmetric 3-pronged fractured desert flagstone & gravel ridge (zero circular base)
+  const flagstoneArms = [
+    { ax: 62, az: 60, bx: 94, bz: 36, w0: 17, w1: 12, h0: 13, h1: 8 },
+    { ax: 62, az: 60, bx: 28, bz: 86, w0: 17, w1: 12, h0: 13, h1: 7 },
+    { ax: 62, az: 60, bx: 30, bz: 34, w0: 14, w1: 10, h0: 12, h1: 10 },
+  ];
+  for (let z = 16; z <= 104; z += 1) {
+    for (let x = 14; x <= 110; x += 1) {
+      let bestH = -1;
+      for (const arm of flagstoneArms) {
+        const vx = arm.bx - arm.ax;
+        const vz = arm.bz - arm.az;
+        const t = Math.max(0, Math.min(1, ((x - arm.ax) * vx + (z - arm.az) * vz) / (vx * vx + vz * vz)));
+        const px = arm.ax + vx * t;
+        const pz = arm.az + vz * t;
+        const jag = Math.sin(x * 0.25 + z * 0.17) * 2.5 + Math.cos(x * 0.14 - z * 0.27) * 1.9;
+        const halfW = arm.w0 + (arm.w1 - arm.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round((arm.h0 + (arm.h1 - arm.h0) * t) * Math.pow(frac, 0.42));
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        const fn = bestH >= 9 ? redrock : (x + z) % 7 < 3 ? gravel : sand;
+        fillCol(g, x, 0, bestH, z, fn);
+      }
     }
   }
-  // Flanking desert sandstone boulders & companion golden-crowned barrel cacti near base edge
-  g.ellipsoid(26, 14, 34, 14, 9, 12, redrock);
-  g.ellipsoid(96, 13, 84, 15, 8, 13, redrock);
-  g.ellipsoid(94, 18, 36, 9, 10, 9, cactusBody);
-  g.ellipsoid(94, 28, 36, 4, 2, 4, bloomGold);
-  g.ellipsoid(30, 17, 84, 8, 9, 8, cactusBody);
-  g.ellipsoid(30, 26, 84, 4, 2, 4, bloomPink);
 
-  // Helper sculpting a vertical fluted 8-ribbed saguaro stem segment + crown blossoms
+  // Angular stepped desert flagstone slabs & companion blooming barrel cacti on outer spurs
+  g.box(22, 0, 26, 42, 16, 42, redrock);
+  g.box(48, 0, 50, 74, 14, 70, redrock);
+  g.ellipsoid(92, 14, 37, 8.5, 9.5, 8.5, cactusBody);
+  g.ellipsoid(92, 24, 37, 4, 2, 4, bloomGold);
+  g.ellipsoid(30, 13, 84, 8, 9, 8, cactusBody);
+  g.ellipsoid(30, 22, 84, 4, 2, 4, bloomPink);
+
   const stampRibbedColumn = (cx, cz, y0, y1, radius, withCrown = true) => {
     for (let y = y0; y <= y1; y += 1) {
       const taper = y > y1 - 7 ? Math.sqrt(Math.max(0.2, (y1 - y + 1) / 8)) : 1.0;
@@ -705,7 +803,6 @@ function buildDuneColumnarCactusV3(id, ctx) {
     }
   };
 
-  // Monarch central ribbed columnar saguaro trunk (y = 11..118) + 4 wide-spreading candelabra arms
   stampRibbedColumn(62, 60, 11, 118, 9.2, true);
   const arms = [
     { yJoint: 44, dx: -1, dz: 0, reach: 28, topY: 96, r: 6.4 },
@@ -729,69 +826,102 @@ function buildDuneColumnarCactusV3(id, ctx) {
     stampRibbedColumn(elbowX, elbowZ, arm.yJoint + 5, arm.topY, arm.r, true);
   }
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSingleGrounded(id, g, ctx);
 }
 
-// 11. c10_dsv_desert_tamarisk_thicket
+// 11. c10_dsv_desert_tamarisk_thicket (asymmetric L-crescent dune ridge & gnarly roots, LOD0 <= 158k, LOD1 <= 48k)
 function buildDesertTamariskThicketV3(id, ctx) {
   const vs = 0.028;
   const g = grid(136, 88, 132, vs);
   const sand = duneSand(0xdcad62, 0xf0ca86);
+  const sandShade = paint('plaster', 0xb3823e);
   const saltFrost = paint('ashlar', 0xebe4d5);
   const redBark = paint('timber', 0x6e2d36);
   const foliage = paint('thatch', 0x567a50);
   const foliageLight = paint('thatch', 0x769c68);
 
-  // Nebkha root-anchored sand mound rimmed with pale alkali salt crust (y = 0..22)
-  for (let z = 4; z <= 127; z += 1) {
-    for (let x = 4; x <= 131; x += 1) {
-      const nx = (x - 68) / 63;
-      const nz = (z - 66) / 61;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 20 + Math.sin(x * 0.2 + z * 0.18) * 1.5));
-      const fn = d > 0.78 && (x + z) % 5 < 3 ? saltFrost : sand;
-      g.box(x, 0, z, x, h, z, fn);
+  // Asymmetric L-shaped wind-carved dune ridge & exposed root bank (zero circular coaster pad)
+  const duneArms = [
+    { ax: 32, az: 84, bx: 68, bz: 62, w0: 13, w1: 18, h0: 7, h1: 17 },
+    { ax: 68, az: 62, bx: 106, bz: 48, w0: 18, w1: 12, h0: 17, h1: 8 },
+    { ax: 64, az: 66, bx: 84, bz: 98, w0: 13, w1: 9, h0: 12, h1: 5 },
+  ];
+  for (let z = 24; z <= 114; z += 1) {
+    for (let x = 18; x <= 122; x += 1) {
+      let bestH = -1;
+      for (const arm of duneArms) {
+        const vx = arm.bx - arm.ax;
+        const vz = arm.bz - arm.az;
+        const t = Math.max(0, Math.min(1, ((x - arm.ax) * vx + (z - arm.az) * vz) / (vx * vx + vz * vz)));
+        const px = arm.ax + vx * t;
+        const pz = arm.az + vz * t;
+        const jag = Math.sin(x * 0.22 + z * 0.16) * 2.4 + Math.cos(x * 0.13 - z * 0.21) * 1.8;
+        const halfW = arm.w0 + (arm.w1 - arm.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round((arm.h0 + (arm.h1 - arm.h0) * t) * Math.pow(frac, 0.55));
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        const fn = bestH <= 4 && (x + z) % 4 < 2 ? saltFrost : z > 72 ? sandShade : sand;
+        fillCol(g, x, 0, bestH, z, fn);
+      }
     }
   }
 
-  // 11 arching crimson-barked tamarisk branches crowned in grey-green foliage & lilac-pink flower plumes
-  for (let i = 0; i < 11; i += 1) {
-    const a = (i / 11) * Math.PI * 2;
-    const reach = 34 + (i % 3) * 8;
-    const topY = 52 + (i % 4) * 7;
+  // Exposed gnarly crimson-brown surface roots gripping the dune crest & desert floor
+  for (const [rx0, rz0, rx1, rz1] of [
+    [68, 62, 42, 40],
+    [68, 62, 96, 78],
+    [46, 74, 24, 92],
+    [90, 54, 114, 38],
+    [74, 78, 88, 104],
+  ]) {
+    strand(g, [[rx0, 14, rz0], [Math.round((rx0 + rx1) * 0.5), 7, Math.round((rz0 + rz1) * 0.5)], [rx1, 1, rz1]], redBark, 2.1);
+  }
+
+  // 9 arching crimson-barked tamarisk stems rising along the L-ridge with grey-green foliage & lilac plumes
+  const anchors = [
+    [68, 62], [52, 72], [84, 55], [64, 65], [76, 76],
+    [42, 78], [94, 51], [68, 62], [58, 68],
+  ];
+  for (let i = 0; i < anchors.length; i += 1) {
+    const [bx, bz] = anchors[i];
+    const a = (i / anchors.length) * Math.PI * 2 + 0.3;
+    const reach = 26 + (i % 3) * 8;
+    const topY = 50 + (i % 4) * 7;
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const mid = [Math.round(68 + ca * reach * 0.52), Math.round(32 + (i % 3) * 5), Math.round(66 + sa * reach * 0.52)];
-    const tip = [Math.round(68 + ca * reach), topY, Math.round(66 + sa * reach)];
-    strand(g, [[68 + Math.round(ca * 6), 16, 66 + Math.round(sa * 6)], mid, tip], redBark, 2.4);
+    const mid = [Math.round(bx + ca * reach * 0.5), Math.round(30 + (i % 3) * 5), Math.round(bz + sa * reach * 0.5)];
+    const tip = [Math.round(bx + ca * reach), topY, Math.round(bz + sa * reach)];
+    strand(g, [[bx, 12, bz], mid, tip], redBark, 2.3);
 
-    // Feathery tamarisk foliage cushion + upright tapering pink-lilac flower spikes
-    g.ellipsoid(tip[0], tip[1], tip[2], 12, 7, 12, i % 2 === 0 ? foliage : foliageLight);
-    for (let s = -1; s <= 1; s += 1) {
-      const px = tip[0] + s * 4;
-      const pz = tip[2] + (1 - Math.abs(s)) * 4;
+    g.ellipsoid(tip[0], tip[1], tip[2], 11, 6.5, 11, i % 2 === 0 ? foliage : foliageLight);
+    for (const s of [-1, 1]) {
+      const px = tip[0] + s * 3;
+      const pz = tip[2] - s * 2;
       strand(
         g,
-        [[px, tip[1] + 2, pz], [px + Math.round(ca * 4), tip[1] + 16 + (i % 3) * 2, pz + Math.round(sa * 4)]],
+        [[px, tip[1] + 2, pz], [px + Math.round(ca * 4), tip[1] + 15 + (i % 3) * 2, pz + Math.round(sa * 4)]],
         (i + s) % 2 === 0 ? 0xd95b82 : 0xf2a2be,
-        1.8
+        1.7
       );
     }
   }
-  // Central dense tamarisk crown heart
-  g.ellipsoid(68, 56, 66, 18, 10, 18, foliage);
-  for (let k = 0; k < 7; k += 1) {
-    const ka = k * 0.9;
+  g.ellipsoid(68, 54, 63, 16, 9, 15, foliage);
+  for (let k = 0; k < 5; k += 1) {
+    const ka = k * 1.25;
     strand(
       g,
-      [[68 + Math.round(Math.cos(ka) * 7), 60, 66 + Math.round(Math.sin(ka) * 7)], [68 + Math.round(Math.cos(ka) * 9), 78, 66 + Math.round(Math.sin(ka) * 9)]],
+      [[68 + Math.round(Math.cos(ka) * 6), 58, 63 + Math.round(Math.sin(ka) * 6)], [68 + Math.round(Math.cos(ka) * 8), 76, 63 + Math.round(Math.sin(ka) * 8)]],
       k % 2 === 0 ? 0xe36b92 : 0xf7bfd2,
-      2.0
+      1.9
     );
   }
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSingleGrounded(id, g, ctx);
 }
 
 // 12. c10_dsv_rippled_sand_dune_crest
@@ -804,7 +934,6 @@ function buildRippledSandDuneCrestV3(id, ctx) {
   const redAshlar = canyonStrata([0x9c3b22, 0xc75832, 0xe0a862]);
   const desertGrass = paint('thatch', 0x6c8a3e);
 
-  // Sweeping S-curved barchan sand-dune ridge with rhythmic windward ripples & steep leeward slipface
   for (let x = 3; x <= 150; x += 1) {
     const u = (x - 77) / 73;
     const crestZ = 74 - Math.round(Math.cos(u * Math.PI * 0.85) * 16);
@@ -814,13 +943,11 @@ function buildRippledSandDuneCrestV3(id, ctx) {
       let h;
       let fn;
       if (z <= crestZ) {
-        // Gentle windward slope with crisp sinuous aeolian ripples
         const t = (z - 3) / Math.max(1, crestZ - 3);
         const ripple = Math.round(Math.sin(z * 0.55 + Math.sin(x * 0.08) * 3.5) * 1.4);
         h = Math.round((4 + Math.pow(t, 1.35) * (peakH - 4) + ripple) * edgeFade);
         fn = Math.abs(z - crestZ) <= 2 ? crestGold : windwardSand;
       } else {
-        // Knife-sharp steep leeward avalanche slipface
         const t = (z - crestZ) / Math.max(1, 130 - crestZ);
         h = Math.round((peakH * Math.pow(Math.max(0, 1 - t), 1.75) + 3) * edgeFade);
         fn = slipfaceShade;
@@ -831,7 +958,6 @@ function buildRippledSandDuneCrestV3(id, ctx) {
     }
   }
 
-  // Half-buried weathered red-sandstone boundary ashlar block & hardy grass tufts at leeward toe
   g.box(96, 2, 98, 120, 24, 116, redAshlar);
   g.box(98, 24, 100, 116, 28, 114, redAshlar);
   g.ellipsoid(52, 12, 106, 9, 7, 8, desertGrass);
@@ -853,14 +979,12 @@ function buildOasisReedWaterPondV3(id, ctx) {
   const reedPlume = paint('silk', 0xe8dab8);
   const cattail = paint('timber', 0x5c3620);
 
-  // Crescent desert oasis water pond with dark fertile mud bank & sandy south drinking ford (y = 0..14)
   for (let z = 3; z <= 138; z += 1) {
     for (let x = 3; x <= 144; x += 1) {
       const nx = (x - 74) / 70;
       const nz = (z - 71) / 67;
       const d = Math.hypot(nx, nz);
       if (d > 1.0) continue;
-      // Crescent pond equation (main ellipse minus south sandbank lobe)
       const inMain = Math.hypot((x - 74) / 48, (z - 68) / 42) < 1.0;
       const inBite = Math.hypot((x - 76) / 28, (z - 104) / 22) < 0.85;
       if (inMain && !inBite) {
@@ -875,12 +999,10 @@ function buildOasisReedWaterPondV3(id, ctx) {
     }
   }
 
-  // Four flat buff-sandstone stepping stones across the shallow southern ford
   for (const [sx, sz] of [[54, 86], [68, 82], [82, 83], [96, 88]]) {
     g.ellipsoid(sx, 11, sz, 6.5, 2.2, 5.5, stepStone);
   }
 
-  // Tall swaying reed & cattail belt framing the northern & western crescent shore (y = 10..92)
   for (let i = 0; i < 34; i += 1) {
     const ang = Math.PI * 0.92 + (i / 33) * Math.PI * 1.18;
     const rad = 44 + (i % 3) * 4;
@@ -891,10 +1013,8 @@ function buildOasisReedWaterPondV3(id, ctx) {
     const swayZ = bz - 3;
     strand(g, [[bx, 9, bz], [Math.round((bx + swayX) / 2), Math.round(topY * 0.55), bz - 1], [swayX, topY, swayZ]], reedStalk, 1.3);
     if (i % 3 === 0) {
-      // Dark brown velvet cattail seed head
       g.box(swayX - 1, topY - 10, swayZ - 1, swayX + 1, topY - 3, swayZ + 1, cattail);
     } else {
-      // Feathery cream-ivory oasis reed plume
       strand(g, [[swayX, topY - 2, swayZ], [swayX + 3, topY + 8, swayZ - 2]], reedPlume, 1.8);
     }
   }
@@ -904,7 +1024,7 @@ function buildOasisReedWaterPondV3(id, ctx) {
 
 // 14. c10_dsv_twisted_golden_poplar (y >= 3.6m, min(w,d) >= 0.68 * y)
 function buildTwistedGoldenPoplarV3(id, ctx) {
-  const vs = 0.035; // 150x128x144 -> ~5.25m x 4.48m x 5.04m (min(w,d)/y = 1.125 >> 0.68!)
+  const vs = 0.035;
   const g = grid(152, 130, 146, vs);
   const sand = duneSand(0xdcad62, 0xf0ca86);
   const sandstone = canyonStrata([0xa85e2e, 0xcf8f4a, 0xe6be7e]);
@@ -912,7 +1032,6 @@ function buildTwistedGoldenPoplarV3(id, ctx) {
   const deadSnag = paint('timber', 0xd6cec0);
   const leafPalette = [0x9e5714, 0xc77b1a, 0xeba821, 0xf7cc38, 0xffe675];
 
-  // Wind-sculpted riverine sandbar & sandstone slab mound anchoring gnarled poplar roots (y = 0..12)
   for (let z = 4; z <= 141; z += 1) {
     for (let x = 4; x <= 147; x += 1) {
       const nx = (x - 76) / 71;
@@ -924,14 +1043,12 @@ function buildTwistedGoldenPoplarV3(id, ctx) {
     }
   }
 
-  // 9 radiating dragon-claw surface roots gripping the desert sandbar
   for (let i = 0; i < 9; i += 1) {
     const a = i * ((Math.PI * 2) / 9) + 0.2;
     const p = (r, y) => [Math.round(76 + r * Math.cos(a)), y, Math.round(73 + r * Math.sin(a))];
     strand(g, [p(44, 4), p(24, 9), p(10, 18), [76, 26, 73]], bark, 3.2);
   }
 
-  // Ancient dragon-twisted S-curved poplar bole (3 distinct directional turns)
   strand(
     g,
     [
@@ -944,11 +1061,9 @@ function buildTwistedGoldenPoplarV3(id, ctx) {
     7.2
   );
 
-  // Iconic sun-bleached silver-ivory deadwood snag arm jutting from lower trunk crook
   strand(g, [[69, 36, 70], [42, 48, 56], [20, 62, 44]], deadSnag, 3.0);
   strand(g, [[42, 48, 56], [30, 66, 68]], deadSnag, 1.8);
 
-  // 9 sweeping living boughs supporting layered blazing autumn-gold poplar foliage clouds
   const leafColor = (u, v, w, baseY) => {
     const k = Math.floor(u / 4) + Math.floor(w / 5) + Math.floor(v / 3);
     const idx = Math.min(4, Math.max(0, Math.floor((v - baseY + 6) / 5) + (k % 3) - 1));
@@ -980,7 +1095,7 @@ function buildTwistedGoldenPoplarV3(id, ctx) {
   return finalizeGrounded(id, g, ctx);
 }
 
-// 15. c10_dsv_camelthorn_scrub_patch
+// 15. c10_dsv_camelthorn_scrub_patch (irregular multi-lobed wind-blown hummock & woody root network, zero disk)
 function buildCamelthornScrubPatchV3(id, ctx) {
   const vs = 0.026;
   const g = grid(132, 62, 126, vs);
@@ -993,34 +1108,57 @@ function buildCamelthornScrubPatchV3(id, ctx) {
   const scrubSage = paint('thatch', 0x8ca66a);
   const whiteSpine = paint('ashlar', 0xeae6da);
 
-  // Arid gravel-desert pavement & rippled sand bed (y = 0..11)
-  for (let z = 3; z <= 122; z += 1) {
-    for (let x = 3; x <= 128; x += 1) {
-      const nx = (x - 66) / 62;
-      const nz = (z - 63) / 59;
-      const d = Math.hypot(nx, nz);
-      if (d > 1.0) continue;
-      const h = Math.max(2, Math.round((1 - d * d) * 9 + Math.sin(x * 0.2 + z * 0.16) * 1.2));
-      const fn = (x * 5 + z * 3) % 29 === 0 ? gravel : sand;
-      g.box(x, 0, z, x, h, z, fn);
+  // Asymmetric Y-shaped wind-blown sand hummock & root ridges connecting the 5 camelthorn shrubs (zero disk)
+  const hummockArms = [
+    { ax: 64, az: 60, bx: 28, bz: 74, w0: 14, w1: 11, h0: 9, h1: 5 },
+    { ax: 64, az: 60, bx: 102, bz: 48, w0: 14, w1: 11, h0: 9, h1: 5 },
+    { ax: 64, az: 60, bx: 56, bz: 98, w0: 13, w1: 10, h0: 8, h1: 4 },
+    { ax: 64, az: 60, bx: 74, bz: 28, w0: 12, w1: 9, h0: 8, h1: 4 },
+  ];
+  for (let z = 14; z <= 112; z += 1) {
+    for (let x = 14; x <= 118; x += 1) {
+      let bestH = -1;
+      for (const arm of hummockArms) {
+        const vx = arm.bx - arm.ax;
+        const vz = arm.bz - arm.az;
+        const t = Math.max(0, Math.min(1, ((x - arm.ax) * vx + (z - arm.az) * vz) / (vx * vx + vz * vz)));
+        const px = arm.ax + vx * t;
+        const pz = arm.az + vz * t;
+        const jag = Math.sin(x * 0.24 + z * 0.18) * 2.3 + Math.cos(x * 0.15 - z * 0.22) * 1.7;
+        const halfW = arm.w0 + (arm.w1 - arm.w0) * t + jag;
+        const dist = Math.hypot(x - px, z - pz);
+        if (dist <= halfW) {
+          const frac = 1 - dist / Math.max(1, halfW);
+          const h = Math.round((arm.h0 + (arm.h1 - arm.h0) * t) * Math.pow(frac, 0.55));
+          if (h > bestH) bestH = h;
+        }
+      }
+      if (bestH >= 2) {
+        const fn = (x * 5 + z * 3) % 19 === 0 ? gravel : sand;
+        fillCol(g, x, 0, bestH, z, fn);
+      }
     }
   }
-  g.ellipsoid(26, 10, 40, 8, 4, 7, redPebble);
-  g.ellipsoid(104, 9, 86, 9, 4, 7, gravel);
+  g.ellipsoid(26, 5, 76, 8, 4, 6, redPebble);
+  g.ellipsoid(102, 5, 46, 8, 4, 6, gravel);
 
-  // 5 interlocking low domed camelthorn scrub cushions studded with ivory spines & crimson pea-blooms
+  // Exposed woody lateral root runners linking the outer scrub cushions
   const cushions = [
-    [66, 26, 62, 26, 17, 24, scrubOlive],
-    [38, 21, 66, 20, 13, 19, scrubDeep],
-    [92, 22, 56, 21, 14, 19, scrubSage],
-    [60, 20, 90, 19, 12, 17, scrubDeep],
-    [72, 20, 34, 18, 12, 16, scrubSage],
+    [64, 24, 60, 23, 16, 21, scrubOlive],
+    [34, 18, 70, 18, 12, 17, scrubDeep],
+    [94, 19, 50, 19, 13, 17, scrubSage],
+    [58, 17, 92, 17, 11, 15, scrubDeep],
+    [73, 17, 32, 16, 11, 14, scrubSage],
   ];
+  for (let ci = 1; ci < cushions.length; ci += 1) {
+    const [cx, , cz] = cushions[ci];
+    strand(g, [[64, 8, 60], [Math.round((64 + cx) * 0.5), 6, Math.round((60 + cz) * 0.5)], [cx, 4, cz]], stem, 2.2);
+  }
   for (let ci = 0; ci < cushions.length; ci += 1) {
     const [cx, cy, cz, rx, ry, rz, fn] = cushions[ci];
-    strand(g, [[cx, 8, cz], [cx, cy, cz]], stem, 4.0);
+    strand(g, [[cx, 3, cz], [cx, cy, cz]], stem, 3.6);
     g.ellipsoid(cx, cy, cz, rx, ry, rz, fn);
-    for (let s = 0; s < 14; s += 1) {
+    for (let s = 0; s < 12; s += 1) {
       const a = s * 2.39996 + ci;
       const r = (0.35 + (s % 5) * 0.14) * rx;
       const sx = Math.round(cx + Math.cos(a) * r);
@@ -1033,7 +1171,7 @@ function buildCamelthornScrubPatchV3(id, ctx) {
     }
   }
 
-  return finalizeGrounded(id, g, ctx);
+  return finalizeSingleGrounded(id, g, ctx);
 }
 
 // 16. c10_dsv_redrock_natural_arch
@@ -1045,7 +1183,6 @@ function buildRedrockNaturalArchV3(id, ctx) {
   const caprock = paint('ashlar', 0xf2d9a6);
   const scrub = paint('thatch', 0x5c7d3b);
 
-  // Continuous canyon floor sand & redrock talus base bridging both arch abutments (y = 0..12)
   for (let z = 3; z <= 106; z += 1) {
     for (let x = 3; x <= 158; x += 1) {
       const nx = (x - 81) / 77;
@@ -1059,11 +1196,9 @@ function buildRedrockNaturalArchV3(id, ctx) {
     }
   }
 
-  // Twin battered stratified sandstone abutment buttresses + soaring wind-carved rainbow arch bridge
   for (let x = 10; x <= 151; x += 1) {
-    const u = (x - 80.5) / 70.5; // -1 .. +1
+    const u = (x - 80.5) / 70.5;
     const absU = Math.abs(u);
-    // Arch top crest peaks at y = 115 in middle; open sky window spans |u| < 0.56 up to y = 78
     const topY = Math.round(115 - u * u * 22 + Math.sin(x * 0.11) * 1.8);
     const botY = absU < 0.58
       ? Math.round(79 - Math.pow(absU / 0.58, 2.1) * 69)
@@ -1080,7 +1215,6 @@ function buildRedrockNaturalArchV3(id, ctx) {
     }
   }
 
-  // Talus boulders & hardy canyon scrub tufts anchored along pier bases
   g.ellipsoid(32, 16, 84, 12, 8, 10, strata);
   g.ellipsoid(130, 15, 28, 13, 8, 10, strata);
   g.ellipsoid(48, 12, 76, 8, 5, 7, scrub);
@@ -1117,20 +1251,20 @@ const V3_PART1_SPECS = Object.freeze({
 
 const V3_PART1_PRECOMPUTED_SPANS = Object.freeze({
   c10_dsv_bleached_bone_sand_mound: Object.freeze([113, 50, 87]),
-  c10_dsv_desert_rose_gypsum_cluster: Object.freeze([113, 49, 107]),
+  c10_dsv_desert_rose_gypsum_cluster: Object.freeze([83, 42, 64]),
+  c10_dsv_fruiting_date_palm_clump: Object.freeze([129, 120, 120]),
+  c10_dsv_dune_columnar_cactus: Object.freeze([93, 122, 75]),
+  c10_dsv_desert_tamarisk_thicket: Object.freeze([121, 88, 98]),
+  c10_dsv_camelthorn_scrub_patch: Object.freeze([98, 46, 91]),
   c10_dsv_oasis_terracotta_flume: Object.freeze([140, 77, 90]),
   c10_dsv_wind_honeycomb_tafoni: Object.freeze([111, 93, 81]),
   c10_dsv_obsidian_blade_cluster: Object.freeze([107, 123, 99]),
   c10_dsv_porous_pumice_scree_heap: Object.freeze([111, 53, 97]),
   c10_dsv_hematite_vein_outcrop: Object.freeze([111, 92, 87]),
-  c10_dsv_fruiting_date_palm_clump: Object.freeze([138, 120, 132]),
   c10_dsv_oasis_clear_stone_fount: Object.freeze([135, 76, 131]),
-  c10_dsv_dune_columnar_cactus: Object.freeze([117, 122, 113]),
-  c10_dsv_desert_tamarisk_thicket: Object.freeze([127, 88, 123]),
   c10_dsv_rippled_sand_dune_crest: Object.freeze([144, 68, 118]),
   c10_dsv_oasis_reed_water_pond: Object.freeze([141, 94, 135]),
   c10_dsv_twisted_golden_poplar: Object.freeze([147, 124, 145]),
-  c10_dsv_camelthorn_scrub_patch: Object.freeze([125, 49, 119]),
   c10_dsv_redrock_natural_arch: Object.freeze([155, 118, 104]),
 });
 const _measuredSpanCache = new Map();

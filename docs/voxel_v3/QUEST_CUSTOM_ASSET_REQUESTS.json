@@ -2,8 +2,8 @@
   "version": 1,
   "summary": {
     "total": 2,
-    "pending": 2,
-    "fulfilled": 0
+    "pending": 0,
+    "fulfilled": 2
   },
   "requests": [
     {
@@ -29,7 +29,7 @@
           "sceneId": "gully"
         }
       ],
-      "status": "pending"
+      "status": "fulfilled"
     },
     {
       "assetId": "qst_white_falcon_dry_hold",
@@ -54,7 +54,7 @@
           "sceneId": "customs"
         }
       ],
-      "status": "pending"
+      "status": "fulfilled"
     }
   ]
 }

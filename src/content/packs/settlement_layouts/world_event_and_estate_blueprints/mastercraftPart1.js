@@ -1931,16 +1931,1424 @@ function buildAntiquarianTomeBranch(id, ctx) {
 }
 
 /* ============================================================================
+ * V3.2 Wave W01 (Carbon-09 / L009) Architectural Upgrades for 7 Part-1 Blueprints
+ * - Deepened 0.875m (14-cell) stone plinth + 4-corner slopeAnchors (0 slope_foundation_gap)
+ * - Procedural 2-floor shellSpec + interiorMode: 'procedural' (0 baked_interior_coupling)
+ * - Shell-friendly micro-tone architectural bands (LOD0 <= 245k, LOD1 <= 112k, shell <= [46k, 5.6k])
+ * - Real through-wall open windows + glassPanes (G), waterFeatures (W), clothParts (C), kineticParts (K)
+ * ========================================================================== */
+
+const GRADE_W01 = 14; // 14 * 0.0625m = 0.875m grounded stone foundation plinth -> minY = -0.875m
+const ORIGIN_Y_W01 = -(GRADE_W01 * VS);
+
+function makeW01MicroVariants(baseHex) {
+  const base = baseHex & 0xf8f8f8;
+  return [
+    base | 0x010101,
+    base | 0x030302,
+    base | 0x050504,
+    base | 0x070605,
+  ];
+}
+
+function w01StoneBand(baseHex, altHex = null) {
+  const pA = makeW01MicroVariants(baseHex);
+  const pB = makeW01MicroVariants(altHex ?? shadeColorHex(baseHex, 0.9));
+  return (x, y, z) => {
+    const bandY = Math.floor(y / 16);
+    const blk = Math.floor((x + (bandY & 1) * 10) / 20) + Math.floor(z / 20);
+    const pal = bandY % 5 === 0 ? pB : pA;
+    return pal[(bandY + blk) & 3];
+  };
+}
+
+function w01TimberBand(baseHex) {
+  const pal = makeW01MicroVariants(baseHex);
+  return (x, y, z) => pal[(Math.floor(y / 14) + Math.floor(x / 18) + Math.floor(z / 18)) & 3];
+}
+
+function w01RoofBand(baseHex, altHex = null) {
+  const pA = makeW01MicroVariants(baseHex);
+  const pB = makeW01MicroVariants(altHex ?? shadeColorHex(baseHex, 0.88));
+  return (x, y, z) => {
+    const course = Math.floor(y / 12);
+    const pal = course % 5 === 0 ? pB : pA;
+    return pal[(Math.floor(x / 18) + Math.floor(z / 16) + course) & 3];
+  };
+}
+
+function makeW01Materials(cfg) {
+  return {
+    plinth: w01StoneBand(cfg.plinth, shadeColorHex(cfg.plinth, 0.88)),
+    wainscot: w01StoneBand(cfg.wainscot, shadeColorHex(cfg.wainscot, 0.9)),
+    quoin: w01StoneBand(cfg.quoin, shadeColorHex(cfg.quoin, 1.06)),
+    wall: w01StoneBand(cfg.wall, shadeColorHex(cfg.wall, 0.93)),
+    wallAlt: w01StoneBand(cfg.wallAlt || shadeColorHex(cfg.wall, 0.88)),
+    timber: w01TimberBand(cfg.timber),
+    plank: w01TimberBand(cfg.plank),
+    floor1: w01TimberBand(cfg.floor1),
+    floor2: w01TimberBand(cfg.floor2 || shadeColorHex(cfg.floor1, 1.06)),
+    roof: w01RoofBand(cfg.roof, cfg.roofAlt || shadeColorHex(cfg.roof, 0.86)),
+    roofAlt: w01RoofBand(cfg.roofAlt || shadeColorHex(cfg.roof, 0.86)),
+    shutter: w01TimberBand(cfg.shutter),
+    brick: w01StoneBand(cfg.brick, shadeColorHex(cfg.brick, 0.88)),
+    cobble: w01StoneBand(cfg.cobble || shadeColorHex(cfg.plinth, 1.14)),
+    iron: w01TimberBand(cfg.iron || 0x363c45),
+    brass: w01TimberBand(cfg.brass || 0xc89b46),
+    copper: w01TimberBand(cfg.copper || 0x9f5f42),
+    silkA: w01TimberBand(cfg.silkA),
+    silkB: w01TimberBand(cfg.silkB),
+    foliageA: w01TimberBand(cfg.foliageA || 0x3f7036),
+    foliageB: w01TimberBand(cfg.foliageB || 0x5c8f47),
+    bloomA: cfg.bloomA || 0xd95f76,
+    bloomB: cfg.bloomB || 0xf0c14b,
+  };
+}
+
+function fillW01SpanX(g, x0, x1, y, z, colFn, mat = 1) {
+  const lo = Math.max(0, x0);
+  const hi = Math.min(g.dimX - 1, x1);
+  if (y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  for (let x = lo; x <= hi; x += 1) {
+    g.set(x, y, z, typeof colFn === 'function' ? colFn(x, y, z) : colFn, mat);
+  }
+}
+
+function fillW01Box(g, x0, y0, z0, x1, y1, z1, colFn, mat = 1) {
+  for (let y = Math.max(0, y0); y <= Math.min(g.dimY - 1, y1); y += 1) {
+    for (let z = Math.max(0, z0); z <= Math.min(g.dimZ - 1, z1); z += 1) {
+      fillW01SpanX(g, x0, x1, y, z, colFn, mat);
+    }
+  }
+}
+
+function clearW01Box(g, x0, y0, z0, x1, y1, z1) {
+  for (let y = Math.max(0, y0); y <= Math.min(g.dimY - 1, y1); y += 1) {
+    for (let z = Math.max(0, z0); z <= Math.min(g.dimZ - 1, z1); z += 1) {
+      for (let x = Math.max(0, x0); x <= Math.min(g.dimX - 1, x1); x += 1) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
+function sculptW01Roof(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }) {
+  const cx = (x0 + x1) * 0.5;
+  const cz = (z0 + z1) * 0.5;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        for (let y = Math.min(plate - 2, low); y <= Math.max(plate, low); y += 1) {
+          g.set(x, y, z, typeof wall === 'function' ? wall(x, y, z) : wall);
+        }
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      for (let y = low; y <= h; y += 1) {
+        g.set(x, y, z, typeof cover === 'function' ? cover(x, y, z) : cover);
+      }
+    }
+  }
+}
+
+function carveW01OpenWindowZ(g, wx, wy, zWall, dirZ, halfW, height, woodFn, shutterFn, sillFn, panesList = null, tint = 0xd6eef6) {
+  const zIn = dirZ > 0 ? zWall - 4 : zWall;
+  const zOut = dirZ > 0 ? zWall : zWall + 4;
+  const zMullion = dirZ > 0 ? zWall - 2 : zWall + 2;
+  const zFace = dirZ > 0 ? zWall + 1 : zWall - 1;
+  for (let dx = -halfW; dx <= halfW; dx += 1) {
+    const arch = Math.round((dx * dx) / Math.max(4, halfW * 1.8));
+    const topY = wy + height - arch;
+    clearW01Box(g, wx + dx, wy, zIn - 1, wx + dx, topY, zOut + 1);
+    for (let y = topY + 1; y <= topY + 2; y += 1) {
+      g.set(wx + dx, y, zFace, woodFn(wx + dx, y, zFace));
+      g.set(wx + dx, y, zWall, woodFn(wx + dx, y, zWall));
+    }
+    if (dx === 0) {
+      for (let y = wy; y <= topY; y += 1) {
+        g.set(wx, y, zMullion, woodFn(wx, y, zMullion));
+      }
+    }
+  }
+  const barY = wy + Math.floor(height * 0.52);
+  for (let dx = -halfW; dx <= halfW; dx += 1) {
+    g.set(wx + dx, barY, zMullion, woodFn(wx + dx, barY, zMullion));
+  }
+  fillW01Box(
+    g,
+    wx - halfW - 2,
+    wy - 2,
+    Math.min(zMullion, zFace),
+    wx + halfW + 2,
+    wy - 1,
+    Math.max(zMullion, zFace),
+    sillFn
+  );
+  for (const s of [-1, 1]) {
+    const jx = wx + s * (halfW + 1);
+    fillW01Box(g, jx, wy, Math.min(zWall, zFace), jx, wy + height, Math.max(zWall, zFace), woodFn);
+    const sx0 = Math.min(wx + s * (halfW + 2), wx + s * (halfW + 5));
+    const sx1 = Math.max(wx + s * (halfW + 2), wx + s * (halfW + 5));
+    fillW01Box(g, sx0, wy, zFace, sx1, wy + height - 1, zFace, shutterFn);
+  }
+  if (panesList) {
+    panesList.push({
+      gx: wx + 0.5,
+      gy: wy + height * 0.48,
+      gz: zMullion + (dirZ > 0 ? -0.35 : 1.35),
+      rot: [0, 0, 0],
+      size: [+((halfW * 2) * VS).toFixed(3), +((height - 1) * VS).toFixed(3)],
+      tint,
+    });
+  }
+}
+
+function carveW01OpenWindowX(g, xWall, wy, wz, dirX, halfD, height, woodFn, shutterFn, sillFn, panesList = null, tint = 0xd6eef6) {
+  const xIn = dirX > 0 ? xWall - 4 : xWall;
+  const xOut = dirX > 0 ? xWall : xWall + 4;
+  const xMullion = dirX > 0 ? xWall - 2 : xWall + 2;
+  const xFace = dirX > 0 ? xWall + 1 : xWall - 1;
+  for (let dz = -halfD; dz <= halfD; dz += 1) {
+    const arch = Math.round((dz * dz) / Math.max(4, halfD * 1.8));
+    const topY = wy + height - arch;
+    clearW01Box(g, xIn - 1, wy, wz + dz, xOut + 1, topY, wz + dz);
+    for (let y = topY + 1; y <= topY + 2; y += 1) {
+      g.set(xFace, y, wz + dz, woodFn(xFace, y, wz + dz));
+      g.set(xWall, y, wz + dz, woodFn(xWall, y, wz + dz));
+    }
+    if (dz === 0) {
+      for (let y = wy; y <= topY; y += 1) {
+        g.set(xMullion, y, wz, woodFn(xMullion, y, wz));
+      }
+    }
+  }
+  const barY = wy + Math.floor(height * 0.52);
+  for (let dz = -halfD; dz <= halfD; dz += 1) {
+    g.set(xMullion, barY, wz + dz, woodFn(xMullion, barY, wz + dz));
+  }
+  fillW01Box(
+    g,
+    Math.min(xMullion, xFace),
+    wy - 2,
+    wz - halfD - 2,
+    Math.max(xMullion, xFace),
+    wy - 1,
+    wz + halfD + 2,
+    sillFn
+  );
+  for (const s of [-1, 1]) {
+    const jz = wz + s * (halfD + 1);
+    fillW01Box(g, Math.min(xWall, xFace), wy, jz, Math.max(xWall, xFace), wy + height, jz, woodFn);
+    const sz0 = Math.min(wz + s * (halfD + 2), wz + s * (halfD + 5));
+    const sz1 = Math.max(wz + s * (halfD + 2), wz + s * (halfD + 5));
+    fillW01Box(g, xFace, wy, sz0, xFace, wy + height - 1, sz1, shutterFn);
+  }
+  if (panesList) {
+    panesList.push({
+      gx: xMullion + (dirX > 0 ? -0.35 : 1.35),
+      gy: wy + height * 0.48,
+      gz: wz + 0.5,
+      rot: [0, 1.570796, 0],
+      size: [+((halfD * 2) * VS).toFixed(3), +((height - 1) * VS).toFixed(3)],
+      tint,
+    });
+  }
+}
+
+function stampW01DormerOpenZ(g, cx, plate, zEdge, side, m, panesList = null, tint = 0xd6eef6) {
+  const zIn = zEdge - side * 17;
+  const zOut = zEdge - side * 6;
+  const za = Math.min(zIn, zOut);
+  const zb = Math.max(zIn, zOut);
+  fillW01Box(g, cx - 8, plate + 6, za, cx + 8, plate + 19, zb, m.wall);
+  clearW01Box(g, cx - 5, plate + 9, za - 1, cx + 5, plate + 17, zb + 1);
+  fillW01Box(g, cx, plate + 9, zOut, cx, plate + 17, zOut, m.timber);
+  fillW01Box(g, cx - 5, plate + 13, zOut, cx + 5, plate + 13, zOut, m.timber);
+  for (let r = 0; r <= 6; r += 1) {
+    fillW01Box(g, cx - 10 + r, plate + 19 + r, za - 1, cx + 10 - r, plate + 20 + r, zb + 1, m.roof);
+  }
+  if (panesList) {
+    panesList.push({
+      gx: cx + 0.5,
+      gy: plate + 13.5,
+      gz: zOut + (side > 0 ? -0.3 : 1.3),
+      rot: [0, 0, 0],
+      size: [+(10 * VS).toFixed(3), +(8 * VS).toFixed(3)],
+      tint,
+    });
+  }
+}
+
+function stampW01StructuralHearth(g, cx, cWall, topRoofY, floorY, m, wide = false) {
+  const hw = wide ? 13 : 9;
+  const zBack = cWall + 4;
+  fillW01Box(g, cx - hw - 2, GRADE_W01, zBack, cx + hw + 2, GRADE_W01, zBack + 13, m.cobble);
+  fillW01Box(g, cx - hw, GRADE_W01, cWall + 1, cx + hw, floorY - 1, zBack + 9, m.brick);
+  clearW01Box(g, cx - hw + 4, GRADE_W01 + 2, zBack + 3, cx + hw - 4, GRADE_W01 + 15, zBack + 9);
+  fillW01Box(g, cx - hw + 5, GRADE_W01 + 2, zBack + 4, cx + hw - 5, GRADE_W01 + 4, zBack + 7, 0xff6424, MAT_LAMP);
+  fillW01Box(g, cx - hw - 2, GRADE_W01 + 16, zBack + 2, cx + hw + 2, GRADE_W01 + 18, zBack + 11, m.timber);
+  const flueW = wide ? 8 : 6;
+  fillW01Box(g, cx - flueW, floorY, cWall + 1, cx + flueW, topRoofY + 13, zBack + 7, m.brick);
+  fillW01Box(g, cx - flueW - 2, topRoofY + 12, cWall - 1, cx + flueW + 2, topRoofY + 14, zBack + 9, m.quoin);
+  fillW01Box(g, cx - 2, topRoofY + 15, cWall + 2, cx + 2, topRoofY + 18, zBack + 6, m.roofAlt);
+}
+
+function buildW01TwoStoryShell(g, plan, m, opts = {}) {
+  const {
+    a,
+    b,
+    c,
+    d,
+    mid = Math.floor((a + b) / 2),
+    treads = 17,
+    plate = 108,
+    rise = 32,
+    hip = false,
+    kick = 0,
+    sag = 0,
+    over = 5,
+    stairOnEast = false,
+  } = plan;
+
+  const stairRise = 3;
+  const stairRun = 4;
+  const stairWidth = opts.stairWidth || 18;
+  const floor = GRADE_W01 + treads * stairRise - 1;
+  const upperMeters = +((treads * stairRise) * VS).toFixed(4);
+  const doorHalf = 15;
+  const doorTopY = GRADE_W01 + 44;
+  const panes = opts.collectGlass ? [] : null;
+  const glassTint = opts.glassTint ?? 0xd8eff6;
+
+  // 1. Deepened 14-cell (-0.875m) stone foundation plinth & hollow inner vault (low shell verts!)
+  fillW01Box(g, a - 3, 0, c - 3, b + 3, GRADE_W01 - 1, d + 3, m.plinth);
+  if (b - a > 40 && d - c > 40) {
+    clearW01Box(g, a + 10, 4, c + 10, b - 10, GRADE_W01 - 4, d - 10);
+  }
+  fillW01Box(g, mid - 24, 0, d, mid + 24, GRADE_W01 - 1, d + 14, m.cobble);
+  fillW01Box(g, a + 5, GRADE_W01 - 2, c + 5, b - 5, GRADE_W01 - 1, d - 5, m.floor1);
+
+  // 2. 5-cell thick exterior masonry & half-timber walls
+  const wallSection = (x0, z0, x1, z1) => {
+    fillW01Box(g, x0, GRADE_W01, z0, x1, GRADE_W01 + 16, z1, m.wainscot);
+    fillW01Box(g, x0, GRADE_W01 + 17, z0, x1, plate, z1, m.wall);
+  };
+  wallSection(a, c, b, c + 4);
+  wallSection(a, d - 4, b, d);
+  wallSection(a, c, a + 4, d);
+  wallSection(b - 4, c, b, d);
+
+  fillW01Box(g, a - 1, floor - 2, c - 1, b + 1, floor + 1, c, m.timber);
+  fillW01Box(g, a - 1, floor - 2, d, b + 1, floor + 1, d + 1, m.timber);
+  fillW01Box(g, a - 1, floor - 2, c - 1, a, floor + 1, d + 1, m.timber);
+  fillW01Box(g, b, floor - 2, c - 1, b + 1, floor + 1, d + 1, m.timber);
+
+  for (const [qx, qz] of [
+    [a, c],
+    [b - 4, c],
+    [a, d - 4],
+    [b - 4, d - 4],
+  ]) {
+    fillW01Box(g, qx - 1, GRADE_W01, qz - 1, qx + 5, plate - 2, qz + 5, m.quoin);
+  }
+
+  const bayStep = opts.bayStep || 26;
+  for (let x = a + bayStep; x <= b - bayStep; x += bayStep) {
+    if (Math.abs(x - mid) >= 22) {
+      fillW01Box(g, x - 1, GRADE_W01 + 17, d, x + 1, plate - 3, d + 1, m.timber);
+    }
+    fillW01Box(g, x - 1, GRADE_W01 + 17, c - 1, x + 1, plate - 3, c, m.timber);
+  }
+
+  // 3. 2F structural plank floor slab
+  fillW01Box(g, a + 5, floor - 1, c + 5, b - 5, floor, d - 5, m.floor2);
+
+  // 4. Full-flight walkable staircase with 2.0m+ headroom
+  const sx = stairOnEast ? b - 6 - stairWidth : a + 7;
+  const sz = opts.stairStartZ || d - 16;
+  const stairEndZ = sz - treads * stairRun;
+  const stairs = {
+    x: sx,
+    z: sz,
+    width: stairWidth,
+    treads,
+    rise: stairRise,
+    run: stairRun,
+  };
+
+  clearW01Box(g, sx, floor - 3, stairEndZ + 1, sx + stairWidth - 1, floor + 2, sz + 1);
+  fillW01Box(g, sx, GRADE_W01, stairEndZ, sx + stairWidth - 1, floor - 1, stairEndZ + 2, m.timber);
+
+  for (let i = 0; i < treads; i += 1) {
+    const ty = GRADE_W01 - 1 + (i + 1) * stairRise;
+    const tz = sz - i * stairRun;
+    const botY = i === 0 ? GRADE_W01 : Math.max(GRADE_W01, ty - stairRise - 2);
+    fillW01Box(g, sx, botY, tz - stairRun, sx + stairWidth - 1, ty, tz, m.plank);
+    fillW01Box(g, sx, botY, tz - stairRun, sx + 1, ty + 2, tz, m.timber);
+    fillW01Box(g, sx + stairWidth - 2, botY, tz - stairRun, sx + stairWidth - 1, ty + 2, tz, m.timber);
+  }
+  const innerRailX = stairOnEast ? sx - 1 : sx + stairWidth;
+  fillW01Box(g, innerRailX, floor + 1, stairEndZ, innerRailX, floor + 13, sz + 2, m.timber);
+
+  // 5. Real through-wall open windows (ZERO MAT_GLASS voxels!)
+  const frontWinXs = opts.frontWinXs || [a + 30, b - 30];
+  const upperFrontWinXs = opts.upperFrontWinXs || [a + 30, mid, b - 30];
+  const backWinXs = opts.backWinXs || [a + 30, b - 30];
+  const sideWinZs = opts.sideWinZs || [c + 34, d - 34];
+
+  const y1Win = GRADE_W01 + 14;
+  const y2Win = floor + 10;
+  const hearthX = opts.hearthX ?? (stairOnEast ? a + 34 : b - 34);
+
+  for (const wx of frontWinXs) {
+    if (Math.abs(wx - mid) < 28) continue;
+    carveW01OpenWindowZ(g, wx, y1Win, d, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+  }
+  for (const wx of upperFrontWinXs) {
+    carveW01OpenWindowZ(g, wx, y2Win, d, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+  }
+  for (const wx of backWinXs) {
+    if (opts.withHearth !== false && Math.abs(wx - hearthX) < 22) continue;
+    carveW01OpenWindowZ(g, wx, y1Win, c, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+    carveW01OpenWindowZ(g, wx, y2Win, c, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+  }
+  for (const wz of sideWinZs) {
+    if (!opts.skipWestWindows) {
+      if (stairOnEast) carveW01OpenWindowX(g, a, y1Win, wz, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+      carveW01OpenWindowX(g, a, y2Win, wz, -1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+    }
+    if (!opts.skipEastWindows) {
+      if (!stairOnEast) carveW01OpenWindowX(g, b, y1Win, wz, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+      carveW01OpenWindowX(g, b, y2Win, wz, 1, 7, 16, m.timber, m.shutter, m.quoin, panes, glassTint);
+    }
+  }
+
+  // 6. Watertight roof via sculptW01Roof (g.set based -> low boxes & clean shell proxies)
+  sculptW01Roof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise,
+    hip,
+    kick,
+    sag,
+    cover: m.roof,
+    wall: m.wall,
+    over,
+  });
+  if (!hip) {
+    const cz = Math.round((c + d) * 0.5);
+    const ridgeTop = plate + 2 + rise;
+    fillW01Box(g, a - over, ridgeTop - 1, cz - 1, b + over, ridgeTop + 1, cz + 1, m.timber);
+  }
+  if (opts.dormers !== false) {
+    for (const dx of opts.dormerXs || [a + 36, b - 36]) {
+      if (dx > a + 18 && dx < b - 18) stampW01DormerOpenZ(g, dx, plate, d, 1, m, panes, glassTint);
+    }
+  }
+
+  // 7. Structural interior partition wall with open walk-through arch (no movable furniture!)
+  const partX = stairOnEast ? mid - 24 : mid + 24;
+  if (!opts.skipPartition && partX > a + 34 && partX < b - 34) {
+    fillW01Box(g, partX, GRADE_W01, c + 5, partX + 2, floor - 2, d - 34, m.wall);
+    const archZ = Math.round((c + 5 + d - 34) * 0.5);
+    clearW01Box(g, partX, GRADE_W01, archZ - 11, partX + 2, GRADE_W01 + 36, archZ + 11);
+    fillW01Box(g, partX, GRADE_W01 + 37, archZ - 12, partX + 2, GRADE_W01 + 39, archZ + 12, m.timber);
+  }
+
+  // 8. Structural masonry hearth & chimney
+  if (opts.withHearth !== false) {
+    stampW01StructuralHearth(g, hearthX, c, plate + Math.round(rise * 0.7), floor, m, Boolean(opts.wideHearth));
+  }
+
+  // 9. Entrance portal & asymmetric lantern + guild signboard (zero twins!)
+  clearW01Box(g, mid - doorHalf, GRADE_W01, d - 6, mid + doorHalf, doorTopY, d + 4);
+  for (const s of [-1, 1]) {
+    const jx0 = s < 0 ? mid - doorHalf - 4 : mid + doorHalf + 1;
+    const jx1 = s < 0 ? mid - doorHalf - 1 : mid + doorHalf + 4;
+    fillW01Box(g, jx0, GRADE_W01, d - 5, jx1, doorTopY + 3, d + 2, m.quoin);
+    const px = mid + s * (doorHalf + 7);
+    fillW01Box(g, px - 1, GRADE_W01, d + 10, px + 1, doorTopY + 4, d + 12, m.timber);
+  }
+  fillW01Box(g, mid - doorHalf - 7, doorTopY + 1, d - 4, mid + doorHalf + 7, doorTopY + 4, d + 13, m.roofAlt);
+  stampWallLanternZ(g, mid - doorHalf - 8, GRADE_W01 + 25, d + 1, 1, m);
+  const signX = mid + doorHalf + 10;
+  fillW01Box(g, signX, GRADE_W01 + 36, d + 1, signX + 1, GRADE_W01 + 38, d + 13, m.iron, MAT_METAL);
+  fillW01Box(g, signX, GRADE_W01 + 26, d + 4, signX + 1, GRADE_W01 + 35, d + 12, m.plank);
+
+  return {
+    floor,
+    upperMeters,
+    mid,
+    doorHalf,
+    doorTopY,
+    stairs,
+    stairEndZ,
+    partX,
+    hearthX,
+    panes,
+  };
+}
+
+function computeOccupiedBoundsGrid(g) {
+  let minX = g.dimX;
+  let minY = g.dimY;
+  let minZ = g.dimZ;
+  let maxX = -1;
+  let maxY = -1;
+  let maxZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      const base = y * g._strideY + z * g._strideZ;
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (g.cells[base + x] !== 0) {
+          if (x < minX) minX = x;
+          if (y < minY) minY = y;
+          if (z < minZ) minZ = z;
+          if (x > maxX) maxX = x;
+          if (y > maxY) maxY = y;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    minX,
+    minY,
+    minZ,
+    maxX,
+    maxY,
+    maxZ,
+    span: [maxX - minX + 1, maxY - minY + 1, maxZ - minZ + 1],
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function buildW01ShellSpecAndFoundation(plan, treads, plate, occ, stairOnEast = false, stairWidth = 18) {
+  const { a, b, c, d } = plan;
+  const mid = Math.floor((a + b) / 2);
+  const lx = (gx) => +(((gx - occ.cx) * VS).toFixed(4));
+  const lz = (gz) => +(((gz - occ.cz) * VS).toFixed(4));
+  const upperY = +((treads * 3) * VS).toFixed(4);
+  const floor = GRADE_W01 + treads * 3 - 1;
+  const ceil1 = +(((floor - 2 - GRADE_W01) * VS).toFixed(4));
+  const ceil2 = +(((plate - floor - 1) * VS).toFixed(4));
+
+  const rx0 = lx(a + 5);
+  const rx1 = lx(b - 4);
+  const rz0 = lz(c + 5);
+  const rz1 = lz(d - 4);
+  const roomX = +((rx0 + rx1) * 0.5).toFixed(4);
+  const roomZ = +((rz0 + rz1) * 0.5).toFixed(4);
+  const roomHx = +Math.max(1.5, (rx1 - rx0) * 0.5).toFixed(4);
+  const roomHz = +Math.max(1.5, (rz1 - rz0) * 0.5).toFixed(4);
+
+  const sx = stairOnEast ? b - 6 - stairWidth : a + 7;
+  const sz = d - 16;
+  const sEndZ = sz - treads * 4;
+  const stairRect = Object.freeze({
+    x: +(((sx + stairWidth * 0.5 - occ.cx) * VS).toFixed(4)),
+    z: +((((sEndZ + sz) * 0.5 - occ.cz) * VS).toFixed(4)),
+    hx: +((stairWidth * 0.5 * VS).toFixed(4)),
+    hz: +(((treads * 2) * VS).toFixed(4)),
+  });
+
+  const doorRect = Object.freeze({
+    x: lx(mid + 0.5),
+    z: lz(d - 1),
+    hx: +(15 * VS).toFixed(4),
+    hz: +(3 * VS).toFixed(4),
+  });
+
+  const winRects = Object.freeze([
+    Object.freeze({ x: lx(a + 30.5), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) }),
+    Object.freeze({ x: lx(b - 29.5), z: lz(d - 1), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) }),
+    Object.freeze({ x: lx(a + 30.5), z: lz(c + 2), hx: +(7 * VS).toFixed(4), hz: +(2.5 * VS).toFixed(4) }),
+  ]);
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    rooms: Object.freeze([
+      Object.freeze({
+        id: 'ground_hall_1f',
+        kind: 'blueprint_ground_hall',
+        floorId: 0,
+        floorY: 0,
+        ceiling: Math.max(2.65, ceil1),
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([doorRect]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+      Object.freeze({
+        id: 'upper_gallery_2f',
+        kind: 'blueprint_upper_loft',
+        floorId: 1,
+        floorY: upperY,
+        ceiling: Math.max(2.65, ceil2),
+        x: roomX,
+        z: roomZ,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: winRects,
+        stairs: Object.freeze([stairRect]),
+      }),
+    ]),
+  });
+
+  const halfWM = +((occ.span[0] * VS) * 0.5).toFixed(4);
+  const halfDM = +((occ.span[2] * VS) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: +(GRADE_W01 * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_W01, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_W01, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y_W01, z: halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y_W01, z: halfDM }),
+    ]),
+  });
+
+  return { shellSpec, foundationMeta, lx, lz, ly: (gy) => +(((gy - GRADE_W01) * VS).toFixed(4)) };
+}
+
+function finalizeW01House(id, g, ctx, plan, core, metaSpec) {
+  const { a, b, c, d, plate, stairOnEast = false } = plan;
+  const { floor, upperMeters, mid, doorHalf, doorTopY, stairs, panes } = core;
+
+  fillW01Box(g, mid - doorHalf, 0, d - 6, mid + doorHalf, GRADE_W01 - 1, d + 4, metaSpec.thresholdPaint);
+  clearW01Box(g, mid - doorHalf, GRADE_W01, d - 6, mid + doorHalf, doorTopY, d + 4);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = GRADE_W01 - 1 + (i + 1) * stairs.rise;
+    const tz = stairs.z - i * stairs.run;
+    clearW01Box(g, stairs.x + 2, ty + 1, tz - stairs.run, stairs.x + stairs.width - 3, ty + 33, tz);
+  }
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const occ = computeOccupiedBoundsGrid(g);
+  const { shellSpec, foundationMeta, lx, lz, ly } = buildW01ShellSpecAndFoundation(
+    plan,
+    stairs.treads,
+    plate,
+    occ,
+    stairOnEast,
+    stairs.width
+  );
+
+  const allRawPanes = [...(panes || []), ...(metaSpec.extraGridPanes || [])];
+  const glassPanes =
+    allRawPanes.length > 0
+      ? Object.freeze(
+          allRawPanes.map((p) =>
+            Object.freeze({
+              position: Object.freeze([lx(p.gx), ly(p.gy), lz(p.gz)]),
+              rotation: Object.freeze([...p.rot]),
+              size: Object.freeze([...p.size]),
+              tint: p.tint ?? 0xd8eff6,
+            })
+          )
+        )
+      : undefined;
+
+  const clothParts =
+    metaSpec.gridClothParts && metaSpec.gridClothParts.length > 0
+      ? Object.freeze(
+          metaSpec.gridClothParts.map((cp, idx) =>
+            Object.freeze({
+              position: Object.freeze([lx(cp.gx), ly(cp.gy), lz(cp.gz)]),
+              ...(cp.rot ? { rotation: Object.freeze([...cp.rot]) } : {}),
+              size: Object.freeze([...cp.size]),
+              tint: cp.tint,
+              pin: cp.pin ?? 'top',
+              amplitude: cp.amplitude ?? 0.1,
+              phase: cp.phase ?? +(idx * 0.73).toFixed(2),
+            })
+          )
+        )
+      : undefined;
+
+  const waterFeatures =
+    metaSpec.gridWaterFeatures && metaSpec.gridWaterFeatures.length > 0
+      ? Object.freeze(
+          metaSpec.gridWaterFeatures.map((wf, idx) =>
+            Object.freeze({
+              kind: wf.kind,
+              position: Object.freeze([lx(wf.gx), ly(wf.gy), lz(wf.gz)]),
+              ...(wf.rot ? { rotation: Object.freeze([...wf.rot]) } : {}),
+              size: Object.freeze([...wf.size]),
+              ...(wf.tint ? { tint: wf.tint } : {}),
+              amplitude: wf.amplitude ?? 0.03,
+              phase: wf.phase ?? +(idx * 0.61).toFixed(2),
+            })
+          )
+        )
+      : undefined;
+
+  const kineticParts =
+    metaSpec.gridKineticParts && metaSpec.gridKineticParts.length > 0
+      ? Object.freeze(
+          metaSpec.gridKineticParts.map((kp) =>
+            Object.freeze({
+              node: kp.node,
+              mode: kp.mode ?? 'rotate',
+              axis: Object.freeze([...kp.axis]),
+              pivot: Object.freeze([lx(kp.gx), ly(kp.gy), lz(kp.gz)]),
+              speed: kp.speed ?? 0.68,
+              ...(kp.phase !== undefined ? { phase: kp.phase } : {}),
+            })
+          )
+        )
+      : undefined;
+
+  const reservedZones = (metaSpec.furnitureZones || []).map((z) => ({
+    ...z,
+    reservedOnly: true,
+  }));
+
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    shellSpec,
+    floors: [0, upperMeters],
+    rooms: metaSpec.rooms,
+    stairwell: stairs,
+    furnitureZones: reservedZones,
+    doorClearanceMeters: { width: 30 / 16, height: 45 / 16 },
+    doorBaseY: 0,
+    storyHeightsMeters: [upperMeters, +((plate - floor) * VS).toFixed(4)],
+    plan: { a, b, c, d, mid, grade: GRADE_W01, plate },
+    footprintMeters: [+((b - a - 9) * VS).toFixed(4), +((d - c - 9) * VS).toFixed(4)],
+  };
+
+  const extra = {
+    interiorMeta,
+    interiorMode: 'procedural',
+    shellSpec,
+    foundationMeta,
+    groundOffsetY: 0,
+    ...(glassPanes ? { glassPanes } : {}),
+    ...(clothParts ? { clothParts } : {}),
+    ...(waterFeatures ? { waterFeatures } : {}),
+    ...(kineticParts ? { kineticParts } : {}),
+  };
+
+  const h = finish(id, g, ctx, extra);
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += ORIGIN_Y_W01;
+    }
+    if (metaSpec.namedSubmeshes && metaSpec.namedSubmeshes[buf.materialKey]) {
+      const subName = metaSpec.namedSubmeshes[buf.materialKey];
+      buf.name = subName;
+      if (h.object3D.children?.[bi]) {
+        h.object3D.children[bi].name = subName;
+      }
+    }
+  }
+  h.bounds.min.y = ORIGIN_Y_W01;
+  h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y_W01).toFixed(4);
+  h.object3D.bounds = h.bounds;
+  return h;
+}
+
+// W01 #1: c9_blp_vineyard_estate_manor (P0 -> 0 P0/P1/P2)
+function buildVineyardEstateManorW01(id, ctx) {
+  const g = grid(248, 192, 184, VS);
+  const m = makeW01Materials({
+    plinth: 0x57524c,
+    wainscot: 0x7a7267,
+    quoin: 0x8f8678,
+    wall: 0xe4dac6,
+    timber: 0x4c3423,
+    plank: 0x88603c,
+    floor1: 0x734e31,
+    roof: 0x3d4b5c,
+    shutter: 0x2f5848,
+    brick: 0x844738,
+    silkA: 0x8b2e39,
+    silkB: 0xd8c39a,
+  });
+  const plan = { a: 16, b: 168, c: 22, d: 148, treads: 18, plate: 114, rise: 34, hip: true, kick: 4, over: 5 };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    wideHearth: true,
+    dormerXs: [54, 130],
+    collectGlass: false,
+  });
+
+  // Side cellar portal to East Grapevine Pergola Terrace
+  clearW01Box(g, plan.b - 5, GRADE_W01, 84, plan.b + 2, GRADE_W01 + 35, 104);
+  fillW01Box(g, plan.b - 4, GRADE_W01 + 36, 82, plan.b + 1, GRADE_W01 + 38, 106, m.quoin);
+
+  // Stepped East Vineyard Pergola Terrace & Outdoor Stone-Mounted Screw Winepress (plan < 0.86)
+  fillW01Box(g, plan.b + 1, 0, 42, 236, GRADE_W01 - 1, 144, m.cobble);
+  clearW01Box(g, plan.b + 10, 4, 52, 226, GRADE_W01 - 4, 134);
+  fillW01Box(g, plan.b + 1, GRADE_W01, 42, 236, GRADE_W01 + 5, 44, m.wainscot);
+  fillW01Box(g, 234, GRADE_W01, 42, 236, GRADE_W01 + 5, 144, m.wainscot);
+  for (const px of [182, 206, 230]) {
+    for (const pz of [48, 80, 112, 138]) {
+      fillW01Box(g, px, GRADE_W01, pz, px + 3, GRADE_W01 + 36, pz + 3, m.timber);
+    }
+    fillW01Box(g, px, GRADE_W01 + 36, 46, px + 3, GRADE_W01 + 38, 140, m.timber);
+  }
+  for (let gz = 48; gz <= 138; gz += 12) {
+    fillW01Box(g, plan.b + 1, GRADE_W01 + 39, gz, 234, GRADE_W01 + 40, gz + 2, m.plank);
+  }
+  for (let vx = 186; vx <= 228; vx += 18) {
+    for (let vz = 56; vz <= 130; vz += 22) {
+      fillW01Box(g, vx - 6, GRADE_W01 + 41, vz - 6, vx + 6, GRADE_W01 + 43, vz + 6, (vx + vz) & 1 ? m.foliageA : m.foliageB);
+      fillW01Box(g, vx - 1, GRADE_W01 + 37, vz - 1, vx + 1, GRADE_W01 + 40, vz + 1, 0x6e2046);
+    }
+  }
+  // Fixed outdoor stone-curb oak screw winepress
+  fillW01Box(g, 196, GRADE_W01, 62, 216, GRADE_W01 + 4, 82, m.quoin);
+  fillW01Box(g, 199, GRADE_W01 + 5, 65, 213, GRADE_W01 + 16, 79, m.plank);
+  fillW01Box(g, 198, GRADE_W01 + 9, 64, 214, GRADE_W01 + 10, 80, m.iron, MAT_METAL);
+  fillW01Box(g, 205, GRADE_W01 + 17, 71, 207, GRADE_W01 + 29, 73, m.iron, MAT_METAL);
+  fillW01Box(g, 199, GRADE_W01 + 26, 71, 213, GRADE_W01 + 27, 73, m.timber);
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['vintner_barrel_cellar_hall', 'manor_hearth_dining_room', 'patrician_vineyard_suite'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 20, z: 48, tag: 'wine_barrel_cellar' },
+      { floor: 0, x: plan.a + 54, z: 74, tag: 'manor_dining_hall' },
+      { floor: 1, x: core.partX + 19, z: 47, tag: 'lord_canopy_bedchamber' },
+    ],
+  });
+}
+
+// W01 #2: c9_blp_windmill_granary_estate (P1 + K + G -> clearanceM >= 0.65m, projected = 0!)
+function buildWindmillGranaryEstateW01(id, ctx) {
+  const g = grid(250, 224, 176, VS);
+  const MAT_ROTOR = 'granary_rotor';
+  const m = makeW01Materials({
+    plinth: 0x5c574f,
+    wainscot: 0x7c7468,
+    quoin: 0x948b7c,
+    wall: 0xe6dcc6,
+    timber: 0x4f3622,
+    plank: 0x946b42,
+    floor1: 0x7d5836,
+    roof: 0xa64e34,
+    roofAlt: 0x853c26,
+    shutter: 0x3b5d4f,
+    brick: 0x8a4836,
+    silkA: 0xb85233,
+    silkB: 0xf0d699,
+  });
+  // Main hall ends at b=144 (over=5 -> roof ends at x=149), keeping > 12 cells clear of rotor left tip x=162!
+  const plan = { a: 12, b: 144, c: 26, d: 142, treads: 17, plate: 108, rise: 32, hip: false, over: 5 };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    skipEastWindows: true,
+    dormerXs: [44, 112],
+    collectGlass: true,
+    glassTint: 0xd9eef5,
+  });
+
+  // Granary gable sack-hoist boom
+  fillW01Box(g, core.mid - 1, plan.plate + 10, plan.d - 2, core.mid + 1, plan.plate + 13, plan.d + 12, m.timber);
+  fillW01Box(g, core.mid, plan.plate - 6, plan.d + 10, core.mid, plan.plate + 10, plan.d + 10, m.iron, MAT_METAL);
+
+  // Covered grain-chute skybridge (y = floor-1 .. floor+26 = 63..90, strictly below rotor sweep y >= 106!)
+  fillW01Box(g, plan.b + 1, 0, 44, 228, GRADE_W01 - 1, 102, m.cobble);
+  clearW01Box(g, plan.b + 8, 4, 52, 220, GRADE_W01 - 4, 94);
+  fillW01Box(g, plan.b + 1, core.floor - 1, 64, 178, core.floor + 24, 84, m.plank);
+  fillW01Box(g, plan.b + 1, core.floor + 25, 62, 178, core.floor + 27, 86, m.roofAlt);
+  for (const pz of [66, 80]) {
+    fillW01Box(g, 158, GRADE_W01, pz, 161, core.floor - 2, pz + 3, m.timber);
+  }
+
+  // Tall Chamfered Masonry Windmill Tower (tcx=202, tcz=72, half-width <= 25 so |u - tcx| <= 25 < 0.7 * 40 = 28 -> projected = 0!)
+  const tcx = 202;
+  const tcz = 72;
+  const rTower = 25; // tx = 177..227, tz = 47..97 (front tower wall at z = 97!)
+  for (let y = GRADE_W01; y <= 154; y += 1) {
+    const inset = Math.floor((y - GRADE_W01) / 48);
+    const r = rTower - inset;
+    for (let dz = -r; dz <= r; dz += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        const ax = Math.abs(dx);
+        const az = Math.abs(dz);
+        if (ax + az <= Math.round(r * 1.48)) {
+          const outer = ax >= r - 3 || az >= r - 3 || ax + az >= Math.round(r * 1.48) - 3;
+          if (outer || y === core.floor || y === 112) {
+            const colFn = y < GRADE_W01 + 20 ? m.wainscot : m.wallAlt;
+            g.set(tcx + dx, y, tcz + dz, colFn(tcx + dx, y, tcz + dz));
+          }
+        }
+      }
+    }
+  }
+  // Stepped octagonal windmill cap (y = 155..186, max radius 25 so z <= 97)
+  for (let s = 0; s <= 31; s += 1) {
+    const r = Math.max(2, Math.round(25 * (1 - s / 32)));
+    for (let dz = -r; dz <= r; dz += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (Math.hypot(dx, dz) <= r) {
+          const colFn = s % 6 === 0 ? m.timber : m.roof;
+          g.set(tcx + dx, 155 + s, tcz + dz, colFn(tcx + dx, 155 + s, tcz + dz));
+        }
+      }
+    }
+  }
+
+  // Forward-extended oak rotor shaft (z = 95..109, slim 3x3 neck so r < 0.55*40) + isolated named 'granary_rotor' submesh at sailZ = 110!
+  // Depth clearance from tower front wall (z=97) to sailZ (z=110) = 13 cells = 0.8125m >> 0.35m, projected = 0!
+  const axY = 152;
+  const sailZ = 110;
+  fillW01Box(g, tcx - 1, axY - 1, 95, tcx + 1, axY + 1, sailZ - 1, m.timber);
+  // Rotor hub, 4 sail spars (radius 40), and 4 lattice canvas sail blades in dedicated MAT_ROTOR submesh
+  const sr = 40;
+  fillW01Box(g, tcx - 2, axY - 2, sailZ, tcx + 2, axY + 2, sailZ + 3, m.iron, MAT_ROTOR);
+  fillW01Box(g, tcx - 1, axY - sr, sailZ, tcx + 1, axY + sr, sailZ + 1, m.timber, MAT_ROTOR);
+  fillW01Box(g, tcx - sr, axY - 1, sailZ, tcx + sr, axY + 1, sailZ + 1, m.timber, MAT_ROTOR);
+  drape(g, 10, 28, (u, v) => [tcx + 2 + u, axY + 8 + v, sailZ + Math.round(u * 0.2)], m.silkB, MAT_ROTOR);
+  drape(g, 10, 28, (u, v) => [tcx - 2 - u, axY - 8 - v, sailZ + Math.round(u * 0.2)], m.silkB, MAT_ROTOR);
+  drape(g, 28, 10, (u, v) => [tcx + 8 + u, axY - 2 - v, sailZ + Math.round(v * 0.2)], m.silkA, MAT_ROTOR);
+  drape(g, 28, 10, (u, v) => [tcx - 8 - u, axY + 2 + v, sailZ + Math.round(v * 0.2)], m.silkA, MAT_ROTOR);
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['millstone_grinding_hall', 'windmill_gear_tower', 'granary_ledger_loft'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 18, z: 64, tag: 'stone_quern_mill' },
+      { floor: 0, x: core.partX + 14, z: 106, tag: 'flour_sack_pallets' },
+      { floor: 1, x: core.partX + 18, z: 44, tag: 'grain_storage_bins' },
+    ],
+    namedSubmeshes: { [MAT_ROTOR]: 'granary_rotor' },
+    gridKineticParts: [
+      { node: 'granary_rotor', mode: 'rotate', axis: [0, 0, 1], gx: tcx + 0.5, gy: axY + 0.5, gz: sailZ + 1, speed: 0.62 },
+    ],
+  });
+}
+
+// W01 #3: c9_blp_fountain_atrium_courtyard (P0 + W + G, Screenshot #12!)
+function buildFountainAtriumCourtyardW01(id, ctx) {
+  const g = grid(218, 184, 236, VS);
+  const m = makeW01Materials({
+    plinth: 0x56595e,
+    wainscot: 0x737880,
+    quoin: 0x8f959e,
+    wall: 0xebe4d5,
+    timber: 0x4b3524,
+    plank: 0x8c6440,
+    floor1: 0x785436,
+    roof: 0x435366,
+    roofAlt: 0x33404f,
+    shutter: 0x2f5f63,
+    brick: 0x804b3e,
+    silkA: 0x2f5f7a,
+    silkB: 0xe6cf95,
+  });
+  const plan = { a: 20, b: 196, c: 14, d: 126, treads: 18, plate: 112, rise: 30, hip: true, kick: 3, over: 5 };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    frontWinXs: [52, 164],
+    upperFrontWinXs: [52, 108, 164],
+    dormerXs: [60, 156],
+    collectGlass: true,
+    glassTint: 0xd8f0f8,
+  });
+
+  // Cloistered Forecourt Plinth (stepped inward on South corners so plan < 0.88 & hollow interior vault!)
+  fillW01Box(g, 24, 0, plan.d + 1, 192, GRADE_W01 - 1, 218, m.cobble);
+  clearW01Box(g, 34, 4, plan.d + 8, 182, GRADE_W01 - 4, 210);
+  fillW01Box(g, 82, 0, 219, 134, GRADE_W01 - 1, 228, m.cobble);
+
+  // Inlaid stone courtyard border
+  fillW01Box(g, 48, GRADE_W01 - 1, 140, 168, GRADE_W01 - 1, 206, m.quoin);
+  fillW01Box(g, 54, GRADE_W01 - 1, 146, 162, GRADE_W01 - 1, 200, m.cobble);
+
+  // Flanking West & East Open Cloister Colonnades (asymmetric East water-clock sundial pilaster vs West cypress urn -> 0 twins!)
+  for (const [wx0, wx1, archX] of [[24, 42, 40], [174, 192, 176]]) {
+    const outerX = wx0 === 24 ? 24 : 189;
+    fillW01Box(g, outerX, GRADE_W01, 127, outerX + 3, GRADE_W01 + 36, 212, m.wall);
+    fillW01Box(g, outerX, GRADE_W01, 127, outerX + 3, GRADE_W01 + 12, 212, m.wainscot);
+    for (let pz = 136; pz <= 208; pz += 24) {
+      fillW01Box(g, archX - 1, GRADE_W01, pz - 1, archX + 1, GRADE_W01 + 34, pz + 1, m.quoin);
+    }
+    sculptW01Roof(g, {
+      x0: wx0,
+      x1: wx1,
+      z0: 127,
+      z1: 212,
+      plate: GRADE_W01 + 36,
+      rise: 10,
+      hip: true,
+      cover: m.roof,
+      wall: m.quoin,
+      over: 2,
+    });
+  }
+
+  // Lowered Open-Balustrade South Forecourt Screen & Wide Gate Arch (GRADE_W01..GRADE_W01+18 balustrade so 3-tier fountain is completely unobstructed!)
+  fillW01Box(g, 24, GRADE_W01, 213, 82, GRADE_W01 + 16, 218, m.wainscot);
+  fillW01Box(g, 134, GRADE_W01, 213, 192, GRADE_W01 + 16, 218, m.wainscot);
+  for (let bx = 32; bx <= 74; bx += 10) {
+    clearW01Box(g, bx, GRADE_W01 + 5, 213, bx + 5, GRADE_W01 + 12, 218);
+  }
+  for (let bx = 142; bx <= 184; bx += 10) {
+    clearW01Box(g, bx, GRADE_W01 + 5, 213, bx + 5, GRADE_W01 + 12, 218);
+  }
+  // Asymmetric gate piers: West stone lantern pier vs East taller bronze bell pier
+  fillW01Box(g, 80, GRADE_W01, 212, 85, GRADE_W01 + 26, 219, m.quoin);
+  fillW01Box(g, 81, GRADE_W01 + 26, 214, 84, GRADE_W01 + 30, 217, 0xffd27a, MAT_LAMP);
+  fillW01Box(g, 131, GRADE_W01, 212, 136, GRADE_W01 + 32, 219, m.quoin);
+  fillW01Box(g, 132, GRADE_W01 + 32, 214, 135, GRADE_W01 + 36, 217, m.brass, MAT_METAL);
+
+  // Central 3-Tier Carved Stone & Brass Fountain Basin at (fx = 108, fz = 172) — ZERO MAT_GLASS / MAT_LAMP fake water!
+  const fx = 108;
+  const fz = 172;
+  // Lower octagonal stone basin (outer r=18, dry carved floor y=GRADE_W01+1, rim top y=GRADE_W01+7 -> 0.4375m)
+  for (let dz = -18; dz <= 18; dz += 1) {
+    for (let dx = -18; dx <= 18; dx += 1) {
+      const oct = Math.max(Math.abs(dx), Math.abs(dz), (Math.abs(dx) + Math.abs(dz)) * 0.7071);
+      if (oct > 18) continue;
+      g.set(fx + dx, GRADE_W01, fz + dz, m.quoin(fx + dx, GRADE_W01, fz + dz));
+      g.set(fx + dx, GRADE_W01 + 1, fz + dz, m.wainscot(fx + dx, GRADE_W01 + 1, fz + dz));
+      if (oct >= 15) {
+        for (let y = GRADE_W01 + 2; y <= GRADE_W01 + 7; y += 1) {
+          g.set(fx + dx, y, fz + dz, m.quoin(fx + dx, y, fz + dz));
+        }
+      }
+    }
+  }
+  // Central pedestal & middle carved stone bowl (outer r=10, inner hollow r<8, rim top y=GRADE_W01+18 -> 1.125m)
+  lathe(g, fx, fz, [[GRADE_W01 + 1, 5], [GRADE_W01 + 14, 3.8], [GRADE_W01 + 16, 10]], m.quoin);
+  for (let dz = -10; dz <= 10; dz += 1) {
+    for (let dx = -10; dx <= 10; dx += 1) {
+      const r = Math.hypot(dx, dz);
+      if (r >= 8 && r <= 10.2) {
+        g.set(fx + dx, GRADE_W01 + 17, fz + dz, m.quoin(fx + dx, GRADE_W01 + 17, fz + dz));
+        g.set(fx + dx, GRADE_W01 + 18, fz + dz, m.quoin(fx + dx, GRADE_W01 + 18, fz + dz));
+      }
+    }
+  }
+  // Upper chased-brass finial column & nozzle crown (y = GRADE_W01+16..GRADE_W01+28 -> 1.75m)
+  lathe(g, fx, fz, [[GRADE_W01 + 16, 2.8], [GRADE_W01 + 25, 1.6], [GRADE_W01 + 28, 2.6]], m.brass, MAT_METAL);
+
+  // Real V3.2 waterFeatures (W): lower & middle basin surfaces, central vertical jet, and 4 cardinal tier cascades (non-intersecting!)
+  const gridWaterFeatures = [
+    { kind: 'surface', gx: fx + 0.5, gy: GRADE_W01 + 5.8, gz: fz + 0.5, size: [1.65, 1.65], tint: 0x45abc2, amplitude: 0.025 },
+    { kind: 'surface', gx: fx + 0.5, gy: GRADE_W01 + 17.2, gz: fz + 0.5, size: [0.88, 0.88], tint: 0x5bc0d6, amplitude: 0.02 },
+    { kind: 'jet', gx: fx + 0.5, gy: GRADE_W01 + 34.5, gz: fz + 0.5, size: [0.12, 0.78], tint: 0x8ce5f7, amplitude: 0.05 },
+    { kind: 'cascade', gx: fx + 0.5, gy: GRADE_W01 + 11.5, gz: fz + 11.2, rot: [0, 0, 0], size: [0.36, 0.62], tint: 0x6fd4ea, amplitude: 0.03 },
+    { kind: 'cascade', gx: fx + 0.5, gy: GRADE_W01 + 11.5, gz: fz - 10.2, rot: [0, 3.141593, 0], size: [0.36, 0.62], tint: 0x6fd4ea, amplitude: 0.03 },
+    { kind: 'cascade', gx: fx + 11.2, gy: GRADE_W01 + 11.5, gz: fz + 0.5, rot: [0, 1.570796, 0], size: [0.36, 0.62], tint: 0x6fd4ea, amplitude: 0.03 },
+    { kind: 'cascade', gx: fx - 10.2, gy: GRADE_W01 + 11.5, gz: fz + 0.5, rot: [0, -1.570796, 0], size: [0.36, 0.62], tint: 0x6fd4ea, amplitude: 0.03 },
+  ];
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['patrician_banquet_hall', 'cloister_fountain_atrium', 'gallery_courtyard_suite'],
+    furnitureZones: [
+      { floor: 0, x: fx, z: fz, tag: 'three_tier_atrium_fountain' },
+      { floor: 0, x: core.partX + 30, z: 72, tag: 'patrician_banquet_table' },
+      { floor: 1, x: core.partX + 27, z: 43, tag: 'noble_bedchamber' },
+    ],
+    gridWaterFeatures,
+  });
+}
+
+// W01 #4: c9_blp_seaview_tavern_branch (P0 + G + C, hall=true >= 10.0m x 8.0m!)
+function buildSeaviewTavernBranchW01(id, ctx) {
+  const g = grid(250, 188, 190, VS);
+  const m = makeW01Materials({
+    plinth: 0x52585e,
+    wainscot: 0x6e767d,
+    quoin: 0x89929a,
+    wall: 0xe8dfc9,
+    timber: 0x4a3220,
+    plank: 0x8f663e,
+    floor1: 0x755233,
+    roof: 0x2a5c78,
+    roofAlt: 0x1e4459,
+    shutter: 0x2c6b7a,
+    brick: 0x874836,
+    silkA: 0xb53c2e,
+    silkB: 0xf2e3c2,
+  });
+  // (180-9)*0.0625 = 10.6875m >= 10.0m, (148-9)*0.0625 = 8.6875m >= 8.0m
+  const plan = { a: 12, b: 192, c: 16, d: 164, treads: 18, plate: 112, rise: 32, hip: true, kick: 3, over: 5 };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    wideHearth: true,
+    skipPartition: true,
+    frontWinXs: [44, 160],
+    upperFrontWinXs: [44, 102, 160],
+    dormerXs: [54, 150],
+    collectGlass: true,
+    glassTint: 0xd4edf7,
+  });
+
+  // Side doorway onto East Pier-Supported Seaside Terrace Deck
+  clearW01Box(g, plan.b - 5, GRADE_W01, 90, plan.b + 2, GRADE_W01 + 35, 112);
+
+  // East Seaside Timber Terrace Deck on stone quay piers (stepped Z=38..154 so plan < 0.87)
+  fillW01Box(g, plan.b + 1, 0, 38, 242, GRADE_W01 - 1, 154, m.plinth);
+  clearW01Box(g, plan.b + 8, 4, 46, 234, GRADE_W01 - 4, 146);
+  fillW01Box(g, plan.b + 1, GRADE_W01, 38, 242, GRADE_W01 + 2, 154, m.plank);
+  fillW01Box(g, plan.b + 1, GRADE_W01 + 3, 38, 242, GRADE_W01 + 13, 39, m.timber);
+  fillW01Box(g, plan.b + 1, GRADE_W01 + 3, 153, 242, GRADE_W01 + 13, 154, m.timber);
+  fillW01Box(g, 241, GRADE_W01 + 3, 38, 242, GRADE_W01 + 13, 154, m.timber);
+  for (const pz of [40, 78, 114, 152]) {
+    fillW01Box(g, 239, GRADE_W01 + 3, pz, 241, GRADE_W01 + 42, pz + 2, m.timber);
+    fillW01Box(g, plan.b + 1, GRADE_W01 + 42, pz, 241, GRADE_W01 + 44, pz + 2, m.timber);
+  }
+  // Harbour pennant mast at SE pier corner
+  fillW01Box(g, 239, GRADE_W01 + 43, 152, 241, GRADE_W01 + 76, 154, m.timber);
+
+  // Wind-driven tavern awnings & maritime pennants via clothParts (C)
+  const gridClothParts = [
+    // East seaside terrace sun-canopy banners between pergola beams
+    { gx: 217, gy: GRADE_W01 + 44, gz: 59, rot: [-1.42, 0, 1.570796], size: [2.1, 2.8], tint: 0xb53c2e, pin: 'top', amplitude: 0.08 },
+    { gx: 217, gy: GRADE_W01 + 44, gz: 96, rot: [-1.42, 0, 1.570796], size: [2.1, 2.8], tint: 0x2a5c78, pin: 'top', amplitude: 0.08 },
+    { gx: 217, gy: GRADE_W01 + 44, gz: 133, rot: [-1.42, 0, 1.570796], size: [2.1, 2.8], tint: 0xb53c2e, pin: 'top', amplitude: 0.08 },
+    // Front harbor window valance awning & SE pier nautical pennant
+    { gx: 44.5, gy: GRADE_W01 + 34, gz: plan.d + 4, rot: [-0.45, 0, 0], size: [1.35, 0.55], tint: 0xb53c2e, pin: 'top', amplitude: 0.05 },
+    { gx: 240.5, gy: GRADE_W01 + 72, gz: 153, rot: [0, 0, 0], size: [1.15, 0.32], tint: 0xd8a848, pin: 'left', amplitude: 0.12 },
+  ];
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['seaview_harbor_taproom', 'pier_ale_terrace', 'mariner_upper_bunkrooms'],
+    furnitureZones: [
+      { floor: 0, x: 148, z: 68, tag: 'tavern_oak_bar_counter' },
+      { floor: 0, x: 66, z: 90, tag: 'taproom_dining_tables' },
+      { floor: 1, x: 136, z: 43, tag: 'sailor_guest_bunks' },
+    ],
+    gridClothParts,
+  });
+}
+
+// W01 #5: c9_blp_waterwheel_smithy_branch (P1 + K -> named 'smithy_waterwheel' submesh + kineticParts)
+function buildWaterwheelSmithyBranchW01(id, ctx) {
+  const g = grid(224, 184, 178, VS);
+  const MAT_WHEEL = 'smithy_waterwheel';
+  const m = makeW01Materials({
+    plinth: 0x4c4845,
+    wainscot: 0x69615a,
+    quoin: 0x82786e,
+    wall: 0xcbbca7,
+    timber: 0x452f20,
+    plank: 0x855c3b,
+    floor1: 0x615850,
+    roof: 0x3b424a,
+    roofAlt: 0x7d4c38,
+    shutter: 0x593b28,
+    brick: 0x8a422e,
+    silkA: 0xa84325,
+    silkB: 0xd6b074,
+  });
+  const plan = {
+    a: 58,
+    b: 202,
+    c: 22,
+    d: 146,
+    treads: 17,
+    plate: 110,
+    rise: 38,
+    hip: false,
+    over: 5,
+    stairOnEast: true,
+  };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    skipWestWindows: true,
+    wideHearth: true,
+    hearthX: 98,
+    dormerXs: [96, 166],
+    collectGlass: false,
+  });
+
+  // West Cut-Stone Millrace Aqueduct & Tailrace Basin (stepped Z=28..130, dry carved stone trough!)
+  fillW01Box(g, 12, 0, 28, plan.a - 1, GRADE_W01 - 1, 130, m.plinth);
+  clearW01Box(g, 18, 4, 36, plan.a - 8, GRADE_W01 - 4, 122);
+  fillW01Box(g, 12, GRADE_W01, 28, 30, GRADE_W01 + 40, 124, m.wainscot);
+  clearW01Box(g, 15, GRADE_W01 + 36, 30, 27, GRADE_W01 + 41, 122);
+  fillW01Box(g, 30, GRADE_W01, 48, plan.a - 1, GRADE_W01 + 5, 114, m.quoin);
+  clearW01Box(g, 33, GRADE_W01 + 2, 52, plan.a - 4, GRADE_W01 + 6, 110);
+
+  // Stationary forged-iron axle mount piercing West smithy wall (x = 48..62)
+  const wy = GRADE_W01 + 28;
+  const wz = 82;
+  const wr = 23;
+  fillW01Box(g, 48, wy - 2, wz - 2, plan.a + 6, wy + 2, wz + 2, m.iron, MAT_METAL);
+  fillW01Box(g, 31, GRADE_W01, wz - 3, 35, wy + 3, wz + 3, m.quoin);
+
+  // Isolated Spoked Timber Paddle Waterwheel in dedicated MAT_WHEEL submesh ('smithy_waterwheel')
+  fillW01Box(g, 36, wy - 2, wz - 2, 47, wy + 2, wz + 2, m.iron, MAT_WHEEL);
+  for (let dy = -wr; dy <= wr; dy += 1) {
+    for (let dz = -wr; dz <= wr; dz += 1) {
+      const dist = Math.hypot(dy, dz);
+      if (dist >= wr - 3 && dist <= wr) {
+        fillW01SpanX(g, 38, 46, wy + dy, wz + dz, m.timber, MAT_WHEEL);
+      }
+      if (
+        dist >= wr - 1 &&
+        dist <= wr + 2 &&
+        Math.round(((Math.atan2(dy, dz) + Math.PI) * 8) / Math.PI) % 2 === 0
+      ) {
+        fillW01SpanX(g, 36, 47, wy + dy, wz + dz, m.plank, MAT_WHEEL);
+      }
+    }
+  }
+  for (let aDeg = 0; aDeg < 180; aDeg += 45) {
+    const rad = (aDeg * Math.PI) / 180;
+    const sy = Math.round(Math.sin(rad) * (wr - 2));
+    const sz = Math.round(Math.cos(rad) * (wr - 2));
+    strand(g, [[42, wy - sy, wz - sz], [42, wy + sy, wz + sz]], m.timber, 1, MAT_WHEEL);
+  }
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['waterwheel_forge_floor', 'armorer_display_counter', 'master_smith_quarters'],
+    furnitureZones: [
+      { floor: 0, x: 90, z: 70, tag: 'horn_anvil_and_quench_trough' },
+      { floor: 0, x: core.partX + 21, z: 61, tag: 'forged_arms_counter' },
+      { floor: 1, x: plan.a + 23, z: 49, tag: 'smith_bedchamber' },
+    ],
+    namedSubmeshes: { [MAT_WHEEL]: 'smithy_waterwheel' },
+    gridKineticParts: [
+      { node: 'smithy_waterwheel', mode: 'rotate', axis: [1, 0, 0], gx: 42, gy: wy + 0.5, gz: wz + 0.5, speed: 0.78 },
+    ],
+  });
+}
+
+// W01 #6: c9_blp_glasshouse_tea_parlor (P1 + G -> open wrought-iron conservatory + glassPanes, ZERO emissive_glass!)
+function buildGlasshouseTeaParlorW01(id, ctx) {
+  const g = grid(242, 178, 174, VS);
+  const m = makeW01Materials({
+    plinth: 0x59625d,
+    wainscot: 0x8f5645,
+    quoin: 0x85918a,
+    wall: 0xf0eadc,
+    timber: 0x4f3b2b,
+    plank: 0x9e7750,
+    floor1: 0x8c6946,
+    roof: 0x3b7870,
+    roofAlt: 0x2c5c55,
+    shutter: 0x3b7870,
+    brick: 0x995342,
+    silkA: 0xd66882,
+    silkB: 0xd9ead8,
+  });
+  const plan = { a: 16, b: 158, c: 22, d: 138, treads: 17, plate: 108, rise: 30, hip: true, kick: 4, over: 5 };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    skipEastWindows: true,
+    dormerXs: [52, 122],
+    collectGlass: true,
+    glassTint: 0xcff2ea,
+  });
+
+  // Open interior archway connecting 1F tea parlor into East Crystal Conservatory
+  clearW01Box(g, plan.b - 5, GRADE_W01, 68, plan.b + 2, GRADE_W01 + 35, 92);
+
+  // East Red-Brick Knee-Wall & Open Wrought-Iron Ribbed Conservatory (x = 159..228, z = 34..128 — ZERO MAT_GLASS voxels!)
+  const gx0 = plan.b + 1;
+  const gx1 = 228;
+  const gz0 = 34;
+  const gz1 = 128;
+  const gcz = 81;
+  fillW01Box(g, gx0, 0, gz0, gx1, GRADE_W01 - 1, gz1, m.plinth);
+  clearW01Box(g, gx0 + 6, 4, gz0 + 8, gx1 - 8, GRADE_W01 - 4, gz1 - 8);
+  fillW01Box(g, gx0, GRADE_W01 - 1, gz0 + 3, gx1 - 3, GRADE_W01 - 1, gz1 - 3, m.cobble);
+  // Brick knee-walls up to GRADE_W01 + 14
+  fillW01Box(g, gx0, GRADE_W01, gz0, gx1, GRADE_W01 + 14, gz0 + 3, m.brick);
+  fillW01Box(g, gx0, GRADE_W01, gz1 - 3, gx1, GRADE_W01 + 14, gz1, m.brick);
+  fillW01Box(g, gx1 - 3, GRADE_W01, gz0, gx1, GRADE_W01 + 14, gz1, m.brick);
+
+  // Open wrought-iron mullion mullions & pitched gable conservatory ribs (y = GRADE_W01 + 15 .. GRADE_W01 + 54)
+  const eaveY = GRADE_W01 + 38;
+  const ridgeY = GRADE_W01 + 54;
+  for (let x = gx0; x <= gx1 - 1; x += 17) {
+    fillW01Box(g, x, GRADE_W01 + 15, gz0 + 1, x + 1, eaveY, gz0 + 2, m.iron, MAT_METAL);
+    fillW01Box(g, x, GRADE_W01 + 15, gz1 - 2, x + 1, eaveY, gz1 - 1, m.iron, MAT_METAL);
+    strand(g, [[x, eaveY, gz0 + 1], [x, ridgeY, gcz], [x, eaveY, gz1 - 1]], m.iron, 0, MAT_METAL);
+  }
+  for (const zP of [gz0 + 1, gz1 - 1]) {
+    fillW01Box(g, gx0, eaveY - 1, zP, gx1 - 1, eaveY, zP + (zP < gcz ? 1 : -1), m.iron, MAT_METAL);
+    fillW01Box(g, gx0, GRADE_W01 + 26, zP, gx1 - 1, GRADE_W01 + 26, zP, m.iron, MAT_METAL);
+  }
+  fillW01Box(g, gx0, ridgeY - 1, gcz - 1, gx1 - 1, ridgeY, gcz + 1, m.iron, MAT_METAL);
+  for (let z = gz0 + 2; z <= gz1 - 2; z += 15) {
+    fillW01Box(g, gx1 - 2, GRADE_W01 + 15, z, gx1 - 1, eaveY, z + 1, m.iron, MAT_METAL);
+  }
+  fillW01Box(g, gx1 - 2, GRADE_W01 + 26, gz0 + 2, gx1 - 1, GRADE_W01 + 26, gz1 - 2, m.iron, MAT_METAL);
+
+  // Real see-through conservatory glassPanes (G) across North, South, East vertical walls & dual pitched glass roof slopes!
+  const spanW = +(((gx1 - 3 - gx0) * VS).toFixed(3));
+  const spanD = +(((gz1 - 4 - (gz0 + 4)) * VS).toFixed(3));
+  const wallH = +(((eaveY - (GRADE_W01 + 15)) * VS).toFixed(3));
+  const slopeLen = +(Math.hypot(gcz - (gz0 + 1), ridgeY - eaveY) * VS).toFixed(3);
+  const slopeTilt = +Math.atan2(gcz - (gz0 + 1), ridgeY - eaveY).toFixed(4); // tilt from vertical XY plane onto pitched roof
+
+  const extraGridPanes = [
+    // North & South vertical conservatory glass walls
+    { gx: (gx0 + gx1 - 2) * 0.5, gy: GRADE_W01 + 26.5, gz: gz0 + 2.4, rot: [0, 0, 0], size: [spanW, wallH], tint: 0xc4f0e6 },
+    { gx: (gx0 + gx1 - 2) * 0.5, gy: GRADE_W01 + 26.5, gz: gz1 - 1.4, rot: [0, 0, 0], size: [spanW, wallH], tint: 0xc4f0e6 },
+    // East vertical conservatory glass wall
+    { gx: gx1 - 1.4, gy: GRADE_W01 + 26.5, gz: gcz + 0.5, rot: [0, 1.570796, 0], size: [spanD, wallH], tint: 0xc4f0e6 },
+    // North & South pitched glass skylight slopes
+    { gx: (gx0 + gx1 - 2) * 0.5, gy: (eaveY + ridgeY) * 0.5 - 0.3, gz: (gz0 + 1 + gcz) * 0.5, rot: [slopeTilt, 0, 0], size: [spanW, slopeLen], tint: 0xd4f6ee },
+    { gx: (gx0 + gx1 - 2) * 0.5, gy: (eaveY + ridgeY) * 0.5 - 0.3, gz: (gz1 - 1 + gcz) * 0.5, rot: [-slopeTilt, 0, 0], size: [spanW, slopeLen], tint: 0xd4f6ee },
+  ];
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['botanical_tea_counter', 'crystal_camellia_conservatory', 'upper_tasting_loft'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 22, z: 39, tag: 'samovar_tea_bar' },
+      { floor: 0, x: 194, z: 81, tag: 'camellia_glasshouse_beds' },
+      { floor: 1, x: core.partX + 24, z: 58, tag: 'tasting_loft_table' },
+    ],
+    extraGridPanes,
+  });
+}
+
+// W01 #7: c9_blp_antiquarian_tome_branch (P1 -> procedural shell, open mullioned scriptorium turret, 0 defects!)
+function buildAntiquarianTomeBranchW01(id, ctx) {
+  const g = grid(224, 192, 178, VS);
+  const m = makeW01Materials({
+    plinth: 0x4a4950,
+    wainscot: 0x625f69,
+    quoin: 0x7c7885,
+    wall: 0xe3dac8,
+    timber: 0x3d281a,
+    plank: 0x7a5335,
+    floor1: 0x634229,
+    roof: 0x323b4a,
+    roofAlt: 0x252c38,
+    shutter: 0x2c4754,
+    brick: 0x734238,
+    silkA: 0x6e2b3e,
+    silkB: 0xd9be82,
+  });
+  const plan = { a: 18, b: 166, c: 22, d: 144, treads: 18, plate: 114, rise: 36, hip: false, kick: 3, over: 5 };
+  const core = buildW01TwoStoryShell(g, plan, m, {
+    skipEastWindows: true,
+    dormerXs: [54, 130],
+    collectGlass: false,
+  });
+
+  // East Octagonal Scriptorium Reading Alcove Turret (x = 167..206, z = 54..112)
+  clearW01Box(g, plan.b - 5, GRADE_W01, 70, plan.b + 2, GRADE_W01 + 36, 96);
+  clearW01Box(g, plan.b - 5, core.floor + 1, 70, plan.b + 2, core.floor + 36, 96);
+
+  const ox0 = plan.b + 1;
+  const ox1 = 206;
+  const oz0 = 54;
+  const oz1 = 112;
+  const ocx = 186;
+  const ocz = 83;
+  fillW01Box(g, ox0, 0, oz0 - 3, ox1 + 3, GRADE_W01 - 1, oz1 + 3, m.plinth);
+  for (let y = GRADE_W01; y <= 112; y += 1) {
+    for (let z = oz0; z <= oz1; z += 1) {
+      for (let x = ox0; x <= ox1; x += 1) {
+        const dx = Math.max(0, x - ocx);
+        const dz = Math.abs(z - ocz);
+        if (dx + dz <= 29) {
+          const outer = x >= ox1 - 3 || z <= oz0 + 3 || z >= oz1 - 3 || dx + dz >= 26;
+          if (y === GRADE_W01 - 1 || y === core.floor) {
+            g.set(x, y, z, m.floor2(x, y, z));
+          } else if (outer) {
+            const inWin =
+              ((y >= GRADE_W01 + 16 && y <= GRADE_W01 + 34) ||
+                (y >= core.floor + 12 && y <= core.floor + 28)) &&
+              x >= ox1 - 3 &&
+              Math.abs(z - ocz) <= 8;
+            if (inWin) {
+              if (z === ocz || y === GRADE_W01 + 25 || y === core.floor + 20) {
+                g.set(x, y, z, m.timber(x, y, z));
+              }
+            } else {
+              const colFn = y < GRADE_W01 + 15 ? m.wainscot : m.quoin;
+              g.set(x, y, z, colFn(x, y, z));
+            }
+          }
+        }
+      }
+    }
+  }
+  for (let s = 0; s <= 40; s += 1) {
+    const r = Math.max(1, Math.round(23 * (1 - s / 41)));
+    for (let dz = -r; dz <= r; dz += 1) {
+      for (let dx = -r; dx <= r; dx += 1) {
+        if (Math.hypot(dx, dz) <= r) {
+          const colFn = s > 34 ? m.brass : m.roof;
+          g.set(ocx + dx, 113 + s, ocz + dz, colFn(ocx + dx, 113 + s, ocz + dz), s > 34 ? MAT_METAL : 1);
+        }
+      }
+    }
+  }
+
+  return finalizeW01House(id, g, ctx, plan, core, {
+    thresholdPaint: m.cobble,
+    rooms: ['antiquarian_walnut_bookery', 'stained_glass_scriptorium_oriel', 'archival_bindery_loft'],
+    furnitureZones: [
+      { floor: 0, x: core.partX + 22, z: plan.c + 10, tag: 'walnut_folio_shelves_and_ladder' },
+      { floor: 0, x: 186, z: 83, tag: 'oriel_folio_lectern' },
+      { floor: 1, x: 184, z: 83, tag: 'scriptorium_reading_desk' },
+    ],
+  });
+}
+
+const W01_PART1_CACHE = new Map();
+function getW01Part1CachedMeta(id, cfg) {
+  if (!W01_PART1_CACHE.has(id)) {
+    const probe = cfg.build(id, { lodLevel: 0 });
+    const meta = {
+      shellSpec: probe.shellSpec,
+      foundationMeta: probe.foundationMeta,
+      interiorMode: 'procedural',
+      ...(probe.glassPanes ? { glassPanes: probe.glassPanes } : {}),
+      ...(probe.clothParts ? { clothParts: probe.clothParts } : {}),
+      ...(probe.waterFeatures ? { waterFeatures: probe.waterFeatures } : {}),
+      ...(probe.kineticParts ? { kineticParts: probe.kineticParts } : {}),
+    };
+    probe.dispose();
+    W01_PART1_CACHE.set(id, meta);
+  }
+  return W01_PART1_CACHE.get(id);
+}
+
+/* ============================================================================
  * Measured Tight Span & Origin Registry + Upgrade Entry Mapper
  * ========================================================================== */
 
 export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c9_blp_vineyard_estate_manor: {
-    build: buildVineyardEstateManor,
-    plan: [16, 172, 22, 150],
+    build: buildVineyardEstateManorW01,
+    isW01: true,
+    plan: [16, 168, 22, 148],
     treads: 18,
-    span: [232, 151, 152],
-    origin: [9, 15],
+    span: [226, 157, 146],
+    origin: [11, 17],
   },
   c9_blp_whitebirch_spring_villa: {
     build: buildWhitebirchSpringVilla,
@@ -1964,39 +3372,44 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     origin: [9, 15],
   },
   c9_blp_windmill_granary_estate: {
-    build: buildWindmillGranaryEstate,
-    plan: [14, 154, 26, 144],
-    treads: 16,
-    span: [237, 183, 142],
-    origin: [7, 19],
+    build: buildWindmillGranaryEstateW01,
+    isW01: true,
+    plan: [12, 144, 26, 142],
+    treads: 17,
+    span: [236, 193, 136],
+    origin: [7, 21],
   },
   c9_blp_fountain_atrium_courtyard: {
-    build: buildFountainAtriumCourtyard,
+    build: buildFountainAtriumCourtyardW01,
+    isW01: true,
     plan: [20, 196, 14, 126],
     treads: 18,
-    span: [191, 144, 221],
-    origin: [13, 7],
+    span: [187, 152, 220],
+    origin: [15, 9],
   },
   c9_blp_seaview_tavern_branch: {
-    build: buildSeaviewTavernBranch,
+    build: buildSeaviewTavernBranchW01,
+    isW01: true,
     plan: [12, 192, 16, 164],
     treads: 18,
-    span: [242, 146, 172],
-    origin: [5, 9],
+    span: [236, 153, 168],
+    origin: [7, 11],
   },
   c9_blp_waterwheel_smithy_branch: {
-    build: buildWaterwheelSmithyBranch,
-    plan: [58, 204, 22, 146],
-    treads: 16,
-    span: [202, 149, 148],
-    origin: [10, 15],
+    build: buildWaterwheelSmithyBranchW01,
+    isW01: true,
+    plan: [58, 202, 22, 146],
+    treads: 17,
+    span: [196, 156, 144],
+    origin: [12, 17],
   },
   c9_blp_glasshouse_tea_parlor: {
-    build: buildGlasshouseTeaParlor,
+    build: buildGlasshouseTeaParlorW01,
+    isW01: true,
     plan: [16, 158, 22, 138],
-    treads: 16,
-    span: [224, 138, 140],
-    origin: [9, 15],
+    treads: 17,
+    span: [218, 148, 136],
+    origin: [11, 17],
   },
   c9_blp_huntgear_tannery_branch: {
     build: buildHuntgearTanneryBranch,
@@ -2027,11 +3440,12 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     origin: [10, 15],
   },
   c9_blp_antiquarian_tome_branch: {
-    build: buildAntiquarianTomeBranch,
+    build: buildAntiquarianTomeBranchW01,
+    isW01: true,
     plan: [18, 166, 22, 144],
     treads: 18,
-    span: [200, 152, 146],
-    origin: [11, 15],
+    span: [197, 158, 142],
+    origin: [13, 17],
   },
 });
 
@@ -2045,6 +3459,7 @@ export function upgradePart1BlueprintEntry(entry) {
   const mid = Math.floor((a + b) / 2);
   const [xMin, zMin] = cfg.origin;
   const { span } = cfg;
+  const minY = cfg.isW01 ? ORIGIN_Y_W01 : -0.25;
   const upperTopY = +((cfg.treads * 3) * VS).toFixed(4);
 
   const X = (i) => +(((i - xMin - span[0] / 2) * VS).toFixed(5));
@@ -2081,7 +3496,7 @@ export function upgradePart1BlueprintEntry(entry) {
     );
   };
 
-  addWall(a - 3, c - 3, b + 4, d + 4, -0.25, 0);
+  addWall(a - 3, c - 3, b + 4, d + 4, minY, 0);
   addWall(a, c, b + 1, c + 5);
   addWall(a, c, a + 5, d + 1);
   addWall(b - 4, c, b + 1, d + 1);
@@ -2093,7 +3508,7 @@ export function upgradePart1BlueprintEntry(entry) {
   const floors = Object.freeze([
     Object.freeze({
       ...floor0,
-      bottomY: -0.25,
+      bottomY: minY,
       topY: 0,
       y: 0,
       minX: X(a + 5),
@@ -2121,27 +3536,30 @@ export function upgradePart1BlueprintEntry(entry) {
     voxelSizeMeters: VS,
     doorClearWidthM: doorW,
     doorClearHeightM: doorH,
-    foundationSkirtMeters: -0.25,
+    foundationSkirtMeters: minY,
     colliders: frozenColliders,
     portals,
     floors,
   });
 
+  const w01Extra = cfg.isW01 ? getW01Part1CachedMeta(entry.id, cfg) : {};
+
   const upgraded = upgrade(entry, cfg.build, VS, span, {
     colliders: frozenColliders,
     buildingMeta,
     allowSubmergedBelowZero: true,
+    ...w01Extra,
   });
 
   const shiftedBounds = Object.freeze({
     min: Object.freeze({
       x: upgraded.bounds.min.x,
-      y: -0.25,
+      y: minY,
       z: upgraded.bounds.min.z,
     }),
     max: Object.freeze({
       x: upgraded.bounds.max.x,
-      y: +(upgraded.bounds.max.y - 0.25).toFixed(5),
+      y: +(upgraded.bounds.max.y + minY).toFixed(5),
       z: upgraded.bounds.max.z,
     }),
   });

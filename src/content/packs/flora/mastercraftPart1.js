@@ -1,9 +1,7 @@
 /**
  * @file src/content/packs/flora/mastercraftPart1.js
- * Session 2 Voxel V3 Mastercraft Wave 10 (Carbon-04):
- * Part 1 / 2 V3 botanical, fungal, mineral-crystal, and agricultural rework (13 upgraded entries;
- * official Golden Exemplar #1 `c1_flora_spring_blossom_cherry_tree` in `cherry.js` is strictly
- * preserved untouched):
+ * Session 2 Voxel V3 Mastercraft Wave 10 (Carbon-04) + V3.2 Wave W01 (Carbon-07):
+ * Part 1 / 2 V3 botanical, fungal, mineral-crystal, and agricultural sculptors.
  *
  *  Seasonal Canopy Trees (`min(w, d) >= 0.6 * y`, `y >= 2.5m`):
  *    1. `c1_flora_summer_canopy_white_oak`
@@ -42,6 +40,7 @@ import {
 
 const GOLDEN_CHERRY_EXEMPLAR_ID = 'c1_flora_spring_blossom_cherry_tree';
 const MAT_GLOW = 'emissive_lamp';
+const MAPLE_ORIGIN_Y = -0.21;
 
 /* ============================================================================
  * Quantized Directional Botanical, Bark, Fungal, Mineral & Crop Painters
@@ -64,6 +63,7 @@ const F = Object.freeze({
   oakBark: paint('timber', 0x6b6054),
   oakBarkDark: paint('timber', 0x4a4138),
   mapleBark: paint('timber', 0x472e26),
+  mapleBarkDark: paint('timber', 0x331f19),
   larchBark: paint('timber', 0x543829),
   rottenLog: paint('timber', 0x5c3e28),
   logEndgrain: paint('endgrain', 0x9c7349),
@@ -130,6 +130,31 @@ const F = Object.freeze({
 function setF(g, x, y, z, mat, chan = 1) {
   if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
   g.set(x, y, z, typeof mat === 'function' ? mat(x, y, z) : mat, chan);
+}
+
+function finishSubmergedFlora(id, g, ctx, originY) {
+  const h = finish(id, g, ctx);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = +(pos[i] + originY).toFixed(5);
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + originY).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + originY).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
 }
 
 /**
@@ -228,7 +253,6 @@ function stampHexCrystalSpire(g, x0, y0, z0, dx, dy, dz, len, rBase, baseMat, mi
 
     for (let oz = -rc; oz <= rc; oz += 1) {
       for (let ox = -rc; ox <= rc; ox += 1) {
-        // Hexagonal norm: max(|ox|, |ox|*0.5 + |oz|*0.866)
         const hexDist = Math.max(Math.abs(ox), Math.abs(ox) * 0.5 + Math.abs(oz) * 0.866);
         if (hexDist <= r + 0.25) {
           setF(g, Math.round(cx + ox), Math.round(cy), Math.round(cz + oz), mat, chan);
@@ -242,13 +266,12 @@ function stampHexCrystalSpire(g, x0, y0, z0, dx, dy, dz, len, rBase, baseMat, mi
  * 1-3: SEASONAL CANOPY TREES (`min(w, d) >= 0.6 * y`, `y >= 2.5m`)
  * ========================================================================== */
 
-// 1. Summer Canopy White Oak (`c1_flora_summer_canopy_white_oak`) — vs = 0.036m
+// 1. Summer Canopy White Oak (`c1_flora_summer_canopy_white_oak`) — vs = 0.036m (UNTOUCHED)
 export function buildSummerCanopyWhiteOak(id, ctx = {}) {
   const g = grid(132, 138, 128, 0.036);
   const cx = 66;
   const cz = 64;
 
-  // Mossy turf root mound & 9 radiating fluted white-oak buttress roots
   g.ellipsoid(cx, 2, cz, 30, 3.5, 29, (u, v, w) => ((u + w) % 5 === 0 ? F.richLoam(u, v, w) : F.mossDeep(u, v, w)));
   for (let i = 0; i < 9; i += 1) {
     const a = (i / 9) * Math.PI * 2 + 0.2;
@@ -256,11 +279,9 @@ export function buildSummerCanopyWhiteOak(id, ctx = {}) {
     strand(g, [p(27, 2), p(16, 6), p(8, 15), p(3, 28)], F.oakBark, 3.2);
   }
 
-  // Thick gnarled furrowed silver-grey white-oak trunk with 3 organic bends
   strand(g, [[cx, 5, cz], [cx - 4, 24, cz + 2], [cx + 3, 46, cz - 2], [cx - 1, 66, cz + 1]], F.oakBark, 7.5);
   strand(g, [[cx + 2, 8, cz - 2], [cx - 2, 26, cz], [cx + 4, 48, cz - 1]], F.oakBarkDark, 5.2);
 
-  // 9 heavy spreading primary oak boughs & multi-tiered sunlit emerald/olive canopy clouds
   const tiers = [F.leafShadow, F.leafForest, F.leafJade, F.leafSunlit, F.leafGoldTip];
   for (let i = 0; i < 9; i += 1) {
     const a = i * 2.25;
@@ -287,7 +308,6 @@ export function buildSummerCanopyWhiteOak(id, ctx = {}) {
       }
     }
   }
-  // High central summer crown dome
   g.ellipsoid(cx, 124, cz, 19, 9, 18, (u, v, w) => (v > 127 ? F.leafGoldTip(u, v, w) : F.leafSunlit(u, v, w)));
   strand(g, [[cx - 1, 66, cz + 1], [cx, 120, cz]], F.oakBark, 3.2);
 
@@ -295,77 +315,118 @@ export function buildSummerCanopyWhiteOak(id, ctx = {}) {
   return finish(id, g, ctx);
 }
 
-// 2. Autumn Crimson Maple Tree (`c1_flora_autumn_crimson_maple_tree`) — vs = 0.035m
+// 2. Autumn Crimson Maple Tree (`c1_flora_autumn_crimson_maple_tree`) — vs = 0.035m, originY = -0.21m
+// Reworked per Calibration #03:
+// - Zero circular base coaster disk; asymmetric flaring anchor roots descending to minY = -0.21m
+// - Zero horizontal pancake canopy pads; eccentric billowing 3D foliage clusters with sky-light voids
 export function buildAutumnCrimsonMapleTree(id, ctx = {}) {
-  const g = grid(126, 132, 124, 0.035);
-  const cx = 63;
-  const cz = 62;
+  const g = grid(128, 138, 126, 0.035);
+  const cx = 64;
+  const cz = 63;
 
-  // Mossy stone & fallen-crimson-leaf root mound (connected 100% cleanly at y=0..4)
-  g.ellipsoid(cx, 2, cz, 28, 3, 27, (u, v, w) => {
-    const m = (Math.floor(u / 3) + Math.floor(w / 3)) % 4;
-    return (m === 0 ? F.mapleCrimson : m === 1 ? F.mapleAmber : F.mossDeep)(u, v, w);
-  });
-  for (let i = 0; i < 8; i += 1) {
-    const a = (i / 8) * Math.PI * 2 + 0.35;
-    const p = (r, y) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
-    strand(g, [p(25, 2), p(14, 6), p(6, 15), p(2, 24)], F.mapleBark, 2.8);
+  // 7 asymmetric gnarled flaring anchor roots plunging from collar (y = 8..30) to y = 0..2 (-0.21m below ground)
+  const rootSpecs = [
+    [0.18, 28, 0],
+    [1.08, 21, 1],
+    [1.92, 30, 0],
+    [2.78, 18, 2],
+    [3.68, 27, 0],
+    [4.62, 22, 1],
+    [5.46, 26, 0],
+  ];
+  for (let i = 0; i < rootSpecs.length; i += 1) {
+    const [a, reach, tipY] = rootSpecs[i];
+    const bend = (i % 2 === 0 ? 1 : -1) * 4;
+    const p = (r, y, lat = 0) => [
+      cx + r * Math.cos(a) - lat * Math.sin(a),
+      y,
+      cz + r * Math.sin(a) + lat * Math.cos(a),
+    ];
+    strand(
+      g,
+      [p(reach, tipY, bend), p(reach * 0.58, 6, bend * 0.5), p(8, 16, 0), p(2, 29, 0)],
+      i % 2 === 0 ? F.mapleBark : F.mapleBarkDark,
+      2.7
+    );
+    // Mossy root-bark ridge & sparse fallen crimson leaf pocket clinging to surface root collar (y = 6..8)
+    if (i % 2 === 0) {
+      const [lx, , lz] = p(reach * 0.52, 7, bend * 0.4);
+      g.ellipsoid(lx, 7, lz, 3.2, 1.8, 2.8, i === 2 ? F.mossDeep : F.mapleCrimson);
+    }
   }
+  // Single asymmetric angular mossy boulder wedged into one root cleft (non-circular!)
+  g.box(cx + 8, 3, cz - 14, cx + 17, 10, cz - 6, F.slateRock);
+  g.box(cx + 9, 10, cz - 13, cx + 15, 11, cz - 8, F.mossBright);
 
-  // Twin-forked sinuous dark-bark maple trunks diverging at y = 24 with counter-curves
-  strand(g, [[cx, 4, cz], [cx - 2, 22, cz + 1], [cx - 11, 46, cz - 4], [cx - 7, 74, cz + 3]], F.mapleBark, 5.5);
-  strand(g, [[cx + 1, 18, cz], [cx + 10, 42, cz + 5], [cx + 14, 66, cz - 3], [cx + 8, 86, cz + 2]], F.mapleBark, 4.6);
+  // Twin sinuous counter-curving dark maple trunks diverging above the root flare
+  strand(
+    g,
+    [[cx, 4, cz], [cx - 3, 24, cz + 2], [cx - 12, 50, cz - 4], [cx - 8, 80, cz + 3], [cx - 13, 104, cz - 2]],
+    F.mapleBark,
+    5.4
+  );
+  strand(
+    g,
+    [[cx + 1, 20, cz], [cx + 10, 44, cz + 5], [cx + 15, 70, cz - 3], [cx + 9, 94, cz + 2], [cx + 4, 116, cz - 1]],
+    F.mapleBarkDark,
+    4.5
+  );
 
-  // 5 stratified horizontal autumn maple leaf terraces (burgundy -> crimson -> vermilion -> amber -> gold)
-  const autumnTiers = [F.mapleBurgundy, F.mapleCrimson, F.mapleVermilion, F.mapleAmber, F.mapleGold];
-  const branches = [
-    [-7, 54, 3, -39, 64, -14, 17, 15],
-    [-7, 56, 3, -26, 68, 32, 16, 15],
-    [12, 52, 2, 38, 62, 16, 17, 15],
-    [12, 55, 2, 28, 67, -32, 16, 15],
-    [-8, 70, 2, -33, 84, 14, 16, 15],
-    [-8, 72, 2, -10, 88, -35, 16, 15],
-    [11, 68, -2, 34, 82, -14, 16, 15],
-    [11, 72, -2, 14, 90, 34, 16, 15],
-    [-8, 62, 1, -35, 75, 23, 15, 14],
-    [11, 60, -1, 34, 73, -23, 15, 14],
-    [-6, 74, 2, -23, 96, -23, 15, 14],
-    [9, 80, 1, 22, 98, 21, 15, 14],
-    [-4, 74, 2, -16, 104, -8, 18, 16],
-    [8, 84, 2, 15, 108, 10, 18, 16],
-    [2, 86, 0, 0, 118, 0, 20, 18],
+  // Eccentric, multi-height crooked boughs carrying plump 3D foliage tufts (rx ~ ry ~ rz, zero flat pancakes!)
+  const maplePalette = [0x611717, 0x821e1e, 0xa82523, 0xc93525, 0xe04f24, 0xeb7324, 0xf29c2b, 0xf7c23b];
+  const boughs = [
+    // [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, shadeBias]
+    [-10, 48, -2, -26, 54, -10, -43, 52, -16, 9.5, 8.2, 9.0, 0],
+    [-11, 53, -3, -24, 62, 14, -37, 65, 29, 9.0, 8.0, 9.5, 1],
+    [12, 46, 4, 27, 52, 15, 42, 50, 23, 9.5, 8.4, 9.2, 0],
+    [13, 55, 2, 26, 61, -16, 38, 59, -31, 9.2, 8.0, 9.0, 1],
+    [-9, 68, 1, -25, 76, 4, -39, 79, 8, 9.6, 8.6, 8.8, 1],
+    [-8, 74, 2, -16, 83, -20, -24, 86, -37, 9.0, 8.2, 9.4, 2],
+    [14, 68, -2, 29, 75, -6, 41, 78, -10, 9.4, 8.4, 8.8, 1],
+    [12, 76, -1, 20, 85, 19, 27, 89, 36, 9.2, 8.5, 9.2, 2],
+    [-11, 88, 1, -24, 96, -12, -33, 100, -21, 9.0, 8.4, 8.8, 2],
+    [10, 88, 1, 24, 97, 11, 33, 102, 19, 9.2, 8.6, 9.0, 2],
+    [-12, 98, -1, -21, 108, 11, -26, 113, 19, 9.4, 8.8, 9.0, 3],
+    [7, 102, 1, 17, 111, -12, 23, 116, -20, 9.0, 8.6, 8.8, 3],
+    [-13, 104, -2, -16, 116, -4, -14, 123, -3, 10.2, 9.2, 9.8, 3],
+    [4, 114, -1, 6, 123, 4, 5, 128, 6, 10.6, 9.4, 10.2, 4],
   ];
 
-  for (const [idx, [sx, sy, sz, tx, ty, tz, rx, rz]] of branches.entries()) {
-    const mx = Math.round((sx + tx) * 0.55);
-    const my = Math.round(sy + (ty - sy) * 0.45);
-    const mz = Math.round((sz + tz) * 0.55);
-    strand(g, [[cx + sx, sy, cz + sz], [cx + mx, my, cz + mz], [cx + tx, ty, cz + tz]], F.mapleBark, 2.4);
+  for (const [idx, [sx, sy, sz, mx, my, mz, tx, ty, tz, rx, ry, rz, bias]] of boughs.entries()) {
+    strand(
+      g,
+      [[cx + sx, sy, cz + sz], [cx + mx, my, cz + mz], [cx + tx, ty, cz + tz]],
+      idx % 2 === 0 ? F.mapleBark : F.mapleBarkDark,
+      2.1
+    );
 
-    // Layered horizontal maple cloud pad with scalloped sub-lobes
-    for (let sub = -1; sub <= 1; sub += 1) {
-      const lx = cx + tx + sub * 5;
-      const lz = cz + tz + (sub === 0 ? 0 : (idx % 2 === 0 ? 5 : -5));
-      const ly = ty + sub * 2;
-      g.ellipsoid(lx, ly, lz, rx - Math.abs(sub) * 2, 4.8, rz - Math.abs(sub) * 2, (u, v, w) => {
-        const hBand = Math.floor((v - ly + 5) / 2.4) + (idx > 7 ? 1 : 0);
-        return autumnTiers[Math.max(0, Math.min(4, hBand))](u, v, w);
+    // Primary billowing 3D tuft + two oblique ascending/drooping sub-clusters (deep vertical relief!)
+    const offsets = idx % 2 === 0
+      ? [[0, 0, 0, 0.96], [-5, 5, idx % 3 === 0 ? 4 : -4, 0.74], [4, -4, idx % 3 === 0 ? -5 : 5, 0.7]]
+      : [[0, 0, 0, 0.96], [5, 4, idx % 3 === 0 ? -4 : 4, 0.76]];
+    for (const [ox, oy, oz, sc] of offsets) {
+      const lx = cx + tx + ox;
+      const ly = ty + oy;
+      const lz = cz + tz + oz;
+      g.ellipsoid(lx, ly, lz, rx * sc, ry * sc, rz * sc, (u, v, w) => {
+        const patch = (Math.floor(u / 6) + Math.floor(w / 6) + Math.floor(v / 4)) % 3;
+        const grad = Math.floor((v - (ly - ry * sc)) / Math.max(2.4, ry * sc * 0.38));
+        const tierIdx = Math.max(0, Math.min(7, grad + bias + patch - 1));
+        return maplePalette[tierIdx];
       });
     }
   }
 
-  ensureSingleComponent(g, cx, 2, cz);
-  return finish(id, g, ctx);
+  ensureSingleComponent(g, cx, 5, cz);
+  return finishSubmergedFlora(id, g, ctx, MAPLE_ORIGIN_Y);
 }
 
-// 3. Winter Snow-Laden Larch (`c1_flora_winter_snowladen_larch`) — vs = 0.035m
-// Wide snow-blanketed lower skirt & root boulders ensure `min(w, d) >= 0.74 * y >= 0.6 * y`!
+// 3. Winter Snow-Laden Larch (`c1_flora_winter_snowladen_larch`) — vs = 0.035m (UNTOUCHED)
 export function buildWinterSnowladenLarch(id, ctx = {}) {
   const g = grid(108, 130, 108, 0.035);
   const cx = 54;
   const cz = 54;
 
-  // Wide snow-drifted alpine slate boulder & exposed root apron (radius 46 -> width 3.22m!)
   g.ellipsoid(cx, 3, cz, 45, 4, 45, (u, v, w) => (v >= 4 ? F.snowMid(u, v, w) : F.slateRock(u, v, w)));
   for (let i = 0; i < 8; i += 1) {
     const a = (i / 8) * Math.PI * 2 + 0.25;
@@ -375,11 +436,9 @@ export function buildWinterSnowladenLarch(id, ctx = {}) {
     strand(g, [[rx, 4, rz], [cx + Math.round(Math.cos(a) * 12), 9, cz + Math.round(Math.sin(a) * 12)], [cx, 18, cz]], F.larchBark, 2.8);
   }
 
-  // Tall scaly dark-bark larch central trunk with subtle alpine wind-lean (y = 4..125)
   strand(g, [[cx, 4, cz], [cx + 2, 42, cz - 1], [cx - 1, 84, cz + 1], [cx, 124, cz]], F.larchBark, 5.5);
   strand(g, [[cx, 84, cz + 1], [cx, 126, cz]], F.larchBark, 2.2);
 
-  // 6 tiered radial whorls of drooping snow-laden evergreen larch boughs + rime icicles!
   const whorls = [
     { y: 24, r: 45, branches: 10, drop: 7 },
     { y: 42, r: 39, branches: 9, drop: 6 },
@@ -400,7 +459,6 @@ export function buildWinterSnowladenLarch(id, ctx = {}) {
       const ty = wh.y - wh.drop;
 
       strand(g, [[cx, wh.y + 2, cz], [mx, my, mz], [tx, ty, tz]], F.larchBark, 1.8);
-      // Drooping pine-needle fan pad + thick stepped white snow pillow resting on top
       for (const frac of [0.52, 0.78, 1.0]) {
         const px = cx + Math.cos(a) * (wh.r * frac);
         const pz = cz + Math.sin(a) * (wh.r * frac);
@@ -411,13 +469,11 @@ export function buildWinterSnowladenLarch(id, ctx = {}) {
           v > py + 3 ? F.snowPure(u, v, w) : F.snowShadow(u, v, w)
         );
       }
-      // Hanging blue-white rime frost icicle at outer bough tip
       if (b % 2 === 0) {
         strand(g, [[tx, ty - 1, tz], [tx, ty - 5, tz]], F.rimeIce, 1, MAT_GLOW);
       }
     }
   }
-  // Snow-capped spire crown
   g.ellipsoid(cx, 122, cz, 5, 5, 5, F.pineFrost);
   g.ellipsoid(cx, 125, cz, 4, 4, 4, F.snowPure);
 
@@ -430,15 +486,23 @@ export function buildWinterSnowladenLarch(id, ctx = {}) {
  * ========================================================================== */
 
 // 4. Moonlight Orchid Clump (`c1_flora_moonlight_orchid_clump`) - vs = 0.018m
+// Coaster disk removed: epiphytic orchid clump rooted onto a crooked, forked mossy deadwood branch & slate shard
 export function buildMoonlightOrchidClump(id, ctx = {}) {
   const g = grid(66, 72, 62, 0.018);
   const cx = 33;
   const cz = 31;
 
-  // Moss-covered forest limestone & bark root-base (y = 0..13)
-  g.ellipsoid(cx, 5, cz, 22, 6, 20, F.slateRock);
-  g.ellipsoid(cx - 3, 9, cz + 2, 18, 5, 16, F.mossDeep);
-  g.ellipsoid(cx + 5, 8, cz - 4, 13, 4.5, 12, F.mossBright);
+  // Crooked mossy deadwood nurse-branch & forked bark spur (y = 0..12, asymmetric Y-shape, zero round disk!)
+  strand(g, [[10, 3, 18], [26, 5, 29], [41, 6, 27], [55, 3, 41]], F.rottenLog, 3.8);
+  strand(g, [[28, 4, 30], [18, 2, 46]], F.oakBarkDark, 3.0);
+  g.ellipsoid(10, 4, 18, 2.0, 3.5, 3.5, F.logEndgrain);
+  g.box(36, 0, 14, 45, 7, 22, F.slateRock);
+  // Irregular moss cushions gripping the branch fork (not touching ground as a disk)
+  g.ellipsoid(cx, 9, cz, 8.5, 4.0, 7.0, F.mossDeep);
+  g.ellipsoid(cx + 6, 8, cz - 3, 6.5, 3.5, 5.5, F.mossBright);
+  // Epiphytic silver air-roots clasping the deadwood limb
+  strand(g, [[cx - 3, 10, cz + 2], [21, 3, 39]], F.sageSilver, 1.1);
+  strand(g, [[cx + 4, 10, cz - 1], [47, 4, 34]], F.sageSilver, 1.1);
 
   // 10 overarching strap-like dark-jade sword leaves radiating from the moss crown
   for (let i = 0; i < 10; i += 1) {
@@ -447,10 +511,10 @@ export function buildMoonlightOrchidClump(id, ctx = {}) {
     const archY = 25 + (i % 3) * 4;
     const tipY = 12 + (i % 2) * 4;
     const p = (r, y) => [cx + r * Math.cos(a), y, cz + r * Math.sin(a)];
-    strand(g, [p(3, 11), p(reach * 0.52, archY), p(reach, tipY)], i % 2 === 0 ? F.leafJade : F.leafForest, 2.0);
+    strand(g, [p(3, 10), p(reach * 0.52, archY), p(reach, tipY)], i % 2 === 0 ? F.leafJade : F.leafForest, 2.0);
   }
 
-  // 3 graceful arching flower scapes carrying cascading glowing moonlit-orchid blossoms!
+  // 3 graceful arching flower scapes carrying cascading glowing moonlit-orchid blossoms
   const scapes = [
     { dirA: 0.35, reach: 21, peakY: 65, blooms: [0.55, 0.78, 1.0] },
     { dirA: 2.45, reach: 19, peakY: 58, blooms: [0.6, 0.85, 1.0] },
@@ -459,7 +523,7 @@ export function buildMoonlightOrchidClump(id, ctx = {}) {
   for (const sc of scapes) {
     const p = (r, y) => [cx + r * Math.cos(sc.dirA), y, cz + r * Math.sin(sc.dirA)];
     const pts = [
-      p(2, 12),
+      p(2, 10),
       p(sc.reach * 0.3, sc.peakY - 14),
       p(sc.reach * 0.7, sc.peakY),
       p(sc.reach, sc.peakY - 8),
@@ -471,7 +535,6 @@ export function buildMoonlightOrchidClump(id, ctx = {}) {
       const bz = cz + Math.sin(sc.dirA) * (sc.reach * bf);
       const by = Math.round(sc.peakY - Math.abs(bf - 0.72) * 22 - 4);
       strand(g, [[bx, by + 4, bz], [bx, by, bz]], F.leafJade, 1);
-      // 5 butterfly orchid petals + glowing cyan-moonlit labellum core
       for (let k = 0; k < 5; k += 1) {
         const pa = (k / 5) * Math.PI * 2 + sc.dirA;
         g.ellipsoid(
@@ -488,19 +551,39 @@ export function buildMoonlightOrchidClump(id, ctx = {}) {
     }
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
+  ensureSingleComponent(g, cx, 6, cz);
   return finish(id, g, ctx);
 }
 
 // 5. Dawn Briar Rose Bush (`c1_flora_dawn_briar_rose_bush`) - vs = 0.019m
+// Coaster disk removed: gnarled woody briar root-claws & asymmetric hedgerow stone
 export function buildDawnBriarRoseBush(id, ctx = {}) {
   const g = grid(70, 62, 64, 0.019);
   const cx = 35;
   const cz = 32;
 
-  // Hedgerow fieldstone & dark loam root mound (y = 0..8)
-  g.ellipsoid(cx, 3, cz, 24, 4, 21, F.richLoam);
-  g.ellipsoid(cx - 10, 5, cz + 8, 8, 4, 7, F.slateRock);
+  // 5 uneven gnarled woody root-spurs & one angular hedgerow fieldstone (zero round soil coaster!)
+  const rootClaws = [
+    [0.25, 20],
+    [1.42, 13],
+    [2.68, 22],
+    [3.92, 14],
+    [5.08, 18],
+  ];
+  for (let i = 0; i < rootClaws.length; i += 1) {
+    const [ang, reach] = rootClaws[i];
+    strand(
+      g,
+      [
+        [cx + Math.cos(ang) * reach, 1, cz + Math.sin(ang) * reach],
+        [cx + Math.cos(ang) * (reach * 0.5), 4, cz + Math.sin(ang) * (reach * 0.5)],
+        [cx, 8, cz],
+      ],
+      i % 2 === 0 ? F.vineWood : F.richLoam,
+      2.2
+    );
+  }
+  g.box(cx - 17, 0, cz + 5, cx - 8, 7, cz + 13, F.slateRock);
 
   // Interlacing thorny arching briar canes & lush serrated deep-green foliage mounds
   for (let i = 0; i < 8; i += 1) {
@@ -508,7 +591,7 @@ export function buildDawnBriarRoseBush(id, ctx = {}) {
     strand(
       g,
       [
-        [cx, 5, cz],
+        [cx, 6, cz],
         [cx + Math.cos(a) * 16, 28 + (i % 3) * 5, cz + Math.sin(a) * 14],
         [cx + Math.cos(a) * 27, 20 + (i % 2) * 8, cz + Math.sin(a) * 24],
       ],
@@ -517,9 +600,9 @@ export function buildDawnBriarRoseBush(id, ctx = {}) {
     );
   }
   const leafClusters = [
-    [cx, 24, cz, 22, 16, 19],
-    [cx - 12, 22, cz + 6, 14, 13, 13],
-    [cx + 13, 23, cz - 5, 14, 13, 13],
+    [cx, 24, cz, 22, 15, 19],
+    [cx - 12, 23, cz + 6, 14, 12, 13],
+    [cx + 13, 24, cz - 5, 14, 12, 13],
     [cx + 4, 34, cz + 4, 16, 14, 15],
     [cx - 5, 32, cz - 7, 15, 13, 14],
   ];
@@ -529,7 +612,7 @@ export function buildDawnBriarRoseBush(id, ctx = {}) {
     );
   }
 
-  // 13 layered double-petalled crimson/coral/gold-edged wild briar roses & buds!
+  // 13 layered double-petalled crimson/coral/gold-edged wild briar roses & buds
   const roses = [
     [cx, 49, cz + 2, 5.5],
     [cx - 13, 40, cz + 11, 5.0],
@@ -553,23 +636,28 @@ export function buildDawnBriarRoseBush(id, ctx = {}) {
     g.ellipsoid(rx, ry + 2.4, rz, rad * 0.34, rad * 0.45, rad * 0.34, F.roseCrimson);
   }
 
-  ensureSingleComponent(g, cx, 3, cz);
+  ensureSingleComponent(g, cx, 6, cz);
   return finish(id, g, ctx);
 }
 
 // 6. Frostspine Edelweiss Tuft (`c1_flora_frostspine_edelweiss_tuft`) - vs = 0.018m
+// Coaster disk removed: jagged three-pronged fractured alpine slate crevice & scree shards
 export function buildFrostspineEdelweissTuft(id, ctx = {}) {
   const g = grid(62, 58, 58, 0.018);
   const cx = 31;
   const cz = 29;
 
-  // Fractured alpine slate outcrop with rime-snow crevice pockets (y = 0..15)
-  g.ellipsoid(cx, 5, cz, 24, 6, 22, F.slateRock);
-  g.box(10, 2, 12, 24, 12, 26, F.slateLight);
-  g.box(36, 2, 30, 50, 11, 44, F.slateRock);
-  g.ellipsoid(18, 12, 20, 7, 2.5, 6, F.snowPure);
-  g.ellipsoid(42, 11, 36, 7, 2.5, 6, F.snowMid);
-  g.ellipsoid(cx, 11, cz, 14, 4, 13, F.mossDeep);
+  // Jagged V/Y-shaped alpine slate rock ribs & tilted scree blocks (zero round base coaster!)
+  strand(g, [[10, 3, 14], [25, 6, 26], [cx, 9, cz]], F.slateLight, 3.8);
+  strand(g, [[cx, 9, cz], [41, 6, 23], [52, 3, 18]], F.slateRock, 3.6);
+  strand(g, [[28, 7, 29], [34, 5, 39], [39, 3, 47]], F.slateRock, 3.5);
+  g.box(12, 0, 13, 22, 11, 21, F.slateLight);
+  g.box(40, 0, 17, 50, 10, 25, F.slateRock);
+  g.box(33, 0, 38, 42, 9, 46, F.slateRock);
+  // Rime-snow pockets tucked into the rock clefts + small alpine moss cushion in the crevice fork
+  g.box(14, 11, 15, 20, 13, 19, F.snowPure);
+  g.box(42, 10, 19, 48, 12, 23, F.snowMid);
+  g.ellipsoid(cx, 11, cz, 7.5, 3.5, 7.0, F.mossDeep);
 
   // Silvery-sage woolly basal rosette leaves
   for (let i = 0; i < 12; i += 1) {
@@ -577,7 +665,7 @@ export function buildFrostspineEdelweissTuft(id, ctx = {}) {
     strand(
       g,
       [
-        [cx, 13, cz],
+        [cx, 12, cz],
         [cx + Math.cos(a) * 12, 18 + (i % 2) * 2, cz + Math.sin(a) * 11],
         [cx + Math.cos(a) * 20, 15, cz + Math.sin(a) * 19],
       ],
@@ -586,7 +674,7 @@ export function buildFrostspineEdelweissTuft(id, ctx = {}) {
     );
   }
 
-  // 6 fuzzy silver stems crowned with star-shaped white-felt edelweiss bract heads & golden centers!
+  // 6 fuzzy silver stems crowned with star-shaped white-felt edelweiss bract heads & golden centers
   const heads = [
     [cx, 50, cz, 9.5],
     [cx - 12, 42, cz + 8, 8.0],
@@ -596,7 +684,7 @@ export function buildFrostspineEdelweissTuft(id, ctx = {}) {
     [cx + 1, 36, cz + 14, 7.4],
   ];
   for (const [hx, hy, hz, bractLen] of heads) {
-    strand(g, [[cx + (hx - cx) * 0.3, 13, cz + (hz - cz) * 0.3], [hx, hy - 1, hz]], F.sageSilver, 1.5);
+    strand(g, [[cx + (hx - cx) * 0.25, 12, cz + (hz - cz) * 0.25], [hx, hy - 1, hz]], F.sageSilver, 1.5);
     for (let k = 0; k < 9; k += 1) {
       const ba = (k / 9) * Math.PI * 2 + hx * 0.1;
       const len = k % 2 === 0 ? bractLen : bractLen * 0.78;
@@ -613,38 +701,37 @@ export function buildFrostspineEdelweissTuft(id, ctx = {}) {
     g.ellipsoid(hx, hy + 1.5, hz, 3, 2, 3, F.wheatEarGold);
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
+  ensureSingleComponent(g, cx, 9, cz);
   return finish(id, g, ctx);
 }
 
 // 7. Mistfen Glow Cattail Reed (`c1_flora_mistfen_glow_cattail_reed`) — vs = 0.020m
+// Coaster disk removed: S-curved forked marsh rhizome & peat hummock bank
 export function buildMistfenGlowCattailReed(id, ctx = {}) {
   const g = grid(64, 78, 60, 0.02);
   const cx = 32;
   const cz = 30;
 
-  // Fen mud shoal, shallow marsh water & floating green duckweed pads (y = 0..8)
-  g.ellipsoid(cx, 3, cz, 26, 4, 24, F.fenMud);
-  g.ellipsoid(cx + 4, 5, cz + 3, 21, 2.5, 19, F.fenWater);
-  g.ellipsoid(cx - 5, 6, cz - 2, 14, 4, 13, F.mossDeep);
-  for (const [dx, dz] of [
-    [12, 10],
-    [-14, 9],
-    [9, -12],
-  ]) {
-    g.ellipsoid(cx + dx, 6, cz + dz, 4.5, 1, 4, F.leafJade);
-  }
+  // Forked S-curved marsh peat hummock & tangled cattail rhizomes (zero circular mud pad!)
+  strand(g, [[13, 3, 17], [24, 5, 26], [33, 6, 30], [41, 5, 34], [50, 3, 43]], F.fenMud, 4.0);
+  strand(g, [[25, 4, 27], [22, 3, 36]], F.mossDeep, 3.2);
+  strand(g, [[37, 4, 31], [40, 3, 22]], F.fenMud, 3.2);
+  strand(g, [[32, 5, 30], [33, 4, 41]], F.mossBright, 3.0);
+  // Small glinting marsh-water puddle & mossy tussock tucked inside one bend of the rhizome fork
+  g.box(27, 1, 21, 35, 3, 26, F.fenWater);
+  g.ellipsoid(18, 4, 21, 3.5, 1.5, 3.0, F.leafJade);
 
-  // Dense arching marsh reed blades
+  // Dense arching marsh reed blades rooted along the forked rhizome crown
   for (let i = 0; i < 16; i += 1) {
     const a = (i / 16) * Math.PI * 2;
     const h = 36 + (i % 4) * 8;
-    const bx = cx + Math.cos(a) * (6 + (i % 3) * 3);
-    const bz = cz + Math.sin(a) * (6 + (i % 3) * 3);
+    const bx = cx + Math.cos(a) * (4 + (i % 3) * 2.5);
+    const bz = cz + Math.sin(a) * (4 + (i % 3) * 2.5);
+    strand(g, [[cx, 5, cz], [bx, 5, bz]], F.mossDeep, 1.6);
     strand(
       g,
       [
-        [bx, 6, bz],
+        [bx, 5, bz],
         [bx + Math.cos(a) * 6, Math.round(h * 0.65), bz + Math.sin(a) * 6],
         [bx + Math.cos(a) * 14, h, bz + Math.sin(a) * 14],
       ],
@@ -653,7 +740,7 @@ export function buildMistfenGlowCattailReed(id, ctx = {}) {
     );
   }
 
-  // 6 tall cattail stalks with velvety brown cigar spikes & glowing celadon-amber fen-dew tips!
+  // 6 tall cattail stalks with velvety brown spikes & glowing celadon-amber fen-dew tips
   const spikes = [
     [cx - 2, cz, 2, 1, 73],
     [cx + 6, cz + 4, 4, 3, 68],
@@ -665,17 +752,16 @@ export function buildMistfenGlowCattailReed(id, ctx = {}) {
   for (const [sx, sz, leanX, leanZ, topY] of spikes) {
     const tx = sx + leanX;
     const tz = sz + leanZ;
-    strand(g, [[sx, 6, sz], [tx, topY, tz]], F.leafSunlit, 1.3);
-    // Velvety dark-brown cattail seed cylinder near top of stalk
+    strand(g, [[cx, 5, cz], [sx, 5, sz]], F.fenMud, 1.8);
+    strand(g, [[sx, 5, sz], [tx, topY, tz]], F.leafSunlit, 1.3);
     for (let y = topY - 15; y <= topY - 4; y += 1) {
-      const f = (y - 6) / (topY - 6);
+      const f = (y - 5) / (topY - 5);
       g.ellipsoid(sx + leanX * f, y, sz + leanZ * f, 2.8, 1.4, 2.8, F.cattailVelvet);
     }
-    // Glowing alchemical fen-dew droplet condensed atop the cattail spike!
     g.ellipsoid(tx, topY - 1, tz, 2.3, 2.8, 2.3, F.fenDewGlow, MAT_GLOW);
   }
 
-  ensureSingleComponent(g, cx, 3, cz);
+  ensureSingleComponent(g, cx, 5, cz);
   return finish(id, g, ctx);
 }
 
@@ -683,11 +769,10 @@ export function buildMistfenGlowCattailReed(id, ctx = {}) {
  * 8-9: GOURMET CHANTERELLE CLUSTER & BIOLUMINESCENT AZURE PARASOL FUNGUS
  * ========================================================================== */
 
-// 8. Amber Chanterelle Cluster (`c1_flora_amber_chanterelle_cluster`) - vs = 0.018m
+// 8. Amber Chanterelle Cluster (`c1_flora_amber_chanterelle_cluster`) - vs = 0.018m (UNTOUCHED)
 export function buildAmberChanterelleCluster(id, ctx = {}) {
   const g = grid(66, 54, 58, 0.018);
 
-  // Moss-blanketed decaying forest oak log segment & fallen autumn leaves (y = 0..16)
   g.ellipsoid(33, 4, 29, 26, 4.5, 22, F.richLoam);
   strand(g, [[10, 9, 24], [33, 11, 27], [56, 8, 31]], F.rottenLog, 7);
   g.ellipsoid(10, 9, 24, 2, 6, 6, F.logEndgrain);
@@ -695,7 +780,6 @@ export function buildAmberChanterelleCluster(id, ctx = {}) {
   g.ellipsoid(22, 6, 41, 6, 1.5, 5, F.mapleCrimson);
   g.ellipsoid(46, 6, 17, 6, 1.5, 5, F.mapleAmber);
 
-  // 7 clustered trumpet-shaped golden chanterelles with fluted decurrent gill ridges & wavy funnel rims!
   const chanterelles = [
     [32, 13, 28, 49, 13],
     [20, 11, 31, 41, 10.5],
@@ -717,7 +801,6 @@ export function buildAmberChanterelleCluster(id, ctx = {}) {
           const wave = t > 0.65 ? Math.sin(ang * 7) * 1.3 * ((t - 0.65) / 0.35) : 0;
           const dist = Math.hypot(dx, dz);
           if (dist > r + wave + 0.25) continue;
-          // Concave funnel depression at top center
           if (t > 0.86 && dist < (r - 2.5) * ((t - 0.86) / 0.14)) continue;
           const gillRidge = t > 0.35 && Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 14) % 2 === 0;
           const mat =
@@ -737,20 +820,24 @@ export function buildAmberChanterelleCluster(id, ctx = {}) {
 }
 
 // 9. Azure Spore Parasol Fungus (`c1_flora_azure_spore_parasol_fungus`) - vs = 0.018m
+// Coaster disk removed: forked mossy root-wood & angular cave-basalt shards laced with glowing mycelium
 export function buildAzureSporeParasolFungus(id, ctx = {}) {
   const g = grid(66, 76, 62, 0.018);
   const cx = 33;
   const cz = 31;
 
-  // Wet cave basalt & glowing azure-mycelium moss rock plinth (y = 0..12)
-  g.ellipsoid(cx, 5, cz, 24, 6, 22, F.basaltDark);
-  g.ellipsoid(cx, 10, cz, 18, 4, 16, F.mossDeep);
-  for (let a = 0; a < 6; a += 1) {
-    const rad = (a / 6) * Math.PI * 2;
-    strand(g, [[cx, 11, cz], [cx + Math.cos(rad) * 16, 8, cz + Math.sin(rad) * 15]], F.parasolGillGlow, 1, MAT_GLOW);
+  // Forked decaying cave-root & jagged basalt shard crags (zero round base coaster!)
+  strand(g, [[13, 3, 19], [23, 6, 25], [cx, 8, cz], [43, 6, 38], [52, 3, 43]], F.rottenLog, 3.8);
+  strand(g, [[cx, 7, cz], [44, 4, 22]], F.basaltDark, 3.4);
+  strand(g, [[28, 6, 29], [25, 4, 42]], F.mossDeep, 3.2);
+  g.box(38, 0, 17, 48, 8, 25, F.basaltDark);
+  g.ellipsoid(cx, 10, cz, 7.0, 3.2, 6.5, F.mossDeep);
+
+  for (const [tx, tz] of [[18, 21], [46, 39], [43, 21], [25, 41]]) {
+    strand(g, [[cx, 10, cz], [tx, 6, tz]], F.parasolGillGlow, 1.0, MAT_GLOW);
   }
 
-  // 3 tiered parasol mushrooms with curved stipes, pale-cyan skirt rings & glowing azure gills!
+  // 3 tiered parasol mushrooms with curved stipes, pale-cyan skirt collars & glowing azure gills
   const mushrooms = [
     { bx: cx, bz: cz, tx: cx - 2, tz: cz + 1, capY: 56, capR: 19, domeH: 15 },
     { bx: cx + 10, bz: cz + 7, tx: cx + 15, tz: cz + 10, capY: 40, capR: 13, domeH: 11 },
@@ -760,18 +847,15 @@ export function buildAzureSporeParasolFungus(id, ctx = {}) {
   for (const m of mushrooms) {
     const midX = Math.round((m.bx + m.tx) * 0.5 + (m.tx - cx) * 0.2);
     const midZ = Math.round((m.bz + m.tz) * 0.5);
-    const midY = Math.round((10 + m.capY) * 0.52);
-    strand(g, [[m.bx, 10, m.bz], [midX, midY, midZ], [m.tx, m.capY + 3, m.tz]], F.parasolStipe, 2.6);
-    // Skirted pale-cyan annulus ring around upper stipe!
-    const ringY = m.capY - 8;
+    const midY = Math.round((8 + m.capY) * 0.52);
+    strand(g, [[m.bx, 7, m.bz], [midX, midY, midZ], [m.tx, m.capY + 3, m.tz]], F.parasolStipe, 2.6);
+    const collarY = m.capY - 8;
     const rx = Math.round(m.bx + (m.tx - m.bx) * 0.78);
     const rz = Math.round(m.bz + (m.tz - m.bz) * 0.78);
-    lathe(g, rx, rz, [[ringY - 2, 5.2], [ringY, 3.2]], F.orchidCyanGlow);
+    lathe(g, rx, rz, [[collarY - 2, 5.2], [collarY, 3.2]], F.orchidCyanGlow);
 
-    // Radiant bioluminescent cyan-azure radial gill lamellae under the parasol cap
     lathe(g, m.tx, m.tz, [[m.capY - 1, m.capR - 1.5], [m.capY + 2, m.capR]], F.parasolGillGlow, MAT_GLOW);
 
-    // Mottled sapphire & azure umbonate parasol dome above gills
     for (let dy = 1; dy <= m.domeH; dy += 1) {
       const t = dy / m.domeH;
       const r = m.capR * Math.cos(t * Math.PI * 0.48) + (t > 0.72 ? 2.2 * (1 - t) : 0);
@@ -786,16 +870,16 @@ export function buildAzureSporeParasolFungus(id, ctx = {}) {
       }
     }
   }
-  // Small glowing button primordia at base
+  // Small glowing button primordia rooted directly onto the forked root spurs
   for (const [px, pz] of [
     [cx - 8, cz + 11],
     [cx + 11, cz - 9],
   ]) {
-    strand(g, [[px, 9, pz], [px, 16, pz]], F.parasolStipe, 1.6);
-    g.ellipsoid(px, 18, pz, 3.5, 3, 3.5, F.parasolAzure);
+    strand(g, [[cx, 7, cz], [px, 6, pz], [px, 15, pz]], F.parasolStipe, 1.6);
+    g.ellipsoid(px, 17, pz, 3.5, 3, 3.5, F.parasolAzure);
   }
 
-  ensureSingleComponent(g, cx, 4, cz);
+  ensureSingleComponent(g, cx, 7, cz);
   return finish(id, g, ctx);
 }
 
@@ -804,25 +888,30 @@ export function buildAzureSporeParasolFungus(id, ctx = {}) {
  * ========================================================================== */
 
 // 10. Veinsilver White Star-Quartz Crystal Spire (`*_quartz_crystal_spire`) — vs = 0.022m
+// Coaster disk removed: jagged three-ribbed fractured gneiss/basalt host crags & oblique side crystals
 export function buildStarQuartzCrystalSpire(id, ctx = {}) {
   const g = grid(68, 82, 64, 0.022);
   const cx = 34;
   const cz = 32;
 
-  // Stepped dark gneiss & slate host-rock matrix bed (y = 0..18)
-  g.ellipsoid(cx, 6, cz, 26, 7, 24, F.basaltDark);
-  g.ellipsoid(cx - 4, 11, cz + 2, 20, 6, 18, F.slateRock);
-  g.ellipsoid(cx + 7, 10, cz - 4, 15, 5, 14, F.slateLight);
+  // Fractured asymmetric host-rock crag ribs (Y-forked angular outcrops, zero circular pedestal!)
+  strand(g, [[12, 3, 24], [25, 8, 29], [cx, 12, cz]], F.basaltDark, 4.2);
+  strand(g, [[cx, 12, cz], [44, 8, 25], [54, 3, 19]], F.slateRock, 4.0);
+  strand(g, [[cx, 11, cz], [39, 7, 41], [44, 3, 50]], F.basaltDark, 4.0);
+  g.box(14, 0, 21, 24, 11, 30, F.basaltDark);
+  g.box(43, 0, 18, 52, 10, 27, F.slateRock);
+  g.box(36, 0, 40, 45, 10, 49, F.slateLight);
+  g.box(cx - 8, 2, cz - 7, cx + 8, 15, cz + 7, F.basaltDark);
 
-  // 7 canted hexagonal stepped star-quartz crystal spires bursting outward from the matrix!
+  // 7 canted hexagonal stepped star-quartz crystal spires bursting outward from the fractured host crags
   const spires = [
-    [cx, 12, cz, -2, 65, 1, 65, 8.5, true],
-    [cx - 7, 11, cz + 4, -14, 48, 8, 50, 6.5, true],
-    [cx + 8, 11, cz - 3, 15, 45, -7, 48, 6.2, true],
-    [cx + 4, 11, cz + 8, 8, 38, 15, 41, 5.5, false],
-    [cx - 6, 11, cz - 7, -11, 36, -14, 40, 5.5, false],
-    [cx + 12, 9, cz + 5, 16, 24, 10, 30, 4.8, false],
-    [cx - 12, 9, cz - 2, -17, 22, 4, 28, 4.6, false],
+    [cx, 10, cz, -2, 67, 1, 67, 8.5, true],
+    [cx - 7, 9, cz + 3, -14, 50, 8, 52, 6.5, true],
+    [cx + 8, 9, cz - 3, 15, 47, -7, 50, 6.2, true],
+    [cx + 4, 9, cz + 7, 8, 40, 15, 43, 5.5, false],
+    [cx - 5, 9, cz - 5, -11, 38, -14, 42, 5.5, false],
+    [cx + 11, 7, cz - 5, 16, 26, -8, 31, 4.8, false],
+    [cx - 11, 7, cz - 3, -17, 24, -4, 29, 4.6, false],
   ];
   for (const [x0, y0, z0, dx, dy, dz, len, rBase, glow] of spires) {
     stampHexCrystalSpire(
@@ -842,23 +931,21 @@ export function buildStarQuartzCrystalSpire(id, ctx = {}) {
     );
   }
 
-  ensureSingleComponent(g, cx, 5, cz);
+  ensureSingleComponent(g, cx, 8, cz);
   return finish(id, g, ctx);
 }
 
-// 11. Cinnabar Ember Calcite Crystal Node (`c1_flora_cinnabar_ember_crystal_node`) — vs = 0.022m
+// 11. Cinnabar Ember Calcite Crystal Node (`c1_flora_cinnabar_ember_crystal_node`) — vs = 0.022m (UNTOUCHED)
 export function buildCinnabarEmberCrystalNode(id, ctx = {}) {
   const g = grid(68, 74, 66, 0.022);
   const cx = 34;
   const cz = 33;
 
-  // Fractured dark hematite ironstone & volcanic basalt host crust with glowing ember fissures (y = 0..18)
   g.ellipsoid(cx, 6, cz, 26, 7, 25, F.basaltDark);
   g.ellipsoid(cx + 2, 11, cz - 1, 21, 6, 20, F.ironCrust);
   strand(g, [[16, 12, 24], [34, 15, 33], [52, 11, 41]], F.emberGoldGlow, 1.8, MAT_GLOW);
   strand(g, [[25, 11, 47], [34, 15, 33], [44, 12, 18]], F.emberOrange, 1.6, MAT_GLOW);
 
-  // 8 canted rhombohedral & hexagonal cinnabar-calcite crystal prisms glowing warm ember-gold!
   const nodes = [
     [cx, 12, cz, 3, 56, -2, 57, 8.8, true],
     [cx - 8, 11, cz + 5, -14, 43, 11, 46, 6.8, true],
@@ -892,14 +979,12 @@ export function buildCinnabarEmberCrystalNode(id, ctx = {}) {
 }
 
 /* ============================================================================
- * 12-13: GOLDEN WHEAT RIDGE ROW & OAK-TRELLIS WINE GRAPE VINE
+ * 12-13: GOLDEN WHEAT RIDGE ROW & OAK-TRELLIS WINE GRAPE VINE (UNTOUCHED)
  * ========================================================================== */
 
-// 12. Golden Wheat Ridge Row (`c1_flora_golden_wheat_ridge_row`) — vs = 0.020m
 export function buildGoldenWheatRidgeRow(id, ctx = {}) {
   const g = grid(86, 64, 60, 0.02);
 
-  // Double-ridged dark loam farmland soil bed with central irrigation furrow (x=4..82, z=5..55, y=0..13)
   g.box(4, 0, 5, 82, 5, 55, F.richLoam);
   for (const rz of [17, 43]) {
     for (let x = 5; x <= 81; x += 1) {
@@ -909,21 +994,18 @@ export function buildGoldenWheatRidgeRow(id, ctx = {}) {
       }
     }
   }
-  // Border fieldstones & sprouting green clover along furrow edges
   g.ellipsoid(10, 6, 30, 4, 2.5, 3.5, F.slateRock);
   g.ellipsoid(75, 6, 30, 4, 2.5, 3.5, F.slateLight);
   for (let gx = 16; gx <= 70; gx += 12) {
     g.ellipsoid(gx, 6, 30, 3, 2, 2.5, F.mossBright);
   }
 
-  // Two lush parallel rows of wind-swept golden winter wheat stalks & bowed bearded grain ears!
   for (const rz of [17, 43]) {
     for (let wx = 10; wx <= 74; wx += 5) {
       for (const oz of [-3, 1, 4]) {
         const sx = wx + (oz % 2);
         const sz = rz + oz;
         const h = 46 + ((wx * 3 + oz * 7) % 9);
-        // Upright golden straw culm + green-gold basal leaf sheath
         strand(
           g,
           [
@@ -935,7 +1017,6 @@ export function buildGoldenWheatRidgeRow(id, ctx = {}) {
           1.0
         );
         strand(g, [[sx, 12, sz], [sx - 2, 23, sz + (oz > 0 ? 3 : -3)]], F.leafGoldTip, 0.9);
-        // Heavy bowed stepped wheat ear & fine awns (麦芒)
         strand(
           g,
           [
@@ -955,30 +1036,25 @@ export function buildGoldenWheatRidgeRow(id, ctx = {}) {
   return finish(id, g, ctx);
 }
 
-// 13. Oak-Trellis Wine Grape Vine (`c1_flora_trellis_wine_grape_vine`) — vs = 0.024m
 export function buildTrellisWineGrapeVine(id, ctx = {}) {
   const g = grid(88, 76, 56, 0.024);
   const cz = 28;
 
-  // Dressed vineyard stone curb & dry hillside loam bed uniting both oak T-posts (x=6..82, z=8..48, y=0..8)
   g.box(6, 0, 12, 82, 4, 44, F.richLoam);
   g.box(10, 4, 20, 78, 7, 36, F.furrowSoil);
   for (const px of [18, 70]) {
     g.box(px - 5, 0, cz - 7, px + 5, 9, cz + 7, F.slateRock);
     g.box(px - 3, 9, cz - 3, px + 3, 62, cz + 3, F.trellisDark);
-    // Diagonal oak knee-braces along X and Z!
     strand(g, [[px, 44, cz], [px + (px < 44 ? 13 : -13), 58, cz]], F.trellisOak, 1.8);
     strand(g, [[px, 45, cz], [px, 58, cz - 14]], F.trellisOak, 1.8);
     strand(g, [[px, 45, cz], [px, 58, cz + 14]], F.trellisOak, 1.8);
   }
 
-  // Overhead longitudinal oak beam & 7 transverse pergola cross-rafters (z = 6..50 -> 45+ Z span!)
   g.box(8, 58, cz - 3, 80, 63, cz + 3, F.trellisOak);
   for (let rx = 12; rx <= 76; rx += 10) {
     g.box(rx - 1, 62, 6, rx + 2, 65, 50, F.trellisOak);
   }
 
-  // Gnarled woody old grapevines coiling up both posts & spreading across the pergola canopy!
   for (const [px, dir] of [
     [18, 1],
     [70, -1],
@@ -992,7 +1068,6 @@ export function buildTrellisWineGrapeVine(id, ctx = {}) {
   }
   strand(g, [[18, 63, cz], [36, 66, cz - 6], [54, 66, cz + 6], [70, 63, cz]], F.vineWood, 2.0);
 
-  // Sun-dappled palmate green grape-leaf pergola canopy (y = 63..73)
   for (let lx = 14; lx <= 74; lx += 8) {
     for (const lz of [14, 24, 34, 43]) {
       g.ellipsoid(lx + ((lz % 3) - 1) * 2, 67 + ((lx + lz) % 3), lz, 7.5, 3.8, 6.5, (u, v, w) =>
@@ -1001,7 +1076,6 @@ export function buildTrellisWineGrapeVine(id, ctx = {}) {
     }
   }
 
-  // 7 heavy conical clusters of frosted deep-purple & ruby wine grapes hanging under the rafters!
   const bunches = [
     [28, 18, 14],
     [38, 36, 16],
@@ -1038,8 +1112,9 @@ const PART1_FLORA_V3_SPECS = Object.freeze({
   },
   c1_flora_autumn_crimson_maple_tree: {
     vs: 0.035,
+    originY: MAPLE_ORIGIN_Y,
     build: buildAutumnCrimsonMapleTree,
-    span: [118, 125, 103],
+    span: [108, 138, 93],
   },
   c1_flora_winter_snowladen_larch: {
     vs: 0.035,
@@ -1059,12 +1134,12 @@ const PART1_FLORA_V3_SPECS = Object.freeze({
   c1_flora_frostspine_edelweiss_tuft: {
     vs: 0.018,
     build: buildFrostspineEdelweissTuft,
-    span: [49, 54, 45],
+    span: [49, 54, 43],
   },
   c1_flora_mistfen_glow_cattail_reed: {
     vs: 0.02,
     build: buildMistfenGlowCattailReed,
-    span: [54, 75, 51],
+    span: [47, 75, 45],
   },
   c1_flora_amber_chanterelle_cluster: {
     vs: 0.018,
@@ -1074,7 +1149,7 @@ const PART1_FLORA_V3_SPECS = Object.freeze({
   c1_flora_azure_spore_parasol_fungus: {
     vs: 0.018,
     build: buildAzureSporeParasolFungus,
-    span: [55, 73, 46],
+    span: [55, 73, 44],
   },
   c1_flora_cinnabar_ember_crystal_node: {
     vs: 0.022,
@@ -1096,7 +1171,7 @@ const PART1_FLORA_V3_SPECS = Object.freeze({
 const STAR_QUARTZ_V3_SPEC = Object.freeze({
   vs: 0.022,
   build: buildStarQuartzCrystalSpire,
-  span: [59, 78, 51],
+  span: [57, 78, 48],
 });
 
 export function resolvePart1FloraSpec(id) {
@@ -1113,5 +1188,20 @@ export function upgradeC1FloraPart1Entry(entry) {
   }
   const cfg = resolvePart1FloraSpec(entry.id);
   if (!cfg) return entry;
+  if (typeof cfg.originY === 'number') {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: +(-w / 2).toFixed(5), y: cfg.originY, z: +(-d / 2).toFixed(5) }),
+      max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + cfg.originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+    });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) => (c.bounds ? Object.freeze({ ...c, bounds }) : c))
+    );
+    return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+    });
+  }
   return upgrade(entry, cfg.build, cfg.vs, cfg.span);
 }

@@ -2064,6 +2064,28 @@
         "neutral_clockwork_relic_expedition"
       ],
       "enabled": true
+    },
+    {
+      "packId": "pack_c12_quest_bespoke_props",
+      "domain": "quests_factions",
+      "packVersion": "1.0.0",
+      "modulePath": "./quests_factions/quest_bespoke_props/index.js",
+      "baseClassesUsed": [
+        "IsekaiRelicAndGuildArtifactBase",
+        "PlaceableInteriorFurnishingBase"
+      ],
+      "polityIds": [
+        "kingdom_morningstar",
+        "commonwealth_copperanvil",
+        "concord_emerald_bough",
+        "marches_ironthorn",
+        "neutral_steppe_nomad_khanate",
+        "kingdom_greyharbor_south",
+        "neutral_astral_monastic_order",
+        "neutral_mistfen_apothecary_coven",
+        "neutral_clockwork_relic_expedition"
+      ],
+      "enabled": true
     }
   ]
 }

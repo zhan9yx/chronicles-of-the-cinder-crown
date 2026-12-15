@@ -241,12 +241,11 @@ function buildHighlandBarleySheafPatch(id, ctx) {
   const cx = 36;
   const cz = 31;
 
-  g.ellipsoid(cx, 2, cz, 31, 5, 26, (x, y, z) =>
-    y <= 2 ? P.loamDark(x, y, z) : ((z % 7 < 3) ? P.loamRich(x, y, z) : P.mossDeep(x, y, z))
-  );
-  for (const [rx, rz, rr] of [[cx - 24, cz - 14, 7], [cx + 25, cz - 12, 6.5], [cx - 20, cz + 16, 6.5]]) {
-    g.ellipsoid(rx, 4, rz, rr, 4.5, rr * 0.85, P.stoneMid);
-  }
+  strand(g, [[11, 3, 18], [25, 4, 29], [39, 3, 23]], P.loamRich, 4.2);
+  strand(g, [[31, 3, 41], [42, 4, 42], [48, 4, 35], [60, 3, 43]], P.loamDark, 4.2);
+  strand(g, [[25, 3, 29], [34, 4, 39], [48, 3, 35]], P.mossDeep, 3.8);
+  g.box(12, 0, 15, 20, 6, 22, P.stoneMid);
+  g.box(52, 0, 38, 60, 6, 45, P.stoneMid);
 
   const sheaves = [
     [cx - 11, cz - 2, 54],
@@ -1067,7 +1066,7 @@ export const PART2_FLORA_V3_SPECS = Object.freeze({
   c1_flora_highland_barley_sheaf_patch: {
     vs: 0.019,
     build: buildHighlandBarleySheafPatch,
-    span: [63, 60, 53],
+    span: [58, 60, 36],
   },
   c1_flora_apothecary_sage_herb_bed: {
     vs: 0.018,

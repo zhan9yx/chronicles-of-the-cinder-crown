@@ -20,6 +20,129 @@ function finalizeGrid(id, g, ctx) {
   return finish(id, g, ctx);
 }
 
+function measureGridOffsets(g) {
+  const { cells, dimX: X, dimZ: Z, _strideY: S, voxelSizeMeters: vs } = g;
+  let minX = 1e9;
+  let maxX = -1;
+  let minY = 1e9;
+  let maxY = -1;
+  let minZ = 1e9;
+  let maxZ = -1;
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] === 0) continue;
+    const x = i % X;
+    const z = Math.floor(i / X) % Z;
+    const y = Math.floor(i / S);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    offX: -((minX + maxX + 1) * 0.5) * vs,
+    offY: -(minY * vs),
+    offZ: -((minZ + maxZ + 1) * 0.5) * vs,
+  };
+}
+
+function meshSubGridInFullFrame(subGrid, fullOffsets) {
+  const subOffsets = measureGridOffsets(subGrid);
+  const dx = fullOffsets.offX - subOffsets.offX;
+  const dy = fullOffsets.offY - subOffsets.offY;
+  const dz = fullOffsets.offZ - subOffsets.offZ;
+  const meshed = subGrid.meshWithBakedAO({
+    lodStep: 1,
+    aoStrength: 1.0,
+    heightGroundShade: 0.10,
+    pivotOrigin: 'feet_bottom_center',
+  });
+  let totalVerts = 0;
+  let totalIdx = 0;
+  for (const b of meshed.buffers) {
+    totalVerts += b.vertexCount;
+    totalIdx += b.indices.length;
+  }
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const indices = totalVerts > 65535 ? new Uint32Array(totalIdx) : new Uint16Array(totalIdx);
+  let vOff = 0;
+  let iOff = 0;
+  for (const b of meshed.buffers) {
+    const p = b.positions;
+    for (let i = 0; i < p.length; i += 3) {
+      positions[vOff * 3 + i] = p[i] + dx;
+      positions[vOff * 3 + i + 1] = p[i + 1] + dy;
+      positions[vOff * 3 + i + 2] = p[i + 2] + dz;
+    }
+    normals.set(b.normals, vOff * 3);
+    colors.set(b.colors, vOff * 3);
+    for (let j = 0; j < b.indices.length; j += 1) {
+      indices[iOff + j] = b.indices[j] + vOff;
+    }
+    vOff += b.vertexCount;
+    iOff += b.indices.length;
+  }
+  return { positions, normals, colors, indices };
+}
+
+function buildArticulatedDualHandle(id, fullGrid, bodyGrid, partEntries, ctx) {
+  fullGrid.pruneFloatingVoxels({ policy: 'largest_component' });
+  const fullHandle = finish(id, fullGrid, ctx);
+  if ('lodLevel' in ctx) {
+    return fullHandle;
+  }
+  const fullOffsets = measureGridOffsets(fullGrid);
+  const children = [
+    {
+      name: 'body',
+      geometry: meshSubGridInFullFrame(bodyGrid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    },
+    ...partEntries.map((part) => ({
+      name: part.node,
+      geometry: meshSubGridInFullFrame(part.grid, fullOffsets),
+      position: { x: 0, y: 0, z: 0 },
+    })),
+  ];
+  let disposed = false;
+  const object3D = {
+    isObject3D: true,
+    type: 'Group',
+    name: id,
+    assetId: id,
+    craftTier: fullHandle.craftTier,
+    pivotOrigin: 'feet_bottom_center',
+    bounds: fullHandle.bounds,
+    children,
+    stats: fullHandle.stats,
+    userData: fullHandle.object3D.userData,
+    disposed: false,
+    dispose() {
+      this.disposed = true;
+      this.children.length = 0;
+    },
+  };
+  return {
+    ...fullHandle,
+    object3D,
+    get disposed() {
+      return disposed;
+    },
+    isDisposed() {
+      return disposed;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      object3D.dispose();
+      fullHandle.dispose();
+    },
+  };
+}
+
 // 1. Oak Abacus Shopkeeper Ledger Counter (counter, 3x1)
 function buildOakAbacusShopCounter(id, ctx) {
   const vs = 0.016;
@@ -286,8 +409,8 @@ function buildTieredCurioDisplayShelf(id, ctx) {
     g.box(sx, sy, 29, sx + 3, sy + 2, 30, maple);
   }
 
-  // Curio 1: Tall celadon long-neck vase in lower-left bay (x=24, y=31..53)
-  lathe(g, 24, 19, [[31, 4], [35, 7], [42, 6], [47, 2], [52, 3]], celadon);
+  // Curio 1: Tall celadon long-neck vase in lower-left bay (x=17, y=31..53, leaving bare display deck x=25..37)
+  lathe(g, 17, 19, [[31, 4], [35, 7], [42, 6], [47, 2], [52, 3]], celadon);
 
   // Curio 2: Tied brocade scroll box & jade tablet in lower-right bay (x=68, y=31..43)
   g.box(60, 31, 14, 78, 36, 25, brocade);
@@ -316,10 +439,9 @@ function buildTieredCurioDisplayShelf(id, ctx) {
   return finalizeGrid(id, g, ctx);
 }
 
-// 4. Apothecary Multi-Drawer Herb & Glazed Tincture Cabinet (display_shelf, 2x1)
-function buildApothecaryHerbDrawerCabinet(id, ctx) {
+// 4. Apothecary Multi-Drawer Herb & Glazed Tincture Cabinet (5x4 articulated storage_chest, 2x1)
+function buildApothecaryHerbDrawerCabinet(id, ctx = {}) {
   const vs = 0.015;
-  const g = grid(96, 132, 44, vs);
   const camphor = paint('timber', 0x6e472b);
   const darkWood = paint('timber', 0x452a19);
   const cedar = paint('timber', 0x8d5d38);
@@ -333,76 +455,114 @@ function buildApothecaryHerbDrawerCabinet(id, ctx) {
   const herbGreen = paint('thatch', 0x5c7c3e);
   const lavender = paint('silk', 0x7b5c96);
 
-  // Footed base & 5x4 apothecary herb drawer chest (y = 0..56)
-  g.box(4, 0, 5, 91, 5, 39, darkWood);
-  g.box(6, 5, 6, 89, 55, 37, camphor);
-  for (let col = 0; col < 5; col += 1) {
+  const stampStaticBody = (target, includeClosedDrawers) => {
+    // Footed base & 5x4 apothecary herb drawer chest carcass (y = 0..56)
+    target.box(4, 0, 5, 91, 5, 39, darkWood);
+    target.box(6, 5, 6, 89, 55, 37, camphor);
     for (let row = 0; row < 4; row += 1) {
+      for (let col = 0; col < 5; col += 1) {
+        const x0 = 9 + col * 16;
+        const y0 = 8 + row * 11;
+        if (includeClosedDrawers) {
+          target.box(x0, y0, 37, x0 + 13, y0 + 8, 38, cedar);
+          target.box(x0 + 3, y0 + 5, 39, x0 + 10, y0 + 7, 39, porcelain);
+          target.box(x0 + 5, y0 + 2, 39, x0 + 8, y0 + 3, 40, brass);
+        } else {
+          // Carve authentic interior drawer pocket leaving solid camphor stiles & rails
+          target.clearBox(x0, y0, 15, x0 + 13, y0 + 8, 38);
+        }
+      }
+    }
+
+    // Slate compounding waist counter (y = 56..59 -> surfaceTopY = 60 * 0.015 = 0.90m)
+    target.box(3, 56, 4, 92, 59, 41, slate);
+
+    // Waist counter tools shifted slightly to leave bare compounding zone x = 22..47, z = 27..40
+    lathe(target, 14, 32, [[60, 4], [63, 3], [67, 5]], brass);
+    strand(target, [[14, 64, 32], [17, 71, 34]], brass, 1);
+    target.box(50, 60, 27, 64, 62, 39, porcelain);
+    target.box(56, 60, 26, 58, 62, 40, darkWood);
+    target.box(52, 62, 31, 55, 62, 35, herbGreen);
+    lathe(target, 75, 32, [[60, 3], [69, 1]], brass);
+    target.box(68, 68, 32, 82, 69, 32, brass);
+    strand(target, [[68, 68, 32], [68, 64, 32]], brass, 0);
+    strand(target, [[82, 68, 32], [82, 64, 32]], brass, 0);
+    target.ellipsoid(68, 64, 32, 3, 1, 3, brass);
+    target.ellipsoid(82, 64, 32, 3, 1, 3, brass);
+
+    // Recessed upper glazed tincture hutch (y = 60..130, z = 6..24)
+    target.box(6, 60, 6, 89, 125, 9, darkWood);
+    target.box(6, 60, 6, 9, 125, 24, camphor);
+    target.box(86, 60, 6, 89, 125, 24, camphor);
+    target.box(46, 60, 9, 49, 122, 23, darkWood);
+    for (const sy of [80, 101]) {
+      target.box(9, sy, 9, 86, sy + 2, 23, cedar);
+    }
+    // Moulded crown pediment with brass finial plaque
+    target.box(4, 125, 5, 91, 128, 26, darkWood);
+    target.box(18, 128, 7, 77, 131, 24, camphor);
+    relief(target, 24, 128, 25, 47, 3, brass);
+
+    // Rainbow tincture bottles & glowing elixirs across upper hutch shelves
+    const bottleSpecs = [
+      [16, 60, emerald, true], [26, 60, amber, false], [36, 60, cobalt, true],
+      [56, 60, ruby, false], [68, 60, emerald, false], [78, 60, amber, true],
+      [15, 83, cobalt, false], [25, 83, ruby, true], [37, 83, porcelain, false],
+      [56, 83, amber, false], [67, 83, cobalt, true], [78, 83, emerald, false],
+      [18, 104, porcelain, false], [32, 104, emerald, true],
+    ];
+    for (const [bx, by, tone, glow] of bottleSpecs) {
+      lathe(
+        target,
+        bx,
+        16,
+        [[by, 3], [by + 8, 4], [by + 11, 1], [by + 13, 2]],
+        tone,
+        glow ? 'emissive_glass' : 1
+      );
+      target.set(bx, by + 14, 16, 0xc89e63);
+    }
+
+    // Hanging dried lavender & sage bundles under top right shelf
+    for (const [hx, tone] of [[57, herbGreen], [68, lavender], [79, herbGreen]]) {
+      strand(target, [[hx, 124, 18], [hx, 118, 18]], brass, 0);
+      target.ellipsoid(hx, 113, 18, 3, 6, 3, tone);
+    }
+  };
+
+  const fullGrid = grid(96, 132, 44, vs);
+  stampStaticBody(fullGrid, true);
+  if ('lodLevel' in ctx) {
+    return finalizeGrid(id, fullGrid, ctx);
+  }
+
+  const bodyGrid = grid(96, 132, 44, vs);
+  stampStaticBody(bodyGrid, false);
+  bodyGrid.pruneFloatingVoxels({ policy: 'largest_component' });
+
+  const herbFills = [herbGreen, lavender, amber, camphor];
+  const drawerParts = [];
+  for (let row = 0; row < 4; row += 1) {
+    for (let col = 0; col < 5; col += 1) {
+      const node = `drawer_r${row}_c${col}`;
+      const dg = grid(96, 132, 44, vs);
       const x0 = 9 + col * 16;
       const y0 = 8 + row * 11;
-      g.box(x0, y0, 37, x0 + 13, y0 + 8, 38, cedar);
-      // White porcelain herb name plaque & brass pull
-      g.box(x0 + 3, y0 + 5, 39, x0 + 10, y0 + 7, 39, porcelain);
-      g.box(x0 + 5, y0 + 2, 39, x0 + 8, y0 + 3, 40, brass);
+      // 3D cedar herb-drawer box tray + sorted dried herbs inside
+      dg.box(x0, y0, 16, x0 + 13, y0 + 1, 36, cedar);
+      dg.box(x0, y0 + 2, 16, x0, y0 + 6, 36, darkWood);
+      dg.box(x0 + 13, y0 + 2, 16, x0 + 13, y0 + 6, 36, darkWood);
+      dg.box(x0 + 1, y0 + 2, 16, x0 + 12, y0 + 6, 17, darkWood);
+      dg.box(x0 + 2, y0 + 2, 19, x0 + 11, y0 + 4, 34, herbFills[(row + col) % herbFills.length]);
+      // Front drawer faceplate, white porcelain label plaque & brass pull knob
+      dg.box(x0, y0, 37, x0 + 13, y0 + 8, 38, cedar);
+      dg.box(x0 + 3, y0 + 5, 39, x0 + 10, y0 + 7, 39, porcelain);
+      dg.box(x0 + 5, y0 + 2, 39, x0 + 8, y0 + 3, 40, brass);
+      drawerParts.push({ node, grid: dg });
     }
   }
 
-  // Slate compounding waist counter (y = 56..59)
-  g.box(3, 56, 4, 92, 59, 41, slate);
-
-  // Waist counter tools: brass mortar & pestle, apothecary pan scale, open herbal codex
-  lathe(g, 20, 31, [[60, 4], [63, 3], [67, 5]], brass);
-  strand(g, [[20, 64, 31], [23, 71, 33]], brass, 1);
-  g.box(36, 60, 27, 58, 62, 39, porcelain);
-  g.box(46, 60, 26, 48, 62, 40, darkWood);
-  g.box(40, 62, 31, 44, 62, 35, herbGreen);
-  lathe(g, 74, 32, [[60, 3], [69, 1]], brass);
-  g.box(67, 68, 32, 81, 69, 32, brass);
-  strand(g, [[67, 68, 32], [67, 64, 32]], brass, 0);
-  strand(g, [[81, 68, 32], [81, 64, 32]], brass, 0);
-  g.ellipsoid(67, 64, 32, 3, 1, 3, brass);
-  g.ellipsoid(81, 64, 32, 3, 1, 3, brass);
-
-  // Recessed upper glazed tincture hutch (y = 60..130, z = 6..24)
-  g.box(6, 60, 6, 89, 125, 9, darkWood);
-  g.box(6, 60, 6, 9, 125, 24, camphor);
-  g.box(86, 60, 6, 89, 125, 24, camphor);
-  g.box(46, 60, 9, 49, 122, 23, darkWood);
-  for (const sy of [80, 101]) {
-    g.box(9, sy, 9, 86, sy + 2, 23, cedar);
-  }
-  // Moulded crown pediment with brass finial plaque
-  g.box(4, 125, 5, 91, 128, 26, darkWood);
-  g.box(18, 128, 7, 77, 131, 24, camphor);
-  relief(g, 24, 128, 25, 47, 3, brass);
-
-  // Rainbow tincture bottles & glowing elixirs across upper hutch shelves
-  const bottleSpecs = [
-    [16, 60, emerald, true], [26, 60, amber, false], [36, 60, cobalt, true],
-    [56, 60, ruby, false], [68, 60, emerald, false], [78, 60, amber, true],
-    [15, 83, cobalt, false], [25, 83, ruby, true], [37, 83, porcelain, false],
-    [56, 83, amber, false], [67, 83, cobalt, true], [78, 83, emerald, false],
-    [18, 104, porcelain, false], [32, 104, emerald, true],
-  ];
-  for (const [bx, by, tone, glow] of bottleSpecs) {
-    lathe(
-      g,
-      bx,
-      16,
-      [[by, 3], [by + 8, 4], [by + 11, 1], [by + 13, 2]],
-      tone,
-      glow ? 'emissive_glass' : 1
-    );
-    g.set(bx, by + 14, 16, 0xc89e63);
-  }
-
-  // Hanging dried lavender & sage bundles under top right shelf
-  for (const [hx, tone] of [[57, herbGreen], [68, lavender], [79, herbGreen]]) {
-    strand(g, [[hx, 124, 18], [hx, 118, 18]], brass, 0);
-    g.ellipsoid(hx, 113, 18, 3, 6, 3, tone);
-  }
-
-  return finalizeGrid(id, g, ctx);
+  return buildArticulatedDualHandle(id, fullGrid, bodyGrid, drawerParts, ctx);
 }
 
 // 5. Copperanvil Double-Bellows Coal Forge & Anvil Station (workbench_anvil, 2x2)
@@ -492,6 +652,10 @@ function buildDwarvenBellowsForgeAnvil(id, ctx) {
   g.box(39, 45, 72, 52, 45, 74, ember, 'emissive_ember');
   g.box(48, 45, 76, 54, 47, 78, darkIron);
   strand(g, [[51, 46, 78], [51, 45, 86]], oak, 1);
+
+  // Front-left basalt & end-grain oak smithing ingot/tool work-ledge (x = 8..20, y = 5..44, z = 54..90 -> surfaceTopY = 0.765m)
+  g.box(8, 5, 54, 20, 41, 90, basalt);
+  g.box(8, 42, 54, 20, 44, 90, endOak);
 
   // Front-right iron-hooped oak quench barrel filled with water (x = 84, z = 74)
   lathe(g, 84, 74, [[5, 11], [18, 13], [30, 12]], oak);
@@ -759,58 +923,62 @@ function buildRoastingSpitTavernHearth(id, ctx) {
   return finalizeGrid(id, g, ctx);
 }
 
-// 9. Morningstar Carved Four-Poster Canopy Bed (bed_rest, 2x3, d >= 1.8m, drapes >= 4)
+// 9. Morningstar Carved Four-Poster Canopy Bed (bed_rest, 2x3, d >= 1.8m, drapes >= 4, LOD0 <= 92k)
 function buildMorningstarCanopyFourPosterBed(id, ctx) {
   const vs = 0.018;
   const g = grid(116, 136, 130, vs);
-  const walnut = paint('timber', 0x583622);
-  const oak = paint('timber', 0x7c5333);
-  const gold = paint('metal', 0xdba948);
-  const azure = paint('silk', 0x264b82);
-  const ivorySilk = paint('silk', 0xf0e4c8);
-  const crimson = paint('silk', 0x8f2934);
-  const mattress = paint('plaster', 0xf4ecda);
+  const rawWalnut = paint('timber', 0x583622);
+  const rawOak = paint('timber', 0x7c5333);
+  const rawGold = paint('metal', 0xdba948);
+  const rawAzure = paint('silk', 0x264b82);
+  const rawIvory = paint('silk', 0xf0e4c8);
+  const rawCrimson = paint('silk', 0x8f2934);
+  const rawMattress = paint('plaster', 0xf4ecda);
+  const band = (fn, sx, sy, sz) => (x, y, z) =>
+    fn(Math.floor(x / sx) * sx, Math.floor(y / sy) * sy, Math.floor(z / sz) * sz);
+  const walnut = band(rawWalnut, 6, 6, 8);
+  const oak = band(rawOak, 6, 6, 8);
+  const gold = band(rawGold, 6, 4, 6);
+  const azure = band(rawAzure, 5, 10, 6);
+  const ivorySilk = band(rawIvory, 8, 8, 10);
+  const crimson = band(rawCrimson, 6, 8, 8);
+  const mattress = band(rawMattress, 8, 6, 10);
 
-  // Main carved bedstead frame & under-bed drawers (x = 10..105, y = 7..23, z = 8..112)
+  // Main carved bedstead frame & gilt rail moulding (x = 10..105, y = 7..24, z = 8..112)
   g.box(10, 7, 8, 105, 22, 112, walnut);
   g.box(9, 22, 7, 106, 24, 113, gold);
 
   // Arched sunburst carved headboard (z = 8..12) & low carved footboard (z = 109..112)
   for (let x = 10; x <= 105; x += 1) {
     const arch = Math.round(14 * Math.sin(((x - 10) * Math.PI) / 95));
-    g.box(x, 24, 8, x, 50 + arch, 12, walnut);
-    if (x > 24 && x < 91 && (x - 57) % 6 === 0) {
-      strand(g, [[57, 36, 13], [x, 48 + Math.round(arch * 0.7), 13]], gold, 0);
+    g.box(x, 24, 8, x, 50 + arch, 12, rawWalnut);
+    if (x > 24 && x < 91 && (x - 57) % 12 === 0) {
+      strand(g, [[57, 36, 13], [x, 48 + Math.round(arch * 0.7), 13]], rawGold, 0);
     }
     g.box(x, 24, 109, x, 33 + Math.round(arch * 0.25), 112, walnut);
   }
-  g.ellipsoid(57, 36, 13, 6, 4, 1, gold);
+  g.ellipsoid(57, 36, 13, 6, 4, 1, rawGold);
 
-  // Plump quilted feather mattress, twin embroidered pillows & folded crimson-gold throw
+  // Channel-quilted feather mattress, twin embroidered bolster pillows & crimson-gold brocade throw
   g.box(12, 25, 13, 103, 35, 108, mattress);
-  for (let i = 0; i < 6; i += 1) {
-    for (let j = 0; j < 6; j += 1) {
-      const qx = 20 + i * 15;
-      const qz = 32 + j * 12;
-      g.ellipsoid(qx, 35, qz, 6, 2, 5, (i + j) % 2 === 0 ? ivorySilk : mattress);
-      g.set(qx, 37, qz, 0xd4a448);
-    }
+  for (const qz of [42, 60]) {
+    g.box(16, 35, qz, 99, 36, qz + 8, ivorySilk);
   }
   for (const px of [34, 81]) {
-    g.ellipsoid(px, 39, 24, 18, 5, 9, ivorySilk);
-    g.box(px - 15, 39, 24, px + 15, 40, 32, gold);
+    g.box(px - 17, 35, 17, px + 17, 41, 31, ivorySilk);
+    g.box(px - 15, 41, 21, px + 15, 42, 28, gold);
   }
-  for (let z = 78; z <= 106; z += 1) {
-    g.box(11, 35, z, 104, 38 + (z % 9 === 0 ? 1 : 0), z, z % 14 === 0 ? gold : crimson);
-  }
+  g.box(11, 35, 78, 104, 38, 106, crimson);
+  g.box(11, 38, 84, 104, 39, 87, gold);
+  g.box(11, 38, 98, 104, 39, 101, gold);
 
-  // Integrated carved walnut & brass blanket chest at foot of bed (z = 112..126 -> total Z ~ 2.27m)
+  // Integrated carved walnut & brass blanket chest at foot of bed (z = 110..127 -> total Z = 2.25m)
   g.box(20, 0, 111, 95, 20, 125, oak);
   g.box(19, 20, 110, 96, 23, 126, walnut);
-  relief(g, 24, 4, 126, 67, 14, gold);
-  g.box(55, 15, 126, 60, 20, 127, gold);
+  relief(g, 24, 4, 126, 67, 14, rawGold);
+  g.box(55, 15, 126, 60, 20, 127, rawGold);
 
-  // Four turned & spiral-reeded walnut corner posts (y = 0..133) + tester canopy frame
+  // Four turned walnut corner posts (y = 0..132, x = 5..110, z = 3..117 -> exact 106x133x125 span)
   for (const px of [10, 105]) {
     for (const pz of [8, 112]) {
       lathe(
@@ -823,26 +991,17 @@ function buildMorningstarCanopyFourPosterBed(id, ctx) {
       for (const gy of [7, 26, 105, 116]) {
         g.ellipsoid(px, gy, pz, 5, 2, 5, gold);
       }
-      // Spiral gilt moulding winding up each post
-      const spiral = [];
-      for (let y = 34; y <= 102; y += 2) {
-        spiral.push([
-          px + Math.round(3 * Math.cos(y * 0.18)),
-          y,
-          pz + Math.round(3 * Math.sin(y * 0.18)),
-        ]);
-      }
-      strand(g, spiral, gold, 0);
     }
   }
 
-  // Tester canopy rails & scalloped heraldic valances
+  // Coffered tester canopy roof deck, arched cornice & heraldic crimson valances
+  g.box(10, 114, 8, 105, 117, 112, walnut);
   for (const pz of [8, 112]) {
     for (let x = 10; x <= 105; x += 1) {
-      const arch = Math.round(7 * Math.sin(((x - 10) * Math.PI) / 95));
+      const arch = Math.round(6 * Math.sin(((x - 10) * Math.PI) / 95));
       g.box(x, 112, pz - 2, x, 117 + arch, pz + 2, walnut);
       g.box(x, 116 + arch, pz - 3, x, 118 + arch, pz + 3, gold);
-      const valY = 106 + Math.round(4 * Math.abs(Math.sin(((x - 10) * Math.PI * 3) / 95)));
+      const valY = 107 + (Math.floor((x - 10) / 16) % 2 === 0 ? 0 : 2);
       g.box(x, valY, pz - 2, x, 112, pz + 2, crimson);
     }
   }
@@ -851,19 +1010,19 @@ function buildMorningstarCanopyFourPosterBed(id, ctx) {
     g.box(px - 3, 115, 8, px + 3, 117, 112, gold);
   }
 
-  // 4 Royal-azure velvet corner drapes + 1 billowed ivory-silk canopy ceiling drape (5 drapes >= 4!)
+  // 4 Royal-azure velvet corner drapes + 1 vaulted ivory-silk canopy ceiling liner (5 drapes >= 4!)
   for (const px of [10, 105]) {
     for (const pz of [8, 112]) {
       const sx = px === 10 ? 1 : -1;
       const sz = pz === 8 ? 1 : -1;
       drape(
         g,
-        22,
-        84,
+        14,
+        78,
         (u, v) => [
-          px + sx * (2 + u * (0.35 + 0.55 * Math.pow((v - 52) / 52, 2))),
-          111 - v + Math.round(1.5 * Math.sin(u * 0.45)),
-          pz + sz * (3 + Math.round(2 * Math.cos(u * 0.6))),
+          px + sx * (2 + Math.round(u * (0.45 + 0.35 * Math.pow((v - 46) / 46, 2)))),
+          111 - v,
+          pz + sz * (3 + (u % 6 < 3 ? 0 : 1)),
         ],
         azure
       );
@@ -871,12 +1030,12 @@ function buildMorningstarCanopyFourPosterBed(id, ctx) {
   }
   drape(
     g,
-    95,
-    104,
+    89,
+    98,
     (u, v) => [
-      10 + u,
-      115 + Math.round(6 * Math.sin((Math.PI * u) / 95) - 4 * Math.sin((Math.PI * v) / 104)),
-      8 + v,
+      13 + u,
+      112 + Math.round(2 * Math.sin((Math.PI * u) / 89)),
+      11 + v,
     ],
     ivorySilk
   );
@@ -1311,7 +1470,8 @@ function buildEmbroideredCompanionPetBed(id, ctx) {
       const border = x < 10 || x > 61 || z < 7 || z > 128;
       const motif = ((Math.floor(x / 6) + Math.floor(z / 8)) % 3) === 0;
       const c = border ? rugGold(x, 1, z) : (motif ? rugTeal(x, 1, z) : rugCrimson(x, 1, z));
-      g.box(x, 0, z, x, 1, z, c);
+      g.set(x, 0, z, c);
+      g.set(x, 1, z, c);
     }
   }
   // Tassel fringes at both ends of runner

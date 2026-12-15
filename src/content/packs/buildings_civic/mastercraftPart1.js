@@ -1,18 +1,22 @@
 /**
  * @file src/content/packs/buildings_civic/mastercraftPart1.js
- * Session 2 Wave 02 Carbon-01 — Full-Pack (20/20) Voxel V3 Mastercraft Architectural Builders
- * for `pack_c1_buildings_civic_landmarks` (12 royal-capital & harbor civic landmarks +
- * 8 urban defense & streetscape civic facilities).
+ * Session 2 Wave 02 Carbon-01 + Final Polish V3.2 W01 Carbon-02 (L002)
+ * Mastercraft Architectural Builders for `pack_c1_buildings_civic_landmarks`.
  *
- * Strict compliance:
- * - Zero Unicode emoji, zero spaced middle-dot strings, zero smooth Three.js primitives.
- * - `craftTier: 'v3_mastercraft'`, 26-neighbor Baked Vertex AO, `voxelSizeMeters` 1/16m
- *   (buildings) and 5/64m (monumental complexes), zero `FLAT_PATCH` > 1.5m x 1.5m,
- *   single 6-connected component, zero pairwise `CLONE:` across all 20 siblings, and
- *   100% `budgetVariant` / `contractBudget` backward compatibility.
+ * W01 Carbon-02 (L002) upgrades exact 10 civic landmarks with V3.2 capabilities:
+ *  - Calm coursed masonry/slate shaders & contoured deep plinths (0 P0/P1 budget bloat, 0 slope gap)
+ *  - Procedural `shellSpec` + `interiorMode: 'procedural'` (0 baked movable clutter)
+ *  - Real cut-through windows & Gothic rose window tracery + thin `glassPanes` (G)
+ *  - Wind-driven heraldic banners & arcade awnings `clothParts` (C)
+ *  - Named kinetic submeshes `kineticParts` (K: gantry crane jib, 12-o'clock clock hands, barbican portcullis)
+ *  - Multi-tier fountain `waterFeatures` (W: surface, jet, 4 radial cascades, 0 opaque fake water)
+ *  - Monumental modular slice `buildTwinBelfrySanctuaryMonumentSlice` (M: 3-LOD instanced bays & independent interior)
+ *  - Preserves the other 10 W07 entries byte-for-byte without modification.
  */
 
+import * as THREE from 'three';
 import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { assembleMonument } from '../../../core/asset_runtime/MonumentalModularAssembler.js';
 import {
   MASTER,
   finish,
@@ -355,16 +359,696 @@ function finishCivicHouse(id, ctx, cfg, customizeFn) {
  * 12 Town Civic Landmark Builders (`c1_civic_*`)
  * ========================================================================== */
 
-// 1. Morningstar Stepped-Vault Royal Auction Hall (232 x 212 x 196 @ 5/64m)
+
+/* ============================================================================
+ * V3.2 Calibrated Helpers for W01 Carbon-02 (10 Landmarks Only; W07 Untouched)
+ * ========================================================================== */
+
+function makeOctantPaletteV32(baseHex, count = 8) {
+  const r0 = (baseHex >> 16) & 0xf8;
+  const g0 = (baseHex >> 8) & 0xf8;
+  const b0 = baseHex & 0xf8;
+  const out = [];
+  for (let i = 0; i < count; i += 1) {
+    const d = Math.min(7, i);
+    const r = Math.min(255, r0 + d);
+    const g = Math.min(255, g0 + d);
+    const b = Math.min(255, b0 + d);
+    out.push((r << 16) | (g << 8) | b);
+  }
+  return out;
+}
+
+function calmAshlarV32(loHex, hiHex) {
+  const pLo = makeOctantPaletteV32(loHex, 6);
+  const pHi = makeOctantPaletteV32(hiHex, 6);
+  return (x, y, z) => {
+    const cy = (y / 6) | 0;
+    const cx = ((x + z + (cy & 1) * 6) / 12) | 0;
+    const band = ((y / 18) | 0) & 1;
+    const pal = band ? pHi : pLo;
+    return pal[(cx * 5 + cy * 11) % 6];
+  };
+}
+
+function calmPlasterV32(baseHex) {
+  const pal = makeOctantPaletteV32(baseHex, 8);
+  return (x, y, z) => {
+    const cy = (y / 8) | 0;
+    const cx = ((x + z) / 14) | 0;
+    return pal[(cx * 3 + cy * 7) & 7];
+  };
+}
+
+function calmPlankV32(baseHex) {
+  const pal = makeOctantPaletteV32(baseHex, 6);
+  return (x, y, z) => {
+    const band = (((x / 12) | 0) + ((z / 6) | 0) + ((y / 4) | 0)) % 6;
+    return pal[band];
+  };
+}
+
+function calmRoofV32(baseHex) {
+  const pal = makeOctantPaletteV32(baseHex, 8);
+  return (x, y, z) => {
+    const row = (z / 6) | 0;
+    const col = ((x + (row & 1) * 6) / 12) | 0;
+    return pal[(col * 7 + row * 13 + ((y / 4) | 0)) & 7];
+  };
+}
+
+function calmMetalV32(baseHex) {
+  const pal = makeOctantPaletteV32(baseHex, 6);
+  return (x, y, z) => {
+    const h = (((x / 10) | 0) + ((y / 6) | 0) + ((z / 10) | 0)) % 6;
+    return pal[h];
+  };
+}
+
+function lockCalmRoofV32(g, { x0, x1, z0, z1, plate, rise, hip = false, kick = 0, sag = 0, cover, wall, over = 5 }) {
+  const cx = (x0 + x1) / 2;
+  const cz = (z0 + z1) / 2;
+  function at(x, z) {
+    const u = Math.abs(x - cx) / Math.max(1, x1 - cx);
+    const v = Math.abs(z - cz) / Math.max(1, z1 - cz);
+    const t = hip ? Math.max(u, v) : v;
+    return (
+      plate +
+      2 +
+      Math.round(
+        rise * Math.max(0, 1 - t) +
+          kick * Math.pow(t, 4) -
+          sag * Math.max(0, 1 - u * u) * Math.max(0, 1 - v)
+      )
+    );
+  }
+  for (let z = z0 - over; z <= z1 + over; z += 1) {
+    for (let x = x0 - over; x <= x1 + over; x += 1) {
+      const h = at(x, z);
+      const low = Math.min(h - 2, at(x - 1, z), at(x, z - 1));
+      const edge =
+        x >= x0 &&
+        x <= x1 &&
+        z >= z0 &&
+        z <= z1 &&
+        Math.min(x - x0, x1 - x, z - z0, z1 - z) < 5;
+      if (edge) {
+        g.box(x, Math.min(plate, low), z, x, Math.max(plate, low), z, wall);
+        (g.roofSeams ??= []).push([x, z, plate, h]);
+      }
+      g.box(x, low, z, x, h, z, cover);
+    }
+  }
+}
+
+function stampWingPlinthV32(g, x0, z0, x1, z1, grade, stoneFn, trimFn = null) {
+  g.box(x0, 0, z0, x1, grade - 1, z1, stoneFn);
+  if (trimFn) {
+    g.box(x0, grade - 2, z0, x1, grade - 1, z1, trimFn);
+  }
+  if (x1 - x0 >= 14 && z1 - z0 >= 14 && grade >= 8) {
+    g.clearBox(x0 + 4, 1, z0 + 4, x1 - 4, grade - 4, z1 - 4);
+  }
+}
+
+function measureOccupiedVoxelBounds(g) {
+  const { dimX: w, dimY: h, dimZ: d, cells } = g;
+  let minX = w;
+  let maxX = -1;
+  let minY = h;
+  let maxY = -1;
+  let minZ = d;
+  let maxZ = -1;
+  for (let y = 0, i = 0; y < h; y += 1) {
+    for (let z = 0; z < d; z += 1) {
+      for (let x = 0; x < w; x += 1, i += 1) {
+        if (!cells[i]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function makeGridMapperV32(g, gradeCells) {
+  const occ = measureOccupiedVoxelBounds(g);
+  const vs = g.voxelSizeMeters;
+  const midX = (occ.minX + occ.maxX + 1) * 0.5;
+  const midZ = (occ.minZ + occ.maxZ + 1) * 0.5;
+  return {
+    occ,
+    vs,
+    toX: (cellCoord) => +((cellCoord - midX) * vs).toFixed(4),
+    toY: (cellCoord) => +((cellCoord - gradeCells) * vs).toFixed(4),
+    toZ: (cellCoord) => +((cellCoord - midZ) * vs).toFixed(4),
+    sizeW: +((occ.maxX - occ.minX + 1) * vs).toFixed(4),
+    sizeD: +((occ.maxZ - occ.minZ + 1) * vs).toFixed(4),
+    minYM: +(-(gradeCells * vs)).toFixed(5),
+  };
+}
+
+function makeSlopeFoundationMetaV32(mapper) {
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  const y = mapper.minYM;
+  return Object.freeze({
+    plinthDepthM: +(-y).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y, z: -hd }),
+      Object.freeze({ x: hw, y, z: -hd }),
+      Object.freeze({ x: -hw, y, z: hd }),
+      Object.freeze({ x: hw, y, z: hd }),
+    ]),
+  });
+}
+
+/**
+ * Carves a real through-wall window opening, frames it with stone/oak sill, jambs, lintel,
+ * and cruciform voxel mullions, and records a thin glassPane spec (zero emissive_glass blocks!).
+ */
+function cutThroughWindowV32(g, glassSpecs, {
+  axis, // 'z' (front/back wall) or 'x' (west/east wall)
+  wallOuter,
+  inwardSign, // -1 if interior is < wallOuter, +1 if interior is > wallOuter
+  centerU,
+  y0,
+  halfU = 7,
+  height = 14,
+  frameFn,
+  mullionFn,
+  tint = 0x9ac6d8,
+  recordGlass = true,
+}) {
+  const d0 = Math.min(wallOuter - inwardSign * 1, wallOuter + inwardSign * 5);
+  const d1 = Math.max(wallOuter - inwardSign * 1, wallOuter + inwardSign * 5);
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const y1 = y0 + height - 1;
+  const mullionPlane = wallOuter + inwardSign * 1;
+  const outerTrim = wallOuter - inwardSign * 1;
+
+  if (axis === 'z') {
+    g.clearBox(u0, y0, d0, u1, y1, d1);
+    // Exterior projecting sill, lintel & jambs
+    g.box(u0 - 2, y0 - 2, Math.min(outerTrim, wallOuter), u1 + 2, y0 - 1, Math.max(outerTrim, wallOuter), frameFn);
+    g.box(u0 - 2, y1 + 1, Math.min(outerTrim, wallOuter), u1 + 2, y1 + 2, Math.max(outerTrim, wallOuter), frameFn);
+    g.box(u0 - 1, y0, wallOuter, u0 - 1, y1, wallOuter, frameFn);
+    g.box(u1 + 1, y0, wallOuter, u1 + 1, y1, wallOuter, frameFn);
+    // Cruciform stone/wood mullion & transom inside opening
+    g.box(centerU, y0, mullionPlane, centerU, y1, mullionPlane, mullionFn);
+    g.box(u0, y0 + Math.floor(height * 0.52), mullionPlane, u1, y0 + Math.floor(height * 0.52), mullionPlane, mullionFn);
+    if (recordGlass) {
+      glassSpecs.push({
+        axis: 'z',
+        cellX: centerU + 0.5,
+        cellY: y0 + height * 0.5,
+        cellZ: wallOuter + inwardSign * 2.35 + 0.5,
+        wCells: u1 - u0 + 1,
+        hCells: height,
+        tint,
+      });
+    }
+  } else {
+    g.clearBox(d0, y0, u0, d1, y1, u1);
+    g.box(Math.min(outerTrim, wallOuter), y0 - 2, u0 - 2, Math.max(outerTrim, wallOuter), y0 - 1, u1 + 2, frameFn);
+    g.box(Math.min(outerTrim, wallOuter), y1 + 1, u0 - 2, Math.max(outerTrim, wallOuter), y1 + 2, u1 + 2, frameFn);
+    g.box(wallOuter, y0, u0 - 1, wallOuter, y1, u0 - 1, frameFn);
+    g.box(wallOuter, y0, u1 + 1, wallOuter, y1, u1 + 1, frameFn);
+    g.box(mullionPlane, y0, centerU, mullionPlane, y1, centerU, mullionFn);
+    g.box(mullionPlane, y0 + Math.floor(height * 0.52), u0, mullionPlane, y0 + Math.floor(height * 0.52), u1, mullionFn);
+    if (recordGlass) {
+      glassSpecs.push({
+        axis: 'x',
+        cellX: wallOuter + inwardSign * 2.35 + 0.5,
+        cellY: y0 + height * 0.5,
+        cellZ: centerU + 0.5,
+        wCells: u1 - u0 + 1,
+        hCells: height,
+        tint,
+      });
+    }
+  }
+}
+
+/**
+ * Carves a real through-wall Gothic Rose Window opening with 3D stone wheel-tracery spokes
+ * and an inner masonry pocket framing a recessed stained-glass pane (Screenshot #01 fix!).
+ */
+function cutGothicRoseWindowV32(g, glassSpecs, { cx, cy, wallZ, radius = 11, ringFn, traceryFn, tint = 0xe6b86a }) {
+  const innerR = radius - 2;
+  for (let dy = -radius - 2; dy <= radius + 2; dy += 1) {
+    for (let dx = -radius - 2; dx <= radius + 2; dx += 1) {
+      const r = Math.hypot(dx, dy);
+      if (r <= innerR) {
+        // Cut completely through the 5-cell front nave wall (z = wallZ - 5 .. wallZ + 2)
+        g.clearBox(cx + dx, cy + dy, wallZ - 5, cx + dx, cy + dy, wallZ + 2);
+      } else if (r <= radius + 1.2) {
+        // Stepped carved stone & gilt-brass outer rose hood-mould
+        g.box(cx + dx, cy + dy, wallZ - 4, cx + dx, cy + dy, wallZ + 1, ringFn);
+      }
+    }
+  }
+  // Sculpt delicate 1-cell stone wheel-tracery spokes & inner hub ring at z = wallZ - 1
+  for (let dy = -innerR; dy <= innerR; dy += 1) {
+    for (let dx = -innerR; dx <= innerR; dx += 1) {
+      const r = Math.hypot(dx, dy);
+      if (r > innerR) continue;
+      const onCross = dx === 0 || dy === 0;
+      const onDiag = Math.abs(Math.abs(dx) - Math.abs(dy)) <= 1 && r >= 3.5;
+      const onHub = r >= 3.4 && r <= 4.6;
+      if (onCross || onDiag || onHub) {
+        g.set(cx + dx, cy + dy, wallZ - 1, traceryFn(cx + dx, cy + dy, wallZ - 1));
+      }
+    }
+  }
+  // Thin stained-glass pane recessed inside the 5-cell masonry pocket at z = wallZ - 2.6
+  // (outer wall z = wallZ and inner wall z = wallZ - 4 conceal the square corners cleanly!)
+  glassSpecs.push({
+    axis: 'z',
+    cellX: cx + 0.5,
+    cellY: cy + 0.5,
+    cellZ: wallZ - 2.1,
+    wCells: innerR * 1.9,
+    hCells: innerR * 1.9,
+    tint,
+  });
+}
+
+function materializeGlassPanesV32(glassSpecs, mapper) {
+  return Object.freeze(
+    glassSpecs.map((s) =>
+      Object.freeze({
+        position: Object.freeze([mapper.toX(s.cellX), mapper.toY(s.cellY), mapper.toZ(s.cellZ)]),
+        size: Object.freeze([
+          +(s.wCells * mapper.vs).toFixed(4),
+          +(s.hCells * mapper.vs).toFixed(4),
+        ]),
+        ...(s.axis === 'x' ? { rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) } : {}),
+        tint: s.tint,
+      })
+    )
+  );
+}
+
+function buildHouseShellSpecV32(cfg, core, mapper, glassSpecs) {
+  const [a, b, c, d] = cfg.plan;
+  const vs = cfg.vs;
+  const mid = core.mid;
+  const storyM = core.storyM;
+  const secondStoryM = +((core.plate - core.floor - 1) * vs).toFixed(4);
+  const roomCx = mapper.toX((a + b + 1) * 0.5);
+  const roomCz = mapper.toZ((c + d + 1) * 0.5);
+  const roomHx = +(((b - a - 9) * vs) * 0.5).toFixed(4);
+  const roomHz = +(((d - c - 9) * vs) * 0.5).toFixed(4);
+  const doorHalfW = +((29 * vs) * 0.5).toFixed(4);
+  const doorCx = mapper.toX(mid + 0.5);
+
+  const st = core.stairs;
+  const stairRectBase = {
+    x: mapper.toX(st.x + st.width * 0.5),
+    z: mapper.toZ(st.z - (st.run * st.treads) * 0.5),
+    hx: +((st.width * vs) * 0.5 + 0.12).toFixed(4),
+    hz: +((st.run * st.treads * vs) * 0.5).toFixed(4),
+  };
+
+  const mkWinRects = (floorIdx) => {
+    const yLo = floorIdx === 0 ? core.grade : core.floor;
+    const yHi = floorIdx === 0 ? core.floor : core.plate + 20;
+    const matched = glassSpecs.filter((gs) => gs.cellY >= yLo && gs.cellY <= yHi);
+    const list = matched.slice(0, 6).map((gs) => {
+      const halfSpan = Math.max(0.35, +((gs.wCells * vs) * 0.5).toFixed(4));
+      if (gs.axis === 'x') {
+        const sgn = gs.cellX < (a + b) * 0.5 ? -1 : 1;
+        return Object.freeze({
+          x: +(roomCx + sgn * Math.max(0.2, roomHx - 0.42)).toFixed(4),
+          z: mapper.toZ(gs.cellZ),
+          hx: 0.42,
+          hz: Math.min(halfSpan, +(roomHz - 0.2).toFixed(4)),
+        });
+      }
+      const sgn = gs.cellZ < (c + d) * 0.5 ? -1 : 1;
+      return Object.freeze({
+        x: mapper.toX(gs.cellX),
+        z: +(roomCz + sgn * Math.max(0.2, roomHz - 0.42)).toFixed(4),
+        hx: Math.min(halfSpan, +(roomHx - 0.2).toFixed(4)),
+        hz: 0.42,
+      });
+    });
+    if (list.length === 0) {
+      list.push(
+        Object.freeze({
+          x: +(roomCx - Math.min(2.2, roomHx * 0.5)).toFixed(4),
+          z: +(roomCz + Math.max(0.2, roomHz - 0.42)).toFixed(4),
+          hx: 0.65,
+          hz: 0.42,
+        })
+      );
+    }
+    return Object.freeze(list);
+  };
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture: cfg.culture || 'morningstar',
+    wealthTier: cfg.wealthTier ?? 3,
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: +storyM.toFixed(4),
+        kind: cfg.roomKind0 || 'hall',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([
+          Object.freeze({
+            x: doorCx,
+            z: +(roomCz + Math.max(0.2, roomHz - 0.8)).toFixed(4),
+            hx: doorHalfW,
+            hz: 0.8,
+          }),
+        ]),
+        windows: mkWinRects(0),
+        stairs: Object.freeze([Object.freeze({ ...stairRectBase, landing: 'south' })]),
+        fixed: Object.freeze([]),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: +storyM.toFixed(4),
+        ceiling: Math.max(2.65, secondStoryM),
+        kind: cfg.roomKind1 || 'gallery',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: mkWinRects(1),
+        stairs: Object.freeze([Object.freeze({ ...stairRectBase, landing: 'north' })]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+function finalizeCivicHandleV32(id, g, ctx, vs, gradeCells, extra = {}, kineticNodeNames = []) {
+  const yShift = -(gradeCells * vs);
+  const h = finish(id, g, ctx, extra);
+  const kineticSet = new Set(kineticNodeNames);
+  for (let i = 0; i < h.object3D.buffers.length; i += 1) {
+    const buf = h.object3D.buffers[i];
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+    if (kineticSet.has(buf.materialKey)) {
+      buf.name = buf.materialKey;
+      if (h.object3D.children?.[i]) {
+        h.object3D.children[i].name = buf.materialKey;
+      }
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+function buildCivicHouseCoreV32(cfg) {
+  const vs = cfg.vs;
+  const isCplx = vs === VS_CPLX;
+  const [W, H, D] = cfg.dims;
+  const [a, b, c, d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  const grade = 14; // -1.09375m (5/64m) or -0.875m (1/16m) deep slope-ready plinth!
+  const floor = isCplx ? 55 : 61; // 14 + 42 - 1 = 55; 14 + 48 - 1 = 61
+  const plate = cfg.plate;
+
+  const g = grid(W, H, D, vs);
+  const wall = cfg.halfTimber ? calmPlasterV32(cfg.wallHi) : calmAshlarV32(cfg.wallLo, cfg.wallHi);
+  const stoneQuoin = calmAshlarV32(cfg.quoinLo ?? cfg.wallLo, cfg.quoinHi ?? shadeColorHex(cfg.wallHi, 1.1));
+  const plinthStone = calmAshlarV32(
+    shadeColorHex(cfg.wallLo, 0.72),
+    shadeColorHex(cfg.wallLo, 0.88)
+  );
+  const oak = calmPlankV32(cfg.woodHex);
+  const plank = calmPlankV32(cfg.floorHex);
+  const cover = calmRoofV32(cfg.roofHex);
+  const metal = calmMetalV32(cfg.metalHex);
+  const brass = calmMetalV32(cfg.brassHex);
+  const glassSpecs = [];
+
+  // 1. Contoured deep stone foundation hugging the hall footprint (NO flat full-canvas plaza pad!)
+  stampWingPlinthV32(g, a - 2, c - 2, b + 2, d + 2, grade, plinthStone, stoneQuoin);
+  g.box(a + 3, grade - 3, c + 3, b - 3, grade - 1, d + 2, plank);
+  // Stepped stone entrance porch stairs leading up to doorway threshold
+  g.box(mid - 20, 0, d + 1, mid + 20, grade - 1, d + 7, stoneQuoin);
+
+  // 2. 5-cell thick load-bearing masonry/half-timber exterior walls (y = grade .. plate + 1)
+  g.box(a, grade, c, b, plate + 1, d, wall);
+  g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
+
+  for (const x of [a, b - 4]) {
+    for (const z of [c, d - 4]) {
+      g.box(x - 1, grade, z - 1, x + 5, plate - 3, z + 5, cfg.halfTimber ? oak : stoneQuoin);
+    }
+  }
+  for (const by of [grade, floor - 1, plate - 4]) {
+    g.box(a - 1, by, c - 1, b + 1, by + 2, c + 1, cfg.halfTimber ? oak : stoneQuoin);
+    g.box(a - 1, by, d - 1, b + 1, by + 2, d + 1, cfg.halfTimber ? oak : stoneQuoin);
+    g.box(a - 1, by, c - 1, a + 1, by + 2, d + 1, cfg.halfTimber ? oak : stoneQuoin);
+    g.box(b - 1, by, c - 1, b + 1, by + 2, d + 1, cfg.halfTimber ? oak : stoneQuoin);
+  }
+  for (let px = a + 22; px <= b - 22; px += 22) {
+    if (Math.abs(px - mid) > 22) {
+      g.box(px, grade, d, px + 2, plate - 4, d + 1, cfg.halfTimber ? oak : stoneQuoin);
+    }
+    g.box(px, grade, c - 1, px + 2, plate - 4, c, cfg.halfTimber ? oak : stoneQuoin);
+  }
+
+  // 3. Upper floor slab + walkable staircase (zero movable baked clutter!)
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, plank);
+  const stairs = isCplx
+    ? { x: a + 8, z: d - 14, width: 18, treads: 21, rise: 2, run: 4 }
+    : { x: a + 8, z: d - 16, width: 22, treads: 16, rise: 3, run: 4 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 10, stairs.z, oak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.box(stairs.x, Math.max(grade, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, plank);
+    g.box(stairs.x, grade, tz0, stairs.x + 1, Math.min(plate - 8, ty + 9), tz1, oak);
+    g.box(stairs.x + stairs.width - 2, grade, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 9), tz1, oak);
+  }
+  const headClear = Math.ceil(2 / vs) + 2;
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 3;
+    const tz1 = stairs.z - i * stairs.run;
+    g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + headClear, tz1);
+  }
+
+  // 4. Real cut-through mullioned windows (zero emissive_glass blocks!)
+  const winY1 = grade + 14;
+  const winY2 = floor + 10;
+  const wxOff = Math.max(30, Math.floor((b - a) * 0.28));
+  const useGlass = cfg.enableGlass !== false;
+  const winTint = cfg.glassTint ?? 0x9ac6d8;
+  for (const s of [-1, 1]) {
+    cutThroughWindowV32(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: d,
+      inwardSign: -1,
+      centerU: mid + s * wxOff,
+      y0: winY1,
+      halfU: 7,
+      height: 15,
+      frameFn: stoneQuoin,
+      mullionFn: oak,
+      tint: winTint,
+      recordGlass: useGlass,
+    });
+    cutThroughWindowV32(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: d,
+      inwardSign: -1,
+      centerU: mid + s * wxOff,
+      y0: winY2,
+      halfU: 7,
+      height: 15,
+      frameFn: stoneQuoin,
+      mullionFn: oak,
+      tint: winTint,
+      recordGlass: useGlass,
+    });
+    cutThroughWindowV32(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: c,
+      inwardSign: 1,
+      centerU: mid + s * wxOff,
+      y0: winY1,
+      halfU: 7,
+      height: 15,
+      frameFn: stoneQuoin,
+      mullionFn: oak,
+      tint: winTint,
+      recordGlass: useGlass,
+    });
+    cutThroughWindowV32(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: c,
+      inwardSign: 1,
+      centerU: mid + s * wxOff,
+      y0: winY2,
+      halfU: 7,
+      height: 15,
+      frameFn: stoneQuoin,
+      mullionFn: oak,
+      tint: winTint,
+      recordGlass: useGlass,
+    });
+  }
+
+  // 5. Grand civic front doorway (29 cells clear width)
+  const doorCellsW = 29;
+  const doorCellsH = isCplx ? 35 : 42;
+  g.clearBox(mid - 14, grade, d - 6, mid + 14, grade + doorCellsH, d + 6);
+  g.box(mid - 17, grade, d - 2, mid - 15, grade + doorCellsH + 2, d + 3, stoneQuoin);
+  g.box(mid + 15, grade, d - 2, mid + 17, grade + doorCellsH + 2, d + 3, stoneQuoin);
+  g.box(mid - 18, grade + doorCellsH + 1, d - 2, mid + 18, grade + doorCellsH + 5, d + 4, brass);
+
+  // 6. Calm watertight roof
+  lockCalmRoofV32(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: cfg.rise,
+    hip: cfg.hip,
+    kick: cfg.kick ?? 0,
+    sag: cfg.sag ?? 0,
+    cover,
+    wall,
+    over: cfg.over ?? 5,
+  });
+
+  // 7. Procedural interior metadata (reservedOnly zones — ZERO baked movable clutter!)
+  const tx = mid + Math.max(18, Math.floor((b - a) * 0.18));
+  const tz = c + Math.max(28, Math.floor((d - c) * 0.36));
+  const storyM = +((floor - grade + 1) * vs).toFixed(6);
+  const interiorMeta = {
+    interiorMode: 'procedural',
+    floors: [0, storyM],
+    rooms: [
+      { id: 'main_civic_hall', floor: 0, bounds: [a + 5, grade, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'upper_gallery', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: tx, z: tz, reservedOnly: true },
+      { floor: 1, x: tx, z: tz, reservedOnly: true },
+    ],
+    doorClearanceMeters: { width: doorCellsW * vs, height: doorCellsH * vs },
+    doorBaseY: 0,
+    storyHeightsMeters: [storyM, +((plate - floor - 1) * vs).toFixed(6)],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * vs).toFixed(5), +((d - c - 9) * vs).toFixed(5)],
+  };
+
+  return {
+    g,
+    wall,
+    stoneQuoin,
+    plinthStone,
+    oak,
+    plank,
+    cover,
+    metal,
+    brass,
+    mid,
+    grade,
+    floor,
+    plate,
+    stairs,
+    storyM,
+    doorCellsH,
+    glassSpecs,
+    interiorMeta,
+  };
+}
+
+function finishCivicHouseV32(id, ctx, cfg, customizeFn) {
+  const core = buildCivicHouseCoreV32(cfg);
+  const runtimeSpec = customizeFn(core) || {};
+  const [a, b, , d] = cfg.plan;
+  const mid = Math.floor((a + b) / 2);
+  core.g.box(mid - 15, 0, d - 6, mid + 15, core.grade - 1, d + 5, core.stoneQuoin);
+  core.g.clearBox(mid - 14, core.grade, d - 6, mid + 14, core.grade + core.doorCellsH, d + 6);
+
+  const mapper = makeGridMapperV32(core.g, core.grade);
+  const foundationMeta = makeSlopeFoundationMetaV32(mapper);
+  const shellSpec = buildHouseShellSpecV32(cfg, core, mapper, core.glassSpecs);
+  const glassPanes = cfg.enableGlass !== false ? materializeGlassPanesV32(core.glassSpecs, mapper) : undefined;
+  const extraProps = typeof runtimeSpec.buildSurfaces === 'function' ? runtimeSpec.buildSurfaces(mapper) : {};
+  const kineticNodes = (extraProps.kineticParts || []).map((k) => k.node);
+
+  core.interiorMeta.shellSpec = shellSpec;
+
+  return finalizeCivicHandleV32(
+    id,
+    core.g,
+    ctx,
+    cfg.vs,
+    core.grade,
+    {
+      interiorMeta: core.interiorMeta,
+      shellSpec,
+      interiorMode: 'procedural',
+      foundationMeta,
+      groundOffsetY: 0,
+      ...(glassPanes?.length ? { glassPanes } : {}),
+      ...extraProps,
+    },
+    kineticNodes
+  );
+}
+/* ============================================================================
+ * 12 Town Civic Landmark Builders (`c1_civic_*`)
+ * ========================================================================== */
+
+
+// 1. Morningstar Stepped-Vault Royal Auction Hall (W01 P0 + G)
 function buildAuctionHallV3(id, ctx) {
   const cfg = {
     vs: VS_CPLX,
-    dims: [232, 212, 196],
-    plan: [34, 202, 24, 162], // inner 159 x 129 = 12.42m x 10.08m (>= 10x8 hall!)
-    plate: 90,
+    dims: [232, 224, 198],
+    plan: [34, 202, 24, 162],
+    plate: 100,
     rise: 28,
     hip: true,
-    over: 6,
+    over: 5,
     halfTimber: false,
     wallLo: 0xa69882,
     wallHi: 0xcbc0ab,
@@ -374,36 +1058,764 @@ function buildAuctionHallV3(id, ctx) {
     roofHex: 0x3b4d63,
     metalHex: 0x4f5661,
     brassHex: 0xc89b43,
-    glowHex: 0xffd175,
+    glassTint: 0xd8c394,
+    roomKind0: 'auction_hall',
+    roomKind1: 'gallery',
   };
-  return finishCivicHouse(id, ctx, cfg, ({ g, wall, stoneQuoin, cover, brass, mid, grade, plate }) => {
-    // Flanking West (x=4..33) & East (x=203..227) 2F bullion treasury wings
-    for (const [wx0, wx1] of [[4, 33], [203, 227]]) {
-      g.box(wx0, grade, 42, wx1, 74, 144, wall);
-      for (let i = 0; i <= 14; i += 1) {
-        g.box(wx0 - 1, 75 + i, 40 + i, wx1 + 1, 77 + i, 146 - i, cover);
+  return finishCivicHouseV32(id, ctx, cfg, ({ g, wall, stoneQuoin, plinthStone, cover, brass, mid, grade, glassSpecs }) => {
+    // Flanking West (x=6..33) & East (x=203..225) 2F bullion treasury wings with contoured plinths
+    for (const [wx0, wx1] of [[6, 33], [203, 225]]) {
+      stampWingPlinthV32(g, wx0, 42, wx1, 144, grade, plinthStone, stoneQuoin);
+      g.box(wx0, grade, 42, wx1, 84, 144, wall);
+      g.clearBox(wx0 + 4, grade, 48, wx1 - 4, 80, 138);
+      for (let i = 0; i <= 13; i += 1) {
+        g.box(wx0 - 1, 85 + i, 40 + i, wx1 + 1, 86 + i, 146 - i, cover);
+      }
+      const isWest = wx0 < mid;
+      cutThroughWindowV32(g, glassSpecs, {
+        axis: 'x',
+        wallOuter: isWest ? wx0 : wx1,
+        inwardSign: isWest ? 1 : -1,
+        centerU: 93,
+        y0: grade + 18,
+        halfU: 8,
+        height: 16,
+        frameFn: stoneQuoin,
+        mullionFn: brass,
+        tint: 0xd8c394,
+      });
+    }
+    // Six-column cut-stone front portico colonnade (z=163..191) with contoured portico steps
+    stampWingPlinthV32(g, 46, 163, 190, 191, grade, plinthStone, stoneQuoin);
+    for (const cx of [52, 74, 94, 142, 162, 184]) {
+      g.box(cx - 3, grade, 182, cx + 3, 86, 188, stoneQuoin);
+      g.box(cx - 4, 84, 181, cx + 4, 87, 189, brass);
+    }
+    g.box(46, 88, 163, 190, 94, 191, stoneQuoin);
+    for (let i = 0; i <= 18; i += 1) {
+      g.box(48 + i * 2, 95 + i, 163, 188 - i * 2, 96 + i, 192, i % 6 === 0 ? brass : cover);
+    }
+    // Central stepped octagonal stone vault drum & gilded cupola reaching y = 221
+    stampOctagonalDrum(g, mid, 93, 124, 174, 29, 4, wall, brass);
+    // Cut real clerestory openings through the 4 cardinal drum faces + glassPanes!
+    for (const sgn of [-1, 1]) {
+      g.clearBox(mid - 6, 140, 93 + sgn * 24, mid + 6, 158, 93 + sgn * 30);
+      g.box(mid, 140, 93 + sgn * 27, mid, 158, 93 + sgn * 27, brass);
+      glassSpecs.push({
+        axis: 'z',
+        cellX: mid + 0.5,
+        cellY: 149,
+        cellZ: 93 + sgn * 25.8 + 0.5,
+        wCells: 12,
+        hCells: 18,
+        tint: 0xe6cf9c,
+      });
+      g.clearBox(mid + sgn * 24, 140, 87, mid + sgn * 30, 158, 99);
+      g.box(mid + sgn * 27, 140, 93, mid + sgn * 27, 158, 93, brass);
+      glassSpecs.push({
+        axis: 'x',
+        cellX: mid + sgn * 25.8 + 0.5,
+        cellY: 149,
+        cellZ: 93.5,
+        wCells: 12,
+        hCells: 18,
+        tint: 0xe6cf9c,
+      });
+    }
+    stampOctagonalDome(g, mid, 93, 175, 30, 31, cover, brass, 221);
+    return {};
+  });
+}
+
+// 3. Three-Story Eaves Grand Banquet Tavern (W01 P1 + G + C)
+function buildBanquetTavernV3(id, ctx) {
+  const cfg = {
+    vs: VS_CPLX,
+    dims: [220, 214, 186],
+    plan: [26, 194, 20, 150],
+    plate: 102,
+    rise: 30,
+    hip: true,
+    kick: 5,
+    over: 6,
+    halfTimber: true,
+    wallLo: 0xb09e86,
+    wallHi: 0xdfd0ba,
+    woodHex: 0x633726,
+    floorHex: 0x8a5c3c,
+    roofHex: 0x344654,
+    metalHex: 0x474e57,
+    brassHex: 0xc9963e,
+    glassTint: 0xe6be7e,
+    roomKind0: 'tavern',
+    roomKind1: 'banquet_gallery',
+  };
+  return finishCivicHouseV32(id, ctx, cfg, ({ g, stoneQuoin, plinthStone, oak, cover, brass, mid, grade, floor, glassSpecs }) => {
+    // Wraparound 2F cantilevered exterior dining gallery & balustrade
+    g.box(18, floor - 1, 12, 202, floor, 20, oak);
+    g.box(18, floor - 1, 150, 202, floor, 158, oak);
+    g.box(18, floor - 1, 12, 26, floor, 158, oak);
+    g.box(194, floor - 1, 12, 202, floor, 158, oak);
+    g.box(18, floor + 1, 12, 202, floor + 8, 13, oak);
+    g.box(18, floor + 1, 157, mid - 20, floor + 8, 158, oak);
+    g.box(mid + 20, floor + 1, 157, 202, floor + 8, 158, oak);
+
+    // Twin West stone kitchen roast-hearth chimneys with contoured plinths
+    for (const cz of [38, 92]) {
+      stampWingPlinthV32(g, 4, cz, 25, cz + 18, grade, plinthStone, stoneQuoin);
+      g.box(4, grade, cz, 25, 178, cz + 18, stoneQuoin);
+      g.box(3, 175, cz - 1, 19, 180, cz + 19, brass);
+    }
+
+    // 3rd-story crowning banquet lantern belvedere with hollow interior & real cut-through windows!
+    g.box(mid - 34, 114, 60, mid + 34, 174, 110, calmPlasterV32(0xe0d1bb));
+    g.clearBox(mid - 29, 118, 65, mid + 29, 170, 105);
+    for (const lx of [mid - 18, mid + 18]) {
+      cutThroughWindowV32(g, glassSpecs, {
+        axis: 'z',
+        wallOuter: 110,
+        inwardSign: -1,
+        centerU: lx,
+        y0: 138,
+        halfU: 6,
+        height: 16,
+        frameFn: oak,
+        mullionFn: brass,
+        tint: 0xf2c87c,
+      });
+      cutThroughWindowV32(g, glassSpecs, {
+        axis: 'z',
+        wallOuter: 60,
+        inwardSign: 1,
+        centerU: lx,
+        y0: 138,
+        halfU: 6,
+        height: 16,
+        frameFn: oak,
+        mullionFn: brass,
+        tint: 0xf2c87c,
+      });
+    }
+    for (let i = 0; i <= 26; i += 1) {
+      const kick = i < 4 ? 3 - i : 0;
+      g.box(mid - 40 + i - kick, 174 + i, 54 + i - kick, mid + 40 - i + kick, 176 + i, 116 - i + kick, cover);
+    }
+    g.box(mid - 4, 200, 82, mid + 4, 211, 88, brass);
+
+    // Crimson-lacquer front welcome arch at z = 172..179 with contoured pier bases
+    const lacquer = calmPlankV32(0x8c2d27);
+    stampWingPlinthV32(g, mid - 33, 150, mid + 33, 179, grade, plinthStone, stoneQuoin);
+    g.box(mid - 32, grade, 173, mid - 27, 78, 178, lacquer);
+    g.box(mid + 27, grade, 173, mid + 32, 78, 178, lacquer);
+    g.box(mid - 38, 76, 171, mid + 38, 84, 180, cover);
+    g.box(mid - 34, 85, 173, mid + 34, 89, 178, brass);
+    // Outrigger banner crossbars on 2F gallery corners
+    g.box(44, floor + 24, 150, 58, floor + 26, 162, oak);
+    g.box(162, floor + 24, 150, 176, floor + 26, 162, oak);
+
+    return {
+      buildSurfaces: (m) => ({
+        clothParts: Object.freeze([
+          Object.freeze({
+            position: Object.freeze([m.toX(51), m.toY(floor + 6), m.toZ(162.5)]),
+            size: Object.freeze([1.15, 2.85]),
+            tint: 0x9c2b2b,
+            pin: 'top',
+            amplitude: 0.1,
+            phase: 0.3,
+          }),
+          Object.freeze({
+            position: Object.freeze([m.toX(169), m.toY(floor + 6), m.toZ(162.5)]),
+            size: Object.freeze([1.15, 2.85]),
+            tint: 0xb8732a,
+            pin: 'top',
+            amplitude: 0.1,
+            phase: 1.7,
+          }),
+        ]),
+      }),
+    };
+  });
+}
+
+// 4. Greyharbor Gantry Drydock Shipyard (W01 P1 + K)
+function buildGantryDrydockV3(id, ctx) {
+  const cfg = {
+    vs: VS_CPLX,
+    dims: [248, 196, 212],
+    plan: [122, 240, 24, 182],
+    plate: 98,
+    rise: 28,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    wallLo: 0x5c6470,
+    wallHi: 0xc9c2b4,
+    woodHex: 0x523928,
+    floorHex: 0x7a573d,
+    roofHex: 0x3b4856,
+    metalHex: 0x454d57,
+    brassHex: 0xb88b3e,
+    enableGlass: false, // Workshop open louvered bays; keep draw calls <= 3 with gantry_hoist!
+    roomKind0: 'shipwright_workshop',
+    roomKind1: 'sail_loft',
+  };
+  return finishCivicHouseV32(id, ctx, cfg, ({ g, stoneQuoin, plinthStone, oak, plank, metal, brass, grade }) => {
+    // Contoured drydock masonry basin & slipway floor (x = 8..121, z = 22..184)
+    stampWingPlinthV32(g, 8, 22, 121, 184, grade, plinthStone, stoneQuoin);
+    g.box(8, grade, 22, 22, 54, 184, stoneQuoin);
+    g.box(23, grade, 22, 118, grade + 4, 184, calmAshlarV32(0x4b535e, 0x5c6572));
+
+    // Timber ship keel, stempost, sternpost & curved oak hull ribs under construction (x = 68)
+    g.box(65, grade + 5, 38, 71, grade + 14, 168, oak);
+    g.box(66, grade + 15, 162, 70, grade + 46, 174, oak);
+    g.box(66, grade + 15, 34, 70, grade + 40, 44, oak);
+    for (let rz = 52; rz <= 154; rz += 16) {
+      const span = Math.max(8, 26 - Math.round(Math.abs(rz - 103) * 0.26));
+      g.box(68 - span, grade + 12, rz, 68 + span, grade + 16, rz + 3, plank);
+      g.box(68 - span - 2, grade + 16, rz, 68 - span + 1, grade + 38, rz + 3, plank);
+      g.box(68 + span - 1, grade + 16, rz, 68 + span + 2, grade + 38, rz + 3, plank);
+    }
+
+    // Twin towering heavy-timber gantry frames spanning drydock (peaking at y = 194)
+    for (const gz of [66, 142]) {
+      g.box(10, 54, gz - 4, 20, 178, gz + 4, oak);
+      g.box(110, grade, gz - 4, 120, 178, gz + 4, oak);
+      g.box(8, 174, gz - 5, 122, 184, gz + 5, oak);
+      g.box(12, 185, gz - 3, 118, 188, gz + 3, metal, 'metal_voxel');
+    }
+    g.box(62, 184, 60, 74, 194, 148, oak);
+
+    // K: Dedicated named kinetic submesh 'gantry_hoist' — slewing jib crane mast, boom, chain & brass hook block!
+    // Pivots around vertical mast axis at (x = 104, z = 104) smoothly over the slipway keel without clipping gantry posts.
+    // Vertical slewing mast anchored directly beneath longitudinal tie-beam (x=62..74, y=184) + cantilevered jib arm & tackle!
+    g.box(65, 148, 101, 71, 184, 107, brass, 'gantry_hoist');
+    g.box(38, 152, 102, 71, 158, 106, oak, 'gantry_hoist');
+    strand(g, [[42, 157, 104], [67, 178, 104]], metal, 1.5, 'gantry_hoist');
+    g.box(41, 100, 103, 45, 152, 105, metal, 'gantry_hoist');
+    g.box(38, 90, 100, 48, 100, 108, brass, 'gantry_hoist');
+
+    return {
+      buildSurfaces: (m) => ({
+        kineticParts: Object.freeze([
+          Object.freeze({
+            node: 'gantry_hoist',
+            mode: 'actuator',
+            axis: Object.freeze([0, 1, 0]),
+            pivot: Object.freeze([m.toX(68), m.toY(166), m.toZ(104)]),
+            amplitude: 0.48,
+            speed: 1.8,
+          }),
+        ]),
+      }),
+    };
+  });
+}
+
+// 5. Starfall Brass Orrery Alchemical Spire (W01 P1 + G)
+function buildOrrerySpireV3(id, ctx) {
+  const cfg = {
+    vs: VS_BLDG,
+    dims: [174, 255, 154],
+    plan: [16, 146, 18, 130],
+    plate: 108,
+    rise: 28,
+    hip: true,
+    over: 5,
+    halfTimber: false,
+    wallLo: 0x3f4659,
+    wallHi: 0x67708a,
+    woodHex: 0x4d3629,
+    floorHex: 0x6e503b,
+    roofHex: 0x2c364d,
+    metalHex: 0x525a6b,
+    brassHex: 0xc99f49,
+    glassTint: 0x7fd6f5,
+    roomKind0: 'alchemy_hall',
+    roomKind1: 'astrolabe_study',
+  };
+  return finishCivicHouseV32(id, ctx, cfg, ({ g, wall, stoneQuoin, plinthStone, cover, brass, mid, grade, glassSpecs }) => {
+    // East copper retort condenser wing with contoured plinth
+    stampWingPlinthV32(g, 147, 32, 169, 114, grade, plinthStone, stoneQuoin);
+    g.box(147, grade, 32, 169, 86, 114, wall);
+    g.clearBox(151, grade, 38, 165, 82, 108);
+    for (let i = 0; i <= 14; i += 1) {
+      g.box(147, 87 + i, 30 + i, 170, 88 + i, 116 - i, cover);
+    }
+    g.box(163, grade, 36, 169, 146, 42, brass);
+
+    // Towering octagonal observatory spire rising from roof center (y = 126..203)
+    stampOctagonalDrum(g, mid, 74, 126, 203, 24, 4, wall, brass);
+    // Cut real observatory lancet windows through the octagonal drum + thin glassPanes!
+    for (const wy of [144, 174]) {
+      for (const sgn of [-1, 1]) {
+        g.clearBox(mid - 4, wy, 74 + sgn * 19, mid + 4, wy + 14, 74 + sgn * 25);
+        g.box(mid, wy, 74 + sgn * 22, mid, wy + 14, 74 + sgn * 22, brass);
+        glassSpecs.push({
+          axis: 'z',
+          cellX: mid + 0.5,
+          cellY: wy + 7,
+          cellZ: 74 + sgn * 21.2 + 0.5,
+          wCells: 9,
+          hCells: 14,
+          tint: 0x82e0ff,
+        });
+        g.clearBox(mid + sgn * 19, wy, 70, mid + sgn * 25, wy + 14, 78);
+        g.box(mid + sgn * 22, wy, 74, mid + sgn * 22, wy + 14, 74, brass);
+        glassSpecs.push({
+          axis: 'x',
+          cellX: mid + sgn * 21.2 + 0.5,
+          cellY: wy + 7,
+          cellZ: 74.5,
+          wCells: 9,
+          hCells: 14,
+          tint: 0x82e0ff,
+        });
       }
     }
-    // Six-column cut-stone front portico colonnade (z=163..190, leaving x=mid-18..mid+18 open!)
-    for (const cx of [52, 74, 94, 142, 162, 184]) {
-      g.box(cx - 3, grade, 182, cx + 3, 76, 188, stoneQuoin);
-      g.box(cx - 4, 74, 181, cx + 4, 77, 189, brass);
-    }
-    g.box(46, 78, 163, 190, 84, 191, stoneQuoin);
+    stampOctagonalDrum(g, mid, 74, 204, 207, 26, 0, brass);
+    // Giant orthogonal stepped brass armillary orrery & glowing astral core (y = 208..254)
+    g.box(mid - 2, 208, 72, mid + 2, 254, 76, brass);
+    g.box(mid - 21, 227, 72, mid + 21, 231, 76, brass);
+    g.box(mid - 2, 227, 53, mid + 2, 231, 95, brass);
     for (let i = 0; i <= 18; i += 1) {
-      g.box(48 + i * 2, 85 + i, 163, 188 - i * 2, 86 + i, 192, i % 5 === 0 ? brass : cover);
+      const r = Math.round(Math.sqrt(Math.max(1, 324 - i * i)));
+      g.box(mid - r, 229 + i, 73, mid - r + 2, 230 + i, 75, brass);
+      g.box(mid + r - 2, 229 + i, 73, mid + r, 230 + i, 75, brass);
+      g.box(mid - r, 229 - i, 73, mid - r + 2, 230 - i, 75, brass);
+      g.box(mid + r - 2, 229 - i, 73, mid + r, 230 - i, 75, brass);
+      g.box(mid - 1, 229 + i, 74 - r, mid + 1, 230 + i, 74 - r + 2, brass);
+      g.box(mid - 1, 229 + i, 74 + r - 2, mid + 1, 230 + i, 74 + r, brass);
     }
-    // Central stepped octagonal stone vault drum & gilded cupola reaching y = 211
-    stampOctagonalDrum(g, mid, 93, 114, 164, 30, 4, wall, brass);
-    for (const s of [-1, 1]) {
-      g.box(mid + s * 29, 130, 86, mid + s * 30, 150, 100, 0xffd685, 'emissive_glass');
-      g.box(mid - 7, 130, 93 + s * 29, mid + 7, 150, 93 + s * 30, 0xffd685, 'emissive_glass');
-    }
-    stampOctagonalDome(g, mid, 93, 165, 31, 32, cover, brass, 211);
-    // Interior auctioneer podium & gavel block
-    g.box(mid - 14, grade, 42, mid + 14, grade + 8, 56, plankDeck(0x5a3a26));
-    g.box(mid - 5, grade + 9, 46, mid + 5, grade + 14, 52, brass);
+    g.box(mid - 5, 225, 69, mid + 5, 234, 79, 0x8cf4ff, 'emissive_lamp');
+    return {};
   });
+}
+
+// 6. Adventurers Guild Plate Grand Headquarters (W01 P1 + G + C)
+function buildAdventurerGuildHqV3(id, ctx) {
+  const cfg = {
+    vs: VS_CPLX,
+    dims: [238, 208, 178],
+    plan: [24, 192, 20, 146],
+    plate: 100,
+    rise: 32,
+    hip: false,
+    over: 5,
+    halfTimber: true,
+    wallLo: 0x8f8270,
+    wallHi: 0xd8cbb6,
+    woodHex: 0x573a27,
+    floorHex: 0x7f583c,
+    roofHex: 0x3b4d5e,
+    metalHex: 0x4c545e,
+    brassHex: 0xc99b42,
+    glassTint: 0xe3c78c,
+    roomKind0: 'guild_hall',
+    roomKind1: 'briefing_gallery',
+  };
+  return finishCivicHouseV32(id, ctx, cfg, ({ g, stoneQuoin, plinthStone, oak, cover, brass, mid, grade }) => {
+    // West magic-stone appraisal annex with contoured plinth
+    stampWingPlinthV32(g, 4, 36, 23, 126, grade, plinthStone, stoneQuoin);
+    g.box(4, grade, 36, 23, 78, 126, stoneQuoin);
+    g.clearBox(8, grade, 42, 19, 74, 120);
+    for (let i = 0; i <= 12; i += 1) {
+      g.box(3, 79 + i, 34 + i, 23, 80 + i, 128 - i, cover);
+    }
+
+    // Towering Southeast octagonal watch-belfry turret (cx = 212, cz = 138, peaking at y = 205)
+    stampWingPlinthV32(g, 191, 117, 233, 159, grade, plinthStone, stoneQuoin);
+    g.box(193, grade, 118, 212, 102, 146, stoneQuoin);
+    stampOctagonalDrum(g, 212, 138, grade, 162, 21, 4, stoneQuoin, brass);
+    stampOctagonalDome(g, 212, 138, 163, 22, 28, cover, brass, 205);
+
+    // Asymmetric forecourt elements (left: roofed quest bounty board; right: stone guild milestone lantern!)
+    stampWingPlinthV32(g, 42, 146, 66, 166, grade, plinthStone, stoneQuoin);
+    g.box(44, grade, 160, 46, 40, 162, oak);
+    g.box(60, grade, 160, 62, 40, 162, oak);
+    g.box(46, grade + 8, 161, 60, 36, 162, oak);
+    g.box(48, grade + 11, 162, 58, 34, 163, calmPlasterV32(0xead8b1));
+    g.box(42, 40, 157, 64, 44, 165, cover);
+
+    stampWingPlinthV32(g, 156, 146, 168, 167, grade, plinthStone, stoneQuoin);
+    g.box(159, grade, 160, 165, 34, 164, stoneQuoin);
+    g.box(160, 35, 161, 164, 42, 163, 0xffcf75, 'emissive_lamp');
+    g.box(158, 43, 159, 166, 46, 165, brass);
+
+    // Guild shield emblem & horizontal banner outrigger bars flanking portal
+    g.box(mid - 7, 62, 147, mid + 7, 78, 149, brass);
+    g.box(mid - 34, 82, 146, mid - 22, 84, 151, oak);
+    g.box(mid + 22, 82, 146, mid + 34, 84, 151, oak);
+
+    return {
+      buildSurfaces: (m) => ({
+        clothParts: Object.freeze([
+          Object.freeze({
+            position: Object.freeze([m.toX(mid - 28), m.toY(62), m.toZ(150.5)]),
+            size: Object.freeze([1.15, 3.1]),
+            tint: 0x264c7d,
+            pin: 'top',
+            amplitude: 0.1,
+            phase: 0.2,
+          }),
+          Object.freeze({
+            position: Object.freeze([m.toX(mid + 28), m.toY(62), m.toZ(150.5)]),
+            size: Object.freeze([1.15, 3.1]),
+            tint: 0xc28a2e,
+            pin: 'top',
+            amplitude: 0.1,
+            phase: 1.4,
+          }),
+        ]),
+      }),
+    };
+  });
+}
+
+// 7. Dawncrown Twin-Belfry Grand Sanctuary (W01 P0 + M双塔圣殿 + G + C, Screenshot #01 REWORK!)
+function buildTwinBelfrySanctuaryV3(id, ctx) {
+  const cfg = {
+    vs: VS_CPLX,
+    dims: [226, 248, 208],
+    plan: [38, 188, 28, 174],
+    plate: 104,
+    rise: 38,
+    hip: false,
+    over: 5,
+    halfTimber: false,
+    wallLo: 0xc8c0b0,
+    wallHi: 0xcfc6b6,
+    quoinLo: 0x888070,
+    quoinHi: 0x8f8777,
+    woodHex: 0x593d2b,
+    floorHex: 0x856347,
+    roofHex: 0x354a61,
+    metalHex: 0x4d5561,
+    brassHex: 0xd1a447,
+    glassTint: 0x8ec5e6,
+    roomKind0: 'sanctuary_nave',
+    roomKind1: 'clerestory_gallery',
+  };
+  return finishCivicHouseV32(id, ctx, cfg, ({ g, wall, stoneQuoin, plinthStone, cover, brass, mid, grade, floor, glassSpecs }) => {
+    // 1. Rear semi-octagonal sanctuary apse with contoured plinth (z = 4..27, NO square apron!)
+    stampOctagonalDrum(g, mid, 26, 0, grade - 1, 25, 0, plinthStone, stoneQuoin);
+    stampOctagonalDrum(g, mid, 26, grade, 106, 24, 4, wall, brass);
+    // Open internal apse half-drum into the sanctuary nave while keeping 2F floor slab continuous
+    g.clearBox(mid - 26, grade, 33, mid + 26, floor - 3, 52);
+    g.clearBox(mid - 26, floor + 1, 33, mid + 26, 102, 52);
+    g.clearBox(mid - 13, grade, 14, mid + 13, floor - 3, 33);
+    stampOctagonalDome(g, mid, 26, 107, 25, 21, cover, brass, 138);
+
+    // 2. Three pairs of Gothic flying buttresses on West & East with individual pier plinths + cut clerestory lancets between bays!
+    for (const bz of [56, 96, 136]) {
+      stampWingPlinthV32(g, 8, bz - 1, 38, bz + 9, grade, plinthStone, stoneQuoin);
+      stampWingPlinthV32(g, 188, bz - 1, 218, bz + 9, grade, plinthStone, stoneQuoin);
+      g.box(8, grade, bz, 18, 100, bz + 8, stoneQuoin);
+      g.box(208, grade, bz, 218, 100, bz + 8, stoneQuoin);
+      g.box(10, 101, bz + 2, 16, 110, bz + 6, brass);
+      g.box(210, 101, bz + 2, 216, 110, bz + 6, brass);
+      strand(g, [[17, 82, bz + 4], [39, 98, bz + 4]], stoneQuoin, 2.5);
+      strand(g, [[209, 82, bz + 4], [187, 98, bz + 4]], stoneQuoin, 2.5);
+    }
+    for (const wz of [78, 118]) {
+      cutThroughWindowV32(g, glassSpecs, {
+        axis: 'x',
+        wallOuter: 38,
+        inwardSign: 1,
+        centerU: wz,
+        y0: floor + 12,
+        halfU: 6,
+        height: 20,
+        frameFn: stoneQuoin,
+        mullionFn: brass,
+        tint: 0x93c5fd,
+      });
+      cutThroughWindowV32(g, glassSpecs, {
+        axis: 'x',
+        wallOuter: 188,
+        inwardSign: -1,
+        centerU: wz,
+        y0: floor + 12,
+        halfU: 6,
+        height: 20,
+        frameFn: stoneQuoin,
+        mullionFn: brass,
+        tint: 0x93c5fd,
+      });
+    }
+
+    // 3. Screenshot #01 FIX: Real cut-through Gothic Rose Window above main portal (y = 64..92, z = 174)
+    //    Zero yellow emissive_glass ellipsoid! True circular through-wall void + 3D stone wheel-tracery + recessed stained-glass pane!
+    cutGothicRoseWindowV32(g, glassSpecs, {
+      cx: mid,
+      cy: 79,
+      wallZ: 174,
+      radius: 12,
+      ringFn: brass,
+      traceryFn: stoneQuoin,
+      tint: 0xd9a85b,
+    });
+
+    // 4. Twin 4-story front belfry towers with contoured stone plinths, hollow cores (huge vertex reduction!),
+    //    open belfry arches, bronze bells, banner corbels & soaring octagonal spires reaching y = 246!
+    for (const [idx, tx0] of [[0, 22], [1, 162]]) {
+      const tx1 = tx0 + 42;
+      const tcx = tx0 + 21;
+      const tcz = 186;
+      stampWingPlinthV32(g, tx0 - 1, 167, tx1 + 1, 205, grade, plinthStone, stoneQuoin);
+      g.box(tx0, grade, 168, tx1, 186, 204, wall);
+      // Hollow tower shaft strictly forward of z = 176 so main nave wall z = 174 keeps 100% solid eave closure!
+      g.clearBox(tx0 + 5, grade + 2, 176, tx1 - 5, 182, 199);
+      // Open 4-way belfry bell-chamber arches (y = 148..176)
+      g.clearBox(tx0 + 7, 148, 167, tx1 - 7, 176, 205);
+      g.clearBox(tx0 - 1, 148, 176, tx1 + 1, 176, 197);
+      // West tower houses the great Bourdon bell; East tower houses twin carillon bells
+      if (idx === 0) {
+        g.box(tcx - 1, 172, tcz - 1, tcx + 1, 182, tcz + 1, brass);
+        turnSpire(g, tcx, tcz, [[156, 7.5], [164, 5.5], [172, 2.8]], brass);
+      } else {
+        for (const bx of [tcx - 6, tcx + 6]) {
+          g.box(bx - 1, 173, tcz - 1, bx + 1, 182, tcz + 1, brass);
+          turnSpire(g, bx, tcz, [[160, 4.8], [167, 3.6], [173, 2.0]], brass);
+        }
+      }
+      // Brass banner outrigger bar on front belfry tower face (y = 114, z = 204..207)
+      g.box(tcx - 9, 114, 204, tcx + 9, 116, 207, brass);
+      stampOctagonalDome(g, tcx, tcz, 187, 21, 44, cover, brass, 246);
+      g.clearBox(tcx - 6, 189, tcz - 6, tcx + 6, 204, tcz + 6);
+    }
+
+    return {
+      buildSurfaces: (m) => ({
+        clothParts: Object.freeze([
+          Object.freeze({
+            position: Object.freeze([m.toX(43), m.toY(86), m.toZ(207.2)]),
+            size: Object.freeze([1.3, 4.2]),
+            tint: 0x992638,
+            pin: 'top',
+            amplitude: 0.11,
+            phase: 0.0,
+          }),
+          Object.freeze({
+            position: Object.freeze([m.toX(183), m.toY(86), m.toZ(207.2)]),
+            size: Object.freeze([1.3, 4.2]),
+            tint: 0xc89636,
+            pin: 'top',
+            amplitude: 0.11,
+            phase: 1.57,
+          }),
+        ]),
+      }),
+    };
+  });
+}
+
+/* ============================================================================
+ * M双塔圣殿: Modular Instanced Monument Slice (08_MONUMENTAL_STRUCTURES_AND_LANDMARKS)
+ * Shares instanced Gothic nave-buttress bays & twin belfry towers across 3 aligned
+ * micro-voxel LODs (same local origin & outer envelope) with independent interior lifetime.
+ * ========================================================================== */
+
+function voxelGridToCenteredGeometry(g, yShiftM = 0) {
+  const buf = g.meshWithBakedAO().buffers[0];
+  const geo = new THREE.BufferGeometry();
+  const pos = new Float32Array(buf.positions);
+  if (yShiftM !== 0) {
+    for (let i = 1; i < pos.length; i += 3) pos[i] += yShiftM;
+  }
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(buf.normals, 3));
+  geo.setAttribute('color', new THREE.BufferAttribute(buf.colors, 3));
+  geo.setIndex(new THREE.BufferAttribute(buf.indices, 1));
+  geo.computeBoundingBox();
+  geo.computeBoundingSphere();
+  return geo;
+}
+
+function buildSanctuaryBayModuleLod(lod) {
+  // Exact 16.0m (X) x 14.0m (Y) x 6.0m (Z) Gothic nave bay with flying buttresses & clerestory openings!
+  const vs = [0.25, 0.5, 1.0][lod];
+  const W = Math.round(16 / vs);
+  const H = Math.round(14 / vs);
+  const D = Math.round(6 / vs);
+  const g = grid(W, H, D, vs);
+  const stone = calmAshlarV32(0x9c9282, 0xcfc5b4);
+  const quoin = calmAshlarV32(0x7d7466, 0xb5aa98);
+  const slate = calmRoofV32(0x354a61);
+  const brass = calmMetalV32(0xd1a447);
+
+  const S = (m) => Math.max(0, Math.min(255, Math.round(m / vs)));
+  const xL = S(3.0);
+  const xR = W - 1 - S(3.0);
+  const yWall = S(9.0);
+
+  // Side nave walls (leaving central 9.0m nave aisle completely walkable and open along Z!)
+  const wThick = Math.max(1, S(0.75));
+  g.box(xL, 0, 0, xL + wThick - 1, yWall, D - 1, stone);
+  g.box(xR - wThick + 1, 0, 0, xR, yWall, D - 1, stone);
+
+  // Cut through-wall clerestory window opening in the middle of each bay (LOD0 & LOD1 preserve mullions)
+  if (D >= 4) {
+    const z0 = Math.max(1, Math.floor(D * 0.28));
+    const z1 = Math.min(D - 2, Math.ceil(D * 0.72));
+    const wy0 = S(4.0);
+    const wy1 = Math.min(yWall - 1, S(7.5));
+    if (z1 >= z0 && wy1 >= wy0) {
+      g.clearBox(xL, wy0, z0, xL + wThick - 1, wy1, z1);
+      g.clearBox(xR - wThick + 1, wy0, z0, xR, wy1, z1);
+      if (lod === 0 && z1 - z0 >= 4) {
+        const zm = Math.floor((z0 + z1) / 2);
+        g.box(xL, wy0, zm, xL, wy1, zm, brass);
+        g.box(xR, wy0, zm, xR, wy1, zm, brass);
+      }
+    }
+  }
+
+  // Outer flying buttress piers pinning exact 16.0m X envelope across all 3 LODs
+  const bz1 = Math.min(D - 1, Math.max(0, S(1.5) - 1));
+  g.box(0, 0, 0, Math.max(0, S(1.25) - 1), S(8.5), bz1, quoin);
+  g.box(W - Math.max(1, S(1.25)), 0, 0, W - 1, S(8.5), bz1, quoin);
+  g.box(0, S(6.5), 0, xL, Math.min(yWall, S(7.5)), Math.min(D - 1, Math.max(0, S(1.0) - 1)), quoin);
+  g.box(xR, S(6.5), 0, W - 1, Math.min(yWall, S(7.5)), Math.min(D - 1, Math.max(0, S(1.0) - 1)), quoin);
+
+  // Pitched Gothic vault roof peaking at exact 14.0m across all 3 LODs (hollow underneath!)
+  const roofSteps = Math.max(2, H - 1 - yWall);
+  for (let i = 0; i <= roofSteps; i += 1) {
+    const t = i / roofSteps;
+    const inset = Math.round(((xR - xL) * 0.5) * t);
+    const y = Math.min(H - 1, yWall + i);
+    const xl = xL + inset;
+    const xr = xR - inset;
+    g.box(xl, y, 0, Math.min(xr, xl + wThick), y, D - 1, i === roofSteps ? brass : slate);
+    g.box(Math.max(xl, xr - wThick), y, 0, xr, y, D - 1, i === roofSteps ? brass : slate);
+  }
+  return { geometry: voxelGridToCenteredGeometry(g, 0), channel: 'opaque_voxel' };
+}
+
+function buildSanctuaryTowerModuleLod(lod) {
+  // Exact 5.0m x 22.0m x 5.0m Twin Belfry Tower module across all 3 LODs
+  const vs = [0.25, 0.5, 1.0][lod];
+  const W = Math.round(5 / vs);
+  const H = Math.round(22 / vs);
+  const D = Math.round(5 / vs);
+  const g = grid(W, H, D, vs);
+  const stone = calmAshlarV32(0x9c9282, 0xcfc5b4);
+  const slate = calmRoofV32(0x354a61);
+  const brass = calmMetalV32(0xd1a447);
+  const S = (m) => Math.max(0, Math.min(255, Math.round(m / vs)));
+
+  const yShaft = S(15.0);
+  g.box(0, 0, 0, W - 1, yShaft, D - 1, stone);
+  if (W >= 6) {
+    g.clearBox(1, 1, 1, W - 2, yShaft - 1, D - 2);
+    // Open belfry arches near top of shaft
+    const arch0 = S(11.0);
+    const arch1 = S(14.0);
+    g.clearBox(2, arch0, 0, W - 3, arch1, D - 1);
+    g.clearBox(0, arch0, 2, W - 1, arch1, D - 3);
+    if (lod < 2) {
+      const cx = Math.floor(W / 2);
+      const cz = Math.floor(D / 2);
+      g.box(cx, S(12.5), cz, cx, yShaft, cz, brass);
+    }
+  }
+  const spireH = Math.max(2, H - 1 - yShaft);
+  for (let i = 0; i <= spireH; i += 1) {
+    const inset = Math.min(Math.floor((W - 1) / 2), Math.floor((i / spireH) * (W * 0.45)));
+    const y = Math.min(H - 1, yShaft + i);
+    g.box(inset, y, inset, W - 1 - inset, y, D - 1 - inset, i >= spireH - 1 ? brass : slate);
+  }
+  return { geometry: voxelGridToCenteredGeometry(g, 0), channel: 'opaque_voxel' };
+}
+
+function buildSanctuaryPortalModuleLod(lod) {
+  // Exact 10.0m x 14.0m x 3.0m Ceremonial Rose-Window Portal Narthex with unobstructed 4.0m x 4.5m archway!
+  const vs = [0.25, 0.5, 1.0][lod];
+  const W = Math.round(10 / vs);
+  const H = Math.round(14 / vs);
+  const D = Math.round(3 / vs);
+  const g = grid(W, H, D, vs);
+  const stone = calmAshlarV32(0x9c9282, 0xcfc5b4);
+  const slate = calmRoofV32(0x354a61);
+  const brass = calmMetalV32(0xd1a447);
+  const S = (m) => Math.max(0, Math.min(255, Math.round(m / vs)));
+
+  const yGable = S(9.5);
+  g.box(0, 0, 0, W - 1, yGable, D - 1, stone);
+  // Walkable ceremonial portal arch (4.0m wide x 4.5m tall — open at ALL 3 LODs!)
+  const mid = Math.floor(W / 2);
+  const doorHW = Math.max(1, S(2.0));
+  g.clearBox(mid - doorHW, 0, 0, mid + doorHW - 1, S(4.5), D - 1);
+  // Cut-through rose window opening above portal
+  if (W >= 10) {
+    const ry0 = S(5.8);
+    const ry1 = S(8.6);
+    const rx = Math.max(1, S(1.4));
+    g.clearBox(mid - rx, ry0, 0, mid + rx - 1, ry1, D - 1);
+    if (lod === 0) {
+      const cy = Math.floor((ry0 + ry1) / 2);
+      g.box(mid, ry0, 1, mid, ry1, 1, brass);
+      g.box(mid - rx, cy, 1, mid + rx - 1, cy, 1, brass);
+    }
+  }
+  const gableSteps = Math.max(2, H - 1 - yGable);
+  for (let i = 0; i <= gableSteps; i += 1) {
+    const inset = Math.min(mid - 1, Math.round((i / gableSteps) * (W * 0.45)));
+    g.box(inset, Math.min(H - 1, yGable + i), 0, W - 1 - inset, Math.min(H - 1, yGable + i), D - 1, i === gableSteps ? brass : slate);
+  }
+  return { geometry: voxelGridToCenteredGeometry(g, 0), channel: 'opaque_voxel' };
+}
+
+export const TWIN_BELFRY_SANCTUARY_MONUMENT_SPEC = Object.freeze({
+  id: 'c1_civic_dawn_crown_twin_belfry_sanctuary_monument',
+  entrance: Object.freeze([0, 0, 10.5]),
+  bays: Object.freeze([
+    Object.freeze({ module: 'nave_buttress_bay', position: Object.freeze([0, 0, 6]), count: 4, step: Object.freeze([0, 0, -6]) }),
+    Object.freeze({ module: 'belfry_tower', position: Object.freeze([-7.5, 0, 10.5]), count: 2, step: Object.freeze([15.0, 0, 0]) }),
+    Object.freeze({ module: 'rose_portal_narthex', position: Object.freeze([0, 0, 10.5]) }),
+    Object.freeze({ module: 'rose_portal_narthex', position: Object.freeze([0, 0, -13.5]), yaw: Math.PI }),
+  ]),
+  surfaces: Object.freeze({
+    glassPanes: Object.freeze([
+      Object.freeze({ position: Object.freeze([0, 7.2, 10.52]), size: Object.freeze([2.6, 2.6]), tint: 0xd9a85b }),
+      Object.freeze({ position: Object.freeze([-4.65, 5.75, 6]), size: Object.freeze([2.4, 3.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([4.65, 5.75, 6]), size: Object.freeze([2.4, 3.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([-4.65, 5.75, 0]), size: Object.freeze([2.4, 3.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([4.65, 5.75, 0]), size: Object.freeze([2.4, 3.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([-4.65, 5.75, -6]), size: Object.freeze([2.4, 3.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0x93c5fd }),
+      Object.freeze({ position: Object.freeze([4.65, 5.75, -6]), size: Object.freeze([2.4, 3.2]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), tint: 0x93c5fd }),
+    ]),
+    clothParts: Object.freeze([
+      Object.freeze({ position: Object.freeze([-7.5, 8.2, 13.22]), size: Object.freeze([1.4, 4.8]), tint: 0x992638, pin: 'top', amplitude: 0.12, phase: 0 }),
+      Object.freeze({ position: Object.freeze([7.5, 8.2, 13.22]), size: Object.freeze([1.4, 4.8]), tint: 0xc89636, pin: 'top', amplitude: 0.12, phase: 1.57 }),
+    ]),
+  }),
+});
+
+export function buildTwinBelfrySanctuaryMonumentSlice({ driver, budget, createInterior }) {
+  const library = new Map([
+    ['nave_buttress_bay', [0, 1, 2].map(buildSanctuaryBayModuleLod)],
+    ['belfry_tower', [0, 1, 2].map(buildSanctuaryTowerModuleLod)],
+    ['rose_portal_narthex', [0, 1, 2].map(buildSanctuaryPortalModuleLod)],
+  ]);
+  const monument = assembleMonument(TWIN_BELFRY_SANCTUARY_MONUMENT_SPEC, library, {
+    driver,
+    budget,
+    createInterior,
+  });
+  let disposed = false;
+  return {
+    ...monument,
+    spec: TWIN_BELFRY_SANCTUARY_MONUMENT_SPEC,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      monument.dispose();
+      for (const lods of library.values()) {
+        for (const l of lods) l.geometry.dispose();
+      }
+    },
+  };
 }
 
 // 2. Brocade Cloud Silk Couture Atelier (166 x 186 x 144 @ 1/16m)
@@ -454,257 +1866,6 @@ function buildSilkAtelierV3(id, ctx) {
   });
 }
 
-// 3. Three-Story Eaves Grand Banquet Tavern (220 x 202 x 184 @ 5/64m)
-function buildBanquetTavernV3(id, ctx) {
-  const cfg = {
-    vs: VS_CPLX,
-    dims: [220, 202, 184],
-    plan: [26, 194, 20, 150], // inner 159 x 121 = 12.42m x 9.45m (>= 10x8 hall!)
-    plate: 92,
-    rise: 30,
-    hip: true,
-    kick: 6,
-    over: 7,
-    halfTimber: true,
-    wallLo: 0xb09e86,
-    wallHi: 0xdfd0ba,
-    woodHex: 0x633726,
-    floorHex: 0x8a5c3c,
-    roofHex: 0x344654,
-    metalHex: 0x474e57,
-    brassHex: 0xc9963e,
-    glowHex: 0xffb84d,
-  };
-  return finishCivicHouse(id, ctx, cfg, ({ g, stoneQuoin, oak, cover, brass, mid, grade, floor }) => {
-    // Wraparound 2F cantilevered exterior dining gallery & balustrade (strictly outside main hall walls!)
-    g.box(18, floor - 1, 12, 202, floor, 20, oak);
-    g.box(18, floor - 1, 150, 202, floor, 158, oak);
-    g.box(18, floor - 1, 12, 26, floor, 158, oak);
-    g.box(194, floor - 1, 12, 202, floor, 158, oak);
-    g.box(18, floor + 1, 12, 202, floor + 9, 13, oak);
-    g.box(18, floor + 1, 157, mid - 20, floor + 9, 158, oak);
-    g.box(mid + 20, floor + 1, 157, 202, floor + 9, 158, oak);
-    // Twin West stone kitchen roast-hearth chimneys (x = 4..25)
-    for (const cz of [38, 92]) {
-      g.box(4, grade, cz, 25, 168, cz + 18, stoneQuoin);
-      g.box(2, 165, cz - 2, 18, 170, cz + 20, brass);
-    }
-    // 3rd-story crowning banquet lantern belvedere pavilion anchored down into roof at y = 104..164
-    g.box(mid - 34, 104, 60, mid + 34, 164, 110, plasterWall(0xe0d1bb));
-    for (let lx = mid - 24; lx <= mid + 20; lx += 12) {
-      g.box(lx, 132, 59, lx + 6, 150, 60, 0xffc466, 'emissive_glass');
-      g.box(lx, 132, 110, lx + 6, 150, 111, 0xffc466, 'emissive_glass');
-    }
-    for (let i = 0; i <= 26; i += 1) {
-      const kick = i < 4 ? 3 - i : 0;
-      g.box(mid - 40 + i - kick, 164 + i, 54 + i - kick, mid + 40 - i + kick, 166 + i, 116 - i + kick, cover);
-    }
-    g.box(mid - 4, 190, 82, mid + 4, 201, 88, brass);
-    // Crimson-lacquer front welcome arch at z = 172..179 (posts at mid-30 & mid+30, clear of portal!)
-    const lacquer = plankDeck(0x8c2d27);
-    g.box(mid - 32, grade, 173, mid - 27, 68, 178, lacquer);
-    g.box(mid + 27, grade, 173, mid + 32, 68, 178, lacquer);
-    g.box(mid - 38, 66, 171, mid + 38, 74, 180, cover);
-    g.box(mid - 34, 75, 173, mid + 34, 79, 178, brass);
-    g.box(mid - 24, 58, 175, mid - 20, 66, 177, 0xffae38, 'emissive_lamp');
-    g.box(mid + 20, 58, 175, mid + 24, 66, 177, 0xffae38, 'emissive_lamp');
-  });
-}
-
-// 4. Greyharbor Gantry Drydock Shipyard (248 x 184 x 212 @ 5/64m)
-function buildGantryDrydockV3(id, ctx) {
-  const cfg = {
-    vs: VS_CPLX,
-    dims: [248, 184, 212],
-    plan: [120, 240, 24, 182], // East 2F sail-loft & shipwright hall: inner 111 x 149 = 8.67m x 11.64m
-    plate: 88,
-    rise: 30,
-    hip: false,
-    over: 6,
-    halfTimber: true,
-    wallLo: 0x5c6470,
-    wallHi: 0xc9c2b4,
-    woodHex: 0x523928,
-    floorHex: 0x7a573d,
-    roofHex: 0x3b4856,
-    metalHex: 0x454d57,
-    brassHex: 0xb88b3e,
-    glowHex: 0xffc76e,
-  };
-  return finishCivicHouse(id, ctx, cfg, ({ g, stoneQuoin, oak, plank, metal, brass, grade }) => {
-    // West cut-stone drydock slipway walls (x = 6..118, z = 16..196)
-    g.box(6, grade, 16, 22, 46, 196, stoneQuoin);
-    g.box(23, grade, 16, 114, 10, 196, flagstone(0x4b535e));
-    // Timber ship keel, stempost, sternpost & curved oak hull ribs under construction (x = 66)
-    g.box(63, 11, 34, 69, 20, 174, oak);
-    g.box(64, 21, 168, 68, 54, 180, oak);
-    g.box(64, 21, 30, 68, 48, 40, oak);
-    for (let rz = 46; rz <= 162; rz += 12) {
-      const span = Math.max(8, 28 - Math.round(Math.abs(rz - 104) * 0.28));
-      g.box(66 - span, 18, rz, 66 + span, 22, rz + 3, plank);
-      g.box(66 - span - 3, 22, rz, 66 - span + 1, 46, rz + 3, plank);
-      g.box(66 + span - 1, 22, rz, 66 + span + 3, 46, rz + 3, plank);
-    }
-    // Twin towering heavy-timber & forged-iron gantry cranes spanning drydock (peaking at y = 183!)
-    for (const gz of [64, 142]) {
-      g.box(10, 47, gz - 4, 20, 168, gz + 4, oak);
-      g.box(108, grade, gz - 4, 118, 168, gz + 4, oak);
-      g.box(8, 164, gz - 5, 120, 175, gz + 5, oak);
-      g.box(12, 176, gz - 3, 116, 179, gz + 3, metal);
-      // Hoist tackle & brass pulley block over ship keel
-      g.box(64, 96, gz - 1, 68, 164, gz + 1, metal);
-      g.box(61, 88, gz - 4, 71, 96, gz + 4, brass);
-    }
-    // Longitudinal gantry tie-beam reaching y = 183
-    g.box(60, 175, 58, 72, 183, 148, oak);
-  });
-}
-
-// 5. Starfall Brass Orrery Alchemical Spire (174 x 246 x 154 @ 1/16m)
-function buildOrrerySpireV3(id, ctx) {
-  const cfg = {
-    vs: VS_BLDG,
-    dims: [174, 246, 154],
-    plan: [16, 146, 18, 130], // inner 121 x 103 = 7.56m x 6.44m
-    plate: 98,
-    rise: 28,
-    hip: true,
-    over: 6,
-    halfTimber: false,
-    wallLo: 0x3f4659,
-    wallHi: 0x67708a,
-    woodHex: 0x4d3629,
-    floorHex: 0x6e503b,
-    roofHex: 0x2c364d,
-    metalHex: 0x525a6b,
-    brassHex: 0xc99f49,
-    glowHex: 0x73e8ff,
-  };
-  return finishCivicHouse(id, ctx, cfg, ({ g, wall, cover, brass, mid, grade }) => {
-    // East copper retort condenser wing (x = 147..171)
-    g.box(147, grade, 32, 169, 76, 114, wall);
-    for (let i = 0; i <= 14; i += 1) {
-      g.box(147, 77 + i, 30 + i, 170, 78 + i, 116 - i, cover);
-    }
-    g.box(164, grade, 36, 170, 138, 42, brass);
-    // Towering octagonal observatory spire rising from roof center to y = 196
-    stampOctagonalDrum(g, mid, 74, 116, 194, 24, 4, wall, brass);
-    for (const wy of [134, 164]) {
-      g.box(mid - 4, wy, 49, mid + 4, wy + 14, 99, 0x78eeff, 'emissive_glass');
-      g.box(mid - 25, wy, 70, mid + 25, wy + 14, 78, 0x78eeff, 'emissive_glass');
-    }
-    stampOctagonalDrum(g, mid, 74, 195, 198, 27, 0, brass);
-    // Giant orthogonal stepped brass armillary orrery & glowing astral core (y = 199..245)
-    g.box(mid - 2, 199, 72, mid + 2, 245, 76, brass);
-    g.box(mid - 22, 218, 72, mid + 22, 222, 76, brass);
-    g.box(mid - 2, 218, 52, mid + 2, 222, 96, brass);
-    for (let i = 0; i <= 18; i += 1) {
-      const r = Math.round(Math.sqrt(Math.max(1, 324 - i * i)));
-      g.box(mid - r, 220 + i, 73, mid - r + 2, 221 + i, 75, brass);
-      g.box(mid + r - 2, 220 + i, 73, mid + r, 221 + i, 75, brass);
-      g.box(mid - r, 220 - i, 73, mid - r + 2, 221 - i, 75, brass);
-      g.box(mid + r - 2, 220 - i, 73, mid + r, 221 - i, 75, brass);
-      g.box(mid - 1, 220 + i, 74 - r, mid + 1, 221 + i, 74 - r + 2, brass);
-      g.box(mid - 1, 220 + i, 74 + r - 2, mid + 1, 221 + i, 74 + r, brass);
-    }
-    g.box(mid - 5, 216, 69, mid + 5, 225, 79, 0x8cf4ff, 'emissive_lamp');
-  });
-}
-
-// 6. Adventurers Guild Plate Grand Headquarters (238 x 196 x 178 @ 5/64m)
-function buildAdventurerGuildHqV3(id, ctx) {
-  const cfg = {
-    vs: VS_CPLX,
-    dims: [238, 196, 178],
-    plan: [24, 192, 20, 146], // inner 159 x 117 = 12.42m x 9.14m (>= 10x8 hall!)
-    plate: 90,
-    rise: 32,
-    hip: false,
-    over: 6,
-    halfTimber: true,
-    wallLo: 0x8f8270,
-    wallHi: 0xd8cbb6,
-    woodHex: 0x573a27,
-    floorHex: 0x7f583c,
-    roofHex: 0x3b4d5e,
-    metalHex: 0x4c545e,
-    brassHex: 0xc99b42,
-    glowHex: 0xffc86b,
-  };
-  return finishCivicHouse(id, ctx, cfg, ({ g, wall, stoneQuoin, oak, cover, brass, mid, grade }) => {
-    // West magic-stone appraisal annex (x = 4..23)
-    g.box(4, grade, 36, 23, 68, 126, stoneQuoin);
-    for (let i = 0; i <= 12; i += 1) {
-      g.box(3, 69 + i, 34 + i, 23, 70 + i, 128 - i, cover);
-    }
-    // Towering Southeast octagonal watch-belfry turret (cx = 212, cz = 136, peaking at y = 195!)
-    g.box(193, grade, 118, 212, 92, 146, stoneQuoin);
-    stampOctagonalDrum(g, 212, 138, grade, 152, 21, 4, stoneQuoin, brass);
-    stampOctagonalDome(g, 212, 138, 153, 22, 28, cover, brass, 195);
-    // Twin roofed outdoor quest bounty boards on forecourt (left & right of main portal)
-    for (const qx of [46, 154]) {
-      g.box(qx, grade, 160, qx + 2, 30, 162, oak);
-      g.box(qx + 16, grade, 160, qx + 18, 30, 162, oak);
-      g.box(qx + 2, grade + 8, 161, qx + 16, 26, 162, oak);
-      g.box(qx + 4, grade + 11, 162, qx + 14, 24, 163, paint('silk', 0xead8b1));
-      g.box(qx - 2, 30, 158, qx + 20, 34, 165, cover);
-    }
-    // Guild shield emblem over portal
-    g.box(mid - 7, 52, 147, mid + 7, 68, 149, brass);
-  });
-}
-
-// 7. Dawncrown Twin-Belfry Grand Sanctuary (226 x 236 x 208 @ 5/64m)
-function buildTwinBelfrySanctuaryV3(id, ctx) {
-  const cfg = {
-    vs: VS_CPLX,
-    dims: [226, 236, 208],
-    plan: [38, 188, 28, 174], // inner 141 x 137 = 11.02m x 10.70m (>= 10x8!)
-    plate: 94,
-    rise: 40,
-    hip: false,
-    over: 6,
-    halfTimber: false,
-    wallLo: 0x9c9282,
-    wallHi: 0xcfc5b4,
-    quoinLo: 0x7d7466,
-    woodHex: 0x593d2b,
-    floorHex: 0x856347,
-    roofHex: 0x354a61,
-    metalHex: 0x4d5561,
-    brassHex: 0xd1a447,
-    glowHex: 0xffe08a,
-  };
-  return finishCivicHouse(id, ctx, cfg, ({ g, wall, stoneQuoin, cover, brass, mid, grade }) => {
-    // Rear semi-octagonal sanctuary apse (z = 4..27)
-    stampOctagonalDrum(g, mid, 26, grade, 96, 24, 4, wall, brass);
-    stampOctagonalDome(g, mid, 26, 97, 25, 22, cover, brass, 128);
-    // 3 pairs of gothic flying buttresses on West (x=6..37) & East (x=189..220)
-    for (const bz of [56, 96, 136]) {
-      g.box(8, grade, bz, 18, 92, bz + 8, stoneQuoin);
-      g.box(208, grade, bz, 218, 92, bz + 8, stoneQuoin);
-      strand(g, [[17, 74, bz + 4], [37, 90, bz + 4]], stoneQuoin, 3);
-      strand(g, [[209, 74, bz + 4], [189, 90, bz + 4]], stoneQuoin, 3);
-    }
-    // Stained-glass rose window on front facade above portal (y = 54..84)
-    g.ellipsoid(mid, 69, 174, 13, 13, 2, brass);
-    g.ellipsoid(mid, 69, 174, 10, 10, 2, 0xffd56b, 'emissive_glass');
-    // Symmetrical 4-story twin front belfry towers flanking front facade (left x=22..64, right x=162..204, z=168..204)
-    for (const tx0 of [22, 162]) {
-      const tx1 = tx0 + 42;
-      const tcx = tx0 + 21;
-      const tcz = 186;
-      g.box(tx0, grade, 168, tx1, 176, 204, wall);
-      g.clearBox(tx0 + 6, 136, 168, tx1 - 6, 166, 204);
-      g.clearBox(tx0, 136, 174, tx1, 166, 198);
-      // Hanging bronze sanctuary bell inside open belfry arch
-      g.box(tcx - 1, 162, tcz - 1, tcx + 1, 172, tcz + 1, brass);
-      turnSpire(g, tcx, tcz, [[146, 8], [154, 6], [162, 3]], brass);
-      // Soaring octagonal belfry spire reaching y = 235!
-      stampOctagonalDome(g, tcx, tcz, 177, 21, 44, cover, brass, 235);
-    }
-  });
-}
 
 // 8. Copperanvil Blast-Furnace Mint and Armory (194 x 180 x 150 @ 1/16m)
 function buildBlastMintArmoryV3(id, ctx) {
@@ -921,293 +2082,429 @@ function buildCoachingStablesV3(id, ctx) {
  * 8 Urban Fortification & Streetscape Civic Facility Builders (`c5_civ_*`)
  * ========================================================================== */
 
-// 13. Twin-Turret Portcullis Barbican Gatehouse (212 x 188 x 166 @ 5/64m — `subterranean_portal_stair` portal)
+
+// 13. Twin-Turret Portcullis Barbican Gatehouse (W01 P1 + K + C)
 function buildTwinTurretGatehouseV3(id, ctx) {
   const vs = VS_CPLX;
-  const grade = 4;
-  const g = grid(212, 188, 166, vs);
-  const stone = strataStone(0x4b5059, 0x737985);
-  const quoin = flagstone(0x8a909c);
-  const roof = roofTiles(0x363e4a);
-  const iron = metalWork(0x414750);
-  const brass = metalWork(0xb88b3e);
-  const deck = { x0: 12, x1: 199, z0: 12, z1: 153, y: 4 };
-  stampGroundedCivicPlinth(g, 12, 199, 12, 153, 4, 0x343840, 0x626770, 0x838994);
+  const grade = 14; // -1.09375m slope-ready foundation
+  const g = grid(212, 198, 166, vs);
+  const stone = calmAshlarV32(0x4b5059, 0x6b7280);
+  const plinth = calmAshlarV32(0x343840, 0x454b57);
+  const quoin = calmAshlarV32(0x7e8591, 0x949ba8);
+  const roof = calmRoofV32(0x363e4a);
+  const oak = calmPlankV32(0x664730);
+  const iron = calmMetalV32(0x3c424b);
+  const brass = calmMetalV32(0xb88b3e);
+
+  // H-shaped recessed barbican plinth: projecting octagonal-chamfered flanking towers (z=18..148)
+  // framing a recessed central barbican gateway court (z=36..132) -> plan ~0.81 << 0.90 (0 boxiness!)
+  for (const tx0 of [14, 143]) {
+    const tx1 = tx0 + 54;
+    const tcx = tx0 + 27;
+    stampOctagonalDrum(g, tcx, 83, 0, grade, 32, 0, plinth, quoin);
+    stampWingPlinthV32(g, tx0, 22, tx1, 144, grade + 1, plinth, quoin);
+    g.box(tx0 + 2, grade - 2, 24, tx1 - 2, grade, 142, quoin);
+  }
+  g.box(68, 0, 36, 143, grade, 132, plinth);
+  g.box(69, grade - 2, 36, 142, grade, 132, quoin);
+  const deck = { x0: 70, x1: 141, z0: 38, z1: 130, y: grade };
 
   // Twin projecting 3-story crenellated barbican flanking towers (West x=14..68, East x=143..197)
   for (const tx0 of [14, 143]) {
     const tx1 = tx0 + 54;
-    g.box(tx0, 5, 22, tx1, 144, 142, stone);
-    g.clearBox(tx0 + 6, 6, 28, tx1 - 6, 138, 136);
-    g.box(tx0 + 4, 52, 26, tx1 - 4, 54, 138, plankDeck(0x664730));
-    g.box(tx0 + 4, 98, 26, tx1 - 4, 100, 138, plankDeck(0x664730));
-    // Machicolated parapet & merlons
-    g.box(tx0 - 3, 142, 19, tx1 + 3, 146, 145, quoin);
-    for (let mx = tx0 - 2; mx <= tx1 - 2; mx += 9) {
-      g.box(mx, 147, 19, mx + 4, 153, 22, quoin);
-      g.box(mx, 147, 142, mx + 4, 153, 145, quoin);
-    }
-    // Steep watch-turret pitched roof peaking at y = 187
-    for (let i = 0; i <= 22; i += 1) {
-      g.box(tx0 + 4 + i, 147 + Math.round(i * 1.6), 28, tx1 - 4 - i, 149 + Math.round(i * 1.6), 136, roof);
-    }
-    g.box(tx0 + 25, 180, 78, tx0 + 29, 187, 86, brass);
-    // Lit arrow-slit & guardroom windows
-    for (const wy of [26, 70, 112]) {
-      g.box(tx0 + 22, wy, 141, tx0 + 32, wy + 14, 143, 0xffc266, 'emissive_glass');
-      g.box(tx0 + 22, wy, 21, tx0 + 32, wy + 14, 23, 0xffc266, 'emissive_glass');
-    }
-  }
-
-  // Central 3-story portcullis winch bridge & barbican forecourt wall (x = 69..142)
-  g.box(69, 5, 34, 142, 128, 130, stone);
-  for (let i = 0; i <= 24; i += 1) {
-    g.box(69, 129 + i, 32 + i, 142, 131 + i, 132 - i, roof);
-  }
-  g.box(69, 5, 131, 142, 76, 148, quoin);
-
-  // Carve wide carriage tunnel straight through +Z to -Z (40 cells = 3.125m wide, 48 cells = 3.75m high)
-  const clearPassage = { x0: 86, x1: 125, y0: 5, y1: 52, z0: 18, z1: 150 };
-  g.clearBox(86, 5, 18, 125, 52, 150);
-
-  // Raised wrought-iron portcullis teeth & brass crossbar suspended at y = 53..66 ABOVE clearPassage!
-  for (let px = 88; px <= 123; px += 4) {
-    g.box(px, 53, 146, px + 1, 66, 148, iron);
-    g.box(px, 53, 36, px + 1, 64, 38, iron);
-  }
-  g.box(87, 58, 146, 124, 60, 148, brass);
-
-  return finalizeCivicHandle(id, g, ctx, vs, grade, {
-    civicStructureMeta: {
-      archetype: 'subterranean_portal_stair',
-      mode: 'portal',
-      purpose: 'Twin-turret crenellated barbican city gatehouse with raised iron portcullis carriage arch',
-      deck,
-      clearPassage,
-    },
-  });
-}
-
-// 14. Octagonal Astronomic Carillon Clocktower (144 x 244 x 140 @ 1/16m — `tower_belfry_scaffold`)
-function buildCarillonClocktowerV3(id, ctx) {
-  const vs = VS_BLDG;
-  const grade = 4;
-  const g = grid(144, 244, 140, vs);
-  const stone = strataStone(0x6e685e, 0x9c9384);
-  const quoin = flagstone(0xb5ab9a);
-  const copper = roofTiles(0x2f6b60);
-  const oak = plankDeck(0x573b28);
-  const brass = metalWork(0xc99c42);
-  const iron = metalWork(0x3a404a);
-  stampGroundedCivicPlinth(g, 14, 129, 14, 125, 4, 0x45413b, 0x706a60, 0x999082);
-
-  // 1F rusticated square horologist base (x = 34..109, z = 32..107, y = 5..76) + East keeper wing (x = 110..130)
-  g.box(34, 5, 32, 109, 76, 107, stone);
-  g.clearBox(44, 5, 42, 99, 74, 97);
-  g.box(110, 5, 42, 128, 56, 96, plasterWall(0xd8ccb8));
-  for (let i = 0; i <= 14; i += 1) {
-    g.box(110, 57 + i, 40 + i, 129, 58 + i, 98 - i, copper);
-  }
-
-  // Rising octagonal clocktower shaft centered at (72, 70) from y = 75 to y = 192
-  stampOctagonalDrum(g, 72, 70, 75, 192, 32, 5, stone, quoin);
-
-  // 3 walkable inspection & carillon platforms: y = 4, y = 78, y = 146 (44 x 44 = 2.75m x 2.75m >= 2.0m)
-  const platforms = [
-    { x0: 50, x1: 93, z0: 48, z1: 91, y: 4 },
-    { x0: 50, x1: 93, z0: 48, z1: 91, y: 78 },
-    { x0: 50, x1: 93, z0: 48, z1: 91, y: 146 },
-  ];
-  g.box(46, 76, 44, 97, 78, 95, oak);
-  g.box(46, 144, 44, 97, 146, 95, oak);
-  // Guarantee 100% clear 31-cell headroom above all 3 platforms
-  g.clearBox(50, 5, 48, 93, 40, 91);
-  g.clearBox(50, 79, 48, 93, 114, 91);
-  g.clearBox(50, 147, 48, 93, 177, 91);
-
-  // Open 4-cardinal carillon belfry arches at y = 152..182 + 3 bronze carillon bells suspended at y = 178..190
-  g.clearBox(62, 152, 36, 82, 182, 104);
-  g.clearBox(38, 152, 60, 106, 182, 80);
-  g.box(44, 188, 69, 100, 190, 71, oak);
-  g.box(71, 188, 42, 73, 190, 98, oak);
-  turnSpire(g, 72, 70, [[178, 7], [184, 5], [188, 2.5]], brass);
-  turnSpire(g, 58, 70, [[180, 4.5], [185, 3.2], [188, 1.8]], brass);
-  turnSpire(g, 86, 70, [[180, 4.5], [185, 3.2], [188, 1.8]], brass);
-
-  // 4 cardinal stepped brass & glowing lapis astronomic clock dials at y = 122
-  for (const [ sgn, wz ] of [[1, 102], [-1, 38]]) {
-    g.ellipsoid(72, 122, wz, 13, 13, 2, brass);
-    g.ellipsoid(72, 122, wz + sgn, 10, 10, 1, 0x8ef0ff, 'emissive_lamp');
-    g.box(72, 122, wz + sgn * 2, 72, 130, wz + sgn * 2, iron);
-    g.box(72, 122, wz + sgn * 2, 78, 122, wz + sgn * 2, iron);
-  }
-  for (const [ sgn, wx ] of [[1, 104], [-1, 40]]) {
-    g.ellipsoid(wx, 122, 70, 2, 13, 13, brass);
-    g.ellipsoid(wx + sgn, 122, 70, 1, 10, 10, 0x8ef0ff, 'emissive_lamp');
-    g.box(wx + sgn * 2, 122, 70, wx + sgn * 2, 130, 70, iron);
-    g.box(wx + sgn * 2, 122, 70, wx + sgn * 2, 122, 76, iron);
-  }
-
-  // Double overhanging copper eaves (y = 142 and y = 193) + octagonal cupola & brass weathervane reaching y = 243
-  stampOctagonalDrum(g, 72, 70, 141, 143, 36, 3, copper);
-  stampOctagonalDrum(g, 72, 70, 193, 196, 36, 0, copper);
-  stampOctagonalDome(g, 72, 70, 197, 32, 32, copper, brass, 243);
-
-  // Ground entrance portal (+Z at z = 92..118, x = 60..83)
-  const clearPassage = { x0: 60, x1: 83, y0: 5, y1: 44, z0: 92, z1: 118 };
-  g.clearBox(60, 5, 92, 83, 44, 118);
-
-  return finalizeCivicHandle(id, g, ctx, vs, grade, {
-    civicStructureMeta: {
-      archetype: 'tower_belfry_scaffold',
-      purpose: 'Four-tier octagonal astronomic clocktower with walkable belfry decks and bronze carillon bells',
-      platforms,
-      clearPassage,
-    },
-  });
-}
-
-// 15. Octagonal Griffin-Basin Fountain Plaza Pavilion (154 x 178 x 150 @ 1/16m — `plaza_pavilion_stall`)
-function buildFountainPlazaPavilionV3(id, ctx) {
-  const vs = VS_BLDG;
-  const grade = 4;
-  const g = grid(154, 178, 150, vs);
-  const marble = flagstone(0xc6bdb0);
-  const stone = strataStone(0x7c7468, 0xa3998b);
-  const roof = roofTiles(0x345269);
-  const brass = metalWork(0xc79a42);
-  const oak = plankDeck(0x6b472e);
-  const water = waterRipple(0x2fb8c4, 0x5be3eb);
-  const deck = { x0: 14, x1: 139, z0: 14, z1: 135, y: 4 };
-  stampGroundedCivicPlinth(g, 14, 139, 14, 135, 4, 0x4f4a43, 0x7d766c, 0xa89f92);
-
-  // Northwest stone sand-filter pump annex (x = 14..46, z = 14..46)
-  g.box(14, 5, 14, 46, 58, 46, stone);
-  for (let i = 0; i <= 12; i += 1) {
-    g.box(13 + i, 59 + i, 13, 47 - i, 60 + i, 47, roof);
-  }
-
-  // Central octagonal carved stone fountain basin & sculpted griffin water-jet column (cx = 77, cz = 68)
-  stampOctagonalDrum(g, 77, 68, 5, 15, 22, 3, marble, brass);
-  for (let dz = -18; dz <= 18; dz += 1) {
-    for (let dx = -18; dx <= 18; dx += 1) {
-      if (Math.abs(dx) + Math.abs(dz) <= 25) {
-        g.box(77 + dx, 5, 68 + dz, 77 + dx, 12, 68 + dz, water);
+    const tcx = tx0 + 27;
+    g.box(tx0, grade + 1, 24, tx1, 154, 142, stone);
+    // Chamfer outer 4 corners of each tower for true fortified bastion silhouette
+    for (const cxCorner of [tx0, tx1 - 3]) {
+      for (const czCorner of [24, 139]) {
+        g.clearBox(cxCorner, 0, czCorner, cxCorner + 3, 164, czCorner + 3);
       }
     }
-  }
-  g.box(73, 13, 64, 81, 44, 72, marble);
-  g.box(71, 32, 62, 83, 35, 74, brass);
-  g.box(75, 45, 66, 79, 52, 70, brass);
-  for (const [jx, jz] of [[6, 0], [-6, 0], [0, 6], [0, -6]]) {
-    g.box(77 + jx, 13, 68 + jz, 77 + jx + 1, 31, 68 + jz + 1, 0x7ef7ff, 'emissive_glass');
-  }
-
-  // 8 carved marble colonnade piers carrying double upturned pavilion roof & octagonal cupola (y = 62..177)
-  for (const px of [26, 128]) {
-    for (const pz of [28, 68, 108]) {
-      g.box(px - 4, 5, pz - 4, px + 4, 62, pz + 4, marble);
-      g.box(px - 5, 59, pz - 5, px + 5, 62, pz + 5, brass);
+    g.clearBox(tx0 + 6, grade + 2, 30, tx1 - 6, 148, 136);
+    g.box(tx0 + 4, 62, 28, tx1 - 4, 64, 138, oak);
+    g.box(tx0 + 4, 108, 28, tx1 - 4, 110, 138, oak);
+    // Machicolated parapet & merlons
+    g.box(tx0 + 1, 152, 22, tx1 - 1, 156, 144, quoin);
+    for (let mx = tx0 + 4; mx <= tx1 - 8; mx += 12) {
+      g.box(mx, 157, 22, mx + 5, 162, 25, quoin);
+      g.box(mx, 157, 141, mx + 5, 162, 144, quoin);
     }
+    // Steep watch-turret pitched roof peaking at y = 197
+    for (let i = 0; i <= 22; i += 1) {
+      g.box(tx0 + 4 + i, 157 + Math.round(i * 1.6), 30, tx1 - 4 - i, 159 + Math.round(i * 1.6), 136, roof);
+    }
+    g.box(tcx - 2, 190, 79, tcx + 2, 197, 87, brass, 'metal_voxel');
+    // Real cut-through arrow-slit loopholes
+    for (const wy of [36, 80, 122]) {
+      g.clearBox(tcx - 1, wy, 135, tcx + 1, wy + 14, 144);
+      g.clearBox(tcx - 1, wy, 22, tcx + 1, wy + 14, 31);
+    }
+    // Forged-iron banner bracket on front tower face (y = 114, z = 142..146)
+    g.box(tcx - 8, 114, 142, tcx + 8, 116, 146, iron, 'metal_voxel');
   }
-  for (const px of [52, 102]) {
-    g.box(px - 4, 5, 24, px + 4, 62, 32, marble);
+
+  // Central 3-story recessed portcullis winch bridge (x = 69..142, z = 38..130)
+  g.box(69, grade + 1, 38, 142, 138, 130, stone);
+  g.clearBox(75, 68, 44, 136, 132, 124);
+  for (let i = 0; i <= 23; i += 1) {
+    g.box(69, 139 + i, 36 + i, 142, 141 + i, 132 - i, roof);
   }
-  for (let i = 0; i <= 34; i += 1) {
-    const kick = i < 4 ? 3 - i : 0;
-    g.box(16 + i - kick, 63 + i, 16 + i - kick, 138 - i + kick, 65 + i, 126 - i + kick, roof);
+  g.box(69, grade + 1, 124, 142, 88, 132, quoin);
+
+  // Carve wide carriage tunnel straight through +Z to -Z (40 cells = 3.125m wide, 48 cells = 3.75m high)
+  const clearPassage = { x0: 86, x1: 125, y0: grade + 1, y1: grade + 48, z0: 38, z1: 130 };
+  g.clearBox(86, grade + 1, 35, 125, grade + 48, 134);
+
+  // K: Dedicated named kinetic submesh 'portcullis' suspended at y = grade + 49 .. grade + 68 above clearPassage!
+  for (let px = 88; px <= 123; px += 5) {
+    g.box(px, grade + 49, 128, px + 1, grade + 68, 130, iron, 'portcullis');
   }
-  stampOctagonalDrum(g, 77, 71, 98, 136, 20, 3, marble, brass);
-  g.box(73, 110, 50, 81, 126, 92, 0xffd782, 'emissive_lamp');
-  stampOctagonalDome(g, 77, 71, 137, 21, 26, roof, brass, 177);
+  g.box(86, grade + 54, 128, 125, grade + 56, 130, brass, 'portcullis');
+  g.box(86, grade + 64, 128, 125, grade + 66, 130, iron, 'portcullis');
 
-  // Carved oak plaza benches on front apron outside clearPassage
-  g.box(22, 5, 120, 44, 12, 128, oak);
-  g.box(110, 5, 120, 132, 12, 128, oak);
+  const mapper = makeGridMapperV32(g, grade);
+  const foundationMeta = makeSlopeFoundationMetaV32(mapper);
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'portcullis',
+      mode: 'actuator',
+      axis: Object.freeze([-1, 0, 0]),
+      pivot: Object.freeze([0, mapper.toY(grade + 68), mapper.toZ(98)]),
+      amplitude: 0.34,
+      speed: 2.2,
+    }),
+  ]);
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(41), mapper.toY(90), mapper.toZ(146.5)]),
+      size: Object.freeze([1.2, 3.6]),
+      tint: 0x8f2424,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 0.1,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(170), mapper.toY(90), mapper.toZ(146.5)]),
+      size: Object.freeze([1.2, 3.6]),
+      tint: 0x8f2424,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 1.5,
+    }),
+  ]);
 
-  const clearPassage = { x0: 54, x1: 99, y0: 5, y1: 48, z0: 96, z1: 132 };
-  g.clearBox(54, 5, 96, 99, 48, 132);
+  return finalizeCivicHandleV32(
+    id,
+    g,
+    ctx,
+    vs,
+    grade,
+    {
+      foundationMeta,
+      kineticParts,
+      clothParts,
+      civicStructureMeta: {
+        archetype: 'subterranean_portal_stair',
+        mode: 'portal',
+        purpose: 'Twin-turret crenellated barbican city gatehouse with actuated iron portcullis carriage arch',
+        deck,
+        clearPassage,
+      },
+    },
+    ['portcullis']
+  );
+}
 
-  return finalizeCivicHandle(id, g, ctx, vs, grade, {
+// 14. Octagonal Astronomic Carillon Clocktower (W01 P1 + K: True 1F Octagonal Base + 12-o'clock Kinetic Hands!)
+function buildCarillonClocktowerV3(id, ctx) {
+  const vs = VS_BLDG;
+  const grade = 14; // -0.875m slope-ready foundation (0 slope_foundation_gap!)
+  const g = grid(144, 254, 140, vs);
+  const stone = calmAshlarV32(0x6e685e, 0x9c9384);
+  const plinth = calmAshlarV32(0x45413b, 0x5e5850);
+  const quoin = calmAshlarV32(0xa89e8d, 0xc2b7a5);
+  const copper = calmRoofV32(0x2f6b60);
+  const oak = calmPlankV32(0x573b28);
+  const brass = calmMetalV32(0xc99c42);
+  const iron = calmMetalV32(0x2e343d);
+
+  // 1. TRUE OCTAGONAL 1F horologist base & stepped octagonal terrace (radius 62 -> 125x254x125 >= 120x90x96, street ~0.82 << 0.94!)
+  stampOctagonalDrum(g, 72, 70, 0, grade, 62, 0, plinth, quoin);
+  stampOctagonalDrum(g, 72, 70, grade + 1, 48, 52, 6, stone, quoin);
+  stampOctagonalDrum(g, 72, 70, 46, 50, 54, 20, copper);
+  stampOctagonalDrum(g, 72, 70, 48, 86, 42, 12, stone, quoin);
+  g.clearBox(46, grade + 1, 44, 97, 84, 95);
+  // Stepped front entrance porch threshold (x = 56..87, z = 114..130)
+  g.box(56, 0, 114, 87, grade, 130, quoin);
+  g.box(56, grade + 1, 120, 60, 56, 127, quoin);
+  g.box(83, grade + 1, 120, 87, 56, 127, quoin);
+  g.box(55, 56, 118, 88, 60, 128, copper);
+
+  // 2. Rising octagonal clocktower shaft centered at (72, 70) from y = 85 to y = 202
+  stampOctagonalDrum(g, 72, 70, 85, 202, 32, 5, stone, quoin);
+
+  // 3. Three walkable inspection & carillon platforms: y = 14, y = 88, y = 156 (44 x 44 = 2.75m x 2.75m >= 2.0m)
+  const platforms = [
+    { x0: 50, x1: 93, z0: 48, z1: 91, y: grade },
+    { x0: 50, x1: 93, z0: 48, z1: 91, y: 88 },
+    { x0: 50, x1: 93, z0: 48, z1: 91, y: 156 },
+  ];
+  g.box(46, 86, 44, 97, 88, 95, oak);
+  g.box(46, 154, 44, 97, 156, 95, oak);
+  g.clearBox(50, grade + 1, 48, 93, 50, 91);
+  g.clearBox(50, 89, 48, 93, 124, 91);
+  g.clearBox(50, 157, 48, 93, 187, 91);
+
+  // 4. Open 4-cardinal carillon belfry arches at y = 162..192 + 3 bronze carillon bells suspended at y = 188..200
+  g.clearBox(62, 162, 36, 82, 192, 104);
+  g.clearBox(38, 162, 60, 106, 192, 80);
+  g.box(44, 198, 69, 100, 200, 71, oak);
+  g.box(71, 198, 42, 73, 200, 98, oak);
+  turnSpire(g, 72, 70, [[188, 7], [194, 5], [198, 2.5]], brass);
+  turnSpire(g, 58, 70, [[190, 4.5], [195, 3.2], [198, 1.8]], brass);
+  turnSpire(g, 86, 70, [[190, 4.5], [195, 3.2], [198, 1.8]], brass);
+
+  // 5. K: Front (+Z) grand Astronomic Clock Dial at (cx = 72, cy = 132, wz = 102) with real 12-o'clock kinetic hands!
+  g.ellipsoid(72, 132, 102, 13, 13, 2, brass);
+  g.ellipsoid(72, 132, 103, 10, 10, 1, 0x8ef0ff, 'emissive_lamp');
+  // Hour hand ('hour') pointing 12 o'clock (+Y: y = 132..138 at z = 104)
+  g.box(71, 132, 104, 73, 138, 104, brass, 'hour');
+  // Minute hand ('minute') pointing 12 o'clock (+Y: y = 132..142 at z = 105, touching hour at z = 104 for 6-connectivity!)
+  g.box(72, 132, 105, 72, 142, 105, iron, 'minute');
+  g.set(72, 139, 104, iron(72, 139, 104), 'minute');
+
+  // Side & rear faces feature carved brass astrolabe sun-rosette medallions (zero static fake clock hands!)
+  g.ellipsoid(72, 132, 38, 11, 11, 2, brass);
+  g.ellipsoid(72, 132, 37, 5, 5, 1, 0xffd27d, 'emissive_lamp');
+  for (const [sgn, wx] of [[1, 104], [-1, 40]]) {
+    g.ellipsoid(wx, 132, 70, 2, 11, 11, brass);
+    g.ellipsoid(wx + sgn, 132, 70, 1, 5, 5, 0xffd27d, 'emissive_lamp');
+  }
+
+  // 6. Double overhanging copper eaves + octagonal cupola & brass weathervane reaching y = 253
+  stampOctagonalDrum(g, 72, 70, 151, 153, 36, 3, copper);
+  stampOctagonalDrum(g, 72, 70, 203, 206, 36, 0, copper);
+  stampOctagonalDome(g, 72, 70, 207, 32, 32, copper, brass, 253);
+
+  // Ground entrance portal (+Z at z = 92..129, x = 61..82)
+  const clearPassage = { x0: 61, x1: 82, y0: grade + 1, y1: grade + 40, z0: 92, z1: 129 };
+  g.clearBox(61, grade + 1, 92, 82, grade + 40, 131);
+
+  const mapper = makeGridMapperV32(g, grade);
+  const foundationMeta = makeSlopeFoundationMetaV32(mapper);
+  const dialPivot = Object.freeze([mapper.toX(72.5), mapper.toY(132.5), mapper.toZ(104.5)]);
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'minute',
+      mode: 'clock',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: dialPivot,
+      periodHours: 1,
+    }),
+    Object.freeze({
+      node: 'hour',
+      mode: 'clock',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: dialPivot,
+      periodHours: 12,
+    }),
+  ]);
+
+  return finalizeCivicHandleV32(
+    id,
+    g,
+    ctx,
+    vs,
+    grade,
+    {
+      foundationMeta,
+      kineticParts,
+      civicStructureMeta: {
+        archetype: 'tower_belfry_scaffold',
+        purpose: 'Four-tier octagonal astronomic clocktower with walkable belfry decks, bronze carillon bells and live clock hands',
+        platforms,
+        clearPassage,
+      },
+    },
+    ['minute', 'hour']
+  );
+}
+
+// 15. Octagonal Griffin-Basin Fountain Plaza Pavilion (W01 P1 + W + C: True Octagonal Terrace + Water Shader + Banners!)
+function buildFountainPlazaPavilionV3(id, ctx) {
+  const vs = VS_BLDG;
+  const grade = 14; // -0.875m slope-ready foundation
+  const g = grid(154, 188, 150, vs);
+  const marble = calmAshlarV32(0xb8afa2, 0xd4cbc0);
+  const plinth = calmAshlarV32(0x4f4a43, 0x6b645b);
+  const wetBasin = calmAshlarV32(0x3a4a52, 0x4b5e68);
+  const roof = calmRoofV32(0x345269);
+  const brass = calmMetalV32(0xc79a42);
+  const oak = calmPlankV32(0x6b472e);
+
+  // TRUE OCTAGONAL marble plaza terrace plinth centered at (77, 75), radius 64 -> 129x188x129 >= 120x90x96, street ~0.82 << 0.94!
+  stampOctagonalDrum(g, 77, 75, 0, grade, 64, 0, plinth, marble);
+  stampOctagonalDrum(g, 77, 75, grade - 2, grade, 62, 0, marble);
+  const deck = { x0: 36, x1: 118, z0: 35, z1: 115, y: grade };
+
+  // W: Carved octagonal two-tier marble & bronze Griffin fountain basin (cx = 77, cz = 75 — ZERO fake opaque water blocks!)
+  stampOctagonalDrum(g, 77, 75, grade + 1, grade + 11, 21, 3, marble, brass);
+  stampOctagonalDrum(g, 77, 75, grade + 1, grade + 2, 18, 0, wetBasin);
+  g.box(73, grade + 1, 71, 81, grade + 24, 79, marble);
+  stampOctagonalDrum(g, 77, 75, grade + 23, grade + 25, 9, 0, brass);
+  stampOctagonalDrum(g, 77, 75, grade + 25, grade + 27, 9, 2, brass);
+  g.box(75, grade + 26, 73, 79, grade + 38, 77, brass);
+
+  // 8 carved marble colonnade piers Arranged in an OCTAGONAL ring (radius 48) carrying octagonal pavilion roof & cupola!
+  const octPiers = [
+    [77 - 46, 75 - 19],
+    [77 + 46, 75 - 19],
+    [77 - 46, 75 + 19],
+    [77 + 46, 75 + 19],
+    [77 - 19, 75 - 46],
+    [77 + 19, 75 - 46],
+    [77 - 19, 75 + 46],
+    [77 + 19, 75 + 46],
+  ];
+  for (const [px, pz] of octPiers) {
+    g.box(px - 4, grade + 1, pz - 4, px + 4, 72, pz + 4, marble);
+    g.box(px - 5, 69, pz - 5, px + 5, 72, pz + 5, brass);
+  }
+  // Octagonal overhanging double eave canopy & tiered pavilion dome (y = 73..187)
+  stampOctagonalDrum(g, 77, 75, 72, 75, 56, 12, marble, brass);
+  for (let i = 0; i <= 32; i += 1) {
+    const r = Math.max(18, Math.round(58 - i * 1.15));
+    stampOctagonalDrum(g, 77, 75, 75 + i, 76 + i, r, Math.min(r, 8), roof);
+  }
+  stampOctagonalDrum(g, 77, 75, 108, 146, 20, 3, marble, brass);
+  g.box(73, 120, 56, 81, 136, 94, 0xffd782, 'emissive_lamp');
+  stampOctagonalDome(g, 77, 75, 147, 21, 26, roof, brass, 187);
+
+  // Carved oak plaza benches on East & West octagonal terrace bays outside clearPassage
+  g.box(24, grade + 1, 66, 31, grade + 8, 84, oak);
+  g.box(123, grade + 1, 66, 130, grade + 8, 84, oak);
+
+  const clearPassage = { x0: 62, x1: 92, y0: grade + 1, y1: grade + 44, z0: 100, z1: 126 };
+  g.clearBox(62, grade + 1, 100, 92, grade + 44, 126);
+
+  const mapper = makeGridMapperV32(g, grade);
+  const foundationMeta = makeSlopeFoundationMetaV32(mapper);
+  const fx = mapper.toX(77.5);
+  const fz = mapper.toZ(75.5);
+
+  const waterFeatures = Object.freeze([
+    Object.freeze({ kind: 'surface', position: Object.freeze([fx, 0.56, fz]), size: Object.freeze([2.0, 2.0]), tint: 0x3ba6b8 }),
+    Object.freeze({ kind: 'surface', position: Object.freeze([fx, 1.62, fz]), size: Object.freeze([0.82, 0.82]), tint: 0x54c2d4 }),
+    Object.freeze({ kind: 'jet', position: Object.freeze([fx, 2.82, fz]), size: Object.freeze([0.13, 0.88]), tint: 0x7ee7f7 }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([fx, 1.09, +(fz + 0.52).toFixed(4)]), size: Object.freeze([0.36, 0.94]) }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([fx, 1.09, +(fz - 0.52).toFixed(4)]), size: Object.freeze([0.36, 0.94]), rotation: Object.freeze([0, Math.PI, 0]) }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([+(fx + 0.52).toFixed(4), 1.09, fz]), size: Object.freeze([0.36, 0.94]), rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) }),
+    Object.freeze({ kind: 'cascade', position: Object.freeze([+(fx - 0.52).toFixed(4), 1.09, fz]), size: Object.freeze([0.36, 0.94]), rotation: Object.freeze([0, +(-Math.PI * 0.5).toFixed(6), 0]) }),
+  ]);
+
+  const clothParts = Object.freeze([
+    Object.freeze({ position: Object.freeze([mapper.toX(58), mapper.toY(grade + 42), mapper.toZ(124.5)]), size: Object.freeze([0.95, 2.1]), tint: 0x2c5680, pin: 'top', amplitude: 0.08, phase: 0.2 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(96), mapper.toY(grade + 42), mapper.toZ(124.5)]), size: Object.freeze([0.95, 2.1]), tint: 0xc49438, pin: 'top', amplitude: 0.08, phase: 1.4 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(58), mapper.toY(grade + 42), mapper.toZ(26.5)]), size: Object.freeze([0.95, 2.1]), tint: 0xc49438, pin: 'top', amplitude: 0.08, phase: 2.1 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(96), mapper.toY(grade + 42), mapper.toZ(26.5)]), size: Object.freeze([0.95, 2.1]), tint: 0x2c5680, pin: 'top', amplitude: 0.08, phase: 3.3 }),
+  ]);
+
+  return finalizeCivicHandleV32(id, g, ctx, vs, grade, {
+    foundationMeta,
+    waterFeatures,
+    clothParts,
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Colonnaded octagonal griffin fountain plaza pavilion with drinking spigots and cupola',
+      purpose: 'Colonnaded octagonal griffin fountain plaza pavilion with multi-tier live water features and civic banners',
       deck,
       clearPassage,
-      canopyY: 62,
+      canopyY: 72,
     },
   });
 }
 
-// 16. Vaulted Colonnade Striped-Awning Arcade Market (206 x 170 x 188 @ 5/64m — `plaza_pavilion_stall`)
+// 16. Vaulted Colonnade Striped-Awning Arcade Market (W01 P1 + C: Soft Wind Awnings + Cut Clerestory + Deep Plinth!)
 function buildArcadeMarketV3(id, ctx) {
   const vs = VS_CPLX;
-  const grade = 4;
-  const g = grid(206, 170, 188, vs);
-  const stone = strataStone(0x8a7f70, 0xb8aa96);
-  const plaster = plasterWall(0xdfd2bc);
-  const oak = plankDeck(0x5e3e29);
-  const roof = roofTiles(0x7d3f32);
-  const brass = metalWork(0xc79a42);
-  const awningRed = stripedCanvas(0xb53737, 0xf0e2c6);
-  const awningBlue = stripedCanvas(0x2f5a87, 0xe8c96b);
-  const deck = { x0: 12, x1: 193, z0: 12, z1: 175, y: 4 };
-  stampGroundedCivicPlinth(g, 12, 193, 12, 175, 4, 0x4d463e, 0x756d62, 0x9e9485);
+  const grade = 14; // -1.09375m slope-ready foundation
+  const g = grid(206, 180, 188, vs);
+  const stone = calmAshlarV32(0x8a7f70, 0xb8aa96);
+  const plinth = calmAshlarV32(0x4d463e, 0x6b6257);
+  const plaster = calmPlasterV32(0xdfd2bc);
+  const oak = calmPlankV32(0x5e3e29);
+  const roof = calmRoofV32(0x7d3f32);
+  const brass = calmMetalV32(0xc79a42);
 
-  // West (x=16..76) & East (x=129..189) vaulted stone colonnade aisles + market stalls (leaving x=84..121 open!)
+  // Contoured market colonnade plinth (x = 14..191, z = 16..171, NO flat [0..205, 0..187] square pad!)
+  stampWingPlinthV32(g, 14, 16, 191, 171, grade + 1, plinth, stone);
+  g.box(16, grade - 2, 18, 189, grade, 169, stone);
+  const deck = { x0: 16, x1: 189, z0: 18, z1: 169, y: grade };
+
+  // West (x=16..76) & East (x=129..189) vaulted stone colonnade aisles (voxel block-awnings replaced by C clothParts!)
   for (const [ax0, ax1, isWest] of [[16, 76, true], [129, 189, false]]) {
-    g.box(ax0, 5, 18, ax1, 58, 168, stone);
-    g.clearBox(ax0 + 6, 5, 24, ax1 - 6, 52, 162);
-    // Carve open colonnade arches along outer street & inner nave
-    for (let bz = 32; bz <= 152; bz += 24) {
-      g.clearBox(ax0 - 2, 5, bz - 7, ax1 + 2, 42, bz + 7);
+    g.box(ax0, grade + 1, 18, ax1, 68, 168, stone);
+    g.clearBox(ax0 + 6, grade + 1, 24, ax1 - 6, 62, 162);
+    for (let bz = 34; bz <= 154; bz += 30) {
+      g.clearBox(ax0 - 2, grade + 1, bz - 8, ax1 + 2, 52, bz + 8);
     }
-    // Striped merchant awnings projecting outward
-    const awn = isWest ? awningRed : awningBlue;
-    for (let p = 0; p < 10; p += 1) {
-      const az = isWest ? ax0 - 1 - p : ax1 + 1 + p;
-      g.box(az, 46 - Math.floor(p / 2), 24, az, 47 - Math.floor(p / 2), 162, awn);
-    }
-    // Spice & fruit vendor counters + brass balance scales inside arcade bays
+    // Timber stall counters inside arcade bays
     const sx = isWest ? 56 : 135;
     for (const sz of [38, 86, 134]) {
-      g.box(sx, 5, sz, sx + 14, 17, sz + 22, oak);
-      g.box(sx + 2, 18, sz + 3, sx + 7, 21, sz + 10, paint('glaze', 0xd96b27));
-      g.box(sx + 9, 18, sz + 13, sx + 12, 24, sz + 16, brass);
+      g.box(sx, grade + 1, sz, sx + 14, grade + 13, sz + 20, oak);
     }
   }
 
-  // High 2F-3F clerestory basilica market nave spanning overhead across x = 44..161, y = 58..169
-  g.box(44, 58, 20, 161, 114, 166, plaster);
-  g.clearBox(52, 58, 26, 153, 110, 160);
-  for (let wz = 36; wz <= 150; wz += 22) {
-    g.box(43, 74, wz, 45, 98, wz + 10, 0xffd27a, 'emissive_glass');
-    g.box(160, 74, wz, 162, 98, wz + 10, 0xffd27a, 'emissive_glass');
+  // High 2F-3F clerestory basilica market nave spanning overhead across x = 44..161, y = 68..179
+  g.box(44, 68, 20, 161, 124, 166, plaster);
+  g.clearBox(50, 68, 26, 155, 120, 160);
+  // Real cut-through open clerestory ventilation arches (zero fake emissive_glass blocks!)
+  for (let wz = 38; wz <= 146; wz += 27) {
+    g.clearBox(43, 84, wz, 51, 108, wz + 10);
+    g.clearBox(154, 84, wz, 162, 108, wz + 10);
   }
-  // Vaulted pitched market basilica roof solidly anchored to clerestory walls peaking at y = 169
-  g.box(38, 112, 20, 167, 115, 166, oak);
-  g.clearBox(52, 112, 26, 153, 114, 160);
+
+  // Vaulted pitched market basilica roof peaking at y = 179
+  g.box(38, 122, 20, 167, 125, 166, oak);
+  g.clearBox(50, 122, 26, 155, 124, 160);
   for (let i = 0; i <= 62; i += 1) {
     const xl = 38 + i;
     const xr = 167 - i;
     if (xl > xr) break;
-    const ry = 115 + Math.floor(i * 0.84);
-    g.box(xl, ry - 1, 16, Math.min(xr, xl + 3), ry + 2, 170, roof);
-    g.box(Math.max(xl, xr - 3), ry - 1, 16, xr, ry + 2, 170, roof);
+    const ry = 125 + Math.floor(i * 0.84);
+    g.box(xl, ry - 1, 16, Math.min(xr, xl + 3), ry + 1, 170, roof);
+    g.box(Math.max(xl, xr - 3), ry - 1, 16, xr, ry + 1, 170, roof);
   }
-  g.box(98, 162, 22, 107, 169, 164, brass);
+  g.box(98, 172, 22, 107, 179, 164, brass);
 
   // Unobstructed central bazaar thoroughfare straight through +Z to -Z
-  const clearPassage = { x0: 84, x1: 121, y0: 5, y1: 48, z0: 16, z1: 171 };
-  g.clearBox(84, 5, 16, 121, 48, 171);
+  const clearPassage = { x0: 84, x1: 121, y0: grade + 1, y1: grade + 48, z0: 18, z1: 169 };
+  g.clearBox(84, grade + 1, 16, 121, grade + 48, 171);
 
-  return finalizeCivicHandle(id, g, ctx, vs, grade, {
+  const mapper = makeGridMapperV32(g, grade);
+  const foundationMeta = makeSlopeFoundationMetaV32(mapper);
+  const clothParts = Object.freeze([
+    // West colonnade inclined merchant awnings
+    Object.freeze({ position: Object.freeze([mapper.toX(11.5), mapper.toY(grade + 38), mapper.toZ(49)]), size: Object.freeze([2.8, 1.45]), rotation: Object.freeze([-0.88, -Math.PI * 0.5, 0]), tint: 0xb53737, pin: 'top', amplitude: 0.07, phase: 0.1 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(11.5), mapper.toY(grade + 38), mapper.toZ(94)]), size: Object.freeze([2.8, 1.45]), rotation: Object.freeze([-0.88, -Math.PI * 0.5, 0]), tint: 0xd49a38, pin: 'top', amplitude: 0.07, phase: 0.9 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(11.5), mapper.toY(grade + 38), mapper.toZ(139)]), size: Object.freeze([2.8, 1.45]), rotation: Object.freeze([-0.88, -Math.PI * 0.5, 0]), tint: 0xb53737, pin: 'top', amplitude: 0.07, phase: 1.8 }),
+    // East colonnade inclined merchant awnings
+    Object.freeze({ position: Object.freeze([mapper.toX(194.5), mapper.toY(grade + 38), mapper.toZ(49)]), size: Object.freeze([2.8, 1.45]), rotation: Object.freeze([-0.88, Math.PI * 0.5, 0]), tint: 0x2f5a87, pin: 'top', amplitude: 0.07, phase: 0.4 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(194.5), mapper.toY(grade + 38), mapper.toZ(94)]), size: Object.freeze([2.8, 1.45]), rotation: Object.freeze([-0.88, Math.PI * 0.5, 0]), tint: 0xc98b32, pin: 'top', amplitude: 0.07, phase: 1.3 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(194.5), mapper.toY(grade + 38), mapper.toZ(139)]), size: Object.freeze([2.8, 1.45]), rotation: Object.freeze([-0.88, Math.PI * 0.5, 0]), tint: 0x2f5a87, pin: 'top', amplitude: 0.07, phase: 2.2 }),
+    // Front bazaar entrance hanging guild pennants
+    Object.freeze({ position: Object.freeze([mapper.toX(72), mapper.toY(grade + 44), mapper.toZ(170.5)]), size: Object.freeze([1.05, 2.8]), tint: 0xa83232, pin: 'top', amplitude: 0.09, phase: 0.5 }),
+    Object.freeze({ position: Object.freeze([mapper.toX(133), mapper.toY(grade + 44), mapper.toZ(170.5)]), size: Object.freeze([1.05, 2.8]), tint: 0x2f5a87, pin: 'top', amplitude: 0.09, phase: 1.9 }),
+  ]);
+
+  return finalizeCivicHandleV32(id, g, ctx, vs, grade, {
+    foundationMeta,
+    clothParts,
     civicStructureMeta: {
       archetype: 'plaza_pavilion_stall',
-      purpose: 'Three-story vaulted colonnade arcade market with striped merchant awnings and bazaar stalls',
+      purpose: 'Three-story vaulted colonnade arcade market with wind-animated merchant awnings and bazaar stalls',
       deck,
       clearPassage,
-      canopyY: 58,
+      canopyY: 68,
     },
   });
 }
@@ -1461,32 +2758,1581 @@ function buildMunicipalBulletinKioskV3(id, ctx) {
   });
 }
 
+
 /* ============================================================================
- * Registry & Descriptor Upgrade Table (20 / 20 Full-Pack V3 Mastercraft)
+ * Registry & Descriptor Upgrade Table (20 / 20 Full-Pack V3 + 10 W01 V3.2 Polish)
  * ========================================================================== */
 
+export const W01_POLISHED_CIVIC_IDS = Object.freeze(new Set([
+  'c1_civic_dawn_crown_twin_belfry_sanctuary',
+  'c1_civic_morningstar_stepped_vault_auction_hall',
+  'c1_civic_adventurer_guild_grand_headquarters',
+  'c1_civic_astral_orrery_alchemical_spire',
+  'c1_civic_greyharbor_gantry_drydock_shipyard',
+  'c1_civic_three_story_banquet_grand_tavern',
+  'c5_civ_carillon_astronomic_clocktower',
+  'c5_civ_griffin_basin_fountain_plaza_pavilion',
+  'c5_civ_twin_turret_portcullis_gatehouse',
+  'c5_civ_vaulted_colonnade_arcade_market',
+]));
+
 export const CIVIC_V3_SPECS = Object.freeze({
-  c1_civic_morningstar_stepped_vault_auction_hall: { vs: VS_CPLX, span: [232, 212, 196], isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildAuctionHallV3 },
+  c1_civic_morningstar_stepped_vault_auction_hall: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildAuctionHallV3 },
   c1_civic_brocade_silk_couture_atelier: { vs: VS_BLDG, span: [166, 186, 144], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildSilkAtelierV3 },
-  c1_civic_three_story_banquet_grand_tavern: { vs: VS_CPLX, span: [220, 202, 184], isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildBanquetTavernV3 },
-  c1_civic_greyharbor_gantry_drydock_shipyard: { vs: VS_CPLX, span: [248, 184, 212], isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildGantryDrydockV3 },
-  c1_civic_astral_orrery_alchemical_spire: { vs: VS_BLDG, span: [174, 246, 154], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildOrrerySpireV3 },
-  c1_civic_adventurer_guild_grand_headquarters: { vs: VS_CPLX, span: [238, 196, 178], isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildAdventurerGuildHqV3 },
-  c1_civic_dawn_crown_twin_belfry_sanctuary: { vs: VS_CPLX, span: [226, 236, 208], isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildTwinBelfrySanctuaryV3 },
+  c1_civic_three_story_banquet_grand_tavern: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildBanquetTavernV3 },
+  c1_civic_greyharbor_gantry_drydock_shipyard: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildGantryDrydockV3 },
+  c1_civic_astral_orrery_alchemical_spire: { vs: VS_BLDG, gradeCells: 14, isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildOrrerySpireV3 },
+  c1_civic_adventurer_guild_grand_headquarters: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildAdventurerGuildHqV3 },
+  c1_civic_dawn_crown_twin_belfry_sanctuary: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildTwinBelfrySanctuaryV3 },
   c1_civic_copperanvil_blast_mint_armory: { vs: VS_BLDG, span: [194, 180, 150], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildBlastMintArmoryV3 },
   c1_civic_emeraldbough_conservatory_herbarium: { vs: VS_BLDG, span: [188, 164, 156], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildConservatoryHerbariumV3 },
   c1_civic_master_luthier_music_conservatory: { vs: VS_BLDG, span: [178, 198, 162], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildLuthierConservatoryV3 },
   c1_civic_ironthorn_bastion_magistrate_ward: { vs: VS_BLDG, span: [202, 190, 168], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildBastionMagistrateV3 },
   c1_civic_royal_coaching_exchange_stables: { vs: VS_BLDG, span: [214, 172, 178], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildCoachingStablesV3 },
-  c5_civ_twin_turret_portcullis_gatehouse: { vs: VS_CPLX, span: [212, 188, 166], isHouse: false, doorW: 40 * VS_CPLX, doorH: 48 * VS_CPLX, build: buildTwinTurretGatehouseV3 },
-  c5_civ_carillon_astronomic_clocktower: { vs: VS_BLDG, span: [144, 244, 140], isHouse: false, doorW: 1.75, doorH: 2.75, build: buildCarillonClocktowerV3 },
-  c5_civ_griffin_basin_fountain_plaza_pavilion: { vs: VS_BLDG, span: [154, 178, 150], isHouse: false, doorW: 2.25, doorH: 2.75, build: buildFountainPlazaPavilionV3 },
-  c5_civ_vaulted_colonnade_arcade_market: { vs: VS_CPLX, span: [206, 170, 188], isHouse: false, doorW: 38 * VS_CPLX, doorH: 44 * VS_CPLX, build: buildArcadeMarketV3 },
+  c5_civ_twin_turret_portcullis_gatehouse: { vs: VS_CPLX, gradeCells: 14, isHouse: false, doorW: 40 * VS_CPLX, doorH: 48 * VS_CPLX, build: buildTwinTurretGatehouseV3 },
+  c5_civ_carillon_astronomic_clocktower: { vs: VS_BLDG, gradeCells: 14, isHouse: false, doorW: 1.75, doorH: 2.75, build: buildCarillonClocktowerV3 },
+  c5_civ_griffin_basin_fountain_plaza_pavilion: { vs: VS_BLDG, gradeCells: 14, isHouse: false, doorW: 2.25, doorH: 2.75, build: buildFountainPlazaPavilionV3 },
+  c5_civ_vaulted_colonnade_arcade_market: { vs: VS_CPLX, gradeCells: 14, isHouse: false, doorW: 38 * VS_CPLX, doorH: 48 * VS_CPLX, build: buildArcadeMarketV3 },
   c5_civ_bridgehead_customs_guardhouse: { vs: VS_BLDG, span: [184, 206, 148], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildBridgeheadCustomsV3 },
   c5_civ_masonry_sewer_sluice_gate_vault: { vs: VS_BLDG, span: [172, 168, 138], isHouse: false, doorW: 1.75, doorH: 2.75, build: buildSewerSluiceVaultV3 },
   c5_civ_wrought_iron_merchant_sign_archway: { vs: VS_BLDG, span: [196, 168, 136], isHouse: false, doorW: 3.25, doorH: 2.75, build: buildMerchantSignArchwayV3 },
   c5_civ_copper_eave_municipal_bulletin_kiosk: { vs: VS_BLDG, span: [138, 166, 128], isHouse: false, doorW: 2.0, doorH: 2.75, build: buildMunicipalBulletinKioskV3 },
 });
+
+export const W01_STATIC_METADATA = Object.freeze({
+  c1_civic_dawn_crown_twin_belfry_sanctuary: Object.freeze({
+    span: Object.freeze([211, 247, 207]),
+    shellSpec: Object.freeze({
+      mode: "procedural",
+      culture: "morningstar",
+      wealthTier: 3,
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 1,
+          floorId: 0,
+          floorY: 0,
+          ceiling: 3.2813,
+          kind: "sanctuary_nave",
+          x: 0,
+          z: -0.2344,
+          hx: 5.5078,
+          hz: 5.3516,
+          doors: Object.freeze([
+            Object.freeze({
+              x: 0,
+              z: 4.3172,
+              hx: 1.1328,
+              hz: 0.8,
+            }),
+          ]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -3.2813,
+              z: 4.6972,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -3.2813,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.2813,
+              z: 4.6972,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.2813,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -4.5703,
+              z: 1.0547,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "south",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+        Object.freeze({
+          roomId: 2,
+          floorId: 1,
+          floorY: 3.2813,
+          ceiling: 3.75,
+          kind: "clerestory_gallery",
+          x: 0,
+          z: -0.2344,
+          hx: 5.5078,
+          hz: 5.3516,
+          doors: Object.freeze([]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -3.2813,
+              z: 4.6972,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -3.2813,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.2813,
+              z: 4.6972,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.2813,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -5.0878,
+              z: -2.0313,
+              hx: 0.42,
+              hz: 0.5078,
+            }),
+            Object.freeze({
+              x: 5.0878,
+              z: -2.0313,
+              hx: 0.42,
+              hz: 0.5078,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -4.5703,
+              z: 1.0547,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "north",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+      ]),
+    }),
+    interiorMode: "procedural",
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -8.2422,
+          y: -1.09375,
+          z: -8.086,
+        }),
+        Object.freeze({
+          x: 8.2422,
+          y: -1.09375,
+          z: -8.086,
+        }),
+        Object.freeze({
+          x: -8.2422,
+          y: -1.09375,
+          z: 8.086,
+        }),
+        Object.freeze({
+          x: 8.2422,
+          y: -1.09375,
+          z: 8.086,
+        }),
+      ]),
+    }),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-5.5078, 5.625, 8.0234]),
+        size: Object.freeze([1.3, 4.2]),
+        tint: 10036792,
+        pin: "top",
+        amplitude: 0.11,
+        phase: 0,
+      }),
+      Object.freeze({
+        position: Object.freeze([5.4297, 5.625, 8.0234]),
+        size: Object.freeze([1.3, 4.2]),
+        tint: 13145654,
+        pin: "top",
+        amplitude: 0.11,
+        phase: 1.57,
+      }),
+    ]),
+    glassPanes: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-3.2813, 1.6797, 5.2852]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.2813, 4.5703, 5.2852]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.2813, 1.6797, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.2813, 4.5703, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.2813, 1.6797, 5.2852]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.2813, 4.5703, 5.2852]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.2813, 1.6797, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.2813, 4.5703, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 9356774,
+      }),
+      Object.freeze({
+        position: Object.freeze([-5.6758, 4.9219, -2.0313]),
+        size: Object.freeze([1.0156, 1.5625]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 9684477,
+      }),
+      Object.freeze({
+        position: Object.freeze([5.6758, 4.9219, -2.0313]),
+        size: Object.freeze([1.0156, 1.5625]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 9684477,
+      }),
+      Object.freeze({
+        position: Object.freeze([-5.6758, 4.9219, 1.0938]),
+        size: Object.freeze([1.0156, 1.5625]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 9684477,
+      }),
+      Object.freeze({
+        position: Object.freeze([5.6758, 4.9219, 1.0938]),
+        size: Object.freeze([1.0156, 1.5625]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 9684477,
+      }),
+      Object.freeze({
+        position: Object.freeze([0, 5.1172, 5.2656]),
+        size: Object.freeze([1.4844, 1.4844]),
+        tint: 14264411,
+      }),
+    ]),
+  }),
+  c1_civic_morningstar_stepped_vault_auction_hall: Object.freeze({
+    span: Object.freeze([222, 222, 174]),
+    shellSpec: Object.freeze({
+      mode: "procedural",
+      culture: "morningstar",
+      wealthTier: 3,
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 1,
+          floorId: 0,
+          floorY: 0,
+          ceiling: 3.2813,
+          kind: "auction_hall",
+          x: 0.1953,
+          z: -0.9766,
+          hx: 6.2109,
+          hz: 5.0391,
+          doors: Object.freeze([
+            Object.freeze({
+              x: 0.1953,
+              z: 3.2625,
+              hx: 1.1328,
+              hz: 0.8,
+            }),
+          ]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -3.4766,
+              z: 3.6425,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -3.4766,
+              z: -5.5957,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.8672,
+              z: 3.6425,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.8672,
+              z: -5.5957,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -5.5956,
+              z: -0.9766,
+              hx: 0.42,
+              hz: 0.6641,
+            }),
+            Object.freeze({
+              x: 5.9862,
+              z: -0.9766,
+              hx: 0.42,
+              hz: 0.6641,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -5.0781,
+              z: 0,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "south",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+        Object.freeze({
+          roomId: 2,
+          floorId: 1,
+          floorY: 3.2813,
+          ceiling: 3.4375,
+          kind: "gallery",
+          x: 0.1953,
+          z: -0.9766,
+          hx: 6.2109,
+          hz: 5.0391,
+          doors: Object.freeze([]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -3.4766,
+              z: 3.6425,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -3.4766,
+              z: -5.5957,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.8672,
+              z: 3.6425,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 3.8672,
+              z: -5.5957,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -5.0781,
+              z: 0,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "north",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+      ]),
+    }),
+    interiorMode: "procedural",
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -8.6719,
+          y: -1.09375,
+          z: -6.7969,
+        }),
+        Object.freeze({
+          x: 8.6719,
+          y: -1.09375,
+          z: -6.7969,
+        }),
+        Object.freeze({
+          x: -8.6719,
+          y: -1.09375,
+          z: 6.7969,
+        }),
+        Object.freeze({
+          x: 8.6719,
+          y: -1.09375,
+          z: 6.7969,
+        }),
+      ]),
+    }),
+    glassPanes: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-3.4766, 1.6797, 4.2305]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.4766, 4.5703, 4.2305]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.4766, 1.6797, -6.1836]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.4766, 4.5703, -6.1836]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.8672, 1.6797, 4.2305]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.8672, 4.5703, 4.2305]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.8672, 1.6797, -6.1836]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([3.8672, 4.5703, -6.1836]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([-8.3711, 2.0313, -0.9766]),
+        size: Object.freeze([1.3281, 1.25]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([8.3711, 2.0313, -0.9766]),
+        size: Object.freeze([1.3281, 1.25]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 14205844,
+      }),
+      Object.freeze({
+        position: Object.freeze([0.1953, 10.5469, -2.9922]),
+        size: Object.freeze([0.9375, 1.4063]),
+        tint: 15126428,
+      }),
+      Object.freeze({
+        position: Object.freeze([-1.8203, 10.5469, -0.9766]),
+        size: Object.freeze([0.9375, 1.4063]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 15126428,
+      }),
+      Object.freeze({
+        position: Object.freeze([0.1953, 10.5469, 1.0391]),
+        size: Object.freeze([0.9375, 1.4063]),
+        tint: 15126428,
+      }),
+      Object.freeze({
+        position: Object.freeze([2.2109, 10.5469, -0.9766]),
+        size: Object.freeze([0.9375, 1.4063]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 15126428,
+      }),
+    ]),
+  }),
+  c1_civic_adventurer_guild_grand_headquarters: Object.freeze({
+    span: Object.freeze([232, 206, 153]),
+    shellSpec: Object.freeze({
+      mode: "procedural",
+      culture: "morningstar",
+      wealthTier: 3,
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 1,
+          floorId: 0,
+          floorY: 0,
+          ceiling: 3.2813,
+          kind: "guild_hall",
+          x: -0.8203,
+          z: -0.625,
+          hx: 6.2109,
+          hz: 4.5703,
+          doors: Object.freeze([
+            Object.freeze({
+              x: -0.8203,
+              z: 3.1453,
+              hx: 1.1328,
+              hz: 0.8,
+            }),
+          ]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -4.4922,
+              z: 3.5253,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -4.4922,
+              z: -4.7753,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 2.8516,
+              z: 3.5253,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 2.8516,
+              z: -4.7753,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -6.0938,
+              z: -0.1172,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "south",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+        Object.freeze({
+          roomId: 2,
+          floorId: 1,
+          floorY: 3.2813,
+          ceiling: 3.4375,
+          kind: "briefing_gallery",
+          x: -0.8203,
+          z: -0.625,
+          hx: 6.2109,
+          hz: 4.5703,
+          doors: Object.freeze([]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -4.4922,
+              z: 3.5253,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -4.4922,
+              z: -4.7753,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 2.8516,
+              z: 3.5253,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 2.8516,
+              z: -4.7753,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -6.0938,
+              z: -0.1172,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "north",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+      ]),
+    }),
+    interiorMode: "procedural",
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -9.0625,
+          y: -1.09375,
+          z: -5.9765,
+        }),
+        Object.freeze({
+          x: 9.0625,
+          y: -1.09375,
+          z: -5.9765,
+        }),
+        Object.freeze({
+          x: -9.0625,
+          y: -1.09375,
+          z: 5.9765,
+        }),
+        Object.freeze({
+          x: 9.0625,
+          y: -1.09375,
+          z: 5.9765,
+        }),
+      ]),
+    }),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-3.0469, 3.75, 4.6094]),
+        size: Object.freeze([1.15, 3.1]),
+        tint: 2509949,
+        pin: "top",
+        amplitude: 0.1,
+        phase: 0.2,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.3281, 3.75, 4.6094]),
+        size: Object.freeze([1.15, 3.1]),
+        tint: 12749358,
+        pin: "top",
+        amplitude: 0.1,
+        phase: 1.4,
+      }),
+    ]),
+    glassPanes: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-4.4922, 1.6797, 4.1133]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([-4.4922, 4.5703, 4.1133]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([-4.4922, 1.6797, -5.3633]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([-4.4922, 4.5703, -5.3633]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([2.8516, 1.6797, 4.1133]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([2.8516, 4.5703, 4.1133]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([2.8516, 1.6797, -5.3633]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+      Object.freeze({
+        position: Object.freeze([2.8516, 4.5703, -5.3633]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 14927756,
+      }),
+    ]),
+  }),
+  c1_civic_astral_orrery_alchemical_spire: Object.freeze({
+    span: Object.freeze([160, 255, 125]),
+    shellSpec: Object.freeze({
+      mode: "procedural",
+      culture: "morningstar",
+      wealthTier: 3,
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 1,
+          floorId: 0,
+          floorY: 0,
+          ceiling: 3,
+          kind: "alchemy_hall",
+          x: -0.5938,
+          z: -0.0625,
+          hx: 3.7813,
+          hz: 3.2188,
+          doors: Object.freeze([
+            Object.freeze({
+              x: -0.5938,
+              z: 2.3563,
+              hx: 0.9063,
+              hz: 0.8,
+            }),
+          ]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -2.8438,
+              z: 2.7363,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -2.8438,
+              z: -2.8613,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 1.6563,
+              z: 2.7363,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 1.6563,
+              z: -2.8613,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -3.5,
+              z: 0.4063,
+              hx: 0.8075,
+              hz: 2,
+              landing: "south",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+        Object.freeze({
+          roomId: 2,
+          floorId: 1,
+          floorY: 3,
+          ceiling: 2.875,
+          kind: "astrolabe_study",
+          x: -0.5938,
+          z: -0.0625,
+          hx: 3.7813,
+          hz: 3.2188,
+          doors: Object.freeze([]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -2.8438,
+              z: 2.7363,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -2.8438,
+              z: -2.8613,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 1.6563,
+              z: 2.7363,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 1.6563,
+              z: -2.8613,
+              hx: 0.4688,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -3.5,
+              z: 0.4063,
+              hx: 0.8075,
+              hz: 2,
+              landing: "north",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+      ]),
+    }),
+    interiorMode: "procedural",
+    foundationMeta: Object.freeze({
+      plinthDepthM: 0.875,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -5,
+          y: -0.875,
+          z: -3.9063,
+        }),
+        Object.freeze({
+          x: 5,
+          y: -0.875,
+          z: -3.9063,
+        }),
+        Object.freeze({
+          x: -5,
+          y: -0.875,
+          z: 3.9063,
+        }),
+        Object.freeze({
+          x: 5,
+          y: -0.875,
+          z: 3.9063,
+        }),
+      ]),
+    }),
+    glassPanes: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-2.8438, 1.3438, 3.2906]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([-2.8438, 4.0313, 3.2906]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([-2.8438, 1.3438, -3.4156]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([-2.8438, 4.0313, -3.4156]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.6563, 1.3438, 3.2906]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.6563, 4.0313, 3.2906]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.6563, 1.3438, -3.4156]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.6563, 4.0313, -3.4156]),
+        size: Object.freeze([0.9375, 0.9375]),
+        tint: 8378101,
+      }),
+      Object.freeze({
+        position: Object.freeze([-0.5938, 8.5625, -1.3875]),
+        size: Object.freeze([0.5625, 0.875]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([-1.9188, 8.5625, -0.0625]),
+        size: Object.freeze([0.5625, 0.875]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([-0.5938, 8.5625, 1.2625]),
+        size: Object.freeze([0.5625, 0.875]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([0.7313, 8.5625, -0.0625]),
+        size: Object.freeze([0.5625, 0.875]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([-0.5938, 10.4375, -1.3875]),
+        size: Object.freeze([0.5625, 0.875]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([-1.9188, 10.4375, -0.0625]),
+        size: Object.freeze([0.5625, 0.875]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([-0.5938, 10.4375, 1.2625]),
+        size: Object.freeze([0.5625, 0.875]),
+        tint: 8577279,
+      }),
+      Object.freeze({
+        position: Object.freeze([0.7313, 10.4375, -0.0625]),
+        size: Object.freeze([0.5625, 0.875]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+        tint: 8577279,
+      }),
+    ]),
+  }),
+  c1_civic_greyharbor_gantry_drydock_shipyard: Object.freeze({
+    span: Object.freeze([238, 195, 171]),
+    shellSpec: Object.freeze({
+      mode: "procedural",
+      culture: "morningstar",
+      wealthTier: 3,
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 1,
+          floorId: 0,
+          floorY: 0,
+          ceiling: 3.2813,
+          kind: "shipwright_workshop",
+          x: 4.2578,
+          z: -0.0781,
+          hx: 4.2578,
+          hz: 5.8203,
+          doors: Object.freeze([
+            Object.freeze({
+              x: 4.2578,
+              z: 4.9422,
+              hx: 1.1328,
+              hz: 0.8,
+            }),
+          ]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: 2.1289,
+              z: 5.3222,
+              hx: 0.65,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: 0.9375,
+              z: 1.6797,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "south",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+        Object.freeze({
+          roomId: 2,
+          floorId: 1,
+          floorY: 3.2813,
+          ceiling: 3.2813,
+          kind: "sail_loft",
+          x: 4.2578,
+          z: -0.0781,
+          hx: 4.2578,
+          hz: 5.8203,
+          doors: Object.freeze([]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: 2.1289,
+              z: 5.3222,
+              hx: 0.65,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: 0.9375,
+              z: 1.6797,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "north",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+      ]),
+    }),
+    interiorMode: "procedural",
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -9.2969,
+          y: -1.09375,
+          z: -6.6797,
+        }),
+        Object.freeze({
+          x: 9.2969,
+          y: -1.09375,
+          z: -6.6797,
+        }),
+        Object.freeze({
+          x: -9.2969,
+          y: -1.09375,
+          z: 6.6797,
+        }),
+        Object.freeze({
+          x: 9.2969,
+          y: -1.09375,
+          z: 6.6797,
+        }),
+      ]),
+    }),
+    kineticParts: Object.freeze([
+      Object.freeze({
+        node: "gantry_hoist",
+        mode: "actuator",
+        axis: Object.freeze([0, 1, 0]),
+        pivot: Object.freeze([-4.6094, 11.875, -0.0391]),
+        amplitude: 0.48,
+        speed: 1.8,
+      }),
+    ]),
+  }),
+  c1_civic_three_story_banquet_grand_tavern: Object.freeze({
+    span: Object.freeze([200, 212, 169]),
+    shellSpec: Object.freeze({
+      mode: "procedural",
+      culture: "morningstar",
+      wealthTier: 3,
+      rooms: Object.freeze([
+        Object.freeze({
+          roomId: 1,
+          floorId: 0,
+          floorY: 0,
+          ceiling: 3.2813,
+          kind: "tavern",
+          x: 0.5859,
+          z: -0.8594,
+          hx: 6.2109,
+          hz: 4.7266,
+          doors: Object.freeze([
+            Object.freeze({
+              x: 0.5859,
+              z: 3.0672,
+              hx: 1.1328,
+              hz: 0.8,
+            }),
+          ]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -3.0859,
+              z: 3.4472,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -3.0859,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 4.2578,
+              z: 3.4472,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 4.2578,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -4.6875,
+              z: -0.1953,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "south",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+        Object.freeze({
+          roomId: 2,
+          floorId: 1,
+          floorY: 3.2813,
+          ceiling: 3.5938,
+          kind: "banquet_gallery",
+          x: 0.5859,
+          z: -0.8594,
+          hx: 6.2109,
+          hz: 4.7266,
+          doors: Object.freeze([]),
+          windows: Object.freeze([
+            Object.freeze({
+              x: -3.0859,
+              z: 3.4472,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: -3.0859,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 4.2578,
+              z: 3.4472,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+            Object.freeze({
+              x: 4.2578,
+              z: -5.166,
+              hx: 0.5859,
+              hz: 0.42,
+            }),
+          ]),
+          stairs: Object.freeze([
+            Object.freeze({
+              x: -4.6875,
+              z: -0.1953,
+              hx: 0.8231,
+              hz: 3.2813,
+              landing: "north",
+            }),
+          ]),
+          fixed: Object.freeze([]),
+        }),
+      ]),
+    }),
+    interiorMode: "procedural",
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -7.8125,
+          y: -1.09375,
+          z: -6.6015,
+        }),
+        Object.freeze({
+          x: 7.8125,
+          y: -1.09375,
+          z: -6.6015,
+        }),
+        Object.freeze({
+          x: -7.8125,
+          y: -1.09375,
+          z: 6.6015,
+        }),
+        Object.freeze({
+          x: 7.8125,
+          y: -1.09375,
+          z: 6.6015,
+        }),
+      ]),
+    }),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-4.0625, 3.6719, 5.1563]),
+        size: Object.freeze([1.15, 2.85]),
+        tint: 10234667,
+        pin: "top",
+        amplitude: 0.1,
+        phase: 0.3,
+      }),
+      Object.freeze({
+        position: Object.freeze([5.1563, 3.6719, 5.1563]),
+        size: Object.freeze([1.15, 2.85]),
+        tint: 12088106,
+        pin: "top",
+        amplitude: 0.1,
+        phase: 1.7,
+      }),
+    ]),
+    glassPanes: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-3.0859, 1.6797, 4.0352]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.0859, 4.5703, 4.0352]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.0859, 1.6797, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([-3.0859, 4.5703, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([4.2578, 1.6797, 4.0352]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([4.2578, 4.5703, 4.0352]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([4.2578, 1.6797, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([4.2578, 4.5703, -5.7539]),
+        size: Object.freeze([1.1719, 1.1719]),
+        tint: 15122046,
+      }),
+      Object.freeze({
+        position: Object.freeze([-0.8203, 10.3125, 0.9102]),
+        size: Object.freeze([1.0156, 1.25]),
+        tint: 15911036,
+      }),
+      Object.freeze({
+        position: Object.freeze([-0.8203, 10.3125, -2.6289]),
+        size: Object.freeze([1.0156, 1.25]),
+        tint: 15911036,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.9922, 10.3125, 0.9102]),
+        size: Object.freeze([1.0156, 1.25]),
+        tint: 15911036,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.9922, 10.3125, -2.6289]),
+        size: Object.freeze([1.0156, 1.25]),
+        tint: 15911036,
+      }),
+    ]),
+  }),
+  c5_civ_carillon_astronomic_clocktower: Object.freeze({
+    span: Object.freeze([125, 254, 125]),
+    foundationMeta: Object.freeze({
+      plinthDepthM: 0.875,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -3.9063,
+          y: -0.875,
+          z: -3.9063,
+        }),
+        Object.freeze({
+          x: 3.9063,
+          y: -0.875,
+          z: -3.9063,
+        }),
+        Object.freeze({
+          x: -3.9063,
+          y: -0.875,
+          z: 3.9063,
+        }),
+        Object.freeze({
+          x: 3.9063,
+          y: -0.875,
+          z: 3.9063,
+        }),
+      ]),
+    }),
+    kineticParts: Object.freeze([
+      Object.freeze({
+        node: "minute",
+        mode: "clock",
+        axis: Object.freeze([0, 0, 1]),
+        pivot: Object.freeze([0, 7.4063, 2.125]),
+        periodHours: 1,
+      }),
+      Object.freeze({
+        node: "hour",
+        mode: "clock",
+        axis: Object.freeze([0, 0, 1]),
+        pivot: Object.freeze([0, 7.4063, 2.125]),
+        periodHours: 12,
+      }),
+    ]),
+  }),
+  c5_civ_griffin_basin_fountain_plaza_pavilion: Object.freeze({
+    span: Object.freeze([129, 188, 129]),
+    foundationMeta: Object.freeze({
+      plinthDepthM: 0.875,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -4.0313,
+          y: -0.875,
+          z: -4.0313,
+        }),
+        Object.freeze({
+          x: 4.0313,
+          y: -0.875,
+          z: -4.0313,
+        }),
+        Object.freeze({
+          x: -4.0313,
+          y: -0.875,
+          z: 4.0313,
+        }),
+        Object.freeze({
+          x: 4.0313,
+          y: -0.875,
+          z: 4.0313,
+        }),
+      ]),
+    }),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-1.2188, 2.625, 3.0625]),
+        size: Object.freeze([0.95, 2.1]),
+        tint: 2905728,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 0.2,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.1563, 2.625, 3.0625]),
+        size: Object.freeze([0.95, 2.1]),
+        tint: 12883000,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 1.4,
+      }),
+      Object.freeze({
+        position: Object.freeze([-1.2188, 2.625, -3.0625]),
+        size: Object.freeze([0.95, 2.1]),
+        tint: 12883000,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 2.1,
+      }),
+      Object.freeze({
+        position: Object.freeze([1.1563, 2.625, -3.0625]),
+        size: Object.freeze([0.95, 2.1]),
+        tint: 2905728,
+        pin: "top",
+        amplitude: 0.08,
+        phase: 3.3,
+      }),
+    ]),
+    waterFeatures: Object.freeze([
+      Object.freeze({
+        kind: "surface",
+        position: Object.freeze([0, 0.56, 0]),
+        size: Object.freeze([2, 2]),
+        tint: 3909304,
+      }),
+      Object.freeze({
+        kind: "surface",
+        position: Object.freeze([0, 1.62, 0]),
+        size: Object.freeze([0.82, 0.82]),
+        tint: 5554900,
+      }),
+      Object.freeze({
+        kind: "jet",
+        position: Object.freeze([0, 2.82, 0]),
+        size: Object.freeze([0.13, 0.88]),
+        tint: 8316919,
+      }),
+      Object.freeze({
+        kind: "cascade",
+        position: Object.freeze([0, 1.09, 0.52]),
+        size: Object.freeze([0.36, 0.94]),
+      }),
+      Object.freeze({
+        kind: "cascade",
+        position: Object.freeze([0, 1.09, -0.52]),
+        size: Object.freeze([0.36, 0.94]),
+        rotation: Object.freeze([0, 3.141592653589793, 0]),
+      }),
+      Object.freeze({
+        kind: "cascade",
+        position: Object.freeze([0.52, 1.09, 0]),
+        size: Object.freeze([0.36, 0.94]),
+        rotation: Object.freeze([0, 1.570796, 0]),
+      }),
+      Object.freeze({
+        kind: "cascade",
+        position: Object.freeze([-0.52, 1.09, 0]),
+        size: Object.freeze([0.36, 0.94]),
+        rotation: Object.freeze([0, -1.570796, 0]),
+      }),
+    ]),
+  }),
+  c5_civ_twin_turret_portcullis_gatehouse: Object.freeze({
+    span: Object.freeze([194, 198, 125]),
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -7.5781,
+          y: -1.09375,
+          z: -4.8828,
+        }),
+        Object.freeze({
+          x: 7.5781,
+          y: -1.09375,
+          z: -4.8828,
+        }),
+        Object.freeze({
+          x: -7.5781,
+          y: -1.09375,
+          z: 4.8828,
+        }),
+        Object.freeze({
+          x: 7.5781,
+          y: -1.09375,
+          z: 4.8828,
+        }),
+      ]),
+    }),
+    kineticParts: Object.freeze([
+      Object.freeze({
+        node: "portcullis",
+        mode: "actuator",
+        axis: Object.freeze([-1, 0, 0]),
+        pivot: Object.freeze([0, 5.3125, 1.0547]),
+        amplitude: 0.34,
+        speed: 2.2,
+      }),
+    ]),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-5.0781, 5.9375, 4.8438]),
+        size: Object.freeze([1.2, 3.6]),
+        tint: 9380900,
+        pin: "top",
+        amplitude: 0.11,
+        phase: 0.1,
+      }),
+      Object.freeze({
+        position: Object.freeze([5, 5.9375, 4.8438]),
+        size: Object.freeze([1.2, 3.6]),
+        tint: 9380900,
+        pin: "top",
+        amplitude: 0.11,
+        phase: 1.5,
+      }),
+    ]),
+  }),
+  c5_civ_vaulted_colonnade_arcade_market: Object.freeze({
+    span: Object.freeze([178, 180, 156]),
+    foundationMeta: Object.freeze({
+      plinthDepthM: 1.0938,
+      slopeAnchors: Object.freeze([
+        Object.freeze({
+          x: -6.9531,
+          y: -1.09375,
+          z: -6.0938,
+        }),
+        Object.freeze({
+          x: 6.9531,
+          y: -1.09375,
+          z: -6.0938,
+        }),
+        Object.freeze({
+          x: -6.9531,
+          y: -1.09375,
+          z: 6.0938,
+        }),
+        Object.freeze({
+          x: 6.9531,
+          y: -1.09375,
+          z: 6.0938,
+        }),
+      ]),
+    }),
+    clothParts: Object.freeze([
+      Object.freeze({
+        position: Object.freeze([-7.1484, 2.9688, -3.5156]),
+        size: Object.freeze([2.8, 1.45]),
+        rotation: Object.freeze([-0.88, -1.5707963267948966, 0]),
+        tint: 11876151,
+        pin: "top",
+        amplitude: 0.07,
+        phase: 0.1,
+      }),
+      Object.freeze({
+        position: Object.freeze([-7.1484, 2.9688, 0]),
+        size: Object.freeze([2.8, 1.45]),
+        rotation: Object.freeze([-0.88, -1.5707963267948966, 0]),
+        tint: 13933112,
+        pin: "top",
+        amplitude: 0.07,
+        phase: 0.9,
+      }),
+      Object.freeze({
+        position: Object.freeze([-7.1484, 2.9688, 3.5156]),
+        size: Object.freeze([2.8, 1.45]),
+        rotation: Object.freeze([-0.88, -1.5707963267948966, 0]),
+        tint: 11876151,
+        pin: "top",
+        amplitude: 0.07,
+        phase: 1.8,
+      }),
+      Object.freeze({
+        position: Object.freeze([7.1484, 2.9688, -3.5156]),
+        size: Object.freeze([2.8, 1.45]),
+        rotation: Object.freeze([-0.88, 1.5707963267948966, 0]),
+        tint: 3103367,
+        pin: "top",
+        amplitude: 0.07,
+        phase: 0.4,
+      }),
+      Object.freeze({
+        position: Object.freeze([7.1484, 2.9688, 0]),
+        size: Object.freeze([2.8, 1.45]),
+        rotation: Object.freeze([-0.88, 1.5707963267948966, 0]),
+        tint: 13208370,
+        pin: "top",
+        amplitude: 0.07,
+        phase: 1.3,
+      }),
+      Object.freeze({
+        position: Object.freeze([7.1484, 2.9688, 3.5156]),
+        size: Object.freeze([2.8, 1.45]),
+        rotation: Object.freeze([-0.88, 1.5707963267948966, 0]),
+        tint: 3103367,
+        pin: "top",
+        amplitude: 0.07,
+        phase: 2.2,
+      }),
+      Object.freeze({
+        position: Object.freeze([-2.4219, 3.4375, 5.9766]),
+        size: Object.freeze([1.05, 2.8]),
+        tint: 11022898,
+        pin: "top",
+        amplitude: 0.09,
+        phase: 0.5,
+      }),
+      Object.freeze({
+        position: Object.freeze([2.3438, 3.4375, 5.9766]),
+        size: Object.freeze([1.05, 2.8]),
+        tint: 3103367,
+        pin: "top",
+        amplitude: 0.09,
+        phase: 1.9,
+      }),
+    ]),
+  }),
+});
+
+function getW01MeasuredSample(id) {
+  return W01_STATIC_METADATA[id];
+}
 
 function buildV3SplitColliders(id, halfW, halfD, yShift, wallTop, doorW, doorH, throughPassage) {
   const wallT = 0.5;
@@ -1534,8 +4380,12 @@ export function upgradeCivicMastercraftEntry(entry) {
   const spec = CIVIC_V3_SPECS[entry.id];
   if (!spec) return entry;
 
-  const { vs, span, doorW, doorH, build } = spec;
-  const yShift = -(4 * vs);
+  const isW01 = W01_POLISHED_CIVIC_IDS.has(entry.id);
+  const w01Sample = isW01 ? getW01MeasuredSample(entry.id) : null;
+  const { vs, doorW, doorH, build } = spec;
+  const span = isW01 ? w01Sample.span : spec.span;
+  const gradeCells = isW01 ? (spec.gradeCells ?? 14) : 4;
+  const yShift = -(gradeCells * vs);
   const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
   const halfW = +(w / 2).toFixed(5);
   const halfD = +(d / 2).toFixed(5);
@@ -1610,10 +4460,32 @@ export function upgradeCivicMastercraftEntry(entry) {
     zeroFloatingVoxelsVerified: true,
   });
 
+  if (!isW01) {
+    return Object.freeze({
+      ...upgraded,
+      bounds: shiftedBounds,
+      colliders,
+      buildingMeta,
+    });
+  }
+
   return Object.freeze({
     ...upgraded,
     bounds: shiftedBounds,
     colliders,
     buildingMeta,
+    ...(w01Sample.shellSpec ? { shellSpec: w01Sample.shellSpec } : {}),
+    ...(w01Sample.interiorMode ? { interiorMode: w01Sample.interiorMode } : {}),
+    ...(w01Sample.foundationMeta ? { foundationMeta: w01Sample.foundationMeta } : {}),
+    ...(w01Sample.kineticParts ? { kineticParts: w01Sample.kineticParts } : {}),
+    ...(w01Sample.clothParts ? { clothParts: w01Sample.clothParts } : {}),
+    ...(w01Sample.glassPanes ? { glassPanes: w01Sample.glassPanes } : {}),
+    ...(w01Sample.waterFeatures ? { waterFeatures: w01Sample.waterFeatures } : {}),
+    ...(entry.id === 'c1_civic_dawn_crown_twin_belfry_sanctuary'
+      ? {
+          monumentSpec: TWIN_BELFRY_SANCTUARY_MONUMENT_SPEC,
+          buildMonumentSlice: buildTwinBelfrySanctuaryMonumentSlice,
+        }
+      : {}),
   });
 }
