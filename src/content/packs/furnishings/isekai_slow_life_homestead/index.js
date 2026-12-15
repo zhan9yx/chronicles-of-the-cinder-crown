@@ -36,6 +36,7 @@ import {
 } from './voxelHomesteadMesher.js';
 import { HOMESTEAD_FARM_LIVESTOCK_RECIPES } from './homesteadRecipesFarmLivestock.js';
 import { HOMESTEAD_WORKSHOP_LIVING_RECIPES } from './homesteadRecipesWorkshopLiving.js';
+import { upgradeHomesteadPart1Entry } from './mastercraftPart1.js';
 
 export const HOMESTEAD_RECIPE_MAP = Object.freeze({
   ...HOMESTEAD_FARM_LIVESTOCK_RECIPES,
@@ -1617,7 +1618,7 @@ const HOMESTEAD_SPECS = [
 ];
 
 export const HOMESTEAD_ENTRIES = Object.freeze(
-  HOMESTEAD_SPECS.map((spec) => createHomesteadEntry(spec))
+  HOMESTEAD_SPECS.map((spec) => upgradeHomesteadPart1Entry(createHomesteadEntry(spec)))
 );
 
 export const pack = Object.freeze({
