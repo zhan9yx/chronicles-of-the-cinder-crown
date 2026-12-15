@@ -1,12 +1,12 @@
 /**
  * @file src/content/packs/relics_artifacts/artisan_crafts_music_and_alchemy/index.js
- * Wave 8 Round C8 Agent 6 Lazy-Loadable Asset Pack:
+ * Wave 8 Round C8 Agent 6 Lazy-Loadable Asset Pack (Session 2 Voxel V3 Mastercraft Wave 04 Carbon-01 Part 1/2):
  * `pack_c8_artisan_crafts_music_and_alchemy` (domain: 'relics_artifacts').
  *
  * Exports 32 masterwork artisan crafts, playable musical instruments (`weapon_tool`),
  * brewed alchemical elixirs, enchanted travel lanterns, astrolabe navigation tools,
  * and naturalist collector journals (`relic`) with stable i18n keys (`i18nKey` / `i18nLoreKey`),
- * `artisanMasterworkMeta`, 6-neighbor grounded V2 Baked-AO micro-voxel geometry, and >= 8 distinct colors.
+ * `artisanMasterworkMeta`, 6-neighbor grounded Baked-AO micro-voxel geometry, and >= 8 distinct colors.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -18,6 +18,7 @@ import {
 } from './artisanVoxelMesher.js';
 import { CRAFTS_AND_MUSIC_SPECS } from './sculptorsCraftsAndMusic.js';
 import { ALCHEMY_AND_CURIOS_SPECS } from './sculptorsAlchemyAndCurios.js';
+import { upgradeArtisanPart1Entry } from './mastercraftPart1.js';
 
 export const ARTISAN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -301,7 +302,7 @@ function createArtisanEntryDescriptor(spec) {
 const ALL_ARTISAN_SPECS = [...CRAFTS_AND_MUSIC_SPECS, ...ALCHEMY_AND_CURIOS_SPECS];
 
 export const ARTISAN_MASTERWORK_ENTRIES = Object.freeze(
-  ALL_ARTISAN_SPECS.map((spec) => createArtisanEntryDescriptor(spec))
+  ALL_ARTISAN_SPECS.map((spec) => upgradeArtisanPart1Entry(createArtisanEntryDescriptor(spec)))
 );
 
 export { ARTISAN_SHARED_MATERIAL_KEYS };
