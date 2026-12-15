@@ -29,6 +29,7 @@ import {
 import { RARE_CRITTER_SPECS } from './rareCritterSpecs.js';
 import { RARE_MOUNT_SPECS } from './rareMountSpecs.js';
 import { upgradeC9RareCompanionPart1Entry } from './mastercraftPart1.js';
+import { upgradeC9RareCompanionPart2Entry } from './mastercraftPart2.js';
 
 export { RARE_MOUNT_SPECS, RARE_CRITTER_SPECS };
 
@@ -282,7 +283,9 @@ function createRareCompanionEntry(spec) {
 export const RARE_MOUNT_ENTRIES = Object.freeze(
   RARE_MOUNT_SPECS.map((spec) => upgradeC9RareCompanionPart1Entry(createRareCompanionEntry(spec)))
 );
-export const RARE_CRITTER_ENTRIES = Object.freeze(RARE_CRITTER_SPECS.map(createRareCompanionEntry));
+export const RARE_CRITTER_ENTRIES = Object.freeze(
+  RARE_CRITTER_SPECS.map((spec) => upgradeC9RareCompanionPart2Entry(createRareCompanionEntry(spec)))
+);
 
 const ALL_ENTRIES = Object.freeze([...RARE_MOUNT_ENTRIES, ...RARE_CRITTER_ENTRIES]);
 
