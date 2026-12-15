@@ -17,6 +17,7 @@ import {
   TAVERN_VOXEL_SIZE_M,
   buildTavernVisualHandle,
 } from './tavernVoxelMesher.js';
+import { upgradePart1TavernEntry } from './mastercraftPart1.js';
 
 export const C7_TAVERN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -202,7 +203,7 @@ function createTavernCraftEntry(spec) {
 }
 
 export const C7_TAVERN_FEAST_ENTRIES = Object.freeze(
-  C7_TAVERN_CATALOG_SPECS.map((spec) => createTavernCraftEntry(spec))
+  C7_TAVERN_CATALOG_SPECS.map((spec) => upgradePart1TavernEntry(createTavernCraftEntry(spec)))
 );
 
 export const pack = Object.freeze({
