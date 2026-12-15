@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/index.js
- * Round C6 Agent 7 Asset Pack (Resculpt Wave R2 V2 Upgrade):
+ * Round C6 Agent 7 Asset Pack (Resculpt Wave R2 V2 + Wave 03 V3 Mastercraft Part 1 Upgrade):
  * `pack_c6_camp_feasts_and_tavern_dishes`
  *
  * Exports 32 camp cookware sets, tavern hard dishes, seafood platters, frontier monster
@@ -9,10 +9,10 @@
  *
  * Strictly enforces:
  * - 4-level relative imports to PolymorphicBaseClasses.js, validators.js, and VoxelCraftKernel.js.
- * - Single vertex-colored draw call (maxDrawCalls: 1, declaredDrawCalls: 1, buffers.length === 1).
+ * - Single vertex-colored draw call on legacy budgetVariant (maxDrawCalls: 1, declaredDrawCalls: 1).
  * - maxPrimitives: 48, maxVertices: 2400, usesSmoothPrimitives: false.
  * - Grounded feet_bottom_center pivot (0, 0, 0) with bounds.min.y === 0.
- * - 26-neighbor Baked Vertex AO (`craftTier: 'v2_sculpted'`, `hasBakedAO: true`).
+ * - 26-neighbor Baked Vertex AO (`hasBakedAO: true`).
  */
 
 import { MonsterCulinaryIngredientAndDishBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -24,6 +24,7 @@ import {
   FEAST_VOXEL_SIZE_M,
   buildFeastVisualHandle,
 } from './feastVoxelMesher.js';
+import { upgradeCampFeastPart1Entry } from './mastercraftPart1.js';
 
 export const C6_FEAST_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -204,7 +205,7 @@ function createCampFeastEntry(spec) {
 }
 
 export const C6_CAMP_FEAST_ENTRIES = Object.freeze(
-  C6_FEAST_CATALOG_SPECS.map((spec) => createCampFeastEntry(spec))
+  C6_FEAST_CATALOG_SPECS.map((spec) => upgradeCampFeastPart1Entry(createCampFeastEntry(spec)))
 );
 
 export const pack = Object.freeze({
