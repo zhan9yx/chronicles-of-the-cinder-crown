@@ -7,6 +7,8 @@
  */
 
 import * as THREE from 'three';
+import { SpecialMaterialChannels, voxelSurfaceChannel } from '../core/asset_runtime/SpecialMaterialChannels.js';
+import { liveExemplar, borrowPreview, avatarLabels } from './LiveExemplars.js';
 import { actionNames } from '../core/creature_motion/CreatureActions.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import manifest from '../content/packs/manifest.json' with { type: 'json' };
@@ -911,11 +913,13 @@ function applyNodeTransform(targetObj, srcNode) {
  * into a live renderable THREE.Group + exact mesh/vertex/triangle/AO telemetry.
  */
 export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLevel = 0) {
+  if (builtHandle?.nativePreview) return borrowPreview(builtHandle,wireframe,analyzeVertexColorAO);
   const group = new THREE.Group();
   const seen = new Set();
   const bindings = [];
   const createdGeos = [];
   const createdMats = [];
+  const channels = new SpecialMaterialChannels();
   let totalVertices = 0;
   let totalTriangles = 0;
   let drawCalls = 0;
@@ -925,14 +929,20 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     if (!res) return;
     const geo = res instanceof THREE.BufferGeometry ? res : res.geometry;
     const hasVC = res instanceof THREE.BufferGeometry ? Boolean(geo.getAttribute('color')) : res.hasVertexColors;
-    const mat = makeMaterialForKey(materialKey, hasVC, wireframe);
+    const key = hasVC && voxelSurfaceChannel(materialKey);
+    const mat = key ? channels.get(key) : makeMaterialForKey(materialKey, hasVC, wireframe);
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = !String(materialKey).includes('glass');
-    mesh.receiveShadow = true;
+    if (key) {
+      channels.bind(mesh,key);
+      mat.wireframe=wireframe;
+    } else {
+      mesh.castShadow = !String(materialKey).includes('glass');
+      mesh.receiveShadow = true;
+      createdMats.push(mat);
+    }
     if (transformNode) applyNodeTransform(mesh, transformNode);
     parent.add(mesh);
     createdGeos.push(geo);
-    createdMats.push(mat);
 
     const posAttr = geo.getAttribute('position');
     totalVertices += posAttr ? posAttr.count : 0;
@@ -1046,10 +1056,12 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     geometries: createdGeos,
     aoAnalysis,
     stats: { totalVertices, totalTriangles, drawCalls },
+    updateSurfaces:(seconds,hour)=>channels.update(seconds,hour),
     syncPose() {
       for (let i = 0; i < bindings.length; i++) applyNodeTransform(bindings[i].object3D, bindings[i]);
     },
     dispose() {
+      channels.dispose();
       for (const node of bindings) node.object3D = null;
       for (const g of createdGeos) g.dispose();
       for (const m of createdMats) m.dispose();
@@ -1798,6 +1810,9 @@ export class AssetMuseumViewer {
       this.allEntries.push({entry, domain:'fauna', packId:'dev_exemplars', craftTier:entry.craftTier,
         hasBakedAO:true, searchText:entry.name+' '+entry.id});
     }
+    const preview = await liveExemplar(this._requestedAssetId);
+    if (preview) this.allEntries.push({entry:preview, domain:preview.id==='exemplar_slime'?'monsters':'wardrobe',
+      packId:'dev_exemplars',craftTier:preview.craftTier,searchText:preview.name+' '+preview.id});
     let totalEntries = this.allEntries.length;
     let initialVisualRendered = false;
     const batchSize = 10;
@@ -2323,7 +2338,16 @@ export class AssetMuseumViewer {
         button.setAttribute('aria-pressed', String(this.paused));
         return false;
       });
-      for (const key of handle.availableActions || []) {
+      if (handle.avatar) {
+        add('陈列底座', button => {
+          const exhibit = handle.group.userData.mode !== 'exhibit';
+          handle.setMode(exhibit ? 'exhibit' : 'wearable');
+          button.textContent = exhibit ? '移除底座' : '陈列底座';
+          button.setAttribute('aria-pressed',String(exhibit));
+          return false;
+        });
+        for (const [key,label] of Object.entries(avatarLabels)) add(label,select(key));
+      } else for (const key of handle.availableActions || []) {
         if (key!=='special' && !clips.slice(0,4).includes(key) && actionNames[key]) add(actionNames[key],select(key));
       }
     }
@@ -2335,10 +2359,14 @@ export class AssetMuseumViewer {
     requestAnimationFrame(this.nextFrame);
     const now = performance.now();
     const handle = this.activeBuiltHandle;
+    if (!this.paused) this.activeConverted?.updateSurfaces?.(now/1000,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].id==='golden_dusk'?19:12);
     if (!this.paused && typeof handle?.animate === 'function') {
       this.clipTime += Math.min(.1, (now - this.lastTick) / 1000);
       if (handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
-      else handle.animate(this.clipTime, this.activeClip);
+      else if (handle.nativePreview) {
+        const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
+        handle.animate(this.clipTime,this.activeClip,{actionElapsed:once ? this.clipTime%1.55 : this.clipTime});
+      } else handle.animate(this.clipTime, this.activeClip);
       if (!handle.rigSchema) this.activeConverted.syncPose();
     }
     this.lastTick = now;

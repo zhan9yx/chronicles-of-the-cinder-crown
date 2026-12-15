@@ -1,0 +1,276 @@
+import { createSettlementTopology } from '../world/topology/SettlementTopology.js';
+import { worldSight } from './WorldSight.js';
+import { SPECIES } from '../ai/ecology/SpeciesEcology.js';
+import { catalogLoadout } from '../ai/ecology/MoveRepertoire.js';
+import { canPursue,planRegion } from '../world/topology/WildernessPlanner.js';
+import { CampSimulation } from '../ai/ecology/CampSimulation.js';
+import { rollCamp } from '../ai/ecology/VariantSpawner.js';
+import { createCharacter } from '../rules/DnD5eCombatAndSpells.js';
+import { buildSlimeExemplar } from '../core/creature_motion/SlimeExemplar.js';
+
+const distance = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
+const names = {
+  goblin_scavenger:'地精拾荒者',mossback_bear:'苔背熊',skeleton_warden:'守墓骷髅',
+  lizardfolk_stalker:'蜥人猎手',mire_slime:'泥沼史莱姆',
+};
+const skins = {goblin_scavenger:'goblin_iron_raider',skeleton_warden:'sunken_crypt_skeleton_guard',
+  mossback_bear:'bear',lizardfolk_stalker:'lizardfolk'};
+const keyedRoll = seed=>key=>{
+  let h = 2166136261;
+  for (const c of seed+'/'+key) h = Math.imul(h ^ c.charCodeAt(0),16777619);
+  h = Math.imul(h ^ h>>>16,0x7feb352d);
+  return ((h ^ h>>>15)>>>0)/4294967296;
+};
+
+export function terrainAt(graph,p) {
+  const s = graph.sampleMacro(p.x,p.z);
+  const tags = [s.biome,s.macroZone,s.landform].join(' ').toLowerCase();
+  const biomeId = /volcan|lava/.test(tags) ? 'volcanic' : /swamp|marsh/.test(tags) ? 'swamp'
+    : /frost|snow|tundra/.test(tags) ? 'frost' : /coast|beach/.test(tags) ? 'coastal'
+    : /ruin/.test(tags) ? 'ruin' : String(s.biome || 'grassland');
+  return {biomeId,heightM:s.walkableY ?? s.height,waterLevelM:s.waterY ?? -1e4,
+    slope:s.cliffiness ?? 0,walkable:!(s.isWater || s.isLava || s.roadFactor>0.1 || s.anchorId),
+    features:s.features ?? (/fissure/.test(tags)?['fissure']:[])};
+}
+
+function gameLowTide(game) {
+  return game.worldClock.getHourOfDayFloat()%12 < 3;
+}
+
+function topologyFor(graph) {
+  const sites = graph.getMacroSettlementPlacements?.() ?? [];
+  return createSettlementTopology({
+    fixed:graph.getHubTopology?.() ?? graph.fixedCoreHubs,
+    secondary:[...(sites.mediumTowns ?? []),...(sites.neutralEnclaves ?? [])],
+    frontier:sites.smallVillages ?? [],roads:(graph.roads ?? []).filter(r=>r.points?.length>1),
+  });
+}
+
+export class WildernessStream {
+  constructor(game,ports = {}) {
+    this.game = game;
+    this.graph = game.worldDirector?.macroGraph ?? game.macroGraph;
+    this.ports = ports;
+    this.roll = ports.roll ?? keyedRoll(game.seed);
+    this.mounted = new Set();
+    this.dormant = new Map();
+    this.entities = new Map();
+    this.goals = new Map();
+    const species=ports.species ?? SPECIES;
+    this.loadouts=ports.loadouts ?? ((id,biome,tier,actor)=>catalogLoadout(species[id],biome,tier,actor,this.roll));
+    this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,
+      ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
+      observe:id=>this.players.filter(p=>p.alive).map(p=>({kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,
+        crouch:p.stealth,occlusion:!worldSight(game,this.entities.get(id)?.unit.position,p.pos,ports.visible)})),
+    });
+  }
+
+  stream(pos) {
+    if (!this.graph?.sampleMacro) return;
+    const tile = v=>Math.floor(v/250), x=tile(pos.x), z=tile(pos.z);
+    const tide=this.ports.tide?.() ?? {isLowTide:gameLowTide(this.game)};
+    this.highTide=tide.isLowTide===false || (tide.phase ?? tide)==='high';
+    const key = [x,z,tide.isLowTide ?? tide.phase ?? tide].join(',');
+    if (this.key===key) return;
+    this.key = key;
+    this.topology ??= this.ports.topology ?? topologyFor(this.graph);
+    const spawns = [];
+    const samples=new Map();
+    const sampleTerrain=p=>{
+      const key=p.x+'/'+p.z;
+      if (!samples.has(key)) samples.set(key,terrainAt(this.graph,p));
+      return samples.get(key);
+    };
+    for (let i=x-1;i<=x+1;i++) for (let j=z-1;j<=z+1;j++) {
+      const region = {regionId:'outer/'+i+'/'+j,min:{x:i*250,y:0,z:j*250},max:{x:(i+1)*250,y:0,z:(j+1)*250}};
+      spawns.push(...planRegion({region,topology:this.topology,roll:this.roll,
+        sampleTerrain,tide,
+        densityByRing:this.ports.densityByRing ?? {R1:0.15,R2:3,R3:7}}));
+    }
+    const wanted = new Set(spawns.map(s=>s.campId));
+    for (const id of this.mounted) if (!wanted.has(id)) {
+      this.dormant.set(id,this.camps.unmount(id));
+      this.mounted.delete(id);
+    }
+    const claimed = this.camps.serialize().data.lords.map(l=>l.family);
+    for (const s of spawns) if (!this.mounted.has(s.campId)) {
+      let roster = this.dormant.get(s.campId);
+      if (!roster) {
+        const opts = {roll:this.roll,species:this.ports.species,loadouts:this.loadouts,
+          tierWeights:this.ports.tierWeights,worldRarity:{claimedWorldUniques:claimed}};
+        roster = rollCamp(s,opts);
+        if (!roster.actors.length && !roster.claims.length) continue;
+        if (roster.claims.length) {
+          opts.worldRarity.approvedClaims = roster.claims;
+          roster = rollCamp(s,opts);
+          claimed.push(...roster.appearances.filter(a=>a.tier===4).map(a=>a.speciesId));
+        }
+        // Use validated, dry interior points for the family's daily activity.
+        // A content provider can replace these with actual scenery anchors.
+        const family=roster.appearances[0]?.speciesId;
+        const anchors=this.ports.campAnchors?.(s,family) ?? this.campsites(family,s);
+        for (const a of anchors) {
+          const site=sampleTerrain(a.pos);
+          if (distance(a.pos,s.center)>s.radiusM-2 || !site.walkable || site.slope>0.35 ||
+              !this.allowed(s.center,a.pos)) continue;
+          s.anchors.push({...a,pos:{...a.pos,y:site.heightM}});
+        }
+        for (const [i,a] of roster.actors.entries()) {
+          const angle = i*2*Math.PI/roster.actors.length;
+          a.pos.x+=3*Math.cos(angle);
+          a.pos.z+=3*Math.sin(angle);
+          a.pos.y=terrainAt(this.graph,a.pos).heightM;
+        }
+      }
+      this.camps.mount(s,roster);
+      this.dormant.delete(s.campId);
+      this.mounted.add(s.campId);
+    }
+  }
+
+  campsites(family,s) {
+    const spec=(this.ports.species ?? SPECIES)[family];
+    const kinds=new Set(Object.values(spec?.phaseSlots ?? {}).map(([,primary,fallback])=>
+      ['spring','shallows'].includes(primary)?fallback:primary));
+    const missing=[...kinds].filter(k=>!s.anchors.some(a=>a.kind===k)).sort();
+    return missing.map((kind,i)=>{
+      const angle=(i+0.5)*2*Math.PI/missing.length;
+      return {kind,id:s.campId+':'+kind,slots:s.capacity,roofed:['den','alcove'].includes(kind),
+        pos:{x:s.center.x+5*Math.cos(angle),z:s.center.z+5*Math.sin(angle)}};
+    });
+  }
+
+  spawn(a) {
+    const g=this.game, look=a.appearance, species=look.speciesId;
+    const unit = this.ports.makeMonster?.(a) ?? createCharacter({id:a.actorId,name:names[species] ?? species,
+      classId:({HEALER:'cleric',CC:'wizard'})[a.role] ?? 'fighter',level:1+look.tier,
+      faction:'hostile',position:{...a.pos}});
+    Object.assign(unit,{id:a.actorId,monsterSpeciesId:species,role:a.role,campId:a.campId,parts:a.parts,brokenParts:a.brokenParts,
+      availableActions:a.availableActions,equippedIds:a.equippedIds,monsterAppearance:look});
+    g._primeUnitV10CombatStats?.(unit);
+    unit.hp = Math.max(1,Math.round(unit.maxHp*a.hpRatio));
+    const ent = g._spawnUnitEntity(unit,{kind:'camp_resident',archetype:skins[species] ?? species});
+    const visual = this.ports.buildMonster?.(look) ?? (species==='mire_slime'?buildSlimeExemplar({
+      lodLevel:1,channels:g.worldDirector?.packWorldHydrator?.assetRuntime?.materials,
+      phase:this.roll(a.actorId+'/phase')*Math.PI*2,
+      gelColor:{frost:0x80bdea,volcanic:0xcb614a,swamp:0x77ae58,coastal:0x4daac6}[look.biomeId],
+    }):null);
+    if (visual) {
+      for (const child of ent.mesh.children) if (child!==ent.ringMesh) child.visible=false;
+      ent.mesh.add(visual.group);
+      visual.group.traverse(n=>{n.userData.entity=ent;});
+      ent.campVisual = visual;
+    }
+    this.entities.set(a.actorId,ent);
+    this.dirty=true;
+  }
+
+  remove(id) {
+    const ent=this.entities.get(id), g=this.game;
+    ent.campVisual?.dispose();
+    ent.mesh.removeFromParent();
+    ent.ringMesh?.geometry.dispose();
+    ent.ringMesh?.material.dispose();
+    const index=g.worldEntities.indexOf(ent);
+    if (index>=0) g.worldEntities.splice(index,1);
+    if (g.hoveredEntity===ent) g.hoveredEntity=null;
+    this.entities.delete(id);
+    this.goals.delete(id);
+    this.dirty=true;
+  }
+
+  refresh() {
+    if (this.dirty) this.game._rebuildInteractableCache?.();
+    this.dirty=false;
+  }
+
+  engage(unit,from) {
+    if (!this.entities.has(unit.id) || !this.allowed(unit.position,from)) return false;
+    for (const e of this.entities.values()) if (e.unit.campId===unit.campId) e.kind='enemy';
+    this.offer=null;
+    this.game._beginCombatEncounterWithNearby(unit.position,28);
+    return this.game.combat.inCombat;
+  }
+
+  allowed(from,to) {
+    return !this.topology || canPursue(this.topology,from,to);
+  }
+
+  hide() {
+    this.offer=null;
+    for (const id of this.entities.keys()) this.remove(id);
+    this.refresh();
+  }
+
+  step(frame,players,underground) {
+    this.simMs=frame.simMs;
+    this.players=players;
+    const g=this.game, pos=players[0].pos;
+    if (underground) return this.hide();
+    this.stream(pos);
+    const visible = new Set();
+    for (const a of this.camps.actors(pos,125)) {
+      visible.add(a.actorId);
+      const existing=this.entities.get(a.actorId);
+      if (existing && existing.unit.monsterAppearance.appearanceHash!==a.appearance.appearanceHash)
+        this.remove(a.actorId);
+      if (!this.entities.has(a.actorId)) this.spawn(a);
+    }
+    for (const id of this.entities.keys()) if (!visible.has(id)) this.remove(id);
+    this.refresh();
+    if (!this.mounted.size) { this.offer=null; return; }
+    const {decisions}=this.camps.step({...frame,highTide:this.highTide},players);
+    const signalling=new Set(decisions.filter(d=>d.kind==='signal').map(d=>this.entities.get(d.actorId)?.unit.campId));
+    if (!this.entities.has(this.offer?.actorId) || this.offer.expiresAtMs<=frame.simMs) this.offer=null;
+    for (const d of decisions) {
+      const e=this.entities.get(d.actorId);
+      if (!e) continue;
+      if (d.destination && !this.allowed(e.unit.position,d.destination)) d.destination=null;
+      this.goals.set(e.id,d);
+      if (d.dialogue) this.offer=d.dialogue;
+      if (d.engaged && !signalling.has(e.unit.campId) && distance(e.unit.position,pos)<22 &&
+          !g.combat.inCombat && this.engage(e.unit,pos)) break;
+    }
+    if (this.offer && this.lastOffer!==this.offer.expiresAtMs) {
+      this.lastOffer=this.offer.expiresAtMs;
+      g.hud?.showRegionBanner(this.offer.lineZh,(this.offer.tellZh ?? '')+' [Shift+U] 交涉');
+    }
+  }
+
+  animate(dt,time,timelines) {
+    for (const [id,e] of this.entities) {
+      const d=this.goals.get(id), p=e.unit.position;
+      const dest=!this.game.combat.inCombat && d?.destination;
+      const active=timelines?.find(t=>t.actorId===id);
+      const moving=dest && distance(p,dest)>0.35;
+      if (moving) {
+        const k=Math.min(1,dt*1.55/distance(p,dest));
+        e.mesh.rotation.y=Math.atan2(dest.x-p.x,dest.z-p.z);
+        const q={x:p.x+(dest.x-p.x)*k,z:p.z+(dest.z-p.z)*k};
+        const site=terrainAt(this.graph,q);
+        if (site.walkable && site.slope<0.4) {
+          Object.assign(p,q,{y:site.heightM});
+          e.mesh.position.copy(p);
+        }
+      }
+      if (moving) this.camps.updatePose(id,p,e.mesh.rotation.y);
+      const clip=e.unit.hp<=0?'death':active?.clip ?? (moving?'walk':d?.clip ?? 'idle');
+      e.animState=clip==='death'?'dead':clip;
+      const h=e.campVisual;
+      h?.animate(time,h.availableActions.includes(clip)?clip:'idle',active?{actionElapsed:active.elapsedMs/1000}:{});
+    }
+  }
+
+  serialize() { return {active:this.camps.serialize(),dormant:[...this.dormant]}; }
+
+  restore(save) {
+    this.camps.restore(save.active);
+    this.mounted=new Set(save.active.data.camps.map(c=>c.spawn.campId));
+    this.dormant=new Map(save.dormant);
+  }
+
+  dispose() {
+    this.hide();
+    this.camps.dispose();
+  }
+}

@@ -1,0 +1,408 @@
+import * as THREE from 'three';
+import {
+  GarmentFitResolver, createContractCharacterRig3D, resolveMonotonicSlotOffsets,
+  ALL_18_BODY_PARTITIONS, CANONICAL_17_BODY_REGIONS, normalizeShellLayer,
+} from '../physics/GarmentFitResolver.js';
+import {
+  EXCLUSIVE_ATTACH_CHANNELS, RigAttachmentResolver, extractRigidBoneMatrix4,
+  solveRigidSocketMatrix4, toThreeMatrix4, validateAttachmentMatrix,
+} from '../physics/RigAttachmentResolver.js';
+import { SoftClothSim } from '../engine/hybrid/SoftClothAttachment3D.js';
+import { copyVoxelGeometry } from '../core/asset_runtime/SpecialMaterialChannels.js';
+
+const fail = (code,reasonZh) => ({ok:false,code,reasonZh});
+const validId = id => typeof id === 'string' && id.trim().length > 0;
+function requireValid(ok, code, message) {
+  if (!ok) throw Object.assign(new Error(message),{code});
+}
+
+function mask(regions = []) {
+  if (regions instanceof Uint32Array)
+    return CANONICAL_17_BODY_REGIONS.filter((_,i) => (regions[0] & (1 << i)) !== 0);
+  requireValid(Array.isArray(regions) && regions.every(r => ALL_18_BODY_PARTITIONS.includes(r)),
+    'INVALID_REGION','衣物遮罩区域无效');
+  return regions;
+}
+
+function normalize(descriptor,avatar) {
+  const meta = descriptor?.garmentMeta ?? descriptor;
+  const itemId = descriptor?.itemId ?? meta?.id, slot = meta?.slot ?? descriptor?.slot;
+  requireValid(descriptor?.rigSchema === 'voxel_v3_wearable' && validId(itemId) && validId(slot),
+    'INVALID_DESCRIPTOR','需要可穿戴物件和有效栏位');
+  const profile = descriptor.attachmentProfile;
+  const parts = [], panels = descriptor.clothPanels ?? [];
+  const hasSocket = id => {
+    const node = avatar.sockets.get(id);
+    if (!node) return false;
+    for (let parent = node; parent; parent = parent.parent) {
+      if (parent.userData.canonicalBoneId && avatar.bones.get(parent.userData.canonicalBoneId) !== parent) return false;
+      if (parent === avatar.root) return true;
+    }
+    return false;
+  };
+  for (const id of meta.requiredBones ?? [])
+    requireValid(avatar.bones.has(id) && hasSocket(id),'MISSING_BONE','角色缺少所需骨骼');
+  for (const [id,buffers] of Object.entries(descriptor.wearableParts ?? {})) {
+    requireValid(hasSocket(id),'MISSING_SOCKET','衣物挂点不存在');
+    for (const buffer of buffers) {
+      const source = buffer?.geometry ?? buffer;
+      const pos = source?.attributes?.position ?? source?.positions;
+      const coords = pos?.array ?? pos;
+      requireValid(!buffer?.isObject3D && !buffer?.userData?.isDisplayStand && !source?.userData?.isDisplayStand &&
+        buffer?.name !== '__display_stand' && source?.name !== '__display_stand' && coords?.length >= 9 &&
+        coords.length%3 === 0 && coords.every(Number.isFinite),'INVALID_BUFFER','需要独立且不含展台的部件缓冲');
+      parts.push({id,source,key:buffer.materialKey ?? source.userData?.materialKey ?? 'opaque_voxel'});
+    }
+  }
+  for (const panel of panels) {
+    requireValid(hasSocket(panel.socketId),'MISSING_SOCKET','布料挂点不存在');
+    requireValid((panel.pinnedEdge ?? 'top') === 'top' && !panel.buffer?.userData?.isDisplayStand,
+      'INVALID_PANEL','布料必须固定上缘');
+  }
+  requireValid(parts.length || panels.length,'EMPTY_WEARABLE','物件没有穿戴部件');
+  if (profile) {
+    requireValid(parts.length > 0,'INVALID_PROFILE','刚性挂接缺少实体部件');
+    requireValid(profile.inheritScale === false && Array.isArray(profile.clearanceShapes) &&
+      Array.isArray(profile.exclusiveChannels),'INVALID_PROFILE','手持件需要刚性挂接声明');
+    for (const k of ['primary','secondary','stow']) {
+      const id = profile[k+'Socket'], grip = profile[k+'Grip'];
+      if (k !== 'primary' && id == null && grip == null) continue;
+      requireValid(hasSocket(id),'MISSING_SOCKET','物件挂点不存在');
+      requireValid(grip && (grip.isMatrix4 || grip.length === 16 || grip.localMatrix?.length === 16 || grip.position)
+        && validateAttachmentMatrix(toThreeMatrix4(grip)).ok,'INVALID_GRIP','持握矩阵无效');
+    }
+    requireValid(descriptor.mode !== 'stowed' || profile.stowSocket,'MISSING_SOCKET','缺少收纳挂点');
+  }
+  const view = descriptor.firstPersonViewmodel ?? profile?.firstPersonViewmodel;
+  if (view) {
+    for (const value of [view.offset,view.euler]) if (value != null)
+      requireValid(Array.isArray(value) && value.length === 3 && value.every(Number.isFinite),
+        'INVALID_VIEWMODEL','手部变换无效');
+    requireValid(Number.isFinite(view.scale ?? 1) && (view.scale ?? 1) > 0 && Number.isFinite(view.swayGain ?? 0.3),
+      'INVALID_VIEWMODEL','手部缩放或摆幅无效');
+  }
+  const preserved = mask(meta.preserveMask);
+  const coverageMask = mask(meta.coverageMask ?? meta.bodyMask).filter(r => !preserved.includes(r));
+  const shellLayer = normalizeShellLayer(meta.layer ?? meta.shellLayer ?? 2).token;
+  const exclusive = new Set(profile?.exclusiveChannels ?? meta.exclusiveChannels ?? descriptor.exclusiveChannels ?? []);
+  const reserveSocket = id => {
+    if (id === 'grip.L' || id === 'grip.R') exclusive.add('HAND_'+id.at(-1));
+    if (id === 'back.high' || id === 'back.low') exclusive.add('BACK_CENTER');
+    if (id === 'cape.root') exclusive.add('CAPE_VOLUME');
+  };
+  if (descriptor.mode === 'stowed' && profile) {
+    exclusive.delete('HAND_L');
+    exclusive.delete('HAND_R');
+    reserveSocket(profile.stowSocket);
+  } else if (profile) {
+    reserveSocket(profile.primarySocket);
+    reserveSocket(profile.secondarySocket);
+  } else for (const {id} of parts) {
+    requireValid(!id.startsWith('grip.'),'INVALID_PROFILE','手持件缺少持握声明');
+    reserveSocket(id);
+  }
+  for (const panel of panels) reserveSocket(panel.socketId);
+  requireValid([...exclusive].every(c => EXCLUSIVE_ATTACH_CHANNELS.includes(c)), 'INVALID_CHANNEL','占用通道无效');
+  return {descriptor,itemId,id:itemId,slot,parts,panels,profile,exclusive:[...exclusive],coverageMask,shellLayer,
+    shellOffsetMeters:meta.shellOffsetMeters ?? descriptor.shellOffsetMeters,
+    tags:meta.tags ?? descriptor.tags ?? [],incompatible:meta.incompatibleTags ?? [],
+    clearance:meta.clearanceByRegion ?? {}};
+}
+
+function panelGeometry(panel, avatar) {
+  const spec = panel.buffer ?? panel;
+  const cols = THREE.MathUtils.clamp(Math.round(spec.cols ?? panel.cols ?? 8),6,10);
+  const rows = THREE.MathUtils.clamp(Math.round(spec.rows ?? panel.rows ?? 10),8,12);
+  const positions = spec.positions ?? spec.attributes?.position?.array;
+  const palette = spec.colors ?? spec.attributes?.color?.array;
+  for (const data of [positions,palette]) if (data)
+    requireValid(data.length === cols*rows*3 && data.every(Number.isFinite),'INVALID_PANEL','面片数据与行列数不符');
+  const sx = avatar.bodyProfile.shoulderWidth/0.44, sy = avatar.bodyProfile.stature/1.76;
+  const sim = new SoftClothSim({...spec,cols,rows,pinnedRows:1,anchorBone:panel.socketId,
+    width:(spec.width ?? 0.44)*sx,length:(spec.length ?? 0.84)*sy});
+  if (positions) {
+    const point = new THREE.Vector3(), other = new THREE.Vector3();
+    const scale = new THREE.Vector3(sx,sy,avatar.bodyProfile.chestDepth/0.24);
+    for (let i = 0; i < positions.length; i += 3)
+      point.fromArray(positions,i).multiply(scale).toArray(sim.rest,i);
+    for (const link of sim.constraints) {
+      point.fromArray(sim.rest,3*link.a);
+      link.restLen = point.distanceTo(other.fromArray(sim.rest,3*link.b));
+    }
+    sim.reset();
+  }
+  const geometry = new THREE.BufferGeometry();
+  const uv = [], colors = [], indices = [];
+  const base = new THREE.Color(spec.colorPrimary ?? 0x275769);
+  const trim = new THREE.Color(spec.colorSecondary ?? 0xe2ab60);
+  for (let i = 0; i < sim.count; i++) {
+    const x = i%cols, y = Math.floor(i/cols);
+    uv.push(x/(cols-1),1-y/(rows-1));
+    const edge = !x || x === cols-1 || !y || y === rows-1;
+    colors.push(...(edge ? trim : base).toArray());
+    if (x && y) indices.push(i-cols-1,i-1,i,i-cols-1,i,i-cols);
+  }
+  geometry.setAttribute('position',new THREE.BufferAttribute(sim.pos,3).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(palette ?? colors,3));
+  geometry.setAttribute('aFlow',new THREE.BufferAttribute(new Float32Array(sim.count*4),4));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return {geometry,sim,mode:'near',inverse:new THREE.Matrix4(),point:new THREE.Vector3()};
+}
+
+function stepPanel(panel,avatar,dt,distance) {
+  const {mesh,sim,geometry,inverse,point} = panel;
+  const {bones,root} = avatar;
+  const mode = distance < 12 ? 'near' : distance < 95 ? 'wind' : 'frozen';
+  const {aFlow,position} = geometry.attributes;
+  const speed = root.userData.speed ?? 0;
+  if (mode === 'near') {
+    inverse.copy(mesh.matrixWorld).invert();
+    for (const cap of sim.bodyCapsules) {
+      if (!cap.id.startsWith('thigh_')) continue;
+      const side = cap.id.at(-1);
+      point.setFromMatrixPosition(bones['thigh.'+side].matrixWorld).applyMatrix4(inverse);
+      cap.ax = point.x; cap.ay = point.y; cap.az = point.z;
+      point.setFromMatrixPosition(bones['shin.'+side].matrixWorld).applyMatrix4(inverse);
+      cap.bx = point.x; cap.by = point.y; cap.bz = point.z;
+      cap.radius = avatar.bodyProfile.hipWidth*0.26;
+    }
+    if (panel.mode !== mode || dt <= 0) sim.prev.set(sim.pos);
+    sim.step(dt,{characterVelocity:{z:speed},cameraDistanceM:distance});
+    position.needsUpdate = true;
+    geometry.computeVertexNormals();
+  } else if (mode === 'wind' && panel.mode !== mode) {
+    sim.pos.set(sim.rest);
+    position.needsUpdate = true;
+  }
+  if (mode === 'wind' || panel.mode !== mode) {
+    for (let i = 0; i < sim.count; i++)
+      aFlow.setXYZW(i,mode === 'wind' && !sim.pinned[i] ? 1 : 0,speed,
+        bones['thigh.L'].rotation.x,bones['thigh.R'].rotation.x);
+    aFlow.needsUpdate = true;
+  }
+  panel.mode = mode;
+  mesh.userData.clothMode = mode;
+}
+
+// The legacy solver consumes pivot-local metres. Convert into that frame only for the fit,
+// then return to the anatomical socket and bake its morph once, before animation.
+function fitShell(owner, item, part, geometry, clearance, index) {
+  const frame = owner.avatar.frames[part.id];
+  if (!frame) return;
+  const {offset,scale,pivot} = frame;
+  const reference = owner.reference;
+  const [x,y,z] = offset;
+  const fitId = [item.id,part.id,index,clearance,item.descriptor.lodLevel ?? 0].join('/');
+  const template = owner.fitResolver.resolveFittedGarmentTemplate(reference,
+    {garmentId:fitId,slotId:'socket_local',shellLayer:item.shellLayer},
+    () => [{partName:part.id,targetPivot:pivot,geometry:geometry.translate(x,y,z)}],clearance);
+  const fitted = template.parts[0].geometry;
+  requireValid(fitted.attributes.position.count === geometry.attributes.position.count,
+    'INCOMPATIBLE_TEMPLATE','衣物模板顶点数量不匹配');
+  geometry.setAttribute('position',fitted.attributes.position.clone());
+  geometry.translate(-x,-y,-z).scale(...scale);
+  geometry.userData = {...geometry.userData,isFittedGarmentGeometry:true,
+    fittedShellOffsetMeters:template.shellOffsetMeters,cacheKey:template.cacheKey};
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+}
+
+function release(entry) {
+  for (const {mesh} of entry.nodes) {
+    mesh.removeFromParent();
+    mesh.geometry.dispose();
+  }
+  entry.nodes.length = 0;
+  entry.cloth.length = 0;
+}
+
+// Solve once in socket space. Cancel any non-rigid scene ancestor after the host moves
+// the character, without decomposing the compensating local matrix into lossy TRS.
+function syncRigid(entry) {
+  if (!entry.gripInverse) return;
+  const {parent} = entry.nodes[0];
+  const world = parent.matrixWorld;
+  const local = entry.local.copy(world).invert();
+  local.multiply(extractRigidBoneMatrix4(world,entry.rigid)).multiply(entry.gripInverse);
+  for (const {mesh} of entry.nodes) {
+    if (!mesh.userData.gripInverse) continue;
+    mesh.matrix.copy(local);
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.updateMatrixWorld(true);
+  }
+}
+
+export class WearableMounts {
+  constructor({avatar,fitResolver,attachmentResolver,channels}) {
+    this.avatar = avatar;
+    this.channels = channels ?? avatar.channels;
+    this.fitResolver = fitResolver ?? new GarmentFitResolver();
+    this.ownsFit = !fitResolver;
+    this.attachmentResolver = attachmentResolver ?? new RigAttachmentResolver();
+    this.equipped = new Map();
+    this.disposed = false;
+    const rig = avatar.root.userData.rig;
+    this.reference = createContractCharacterRig3D({raceId:rig.raceId,
+      heightScale:rig.sliderHeightScale,bodyBuildId:rig.bodyBuildId});
+    this.onDispose = () => this.dispose();
+    this.onPose = () => {
+      for (const entry of this.equipped.values()) syncRigid(entry);
+    };
+    avatar.root.addEventListener('avatar-pose',this.onPose);
+    avatar.root.addEventListener('avatar-dispose',this.onDispose);
+    this.mask = this.fitResolver.applyBodyMaskToRig(avatar.root,[]);
+  }
+
+  equip(descriptor) {
+    const slot = descriptor?.garmentMeta?.slot ?? descriptor?.slot;
+    const list = [...this.equipped.values()].filter(e => e.item.slot !== slot).map(e => e.item.descriptor);
+    const result = this.replace([...list,descriptor]);
+    if (!result.ok) return result;
+    return {ok:true,value:{itemId:this.equipped.get(slot).item.id,slot}};
+  }
+
+  unequip(slot) {
+    if (!this.equipped.has(slot)) return false;
+    return this.replace([...this.equipped.values()].filter(e => e.item.slot !== slot)
+      .map(e => e.item.descriptor)).ok;
+  }
+
+  applyAppearance(appearance,lookup) {
+    if (appearance?.actorId !== this.avatar.actorId || !Array.isArray(appearance?.equippedIds))
+      return fail('INVALID_APPEARANCE','角色或装备清单不匹配');
+    try {
+      const descriptors = [...appearance.equippedIds].sort().map(id => {
+        const d = typeof lookup === 'function' ? lookup(id) : lookup.get(id);
+        requireValid(validId(id) && (d?.itemId ?? d?.garmentMeta?.id ?? d?.id) === id,
+          'UNKNOWN_ITEM','未找到对应物件');
+        return d;
+      });
+      return this.replace(descriptors);
+    } catch (error) {
+      return fail(error.code ?? 'LOOKUP_FAILED','装备清单无法解析');
+    }
+  }
+
+  replace(descriptors) {
+    if (this.disposed) return fail('DISPOSED','穿戴组件已释放');
+    const next = new Map(), created = [];
+    let mask;
+    try {
+      const items = descriptors.map(d => normalize(d,this.avatar));
+      const occupied = new Set(), ids = new Set();
+      items.sort((a,b) => a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+      for (const item of items) {
+        requireValid(!ids.has(item.id) && !items.some(other => other !== item &&
+          (other.slot === item.slot || other.tags.some(t => item.incompatible.includes(t)))),
+          'ITEM_CONFLICT','栏位或装备标签互斥');
+        ids.add(item.id);
+        for (const c of item.exclusive) {
+          requireValid(!occupied.has(c) && !this.attachmentResolver?.isChannelOccupied?.(c),
+            'CHANNEL_CONFLICT','装备通道已占用');
+          occupied.add(c);
+        }
+      }
+      const offsets = resolveMonotonicSlotOffsets(items);
+      for (const item of items) {
+        const offset = offsets.get(item.id).offsetMeters;
+        let entry = this.equipped.get(item.slot);
+        if (!entry || entry.item.descriptor !== item.descriptor || entry.offset !== offset) {
+          entry = {item,offset,nodes:[],cloth:[]};
+          created.push(entry);
+          this.build(entry);
+        }
+        next.set(item.slot,entry);
+      }
+      mask = this.fitResolver.applyBodyMaskToRig(this.avatar.root,items);
+    } catch (error) {
+      for (const entry of created) release(entry);
+      return fail(error.code ?? 'INVALID_WEARABLE',error.code ? error.message : '穿戴部件拟合失败');
+    }
+    for (const [slot,entry] of this.equipped) if (next.get(slot) !== entry) release(entry);
+    this.equipped = next;
+    this.mask = mask;
+    for (const entry of created) for (const {mesh,parent} of entry.nodes) parent.add(mesh);
+    this.avatar.root.updateWorldMatrix(true,true);
+    this.onPose();
+    this.avatar.root.dispatchEvent({type:'avatar-outfit'});
+    return {ok:true,value:[...next.values()].map(e => e.item.id)};
+  }
+
+  build(entry) {
+    const {avatar,channels} = this, {item,offset} = entry;
+    const {profile,descriptor} = item;
+    if (profile) {
+      const solution = this.attachmentResolver.resolveAttachmentMatrix(this.reference,
+        {...profile,id:item.id,mode:descriptor.mode,exclusiveChannels:item.exclusive},{conflictPolicy:'strict_reject'});
+      requireValid(solution.ok,solution.errorCode ?? 'INVALID_GRIP','无法解析刚性挂接');
+      // Use the live socket, not the legacy reference skeleton's parent or scale.
+      const socket = avatar.sockets[solution.socketId];
+      socket.updateWorldMatrix(true,false);
+      const grip = descriptor.mode === 'stowed' ? profile.stowGrip : profile.primaryGrip;
+      const solved = solveRigidSocketMatrix4({boneWorldMatrix:socket.matrixWorld,
+        parentWorldMatrix:socket.matrixWorld,gripLocalTransform:grip});
+      entry.gripInverse = solved.lGripInv;
+      entry.rigid = new THREE.Matrix4();
+      entry.local = solved.lItem;
+    }
+    const add = (id,geometry,key) => {
+      const parent = avatar.sockets[id];
+      let material;
+      try { material = channels.get(key); }
+      catch (error) { geometry.dispose(); throw error; }
+      const mesh = new THREE.Mesh(geometry,material);
+      entry.nodes.push({mesh,parent});
+      mesh.name = item.id+'/'+id;
+      mesh.userData = {itemId:item.id,slot:item.slot,socketId:id,
+        boneId:parent.userData.canonicalBoneId ?? parent.parent.userData.canonicalBoneId,
+        firstPersonViewmodel:descriptor.firstPersonViewmodel ?? profile?.firstPersonViewmodel};
+      channels.bind(mesh,key);
+      return mesh;
+    };
+    for (const [index,part] of item.parts.entries()) {
+      const stowed = descriptor.mode === 'stowed';
+      const id = profile ? (stowed ? profile.stowSocket : profile.primarySocket) : part.id;
+      const geometry = copyVoxelGeometry(part.source);
+      const mesh = add(id,geometry,part.key);
+      if (profile) {
+        mesh.userData.gripInverse = entry.gripInverse.toArray();
+        mesh.matrixAutoUpdate = false;
+        mesh.matrix.copy(entry.local);
+      } else {
+        const region = avatar.bones.get(id)?.children.find(n => n.userData.bodyRegionId)?.userData.bodyRegionId;
+        fitShell(this,item,part,geometry,Math.max(offset,item.clearance[region] ?? 0),index);
+      }
+    }
+    for (const spec of item.panels) {
+      const panel = panelGeometry(spec,avatar);
+      panel.mesh = add(spec.socketId,panel.geometry,'cloth_wearable');
+      panel.mesh.frustumCulled = false;
+      entry.cloth.push(panel);
+    }
+  }
+
+  update(dtSec,distanceM = 0) {
+    if (this.disposed) return;
+    this.avatar.root.updateWorldMatrix(true,true);
+    this.onPose();
+    for (const entry of this.equipped.values()) for (const panel of entry.cloth)
+      stepPanel(panel,this.avatar,dtSec,distanceM);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    const {root} = this.avatar;
+    root.removeEventListener('avatar-pose',this.onPose);
+    root.removeEventListener('avatar-dispose',this.onDispose);
+    for (const entry of this.equipped.values()) release(entry);
+    this.equipped.clear();
+    this.mask = this.fitResolver.applyBodyMaskToRig(root,[]);
+    root.dispatchEvent({type:'avatar-outfit'});
+    for (const mesh of Object.values(this.reference.regionNodes)) mesh.geometry.dispose();
+    this.reference = null;
+    if (this.ownsFit) this.fitResolver.dispose();
+  }
+}

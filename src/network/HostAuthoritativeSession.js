@@ -85,6 +85,10 @@ export class HostAuthoritativeSession {
    * @param {import('./TransportLayer.js').TransportLayer} options.transport
    */
   constructor(options = {}) {
+    this._raidCompanions = options.getRaidCompanions ?? (()=>[]);
+    this._raidEpoch = 0;
+    this._combatProjectionVersion = 0;
+    this._combatActor = options.getCombatActor ?? (()=>null);
     if (!options.transport) {
       throw new TypeError('HostAuthoritativeSession requires a TransportLayer instance');
     }
@@ -389,6 +393,11 @@ export class HostAuthoritativeSession {
     this._unsubTransportReconnect = this.transport.onTransportReconnected(() => {
       this._initiateAutomaticReconnectRecovery();
     });
+  }
+
+  getCombatProjection(lastVersion) {
+    if (lastVersion===this._combatProjectionVersion) return null;
+    return {version:this._combatProjectionVersion,combat:deepCloneJson(this._combatSummary)};
   }
 
   get roomId() {
@@ -1680,6 +1689,9 @@ export class HostAuthoritativeSession {
     if (this._disposed) {
       throw new Error('HostAuthoritativeSession has been disposed');
     }
+    if (!this._roomId && this.combatService.engine?.inCombat) {
+      throw new Error('请先结束单人遭遇，再进入联机房间。');
+    }
     const cleanRoomId = String(roomId || '').trim();
     if (!cleanRoomId) {
       throw new TypeError('joinRoom requires a non-empty roomId');
@@ -1810,6 +1822,8 @@ export class HostAuthoritativeSession {
     this.transport.notifySessionPhase('SYNCING', 'syncing');
 
     if (desiredRole === 'host') {
+      // The legacy rules bridge also exports networking. Bind after module initialization.
+      this._RaidEncounter = (await import('./HostRaidEncounter.js')).HostRaidEncounter;
       this._hostPeerId = this._localPeerId;
       this._bootstrapHostRoomState(options);
       const { baseFrame } = this._buildAuthoritativeSyncFrame([]);
@@ -2165,6 +2179,12 @@ export class HostAuthoritativeSession {
    * Releases active passport travel lock and NEVER disposes host domain services (P0-2).
    */
   async leaveRoom(reason = 'leave_room') {
+    if (this._hostRaid && this.combatService.engine.inCombat)
+      this.combatService.engine.turnCoordinator.endEncounter({ended:true,winnerFaction:'party_escaped'});
+    this._hostRaid?.dispose();
+    this._hostRaid = null;
+    this._combatSummary = {inCombat:false,initiativeOrder:[],combatants:{},round:0,activeCombatantId:null};
+    this._combatProjectionVersion++;
     if (this._pendingReconnectTimer) {
       clearInterval(this._pendingReconnectTimer);
       this._pendingReconnectTimer = null;
@@ -2393,6 +2413,13 @@ export class HostAuthoritativeSession {
         allPatches: [],
         mutations: [],
       };
+    }
+
+    if (envelope.type.startsWith('combat/') &&
+        (this._actorSnapshotsByPeerId.get(envelope.clientId)?.actorId !== envelope.actorId ||
+        (envelope.type === 'combat/start' && envelope.clientId !== this._localPeerId))) {
+      return {result:this._makeFailureResult(envelope.commandId,'UNAUTHORIZED_ACTOR','该成员不属于当前玩家。'),
+        baseFrame:null,allPatches:[],mutations:[]};
     }
 
     if (this._commandReceiptsById.has(envelope.commandId)) {
@@ -3201,6 +3228,7 @@ export class HostAuthoritativeSession {
 
     // 11. Authoritative Turn-Based Co-op Combat
     if (type === 'combat/start') {
+      if (this._combatSummary.inCombat) return this._wrapFailure(commandId,'BLOCKED','请先结束当前遭遇。');
       const encounterId = String(p.encounterId || 'enc_coop_01').trim();
       const enemySpecs = Array.isArray(p.enemies) ? p.enemies : [];
       const partyUnits = [];
@@ -3210,6 +3238,11 @@ export class HostAuthoritativeSession {
       );
       for (let idx = 0; idx < sortedSnapshots.length; idx += 1) {
         const snap = sortedSnapshots[idx];
+        const trusted = this._combatActor(snap.actorId);
+        if (trusted?.id===snap.actorId && trusted.faction==='party') {
+          partyUnits.push(trusted);
+          continue;
+        }
         const proj = this._sessionProjectionByPeerId.get(snap.peerId);
         const sessionLevel = proj ? proj.effectiveSessionLevel : 4;
         const unit = createCharacter({
@@ -3233,6 +3266,8 @@ export class HostAuthoritativeSession {
       }
 
       const enemyUnits = enemySpecs.map((e, eIdx) => {
+        const trusted = this._combatActor(e.id);
+        if (trusted?.faction==='hostile') return trusted;
         const foe = createCharacter({
           id: String(e.id || `enemy_${eIdx + 1}`),
           name: String(e.name || e.id || `Enemy_${eIdx + 1}`),
@@ -3257,7 +3292,16 @@ export class HostAuthoritativeSession {
         return foe;
       });
 
-      this.combatService.startEncounter([...partyUnits, ...enemyUnits]);
+      const raid = new this._RaidEncounter(this.combatService,encounterId,actorId,
+        sortedSnapshots,this._raidCompanions(),++this._raidEpoch);
+      if (!raid.start(partyUnits,enemyUnits)) {
+        raid.dispose();
+        return this._wrapFailure(commandId,'INVALID_COMMAND','参战者编号重复。');
+      }
+      this._hostRaid?.dispose();
+      this._hostRaid = raid;
+      const botEvents = raid.advanceBots();
+      const {questEvents,questDelta} = this._projectCombatDefeats(botEvents);
       this._syncCombatEngineToSummary(encounterId);
 
       const ev = this._nextDomainEvent('combat/encounter_started', 'combat', actorId, commandId, {
@@ -3267,13 +3311,14 @@ export class HostAuthoritativeSession {
       });
       return this._makeSuccessResult(
         commandId,
-        [ev],
+        [ev,...botEvents,...questEvents],
         deepCloneJson(this._combatSummary),
         [
           {
             kind: 'combat_delta',
             regionKey: this._getPeerRegionKey(clientId),
             combatSummary: deepCloneJson(this._combatSummary),
+            ...questDelta,
           },
         ]
       );
@@ -3314,33 +3359,15 @@ export class HostAuthoritativeSession {
     }
 
     if (type === 'combat/action') {
-      const actRes = this.combatService.resolveAction({
-        commandId: `cb_act_${commandId}`,
-        actorId,
-        actionId: String(p.actionId || 'magic_missile'),
-        targetId: p.targetId,
-        targetIds: p.targetIds,
-        targetPoint: p.targetPoint,
+      if (!this._hostRaid) return this._wrapFailure(commandId,'BLOCKED','遭遇尚未建立。');
+      const actRes = this._hostRaid.action({
+        commandId: 'cb_act_'+commandId,actorId,skillId:String(p.skillId || p.actionId || 'magic_missile'),
+        targetIds:p.targetIds ?? (p.targetId ? [p.targetId] : []),targetPoint:p.targetPoint,
+        partId:p.partId,
       });
-      if (!actRes.ok) {
-        return this._wrapFailure(commandId, actRes.code || 'BLOCKED', actRes.reason);
-      }
+      if (!actRes.ok) return this._wrapFailure(commandId,actRes.code || 'BLOCKED',actRes.reasonZh ?? actRes.reason);
 
-      const questEvents = [];
-      for (const ev of actRes.events || []) {
-        if (ev.type === 'combat/unit_defeated') {
-          const qApply = this.questService.applyEvent?.({
-            eventId: ev.eventId,
-            type: 'combat/unit_defeated',
-            actorId,
-            payload: ev.payload,
-          });
-          if (qApply?.ok && Array.isArray(qApply.events)) {
-            questEvents.push(...qApply.events);
-          }
-        }
-      }
-
+      const {questEvents,questDelta} = this._projectCombatDefeats(actRes.events);
       this._syncCombatEngineToSummary(this._combatSummary.encounterId);
       return this._makeSuccessResult(
         commandId,
@@ -3354,9 +3381,7 @@ export class HostAuthoritativeSession {
             kind: 'combat_delta',
             regionKey: this._getPeerRegionKey(clientId),
             combatSummary: deepCloneJson(this._combatSummary),
-            ...(questEvents.length > 0 && typeof this.questService?.serialize === 'function'
-              ? { questSnapshotSlice: this.questService.serialize() }
-              : {}),
+            ...questDelta,
           },
         ]
       );
@@ -3367,7 +3392,7 @@ export class HostAuthoritativeSession {
         return this._wrapFailure(commandId, 'BLOCKED', 'Not currently in combat');
       }
       const active = this.combatService.engine.getActiveCombatant();
-      if (active && active.id !== actorId && p.allowHostOverride !== true) {
+      if (active && active.id !== actorId && !(clientId === this._localPeerId && p.allowHostOverride === true)) {
         return this._wrapFailure(
           commandId,
           'UNAUTHORIZED_ACTOR',
@@ -3375,14 +3400,10 @@ export class HostAuthoritativeSession {
         );
       }
 
-      let snap = this.combatService.endTurn();
-      let safety = 0;
-      while (this.combatService.engine.inCombat && safety < 16) {
-        const cur = this.combatService.engine.getActiveCombatant();
-        if (!cur || cur.team === 'party' || cur.faction === 'party') break;
-        snap = this.combatService.endTurn();
-        safety += 1;
-      }
+      this.combatService.endTurn();
+      const botEvents = this._hostRaid?.advanceBots() ?? [];
+      const {questEvents,questDelta} = this._projectCombatDefeats(botEvents);
+      const snap = this.combatService.engine.getStateSnapshot();
 
       const prevRound = this._combatSummary.round || 1;
       this._syncCombatEngineToSummary(this._combatSummary.encounterId);
@@ -3399,13 +3420,14 @@ export class HostAuthoritativeSession {
       });
       return this._makeSuccessResult(
         commandId,
-        [ev],
+        [ev,...botEvents,...questEvents],
         deepCloneJson(this._combatSummary),
         [
           {
             kind: 'combat_delta',
             regionKey: this._getPeerRegionKey(clientId),
             combatSummary: deepCloneJson(this._combatSummary),
+            ...questDelta,
             ...(clockUpdated ? { worldClockState: this._getSafeWorldClockState() } : {}),
           },
         ]
@@ -3413,6 +3435,25 @@ export class HostAuthoritativeSession {
     }
 
     return this._wrapFailure(commandId, 'UNSUPPORTED_COMMAND', `Unsupported command type "${type}"`);
+  }
+
+  _projectCombatDefeats(events = []) {
+    const questEvents = [];
+    let observed = false;
+    for (const ev of events) {
+      if (ev.type !== 'combat/unit_defeated' || ev.payload.faction === 'party') continue;
+      const result = this.questService.applyEvent?.({
+        eventId:ev.eventId,type:ev.type,actorId:ev.actorId,payload:ev.payload,
+      });
+      if (!result?.ok) continue;
+      // With an injected domain bus, the quest listener may have already
+      // consumed this kill. The guest still needs its updated objective.
+      observed ||= result.data?.duplicateEventIgnored === true;
+      questEvents.push(...(result.events ?? []));
+    }
+    const questDelta = (observed || questEvents.length) && this.questService.serialize
+      ? {questSnapshotSlice:this.questService.serialize()} : {};
+    return {questEvents,questDelta};
   }
 
   _syncCombatEngineToSummary(encounterId = 'enc_coop_01') {
@@ -3456,6 +3497,7 @@ export class HostAuthoritativeSession {
       ? eng.turnOrder.map((u) => (typeof u === 'string' ? u : u?.id)).filter(Boolean)
       : [];
 
+    this._combatProjectionVersion++;
     this._combatSummary = {
       inCombat: Boolean(eng.inCombat),
       encounterId: encounterId || 'enc_coop_01',
@@ -3463,6 +3505,7 @@ export class HostAuthoritativeSession {
       activeCombatantId: active ? active.id : null,
       initiativeOrder: order,
       combatants: combatantsObj,
+      ...(this._hostRaid ? {raid:this._hostRaid.snapshot()} : {}),
     };
   }
 
@@ -3658,6 +3701,7 @@ export class HostAuthoritativeSession {
     }
     if (isPlainObject(bootstrap.combatSummary)) {
       this._combatSummary = deepCloneJson(bootstrap.combatSummary);
+      this._combatProjectionVersion++;
     }
     if (Array.isArray(bootstrap.peersIdentity)) {
       this._peersById.clear();
@@ -3806,6 +3850,7 @@ export class HostAuthoritativeSession {
 
       if (m.kind === 'combat_delta' && isPlainObject(m.combatSummary)) {
         this._combatSummary = deepCloneJson(m.combatSummary);
+        this._combatProjectionVersion++;
         if (isPlainObject(m.worldClockState)) {
           this.worldClock.restoreState?.(m.worldClockState);
         }
@@ -4139,6 +4184,7 @@ export class HostAuthoritativeSession {
         return;
       }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_SUBMIT && pkt.envelope) {
+        if (pkt.fromPeerId && pkt.fromPeerId !== pkt.envelope.clientId) return;
         this._adjudicateEnvelopeOnHost(pkt.envelope).then(({ result, baseFrame, allPatches, mutations }) => {
           const senderPeerId = pkt.fromPeerId || pkt.envelope.clientId;
           if (baseFrame) {

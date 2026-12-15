@@ -1,0 +1,285 @@
+import { RaidRuntime } from '../party/raid/RaidRuntime.js';
+import { ResidentInteractions } from './ResidentInteractions.js';
+import { WildernessStream } from './WildernessStream.js';
+import { PlayerPerspective } from './PlayerPerspective.js';
+import { OnlineCombatView } from './OnlineCombatView.js';
+import { LiveEncounter } from './LiveEncounter.js';
+import { weatherAt } from './SeedQuestTelemetry.js';
+
+const keyOf=g=>JSON.stringify([g.activeWorldId ?? null,g.seed,g.party[0].id]);
+const modes={TURN_BASED:'战术回合',REALTIME:'即时战斗',ACTIVE_PAUSE:'战术暂停'};
+const choices={ACCEPT_TOLL_TRUCE:'交钱通行',BRIBE:'尝试收买',DEMAND_SURRENDER:'要求投降',
+  INTIMIDATE:'威吓',LEAVE:'退开'};
+
+export class UnifiedWorldRuntime {
+  constructor(game) {
+    this.game=game;
+    this.key=keyOf(game);
+    this.mode='TURN_BASED';
+    this.epoch=this.tickId=this.simMs=this.elapsed=0;
+    this.raid=new RaidRuntime(this.key,game.party[0].id);
+    this.syncParty();
+    this.wild=new WildernessStream(game,game.worldPorts);
+    this.residents=new ResidentInteractions(game,this.raid,game.worldPorts);
+    this.keydown=e=>this.shortcut(e);
+    globalThis.window?.addEventListener('keydown',this.keydown,true);
+  }
+
+  get online() { return Boolean(this.game.multiplayerRuntime?.session?.roomId); }
+  get realtime() { return !this.online && this.mode!=='TURN_BASED'; }
+
+  syncParty() {
+    const party=this.game.party;
+    for (const id of this.raid.slots.keys()) if (!party.some(u=>u.id===id)) this.raid.roster.leave(id);
+    this.raid.refresh();
+    for (const u of party) if (!this.raid.slots.has(u.id))
+      this.raid.join({actorId:u.id,peerId:u===party[0]?'local':null,role:u.role ?? 'DPS'});
+  }
+
+  begin() {
+    if (this.online) return;
+    this.syncParty();
+    this.battle?.dispose();
+    this.battle=new LiveEncounter(this,++this.epoch,this.mode);
+  }
+
+  switchMode(mode) {
+    const g=this.game;
+    if (this.online || !Object.hasOwn(modes,mode) || (mode==='ACTIVE_PAUSE' && !g.combat.inCombat) ||
+        (this.battle?.busy && (mode==='TURN_BASED' || this.mode==='TURN_BASED')) ||
+        (mode==='ACTIVE_PAUSE' && !this.realtime)) return false;
+    this.mode=mode;
+    this.battle?.clock.setMode(mode,true);
+    if (g.combat.inCombat) {
+      if (this.realtime) g.renderer3d?.exitTacticalCombatCamera?.();
+      else {
+        g.renderer3d?.enterTacticalCombatCamera?.({center:g.party[0].position});
+        g._advanceIfAiTurn?.();
+      }
+      g._syncHud?.();
+    }
+    g.hud?.showRegionBanner(modes[mode],this.realtime?'Shift+P 暂停或继续，Shift+Y 返回回合':'Shift+Y 切换即时战斗');
+    return true;
+  }
+
+  shortcut(e) {
+    const g=this.game;
+    if (!e.shiftKey || e.ctrlKey || e.altKey || e.metaKey || g.inTitleFlythrough ||
+        !['KeyV','KeyY','KeyP','KeyU'].includes(e.code) || e.target?.isContentEditable ||
+        ['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName) ||
+        g.hud?.v11Panels?.isBardicInstrumentPlaybarOpen?.() || this.paused()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    if (e.repeat) return;
+    if (e.code==='KeyV') {
+      if (g.mountController?.isMounted || (g.combat.inCombat && !this.realtime)) return;
+      const ent=g.worldEntities.find(x=>x.id===g.party[0].id);
+      if (!ent || !g.renderer3d?.camera) return;
+      this.view ??= new PlayerPerspective(g,ent,g.worldPorts?.wearable ?? g.lookupWearable);
+      this.view.rig.toggle();
+    } else if (this.online) g.hud.showRegionBanner('联机由房主结算','当前房间使用战术回合。');
+    else if (e.code==='KeyY') {
+      if (!this.switchMode(this.realtime?'TURN_BASED':'REALTIME'))
+        g.hud.showRegionBanner('动作尚未结束','先继续战斗，动作结束后再切换。');
+    } else if (e.code==='KeyP' && this.realtime)
+      this.switchMode(this.mode==='ACTIVE_PAUSE'?'REALTIME':'ACTIVE_PAUSE');
+    else if (e.code==='KeyU' && !g.combat.inCombat) {
+      if (this.wild.offer) this.parley(this.wild.offer);
+      else this.residents.open();
+    }
+  }
+
+  parley(offer) {
+    const g=this.game,hero=g.party[0],actorId=hero.id;
+    g.hud.openCinematicDialogue({speakerName:this.wild.entities.get(offer.actorId)?.name,
+      speakerTitle:'交涉',text:[offer.lineZh,offer.tellZh].filter(Boolean).join(' '),
+      choices:offer.optionIds.map(id=>({label:choices[id],onSelect:()=>{
+        g._exitDialogue();
+        if (this.wild.offer!==offer) return;
+        const answer=this.wild.camps.answer(offer.actorId,id,{simMs:this.simMs,
+          day:g.worldClock.getCalendarDate().day,goldGp:g.economyLedger.getBalanceGp(actorId),
+          intimidation:hero.abilities?.CHA ?? 0},amountGp=>g.economyLedger.debit({
+            actorId,amountGp,commandId:'parley/'+offer.actorId+'/'+offer.expiresAtMs,kind:'tax_tariff',
+          }).ok);
+        const balance=g.economyLedger.getBalanceGp(actorId);
+        g.gold=hero.goldGp=balance;
+        if (g.tradeSystem) g.tradeSystem.gold=balance;
+        if (g.authoritativeCharacterRecord) g.authoritativeCharacterRecord.goldGp=balance;
+        this.wild.offer=null;
+        g.hud.showRegionBanner('交涉',answer?.lineZh ?? '未能达成交易。');
+      }}))});
+  }
+
+  paused() {
+    return this.game.worldClock.getActivePauseReasons().some(k=>k!=='combat_freeze');
+  }
+
+  syncImpact(receipt) {
+    const g=this.game;
+    for (const e of g.worldEntities) {
+      if (!e.unit || !g.combat.combatants.has(e.id)) continue;
+      if (e.id===receipt.actorId) {
+        e.animState='attack';
+        e.animTimer=0.45;
+      }
+      if (e.unit.hp<=0 && e.kind==='enemy' && e.animState!=='dead') {
+        e.animState='dead';
+        g._onEnemyDefeated?.(e);
+      }
+    }
+  }
+
+  finishEncounter(outcome) {
+    if (outcome.winner!=='hostile') return;
+    const camps=new Set([...this.game.combat.combatants.values()].map(u=>u.campId).filter(Boolean));
+    for (const campId of camps) this.wild.camps.consume({eventId:'defended/'+this.epoch+'/'+campId,
+      type:'camp.defended',payload:{campId}});
+  }
+
+  defeated(e) {
+    const eventId='defeat/'+this.epoch+'/'+e.id;
+    if (e.unit.campId) this.wild.camps.consume({eventId,type:'combat.death',payload:{targetId:e.id}});
+    if (this.residents.defs.has(e.id))
+      this.residents.brain.consume({eventId,type:'npc.defeated',payload:{npcId:e.id}});
+  }
+
+  step(dt,underground) {
+    const g=this.game,clock=g.worldClock;
+    const session=this.online ? g.multiplayerRuntime.session : null;
+    if ((this.room?.session ?? null)!==session) {
+      this.room?.dispose();
+      this.battle?.dispose();
+      this.battle=null;
+      if (session) this.wild.hide();
+      this.room=session ? new OnlineCombatView(g,session) : null;
+    }
+    const pause=this.paused();
+    if (!pause && !this.online) {
+      if (g.combat.inCombat) {
+        if (!this.battle) this.begin();
+        this.battle.tick(dt*1000);
+      } else {
+        if (this.battle) {
+          this.battle.dispose();
+          this.battle=null;
+          if (this.mode==='ACTIVE_PAUSE') this.mode='REALTIME';
+        }
+        this.elapsed+=dt*1000;
+        if (this.elapsed>=50) {
+          const dtMs=Math.floor(this.elapsed);
+          this.elapsed-=dtMs;
+          this.simMs+=dtMs;
+          const gameSeconds=clock.getTotalGameSeconds(),fromSec=this.previousSeconds ?? gameSeconds;
+          this.previousSeconds=gameSeconds;
+          const tick=++this.tickId;
+          const frame={tick,dtMs,simMs:this.simMs,gameSeconds,revision:tick,date:clock.getCalendarDate(),
+            weather:g._getActiveV18WeatherId?weatherAt(g):'clear',
+            interval:gameSeconds-fromSec>1?{fromSec,toSec:gameSeconds,elapsedSec:gameSeconds-fromSec,
+              reason:'world_clock',sequence:tick}:null};
+          if (tick%10===1) { this.syncParty(); this.residents.step(frame); }
+          this.wild.step(frame,g.party.map(u=>({actorId:u.id,pos:u.position,alive:u.hp>0,stealth:Boolean(u.isStealth)})),underground);
+        }
+      }
+      this.wild.animate(this.mode==='ACTIVE_PAUSE'?0:dt,g.elapsed ?? this.simMs/1000,this.battle?.timelines);
+    }
+    if (this.view && this.view.avatar.root.parent!==this.view.entity.mesh) {
+      this.view.dispose();
+      this.view=null;
+      this.outfitRevision=null;
+    }
+    const lookup=g.worldPorts?.wearable ?? g.lookupWearable;
+    const revision=g.equipmentService?.getRevision() ?? 0;
+    if (!this.view && lookup && g.renderer3d?.camera && this.outfitRevision!==revision) {
+      const ent=g.worldEntities.find(e=>e.id===g.party[0].id);
+      if (ent) {
+        this.outfitRevision=revision;
+        const equipped=g.equipmentService?.getEquippedSlots(g.party[0].id) ?? {};
+        if (Object.values(equipped).some(id=>id && lookup(id))) this.view=new PlayerPerspective(g,ent,lookup);
+      }
+    }
+    this.view?.update(this.mode==='ACTIVE_PAUSE'?0:dt,g.elapsed ?? 0,this.battle?.timelines,pause || g.mountController?.isMounted ||
+      g._isV19SeafaringActive?.() || Boolean(g.party[0].wildShapeFormId));
+  }
+
+  serialize() {
+    const g=this.game;
+    const live=!this.online && this.battle && g.combat.inCombat;
+    return structuredClone({version:1,key:this.key,mode:this.mode,epoch:this.epoch,tickId:this.tickId,simMs:this.simMs,
+      previousSeconds:this.previousSeconds,raid:this.raid.serialize(),wild:this.wild.serialize(),
+      residents:this.residents.serialize(),recruits:g.party.filter(u=>u.raidCompanion),
+      battle:live?this.battle.serialize():null,
+      rules:live && !g.seedQuestRuntime?.combatPending ? g.combatService.serializeCombatState():null});
+  }
+
+  restore(s) {
+    if (s.version!==1 || this.key!==s.key || !Object.hasOwn(modes,s.mode)) throw Error('World session mismatch');
+    const g=this.game;
+    for (const key of ['mode','epoch','tickId','simMs','previousSeconds']) this[key]=s[key];
+    this.wild.restore(s.wild);
+    this.residents.restore(s.residents);
+    for (const u of s.recruits) if (!g.party.some(a=>a.id===u.id)) {
+      const unit=structuredClone(u);
+      g.party.push(unit);
+      const e=g.worldEntities.find(e=>e.id===unit.id);
+      if (e) {
+        Object.assign(e,{unit,kind:'party',removed:false});
+        e.mesh.visible=true;
+        e.mesh.position.copy(unit.position);
+      } else g._spawnUnitEntity(unit,{kind:'party',archetype:unit.classId});
+    }
+    if (s.rules?.inCombat) {
+      const ids=new Set(s.rules.combatants.map(u=>u.id));
+      for (const a of this.wild.camps.actors()) if (ids.has(a.actorId) && a.alive) {
+        this.wild.spawn(a);
+        this.wild.entities.get(a.actorId).kind='enemy';
+      }
+      const actors=new Map(g.worldEntities.filter(e=>e.unit).map(e=>[e.id,e]));
+      g.combatService.restoreCombatState(s.rules);
+      for (const [id,u] of g.combat.combatants) {
+        const e=actors.get(id) ?? g._spawnUnitEntity(u,{kind:'enemy',archetype:u.archetypeKey ?? u.classId});
+        Object.assign(e.unit,u);
+        g.combat.combatants.set(id,e.unit);
+        e.mesh.position.copy(u.position);
+      }
+    }
+    if (s.battle && g.combat.inCombat) {
+      this.battle=new LiveEncounter(this,this.epoch,this.mode);
+      this.battle.restore(s.battle);
+    }
+    g._rebuildInteractableCache?.();
+    this.wild.dirty=false;
+    this.raid.restore(s.raid,g.combat.combatants.values());
+    if (s.rules && !this.realtime) {
+      g.renderer3d?.enterTacticalCombatCamera?.({center:g.party[0].position});
+      g._advanceIfAiTurn?.();
+    } else if (s.battle && this.realtime) g.renderer3d?.exitTacticalCombatCamera?.();
+  }
+
+  dispose() {
+    globalThis.window?.removeEventListener('keydown',this.keydown,true);
+    this.room?.dispose();
+    this.view?.dispose();
+    this.battle?.dispose();
+    this.wild.dispose();
+    this.residents.brain.dispose();
+  }
+}
+
+export function queueWorldRestore(game,snapshot) {
+  game.unifiedWorld?.dispose();
+  game.unifiedWorld=null;
+  game.pendingUnifiedWorld=snapshot ?? null;
+}
+
+export function tickUnifiedWorld(game,dt,underground) {
+  if (game.inTitleFlythrough || !game.party?.[0]?.position || !game.combatService ||
+      game.combatService.engine!==game.combat || !game.worldClock || game.worldClock.disposed) return;
+  if (!game.unifiedWorld) {
+    const s=game.pendingUnifiedWorld;
+    if (s?.battle && !s.rules && game.pendingSeedQuests) return;
+    game.unifiedWorld=new UnifiedWorldRuntime(game);
+    game.pendingUnifiedWorld=null;
+    if (s) game.unifiedWorld.restore(s);
+  }
+  game.unifiedWorld.step(dt,underground);
+}

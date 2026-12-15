@@ -1,6 +1,6 @@
 # 12 可穿戴装备与玩家骨架 V3.2
 
-适用角色、同伴和兼容人形怪物。先读 [基础准入](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md)、[关节验收](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。下述双模式由 [WP-E](../ASTRA_FLEET_WORKPACKAGES.md) 实现，接入前不要移除旧展台入口。
+适用角色、同伴和兼容人形怪物。先读 [基础准入](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md)、[关节验收](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。参照[港灯巡守样板](../../src/avatar/WearableAvatarExemplar.js)及[挂接器](../../src/avatar/WearableMounts.js)。旧展品继续陈列，只有带有独立穿戴描述的物件能上身。
 
 ## 从一件衣服开始
 
@@ -33,6 +33,10 @@ const jacket = {
 - 软摆用 6×8 至 10×12 面片，领口固定，UV 顶端权重为零。12 m 内主角用 [近景软布](../../src/engine/hybrid/SoftClothAttachment3D.js) 跟随大腿胶囊，12–95 m 用 [13](13_SPECIAL_SHADERS_SLIME_AND_EMISSIVE.md) 的共享布料，95 m 外冻结。切档不移动固定边，暂停后重建上一帧约束。
 - 给第一人称交 `firstPersonViewmodel:{offset:[0,0,0],euler:[0,0,0],scale:1,swayGain:0.3}` 和独立前臂、手套、手持物。与第三人称共享物品 ID、持握矩阵和动作时钟，不共享可变骨姿。视角切换不更改装备或判定。头盔和第一人称替换掉的手臂仍需完整投影。
 
-## 交付检查
+## 接入与交付检查
 
-WP-E 落地后运行 `node --test tests/avatar-wearables-materials.test.js`。提交 51 组适配结果、极端身材正侧视、深蹲、奔跑、抬臂和握持的关节图。连续换装 100 次，支架残留、重复骨、缺失挂点、重复投影、遗留布料求解器均为零。原型可被两名不同体型的角色同时使用，卸下一件不能破坏另一件。
+在 [穿戴展台](../../asset-viewer.html?asset=exemplar_wearable_avatar&craft=v3&spin=0) 切换两档细节，点“陈列底座”和“移除底座”，再验举臂、蹲伏、转身、格挡和披风。样板的 `descriptors` 分列上衣、护臂、帽、披风和提灯，`setMode` 只增删底座。物品本身的获取、消耗和栏位仍交给背包与装备服务。
+
+[主角外观](../../src/app/PlayerPerspective.js) 按装备版本查询目录或 `game.worldPorts.wearable(itemId)`。返回上面的描述，缺适配时返回 null。角色更换装备时一次验证整套，回退时保留原模型。按 Shift+V 核对第一人称的前臂、提灯、头部遮挡与投影，切回第三人称检查图层和镜头恢复。异形怪物通过 `buildMonster(appearance)` 进入同类挂接流程，须先实现骨骼映射。
+
+运行 `node --test tests/avatar-wearables-materials.test.js tests/unified-world-integration.test.js`。提交 51 组适配结果、极端身材正侧视、深蹲、奔跑、抬臂和握持的关节图。连续换装 100 次，支架残留、重复骨、缺失挂点、重复投影、遗留布料求解器均为零。原型可被两名不同体型的角色同时使用，卸下一件不能破坏另一件。

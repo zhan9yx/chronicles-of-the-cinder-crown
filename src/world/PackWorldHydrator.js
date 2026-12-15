@@ -1334,11 +1334,10 @@ export class PackWorldHydrator {
           const geometry = buildBufferGeometryFromRawArrays(raw);
           if (!geometry) continue;
           this._prototypeScope.track(geometry);
-          const material = this._getOrCreateMaterial(raw.materialKey || 'rig', {
-            vertexColors: !!geometry.getAttribute('color'),
-          });
-          const mesh = new THREE.Mesh(geometry, material);
-          mesh.castShadow = mesh.receiveShadow = true;
+          const mesh = this.assetRuntime.surfaceMesh(geometry, raw.materialKey, () =>
+            this._getOrCreateMaterial(raw.materialKey || 'rig', {
+              vertexColors: !!geometry.getAttribute('color'),
+            }));
           totalVertices += geometry.getAttribute('position').count;
           pivot.add(mesh);
         }
@@ -1368,7 +1367,7 @@ export class PackWorldHydrator {
         const matKey = isMonumentCenterpiece
           ? `monument_${sm.materialKey || 'submesh'}`
           : sm.materialKey || 'submesh_matte';
-        const mat = this._getOrCreateMaterial(matKey, {
+        const mesh = this.assetRuntime.surfaceMesh(geom, sm.materialKey, () => this._getOrCreateMaterial(matKey, {
           vertexColors: hasColors,
           ...(isMonumentCenterpiece
             ? {
@@ -1378,11 +1377,8 @@ export class PackWorldHydrator {
                 emissiveIntensity: String(sm.materialKey || '').includes('glow') ? 0.95 : 0.32,
               }
             : {}),
-        });
-        const mesh = new THREE.Mesh(geom, mat);
+        }));
         mesh.name = sm.name || `${labelId}_sub_${i}`;
-        mesh.castShadow = true;
-        mesh.receiveShadow = true;
         group.add(mesh);
         totalVertices += geom.getAttribute('position').count;
       }
@@ -1557,6 +1553,7 @@ export class PackWorldHydrator {
         m.position.copy(srcChild.position);
         m.rotation.copy(srcChild.rotation);
         m.scale.copy(srcChild.scale);
+        m.renderOrder = srcChild.renderOrder;
         m.castShadow = srcChild.castShadow;
         m.receiveShadow = srcChild.receiveShadow;
         m.userData = {

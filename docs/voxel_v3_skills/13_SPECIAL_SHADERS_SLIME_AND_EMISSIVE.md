@@ -1,6 +1,6 @@
 # 13 特殊材质、凝胶生物与发光 V3.2
 
-作者用 `g.set(x,y,z,rgb,matKey)` 标注材质，体积、调色和动效职责分开。`VoxelCraftGrid` 已支持透明邻面。下表九种运行时材质由 [WP-E](../ASTRA_FLEET_WORKPACKAGES.md) 接入，共用 [现有建筑材质](../../src/core/asset_runtime/MaterialChannels.js) 和世界时间。无需在内容包内创建 ShaderMaterial、灯光或逐物件回调。
+作者用 `g.set(x,y,z,rgb,matKey)` 标注材质，体积、调色和动效职责分开。`VoxelCraftGrid` 已支持透明邻面。下表九种运行时材质由 [SpecialMaterialChannels](../../src/core/asset_runtime/SpecialMaterialChannels.js) 解析，共用 [现有建筑材质](../../src/core/asset_runtime/MaterialChannels.js) 和世界时间。无需在内容包内创建 ShaderMaterial、灯光或逐物件回调。
 
 ## 九种渲染通道
 
@@ -22,9 +22,13 @@
 - [网格器](../../src/core/VoxelCraftKernel.js) 和 [扫描计数](../../scripts/engineering/lib/v3-mesh.mjs) 共用 translucentMask。空气边界出面，实体相接或透明相接不出内部面，实体贴透明只由实体侧出面。透明邻格不计遮蔽。实体核心必须在透明层之前写深度。不得靠透明外壳双面重绘隐藏错误。
 - 同一场景共用时钟与材质表。颜色、相位、形变高度和布料权重按顶点或实例输入。禁止每件改共享 uniform 覆盖另一件。透明材质在挂接时设置 mesh.renderOrder、castShadow=false。成组对象排序一致。卸载由所有者释放一次，借入材质不释放。
 
+## 接入边界
+
+[世界装载器](../../src/world/PackWorldHydrator.js) 与[展台](../../src/dev/assetViewerApp.js) 按实际生成的网格绑定材质。骨骼有空缓冲和局部子网格，不能按子节点下标猜材质。原始体素缓冲走 `voxelSurfaceChannel`，保留老资产的不透明材质覆盖。风布和水面需要 UV、流动属性和锚点，分别走[建筑驱动](../../src/core/asset_runtime/KineticAndWaterDriver.js)和穿戴面片路径。只给体素写一个水面键无法产生水流。
+
 ## 凝胶样板
 
 1. 以 y=0 画扁底，沿竖轴连续放样，上窄下宽。先填 translucent_gel，再在内部刻 emissive_rune 核、两只眼和大小错落的浅色气泡。核直径取体宽 20–35%，最低点距底至少两格，核周留至少两格透明介质。气泡是有色内部细节，透明格彼此不会生成分界面。
 2. 在自身局部坐标算 `h=clamp((y−baseY)/height,0,1)`。竖向比例 `sy=1+0.075h sin(3.4t+phase)`，横向比例 `1/sqrt(sy)`，侧摆 ≤0.025h 米。绕 baseY 形变，h=0 位移严格为零。内核与气泡只做轻微错相浮动，最大偏移后仍包在皮层内。
 3. 首先做 3×3×3 凝胶包单格发光核。在 [运行时测试](../../tests/asset-nextgen-runtime.test.js) 中必须出现 54 个外表面和 6 个核面，核心独立缓冲 24 个顶点。把外层换为实体后 6 个核面应消失。再检查两档成品的核心尺寸，降采样不能全丢核。必要时远档单独重刻。
-4. WP-E 提交 `exemplar_slime`，正逆光、白天夜间和低视角都须分清外膜、核与气泡，脚底不漂。近景目标 ≤3 批。验证同场 100 个实例材质表不增长、换区回收、颜色隔离和降级。执行 `node --test tests/avatar-wearables-materials.test.js`，最终再由主线程做 WebGL2 编译和真机帧时验收。
+4. 在[凝胶展台](../../asset-viewer.html?asset=exemplar_slime&craft=v3&spin=0) 检查[原生样板](../../src/core/creature_motion/SlimeExemplar.js)，正逆光、白天夜间和低视角都须分清外膜、核与气泡，脚底不漂。近景目标 ≤3 批。验证同场 100 个实例材质表不增长、换区回收、颜色隔离和降级。执行 `node --test tests/avatar-wearables-materials.test.js tests/unified-world-integration.test.js`。另外检查 WebGL2 实际编译日志、透明排序和桌面帧时。

@@ -182,6 +182,7 @@ import {
   WarfrontAndCalamityDirector,
   evaluatePlayerWarfrontProtection
 } from './domain/worldevents/index.js';
+import { queueWorldRestore, tickUnifiedWorld } from './app/UnifiedWorldRuntime.js';
 import { queueSeedRestore, tickSeedQuests } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
 import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
@@ -4295,6 +4296,8 @@ class CinderCrownSteamApp {
       undefined;
 
     const runtime = createMultiplayerRuntime({
+      getCombatActor: id => this.worldEntities.find(e=>e.id===id && !e.removed)?.unit,
+      getRaidCompanions: () => (this.party ?? []).slice(1).filter(u => u.hp > 0),
       localPeerId,
       localActorId: options.localActorId || hero?.id || 'player',
       displayName: options.displayName || hero?.name || localPeerId,
@@ -6264,7 +6267,7 @@ class CinderCrownSteamApp {
           this._dialogueInputToken)) ||
         this.dialogueSession?.state === 'ACTIVE'
     );
-    const isCombatActive = Boolean(this.combat?.inCombat || this.combatService?.inCombat);
+    const isCombatActive = Boolean(this.combat?.inCombat || this.combatService?.inCombat || this.unifiedWorld?.room?.active);
 
     syncSlot('title', isTitleOrNonPlayable, 'system', 'title_screen');
     syncSlot('modal', isLegacyModalActive, 'modal', 'runtime_modal');
@@ -6449,6 +6452,7 @@ class CinderCrownSteamApp {
   }
 
   _disposeTier0SessionServices() {
+    queueWorldRestore(this, null);
     queueSeedRestore(this, null);
     if (this.factionStandingService) {
       try {
@@ -6572,6 +6576,10 @@ class CinderCrownSteamApp {
     });
     this.inventoryService.ensureActor(heroId, Array.isArray(heroRecord?.inventory) ? heroRecord.inventory : []);
 
+    this.lookupWearable = id => {
+      const def = ALL_ITEMS_CATALOG[id];
+      return def?.rigSchema === 'voxel_v3_wearable' ? def : null;
+    };
     this.equipmentService = createEquipmentService({
       sessionId,
       inventoryService: this.inventoryService,
@@ -7067,6 +7075,7 @@ class CinderCrownSteamApp {
           equipmentService: this.equipmentService?.serialize?.() || null,
           productionService: this.productionService?.serialize?.() || null,
           questService: questSnap,
+          unifiedWorld: this.unifiedWorld?.serialize() ?? this.pendingUnifiedWorld ?? null,
           seedQuests: this.seedQuestRuntime?.serialize() || this.pendingSeedQuests || null,
           factionStanding: this.factionStandingService?.serialize?.() || null
         },
@@ -7353,6 +7362,7 @@ class CinderCrownSteamApp {
         if (t0.productionService) this.productionService?.restore?.(t0.productionService);
         if (t0.questService) this.questService?.restore?.(t0.questService);
         queueSeedRestore(this, t0.seedQuests);
+        queueWorldRestore(this, t0.unifiedWorld);
         if (t0.factionStanding) this.factionStandingService?.restore?.(t0.factionStanding);
       } catch (_e) {}
     }
@@ -8719,6 +8729,7 @@ class CinderCrownSteamApp {
         title: npc.role === 'blacksmith' ? '冷铁锻坊矮人匠师' : npc.role === 'innkeeper' ? '橡木桶旅店掌柜' : '边疆巡桥卫兵',
         kind: 'npc',
         archetype: npc.role,
+        isGuard: npc.role === 'guard',
         appearanceSpec: correlatedHint?.appearanceSpec,
         stature: npc.role === 'blacksmith' ? { heightScale: 0.80, widthScale: 1.22, chestDepthScale: 1.22 } : correlatedHint?.stature,
         position: this._snapPos(npc.x, npc.z, npc.y),
@@ -10196,7 +10207,7 @@ class CinderCrownSteamApp {
   _rebuildInteractableCache() {
     this.interactableMeshes = [];
     this._perfSchedulableEntities = [];
-    const animatedKinds = new Set(['party', 'enemy', 'npc', 'companion_npc', 'guild_npc', 'rival_adventurer']);
+    const animatedKinds = new Set(['party', 'enemy', 'camp_resident', 'npc', 'companion_npc', 'guild_npc', 'rival_adventurer']);
     for (const ent of this.worldEntities) {
       if (ent.removed || !ent.mesh) continue;
       if (ent.unit && ent.unit.hp <= 0 && ent.kind === 'enemy') {
@@ -12922,6 +12933,7 @@ class CinderCrownSteamApp {
               equipmentService: this.equipmentService?.serialize?.() || null,
               productionService: this.productionService?.serialize?.() || null,
               questService: this.questService?.serialize?.() || null,
+              unifiedWorld: this.unifiedWorld?.serialize() ?? this.pendingUnifiedWorld ?? null,
               seedQuests: this.seedQuestRuntime?.serialize() || this.pendingSeedQuests || null,
               factionStanding: this.factionStandingService?.serialize?.() || null
             }
@@ -13338,6 +13350,7 @@ class CinderCrownSteamApp {
         if (data.tier0Services.productionService) this.productionService?.restore?.(data.tier0Services.productionService);
         if (data.tier0Services.questService) this.questService?.restore?.(data.tier0Services.questService);
         queueSeedRestore(this, data.tier0Services.seedQuests);
+        queueWorldRestore(this, data.tier0Services.unifiedWorld);
         if (data.tier0Services.factionStanding) this.factionStandingService?.restore?.(data.tier0Services.factionStanding);
       } catch (_e) {}
     } else if (this.economyLedger && !this.economyLedger.disposed && this.party?.[0]?.id) {
@@ -13580,7 +13593,8 @@ class CinderCrownSteamApp {
   }
 
   _getSelectedUnit() {
-    if (this.combat?.inCombat) {
+    if (this.unifiedWorld?.room?.active) return this.party[0];
+    if (this.combat?.inCombat && !this.unifiedWorld?.realtime) {
       const active = this.combat.getActiveCombatant();
       if (active && active.faction === 'party') {
         this.selectedPartyId = active.id;
@@ -13711,9 +13725,10 @@ class CinderCrownSteamApp {
   }
 
   _buildCombatStateForHud() {
+    if (this.unifiedWorld?.room?.active) return this.unifiedWorld.room.hud();
     if (!this.combat?.inCombat) return { active: false, difficultyMode: this.difficultyMode };
     const snap = this.combat.getStateSnapshot();
-    const active = this.combat.getActiveCombatant();
+    const active = this.unifiedWorld?.realtime ? this._getSelectedUnit() : this.combat.getActiveCombatant();
     return {
       active: true,
       round: snap.round || 1,
@@ -14118,7 +14133,7 @@ class CinderCrownSteamApp {
 
     this.renderer3d.hideAoeIndicator3D();
 
-    if (this.combat?.inCombat && hit.isTerrain && !hit.entity && this.combat.getActiveCombatant()?.id === actor.id) {
+    if (this.combat?.inCombat && hit.isTerrain && !hit.entity && (this.unifiedWorld?.realtime || this.combat.getActiveCombatant()?.id === actor.id)) {
       const path = this.navGrid.findPath(actor.position, hit.point, { maxNodes: 260 });
       if (path && path.length > 1) {
         this.renderer3d.drawMovementPath3D(path, actor.moveRemaining);
@@ -14319,7 +14334,8 @@ class CinderCrownSteamApp {
         isUnit: true,
         unit: ent.unit,
         name: ent.unit.name,
-        subtitle: ent.kind === 'enemy' ? `敌对目标（Lv.${ent.unit.level || 3}）` : ent.unit.className || '同行伙伴',
+        subtitle: ent.kind === 'camp_resident' ? '营地成员' :
+          ent.kind === 'enemy' ? `敌对目标（Lv.${ent.unit.level || 3}）` : ent.unit.className || '同行伙伴',
         hp: ent.unit.hp,
         maxHp: ent.unit.maxHp,
         poise: ent.unit.poise,
@@ -14531,6 +14547,7 @@ class CinderCrownSteamApp {
   }
 
   _commandMoveToPoint(targetPoint) {
+    if (this.unifiedWorld?.room?.active) return this.unifiedWorld.room.send('move',{targetPos:targetPoint});
     const actor = this._getSelectedUnit();
     if (!actor) return;
 
@@ -14594,7 +14611,7 @@ class CinderCrownSteamApp {
     }
 
     if (this.combat?.inCombat) {
-      const active = this.combat.getActiveCombatant();
+      const active = this.unifiedWorld?.realtime ? this._getSelectedUnit() : this.combat.getActiveCombatant();
       if (!active || active.id !== actor.id || active.faction !== 'party') return;
       if (actor.moveRemaining <= 0.25) {
         this.hud.spawnFloatingCallout(actor.position, '本回合移动力已耗尽', 'info');
@@ -14661,7 +14678,13 @@ class CinderCrownSteamApp {
       }
       if (trimmed.length < 2) return;
       const dest = trimmed[trimmed.length - 1];
-      this.combat.moveCombatant(actor.id, dest);
+      const battle = this.unifiedWorld?.battle;
+      if (battle?.mode === 'ACTIVE_PAUSE') return;
+      if (battle) {
+        const result = battle.move(actor.id, dest);
+        if (!result.ok) return;
+        trimmed[trimmed.length-1] = result.position;
+      } else this.combat.moveCombatant(actor.id, dest);
       this._startEntityPathFollow(actor.id, trimmed, () => {
         this.renderer3d.hideMovementPath3D();
         this._syncHud();
@@ -14701,11 +14724,11 @@ class CinderCrownSteamApp {
       return;
     }
 
-    if (ent.kind === 'enemy' || ent.kind === 'hazard_barrel') {
+    if (ent.kind === 'enemy' || ent.kind === 'camp_resident' || ent.kind === 'hazard_barrel') {
       if (ent.unit && ent.unit.hp <= 0) return;
       // Wave 6 I6 (W6-B4 / P0-4): Out of combat, first click focuses & inspects the hostile
       // target with range feedback instead of accidentally launching an attack!
-      if (!this.combat?.inCombat && ent.kind === 'enemy' && this._focusedEnemyId !== ent.id) {
+      if (!this.combat?.inCombat && !this.unifiedWorld?.room?.active && ent.unit && this._focusedEnemyId !== ent.id) {
         this._focusedEnemyId = ent.id;
         this.hoveredEntity = ent;
         this._updateHoverTargetPlaque?.(ent);
@@ -15416,7 +15439,8 @@ class CinderCrownSteamApp {
    * ========================================================================== */
 
   _checkProximityCombatTrigger() {
-    if (this.combat?.inCombat || this.inTitleFlythrough || this.seedQuestRuntime?.hasQuestBattle) return;
+    if (this.combat?.inCombat || this.inTitleFlythrough || this.seedQuestRuntime?.hasQuestBattle ||
+        this.unifiedWorld?.room?.active || this.unifiedWorld?.room?.session.role === 'client') return;
     const leader = this._getSelectedUnit();
     if (!leader) return;
     const nearby = this.worldEntities.filter(
@@ -15432,7 +15456,7 @@ class CinderCrownSteamApp {
 
   _toggleTacticalCombatMode() {
     this.audio.playUiClick();
-    if (this.combat?.inCombat) {
+    if (this.combat?.inCombat || this.unifiedWorld?.room?.active) {
       this._endCurrentCombatTurn();
       return;
     }
@@ -15459,6 +15483,8 @@ class CinderCrownSteamApp {
       return;
     }
 
+    if (this.unifiedWorld?.online) return this.unifiedWorld.room?.begin(hostiles);
+
     // Ensure every participant carries fresh V10 Poise Shield, Meal Buff & Guild Rank privileges!
     this._syncPartyV10Buffs();
     for (const p of this.party) initializeUnitPoiseV10(p, this.difficultyMode);
@@ -15475,12 +15501,13 @@ class CinderCrownSteamApp {
     const participants = [...this.party.filter((p) => p.hp > 0), ...hostiles];
     this.combat.setDifficulty?.(this.difficultyMode, { silent: true });
     this.combat.startEncounter(participants);
-    this.renderer3d?.enterTacticalCombatCamera?.({
+    this.unifiedWorld?.begin();
+    if (!this.unifiedWorld?.realtime) this.renderer3d?.enterTacticalCombatCamera?.({
       center: centerPos,
       combatants: participants.map((u) => u.position).filter(Boolean)
     });
     this.hud.showRegionBanner(
-      '投掷先攻 D20：战术回合开启',
+      this.unifiedWorld?.realtime ? '即时战斗开启 [Shift+P] 暂停' : '投掷先攻 D20：战术回合开启',
       `共 ${hostiles.length} 名敌军卷入交锋，针对属性弱点削空韧性即可触发【BREAK! 破防】`,
       3600
     );
@@ -15970,9 +15997,19 @@ class CinderCrownSteamApp {
     };
   }
 
-  _performCombatOrExploreAction(actor, def, targetUnit, targetPoint) {
+  _lookupCombatAction(id) {
+    return ALL_SPELLS_AND_ACTIONS[id] ?? getNormalizedCombatAction(id);
+  }
+
+  _performCombatOrExploreAction(actor, def, targetUnit, targetPoint, resumedImpact = null) {
+    if (this.unifiedWorld?.online) {
+      if (!this.unifiedWorld.room?.active) return this._beginCombatEncounterWithNearby(targetPoint || actor.position,25);
+      return this.unifiedWorld.room.send('action',{actionId:def.id,targetId:targetUnit?.id,targetPoint});
+    }
     if (!this.combat.inCombat && (targetUnit?.faction === 'hostile' || def.damageFormula)) {
-      this._beginCombatEncounterWithNearby(targetPoint || actor.position, 25.0);
+      if (targetUnit?.campId && this.unifiedWorld) {
+        if (!this.unifiedWorld.wild.engage(targetUnit,actor.position)) return;
+      } else this._beginCombatEncounterWithNearby(targetPoint || actor.position, 25.0);
     }
 
     const baseRange = def.range || 1.8;
@@ -15981,7 +16018,7 @@ class CinderCrownSteamApp {
       : 0.65;
     const effectiveRange = baseRange + Math.max(0, targetFootprintR - 0.65);
     const d = distXZ(actor.position, targetPoint || actor.position);
-    if (d > effectiveRange + 0.95 && def.targetType !== 'self') {
+    if (!resumedImpact && d > effectiveRange + 0.95 && def.targetType !== 'self') {
       this.hud.spawnFloatingCallout(actor.position, `超出射程 (${d.toFixed(1)}m > ${effectiveRange.toFixed(1)}m)`, 'info');
       return;
     }
@@ -16007,26 +16044,28 @@ class CinderCrownSteamApp {
       z: targetPoint?.z ?? actor.position.z
     };
 
-    if (actorEnt) {
-      actorEnt.animState = pres.mode === 'spell' ? 'cast' : 'attack';
-      actorEnt.animTimer = 0.62;
-      this.renderer3d.vfx?.playAction?.(actorEnt.mesh, pres.choreography, {
-        targetPos: toVfx,
-        targetGroup: targetEnt?.mesh || null,
-        slashStyle: pres.slashStyle || 'steel',
-        circleOuterColor: pres.circleOuter,
-        circleInnerColor: pres.circleInner
-      });
-      if (pres.mode === 'melee' && pres.slashStyle) {
-        this.renderer3d.vfx?.spawnWeaponSlash?.(actorEnt.mesh, pres.slashStyle, {
-          targetPos: toVfx
-        });
-      }
-    }
-
     const vfxKind = this._mapActionToVfxKind(def, pres.mode);
-    this.audio.playSpellOrAttack(def.id);
-    this._triggerV19CombatCutInAndFourStageVfx(actor, def, pres, vfxKind, fromVfx, toVfx, targetUnit);
+    const present = () => {
+      if (actorEnt) {
+        actorEnt.animState = pres.mode === 'spell' ? 'cast' : 'attack';
+        actorEnt.animTimer = 0.62;
+        this.renderer3d.vfx?.playAction?.(actorEnt.mesh, pres.choreography, {
+          targetPos: toVfx,
+          targetGroup: targetEnt?.mesh || null,
+          slashStyle: pres.slashStyle || 'steel',
+          circleOuterColor: pres.circleOuter,
+          circleInnerColor: pres.circleInner
+        });
+        if (pres.mode === 'melee' && pres.slashStyle) {
+          this.renderer3d.vfx?.spawnWeaponSlash?.(actorEnt.mesh, pres.slashStyle, {
+            targetPos: toVfx
+          });
+        }
+      }
+
+      this.audio.playSpellOrAttack(def.id);
+      this._triggerV19CombatCutInAndFourStageVfx(actor, def, pres, vfxKind, fromVfx, toVfx, targetUnit);
+    };
 
     const prevTargetPos = targetUnit ? { ...targetUnit.position } : null;
     const prevTargetHp = targetUnit ? targetUnit.hp : null;
@@ -16038,7 +16077,7 @@ class CinderCrownSteamApp {
       }
     }
 
-    const resolveImpact = () => {
+    const resolveImpact = (resolve) => {
       const loreBonus = targetUnit ? this.loreAndBounties.getTacticalBonusAgainst(targetUnit.archetypeKey) : 0;
       if (loreBonus > 0 && actor.meleeWeapon) actor.meleeWeapon._tempLoreBonus = loreBonus;
 
@@ -16090,7 +16129,7 @@ class CinderCrownSteamApp {
         });
       }
 
-      const res = this.combat.executeAction({
+      const receipt = typeof resolve === 'function' ? resolve() : this.combat.executeAction({
         actorId: actor.id,
         actionId: def.id,
         targetId: targetUnit?.id || null,
@@ -16098,6 +16137,10 @@ class CinderCrownSteamApp {
       });
       actor.spellSaveDcBonus = savedSaveDcBonus;
       actor.spellAttackBonus = savedSpellAtkBonus;
+      if (actor.meleeWeapon) delete actor.meleeWeapon._tempLoreBonus;
+      if (!receipt?.ok && typeof resolve === 'function') return receipt;
+      const res = typeof resolve === 'function'
+        ? { ...receipt, damage: receipt.totalDamage, isCrit: receipt.critical } : receipt;
 
       // V17 Elemental Surface Chain-Reaction Resolution (水雷感电 / 火油爆燃 / 碎冰破甲 / 圣音净瘴)
       const impactPt = targetPoint || targetUnit?.position || actor.position;
@@ -16284,8 +16327,20 @@ class CinderCrownSteamApp {
       if (!res?.ok && res?.reason) {
         this.hud.spawnFloatingCallout(actor.position, res.reason, 'info');
       }
+      return receipt;
     };
 
+    if (resumedImpact) return resolveImpact(resumedImpact);
+    const battle = this.combat.inCombat && this.unifiedWorld?.battle;
+    if (battle?.catalog?.has(def.id)) {
+      const request = battle.play(actor, def, targetUnit, targetPoint, resolveImpact, () => {
+        present();
+        if (pres.mode !== 'ranged_bow') this.renderer3d.spawnSpellVfx(vfxKind, fromVfx, toVfx);
+      });
+      if (!request.ok) this.hud.spawnFloatingCallout(actor.position, request.reasonZh, 'info');
+      return;
+    }
+    present();
     if (pres.mode === 'ranged_bow') {
       // Parabolic 3D feathered arrow is spawned by playAction('bow_draw_release'), trigger impact on arrival
       setTimeout(resolveImpact, 260);
@@ -16381,6 +16436,8 @@ class CinderCrownSteamApp {
   }
 
   _onEnemyDefeated(ent) {
+    this.unifiedWorld?.defeated(ent);
+    if (this.unifiedWorld?.residents.defs.has(ent.id)) return;
     this.defeatedEnemyIds.add(ent.id);
     const isMetalSlime = Boolean(ent.unit?.isMetalSlime || ent.archetype === 'metal_king_slime');
     const goldDrop = isMetalSlime ? 180 : 24;
@@ -16617,7 +16674,8 @@ class CinderCrownSteamApp {
   }
 
   _endCurrentCombatTurn() {
-    if (!this.combat?.inCombat) return;
+    if (this.unifiedWorld?.room?.active) return this.unifiedWorld.room.send('end_turn');
+    if (!this.combat?.inCombat || this.unifiedWorld?.realtime || this.unifiedWorld?.battle?.busy) return;
     this.audio.playUiClick();
     this.campaignStats.turnsFought += 1;
     this._clearArmedState();
@@ -16637,7 +16695,7 @@ class CinderCrownSteamApp {
   }
 
   _advanceIfAiTurn() {
-    if (!this.combat?.inCombat) return;
+    if (!this.combat?.inCombat || this.unifiedWorld?.realtime || this.unifiedWorld?.online) return;
     const active = this.combat.getActiveCombatant();
     if (!active) return;
 
@@ -16648,9 +16706,13 @@ class CinderCrownSteamApp {
       return;
     }
 
+    if (active.campId && this.unifiedWorld?.battle) return; // Timed by the same action queue as the player.
     this.renderer3d.focusOn(active.position, { distance: 20.0 });
+    const turn = this.combat.getCurrentTurnId?.();
+    const current = () => this.combat?.inCombat && !this.unifiedWorld?.realtime && !this.unifiedWorld?.online &&
+      this.combat.getCurrentTurnId?.() === turn && this.combat.getActiveCombatant() === active;
     setTimeout(() => {
-      if (!this.combat?.inCombat) return;
+      if (!current()) return;
       const enemyEnt = this.worldEntities.find((e) => e.id === active.id);
       const prevPos = { ...active.position };
 
@@ -16666,6 +16728,7 @@ class CinderCrownSteamApp {
       );
 
       const finishAiTurn = () => {
+        if (!current()) return;
         const turnIdBefore = this.combat.getCurrentTurnId?.() ?? null;
         // Wave 6 I6 (W6-B1 / P0-1): Single-writer turn progression — execute hostile actions
         // with autoEndTurn=false and advance strictly ONCE via advanceTurnOnce().
@@ -16689,6 +16752,7 @@ class CinderCrownSteamApp {
         this.audio.playSpellOrAttack('sword');
         this._checkCombatVictoryOrDefeat();
         if (this.combat?.inCombat) {
+          const previousRound = this.combat.round;
           if (typeof this.combat.advanceTurnOnce === 'function') {
             this.combat.advanceTurnOnce({
               expectedTurnId: turnIdBefore,
@@ -16698,6 +16762,7 @@ class CinderCrownSteamApp {
           } else if (this.combat.getActiveCombatant?.()?.id === active.id) {
             this.combat.endTurn();
           }
+          if (this.combat.round > previousRound) this.restResolver?.advanceCombatRound(this.combat.round - previousRound);
           this._syncHud();
           this._advanceIfAiTurn();
         }
@@ -16718,6 +16783,7 @@ class CinderCrownSteamApp {
           },
           active.name,
           (accepted) => {
+            if (!current()) return;
             if (accepted) {
               if (rSpellId === 'shield_reaction' || rSpellId === 'counterspell') {
                 reactor.acBonusTemp = (reactor.acBonusTemp || 0) + 5;
@@ -16738,9 +16804,16 @@ class CinderCrownSteamApp {
   }
 
   _checkCombatVictoryOrDefeat() {
-    if (!this.combat?.inCombat && !this.seedQuestRuntime?.combatPending) return;
+    if (this.unifiedWorld?.online) return;
+    const encounter = this.unifiedWorld?.battle;
+    if (encounter?.finished || (!this.combat?.inCombat && !this.seedQuestRuntime?.combatPending && !encounter)) return;
     const status = this.combat.checkEncounterEnd();
     if (status?.ended || !this.combat.inCombat) {
+      if (encounter) {
+        encounter.finished = true;
+        this.unifiedWorld.finishEncounter(status);
+      }
+      if (status?.ended && this.combat.inCombat) this.combat.turnCoordinator.endEncounter(status);
       this.seedQuestRuntime?.captureCombatResult?.();
       this.renderer3d?.exitTacticalCombatCamera?.();
       this.mountController?.onExitTurnBasedCombat?.();
@@ -17885,7 +17958,7 @@ class CinderCrownSteamApp {
       !this.mountController?.isMounted &&
       !this._isV19SeafaringActive?.()
     ) {
-      this.playerMovementController.setCombatMode(Boolean(this.combat?.inCombat));
+      this.playerMovementController.setCombatMode(Boolean(this.combat?.inCombat || this.unifiedWorld?.room?.active));
       this.playerMovementController.update(dt);
       this.approachInteractController?.update?.(dt);
     }
@@ -18183,7 +18256,9 @@ class CinderCrownSteamApp {
     }
 
     // 6. Advance 3D Pathfinding & Ladder Climbing via Unified KinematicCapsule + CharacterGrounding (Wave 3 I3)
+    const planning = this.unifiedWorld?.battle?.mode === 'ACTIVE_PAUSE';
     for (const [entId, track] of this.activePaths.entries()) {
+      if (planning || this.unifiedWorld?.room?.active) break;
       const ent = this.worldEntities.find((e) => e.id === entId);
       if (!ent || track.index >= track.waypoints.length) {
         this.activePaths.delete(entId);
@@ -18251,6 +18326,7 @@ class CinderCrownSteamApp {
 
     // 7. Parabolic Shove / Cliff-Fall Trajectories
     for (let i = this.forcedMotions.length - 1; i >= 0; i--) {
+      if (planning || this.unifiedWorld?.room?.active) break;
       const fm = this.forcedMotions[i];
       fm.elapsed += dt;
       const t = clamp(fm.elapsed / fm.duration, 0, 1);
@@ -30312,7 +30388,9 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
   _tickV19MasterSystems(dt, nowMs, hero, camTarget, inLabyrinthNow, frameId = null) {
     const activeFrameId = frameId ?? this._currentSimFrameId ?? this._worldSimFrameId ?? 1;
 
-    tickSeedQuests(this, dt, hero, inLabyrinthNow);
+    // Local quest scenes bind synchronously to solo combat. Room progression comes from host events.
+    if (!this.multiplayerRuntime?.session?.roomId) tickSeedQuests(this, dt, hero, inLabyrinthNow);
+    tickUnifiedWorld(this, dt, inLabyrinthNow);
     this.interiorRuntime?.update(dt, this.worldDirector, inLabyrinthNow ? null : hero)
       .catch(error => console.error('Interior entry', error));
     // 1. 8-School 4-Stage Micro-Voxel Spell Point Lights & Ground Ember/Frost Decals

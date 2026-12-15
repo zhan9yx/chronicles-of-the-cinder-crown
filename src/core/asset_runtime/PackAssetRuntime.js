@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { VoxelCraftGrid } from '../VoxelCraftKernel.js';
 import { DesktopRenderBudgetManager, desktopProfiles } from './DesktopRenderBudgetManager.js';
-import { MaterialChannels } from './MaterialChannels.js';
+import { SpecialMaterialChannels, voxelSurfaceChannel } from './SpecialMaterialChannels.js';
 import { KineticAndWaterDriver } from './KineticAndWaterDriver.js';
 
 // Opaque distant shells do not need faces inside sealed cavities. Flood only exterior air.
@@ -60,13 +60,27 @@ export class PackAssetRuntime {
   constructor(profile,world) {
     this.world = world;
     this.followQuality = !profile;
-    this.materials = new MaterialChannels();
+    this.materials = new SpecialMaterialChannels();
     this.driver = new KineticAndWaterDriver(this.materials);
     this.budget = new DesktopRenderBudgetManager(profile);
     this.shells = new WeakMap();
     this.poses = new Set();
     this.clip = new THREE.Matrix4();
     this.frustum = new THREE.Frustum();
+  }
+
+  // Bind at mesh creation. Joint pivots and omitted empty buffers make child indices unreliable.
+  surfaceMesh(geometry,materialKey,fallback) {
+    const channel=voxelSurfaceChannel(materialKey);
+    // Flow and water require anchors and attributes from the shared feature driver.
+    if (channel) {
+      const mesh=new THREE.Mesh(geometry,this.materials.get(channel));
+      this.materials.bind(mesh,channel);
+      return mesh;
+    }
+    const mesh=new THREE.Mesh(geometry,fallback());
+    mesh.castShadow=mesh.receiveShadow=true;
+    return mesh;
   }
 
   prepare(template,visual,grid,scope,convert) {
@@ -76,13 +90,8 @@ export class PackAssetRuntime {
       template.userData.motionProfile = visual.motionProfile;
     }
     for (const key of tags) if (visual[key]) template.userData[key] = visual[key];
-    if (!grid?.cells || !visual.object3D?.buffers?.length || !template.children.length) return;
-    for (const [i,buffer] of visual.object3D.buffers.entries()) {
-      if (buffer.materialKey!=='emissive_glass' || !template.children[i]) continue;
-      const pane = template.children[i];
-      pane.material = this.materials.get('glass_window');
-      pane.castShadow = false;
-    }
+    if (!visual.object3D?.buffers?.length || !template.children.length) return;
+    if (!grid?.cells || !template.children[0].isMesh) return;
     const size = new THREE.Box3().setFromObject(template).getSize(new THREE.Vector3());
     const proxies = [];
     for (const coarse of buildShellGrids(grid)) {

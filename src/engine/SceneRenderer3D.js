@@ -1755,7 +1755,7 @@ export class BG3CameraController {
     this.currentDistance = dampScalar(this.currentDistance, this.distance, zoomTau, clampedDt);
 
     const desiredEffectiveFov = this.targetFov + this._fovPunch;
-    if (Math.abs(this.camera.fov - desiredEffectiveFov) > 0.015) {
+    if (!opts?.deferProjection && Math.abs(this.camera.fov - desiredEffectiveFov) > 0.015) {
       this.camera.fov = damp(this.camera.fov, desiredEffectiveFov, smoothLambda * 0.95, clampedDt);
       this.camera.updateProjectionMatrix();
     }
@@ -8867,8 +8867,12 @@ export class SceneRenderer3D {
     // Single final camera position commit per frame (eliminates duplicate tactical overwrites).
     const commitsBefore = this.cameraController.getCameraCommitCount();
     const tacticalOwnsCamera = Boolean(this.tacticalCombatCamera?.ownsCameraTransform?.());
-    this._cameraUpdateOptions.deferCameraCommit = tacticalOwnsCamera;
+    const perspective = !tacticalOwnsCamera && !this.cameraController.inDialogue && this.perspectiveRig;
+    this._cameraUpdateOptions.deferCameraCommit = tacticalOwnsCamera || Boolean(perspective);
+    this._cameraUpdateOptions.deferProjection = Boolean(perspective);
     this.cameraController.update(rawClampedDt, this._cameraUpdateOptions);
+    if (perspective) perspective.update(rawClampedDt);
+    this._renderHands = perspective || null;
     if (this.tacticalCombatCamera?.isActiveOrTransitioning()) {
       this.tacticalCombatCamera.update(rawClampedDt);
     }
@@ -9391,6 +9395,7 @@ export class SceneRenderer3D {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+    this._renderHands?.renderViewmodel(this.renderer);
   }
 
   setSpellLightEnclosureMode(mode = null) {

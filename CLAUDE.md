@@ -22,3 +22,7 @@
   - Preserved Astra thread & exact resume/compact commands: `docs/ASTRA_SESSION_REGISTRY.md`
   - Active Astra review & evolution backlog: `docs/NEXT_ASTRA_REVIEW_TODO.md`
   - Narrative corpora & quest craft: `docs/narrative_reference/` & `docs/SEED_QUEST_AUTHORING_SKILL.md`
+
+## 3. Astra Autonomous Delegation Discipline (User Mandate)
+- Whenever delegating design, evaluation, or implementation tasks to **GPT 6.3 Astra** (especially on preserved thread `01a277a9`), pass **ONLY the user's verbatim requirements + pure objective facts** (existing codebase state, real test/bug measurements, factual reference material, and hard concurrent-write boundaries).
+- **NEVER pre-design schemas, tiers, numeric thresholds, or rigid module architectures** on Astra's behalf in outer prompts or pre-research briefs; let Astra think independently from the user's raw intent and decide its own architecture, trade-offs, and decomposition.
