@@ -7,9 +7,12 @@
  */
 
 import * as THREE from 'three';
+import { featureSpec, KineticAndWaterDriver } from '../core/asset_runtime/KineticAndWaterDriver.js';
+import { measureRenderCost } from '../core/asset_runtime/DesktopRenderBudgetManager.js';
 import { SpecialMaterialChannels, voxelSurfaceChannel } from '../core/asset_runtime/SpecialMaterialChannels.js';
 import { liveExemplar, borrowPreview, avatarLabels } from './LiveExemplars.js';
 import { actionNames } from '../core/creature_motion/CreatureActions.js';
+import { facadeSurvey } from '../core/FacadeSurvey.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import manifest from '../content/packs/manifest.json' with { type: 'json' };
 
@@ -186,7 +189,7 @@ export const CRAFT_FILTER_OPTIONS = Object.freeze([
 ]);
 
 /**
- * 3 crisp studio lighting presets (pure Three.js directional + hemisphere lighting,
+ * Studio lighting presets (pure Three.js directional + hemisphere lighting,
  * zero postprocessing haze, clean calibrated shadow bias).
  */
 export const STUDIO_LIGHT_PRESETS = Object.freeze([
@@ -210,7 +213,7 @@ export const STUDIO_LIGHT_PRESETS = Object.freeze([
     shadowOpacity: 0.34,
   }),
   Object.freeze({
-    id: 'golden_dusk',
+    id: 'golden_dusk', hour: 19,
     label: '暮金斜照',
     bg: 0x1b1518,
     hemiSky: 0xffd2a4,
@@ -227,6 +230,13 @@ export const STUDIO_LIGHT_PRESETS = Object.freeze([
     gridMinor: 0x332624,
     gridAxis: 0xc98c4b,
     shadowOpacity: 0.4,
+  }),
+  Object.freeze({
+    id: 'moonlight', label: '夜间验窗', hour: 23,
+    bg: 0x101420, hemiSky: 0xb1ccef, hemiGround: 0x494353, hemiInt: 0.48,
+    sunColor: 0x9fc3ff, sunInt: 0.72, sunPos: Object.freeze([8, 16, 12]),
+    rimColor: 0x96b2ea, rimInt: 0.52, rimPos: Object.freeze([-12, 10, -10]),
+    exposure: 0.93, gridMajor: 0x384257, gridMinor: 0x232b39, gridAxis: 0x876947, shadowOpacity: 0.3,
   }),
   Object.freeze({
     id: 'neutral_inspect',
@@ -365,6 +375,7 @@ export function parseViewerUrlParams(search = '') {
     day: 'daylight_workshop',
     daylight: 'daylight_workshop',
     daylight_workshop: 'daylight_workshop',
+    night: 'moonlight', moonlight: 'moonlight',
     dusk: 'golden_dusk',
     golden: 'golden_dusk',
     golden_dusk: 'golden_dusk',
@@ -912,7 +923,7 @@ function applyNodeTransform(targetObj, srcNode) {
  * Universal converter turning ANY Track C BuiltAssetHandle (v1_legacy or v2_sculpted)
  * into a live renderable THREE.Group + exact mesh/vertex/triangle/AO telemetry.
  */
-export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLevel = 0) {
+export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLevel = 0, entry = {}) {
   if (builtHandle?.nativePreview) return borrowPreview(builtHandle,wireframe,analyzeVertexColorAO);
   const group = new THREE.Group();
   const seen = new Set();
@@ -940,6 +951,7 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
       mesh.receiveShadow = true;
       createdMats.push(mat);
     }
+    mesh.name = rawGeo.name || transformNode?.name || '';
     if (transformNode) applyNodeTransform(mesh, transformNode);
     parent.add(mesh);
     createdGeos.push(geo);
@@ -1048,6 +1060,27 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     createdMats.push(wireMat);
   }
 
+  const driver = new KineticAndWaterDriver(channels);
+  const focus = new THREE.Vector3();
+  let binding, features;
+  try {
+    features = featureSpec(builtHandle,entry);
+    if (!isDataOnly && Object.keys(features).length) {
+      binding = driver.bind(group,features);
+      for (const m of binding.meshes) m.material.wireframe = wireframe;
+    }
+  } catch (error) {
+    dispose();
+    throw error;
+  }
+  function dispose() {
+    driver.dispose();
+    channels.dispose();
+    for (const node of bindings) node.object3D = null;
+    for (const g of createdGeos) g.dispose();
+    for (const m of createdMats) m.dispose();
+  }
+  const {vertices,calls,triangles} = measureRenderCost(group);
   const aoAnalysis = isDataOnly ? analyzeVertexColorAO([]) : analyzeVertexColorAO(createdGeos);
 
   return {
@@ -1055,17 +1088,14 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     isDataOnly,
     geometries: createdGeos,
     aoAnalysis,
-    stats: { totalVertices, totalTriangles, drawCalls },
-    updateSurfaces:(seconds,hour)=>channels.update(seconds,hour),
+    // Keep voxel admission separate from submitted instance work.
+    stats: { totalVertices, totalTriangles, drawCalls, submitted:{vertices,calls,triangles} },
+    features, binding,
+    updateSurfaces:(seconds,hour)=>driver.update(seconds,hour,group.getWorldPosition(focus)),
     syncPose() {
       for (let i = 0; i < bindings.length; i++) applyNodeTransform(bindings[i].object3D, bindings[i]);
     },
-    dispose() {
-      channels.dispose();
-      for (const node of bindings) node.object3D = null;
-      for (const g of createdGeos) g.dispose();
-      for (const m of createdMats) m.dispose();
-    },
+    dispose,
   };
 }
 
@@ -1164,6 +1194,7 @@ export class AssetMuseumViewer {
     this.lightPresetIdx = idx;
     const p = STUDIO_LIGHT_PRESETS[idx];
 
+    this.activeConverted?.updateSurfaces?.(this.surfaceTime ?? 0,p.hour ?? 12);
     this.scene.background.setHex(p.bg);
     this.hemiLight.color.setHex(p.hemiSky);
     this.hemiLight.groundColor.setHex(p.hemiGround);
@@ -1263,14 +1294,7 @@ export class AssetMuseumViewer {
     if (typeof options.yaw === 'number') this.yaw = options.yaw;
     if (typeof options.pitch === 'number') this.pitch = options.pitch;
     if (typeof options.zoomFactor === 'number') this.distance *= options.zoomFactor;
-    const cosP = Math.cos(this.pitch);
-    this.camera.position.set(
-      this.target.x + Math.sin(this.yaw) * cosP * this.distance,
-      this.target.y + Math.sin(this.pitch) * this.distance,
-      this.target.z + Math.cos(this.yaw) * cosP * this.distance
-    );
-    this.camera.lookAt(this.target);
-    this.renderer.render(this.scene, this.camera);
+    this._drawView();
     return {
       ok: true,
       id: item.entry.id,
@@ -1588,6 +1612,7 @@ export class AssetMuseumViewer {
     }
 
     document.getElementById('btn-reset')?.addEventListener('click', () => {
+      this.elevation = null;
       this.yaw = this.defaultView.yaw;
       this.pitch = this.defaultView.pitch;
       this.distance = this.defaultView.distance;
@@ -1811,7 +1836,7 @@ export class AssetMuseumViewer {
         hasBakedAO:true, searchText:entry.name+' '+entry.id});
     }
     const preview = await liveExemplar(this._requestedAssetId);
-    if (preview) this.allEntries.push({entry:preview, domain:preview.id==='exemplar_slime'?'monsters':'wardrobe',
+    if (preview) this.allEntries.push({entry:preview, domain:preview.category==='building'?'buildings_civic':preview.id==='exemplar_slime'?'monsters':'wardrobe',
       packId:'dev_exemplars',craftTier:preview.craftTier,searchText:preview.name+' '+preview.id});
     let totalEntries = this.allEntries.length;
     let initialVisualRendered = false;
@@ -2053,9 +2078,13 @@ export class AssetMuseumViewer {
     let buildError = null;
     try {
       if (typeof entry.buildVisual === 'function') {
+        let grid;
         this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod,
+          inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
           motionProfile:entry.motionProfile, availableActions:entry.availableActions });
-        converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod);
+        converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
+        const {interiorMeta,facadePlan} = this.activeBuiltHandle;
+        if (this.currentLod===0) converted.facade = facadeSurvey(grid,interiorMeta?.plan??facadePlan);
       } else {
         converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
       }
@@ -2065,6 +2094,8 @@ export class AssetMuseumViewer {
     }
 
     this.activeConverted = converted;
+    this.surfaceTime = 0;
+    converted.updateSurfaces?.(0,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
     this.turntableGroup.rotation.y = 0;
     this.turntableGroup.add(converted.group);
 
@@ -2213,7 +2244,18 @@ export class AssetMuseumViewer {
           ? `含 ${telemetry.roomCount} 处室内空间`
           : '无额外室内空间';
 
-      statsEl.innerHTML = `
+      const {features,stats,binding} = this.activeConverted;
+      const live = binding ? `<div class="stat-box">
+        <div class="k">含实例 ${stats.submitted.calls} DC / ${stats.submitted.vertices} 顶点</div>
+        <div class="subv">窗 ${features.glassPanes?.length ?? 0}　水 ${features.waterFeatures?.length ?? 0}　布 ${features.clothParts?.length ?? 0}　机构 ${binding.nodes.size}</div>
+      </div>` : '';
+      const survey = this.activeConverted.facade;
+      const walls = survey ? `<div class="stat-box">
+        <div class="k">最大低起伏方区边长 (米)</div>
+        <div class="subv">${Object.entries({front:'前',rear:'后',left:'左',right:'右'}).map(([key,label])=>
+          label+' '+survey.faces[key].blankM.toFixed(2)).join('　')}</div>
+      </div>` : '';
+      statsEl.innerHTML = `${live}${walls}
         <div class="stat-box">
           <div class="k">烘焙顶点 AO</div>
           <div class="v ${aoCls}">${escapeHtml(telemetry.bakedAoLabelZh)}</div>
@@ -2276,6 +2318,7 @@ export class AssetMuseumViewer {
   _configurePreview(handle, building, size, minY) {
     const bar = document.getElementById('preview-controls');
     bar.replaceChildren();
+    this.elevation = null;
     this.activeClip = 'idle';
     this.paused = false;
     this.clipTime = 0;
@@ -2301,6 +2344,11 @@ export class AssetMuseumViewer {
       this.renderer.localClippingEnabled = true;
       const lower = minY < -.3 ? [new THREE.Plane(new THREE.Vector3(0,1,0), .01)] : [];
       const clip = height => {
+        this.elevation = null;
+        if (this.defaultView?.target && this.target.copy) {
+          this.target.copy(this.defaultView.target);
+          this.distance = this.defaultView.distance;
+        }
         const planes = height ? [...lower, new THREE.Plane(new THREE.Vector3(0,-1,0), height)] : lower;
         this.activeConverted.group.traverse(mesh => {
           if (!mesh.material) return;
@@ -2318,9 +2366,47 @@ export class AssetMuseumViewer {
       };
       const [first, second] = handle?.interiorMeta?.storyHeightsMeters || [size.y*.45, size.y*.34];
       clip(0);
-      add('外观', () => clip(0), true);
+      add('外观', () => {
+        clip(0);
+        if (this.defaultView) {
+          this.target.copy(this.defaultView.target);
+          this.distance = this.defaultView.distance;
+          this.yaw = this.defaultView.yaw;
+        }
+      }, true);
       add('二层剖切', () => clip(first + second - .55));
       add('一层剖切', () => clip(first - .48));
+      const steady=()=>{
+        clip(0);
+        this.autoSpin = false;
+        document.getElementById('btn-spin')?.classList.remove('active');
+        this.turntableGroup.rotation.y = 0;
+      };
+      for (const [label,yaw] of [['正面',0],['右侧',Math.PI/2],['背面',Math.PI],['左侧',-Math.PI/2]]) {
+        add(label,()=>{
+          steady();
+          this.target.set(0,size.y/2,0);
+          this.pitch = 0;
+          this.yaw = yaw;
+          this.elevation = {width:Math.max(size.x,size.z),height:size.y,zoomDistance:this.distance};
+        });
+      }
+      add('沿街平视', () => {
+        steady();
+        this.target.set(0,1.65,0);
+        this.distance = size.z/2 + Math.max(4,size.x*.58);
+        this.pitch = 0;
+        this.yaw = 0;
+      });
+      const basin = this.activeConverted.features?.waterFeatures?.find(p=>p.kind==='surface');
+      if (basin) add('水景近看', () => {
+        steady();
+        this.target.fromArray(basin.position).add(this.activeConverted.group.position);
+        this.target.y += .65;
+        this.distance = Math.max(3.5,Math.max(...basin.size)*2.3);
+        this.pitch = .44;
+        this.yaw = .24;
+      });
     }
     if (typeof handle?.animate === 'function') {
       const names = ['待机','行走','奔跑','攻击','特技'];
@@ -2351,6 +2437,12 @@ export class AssetMuseumViewer {
         if (key!=='special' && !clips.slice(0,4).includes(key) && actionNames[key]) add(actionNames[key],select(key));
       }
     }
+    if (this.activeConverted?.binding && !handle?.animate) add('暂停动态',button=>{
+      this.paused = !this.paused;
+      button.textContent = this.paused ? '继续动态' : '暂停动态';
+      button.setAttribute('aria-pressed',String(this.paused));
+      return false;
+    });
     bar.hidden = !bar.childElementCount;
   }
 
@@ -2359,7 +2451,10 @@ export class AssetMuseumViewer {
     requestAnimationFrame(this.nextFrame);
     const now = performance.now();
     const handle = this.activeBuiltHandle;
-    if (!this.paused) this.activeConverted?.updateSurfaces?.(now/1000,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].id==='golden_dusk'?19:12);
+    if (!this.paused && this.activeConverted?.updateSurfaces) {
+      this.surfaceTime += Math.min(.1,(now-this.lastTick)/1000);
+      this.activeConverted.updateSurfaces(this.surfaceTime,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
+    }
     if (!this.paused && typeof handle?.animate === 'function') {
       this.clipTime += Math.min(.1, (now - this.lastTick) / 1000);
       if (handle.craftTier === 'v2_sculpted') handle.animate(this.activeClip, this.clipTime);
@@ -2373,14 +2468,33 @@ export class AssetMuseumViewer {
     if (this.autoSpin) {
       this.turntableGroup.rotation.y += 0.005;
     }
+    this._drawView();
+  }
+
+  _drawView() {
+    let camera=this.camera, distance=this.distance;
+    if (this.elevation) {
+      const {width,height,zoomDistance}=this.elevation;
+      const aspect=this.camera.aspect;
+      const half=.58*Math.max(height,width/aspect)*this.distance/zoomDistance;
+      camera=this.planCamera ??= new THREE.OrthographicCamera(-1,1,1,-1,.01,this.camera.far);
+      if (camera.top!==half || camera.right!==half*aspect) {
+        camera.top=half;
+        camera.bottom=-half;
+        camera.left=-half*aspect;
+        camera.right=half*aspect;
+        camera.updateProjectionMatrix();
+      }
+      distance=zoomDistance;
+    }
     const cosP = Math.cos(this.pitch);
-    this.camera.position.set(
-      this.target.x + Math.sin(this.yaw) * cosP * this.distance,
-      this.target.y + Math.sin(this.pitch) * this.distance,
-      this.target.z + Math.cos(this.yaw) * cosP * this.distance
+    camera.position.set(
+      this.target.x + Math.sin(this.yaw) * cosP * distance,
+      this.target.y + Math.sin(this.pitch) * distance,
+      this.target.z + Math.cos(this.yaw) * cosP * distance
     );
-    this.camera.lookAt(this.target);
-    this.renderer.render(this.scene, this.camera);
+    camera.lookAt(this.target);
+    this.renderer.render(this.scene,camera);
   }
 }
 

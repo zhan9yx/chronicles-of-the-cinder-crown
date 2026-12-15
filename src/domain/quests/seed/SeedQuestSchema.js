@@ -1,3 +1,4 @@
+import { worldRegistry } from '../../../content/world_registry/index.js';
 import { validateDiscovery } from './QuestDiscovery.js';
 import { validateRequests } from './QuestAssets.js';
 import { publicCopy,requireText,validateVoice } from './QuestVoice.js';
@@ -8,7 +9,7 @@ import { assertZeroAffinityExposure } from '../DialogueSession.js';
 
 /** @typedef {{id:string,version:1,quests:SeedQuestBlueprint[]}} SeedQuestPack
  * @typedef {{id:string,title:string,tier:string,worldSeedAllocation:object,triggerSpec:object,
- * discoverySpec?:object,customAssetRequests?:object[],cast:object[],scenes:object[],start:string,stages:object[],dialogues:object[],rewards:string[]}} SeedQuestBlueprint
+ * discoverySpec?:object,worldRefs?:string[],customAssetRequests?:object[],cast:object[],scenes:object[],start:string,stages:object[],dialogues:object[],rewards:string[]}} SeedQuestBlueprint
  */
 export const tiers=['emergent_local','rare_chain','mythic_omen','unique_scenario'];
 export const regions=[...FIXED_HUB_IDS,'wilderness','deepwell'];
@@ -224,7 +225,15 @@ function validateGraph(q,cast,scenes) {
 }
 
 export function validateBlueprint(q,refs) {
-  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion schemaVersion topology seriesSpec timeLimitSpec setting discoverySpec customAssetRequests');
+  shape(q,'id title tier worldSeedAllocation triggerSpec cast scenes start stages dialogues rewards','voiceVersion schemaVersion topology seriesSpec timeLimitSpec setting discoverySpec customAssetRequests worldRefs');
+  if (q.worldRefs!==undefined) {
+    check(Array.isArray(q.worldRefs) && q.worldRefs.length>0 && new Set(q.worldRefs).size===q.worldRefs.length,
+      'Invalid worldRefs');
+    for (const key of q.worldRefs) {
+      id(key);
+      check(worldRegistry.get(key)?.id===key,'Unknown worldRef '+key);
+    }
+  }
   id(q.id);prose(q.title);check(tiers.includes(q.tier),'Unknown tier');
   trigger(q.triggerSpec,q.worldSeedAllocation);
   validateSpecs(q);

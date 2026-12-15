@@ -2,6 +2,7 @@ import * as THREE from 'three';
 
 // The instance origin determines cadence for the entire sheet, including both sides of a seam.
 const surfaceVertex = /* glsl */ `
+  #include <clipping_planes_pars_vertex>
   uniform float uTime;
   uniform vec3 uFocus;
   attribute vec4 aFlow;
@@ -25,15 +26,19 @@ const surfaceVertex = /* glsl */ `
     #endif
     vWorld = (world * vec4(p, 1.0)).xyz;
     vNormalWorld = normalize(mat3(world) * normal);
-    gl_Position = projectionMatrix * viewMatrix * vec4(vWorld, 1.0);
+    vec4 mvPosition = viewMatrix * vec4(vWorld, 1.0);
+    gl_Position = projectionMatrix * mvPosition;
+    #include <clipping_planes_vertex>
   }
 `;
 
 const surfaceFragment = /* glsl */ `
+  #include <clipping_planes_pars_fragment>
   varying vec2 vUv;
   varying vec3 vTint, vWorld, vNormalWorld;
   varying float vTime, vKind;
   void main() {
+    #include <clipping_planes_fragment>
     vec3 n = normalize(vNormalWorld);
     #ifdef WIND_SHEET
       vec3 folded = normalize(cross(dFdx(vWorld), dFdy(vWorld)));
@@ -93,7 +98,7 @@ export class MaterialChannels {
       case 'cloth_wind':
       case 'water_surface': {
         const cloth = name === 'cloth_wind';
-        m = new THREE.ShaderMaterial({uniforms:this.uniforms, defines:cloth?{WIND_SHEET:1}:{},
+        m = new THREE.ShaderMaterial({clipping:true, uniforms:this.uniforms, defines:cloth?{WIND_SHEET:1}:{},
           vertexShader:surfaceVertex, fragmentShader:surfaceFragment, side:THREE.DoubleSide,
           transparent:!cloth, depthWrite:cloth});
         break;

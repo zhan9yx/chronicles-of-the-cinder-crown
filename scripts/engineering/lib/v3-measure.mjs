@@ -1,3 +1,4 @@
+import { facadeSurvey } from '../../../src/core/FacadeSurvey.js';
 import { VoxelCraftGrid } from '../../../src/core/VoxelCraftKernel.js';
 import { buildShellGrids } from '../../../src/core/asset_runtime/PackAssetRuntime.js';
 import { visualEvidence } from './v3-visual.mjs';
@@ -105,6 +106,7 @@ export function measure(entry,packId,fast=false) {
     if(g) {
       const label=[entry.id,entry.name,entry.category,...(entry.tags??[])].join(' ').toLowerCase();
       if(!replacement) Object.assign(row.shape,visualEvidence(g,kind,label,row.shape.bounds));
+      if(kind===0 && !replacement) row.shape.facade=facadeSurvey(g,meta?.plan??h.facadePlan);
       if(kind===0 && /windmill|风车/.test(label)) row.shape.rotor=rotorClearance(g);
     }
     if(kind===0) Object.assign(row,{

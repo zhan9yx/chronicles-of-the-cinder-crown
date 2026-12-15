@@ -1,4 +1,6 @@
 /** Session 2 handoff. Only plan from complete evidence. A feature and a repair share one owner. */
+import { dedicatedBuilding } from './v3-rules.mjs';
+
 const spotlights=[
   'c1_civic_dawn_crown_twin_belfry_sanctuary','c2_fauna_coastal_humpback_whale','c6_mhe_redscale_wyvern',
   'c6_guild_stone_windmill_gristmill','c4_gh_vessel_gilded_merchant_brigantine','c1_flora_autumn_crimson_maple_tree',
@@ -36,7 +38,7 @@ function task(row) {
   const features=upgrades(row);
   if(focus<0 && !repair && !features.length) return;
   const rank=focus>=0?focus:repair==='P0'?20:features.length && repair?21:repair?22:23;
-  return {id,packId,writePaths,rank,repair,features,manual:focus===9};
+  return {id,packId,writePaths,rank,repair,features,dedicated:dedicatedBuilding(row),manual:focus===9};
 }
 
 function questTask({assetId:id,targetPackId:packId}) {
@@ -49,27 +51,28 @@ const byRank=(a,b)=>a.rank-b.rank || a.id.localeCompare(b.id);
 const normalized=p=>p.normalize('NFC').toLowerCase();
 
 function assign(tasks) {
-  const lanes=Object.values(Object.groupBy(tasks,t=>t.packId)).map(list=>list.sort(byRank));
-  // Fill ten seats per wave. Split the largest batches to avoid idle seats in the final wave.
-  const n=Math.max(Math.ceil(lanes.reduce((n,a)=>n+Math.ceil(a.length/12),0)/10),
-    ...lanes.map(a=>Math.ceil(a.length/12)));
-  const groups=lanes.map(list=>({list,count:Math.ceil(list.length/12)}));
+  const groups=Object.values(Object.groupBy(tasks,t=>t.packId)).map(list=>{
+    const single=list.filter(t=>t.dedicated), batch=list.filter(t=>!t.dedicated).sort(byRank);
+    return {list,single,batch,count:single.length+Math.ceil(batch.length/12)};
+  });
+  // One queue per pack. Only split the ordinary batches when filling spare slots.
+  const n=Math.max(Math.ceil(groups.reduce((sum,g)=>sum+g.count,0)/10),...groups.map(g=>g.count));
   let seats=groups.reduce((n,a)=>n+a.count,0);
   while(seats<10*n) {
-    const g=groups.filter(a=>a.count<Math.min(n,a.list.length) && a.list[0].rank!==-1)
+    const g=groups.filter(a=>a.count<Math.min(n,a.list.length) && a.batch[0]?.rank!==-1)
       .sort((a,b)=>b.list.length/b.count-a.list.length/a.count)[0];
     if(!g) break;
     g.count++;
     seats++;
   }
-  const queues=groups.map(({list,count})=>{
-    const chunks=[];
-    for(let k=count;k>0;k--) {
+  const queues=groups.map(({batch:list,single,count})=>{
+    const chunks=single.map(t=>({id:t.id,packId:t.packId,rank:t.rank,entries:[t],paths:t.writePaths}));
+    for(let k=count-single.length;k>0;k--) {
       const entries=list.splice(0,Math.ceil(list.length/k)),first=entries[0];
       const paths=[...new Set(entries.flatMap(t=>t.writePaths))].sort();
       chunks.push({id:first.id,packId:first.packId,rank:first.rank,entries,paths});
     }
-    return chunks;
+    return chunks.sort(byRank);
   });
   const waves=[];
   while(queues.length) {

@@ -1,8 +1,10 @@
+import { worldRegistry } from '../../../content/world_registry/index.js';
+
 /** The only check information projected onto a player-facing button. */
 export const skills=Object.freeze({perception:'察觉',persuasion:'游说',stealth:'潜行',nature:'自然',
   intimidation:'威吓',deception:'欺瞒',insight:'洞察',arcana:'奥术',might:'体魄'});
-export const items=Object.freeze({chisel:'铁凿',lockpick:'撬锁器',torch:'火把',rope:'绳索',
-  antidote:'解毒剂',silver_oil:'银油',guild_seal:'公会印章',rations:'干粮'});
+export const items=Object.freeze(Object.fromEntries(worldRegistry.all()
+  .filter(row=>row.checkKey).map(row=>[row.checkKey,row.nameZh])));
 export function checkTag(check) {
   if(!check) return '';
   if(check.type==='luck') return '[冒险]'; // Historical snapshots only.

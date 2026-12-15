@@ -25,6 +25,8 @@ function verifySchedule(result) {
       assert.ok(!agents.has(job.agent) && !packs.has(job.packId));
       agents.add(job.agent); packs.add(job.packId);
       assert.ok(job.entries.length>0 && job.entries.length<=12);
+      if (job.entries.some(e=>['medium_building','major_landmark'].includes(e.tier)))
+        assert.equal(job.entries.length,1);
       for(const path of job.writePaths) {
         const key=path.toLowerCase();
         assert.ok(!paths.has(key),key);
@@ -50,7 +52,7 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
   };
   const a=byId.c9_fpt_octagonal_auction_hall,b=byId.c6_guild_bounty_board_hall,c=byId.c9_cap_iv_brass_gear_clocktower;
   // Both halls use emissive_glass. The opaque wall behind it must survive at both LODs.
-  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[343152,136768],[235568,117324],[152620,68548]]);
+  assert.deepEqual([a,b,c].map(r=>[r.lod0.vertices,r.lod1.vertices]),[[343152,136768],[164012,88252],[152620,68548]]);
   for(const [row,folder] of [[a,'grand_freeport_landmarks'],[b,'guild_and_frontier_halls']]) {
     const {pack}=await import(`../src/content/packs/buildings_civic/${folder}/index.js`);
     const entry=pack.entries.find(e=>e.id===row.id);
@@ -61,13 +63,15 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
     }
   }
   finding(a,'hub_vertex_budget_bloat',0);
-  for(const r of [a,b]) {
-    finding(r,'missing_shell_spec');finding(r,'baked_interior_coupling');
-    finding(r,'fake_silhouette_or_boxiness');
-  }
+  finding(a,'missing_shell_spec');
+  finding(a,'baked_interior_coupling');
   assert.ok(finding(a,'fake_silhouette_or_boxiness').roofOnly);
-  assert.equal(b.shape.front,.93071);
-  assert.deepEqual(finding(b,'mirrored_exterior_repetition')[0].centersX,[48,172]);
+  assert.ok(b.shape.front<.93071);
+  for (const code of ['missing_shell_spec','baked_interior_coupling','fake_silhouette_or_boxiness','mirrored_exterior_repetition'])
+    assert.ok(!b.defects.some(d=>d.code===code),code);
+  const twin={centersX:[48,172],z:[12,16],voxels:150};
+  assert.deepEqual(diagnose(sample(0,{shape:{twins:[twin]}})).find(d=>
+    d.code==='mirrored_exterior_repetition').metric,[twin]);
   assert.equal(finding(c,'slope_foundation_gap').gap,.5025);
   finding(c,'mechanical_detail_review',2);
   assert.ok(!c.defects.some(d=>d.code==='fake_silhouette_or_boxiness'));
@@ -95,7 +99,7 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
 
 test('all 7 categories, 13 visual controls and a disjoint complete ten-seat dispatch',async()=>{
   const result=await scan({'all-v3':true});
-  assert.equal(result.rows.length+result.skipped.length,2661);
+  assert.equal(result.rows.length+result.skipped.length,2663);
   assert.deepEqual(new Set(result.rows.map(r=>r.category)),new Set(categories));
   for(const id of ['c2_dish_feast_greyharbor_seafood_paella_pan','c4_eb_furn_moss_canopy_cradle_daybed',
     'c10_amb_forest_sika_deer','c7_apex_frostwing_icedrake','c1_flora_spring_blossom_cherry_tree',
@@ -217,32 +221,53 @@ function verifyCalibration(scan) {
     assert.equal(d?.severity,levels[severity],id+' / '+code);
     return d.metric;
   }
-  const sanctuary=check('c1_civic_dawn_crown_twin_belfry_sanctuary','hub_vertex_budget_bloat',0);
+  // W01 repaired several of the original positive controls. Check both the archived
+  // signal and its absence on the new mesh. Other findings (e.g. jaw leaks) stay visible.
+  const archived=JSON.parse(readFileSync('docs/voxel_v3/final_calibrated_remediation_schedule.json')).waves
+    .flatMap(w=>w.assignments.flatMap(a=>a.entries));
+  function repaired(id,code,severity=1) {
+    const old=archived.find(r=>r.id===id).defects.find(d=>d.code===code);
+    assert.equal(old?.severity,levels[severity],id+' '+code);
+    const row=byId.get(id);
+    assert.ok(row && !row.error && row.lod1.vertices<row.lod0.vertices,id);
+    assert.ok(!row.defects.some(d=>d.code===code),id+' regression: '+code);
+    return old.metric;
+  }
+  const sanctuary=repaired('c1_civic_dawn_crown_twin_belfry_sanctuary','hub_vertex_budget_bloat',0);
   assert.deepEqual(sanctuary.shell.map(s=>s.vertices),[69836,10684]);
-  assert.ok(check('c10_dsv_desert_rose_gypsum_cluster','baked_coaster_base_disk').iou>.98);
+  assert.ok(repaired('c10_dsv_desert_rose_gypsum_cluster','baked_coaster_base_disk').iou>.98);
   const maple='c1_flora_autumn_crimson_maple_tree';
-  check(maple,'baked_coaster_base_disk');
-  assert.ok(check(maple,'flat_pancake_canopy').bands.length>=3);
+  repaired(maple,'baked_coaster_base_disk');
+  assert.ok(repaired(maple,'flat_pancake_canopy').bands.length>=3);
   check('c8_fest_summer_iced_fruit_stall','missing_support_surface_meta');
   assert.equal(byId.get('c7_apex_goldplate_scorpking').rig.footGap,0);
   assert.ok(!byId.get('c7_apex_goldplate_scorpking').defects.some(d=>d.code==='creature_grounding_offset'));
-  const brig=check('c4_gh_vessel_gilded_merchant_brigantine','perforated_sheet_surface');
+  const brig=repaired('c4_gh_vessel_gilded_merchant_brigantine','perforated_sheet_surface');
   assert.ok(brig.sheets.some(s=>s.holes>100 && s.void>.17));
   check('c6_mhg_arm_magmacore_heavy_plate','equipment_vertex_budget_bloat',2);
   const whale='c2_fauna_coastal_humpback_whale',wyvern='c6_mhe_redscale_wyvern';
-  assert.equal(check(whale,'creature_scale_mismatch').length,7.875);
-  assert.ok(check(whale,'ellipsoid_sausage_segmentation').pinches.length>=2);
-  assert.deepEqual(check(wyvern,'stiff_two_fold_wing').wings,[2,2]);
-  assert.equal(check(wyvern,'creature_scale_mismatch').span,2.856);
+  assert.equal(repaired(whale,'creature_scale_mismatch').length,7.875);
+  assert.ok(repaired(whale,'ellipsoid_sausage_segmentation').pinches.length>=2);
+  assert.deepEqual(repaired(wyvern,'stiff_two_fold_wing').wings,[2,2]);
+  assert.equal(repaired(wyvern,'creature_scale_mismatch').span,2.856);
   assert.equal(check('c1_weather_autumn_maple_gust','replace_with_engine_system',2).system,'weather_fx');
-  const gap=check('c6_guild_stone_windmill_gristmill','kinetic_clearance_clip');
+  const gap=repaired('c6_guild_stone_windmill_gristmill','kinetic_clearance_clip');
   assert.ok(gap.clearanceM>0 && gap.clearanceM<.3 && gap.projected>0 && !gap.overlap);
-  check('c9_blp_fountain_atrium_courtyard','missing_shell_spec');
-  check('c1_furn_apothecary_herb_drawer_cabinet','missing_support_surface_meta');
+  repaired('c9_blp_fountain_atrium_courtyard','missing_shell_spec');
+  repaired('c1_furn_apothecary_herb_drawer_cabinet','missing_support_surface_meta');
 
+  assert.deepEqual(byId.get(wyvern).rig.wings,[4,4]);
+  assert.ok(byId.get(whale).size[2]>=14 && byId.get(wyvern).size[0]>=4.5);
+  for (const id of [whale,wyvern]) {
+    const row=byId.get(id);
+    assert.deepEqual([...row.rig.posed.issues,...row.rig.distant.issues],[]);
+    for (const {code} of row.rig.oral.issues) check(id,code,0);
+  }
+  assert.ok(byId.get('c6_guild_stone_windmill_gristmill').shape.rotor.clearanceM>=.3);
+  assert.ok(byId.get('c9_blp_fountain_atrium_courtyard').shape.facade.areaM2>120);
   const {requests}=JSON.parse(readFileSync('docs/voxel_v3/QUEST_CUSTOM_ASSET_REQUESTS.json'));
   const plan=polishPlan(scan,requests),seen=new Set();
-  assert.equal(plan.packs.length,100);
+  assert.equal(plan.packs.length,101);
   const reference=verifySchedule(scan);
   assert.equal(reference.replacements.length,150);
   const scheduled=makeSchedule(scan,true).waves.flatMap(w=>w.assignments.flatMap(j=>j.entries));
@@ -258,6 +283,9 @@ function verifyCalibration(scan) {
         writes.add(k);
       }
       for(const e of entries) {
+        const row=byId.get(e.id);
+        if (row?.shape?.facade?.areaM2>=120 || ['major_landmark','medium_building'].includes(row?.tier))
+          assert.equal(entries.length,1,e.id);
         assert.ok(!seen.has(e.id) && !byId.get(e.id)?.replacement,e.id);
         assert.ok(e.writePaths.every(p=>paths.includes(p)));
         seen.add(e.id);
@@ -265,7 +293,15 @@ function verifyCalibration(scan) {
     }
   }
   for(const r of scan.rows) if(r.defects.some(d=>d.severity!==levels[2])) assert.ok(seen.has(r.id),r.id);
-  for(const q of requests) assert.ok(plan.waves[0].some(j=>j.entries.some(t=>t.id===q.assetId)));
+  for (const q of requests) {
+    if (q.status==='pending') assert.ok(plan.waves[0].some(j=>j.entries.some(t=>t.id===q.assetId)));
+    else {
+      assert.equal(byId.get(q.assetId).packId,q.targetPackId);
+      assert.ok(!plan.additions.some(t=>t.id===q.assetId));
+    }
+  }
+  const pending=polishPlan(scan,[{assetId:'qst_future',targetPackId:'pack_c12_quest_bespoke_props',status:'pending'}]);
+  assert.ok(pending.waves[0].some(j=>j.entries.some(t=>t.id==='qst_future')));
   assert.equal(plan.tasks.filter(t=>t.features.some(k=>k.startsWith('M'))).length,3);
   assert.ok(plan.tasks.find(t=>t.id===whale).features.includes('D'));
   assert.ok(plan.tasks.find(t=>t.id==='c9_blp_fountain_atrium_courtyard').features.includes('W'));

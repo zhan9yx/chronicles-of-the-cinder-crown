@@ -1,5 +1,7 @@
 # 08 巨构与地标拼装 V3.2
 
+每个封闭分翼按 [15](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) 单独交实网格、四面与近人尺度证据。主控另验整座剪影、接缝和实例化成本。开放桥跨按本页检查通航和支撑，不能用空墙带冒充通过。
+
 适用皇宫、王座厅、大教堂、深井塔门、公会总部、城塞、跨水桥和船坞。先读 [00](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md#v32)、[01](01_SKILL_BUILDINGS_AND_INTERIORS.md)。保留原有包 ID、碰撞、脚底中心和画廊入口。
 
 ## 从通路开始

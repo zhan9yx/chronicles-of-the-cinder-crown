@@ -1,6 +1,8 @@
 # Gemini Web Session 2 体素改造交接
 
-当前第一阶段已经交付 11 个生产样板。下一阶段在 [分轮表](voxel_v3_waves/wave_schedule.json) 逐项完成其余 2,650 条，遇到金样时只复测，不覆盖。完整名单含 100 包、2,661 项、160 个任务。按条目选 Skill，primary 只用于安排顺序。
+当前按 [精修总表](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) 与 [LA01 大建筑专波](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) 执行。大建筑按 [15 首交验收](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) 一席一栋。以下为早期改造档案。
+
+第一阶段已经交付 11 个生产样板。下一阶段在 [分轮表](voxel_v3_waves/wave_schedule.json) 逐项完成其余 2,650 条，遇到金样时只复测，不覆盖。完整名单含 100 包、2,661 项、160 个任务。按条目选 Skill，primary 只用于安排顺序。
 
 ## 轮次
 

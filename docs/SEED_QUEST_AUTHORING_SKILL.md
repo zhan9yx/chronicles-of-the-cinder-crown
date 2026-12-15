@@ -1,7 +1,7 @@
-# 烬冠之门 · 种子任务写作与验收 v3.2
+# 烬冠之门 · 种子任务写作与验收 v3.3
 
 面向 Session 3 的编剧、关卡作者与审稿人。动笔前请按需加载世界观与技法参考：
-- **模块化世界观（渐进按需加载）**：先看 [世界观加载索引](world_bible/INDEX.md)，**每次必载** [通用世界观底座](world_bible/00_CORE_WORLD_LORE.md)，再按故事发生地**选择加载**对应地区档案（`docs/world_bible/regions/01`–`06`）与 [势力与角色认知分层](world_bible/07_factions_and_epistemic_boundaries.md)（确保村口路人不会张口背全大陆机密）。
+- **通用设定与地方档案**先查 [分层注册库与工作流](world_bible/REGISTRY_AND_SESSION3.md) 和 [加载索引](world_bible/INDEX.md)，故事用到四城一港时再加 [地方背景](world_bible/00_CORE_WORLD_LORE.md)、对应地区及 [角色认知边界](world_bible/07_factions_and_epistemic_boundaries.md)。不可让路人代替作者背设定。
 - **风格与文笔参考**：[异世界轻小说语料](narrative_reference/03_isekai_lightnovel_corpus.md)、[真实 RPG 官中实录](narrative_reference/04_real_rpg_quest_transcripts.md)、[Q1 病理复盘](narrative_reference/05_round_q1_tone_postmortem.md)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md)、[RPG 中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。
 - **历史补充**：[物证与因果](narrative_reference/01_western_crpg_quest_corpus.md)、[世界事件](narrative_reference/02_mmorpg_isekai_quest_corpus.md)。
 
@@ -13,17 +13,13 @@
 
 创作与结构化彻底解耦，让氢模型编剧在动笔时**不受任何表单字段、JSON 语法或引擎拍数束缚**：
 
-1. **阶段 A · 自由体完整故事（`docs/quest_stories/<主题>/<故事名>.md`）**：
-   - 加载 `00_CORE_WORLD_LORE.md` + 1–2 份对应地区档案 + 角色认知分层后，直接像写一篇真正的多分支奇幻小说或互动剧本一样，把世界气氛、人物私心、多轮自然对话、中段误导与反转、关键抉择分叉、不同走向与结局余波完整写活。
-   - 不填表单栏目，不写程序 ID，不数拍数限制，末尾顺手附一句“若需专属建模的标志物/场景”即可。
-   - **故事篇幅与流程体量必须拉出层次**（绝不清一色 2–3 拍短平快）：
-     - **短篇遭遇（约 25%）**：约 800–1,500 字故事，适合街头急案、路边冲突、限时抢险，后续拆成 **2–3 拍**；
-     - **中篇完整支线（约 50%）**：约 2,000–4,000 字故事，包含多场景奔波、多人盘问、线索反转、真实战斗或潜入博弈，后续拆成 **5–8 拍**；
-     - **长篇多幕 / 跨区连环史诗（约 25%）**：约 4,500–10,000 字多幕或多章故事，适合深井异象、势力阴谋与香格里拉式独特剧情，后续拆成 **8–15 拍** 或 **3–5 章**跨日跨区系列。
+1. **阶段 A · 自由体完整故事**。先确定人物利害，查清关键名物。设定编辑先补缺失的生物、栖地、物性、取得方式和限制，跑 `npm run eng:world`。编剧只写中文正文，生活细节能解释清楚的地方不堆术语。留足人物试探、误判、抉择和余波。专属建模需要交给编辑另记。
+   - 存 `docs/quest_stories/<主题>/<故事名>.md`，编辑另交 [同名旁单示例](quest_stories/海岸/晾盐人的工钱.world.json)。跑 `npm run eng:world -- --stories`。审核全稿、代表单线汉字数和单线场景数，按三者共同够到的档位标记，取消固定比例。
+   - **微型事件** 适合一个眼前难题。**短任务** 至少 1,800 / 900 字、2 场。**中型支线** 至少 4,500 / 2,400 字、4 场。**长篇任务** 至少 10,000 / 5,200 字、7 场。场景要有实质变化，单线不可拼接互斥结局。完整判据和首批重标见[四档说明](world_bible/REGISTRY_AND_SESSION3.md)。
 2. **阶段 B · 结构化拆解与入包（`docs/quest_scripts/` 可选拆解单 → `src/content/quest_packs/seed_*_packNN.js`）**：
    - 故事本身读顺定稿后，再由结构化作者将其拆解为可执行的 `beats`、`combatBeat`、`seriesSpec`、`timeLimitSpec`、`discoverySpec`、`customAssetRequests` 与奖励绑定；需要逐拍抽查时可先经 [拆解单模板](SEED_QUEST_SCRIPT_TEMPLATE.md) 并跑 `npm run eng:quest-scripts`。
    - 拆解时**完整保留原稿中写活的对白口吻与自然标点**（逗号、顿号、破折号、零分号），若某句因 HUD/按钮长度上限必须精简，须标回原句由作者收束，禁止机械剁成电报体。
-   - 入包后跑完 `npm run eng:quests`、`npm run eng:quest-assets` 与 `node --test tests/seed-quest*.test.js`。
+   - 回填旁单 questIds，每章 story 的 `worldRefs` 用卡片 ID 直接引用关键名物。入包后跑完 `npm run eng:world`、`npm run eng:quests`、`npm run eng:quest-assets` 与 `node --test tests/seed-quest*.test.js`。
 
 拆解单与入包对照见 [猎杀裂颚狼原稿](quest_scripts/examples/splitjaw_contract.story.md)、[第十二包](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 与 [交接及追踪规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)。下文的构思与独立审稿用于把关故事质量，程序接口与三份可执行示例供阶段 B 入包作者使用。
 
@@ -113,7 +109,7 @@
 - `scene(id,anchor,assetId,placement?,packId?,kind?)`：使用真实包与条目，`placement` 取 `dry`、`quay` 或 `slope`，`kind` 取 `clue`、`prop` 或 `encounter`，默认道具包为 `pack_c2_relics_artifacts_curios`，附加 props 的 `x`、`z` 各在 ±36 米内。
 - `beat(id,kind,scene,speaker,objectiveZh,journalZh,clueFlavorZh,text,choices,requires?)`：第一拍为入口，类型可选 `dialogue`、`investigation`、`discovery`、`craft`、`stealth`、`escort`、`choice`，`requires` 可选 `lowTide`、`privateWorld`、`night`。非地方任务至少包含三个非结局节点、一次实际行动、一个分支与两个结局，禁止死循环和孤立节点。
 - `combatBeat(id,scene,objectiveZh,journalZh,{archetype,nameZh,victoryTo,defeatTo},requires?)`：无对白战斗节点，专用场景放一个 `encounter` 作预览并在锚点附近切入原生战术回合，可选 `dire_wolf`、`goblin_iron_raider`、`false_seal_pikeman`。胜负必须分流，撤退按失利结算，潜入、威吓或谈判放在前一拍，普通场景里的 `encounter` 只作摆景。
-- 选项格式为 `[id,text,to]` 或 `[id,text,to,{type,key,value},failTo]`。技能可选 `perception`、`persuasion`、`stealth`、`nature`、`intimidation`、`deception`、`insight`、`arcana`、`might`，物品可选 `chisel`、`lockpick`、`torch`、`rope`、`antidote`、`silver_oil`、`guild_seal`、`rations`，无需手写方括号。检定按实际加值或持有件数比对 `value`（范围 0–100，物品为正整数且不消耗），且必须保留无物品路线。
+- 选项格式为 `[id,text,to]` 或 `[id,text,to,{type,key,value},failTo]`。技能可选 `perception`、`persuasion`、`stealth`、`nature`、`intimidation`、`deception`、`insight`、`arcana`、`might`，物品可选 `chisel`、`lockpick`、`torch`、`rope`、`antidote`、`silver_oil`、`guild_seal`、`rations`、`salt_shell`，其余从设定卡 checkKey 加载，核实可取得再启用，无需手写方括号。检定按实际加值或持有件数比对 `value`（范围 0–100，物品为正整数且不消耗），且必须保留无物品路线。
 - `ending(id,reactionZh,text,rewardId,factionId,delta,priceDelta?,spawnFollowupHook?)`：从 [奖励目录](../src/domain/quests/seed/SeedRewards.js) 选真实 ID，按路线代价拉开奖励梯度，允许低阶补给。声望变动 ±20，价格变动 ±0.25，结局自动写入 `任务ID_结局ID`，独特剧情与世界预兆每世界只完成一次。
 
 ### 世界条件速查
@@ -129,7 +125,7 @@
 
 ## 四、三种任务形态与可执行样例
 
-以下三个代码块各自是可直接运行的完整模块，由引擎测试直接导入校验。实际创作时请另起人物与冲突，勿照搬样例剧情。
+以下三个代码块用于单测任务形态，发布时仍须补齐自由稿、旁单与 worldRefs。三段各自是可直接运行的完整模块，由引擎测试直接导入校验。实际创作时请另起人物与冲突，勿照搬样例剧情。
 
 ### 1. 独立任务（Standalone）
 
@@ -237,7 +233,7 @@ export default {id:'pilot_example',version:1,voiceVersion:3,quests:[q]};
 
 ## 五、出厂验收与中文节奏自检
 
-1. **硬门禁**：运行 `npm run eng:quests` 校验全部任务包、系列拓扑、限时过期路径、奖励与真实 3D 模型，运行 `node --test tests/seed-quest*.test.js` 跑完旧档兼容、全结局、失败边、战术对战、跳时与跨区重载。严禁改动冻结契约与资产包。
+1. **硬门禁**：先运行 `npm run eng:world`、`npm run eng:quest-scripts`，再运行 `npm run eng:quests` 校验全部任务包、系列拓扑、限时过期路径、奖励与真实 3D 模型，运行 `node --test tests/seed-quest*.test.js` 跑完旧档兼容、全结局、失败边、战术对战、跳时与跨区重载。严禁改动冻结契约与资产包。
 2. **卫生与构建**：对新增或修改文件运行 `node scripts/engineering/check-copy-and-ip.mjs --strict <文件>`、`node scripts/engineering/check-astra-standards.mjs --strict <文件>` 及生产构建。
 3. **人工文风与节奏通读（不可跳过）**：
    - 全篇对话零分号 `；`，手札与线索尽量零分号，并列自然使用顿号 `、`；

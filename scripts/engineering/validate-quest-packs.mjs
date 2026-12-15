@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { auditWorld } from './lib/world-catalog.mjs';
 import { loadQuestCatalog } from './lib/quest-catalog.mjs';
 import { registerQuestPacks } from '../../src/content/quest_packs/index.js';
 import { scanSourceForCopyAndIp } from './check-copy-and-ip.mjs';
@@ -17,6 +18,7 @@ const composed=localSignals.flatMap(key=>Array.from({length:incidentCount(key)},
   composeLocalQuest({worldSeed:'gate',sequence,context:{regionId:'wilderness',worldState:{[key]:10}}})));
 if(new Set(composed.map(q=>q.title)).size!==composed.length) throw Error('Missing or repeated incident');
 const quests=registerQuestPacks(packs,refs);
+console.log('World',auditWorld({quests,assets:refs}));
 for(const reward of seedRewardCatalog.listAll()) {
   validateRewardCopy(reward);
   const issues=scanSourceForCopyAndIp(reward.nameZh+'\n'+reward.flavorZh,reward.rewardId);

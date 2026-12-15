@@ -1,0 +1,12 @@
+[
+  {"id":"salt_shell","checkKey":"salt_shell","nameZh":"灰白六方盐晶壳","aliases":["六方盐晶壳"],"kind":"material","tracked":true,"summaryZh":"沙蟹旧壳内壁的盐霜沿六边形甲片结成，淡水能洗掉晶层，只剩薄薄一片褐甲。","sources":[{"via":"drop","from":["sand_crab"],"where":"salt_pool","event":"molt","conditions":["low_tide","dry_spell"],"howZh":"连晴后趁退潮沿池壁捡取沙蟹刚蜕下的空壳，干布包好。"}]},
+  {"id":"sea_salt","nameZh":"海盐","kind":"material","summaryZh":"晒干的盐粒可腌肉，带泥的粗盐还需澄清。","sources":[{"via":"gather","from":["salt_pool"],"howZh":"晴日从池底刮盐，滤去泥沙再晒干。"}]},
+  {"id":"wolf_hide","nameZh":"狼皮","kind":"material","summaryZh":"保留耳缘和毛色可供猎户验看，湿皮久放会腐坏。","sources":[{"via":"drop","from":["wolf"],"where":"grove","howZh":"猎获后交给猎户剥取，摊开阴干。"}]},
+  {"id":"gel","nameZh":"史莱姆凝胶","kind":"material","tracked":true,"summaryZh":"脱离内核后会慢慢失水，药师按新鲜程度收购。","sources":[{"via":"drop","from":["slime"],"where":"marsh","howZh":"在湿地收集史莱姆留下的透明外膜，密封避晒。"}]},
+  {"id":"herb","nameZh":"止血草","kind":"material","summaryZh":"叶背发白，能暂缓小伤口渗血，无法治愈骨折。","sources":[{"via":"gather","from":["grove"],"howZh":"在林缘剪取未发黑的嫩叶，洗净晾干。"}]},
+  {"id":"hemp","nameZh":"麻纤维","kind":"material","summaryZh":"耐拉的长纤维，受潮过久会生霉。","sources":[{"via":"gather","from":["river"],"howZh":"收割河湾野麻，浸泡剥皮，梳成长束。"}]},
+  {"id":"ore","nameZh":"铁矿石","kind":"material","summaryZh":"铁匠按断面和杂质估价，须经冶炼才能锻造。","sources":[{"via":"gather","from":["mine"],"howZh":"向矿工领取采掘许可后，在矿脉露头采集。"}]},
+  {"id":"crystal","nameZh":"晶石","kind":"material","requires":["mana"],"summaryZh":"能暂存魔力，裂纹会缩短有效时间，不能无限供能。","sources":[{"via":"gather","from":["mine"],"howZh":"在采区岩缝中挑出透亮且没有贯穿裂纹的矿片。"}]},
+  {"id":"beeswax","nameZh":"蜂蜡","kind":"material","summaryZh":"可塑且能封存细纹，受热会软化。","sources":[{"via":"trade","from":["market"],"howZh":"向售蜜摊贩买过滤过的蜡块。"}]},
+  {"id":"silver","nameZh":"白银","kind":"material","summaryZh":"可打成薄片或加工银粉，含杂多的银料会发暗。","sources":[{"via":"trade","from":["smith"],"howZh":"向铁匠按重量购买验过成色的碎银。"}]}
+]

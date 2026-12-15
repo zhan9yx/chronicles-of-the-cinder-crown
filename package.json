@@ -24,6 +24,8 @@
     "eng:ownership": "node scripts/engineering/check-ownership.mjs --check-matrix",
     "eng:quest-scripts": "node scripts/engineering/validate-quest-script.mjs",
     "eng:quest-assets": "node scripts/engineering/export-quest-asset-requests.mjs",
+    "eng:architecture": "node scripts/engineering/check-architecture.mjs",
+    "eng:world": "node scripts/engineering/validate-world.mjs",
     "eng:quests": "node scripts/engineering/validate-quest-packs.mjs",
     "eng:packs": "node scripts/engineering/validate-asset-packs.mjs",
     "eng:v3-scan": "node scripts/engineering/scan-v3-remediation.mjs",

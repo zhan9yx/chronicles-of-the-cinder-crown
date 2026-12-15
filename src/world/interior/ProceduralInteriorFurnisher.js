@@ -103,6 +103,13 @@ function planRoom(shell,room,catalog,key) {
   // Keep secondary seats only if the final layout still has a path to that specific socket.
   const {walkable,canReach}=floodRoom(room,placed);
   for(const item of placed) {
+    // Placement above consumes asset-local patches. Publish offsets and half-extents
+    // in the same room axes as the placed footprint, including off-centre counters.
+    if (item.supportsClutter && item.yaw) {
+      const c=Math.cos(item.yaw),s=Math.sin(item.yaw);
+      item.supports=item.supports.map(r=>({...r,x:c*r.x+s*r.z,z:c*r.z-s*r.x,
+        hx:Math.abs(c)*r.hx+Math.abs(s)*r.hz,hz:Math.abs(c)*r.hz+Math.abs(s)*r.hx}));
+    }
     if(!item.decorative && item.socketPoints.length) {
       item.socketIndices=item.socketPoints.flatMap((point,i)=>canReach(point)?[i]:[]);
     }

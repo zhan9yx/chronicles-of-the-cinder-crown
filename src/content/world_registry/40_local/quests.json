@@ -1,0 +1,9 @@
+[
+  {"id":"splitjaw","nameZh":"裂颚狼","kind":"creature","tracked":true,"requires":["wolf"],"habitats":["grazing"],"asset":["pack_c6_wow_mounts_caravans_companions","c6_mnt_northland_frost_wolf"],"summaryZh":"南沟这头狼的下颚留着旧伤，牧人凭齿痕辨认，不代表新物种。"},
+  {"id":"shepherd_cart","nameZh":"南沟翻倒的牧车","kind":"prop","tracked":true,"request":"qst_splitjaw_overturned_cart","summaryZh":"断辐卡进坡泥，车板下还能藏人，翻动车厢会改变救援条件。","sources":[{"via":"scene","from":["splitjaw_contract/gully"],"howZh":"沿牧场南沟下坡，在路边查验侧翻的车厢。"}]},
+  {"id":"echo_wax","nameZh":"招魂蜡","kind":"item","tracked":true,"summaryZh":"只能复述死者临终前听见的最后一句话，无法证明谁说了这句话。受热后齿痕会变。","sources":[{"via":"craft","from":["beeswax","crystal"],"howZh":"委托王庭验尸人将晶屑封进软蜡，领用时留下印记。"}]},
+  {"id":"falcon","nameZh":"白隼号","kind":"prop","tracked":true,"summaryZh":"申报空载却吃水异常的货船，缉私官负责查验它的舱单。","sources":[{"via":"scene","from":["grey_reef_manifest/customs"],"howZh":"随缉私官从自由港外堤登船查验。"}]},
+  {"id":"hold_hatch","nameZh":"白隼号底舱盖","kind":"prop","tracked":true,"request":"qst_white_falcon_dry_hold","requires":["falcon"],"summaryZh":"舱盖夹缝残留干麦秆与湿土，不能据此认定货物来源。","sources":[{"via":"scene","from":["grey_reef_manifest/customs"],"howZh":"获准上船后，在压舱物下找到带铜环的木盖。"}]},
+  {"id":"stone_loaf","nameZh":"石炉酵面方","kind":"item","tracked":true,"requires":["rations"],"summaryZh":"用石炉烘出的方形酸面包，预先压好分食的凹痕，适合带上山路。","sources":[{"via":"reward","from":["rew_lif_t0_stone_hearth_sourdough"],"howZh":"在南沟退守后，领取牧场分给巡夜人的一份口粮。"}]},
+  {"id":"warrant","nameZh":"港务拘票","kind":"item","tracked":true,"summaryZh":"须写明人名与押期，改动日期会留下可供复查的笔迹。","sources":[{"via":"issue","from":["customs"],"howZh":"向经办缉私官递交查扣凭据，具名领取副本。"}]}
+]

@@ -1,0 +1,17 @@
+[
+  {"id":"currency","nameZh":"钱币","kind":"rule","aliases":["金币","银币","铜币"],"summaryZh":"按当地市价结算，跨境先核成色和兑换单位。"},
+  {"id":"commission","nameZh":"悬赏","kind":"rule","summaryZh":"委托人须说明报酬与验收凭据，救人与履约可能产生不同责任。"},
+  {"id":"guild","nameZh":"冒险者公会","kind":"group","aliases":["公会"],"summaryZh":"见证委托，核验交付。各地分会的权限以委托书为限。"},
+  {"id":"market","nameZh":"市集","kind":"place","summaryZh":"摊贩随季节和商路进货，缺货时可追查上游。"},
+  {"id":"herbalist","nameZh":"药师","kind":"role","summaryZh":"能验明常见药材，陌生产地的药性须先试样。"},
+  {"id":"smith","nameZh":"铁匠","kind":"role","summaryZh":"承接铁器制作和修补，报价取决于炉料与工时。"},
+  {"id":"ferry","nameZh":"渡口","kind":"place","summaryZh":"以靠岸点和往返船次为准，风浪会让渡船停航。"},
+  {"id":"customs","nameZh":"港务厅","kind":"group","summaryZh":"查验船籍、货单及通行文书，离开辖区须另持拘票。"},
+  {"id":"tide","nameZh":"潮汐","kind":"rule","aliases":["低潮","退潮"],"summaryZh":"退潮露出礁沟，涨水会先切断回程的低道。"},
+  {"id":"ward","nameZh":"结界","kind":"rule","summaryZh":"须有锚点与维持代价，锚点受损后保护范围会缩小。"},
+  {"id":"mana","nameZh":"魔力","kind":"rule","summaryZh":"施术需有来源、消耗与可见痕迹，不能凭术名跳过取证。"},
+  {"id":"low_tide","nameZh":"低水时段","kind":"rule","requires":["tide"],"summaryZh":"海水退到礁沟下缘，滩后的盐池可以从岸边步行抵达。"},
+  {"id":"dry_spell","nameZh":"连续晴日","kind":"rule","summaryZh":"一段时间未下雨，浅池失水后会在边缘留下晶层，一场雨足以打断积累。"},
+  {"id":"molt","nameZh":"蜕壳","kind":"rule","summaryZh":"甲壳动物生长时脱下旧壳，能拾到空壳不代表动物已经死亡。"},
+  {"id":"ranger","nameZh":"巡林队","kind":"group","summaryZh":"负责林缘巡护与失踪者搜救，无法凭足迹认出陌生人的姓名。"}
+]

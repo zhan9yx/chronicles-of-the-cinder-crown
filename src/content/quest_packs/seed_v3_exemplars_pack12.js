@@ -27,6 +27,7 @@ const customs=scene('customs','breakwater',ledger,'quay');
 customs.props.push(requestedProp(hatch,-2.4,1.6,'clue'));
 
 const hunt=story({
+  worldRefs:['splitjaw','shepherd_cart','wolf_hide','ranger','commission','stone_loaf'],
   voiceVersion:3,id:'splitjaw_contract',title:'猎杀裂颚狼',tier:'rare_chain',
   discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'board_notice',guidanceMode:'exact_anchor',
     sourceSummaryZh:'牧场贴了猎狼的悬赏，管事布伦让接活的人先去认一双靴子。'},
@@ -62,6 +63,7 @@ const hunt=story({
 });
 
 const hearing=story({
+  worldRefs:['echo_wax','dawncrest','stone_loaf'],
   voiceVersion:3,id:'royal_witness',title:'王后的证人',tier:'rare_chain',
   discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'npc_hail',guidanceMode:'region_hint',
     sourceSummaryZh:'王庭书记官伊瑟拦住了我，想找个局外人帮忙核对一份口供。'},
@@ -102,6 +104,7 @@ const hearing=story({
 
 const series={seriesId:'grey_reef',seriesTitleZh:'灰礁走私线',totalChapters:2};
 const chart=story({
+  worldRefs:['falcon','hold_hatch','warrant','lockpick','freeport'],
   voiceVersion:3,id:'grey_reef_manifest',title:'查扣白隼号',tier:'unique_scenario',probability:.22,
   discoverySpec:{mode:'hidden_unique_trigger',guidanceMode:'fuzzy_mystery',
     sourceSummaryZh:'外堤泊着一条吃水很深的空船，缉私官维拉在等人上船。'},
@@ -139,6 +142,7 @@ const nextChapter=(endingId,afterHook)=>({...series,chapterIndex:2,minDelayHours
 const field=scene('field','private_trail','c2_relic_c_greyharbor_black_pearl_astrolabe','slope');
 
 const warrant=story({
+  worldRefs:['warrant','wilderness'],
   voiceVersion:3,id:'reef_warrant',title:'第二张拘票',tier:'rare_chain',
   discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'courier_followup',guidanceMode:'exact_anchor',
     sourceSummaryZh:'信差送来了第二张拘票，维拉约我去荒野麦田碰面。'},
@@ -172,6 +176,7 @@ const warrant=story({
 });
 
 const wake=story({
+  worldRefs:['falcon','rope','customs'],
   voiceVersion:3,id:'reef_white_wake',title:'麦田里的沉船',tier:'rare_chain',
   discoverySpec:{mode:'object_inspect',onInspect:'active',previewMode:'rumor_overhear',guidanceMode:'region_hint',
     sourceSummaryZh:'赶路人说麦田里有条白印，和我刷在龙骨上的白灰很像。'},
@@ -205,6 +210,7 @@ const wake=story({
 });
 
 const evacuation=story({
+  worldRefs:['north_pass','guild_seal','rations'],
   voiceVersion:3,id:'north_cut',title:'撤离北隘口',tier:'emergent_local',
   discoverySpec:{mode:'environmental_event',guidanceMode:'exact_anchor',
     sourceSummaryZh:'北隘口快封关了，守军还没等到最后一班雪橇。'},

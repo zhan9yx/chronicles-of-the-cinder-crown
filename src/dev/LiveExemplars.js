@@ -1,6 +1,11 @@
 import { Group } from 'three';
 
 export async function liveExemplar(id) {
+  if (id==='exemplar_arcade') return {
+    id,name:'泉廊构件样板',category:'building',craftTier:'v3_mastercraft',
+    lore:'观察拱脚承重、楔石分缝、檐下挑梁与饮水槽。此为局部构件，不计入建筑包。',
+    buildVisual:(await import('./ArcadeStudy.js')).buildArcadeStudy,
+  };
   const slime = id === 'exemplar_slime';
   if (!slime && id !== 'exemplar_wearable_avatar') return null;
   const build = slime

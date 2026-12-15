@@ -1,0 +1,12 @@
+[
+  {"id":"tidal_flats","nameZh":"潮间带","kind":"habitat","aliases":["潮滩"],"biome":"ocean_coast","requires":["tide"],"summaryZh":"潮水能淹没的滩地，落潮后可查蟹穴和搁浅物。"},
+  {"id":"salt_pool","nameZh":"盐池","kind":"habitat","biome":"ocean_coast","requires":["tidal_flats"],"summaryZh":"滩后浅池在晴日蒸发浓缩，大雨会让池内的盐壳回溶。"},
+  {"id":"grazing","nameZh":"牧场","kind":"habitat","biome":"rolling_hills","summaryZh":"草坡靠水沟分界，牛羊出圈后牧人沿沟检查兽迹。"},
+  {"id":"grove","nameZh":"林地","kind":"habitat","biome":"forest","summaryZh":"树冠下潮湿，林缘能采草药，深处有兽窝。"},
+  {"id":"river","nameZh":"河谷","kind":"habitat","biome":"river_network","summaryZh":"上游来水影响浅滩和渡口，河湾积存芦苇与漂木。"},
+  {"id":"mine","nameZh":"矿洞","kind":"habitat","biome":"alpine_mountain","summaryZh":"岩脉与支护并存，停采后通风和积水决定能否通行。"},
+  {"id":"marsh","nameZh":"沼泽","kind":"habitat","biome":"river_network","summaryZh":"积水地长满芦苇，雨后浅道易陷，枯枝不能承重。"},
+  {"id":"caldera","nameZh":"火山口","kind":"habitat","biome":"active_volcano","summaryZh":"热泉沿岩缝分布，冷却的岩面下仍可能有高温空腔。"},
+  {"id":"snow_pass","nameZh":"雪岭","kind":"habitat","biome":"snow_mountain","summaryZh":"积雪封住低口之前，驮队须在避风坡卸货换乘。"},
+  {"id":"ruin","nameZh":"遗址","kind":"habitat","summaryZh":"旧石墙常围着断路与地窖，残留的守卫只认旧日标记。"}
+]

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { VoxelCraftGrid } from '../VoxelCraftKernel.js';
 import { DesktopRenderBudgetManager, desktopProfiles } from './DesktopRenderBudgetManager.js';
 import { SpecialMaterialChannels, voxelSurfaceChannel } from './SpecialMaterialChannels.js';
-import { KineticAndWaterDriver } from './KineticAndWaterDriver.js';
+import { featureChannels, featureSpec, KineticAndWaterDriver } from './KineticAndWaterDriver.js';
 
 // Opaque distant shells do not need faces inside sealed cavities. Flood only exterior air.
 function seal(grid) {
@@ -53,8 +53,6 @@ export function buildShellGrids(grid) {
 
 function ignoreProxy() {}
 
-const tags = ['kineticParts','clothParts','glassPanes','waterFeatures'];
-
 /** Shares proxy geometry with the hydrator prototype scope. Instances live in the zone scope. */
 export class PackAssetRuntime {
   constructor(profile,world) {
@@ -89,7 +87,9 @@ export class PackAssetRuntime {
       template.userData.bindMotion = visual.bindMotion;
       template.userData.motionProfile = visual.motionProfile;
     }
-    for (const key of tags) if (visual[key]) template.userData[key] = visual[key];
+    for (const key of featureChannels) {
+      if (visual[key]) template.userData[key] = visual[key];
+    }
     if (!visual.object3D?.buffers?.length || !template.children.length) return;
     if (!grid?.cells || !template.children[0].isMesh) return;
     const size = new THREE.Box3().setFromObject(template).getSize(new THREE.Vector3());
@@ -125,8 +125,8 @@ export class PackAssetRuntime {
         near.add(...root.children.slice());
         root.add(near);
       }
-      if (tags.some(key=>meta[key] || entry[key])) {
-        const spec = Object.fromEntries(tags.map(key=>[key,meta[key]??entry[key]]));
+      const spec = featureSpec(meta,entry);
+      if (Object.keys(spec).length) {
         const binding = this.driver.bind(near,spec);
         zone.scope.trackDisposable(binding.dispose);
       }

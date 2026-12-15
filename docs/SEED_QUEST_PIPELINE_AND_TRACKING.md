@@ -2,12 +2,13 @@
 
 ## Session 3 的两次交付
 
-编剧先在 [模板](SEED_QUEST_SCRIPT_TEMPLATE.md) 上写一篇能从头读到尾的故事，所有选项都写清下一场，失败也要有去处。角色声纹、三句话、处境和没人插手的结果供审稿人核对动机。审稿人遮名盲读并朗读，运行 `npm run eng:quest-scripts`。命令递归检查 `docs/quest_scripts/**/*.story.md`，也可在 `--` 后给单个文件或目录。缺卡、缺结局、分号、低龄闹剧、私有触发词或无替代物的申请会拦下。对白和结局回应合计的句号数除以逗号数超过 1.8，或单行至少三个句号且超过该比例，也须复核。没有逗号时分母按一计。
+阶段 A 按 [登记与分档](world_bible/REGISTRY_AND_SESSION3.md) 先查名物与物源，写自由体故事和独立旁单，跑 `npm run eng:world`。阶段 B 可选 [中文拆解单](SEED_QUEST_SCRIPT_TEMPLATE.md)，所有选项都写清下一场，失败也要有去处。角色声纹、三句话、处境和没人插手的结果供审稿人核对动机。审稿人遮名盲读并朗读，运行 `npm run eng:quest-scripts`。命令递归检查 `docs/quest_scripts/**/*.story.md`，也可在 `--` 后给单个文件或目录。缺卡、缺结局、分号、低龄闹剧、私有触发词或无替代物的申请会拦下。对白和结局回应合计的句号数除以逗号数超过 1.8，或单行至少三个句号且超过该比例，也须复核。没有逗号时分母按一计。
 
 定稿后，结构化作者逐字移录到 [StoryBuilder](../src/domain/quests/seed/StoryBuilder.js)，再选数值、模型和奖励。检查器不替作者猜测剧情，也不自动改句子。要改一个标点也先改定稿。按 [原稿](quest_scripts/examples/splitjaw_contract.story.md) 与 [pack12](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 的对应关系逐篇加回归测试。
 
 | 故事稿 | 入包位置 |
 |---|---|
+| 中文设定和同名旁单 | 旁单 questIds 交给对应章节，各章 worldRefs 并集覆盖全文，物品检定、交锋个体和专属需求直接引用 |
 | 标题、发现、来信、指引 | title、trigger、discoverySpec，来信原句进入 sourceSummaryZh |
 | 布伦、旧靴、求救信 | actor 与 terms、witness 两拍，分别保留目标、手札、物证、台词及按钮 |
 | 威吓、欺瞒、潜行 | 成功分别到 witness、rescue、rescue，失败都到 ravine，数值由关卡作者配 |
@@ -18,7 +19,7 @@
 
 ## 专属模型交接
 
-只有当轮廓、动作或材质承载了具体证据，才在剧本末尾申请模型。结构化作者查现有目录，给 `story` 增加 `customAssetRequests`，每项包含以下字段。
+先给任务物证立设定卡，专属模型请求与卡的 request、场景来源同步登记。只有当轮廓、动作或材质承载了具体证据，才在剧本末尾申请模型。结构化作者查现有目录，给 `story` 增加 `customAssetRequests`，每项包含以下字段。
 
 | 字段 | 要求 |
 |---|---|

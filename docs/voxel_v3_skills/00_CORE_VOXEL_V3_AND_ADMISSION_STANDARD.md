@@ -70,7 +70,7 @@ npm run eng:v3-scan -- --waves 3-16 --fast
 npm run eng:v3-scan -- --all-v3 --json
 ~~~
 
-`--waves` 按排期筛选，`--all-v3` 逐包发现实际升级，跳过的旧资产单列。可叠加 `--pack`、`--category`、`--entry` 与 `--severity P0,P1`。快速模式只测 LOD0，最终派工跑完整模式。默认排入有 P0/P1 的资产，同件附 P2，`--include-p2` 或显式选择 P2 可另排纯 P2。每波至多 10 人，每人至多 12 件。按包和写入路径互斥，待原波合入后再派工。扫描成功表示取得证据，验收另看缺陷清单和人工复核。
+`--waves` 按排期筛选，`--all-v3` 逐包发现实际升级，跳过的旧资产单列。可叠加 `--pack`、`--category`、`--entry` 与 `--severity P0,P1`。快速模式只测 LOD0，最终派工跑完整模式。默认排入有 P0/P1 的资产，同件附 P2，`--include-p2` 或显式选择 P2 可另排纯 P2。原扫描工作表每波至多 10 人，每人至多 12 件。大建筑按 15 单独派工，一席一次一栋，原表只作索引。按包和写入路径互斥，待原波合入后再派工。扫描成功表示取得证据，验收另看缺陷清单和人工复核。
 
 <a id="v32"></a>
 ## V3.2 组合能力索引
@@ -79,6 +79,7 @@ npm run eng:v3-scan -- --all-v3 --json
 
 | 使用场景 | 先读 | 加读 |
 |---|---|---|
+| 庄园、商会、合院、大型工坊、地标分翼 | [01 建筑](01_SKILL_BUILDINGS_AND_INTERIORS.md) | [15 大建筑首交验收](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) 与 [专波派工](../voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) |
 | 城门、圣殿、深井、桥港 | [01 建筑](01_SKILL_BUILDINGS_AND_INTERIORS.md) | [08 巨构与地标](08_MONUMENTAL_STRUCTURES_AND_LANDMARKS.md) |
 | 机械、软织物、窗、水景 | [07 载具与机械](07_SKILL_VEHICLES_SHIPS_AND_MECHANISMS.md) | [09 机构与混合材质](09_KINETICS_CLOTH_GLASS_AND_WATER.md) |
 | 箱柜、坐卧、工位 | [03 家具](03_SKILL_FURNITURE_AND_DECOR.md) | [10 关节家具](10_INTERACTIVE_ARTICULATED_FURNITURE.md) |

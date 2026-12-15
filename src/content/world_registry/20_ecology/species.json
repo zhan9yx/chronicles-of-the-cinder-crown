@@ -1,0 +1,9 @@
+[
+  {"id":"sand_crab","nameZh":"潮间沙蟹","aliases":["潮滩沙蟹"],"kind":"creature","habitats":["tidal_flats","salt_pool"],"asset":["pack_c2_fauna_natural_wildlife","c2_fauna_tidal_sand_crab"],"summaryZh":"日间钻入湿沙，退潮后在池边换壳，旧壳中空且有背缝。"},
+  {"id":"wolf","nameZh":"灰狼","aliases":["北境灰狼"],"kind":"creature","habitats":["grove","grazing"],"asset":["pack_c2_fauna_natural_wildlife","c2_fauna_northern_grey_wolf"],"summaryZh":"沿林缘和兽径追踪失群的牲畜，受伤后常守着现成猎物。"},
+  {"id":"goblin","nameZh":"哥布林","kind":"creature","habitats":["grove","ruin"],"species":"goblin_scavenger","summaryZh":"分工拾荒、巡哨和守火，外来人可以从营外观察轮值。"},
+  {"id":"bear","nameZh":"苔背熊","kind":"creature","habitats":["grove"],"species":"mossback_bear","summaryZh":"常沿溪找食，树皮上的抓痕比零散足印更能说明活动范围。"},
+  {"id":"skeleton","nameZh":"骷髅守卫","kind":"creature","habitats":["ruin","mine"],"species":"skeleton_warden","summaryZh":"守在旧日的巡道上，停步时也不需进食或睡眠。"},
+  {"id":"lizardfolk","nameZh":"蜥蜴人","kind":"creature","habitats":["marsh","river"],"species":"lizardfolk_stalker","summaryZh":"沿浅水换哨，可在芦苇间留意示警声与谈判手势。"},
+  {"id":"slime","nameZh":"沼泽史莱姆","kind":"creature","aliases":["史莱姆"],"habitats":["marsh"],"species":"mire_slime","summaryZh":"半透明胶体包住内核，雨时在洼地聚集，干燥后表层收缩。"}
+]

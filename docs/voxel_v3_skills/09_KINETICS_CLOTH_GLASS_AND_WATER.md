@@ -1,5 +1,7 @@
 # 09 机构、布、玻璃与水 V3.2
 
+普通包与画廊通过同一份 featureSpec 绑定。构建句柄优先，其次读取条目，显式空数组关闭该档。旋转件保留独立命名缓冲，禁止一份挂点再烘焙一层假表面。按 [15](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) 切换夜间、剖切、水景与暂停，记录含实例批次。
+
 资产侧提供静态壳、带名字的独立子件、挂点和材质数据。运行时由 [KineticAndWaterDriver](../../src/core/asset_runtime/KineticAndWaterDriver.js) 和 [MaterialChannels](../../src/core/asset_runtime/MaterialChannels.js) 共享时钟、着色器及释放逻辑。先读 [00](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md#v32)。
 
 ## 描述示例

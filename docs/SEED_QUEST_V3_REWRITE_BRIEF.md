@@ -1,13 +1,13 @@
 # Session 3 · Round Q1 返修单
 
-**待用户审过 v3.1 样章后再派发。Q2 尚未启动。** 先读 [写作与验收 v3.1](SEED_QUEST_AUTHORING_SKILL.md)、[样章六篇](../src/content/quest_packs/seed_v3_exemplars_pack12.js)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md) 与 [中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。依据 [Q1 逐条复盘 §2.2](narrative_reference/05_round_q1_tone_postmortem.md)，范围仅 pack02–11，共 39 篇，保留 2、精修 12、重写 25。以逐项 ID 为准，首发四篇已单独按 v3.1 精修。
+**待用户审过 v3.1 样章后再派发。Q2 尚未启动。** 先读 [写作与验收 v3.3](SEED_QUEST_AUTHORING_SKILL.md)、[样章六篇](../src/content/quest_packs/seed_v3_exemplars_pack12.js)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md) 与 [中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。依据 [Q1 逐条复盘 §2.2](narrative_reference/05_round_q1_tone_postmortem.md)，范围仅 pack02–11，共 39 篇，保留 2、精修 12、重写 25。以逐项 ID 为准，首发四篇已单独按 v3.1 精修。
 
 > **v3.1 文风铁律（氢模型原生发挥，双极防偏）**：既严禁 Q1 式的低龄童话与无厘头闹剧，也严禁 GPT 式的句号碎切电报体与分号堆砌；对话零分号 `；`，手札尽量零分号、并列用顿号 `、`，保持自然意合逗号流水与长短句交错，并写前做 4 行角色声纹卡、完稿做遮名盲测。
 
 ## 每篇交两次
 
-- **先交故事**。编剧只按[剧本模板](SEED_QUEST_SCRIPT_TEMPLATE.md)填中文稿，放进 `docs/quest_scripts/批次名/`，文件以 `.story.md` 结束。审稿人遮住姓名盲读，复述无人干预的结局，逐条核对失败代价，跑 `npm run eng:quest-scripts`。定稿前不分配奖励和模型编号。
-- **再交任务**。结构化作者逐字保留获批文本，按[对照例和交接规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)补上发现、追踪、分支、计时与资源。确实需要专属建模时，先验证替代物，生成交接队列交由 Session 2 排期。逐句比对稿件与包，跑 `npm run eng:quests`、`npm run eng:quest-assets`、`node --test tests/seed-quest*.test.js`。任何改词都回到故事稿复审，原有开工条件不变。
+- **先交故事**。按 [Session 3 登记与分档](world_bible/REGISTRY_AND_SESSION3.md) 登记后写自由稿和同名旁单。审稿人遮名盲读，核对来源、失败代价与一条完整路线，跑 `npm run eng:world`。旧稿一旦修改即须走新流程。阶段 B 需要逐拍抽查时另做[拆解单](SEED_QUEST_SCRIPT_TEMPLATE.md)并跑 `npm run eng:quest-scripts`。
+- **再交任务**。结构化作者逐字保留获批文本，按[对照例和交接规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)补上 worldRefs、发现、追踪、分支、计时与资源，旁单回填 questIds。确实需要专属建模时，先验证替代物，生成交接队列交由 Session 2 排期。逐句比对稿件与包，跑 `npm run eng:quests`、`npm run eng:quest-assets`、`node --test tests/seed-quest*.test.js`。任何改词都回到故事稿复审，原有开工条件不变。
 
 ## 派工表
 

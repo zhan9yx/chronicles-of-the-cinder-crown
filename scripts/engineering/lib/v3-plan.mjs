@@ -1,5 +1,5 @@
 import { posix } from 'node:path';
-import { levels } from './v3-rules.mjs';
+import { dedicatedBuilding,levels } from './v3-rules.mjs';
 
 const priority=row=>row.defects.reduce((p,d)=>Math.min(p,levels.indexOf(d.severity)),3);
 function compare(a,b) {
@@ -40,7 +40,7 @@ export function makeSchedule(scan,includePolish=false) {
   for(const row of selected) {
     if(ids.has(row.id)) throw Error('Duplicate job: '+row.id);
     ids.add(row.id);
-    const writePaths=paths(row),key=JSON.stringify([row.packId,writePaths,priority(row)]);
+    const writePaths=paths(row),key=JSON.stringify([row.packId,writePaths,priority(row),dedicatedBuilding(row)?row.id:null]);
     let job=groups.get(key);
     if(!job || job.entries.length>=12) {
       job={packId:row.packId,writePaths,entries:[]};
@@ -107,6 +107,7 @@ export function brief(scan,schedule,scheduleName) {
     '等原制作波次合并后开始。按 wave 顺序执行，波内每个 Carbon 只改自己 writePaths 内分配的 entries。共享文件跨波串行，遇到新增共用依赖先重排。',
     '逐件按 metric、threshold、fixActionZh 修正，先 P0 后 P1，附带 P2 一并复核。保留 ID、交互、预算版、原导出和 Tier A。禁止通过修改门槛或空元数据消警。',
     '每件跑 npm run eng:v3-admission -- --entry ID --strict-v3 和 npm run eng:v3-scan -- --entry ID --json。整波跑 npm run eng:packs，复测两级模型并交前后数据、三视图、剖切或动作证据。',
+    '大型建筑一席一栋。按 Skill 15 交四面实拍，运行 npm run eng:architecture -- --entry ID --review captures。',
     '坡差是中心放置风险，机械项需要逐面看图。缓冲批次只估算单遍提交。复测 30 栋街区和地形接缝后再判生产通过。',
     '~~~','');
   return lines.join('\n');

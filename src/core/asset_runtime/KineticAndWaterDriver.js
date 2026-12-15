@@ -2,6 +2,19 @@ import * as THREE from 'three';
 import { animationDue } from './DesktopRenderBudgetManager.js';
 import { bindPart, vector } from './PartTransform.js';
 
+export const featureChannels = Object.freeze(['kineticParts','clothParts','glassPanes','waterFeatures']);
+
+// A build may intentionally suppress a descriptor channel with an empty array at a distant LOD.
+export function featureSpec(handle, entry = {}) {
+  const spec = {};
+  for (const key of featureChannels) {
+    const list = handle?.[key] ?? entry[key] ?? [];
+    if (!Array.isArray(list)) throw TypeError('Expected array for '+key);
+    if (list.length) spec[key] = list;
+  }
+  return spec;
+}
+
 const modes = ['rotate','oscillate','clock','gear','actuator'];
 const kinds = ['surface','jet','cascade'];
 const tau = Math.PI * 2;
@@ -48,8 +61,11 @@ function sheet(channel, parts, materials, jet=false) {
     mesh.setColorAt(i,new THREE.Color(p.tint??(cloth?0x962626:glass?0xffffff:0x429aab)));
     flow.setXYZW(i,kinds.indexOf(p.kind),p.pin==='left'?1:0,p.amplitude??0.12,p.phase??i*0.71);
   }
-  if (glass) geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(12).fill(1),3));
-  else geo.setAttribute('aFlow',flow);
+  if (glass || cloth) {
+    const colors = new Float32Array(geo.attributes.position.count*3).fill(1);
+    geo.setAttribute('color',new THREE.BufferAttribute(colors,3));
+  }
+  if (!glass) geo.setAttribute('aFlow',flow);
   mesh.name = channel+(jet?'_jet':'');
   mesh.castShadow = false;
   mesh.computeBoundingSphere();

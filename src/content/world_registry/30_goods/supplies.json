@@ -1,0 +1,10 @@
+[
+  {"id":"rope","nameZh":"绳索","aliases":["麻绳"],"kind":"item","checkKey":"rope","summaryZh":"多股合捻的麻绳，磨断一股后不宜再负重。","sources":[{"via":"craft","from":["hemp"],"howZh":"把干麻分股搓紧，再反向捻成绳。"}]},
+  {"id":"torch","nameZh":"火把","kind":"item","checkKey":"torch","summaryZh":"能照亮近处，也会暴露持有者的位置。","sources":[{"via":"trade","from":["market"],"howZh":"从卖灯油的摊上购入浸油火把。"}]},
+  {"id":"rations","nameZh":"干粮","kind":"item","checkKey":"rations","summaryZh":"旅途中可以直接分食的口粮，浸水后不宜久放。","sources":[{"via":"trade","from":["market"],"howZh":"向面包铺购买一日份硬饼，干布包好。"}]},
+  {"id":"lockpick","nameZh":"撬锁器","kind":"item","checkKey":"lockpick","summaryZh":"锁匠的细铁工具，强扭会折断，持有它不能证明开锁许可。","sources":[{"via":"trade","from":["smith"],"howZh":"凭修锁委托向铁匠购买工具。"}]},
+  {"id":"chisel","nameZh":"铁凿","kind":"item","checkKey":"chisel","summaryZh":"石匠凿取小块样石的工具，凿口有独特磨痕。","sources":[{"via":"craft","from":["ore"],"howZh":"委托铁匠炼出铁料，打制并磨出凿口。"}]},
+  {"id":"antidote","nameZh":"解毒剂","kind":"item","checkKey":"antidote","summaryZh":"须按毒物选择制剂，服错药会耽误救治。","sources":[{"via":"trade","from":["herbalist"],"howZh":"带上毒物样本，请药师配制对症的一份。"}]},
+  {"id":"silver_oil","nameZh":"银油","kind":"item","checkKey":"silver_oil","summaryZh":"用银粉调成的试剂，静置会沉淀，不能替代纯银。","sources":[{"via":"craft","from":["silver","gel"],"howZh":"让药师把银粉调入新鲜凝胶，装在避光小瓶里。"}]},
+  {"id":"guild_seal","nameZh":"公会印章","kind":"item","checkKey":"guild_seal","summaryZh":"仅证实委托得到分会认可，越权征用仍可能受审。","sources":[{"via":"issue","from":["guild"],"howZh":"接下授权委托后向经办人借领，结案归还。"}]}
+]

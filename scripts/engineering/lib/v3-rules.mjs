@@ -37,7 +37,19 @@ export function tierFor(row) {
   return row.complex || row.size[0]*row.size[2]>=90 ? 'medium_building' : 'small_building';
 }
 
+// Pack ownership stays exclusive. A large shell consumes an entire modelling slot.
+export function dedicatedBuilding(row) {
+  return row.tier==='major_landmark' || row.tier==='medium_building' || row.shape?.facade?.areaM2>=120;
+}
+
 function building(row,add,label) {
+  const survey=row.shape.facade;
+  if (survey?.areaM2>=120 && survey.weak.length) {
+    const severe=survey.weak.filter(k=>survey.faces[k].blankM>=3 && survey.faces[k].relief<.08);
+    add('sparse_facade_relief',severe.length>=2?1:2,survey,
+      {maxBlankM:2.5,minRelief:.19,minContrast:.12,severeBlankM:3,severeRelief:.08,severeFaces:2},
+      '按四向首碰热区复测空墙，优先补承重、排水、门洞与用途构件。');
+  }
   const {street,roof,front,side,plan,twins}=row.shape;
   const claim=/octagon|rotunda|circular|round_tower|八角|圆形|圆塔/.test(label);
   const mismatch=street>.94 && (claim || (/tower|塔楼/.test(label) && roof<street-.05 && front>.72));

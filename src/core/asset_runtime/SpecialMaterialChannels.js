@@ -92,8 +92,9 @@ function surface(key, time) {
 // Regular meshes carry per-vertex cloth motion. Instanced flags keep the legacy aFlow layout.
 function cloth(uniforms) {
   return new THREE.ShaderMaterial({
-    uniforms, side:THREE.DoubleSide, vertexColors:true,
+    uniforms, clipping:true, side:THREE.DoubleSide, vertexColors:true,
     vertexShader:`
+      #include <clipping_planes_pars_vertex>
       uniform float uTime;
       uniform vec3 uFocus;
       attribute vec4 aFlow;
@@ -117,11 +118,15 @@ function cloth(uniforms) {
           p.z += w*(0.022*sin(uTime*3.1+uv.x*5.2) - w*(0.02*aFlow.y+0.12*kick));
         #endif
         vWorld = (world*vec4(p,1.)).xyz;
-        gl_Position = projectionMatrix*viewMatrix*vec4(vWorld,1.);
+        vec4 mvPosition = viewMatrix*vec4(vWorld,1.);
+        gl_Position = projectionMatrix*mvPosition;
+        #include <clipping_planes_vertex>
       }`,
     fragmentShader:`
+      #include <clipping_planes_pars_fragment>
       varying vec3 vTint, vWorld;
       void main() {
+        #include <clipping_planes_fragment>
         vec3 n = normalize(cross(dFdx(vWorld),dFdy(vWorld)));
         gl_FragColor = vec4(vTint*(0.48+0.52*abs(dot(n,normalize(vec3(0.4,0.8,0.7))))),1.);
         #include <tonemapping_fragment>

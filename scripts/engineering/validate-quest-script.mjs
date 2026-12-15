@@ -2,6 +2,7 @@
 import { readFileSync, readdirSync, statSync } from 'node:fs';
 import { resolve, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { scriptWorldRefs } from './lib/story-world.mjs';
 import { groundedTitle, publicCopy, slapstick } from '../../src/domain/quests/seed/QuestVoice.js';
 import { validDimensions } from '../../src/domain/quests/seed/QuestAssets.js';
 import { scanSourceForCopyAndIp } from './check-copy-and-ip.mjs';
@@ -38,6 +39,7 @@ export function validateQuestScript(source, file='story.md') {
   }
   try { groundedTitle(text.match(/^# +(.+)/)?.[1] ?? ''); } catch { fail('标题须为清楚的四至十二字任务名'); }
   fields(section('故事提要'),['地区','分量','篇章','发现','指引'],'故事提要');
+  try { scriptWorldRefs(text); } catch (error) { fail(error.message); }
   const cast = cards('角色声纹');
   for (const {name,body} of cast) fields(body,['处境压力','说话节奏','常用词域','回避禁区'],name);
   if (section('三句话').split('\n').filter(line=>/^- +\S/.test(line)).length!==3) fail('三句话须有三条，末条写无人干预的结果');
