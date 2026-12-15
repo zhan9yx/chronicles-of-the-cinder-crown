@@ -1,3 +1,5 @@
+import { SceneAssets } from '../core/asset_runtime/stream/SceneAssets.js';
+import { threeVisualGeometry, cloneVisualNode } from '../core/geometry/ThreeVisualGeometry.js';
 import { indexPackEntries } from '../core/asset_runtime/AssetRoutes.js';
 import { PackAssetRuntime } from '../core/asset_runtime/PackAssetRuntime.js';
 import { ribbonPath } from './terrain/index.js';
@@ -491,119 +493,6 @@ function parseColorHex(value, fallbackHex = 0xd8ccb4) {
   return fallbackHex;
 }
 
-function extractTypedArray(attrOrArray) {
-  if (!attrOrArray) return null;
-  if (ArrayBuffer.isView(attrOrArray)) return attrOrArray;
-  if (ArrayBuffer.isView(attrOrArray.array)) return attrOrArray.array;
-  if (Array.isArray(attrOrArray)) return new Float32Array(attrOrArray);
-  return null;
-}
-
-function enforceOutwardCcwWindingRawArrays(posArr, normArr, colArr, colItemSize, uvArr, idxArr) {
-  if (!posArr || !normArr || normArr.length < posArr.length) return;
-  const vertCount = (posArr.length / 3) | 0;
-  if (idxArr && idxArr.length >= 3) {
-    const triCount = (idxArr.length / 3) | 0;
-    for (let t = 0; t < triCount; t += 1) {
-      const base = t * 3;
-      const i0 = idxArr[base];
-      const i1 = idxArr[base + 1];
-      const i2 = idxArr[base + 2];
-      if (i0 >= vertCount || i1 >= vertCount || i2 >= vertCount) continue;
-      const p0 = i0 * 3;
-      const p1 = i1 * 3;
-      const p2 = i2 * 3;
-      const ax = posArr[p1] - posArr[p0];
-      const ay = posArr[p1 + 1] - posArr[p0 + 1];
-      const az = posArr[p1 + 2] - posArr[p0 + 2];
-      const bx = posArr[p2] - posArr[p0];
-      const by = posArr[p2 + 1] - posArr[p0 + 1];
-      const bz = posArr[p2 + 2] - posArr[p0 + 2];
-      const cx = ay * bz - az * by;
-      const cy = az * bx - ax * bz;
-      const cz = ax * by - ay * bx;
-      const dot = cx * normArr[p0] + cy * normArr[p0 + 1] + cz * normArr[p0 + 2];
-      if (dot < 0) {
-        idxArr[base + 1] = i2;
-        idxArr[base + 2] = i1;
-      }
-    }
-    return;
-  }
-
-  const triCount = (vertCount / 3) | 0;
-  for (let t = 0; t < triCount; t += 1) {
-    const v0 = t * 3;
-    const v1 = v0 + 1;
-    const v2 = v0 + 2;
-    const p0 = v0 * 3;
-    const p1 = v1 * 3;
-    const p2 = v2 * 3;
-    const ax = posArr[p1] - posArr[p0];
-    const ay = posArr[p1 + 1] - posArr[p0 + 1];
-    const az = posArr[p1 + 2] - posArr[p0 + 2];
-    const bx = posArr[p2] - posArr[p0];
-    const by = posArr[p2 + 1] - posArr[p0 + 1];
-    const bz = posArr[p2 + 2] - posArr[p0 + 2];
-    const cx = ay * bz - az * by;
-    const cy = az * bx - ax * bz;
-    const cz = ax * by - ay * bx;
-    const dot = cx * normArr[p0] + cy * normArr[p0 + 1] + cz * normArr[p0 + 2];
-    if (dot < 0) {
-      for (let k = 0; k < 3; k += 1) {
-        const tmpP = posArr[p1 + k];
-        posArr[p1 + k] = posArr[p2 + k];
-        posArr[p2 + k] = tmpP;
-        const tmpN = normArr[p1 + k];
-        normArr[p1 + k] = normArr[p2 + k];
-        normArr[p2 + k] = tmpN;
-      }
-      if (colArr && colItemSize > 0) {
-        const c1 = v1 * colItemSize;
-        const c2 = v2 * colItemSize;
-        for (let k = 0; k < colItemSize; k += 1) {
-          const tmpC = colArr[c1 + k];
-          colArr[c1 + k] = colArr[c2 + k];
-          colArr[c2 + k] = tmpC;
-        }
-      }
-      if (uvArr && uvArr.length >= vertCount * 2) {
-        const u1 = v1 * 2;
-        const u2 = v2 * 2;
-        const tmpU = uvArr[u1];
-        const tmpV = uvArr[u1 + 1];
-        uvArr[u1] = uvArr[u2];
-        uvArr[u1 + 1] = uvArr[u2 + 1];
-        uvArr[u2] = tmpU;
-        uvArr[u2 + 1] = tmpV;
-      }
-    }
-  }
-}
-
-function ensureBufferGeometryOutwardCcwWinding(geom) {
-  if (!geom || typeof geom.getAttribute !== 'function') return;
-  const posAttr = geom.getAttribute('position');
-  const normAttr = geom.getAttribute('normal');
-  if (!posAttr?.array || !normAttr?.array) return;
-  const colAttr = geom.getAttribute('color');
-  const uvAttr = geom.getAttribute('uv');
-  const idxAttr = geom.getIndex();
-  enforceOutwardCcwWindingRawArrays(
-    posAttr.array,
-    normAttr.array,
-    colAttr?.array || null,
-    colAttr?.itemSize || 0,
-    uvAttr?.array || null,
-    idxAttr?.array || null
-  );
-  posAttr.needsUpdate = true;
-  normAttr.needsUpdate = true;
-  if (colAttr) colAttr.needsUpdate = true;
-  if (uvAttr) uvAttr.needsUpdate = true;
-  if (idxAttr) idxAttr.needsUpdate = true;
-}
-
 function shiftHexLuminanceSubtle(hex, deltaRatio = 0.015) {
   const r0 = (hex >> 16) & 0xff;
   const g0 = (hex >> 8) & 0xff;
@@ -624,74 +513,8 @@ function distancePointToSegment2D(px, pz, ax, az, bx, bz) {
   return Math.hypot(px - (ax + vx * t), pz - (az + vz * t));
 }
 
-function buildBufferGeometryFromRawArrays({ positions, normals, colors, uvs, indices }) {
-  const posArr = extractTypedArray(positions);
-  if (!posArr || posArr.length < 9) return null;
-
-  const clonedPos = posArr instanceof Float32Array ? new Float32Array(posArr) : Float32Array.from(posArr);
-  const vertCount = (clonedPos.length / 3) | 0;
-
-  const normArr = extractTypedArray(normals);
-  const clonedNorm =
-    normArr && normArr.length >= vertCount * 3
-      ? normArr instanceof Float32Array
-        ? new Float32Array(normArr)
-        : Float32Array.from(normArr)
-      : null;
-
-  const colArr = extractTypedArray(colors);
-  let clonedCol = null;
-  let colItemSize = 0;
-  if (colArr && colArr.length >= vertCount * 3) {
-    colItemSize = colArr.length === vertCount * 4 ? 4 : 3;
-    clonedCol = colArr instanceof Float32Array ? new Float32Array(colArr) : Float32Array.from(colArr);
-  }
-
-  const uvArr = extractTypedArray(uvs);
-  const clonedUv =
-    uvArr && uvArr.length >= vertCount * 2
-      ? uvArr instanceof Float32Array
-        ? new Float32Array(uvArr)
-        : Float32Array.from(uvArr)
-      : null;
-
-  const idxArr = extractTypedArray(indices);
-  let clonedIdx = null;
-  if (idxArr && idxArr.length >= 3) {
-    if (idxArr instanceof Uint32Array) {
-      clonedIdx = vertCount <= 65535 ? Uint16Array.from(idxArr) : new Uint32Array(idxArr);
-    } else if (idxArr instanceof Uint16Array) {
-      clonedIdx = new Uint16Array(idxArr);
-    } else {
-      clonedIdx = vertCount <= 65535 ? Uint16Array.from(idxArr) : Uint32Array.from(idxArr);
-    }
-  }
-
-  if (clonedNorm) {
-    enforceOutwardCcwWindingRawArrays(clonedPos, clonedNorm, clonedCol, colItemSize, clonedUv, clonedIdx);
-  }
-
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.BufferAttribute(clonedPos, 3));
-  if (clonedNorm) {
-    geom.setAttribute('normal', new THREE.BufferAttribute(clonedNorm, 3));
-  }
-  if (clonedCol) {
-    geom.setAttribute('color', new THREE.BufferAttribute(clonedCol, colItemSize));
-  }
-  if (clonedUv) {
-    geom.setAttribute('uv', new THREE.BufferAttribute(clonedUv, 2));
-  }
-  if (clonedIdx) {
-    geom.setIndex(new THREE.BufferAttribute(clonedIdx, 1));
-  }
-
-  if (!geom.getAttribute('normal')) {
-    geom.computeVertexNormals();
-  }
-  geom.computeBoundingBox();
-  geom.computeBoundingSphere();
-  return geom;
+function buildBufferGeometryFromRawArrays(raw) {
+  return threeVisualGeometry(raw);
 }
 
 function pointInPolygon2D(px, pz, vertices) {
@@ -1114,6 +937,11 @@ export class PackWorldHydrator {
     this._packEntryMapCache = new Map();
     this._packLoadPromises = new Map();
     this._prototypeTemplateCache = new Map();
+    this.sceneAssets=new SceneAssets(this._rootScope,async ({packId,assetId,lod},scope,signal)=>{
+      const entries=await this._ensurePackLoaded(packId);
+      if (this._disposed || signal.aborted || !entries?.has(assetId)) return null;
+      return this._instantiatePackAssetSync(packId,assetId,{lod},scope);
+    },root=>this._cloneTemplateGroup(root));
     this._proceduralGeometryCache = new Map();
     this._hydratedZones = new Map();
     this._elapsedSec = 0;
@@ -1219,7 +1047,7 @@ export class PackWorldHydrator {
       ? this._instantiatePackAssetSync(packId, assetId) : null;
   }
 
-  _instantiatePackAssetSync(packId, assetId, buildCtx = {}) {
+  _instantiatePackAssetSync(packId, assetId, buildCtx = {}, streamScope) {
     if (this._disposed || !packId) return null;
     const entry = this._lookupPackEntrySync(packId, assetId);
     if (!entry || typeof entry.buildVisual !== 'function') return null;
@@ -1229,9 +1057,14 @@ export class PackWorldHydrator {
     const variantSlot = Math.abs(Number(buildCtx.seed || 1)) % 3;
     const monumentFlag = buildCtx.isMonumentCenterpiece ? 'monument' : buildCtx.streamShell ? 'shell' : 'std';
     const interiorMode = entry.shellOnly ? 'procedural' : entry.interiorMode || entry.shellSpec?.mode;
-    const protoKey = `${packId}::${resolvedId}::${polityKey}::${variantSlot}::${monumentFlag}`;
+    // The legacy city builder intentionally passes one of three actual seeds.
+    const seed=101+variantSlot*37;
+    const prosperityState=buildCtx.prosperityState||'flourishing';
+    const lod=buildCtx.lod??0;
+    const protoKey=JSON.stringify([packId,resolvedId,polityKey,seed,prosperityState,lod,interiorMode,
+      monumentFlag,Boolean(buildCtx.streamShell)]);
 
-    let template = this._prototypeTemplateCache.get(protoKey);
+    let template = !streamScope && this._prototypeTemplateCache.get(protoKey);
     if (!template) {
       let visual = null, grid;
       try {
@@ -1239,40 +1072,33 @@ export class PackWorldHydrator {
           inspectGrid: g => { grid=g; },
           motionProfile:entry.motionProfile, availableActions:entry.availableActions,
           interiorMode, shellOnly: interiorMode === 'procedural',
-          seed: 101 + variantSlot * 37,
+          seed,lod,lodLevel:lod,
           polityId: polityKey,
-          prosperityState: buildCtx.prosperityState || 'flourishing',
+          prosperityState,
         });
       } catch (_err) {
         return null;
       }
-      template = this._convertVisualHandleToTemplateGroup(
-        visual,
-        resolvedId,
-        Boolean(buildCtx.isMonumentCenterpiece)
-      );
-      this.assetRuntime.prepare(template,visual,buildCtx.streamShell ? grid : null,
-        this._prototypeScope,buildBufferGeometryFromRawArrays);
-      if (template && visual?.interiorMeta) {
-        template.userData.interiorMeta = captureShellRooms(visual.interiorMeta,grid);
-      }
-      if (typeof visual?.dispose === 'function') {
-        try {
-          visual.dispose();
-        } catch (_e) {
-          // Safe cleanup of raw POJO buffers after copying to THREE.BufferGeometry
-        }
+      try {
+        const scope=streamScope??this._prototypeScope;
+        template=this._convertVisualHandleToTemplateGroup(visual,resolvedId,Boolean(buildCtx.isMonumentCenterpiece),scope);
+        if (template) this.assetRuntime.prepare(template,visual,buildCtx.streamShell?grid:null,
+          scope,buildBufferGeometryFromRawArrays);
+        if (template && visual?.interiorMeta) template.userData.interiorMeta=captureShellRooms(visual.interiorMeta,grid);
+      } finally {
+        visual?.dispose?.();
       }
       if (!template) return null;
       template.userData.packEntry = entry;
       template.userData.realLocalBounds = extractRealEntryLocalBounds(entry, template);
+      if (streamScope) return template;
       this._prototypeTemplateCache.set(protoKey, template);
     }
 
     return this._cloneTemplateGroup(template);
   }
 
-  _convertVisualHandleToTemplateGroup(visual, labelId, isMonumentCenterpiece = false) {
+  _convertVisualHandleToTemplateGroup(visual, labelId, isMonumentCenterpiece = false, geometryScope=this._prototypeScope) {
     if (!visual) return null;
     const group = new THREE.Group();
     group.name = `pack_asset_${labelId}`;
@@ -1299,12 +1125,11 @@ export class PackWorldHydrator {
     };
 
     // Layout 1: Real THREE.Object3D instance
-    const realObj = visual instanceof THREE.Object3D ? visual : visual?.object3D instanceof THREE.Object3D ? visual.object3D : null;
-    if (realObj) {
+    const source=visual instanceof THREE.Object3D?visual:visual?.object3D;
+    if (source instanceof THREE.Object3D) {
+      const realObj=cloneVisualNode(source,geometryScope);
       realObj.traverse((node) => {
         if (node.isMesh && node.geometry) {
-          ensureBufferGeometryOutwardCcwWinding(node.geometry);
-          this._prototypeScope.track(node.geometry);
           const pos = node.geometry.getAttribute('position');
           if (pos) totalVertices += pos.count;
           if (isMonumentCenterpiece && node.material) {
@@ -1333,7 +1158,7 @@ export class PackWorldHydrator {
         for (const raw of joint.buffers || []) {
           const geometry = buildBufferGeometryFromRawArrays(raw);
           if (!geometry) continue;
-          this._prototypeScope.track(geometry);
+          geometryScope.track(geometry);
           const mesh = this.assetRuntime.surfaceMesh(geometry, raw.materialKey, () =>
             this._getOrCreateMaterial(raw.materialKey || 'rig', {
               vertexColors: !!geometry.getAttribute('color'),
@@ -1362,7 +1187,7 @@ export class PackWorldHydrator {
           indices: sm.indices,
         });
         if (!geom) continue;
-        this._prototypeScope.track(geom);
+        geometryScope.track(geom);
         const hasColors = Boolean(geom.getAttribute('color'));
         const matKey = isMonumentCenterpiece
           ? `monument_${sm.materialKey || 'submesh'}`
@@ -1405,7 +1230,7 @@ export class PackWorldHydrator {
             indices: ch.geometry.index,
           });
           if (geom) {
-            this._prototypeScope.track(geom);
+            geometryScope.track(geom);
             const hasColors = Boolean(geom.getAttribute('color'));
             const chMat = ch.material || {};
             const mOver = matOverridesFor(chMat);
@@ -1471,7 +1296,7 @@ export class PackWorldHydrator {
         indices: lod0.indices || lod0.index,
       });
       if (geom) {
-        this._prototypeScope.track(geom);
+        geometryScope.track(geom);
         const mat = this._getOrCreateMaterial('flora_lod0', {
           vertexColors: Boolean(geom.getAttribute('color')),
           roughness: 0.88,
@@ -1498,7 +1323,7 @@ export class PackWorldHydrator {
         indices: gd.indices,
       });
       if (geom) {
-        this._prototypeScope.track(geom);
+        geometryScope.track(geom);
         const mat = this._getOrCreateMaterial(
           isMonumentCenterpiece ? 'monument_geom_data' : 'geom_data_matte',
           {
@@ -2518,7 +2343,7 @@ export class PackWorldHydrator {
       .then(() => {
         if (this._disposed) return;
         const current = this._hydratedZones.get(desc.zoneKey);
-        if (!current) return;
+        if (current!==zone) return;
         const planInfo = desc.isL0Masterplan
           ? this._resolveFixedHubSitePlanSync(desc.canonicalHubId, desc.hubOrigin)
           : null;
@@ -2538,6 +2363,9 @@ export class PackWorldHydrator {
         if (preservedDistrictId) upgraded.districtId = preservedDistrictId;
         this._hydratedZones.set(desc.zoneKey, upgraded);
         this._notifyInteractivePropsRegistry(upgraded,worldPos);
+      }).catch(error=>{
+        if (this._hydratedZones.get(desc.zoneKey)===zone) zone.upgradeScheduled=false;
+        if (!this._disposed) this._packFailures.set(desc.zoneKey,error?.message??'UPGRADE_FAILED');
       });
   }
 
@@ -4595,6 +4423,7 @@ export class PackWorldHydrator {
       this.unloadZone(key);
     }
     this._hydratedZones.clear();
+    this.sceneAssets.dispose();
     this.assetRuntime.dispose();
     this._prototypeTemplateCache.clear();
     this._proceduralGeometryCache.clear();

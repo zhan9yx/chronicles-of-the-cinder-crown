@@ -28,6 +28,8 @@
     "eng:debt": "node scripts/engineering/check-production-debt.mjs",
     "eng:routes": "node scripts/engineering/check-asset-routes.mjs",
     "eng:health": "node scripts/engineering/audit-project.mjs",
+    "eng:fused": "node scripts/engineering/inspect-fused-assets.mjs",
+    "eng:impact": "node scripts/engineering/plan-asset-checks.mjs",
     "eng:atoms": "node scripts/engineering/check-atomic-assets.mjs",
     "eng:architecture": "node scripts/engineering/check-architecture.mjs",
     "eng:world": "node scripts/engineering/validate-world.mjs",

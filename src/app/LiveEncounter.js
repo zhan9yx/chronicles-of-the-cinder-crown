@@ -1,3 +1,5 @@
+import { compileEffectPlan } from '../combat/effects/EffectPlan.js';
+import { advanceEffects } from '../combat/effects/EffectTiming.js';
 import { worldSight } from './WorldSight.js';
 import { HybridEncounter } from '../combat/hybrid/HybridEncounter.js';
 import { createEncounterCatalog } from '../combat/hybrid/EncounterSkills.js';
@@ -33,6 +35,7 @@ export class LiveEncounter extends HybridEncounter {
       },
     });
     this.effects=effects;
+    this.effectPlan=compileEffectPlan(g.worldPorts?.conditionRules??[],id=>catalog.get(id));
     this.presentations=new Map();
     this.world=world;
     this.nextDecision=0;
@@ -59,7 +62,7 @@ export class LiveEncounter extends HybridEncounter {
     if ([...this.pipeline.queue.values()].some(e=>e.intent.actorId===id)) return;
     const d=distance(actor.pos,target.pos);
     const key=u.monsterAppearance?.speciesId;
-    const spec=(this.world.game.worldPorts?.species ?? SPECIES)[key];
+    const spec=(this.world.game.worldPorts?.species ?? this.world.wild.species ?? SPECIES)[key];
     const candidate=spec && selectMove({actor:{...actor,weaponClasses:spec.weaponClasses},
       target,ready:(who,skill)=>this.ready(who,skill)});
     const other=proposal?.action && this.actor(proposal.action.targetIds[0]);
@@ -122,6 +125,7 @@ export class LiveEncounter extends HybridEncounter {
     }
     const output=this.step(ms);
     this.timelines=output.timelines;
+    this.projectEffects(output);
     for (const id of output.cancelledIds) this.effects.delete(id);
     const {game:g,raid}=this.world;
     if (output.receipts.length || output.roundsCrossed) {
@@ -168,13 +172,44 @@ export class LiveEncounter extends HybridEncounter {
     }
   }
 
+  projectEffects(output) {
+    if (!this.conditionState && !output.receipts.length) return;
+    const proposals=[];
+    for (const receipt of output.receipts) {
+      if (!receipt.ok) continue;
+      const command=receipt.events?.find(e=>e.type==='combat/action_resolved')?.causedByCommandId;
+      const timeline=output.timelines.find(t=>t.commandId===command);
+      if (!timeline) continue;
+      const targets=receipt.targetIds.map(targetId=>({targetId,
+        immunities:this.combat.getCombatant(targetId)?.immunities??[]}));
+      const rows=this.effectPlan.resolve({ok:true,receipt,timeline},targets);
+      if (Array.isArray(rows)) proposals.push(...rows);
+    }
+    if (!this.conditionState && !proposals.length) return;
+    const result=advanceEffects(this.conditionState,{mode:this.mode,simMs:this.clock.simMs,
+      round:this.combat.engine.round,paused:this.mode==='ACTIVE_PAUSE',
+      convertDuration:({value,to})=>to==='round'?Math.ceil(value/6000):value*6000},proposals);
+    if (!result.state) throw Error('Invalid condition projection '+result.reason);
+    this.conditionState=result.state;
+    if (result.changes.length) {
+      // A failed presentation cannot roll back a hit or interrupt the pipeline clock.
+      try { this.world.game.worldPorts?.onConditions?.(result.changes); }
+      catch (error) { this.lastConditionError=error.message; }
+    }
+  }
+
   serialize() {
-    return {...super.serialize(),nextDecision:this.nextDecision,turnWait:this.turnWait,
+    return {...super.serialize(),conditions:this.conditionState??null,nextDecision:this.nextDecision,turnWait:this.turnWait,
       playerActions:[...this.effects.keys()]};
   }
 
   restore(save) {
     super.restore(save);
+    if (save.conditions) {
+      const state=advanceEffects(save.conditions,{...save.conditions,paused:true},[]).state;
+      if (!state) throw Error('Invalid saved conditions');
+      this.conditionState=state;
+    }
     this.nextDecision=save.nextDecision ?? this.clock.simMs;
     this.turnWait=save.turnWait ?? 0;
     const g=this.world.game;

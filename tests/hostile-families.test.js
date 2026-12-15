@@ -41,13 +41,13 @@ const state = sim => sim.serialize().data.camps[0];
 const event = (eventId, type, actorId, payload = {}) => ({ eventId, type, actorId, payload });
 const clock = (simMs, dtMs) => frame('morning', { tick: simMs, simMs, dtMs });
 
-test('the live registry binds exactly the three registered keys and diagnoses all four proposals', () => {
+test('the legacy table binds three keys and the full registration binds all seven', () => {
   const live = buildHostileFamilies({ registry: worldRegistry, species: SPECIES });
   assert.deepEqual(Object.keys(live.profiles), ['goblin_scavenger', 'skeleton_warden', 'lizardfolk_stalker']);
   assert.deepEqual(live.missing, keys.slice(3).map(key => ({ key, reason: 'missing_behavior' })));
-  assert.deepEqual(buildHostileFamilies({ registry: worldRegistry, species }).missing, live.missing);
+  assert.deepEqual(buildHostileFamilies({ registry: worldRegistry, species }).missing, []);
   assert.deepEqual(buildHostileFamilies({ registry, species: SPECIES }).missing, live.missing);
-  for (const key of keys.slice(3)) assert.equal(worldRegistry.get(key).species, undefined);
+  for (const key of keys.slice(3)) assert.equal(worldRegistry.get(key).species, key);
 });
 
 test('missing cards, habitats, mislinked rows and narrowed registrations stay isolated', () => {

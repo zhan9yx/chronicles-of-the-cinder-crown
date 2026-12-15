@@ -1,3 +1,4 @@
+import { chooseIntent } from '../input/prompts/IntentPriority.js';
 import { RaidRuntime } from '../party/raid/RaidRuntime.js';
 import { ResidentInteractions } from './ResidentInteractions.js';
 import { WildernessStream } from './WildernessStream.js';
@@ -68,6 +69,14 @@ export class UnifiedWorldRuntime {
         !['KeyV','KeyY','KeyP','KeyU'].includes(e.code) || e.target?.isContentEditable ||
         ['INPUT','TEXTAREA','SELECT'].includes(e.target?.tagName) ||
         g.hud?.v11Panels?.isBardicInstrumentPlaybarOpen?.() || this.paused()) return;
+    // Respect an explicit user chord. The default Shift+V has no key-map owner.
+    const owner=g.inputRouter?.keyBindings?.resolveKeyboardEvent(e,{state:g.inputRouter.getActivePcState()});
+    if (owner && owner.actionId!=='mount_toggle') return;
+    const intent={intentId:e.code,actionId:e.code,targetId:null,layer:'shortcut',priority:0,
+      distanceM:0,enabled:true,labelKey:e.code};
+    const chosen=chooseIntent({actionId:e.code,isComposing:e.isComposing,keyCode:e.keyCode,repeat:e.repeat},[intent],
+      {modalOpen:g.inputRouter?.stack?.isModalActive?.(),fishingOverlayOpen:g._fishingOverlayOpen});
+    if (!chosen.winner) return;
     e.preventDefault();
     e.stopImmediatePropagation();
     if (e.repeat) return;
@@ -143,7 +152,7 @@ export class UnifiedWorldRuntime {
       this.residents.brain.consume({eventId,type:'npc.defeated',payload:{npcId:e.id}});
   }
 
-  step(dt,underground) {
+  step(dt,underground,projectionOnly=false) {
     const g=this.game,clock=g.worldClock;
     const session=this.online ? g.multiplayerRuntime.session : null;
     if ((this.room?.session ?? null)!==session) {
@@ -154,7 +163,8 @@ export class UnifiedWorldRuntime {
       this.room=session ? new OnlineCombatView(g,session) : null;
     }
     const pause=this.paused();
-    if (!pause && !this.online) {
+    if (underground && !this.online && !g.combat.inCombat && this.wild.entities.size) this.wild.hide();
+    if (!pause && !this.online && (!projectionOnly || (underground && g.combat.inCombat))) {
       if (g.combat.inCombat) {
         if (!this.battle) this.begin();
         this.battle.tick(dt*1000);
@@ -271,15 +281,17 @@ export function queueWorldRestore(game,snapshot) {
   game.pendingUnifiedWorld=snapshot ?? null;
 }
 
-export function tickUnifiedWorld(game,dt,underground) {
+export function tickUnifiedWorld(game,dt,underground,projectionOnly=false) {
   if (game.inTitleFlythrough || !game.party?.[0]?.position || !game.combatService ||
       game.combatService.engine!==game.combat || !game.worldClock || game.worldClock.disposed) return;
   if (!game.unifiedWorld) {
     const s=game.pendingUnifiedWorld;
     if (s?.battle && !s.rules && game.pendingSeedQuests) return;
-    game.unifiedWorld=new UnifiedWorldRuntime(game);
+    const runtime=new UnifiedWorldRuntime(game);
+    try { if (s) runtime.restore(s); }
+    catch (error) { runtime.dispose(); throw error; }
+    game.unifiedWorld=runtime;
     game.pendingUnifiedWorld=null;
-    if (s) game.unifiedWorld.restore(s);
   }
-  game.unifiedWorld.step(dt,underground);
+  game.unifiedWorld.step(dt,underground,projectionOnly);
 }

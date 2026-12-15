@@ -39,14 +39,18 @@ export function spawnQuestEntity(game,entity) {
   game.renderer3d.scene.add(group);
   mountBlocks(blocks,group,scope);
   const hydrator=game.worldDirector.packWorldHydrator;
+  async function load(packId,assetId) {
+    if (hydrator.sceneAssets) return (await hydrator.sceneAssets.mount(packId,assetId,0,scope))?.group;
+    await hydrator.preloadPacks([packId]);
+    if (!scope.disposed) return hydrator.cloneLoadedAsset(packId,assetId);
+  }
   async function mount() {
     let obj;
     if(request && hydrator.registry?.get?.(request.targetPackId)?.enabled!==false &&
       hydrator.registry?.has?.(request.targetPackId)!==false) {
       try {
-        await hydrator.preloadPacks([request.targetPackId]);
+        obj=await load(request.targetPackId,request.assetId);
         if(scope.disposed) return;
-        obj=hydrator.cloneLoadedAsset(request.targetPackId,request.assetId);
       } catch {
         // Partial delivery or a stale chunk must not block the verified fallback.
       }
@@ -54,9 +58,8 @@ export function spawnQuestEntity(game,entity) {
     const fallback=request ? {packId:request.fallbackPackId,assetId:request.fallbackAssetId} : spec;
     const resolution=resolveQuestAsset(fallback,request,()=>!!obj);
     if(!obj) {
-      await hydrator.preloadPacks([resolution.packId]);
+      obj=await load(resolution.packId,resolution.assetId);
       if(scope.disposed) return;
-      obj=hydrator.cloneLoadedAsset(resolution.packId,resolution.assetId);
     }
     if(!obj) throw Error('Missing scene model '+resolution.assetId);
     entity.resolution=resolution;

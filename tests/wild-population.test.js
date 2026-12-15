@@ -60,7 +60,7 @@ function mount(key, anchors, ports, actorIds, patch) {
   return sim;
 }
 
-test('the baseline has 13 real cards and only two registered wild brains', () => {
+test('the baseline has 13 real cards and two wild brains in the legacy table', () => {
   assert.equal(Object.keys(SPECIES).length, 5);
   const actual = buildWildFamilies({ registry: worldRegistry, species: SPECIES });
   assert.deepEqual(Object.keys(actual.profiles).sort(), ['mire_slime', 'mossback_bear']);
@@ -74,7 +74,7 @@ test('the baseline has 13 real cards and only two registered wild brains', () =>
     assert.equal(spec.speciesId, behavior(key));
     assert.ok(Object.isFrozen(spec.phaseSlots.dawn) && Object.isFrozen(definition.forms));
     assert.deepEqual(validateSpecies(spec), []);
-    assert.equal(worldRegistry.get(key).species, legacy[key]);
+    assert.equal(worldRegistry.get(key).species, behavior(key));
     const bound = bindFamily(spec, definition, registry);
     assert.deepEqual(bound, profiles[spec.speciesId]);
     assert.equal(campEligible(bound, 0), false);

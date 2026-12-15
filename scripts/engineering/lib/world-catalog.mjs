@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { readdirSync,readFileSync } from 'node:fs';
-import { SPECIES } from '../../../src/ai/ecology/SpeciesEcology.js';
+import { families } from '../../../src/ai/ecology/FamilyCatalog.js';
 import { worldRegistry,worldLayers } from '../../../src/content/world_registry/index.js';
 import { biomes,regions } from '../../../src/domain/quests/seed/SeedQuestSchema.js';
 import { scanSourceForCopyAndIp } from '../check-copy-and-ip.mjs';
@@ -42,7 +42,7 @@ export function auditBindings(registry,quests,assets,requests=collectQuestReques
         s.from.includes(use.questId+'/'+use.sceneId)))) fail('request scene mismatch');
       custom.set(row.request,row.id);
     }
-    if (row.species && !Object.hasOwn(SPECIES,row.species)) fail('unknown species');
+    if (row.species && families.byCard[row.id]?.speciesId!==row.species) fail('unknown species');
     if (row.region && !regions.includes(row.region)) fail('unknown region');
     if (row.biome && !biomes.includes(row.biome)) fail('unknown biome');
     if (row.checkKey) {

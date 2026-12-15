@@ -1,3 +1,4 @@
+import { threeVisualGeometry, cloneVisualNode } from '../core/geometry/ThreeVisualGeometry.js';
 import { ArticulatedFurnitureController } from '../world/interior/ArticulatedFurnitureController.js';
 import { extractShell } from '../world/interior/InteriorShellSpec.js';
 import { indexInteriorAssets, interiorPacks } from '../world/interior/InteriorAssetCatalogIndex.js';
@@ -725,187 +726,8 @@ export function classifyFurnitureInteractionProfile(entry = {}, rawSocketSpec = 
  * 3. Track C Micro-Voxel Visual -> Real Three.js Mesh/Group Converter & Halo
  * ========================================================================== */
 
-function toFloat32Array(raw) {
-  if (!raw) return null;
-  if (raw instanceof Float32Array) return new Float32Array(raw);
-  if (ArrayBuffer.isView(raw) && raw.buffer) return Float32Array.from(raw);
-  if (Array.isArray(raw)) return new Float32Array(raw);
-  if (isPlainObject(raw) && raw.array) return toFloat32Array(raw.array);
-  return null;
-}
-
-function toClonedIndexArray(rawIndex, vertCount) {
-  if (!rawIndex) return null;
-  const arr = isPlainObject(rawIndex) && rawIndex.array ? rawIndex.array : rawIndex;
-  if (arr instanceof Uint32Array) {
-    return vertCount <= 65535 ? Uint16Array.from(arr) : new Uint32Array(arr);
-  }
-  if (arr instanceof Uint16Array) {
-    return new Uint16Array(arr);
-  }
-  if (ArrayBuffer.isView(arr)) {
-    return vertCount <= 65535 ? Uint16Array.from(arr) : Uint32Array.from(arr);
-  }
-  if (Array.isArray(arr)) {
-    return vertCount <= 65535 ? new Uint16Array(arr) : new Uint32Array(arr);
-  }
-  return null;
-}
-
-function enforceOutwardCcwWindingArrays(posArr, normArr, colArr, colItemSize, uvArr, idxArr) {
-  if (!posArr || !normArr || normArr.length < posArr.length) return;
-  const vertCount = (posArr.length / 3) | 0;
-  if (idxArr && idxArr.length >= 3) {
-    const triCount = (idxArr.length / 3) | 0;
-    for (let t = 0; t < triCount; t += 1) {
-      const base = t * 3;
-      const i0 = idxArr[base];
-      const i1 = idxArr[base + 1];
-      const i2 = idxArr[base + 2];
-      if (i0 >= vertCount || i1 >= vertCount || i2 >= vertCount) continue;
-      const p0 = i0 * 3;
-      const p1 = i1 * 3;
-      const p2 = i2 * 3;
-      const ax = posArr[p1] - posArr[p0];
-      const ay = posArr[p1 + 1] - posArr[p0 + 1];
-      const az = posArr[p1 + 2] - posArr[p0 + 2];
-      const bx = posArr[p2] - posArr[p0];
-      const by = posArr[p2 + 1] - posArr[p0 + 1];
-      const bz = posArr[p2 + 2] - posArr[p0 + 2];
-      const cx = ay * bz - az * by;
-      const cy = az * bx - ax * bz;
-      const cz = ax * by - ay * bx;
-      const dot = cx * normArr[p0] + cy * normArr[p0 + 1] + cz * normArr[p0 + 2];
-      if (dot < 0) {
-        idxArr[base + 1] = i2;
-        idxArr[base + 2] = i1;
-      }
-    }
-    return;
-  }
-
-  const triCount = (vertCount / 3) | 0;
-  for (let t = 0; t < triCount; t += 1) {
-    const v0 = t * 3;
-    const v1 = v0 + 1;
-    const v2 = v0 + 2;
-    const p0 = v0 * 3;
-    const p1 = v1 * 3;
-    const p2 = v2 * 3;
-    const ax = posArr[p1] - posArr[p0];
-    const ay = posArr[p1 + 1] - posArr[p0 + 1];
-    const az = posArr[p1 + 2] - posArr[p0 + 2];
-    const bx = posArr[p2] - posArr[p0];
-    const by = posArr[p2 + 1] - posArr[p0 + 1];
-    const bz = posArr[p2 + 2] - posArr[p0 + 2];
-    const cx = ay * bz - az * by;
-    const cy = az * bx - ax * bz;
-    const cz = ax * by - ay * bx;
-    const dot = cx * normArr[p0] + cy * normArr[p0 + 1] + cz * normArr[p0 + 2];
-    if (dot < 0) {
-      for (let k = 0; k < 3; k += 1) {
-        const tmpP = posArr[p1 + k];
-        posArr[p1 + k] = posArr[p2 + k];
-        posArr[p2 + k] = tmpP;
-        const tmpN = normArr[p1 + k];
-        normArr[p1 + k] = normArr[p2 + k];
-        normArr[p2 + k] = tmpN;
-      }
-      if (colArr && colItemSize > 0) {
-        const c1 = v1 * colItemSize;
-        const c2 = v2 * colItemSize;
-        for (let k = 0; k < colItemSize; k += 1) {
-          const tmpC = colArr[c1 + k];
-          colArr[c1 + k] = colArr[c2 + k];
-          colArr[c2 + k] = tmpC;
-        }
-      }
-      if (uvArr && uvArr.length >= vertCount * 2) {
-        const u1 = v1 * 2;
-        const u2 = v2 * 2;
-        const tmpU = uvArr[u1];
-        const tmpV = uvArr[u1 + 1];
-        uvArr[u1] = uvArr[u2];
-        uvArr[u1 + 1] = uvArr[u2 + 1];
-        uvArr[u2] = tmpU;
-        uvArr[u2 + 1] = tmpV;
-      }
-    }
-  }
-}
-
-function buildBufferGeometryFromRaw(rawGeom, scope) {
-  if (!rawGeom) return null;
-  if (rawGeom instanceof THREE.BufferGeometry) {
-    const posAttr = rawGeom.getAttribute('position');
-    const normAttr = rawGeom.getAttribute('normal');
-    if (posAttr?.array && normAttr?.array) {
-      const colAttr = rawGeom.getAttribute('color');
-      const uvAttr = rawGeom.getAttribute('uv');
-      const idxAttr = rawGeom.getIndex();
-      enforceOutwardCcwWindingArrays(
-        posAttr.array,
-        normAttr.array,
-        colAttr?.array || null,
-        colAttr?.itemSize || 0,
-        uvAttr?.array || null,
-        idxAttr?.array || null
-      );
-      posAttr.needsUpdate = true;
-      normAttr.needsUpdate = true;
-      if (colAttr) colAttr.needsUpdate = true;
-      if (uvAttr) uvAttr.needsUpdate = true;
-      if (idxAttr) idxAttr.needsUpdate = true;
-    }
-    if (scope) scope.trackGeometry(rawGeom);
-    return rawGeom;
-  }
-
-  const posArr = toFloat32Array(rawGeom.positions || rawGeom.attributes?.position);
-  if (!posArr || posArr.length < 9) return null;
-
-  const vertCount = (posArr.length / 3) | 0;
-  const normArr = toFloat32Array(rawGeom.normals || rawGeom.attributes?.normal);
-  const hasMatchingNorm = Boolean(normArr && normArr.length >= vertCount * 3);
-  const colArr = toFloat32Array(rawGeom.colors || rawGeom.attributes?.color);
-  const hasCol = Boolean(colArr && colArr.length >= vertCount * 3);
-  const colItemSize = hasCol ? (colArr.length === vertCount * 4 ? 4 : 3) : 0;
-  const uvArr = toFloat32Array(rawGeom.uvs || rawGeom.attributes?.uv);
-  const hasUv = Boolean(uvArr && uvArr.length >= vertCount * 2);
-  const idxArr = toClonedIndexArray(rawGeom.indices || rawGeom.index, vertCount);
-
-  if (hasMatchingNorm) {
-    enforceOutwardCcwWindingArrays(
-      posArr,
-      normArr,
-      hasCol ? colArr : null,
-      colItemSize,
-      hasUv ? uvArr : null,
-      idxArr
-    );
-  }
-
-  const geom = new THREE.BufferGeometry();
-  geom.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-  if (hasMatchingNorm) {
-    geom.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
-  }
-  if (hasCol) {
-    geom.setAttribute('color', new THREE.BufferAttribute(colArr, colItemSize));
-  }
-  if (hasUv) {
-    geom.setAttribute('uv', new THREE.BufferAttribute(uvArr, 2));
-  }
-  if (idxArr && idxArr.length >= 3) {
-    geom.setIndex(new THREE.BufferAttribute(idxArr, 1));
-  }
-  if (!hasMatchingNorm) {
-    geom.computeVertexNormals();
-  }
-  geom.computeBoundingBox();
-
-  if (scope) scope.trackGeometry(geom);
-  return geom;
+function buildBufferGeometryFromRaw(raw, scope) {
+  return threeVisualGeometry(raw,{scope});
 }
 
 /**
@@ -931,16 +753,11 @@ export function materializePackVisualToThreeGroup(entry, scope = null, options =
   let meshAdded = false;
 
   if (obj instanceof THREE.Object3D) {
-    rootGroup.add(obj);
-    meshAdded = true;
-    obj.traverse((node) => {
-      if (node.geometry instanceof THREE.BufferGeometry) {
-        buildBufferGeometryFromRaw(node.geometry, scope);
-      }
-      if (node.material instanceof THREE.Material) {
-        node.material.side = THREE.DoubleSide;
-        if (scope) scope.trackMaterial(node.material);
-      }
+    const copy=cloneVisualNode(obj,scope);
+    rootGroup.add(copy);
+    meshAdded=true;
+    copy.traverse(node=>{
+      if (node.material?.isMaterial) node.material.side=THREE.DoubleSide;
     });
   } else if (obj?.buffers?.length || obj?.children?.length) {
     const parts = obj.buffers?.length ? obj.buffers.map(geometry => ({geometry})) : obj.children;
@@ -1558,7 +1375,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
     }
 
     const primaryProfile = this._socketMetaById.get(socketIds[0]).profile;
-    const storage = socketIds.some(s=>this._socketMetaById.get(s).profile.interactionMode==='storage');
+    const storage = rawEntry.atomicSpec?.ports?.some(p=>p.kind==='storage') || socketIds.some(s=>this._socketMetaById.get(s).profile.interactionMode==='storage');
     let initialContainer;
     if (storage) {
       const cap = fm.storageProfile?.slots ?? Math.max(
@@ -1567,13 +1384,14 @@ export class InteriorFurnishingAndFurnitureInteraction {
       );
       const seedItems = Array.isArray(spec.containerInitialItems)
         ? spec.containerInitialItems.map((it) => ({
+            ...(rawEntry.atomicSpec?structuredClone(it):{}),
             itemId: String(it.itemId || it.id),
             titleZh: it.titleZh || it.nameZh || String(it.itemId || it.id),
             quantity: Math.max(1, Math.floor(Number(it.quantity) || 1)),
           }))
         : [];
       initialContainer = {
-        containerId,
+        containerId,buildingId,
         assetId,
         titleZh: rawEntry.name || rawEntry.nameZh || '储物箱柜',
         capacitySlots: cap,
@@ -1624,8 +1442,23 @@ export class InteriorFurnishingAndFurnitureInteraction {
       sockets: registeredSockets,
     };
 
+    if (rawEntry.atomicSpec?.ports) {
+      record.atomicHost={id:instanceId,entry:rawEntry,root:object3D,buildingId,containerId:record.containerId};
+      this.bindAtomicFurniture(record);
+    }
     this._placedFurniture.set(instanceId, record);
     return record;
+  }
+
+  bindAtomicFurniture(record) {
+    record.unbindAtomic?.();
+    record.atomicError=null;
+    if (!this.atomicWorld || !record.atomicHost) return;
+    try { record.unbindAtomic=this.atomicWorld.bind(record.atomicHost); }
+    catch (error) {
+      // Quarantine only the failed host. Never offer the previous stock API on it.
+      record.atomicError=error.message;
+    }
   }
 
   getPlacedFurniture(instanceId) {
@@ -1663,6 +1496,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       }
     }
 
+    rec.unbindAtomic?.();
     await this.socketRegistry.unregisterEntity(instanceId);
     for (const sid of rec.socketIds) {
       this._socketMetaById.delete(sid);
@@ -1985,6 +1819,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
       };
     }
 
+    if (rec.atomicHost && (this.atomicWorld || this._persistentContainers.get(rec.containerId)?.atomic))
+      return {ok:false,code:'ATOMIC_PORT_REQUIRED'};
     if (this._persistentContainers.get(rec.containerId)?.locked)
       return {ok:false,code:'CONTAINER_LOCKED'};
     if (rec.containerId && rec.sockets.some(s=>s.occupancy!=='free'))
@@ -2224,6 +2060,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       if (!rec.containerId) continue;
       if (!this._persistentContainers.has(rec.containerId))
         this._persistentContainers.set(rec.containerId,structuredClone(rec.initialContainer));
+      if (rec.atomicHost) this.bindAtomicFurniture(rec);
       rec.lidState = this._persistentContainers.get(rec.containerId).lidState;
       if (rec.object3D) rec.object3D.userData.lidState = rec.lidState;
     }
@@ -2251,6 +2088,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
     if (!container) {
       return { ok: false, code: 'CONTAINER_NOT_FOUND' };
     }
+    if (container.atomic || this.atomicWorld && [...this._placedFurniture.values()].some(r=>r.atomicHost && r.containerId===containerId))
+      return {ok:false,code:'ATOMIC_PORT_REQUIRED'};
     if (container.locked) return {ok:false,code:'CONTAINER_LOCKED'};
     if (container.profile && container.lidState!=='open') return {ok:false,code:'CONTAINER_CLOSED'};
     if (isNonEmptyString(commandId) && container.processedCommands.has(commandId)) {
@@ -2325,6 +2164,8 @@ export class InteriorFurnishingAndFurnitureInteraction {
     if (!container) {
       return { ok: false, code: 'CONTAINER_NOT_FOUND' };
     }
+    if (container.atomic || this.atomicWorld && [...this._placedFurniture.values()].some(r=>r.atomicHost && r.containerId===containerId))
+      return {ok:false,code:'ATOMIC_PORT_REQUIRED'};
     if (container.locked) return {ok:false,code:'CONTAINER_LOCKED'};
     if (container.profile && container.lidState!=='open') return {ok:false,code:'CONTAINER_CLOSED'};
     if (isNonEmptyString(commandId) && container.processedCommands.has(commandId)) {
@@ -2636,6 +2477,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
     let releasedFurnitureCount = 0;
     const releasedSocketsCount = sess.socketIds.length;
     for (const placed of sess.placedItems) {
+      placed.unbindAtomic?.();
       await this.socketRegistry.unregisterEntity(placed.instanceId);
       for (const sid of placed.socketIds) {
         this._socketMetaById.delete(sid);

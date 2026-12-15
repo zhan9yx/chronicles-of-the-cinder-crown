@@ -1,3 +1,4 @@
+import { RoomPorts } from './routes/RoomPorts.js';
 /**
  * @file src/network/HostAuthoritativeSession.js
  * Host-authoritative multiplayer session implementing MultiplayerSession (src/contracts/Multiplayer.d.ts):
@@ -85,6 +86,7 @@ export class HostAuthoritativeSession {
    * @param {import('./TransportLayer.js').TransportLayer} options.transport
    */
   constructor(options = {}) {
+    this._ports = new RoomPorts(this,options.getAtomicWorld);
     this._raidCompanions = options.getRaidCompanions ?? (()=>[]);
     this._raidEpoch = 0;
     this._combatProjectionVersion = 0;
@@ -399,6 +401,8 @@ export class HostAuthoritativeSession {
     if (lastVersion===this._combatProjectionVersion) return null;
     return {version:this._combatProjectionVersion,combat:deepCloneJson(this._combatSummary)};
   }
+
+  get portScene() { return this._ports.projection; }
 
   get roomId() {
     return this._roomId;
@@ -851,6 +855,7 @@ export class HostAuthoritativeSession {
       topologyLayer: targetZonePolicy.topologyLayer,
     });
 
+    this._ports.release(snap.actorId);
     snap.position = targetPos;
     snap.domainId = nextDomainId;
     snap.floorId = nextFloorId;
@@ -1992,6 +1997,10 @@ export class HostAuthoritativeSession {
   }
 
   _bootstrapHostRoomState(options = {}) {
+    this._ports.reset();
+    this._commandReceiptsById.clear();
+    this._commandReceiptsByPeerSeq.clear();
+    this._revisionDeltaLog.length=0;
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
     this._zonePolicyByPeerId.clear();
@@ -2160,7 +2169,7 @@ export class HostAuthoritativeSession {
     if (typeof this.inventoryService?.ensureActor === 'function') {
       this.inventoryService.ensureActor(
         this._localActorId,
-        Array.isArray(options.initialItems) ? options.initialItems : []
+        Array.isArray(options.initialItems) ? options.initialItems : undefined
       );
     }
 
@@ -2235,6 +2244,10 @@ export class HostAuthoritativeSession {
     this._outboundStreamSeqByPeer.clear();
     this._cachedWelcomePacketByPeer.clear();
 
+    this._ports.reset();
+    this._commandReceiptsById.clear();
+    this._commandReceiptsByPeerSeq.clear();
+    this._revisionDeltaLog.length=0;
     this._peersById.clear();
     this._actorSnapshotsByPeerId.clear();
     this._zonePolicyByPeerId.clear();
@@ -2300,7 +2313,8 @@ export class HostAuthoritativeSession {
       roomId: this._roomId,
       clientSeq,
       expectedRevision:
-        Number.isInteger(options?.expectedRevision) ? options.expectedRevision : this._serverRevision,
+        Number.isInteger(options?.expectedRevision) ? options.expectedRevision :
+          type==='interaction/port' ? this._ports.revision() : this._serverRevision,
       type: String(type || '').trim(),
       payload,
     });
@@ -2415,6 +2429,10 @@ export class HostAuthoritativeSession {
       };
     }
 
+    const portError=this._ports.check(envelope);
+    if (portError) return {result:this._makeFailureResult(envelope.commandId,'UNAUTHORIZED_ACTOR',portError),
+      baseFrame:null,allPatches:[],mutations:[]};
+
     if (envelope.type.startsWith('combat/') &&
         (this._actorSnapshotsByPeerId.get(envelope.clientId)?.actorId !== envelope.actorId ||
         (envelope.type === 'combat/start' && envelope.clientId !== this._localPeerId))) {
@@ -2444,7 +2462,10 @@ export class HostAuthoritativeSession {
       this._ackedCommandSeqByPeer[envelope.clientId] = envelope.clientSeq;
     }
 
-    const execOut = await this._executeDomainCommandOnHost(envelope);
+    // Port authority commits synchronously. Publish the receipt before another
+    // delivery can enter this branch, including a retry in the same microtask.
+    const execution=this._executeDomainCommandOnHost(envelope);
+    const execOut=execution?.then ? await execution : execution;
     const outcome = execOut.result;
     const mutations = execOut.mutations || [];
 
@@ -2528,7 +2549,8 @@ export class HostAuthoritativeSession {
     return snap.actors?.[actorId] ? deepCloneJson(snap.actors[actorId]) : undefined;
   }
 
-  async _executeDomainCommandOnHost(env) {
+  _executeDomainCommandOnHost(env) {
+    if (env.type==='interaction/port') return this._ports.execute(env);
     const { commandId, clientId, actorId, type, payload } = env;
     const p = isPlainObject(payload) ? payload : {};
 
@@ -2657,6 +2679,8 @@ export class HostAuthoritativeSession {
       } else if (p.yawRad !== undefined) {
         snap.rotation = yawToQuat(Number(p.yawRad) || 0);
       }
+      if ((Number.isInteger(p.floorId) && snap.floorId!==p.floorId) ||
+          (Number.isInteger(p.domainId) && snap.domainId!==p.domainId)) this._ports.release(snap.actorId);
       if (Number.isInteger(p.floorId)) snap.floorId = p.floorId;
       if (Number.isInteger(p.domainId)) snap.domainId = p.domainId;
       if (isNonEmptyString(p.animState)) snap.animState = p.animState.trim();
@@ -2670,6 +2694,7 @@ export class HostAuthoritativeSession {
           position: snap.position,
           regionSpanMeters: this.regionSubscriptionManager.regionSpanMeters,
         });
+        if (this._getPeerRegionKey(clientId).regionId!==nextRegion.regionId) this._ports.release(snap.actorId);
         this.regionSubscriptionManager.setPeerActiveRegion(clientId, nextRegion, {
           passportId: snap.passportId,
         });
@@ -3299,6 +3324,7 @@ export class HostAuthoritativeSession {
         return this._wrapFailure(commandId,'INVALID_COMMAND','参战者编号重复。');
       }
       this._hostRaid?.dispose();
+      this._ports.interrupt();
       this._hostRaid = raid;
       const botEvents = raid.advanceBots();
       const {questEvents,questDelta} = this._projectCombatDefeats(botEvents);
@@ -3526,6 +3552,7 @@ export class HostAuthoritativeSession {
     if (typeof this.inventoryService?.serialize === 'function') {
       const invSnap = this.inventoryService.serialize();
       for (const actorId of Object.keys(invSnap.actors || {}).sort()) {
+        if (actorId.startsWith('port/')) continue;
         const items = [...invSnap.actors[actorId].items]
           .map((it) => ({ id: it.id, quantity: it.quantity }))
           .sort((a, b) => a.id.localeCompare(b.id) || a.quantity - b.quantity);
@@ -3633,6 +3660,7 @@ export class HostAuthoritativeSession {
     if (typeof this.inventoryService?.serialize === 'function') {
       const invSnap = this.inventoryService.serialize();
       for (const [aId, slice] of Object.entries(invSnap.actors || {})) {
+        if (aId.startsWith('port/')) continue;
         if (!this._dualRealmEnforced || visibleActorIds.has(aId) || aId.startsWith('merchant_')) {
           actorsInventory[aId] = deepCloneJson(slice);
         }
@@ -3647,6 +3675,8 @@ export class HostAuthoritativeSession {
       .map((s) => deepCloneJson(s));
 
     return {
+      portScene:this._ports.scene(targetPeerId),
+      portInventoryRevision:this._ports.revision(),
       serverRevision: this._serverRevision,
       worldClockState: this._getSafeWorldClockState(),
       regionCheckpoints,
@@ -3717,7 +3747,9 @@ export class HostAuthoritativeSession {
     }
     if (isPlainObject(bootstrap.ackedCommandSeqByPeer)) {
       this._ackedCommandSeqByPeer = { ...bootstrap.ackedCommandSeqByPeer };
+      this._localClientSeq=Math.max(this._localClientSeq,this._ackedCommandSeqByPeer[this._localPeerId]??0);
     }
+    this._ports.observe(bootstrap);
     if (Number.isInteger(bootstrap.serverRevision)) {
       this._serverRevision = bootstrap.serverRevision;
       this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, bootstrap.serverRevision);
@@ -3736,9 +3768,10 @@ export class HostAuthoritativeSession {
   _mergeActorInventoriesOnClient(actorSlicesMap, replaceAll = false) {
     if (!isPlainObject(actorSlicesMap) || typeof this.inventoryService?.serialize !== 'function') return;
     const current = this.inventoryService.serialize();
-    const nextActors = replaceAll ? {} : { ...(current.actors || {}) };
+    const nextActors = replaceAll ? Object.fromEntries(Object.entries(current.actors??{})
+      .filter(([id])=>id.startsWith('port/'))) : { ...(current.actors || {}) };
     for (const [actorId, slice] of Object.entries(actorSlicesMap)) {
-      if (isNonEmptyString(actorId) && isPlainObject(slice) && Array.isArray(slice.items)) {
+      if (isNonEmptyString(actorId) && !actorId.startsWith('port/') && isPlainObject(slice) && Array.isArray(slice.items)) {
         nextActors[actorId] = deepCloneJson(slice);
       }
     }
@@ -3921,6 +3954,7 @@ export class HostAuthoritativeSession {
       peers,
       ackedCommandSeqByPeer: { ...this._ackedCommandSeqByPeer },
       events: deepCloneJson(events),
+      portInventoryRevision:this._ports.revision(),
       serverRevision: this._serverRevision,
       omitsFullDomainBundle: true,
       regionPatches: allPatches,
@@ -3941,6 +3975,7 @@ export class HostAuthoritativeSession {
       const m = mutations[i];
       if (!isPlainObject(m)) continue;
 
+      if (m.privatePeerId && m.privatePeerId!==peerId) continue;
       if (this._dualRealmEnforced) {
         const subjectPeerId =
           m.kind === 'peer_joined'
@@ -4015,6 +4050,8 @@ export class HostAuthoritativeSession {
       peers: scopedPeers,
       ackedCommandSeqByPeer: { ...baseFrame.ackedCommandSeqByPeer },
       events: scopedEvents,
+      portScene:this._ports.scene(targetPeerId),
+      portInventoryRevision:baseFrame.portInventoryRevision,
       serverRevision: baseFrame.serverRevision,
       omitsFullDomainBundle: true,
       regionPatches: peerPatches,
@@ -4105,6 +4142,7 @@ export class HostAuthoritativeSession {
       }
     }
     if (Number.isInteger(frame.serverRevision) && frame.serverRevision >= this._serverRevision) {
+      this._ports.observe(frame);
       this._serverRevision = frame.serverRevision;
       this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, frame.serverRevision);
     }
@@ -4184,7 +4222,8 @@ export class HostAuthoritativeSession {
         return;
       }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_SUBMIT && pkt.envelope) {
-        if (pkt.fromPeerId && pkt.fromPeerId !== pkt.envelope.clientId) return;
+        if ((pkt.fromPeerId || pkt.envelope.type==='interaction/port') &&
+            pkt.fromPeerId !== pkt.envelope.clientId) return;
         this._adjudicateEnvelopeOnHost(pkt.envelope).then(({ result, baseFrame, allPatches, mutations }) => {
           const senderPeerId = pkt.fromPeerId || pkt.envelope.clientId;
           if (baseFrame) {
@@ -4199,6 +4238,7 @@ export class HostAuthoritativeSession {
               wireType: WIRE_MESSAGE_TYPES.COMMAND_RESULT,
               roomId: this._roomId,
               commandId: pkt.envelope.commandId,
+              portInventoryRevision:this._ports.revision(),
               result,
             },
             {
@@ -4238,6 +4278,7 @@ export class HostAuthoritativeSession {
     if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_RESULT) {
       const pending = this._pendingClientCommands.get(pkt.commandId);
       if (pending) {
+        this._ports.observe(pkt);
         this._pendingClientCommands.delete(pkt.commandId);
         clearInterval(pending.retryTimer);
         clearTimeout(pending.timeoutTimer);
@@ -4387,6 +4428,14 @@ export class HostAuthoritativeSession {
     if (!peerId) return;
 
     const actorId = String(pkt.actorId || `actor_${peerId}`).trim();
+    if (!actorId || actorId.startsWith('port/') ||
+        [...this._peersById.values()].some(p=>p.peerId!==peerId && p.actorId===actorId) ||
+        (this._peersById.has(peerId) && this._peersById.get(peerId).actorId!==actorId)) {
+      this.transport.send({wireType:WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,roomId:this._roomId,
+        code:'UNAUTHORIZED_ACTOR',reason:'Invalid room actor'},
+        {channel:RELIABILITY_CHANNELS.RELIABLE_ORDERED,targetPeerId:peerId});
+      return;
+    }
     const existingVault = this._reconnectVaultByPeerId.get(peerId);
     const connectedCount = Array.from(this._peersById.values()).length;
     const isExistingPeer = this._peersById.has(peerId);
@@ -4655,7 +4704,8 @@ export class HostAuthoritativeSession {
       if (typeof this.economyLedger?.hasAccount === 'function' && !this.economyLedger.hasAccount(actorId)) {
         this.economyLedger.initializeAccount(actorId, { goldGp });
       }
-      this.inventoryService.ensureActor?.(actorId, Array.isArray(pkt.initialItems) ? pkt.initialItems : []);
+      if (!this.inventoryService.hasActor?.(actorId))
+        this.inventoryService.ensureActor?.(actorId, Array.isArray(pkt.initialItems) ? pkt.initialItems : []);
       this._serverRevision += 1;
     }
 
@@ -4728,6 +4778,7 @@ export class HostAuthoritativeSession {
     const peer = this._peersById.get(peerId);
     if (!peer) return;
 
+    this._ports.release(peer.actorId);
     const vault = this._reconnectVaultByPeerId.get(peerId);
     if (preserveSession) {
       peer.connected = false;

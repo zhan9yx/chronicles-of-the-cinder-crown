@@ -367,6 +367,7 @@ export class InputRouter {
     }
 
     const { actionId, binding, spec } = resolved;
+    if (code==='KeyV' && event.shiftKey && actionId===INPUT_ACTIONS.MOUNT_TOGGLE) return false;
 
     // 5. Anti-repeat guard for toggle & discrete actions (and duplicate non-repeat keydowns)
     if (isRepeat || alreadyHeld) {

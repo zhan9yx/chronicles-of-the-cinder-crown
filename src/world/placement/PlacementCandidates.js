@@ -15,7 +15,7 @@ const families = [
   ['ruin', ['ruin', 'ruins']],
 ];
 
-function terrain(s) {
+export function terrain(s) {
   if (!s || s.biomeId !== undefined) return s;
   if (!validId(s.biome) || s.biome.toLowerCase() === 'unknown' || !Number.isFinite(s.walkableY ?? s.height)) return null;
   const keys = [s.biome, s.macroZone, s.landform];

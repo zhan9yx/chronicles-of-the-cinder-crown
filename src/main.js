@@ -182,8 +182,11 @@ import {
   WarfrontAndCalamityDirector,
   evaluatePlayerWarfrontProtection
 } from './domain/worldevents/index.js';
-import { queueWorldRestore, tickUnifiedWorld } from './app/UnifiedWorldRuntime.js';
-import { queueSeedRestore, tickSeedQuests } from './app/SeedQuestRuntimeAdapter.js';
+import { captureServices, restoreServices, connectAtomicWorld } from './app/SessionServices.js';
+import { nearbyIntent } from './app/InteriorIntents.js';
+import { createSessionFrame } from './app/frame/SessionFrame.js';
+import { queueWorldRestore } from './app/UnifiedWorldRuntime.js';
+import { queueSeedRestore } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
 import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
 import { FEATURE_TIERS } from './features/FeatureFlags.js';
@@ -2891,6 +2894,10 @@ class CinderCrownSteamApp {
   }
 
   _triggerUnifiedContextualInteract(action = {}) {
+    const active=this._getSelectedUnit?.();
+    if (active && (this.atomicWorld?.current(active.id) ||
+        this.interiorFurnitureController?.getActiveSessionForActor?.(active.id)))
+      return this._tryTriggerInteriorFurnitureHotkeyF();
     if (action?.device === 'gamepad') {
       this._onGamepadConfirm?.();
       return true;
@@ -3758,6 +3765,7 @@ class CinderCrownSteamApp {
           if (this.interactionSockets?.getActiveCount?.() > 0) {
             this._cancelActiveHeroInteraction?.('USER_CANCELLED');
           }
+          if (hero) this.atomicWorld?.release(hero.id,'USER_CANCELLED');
           if (hero && this.interiorFurnitureController?.getActiveSessionForActor?.(hero.id || 'player')) {
             this.interiorFurnitureController.notifyActorMovement(hero, { x: 1, z: 0 });
           }
@@ -3871,6 +3879,7 @@ class CinderCrownSteamApp {
 
     // Mount toggle ([V])
     if (id === INPUT_ACTIONS.MOUNT_TOGGLE && phase === 'pressed') {
+      if (action.shiftKey && action.code === 'KeyV') return false;
       this.toggleQuickMount?.();
       return true;
     }
@@ -4310,6 +4319,7 @@ class CinderCrownSteamApp {
       undefined;
 
     const runtime = createMultiplayerRuntime({
+      getAtomicWorld: () => this.atomicWorld,
       getCombatActor: id => this.worldEntities.find(e=>e.id===id && !e.removed)?.unit,
       getRaidCompanions: () => (this.party ?? []).slice(1).filter(u => u.hp > 0),
       localPeerId,
@@ -6466,6 +6476,12 @@ class CinderCrownSteamApp {
   }
 
   _disposeTier0SessionServices() {
+    this.atomicWorld?.dispose();
+    this.atomicWorld=null;
+    this.pendingAtomic=null;
+    this.priorServices=null;
+    this.sessionFrame?.dispose();
+    this.sessionFrame=null;
     queueWorldRestore(this, null);
     queueSeedRestore(this, null);
     if (this.factionStandingService) {
@@ -7077,16 +7093,7 @@ class CinderCrownSteamApp {
       },
       extensions: {
         ...preservedUnknownExtensions,
-        tier0Services: {
-          economyLedger: this.economyLedger?.serialize?.() || null,
-          inventoryService: this.inventoryService?.serialize?.() || null,
-          equipmentService: this.equipmentService?.serialize?.() || null,
-          productionService: this.productionService?.serialize?.() || null,
-          questService: questSnap,
-          unifiedWorld: this.unifiedWorld?.serialize() ?? this.pendingUnifiedWorld ?? null,
-          seedQuests: this.seedQuestRuntime?.serialize() || this.pendingSeedQuests || null,
-          factionStanding: this.factionStandingService?.serialize?.() || null
-        },
+        tier0Services: captureServices(this,questSnap),
         wave5Extensions: {
           featureSlices: this.serializeWave5ExtensionSlices(),
           activationReport: this.serialFeatureActivator?.getLastReport?.() || []
@@ -7362,17 +7369,7 @@ class CinderCrownSteamApp {
       } catch (_e) {}
     }
     if (pendingData.extensions?.tier0Services) {
-      const t0 = pendingData.extensions.tier0Services;
-      try {
-        if (t0.economyLedger) this.economyLedger?.restore?.(t0.economyLedger);
-        if (t0.inventoryService) this.inventoryService?.restore?.(t0.inventoryService);
-        if (t0.equipmentService) this.equipmentService?.restore?.(t0.equipmentService);
-        if (t0.productionService) this.productionService?.restore?.(t0.productionService);
-        if (t0.questService) this.questService?.restore?.(t0.questService);
-        queueSeedRestore(this, t0.seedQuests);
-        queueWorldRestore(this, t0.unifiedWorld);
-        if (t0.factionStanding) this.factionStandingService?.restore?.(t0.factionStanding);
-      } catch (_e) {}
+      restoreServices(this,pendingData.extensions.tier0Services);
     }
     if (pendingData.extensions?.wave5Extensions?.featureSlices) {
       try {
@@ -12937,19 +12934,8 @@ class CinderCrownSteamApp {
       mechanisms: this.mechanisms.serializeState(),
       timeOfDay: this.weather3d.getState().preset,
       clock: this.worldClock && !this.worldClock.disposed ? serializeWorldClockForSave(this.worldClock) : undefined,
-      tier0Services:
-        this.economyLedger || this.inventoryService || this.questService
-          ? {
-              economyLedger: this.economyLedger?.serialize?.() || null,
-              inventoryService: this.inventoryService?.serialize?.() || null,
-              equipmentService: this.equipmentService?.serialize?.() || null,
-              productionService: this.productionService?.serialize?.() || null,
-              questService: this.questService?.serialize?.() || null,
-              unifiedWorld: this.unifiedWorld?.serialize() ?? this.pendingUnifiedWorld ?? null,
-              seedQuests: this.seedQuestRuntime?.serialize() || this.pendingSeedQuests || null,
-              factionStanding: this.factionStandingService?.serialize?.() || null
-            }
-          : undefined,
+      tier0Services: this.economyLedger || this.inventoryService || this.questService
+        ? captureServices(this) : undefined,
       wave5ExtensionSlices: this.serializeWave5ExtensionSlices(),
       v19AppearanceSpec: this.party[0]?.v19AppearanceSpec || null,
       v19WardrobeState: this.wardrobeSystem?.serializeWardrobeState?.() || null,
@@ -13355,16 +13341,7 @@ class CinderCrownSteamApp {
     this.currentRegionIdx = restoreBundle.currentRegionIdx;
 
     if (data.tier0Services && typeof data.tier0Services === 'object') {
-      try {
-        if (data.tier0Services.economyLedger) this.economyLedger?.restore?.(data.tier0Services.economyLedger);
-        if (data.tier0Services.inventoryService) this.inventoryService?.restore?.(data.tier0Services.inventoryService);
-        if (data.tier0Services.equipmentService) this.equipmentService?.restore?.(data.tier0Services.equipmentService);
-        if (data.tier0Services.productionService) this.productionService?.restore?.(data.tier0Services.productionService);
-        if (data.tier0Services.questService) this.questService?.restore?.(data.tier0Services.questService);
-        queueSeedRestore(this, data.tier0Services.seedQuests);
-        queueWorldRestore(this, data.tier0Services.unifiedWorld);
-        if (data.tier0Services.factionStanding) this.factionStandingService?.restore?.(data.tier0Services.factionStanding);
-      } catch (_e) {}
+      restoreServices(this,data.tier0Services);
     } else if (this.economyLedger && !this.economyLedger.disposed && this.party?.[0]?.id) {
       this.economyLedger.initializeAccount(this.party[0].id, { goldGp: this.gold, overwrite: true });
     }
@@ -14462,7 +14439,7 @@ class CinderCrownSteamApp {
       const isMountedNow = Boolean(this.mountController?.isMounted);
 
       // [V] Quick Mount / Dismount (Terrestrial & +32m Aerial Skyriding)
-      if (e.code === 'KeyV' && !e.ctrlKey && !e.metaKey) {
+      if (e.code === 'KeyV' && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && !e.repeat) {
         e.preventDefault();
         this.toggleQuickMount();
         return;
@@ -14525,6 +14502,12 @@ class CinderCrownSteamApp {
         this.toggleCookingModal();
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
+        const active=this._getSelectedUnit?.()??this.party?.[0];
+        if (active && (this.atomicWorld?.current(active.id) ||
+            this.interiorFurnitureController?.getActiveSessionForActor?.(active.id))) {
+          this._tryTriggerInteriorFurnitureHotkeyF();
+          return;
+        }
         if (!this._fishingOverlayOpen && this._triggerV19DiegeticInteractionHotkeyF()) {
           return;
         }
@@ -17956,10 +17939,8 @@ class CinderCrownSteamApp {
     //     damped CameraOrbitController, camera-relative PlayerMovementController & ApproachInteractController
     this._syncDynamicInputContexts?.();
     this._syncWorldClockPauseTokens?.();
-    if (!this.inTitleFlythrough && this.worldClock && !this.worldClock.disposed) {
-      this.worldClock.tick(dt);
-    }
-    this._beginSessionFrame(frameId, dt);
+    this.sessionFrame ??= createSessionFrame(this);
+    this.sessionFrame.begin(frameId,dt);
     this._syncCameraOrbitToRenderer?.(dt);
     if (
       !this.inTitleFlythrough &&
@@ -28705,6 +28686,12 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     }
 
     const hit = this._findNearestV19DiegeticTargetWithin45m(hero.position, 4.5);
+    const hint=nearbyIntent(this,hero);
+    if (hint && (!hit || hint.raw.intentId==='leave')) {
+      this._v19ActiveNearbyTarget=null;
+      this.hud?.updateContextualPlacePromptPill?.(hint);
+      return;
+    }
     this._v19ActiveNearbyTarget = hit;
     if (hit) {
       this.hud?.updateContextualPlacePromptPill?.({
@@ -28730,6 +28717,11 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
 
   _handleHudContextualPlaceCallback(entry) {
     const hero = this._getSelectedUnit() || this.party[0];
+    if (entry?.raw?.intentId) {
+      const current=hero && nearbyIntent(this,hero)?.raw;
+      if (!current || current.targetId!==entry.raw.targetId || current.intentId!==entry.raw.intentId) return false;
+      return this._tryTriggerInteriorFurnitureHotkeyF();
+    }
     if (this._v19ActiveNearbyTarget) {
       return this._dispatchV19DiegeticTarget(this._v19ActiveNearbyTarget, hero);
     }
@@ -30399,8 +30391,10 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     const activeFrameId = frameId ?? this._currentSimFrameId ?? this._worldSimFrameId ?? 1;
 
     // Local quest scenes bind synchronously to solo combat. Room progression comes from host events.
-    if (!this.multiplayerRuntime?.session?.roomId) tickSeedQuests(this, dt, hero, inLabyrinthNow);
-    tickUnifiedWorld(this, dt, inLabyrinthNow);
+    const atomic=connectAtomicWorld(this,this.interiorFurnitureController);
+    if (this.combat?.inCombat || inLabyrinthNow || this.unifiedWorld?.room?.active)
+      atomic?.interrupt(this.combat?.inCombat?'combat':'SESSION_TEARDOWN');
+    this.sessionFrame?.finish(activeFrameId,hero,inLabyrinthNow);
     this.interiorRuntime?.update(dt, this.worldDirector, inLabyrinthNow ? null : hero)
       .catch(error => console.error('Interior entry', error));
     // 1. 8-School 4-Stage Micro-Voxel Spell Point Lights & Ground Ember/Frost Decals

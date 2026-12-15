@@ -132,15 +132,15 @@ test('real pack fallback and automatic promotion on a later mount, including par
   const make=()=>({id:'hold',spec,request,position:ctx.position,blocks:[]});
   const asset=new Mesh(new BoxGeometry(1,1,1));
   try {
-    for(const delivery of ['absent','partial','complete']) {
-      game.worldDirector.packWorldHydrator=delivery==='absent'?real:{
-        registry:{has:()=>true},preloadPacks:([id])=>id===request.targetPackId?Promise.resolve():real.preloadPacks([id]),
+    for(const delivery of ['absent','partial','complete','catalog']) {
+      game.worldDirector.packWorldHydrator=delivery==='catalog'?real:{
+        registry:{has:()=>delivery!=='absent'},preloadPacks:([id])=>id===request.targetPackId?Promise.resolve():real.preloadPacks([id]),
         cloneLoadedAsset:(packId,id)=>packId!==request.targetPackId?real.cloneLoadedAsset(packId,id):
           delivery==='complete'&&id===request.assetId?asset.clone():null,
       };
       const entity=make(),dispose=spawnQuestEntity(game,entity);
       await entity.ready;
-      const fallback=delivery!=='complete';
+      const fallback=delivery==='absent'||delivery==='partial';
       assert.equal(scene.children[0].children.length,1);
       assert.equal(entity.resolution.requestedAssetId,request.assetId);
       assert.equal(entity.resolution.usingFallback,fallback);

@@ -1,3 +1,4 @@
+import { interiorIntents } from './InteriorIntents.js';
 import { wantsInterior } from '../core/asset_runtime/AssetCadence.js';
 import { InteriorFurnishingAndFurnitureInteraction } from '../systems/InteriorFurnishingAndFurnitureInteraction.js';
 
@@ -84,11 +85,18 @@ export function connectInteriorRuntime(game,worldId,seed,rebuild) {
 export function interactWithInterior(game) {
   const hero=game._getSelectedUnit?.()||game.party?.[0];
   if(!hero?.position||game.combat?.inCombat||game._fishingOverlayOpen) return false;
-  if(!hero.activeSocketId && game.seedQuestRuntime?.interact(hero)) return true;
   const ctrl=game.interiorFurnitureController||game.worldDirector?.interiorInteractionSystem;
-  if(!ctrl||ctrl._disposed) return false;
-  const result=ctrl.handleKeyFInteraction(hero,{maxRangeM:2.6});
-  if(!result.ok) return false;
+  const {winner,prompts}=interiorIntents(game,hero,ctrl?._disposed?null:ctrl);
+  if (!winner) return false;
+  game.hud?.setInteractionPrompts?.(prompts);
+  const result=winner.run();
+  if (typeof result?.then==='function') {
+    void result.then(r=>{if (!r.ok) game.hud?.showRegionBanner?.('互动未完成',r.message);},
+      ()=>game.hud?.showRegionBanner?.('互动未完成','房间已断开'));
+    return true;
+  }
+  if (typeof result==='boolean') return result;
+  if(!result?.ok) return false;
   if(result.transitioned==='entered') {
     if(result.craftingStationType==='exchange_counter') game.openRegionalTrade?.();
     else if(result.prompt) game.hud?.showRegionBanner?.(result.prompt.promptZh,result.craftingSession?.stationTypeZh||'');

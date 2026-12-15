@@ -1,3 +1,6 @@
+import { compileQuestSignals } from '../domain/quests/signals/QuestSignals.js';
+import { SignalWindow } from '../domain/quests/signals/SignalWindow.js';
+import { hooks } from '../domain/quests/seed/SeedQuestSchema.js';
 import { connectQuestJournal } from './SeedQuestJournalAdapter.js';
 import { seedQuests } from '../content/quest_packs/index.js';
 import { QuestWorldBinder } from '../domain/quests/seed/QuestWorldBinder.js';
@@ -5,6 +8,12 @@ import { WorldSeedQuestDirector } from '../domain/quests/seed/WorldSeedQuestDire
 import { findSceneAnchor, portLandmark, spawnQuestEntity, startQuestCombat } from './SeedQuestScene.js';
 import { gameHour, readQuestContext, weatherAt } from './SeedQuestTelemetry.js';
 
+const signals=compileQuestSignals([
+  {id:'storm',eventType:'catch',hook:'fished_during_storm',where:{weather:'storm'},withinHours:24},
+  {id:'auction',eventType:'interact',hook:'read_auction_marks',withinHours:24,
+    where:{locationId:'auction_hall',interaction:'inspect',explicit:true,withinMeters:8}},
+  {id:'care',eventType:'tended_stag',hook:'tended_stag',where:{},withinHours:24},
+],hooks);
 const nearby=(a,b,r)=>b && Math.hypot(a.x-b.x,a.z-b.z)<r;
 
 /** One director per session. Lazy startup leaves the opening and character selection untouched. */
@@ -13,7 +22,9 @@ export function createSeedRuntime(game,passportId,options={}) {
   const passport=game._getActivePassportRecord?.();
   const owner=passport?.passportId===passportId?passport:rewards.getPassport(passportId)||{passportId};
   rewards.registerPassport(owner);
-  const events={};
+  const window=new SignalWindow({maxEntries:256});
+  // Preserve the timestamp projection for legacy readers, never use it as a second trigger.
+  const events=()=>Object.fromEntries(window.serialize().entries.map(row=>[row.hook,row.gameHour]));
   let closing=null;
   function heading(page,title) {
     const series=page.seriesId?([page.seriesTitleZh,page.chapterIndex+'/'+page.totalChapters].join(' ')):'';
@@ -65,14 +76,18 @@ export function createSeedRuntime(game,passportId,options={}) {
   const director=new WorldSeedQuestDirector({worldSeed:budget.worldSeed,binder,
     blueprints:seedQuests,rarityConfig:game.seedQuestRarityConfig,...options});
   const journal=connectQuestJournal(game,director);
-  const context=hero=>readQuestContext(game,hero,passportId,events);
+  const context=hero=>({...readQuestContext(game,hero,passportId,{}),
+    recentBehaviors:window.recent(passportId,gameHour(game))});
   let regionId,currentSession,closed=false;
-  function record(hook) {
-    if(hook==='catch') {
-      if(weatherAt(game)!=='storm') return;
-      hook='fished_during_storm';
-    }
-    events[hook]=gameHour(game);
+  function recordFact(type,host,eventId) {
+    if (closed || game.multiplayerRuntime?.session?.roomId) return false;
+    const hour=gameHour(game);
+    const rows=signals.match({type,eventId:eventId??type+'/'+hour,actorId:passportId,gameHour:hour,payload:{}},
+      {...host,actorId:passportId});
+    return Array.isArray(rows) && rows.some(row=>window.record(row).recorded);
+  }
+  function record(type,eventId) {
+    return type!=='interact' && recordFact(type,{weather:weatherAt(game)},eventId);
   }
   function interact(hero,explicit=true) {
     if(closed||closing||game.combat?.inCombat||game._fishingOverlayOpen||!hero?.position) return false;
@@ -83,7 +98,9 @@ export function createSeedRuntime(game,passportId,options={}) {
       if (!explicit || binder.active?.q.tier === 'rare_chain' ||
           ctx.recentBehaviors.includes('read_auction_marks') ||
           !nearby(hero.position, portLandmark(ctx.hub, 'auction_hall'), 8)) return false;
-      record('read_auction_marks');
+      const landmark=portLandmark(ctx.hub,'auction_hall');
+      if (!recordFact('interact',{locationId:'auction_hall',interaction:'inspect',explicit:true,
+        distanceM:Math.hypot(hero.position.x-landmark.x,hero.position.z-landmark.z)})) return false;
       game.hud.showRegionBanner('门楣背面','石灰剥落了一角，底下刻着一道反手印。');
       director.tick(context(hero));
       journal.refresh();
@@ -121,6 +138,14 @@ export function createSeedRuntime(game,passportId,options={}) {
   }
   return {
     binder,record,interact,...journal.api,
+    canInteract(hero) {
+      if (closed || closing || binder.inEncounter() || !hero?.position) return false;
+      const person=binder.entities[0]?.position;
+      if (nearby(hero.position,person,3.1) && Math.abs(hero.position.y-person.y)<=2.2) return true;
+      const ctx=context(hero);
+      return binder.active?.q.tier!=='rare_chain' && !ctx.recentBehaviors.includes('read_auction_marks') &&
+        Boolean(nearby(hero.position,portLandmark(ctx.hub,'auction_hall'),8));
+    },
     get hasQuestBattle(){return !!binder.encounter;},
     get combatPending(){return !!binder.encounter?.pending;},
     captureCombatResult:()=>binder.encounter?.poll(),
@@ -150,14 +175,18 @@ export function createSeedRuntime(game,passportId,options={}) {
     price:base=>Math.max(1,Math.round(base*(1+(binder.aftermath.prices[regionId]||0)))),
     serialize() {
       const {progression,possessions,claimBox,provenanceRefs}=owner;
-      return {worldId:budget.worldId,events:{...events},director:director.serialize(),
+      return {worldId:budget.worldId,events:events(),signals:window.serialize(),director:director.serialize(),
         rewards:rewards.serialize(),slices:structuredClone({progression,possessions,claimBox,provenanceRefs})};
     },
     restore(save,hero,restoreOptions) {
       if(save.worldId!==budget.worldId || save.director.digest!==director.digest ||
         save.director.binder.passportId!==passportId) throw Error('Incompatible seed quest owner or world');
       closing=null;
-      Object.assign(events,save.events);
+      const data=save.signals??{version:1,entries:Object.entries(save.events??{}).filter(([key])=>hooks.includes(key))
+        .map(([hook,gameHour])=>({hook,gameHour,actorId:passportId,eventId:'legacy/'+hook,withinHours:24}))};
+      if (!Array.isArray(data.entries) || data.entries.some(r=>r?.actorId!==passportId ||
+          !hooks.includes(r.hook) || r.withinHours!==24) || !window.restore(data).ok)
+        throw Error('Invalid quest signal history');
       Object.assign(owner,structuredClone(save.slices));
       rewards.restore(save.rewards);
       const ctx=context(hero);
@@ -165,7 +194,7 @@ export function createSeedRuntime(game,passportId,options={}) {
       director.restore(save.director,ctx,restoreOptions);
       journal.refresh();
     },
-    dispose(){closed=true;journal.dispose();binder.clear();},
+    dispose(){closed=true;window.dispose();journal.dispose();binder.clear();},
   };
 }
 
@@ -191,10 +220,13 @@ export function tickSeedQuests(game,dt,hero,underground) {
   const id=game._resolveActiveOwnerPassportId();
   if(!game.seedQuestRuntime?.matches(id)) {
     game.seedQuestRuntime?.dispose();
-    game.seedQuestRuntime=createSeedRuntime(game,id);
+    game.seedQuestRuntime=null;
+    const runtime=createSeedRuntime(game,id);
     const save=game.pendingSeedQuests;
+    try { if (save) runtime.restore(save,hero,{deferScene:clockOnly}); }
+    catch (error) { runtime.dispose(); throw error; }
+    game.seedQuestRuntime=runtime;
     game.pendingSeedQuests=null;
-    if(save) game.seedQuestRuntime.restore(save,hero,{deferScene:clockOnly});
   }
   if(!clockOnly) game.seedQuestRuntime.update(hero);
 }

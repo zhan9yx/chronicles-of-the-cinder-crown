@@ -1,6 +1,9 @@
 import { createSettlementTopology } from '../world/topology/SettlementTopology.js';
 import { worldSight } from './WorldSight.js';
-import { SPECIES } from '../ai/ecology/SpeciesEcology.js';
+import { families } from '../ai/ecology/FamilyCatalog.js';
+import { terrain } from '../world/placement/PlacementCandidates.js';
+import { FamilyRuntime } from './FamilyRuntime.js';
+import { worldRegistry } from '../content/world_registry/index.js';
 import { catalogLoadout } from '../ai/ecology/MoveRepertoire.js';
 import { canPursue,planRegion } from '../world/topology/WildernessPlanner.js';
 import { CampSimulation } from '../ai/ecology/CampSimulation.js';
@@ -24,14 +27,16 @@ const keyedRoll = seed=>key=>{
 
 export function terrainAt(graph,p) {
   const s = graph.sampleMacro(p.x,p.z);
-  const tags = [s.biome,s.macroZone,s.landform].join(' ').toLowerCase();
-  const biomeId = /volcan|lava/.test(tags) ? 'volcanic' : /swamp|marsh/.test(tags) ? 'swamp'
-    : /frost|snow|tundra/.test(tags) ? 'frost' : /coast|beach/.test(tags) ? 'coastal'
-    : /ruin/.test(tags) ? 'ruin' : String(s.biome || 'grassland');
-  return {biomeId,heightM:s.walkableY ?? s.height,waterLevelM:s.waterY ?? -1e4,
-    slope:s.cliffiness ?? 0,walkable:!(s.isWater || s.isLava || s.roadFactor>0.1 || s.anchorId),
-    features:s.features ?? (/fissure/.test(tags)?['fissure']:[])};
+  // Lightweight custom graphs may omit flags for dry land. A missing biome or
+  // height remains ineligible, and a sampled road always wins over a camp.
+  const point=terrain({isWater:false,isLava:false,cliffiness:0,waterY:-1e4,...s});
+  if (!point) return {walkable:false};
+  return {...point,walkable:point.walkable && !(point.roadFactor>0.1 || point.anchorId)};
 }
+
+// Match macro biomes to the behaviour table without changing existing terrain keys or seed IDs.
+const campTerrain={frost:'alpine_mountain',alpine_pine_ridge:'alpine_mountain',autumn_oak_wood:'forest',
+  grassland:'alluvial_plain',highland_meadow:'rolling_hills',river_gorge:'river_network'};
 
 function gameLowTide(game) {
   return game.worldClock.getHourOfDayFloat()%12 < 3;
@@ -56,9 +61,12 @@ export class WildernessStream {
     this.dormant = new Map();
     this.entities = new Map();
     this.goals = new Map();
-    const species=ports.species ?? SPECIES;
+    const species=ports.species ?? families.residents;
+    this.species=species;
+    this.population=new FamilyRuntime(ports,this.roll);
     this.loadouts=ports.loadouts ?? ((id,biome,tier,actor)=>catalogLoadout(species[id],biome,tier,actor,this.roll));
     this.camps = new CampSimulation({roll:this.roll,species,loadouts:this.loadouts,
+      duties:ports.species?undefined:this.population.duties.bind(this.population),
       ready:(id,skill)=>game.unifiedWorld?.battle?.ready(id,skill) ?? true,
       observe:id=>this.players.filter(p=>p.alive).map(p=>({kind:'sight',sourceId:p.actorId,origin:p.pos,simMs:this.simMs,
         crouch:p.stealth,occlusion:!worldSight(game,this.entities.get(id)?.unit.position,p.pos,ports.visible)})),
@@ -96,8 +104,9 @@ export class WildernessStream {
     for (const s of spawns) if (!this.mounted.has(s.campId)) {
       let roster = this.dormant.get(s.campId);
       if (!roster) {
-        const opts = {roll:this.roll,species:this.ports.species,loadouts:this.loadouts,
+        const opts = {roll:this.roll,species:this.ports.species??families.camps,loadouts:this.loadouts,
           tierWeights:this.ports.tierWeights,worldRarity:{claimedWorldUniques:claimed}};
+        if (!this.ports.species) s.biomeId=campTerrain[s.biomeId]??s.biomeId;
         roster = rollCamp(s,opts);
         if (!roster.actors.length && !roster.claims.length) continue;
         if (roster.claims.length) {
@@ -129,7 +138,7 @@ export class WildernessStream {
   }
 
   campsites(family,s) {
-    const spec=(this.ports.species ?? SPECIES)[family];
+    const spec=this.species[family];
     const kinds=new Set(Object.values(spec?.phaseSlots ?? {}).map(([,primary,fallback])=>
       ['spring','shallows'].includes(primary)?fallback:primary));
     const missing=[...kinds].filter(k=>!s.anchors.some(a=>a.kind===k)).sort();
@@ -142,7 +151,7 @@ export class WildernessStream {
 
   spawn(a) {
     const g=this.game, look=a.appearance, species=look.speciesId;
-    const unit = this.ports.makeMonster?.(a) ?? createCharacter({id:a.actorId,name:names[species] ?? species,
+    const unit = this.ports.makeMonster?.(a) ?? createCharacter({id:a.actorId,name:names[species] ?? worldRegistry.get(species)?.nameZh ?? species,
       classId:({HEALER:'cleric',CC:'wizard'})[a.role] ?? 'fighter',level:1+look.tier,
       faction:'hostile',position:{...a.pos}});
     Object.assign(unit,{id:a.actorId,monsterSpeciesId:species,role:a.role,campId:a.campId,parts:a.parts,brokenParts:a.brokenParts,
@@ -150,7 +159,7 @@ export class WildernessStream {
     g._primeUnitV10CombatStats?.(unit);
     unit.hp = Math.max(1,Math.round(unit.maxHp*a.hpRatio));
     const ent = g._spawnUnitEntity(unit,{kind:'camp_resident',archetype:skins[species] ?? species});
-    const visual = this.ports.buildMonster?.(look) ?? (species==='mire_slime'?buildSlimeExemplar({
+    const visual = this.ports.buildMonster?.(look) ?? this.population.visual(look,1) ?? (species==='mire_slime'?buildSlimeExemplar({
       lodLevel:1,channels:g.worldDirector?.packWorldHydrator?.assetRuntime?.materials,
       phase:this.roll(a.actorId+'/phase')*Math.PI*2,
       gelColor:{frost:0x80bdea,volcanic:0xcb614a,swamp:0x77ae58,coastal:0x4daac6}[look.biomeId],
@@ -208,6 +217,7 @@ export class WildernessStream {
     const g=this.game, pos=players[0].pos;
     if (underground) return this.hide();
     this.stream(pos);
+    this.population.step({...frame,highTide:this.highTide},players);
     const visible = new Set();
     for (const a of this.camps.actors(pos,125)) {
       visible.add(a.actorId);
@@ -261,9 +271,10 @@ export class WildernessStream {
     }
   }
 
-  serialize() { return {active:this.camps.serialize(),dormant:[...this.dormant]}; }
+  serialize() { return {population:this.population.serialize(),active:this.camps.serialize(),dormant:[...this.dormant]}; }
 
   restore(save) {
+    if (save.population) this.population.restore(save.population);
     this.camps.restore(save.active);
     this.mounted=new Set(save.active.data.camps.map(c=>c.spawn.campId));
     this.dormant=new Map(save.dormant);
@@ -271,6 +282,7 @@ export class WildernessStream {
 
   dispose() {
     this.hide();
+    this.population.dispose();
     this.camps.dispose();
   }
 }

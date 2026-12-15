@@ -25,8 +25,8 @@ export function runPortAction(transactions,cmd,ctx,kinds,action) {
         (session?.actorId!==undefined && session.actorId!==actorId) ||
         host?.id!==hostId || port?.id!==portId) return fail('denied');
     if (!kinds.includes(port.kind) || !portVerbs[port.kind].includes(verb)) return fail('unsupported');
-    const keys = verb==='craft' ? ['recipeId'] : port.kind==='water' ? ['instanceId'] : [];
-    if (!only(args,keys) || !Object.values(args).every(validId)) return fail('invalid_args');
+    const keys = verb==='craft' ? ['recipeId','quantity'] : port.kind==='water' ? ['instanceId'] : [];
+    if (!only(args,keys) || !Object.entries(args).every(([key,v])=>key==='quantity'?v===1:validId(v))) return fail('invalid_args');
     const bound = ctx.inspect(hostId,portId)?.port;
     if (bound?.id!==portId || bound.kind!==port.kind || bound.domain!==port.domain)
       return fail('unbound');

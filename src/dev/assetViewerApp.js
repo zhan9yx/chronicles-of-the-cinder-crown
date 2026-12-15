@@ -1,3 +1,4 @@
+import { threeVisualGeometry } from '../core/geometry/ThreeVisualGeometry.js';
 /**
  * @file src/dev/assetViewerApp.js
  * Standalone lightweight 3D Micro-Voxel Asset Museum Viewer v2.
@@ -838,45 +839,11 @@ function makeMaterialForKey(materialKey = '', hasVertexColors = true, wireframe 
 
 function buildBufferGeometryFromRaw(raw) {
   if (!raw || typeof raw !== 'object') return null;
-
-  if (raw instanceof THREE.BufferGeometry) {
-    return raw.clone();
-  }
-
-  const posSrc = raw.attributes?.position?.array || raw.positions || raw.position || null;
-  if (!posSrc || posSrc.length < 9) return null;
-
-  const posArr = posSrc instanceof Float32Array ? new Float32Array(posSrc) : new Float32Array(posSrc);
-  const vertexCount = Math.floor(posArr.length / 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(posArr, 3));
-
-  const normSrc = raw.attributes?.normal?.array || raw.normals || raw.normal || null;
-  if (normSrc && normSrc.length === posArr.length) {
-    const normArr = normSrc instanceof Float32Array ? new Float32Array(normSrc) : new Float32Array(normSrc);
-    geo.setAttribute('normal', new THREE.BufferAttribute(normArr, 3));
-  }
-
-  const colSrc = raw.attributes?.color?.array || raw.colors || raw.color || null;
-  const colArr = normalizeColorArray(colSrc, vertexCount);
-  const hasVertexColors = Boolean(colArr && colArr.length === vertexCount * 3);
-  if (hasVertexColors) {
-    geo.setAttribute('color', new THREE.BufferAttribute(colArr, 3));
-  }
-
-  const idxSrc = raw.index?.array || raw.indices || (Array.isArray(raw.index) ? raw.index : null);
-  if (idxSrc && idxSrc.length >= 3) {
-    const idxArr = vertexCount > 65535 ? new Uint32Array(idxSrc) : new Uint16Array(idxSrc);
-    geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
-  }
-
-  if (!normSrc) {
-    geo.computeVertexNormals();
-  }
-  geo.computeBoundingBox();
-  geo.computeBoundingSphere();
-
-  return { geometry: geo, hasVertexColors };
+  if (raw.isBufferGeometry) return raw.clone();
+  const positions=raw.attributes?.position?.array??raw.positions??raw.position;
+  const src=raw.attributes?.color?.array??raw.colors??raw.color;
+  const colors=normalizeColorArray(src,(positions?.length??0)/3);
+  return threeVisualGeometry(raw,{colors});
 }
 
 function applyNodeTransform(targetObj, srcNode) {

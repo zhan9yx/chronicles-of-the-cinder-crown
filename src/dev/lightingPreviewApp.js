@@ -1,3 +1,4 @@
+import { threeVisualGeometry } from '../core/geometry/ThreeVisualGeometry.js';
 /**
  * @file src/dev/lightingPreviewApp.js
  * Standalone 60 FPS Real-Time Lighting & WarmLightPool Live Showcase (`lighting-preview.html`).
@@ -241,10 +242,6 @@ export const STREET_LANTERN_PLACEMENTS = Object.freeze([
   Object.freeze({ id: 'lantern_auction_west', position: Object.freeze([-3.45, 0.5, -0.35]), rotationY: Math.PI * 0.45 }),
   Object.freeze({ id: 'lantern_quay_basin', position: Object.freeze([4.65, 0.0, 4.95]), rotationY: -Math.PI * 0.72 }),
 ]);
-
-function srgbChannelToLinear(c) {
-  return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
-}
 
 function hash2i(x, z, seed = 17) {
   let h = (Math.imul(x | 0, 374761393) ^ Math.imul(z | 0, 668265263) ^ Math.imul(seed | 0, 2246822519)) >>> 0;
@@ -793,47 +790,13 @@ export function buildStreetLanternVolume() {
  * `WarmLightPool` lamp anchors on emissive submeshes.
  */
 function buildLinearVoxelBufferGeometry(raw, { isMetal = false, isEmissive = false } = {}) {
-  const posSrc = raw.positions || raw.attributes?.position?.array;
-  if (!posSrc || posSrc.length < 9) return null;
-
-  const positions = new Float32Array(posSrc);
-  const vCount = Math.floor(positions.length / 3);
-  const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
-
-  const normSrc = raw.normals || raw.attributes?.normal?.array;
-  if (normSrc && normSrc.length === positions.length) {
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(normSrc), 3));
-  } else {
-    geo.computeVertexNormals();
-  }
-
-  const colSrc = raw.colors || raw.attributes?.color?.array;
-  const linearColors = new Float32Array(vCount * 3);
-  if (colSrc && colSrc.length >= vCount * 3) {
-    for (let i = 0; i < vCount; i += 1) {
-      const r = srgbChannelToLinear(Math.max(0, Math.min(1, colSrc[i * 3])));
-      const g = srgbChannelToLinear(Math.max(0, Math.min(1, colSrc[i * 3 + 1])));
-      const b = srgbChannelToLinear(Math.max(0, Math.min(1, colSrc[i * 3 + 2])));
-      if (isEmissive) {
-        linearColors[i * 3] = r * 1.25;
-        linearColors[i * 3 + 1] = g * 1.22;
-        linearColors[i * 3 + 2] = b * 1.15;
-      } else {
-        linearColors[i * 3] = r;
-        linearColors[i * 3 + 1] = g;
-        linearColors[i * 3 + 2] = b;
-      }
-    }
-  } else {
-    linearColors.fill(0.75);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(linearColors, 3));
-
-  const idxSrc = raw.indices || raw.index?.array;
-  if (idxSrc && idxSrc.length >= 3) {
-    const idxArr = vCount > 65535 ? new Uint32Array(idxSrc) : new Uint16Array(idxSrc);
-    geo.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  const geo=threeVisualGeometry(raw,{colorSpace:'srgb'});
+  if (!geo) return null;
+  const vCount=geo.getAttribute('position').count;
+  const attr=geo.getAttribute('color');
+  if (!attr) geo.setAttribute('color',new THREE.BufferAttribute(new Float32Array(vCount*3).fill(.75),3));
+  else if (isEmissive) for (let i=0;i<vCount;i++) {
+    attr.setXYZ(i,attr.getX(i)*1.25,attr.getY(i)*1.22,attr.getZ(i)*1.15);
   }
 
   // Explicit shader attributes expected by Astra's createVoxelPBRMaterial & createVoxelEmissiveMaterial

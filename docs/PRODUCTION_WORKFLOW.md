@@ -1,6 +1,25 @@
 # 总控执行单 · 先验证玩法，再扩充素材
 
-**主控按批次固定基线。** [Turn 10 的 A–J](ASTRA_TURN10_WORKPACKAGES.md) 保留在途写锁。同步 10B 后先跑 `npm run eng:fleet -- --wave 10b --preflight`，再从[新增十二席 K–V](ASTRA_TURN10B_WORKPACKAGES.md)派工。两批通过依赖注入独测，共享入口由主控按[全仓拆解决策](PROJECT_ARCHITECTURE_AUDIT.md)接入。Session 2 继续原波，锁住在途 ID 和文件。已验设定目录交 Session 3 开写，一名编辑管理氢模型的缺口清单。提交与推送由主控统一处理。
+**Turn 11 合流基线为 `2c8f03e`。** [A–J](ASTRA_TURN10_WORKPACKAGES.md) 与 [K–V](ASTRA_TURN10B_WORKPACKAGES.md) 共 22 席、66 个独占文件均已收件。合流使用 `npm run eng:fleet -- --wave all` 检查路径，原来的空路径预检只适合派工前。主控统一提交、发版。Session 2 继续 W04–W13，Session 3 的第二批压缩包须单独收件，未进入本次本地故事统计。
+
+## Turn 11 接入与验收边界
+
+| 工作包 | 主线接入 | 必须继续验证的边界 |
+|---|---|---|
+| K、U | [SessionFrame](../src/app/frame/SessionFrame.js) 在主循环早段推进时钟与调度，位移后一次消费任务和世界票据。[InteriorIntents](../src/app/InteriorIntents.js) 为提示和按键选同一目标，点击重新核对，先退出占位。Shift+V 避开坐骑默认键 | 保留原移动和渲染顺序，联网时本地野外与种子剧情不另行结算。实机复测输入法、重绑及触屏 |
+| L、M | [SessionServices](../src/app/SessionServices.js) 让快捷档和标准档共用服务切片，保留未知字段，校验库存与端口版本。房间走 [RoomPorts](../src/network/routes/RoomPorts.js)，按成员、角色、所处区域和可见性裁决，重试只回执一次 | 客端按公开物品 ID 重建附件，端口账户不出主机，新增库存差量仅给操作者。既有普通背包与其他经济命令仍按原同步策略。离房清除历史，进入新房再验真实断线 |
+| A、B、C、Q、S | [AtomicWorld](../src/app/AtomicWorld.js) 共用 InventoryService。空架配方只出固定件与端口，展示随库存增减。老柜按容器身份、容量与物品映射单次迁移，核对其他柜子的独有实例，失败时回滚并隔离 | 已声明的宿主不得走旧 API 取货。真实夹具覆盖争最后一件、取下、装备、卸下、放回、离区重载、抽屉未开和坏档。正式包尚无 host 或 item 声明 |
+| D、E | 工位与采集走既有事务协调器，单指令生产一批，资源按来源事件去重。座位、休息、乘客与设施共享授权及租约，卸载、战斗和离房释放 | 配方、库存、交易成交、载具控制与可达检查由对应领域提供。柜台入口不会自动成交，缺来源不发物。选物与选配方需宿主 UI |
+| G、H、I、J、N | [FamilyCatalog](../src/ai/ecology/FamilyCatalog.js) 绑定卡片和行为，选址复用地形与禁区规则。新营地只抽敌对族，旧营地沿用原身份。日常职责、野生种群和家养关系接入 [WildernessStream](../src/app/WildernessStream.js) 帧与存档，外观按精确元组选型 | 7 敌对、13 野生、10 家养。野生点位和家养名单须由世界提供。30 族行为就绪，22 族有模型参考，正式 creatureFamily 为 0，尚缺 222 个外观组合。不可据此宣称全世界已布满这些生物 |
+| O、P | [LiveEncounter](../src/app/LiveEncounter.js) 对确认命中投影条件，回合与实时共用结算，展示失败不重扣生命。[SeedQuestRuntimeAdapter](../src/app/SeedQuestRuntimeAdapter.js) 以已确认的钓鱼、暗记和救鹿事实更新信号窗口，兼容旧事件，恢复失败保留待加载数据 | 条件按选配规则生效。只有接通实际生产者的事实可以成为剧情硬条件，信号本身不发奖 |
+| R、V | [ThreeVisualGeometry](../src/core/geometry/ThreeVisualGeometry.js) 给世界、室内、画廊、灯光预览共用缓冲转换，保留各端材质与色域。[SceneAssets](../src/core/asset_runtime/stream/SceneAssets.js) 供任务场景与展示挂件租用原型，实例独立、末个持有者释放，旧区域晚到结果失效 | 城市同步水合仍用独立原型缓存，键包含繁荣度、LOD 和构建种子。画廊原有移动适配与控制器挂钩保留，设备帧时、触屏与四端同机位颜色仍须实测 |
+| F、T | 全库几何证据与变更影响计划已接 npm，见下方命令 | 计划只定范围，几何探针只提疑点。共享依赖变化时仍跑全库 |
+
+**接入约定。** 创建会话前提供可信的 `game.worldPorts`。普通素材只能交声明，不能从内容或联机指令注入执行函数。
+
+- `atomic.packs / items / hasItem` 绑定可用包、物品、世界卡与资产。接入方按场景提供 `resolveLegacy / doors / clearSweep / recipe / readSource / commitSource / actorFor / authorize / choose` 等策略。客户端与主机都从本地声明解析模型。单人与房间统一从 `game.atomicWorld.request(actorId,{hostId,portId,verb,args})` 进入，房间请求等主机回执。禁止从 HUD 直接操作转账、抽屉存量或模型节点。
+- `wildSites` 提供初始 `{site,roster}`，已存种群优先。用 `wildFacts / domesticActors / wildReachable / animalReachable / canCare` 输入现场事实与授权，用 `onPopulation` 消费决策。外观提供 `familyEntries` 或 `resolveFamily`，缺件由 `onFamilyGap` 留证。配套行为定义、获准模型和可取得来源分别验收。
+- [库存与联机集成](../tests/atomic-world-integration.test.js) 和 [帧、生态、战斗与渲染集成](../tests/turn10b-integration.test.js) 是合流最小复现。任一阶段出错先保留失败档、配方、实例 ID 与区域版本，同一主机重放，禁止靠重置库存或删除历史回执消警。
 
 ## 谁能写哪里
 
@@ -21,7 +40,7 @@
 
 | 次序 | 任务 | 收件与下一步 |
 |---|---|---|
-| 在途 | [W03 收尾](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) → [LA01](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) → W04–W13 | 沿用原 ID、负责人和检查点。LA01 十栋按十个独立模块执行。原大单在原席内拆成连续小批，逐件验收，禁止用新扫描表覆盖在途工单 |
+| 在途 | [W04–W13](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md)，保留 [LA01](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) 验收记录 | 沿用原 ID、负责人和检查点。LA01 十栋按十个独立模块执行。原大单在原席内拆成连续小批，逐件验收，禁止用新扫描表覆盖在途工单 |
 | 收敛 | W13 合入后，在同一快照复扫全部包，加入 WP-F 几何证据、主线实测和人工复核 | 先处理构建失败、P0 和确认的 P1。可与下阶段同件合修的明确指定唯一负责人和关闭条件，未验通过前隔离该件。单纯疑点留到对应专场。保留误报复现资料，修正检测后复跑 |
 | 优先一 | **独立生物专场**，先哥布林、狼、狗，再按 [17 的三列](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md) 推进其余 27 类 | 每类先查实模与旧档，能复用就增补。Astra 先提供生成、行为、动作选型和可测夹具。先在同一族内验完全部计划变体，再放行该族。无卡或无行为时先做无依赖工单 |
 | 优先二 | **Session 2 拆件专波**，用 [16](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 先做三架、一柜、一台，再按触达量排货摊、箱柜、桌面、餐具和载具 | 有旧雕刻就提取保留，按需补背面、内腔和挂点。验证人和 NPC 争用、拿空、换货、读档与旧档迁移。并行期间不再开另一个写同包的拆件会话 |
@@ -54,13 +73,19 @@ AI 与交互开发、编辑和审图可提前并行。上述顺序约束批量�
 | [纹章陈列架](../src/content/packs/cultures/morningstar_harvest_tourney/mastercraftPart1.js#L659) | 柱架、底屉、陈列件共绘 | 取下后穿戴无底座，开屉不带动陈列 |
 | [黑铁军械架](../src/content/packs/cultures/ironthorn_frostpass_garrison/mastercraftPart1.js#L813) | 横梁、长位、圆位和双屉共绘 | 五长位与三圆位独立，双屉不串货。实测相邻净空 |
 
+Turn 11 本地快照的几何探针处理 2,663 件，构建错误为 0。按主结论分为拆分复核 191、双档差异 10、活动储物 3、证据不足 58、排除 470、无信号 1,931。与元数据疑点逐 ID 对照，不能相加。此次共享代码变更触发全量计划。
+
 ### 在同一干净收件树执行
+
+将 `ACCEPTED_BASE` 设为上次已验的提交 SHA，保存影响计划与实跑结果。
 
 ~~~sh
 set -eu
 export GIT_TERMINAL_PROMPT=0 GIT_OPTIONAL_LOCKS=0 GIT_PAGER=cat
 out=$(mktemp -d)
 git rev-parse HEAD > "$out/base"
+npm run --silent eng:impact -- --base "$ACCEPTED_BASE" --json > "$out/impact.json"
+npm run --silent eng:fused -- --all --json > "$out/fused.json"
 npm run --silent eng:v3-scan -- --all-v3 --json > "$out/scan.json"
 npm run --silent eng:atoms -- --json > "$out/atoms.json"
 test "$(git rev-parse HEAD)" = "$(cat "$out/base")"
@@ -72,13 +97,13 @@ echo "$out"
 
 后续用上次已验的 `snapshot.json` 作 `--previous`。`entered` 是新进入该级，`left` 包括降级、升级与消警，`missing` 是旧 ID 消失，三者逐项查证。`queue` 中按包和 ID 归并缺陷、信号、写集与席位上限。按 [16 的六种处理结论](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 记录证据和接手人。关单需原 ID 双档重测和目检。仅有 P2 可带同件处理，纯手工疑点由审图签收。禁止靠改名、删件、空声明、缩小尺寸或刷色消警。
 
-执行 `eng:debt` 时追加 `--strict` 用于存量清零验收，P0、P1 或带前表比对的缺件都会返回非零。普通报告成功只表示两份清单可核对。人工疑点不会自动阻断，也不会自动获批。构建错误、筛过的报告、分流或 ID 不一致先修输入。WP-F 交付后按 ID 附加几何证据，不从置信度直接派重画。
+执行 `eng:debt` 时追加 `--strict` 用于存量清零验收，P0、P1 或带前表比对的缺件都会返回非零。普通报告成功只表示两份清单可核对。人工疑点不会自动阻断，也不会自动获批。构建错误、筛过的报告、分流或 ID 不一致先修输入。按 packId 与资产 ID 附加 WP-F 几何证据，不从置信度直接派重画。
 
 ## 词条与剧情不等建模
 
-**继续用氢模型，但按缺口定向扩充。** 首版 65 张卡对首批 30 类命中 7 张、5 个行为键、2 个实模绑定。`2b8a439` 已有 246 张卡，命中 26 张、5 个行为键、18 个实模绑定，全部 50 对卡片资产引用均在当前可用目录中。另列 23 个旧模参考，可能与卡片绑定重合。以上只说明数据可对照，合流后仍需重新跑世界与玩法门禁。
+**继续用氢模型，按缺口定向扩充。** 本次实测 258 张卡，首批 30 类全部绑定行为键，麻雀、驴、猪和鸭已齐。两项任务专模均已入库。新版试读仍以实际收件和校验清单为准。
 
-1. 先补麻雀、驴、猪、鸭。复用 `cave_spider`、`wild_boar`、`red_fox`、`brook_fish`、`hound`，其中溪鳟和猎犬先作为本批代表。优先补其他目标的别名、活动地点、可观察行为、反例、物产、取得事件和替代来源。无有效 `SPECIES` 行为键就暂缺 `species` 字段，主控接线后再由编辑补。每轮检查重复词和反向来源，避免为颜色、地名或职阶另造物种。
+1. 优先补别名、活动地点、可观察行为、反例、物产、取得事件和替代来源。沿用 `cave_spider`、`wild_boar`、`red_fox`、`brook_fish`、`hound` 等既有卡。新增族群先由 Astra 登记定义，编辑核对 species 键与卡片，再跑世界与行为门禁。避免为颜色、地名或职阶另造物种。
 2. Session 3 同步已审版本后，按 [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) 先查卡再写，缺词递交编辑，其他篇继续。沿用 [v3.3](SEED_QUEST_AUTHORING_SKILL.md) 自然中文和零分号，体量按全稿汉字、单线汉字、单线场景三者同时达标。micro 需完整事件，short 1,800 / 900 / 2，medium 4,500 / 2,400 / 4，long 10,000 / 5,200 / 7。
 3. 每个必经条件要能追到已接入的生产者和结果。登记掉落不等于已能拾取，模型有门也不等于可开。未验证的拿取、驯服、掉落或机关只作观察或有替代的支线。真需专模才提任务资产请求，附真实替代品。批准后按既有双阶段流程转包，保留原句。以 `eng:world`、`eng:quest-scripts`、`eng:quests` 与请求清单交叉验收。
 
@@ -103,3 +128,15 @@ W03、06、09、12、13 交累计 ZIP，LA01 另留独立检查点，依[原导�
 - 每席只跑其写集、独占测试和两项严格检查。主控复核首批样板、空满、远近、跨区、争用、存读和回放，再按 [A–J 原接口](ASTRA_TURN10_WORKPACKAGES.md) 和 [K–V 交叉验收](ASTRA_TURN10B_WORKPACKAGES.md) 接入。旧档未迁移前保留旧路径，不许双记账。
 - 单件跑 `eng:v3-admission -- --entry ID --strict-v3`、`eng:v3-scan -- --entry ID --json`。新交互或生物件另跑 `eng:atoms -- --entry ID --require host`，物品用 `item`，生物用 `family`。大建筑还需 `eng:architecture -- --strict` 与 `--review captures`。普通基线模式不能代替严检。
 - 合并点跑 `eng:health`、`eng:fleet -- --wave all`、`eng:routes`、`eng:contracts`、`eng:packs`、`eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:atoms`，更新任务资产请求报告，检查变更。全体改动和新增代码跑 Copy/IP、Astra `--strict`。运行 `node --test tests/*.test.js` 与经济、库存、联机和新增集成套件，`npm run build`、`npm run build:pages`、`git diff --check`。发版前另验实机帧时与完整同屏。禁止把本地测试当成已发布记录。
+
+### Turn 11 本地验真记录
+
+- 根目录 `node --test --test-concurrency=3 tests/*.test.js` 通过 724/724，无跳过。两套新增集成测试占 15 项。关键 WP 组合通过 117/126，另外 W8-B6-01 的四项真实资产水合回归通过 4/4。L10-04 的五项画廊回归已计入组合。
+- 9 项网络测试都在监听 `127.0.0.1` 时收到 `EPERM`。用临时内存传输保留原协议与断言复跑其中 8 项，8/8 通过。该结果只作诊断，真实 WebSocket、四进程断线重连和丢包收敛仍是发布前置复验项。在可监听回环地址的收件机执行下列命令，保留完整日志。
+- `eng:contracts` 26/26，`eng:packs` 101 包、2,663 件，`eng:quests` 12 包、49 个创作任务与 12 个组合任务。世界卡、脚本、专模、原子协议、路由、健康度与两批写集检查通过。未解析导入与静态环均为 0，含动态导入的环仍有 2 组。38 份改动或新增的 JS/MJS 双严检无错误或警告。两种构建通过，Vite 仍提示部分压缩后分块超过 1,200 kB。尚未实测移动端画面、长时帧耗与显存回收曲线。
+
+~~~sh
+node --test tests/wp/W8-B6-05/*.test.js tests/wp/W8-B7-03/*.test.js \
+  tests/wp/W8-B7-09/four-client-dual-realm-hunting-deepwell-e2e.test.js \
+  tests/wp/WP-05-08/*.test.js
+~~~

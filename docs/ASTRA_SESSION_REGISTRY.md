@@ -23,10 +23,13 @@
       - **原子素材粒度与 20 类交互端口体系**：落地 `src/world/interaction/{AtomicSpec,AtomicTemplates,AtomicTransfer}.js`、`16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md`、`eng:atoms` / `eng:debt` / `eng:fleet`，并保存全库 2,663 件历史债务基线 `docs/voxel_v3/turn10_debt_83bca46.json`；
       - **30 类基础生物族群生态与总控 Workflow**：落地 `src/ai/ecology/{FamilyProfile,FamilyExamples}.js`、`17_CREATURE_FAMILIES_AND_VARIANTS.md`、[PRODUCTION_WORKFLOW.md](PRODUCTION_WORKFLOW.md) 与排程负载上限（建筑/生物/家具/穿戴/载具每席每批 1 件、植被 ≤2、简单小物 ≤4）；
       - **十路互斥 Astra 工作包（`WP-A..WP-J` 已全并行 10/10 完工并合入 `c8fa9fa`）**：交付 [ASTRA_TURN10_WORKPACKAGES.md](ASTRA_TURN10_WORKPACKAGES.md) 与 `docs/engineering/astra_turn10_fleet.json`（30 独占文件、207/207 新测试、双严检 0 错全绿）。
-  11. **Turn 10B（第十次原生 Compact `01a27aea-027c-7c40-b9c6-cc810159d499`，带 `model_auto_compact_token_limit=230000` 护栏）**：
+  11. **Turn 10B (`bbaff0b`，第十次原生 Compact `01a27aea-027c-7c40-b9c6-cc810159d499`，带 `model_auto_compact_token_limit=230000` 护栏）**：
       - **全项目架构健康审计与拆解路线**：交付 [PROJECT_ARCHITECTURE_AUDIT.md](PROJECT_ARCHITECTURE_AUDIT.md)（扫描 1,014 JS 模块、0 静态循环依赖、识别巨型耦合点与安全渐进拆解次序）与 `npm run eng:health`、`npm run eng:routes`；
       - **全局可扩展接口与素材构建/接入提效**：落地 `FeaturePlan.js`、`FeaturePorts.js`、`PackSources.js`、`RuntimePackLoader.js`、`AssetRoutes.js`、`src/core/authoring/{ComponentFrame,PortDeclarations}.js`（素材包合法导入纯数据构造器与旋转接触面）、`CharacterInventory.js` 与 `18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md`，并修复主包懒加载路径缺失、灯光预览 V3 地标显示与创角整叠物品误判 3 个真 bug（主程序 98 懒+3 静、Pages 101 懒 2,663 件全核对、创角+14 步核心旅程与 365/365 回归全通）；
-      - **十二路新互斥 Astra 工作包（`WP-K..WP-V`）**：交付 [ASTRA_TURN10B_WORKPACKAGES.md](ASTRA_TURN10B_WORKPACKAGES.md) 与 `docs/engineering/astra_turn10b_fleet.json`（与 Turn 10 `A–J` 联合 22 席 66 独占路径 0 冲突）。
+      - **十二路新互斥 Astra 工作包（`WP-K..WP-V` 已全并行 12/12 完工并合入 `2c8f03e`）**：交付 [ASTRA_TURN10B_WORKPACKAGES.md](ASTRA_TURN10B_WORKPACKAGES.md) 与 `docs/engineering/astra_turn10b_fleet.json`（36 独占文件、217/217 新测试、双严检 0 错全绿；两批共 22 席 66 文件 424/424 PASS）。
+  12. **Turn 11（第十一次原生 Compact `01a27b28-60bd-7b92-bdec-b33a86d0a2df`，带 `model_auto_compact_token_limit=230000` 护栏）**：
+      - **22 路并行工作包（`WP-A..WP-V`）独立复审与主线统一合流**：新增 `AtomicWorld.js`、`SessionServices.js`、`RoomPorts.js`、`FamilyCatalog.js`、`FamilyRuntime.js`、`InteriorIntents.js`、`SessionFrame.js`、`ThreeVisualGeometry.js`、`SceneAssets.js`，完整接入主循环/存档切片/联机主机裁决/原子交互与旧库存单次迁移/30 类基础生物族群行为全登记/战斗状态确认投影/任务事实去重信号/Shift+V 冲突仲裁/四端几何缓冲与原型租约，同时 100% 保留新版 Google Skill 展示馆挂钩；
+      - **全量验真**：根目录全部自动测试 **724/724 PASS**（含新增 15/15 跨系统集成测试 `atomic-world-integration.test.js` + `turn10b-integration.test.js`）、`L10-04` 5/5、`eng:contracts` 26/26、`eng:packs` 101/2,663 0 违规、`eng:world` 258 卡 30/30 族群行为全通、38 文件双严检 0 错、`build` + `build:pages` 全绿、0 受保护路径改动，并更新 [PRODUCTION_WORKFLOW.md](PRODUCTION_WORKFLOW.md)。
 - **下一次预定复用时机（详见 [NEXT_ASTRA_REVIEW_TODO.md](NEXT_ASTRA_REVIEW_TODO.md)）**：
   1. **实机跑通一段完整游玩闭环**：从城镇招募居民 → 进荒野观察营地生活 → 交涉/开战 → 切换实时/回合制与 1P/3P 视角 → 穿戴装备与存档恢复，打磨实时战斗完整操作界面与桌面 60 FPS 实测；
   2. **Session 2 最终精修（`W02–W13`）与 Session 3 Stage A/B 收官合入后**：对 150 件分流天气/瀑布/表情包接入真实引擎 GPU 粒子/雾场/角色面部状态机，统一接入 `lighting-preview` 光影与 `ui-preview` HUD。

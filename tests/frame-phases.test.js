@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { createSessionFrame } from '../src/app/frame/SessionFrame.js';
 import assert from 'node:assert/strict';
 import { FramePhases } from '../src/app/frame/FramePhases.js';
 import { worldFrameInputs } from '../src/app/frame/WorldFrameInputs.js';
@@ -223,8 +224,9 @@ function runtime(t) {
     worldClock.dispose();
   });
   function baseline({frameId, dtSec, underground}) {
-    worldClock.tick(dtSec);
-    main._beginSessionFrame.call(app, frameId, dtSec);
+    app._beginSessionFrame=main._beginSessionFrame.bind(app);
+    app.sessionFrame??=createSessionFrame(app);
+    app.sessionFrame.begin(frameId, dtSec);
     main._tickV19MasterSystems.call(app, dtSec, 0, hero, hero.position, underground, frameId);
   }
   return {runner, baseline, trace, updates, scheduler, worldClock, world};

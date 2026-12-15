@@ -43,11 +43,12 @@ export class ResourceActions {
   #busy = false;
   #disposed = false;
 
-  constructor({registry,readSource,commitSource,transactions}) {
+  constructor({registry,readSource,commitSource,transactions,itemsForCard}) {
     if (typeof registry?.all!=='function' || typeof readSource!=='function' ||
         typeof commitSource!=='function' || !transactions?.inventory)
       throw TypeError('Expected world registry, source callbacks and transactions');
     this.registry = registry;
+    this.itemsForCard = itemsForCard;
     this.readSource = readSource;
     this.commitSource = commitSource;
     this.transactions = transactions;
@@ -85,6 +86,11 @@ export class ResourceActions {
     if (!time(simMs) || !time(readyAtMs) || !time(cooldownMs) ||
         !time(simMs+cooldownMs) || simMs<readyAtMs || mature!==true) return fail('not_ready');
     const items = resolveYield(this.registry,source,water);
+    if (this.itemsForCard) for (const item of items) {
+      const ids=this.itemsForCard(item.id);
+      if (ids.length!==1) return fail('unbound_source');
+      item.id=ids[0];
+    }
     if (!items.length) return fail('no_matching_source');
     const change = {hostId,portId,actorId,verb,eventId,expectedRemaining:remaining,
       remaining:remaining-1,readyAtMs:simMs+cooldownMs};

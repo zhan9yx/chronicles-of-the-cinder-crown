@@ -1,3 +1,4 @@
+import { packSources } from '../../../src/core/asset_runtime/PackSources.js';
 /**
  * @file tests/wp/W8-B7-05/furniture-f-interaction-and-on-demand-interiors.test.js
  * Automated verification suite for Wave 8 Track B Round B7 (`W8-B7-05`):
@@ -57,14 +58,16 @@ function dist3D(a, b) {
  * 1. 100-Pack `furnishingMeta` Indexing (>= 107), World Sockets & Brass Halo
  * ========================================================================== */
 
-test('T(W8-B7-05).1 Indexes >= 107 (245) furnishingMeta assets across 100 packs, binds InteractionSockets & 3D Brass Halo', async () => {
+test('T(W8-B7-05).1 Indexes >= 107 (245) furnishingMeta assets across enabled packs, binds InteractionSockets & 3D Brass Halo', async () => {
   const scene = new THREE.Scene();
   const sys = createInteriorFurnishingSystem({ scene });
 
   try {
     const scanReport = await sys.indexAllFurnishingPacks();
     assert.equal(scanReport.ok, true);
-    assert.equal(scanReport.scannedPackCount, 100);
+    const sources=packSources();
+    assert.ok(sources.some(r=>r.packId==='pack_c12_quest_bespoke_props'));
+    assert.equal(scanReport.scannedPackCount, sources.length);
     assert.ok(
       scanReport.totalIndexedFurnishings >= 107,
       `Expected >= 107 furnishingMeta assets, indexed ${scanReport.totalIndexedFurnishings}`

@@ -2,7 +2,7 @@
  * @file tests/wp/I8/wave8-main-runtime-integration.test.js
  * Wave 8 Serial Integration (I8) Verification Suite:
  * - Zero syntax errors, zero static circular imports, zero unresolved imports, zero hygiene violations on src/main.js
- * - Cleaned title epigraph via i18n (zero Mill Gorge funnel copy, zero Aincrad references) + live rosterSummary
+ * - Cleaned title epigraph via i18n (zero Mill Gorge funnel copy, zero external IP references) + live rosterSummary
  * - Complete Wave 8 runtime service spine (_initWave8Services + getWave8RuntimeSummary)
  * - Multi-character passport & dual-world registration (free_random + official_standard standard_01)
  * - Non-clobbering buildCanonicalSaveEnvelope additive Wave 8 refs passing validateSaveEnvelope (V1-V20 safe)
@@ -11,6 +11,7 @@
  * - PackWorldHydrator homeland/hub context resolution without duplicated tick calls
  */
 
+import { scanSourceForCopyAndIp } from '../../../scripts/engineering/check-copy-and-ip.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -199,13 +200,13 @@ function assertObjectTreeHasNoForbiddenKeys(rootObj, label = 'payload') {
   }
 }
 
-test('I8-1: src/main.js passes syntax check, 0-cycle DAG scan, cleaned epigraph, zero Aincrad, and Wave 8 wiring', () => {
+test('I8-1: src/main.js passes syntax check, 0-cycle DAG scan, cleaned epigraph, zero external IP, and Wave 8 wiring', () => {
   execFileSync(process.execPath, ['--check', MAIN_PATH], { stdio: 'pipe' });
 
   const scanOut = execFileSync(
     process.execPath,
     [path.join(REPO_ROOT, 'scripts/engineering/scan-modules.mjs'), '--no-write', '--json'],
-    { encoding: 'utf8' }
+    { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }
   );
   const scan = JSON.parse(scanOut);
   assert.equal(
@@ -215,7 +216,7 @@ test('I8-1: src/main.js passes syntax check, 0-cycle DAG scan, cleaned epigraph,
   );
   assert.equal(scan.summary.unresolvedImportCount, 0, 'Expected 0 unresolved static imports');
 
-  // Cleaned epigraph & zero Aincrad copy
+  // Cleaned epigraph & zero external IP copy
   assert.ok(
     MAIN_SRC.includes("t('title.epigraph_open_world', {}, '四城一港定其经纬，万境异途任君行旅。')"),
     'Expected i18n title.epigraph_open_world in _buildTitleConfig'
@@ -225,10 +226,9 @@ test('I8-1: src/main.js passes syntax check, 0-cycle DAG scan, cleaned epigraph,
     false,
     'Legacy hardcoded Mill Gorge epigraph must be removed from src/main.js'
   );
-  assert.equal(
-    MAIN_SRC.includes('艾恩葛朗特'),
-    false,
-    'Legacy Aincrad IP string must be fully cleaned from src/main.js'
+  assert.deepEqual(
+    scanSourceForCopyAndIp(MAIN_SRC,'src/main.js').filter(issue=>issue.severity==='error'), [],
+    'Player copy must pass the shared IP and terminology rules'
   );
   assert.ok(MAIN_SRC.includes("'百层深井迷宫'"), 'Expected 百层深井迷宫 replacement');
   assert.ok(MAIN_SRC.includes('rosterSummary: this._getTitleRosterSummary()'), 'Expected rosterSummary in _buildTitleConfig');

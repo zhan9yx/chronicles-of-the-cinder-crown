@@ -1,0 +1,95 @@
+import { SessionSnapshots } from '../save/slices/SessionSnapshots.js';
+import { queueWorldRestore } from './UnifiedWorldRuntime.js';
+import { queueSeedRestore } from './SeedQuestRuntimeAdapter.js';
+import { AtomicWorld } from './AtomicWorld.js';
+
+// Both outer save formats are already verified and migrated by the save loader.
+// Handle the tier bag only. JSON writers omit optional fields on old live records.
+const plain=value=>value==null?value:JSON.parse(JSON.stringify(value,(_,v)=>{
+  if (typeof v==='number' && !Number.isFinite(v)) throw Error('Non-finite session data');
+  return v;
+}));
+const services={economyLedger:'economyLedger',inventoryService:'inventoryService',
+  equipmentService:'equipmentService',productionService:'productionService',
+  questService:'questService',factionStanding:'factionStandingService'};
+const queues={seedQuests:'seedQuestRuntime',unifiedWorld:'unifiedWorld'};
+function slice(name,read,prepare) {
+  return {key:'extensions.tier0Services.'+name,aliases:['tier0Services.'+name],version:1,
+    read:ctx=>plain(read(ctx)),prepare};
+}
+const plan=Object.entries(services).map(([name,key])=>slice(name,({game,quest})=>
+  key==='questService' && quest!==undefined?quest:game[key]?.serialize?.(),
+  (value,{game})=>{
+    const service=game[key];
+    if (value==null || !service?.restore) return {apply(){},rollback(){}};
+    const before=service.serialize();
+    return {apply:()=>service.restore(value),rollback:()=>service.restore(before)};
+  }));
+for (const [key,service] of Object.entries(queues)) {
+  plan.push(slice(key,({game})=>game[service]?.serialize()??
+    (key==='seedQuests'?game.pendingSeedQuests:game.pendingUnifiedWorld)??null,(value,ctx)=>{
+    if (value && (key==='unifiedWorld'?value.version!==1:!value.director?.binder))
+      throw Error('Invalid '+key);
+    return {apply(){ctx[key]=value;},rollback(){delete ctx[key];}};
+  }));
+}
+plan.push(slice('atomicWorld',({game})=>game.atomicWorld?.serialize()??game.pendingAtomic??null,(value,ctx)=>{
+  const {game}=ctx;
+  if (value && (!ctx.inventory || ctx.inventory.revision!==value.authority?.revision ||
+      ctx.inventory.sessionId!==value.resources?.sessionId)) throw Error('Unpaired port stock');
+  return {
+    apply(){
+      if (value && game.interiorFurnitureController) {
+        ctx.atomic=new AtomicWorld(game,game.interiorFurnitureController,game.worldPorts?.atomic,value);
+      }
+      ctx.pending=value;
+    },
+    rollback(){ctx.atomic?.dispose();},
+  };
+}));
+
+export function captureServices(game,quest) {
+  const result=snapshots(game).capture({game,quest},{tier0Services:game.priorServices??{}});
+  if (!result.legacy) throw Error(result.reason);
+  return result.legacy.tier0Services;
+}
+
+function snapshots(game) {
+  return game.serviceSnapshots??=new SessionSnapshots({plan,migrate:envelope=>({ok:true,envelope})});
+}
+
+export function restoreServices(game,data) {
+  const bag=plain(data);
+  const ctx={game,inventory:bag.inventoryService};
+  const result=snapshots(game).restore({tier0Services:bag},ctx);
+  if (!result.ok) throw Error('Session restore rejected '+result.reason);
+  game.atomicWorld?.dispose();
+  game.atomicWorld=ctx.atomic??null;
+  game.pendingAtomic=ctx.atomic?null:ctx.pending??null;
+  game.priorServices=bag;
+  queueSeedRestore(game,ctx.seedQuests);
+  queueWorldRestore(game,ctx.unifiedWorld);
+}
+
+export function connectAtomicWorld(game,controller) {
+  if (!game.inventoryService || !game.productionService || !game.transactionCoordinator || !controller?.socketRegistry ||
+      controller._disposed || game.inventoryService.disposed) return;
+  const old=game.atomicWorld;
+  if (old && (old.controller!==controller || old.inventory!==game.inventoryService || old.disposed)) {
+    if (!old.disposed && old.inventory===game.inventoryService) game.pendingAtomic=old.serialize();
+    old.dispose();
+    game.atomicWorld=null;
+  }
+  if (!game.atomicWorld) {
+    game.atomicWorld=new AtomicWorld(game,controller,game.worldPorts?.atomic,game.pendingAtomic);
+    game.pendingAtomic=null;
+  }
+  const world=game.atomicWorld;
+  world.syncRoom();
+  if (controller.atomicWorld!==world) {
+    controller.atomicWorld=world;
+    if (world.client) world.receiveScene(world.client.portScene);
+    for (const row of controller.listPlacedFurniture()) if (row.atomicHost) controller.bindAtomicFurniture(row);
+  }
+  return world;
+}

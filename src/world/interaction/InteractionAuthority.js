@@ -121,6 +121,12 @@ export class InteractionAuthority {
   }
 
   // Host-only query for access checks, production and visible mount projection.
+  rolePort(actorId) { return this.#active.get(actorId)?.portId; }
+
+  nextSequence(actorId) {
+    return (this.#receipts.get(actorId)?.cmd.sequence??0)+1;
+  }
+
   inspect(hostId,portId) {
     return this.#transfer.inspect(hostId,portId);
   }
@@ -251,6 +257,14 @@ export class InteractionAuthority {
   #release(actorId,reason) {
     this.#endRole(actorId,reason);
     return this.#lease.release(actorId,reason);
+  }
+
+  releaseHost(id,reason) {
+    if (this.#busy || this.#disposed) return;
+    this.#exclusive(()=>{
+      for (const [actor,role] of this.#active) if (role.hostId===id) this.#release(actor,reason);
+      this.#lease.releaseHost(id);
+    });
   }
 
   release(actorId,reason) {

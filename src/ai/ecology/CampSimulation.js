@@ -486,9 +486,11 @@ export class CampSimulation {
   #ready;
   #loadouts;
   #species;
+  #duties;
 
-  constructor({ roll, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [] }) {
+  constructor({ roll, duties, species = SPECIES, observe = () => [], reachable = () => true, ready = () => false, loadouts = () => [] }) {
     this.#species = species;
+    this.#duties = duties;
     this.#roll = roll;
     this.#observe = observe;
     this.#reachable = reachable;
@@ -637,6 +639,18 @@ export class CampSimulation {
       const { c, living, watch, hz } = task;
       schedule(c, living, watch, frame, this.#reachable);
       if (hz >= 5) socialize(c, living, frame, this.#roll);
+      // Reuse confirmed perception and reservations. Never reroll an alert or replace a tactical decision.
+      if (this.#duties && hz>=5 && !c.alarmed && !c.offer && !c.horn &&
+          living.every(m=>m.record.memory.state==='ROUTINE' && !m.hazard && !m.item)) {
+        const planned=this.#duties(c,frame,this.#reachable);
+        for (const duty of planned) {
+          const m=living.find(row=>row.actor.actorId===duty.actorId);
+          const anchor=c.spawn.anchors.find(a=>a.id===duty.anchorId);
+          if (!m || !anchor || !duty.clip || duty.action) continue;
+          m.anchor=anchor;
+          m.schedule={activity:duty.duty,clip:duty.clip,anchorId:anchor.id};
+        }
+      }
       decide(task, frame, this.#ready, this.#reachable, output);
     }
     output.decisions.sort(byId);
