@@ -20,6 +20,7 @@ import {
   SeafaringVesselArchetypeBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { upgradeWarfrontPart1Entry } from './mastercraftPart1.js';
+import { upgradeWarfrontPart2Entry } from './mastercraftPart2.js';
 import {
   BUILDING_SHARED_MATERIALS,
   MAT_GLOW,
@@ -1167,5 +1168,5 @@ const SETPIECE_SPECS = Object.freeze([
 ]);
 
 export const WARFRONT_SETPIECE_PROP_ENTRIES = Object.freeze(
-  SETPIECE_SPECS.map((spec) => upgradeWarfrontPart1Entry(createWarfrontSetpieceDescriptor(spec)))
+  SETPIECE_SPECS.map((spec) => upgradeWarfrontPart2Entry(upgradeWarfrontPart1Entry(createWarfrontSetpieceDescriptor(spec))))
 );
