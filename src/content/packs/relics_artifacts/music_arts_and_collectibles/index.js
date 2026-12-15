@@ -27,6 +27,7 @@ import { CURIOS_AND_ART_SPECS } from './curiosAndArtSpecs.js';
 import { INSTRUMENT_COLLECTIBLE_SPECS } from './instrumentsSpecs.js';
 import { TEA_AND_BOARDGAME_SPECS } from './teaAndBoardgameSpecs.js';
 import { upgradeCollectiblePart1Entry } from './mastercraftPart1.js';
+import { MASTER, upgradeCollectiblePart2Entry } from './mastercraftPart2.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -292,7 +293,9 @@ function createCollectibleEntry(spec) {
 }
 
 export const INSTRUMENT_ENTRIES = Object.freeze(
-  INSTRUMENT_COLLECTIBLE_SPECS.map(createCollectibleEntry)
+  INSTRUMENT_COLLECTIBLE_SPECS.map((spec) =>
+    upgradeCollectiblePart2Entry(createCollectibleEntry(spec), spec, makeCollectibleSockets)
+  )
 );
 export const CURIOS_AND_ART_ENTRIES = Object.freeze(
   CURIOS_AND_ART_SPECS.map((spec) =>
@@ -301,7 +304,11 @@ export const CURIOS_AND_ART_ENTRIES = Object.freeze(
 );
 export const TEA_AND_BOARDGAME_ENTRIES = Object.freeze(
   TEA_AND_BOARDGAME_SPECS.map((spec) =>
-    upgradeCollectiblePart1Entry(createCollectibleEntry(spec), spec, makeCollectibleSockets)
+    upgradeCollectiblePart2Entry(
+      upgradeCollectiblePart1Entry(createCollectibleEntry(spec), spec, makeCollectibleSockets),
+      spec,
+      makeCollectibleSockets
+    )
   )
 );
 
@@ -313,6 +320,7 @@ const ALL_ENTRIES = Object.freeze([
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
+  craftTier: MASTER,
   packId: PACK_ID,
   packVersion: '1.0.0',
   domain: 'relics_artifacts',

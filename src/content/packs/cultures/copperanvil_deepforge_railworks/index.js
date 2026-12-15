@@ -23,6 +23,7 @@ import {
   computeSteppedBounds,
 } from './deepforgeMesher.js';
 import { DEEPFORGE_ASSET_SPECS } from './deepforgeCatalog.js';
+import { upgradeDeepforgeEntry } from './mastercraftPart1.js';
 
 export const DEEPFORGE_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
 
@@ -512,7 +513,9 @@ function createDeepforgeEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
-const DEEPFORGE_ENTRIES = Object.freeze(DEEPFORGE_ASSET_SPECS.map(createDeepforgeEntryDescriptor));
+const DEEPFORGE_ENTRIES = Object.freeze(
+  DEEPFORGE_ASSET_SPECS.map(createDeepforgeEntryDescriptor).map(upgradeDeepforgeEntry)
+);
 
 const REGISTRY_DISPATCH_BY_BASE_CLASS = Object.freeze({
   ArchitecturalMassingAndDecayBase: 'registerArchitecturalMassingArchetype',

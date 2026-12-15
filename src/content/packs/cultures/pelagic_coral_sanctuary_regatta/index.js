@@ -15,6 +15,8 @@
  */
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgradePelagicRegattaEntry } from './mastercraftPart1.js';
 import {
   REGATTA_BUILDING_ENTRIES,
   REGATTA_FURNISHING_ENTRIES,
@@ -28,14 +30,16 @@ import {
 
 export const PACK_ID = 'pack_c4_culture_pelagic_coral_sanctuary_regatta';
 
-export const PELAGIC_REGATTA_ENTRIES = Object.freeze([
-  ...REGATTA_BUILDING_ENTRIES,
-  ...REGATTA_FURNISHING_ENTRIES,
-  ...REGATTA_GARMENT_ENTRIES,
-  ...REGATTA_WEAPON_INSTRUMENT_ENTRIES,
-  ...REGATTA_DISH_ENTRIES,
-  ...REGATTA_MARITIME_ENTRIES,
-]);
+export const PELAGIC_REGATTA_ENTRIES = Object.freeze(
+  [
+    ...REGATTA_BUILDING_ENTRIES,
+    ...REGATTA_FURNISHING_ENTRIES,
+    ...REGATTA_GARMENT_ENTRIES,
+    ...REGATTA_WEAPON_INSTRUMENT_ENTRIES,
+    ...REGATTA_DISH_ENTRIES,
+    ...REGATTA_MARITIME_ENTRIES,
+  ].map((entry) => upgradePelagicRegattaEntry(entry))
+);
 
 export const REGATTA_BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',
@@ -59,6 +63,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: 'cultures',
   polityIds: Object.freeze(['kingdom_greyharbor_south']),
   baseClassesUsed: REGATTA_BASE_CLASSES_USED,

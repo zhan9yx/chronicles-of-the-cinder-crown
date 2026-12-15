@@ -14,6 +14,7 @@ import {
   PROSPERITY_STATES,
   normalizeProsperityState,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { upgradeOrreryEntry } from './mastercraftPart1.js';
 import {
   ORRERY_PALETTE as PAL,
   OrreryVoxelGrid,
@@ -507,7 +508,8 @@ const TINKER_SHOP_ID = 'c4_cw_prem_chronometer_lens_tinker_shop';
 const LATHE_ID = 'c4_cw_furn_pedal_gear_precision_lathe';
 const FILING_CHEST_ID = 'c4_cw_furn_punchcard_catalog_filing_chest';
 
-export const ROTUNDA_AND_PREMISES_ENTRIES = Object.freeze([
+export const ROTUNDA_AND_PREMISES_ENTRIES = Object.freeze(
+  [
   (() => {
     const colliders = [
       makeAabbCollider(`${ROTUNDA_ID}_col_plinth`, ROTUNDA_ID, { x: -4.4, y: -2.6, z: -4.6 }, { x: 4.4, y: 0.28, z: 4.8 }, 0, false),
@@ -759,9 +761,11 @@ export const ROTUNDA_AND_PREMISES_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildChronometerLensTinkerShop(ctx),
     });
   })(),
-]);
+  ].map(upgradeOrreryEntry)
+);
 
-export const PRECISION_FURNISHING_ENTRIES = Object.freeze([
+export const PRECISION_FURNISHING_ENTRIES = Object.freeze(
+  [
   (() => {
     const col = makeAabbCollider(
       `${LATHE_ID}_col_0`,
@@ -959,4 +963,5 @@ export const PRECISION_FURNISHING_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildPunchcardCatalogFilingChest(ctx),
     });
   })(),
-]);
+  ].map(upgradeOrreryEntry)
+);

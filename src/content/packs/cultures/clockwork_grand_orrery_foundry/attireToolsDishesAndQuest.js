@@ -17,6 +17,7 @@ import {
   TameablePetArchetypeBase,
   QuestChainGraphBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { upgradeOrreryEntry } from './mastercraftPart1.js';
 import {
   ORRERY_PALETTE as PAL,
   OrreryVoxelGrid,
@@ -464,7 +465,8 @@ const FLASK_TEA_ID = 'c4_cw_dish_vacuum_flask_earl_grey_milk_tea';
 const FERRET_PET_ID = 'c4_cw_pet_tame_ferret_pocket_companion';
 const QUEST_CIPHER_ID = 'c4_cw_quest_unsealing_the_sunken_chronograph';
 
-export const ATTIRE_ENTRIES = Object.freeze([
+export const ATTIRE_ENTRIES = Object.freeze(
+  [
   (() => {
     const iconRecipe = makeIconRecipe(MONOCLE_ID, 'mat_c4_cw_metal', 'mat_c4_cw_matte', {
       outputSizePx: 96,
@@ -643,9 +645,11 @@ export const ATTIRE_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildOilclothGearPocketCoat(ctx),
     });
   })(),
-]);
+  ].map(upgradeOrreryEntry)
+);
 
-export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
+export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze(
+  [
   (() => {
     const col = makeAabbCollider(
       `${HALBERD_ROD_ID}_col_0`,
@@ -805,9 +809,11 @@ export const TOOL_AND_INSTRUMENT_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildHandcrankHurdyGurdyLute(ctx),
     });
   })(),
-]);
+  ].map(upgradeOrreryEntry)
+);
 
-export const PASTRY_AND_TEA_ENTRIES = Object.freeze([
+export const PASTRY_AND_TEA_ENTRIES = Object.freeze(
+  [
   Object.freeze({
     id: WAFFLE_DISH_ID,
     name: '红铜托盘齿轮华夫饼配浆果果酱',
@@ -974,9 +980,11 @@ export const PASTRY_AND_TEA_ENTRIES = Object.freeze([
       }),
     buildVisual: (ctx = {}) => buildVacuumFlaskEarlGreyMilkTea(ctx),
   }),
-]);
+  ].map(upgradeOrreryEntry)
+);
 
-export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
+export const COMPANION_AND_QUEST_ENTRIES = Object.freeze(
+  [
   (() => {
     const col = makeAabbCollider(
       `${FERRET_PET_ID}_col_0`,
@@ -1227,4 +1235,5 @@ export const COMPANION_AND_QUEST_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildSunkenChronographCipherBox(ctx),
     });
   })(),
-]);
+  ].map(upgradeOrreryEntry)
+);

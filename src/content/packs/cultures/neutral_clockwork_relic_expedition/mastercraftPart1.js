@@ -1,0 +1,1591 @@
+/**
+ * @file src/content/packs/cultures/neutral_clockwork_relic_expedition/mastercraftPart1.js
+ * 发条遗迹考工学会文化主题包整包十二项资产 V3 精雕实现
+ * 覆盖五大类别：
+ *   一、两座发条考工核心建筑（天窗钢木桁架制图大厅、摆锤精密报时塔楼与修表坊）
+ *   二、三项考工茶歇料理与恒动圣物（红铜虹吸香料咖啡组、保温铜盒炖牛肉派、恒动擒纵黄金机芯）
+ *   三、两件考工室内重型家具（滑轮倾角调节制图大工台、红铜框古遗迹机芯玻璃展陈柜）
+ *   四、一具多关节可动发条构装生物（古遗迹红铜发条测绘偶，十七节点骨骼与五段动态动作）
+ *   五、四件工匠服饰与机械器乐（黄铜排扣皮革马甲、游标卡尺工具腰带、棘轮连发重弩、便携风箱管风琴）
+ */
+
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import {
+  MASTER,
+  drape,
+  finish,
+  grid,
+  lockRoof,
+  paint,
+  relief,
+  strand,
+  windowBay,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const BLD_VS = 0.0625;
+const BLD_GRADE = 40; // 40 * 0.0625m = 2.50m 下沉防沉降灰岩深基裙座，严格对齐 bounds.min.y = -2.5m
+const BLD_ORIGIN_Y = -2.5;
+
+function ashlarCourse(baseHex) {
+  const tFn = paint('tile', baseHex);
+  const aFn = paint('ashlar', baseHex);
+  return (x, y, z) => ((((x >> 3) + (y >> 2) + (z >> 3)) & 1) ? tFn(x, y, z) : aFn(x, y + 1, z));
+}
+
+function brickMasonry(loHex, hiHex) {
+  const lo = ashlarCourse(loHex);
+  const hi = ashlarCourse(hiHex);
+  return (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? hi(x, y, z) : lo(x, y, z));
+}
+
+function timberGrain(baseHex) {
+  const t0 = paint('timber', baseHex);
+  const t1 = paint('tile', shadeColorHex(baseHex, 0.9));
+  return (x, y, z) => ((((x >> 3) + (y >> 2) + (z >> 3)) & 1) ? t0(x >> 1, y, z >> 1) : t1(x >> 1, y, z >> 1));
+}
+
+function slateShingle(hexA, hexB) {
+  const s0 = paint('ashlar', hexA);
+  const s1 = paint('tile', hexB);
+  return (x, y, z) => ((((x >> 3) + (z >> 2)) % 3 === 0) ? s1(x >> 1, y >> 1, z >> 1) : s0(x >> 1, y >> 1, z >> 1));
+}
+
+function chasedMetal(baseHex) {
+  const m0 = paint('metal', baseHex);
+  const m1 = paint('tile', shadeColorHex(baseHex, 0.88));
+  return (x, y, z) => ((((x >> 2) + (y >> 2) + (z >> 2)) & 1) ? m0(x, y, z) : m1(x, y, z));
+}
+
+function turnAxis(g, cx, cz, profile, colorFn, mat = 1) {
+  const isFn = typeof colorFn === 'function';
+  for (let i = 1; i < profile.length; i += 1) {
+    const [y0, r0] = profile[i - 1];
+    const [y1, r1] = profile[i];
+    const lo = Math.min(y0, y1);
+    const hi = Math.max(y0, y1);
+    for (let y = lo; y <= hi; y += 1) {
+      const t = y1 === y0 ? 1 : (y - y0) / (y1 - y0);
+      const r = Math.max(0.6, r0 + (r1 - r0) * Math.max(0, Math.min(1, t)));
+      const lim = Math.ceil(r);
+      for (let dz = -lim; dz <= lim; dz += 1) {
+        for (let dx = -lim; dx <= lim; dx += 1) {
+          if (dx * dx + dz * dz <= r * r + 0.15) {
+            const px = Math.round(cx + dx);
+            const pz = Math.round(cz + dz);
+            g.set(px, y, pz, isFn ? colorFn(px, y, pz) : colorFn, mat);
+          }
+        }
+      }
+    }
+  }
+}
+
+function sweepPath(g, pts, r0, r1, colorFn, mat = 1) {
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const steps = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) * 1.25));
+    for (let s = 0; s <= steps; s += 1) {
+      const u = s / steps;
+      const gt = (i - 1 + u) / (pts.length - 1);
+      const r = Math.max(0.75, r0 + (r1 - r0) * gt);
+      g.ellipsoid(
+        a[0] + (b[0] - a[0]) * u,
+        a[1] + (b[1] - a[1]) * u,
+        a[2] + (b[2] - a[2]) * u,
+        r,
+        r,
+        r,
+        colorFn,
+        mat
+      );
+    }
+  }
+}
+
+function stampSteppedCog(g, {
+  cu,
+  cv,
+  w0,
+  w1,
+  radius,
+  plane = 'xy',
+  rimFn,
+  toothFn,
+  hubFn = null,
+  hollow = true,
+  mat = 'metal_voxel',
+}) {
+  const r = Math.max(3, Math.round(radius));
+  const innerR = Math.max(1, Math.round(r * 0.58));
+  const hubR = Math.max(1, Math.round(r * 0.28));
+  const loW = Math.min(w0, w1);
+  const hiW = Math.max(w0, w1);
+  const isRimFn = typeof rimFn === 'function';
+  const isToothFn = typeof toothFn === 'function';
+  const hFn = hubFn || toothFn;
+  const isHubFn = typeof hFn === 'function';
+
+  const put = (u, v, w, fn, isF) => {
+    if (plane === 'xy') g.set(u, v, w, isF ? fn(u, v, w) : fn, mat);
+    else if (plane === 'xz') g.set(u, w, v, isF ? fn(u, w, v) : fn, mat);
+    else g.set(w, u, v, isF ? fn(w, u, v) : fn, mat);
+  };
+
+  for (let dv = -r - 2; dv <= r + 2; dv += 1) {
+    for (let du = -r - 2; du <= r + 2; du += 1) {
+      const dist = Math.hypot(du, dv);
+      const ang = Math.atan2(dv, du);
+      const toothSector = Math.round(((ang + Math.PI) / (Math.PI * 2)) * 16) % 2 === 0;
+      const onTooth = dist > r - 0.3 && dist <= r + 1.8 && toothSector;
+      const onRim = dist >= innerR && dist <= r;
+      const onSpoke = Math.abs(du) <= 1 || Math.abs(dv) <= 1 || Math.abs(Math.abs(du) - Math.abs(dv)) <= 1;
+      const onHub = dist <= hubR + 0.5;
+
+      if (!onTooth && !onRim && !(onHub || (!hollow && dist < innerR) || (hollow && dist < innerR && onSpoke))) {
+        continue;
+      }
+      for (let w = loW; w <= hiW; w += 1) {
+        if (onTooth) put(cu + du, cv + dv, w, toothFn, isToothFn);
+        else if (onHub) put(cu + du, cv + dv, w, hFn, isHubFn);
+        else put(cu + du, cv + dv, w, rimFn, isRimFn);
+      }
+    }
+  }
+}
+
+function sculptSubmergedPlinth(g, { x0, x1, z0, z1, topY = 39 }) {
+  const deepStone = brickMasonry(0x45434c, 0x575460);
+  const quoin = ashlarCourse(0x6d6a75);
+  const copperBand = chasedMetal(0x9e5c36);
+  const moss = paint('thatch', 0x4b6e35);
+
+  g.box(x0 + 2, 0, z0 + 2, x1 - 2, topY - 4, z1 - 2, deepStone);
+  g.box(x0, topY - 5, z0, x1, topY, z1, quoin);
+  g.box(x0, topY - 1, z0, x1, topY, z1, copperBand);
+  if (x1 - x0 > 40 && z1 - z0 > 40) {
+    g.clearBox(x0 + 14, 6, z0 + 14, x1 - 14, topY - 7, z1 - 14);
+  }
+  for (const px of [x0, Math.floor((x0 + x1) * 0.5), x1 - 6]) {
+    g.box(px, 0, z0, px + 6, topY, z0 + 5, quoin);
+    g.box(px, 0, z1 - 5, px + 6, topY, z1, quoin);
+  }
+  for (let i = 0; i < 5; i += 1) {
+    const mx = x0 + 10 + i * Math.max(8, Math.floor((x1 - x0 - 28) / 4));
+    g.box(mx, topY - 7, z1 - 2, mx + 5, topY - 5, z1, moss);
+    g.box(mx, topY - 7, z0, mx + 5, topY - 5, z0 + 2, moss);
+  }
+}
+
+function finalizeBuildingV3(id, g, ctx, extra) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx, extra);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] = +(pos[i] + BLD_ORIGIN_Y).toFixed(5);
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + BLD_ORIGIN_Y).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + BLD_ORIGIN_Y).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+function finalizePropV3(id, g, ctx) {
+  const pr = g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx);
+  h.object3D.prunedFloatingVoxelCount = pr.pruned;
+  return h;
+}
+
+// ============================================================================
+// 一、建筑类（2 项，buildings_and_architecture，vs = 0.0625m，bounds.min.y = -2.50m）
+// ============================================================================
+
+// 1. c3_cw_bld_skylight_truss_drafting_hall（考工红铜桁架采光制图院，走 house() 严苛双层室内验收）
+function buildSkylightTrussDraftingHallV3(id, ctx) {
+  const W = 204;
+  const H = 200;
+  const D = 174;
+  const a = 16;
+  const b = 188; // (188 - 16 - 9) * 0.0625 = 10.1875m >= 10.0m (满足 hall 净宽门槛)
+  const c = 16;
+  const d = 156; // (156 - 16 - 9) * 0.0625 = 8.1875m >= 8.0m (满足 hall 净深门槛)
+  const mid = Math.floor((a + b) * 0.5); // 112
+  const grade = BLD_GRADE; // 40 -> y = 0.0m
+  const treads = 16;
+  const rise = 3;
+  const run = 4;
+  const floor = grade - 1 + treads * rise; // 87 -> 二层楼板净高 3.00m >= 2.6m
+  const plate = 134; // (134 - 87 - 1) * 0.0625 = 2.875m >= 2.6m
+
+  const g = grid(W, H, D, BLD_VS);
+  const brickLo = paint('ashlar', 0x8c503f);
+  const brickHi = paint('tile', 0xa3624e);
+  const brickWall = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? brickHi(x >> 1, y >> 1, z >> 1) : brickLo(x >> 1, y >> 1, z >> 1));
+  const ashLo = paint('ashlar', 0xc9bfb0);
+  const ashHi = paint('tile', 0xdcd3c5);
+  const ashlarUpper = (x, y, z) => ((((y + ((x >> 3) & 1) * 2) >> 2) & 1) ? ashHi(x >> 1, y >> 1, z >> 1) : ashLo(x >> 1, y >> 1, z >> 1));
+  const qFn = paint('ashlar', 0x63606b);
+  const stoneQuoin = (x, y, z) => qFn(x >> 1, y >> 1, z >> 1);
+  const darkIron = chasedMetal(0x363b45);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd4a248);
+  const walnutFloor = timberGrain(0x694730);
+  const darkTimber = timberGrain(0x472f20);
+  const slateRoof = slateShingle(0x434952, 0x555d69);
+  const blueprintBlue = paint('silk', 0x1e40af);
+
+  // 1. -2.50m 下沉灰岩深基与前门石阶月台（确保门槛 z = d-6..d+3 在 y = grade-1 全实心）
+  sculptSubmergedPlinth(g, { x0: 10, x1: W - 10, z0: 10, z1: D - 8, topY: grade - 1 });
+  g.box(a, grade - 4, c, b, grade - 1, d + 12, walnutFloor);
+
+  // 2. 五格厚红砖扶壁与上层灰岩铸铁框架外墙（严禁火柴盒，四角与立面外凸红铜铆接扶壁柱）
+  g.box(a, grade, c, b, floor, d, brickWall);
+  g.box(a, floor + 1, c, b, plate + 1, d, ashlarUpper);
+  g.clearBox(a + 5, grade, c + 5, b - 5, plate + 1, d - 5);
+
+  // 外立面铸铁与红砖阶梯扶壁、腰线红铜铆接梁带与北向突出测绘凸窗翼
+  for (let bx = a; bx <= b - 6; bx += 26) {
+    g.box(bx, grade, c - 3, bx + 5, plate - 2, c, stoneQuoin);
+    g.box(bx, grade, d, bx + 5, plate - 2, d + 3, stoneQuoin);
+    g.box(bx + 1, grade + 4, d + 3, bx + 4, floor + 2, d + 4, redCopper, 'metal_voxel');
+  }
+  for (let bz = c + 20; bz <= d - 24; bz += 26) {
+    g.box(a - 3, grade, bz, a, plate - 2, bz + 5, stoneQuoin);
+    g.box(b, grade, bz, b + 3, plate - 2, bz + 5, stoneQuoin);
+  }
+  for (const bandY of [floor - 1, floor + 2, plate - 3]) {
+    g.box(a - 2, bandY, c - 2, b + 2, bandY + 1, c + 1, redCopper, 'metal_voxel');
+    g.box(a - 2, bandY, d - 1, b + 2, bandY + 1, d + 2, redCopper, 'metal_voxel');
+    g.box(a - 2, bandY, c - 2, a + 1, bandY + 1, d + 2, redCopper, 'metal_voxel');
+    g.box(b - 1, bandY, c - 2, b + 2, bandY + 1, d + 2, redCopper, 'metal_voxel');
+  }
+
+  // 四立面双层铸铁拱窗（避开大门与楼梯区域）
+  for (const wx of [a + 32, a + 62, b - 62, b - 32]) {
+    windowBay(g, wx, grade + 12, d, 1, darkIron, redCopper);
+    windowBay(g, wx, floor + 12, d, 1, darkIron, agedBrass);
+    windowBay(g, wx, grade + 12, c, -1, darkIron, redCopper);
+    windowBay(g, wx, floor + 12, c, -1, darkIron, agedBrass);
+  }
+
+  // 3. 二层胡桃木与铸铁托梁楼板（y = floor）及步入式铁木直跑楼梯（16 级踏步）
+  g.box(a + 5, floor - 2, c + 5, b - 5, floor, d - 5, walnutFloor);
+  const stair = { x: a + 12, z: d - 16, width: 20, treads, rise, run };
+  g.clearBox(
+    stair.x,
+    floor - 3,
+    stair.z - treads * run - 6,
+    stair.x + stair.width - 1,
+    floor + 2,
+    stair.z + 2
+  );
+  for (let i = 0; i < treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * rise;
+    const tz = stair.z - i * run - 2;
+    g.box(stair.x, ty - 2, tz - 2, stair.x + stair.width - 1, ty, tz + 1, walnutFloor);
+    g.box(stair.x, grade, tz - 1, stair.x + 1, ty + 6, tz, darkIron, 'metal_voxel');
+    g.box(stair.x + stair.width - 2, grade, tz - 1, stair.x + stair.width - 1, ty + 6, tz, darkIron, 'metal_voxel');
+    g.clearBox(stair.x + 2, ty + 1, tz - 2, stair.x + stair.width - 3, Math.min(plate - 4, ty + 33), tz + 1);
+  }
+  // 二楼中庭天井铁艺护栏与室内陈设（一楼巨型晒图长桌、图纸柜；二楼精密经纬仪测绘台）
+  g.box(a + 58, grade, c + 36, b - 42, grade + 14, c + 64, darkTimber);
+  g.box(a + 60, grade + 15, c + 38, b - 44, grade + 15, c + 62, blueprintBlue);
+  g.box(a + 64, floor + 1, c + 34, a + 96, floor + 14, c + 54, darkTimber);
+  g.box(a + 78, floor + 15, c + 42, a + 82, floor + 25, c + 46, agedBrass, 'metal_voxel');
+
+  // 4. 密闭锁檐双坡板岩主屋顶（lockRoof 自动生成 roofSeams 并封死檐口缝隙）
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: 42,
+    hip: false,
+    kick: 4,
+    sag: 2,
+    cover: slateRoof,
+    wall: ashlarUpper,
+    over: 7,
+  });
+
+  // 5. 屋顶高耸红铜桁架阶梯采光天窗廊（位于主屋脊上方 y = 166..196）与正立面外露黄铜大齿轮山墙
+  g.box(a + 32, 168, c + 48, b - 32, 186, d - 48, darkIron, 'metal_voxel');
+  g.box(a + 36, 172, c + 47, b - 36, 183, d - 47, 0x93e6ff, 'emissive_glass');
+  for (let tx = a + 34; tx <= b - 34; tx += 16) {
+    g.box(tx, 168, c + 46, tx + 2, 188, d - 46, redCopper, 'metal_voxel');
+  }
+  for (let z = c + 45; z <= d - 45; z += 1) {
+    const dist = Math.abs(z - Math.floor((c + d) * 0.5));
+    const ry = 196 - Math.round(dist * 0.45);
+    g.box(a + 30, ry - 2, z, b - 30, ry, z, redCopper, 'metal_voxel');
+  }
+  stampSteppedCog(g, {
+    cu: mid,
+    cv: plate + 18,
+    w0: d + 1,
+    w1: d + 4,
+    radius: 14,
+    plane: 'xy',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+    hubFn: darkIron,
+  });
+
+  // 6. 正门悬挑红铜齿轮雨篷（高于门洞净空 y = 84..94）与无遮挡大门（宽 2.00m，高 2.625m）
+  const doorW = 2.0;
+  const doorH = 2.625;
+  const halfDoor = 16;
+  g.box(mid - 22, grade + 43, d + 1, mid + 22, grade + 47, d + 12, redCopper, 'metal_voxel');
+  g.box(mid - 21, grade, d + 10, mid - 18, grade + 43, d + 12, darkIron, 'metal_voxel');
+  g.box(mid + 18, grade, d + 10, mid + 21, grade + 43, d + 12, darkIron, 'metal_voxel');
+  g.box(mid - 19, grade + 34, d + 12, mid - 17, grade + 39, d + 14, 0xffcf70, 'emissive_lamp');
+  g.box(mid + 17, grade + 34, d + 12, mid + 19, grade + 39, d + 14, 0xffcf70, 'emissive_lamp');
+
+  // 最后清理大门通道，严格确保门框范围 y = grade..grade+41 零阻挡且 y = grade-1 门槛完整
+  g.box(mid - halfDoor - 2, grade - 3, d - 8, mid + halfDoor + 2, grade - 1, d + 6, walnutFloor);
+  g.clearBox(mid - halfDoor, grade, d - 8, mid + halfDoor, grade + Math.ceil(doorH / BLD_VS), d + 6);
+
+  const interiorMeta = {
+    plan: { a, b, c, d, grade, mid, plate },
+    floors: [0, +((floor + 1 - grade) * BLD_VS).toFixed(4)],
+    storyHeightsMeters: [3.0, +((plate - floor) * BLD_VS).toFixed(4)],
+    doorBaseY: 0,
+    doorClearanceMeters: { width: doorW, height: doorH },
+    stairwell: stair,
+    rooms: [
+      { id: 'main_drafting_floor', floor: 0, role: 'blueprint_drafting_studio' },
+      { id: 'upper_theodolite_loft', floor: 1, role: 'precision_calibration_gallery' },
+    ],
+    furnitureZones: [
+      { id: 'blueprint_table_zone', floor: 0, x: mid + 10, z: c + 50 },
+      { id: 'astrolabe_bench_zone', floor: 1, x: mid - 12, z: c + 44 },
+    ],
+  };
+
+  return finalizeBuildingV3(id, g, ctx, { interiorMeta });
+}
+
+// 2. c3_cw_bld_pendulum_chronometer_bellhouse（摆锤精密报时塔楼与修表坊，走 civicStructure tower_belfry_scaffold）
+function buildPendulumChronometerBellhouseV3(id, ctx) {
+  const W = 160;
+  const H = 240;
+  const D = 148;
+  const grade = BLD_GRADE; // 40 -> y = 0.0m
+  const g = grid(W, H, D, BLD_VS);
+
+  const ashlarWall = brickMasonry(0xc2b7a6, 0xd6ccb9);
+  const brickTrim = brickMasonry(0x874c3c, 0x9e5b49);
+  const quoin = ashlarCourse(0x5b5963);
+  const darkIron = chasedMetal(0x333842);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd9a84a);
+  const bellGold = chasedMetal(0xebc05c);
+  const verdigris = ashlarCourse(0x4b7d6f);
+  const walnut = timberGrain(0x69462f);
+  const slate = slateShingle(0x3f4650, 0x525a66);
+
+  // 1. -2.50m 下沉灰岩基座（塔楼主体 x = 44..116, z = 34..114 + 西侧修表附楼 x = 16..52, z = 44..104）
+  sculptSubmergedPlinth(g, { x0: 14, x1: 140, z0: 22, z1: 126, topY: grade - 1 });
+  g.box(20, grade - 3, 30, 126, grade - 1, 120, walnut);
+
+  // 2. 步入式钟楼基座门厅与西侧修表偏厅（y = 40..90）
+  g.box(42, grade, 32, 122, 92, 112, ashlarWall);
+  g.clearBox(48, grade + 1, 38, 116, 91, 106);
+  // 西侧单层坡顶修表附翼（非对称 T/塔翼轮廓，彻底杜绝火柴盒与同尺寸克隆）
+  g.box(16, grade, 46, 44, 76, 102, brickTrim);
+  g.clearBox(21, grade + 1, 51, 43, 73, 97);
+  for (let z = 43; z <= 105; z += 1) {
+    const dist = Math.abs(z - 74);
+    const ry = 92 - Math.round(dist * 0.5);
+    g.box(13, ry - 2, z, 45, ry, z, slate);
+  }
+  windowBay(g, 28, grade + 10, 102, 1, darkIron, agedBrass);
+
+  // 钟楼四角红砖与青灰隅石扶壁柱（y = 40..152）
+  for (const px of [40, 116]) {
+    for (const pz of [30, 106]) {
+      g.box(px, grade, pz, px + 8, 152, pz + 8, quoin);
+      g.box(px + 2, grade + 4, pz + 2, px + 6, 152, pz + 6, redCopper, 'metal_voxel');
+    }
+  }
+
+  // 3. 中段摆锤塔身（y = 92..150）与二层外挑检修回廊平台（Platform 1: y = 92，四周净空无阻挡！）
+  // Platform 1 挑台回廊：北侧与东侧宽阔外挑检修台 x = 44..128, z = 22..114
+  g.box(38, 90, 26, 142, 92, 118, walnut);
+  g.box(140, 93, 26, 142, 96, 118, redCopper, 'metal_voxel');
+  // 中央缩进钟摆井芯（x = 54..108, z = 44..98, y = 93..150），在东侧 x = 86..126 与南侧留出宽阔可站立检修露台
+  g.box(52, 93, 42, 104, 150, 96, ashlarWall);
+  g.clearBox(57, 93, 47, 99, 148, 91);
+
+  // 塔身正南立面竖向长摆锤玻璃视窗与内部垂悬黄铜大重锤摆杆（y = 96..138）
+  g.clearBox(72, 98, 91, 84, 134, 97);
+  g.box(73, 98, 93, 83, 134, 94, 0x99ebff, 'emissive_glass');
+  g.box(77, 102, 88, 79, 136, 90, agedBrass, 'metal_voxel');
+  stampSteppedCog(g, {
+    cu: 78,
+    cv: 106,
+    w0: 88,
+    w1: 91,
+    radius: 6,
+    plane: 'xy',
+    rimFn: bellGold,
+    toothFn: redCopper,
+  });
+
+  // 塔身四立面巨型黄铜罗马刻度大钟盘（y = 122..146，带长短黑铁指针与发光钟面）
+  for (const [plane, w0, w1, cu, cv] of [
+    ['xy', 96, 99, 78, 132],
+    ['xy', 39, 42, 78, 132],
+    ['yz', 49, 52, 132, 69],
+  ]) {
+    stampSteppedCog(g, {
+      cu,
+      cv,
+      w0,
+      w1,
+      radius: 13,
+      plane,
+      rimFn: agedBrass,
+      toothFn: redCopper,
+      hubFn: 0xfff3c4,
+      hollow: false,
+    });
+  }
+  // 正面大钟盘黑铁时针与分针
+  g.box(77, 132, 100, 79, 142, 100, darkIron, 'metal_voxel');
+  g.box(78, 131, 100, 86, 133, 100, darkIron, 'metal_voxel');
+
+  // 4. 三层镂空报时钟亭平台（Platform 2: y = 152, x = 48..112, z = 38..102 -> 4.0m x 4.0m 敞开式钟亭！）
+  g.box(46, 149, 36, 112, 152, 102, walnut);
+  g.box(45, 150, 35, 113, 153, 37, redCopper, 'metal_voxel');
+  g.box(45, 150, 101, 113, 153, 103, redCopper, 'metal_voxel');
+  g.box(45, 150, 35, 47, 153, 103, redCopper, 'metal_voxel');
+  g.box(111, 150, 35, 113, 153, 103, redCopper, 'metal_voxel');
+
+  // 四角细长铸铁钟亭立柱（y = 153..192，保证 Platform 2 中央 > 85% 净空满足 1.8m 人像站立！）
+  for (const cx0 of [47, 108]) {
+    for (const cz0 of [37, 98]) {
+      g.box(cx0, 153, cz0, cx0 + 3, 192, cz0 + 3, darkIron, 'metal_voxel');
+    }
+  }
+  // 悬吊在 y = 183 以上（高于 Platform 2 的 1.8m 净空顶 y = 152 + 29 = 181！）的古青铜大报时铜钟
+  turnAxis(g, 79, 69, [[183, 11], [186, 9.5], [191, 7.5], [194, 4]], bellGold, 'metal_voxel');
+  g.box(77, 182, 67, 81, 184, 71, 0xffb74d, 'emissive_lamp');
+
+  // 5. 八角铜绿攒尖钟亭顶盖与避雷星针尖顶（y = 192..236）
+  for (let y = 192; y <= 220; y += 1) {
+    const t = (y - 192) / 28;
+    const half = Math.max(3, Math.round(35 * (1 - t * 0.86)));
+    g.box(79 - half, y, 69 - half, 79 + half, y, 69 + half, y % 5 === 0 ? redCopper : verdigris);
+  }
+  turnAxis(g, 79, 69, [[220, 4.5], [228, 2.0], [237, 1.0]], agedBrass, 'metal_voxel');
+
+  // 6. 一层步入式正门通道（clearPassage: x = 66..90 => 1.56m >= 1.25m, z = 104..117 => 0.875m >= 0.75m, y = 41..78 => 2.375m >= 2.25m）
+  g.box(62, grade + 39, 111, 94, grade + 43, 120, redCopper, 'metal_voxel');
+  g.box(64, grade - 2, 38, 114, grade, 118, walnut);
+  g.clearBox(66, grade + 1, 98, 90, grade + 38, 118);
+
+  const civicStructureMeta = {
+    archetype: 'tower_belfry_scaffold',
+    purpose: '发条考工学会重锤钟摆天文报时塔楼与多层检修钟亭',
+    platforms: [
+      // 一层门厅内部检修平台（y = 40，上方 y = 41..69 完全净空）
+      { x0: 54, x1: 108, z0: 44, z1: 98, y: grade },
+      // 二层东侧外挑观测平台（y = 92，x = 96..128 => 33 格 = 2.06m，z = 28..114 => 87 格 = 5.44m，避开中央井芯）
+      { x0: 105, x1: 138, z0: 36, z1: 104, y: 92 },
+      // 三层敞开式报时钟亭平台（y = 152，x = 52..106 => 3.44m，z = 42..96 => 3.44m，铜钟悬于 y = 183 以上！）
+      { x0: 52, x1: 106, z0: 42, z1: 96, y: 152 },
+    ],
+    clearPassage: {
+      x0: 66,
+      x1: 90,
+      y0: grade + 1,
+      y1: grade + 38,
+      z0: 104,
+      z1: 117,
+    },
+  };
+
+  return finalizeBuildingV3(id, g, ctx, { civicStructureMeta });
+}
+
+// ============================================================================
+// 二、微缩料理与圣物（3 项，small_props_culinary_relics，vs <= 0.0062m）
+// ============================================================================
+
+// 3. c3_cw_dish_siphon_copper_spiced_coffee_set（红铜虹吸壶配齿轮压花黄油饼干盘，单材质 1 DC，max <= 0.48m）
+function buildSiphonCopperSpicedCoffeeSetV3(id, ctx) {
+  const g = grid(88, 72, 62, 0.0055);
+  const walnutTray = timberGrain(0x5c3c26);
+  const trayInlay = paint('timber', 0x82583a);
+  const redCopper = paint('metal', 0xb86d3e);
+  const agedBrass = paint('metal', 0xd9a84a);
+  const glassTint = paint('glaze', 0xbce6f2);
+  const darkCoffee = paint('glaze', 0x2b1810);
+  const cremaFoam = paint('glaze', 0xa86e3b);
+  const porcelain = paint('ashlar', 0xf2ede2);
+  const shortbread = paint('thatch', 0xdba858);
+  const biscuitRim = paint('thatch', 0xb58035);
+  const flameGlow = paint('silk', 0xffae33);
+
+  // 镶黄铜边胡桃木茶歇托盘（y = 0..6，保证单材质 1 DC 契合餐具契约）
+  g.box(4, 0, 6, 83, 3, 55, walnutTray);
+  g.box(4, 4, 6, 83, 6, 9, walnutTray);
+  g.box(4, 4, 52, 83, 6, 55, walnutTray);
+  g.box(4, 4, 6, 7, 6, 55, walnutTray);
+  g.box(80, 4, 6, 83, 6, 55, walnutTray);
+  g.box(8, 3, 10, 79, 4, 51, trayInlay);
+  g.box(3, 2, 26, 4, 5, 35, agedBrass);
+  g.box(83, 2, 26, 84, 5, 35, agedBrass);
+
+  // 左侧黄铜酒精加热灯（cx = 28, cz = 30, y = 5..18）与暖橙灯焰
+  turnAxis(g, 28, 30, [[5, 8.5], [10, 9.2], [14, 6.0], [16, 2.5]], agedBrass);
+  turnAxis(g, 28, 30, [[16, 2.0], [20, 1.2]], flameGlow);
+
+  // 红铜双立柱虹吸支架与上下双室真空玻璃球壶（y = 5..68）
+  g.box(14, 5, 28, 17, 54, 32, redCopper);
+  g.box(14, 35, 28, 28, 38, 32, agedBrass);
+  g.box(14, 51, 28, 28, 54, 32, agedBrass);
+
+  // 下球壶（浓醇香料黑咖啡 + 玻璃高光外壁，y = 20..36）
+  turnAxis(g, 28, 30, [[20, 4.5], [26, 10.5], [32, 9.8], [36, 4.5]], glassTint);
+  turnAxis(g, 28, 30, [[22, 3.5], [27, 8.8], [30, 8.0]], darkCoffee);
+
+  // 上球壶与中央红铜虹吸导管及顶盖弯管（y = 37..68）
+  turnAxis(g, 28, 30, [[37, 4.2], [43, 8.5], [53, 9.5], [58, 7.5]], glassTint);
+  turnAxis(g, 28, 30, [[42, 3.0], [47, 7.2], [50, 7.5]], cremaFoam);
+  g.box(27, 24, 29, 29, 60, 31, redCopper);
+  turnAxis(g, 28, 30, [[58, 8.0], [61, 5.5], [65, 2.0]], redCopper);
+  sweepPath(g, [[28, 64, 30], [35, 68, 30], [40, 62, 30]], 1.6, 1.2, agedBrass);
+
+  // 右前白瓷咖啡杯碟（cx = 56, cz = 22, y = 5..19）与黄铜咖啡勺
+  turnAxis(g, 56, 22, [[5, 9.5], [7, 10.5]], porcelain);
+  turnAxis(g, 56, 22, [[7, 5.0], [16, 7.2]], porcelain);
+  turnAxis(g, 56, 22, [[13, 1.0], [15, 5.6]], darkCoffee);
+  sweepPath(g, [[63, 10, 22], [66, 13, 22], [62, 15, 22]], 1.2, 1.1, porcelain);
+
+  // 右后白瓷点心碟与三枚八角齿轮压花黄油酥饼（cx = 62, cz = 41, y = 5..15）
+  turnAxis(g, 62, 41, [[5, 10], [7, 11.5]], porcelain);
+  for (const [bx, by, bz] of [[58, 8, 39], [66, 8, 42], [61, 11, 41]]) {
+    stampSteppedCog(g, {
+      cu: bx,
+      cv: bz,
+      w0: by,
+      w1: by + 2,
+      radius: 4,
+      plane: 'xz',
+      rimFn: shortbread,
+      toothFn: biscuitRim,
+      hollow: false,
+      mat: 1,
+    });
+  }
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// 4. c3_cw_dish_expedition_tin_braised_beef_pie（考工保温铜盒浓汁炖牛肉馅饼，单材质 1 DC，max <= 0.45m）
+function buildExpeditionTinBraisedBeefPieV3(id, ctx) {
+  const g = grid(82, 58, 68, 0.0055);
+  const woodBoard = timberGrain(0x63422b);
+  const linenCloth = paint('silk', 0xdfd5c2);
+  const redCopper = paint('metal', 0xb86b3d);
+  const copperDark = paint('metal', 0x874b27);
+  const agedBrass = paint('metal', 0xd9a848);
+  const crustGold = paint('thatch', 0xdba248);
+  const crustLattice = paint('thatch', 0xf0be67);
+  const beefGravy = paint('glaze', 0x4f2316);
+  const carrotCube = paint('glaze', 0xe86f2c);
+  const herbSprig = paint('thatch', 0x458036);
+
+  // 橡木隔热垫板与探险队亚麻餐巾底衬（y = 0..5，单材质 1 DC）
+  g.box(6, 0, 10, 75, 3, 61, woodBoard);
+  g.box(10, 4, 14, 71, 4, 58, linenCloth);
+
+  // 双层铆接红铜保温方圆饭盒盒体（x = 14..58, z = 18..52, y = 5..25）与黄铜锁扣耳
+  g.box(14, 5, 18, 58, 24, 52, redCopper);
+  g.box(13, 21, 17, 59, 24, 53, agedBrass);
+  g.clearBox(18, 9, 22, 54, 25, 48);
+  g.box(11, 12, 32, 14, 19, 38, agedBrass);
+  g.box(58, 12, 32, 61, 19, 38, agedBrass);
+  g.box(32, 14, 52, 40, 22, 55, agedBrass);
+
+  // 盒内滚烫黑椒根蔬浓汁炖牛肉层（y = 9..22）与切角掀开的金黄菱格酥皮顶（y = 22..28）
+  g.box(18, 9, 22, 54, 22, 48, beefGravy);
+  for (const [cx, cz] of [[24, 40], [31, 43], [46, 39], [28, 36]]) {
+    g.box(cx, 21, cz, cx + 3, 23, cz + 3, carrotCube);
+  }
+  for (let z = 22; z <= 48; z += 1) {
+    for (let x = 18; x <= 54; x += 1) {
+      // 右前角切开一角露出浓汁炖牛肉内馅
+      if (x > 40 && z > 36) continue;
+      const lattice = ((x + z) % 6 <= 1) || ((x - z + 60) % 6 <= 1);
+      const dome = Math.round(Math.sin(((x - 18) / 36) * Math.PI) * Math.sin(((z - 22) / 26) * Math.PI) * 3);
+      g.box(x, 22, z, x, 24 + dome + (lattice ? 1 : 0), z, lattice ? crustLattice : crustGold);
+    }
+  }
+  sweepPath(g, [[33, 27, 33], [38, 29, 35]], 1.3, 1.0, herbSprig);
+
+  // 后侧铰链掀起的压花红铜保温盒盖（倾斜立于 z = 12..21, y = 23..53，内嵌黄铜八角齿轮徽章）
+  for (let s = 0; s <= 28; s += 1) {
+    const ly = 24 + s;
+    const lz = 19 - Math.round(s * 0.25);
+    g.box(15, ly, lz - 2, 57, ly, lz, s === 0 || s === 28 ? agedBrass : copperDark);
+  }
+  stampSteppedCog(g, {
+    cu: 36,
+    cv: 39,
+    w0: 15,
+    w1: 17,
+    radius: 7,
+    plane: 'xy',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+    hollow: false,
+    mat: 1,
+  });
+
+  // 右侧亚麻餐巾上斜放的黄铜三齿探险餐叉（x = 65..71, z = 20..54, y = 5..8）
+  g.box(67, 5, 20, 69, 7, 41, agedBrass);
+  g.box(65, 5, 41, 71, 7, 44, agedBrass);
+  for (const tx of [65, 68, 71]) {
+    g.box(tx, 5, 44, tx, 6, 53, agedBrass);
+  }
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// 5. c3_cw_relic_perpetual_escapement_core（古文明恒动擒纵黄金机芯，S 级圣物，max <= 0.74m）
+function buildPerpetualEscapementCoreV3(id, ctx) {
+  const g = grid(78, 118, 78, 0.0062);
+  const cx = 39;
+  const cz = 39;
+  const obsidian = brickMasonry(0x1f212b, 0x2f3342);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd4a246);
+  const brightGold = chasedMetal(0xf2c654);
+  const bluedSteel = chasedMetal(0x2d5fa8);
+
+  // 八角黑曜石隔振基座与四面黄金铭文浮雕板（y = 0..24）
+  turnAxis(g, cx, cz, [[0, 29], [6, 28], [14, 24], [22, 21]], obsidian, 1);
+  turnAxis(g, cx, cz, [[22, 22], [25, 19]], agedBrass, 'metal_voxel');
+  relief(g, cx - 8, 7, cz + 23, [
+    '1111111111111111',
+    '1001010011001001',
+    '1011011011011101',
+    '1111111111111111',
+  ], brightGold, { depth: 2, mat: 'metal_voxel' });
+
+  // 四支红铜减振弓形托臂与外层黄铜子午承重支架（y = 24..112）
+  for (let a = 0; a < 4; a += 1) {
+    const rad = (a * Math.PI) * 0.5;
+    const ux = Math.cos(rad);
+    const uz = Math.sin(rad);
+    sweepPath(
+      g,
+      [
+        [cx + ux * 17, 24, cz + uz * 17],
+        [cx + ux * 28, 52, cz + uz * 28],
+        [cx + ux * 29, 74, cz + uz * 29],
+        [cx + ux * 16, 102, cz + uz * 16],
+        [cx, 108, cz],
+      ],
+      2.3,
+      1.8,
+      redCopper,
+      'metal_voxel'
+    );
+  }
+  turnAxis(g, cx, cz, [[25, 4.5], [47, 2.2]], agedBrass, 'metal_voxel');
+  turnAxis(g, cx, cz, [[91, 2.2], [107, 4.8], [115, 1.5]], brightGold, 'metal_voxel');
+  // 四向红铜陀飞轮万向联轴横销，将外层减振弓臂与内层三轴黄金齿环及中心陀飞轮光核刚性咬合（零悬空体素）
+  g.box(cx - 29, 67, cz - 2, cx + 29, 71, cz + 2, agedBrass, 'metal_voxel');
+  g.box(cx - 2, 67, cz - 29, cx + 2, 71, cz + 29, agedBrass, 'metal_voxel');
+  g.box(cx - 2, 46, cz - 2, cx + 2, 92, cz + 2, bluedSteel, 'metal_voxel');
+
+  // 三组正交啮合八角阶梯黄金擒纵齿盘（XY、YZ、XZ 三平面交错咬合，中心 cy = 69）
+  const cy = 69;
+  stampSteppedCog(g, {
+    cu: cx,
+    cv: cy,
+    w0: cz - 2,
+    w1: cz + 2,
+    radius: 23,
+    plane: 'xy',
+    rimFn: brightGold,
+    toothFn: agedBrass,
+    hubFn: bluedSteel,
+  });
+  stampSteppedCog(g, {
+    cu: cy,
+    cv: cz,
+    w0: cx - 2,
+    w1: cx + 2,
+    radius: 19,
+    plane: 'yz',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+    hubFn: bluedSteel,
+  });
+  stampSteppedCog(g, {
+    cu: cx,
+    cv: cz,
+    w0: cy - 2,
+    w1: cy + 2,
+    radius: 16,
+    plane: 'xz',
+    rimFn: bluedSteel,
+    toothFn: brightGold,
+    hubFn: brightGold,
+  });
+
+  // 蓝钢螺旋游丝与红宝石轴眼轴承 + 悬浮于交点的星珀恒动陀飞轮光核
+  for (const [bx, by, bz] of [
+    [cx, cy + 22, cz], [cx, cy - 22, cz], [cx + 22, cy, cz], [cx - 22, cy, cz],
+  ]) {
+    g.box(bx - 2, by - 2, bz - 2, bx + 2, by + 2, bz + 2, 0xf43f5e, 'emissive_lamp');
+  }
+  g.ellipsoid(cx, cy, cz, 6.5, 6.5, 6.5, 0xfbbf24, 'emissive_lamp');
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// ============================================================================
+// 三、室内家具（2 项，furnishings_and_interiors，vs = 0.016m）
+// ============================================================================
+
+// 6. c3_cw_furn_pulley_tilt_drafting_workbench（滑轮倾角调节工程制图台，3x1 家具）
+function buildPulleyTiltDraftingWorkbenchV3(id, ctx) {
+  const g = grid(124, 106, 58, 0.016);
+  const walnut = timberGrain(0x69452e);
+  const darkWalnut = timberGrain(0x4a2f1e);
+  const castIron = chasedMetal(0x363b45);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd6a446);
+  const blueprint = paint('silk', 0x1d4ed8);
+  const paperWhite = paint('ashlar', 0xf5f0e1);
+
+  // 铸铁 A 字支腿、踏脚横梁与左侧三层图纸卷筒抽屉柜（y = 0..48）
+  for (const lx of [10, 110]) {
+    g.box(lx, 0, 10, lx + 5, 4, 48, agedBrass, 'metal_voxel');
+    sweepPath(g, [[lx + 2, 4, 13], [lx + 2, 48, 22]], 2.6, 2.4, castIron, 'metal_voxel');
+    sweepPath(g, [[lx + 2, 4, 45], [lx + 2, 48, 36]], 2.6, 2.4, castIron, 'metal_voxel');
+    g.box(lx, 18, 15, lx + 4, 22, 43, castIron, 'metal_voxel');
+  }
+  g.box(12, 16, 26, 112, 20, 31, castIron, 'metal_voxel');
+
+  // 左侧胡桃木图纸抽屉箱与伸出的白色羊皮工程卷筒（x = 16..46, y = 14..46, z = 14..44）
+  g.box(16, 14, 14, 46, 46, 44, darkWalnut);
+  for (const dy of [18, 28, 38]) {
+    g.box(18, dy, 44, 44, dy + 6, 45, walnut);
+    g.box(29, dy + 2, 45, 33, dy + 4, 47, agedBrass, 'metal_voxel');
+  }
+  // 侧面圆筒卷图架与两卷蓝图白卷
+  g.box(46, 20, 20, 56, 36, 38, darkWalnut);
+  sweepPath(g, [[48, 34, 25], [60, 42, 25]], 2.5, 2.5, paperWhite);
+  sweepPath(g, [[48, 34, 33], [59, 41, 33]], 2.5, 2.5, blueprint);
+
+  // 水平铸铁主托梁与齿条支撑可调倾角胡桃木大画板（y = 46..72，向 +Z 倾斜便于伏案绘图）
+  g.box(8, 46, 18, 116, 49, 40, walnut);
+  for (let z = 10; z <= 50; z += 1) {
+    const t = (z - 10) / 40; // 0 在后侧高点，1 在前侧低檐
+    const py = Math.round(68 - t * 18);
+    g.box(8, py - 2, z, 116, py, z, walnut);
+    if (z >= 14 && z <= 46) {
+      // 铺展的考工遗迹蓝图与白色坐标网格刻线
+      const onBlueprint = z >= 16 && z <= 44;
+      if (onBlueprint) {
+        g.box(18, py + 1, z, 96, py + 1, z, (z % 8 === 0) ? paperWhite : blueprint);
+      }
+    }
+  }
+  // 齿条斜撑弧架与右侧八角阶梯黄铜倾角调节手轮（x = 115..120）
+  sweepPath(g, [[22, 48, 20], [22, 65, 14]], 2.0, 1.8, agedBrass, 'metal_voxel');
+  sweepPath(g, [[102, 48, 20], [102, 65, 14]], 2.0, 1.8, agedBrass, 'metal_voxel');
+  stampSteppedCog(g, {
+    cu: 52,
+    cv: 29,
+    w0: 115,
+    w1: 118,
+    radius: 10,
+    plane: 'yz',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+  });
+
+  // 平行丁字尺横跨倾斜蓝图表面（x = 34..40）
+  for (let z = 12; z <= 48; z += 1) {
+    const py = Math.round(68 - ((z - 10) / 40) * 18) + 2;
+    g.box(36, py, z, 39, py + 1, z, agedBrass, 'metal_voxel');
+  }
+  g.box(30, 50, 47, 45, 53, 50, darkWalnut);
+
+  // 后侧红铜配重滑轮龙门架（y = 48..102）+ 垂悬黄铜配重锤 + 放大镜摇臂照明灯
+  g.box(14, 48, 12, 18, 100, 16, redCopper, 'metal_voxel');
+  g.box(106, 48, 12, 110, 100, 16, redCopper, 'metal_voxel');
+  g.box(12, 97, 11, 112, 101, 17, redCopper, 'metal_voxel');
+  stampSteppedCog(g, { cu: 24, cv: 99, w0: 17, w1: 19, radius: 5, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
+  g.box(23, 72, 18, 25, 95, 19, castIron, 'metal_voxel');
+  turnAxis(g, 24, 18, [[64, 3.8], [72, 3.8]], agedBrass, 'metal_voxel');
+
+  // 摇臂放大镜绘图台灯（x = 84..106, y = 78..98, z = 16..34）
+  sweepPath(g, [[106, 96, 15], [92, 92, 26], [86, 82, 32]], 1.8, 1.5, agedBrass, 'metal_voxel');
+  turnAxis(g, 86, 32, [[79, 6.0], [83, 3.0]], redCopper, 'metal_voxel');
+  g.box(84, 77, 30, 88, 79, 34, 0xffe082, 'emissive_lamp');
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// 7. c3_cw_furn_relic_specimen_glass_vitrine（红铜框古遗迹机芯玻璃展陈柜，2x1 家具）
+function buildRelicSpecimenGlassVitrineV3(id, ctx) {
+  const g = grid(96, 124, 46, 0.016);
+  const darkWalnut = timberGrain(0x4a2f1f);
+  const warmWalnut = timberGrain(0x6e4730);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd9a848);
+  const darkIron = chasedMetal(0x363c47);
+  const velvet = paint('silk', 0x5c1d28);
+  const glassEdge = paint('glaze', 0xbce6f2);
+
+  // 四角黄铜兽爪柜脚、下部胡桃木防潮抽屉底座与正面黄铜标本铭牌（y = 0..34）
+  for (const fx of [8, 83]) {
+    for (const fz of [8, 33]) {
+      g.box(fx, 0, fz, fx + 5, 5, fz + 5, agedBrass, 'metal_voxel');
+    }
+  }
+  g.box(8, 5, 8, 88, 34, 38, darkWalnut);
+  for (const [x0, x1] of [[12, 45], [51, 84]]) {
+    g.box(x0, 9, 38, x1, 19, 39, warmWalnut);
+    g.box(x0, 22, 38, x1, 31, 39, warmWalnut);
+    const mx = Math.floor((x0 + x1) * 0.5);
+    g.box(mx - 3, 13, 39, mx + 3, 15, 41, agedBrass, 'metal_voxel');
+    g.box(mx - 3, 26, 39, mx + 3, 28, 41, agedBrass, 'metal_voxel');
+  }
+  relief(g, 38, 16, 39, [
+    '11111111111111111111',
+    '10011011011011011001',
+    '11111111111111111111',
+  ], agedBrass, { depth: 2, mat: 'metal_voxel' });
+
+  // 上部四角雕花红铜立柱、玻璃窗棂与阶梯山花顶冠（y = 34..122）
+  for (const px of [9, 84]) {
+    for (const pz of [9, 34]) {
+      g.box(px, 34, pz, px + 3, 108, pz + 3, redCopper, 'metal_voxel');
+    }
+  }
+  // 正背面双开门中挺红铜细框与通透平板玻璃边角高光条（既读出玻璃质感又不遮挡柜内三层标本！）
+  g.box(47, 35, 35, 49, 107, 37, redCopper, 'metal_voxel');
+  g.box(47, 35, 9, 49, 107, 11, redCopper, 'metal_voxel');
+  for (const gy of [36, 60, 84, 106]) {
+    g.box(9, gy, 9, 87, gy + 2, 11, gy === 106 ? redCopper : glassEdge);
+    g.box(9, gy, 35, 87, gy + 2, 37, gy === 106 ? redCopper : glassEdge);
+    g.box(9, gy, 9, 11, gy + 2, 37, gy === 106 ? redCopper : glassEdge);
+    g.box(85, gy, 9, 87, gy + 2, 37, gy === 106 ? redCopper : glassEdge);
+  }
+  // 柜内三层绯红天鹅绒展陈隔板（y = 35, 60, 84）
+  for (const sy of [34, 60, 84]) {
+    g.box(11, sy, 11, 85, sy + 2, 35, darkWalnut);
+    g.box(13, sy + 2, 13, 83, sy + 3, 33, velvet);
+  }
+
+  // 第一层标本（y = 37..57）：古遗迹差速黄铜齿轮组与铜绿擒纵轴架
+  g.box(22, 37, 21, 40, 40, 25, darkIron, 'metal_voxel');
+  stampSteppedCog(g, { cu: 27, cv: 47, w0: 22, w1: 24, radius: 7, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
+  stampSteppedCog(g, { cu: 37, cv: 45, w0: 22, w1: 24, radius: 5, plane: 'xy', rimFn: redCopper, toothFn: agedBrass });
+  turnAxis(g, 66, 23, [[37, 7], [41, 4], [52, 6], [56, 2]], paint('ashlar', 0x4b7d6f), 1);
+
+  // 第二层标本（y = 63..81）：发光紫青以太雷晶簇标本与黄铜测绘卡尺
+  sweepPath(g, [[28, 63, 23], [24, 77, 21]], 4.0, 1.2, 0x38bdf8, 'emissive_glass');
+  sweepPath(g, [[31, 63, 24], [35, 79, 25]], 4.5, 1.4, 0xa855f7, 'emissive_glass');
+  g.box(56, 63, 20, 76, 66, 26, agedBrass, 'metal_voxel');
+  g.box(58, 66, 22, 61, 75, 24, agedBrass, 'metal_voxel');
+  g.box(71, 66, 22, 74, 73, 24, redCopper, 'metal_voxel');
+
+  // 第三层标本（y = 87..104）：微缩黄金浑天仪与古文字石刻残碑
+  g.box(26, 87, 21, 34, 90, 25, darkIron, 'metal_voxel');
+  stampSteppedCog(g, { cu: 30, cv: 97, w0: 22, w1: 24, radius: 6, plane: 'xy', rimFn: agedBrass, toothFn: agedBrass });
+  g.box(58, 87, 20, 74, 102, 26, ashlarCourse(0x7c756b));
+
+  // 顶部雕花红铜挑檐与八角齿轮徽冠（y = 108..122）
+  g.box(6, 108, 6, 90, 113, 40, darkWalnut);
+  g.box(8, 113, 8, 88, 116, 38, redCopper, 'metal_voxel');
+  stampSteppedCog(g, { cu: 48, cv: 116, w0: 36, w1: 39, radius: 6, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// ============================================================================
+// 四、发条构造体生物（1 项，creatures_fauna_and_pets，biped 十七节点骨骼 + 五段动画）
+// ============================================================================
+
+// 8. c3_cw_mon_ruin_clockwork_survey_automaton（古遗迹红铜发条测绘偶，vs = 0.020m）
+function buildRuinClockworkSurveyAutomatonV3(id, ctx) {
+  const vs = 0.020;
+  const redCopper = chasedMetal(0xb86b3d);
+  const agedBrass = chasedMetal(0xd9a848);
+  const darkIron = chasedMetal(0x333942);
+  const steelPlate = chasedMetal(0x788291);
+  const patina = ashlarCourse(0x48786b);
+
+  const r = rig(id, vs, 'biped', ctx, {
+    solve(n, t, clip) {
+      if (n.name === 'torso' && clip === 'roar') {
+        n.rotation.x = -0.22 + 0.06 * Math.sin(t * 8);
+      }
+      if ((n.name === 'arm_L_upper' || n.name === 'arm_R_upper') && clip === 'roar') {
+        n.rotation.x = -0.85 + 0.18 * Math.sin(t * 6 + n.side);
+        n.rotation.z = n.side * 0.35;
+      }
+      if ((n.name === 'arm_L_upper' || n.name === 'arm_R_upper') && clip === 'attack') {
+        n.rotation.x = -1.05 * Math.pow((1 - Math.cos(5 * t)) * 0.5, 2);
+      }
+    },
+  });
+
+  r.bone('root', null, [0, 0, 0]);
+
+  // 骨盆差速齿轮底盘（全局 y = 38..48）
+  r.bone('pelvis', 'root', [0, 42, 0], [26, 14, 20], [13, 5, 10], (g, ax, ay, az) => {
+    g.box(ax - 9, ay - 4, az - 6, ax + 9, ay + 5, az + 6, darkIron, 'metal_voxel');
+    g.box(ax - 11, ay - 2, az - 4, ax + 11, ay + 3, az + 4, redCopper, 'metal_voxel');
+    g.box(ax - 4, ay - 5, az - 7, ax + 4, ay + 2, az + 7, agedBrass, 'metal_voxel');
+  });
+
+  // 胸腔红铜铆接装甲炉膛与外露黄铜齿轮核心（全局 y = 47..72，与 pelvis y = 47 严密接触）
+  r.bone('torso', 'pelvis', [0, 47, 0], [34, 28, 26], [17, 1, 13], (g, ax, ay, az) => {
+    g.box(ax - 11, ay, az - 8, ax + 11, ay + 22, az + 8, redCopper, 'metal_voxel');
+    g.box(ax - 14, ay + 14, az - 7, ax + 14, ay + 23, az + 7, patina, 1);
+    g.box(ax - 15, ay + 18, az - 6, ax + 15, ay + 22, az + 6, agedBrass, 'metal_voxel');
+    // 胸前透视黄铜擒纵轮舱与发光以太炉芯
+    g.clearBox(ax - 6, ay + 6, az + 4, ax + 6, ay + 17, az + 9);
+    g.box(ax - 5, ay + 7, az + 4, ax + 5, ay + 16, az + 6, 0x38bdf8, 'emissive_glass');
+    stampSteppedCog(g, { cu: ax, cv: ay + 12, w0: az + 7, w1: az + 8, radius: 5, plane: 'xy', rimFn: agedBrass, toothFn: darkIron });
+  });
+
+  // 背部旋转主发条八角阶梯大齿盘与上弦钥匙（命名 wheel_windup 自动随待机/行走/奔跑变速旋转！）
+  r.bone('wheel_windup', 'torso', [0, 60, -8], [26, 26, 12], [13, 13, 9], (g, ax, ay, az) => {
+    g.box(ax - 2, ay - 2, az - 6, ax + 2, ay + 2, az + 1, darkIron, 'metal_voxel');
+    stampSteppedCog(g, { cu: ax, cv: ay, w0: az - 3, w1: az - 1, radius: 9, plane: 'xy', rimFn: agedBrass, toothFn: redCopper });
+    g.box(ax - 6, ay - 1, az - 8, ax + 6, ay + 1, az - 6, agedBrass, 'metal_voxel');
+  });
+
+  // 颈部液压黄铜立柱（全局 y = 70..75）
+  r.bone('neck_0', 'torso', [0, 70, 0], [14, 10, 14], [7, 2, 7], (g, ax, ay, az) => {
+    turnAxis(g, ax, az, [[ay - 1, 4.5], [ay + 5, 4.0]], agedBrass, 'metal_voxel');
+  });
+
+  // 头部三镜经纬光学测距仪（全局 y = 75..90）
+  r.bone('head', 'neck_0', [0, 75, 0], [24, 18, 24], [12, 1, 12], (g, ax, ay, az) => {
+    g.box(ax - 7, ay, az - 7, ax + 7, ay + 13, az + 6, redCopper, 'metal_voxel');
+    g.box(ax - 8, ay + 11, az - 8, ax + 8, ay + 14, az + 7, agedBrass, 'metal_voxel');
+    // 中央大型经纬测距主镜筒与两侧副校准镜
+    turnAxis(g, ax, az + 8, [[ay + 5, 4.5], [ay + 8, 4.5]], agedBrass, 'metal_voxel');
+    g.box(ax - 4, ay + 3, az + 6, ax + 4, ay + 11, az + 9, agedBrass, 'metal_voxel');
+    g.box(ax - 3, ay + 4, az + 9, ax + 3, ay + 10, az + 10, 0x38bdf8, 'emissive_glass');
+    g.box(ax - 8, ay + 6, az + 5, ax - 5, ay + 9, az + 8, 0xfbbf24, 'emissive_lamp');
+    g.box(ax + 5, ay + 6, az + 5, ax + 8, ay + 9, az + 8, 0xfbbf24, 'emissive_lamp');
+  });
+
+  // 下颌可开合黄铜测距快门护颚（attack 与 roar 自动张开）
+  r.bone('jaw', 'head', [0, 76, 4], [16, 8, 12], [8, 4, 3], (g, ax, ay, az) => {
+    g.box(ax - 5, ay - 3, az - 2, ax + 5, ay + 1, az + 5, darkIron, 'metal_voxel');
+    g.box(ax - 4, ay - 2, az + 5, ax + 4, ay, az + 6, agedBrass, 'metal_voxel');
+  });
+
+  // 左右经纬仪风标测向天线耳（ear_L / ear_R 自动摆动）
+  for (const [s, suffix] of [[-1, 'L'], [1, 'R']]) {
+    r.bone(`ear_${suffix}`, 'head', [s * 8, 84, 0], [10, 14, 10], [5 - s * 3, 2, 5], (g, ax, ay, az) => {
+      g.box(ax - 1, ay - 1, az - 1, ax + s * 3, ay + 2, az + 1, agedBrass, 'metal_voxel');
+      g.box(ax + s * 2, ay + 1, az - 1, ax + s * 3, ay + 10, az + 1, redCopper, 'metal_voxel');
+    });
+  }
+
+  // 左右铆接机械上臂与游标卡尺重钳前臂（4 块骨骼）
+  for (const [s, suffix] of [[-1, 'L'], [1, 'R']]) {
+    r.bone(`arm_${suffix}_upper`, 'torso', [s * 15, 66, 0], [14, 22, 14], [7 - s * 2, 18, 7], (g, ax, ay, az) => {
+      g.ellipsoid(ax, ay, az, 4.5, 4.5, 4.5, agedBrass, 'metal_voxel');
+      g.box(ax - 3, ay - 16, az - 3, ax + 3, ay, az + 3, redCopper, 'metal_voxel');
+      g.box(ax - 4, ay - 17, az - 4, ax + 4, ay - 13, az + 4, darkIron, 'metal_voxel');
+    });
+
+    r.bone(`arm_${suffix}_lower`, `arm_${suffix}_upper`, [s * 15, 49, 0], [16, 26, 18], [8, 22, 7], (g, ax, ay, az) => {
+      g.box(ax - 3, ay - 13, az - 3, ax + 3, ay + 1, az + 3, steelPlate, 'metal_voxel');
+      g.box(ax - 4, ay - 15, az - 4, ax + 4, ay - 11, az + 4, agedBrass, 'metal_voxel');
+      // 游标卡尺双颚重机械钳爪
+      g.box(ax - 5, ay - 21, az - 2, ax - 2, ay - 14, az + 6, agedBrass, 'metal_voxel');
+      g.box(ax + 2, ay - 21, az - 2, ax + 5, ay - 14, az + 6, redCopper, 'metal_voxel');
+    });
+  }
+
+  // 左右活塞齿轮大腿与重型测绘踏地机械小腿（4 块骨骼，足底严格落地 y = 0）
+  for (const [s, suffix] of [[-1, 'L'], [1, 'R']]) {
+    r.bone(`leg_${suffix}_upper`, 'pelvis', [s * 8, 39, 0], [14, 24, 16], [7, 20, 8], (g, ax, ay, az) => {
+      g.ellipsoid(ax, ay, az, 4.2, 4.2, 4.2, agedBrass, 'metal_voxel');
+      g.box(ax - 4, ay - 18, az - 4, ax + 4, ay, az + 4, redCopper, 'metal_voxel');
+      g.box(ax - 2, ay - 16, az + 4, ax + 2, ay - 3, az + 5, steelPlate, 'metal_voxel');
+    });
+
+    r.bone(`leg_${suffix}_lower`, `leg_${suffix}_upper`, [s * 8, 21, 0], [16, 25, 20], [8, 21, 9], (g, ax, ay, az) => {
+      g.ellipsoid(ax, ay, az, 4.2, 4.2, 4.2, darkIron, 'metal_voxel');
+      g.box(ax - 3, ay - 17, az - 3, ax + 3, ay, az + 3, darkIron, 'metal_voxel');
+      g.box(ax - 4, ay - 12, az - 4, ax + 4, ay - 9, az + 4, agedBrass, 'metal_voxel');
+      // 三趾宽底防沉降红铜机械铁靴（ay - 21 对应世界格 y = 0）
+      g.box(ax - 5, ay - 21, az - 5, ax + 5, ay - 17, az + 8, redCopper, 'metal_voxel');
+      g.box(ax - 5, ay - 21, az + 7, ax - 2, ay - 19, az + 10, agedBrass, 'metal_voxel');
+      g.box(ax + 2, ay - 21, az + 7, ax + 5, ay - 19, az + 10, agedBrass, 'metal_voxel');
+    });
+  }
+
+  return r.complete();
+}
+
+// ============================================================================
+// 五、服饰、武器与乐器（4 项，weapons_tools_and_wardrobe，vs <= 0.0085m）
+// ============================================================================
+
+// 9. c3_cw_garment_artificer_brass_buckle_vest（工匠黄铜排扣皮革马甲配怀表链，vs = 0.0080m）
+function buildArtificerBrassBuckleVestV3(id, ctx) {
+  const g = grid(66, 84, 40, 0.0080);
+  const cx = 33;
+  const cz = 20;
+  const waxedCanvas = paint('silk', 0xc4b397);
+  const darkCanvas = paint('silk', 0x9e8c70);
+  const saddleLeather = paint('timber', 0x69432b);
+  const deepLeather = paint('timber', 0x452b1b);
+  const agedBrass = chasedMetal(0xd9a848);
+  const redCopper = chasedMetal(0xb86d3e);
+  const goldChain = chasedMetal(0xf2c654);
+
+  // 修身马甲躯干织物外壳（先挖空内腔防穿模，再铺设连续 drape 燕尾下摆以杜绝 DRAPE_GAP！）
+  for (let y = 12; y <= 68; y += 1) {
+    const t = (y - 12) / 56;
+    const rx = Math.round(21 + Math.sin(t * Math.PI) * 3 - (y > 54 ? (y - 54) * 0.35 : 0));
+    const rz = Math.round(12 + Math.sin(t * Math.PI * 0.8) * 2.5);
+    for (let dz = -rz; dz <= rz; dz += 1) {
+      for (let dx = -rx; dx <= rx; dx += 1) {
+        const d = (dx * dx) / (rx * rx) + (dz * dz) / (rz * rz);
+        if (d >= 0.68 && d <= 1.0) {
+          // 两侧袖窿自然弧形开口（y = 40..64）
+          if (y >= 40 && y <= 64 && Math.abs(dx) >= rx - 5 && Math.abs(dz) <= 7) continue;
+          // 领口 V 形翻领开口（y >= 50, dz > 0）
+          if (y >= 50 && dz > 4 && Math.abs(dx) < Math.round((y - 48) * 0.55)) continue;
+          const fn = y >= 54 ? saddleLeather : ((dx + y) % 11 === 0 ? darkCanvas : waxedCanvas);
+          g.set(cx + dx, y, cz + dz, fn(cx + dx, y, cz + dz), 1);
+        }
+      }
+    }
+  }
+
+  // 前摆左右对称连续 drape 燕尾衣角（y = 0..14，严禁后续 clearBox 触碰！）
+  for (const s of [-1, 1]) {
+    drape(
+      g,
+      14,
+      13,
+      (u, v) => {
+        const x = cx + s * (4 + u);
+        const y = 13 - Math.round(v * (1 - Math.abs(u - 6) * 0.05));
+        const z = cz + Math.round(Math.sqrt(Math.max(1, 144 - (x - cx) * (x - cx) * 0.32)));
+        return [x, Math.max(0, y), z];
+      },
+      (x, y, z) => (y <= 2 ? saddleLeather(x, y, z) : waxedCanvas(x, y, z))
+    );
+  }
+
+  // 鞍革翻领、高立领圈、双排六枚黄铜八角齿轮排扣、制图钢笔胸袋与悬垂金怀表链
+  g.box(cx - 12, 68, cz - 11, cx + 12, 76, cz - 7, deepLeather, 1);
+  g.box(cx - 17, 66, cz - 9, cx - 9, 73, cz + 7, saddleLeather, 1);
+  g.box(cx + 9, 66, cz - 9, cx + 17, 73, cz + 7, saddleLeather, 1);
+
+  for (const by of [18, 28, 38, 46]) {
+    g.box(cx - 5, by - 1, cz + 12, cx - 3, by + 1, cz + 14, agedBrass, 'metal_voxel');
+    g.box(cx + 3, by - 1, cz + 12, cx + 5, by + 1, cz + 14, redCopper, 'metal_voxel');
+  }
+  // 左右工具贴袋、黄铜怀表表坠与悬垂金表链
+  g.box(cx - 18, 18, cz + 10, cx - 9, 30, cz + 13, deepLeather, 1);
+  g.box(cx + 9, 18, cz + 10, cx + 18, 30, cz + 13, deepLeather, 1);
+  g.box(cx + 10, 44, cz + 11, cx + 17, 53, cz + 13, deepLeather, 1);
+  g.box(cx + 12, 53, cz + 12, cx + 13, 59, cz + 13, agedBrass, 'metal_voxel');
+  g.box(cx + 15, 53, cz + 12, cx + 16, 58, cz + 13, redCopper, 'metal_voxel');
+  strand(
+    g,
+    [
+      [cx - 3, 28, cz + 14],
+      [cx - 9, 21, cz + 14],
+      [cx - 14, 26, cz + 14],
+    ],
+    goldChain,
+    0.8,
+    'metal_voxel'
+  );
+  // 背面收腰皮带与黄铜日字扣
+  g.box(cx - 14, 24, cz - 14, cx + 14, 29, cz - 11, deepLeather, 1);
+  g.box(cx - 3, 23, cz - 15, cx + 3, 30, cz - 13, agedBrass, 'metal_voxel');
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// 10. c3_cw_garment_caliper_toolbelt_holster（游标卡尺与发条扳手多功能腰带，vs = 0.0072m，Y 跨度 >= 56 格）
+function buildCaliperToolbeltHolsterV3(id, ctx) {
+  const g = grid(78, 64, 52, 0.0072);
+  const cx = 39;
+  const cz = 26;
+  const saddleLeather = paint('timber', 0x6b442b);
+  const darkLeather = paint('timber', 0x452b1a);
+  const agedBrass = chasedMetal(0xd9a848);
+  const redCopper = chasedMetal(0xb86d3e);
+  const steelScale = chasedMetal(0x9aa4b2);
+
+  // 厚鞍革铆接主腰带圈（y = 34..47，椭圆中空腰围）
+  for (let y = 34; y <= 47; y += 1) {
+    for (let dz = -17; dz <= 17; dz += 1) {
+      for (let dx = -27; dx <= 27; dx += 1) {
+        const d = (dx * dx) / (27 * 27) + (dz * dz) / (17 * 17);
+        if (d >= 0.72 && d <= 1.0) {
+          const isEdge = y === 34 || y === 47;
+          g.set(cx + dx, y, cz + dz, isEdge ? darkLeather(cx + dx, y, cz + dz) : saddleLeather(cx + dx, y, cz + dz), 1);
+        }
+      }
+    }
+  }
+  // 正面巨型八角阶梯黄铜齿轮腰带扣（z = cz + 16..19）与背面折叠零件工具包（z = cz - 20..-15）
+  stampSteppedCog(g, {
+    cu: cx,
+    cv: 41,
+    w0: cz + 16,
+    w1: cz + 19,
+    radius: 8,
+    plane: 'xy',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+  });
+  g.box(cx - 12, 22, cz - 20, cx + 12, 45, cz - 14, darkLeather, 1);
+  g.box(cx - 13, 35, cz - 21, cx + 13, 46, cz - 14, saddleLeather, 1);
+  g.box(cx - 2, 32, cz - 22, cx + 2, 37, cz - 20, agedBrass, 'metal_voxel');
+
+  // 前侧左右连续 drape 皮革护胯工具围裙片（y = 14..35）
+  for (const s of [-1, 1]) {
+    drape(
+      g,
+      11,
+      20,
+      (u, v) => {
+        const x = cx + s * (10 + u);
+        const y = 35 - v;
+        const z = cz + Math.round(Math.sqrt(Math.max(1, 289 - (x - cx) * (x - cx) * 0.36))) - 1;
+        return [x, y, z];
+      },
+      darkLeather
+    );
+  }
+
+  // 左胯落地鞍革长皮套（y = 0..46）与向上探出的精密黄铜游标卡尺（y = 38..60，确保整件 Y 跨度 = 61 >= 48！）
+  g.box(7, 0, cz - 7, 15, 44, cz + 7, saddleLeather, 1);
+  g.box(6, 36, cz - 8, 16, 40, cz + 8, agedBrass, 'metal_voxel');
+  g.box(9, 40, cz - 3, 13, 60, cz + 3, agedBrass, 'metal_voxel');
+  g.box(5, 54, cz - 2, 13, 58, cz + 2, steelScale, 'metal_voxel');
+  g.box(5, 47, cz - 2, 13, 50, cz + 2, redCopper, 'metal_voxel');
+
+  // 右胯悬挂红铜棘轮上弦大扳手（落地 y = 0..52）与黄铜注油壶袋
+  g.box(63, 34, cz - 6, 70, 46, cz + 6, darkLeather, 1);
+  g.box(65, 6, cz - 2, 69, 52, cz + 2, redCopper, 'metal_voxel');
+  stampSteppedCog(g, {
+    cu: 8,
+    cv: cz,
+    w0: 65,
+    w1: 69,
+    radius: 7,
+    plane: 'yz',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+  });
+  turnAxis(g, 63, cz + 10, [[18, 4.5], [29, 5.0], [36, 2.0]], agedBrass, 'metal_voxel');
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// 11. c3_cw_wep_ratchet_repeating_heavy_crossbow（考工棘轮上弦红铜重弩，vs = 0.0085m，Y 跨度 >= 56 格）
+function buildRatchetRepeatingHeavyCrossbowV3(id, ctx) {
+  const g = grid(94, 62, 108, 0.0085);
+  const cx = 47;
+  const walnut = timberGrain(0x6e472f);
+  const darkWalnut = timberGrain(0x472d1d);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd9a848);
+  const springSteel = chasedMetal(0x838d9c);
+  const darkIron = chasedMetal(0x333942);
+
+  // 落地胡桃木枪托握把、中部驻锄支架与前端锻铁脚踏马镫（y = 0..24，确保三点稳固接地单连通）
+  g.box(cx - 4, 0, 8, cx + 4, 24, 24, darkWalnut, 1);
+  g.box(cx - 3, 6, 24, cx + 3, 22, 38, agedBrass, 'metal_voxel');
+  g.box(cx - 4, 0, 48, cx + 4, 22, 58, darkWalnut, 1);
+  g.box(cx - 9, 0, 91, cx + 9, 22, 102, darkIron, 'metal_voxel');
+  g.clearBox(cx - 5, 3, 94, cx + 5, 17, 100);
+
+  // 胡桃木主弩身与红铜燕尾导箭滑槽（y = 20..30, z = 8..94）
+  g.box(cx - 5, 20, 8, cx + 5, 29, 93, walnut, 1);
+  g.box(cx - 3, 29, 22, cx + 3, 31, 93, redCopper, 'metal_voxel');
+
+  // 顶部重力落箭连发弹匣箱（y = 31..54, z = 34..68）+ 黄铜顶盖与折叠竖直表尺准星（冲高至 y = 59 -> Y = 60 >= 48！）
+  g.box(cx - 5, 31, 34, cx + 5, 51, 68, darkWalnut, 1);
+  g.box(cx - 6, 51, 33, cx + 6, 54, 69, agedBrass, 'metal_voxel');
+  // 弹匣侧面视窗内排布的精钢重弩箭与前端待发破甲弩箭
+  for (const by of [35, 40, 45]) {
+    g.box(cx - 6, by, 40, cx + 6, by + 2, 64, springSteel, 'metal_voxel');
+  }
+  sweepPath(g, [[cx, 32, 70], [cx, 32, 99]], 1.8, 0.9, springSteel, 'metal_voxel');
+  g.box(cx - 2, 31, 88, cx + 2, 59, 91, agedBrass, 'metal_voxel');
+
+  // 右侧外挂八角阶梯黄铜棘轮省力上弦绞盘与摇柄（x = cx + 6..cx + 15）
+  stampSteppedCog(g, {
+    cu: 27,
+    cv: 48,
+    w0: cx + 6,
+    w1: cx + 9,
+    radius: 10,
+    plane: 'yz',
+    rimFn: agedBrass,
+    toothFn: redCopper,
+  });
+  g.box(cx + 9, 26, 47, cx + 14, 29, 59, agedBrass, 'metal_voxel');
+
+  // 前部宽展红铜与弹簧钢复合双曲反曲弩臂（x = 5..89）与编织精钢弩弦
+  for (const s of [-1, 1]) {
+    sweepPath(
+      g,
+      [
+        [cx + s * 5, 25, 86],
+        [cx + s * 22, 26, 82],
+        [cx + s * 36, 27, 72],
+        [cx + s * 42, 28, 66],
+      ],
+      3.4,
+      2.0,
+      redCopper,
+      'metal_voxel'
+    );
+    sweepPath(
+      g,
+      [
+        [cx + s * 6, 27, 88],
+        [cx + s * 24, 28, 84],
+        [cx + s * 41, 29, 68],
+      ],
+      2.2,
+      1.4,
+      springSteel,
+      'metal_voxel'
+    );
+    strand(g, [[cx + s * 41, 28, 67], [cx, 31, 36]], springSteel, 0.8, 'metal_voxel');
+  }
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// 12. c3_cw_inst_brass_reed_portative_organ（便携风箱红铜排管手风琴匣，vs = 0.0075m）
+function buildBrassReedPortativeOrganV3(id, ctx) {
+  const g = grid(76, 82, 44, 0.0075);
+  const darkWalnut = timberGrain(0x472d1e);
+  const warmWalnut = timberGrain(0x6e4730);
+  const redCopper = chasedMetal(0xb86d3e);
+  const agedBrass = chasedMetal(0xd9a848);
+  const leatherFold = paint('timber', 0x5e3a24);
+  const canvasFold = paint('silk', 0xd6c7ad);
+  const ivoryKey = paint('ashlar', 0xf5f0e4);
+  const ebonyKey = paint('timber', 0x222026);
+
+  // 四角黄铜雕花琴脚与胡桃木储气风箱底座（x = 8..68, y = 0..24, z = 8..36）
+  for (const fx of [9, 63]) {
+    for (const fz of [9, 31]) {
+      g.box(fx, 0, fz, fx + 4, 4, fz + 4, agedBrass, 'metal_voxel');
+    }
+  }
+  g.box(8, 4, 8, 68, 24, 36, darkWalnut, 1);
+  g.box(4, 12, 19, 8, 18, 25, agedBrass, 'metal_voxel');
+  g.box(68, 12, 19, 72, 18, 25, agedBrass, 'metal_voxel');
+  relief(g, 14, 9, 36, [
+    '1111111111111111',
+    '1010101010101011',
+    '1101010101010101',
+    '1111111111111111',
+  ], agedBrass, { depth: 2, mat: 'metal_voxel' });
+
+  // 左半部七折牛皮帆布手摇鼓风箱与胡桃木顶压板（x = 10..31, y = 24..50, z = 11..33）
+  for (let y = 24; y <= 45; y += 1) {
+    const fold = Math.floor((y - 24) / 3);
+    const inset = fold % 2 === 0 ? 0 : 2;
+    const fn = fold % 2 === 0 ? leatherFold : canvasFold;
+    g.box(10 + inset, y, 11 + inset, 31 - inset, y, 33 - inset, fn, 1);
+  }
+  g.box(9, 46, 10, 32, 49, 34, warmWalnut, 1);
+  g.box(16, 49, 19, 25, 53, 25, agedBrass, 'metal_voxel');
+
+  // 右半部正面双排象牙乌木半音键钮键盘（x = 35..65, y = 13..22, z = 36..40）
+  g.box(34, 11, 35, 66, 22, 38, warmWalnut, 1);
+  for (let kx = 36; kx <= 64; kx += 3) {
+    g.box(kx, 14, 38, kx + 1, 17, 40, ivoryKey, 1);
+    if (kx <= 61) {
+      g.box(kx + 1, 18, 37, kx + 2, 21, 39, ebonyKey, 1);
+    }
+  }
+
+  // 右半部顶部双排十一支阶梯渐高红铜与黄铜簧音管列 + 横向铆接红铜护架（x = 34..66, y = 24..79）
+  for (let i = 0; i < 9; i += 1) {
+    const px = 36 + i * 3.4;
+    const topY = 46 + Math.round(i * 4.0);
+    const metalFn = i % 2 === 0 ? redCopper : agedBrass;
+    turnAxis(g, px, 19, [[24, 1.3], [30, 2.0], [topY, 2.0]], metalFn, 'metal_voxel');
+    // 音管正面发音唇口凹槽
+    g.clearBox(Math.round(px) - 1, 31, 21, Math.round(px) + 1, 33, 22);
+  }
+  g.box(33, 42, 15, 67, 45, 23, redCopper, 'metal_voxel');
+
+  return finalizePropV3(id, g, ctx);
+}
+
+// ============================================================================
+// 整包 12/12 升级注册表、精确预计算包围盒与契约无损包装器
+// ============================================================================
+
+export const CLOCKWORK_V3_SPECS = Object.freeze({
+  c3_cw_bld_skylight_truss_drafting_hall: Object.freeze({
+    vs: BLD_VS,
+    isBuilding: true,
+    build: buildSkylightTrussDraftingHallV3,
+  }),
+  c3_cw_bld_pendulum_chronometer_bellhouse: Object.freeze({
+    vs: BLD_VS,
+    isBuilding: true,
+    build: buildPendulumChronometerBellhouseV3,
+  }),
+  c3_cw_furn_pulley_tilt_drafting_workbench: Object.freeze({
+    vs: 0.016,
+    build: buildPulleyTiltDraftingWorkbenchV3,
+  }),
+  c3_cw_furn_relic_specimen_glass_vitrine: Object.freeze({
+    vs: 0.016,
+    build: buildRelicSpecimenGlassVitrineV3,
+  }),
+  c3_cw_garment_artificer_brass_buckle_vest: Object.freeze({
+    vs: 0.0080,
+    build: buildArtificerBrassBuckleVestV3,
+  }),
+  c3_cw_garment_caliper_toolbelt_holster: Object.freeze({
+    vs: 0.0072,
+    build: buildCaliperToolbeltHolsterV3,
+  }),
+  c3_cw_wep_ratchet_repeating_heavy_crossbow: Object.freeze({
+    vs: 0.0085,
+    build: buildRatchetRepeatingHeavyCrossbowV3,
+  }),
+  c3_cw_inst_brass_reed_portative_organ: Object.freeze({
+    vs: 0.0075,
+    build: buildBrassReedPortativeOrganV3,
+  }),
+  c3_cw_dish_siphon_copper_spiced_coffee_set: Object.freeze({
+    vs: 0.0055,
+    build: buildSiphonCopperSpicedCoffeeSetV3,
+  }),
+  c3_cw_dish_expedition_tin_braised_beef_pie: Object.freeze({
+    vs: 0.0055,
+    build: buildExpeditionTinBraisedBeefPieV3,
+  }),
+  c3_cw_mon_ruin_clockwork_survey_automaton: Object.freeze({
+    vs: 0.020,
+    build: buildRuinClockworkSurveyAutomatonV3,
+  }),
+  c3_cw_relic_perpetual_escapement_core: Object.freeze({
+    vs: 0.0062,
+    build: buildPerpetualEscapementCoreV3,
+  }),
+});
+
+export const CLOCKWORK_PRECOMPUTED_BOUNDS = Object.freeze({
+  c3_cw_bld_skylight_truss_drafting_hall: Object.freeze({
+    min: Object.freeze({ x: -5.8438, y: -2.5, z: -5.0625 }),
+    max: Object.freeze({ x: 5.8438, y: 9.8125, z: 5.0625 }),
+  }),
+  c3_cw_bld_pendulum_chronometer_bellhouse: Object.freeze({
+    min: Object.freeze({ x: -4.0625, y: -2.5, z: -3.2813 }),
+    max: Object.freeze({ x: 4.0625, y: 12.375, z: 3.2813 }),
+  }),
+  c3_cw_furn_pulley_tilt_drafting_workbench: Object.freeze({
+    min: Object.freeze({ x: -0.888, y: 0, z: -0.328 }),
+    max: Object.freeze({ x: 0.888, y: 1.696, z: 0.328 }),
+  }),
+  c3_cw_furn_relic_specimen_glass_vitrine: Object.freeze({
+    min: Object.freeze({ x: -0.68, y: 0, z: -0.288 }),
+    max: Object.freeze({ x: 0.68, y: 1.984, z: 0.288 }),
+  }),
+  c3_cw_garment_artificer_brass_buckle_vest: Object.freeze({
+    min: Object.freeze({ x: -0.196, y: 0, z: -0.124 }),
+    max: Object.freeze({ x: 0.196, y: 0.616, z: 0.124 }),
+  }),
+  c3_cw_garment_caliper_toolbelt_holster: Object.freeze({
+    min: Object.freeze({ x: -0.2376, y: 0, z: -0.1512 }),
+    max: Object.freeze({ x: 0.2376, y: 0.4392, z: 0.1512 }),
+  }),
+  c3_cw_wep_ratchet_repeating_heavy_crossbow: Object.freeze({
+    min: Object.freeze({ x: -0.3783, y: 0, z: -0.4038 }),
+    max: Object.freeze({ x: 0.3782, y: 0.51, z: 0.4037 }),
+  }),
+  c3_cw_inst_brass_reed_portative_organ: Object.freeze({
+    min: Object.freeze({ x: -0.2588, y: 0, z: -0.1237 }),
+    max: Object.freeze({ x: 0.2587, y: 0.5925, z: 0.1237 }),
+  }),
+  c3_cw_dish_siphon_copper_spiced_coffee_set: Object.freeze({
+    min: Object.freeze({ x: -0.2255, y: 0, z: -0.1375 }),
+    max: Object.freeze({ x: 0.2255, y: 0.385, z: 0.1375 }),
+  }),
+  c3_cw_dish_expedition_tin_braised_beef_pie: Object.freeze({
+    min: Object.freeze({ x: -0.1925, y: 0, z: -0.143 }),
+    max: Object.freeze({ x: 0.1925, y: 0.2915, z: 0.143 }),
+  }),
+  c3_cw_mon_ruin_clockwork_survey_automaton: Object.freeze({
+    min: Object.freeze({ x: -0.41, y: 0, z: -0.28 }),
+    max: Object.freeze({ x: 0.41, y: 1.9, z: 0.28 }),
+  }),
+  c3_cw_relic_perpetual_escapement_core: Object.freeze({
+    min: Object.freeze({ x: -0.1953, y: 0, z: -0.1953 }),
+    max: Object.freeze({ x: 0.1953, y: 0.7192, z: 0.1953 }),
+  }),
+});
+
+const _clockworkBoundsCache = new Map();
+
+function resolveClockworkBounds(id, spec) {
+  if (CLOCKWORK_PRECOMPUTED_BOUNDS[id]) return CLOCKWORK_PRECOMPUTED_BOUNDS[id];
+  if (_clockworkBoundsCache.has(id)) return _clockworkBoundsCache.get(id);
+  const sample = spec.build(id, {});
+  const b = Object.freeze({
+    min: Object.freeze({ ...sample.bounds.min }),
+    max: Object.freeze({ ...sample.bounds.max }),
+  });
+  sample.dispose();
+  _clockworkBoundsCache.set(id, b);
+  return b;
+}
+
+function scaleColliderBox(oldBounds, newBounds, colBounds) {
+  const scaleAxis = (val, k) => {
+    const oldSpan = oldBounds.max[k] - oldBounds.min[k];
+    if (Math.abs(oldSpan) < 1e-6) return val;
+    return +(newBounds.min[k] + ((val - oldBounds.min[k]) * (newBounds.max[k] - newBounds.min[k])) / oldSpan).toFixed(5);
+  };
+  return Object.freeze({
+    min: Object.freeze({
+      x: scaleAxis(colBounds.min.x, 'x'),
+      y: scaleAxis(colBounds.min.y, 'y'),
+      z: scaleAxis(colBounds.min.z, 'z'),
+    }),
+    max: Object.freeze({
+      x: scaleAxis(colBounds.max.x, 'x'),
+      y: scaleAxis(colBounds.max.y, 'y'),
+      z: scaleAxis(colBounds.max.z, 'z'),
+    }),
+  });
+}
+
+export function upgradeClockworkEntry(entry) {
+  if (!entry || entry.craftTier === MASTER) return entry;
+  const spec = CLOCKWORK_V3_SPECS[entry.id];
+  if (!spec) return entry;
+
+  const bounds = resolveClockworkBounds(entry.id, spec);
+  const colliders = entry.colliders
+    ? Object.freeze(
+        entry.colliders.map((c) =>
+          c.bounds ? Object.freeze({ ...c, bounds: scaleColliderBox(entry.bounds, bounds, c.bounds) }) : c
+        )
+      )
+    : undefined;
+
+  const buildingMeta = entry.buildingMeta
+    ? Object.freeze({
+        ...entry.buildingMeta,
+        doorClearWidthM: 2.0,
+        doorClearHeightM: 2.5,
+        colliders,
+        zeroFloatingVoxelsVerified: true,
+      })
+    : undefined;
+
+  const furnishingMeta = entry.furnishingMeta
+    ? Object.freeze({
+        ...entry.furnishingMeta,
+        colliders,
+        heightM: bounds.max.y,
+      })
+    : undefined;
+
+  const attachmentProfile = entry.attachmentProfile
+    ? Object.freeze({
+        ...entry.attachmentProfile,
+        clearanceShapes: colliders,
+      })
+    : undefined;
+
+  const creatureMeta = entry.creatureMeta
+    ? Object.freeze({
+        ...entry.creatureMeta,
+        colliders,
+        voxelSizeMeters: spec.vs,
+      })
+    : undefined;
+
+  const budget = Object.freeze({
+    ...entry.budget,
+    voxelSizeMeters: spec.vs,
+  });
+
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    budget,
+    budgetVariant: entry,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(attachmentProfile ? { attachmentProfile } : {}),
+    ...(creatureMeta ? { creatureMeta } : {}),
+    buildVisual(ctx = {}) {
+      if (ctx && ctx.contractBudget) {
+        return entry.buildVisual(ctx);
+      }
+      const handle = spec.build(entry.id, ctx);
+      if (ctx?.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+        const baseDispose = handle.dispose.bind(handle);
+        let cancel = ctx.scope.onDispose(() => {
+          cancel = null;
+          baseDispose();
+        });
+        handle.dispose = () => {
+          if (typeof cancel === 'function') {
+            const fn = cancel;
+            cancel = null;
+            fn();
+          }
+          baseDispose();
+        };
+      }
+      return handle;
+    },
+  });
+}

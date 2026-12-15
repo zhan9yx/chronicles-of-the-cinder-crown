@@ -29,6 +29,10 @@ import {
   makeApexEnvelopeBounds,
   resolveSharedMaterialsForCategory,
 } from './apexVoxelMesher.js';
+import {
+  upgradeApexPart2GearEntry,
+  upgradeApexPart2MonsterEntry,
+} from './mastercraftPart2.js';
 
 export { APEX_MONSTER_SPECS, APEX_PART_SPECS, APEX_GEAR_SPECS };
 
@@ -484,9 +488,15 @@ function createApexGearEntry(spec) {
   return Object.freeze(descriptor);
 }
 
-export const APEX_MONSTER_ENTRIES = Object.freeze(APEX_MONSTER_SPECS.map(createApexMonsterEntry).map(masterEntry));
+export const APEX_MONSTER_ENTRIES = Object.freeze(
+  APEX_MONSTER_SPECS.map(createApexMonsterEntry)
+    .map(masterEntry)
+    .map(upgradeApexPart2MonsterEntry)
+);
 export const APEX_PART_ENTRIES = Object.freeze(APEX_PART_SPECS.map(createApexPartEntry).map(masterPartEntry));
-export const APEX_GEAR_ENTRIES = Object.freeze(APEX_GEAR_SPECS.map(createApexGearEntry));
+export const APEX_GEAR_ENTRIES = Object.freeze(
+  APEX_GEAR_SPECS.map(createApexGearEntry).map(upgradeApexPart2GearEntry)
+);
 
 const ALL_ENTRIES = Object.freeze([
   ...APEX_MONSTER_ENTRIES,

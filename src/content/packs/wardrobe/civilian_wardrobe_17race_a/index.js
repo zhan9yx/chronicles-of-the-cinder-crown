@@ -24,6 +24,7 @@ import {
 import { HUMAN_ELF_HALFLING_SPECS } from './sculptorsHumanElfHalfling.js';
 import { DWARF_GNOME_HALFORC_SPECS } from './sculptorsDwarfGnomeHalforc.js';
 import { upgradeCivilianWardrobeAPart1Entry } from './mastercraftPart1.js';
+import { upgradeCivilianWardrobeAPart2Entry } from './mastercraftPart2.js';
 
 export const CIVILIAN_A_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -302,7 +303,7 @@ function createCivilianGarmentEntry(spec) {
     buildVisual,
   });
 
-  return upgradeCivilianWardrobeAPart1Entry(descriptor);
+  return upgradeCivilianWardrobeAPart2Entry(upgradeCivilianWardrobeAPart1Entry(descriptor));
 }
 
 const ALL_36_SPECS = Object.freeze([
@@ -322,7 +323,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c11_17race_civilian_wardrobe_a',
   packVersion: '1.0.0',
-  craftTier: 'v2_sculpted',
+  craftTier: 'v3_mastercraft',
   domain: 'wardrobe',
   polityIds: CIVILIAN_A_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,

@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/wardrobe/route_c_soft_cloth_parts/index.js
- * Wave 7 Round C7 Agent 2 Lazy-Loadable Asset Pack:
+ * Wave 7 Round C7 Agent 2 + Voxel V3 Wave 13 Carbon-03 & Wave 15 Carbon-10 Full-Pack 32/32 V3 Asset Pack:
  * `pack_c7_route_c_soft_cloth_parts` (domain: 'wardrobe').
  *
- * Exports 32 detachable Route C v2 soft-cloth attachments (8 long capes & traveler cloaks,
+ * Exports 32 detachable Route C v2/v3 soft-cloth attachments (8 long capes & traveler cloaks,
  * 8 pleated & split skirt hems/robe tails, 8 scarves/shawls/waist sashes, and 8 long hair,
  * ponytail & twin-braid clusters) equipped with stable i18n keys (`i18nKey` / `i18nLoreKey`),
  * complete constrained soft-cloth physics `hybridRenderHints`, and dual-channel dye masks.
@@ -19,6 +19,7 @@ import {
 import { CAPES_AND_HEMS_SPECS } from './sculptorsCapesAndHems.js';
 import { SCARVES_AND_HAIR_SPECS } from './sculptorsScarvesAndHair.js';
 import { upgradeSoftClothPart1Entry } from './mastercraftPart1.js';
+import { upgradeSoftClothPart2Entry } from './mastercraftPart2.js';
 
 export const SOFT_CLOTH_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -262,7 +263,9 @@ function createSoftClothWardrobeEntry(spec) {
 const ALL_SOFT_CLOTH_SPECS = [...CAPES_AND_HEMS_SPECS, ...SCARVES_AND_HAIR_SPECS];
 
 export const SOFT_CLOTH_ENTRIES = Object.freeze(
-  ALL_SOFT_CLOTH_SPECS.map((spec) => upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
+  ALL_SOFT_CLOTH_SPECS.map((spec) =>
+    upgradeSoftClothPart2Entry(upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
+  )
 );
 
 export { SOFT_CLOTH_SHARED_MATERIAL_KEYS, parseDyeHex };

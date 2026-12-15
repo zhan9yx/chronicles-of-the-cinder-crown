@@ -5,7 +5,7 @@
  * `pack_c4_culture_emerald_bough_starlight_sanctum` (12 assets across 7 base classes).
  */
 
-import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { MASTER, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { wisteria } from './wisteria.js';
 import {
   CANONICAL_COORDINATES,
@@ -24,6 +24,7 @@ import {
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { STARLIGHT_SANCTUM_ASSET_SPECS } from './starlightSanctumAssets.js';
 import { buildStarlightSanctumVisual } from './starlightSanctumMesher.js';
+import { upgradeStarlightSanctumEntry } from './mastercraftPart1.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -138,6 +139,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c4_culture_emerald_bough_starlight_sanctum',
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: 'cultures',
   polityIds: Object.freeze(['concord_emerald_bough']),
   baseClassesUsed: BASE_CLASSES_USED,
@@ -186,5 +188,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c4_eb_furn_moss_canopy_cradle_daybed') return upgrade(entry, wisteria, 0.018, [100, 132, 132]);
-  return entry;
+  return upgradeStarlightSanctumEntry(entry);
 }

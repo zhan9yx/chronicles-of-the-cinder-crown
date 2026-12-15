@@ -13,6 +13,7 @@ import {
   PROSPERITY_STATES,
   normalizeProsperityState,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { upgradeClockworkEntry } from './mastercraftPart1.js';
 import {
   CLOCKWORK_PALETTE as PAL,
   ClockworkVoxelGrid,
@@ -515,7 +516,8 @@ function buildExpeditionTinBraisedBeefPie(ctx = {}) {
 const DRAFTING_HALL_ID = 'c3_cw_bld_skylight_truss_drafting_hall';
 const BELLHOUSE_ID = 'c3_cw_bld_pendulum_chronometer_bellhouse';
 
-export const ARCHITECTURE_ENTRIES = Object.freeze([
+export const ARCHITECTURE_ENTRIES = Object.freeze(
+  [
   (() => {
     const colliders = [
       makeAabbCollider(`${DRAFTING_HALL_ID}_col_plinth`, DRAFTING_HALL_ID, { x: -4.32, y: -2.5, z: -4.2 }, { x: 4.32, y: 0.25, z: 4.2 }, 0, false),
@@ -755,12 +757,14 @@ export const ARCHITECTURE_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildPendulumChronometerBellhouse(ctx),
     });
   })(),
-]);
+  ].map(upgradeClockworkEntry)
+);
 
 const WORKBENCH_ID = 'c3_cw_furn_pulley_tilt_drafting_workbench';
 const VITRINE_ID = 'c3_cw_furn_relic_specimen_glass_vitrine';
 
-export const FURNISHING_ENTRIES = Object.freeze([
+export const FURNISHING_ENTRIES = Object.freeze(
+  [
   (() => {
     const col = makeAabbCollider(
       `${WORKBENCH_ID}_col_0`,
@@ -958,12 +962,14 @@ export const FURNISHING_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildRelicSpecimenGlassVitrine(ctx),
     });
   })(),
-]);
+  ].map(upgradeClockworkEntry)
+);
 
 const COFFEE_DISH_ID = 'c3_cw_dish_siphon_copper_spiced_coffee_set';
 const PIE_DISH_ID = 'c3_cw_dish_expedition_tin_braised_beef_pie';
 
-export const CULINARY_ENTRIES = Object.freeze([
+export const CULINARY_ENTRIES = Object.freeze(
+  [
   Object.freeze({
     id: COFFEE_DISH_ID,
     name: '红铜虹吸壶配齿轮压花黄油饼干盘',
@@ -1131,4 +1137,5 @@ export const CULINARY_ENTRIES = Object.freeze([
       }),
     buildVisual: (ctx = {}) => buildExpeditionTinBraisedBeefPie(ctx),
   }),
-]);
+  ].map(upgradeClockworkEntry)
+);

@@ -21,6 +21,7 @@ import {
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ASTRAL_RECIPE_MAP } from './astralRecipes.js';
+import { upgradeAstralCultureEntry } from './mastercraftPart1.js';
 import {
   ASTRAL_DUAL_MATERIAL_KEYS,
   ASTRAL_SINGLE_CULINARY_MATERIAL_KEYS,
@@ -1022,7 +1023,8 @@ function createZenithMeteorManaCurtainEntry() {
  * Assemble Exact 12 Cultural Entries for pack_c3_culture_astral_monastic_order
  * ========================================================================== */
 
-export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
+export const ASTRAL_CULTURE_ENTRIES = Object.freeze(
+  [
   // 1. Building - turret_gable observatory
   createAstralBuildingEntry({
     id: 'c3_as_bld_alabaster_zenith_observatory',
@@ -1478,12 +1480,14 @@ export const ASTRAL_CULTURE_ENTRIES = Object.freeze([
 
   // 12. Volumetric Weather Curtain
   createZenithMeteorManaCurtainEntry(),
-]);
+  ].map(upgradeAstralCultureEntry)
+);
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: 'v3_mastercraft',
   domain: PACK_DOMAIN,
   polityIds: ASTRAL_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,

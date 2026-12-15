@@ -1,10 +1,10 @@
 /**
  * @file src/content/packs/wardrobe/civilian_wardrobe_17race_b/index.js
- * Wave 8 Track C Round C11 / Voxel V3 Wave 13 Carbon-06 Lazy-Loadable Asset Pack:
+ * Wave 8 Track C Round C11 / Voxel V3 Wave 13 Carbon-06 + Wave 16 Carbon-07 Lazy-Loadable Asset Pack:
  * `pack_c11_17race_civilian_wardrobe_b` (domain: 'wardrobe').
  *
  * Exports 36 micro-voxel ethnic & civilian garments (`c11_wdb_*`) across 10 distinctive
- * playable races (Part 1/2: 18 V3 Mastercraft Racial-Tailored Garments + 18 Part 2 Garments),
+ * playable races (Full-Pack 36/36 V3 Mastercraft Racial-Tailored Garments),
  * fully compatible with `RouteCPackAdapter.buildSoftClothFromC7Part(entry)` and
  * `validateAssetDiscoveryMeta`.
  */
@@ -18,6 +18,7 @@ import {
 } from './wardrobe17RaceBMesher.js';
 import { WARDROBE_17RACE_B_SPECS } from './wardrobe17RaceBSpecs.js';
 import { upgradeWardrobe17RaceBPart1Entry } from './mastercraftPart1.js';
+import { MASTER, upgradeWardrobe17RaceBPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c11_17race_civilian_wardrobe_b';
 
@@ -275,38 +276,40 @@ function createWardrobe17RaceBEntry(spec) {
     return buildWardrobe17RaceVisualHandle(frozenSpec, grid, ctx);
   }
 
-  return upgradeWardrobe17RaceBPart1Entry(
-    Object.freeze({
-      id: spec.id,
-      i18nKey,
-      i18nLoreKey,
-      name: spec.name,
-      nameEn: spec.nameEn,
-      lore: spec.lore,
-      raceId: spec.raceId,
-      racialGroup: spec.racialGroup,
-      category: 'garment',
-      domain: 'wardrobe',
-      baseClass: 'IsekaiRelicAndGuildArtifactBase',
-      slot: spec.slot,
-      tags: Object.freeze([...spec.tags]),
-      units: 'meter',
-      upAxis: '+Y',
-      forwardAxis: '+Z',
-      pivotOrigin: 'feet_bottom_center',
-      pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
-      bounds,
-      colliders,
-      budget,
-      iconRecipe,
-      discoveryMeta,
-      defaultPrimaryHex: spec.defaultPrimaryHex,
-      defaultSecondaryHex: spec.defaultSecondaryHex,
-      garmentMeta,
-      hybridRenderHints,
-      createInstance,
-      buildVisual,
-    })
+  return upgradeWardrobe17RaceBPart2Entry(
+    upgradeWardrobe17RaceBPart1Entry(
+      Object.freeze({
+        id: spec.id,
+        i18nKey,
+        i18nLoreKey,
+        name: spec.name,
+        nameEn: spec.nameEn,
+        lore: spec.lore,
+        raceId: spec.raceId,
+        racialGroup: spec.racialGroup,
+        category: 'garment',
+        domain: 'wardrobe',
+        baseClass: 'IsekaiRelicAndGuildArtifactBase',
+        slot: spec.slot,
+        tags: Object.freeze([...spec.tags]),
+        units: 'meter',
+        upAxis: '+Y',
+        forwardAxis: '+Z',
+        pivotOrigin: 'feet_bottom_center',
+        pivot: Object.freeze({ x: 0, y: 0, z: 0 }),
+        bounds,
+        colliders,
+        budget,
+        iconRecipe,
+        discoveryMeta,
+        defaultPrimaryHex: spec.defaultPrimaryHex,
+        defaultSecondaryHex: spec.defaultSecondaryHex,
+        garmentMeta,
+        hybridRenderHints,
+        createInstance,
+        buildVisual,
+      })
+    )
   );
 }
 
@@ -322,7 +325,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
-  craftTier: 'v2_sculpted',
+  craftTier: MASTER,
   domain: 'wardrobe',
   polityIds: WARDROBE_17RACE_B_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,

@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/cultures/neutral_mistfen_apothecary_coven/index.js
- * Track C C3-08 Cultural Expansion Asset Pack:
- * `pack_c3_culture_mistfen_apothecary_coven` (12 cross-category Mistfen Apothecary Coven assets).
+ * Track C C3-08 / Wave 14 Carbon-05 雾沼百草药师结社全量 V3 精雕文化资产包：
+ * `pack_c3_culture_mistfen_apothecary_coven`（整包 12 项跨品类雾沼结社资产 100% V3 升级）。
  */
 
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
@@ -21,6 +21,7 @@ import {
   buildMistfenCulturalVisual,
   computeMistfenAssetBounds,
 } from './mistfenVoxelMesher.js';
+import { MASTER, upgradeMistfenCultureEntry } from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -556,7 +557,7 @@ function createMistfenEntryDescriptor(spec, idxSeed) {
       return inst;
     }
 
-    // IsekaiRelicAndGuildArtifactBase (relic, cultural garments, cultural weapons/instruments)
+    // IsekaiRelicAndGuildArtifactBase（圣物、文化服饰、苦竹镰杖与紫竹葫芦丝）
     const relicCfg = spec.relicSpec || {
       artifactCategory: 'otherworld_hero_keepsake',
       requiresTrueSightEye: false,
@@ -635,7 +636,9 @@ function createMistfenEntryDescriptor(spec, idxSeed) {
 }
 
 const MISTFEN_ENTRIES = Object.freeze(
-  MISTFEN_CULTURE_ASSET_SPECS.map((spec, idx) => createMistfenEntryDescriptor(spec, idx + 1))
+  MISTFEN_CULTURE_ASSET_SPECS.map((spec, idx) =>
+    upgradeMistfenCultureEntry(createMistfenEntryDescriptor(spec, idx + 1))
+  )
 );
 
 const REGISTRY_METHOD_BY_BASE = Object.freeze({
@@ -650,6 +653,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_mistfen_apothecary_coven',
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: 'cultures',
   polityIds: Object.freeze([MISTFEN_POLITY_ID]),
   baseClassesUsed: MISTFEN_BASE_CLASSES_USED,

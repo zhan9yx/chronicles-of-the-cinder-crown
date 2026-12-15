@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/monsters/mh_subspecies_and_endgame_gear/index.js
- * Wave 8 Round C8 — Agent 8 (`pack_c8_mh_subspecies_and_endgame_gear`, Resculpt Wave R1-05):
- * 16 Subspecies & Endgame Original Ecological Monster Triads (48 V2 Baked-AO sculpted assets):
+ * Wave 8 Round C8 — Agent 8 (`pack_c8_mh_subspecies_and_endgame_gear`, Voxel V3 Wave 16 Carbon-03 48/48 Full Pack):
+ * 16 Subspecies & Endgame Original Ecological Monster Triads (48 V3 Mastercraft sculpted assets):
  * - 16 Subspecies / High-Rank Monsters (`category: 'creature'`, `IsekaiMonsterEcologyArchetypeBase`)
  * - 16 Rare Part Drops (`category: 'relic'`, `IsekaiRelicAndGuildArtifactBase`)
  * - 16 Bespoke Endgame Monster Weapons & Route C v2 Soft-Cloth Armors
@@ -22,6 +22,7 @@ import { ENDGAME_GEAR_SPECS } from './endgameGearSpecs.js';
 import { ENDGAME_MONSTER_SPECS } from './endgameMonsterSpecs.js';
 import { ENDGAME_PART_SPECS } from './endgamePartSpecs.js';
 import { upgradePart1EndgameEntry } from './mastercraftPart1.js';
+import { MASTER, upgradePart2EndgameEntry } from './mastercraftPart2.js';
 import {
   buildEndgameAssetVisual,
   makeEndgameEnvelopeBounds,
@@ -499,13 +500,15 @@ function createEndgameGearEntry(spec) {
 }
 
 export const ENDGAME_MONSTER_ENTRIES = Object.freeze(
-  ENDGAME_MONSTER_SPECS.map(createEndgameMonsterEntry).map(upgradePart1EndgameEntry)
+  ENDGAME_MONSTER_SPECS.map(createEndgameMonsterEntry)
+    .map(upgradePart1EndgameEntry)
+    .map(upgradePart2EndgameEntry)
 );
 export const ENDGAME_PART_ENTRIES = Object.freeze(
   ENDGAME_PART_SPECS.map(createEndgamePartEntry).map(upgradePart1EndgameEntry)
 );
 export const ENDGAME_GEAR_ENTRIES = Object.freeze(
-  ENDGAME_GEAR_SPECS.map(createEndgameGearEntry)
+  ENDGAME_GEAR_SPECS.map(createEndgameGearEntry).map(upgradePart2EndgameEntry)
 );
 
 const ALL_ENTRIES = Object.freeze([
@@ -518,6 +521,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: 'monsters',
   polityIds: NINE_CANONICAL_POLITY_IDS,
   baseClassesUsed: Object.freeze([

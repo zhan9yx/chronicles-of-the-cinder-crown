@@ -16,6 +16,8 @@
 
 import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { merchantWagon } from './merchantWagon.js';
+import { upgradeTransportPart1Entry } from './mastercraftPart1.js';
+import { upgradeTransportPart2Entry } from './mastercraftPart2.js';
 import {
   IsekaiRelicAndGuildArtifactBase,
   SeafaringVesselArchetypeBase,
@@ -281,11 +283,11 @@ export const LAND_CARRIAGE_ENTRIES = Object.freeze(
 );
 
 export const SEAFARING_VESSEL_ENTRIES = Object.freeze(
-  SEAFARING_VESSELS_SPECS.map((s) => createVehicleEntry(s, 'seafaring'))
+  SEAFARING_VESSELS_SPECS.map((s) => masterEntry(createVehicleEntry(s, 'seafaring')))
 );
 
 export const SKY_AIRSHIP_ENTRIES = Object.freeze(
-  SKY_AIRSHIPS_SPECS.map((s) => createVehicleEntry(s, 'sky'))
+  SKY_AIRSHIPS_SPECS.map((s) => masterEntry(createVehicleEntry(s, 'sky')))
 );
 
 export const ALL_TRANSPORT_ENTRIES = Object.freeze([
@@ -339,5 +341,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c11_veh_arched_merchant_wagon') return upgrade(entry, merchantWagon, 0.032, [69, 80, 120]);
-  return entry;
+  return upgradeTransportPart2Entry(upgradeTransportPart1Entry(entry));
 }

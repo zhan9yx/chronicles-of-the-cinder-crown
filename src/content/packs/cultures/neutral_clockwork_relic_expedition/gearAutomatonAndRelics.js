@@ -9,6 +9,7 @@ import {
   ArticulatedCreatureSculptBase,
   IsekaiRelicAndGuildArtifactBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { upgradeClockworkEntry } from './mastercraftPart1.js';
 import {
   CLOCKWORK_PALETTE as PAL,
   ClockworkVoxelGrid,
@@ -388,7 +389,8 @@ function buildPerpetualEscapementCore(ctx = {}) {
 const VEST_ID = 'c3_cw_garment_artificer_brass_buckle_vest';
 const TOOLBELT_ID = 'c3_cw_garment_caliper_toolbelt_holster';
 
-export const GARMENT_ENTRIES = Object.freeze([
+export const GARMENT_ENTRIES = Object.freeze(
+  [
   (() => {
     const iconRecipe = makeIconRecipe(VEST_ID, 'mat_c3_cw_matte', 'mat_c3_cw_metal');
     const garmentMeta = {
@@ -566,12 +568,14 @@ export const GARMENT_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildCaliperToolbeltHolster(ctx),
     });
   })(),
-]);
+  ].map(upgradeClockworkEntry)
+);
 
 const CROSSBOW_ID = 'c3_cw_wep_ratchet_repeating_heavy_crossbow';
 const ORGAN_ID = 'c3_cw_inst_brass_reed_portative_organ';
 
-export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
+export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze(
+  [
   (() => {
     const col = makeAabbCollider(
       `${CROSSBOW_ID}_col_0`,
@@ -731,12 +735,14 @@ export const WEAPON_AND_INSTRUMENT_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildBrassReedPortativeOrgan(ctx),
     });
   })(),
-]);
+  ].map(upgradeClockworkEntry)
+);
 
 const AUTOMATON_ID = 'c3_cw_mon_ruin_clockwork_survey_automaton';
 const RELIC_CORE_ID = 'c3_cw_relic_perpetual_escapement_core';
 
-export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
+export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze(
+  [
   (() => {
     const col = makeAabbCollider(
       `${AUTOMATON_ID}_col_body`,
@@ -920,4 +926,5 @@ export const AUTOMATON_AND_RELIC_ENTRIES = Object.freeze([
       buildVisual: (ctx = {}) => buildPerpetualEscapementCore(ctx),
     });
   })(),
-]);
+  ].map(upgradeClockworkEntry)
+);

@@ -31,6 +31,7 @@ import {
   applySteppeBuildingProsperity,
   buildSteppeVisualHandle,
 } from './steppeVoxelEngine.js';
+import { upgradeSteppeKhanateEntry } from './mastercraftPart1.js';
 
 const POLITY_ID = 'neutral_steppe_nomad_khanate';
 const PACK_DOMAIN = 'cultures';
@@ -1318,7 +1319,8 @@ function createSteppeWildMustangEntry() {
  * Assemble All 12 Steppe Nomad Khanate Cultural Entries
  * ========================================================================== */
 
-export const STEPPE_KHANATE_ENTRIES = Object.freeze([
+export const STEPPE_KHANATE_ENTRIES = Object.freeze(
+  [
   // 1-2: Buildings (`voxelSizeMeters = 0.11m`, `-2.2m` plinth, `doorClearWidthM = 1.76m >= 1.6m`)
   createSteppeBuildingEntry({
     ownerNum: 701,
@@ -1602,4 +1604,5 @@ export const STEPPE_KHANATE_ENTRIES = Object.freeze([
   // 11-12: Sacred Relic & Steppe Wildlife
   createSkywolfPaizaEntry(),
   createSteppeWildMustangEntry(),
-]);
+  ].map(upgradeSteppeKhanateEntry)
+);
