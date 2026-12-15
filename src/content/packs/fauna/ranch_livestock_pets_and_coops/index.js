@@ -21,6 +21,7 @@ import { RANCH_COMPANION_PETS_SPECS } from './ranchCompanionPetsCatalog.js';
 import { RANCH_COOPS_PROPS_SPECS } from './ranchCoopsPropsCatalog.js';
 import { RANCH_LIVESTOCK_SPECS } from './ranchLivestockCatalog.js';
 import { RANCH_SCULPTORS } from './ranchSculptors.js';
+import { upgradeRanchPart1Entry } from './mastercraftPart1.js';
 import {
   SHARED_RANCH_MATERIALS,
   buildRanchVisualHandle,
@@ -289,7 +290,7 @@ function createRanchEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
-const RANCH_ENTRIES = Object.freeze(ALL_36_SPECS.map(createRanchEntryDescriptor));
+const RANCH_ENTRIES = Object.freeze(ALL_36_SPECS.map((spec) => upgradeRanchPart1Entry(createRanchEntryDescriptor(spec))));
 
 const activePackRecords = new Set();
 
