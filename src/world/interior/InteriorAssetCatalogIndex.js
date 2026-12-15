@@ -16,6 +16,14 @@ const roles = [
 const actions = {chair:'sit',bar:'trade',counter:'trade',anvil:'craft',forge:'craft',hearth:'craft',
   alchemy:'craft',tailor:'tailor',bed:'sleep',books:'read',desk:'read',storage:'store',shelf:'read',table:'sit',light:'light'};
 
+function clearApproach(p,hx,hz) {
+  if (!p) return p;
+  const pad=.3, ax=Math.abs(p.x), az=Math.abs(p.z);
+  if (ax>=hx+pad || az>=hz+pad) return p;
+  if (ax/Math.max(hx,.1)>=az/Math.max(hz,.1)) return {...p,x:(p.x<0?-1:1)*(hx+pad)};
+  return {...p,z:(p.z<0?-1:1)*(hz+pad)};
+}
+
 export function indexInteriorAssets(entries) {
   const index = new Map();
   for (const e of entries) {
@@ -25,17 +33,24 @@ export function indexInteriorAssets(entries) {
     if (!role || !e.bounds || (!e.furnishingMeta && !['rug','clutter'].includes(role))) continue;
     const { min,max } = e.bounds;
     const hx = Math.max(Math.abs(min.x),Math.abs(max.x)), hz = Math.max(Math.abs(min.z),Math.abs(max.z));
-    // The trestle has a built-in centrepiece. These are its two bare oak end boards at y=.84.
-    const trestle = e.id==='c1_furn_trestle_feast_dining_table' && e.craftTier!=='v3_mastercraft';
-    const supports = meta.supportRects || (trestle ? [-.72,.72].map(x=>({x,z:0,hx:.15,hz:.30})) : []);
-    const surfaceTopY = meta.surfaceTopY ?? (trestle ? .84 : null);
+    // Known bare oak tabletop rects on trestle table (legacy y=.84, V3 mastercraft y=.816 away from baked runner/plates).
+    const isTrestle = e.id==='c1_furn_trestle_feast_dining_table';
+    const trestleLegacy = isTrestle && e.craftTier!=='v3_mastercraft';
+    const trestleV3 = isTrestle && e.craftTier==='v3_mastercraft';
+    const supports = meta.supportRects || (trestleLegacy
+      ? [-.72,.72].map(x=>({x,z:0,hx:.15,hz:.30}))
+      : trestleV3
+        ? [{x:-.07,z:-.25,hx:.26,hz:.135},{x:-.07,z:.26,hx:.26,hz:.135}]
+        : []);
+    const surfaceTopY = meta.surfaceTopY ?? (trestleLegacy ? .84 : trestleV3 ? .816 : null);
+    const approaches = (meta.interactionSockets || []).map(s=>clearApproach(s.approachLocal?.position,hx,hz));
     const item = { assetId:e.id,role,hx,hz,height:max.y-min.y,base:min.y,
       footprint:[hx*2,hz*2],wallAffinity:meta.wallAffinity ?? !['chair','table','clutter','rug'].includes(role),
       surfaceTopY, supports, supportsClutter:Number.isFinite(surfaceTopY)&&supports.length>0,
       interactionType:meta.interactionType || actions[role] || null, culture:meta.culture || e.polityId,
       wealthTier:meta.wealthTier || 0,
-      approach:meta.interactionSockets?.[0]?.approachLocal?.position,
-      approaches:(meta.interactionSockets || []).map(s=>s.approachLocal?.position) };
+      approach:approaches[0],
+      approaches };
     if (!index.has(role)) index.set(role,[]);
     index.get(role).push(item);
   }
