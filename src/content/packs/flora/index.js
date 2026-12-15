@@ -2,14 +2,15 @@
  * @file src/content/packs/flora/index.js
  * Track C Carbon Subagent C1-02 / C5-09 / R1-02 (`flora`): `pack_c1_flora_instanced_botany`.
  *
- * Exports 28 V2 sculpted single-draw-call instanced micro-voxel botanical, fungal,
+ * Exports 28 V2/V3 sculpted single-draw-call instanced micro-voxel botanical, fungal,
  * mineral-crystal, woodland-relic, aquatic, pergola, and agricultural assets
  * (16 C1 canonical + 12 C5 seasonal canopy & woodland/waterside/rural micro-flora)
- * strictly conforming to AssetPackContract (contractVersion = 1) and VoxelCraftKernel V2.
+ * strictly conforming to AssetPackContract (contractVersion = 1) and VoxelCraftKernel V2/V3.
  */
 
 import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
 import { cherry } from './cherry.js';
+import { upgradeC1FloraPart1Entry } from './mastercraftPart1.js';
 import { BiomeAndLandformBase } from '../../../registry/PolymorphicBaseClasses.js';
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../contracts/validators.js';
 import {
@@ -203,5 +204,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c1_flora_spring_blossom_cherry_tree') return upgrade(entry, cherry, 0.04, [164, 145, 146]);
-  return entry;
+  return upgradeC1FloraPart1Entry(entry);
 }
