@@ -3,508 +3,749 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <title>烬冠之门 | 灰帆自由港在线展示门户</title>
+  <title>烬冠之门 | 典藏展示馆</title>
   <style>
-    :root {
-      --ink: #0f2027;
-      --ink-deep: #09161c;
-      --teal: #18353f;
-      --teal-raised: #204552;
-      --paper: #f3ead8;
-      --paper-muted: #b6c9c8;
-      --vermilion: #b8422b;
-      --vermilion-deep: #8b2f1d;
-      --apricot: #d98e46;
-      --apricot-bright: #f2c484;
-      --rule: rgba(180, 222, 212, 0.22);
-      --rule-warm: rgba(217, 142, 70, 0.48);
-      --shadow-card: 0 12px 28px rgba(4, 14, 19, 0.52);
-      --shadow-card-hover: 0 16px 34px rgba(4, 14, 19, 0.68);
+    .portal-hero {
+      position: relative;
+      width: 100%;
+      min-height: clamp(460px, 72dvh, 660px);
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+      background-color: #0b1a22;
+      color: #f4f6f6;
+      padding:
+        calc(var(--mg-header-h) + var(--mg-safe-top) + 48px)
+        max(20px, var(--mg-safe-right))
+        clamp(48px, 8vh, 84px)
+        max(20px, var(--mg-safe-left));
     }
 
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
+    .portal-hero-media {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: 62% 38%;
+      user-select: none;
+      pointer-events: none;
     }
 
-    html,
-    body {
-      min-height: 100%;
-      background: var(--ink);
-      color: var(--paper);
-      font-family: var(--cc-copy, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif);
-      font-size: 15px;
-      line-height: 1.6;
-      -webkit-font-smoothing: antialiased;
-    }
-
-    body {
+    .portal-hero-scrim {
+      position: absolute;
+      inset: 0;
       background:
-        linear-gradient(160deg, rgba(9, 22, 28, 0.96) 0%, rgba(15, 32, 39, 0.94) 55%, rgba(24, 53, 63, 0.95) 100%);
+        linear-gradient(104deg, rgba(9, 22, 29, 0.88) 0%, rgba(9, 22, 29, 0.64) 44%, rgba(9, 22, 29, 0.12) 82%, rgba(9, 22, 29, 0.2) 100%),
+        linear-gradient(180deg, rgba(9, 22, 29, 0.42) 0%, rgba(9, 22, 29, 0) 28%, rgba(9, 22, 29, 0.72) 100%);
+      pointer-events: none;
+    }
+
+    .portal-hero-inner {
+      position: relative;
+      z-index: 2;
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
       display: flex;
       flex-direction: column;
-      padding:
-        calc(24px + var(--cc-safe-top, 0px))
-        calc(20px + var(--cc-safe-right, 0px))
-        calc(28px + var(--cc-safe-bottom, 0px))
-        calc(20px + var(--cc-safe-left, 0px));
+      align-items: flex-start;
+      gap: 20px;
     }
 
-    .portal-shell {
+    .portal-hero h1 {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: clamp(2.1rem, 5.2vw, 4.25rem);
+      font-weight: 700;
+      line-height: 1.08;
+      letter-spacing: -0.025em;
+      color: #ffffff;
+      max-width: none;
+    }
+
+    .portal-hero-copy {
+      margin: 0;
+      font-size: var(--mg-text-body);
+      line-height: 1.65;
+      color: rgba(244, 246, 246, 0.9);
+      max-width: 44ch;
+    }
+
+    .portal-primary-cta {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 48px;
+      padding: 0 24px;
+      border: 1px solid var(--mg-seal);
+      border-radius: 4px;
+      background-color: var(--mg-seal);
+      color: var(--mg-seal-ink);
+      text-decoration: none;
+      font-size: var(--mg-text-body);
+      font-weight: 600;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        transform var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .portal-primary-cta:hover {
+      background-color: var(--mg-seal-hover);
+      border-color: var(--mg-seal-hover);
+      transform: translateY(-1px);
+    }
+
+    /* Main museum content flow */
+    .portal-main {
       width: 100%;
-      max-width: 1080px;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding:
+        clamp(48px, 7vh, 80px)
+        max(20px, var(--mg-safe-right))
+        clamp(48px, 7vh, 72px)
+        max(20px, var(--mg-safe-left));
+      display: flex;
+      flex-direction: column;
+      gap: clamp(56px, 8vh, 88px);
+    }
+
+    .section-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--mg-border);
+      margin-bottom: 28px;
+    }
+
+    .section-head h2 {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: var(--mg-text-heading);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      color: var(--mg-ink);
+    }
+
+    .section-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 44px;
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-accent);
+      text-decoration: none;
+      transition: color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .section-link:hover {
+      color: var(--mg-accent-hover);
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    /* 3 Main Exhibition Wings — clean architectural columns with hairline rules */
+    .wings-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 0;
+      border-top: 1px solid var(--mg-border);
+      border-bottom: 1px solid var(--mg-border);
+      background-color: var(--mg-paper);
+    }
+
+    .wing-item {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 20px;
+      padding: 32px 28px;
+      text-decoration: none;
+      color: var(--mg-ink);
+      border-right: 1px solid var(--mg-border);
+      transition: background-color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .wing-item:last-child {
+      border-right: none;
+    }
+
+    .wing-item:hover {
+      background-color: var(--mg-surface);
+    }
+
+    .wing-body {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .wing-title {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: var(--mg-text-body);
+      font-weight: 700;
+      color: var(--mg-ink);
+      letter-spacing: 0.01em;
+    }
+
+    .wing-meta {
+      margin: 0;
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      font-variant-numeric: tabular-nums;
+      color: var(--mg-accent);
+    }
+
+    .wing-desc {
+      margin: 0;
+      font-size: var(--mg-text-body);
+      color: var(--mg-ink-muted);
+      line-height: 1.65;
+    }
+
+    .wing-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-ink);
+      transition:
+        color var(--mg-dur-fast) var(--mg-ease),
+        transform var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .wing-item:hover .wing-action {
+      color: var(--mg-accent);
+      transform: translateX(3px);
+    }
+
+    /* Curated Exhibits — architectural specimen plates, zero nested cages */
+    .featured-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 28px 24px;
+    }
+
+    .exhibit-plate {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      text-decoration: none;
+      color: var(--mg-ink);
+    }
+
+    .exhibit-visual {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background-color: var(--mg-surface);
+      border: 1px solid var(--mg-border);
+      border-radius: 4px;
+      overflow: hidden;
+      color: var(--mg-ink);
+      transition:
+        background-color var(--mg-dur-mid) var(--mg-ease),
+        border-color var(--mg-dur-mid) var(--mg-ease),
+        transform var(--mg-dur-mid) var(--mg-ease);
+    }
+
+    .exhibit-visual--dark {
+      background-color: #13242d;
+      border-color: #263d48;
+      color: #dce9ea;
+    }
+
+    .exhibit-plate:hover .exhibit-visual {
+      border-color: var(--mg-accent);
+      transform: translateY(-2px);
+    }
+
+    .exhibit-visual svg {
+      width: 72%;
+      height: 72%;
+      transition: transform var(--mg-dur-mid) var(--mg-ease);
+    }
+
+    .exhibit-plate:hover .exhibit-visual svg {
+      transform: scale(1.04);
+    }
+
+    .exhibit-info {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+    }
+
+    .exhibit-title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .exhibit-name {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: var(--mg-text-body);
+      font-weight: 700;
+      color: var(--mg-ink);
+    }
+
+    .exhibit-plate:hover .exhibit-name {
+      color: var(--mg-accent);
+    }
+
+    .exhibit-kind {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      white-space: nowrap;
+    }
+
+    .exhibit-desc {
+      margin: 0;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      line-height: 1.55;
+    }
+
+    /* Recent strip (hidden until user views assets) */
+    .recent-section {
+      padding-top: 24px;
+      border-top: 1px solid var(--mg-border);
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px 20px;
+    }
+
+    .recent-section[hidden] {
+      display: none;
+    }
+
+    .recent-label {
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-ink-muted);
+      white-space: nowrap;
+    }
+
+    .recent-list {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px 18px;
+    }
+
+    .recent-link {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-accent);
+      text-decoration: none;
+      min-height: 36px;
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .recent-link:hover {
+      text-decoration: underline;
+      text-underline-offset: 4px;
+    }
+
+    /* Quiet Secondary Engineering Index & Footer */
+    .portal-footer {
+      width: 100%;
+      border-top: 1px solid var(--mg-border);
+      background-color: var(--mg-surface);
+      padding:
+        36px
+        max(20px, var(--mg-safe-right))
+        calc(36px + var(--mg-safe-bottom))
+        max(20px, var(--mg-safe-left));
+    }
+
+    .portal-footer-inner {
+      max-width: 1200px;
       margin: 0 auto;
       display: flex;
       flex-direction: column;
       gap: 24px;
-      flex: 1;
     }
 
-    .portal-hero {
-      position: relative;
-      overflow: hidden;
-      background:
-        linear-gradient(112deg, rgba(15, 32, 39, 0.95) 0%, rgba(24, 53, 63, 0.86) 58%, rgba(15, 32, 39, 0.93) 100%),
-        var(--cc-scene) center / cover no-repeat;
-      border: 1px solid var(--rule);
-      border-top: 2px solid var(--apricot);
-      border-radius: 4px;
-      padding: 28px 32px;
-      box-shadow: var(--shadow-card);
-    }
-
-    .hero-top {
+    .secondary-index {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
+      align-items: baseline;
       flex-wrap: wrap;
-      gap: 12px;
-      margin-bottom: 14px;
+      gap: 10px 28px;
     }
 
-    .hero-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .hero-crest {
-      width: 34px;
-      height: 34px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--vermilion);
-      border: 1px solid var(--apricot);
-      border-radius: 3px;
-      color: var(--paper);
-      flex-shrink: 0;
-    }
-
-    .hero-kicker {
-      font-size: 12px;
-      letter-spacing: 0.14em;
-      text-transform: uppercase;
-      color: var(--apricot-bright);
+    .secondary-index-title {
+      font-size: var(--mg-text-sm);
       font-weight: 600;
-    }
-
-    .hero-status {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      padding: 4px 10px;
-      background: rgba(9, 22, 28, 0.88);
-      border: 1px solid var(--rule);
-      border-radius: 3px;
-      font-size: 12px;
-      color: var(--paper-muted);
-    }
-
-    .status-pip {
-      width: 7px;
-      height: 7px;
-      border-radius: 1px;
-      background: var(--apricot);
-      flex-shrink: 0;
-    }
-
-    .portal-hero h1 {
-      font-family: var(--cc-display, "Songti SC", "STSong", "Noto Serif CJK SC", serif);
-      font-size: clamp(26px, 3.2vw, 36px);
-      font-weight: 700;
-      letter-spacing: 0.06em;
-      color: var(--paper);
-      line-height: 1.25;
-      margin-bottom: 10px;
-    }
-
-    .hero-lead {
-      max-width: 680px;
-      font-size: 14.5px;
-      color: var(--paper-muted);
-      line-height: 1.65;
-    }
-
-    .portal-grid {
-      display: grid;
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      gap: 18px;
-    }
-
-    .portal-card {
-      position: relative;
-      display: flex;
-      flex-direction: column;
-      justify-content: space-between;
-      gap: 16px;
-      padding: 22px 22px 20px 24px;
-      background: linear-gradient(180deg, var(--teal) 0%, var(--ink) 100%);
-      border: 1px solid var(--rule);
-      border-left: 3px solid var(--vermilion);
-      border-radius: 4px;
-      color: var(--paper);
-      text-decoration: none;
-      box-shadow: var(--shadow-card);
-      transition: transform var(--cc-ease, 170ms ease), border-color var(--cc-ease, 170ms ease), background var(--cc-ease, 170ms ease), box-shadow var(--cc-ease, 170ms ease);
-    }
-
-    .pilot-card { grid-column: 1 / -1; border-left-color: var(--apricot-bright); }
-
-    .portal-card:hover {
-      transform: translateY(-3px);
-      background: linear-gradient(180deg, var(--teal-raised) 0%, var(--teal) 100%);
-      border-color: var(--rule-warm);
-      border-left-color: var(--apricot-bright);
-      box-shadow: var(--shadow-card-hover);
-    }
-
-    .portal-card:focus-visible {
-      outline: 2px solid var(--apricot-bright);
-      outline-offset: 2px;
-    }
-
-    .card-head {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      gap: 12px;
-    }
-
-    .card-icon {
-      width: 38px;
-      height: 38px;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      background: var(--ink-deep);
-      border: 1px solid var(--rule-warm);
-      border-radius: 3px;
-      color: var(--apricot-bright);
-      flex-shrink: 0;
-    }
-
-    .card-index {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11px;
-      letter-spacing: 0.08em;
-      padding: 3px 8px;
-      background: rgba(9, 22, 28, 0.82);
-      border: 1px solid var(--rule);
-      border-radius: 3px;
-      color: var(--apricot);
+      color: var(--mg-ink);
       white-space: nowrap;
     }
 
-    .card-body {
-      display: flex;
-      flex-direction: column;
-      gap: 8px;
-    }
-
-    .card-title {
-      font-family: var(--cc-display, "Songti SC", "STSong", "Noto Serif CJK SC", serif);
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      color: var(--paper);
-      line-height: 1.3;
-    }
-
-    .card-desc {
-      font-size: 13.5px;
-      color: var(--paper-muted);
-      line-height: 1.65;
-    }
-
-    .card-desc code {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12px;
-      color: var(--apricot-bright);
-      background: rgba(9, 22, 28, 0.72);
-      border: 1px solid var(--rule);
-      border-radius: 3px;
-      padding: 1px 5px;
-    }
-
-    .card-foot {
+    .secondary-links {
       display: flex;
       align-items: center;
-      justify-content: space-between;
-      padding-top: 12px;
-      border-top: 1px solid var(--rule);
-      font-size: 12.5px;
-      color: var(--apricot-bright);
-      font-weight: 600;
+      flex-wrap: wrap;
+      gap: 6px 24px;
     }
 
-    .card-cta {
+    .secondary-link {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      background: linear-gradient(180deg, var(--vermilion) 0%, var(--vermilion-deep) 100%);
-      border: 1px solid var(--apricot);
-      border-radius: 3px;
-      color: var(--paper);
-      font-size: 12px;
-      letter-spacing: 0.04em;
+      min-height: 40px;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      text-decoration: none;
+      transition: color var(--mg-dur-fast) var(--mg-ease);
     }
 
-    .card-route {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11.5px;
-      color: var(--paper-muted);
-      font-weight: 400;
+    .secondary-link:hover {
+      color: var(--mg-accent);
+      text-decoration: underline;
+      text-underline-offset: 4px;
     }
 
-    .portal-footer {
-      margin-top: auto;
-      padding: 16px 20px;
-      background: var(--ink-deep);
-      border: 1px solid var(--rule);
-      border-radius: 4px;
+    .footer-meta-row {
+      padding-top: 20px;
+      border-top: 1px solid var(--mg-border);
       display: flex;
       align-items: center;
       justify-content: space-between;
       flex-wrap: wrap;
-      gap: 10px 20px;
-      font-size: 12.5px;
-      color: var(--paper-muted);
+      gap: 12px 20px;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
     }
 
-    .footer-note strong {
-      color: var(--paper);
-      font-weight: 600;
+    .footer-cache-actions {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
     }
 
-    .footer-meta {
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 11.5px;
-      color: var(--apricot);
+    .footer-clear-btn {
+      min-height: 40px;
+      padding: 0 12px;
+      border: 1px solid var(--mg-border-strong);
+      border-radius: 4px;
+      background-color: var(--mg-paper);
+      color: var(--mg-ink);
+      font-size: var(--mg-text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      transition:
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
     }
 
-    @media (max-width: 760px) {
-      .portal-hero {
-        padding: 20px 18px;
-      }
+    .footer-clear-btn:hover {
+      border-color: var(--mg-seal);
+      color: var(--mg-seal);
+    }
 
-      .portal-grid {
+    @media (max-width: 960px) {
+      .wings-grid {
         grid-template-columns: 1fr;
       }
 
-      .portal-card {
-        padding: 18px 18px 16px 20px;
+      .wing-item {
+        border-right: none;
+        border-bottom: 1px solid var(--mg-border);
+        padding: 24px 20px;
+      }
+
+      .wing-item:last-child {
+        border-bottom: none;
+      }
+
+      .featured-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+
+    @media (max-width: 600px) {
+      .portal-hero {
+        min-height: 62dvh;
+        padding-bottom: 36px;
+      }
+
+      .portal-hero-media {
+        object-position: 66% 35%;
+      }
+
+      .featured-grid {
+        grid-template-columns: 1fr;
+        gap: 24px;
+      }
+
+      .portal-main {
+        padding-top: 40px;
+        gap: 48px;
       }
     }
   </style>
-  <link rel="stylesheet" crossorigin href="./assets/tokens-DB5l4VBW.css">
+  <script type="module" crossorigin src="./assets/portal-Ckb9mwwR.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BdX5DvLD.js">
+  <link rel="modulepreload" crossorigin href="./assets/ShowcaseNav-BDft-4Gx.js">
+  <link rel="modulepreload" crossorigin href="./assets/06_wilderness_and_deepwell-D-OjENi-.js">
+  <link rel="modulepreload" crossorigin href="./assets/manifest-CPcThNsO.js">
+  <link rel="modulepreload" crossorigin href="./assets/index-COOoBukJ.js">
+  <link rel="stylesheet" crossorigin href="./assets/ShowcaseNav-DpNFDAmj.css">
 </head>
-<body>
-  <div class="portal-shell">
-    <header class="portal-hero">
-      <div class="hero-top">
-        <div class="hero-brand">
-          <span class="hero-crest" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 17l2-9 6 4 6-4 2 9H4z" />
-              <path d="M6 20h12" />
-            </svg>
-          </span>
-          <span class="hero-kicker">Chronicles of the Cinder Crown</span>
-        </div>
-        <span class="hero-status">
-          <span class="status-pip" aria-hidden="true"></span>
-          <span>在线轻量展台</span>
+<body class="mg-theme-light">
+  <header class="mg-header mg-header--overlay">
+    <div class="mg-header-inner">
+      <a class="mg-brand" href="./preview-portal.html">
+        <span class="mg-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l3-9 6 4.5L18 8l3 9H3z" />
+            <path d="M5 20.5h14" />
+          </svg>
         </span>
+        <span>烬冠之门<span class="mg-brand-sub">典藏馆</span></span>
+      </a>
+
+      <nav class="mg-nav" aria-label="展馆主导航">
+        <a class="mg-nav-link" href="./preview-portal.html" aria-current="page">展馆首页</a>
+        <a class="mg-nav-link" href="./asset-viewer.html">3D 素材画廊</a>
+        <a class="mg-nav-link" href="./world-chronicle.html">故事与世界典藏</a>
+      </nav>
+
+      <div class="mg-header-actions">
+        <button id="mg-cache-trigger" class="mg-util-btn" type="button" aria-expanded="false" aria-controls="mg-cache-popover">
+          缓存
+        </button>
+        <div id="mg-cache-popover" class="mg-cache-popover" hidden>
+          <p class="mg-cache-popover-title">展馆缓存管理</p>
+          <p class="mg-cache-popover-desc">清理已保存的最近浏览、阅读进度与离线缓存，释放浏览器本地空间。</p>
+          <div class="mg-cache-stats">
+            <div>
+              <span class="mg-cache-stat-label">本地记录</span>
+              <span id="mg-cache-storage-stat" class="mg-cache-stat-value">0 条</span>
+            </div>
+            <div>
+              <span class="mg-cache-stat-label">三维预览池</span>
+              <span id="mg-cache-gpu-stat" class="mg-cache-stat-value">0 / 6 项</span>
+            </div>
+          </div>
+          <button id="mg-cache-clear-btn" class="mg-cache-clear-btn" type="button">立即清理缓存</button>
+          <p id="mg-cache-feedback" class="mg-cache-feedback" aria-live="polite"></p>
+        </div>
       </div>
-      <h1>烬冠之门｜灰帆自由港展示门户</h1>
-      <p class="hero-lead">
-        面向远程浏览与实机评审的独立静态展示入口。可直接检视 Voxel V3 精雕金标样板（含双层室内剖切与生物骨骼动作）、百包微体素素材馆、实时光影引擎、重构界面与 3D 混合试制展厅。
-      </p>
-    </header>
+    </div>
+  </header>
 
-    <main class="portal-grid" aria-label="展示入口列表">
-      <a class="portal-card" href="./asset-viewer.html?craft=v3&spin=0">
-        <div class="card-head">
-          <span class="card-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 2l3 6 6 .8-4.4 4.2 1.1 6L12 16l-5.7 3 1.1-6L3 8.8 9 8l3-6z" />
-            </svg>
-          </span>
-          <span class="card-index">01 / VOXEL V3</span>
-        </div>
-        <div class="card-body">
-          <h2 class="card-title">Voxel V3 精雕金标展馆</h2>
-          <p class="card-desc">
-            直达 7 大类 11 件 V3 示范件：支持建筑双层室内实时剖切、28 骨冰脊龙 / 24 骨梅花鹿五态动作播放与 <code>0.006m</code> 微体素特写。
-          </p>
-        </div>
-        <div class="card-foot">
-          <span class="card-route">./asset-viewer.html?craft=v3&amp;spin=0</span>
-          <span class="card-cta">
-            <span>检视金标</span>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </span>
-        </div>
+  <section class="portal-hero" aria-label="展馆开屏">
+    <img class="portal-hero-media" src="./assets/freeport-D0SYXNIj.webp" alt="" aria-hidden="true" />
+    <div class="portal-hero-scrim" aria-hidden="true"></div>
+    <div class="portal-hero-inner">
+      <h1>烬冠之门典藏馆</h1>
+      <p class="portal-hero-copy">检视灰帆大自由港与四国大陆的 3D 工艺展品、原始纯故事初稿与五层世界观设定。</p>
+      <a class="portal-primary-cta" href="./asset-viewer.html">
+        <span>进入 3D 素材画廊</span>
+        <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 8h10M9 4l4 4-4 4" />
+        </svg>
       </a>
+    </div>
+  </section>
 
-      <a class="portal-card" href="./asset-viewer.html">
-        <div class="card-head">
-          <span class="card-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
-              <path d="M12 12l8-4.5M12 12v9M12 12L4 7.5" />
-            </svg>
-          </span>
-          <span class="card-index">02 / 100 PACKS</span>
-        </div>
-        <div class="card-body">
-          <h2 class="card-title">百包精雕 3D 素材馆</h2>
-          <p class="card-desc">
-            浏览全部 100 个懒加载资源包、2,661 件微体素模型，支持 V3 筛选、360° 旋转、人像比例尺与工艺参数检查。
-          </p>
-        </div>
-        <div class="card-foot">
-          <span class="card-route">./asset-viewer.html</span>
-          <span class="card-cta">
-            <span>进入展馆</span>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </span>
-        </div>
-      </a>
+  <main class="portal-main">
+    <section aria-labelledby="heading-wings">
+      <div class="section-head">
+        <h2 id="heading-wings">核心展区</h2>
+      </div>
 
-      <a class="portal-card" href="./asset-viewer.html?preset=audit12">
-        <div class="card-head">
-          <span class="card-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="4" width="16" height="16" rx="2" />
-              <path d="M8.5 12.2l2.3 2.3 4.7-4.8" />
-            </svg>
-          </span>
-          <span class="card-index">03 / AUDIT 12</span>
-        </div>
-        <div class="card-body">
-          <h2 class="card-title">12 基准件精雕抽检</h2>
-          <p class="card-desc">
-            一键直达农舍、悬赏大厅、冰脊龙、霜角大剑、账房掌柜台、鱼类与衣着对比。
-          </p>
-        </div>
-        <div class="card-foot">
-          <span class="card-route">./asset-viewer.html?preset=audit12</span>
-          <span class="card-cta">
-            <span>直达抽检</span>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </span>
-        </div>
-      </a>
+      <div class="wings-grid">
+        <a class="wing-item" href="./asset-viewer.html">
+          <div class="wing-body">
+            <h3 class="wing-title">3D 素材画廊</h3>
+            <p id="wing-gallery-meta" class="wing-meta">读取展馆目录中...</p>
+            <p class="wing-desc">按需载入全库建筑、生物、器物与衣橱展品，支持双层剖切、骨骼动作、四面立面与昼夜布光检视。</p>
+          </div>
+          <span class="wing-action">进入素材画廊 →</span>
+        </a>
 
-      <a class="portal-card" href="./lighting-preview.html">
-        <div class="card-head">
-          <span class="card-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="4" />
-              <path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M18.4 5.6l-1.8 1.8M7.4 16.6l-1.8 1.8" />
-            </svg>
-          </span>
-          <span class="card-index">04 / LIGHTING</span>
-        </div>
-        <div class="card-body">
-          <h2 class="card-title">灰帆自由港实时光影</h2>
-          <p class="card-desc">
-            正午/黄昏/夜幕/雨后实时阴影 + <code>WarmLightPool</code> 暖光开关 A/B 对比。
-          </p>
-        </div>
-        <div class="card-foot">
-          <span class="card-route">./lighting-preview.html</span>
-          <span class="card-cta">
-            <span>开启实景</span>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </span>
-        </div>
-      </a>
+        <a class="wing-item" href="./world-chronicle.html#stories">
+          <div class="wing-body">
+            <h3 class="wing-title">故事初稿馆</h3>
+            <p id="wing-stories-meta" class="wing-meta">读取故事目录中...</p>
+            <p class="wing-desc">只收录未经拆解的原始纯故事初稿，专注清爽纸面排版，并可从文中设定直达世界词条。</p>
+          </div>
+          <span class="wing-action">阅读纯故事初稿 →</span>
+        </a>
 
-      <a class="portal-card" href="./ui-preview.html">
-        <div class="card-head">
-          <span class="card-icon" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="4" width="18" height="16" rx="2" />
-              <path d="M3 9h18M9 9v11" />
-            </svg>
-          </span>
-          <span class="card-index">05 / UI PREVIEW</span>
-        </div>
-        <div class="card-body">
-          <h2 class="card-title">灰帆港重构 UI 实机预览</h2>
-          <p class="card-desc">
-            标题页、创角流程、HUD、行旅手札与设置面板独立交互预览。
-          </p>
-        </div>
-        <div class="card-foot">
-          <span class="card-route">./ui-preview.html</span>
-          <span class="card-cta">
-            <span>体验界面</span>
-            <svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M3 8h10M9 4l4 4-4 4" />
-            </svg>
-          </span>
-        </div>
-      </a>
-      <a class="portal-card pilot-card" href="./3d-pilot-viewer.html">
-        <div class="card-head">
-          <span class="card-icon" aria-hidden="true">
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
-              <path d="M12 2 2 9l4 11h12l4-11zM2 9h20L12 2 6 20 12 9l6 11L12 2" />
-            </svg>
-          </span>
-          <span class="card-index">06 / 3D PILOT</span>
-        </div>
-        <div class="card-body">
-          <h2 class="card-title">3D 混合试制展厅（10 款同台）</h2>
-          <p class="card-desc">同台对比 7 款代码生成 3D（人物/飞龙/巨狼/工坊/客栈/披风试穿）与 3 款本地 MLX 图生 3D 模型。</p>
-        </div>
-        <div class="card-foot">
-          <span class="card-route">./3d-pilot-viewer.html</span>
-          <span class="card-cta">进入展厅</span>
-        </div>
-      </a>
-    </main>
+        <a class="wing-item" href="./world-chronicle.html#codex">
+          <div class="wing-body">
+            <h3 class="wing-title">世界观与词条典藏</h3>
+            <p id="wing-codex-meta" class="wing-meta">读取设定词条中...</p>
+            <p class="wing-desc">实时同步五层通用设定库与四城一港地区志，展开查看来源链、前置依赖及绑定的 3D 展品。</p>
+          </div>
+          <span class="wing-action">查阅世界典藏 →</span>
+        </a>
+      </div>
+    </section>
 
-    <footer class="portal-footer">
-      <p class="footer-note">
-        <strong>轻量级静态展台说明：</strong>本门户仅用于在线检视 3D 素材、实时光影与重构 UI，绝不自动载入重型开放世界主游戏包。
-      </p>
-      <span class="footer-meta">FREEPORT STATIC SHOWCASE</span>
-    </footer>
-  </div>
+    <section aria-labelledby="heading-featured">
+      <div class="section-head">
+        <h2 id="heading-featured">精选直达展品</h2>
+        <a class="section-link" href="./asset-viewer.html?craft=v3&amp;spin=0">查看全部 V3 精雕展品 →</a>
+      </div>
+
+      <div class="featured-grid">
+        <a class="exhibit-plate" href="./asset-viewer.html?asset=exemplar_arcade&amp;craft=v3&amp;spin=0">
+          <div class="exhibit-visual">
+            <svg viewBox="0 0 220 130" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 108h176M32 34h156M28 24h164v10H28z" />
+              <path d="M44 108V58a22 22 0 0 1 44 0v50" />
+              <path d="M88 108V58a22 22 0 0 1 44 0v50" />
+              <path d="M132 108V58a22 22 0 0 1 44 0v50" />
+              <path d="M66 36v-6M110 36v-6M154 36v-6M96 96h28v12H96z" stroke="#135e66" />
+            </svg>
+          </div>
+          <div class="exhibit-info">
+            <div class="exhibit-title-row">
+              <h3 class="exhibit-name">泉廊构件样板</h3>
+              <span class="exhibit-kind">建筑构件</span>
+            </div>
+            <p class="exhibit-desc">检视石拱承重、楔石分缝、檐下挑梁与廊边饮水槽细部。</p>
+          </div>
+        </a>
+
+        <a class="exhibit-plate" href="./asset-viewer.html?asset=c9_blp_fountain_atrium_courtyard&amp;pack=pack_c9_world_event_and_estate_blueprints&amp;craft=v3&amp;spin=0">
+          <div class="exhibit-visual exhibit-visual--dark">
+            <svg viewBox="0 0 220 130" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M26 106h168M36 106V52l30-20 30 20v54M124 106V52l30-20 30 20v54" />
+              <path d="M66 56h88M96 106V74h28v32" />
+              <ellipse cx="110" cy="92" rx="18" ry="6" stroke="#73cac2" />
+              <path d="M110 88V68M104 74c3-6 9-6 12 0" stroke="#73cac2" />
+            </svg>
+          </div>
+          <div class="exhibit-info">
+            <div class="exhibit-title-row">
+              <h3 class="exhibit-name">喷泉中庭合院</h3>
+              <span class="exhibit-kind">合院建筑</span>
+            </div>
+            <p class="exhibit-desc">支持双层室内剖切、四面立面正交、沿街平视与中庭水景近看。</p>
+          </div>
+        </a>
+
+        <a class="exhibit-plate" href="./asset-viewer.html?asset=exemplar_humpback&amp;craft=v3&amp;spin=0">
+          <div class="exhibit-visual exhibit-visual--dark">
+            <svg viewBox="0 0 220 130" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M30 74c24-28 74-34 114-14 14 7 26 8 40-2-6 12-4 20 8 28-18-2-30-6-42-12-26 18-76 22-120 0z" />
+              <path d="M88 76c-8 14-16 22-30 26 12-10 16-18 18-26" stroke="#73cac2" />
+              <path d="M36 96c26-6 52 6 78 0s52 6 76 0" stroke="#73cac2" stroke-opacity="0.65" />
+            </svg>
+          </div>
+          <div class="exhibit-info">
+            <div class="exhibit-title-row">
+              <h3 class="exhibit-name">近海座头鲸</h3>
+              <span class="exhibit-kind">巨型海兽</span>
+            </div>
+            <p class="exhibit-desc">检视流线放样躯体、长胸鳍与深海巨兽多态游动动作。</p>
+          </div>
+        </a>
+
+        <a class="exhibit-plate" href="./asset-viewer.html?asset=exemplar_fourfold_wyvern&amp;craft=v3&amp;spin=0">
+          <div class="exhibit-visual">
+            <svg viewBox="0 0 220 130" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M110 76L62 32l-26 22 40 24M110 76l48-44 26 22-40 24" stroke="#a83c24" />
+              <path d="M110 54v48M96 58l14-20 14 20M98 102l12-10 12 10" />
+              <path d="M62 32l8 38M158 32l-8 38" stroke-opacity="0.55" />
+            </svg>
+          </div>
+          <div class="exhibit-info">
+            <div class="exhibit-title-row">
+              <h3 class="exhibit-name">赤鳞飞龙</h3>
+              <span class="exhibit-kind">翼龙样板</span>
+            </div>
+            <p class="exhibit-desc">展开四段折叠翼骨，切换待机、扑击与振翅等骨骼动作。</p>
+          </div>
+        </a>
+
+        <a class="exhibit-plate" href="./asset-viewer.html?asset=exemplar_slime&amp;craft=v3&amp;spin=0">
+          <div class="exhibit-visual">
+            <svg viewBox="0 0 220 130" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M58 96c0-36 22-60 52-60s52 24 52 60c0 8-10 12-52 12s-52-4-52-12z" />
+              <circle cx="110" cy="76" r="15" stroke="#135e66" />
+              <circle cx="88" cy="66" r="4" stroke="#135e66" />
+              <circle cx="134" cy="60" r="5" stroke="#135e66" />
+              <circle cx="128" cy="86" r="3" stroke="#135e66" />
+            </svg>
+          </div>
+          <div class="exhibit-info">
+            <div class="exhibit-title-row">
+              <h3 class="exhibit-name">潮沼史莱姆</h3>
+              <span class="exhibit-kind">湿地魔物</span>
+            </div>
+            <p class="exhibit-desc">透过半透明凝胶表面观察悬浮发光核心与内部动态气泡。</p>
+          </div>
+        </a>
+
+        <a class="exhibit-plate" href="./asset-viewer.html?asset=exemplar_wearable_avatar&amp;craft=v3&amp;spin=0">
+          <div class="exhibit-visual exhibit-visual--dark">
+            <svg viewBox="0 0 220 130" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="110" cy="34" r="11" />
+              <path d="M84 54h52l10 54H74l10-54z" />
+              <path d="M96 54v54M124 54v54M84 64l-14 26M136 64l16 24" />
+              <rect x="148" y="88" width="12" height="16" rx="2" stroke="#e2a756" />
+              <path d="M154 84v4" stroke="#e2a756" />
+            </svg>
+          </div>
+          <div class="exhibit-info">
+            <div class="exhibit-title-row">
+              <h3 class="exhibit-name">港灯巡守</h3>
+              <span class="exhibit-kind">角色穿戴</span>
+            </div>
+            <p class="exhibit-desc">在穿戴与陈列底座之间切换，检查护臂、提灯与披风动作。</p>
+          </div>
+        </a>
+      </div>
+
+      <div id="portal-recent-section" class="recent-section" hidden>
+        <span class="recent-label">最近查看</span>
+        <div id="portal-recent-list" class="recent-list"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="portal-footer">
+    <div class="portal-footer-inner">
+      <div class="secondary-index">
+        <span class="secondary-index-title">次级工程预览</span>
+        <div class="secondary-links">
+          <a class="secondary-link" href="./asset-viewer.html?craft=v3&amp;spin=0">Voxel V3 精雕示范</a>
+          <a class="secondary-link" href="./asset-viewer.html?preset=audit12">12 件基准抽检</a>
+          <a class="secondary-link" href="./lighting-preview.html">灰帆港实时光影</a>
+          <a class="secondary-link" href="./ui-preview.html">重构界面预览</a>
+          <a class="secondary-link" href="./3d-pilot-viewer.html">3D 混合试制展厅</a>
+        </div>
+      </div>
+
+      <div class="footer-meta-row">
+        <span>轻量静态展示站，按需加载单个页面，不启动主游戏开放世界包。</span>
+        <div class="footer-cache-actions">
+          <span id="portal-footer-cache-note" aria-live="polite"></span>
+          <button id="portal-footer-clear-cache" class="footer-clear-btn" type="button">清理本地缓存</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+
 </body>
 </html>
