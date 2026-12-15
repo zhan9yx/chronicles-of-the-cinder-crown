@@ -22,6 +22,7 @@ import {
   createSubterraneanWonderStamper,
   SUBTERRANEAN_VOXEL_SIZE_M,
 } from './voxelSubterraneanMesher.js';
+import { upgradeSubterraneanStrataEntry } from './mastercraftPart1.js';
 
 const LEGACY_C1_VOXEL_M = 0.22;
 const V2_SCALE_RATIO = SUBTERRANEAN_VOXEL_SIZE_M / LEGACY_C1_VOXEL_M;
@@ -130,7 +131,9 @@ function createSubterraneanBiomeEntry(spec) {
   });
 }
 
-const ENTRIES = Object.freeze(SUBTERRANEAN_STRATA_SPECS.map(createSubterraneanBiomeEntry));
+const ENTRIES = Object.freeze(
+  SUBTERRANEAN_STRATA_SPECS.map((spec) => upgradeSubterraneanStrataEntry(createSubterraneanBiomeEntry(spec)))
+);
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
