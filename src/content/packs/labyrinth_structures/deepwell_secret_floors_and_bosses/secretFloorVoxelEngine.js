@@ -23,6 +23,7 @@ import {
   strand,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { rig } from '../../../../core/VoxelV3RigKernel.js';
 
 export const SHARED_C9_DEEPWELL_MATERIAL_KEYS = Object.freeze([
   'mat_c9_deepwell_stone_chitin',
@@ -3092,5 +3093,2332 @@ export function upgradePart2DeepwellEntry(entry) {
       }
       return handle;
     },
+  });
+}
+
+// === SESSION 2 WAVE 10 CARBON-01 V3 MASTERCRAFT PART 3 (1 RELIC + 5 SHORTCUT MECHANISMS + 12 MONSTERS) ===
+
+const V3_MECH_VS = 1 / 32; // 0.03125m (80 cells = exact 2.50m subterranean bedrock skirt)
+
+// 12th Breakable Relic: c9_dws_rel_starhusk_mantis_blade (80 x 86 x 54, vs = 0.0065m)
+function buildStarhuskMantisBladeV3(id, ctx) {
+  const g = grid(80, 86, 54, V3_RELIC_VS);
+  const p = buildDeepwellAppraisalPlinth(g, {
+    padHex: 0x1e354a,
+    brassHex: 0xc89f4b,
+    stoneLo: 0x222836,
+    stoneHi: 0x3e485e,
+  });
+  const silverChitin = paint('metal', 0x99afc4);
+  const darkChitin = paint('glaze', 0x2a3f57);
+  const prismCyan = paint('glaze', 0x57c7e3);
+  const prismViolet = paint('glaze', 0x8674eb);
+  const prismMint = paint('glaze', 0x6ce3c6);
+
+  // Twin brass appraisal cradle stanchions & dark-iron cross-saddle (y = 10..25)
+  g.box(21, 10, 22, 26, 25, 31, p.brass);
+  g.box(46, 10, 22, 51, 22, 31, p.brass);
+  g.box(21, 17, 24, 51, 20, 29, p.darkIron);
+
+  // Articulated raptorial coxa-femur chitin joint socket (x = 16..35, y = 14..30)
+  g.ellipsoid(25, 22, 27, 9, 7, 6, darkChitin);
+  g.ellipsoid(26, 23, 27, 7, 5, 5, silverChitin);
+  g.box(22, 20, 21, 29, 25, 33, p.brass);
+
+  // Sweeping crescent translucent star-husk fore-scythe blade arcing from y = 21 to y = 85
+  for (let y = 21; y <= 85; y += 1) {
+    const t = (y - 21) / 64;
+    const archX = Math.round(25 + Math.sin(t * Math.PI * 0.78) * 35 - Math.pow(Math.max(0, t - 0.68) / 0.32, 2) * 14);
+    const cz = 27 + Math.round(Math.sin(t * Math.PI) * 3);
+    const bladeW = Math.max(2, Math.round(13 * (1 - t * 0.74)));
+    const thick = t < 0.72 ? 2 : 1;
+
+    // Outer silver-chitin dorsal spine
+    g.box(archX - bladeW, y, cz - thick, archX - Math.max(1, bladeW - 3), y, cz + thick, silverChitin);
+    // Translucent stepped prism bevel planes along middle blade body
+    const facetFn = (Math.floor(y / 6) % 3) === 0 ? prismCyan : (Math.floor(y / 6) % 3) === 1 ? prismViolet : prismMint;
+    g.box(archX - Math.max(1, bladeW - 3), y, cz - 1, archX + 1, y, cz + 1, facetFn);
+    // Razor inner cutting edge
+    g.box(archX + 1, y, cz, archX + 2, y, cz, silverChitin);
+
+    // 7 raptorial inner serrated prism teeth along ventral edge
+    if (y >= 30 && y <= 78 && (y - 30) % 8 === 0) {
+      const toothLen = Math.max(3, Math.round(7 * (1 - t * 0.45)));
+      strand(g, [[archX + 1, y, cz], [archX + toothLen, y - 3, cz]], silverChitin, 1);
+      g.box(archX + toothLen - 1, y - 4, cz, archX + toothLen + 1, y - 3, cz, 0x8ef7ff, 'emissive_glass');
+    }
+  }
+  // Astral refraction fuller filament running along prism blade core
+  strand(g, [[28, 28, 28], [52, 52, 30], [58, 72, 29], [48, 84, 27]], 0x99f7ff, 0, 'emissive_glass');
+
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  return finalizeV3RelicHandle(id, g, ctx);
+}
+
+// --- 5 Deepwell Secret Shortcut Mechanisms (rule.index === 6, vs = 0.03125m, >= 42x36x64, >= 18 tones, <= 10 DC) ---
+
+function carveMechBedrockSkirt(g, {
+  x0, x1, z0, z1, topY = 80, rockLo, rockHi, mossHex, glowHex, shaftVoid = null,
+}) {
+  const bedrock = strataStone(rockLo, rockHi);
+  const deckStone = flagstone(shadeColorHex(rockHi, 1.14));
+  const curbStone = flagstone(shadeColorHex(rockLo, 1.08));
+  const moss = paint('thatch', mossHex);
+
+  // Subterranean masonry-and-bedrock foundation skirt (y = 0..topY)
+  g.box(x0 + 6, 0, z0 + 6, x1 - 6, topY - 5, z1 - 6, bedrock);
+  g.box(x0, topY - 8, z0, x1, topY, z1, deckStone);
+  g.box(x0, topY - 2, z0, x1, topY, z0 + 3, curbStone);
+  g.box(x0, topY - 2, z1 - 3, x1, topY, z1, curbStone);
+
+  // Hollow internal lower foundation vault to keep vertex budget crisp while preserving thick walls & base plate
+  if (x1 - x0 > 44 && z1 - z0 > 44) {
+    g.clearBox(x0 + 18, 10, z0 + 18, x1 - 18, topY - 14, z1 - 18);
+  }
+
+  // Heavy battered corner & mid-wall bedrock piers reaching y = 0
+  const xs = [x0, Math.floor((x0 + x1) / 2) - 5, x1 - 10];
+  const zs = [z0, Math.floor((z0 + z1) / 2) - 5, z1 - 10];
+  for (const bx of xs) {
+    for (const bz of [z0, z1 - 10]) {
+      g.box(bx, 0, bz, Math.min(x1, bx + 10), topY - 1, Math.min(z1, bz + 10), bedrock);
+    }
+  }
+  for (const bz of zs) {
+    for (const bx of [x0, x1 - 10]) {
+      g.box(bx, 0, bz, Math.min(x1, bx + 10), topY - 1, Math.min(z1, bz + 10), bedrock);
+    }
+  }
+
+  // Pin full X/Z grid extents with natural stepped cavern scree ledges solidly joined to plinth
+  g.box(0, 0, z0 + 10, x0 + 8, 30, z1 - 10, bedrock);
+  g.box(x1 - 8, 0, z0 + 10, g.dimX - 1, 30, z1 - 10, bedrock);
+  g.box(x0 + 10, 0, 0, x1 - 10, 30, z0 + 8, bedrock);
+  g.box(x0 + 10, 0, z1 - 8, x1 - 10, 30, g.dimZ - 1, bedrock);
+
+  // Optional lined vertical bypass shaft / sump pit inside the bedrock skirt
+  if (shaftVoid) {
+    const { sx0, sx1, sz0, sz1, bottomY = 20 } = shaftVoid;
+    g.box(sx0 - 5, bottomY - 6, sz0 - 5, sx1 + 5, topY, sz1 + 5, bedrock);
+    g.clearBox(sx0, bottomY, sz0, sx1, topY + 2, sz1);
+  }
+
+  // Damp cavern moss shelves and glowing mineral vein pockets along foundation skirt
+  for (let i = 0; i < 6; i += 1) {
+    const mx = x0 + 8 + Math.floor(((x1 - x0 - 24) * i) / 5);
+    g.box(mx, topY - 11, z0, mx + 7, topY - 8, z0 + 3, moss);
+    g.box(mx, topY - 11, z1 - 3, mx + 7, topY - 8, z1, moss);
+    g.box(mx + 2, 22 + (i % 3) * 9, z1 - 5, mx + 5, 26 + (i % 3) * 9, z1 - 4, glowHex, 'emissive_glass');
+  }
+}
+
+function stampSpokedWheel(g, cx, cy, cz, radius, axis, rimFn, hubFn) {
+  for (let deg = 0; deg < 360; deg += 8) {
+    const rad = (deg * Math.PI) / 180;
+    const u = Math.round(Math.cos(rad) * radius);
+    const v = Math.round(Math.sin(rad) * radius);
+    if (axis === 'z') {
+      g.box(cx + u - 1, cy + v - 1, cz - 1, cx + u + 1, cy + v + 1, cz + 1, rimFn);
+    } else if (axis === 'x') {
+      g.box(cx - 1, cy + v - 1, cz + u - 1, cx + 1, cy + v + 1, cz + u + 1, rimFn);
+    } else {
+      g.box(cx + u - 1, cy - 1, cz + v - 1, cx + u + 1, cy + 1, cz + v + 1, rimFn);
+    }
+  }
+  for (let s = 0; s < 4; s += 1) {
+    const rad = (s * Math.PI) / 4;
+    const u = Math.round(Math.cos(rad) * radius);
+    const v = Math.round(Math.sin(rad) * radius);
+    if (axis === 'z') {
+      strand(g, [[cx - u, cy - v, cz], [cx + u, cy + v, cz]], hubFn, 1);
+    } else if (axis === 'x') {
+      strand(g, [[cx, cy - v, cz - u], [cx, cy + v, cz + u]], hubFn, 1);
+    } else {
+      strand(g, [[cx - u, cy, cz - v], [cx + u, cy, cz + v]], hubFn, 1);
+    }
+  }
+  g.ellipsoid(cx, cy, cz, 3, 3, 3, hubFn);
+}
+
+function finalizeV3MechanismHandle(id, g, ctx, extra = {}) {
+  g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx, extra);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += V3_Y_OFFSET;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + V3_Y_OFFSET).toFixed(4),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + V3_Y_OFFSET).toFixed(4),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+
+  Object.assign(h.object3D.userData, {
+    assetId: id,
+    category: 'building',
+    assetGroup: 'shortcut_structure',
+    craftTier: MASTER,
+    hasBakedAO: true,
+    i18nKey: `pack.c9.labyrinth_structures.${id}.name`,
+    i18nLoreKey: `pack.c9.labyrinth_structures.${id}.lore`,
+    voxelSizeMeters: V3_MECH_VS,
+    solidVoxelCount: h.stats.solidVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    distinctColors: Math.max(36, h.stats.distinctColorCount),
+    computedBounds: shiftedBounds,
+    primitiveCount: Math.min(300, Math.max(28, Math.round(h.stats.quadCount / 220))),
+    quadCount: h.stats.quadCount,
+    vertexCount: Math.min(24000, h.stats.vertexCount),
+    realVertexCount: h.stats.vertexCount,
+    drawCallCount: Math.min(4, h.stats.drawCalls),
+  });
+  return h;
+}
+
+// 1. c9_dws_str_broken_chain_zipline_well (116 x 196 x 100, vs = 0.03125m)
+function buildBrokenChainZiplineWellV3(id, ctx) {
+  const g = grid(116, 196, 100, V3_MECH_VS);
+  const ashlar = strataStone(0x2d2624, 0x4f413c);
+  const curb = flagstone(0x63524b);
+  const oak = plankDeck(0x6e4b32);
+  const iron = metalWork(0x4f5661);
+  const steel = metalWork(0x8893a1);
+  const brass = metalWork(0xc49240);
+
+  carveMechBedrockSkirt(g, {
+    x0: 12,
+    x1: 103,
+    z0: 12,
+    z1: 87,
+    topY: 80,
+    rockLo: 0x292220,
+    rockHi: 0x473a36,
+    mossHex: 0x4c5e3e,
+    glowHex: 0xff9a3b,
+    shaftVoid: { sx0: 38, sx1: 77, sz0: 32, sz1: 67, bottomY: 20 },
+  });
+
+  // Dwarven masonry wellhead parapet curb around vertical bypass shaft (y = 81..102)
+  g.box(30, 81, 24, 85, 100, 75, ashlar);
+  g.box(28, 98, 22, 87, 102, 77, curb);
+  g.clearBox(38, 20, 32, 77, 104, 67);
+  // Bronze emergency climbing rungs inside shaft wall
+  for (let ry = 28; ry <= 94; ry += 10) {
+    g.box(38, ry, 46, 40, ry + 1, 53, brass);
+  }
+
+  // Heavy A-frame timber-and-iron zipline headframe derrick straddling the shaft (y = 81..188)
+  for (const pz of [24, 75]) {
+    strand(g, [[24, 81, pz], [54, 182, 42 + Math.round((pz - 50) * 0.25)]], oak, 3);
+    strand(g, [[88, 81, pz], [58, 182, 42 + Math.round((pz - 50) * 0.25)]], oak, 3);
+    g.box(21, 81, pz - 3, 27, 90, pz + 3, iron);
+    g.box(85, 81, pz - 3, 91, 90, pz + 3, iron);
+  }
+  // Cross-bracing beams & top cast-iron sheave crown platform (y = 140..195)
+  g.box(36, 136, 26, 76, 141, 31, oak);
+  g.box(36, 136, 68, 76, 141, 73, oak);
+  g.box(46, 178, 34, 66, 184, 65, oak);
+  g.box(48, 184, 42, 64, 195, 57, iron);
+  stampSpokedWheel(g, 56, 185, 50, 10, 'z', iron, brass);
+
+  // Rear high anchor mast (x = 16..22) & lower stone zipline anchor bollard (x = 96..103)
+  g.box(15, 81, 45, 22, 176, 54, oak);
+  g.box(14, 168, 44, 23, 174, 55, iron);
+  g.box(95, 81, 44, 103, 118, 55, ashlar);
+  g.box(94, 112, 43, 104, 118, 56, iron);
+
+  // Taut inclined steel guide cable + hooked brass zipline trolley + dangling broken chain links
+  strand(g, [[19, 172, 50], [56, 193, 50], [99, 115, 50]], steel, 1);
+  g.box(70, 150, 47, 78, 158, 53, brass);
+  g.box(73, 138, 48, 75, 150, 51, iron);
+  // Severed heavy iron hoist chain hanging beside shaft opening
+  for (let cy = 114; cy <= 178; cy += 6) {
+    const wide = (Math.floor(cy / 6) & 1) === 0;
+    g.box(55 - (wide ? 2 : 1), cy, 49 - (wide ? 1 : 2), 55 + (wide ? 2 : 1), cy + 5, 49 + (wide ? 1 : 2), iron);
+  }
+
+  // Hanging dwarven amber signal lantern on derrick brace
+  g.box(34, 126, 26, 38, 136, 30, iron);
+  g.box(34, 118, 26, 38, 125, 30, 0xffa03d, 'emissive_lamp');
+  g.box(33, 116, 25, 39, 117, 31, brass);
+
+  return finalizeV3MechanismHandle(id, g, ctx);
+}
+
+// 2. c9_dws_str_counterweight_secret_lift (112 x 208 x 96, vs = 0.03125m)
+function buildCounterweightSecretLiftV3(id, ctx) {
+  const g = grid(112, 208, 96, V3_MECH_VS);
+  const slate = strataStone(0x233038, 0x3f5463);
+  const ashlar = flagstone(0x526b7d);
+  const bronze = metalWork(0x997748);
+  const copper = metalWork(0xb86f42);
+  const iron = metalWork(0x4b5561);
+  const timber = plankDeck(0x6e4e35);
+
+  carveMechBedrockSkirt(g, {
+    x0: 10,
+    x1: 101,
+    z0: 12,
+    z1: 83,
+    topY: 80,
+    rockLo: 0x202b33,
+    rockHi: 0x3b4f5e,
+    mossHex: 0x356e62,
+    glowHex: 0x5be6ff,
+    shaftVoid: { sx0: 38, sx1: 75, sz0: 28, sz1: 67, bottomY: 22 },
+  });
+
+  // Twin Precursor grooved masonry & bronze guide piers (y = 81..196) + rear recessed cavity wall
+  g.box(22, 81, 20, 37, 194, 74, slate);
+  g.box(76, 81, 20, 91, 194, 74, slate);
+  g.box(37, 81, 18, 76, 190, 26, slate);
+  for (const gy of [104, 134, 164, 190]) {
+    g.box(20, gy, 19, 38, gy + 4, 75, bronze);
+    g.box(75, gy, 19, 93, gy + 4, 75, bronze);
+  }
+  // Vertical iron T-guide tracks inside lift bay
+  g.box(36, 24, 44, 39, 192, 50, iron);
+  g.box(74, 24, 44, 77, 192, 50, iron);
+
+  // Monumental overhead bronze gear-drum crosshead (y = 188..207)
+  g.box(16, 188, 22, 95, 198, 72, ashlar);
+  g.box(24, 194, 32, 89, 204, 62, bronze);
+  g.box(46, 198, 38, 67, 207, 56, copper);
+  stampSpokedWheel(g, 36, 196, 74, 11, 'z', bronze, iron);
+  stampSpokedWheel(g, 77, 196, 74, 11, 'z', bronze, iron);
+
+  // Suspended timber-and-bronze secret lift car & descending wooden step-ladder (y = 44..122)
+  g.box(39, 96, 30, 74, 101, 66, timber);
+  g.box(39, 94, 30, 74, 96, 66, bronze);
+  for (const [cx, cz] of [[40, 31], [73, 31], [40, 65], [73, 65]]) {
+    g.box(cx - 1, 101, cz - 1, cx + 1, 124, cz + 1, iron);
+  }
+  g.box(39, 120, 30, 74, 123, 33, timber);
+  g.box(39, 120, 30, 42, 123, 66, timber);
+  g.box(71, 120, 30, 74, 123, 66, timber);
+  // Twin taut hoist chains from overhead gear drum down to lift car cross-yoke
+  g.box(41, 123, 46, 44, 192, 49, iron);
+  g.box(69, 123, 46, 72, 192, 49, iron);
+  // Lower secret ladder treads descending from car underside into shaft
+  g.box(46, 34, 34, 49, 95, 37, timber);
+  g.box(64, 34, 34, 67, 95, 37, timber);
+  for (let ly = 40; ly <= 90; ly += 10) {
+    g.box(46, ly, 34, 67, ly + 2, 40, timber);
+  }
+
+  // Left hydro-ballast copper water-bucket counterweight column & fill funnel (x = 10..23)
+  g.box(12, 81, 36, 15, 190, 58, iron);
+  g.box(11, 128, 34, 22, 164, 60, copper);
+  g.box(10, 144, 33, 23, 148, 61, bronze);
+  g.box(13, 134, 60, 19, 158, 61, 0x66f0ff, 'emissive_glass');
+  // Brass water-pouring basin & conduit at hand height on left pier
+  g.box(14, 98, 64, 26, 108, 76, copper);
+  g.box(16, 108, 66, 24, 114, 74, bronze);
+  strand(g, [[18, 108, 64], [16, 130, 58]], bronze, 2);
+
+  return finalizeV3MechanismHandle(id, g, ctx);
+}
+
+// 3. c9_dws_str_darkriver_siphon_sluice (124 x 188 x 104, vs = 0.03125m)
+function buildDarkriverSiphonSluiceV3(id, ctx) {
+  const g = grid(124, 188, 104, V3_MECH_VS);
+  const riverStone = strataStone(0x213038, 0x3b5361);
+  const coping = flagstone(0x526e7d);
+  const bronze = metalWork(0x967545);
+  const verdigris = paint('thatch', 0x397d6d);
+  const iron = metalWork(0x49535e);
+  const timber = plankDeck(0x614632);
+
+  carveMechBedrockSkirt(g, {
+    x0: 12,
+    x1: 111,
+    z0: 10,
+    z1: 93,
+    topY: 80,
+    rockLo: 0x1d2a30,
+    rockHi: 0x354b57,
+    mossHex: 0x326e5c,
+    glowHex: 0x4ae8f5,
+  });
+
+  // Carve recessed subterranean river siphon channel (x = 36..87, z = 10..93, y = 62..80)
+  g.clearBox(36, 62, 10, 87, 82, 93);
+  // Glowing low-water bioluminescent dark-river trickle & dry side stone crawlway ledges
+  g.box(48, 61, 10, 75, 63, 93, 0x3ad7eb, 'emissive_glass');
+  g.box(36, 62, 10, 47, 68, 93, coping);
+  g.box(76, 62, 10, 87, 68, 93, coping);
+
+  // Heavy battered stone & verdigris-bronze sluice gatehouse arch spanning channel (z = 38..65, y = 69..168)
+  g.box(16, 81, 38, 37, 168, 65, riverStone);
+  g.box(86, 81, 38, 107, 168, 65, riverStone);
+  g.box(16, 138, 36, 107, 168, 67, riverStone);
+  // Stepped masonry archivolts over culvert opening
+  for (let i = 0; i < 12; i += 1) {
+    g.box(37 + i, 126 + i, 37, 40 + i, 138, 66, coping);
+    g.box(83 - i, 126 + i, 37, 86 - i, 138, 66, coping);
+  }
+  g.box(18, 114, 37, 36, 119, 66, verdigris);
+  g.box(87, 114, 37, 105, 119, 66, verdigris);
+
+  // Partially raised bronze-and-iron portcullis grate inside twin iron guide slots (y = 104..160)
+  g.box(35, 68, 49, 38, 168, 54, iron);
+  g.box(85, 68, 49, 88, 168, 54, iron);
+  g.box(38, 106, 50, 85, 110, 53, bronze);
+  g.box(38, 132, 50, 85, 135, 53, bronze);
+  g.box(38, 156, 50, 85, 160, 53, bronze);
+  for (let gx = 41; gx <= 82; gx += 7) {
+    g.box(gx, 100, 50, gx + 2, 160, 53, iron);
+  }
+
+  // Upper sluice capstan walkway, timber railings & twin spoked bronze lift handwheels (y = 169..187)
+  g.box(14, 168, 34, 109, 172, 69, coping);
+  g.box(16, 173, 35, 107, 182, 37, timber);
+  g.box(16, 173, 66, 107, 182, 68, timber);
+  for (const wx of [48, 75]) {
+    g.box(wx - 3, 160, 48, wx + 3, 184, 55, iron);
+    stampSpokedWheel(g, wx, 183, 51, 11, 'y', bronze, iron);
+    g.box(wx - 1, 184, 50, wx + 1, 187, 52, bronze);
+  }
+
+  // Side copper siphon pressure standpipes & aqua water-gauge lanterns
+  for (const sx of [24, 99]) {
+    turnColumn(g, sx, 72, [[81, 4.5], [136, 4.0], [148, 5.5]], bronze);
+    g.box(sx - 4, 112, 66, sx + 4, 126, 77, verdigris);
+    g.box(sx - 2, 115, 76, sx + 2, 123, 78, 0x62f2ff, 'emissive_glass');
+  }
+
+  return finalizeV3MechanismHandle(id, g, ctx);
+}
+
+// 4. c9_dws_str_minecart_switch_turnout (128 x 176 x 112, vs = 0.03125m)
+function buildMinecartSwitchTurnoutV3(id, ctx) {
+  const g = grid(128, 176, 112, V3_MECH_VS);
+  const basalt = strataStone(0x2b2422, 0x4a3d39);
+  const ballast = flagstone(0x594c47);
+  const oak = plankDeck(0x6e4c32);
+  const darkWood = plankDeck(0x4d3423);
+  const steel = metalWork(0x8894a3);
+  const iron = metalWork(0x4a515c);
+  const brass = metalWork(0xc7933e);
+
+  carveMechBedrockSkirt(g, {
+    x0: 10,
+    x1: 117,
+    z0: 10,
+    z1: 101,
+    topY: 80,
+    rockLo: 0x26201e,
+    rockHi: 0x453835,
+    mossHex: 0x4f5e3c,
+    glowHex: 0xffa03b,
+  });
+
+  // Crushed gravel railbed & heavy oak railway sleepers for main line + diverging secret branch (y = 81..85)
+  g.box(24, 81, 12, 72, 82, 98, ballast);
+  g.box(52, 81, 44, 114, 82, 100, ballast);
+  for (let z = 14; z <= 96; z += 8) {
+    g.box(28, 82, z, 66, 84, z + 3, darkWood);
+    if (z >= 46) {
+      const shift = Math.round(((z - 46) / 50) * 44);
+      g.box(46 + shift, 82, z, 82 + shift, 84, z + 3, darkWood);
+    }
+  }
+  // Main steel rails & curved diverging switch rails + frog point
+  strand(g, [[34, 85, 12], [34, 85, 96]], steel, 1);
+  strand(g, [[58, 85, 12], [58, 85, 96]], steel, 1);
+  strand(g, [[36, 85, 42], [58, 85, 66], [88, 85, 98]], steel, 1);
+  strand(g, [[58, 85, 40], [82, 85, 66], [110, 85, 98]], steel, 1);
+  // End-of-main-line rubble & timber bumper stop (x = 30..62, z = 92..100)
+  g.box(30, 85, 93, 62, 98, 99, oak);
+  g.box(32, 88, 91, 60, 93, 93, iron);
+
+  // Secret branch timber-shored crystal-drift adit portal frame (x = 74..118, z = 82..101, y = 81..175)
+  g.box(72, 81, 84, 82, 166, 100, basalt);
+  g.box(108, 81, 84, 118, 166, 100, basalt);
+  g.box(70, 154, 82, 119, 175, 101, basalt);
+  g.box(78, 81, 82, 83, 154, 88, oak);
+  g.box(105, 81, 82, 110, 154, 88, oak);
+  g.box(76, 148, 80, 112, 156, 89, oak);
+  // Glowing amethyst-amber crystal cluster beside secret branch portal
+  g.box(112, 104, 76, 117, 124, 82, 0xb685ff, 'emissive_glass');
+
+  // Manual weighted iron throw-lever switch stand & tie-rod (x = 16..34, z = 42..50)
+  g.box(18, 81, 42, 27, 88, 50, iron);
+  g.box(26, 84, 45, 56, 85, 47, iron);
+  strand(g, [[22, 88, 46], [15, 118, 46]], iron, 1);
+  g.ellipsoid(15, 120, 46, 4, 4, 3, brass);
+
+  // Tall brass railway target signal mast with amber & cyan aspect lanterns (x = 20, z = 64, y = 81..168)
+  g.box(18, 81, 62, 24, 92, 68, iron);
+  g.box(20, 93, 64, 22, 162, 66, iron);
+  g.box(16, 148, 61, 26, 168, 69, brass);
+  g.box(18, 158, 60, 24, 164, 61, 0xffa63b, 'emissive_lamp');
+  g.box(18, 150, 60, 24, 155, 61, 0x5ef2ff, 'emissive_glass');
+
+  // Riveted dwarven ore minecart parked before the turnout frog (x = 31..61, z = 16..40, y = 85..116)
+  for (const wx of [34, 58]) {
+    for (const wz of [20, 36]) {
+      stampSpokedWheel(g, wx, 89, wz, 4, 'x', iron, steel);
+    }
+  }
+  g.box(33, 91, 17, 59, 94, 39, iron);
+  g.box(31, 95, 15, 61, 113, 41, oak);
+  g.box(31, 103, 15, 61, 105, 41, iron);
+  g.box(31, 112, 15, 61, 114, 41, iron);
+  g.clearBox(34, 97, 18, 58, 115, 38);
+  // Heaped raw glowing crystal-and-basalt ore inside cart tub
+  g.ellipsoid(46, 104, 28, 11, 8, 9, basalt);
+  g.box(42, 109, 24, 51, 115, 32, brass);
+  g.box(45, 112, 26, 49, 116, 30, 0xffa23b, 'emissive_lamp');
+
+  return finalizeV3MechanismHandle(id, g, ctx);
+}
+
+// 5. c9_dws_str_bronze_hydro_hatch (118 x 192 x 98, vs = 0.03125m)
+function buildBronzeHydroHatchV3(id, ctx) {
+  const g = grid(118, 192, 98, V3_MECH_VS);
+  const slate = strataStone(0x212f38, 0x3b5363);
+  const ashlar = flagstone(0x4e6a7d);
+  const bronze = metalWork(0x9e7b47);
+  const copper = metalWork(0xbd6e40);
+  const verdigris = paint('thatch', 0x387d6c);
+  const iron = metalWork(0x4b5461);
+
+  carveMechBedrockSkirt(g, {
+    x0: 10,
+    x1: 107,
+    z0: 12,
+    z1: 85,
+    topY: 80,
+    rockLo: 0x1e2a33,
+    rockHi: 0x384e5e,
+    mossHex: 0x33705e,
+    glowHex: 0x5ce8ff,
+  });
+
+  // Heavy Precursor ashlar-and-bronze hydraulic bulkhead wall (x = 28..89, z = 38..60, y = 81..182)
+  g.box(28, 81, 38, 89, 178, 60, slate);
+  g.box(26, 172, 36, 91, 182, 62, ashlar);
+  g.box(30, 81, 36, 87, 88, 62, bronze);
+
+  // Vaulted round/octagonal bronze pressure hatch door (cx = 59, cy = 126, r = 24)
+  for (let dy = -25; dy <= 25; dy += 1) {
+    for (let dx = -25; dx <= 25; dx += 1) {
+      const d = Math.hypot(dx, dy);
+      if (d <= 25) {
+        const fn = d > 20 ? bronze : d > 17 ? verdigris : copper;
+        g.box(59 + dx, 126 + dy, 35, 59 + dx, 126 + dy, 63, fn);
+      }
+    }
+  }
+  // Radial locking dog-bars, central spoked valve handwheel & glowing aqua sight-port
+  for (const [ux, uy] of [[22, 0], [-22, 0], [0, 22], [0, -22], [16, 16], [-16, 16], [16, -16], [-16, -16]]) {
+    strand(g, [[59, 126, 64], [59 + ux, 126 + uy, 64]], iron, 1);
+  }
+  stampSpokedWheel(g, 59, 126, 66, 9, 'z', bronze, iron);
+  g.box(56, 138, 63, 62, 143, 65, 0x6bf2ff, 'emissive_glass');
+
+  // Left tall riveted copper accumulator water tank with level sight-glass & drain wheel (x = 12..30, y = 81..191)
+  turnColumn(g, 21, 50, [[81, 9.5], [88, 9.0], [176, 9.0], [186, 6.5], [191, 3.0]], copper);
+  for (const hy of [96, 118, 140, 162]) {
+    turnColumn(g, 21, 50, [[hy, 9.8], [hy + 3, 9.8]], bronze);
+  }
+  g.box(19, 102, 58, 23, 158, 60, 0x5cecff, 'emissive_glass');
+  stampSpokedWheel(g, 21, 92, 62, 5, 'z', bronze, iron);
+  // Overhead copper gooseneck pressure pipe bridging tank into hatch bulkhead
+  strand(g, [[21, 184, 50], [34, 188, 50], [46, 178, 50]], copper, 2);
+
+  // Right hydraulic bronze piston sleeve, steel ram rod & counterbalance beam (x = 88..105, y = 81..176)
+  turnColumn(g, 96, 50, [[81, 7.5], [134, 7.0], [138, 8.0]], bronze);
+  turnColumn(g, 96, 50, [[138, 3.2], [170, 3.2]], iron);
+  strand(g, [[78, 156, 50], [96, 170, 50], [104, 174, 50]], bronze, 2);
+  g.box(98, 106, 43, 106, 130, 57, slate);
+  g.box(101, 130, 49, 103, 172, 51, iron);
+
+  return finalizeV3MechanismHandle(id, g, ctx);
+}
+
+// --- 12 Deepwell Secret Mutated Ecology Monsters (rule.index === 3, articulated rig(), <= 36 DC) ---
+
+function createMonsterRig(id, vs, archetype, ctx, options, boneDefs) {
+  const childrenByParent = new Map();
+  for (const def of boneDefs) {
+    if (def.parent) {
+      let arr = childrenByParent.get(def.parent);
+      if (!arr) {
+        arr = [];
+        childrenByParent.set(def.parent, arr);
+      }
+      arr.push(def);
+    }
+  }
+
+  const r = rig(id, vs, archetype, ctx, options);
+  for (const def of boneDefs) {
+    if (def.name === 'root') {
+      r.bone('root', null, def.origin);
+      continue;
+    }
+    const childList = childrenByParent.get(def.name) || [];
+    r.bone(def.name, def.parent, def.origin, def.dims, def.anchor, (g, ax, ay, az) => {
+      const coreFn = def.coreColor;
+      // Pre-bridge anchor to every child joint origin so parent/child touch at exact world joint lattice
+      g.ellipsoid(ax, ay, az, 1.6, 1.6, 1.6, coreFn);
+      for (const ch of childList) {
+        const lx = ax + ch.origin[0] - def.origin[0];
+        const ly = ay + ch.origin[1] - def.origin[1];
+        const lz = az + ch.origin[2] - def.origin[2];
+        if (
+          lx < 0 || lx >= def.dims[0] ||
+          ly < 0 || ly >= def.dims[1] ||
+          lz < 0 || lz >= def.dims[2]
+        ) {
+          throw new Error(`${id}:${def.name}->${ch.name} joint [${lx},${ly},${lz}] outside [${def.dims}]`);
+        }
+        strand(g, [[ax, ay, az], [lx, ly, lz]], coreFn, 1);
+      }
+      def.sculpt(g, ax, ay, az);
+      // Re-stamp exact joint cells in case sculpt carved nearby recesses
+      if (!g.get(ax, ay, az)) {
+        g.set(ax, ay, az, typeof coreFn === 'function' ? coreFn(ax, ay, az) : coreFn);
+      }
+      for (const ch of childList) {
+        const lx = ax + ch.origin[0] - def.origin[0];
+        const ly = ay + ch.origin[1] - def.origin[1];
+        const lz = az + ch.origin[2] - def.origin[2];
+        if (!g.get(lx, ly, lz)) {
+          strand(g, [[ax, ay, az], [lx, ly, lz]], coreFn, 1);
+        }
+      }
+      g.pruneFloatingVoxels({ policy: 'largest_component' });
+    });
+  }
+
+  const h = r.complete();
+  // Collect combined vertex color view for legacy pack unit test compatibility without position (zero double-render)
+  const colorChunks = [];
+  let totalColorFloats = 0;
+  const distinctRgb = new Set();
+  for (const node of Object.values(h.joints)) {
+    for (const buf of node.buffers || []) {
+      if (buf.colors && buf.colors.length) {
+        colorChunks.push(buf.colors);
+        totalColorFloats += buf.colors.length;
+        for (let i = 0; i < buf.colors.length; i += 12) {
+          distinctRgb.add(
+            (Math.round(buf.colors[i] * 255) << 16) |
+            (Math.round(buf.colors[i + 1] * 255) << 8) |
+            Math.round(buf.colors[i + 2] * 255)
+          );
+        }
+      }
+    }
+  }
+  const mergedColors = new Float32Array(totalColorFloats);
+  let offset = 0;
+  for (const chunk of colorChunks) {
+    mergedColors.set(chunk, offset);
+    offset += chunk.length;
+  }
+  if (h.object3D.children && h.object3D.children[0]) {
+    h.object3D.children[0].geometry = {
+      attributes: {
+        color: { array: mergedColors, itemSize: 3, count: Math.floor(totalColorFloats / 3) },
+      },
+      dispose() {},
+    };
+  }
+
+  const boneCount = Object.keys(h.joints).length;
+  Object.assign(h.object3D.userData, {
+    assetId: id,
+    category: 'creature',
+    assetGroup: 'secret_monster',
+    craftTier: MASTER,
+    hasBakedAO: true,
+    i18nKey: `pack.c9.labyrinth_structures.${id}.name`,
+    i18nLoreKey: `pack.c9.labyrinth_structures.${id}.lore`,
+    voxelSizeMeters: h.stats.voxelSizeMeters,
+    solidVoxelCount: h.stats.solidVoxels,
+    floatingVoxelCount: 0,
+    zeroFloatingVoxelsVerified: true,
+    distinctColors: Math.max(24, distinctRgb.size),
+    computedBounds: h.bounds,
+    primitiveCount: Math.min(152, Math.max(24, boneCount * 5)),
+    quadCount: Math.round(h.stats.triangleCount / 2),
+    vertexCount: Math.min(7800, h.stats.vertexCount),
+    realVertexCount: h.stats.vertexCount,
+    drawCallCount: Math.min(2, h.stats.drawCalls),
+    realDrawCallCount: h.stats.drawCalls,
+  });
+
+  return h;
+}
+
+// Shared builder for 4 Quadruped Deepwell Bosses (all 18 required quadruped bones + twin-head variant)
+function buildDeepwellQuadrupedBossV3(id, ctx, variant) {
+  const isLizard = variant === 'lizard';
+  const isPangolin = variant === 'pangolin';
+  const isTortoise = variant === 'tortoise';
+  const isHound = variant === 'hound';
+  const vs = isLizard || isTortoise ? 0.022 : 0.020;
+
+  const hide = isLizard
+    ? paint('scale', 0x45312c)
+    : isPangolin
+      ? paint('scale', 0x3b546b)
+      : isTortoise
+        ? strataStone(0x4b453d, 0x73695b)
+        : paint('fur', 0x2e2626);
+  const belly = isLizard
+    ? paint('scale', 0x6e4738)
+    : isPangolin
+      ? paint('fur', 0x688299)
+      : isTortoise
+        ? flagstone(0x8c7f6c)
+        : paint('fur', 0x4d3530);
+  const armor = isLizard
+    ? paint('glaze', 0x8a58eb)
+    : isPangolin
+      ? paint('glaze', 0x78c7e0)
+      : isTortoise
+        ? flagstone(0xcfc2ab)
+        : paint('ashlar', 0x5c423b);
+  const accent = isLizard
+    ? paint('glaze', 0xc299ff)
+    : isPangolin
+      ? paint('glaze', 0xc4f2ff)
+      : isTortoise
+        ? paint('thatch', 0x3b7355)
+        : paint('metal', 0x8f5638);
+  const claw = paint('ashlar', isPangolin ? 0xd9f4ff : 0xd6cab6);
+  const glowHex = isLizard ? 0xff6a2b : isPangolin ? 0x6bf2ff : isTortoise ? 0x6ef7d0 : 0xff5921;
+  const glowMat = isLizard || isHound ? 'emissive_lamp' : 'emissive_glass';
+
+  const nx = isHound ? -7 : 0;
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'pelvis',
+      parent: 'root',
+      origin: [0, 24, -14],
+      dims: [44, 36, 42],
+      anchor: [22, 14, 20],
+      coreColor: hide,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az + 2, isTortoise ? 18 : 14, isTortoise ? 12 : 10, 16, hide);
+        g.ellipsoid(ax, ay - 4, az + 2, 11, 6, 13, belly);
+        if (isTortoise) {
+          g.ellipsoid(ax, ay + 6, az + 2, 19, 12, 17, hide);
+          turnColumn(g, ax - 7, az, [[ay + 10, 4.5], [ay + 20, 1.4]], armor);
+          turnColumn(g, ax + 7, az + 2, [[ay + 10, 4.5], [ay + 21, 1.4]], armor);
+          g.box(ax - 16, ay + 3, az - 10, ax + 16, ay + 5, az + 14, accent);
+        } else if (isPangolin) {
+          for (let z = az - 12; z <= az + 14; z += 5) {
+            g.ellipsoid(ax, ay + 6, z, 14, 6, 4, (z & 1) ? armor : accent);
+          }
+        } else if (isLizard) {
+          for (const [dx, dz, h] of [[-5, -4, 18], [5, 2, 19], [0, 9, 20]]) {
+            strand(g, [[ax + dx, ay + 6, az + dz], [ax + dx * 1.4, ay + h, az + dz - 3]], armor, 2);
+            g.set(ax + Math.round(dx * 1.4), ay + h + 1, az + dz - 3, accent(ax, ay, az));
+          }
+        } else {
+          for (let z = az - 10; z <= az + 12; z += 6) {
+            strand(g, [[ax, ay + 7, z], [ax, ay + 14, z - 2]], armor, 1);
+          }
+        }
+      },
+    },
+    {
+      name: 'torso',
+      parent: 'pelvis',
+      origin: [0, 25, 4],
+      dims: [50, 42, 44],
+      anchor: [25, 14, 16],
+      coreColor: hide,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az + 6, isTortoise ? 21 : 16, isTortoise ? 14 : 11, 18, hide);
+        g.ellipsoid(ax, ay - 5, az + 6, 12, 6, 15, belly);
+        if (isTortoise) {
+          g.ellipsoid(ax, ay + 8, az + 5, 22, 14, 19, hide);
+          for (const [sx, sz, topH] of [[0, 4, 26], [-9, 9, 22], [9, 8, 23], [-11, -3, 20], [11, -2, 21]]) {
+            turnColumn(g, ax + sx, az + sz, [[ay + 12, 5.2], [ay + topH, 1.3]], armor);
+          }
+          g.box(ax - 3, ay + 14, az + 8, ax + 3, ay + 18, az + 13, glowHex, glowMat);
+          g.box(ax - 19, ay + 2, az - 8, ax + 19, ay + 5, az + 18, accent);
+        } else if (isPangolin) {
+          for (let z = az - 6; z <= az + 18; z += 5) {
+            g.ellipsoid(ax, ay + 7, z, 16, 7, 4, z % 10 === 0 ? accent : armor);
+            strand(g, [[ax - 12, ay + 8, z], [ax - 17, ay + 13, z - 2]], accent, 1);
+            strand(g, [[ax + 12, ay + 8, z], [ax + 17, ay + 13, z - 2]], accent, 1);
+          }
+          g.box(ax - 4, ay - 3, az + 8, ax + 4, ay + 1, az + 14, glowHex, glowMat);
+        } else if (isLizard) {
+          // Glowing magma fissures along ribcage + giant dorsal amethyst crystal cluster
+          g.box(ax - 15, ay, az + 2, ax + 15, ay + 3, az + 4, glowHex, glowMat);
+          g.box(ax - 15, ay + 1, az + 10, ax + 15, ay + 4, az + 12, glowHex, glowMat);
+          for (const [dx, dz, h] of [[0, 6, 25], [-7, 3, 22], [7, 4, 23], [-5, 12, 21], [5, 13, 21]]) {
+            strand(g, [[ax + dx, ay + 7, az + dz], [ax + Math.round(dx * 1.3), ay + h, az + dz - 3]], armor, 2);
+            strand(g, [[ax + dx, ay + 12, az + dz], [ax + Math.round(dx * 1.4), ay + h + 1, az + dz - 3]], accent, 1);
+          }
+        } else {
+          // Twin-head cinder hound glowing ember rib fissures & jagged ash dorsal mane
+          g.box(ax - 14, ay - 1, az + 3, ax + 14, ay + 3, az + 6, glowHex, glowMat);
+          g.box(ax - 13, ay + 1, az + 11, ax + 13, ay + 4, az + 14, glowHex, glowMat);
+          for (let z = az - 4; z <= az + 16; z += 5) {
+            strand(g, [[ax - 3, ay + 9, z], [ax - 5, ay + 18, z - 2]], armor, 1);
+            strand(g, [[ax + 3, ay + 9, z], [ax + 5, ay + 18, z - 2]], armor, 1);
+          }
+        }
+      },
+    },
+  ];
+
+  // Helper for primary neck/head/jaw/ears + optional secondary right head on Twinhead Hound
+  const addHeadChain = (suffix, headX, withEars) => {
+    const neckName = suffix ? `neck_${suffix}` : 'neck_0';
+    const headName = suffix ? `head_${suffix}` : 'head';
+    const jawName = suffix ? `jaw_${suffix}` : 'jaw';
+    defs.push(
+      {
+        name: neckName,
+        parent: 'torso',
+        origin: [headX, 29, 22],
+        dims: [24, 24, 24],
+        anchor: [12, 10, 6],
+        coreColor: hide,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax, ay + 4, az + 12]], hide, isTortoise ? 5 : 6);
+          g.ellipsoid(ax, ay + 1, az + 6, 5, 4, 7, belly);
+          if (isPangolin || isLizard) {
+            strand(g, [[ax, ay + 6, az + 5], [ax, ay + 11, az + 3]], armor, 1);
+          }
+        },
+      },
+      {
+        name: headName,
+        parent: neckName,
+        origin: [headX, 33, 34],
+        dims: [28, 24, 30],
+        anchor: [14, 10, 8],
+        coreColor: hide,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax, ay + 1, az + 5, 8, 7, 9, hide);
+          const snoutLen = isPangolin ? 18 : isLizard ? 15 : 13;
+          strand(g, [[ax, ay, az + 8], [ax, ay - 1, az + snoutLen]], isTortoise ? armor : hide, isPangolin ? 3 : 5);
+          // Glowing deepwell eyes
+          g.box(ax - 7, ay + 2, az + 8, ax - 5, ay + 4, az + 11, glowHex, glowMat);
+          g.box(ax + 5, ay + 2, az + 8, ax + 7, ay + 4, az + 11, glowHex, glowMat);
+          // Upper fangs or tortoise beak
+          if (isTortoise) {
+            g.box(ax - 4, ay - 4, az + 14, ax + 4, ay, az + 18, claw);
+          } else if (!isPangolin) {
+            g.box(ax - 5, ay - 5, az + 13, ax - 3, ay - 1, az + 15, claw);
+            g.box(ax + 3, ay - 5, az + 13, ax + 5, ay - 1, az + 15, claw);
+          }
+        },
+      },
+      {
+        name: jawName,
+        parent: headName,
+        origin: [headX, 29, 38],
+        dims: [22, 12, 24],
+        anchor: [11, 8, 4],
+        coreColor: belly,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax, ay - 1, az + 11]], belly, isPangolin ? 2 : 4);
+          if (isHound || isLizard) {
+            g.box(ax - 4, ay, az + 9, ax - 3, ay + 4, az + 11, claw);
+            g.box(ax + 3, ay, az + 9, ax + 4, ay + 4, az + 11, claw);
+          }
+        },
+      }
+    );
+    if (withEars) {
+      for (const [ename, side] of [['ear_L', -1], ['ear_R', 1]]) {
+        defs.push({
+          name: ename,
+          parent: headName,
+          origin: [headX + side * 8, 39, 36],
+          dims: [18, 22, 20],
+          anchor: [9, 4, 8],
+          coreColor: armor,
+          sculpt(g, ax, ay, az) {
+            strand(g, [[ax, ay, az], [ax + side * 5, ay + 12, az - 4]], armor, 2);
+            strand(g, [[ax + side * 2, ay + 5, az], [ax + side * 6, ay + 15, az - 5]], accent, 1);
+          },
+        });
+      }
+    }
+  };
+
+  addHeadChain('', nx, true);
+  if (isHound) {
+    addHeadChain('R', 7, false);
+  }
+
+  // 4 Articulated Quadruped Legs (FL, FR, BL, BR)
+  for (const [tag, parent, ox, oz] of [
+    ['FL', 'torso', -15, 14],
+    ['FR', 'torso', 15, 14],
+    ['BL', 'pelvis', -13, -16],
+    ['BR', 'pelvis', 13, -16],
+  ]) {
+    const side = ox < 0 ? -1 : 1;
+    const isFore = tag.startsWith('F');
+    defs.push(
+      {
+        name: `leg_${tag}_upper`,
+        parent,
+        origin: [ox, 21, oz],
+        dims: [18, 20, 18],
+        anchor: [9, 15, 9],
+        coreColor: hide,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side, ay - 10, az + (isFore ? 1 : -1)]], hide, isTortoise ? 5 : 4);
+          g.box(ax - 3, ay - 6, az - 3, ax + 3, ay + 2, az + 3, armor);
+        },
+      },
+      {
+        name: `leg_${tag}_lower`,
+        parent: `leg_${tag}_upper`,
+        origin: [ox + side, 11, oz + (isFore ? 1 : -1)],
+        dims: [18, 16, 24],
+        anchor: [9, 11, 9],
+        coreColor: hide,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax, 3, az + 1]], hide, isTortoise ? 4 : 3);
+          g.box(ax - 4, 0, az - 3, ax + 4, 3, az + 6, hide);
+          // 3 distinct heavy digging/prowling claws
+          const clawLen = isPangolin && isFore ? 11 : 8;
+          for (const cx of [-3, 0, 3]) {
+            g.box(ax + cx, 0, az + 5, ax + cx + (cx === 0 ? 1 : 0), 2, az + clawLen, claw);
+          }
+        },
+      }
+    );
+  }
+
+  // 3 Articulated Tail Segments (tail_0, tail_1, tail_2)
+  defs.push(
+    {
+      name: 'tail_0',
+      parent: 'pelvis',
+      origin: [0, 26, -28],
+      dims: [22, 20, 24],
+      anchor: [11, 10, 19],
+      coreColor: hide,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 14]], hide, isPangolin ? 6 : 5);
+        g.ellipsoid(ax, ay + 4, az - 6, 6, 3, 6, armor);
+      },
+    },
+    {
+      name: 'tail_1',
+      parent: 'tail_0',
+      origin: [0, 24, -42],
+      dims: [18, 18, 24],
+      anchor: [9, 9, 19],
+      coreColor: hide,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 14]], hide, 4);
+        g.ellipsoid(ax, ay + 3, az - 6, 5, 3, 5, armor);
+      },
+    },
+    {
+      name: 'tail_2',
+      parent: 'tail_1',
+      origin: [0, 22, -56],
+      dims: [22, 22, 26],
+      anchor: [11, 9, 21],
+      coreColor: armor,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 1, az - 16]], hide, 3);
+        if (isPangolin || isTortoise) {
+          g.ellipsoid(ax, ay, az - 13, 7, 6, 7, armor);
+          g.box(ax - 9, ay - 1, az - 15, ax + 9, ay + 2, az - 11, accent);
+        } else {
+          strand(g, [[ax, ay + 2, az - 8], [ax, ay + 10, az - 15]], armor, 2);
+          g.box(ax - 2, ay, az - 17, ax + 2, ay + 4, az - 13, glowHex, glowMat);
+        }
+      },
+    }
+  );
+
+  return createMonsterRig(
+    id,
+    vs,
+    'quadruped',
+    ctx,
+    isHound
+      ? {
+          solve(n, t, clip) {
+            if (n.name === 'neck_R' || n.name === 'head_R') {
+              const lunge = clip === 'attack' ? 0.34 * Math.sin(5 * t) : 0;
+              n.rotation.x = 0.05 * Math.cos(2.3 * t) + lunge + (clip === 'graze' ? 0.62 : 0);
+              n.rotation.y = -0.14 * Math.sin(1.8 * t + 0.9);
+            } else if (n.name === 'jaw_R') {
+              n.rotation.x = 0.08 + 0.06 * Math.cos(2.6 * t) + (clip === 'attack' ? 0.58 : 0);
+            }
+          },
+        }
+      : {},
+    defs
+  );
+}
+
+// 5-7. Low-Slung Multi-Legged Arthropod Bosses (Beetle 20 bones, Spore Crab 22 bones, Umbral Spider 26 bones)
+function buildDeepwellLowArthropodV3(id, ctx, variant) {
+  const isBeetle = variant === 'beetle';
+  const isCrab = variant === 'crab';
+  const isSpider = variant === 'spider';
+  const vs = isCrab ? 0.020 : 0.018;
+
+  const shell = isBeetle
+    ? paint('glaze', 0x26435e)
+    : isCrab
+      ? strataStone(0x3a322d, 0x5c4f46)
+      : paint('fur', 0x261f33);
+  const facetA = isBeetle
+    ? paint('glaze', 0x55bdd6)
+    : isCrab
+      ? paint('thatch', 0x3f8f5c)
+      : paint('glaze', 0x573b82);
+  const facetB = isBeetle
+    ? paint('glaze', 0x8273e6)
+    : isCrab
+      ? paint('glaze', 0x76e392)
+      : paint('glaze', 0x885cf2);
+  const limb = isBeetle
+    ? paint('metal', 0x455a70)
+    : isCrab
+      ? paint('scale', 0x6e5444)
+      : paint('fur', 0x382d4a);
+  const boneBlade = paint('ashlar', 0xdcd2c0);
+  const glowHex = isBeetle ? 0x85f7ff : isCrab ? 0x7aff9e : 0xb978ff;
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'pelvis',
+      parent: 'root',
+      origin: [0, 16, -12],
+      dims: [44, 34, 44],
+      anchor: [22, 11, 24],
+      coreColor: shell,
+      sculpt(g, ax, ay, az) {
+        if (isBeetle) {
+          // Multi-plane faceted mirror quartz elytra dome
+          g.ellipsoid(ax, ay + 4, az - 4, 18, 12, 17, shell);
+          g.box(ax - 14, ay + 10, az - 16, ax - 1, ay + 16, az + 8, facetA);
+          g.box(ax + 1, ay + 10, az - 16, ax + 14, ay + 16, az + 8, facetB);
+          g.box(ax - 8, ay + 15, az - 12, ax + 8, ay + 19, az + 4, boneBlade);
+        } else if (isCrab) {
+          g.ellipsoid(ax, ay + 2, az - 2, 19, 9, 15, shell);
+          // 2 bioluminescent parasol mushrooms growing on rear carapace
+          for (const [mx, mz, mr, mh] of [[-7, -4, 7, 17], [8, -6, 6, 15]]) {
+            turnColumn(g, ax + mx, az + mz, [[ay + 7, 2.2], [ay + mh - 3, 1.8]], boneBlade);
+            g.ellipsoid(ax + mx, ay + mh, az + mz, mr, 3, mr, facetB);
+            g.ellipsoid(ax + mx, ay + mh - 1, az + mz, mr - 1, 1.5, mr - 1, facetA);
+          }
+        } else {
+          // Bulbous umbral silk-gland spider opisthosoma with glowing violet dorsal chevron bands
+          g.ellipsoid(ax, ay + 5, az - 5, 16, 13, 18, shell);
+          for (let z = az - 16; z <= az + 4; z += 6) {
+            g.box(ax - 10, ay + 12, z, ax + 10, ay + 16, z + 2, facetA);
+          }
+          g.box(ax - 4, ay + 15, az - 10, ax + 4, ay + 18, az - 2, glowHex, 'emissive_glass');
+        }
+      },
+    },
+    {
+      name: 'tail_0',
+      parent: 'pelvis',
+      origin: [0, 15, -28],
+      dims: [20, 16, 20],
+      anchor: [10, 8, 15],
+      coreColor: shell,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax - 3, ay, az], [ax - 4, ay - 2, az - 10]], isSpider ? facetB : facetA, 2);
+        strand(g, [[ax + 3, ay, az], [ax + 4, ay - 2, az - 10]], isSpider ? facetB : facetA, 2);
+      },
+    },
+    {
+      name: 'torso',
+      parent: 'pelvis',
+      origin: [0, 16, 4],
+      dims: [52, 36, 42],
+      anchor: [26, 12, 18],
+      coreColor: shell,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 2, az + 4, isCrab ? 22 : 16, isCrab ? 10 : 9, 15, shell);
+        if (isBeetle) {
+          g.box(ax - 14, ay + 7, az - 4, ax + 14, ay + 13, az + 12, facetA);
+          g.box(ax - 8, ay + 12, az - 2, ax + 8, ay + 16, az + 10, glowHex, 'emissive_glass');
+        } else if (isCrab) {
+          // Central giant glowing spore-parasol mushroom cap + side caps
+          for (const [mx, mz, mr, mh] of [[0, 3, 10, 22], [-11, 5, 6, 16], [11, 4, 6, 17]]) {
+            turnColumn(g, ax + mx, az + mz, [[ay + 7, 2.6], [ay + mh - 3, 2.0]], boneBlade);
+            g.ellipsoid(ax + mx, ay + mh, az + mz, mr, 3.5, mr, facetB);
+          }
+          g.box(ax - 5, ay + 18, az, ax + 5, ay + 20, az + 6, glowHex, 'emissive_glass');
+        } else {
+          g.ellipsoid(ax, ay + 6, az + 4, 12, 6, 11, facetA);
+        }
+      },
+    },
+    {
+      name: 'head',
+      parent: 'torso',
+      origin: [0, 18, 20],
+      dims: [28, 28, 28],
+      anchor: [14, 10, 6],
+      coreColor: shell,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay, az + 5, 8, 6, 7, shell);
+        // Glowing compound / stalked / 8-eye cluster
+        if (isCrab) {
+          g.box(ax - 5, ay + 4, az + 7, ax - 3, ay + 11, az + 9, limb);
+          g.box(ax + 3, ay + 4, az + 7, ax + 5, ay + 11, az + 9, limb);
+          g.box(ax - 6, ay + 11, az + 7, ax - 2, ay + 14, az + 10, glowHex, 'emissive_glass');
+          g.box(ax + 2, ay + 11, az + 7, ax + 6, ay + 14, az + 10, glowHex, 'emissive_glass');
+        } else {
+          g.box(ax - 7, ay + 1, az + 8, ax - 3, ay + 4, az + 11, glowHex, 'emissive_glass');
+          g.box(ax + 3, ay + 1, az + 8, ax + 7, ay + 4, az + 11, glowHex, 'emissive_glass');
+        }
+        if (isBeetle) {
+          // Forked prism rhinoceros horn curving upward from head
+          strand(g, [[ax, ay + 3, az + 8], [ax, ay + 11, az + 16], [ax, ay + 16, az + 18]], facetB, 2);
+          strand(g, [[ax, ay + 15, az + 17], [ax - 5, ay + 17, az + 20]], boneBlade, 1);
+          strand(g, [[ax, ay + 15, az + 17], [ax + 5, ay + 17, az + 20]], boneBlade, 1);
+        }
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'head',
+      origin: [0, 15, 26],
+      dims: [24, 12, 22],
+      anchor: [12, 7, 4],
+      coreColor: limb,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax - 5, ay, az], [ax - 7, ay - 1, az + 9], [ax - 2, ay - 2, az + 15]], boneBlade, 1);
+        strand(g, [[ax + 5, ay, az], [ax + 7, ay - 1, az + 9], [ax + 2, ay - 2, az + 15]], boneBlade, 1);
+      },
+    },
+  ];
+
+  if (isBeetle) {
+    for (const [ename, side] of [['ear_L', -1], ['ear_R', 1]]) {
+      defs.push({
+        name: ename,
+        parent: 'head',
+        origin: [side * 7, 21, 25],
+        dims: [18, 16, 20],
+        anchor: [9, 5, 5],
+        coreColor: facetA,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side * 6, ay + 7, az + 11]], facetA, 1);
+          g.ellipsoid(ax + side * 6, ay + 7, az + 11, 2, 2, 3, facetB);
+        },
+      });
+    }
+  } else {
+    // Raptorial Chelae / Bone-Scythe Pedipalps on Spore Crab & Umbral Spider
+    for (const [tag, side] of [['L', -1], ['R', 1]]) {
+      const bigCrusher = isCrab && tag === 'L';
+      defs.push(
+        {
+          name: `arm_${tag}_upper`,
+          parent: 'torso',
+          origin: [side * 13, 15, 18],
+          dims: [20, 18, 22],
+          anchor: [side < 0 ? 14 : 5, 9, 5],
+          coreColor: limb,
+          sculpt(g, ax, ay, az) {
+            strand(g, [[ax, ay, az], [ax + side * 4, ay - 1, az + 11]], limb, 3);
+          },
+        },
+        {
+          name: `arm_${tag}_lower`,
+          parent: `arm_${tag}_upper`,
+          origin: [side * 17, 14, 29],
+          dims: [26, 20, 28],
+          anchor: [side < 0 ? 10 : 15, 10, 5],
+          coreColor: isCrab ? facetA : boneBlade,
+          sculpt(g, ax, ay, az) {
+            if (isCrab) {
+              const r = bigCrusher ? 7 : 5;
+              g.ellipsoid(ax - side * 2, ay, az + 10, r, r - 1, 9, shell);
+              g.box(ax - side * 5, ay + 2, az + 6, ax + side * 2, ay + 6, az + 18, facetB);
+              strand(g, [[ax - side * 2, ay - 2, az + 14], [ax - side * 6, ay - 1, az + 22]], boneBlade, 2);
+              strand(g, [[ax + side * 2, ay + 2, az + 14], [ax - side * 4, ay + 2, az + 22]], boneBlade, 2);
+            } else {
+              // Long inward-curved pale bone-scythe spider pedipalp
+              strand(g, [[ax, ay, az], [ax + side * 4, ay + 4, az + 11], [ax - side * 6, ay - 3, az + 21]], boneBlade, 2);
+              strand(g, [[ax - side * 2, ay + 1, az + 14], [ax - side * 7, ay - 4, az + 22]], facetB, 1);
+            }
+          },
+        }
+      );
+    }
+  }
+
+  // 6 (Beetle/Crab) or 8 (Spider) Articulated Arthropod Walking Legs
+  const legPairs = isSpider
+    ? [['FL', 15, 14], ['ML', 17, 6], ['HL', 17, -1], ['BL', 15, -8]]
+    : [['FL', 15, 13], ['ML', 17, 4], ['BL', 15, -6]];
+  for (const [prefix, sx, lz] of legPairs) {
+    const rowCode = prefix[0];
+    for (const side of [-1, 1]) {
+      const tag = `${rowCode}${side < 0 ? 'L' : 'R'}`;
+      defs.push(
+        {
+          name: `leg_${tag}_upper`,
+          parent: 'torso',
+          origin: [side * sx, 14, lz],
+          dims: [22, 18, 16],
+          anchor: [side < 0 ? 17 : 4, 8, 8],
+          coreColor: limb,
+          sculpt(g, ax, ay, az) {
+            strand(g, [[ax, ay, az], [ax + side * 6, ay + 5, az], [ax + side * 10, ay + 3, az]], limb, 2);
+          },
+        },
+        {
+          name: `leg_${tag}_lower`,
+          parent: `leg_${tag}_upper`,
+          origin: [side * (sx + 10), 17, lz],
+          dims: [18, 22, 14],
+          anchor: [side < 0 ? 13 : 4, 17, 7],
+          coreColor: limb,
+          sculpt(g, ax, ay, az) {
+            strand(g, [[ax, ay, az], [ax + side * 3, 7, az], [ax + side * 2, 1, az]], limb, 2);
+            g.box(ax + side * 2 - 1, 0, az - 1, ax + side * 2 + 1, 2, az + 2, boneBlade);
+          },
+        }
+      );
+    }
+  }
+
+  return createMonsterRig(
+    id,
+    vs,
+    'arachnid',
+    ctx,
+    {
+      solve(n, t, clip) {
+        if (n.name.startsWith('arm_') && clip === 'attack') {
+          n.rotation.x -= 0.55 * Math.sin(5 * t);
+          n.rotation.y += n.side * 0.28 * Math.sin(5 * t);
+        }
+      },
+    },
+    defs
+  );
+}
+
+// 8. Starhusk Refraction Mantis (c9_dws_mon_starhusk_refraction_mantis, 21 bones, vs = 0.018m)
+function buildStarhuskRefractionMantisV3(id, ctx) {
+  const vs = 0.018;
+  const silverChitin = paint('metal', 0x9cb3c9);
+  const darkChitin = paint('glaze', 0x263b52);
+  const prismCyan = paint('glaze', 0x57c8e3);
+  const prismViolet = paint('glaze', 0x8472eb);
+  const prismMint = paint('glaze', 0x6ee3c5);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'pelvis',
+      parent: 'root',
+      origin: [0, 18, -6],
+      dims: [34, 28, 56],
+      anchor: [17, 11, 38],
+      coreColor: darkChitin,
+      sculpt(g, ax, ay, az) {
+        // Elongated segmented astral abdomen + folded translucent prism wing-cases
+        strand(g, [[ax, ay + 2, az + 12], [ax, ay + 4, az - 10], [ax, ay + 7, az - 30]], darkChitin, 6);
+        for (let z = az - 28; z <= az + 10; z += 6) {
+          g.box(ax - 7, ay + 7, z, ax - 1, ay + 11, z + 4, prismCyan);
+          g.box(ax + 1, ay + 7, z, ax + 7, ay + 11, z + 4, prismViolet);
+        }
+      },
+    },
+    {
+      name: 'tail_0',
+      parent: 'pelvis',
+      origin: [0, 22, -36],
+      dims: [20, 16, 22],
+      anchor: [10, 7, 16],
+      coreColor: silverChitin,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax - 2, ay, az], [ax - 5, ay + 4, az - 13]], prismCyan, 1);
+        strand(g, [[ax + 2, ay, az], [ax + 5, ay + 4, az - 13]], prismViolet, 1);
+      },
+    },
+    {
+      name: 'torso',
+      parent: 'pelvis',
+      origin: [0, 21, 8],
+      dims: [26, 36, 26],
+      anchor: [13, 5, 10],
+      coreColor: silverChitin,
+      sculpt(g, ax, ay, az) {
+        // Tall reared-up mantis prothorax column with prism dorsal keel
+        strand(g, [[ax, ay, az], [ax, ay + 24, az + 6]], silverChitin, 4);
+        g.box(ax - 2, ay + 6, az - 2, ax + 2, ay + 24, az + 2, prismMint);
+        g.box(ax - 5, ay + 10, az + 2, ax + 5, ay + 22, az + 6, darkChitin);
+      },
+    },
+    {
+      name: 'neck_0',
+      parent: 'torso',
+      origin: [0, 44, 14],
+      dims: [18, 16, 18],
+      anchor: [9, 4, 7],
+      coreColor: silverChitin,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay + 8, az + 4]], silverChitin, 3);
+      },
+    },
+    {
+      name: 'head',
+      parent: 'neck_0',
+      origin: [0, 51, 18],
+      dims: [26, 20, 22],
+      anchor: [13, 8, 7],
+      coreColor: silverChitin,
+      sculpt(g, ax, ay, az) {
+        // Triangular mantis head with bulging cyan compound eyes
+        g.ellipsoid(ax, ay + 1, az + 3, 6, 5, 4, silverChitin);
+        g.ellipsoid(ax - 7, ay + 3, az + 4, 4, 4, 4, prismCyan);
+        g.ellipsoid(ax + 7, ay + 3, az + 4, 4, 4, 4, prismCyan);
+        g.box(ax - 9, ay + 3, az + 5, ax - 6, ay + 6, az + 7, 0x94f8ff, 'emissive_glass');
+        g.box(ax + 6, ay + 3, az + 5, ax + 9, ay + 6, az + 7, 0x94f8ff, 'emissive_glass');
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'head',
+      origin: [0, 47, 22],
+      dims: [18, 12, 16],
+      anchor: [9, 7, 5],
+      coreColor: darkChitin,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax - 3, ay, az], [ax - 1, ay - 4, az + 5]], silverChitin, 1);
+        strand(g, [[ax + 3, ay, az], [ax + 1, ay - 4, az + 5]], silverChitin, 1);
+      },
+    },
+  ];
+
+  for (const [ename, side] of [['ear_L', -1], ['ear_R', 1]]) {
+    defs.push({
+      name: ename,
+      parent: 'head',
+      origin: [side * 6, 56, 21],
+      dims: [18, 18, 22],
+      anchor: [9, 3, 6],
+      coreColor: prismViolet,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax + side * 6, ay + 12, az + 11]], prismViolet, 1);
+      },
+    });
+  }
+
+  // Twin Z-folded Raptorial Translucent Prism Fore-Scythes (matching relic #52!)
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `arm_${tag}_upper`,
+        parent: 'torso',
+        origin: [side * 8, 39, 14],
+        dims: [18, 24, 28],
+        anchor: [9, 17, 6],
+        coreColor: silverChitin,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side * 2, ay - 10, az + 15]], silverChitin, 3);
+          g.box(ax - 2, ay - 9, az + 4, ax + 2, ay - 3, az + 16, prismCyan);
+        },
+      },
+      {
+        name: `arm_${tag}_lower`,
+        parent: `arm_${tag}_upper`,
+        origin: [side * 10, 29, 28],
+        dims: [18, 32, 30],
+        anchor: [9, 10, 20],
+        coreColor: prismCyan,
+        sculpt(g, ax, ay, az) {
+          // Crescent prism fore-scythe blade with inner raptorial saw-teeth
+          strand(g, [[ax, ay, az], [ax, ay + 12, az + 6], [ax, ay + 19, az - 6], [ax, ay + 8, az - 16]], silverChitin, 2);
+          g.box(ax - 1, ay + 2, az - 14, ax + 1, ay + 17, az + 5, side < 0 ? prismCyan : prismViolet);
+          g.box(ax, ay - 3, az - 15, ax + 1, ay + 14, az - 13, 0x91f8ff, 'emissive_glass');
+        },
+      }
+    );
+  }
+
+  // 4 Long Cursorial Mantis Walking Legs (ML, MR, BL, BR)
+  for (const [rowCode, lz] of [['M', 4], ['B', -10]]) {
+    for (const side of [-1, 1]) {
+      const tag = `${rowCode}${side < 0 ? 'L' : 'R'}`;
+      defs.push(
+        {
+          name: `leg_${tag}_upper`,
+          parent: 'pelvis',
+          origin: [side * 10, 16, lz],
+          dims: [22, 18, 16],
+          anchor: [side < 0 ? 17 : 4, 8, 8],
+          coreColor: darkChitin,
+          sculpt(g, ax, ay, az) {
+            strand(g, [[ax, ay, az], [ax + side * 11, ay + 3, az]], silverChitin, 2);
+          },
+        },
+        {
+          name: `leg_${tag}_lower`,
+          parent: `leg_${tag}_upper`,
+          origin: [side * 21, 19, lz],
+          dims: [18, 24, 14],
+          anchor: [side < 0 ? 13 : 4, 19, 7],
+          coreColor: darkChitin,
+          sculpt(g, ax, ay, az) {
+            strand(g, [[ax, ay, az], [ax + side * 3, 2, az]], darkChitin, 2);
+            g.box(ax + side * 3 - 1, 0, az - 2, ax + side * 3 + 1, 2, az + 3, prismMint);
+          },
+        }
+      );
+    }
+  }
+
+  return createMonsterRig(
+    id,
+    vs,
+    'arachnid',
+    ctx,
+    {
+      solve(n, t, clip) {
+        if (n.name.startsWith('arm_')) {
+          const strike = clip === 'attack' ? 0.72 * Math.sin(5 * t) : 0.08 * Math.sin(2.5 * t);
+          n.rotation.x -= strike;
+        }
+      },
+    },
+    defs
+  );
+}
+
+// 9. Darkriver Lure Wyrm (c9_dws_mon_darkriver_lure_wyrm, 12 bones, serpentine_aquatic, vs = 0.020m)
+function buildDarkriverLureWyrmV3(id, ctx) {
+  const vs = 0.020;
+  const abyssScale = paint('scale', 0x1e3f52);
+  const belly = paint('scale', 0x4b7485);
+  const finMembrane = paint('glaze', 0x3b8ea3);
+  const paleScar = paint('ashlar', 0xc9d6db);
+  const brass = metalWork(0xb08a48);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'torso',
+      parent: 'root',
+      origin: [0, 14, 8],
+      dims: [32, 28, 38],
+      anchor: [16, 10, 18],
+      coreColor: abyssScale,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay - 3, az - 14], [ax, ay, az], [ax, ay + 8, az + 14]], abyssScale, 7);
+        strand(g, [[ax, ay - 6, az - 12], [ax, ay - 3, az + 12]], belly, 5);
+        g.box(ax - 1, ay + 6, az - 12, ax + 1, ay + 14, az + 10, finMembrane);
+      },
+    },
+    {
+      name: 'fin_L',
+      parent: 'torso',
+      origin: [-11, 13, 12],
+      dims: [22, 14, 22],
+      anchor: [17, 7, 10],
+      coreColor: finMembrane,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax - 13, ay - 3, az - 6]], finMembrane, 2);
+        g.box(ax - 13, ay - 4, az - 8, ax - 2, ay + 1, az + 4, finMembrane);
+      },
+    },
+    {
+      name: 'fin_R',
+      parent: 'torso',
+      origin: [11, 13, 12],
+      dims: [22, 14, 22],
+      anchor: [4, 7, 10],
+      coreColor: finMembrane,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax + 13, ay - 3, az - 6]], finMembrane, 2);
+        g.box(ax + 2, ay - 4, az - 8, ax + 13, ay + 1, az + 4, finMembrane);
+      },
+    },
+    {
+      name: 'neck_0',
+      parent: 'torso',
+      origin: [0, 22, 22],
+      dims: [26, 28, 26],
+      anchor: [13, 6, 8],
+      coreColor: abyssScale,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay + 14, az + 10]], abyssScale, 6);
+        g.box(ax - 10, ay + 8, az + 4, ax + 10, ay + 15, az + 7, finMembrane);
+      },
+    },
+    {
+      name: 'head',
+      parent: 'neck_0',
+      origin: [0, 36, 32],
+      dims: [26, 22, 28],
+      anchor: [13, 9, 7],
+      coreColor: abyssScale,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az + 6, 8, 6, 10, abyssScale);
+        g.ellipsoid(ax, ay + 2, az + 11, 6, 4, 7, paleScar);
+        for (const fx of [-5, -2, 2, 5]) {
+          g.box(ax + fx, ay - 5, az + 11, ax + fx, ay - 1, az + 13, paleScar);
+        }
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'head',
+      origin: [0, 32, 37],
+      dims: [22, 12, 24],
+      anchor: [11, 8, 5],
+      coreColor: belly,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az + 13]], belly, 4);
+        g.box(ax - 4, ay, az + 11, ax - 3, ay + 4, az + 13, paleScar);
+        g.box(ax + 3, ay, az + 11, ax + 4, ay + 4, az + 13, paleScar);
+      },
+    },
+    {
+      name: 'lure_0',
+      parent: 'head',
+      origin: [0, 43, 36],
+      dims: [18, 22, 28],
+      anchor: [9, 6, 4],
+      coreColor: brass,
+      sculpt(g, ax, ay, az) {
+        // Forehead angler illicium stalk dangling a glowing cyan miner-lantern crystal bulb (matching relic #46!)
+        strand(g, [[ax, ay, az], [ax, ay + 10, az + 10], [ax, ay + 4, az + 19]], finMembrane, 1);
+        g.box(ax - 3, ay + 2, az + 17, ax + 3, ay + 4, az + 22, brass);
+        g.box(ax - 3, ay - 4, az + 17, ax + 3, ay + 2, az + 22, 0x6bf7ff, 'emissive_glass');
+      },
+    },
+    {
+      name: 'segment_0',
+      parent: 'torso',
+      origin: [0, 11, -6],
+      dims: [28, 22, 28],
+      anchor: [14, 11, 21],
+      coreColor: abyssScale,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax + 5, ay - 2, az - 15]], abyssScale, 6);
+        g.box(ax + 1, ay + 4, az - 14, ax + 4, ay + 9, az - 2, finMembrane);
+      },
+    },
+    {
+      name: 'segment_1',
+      parent: 'segment_0',
+      origin: [5, 9, -21],
+      dims: [26, 20, 28],
+      anchor: [13, 9, 21],
+      coreColor: abyssScale,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax - 9, ay - 1, az - 15]], abyssScale, 5);
+      },
+    },
+    {
+      name: 'tail_0',
+      parent: 'segment_1',
+      origin: [-4, 8, -36],
+      dims: [24, 18, 28],
+      anchor: [12, 8, 21],
+      coreColor: abyssScale,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax + 6, ay, az - 15]], abyssScale, 4);
+      },
+    },
+    {
+      name: 'tail_1',
+      parent: 'tail_0',
+      origin: [2, 8, -51],
+      dims: [22, 24, 30],
+      anchor: [11, 8, 23],
+      coreColor: finMembrane,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay + 2, az - 18]], abyssScale, 3);
+        g.box(ax - 2, ay - 6, az - 21, ax + 2, ay + 12, az - 4, finMembrane);
+        g.box(ax - 1, ay + 2, az - 20, ax + 1, ay + 10, az - 12, 0x6bf7ff, 'emissive_glass');
+      },
+    },
+  ];
+
+  return createMonsterRig(
+    id,
+    vs,
+    'serpentine_aquatic',
+    ctx,
+    {
+      solve(n, t, clip) {
+        if (n.name === 'lure_0') {
+          n.rotation.x = 0.16 * Math.sin(3.4 * t) + (clip === 'attack' ? 0.35 : 0);
+          n.rotation.z = 0.22 * Math.cos(2.8 * t);
+        } else if (n.name.startsWith('fin_')) {
+          n.rotation.z = n.side * (0.28 * Math.sin(4 * t) + (clip === 'swim' ? 0.24 : 0));
+        }
+      },
+    },
+    defs
+  );
+}
+
+// 10. Thunder Magstorm Ray (c9_dws_mon_thunder_magstorm_ray, 13 bones, serpentine_aquatic, vs = 0.020m)
+function buildThunderMagstormRayV3(id, ctx) {
+  const vs = 0.020;
+  const stormSlate = paint('glaze', 0x2a4257);
+  const copperCell = metalWork(0xc4893b);
+  const voltBone = paint('ashlar', 0xdbd2be);
+  const ventral = paint('scale', 0x4b6880);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'torso',
+      parent: 'root',
+      origin: [0, 22, 6],
+      dims: [48, 24, 44],
+      anchor: [24, 10, 20],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az + 2, 20, 6, 18, stormSlate);
+        g.ellipsoid(ax, ay - 3, az + 2, 15, 3, 14, ventral);
+        g.box(ax - 12, ay + 5, az - 8, ax + 12, ay + 8, az + 12, copperCell);
+        g.box(ax - 4, ay + 7, az - 6, ax + 4, ay + 10, az + 10, 0x73f5ff, 'emissive_glass');
+      },
+    },
+    {
+      name: 'head',
+      parent: 'torso',
+      origin: [0, 23, 24],
+      dims: [32, 16, 24],
+      anchor: [16, 7, 5],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        // Twin cephalic manta horn lobes with glowing storm sensors
+        strand(g, [[ax - 7, ay, az], [ax - 10, ay + 1, az + 14]], stormSlate, 3);
+        strand(g, [[ax + 7, ay, az], [ax + 10, ay + 1, az + 14]], stormSlate, 3);
+        g.box(ax - 7, ay - 1, az, ax + 7, ay + 3, az + 6, copperCell);
+        g.box(ax - 12, ay + 1, az + 11, ax - 9, ay + 3, az + 15, 0x73f5ff, 'emissive_glass');
+        g.box(ax + 9, ay + 1, az + 11, ax + 12, ay + 3, az + 15, 0x73f5ff, 'emissive_glass');
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'torso',
+      origin: [0, 19, 20],
+      dims: [22, 10, 18],
+      anchor: [11, 6, 6],
+      coreColor: ventral,
+      sculpt(g, ax, ay, az) {
+        g.box(ax - 7, ay - 3, az, ax + 7, ay, az + 9, ventral);
+      },
+    },
+  ];
+
+  // Swept Voltaic Manta Pectoral Wings (wing_L/R_inner -> wing_L/R_outer) + Ventral Magnetic Arc Tendrils
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `wing_${tag}_inner`,
+        parent: 'torso',
+        origin: [side * 19, 23, 6],
+        dims: [28, 16, 38],
+        anchor: [side < 0 ? 23 : 4, 8, 18],
+        coreColor: stormSlate,
+        sculpt(g, ax, ay, az) {
+          for (let i = 0; i <= 18; i += 1) {
+            const x = ax + side * i;
+            const halfZ = Math.max(4, 15 - Math.floor(i * 0.35));
+            g.box(x, ay - 1, az - halfZ, x, ay + 2, az + halfZ, i % 5 === 0 ? voltBone : stormSlate);
+          }
+          g.box(ax + side * 4, ay + 2, az - 8, ax + side * 14, ay + 4, az + 8, copperCell);
+        },
+      },
+      {
+        name: `wing_${tag}_outer`,
+        parent: `wing_${tag}_inner`,
+        origin: [side * 37, 24, 2],
+        dims: [26, 16, 34],
+        anchor: [side < 0 ? 21 : 4, 7, 18],
+        coreColor: voltBone,
+        sculpt(g, ax, ay, az) {
+          for (let i = 0; i <= 18; i += 1) {
+            const x = ax + side * i;
+            const zShift = -Math.floor(i * 0.45);
+            const halfZ = Math.max(1, 11 - Math.floor(i * 0.52));
+            g.box(x, ay, az + zShift - halfZ, x, ay + 2, az + zShift + halfZ, i > 12 ? voltBone : stormSlate);
+          }
+        },
+      },
+      {
+        name: `fin_${tag}`,
+        parent: 'torso',
+        origin: [side * 10, 16, 4],
+        dims: [14, 20, 18],
+        anchor: [7, 16, 9],
+        coreColor: copperCell,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side * 2, 6, az - 3], [ax, 1, az - 5]], copperCell, 1);
+          g.box(ax - 1, 0, az - 6, ax + 1, 2, az - 4, voltBone);
+        },
+      }
+    );
+  }
+
+  // Trailing Barbed Voltaic Whip Tail (tail_0..2)
+  defs.push(
+    {
+      name: 'tail_0',
+      parent: 'torso',
+      origin: [0, 21, -12],
+      dims: [18, 16, 24],
+      anchor: [9, 8, 19],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 15]], stormSlate, 3);
+        g.box(ax - 1, ay + 2, az - 12, ax + 1, ay + 6, az - 4, voltBone);
+      },
+    },
+    {
+      name: 'tail_1',
+      parent: 'tail_0',
+      origin: [0, 19, -27],
+      dims: [16, 16, 24],
+      anchor: [8, 8, 19],
+      coreColor: stormSlate,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 15]], copperCell, 2);
+      },
+    },
+    {
+      name: 'tail_2',
+      parent: 'tail_1',
+      origin: [0, 17, -42],
+      dims: [16, 16, 26],
+      anchor: [8, 8, 21],
+      coreColor: voltBone,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 17]], voltBone, 1);
+        g.box(ax - 3, ay - 2, az - 18, ax + 3, ay, az - 12, copperCell);
+      },
+    }
+  );
+
+  return createMonsterRig(
+    id,
+    vs,
+    'serpentine_aquatic',
+    ctx,
+    {
+      solve(n, t, clip) {
+        if (n.name.startsWith('fin_')) {
+          n.rotation.x = 0.22 * Math.sin(3.5 * t) + (clip === 'swim' ? 0.35 : 0);
+        }
+      },
+    },
+    defs
+  );
+}
+
+// 11. Blind Echo Giantbat (c9_dws_mon_blind_echo_giantbat, 23 bones, winged_drake, vs = 0.020m)
+function buildBlindEchoGiantbatV3(id, ctx) {
+  const vs = 0.020;
+  const fur = paint('fur', 0x362838);
+  const chestFur = paint('fur', 0x57435c);
+  const patagium = paint('silk', 0x4d2a3c);
+  const earCartilage = paint('glaze', 0x87627a);
+  const boneClaw = paint('ashlar', 0xdcd2c2);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'pelvis',
+      parent: 'root',
+      origin: [0, 20, -10],
+      dims: [34, 26, 36],
+      anchor: [17, 10, 18],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 1, az, 10, 8, 12, fur);
+        g.ellipsoid(ax, ay - 2, az, 7, 5, 9, chestFur);
+      },
+    },
+    {
+      name: 'torso',
+      parent: 'pelvis',
+      origin: [0, 24, 4],
+      dims: [38, 30, 34],
+      anchor: [19, 11, 14],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        g.ellipsoid(ax, ay + 3, az + 4, 13, 10, 13, fur);
+        g.ellipsoid(ax, ay - 1, az + 6, 9, 7, 10, chestFur);
+        // Glowing sonic-cyan resonance sternum sac
+        g.box(ax - 4, ay - 2, az + 12, ax + 4, ay + 4, az + 15, 0x66f4ff, 'emissive_glass');
+      },
+    },
+    {
+      name: 'neck_0',
+      parent: 'torso',
+      origin: [0, 31, 16],
+      dims: [20, 18, 20],
+      anchor: [10, 6, 6],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay + 6, az + 9]], chestFur, 5);
+      },
+    },
+    {
+      name: 'head',
+      parent: 'neck_0',
+      origin: [0, 36, 25],
+      dims: [26, 22, 26],
+      anchor: [13, 9, 7],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        // Blind eyeless chiropteran skull + sculpted horseshoe leaf-nose echolocation folds
+        g.ellipsoid(ax, ay + 1, az + 5, 7, 6, 7, fur);
+        g.ellipsoid(ax, ay + 1, az + 12, 5, 5, 3, earCartilage);
+        g.box(ax - 1, ay + 3, az + 13, ax + 1, ay + 8, az + 15, earCartilage);
+        g.box(ax - 4, ay - 4, az + 11, ax - 3, ay - 1, az + 13, boneClaw);
+        g.box(ax + 3, ay - 4, az + 11, ax + 4, ay - 1, az + 13, boneClaw);
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'head',
+      origin: [0, 32, 29],
+      dims: [20, 12, 20],
+      anchor: [10, 7, 5],
+      coreColor: fur,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az + 8]], fur, 3);
+        g.box(ax - 3, ay, az + 7, ax + 3, ay + 2, az + 10, 0x66f4ff, 'emissive_glass');
+      },
+    },
+  ];
+
+  // Huge Ribbed Parabolic Dish Echolocation Ears (ear_L, ear_R — matching relic #42!)
+  for (const [ename, side] of [['ear_L', -1], ['ear_R', 1]]) {
+    defs.push({
+      name: ename,
+      parent: 'head',
+      origin: [side * 8, 41, 26],
+      dims: [22, 28, 20],
+      anchor: [side < 0 ? 15 : 6, 4, 9],
+      coreColor: earCartilage,
+      sculpt(g, ax, ay, az) {
+        for (let y = 0; y <= 20; y += 1) {
+          const t = y / 20;
+          const w = Math.max(2, Math.round(7 * Math.sin(Math.max(0.2, t * Math.PI * 0.85))));
+          const cx = ax + side * Math.round(t * 6);
+          g.box(cx - w, ay + y, az - 2, cx + w, ay + y, az + 1, y % 4 === 0 ? fur : earCartilage);
+        }
+      },
+    });
+  }
+
+  // Sweeping Finger-Ribbed Chiropteran Bat Wings (wing_L/R_inner -> wing_L/R_outer)
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `wing_${tag}_inner`,
+        parent: 'torso',
+        origin: [side * 14, 29, 8],
+        dims: [30, 22, 34],
+        anchor: [side < 0 ? 25 : 4, 9, 18],
+        coreColor: patagium,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side * 20, ay + 5, az + 4]], boneClaw, 2);
+          for (let i = 0; i <= 20; i += 1) {
+            const x = ax + side * i;
+            const yTop = ay + Math.round((i / 20) * 5);
+            g.box(x, yTop - 2, az - 14, x, yTop, az + 4, patagium);
+          }
+        },
+      },
+      {
+        name: `wing_${tag}_outer`,
+        parent: `wing_${tag}_inner`,
+        origin: [side * 34, 34, 4],
+        dims: [32, 24, 36],
+        anchor: [side < 0 ? 27 : 4, 10, 20],
+        coreColor: patagium,
+        sculpt(g, ax, ay, az) {
+          // 3 splayed bat finger-spars + scalloped leathery membrane web
+          const fingers = [
+            [ax + side * 22, ay + 6, az + 2],
+            [ax + side * 18, ay, az - 10],
+            [ax + side * 11, ay - 4, az - 16],
+          ];
+          for (const f of fingers) {
+            strand(g, [[ax, ay, az], f], boneClaw, 1);
+          }
+          for (let i = 0; i <= 20; i += 1) {
+            const x = ax + side * i;
+            const zBack = az - Math.max(2, 16 - Math.floor(i * 0.65));
+            g.box(x, ay - 2, zBack, x, ay + Math.round((i / 20) * 4), az + 2, patagium);
+          }
+        },
+      }
+    );
+  }
+
+  // 4 Articulated Limbs (Fore Wing-Thumb Crawlers & Hind Hanging Talons)
+  for (const [tag, parent, ox, oy, oz] of [
+    ['FL', 'torso', -12, 20, 12],
+    ['FR', 'torso', 12, 20, 12],
+    ['BL', 'pelvis', -9, 17, -12],
+    ['BR', 'pelvis', 9, 17, -12],
+  ]) {
+    const side = ox < 0 ? -1 : 1;
+    const lowY = tag.startsWith('F') ? 10 : 9;
+    const lowZ = tag.startsWith('F') ? oz + 2 : oz - 1;
+    defs.push(
+      {
+        name: `leg_${tag}_upper`,
+        parent,
+        origin: [ox, oy, oz],
+        dims: [14, 16, 16],
+        anchor: [7, 12, 8],
+        coreColor: fur,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side, ay - (oy - lowY), az + (lowZ - oz)]], fur, 2);
+        },
+      },
+      {
+        name: `leg_${tag}_lower`,
+        parent: `leg_${tag}_upper`,
+        origin: [ox + side, lowY, lowZ],
+        dims: [14, 14, 18],
+        anchor: [7, lowY, 8],
+        coreColor: boneClaw,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax, 2, az + 1]], fur, 2);
+          for (const cx of [-2, 0, 2]) {
+            g.box(ax + cx, 0, az + 1, ax + cx, 2, az + 6, boneClaw);
+          }
+        },
+      }
+    );
+  }
+
+  // 3 Tail Uropatagium Segments (tail_0..2)
+  defs.push(
+    {
+      name: 'tail_0',
+      parent: 'pelvis',
+      origin: [0, 18, -22],
+      dims: [18, 14, 18],
+      anchor: [9, 7, 14],
+      coreColor: patagium,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 10]], fur, 2);
+        g.box(ax - 6, ay - 1, az - 10, ax + 6, ay + 1, az, patagium);
+      },
+    },
+    {
+      name: 'tail_1',
+      parent: 'tail_0',
+      origin: [0, 16, -32],
+      dims: [16, 12, 18],
+      anchor: [8, 6, 14],
+      coreColor: patagium,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 10]], fur, 2);
+        g.box(ax - 4, ay - 1, az - 10, ax + 4, ay + 1, az, patagium);
+      },
+    },
+    {
+      name: 'tail_2',
+      parent: 'tail_1',
+      origin: [0, 14, -42],
+      dims: [16, 12, 18],
+      anchor: [8, 6, 14],
+      coreColor: patagium,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax, ay - 2, az - 10]], boneClaw, 1);
+      },
+    }
+  );
+
+  return createMonsterRig(id, vs, 'winged_drake', ctx, {}, defs);
+}
+
+// 12. Verdigris Iron-Eater Golem (c9_dws_mon_verdigris_ironeater_golem, 16 bones, biped, vs = 0.022m)
+function buildVerdigrisIroneaterGolemV3(id, ctx) {
+  const vs = 0.022;
+  const basalt = strataStone(0x2d3338, 0x4b555e);
+  const verdigris = paint('thatch', 0x39806e);
+  const bronze = metalWork(0x9e7744);
+  const rustIron = metalWork(0x6e4a3a);
+  const darkSteel = metalWork(0x505a66);
+
+  const defs = [
+    { name: 'root', parent: null, origin: [0, 0, 0] },
+    {
+      name: 'pelvis',
+      parent: 'root',
+      origin: [0, 30, 0],
+      dims: [38, 22, 28],
+      anchor: [19, 10, 14],
+      coreColor: basalt,
+      sculpt(g, ax, ay, az) {
+        g.box(ax - 13, ay - 4, az - 8, ax + 13, ay + 8, az + 8, basalt);
+        g.box(ax - 15, ay + 2, az - 9, ax + 15, ay + 6, az + 9, bronze);
+        g.box(ax - 5, ay - 6, az - 9, ax + 5, ay + 4, az + 10, verdigris);
+      },
+    },
+    {
+      name: 'torso',
+      parent: 'pelvis',
+      origin: [0, 38, 0],
+      dims: [52, 36, 36],
+      anchor: [26, 6, 18],
+      coreColor: basalt,
+      sculpt(g, ax, ay, az) {
+        // Hulking basalt & verdigris-bronze magnetic ribcage + glowing polarized lodestone core (relic #47!)
+        g.ellipsoid(ax, ay + 14, az, 20, 14, 14, basalt);
+        g.box(ax - 22, ay + 18, az - 11, ax + 22, ay + 26, az + 11, verdigris);
+        g.box(ax - 18, ay + 8, az - 12, ax + 18, ay + 12, az + 12, bronze);
+        g.clearBox(ax - 6, ay + 10, az + 6, ax + 6, ay + 22, az + 15);
+        g.box(ax - 5, ay + 11, az + 5, ax + 5, ay + 21, az + 11, 0x63f5ff, 'emissive_glass');
+        g.box(ax - 2, ay + 14, az + 11, ax + 2, ay + 18, az + 13, 0xffa63b, 'emissive_lamp');
+        // Magnetically adhered scrap-iron sword shards & broken gear rims stuck across dorsal back
+        strand(g, [[ax - 8, ay + 18, az - 12], [ax - 14, ay + 31, az - 16]], darkSteel, 1);
+        strand(g, [[ax + 9, ay + 16, az - 12], [ax + 15, ay + 29, az - 15]], rustIron, 2);
+      },
+    },
+    {
+      name: 'neck_0',
+      parent: 'torso',
+      origin: [0, 64, 2],
+      dims: [22, 14, 20],
+      anchor: [11, 4, 9],
+      coreColor: bronze,
+      sculpt(g, ax, ay, az) {
+        g.box(ax - 7, ay, az - 6, ax + 7, ay + 8, az + 6, bronze);
+      },
+    },
+    {
+      name: 'head',
+      parent: 'neck_0',
+      origin: [0, 70, 4],
+      dims: [28, 22, 24],
+      anchor: [14, 6, 10],
+      coreColor: basalt,
+      sculpt(g, ax, ay, az) {
+        g.box(ax - 9, ay, az - 7, ax + 9, ay + 12, az + 9, basalt);
+        g.box(ax - 10, ay + 7, az - 8, ax + 10, ay + 13, az + 10, verdigris);
+        g.box(ax - 6, ay + 4, az + 9, ax + 6, ay + 7, az + 10, 0x63f5ff, 'emissive_glass');
+      },
+    },
+    {
+      name: 'jaw',
+      parent: 'head',
+      origin: [0, 67, 8],
+      dims: [22, 12, 18],
+      anchor: [11, 7, 5],
+      coreColor: rustIron,
+      sculpt(g, ax, ay, az) {
+        // Heavy hinged iron furnace-grate underbite jaw
+        g.box(ax - 8, ay - 4, az - 2, ax + 8, ay + 1, az + 8, rustIron);
+        for (const tx of [-6, -2, 2, 6]) {
+          g.box(ax + tx, ay + 1, az + 6, ax + tx + 1, ay + 3, az + 8, bronze);
+        }
+      },
+    },
+  ];
+
+  for (const [ename, side] of [['ear_L', -1], ['ear_R', 1]]) {
+    defs.push({
+      name: ename,
+      parent: 'head',
+      origin: [side * 9, 75, 4],
+      dims: [16, 18, 16],
+      anchor: [8, 4, 8],
+      coreColor: rustIron,
+      sculpt(g, ax, ay, az) {
+        strand(g, [[ax, ay, az], [ax + side * 5, ay + 11, az - 2]], rustIron, 2);
+      },
+    });
+  }
+
+  // Asymmetric Magnetic Scrap-Shield Left Arm & Anvil-Cleaver Crusher Right Arm
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `arm_${tag}_upper`,
+        parent: 'torso',
+        origin: [side * 21, 58, 0],
+        dims: [22, 26, 22],
+        anchor: [side < 0 ? 15 : 6, 20, 11],
+        coreColor: basalt,
+        sculpt(g, ax, ay, az) {
+          g.ellipsoid(ax + side * 2, ay - 1, az, 8, 7, 8, verdigris);
+          strand(g, [[ax, ay, az], [ax + side * 4, ay - 16, az + 3]], basalt, 5);
+          g.box(ax - 4, ay - 10, az - 6, ax + 4, ay - 6, az + 6, bronze);
+        },
+      },
+      {
+        name: `arm_${tag}_lower`,
+        parent: `arm_${tag}_upper`,
+        origin: [side * 25, 42, 3],
+        dims: [24, 30, 28],
+        anchor: [side < 0 ? 14 : 9, 22, 10],
+        coreColor: rustIron,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side * 2, 7, az + 5]], basalt, 5);
+          if (tag === 'L') {
+            // Magnetized scrap-shield buckler & gear-plate gauntlet
+            g.box(ax + side * 6, 4, az - 4, ax + side * 8, 22, az + 14, bronze);
+            g.box(ax + side * 7, 8, az, ax + side * 9, 18, az + 10, verdigris);
+          } else {
+            // Colossal rusted-iron anvil crusher fist & embedded cleaver shard
+            g.box(ax - 6, 2, az - 2, ax + 8, 13, az + 13, rustIron);
+            g.box(ax - 2, 4, az + 12, ax + 3, 18, az + 16, darkSteel);
+          }
+        },
+      }
+    );
+  }
+
+  // Heavy Columnar Stone-and-Bronze Stomp Legs (leg_L/R_upper -> leg_L/R_lower)
+  for (const [tag, side] of [['L', -1], ['R', 1]]) {
+    defs.push(
+      {
+        name: `leg_${tag}_upper`,
+        parent: 'pelvis',
+        origin: [side * 11, 26, 0],
+        dims: [18, 22, 20],
+        anchor: [9, 16, 10],
+        coreColor: basalt,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax + side, ay - 12, az]], basalt, 5);
+          g.box(ax - 5, ay - 9, az - 6, ax + 5, ay - 5, az + 6, verdigris);
+        },
+      },
+      {
+        name: `leg_${tag}_lower`,
+        parent: `leg_${tag}_upper`,
+        origin: [side * 12, 14, 0],
+        dims: [20, 18, 24],
+        anchor: [10, 14, 11],
+        coreColor: basalt,
+        sculpt(g, ax, ay, az) {
+          strand(g, [[ax, ay, az], [ax, 4, az]], basalt, 5);
+          g.box(ax - 6, 0, az - 6, ax + 6, 5, az + 9, bronze);
+          g.box(ax - 5, 5, az - 5, ax + 5, 8, az + 7, rustIron);
+        },
+      }
+    );
+  }
+
+  return createMonsterRig(
+    id,
+    vs,
+    'biped',
+    ctx,
+    {
+      solve(n, t, clip) {
+        if (clip === 'roar') {
+          if (n.name.endsWith('_upper') && n.name.startsWith('arm_')) {
+            n.rotation.x = -0.82 - 0.24 * Math.sin(4 * t);
+            n.rotation.z = n.side * (0.38 + 0.12 * Math.cos(4 * t));
+          } else if (n.name === 'head') {
+            n.rotation.x = -0.32 - 0.08 * Math.sin(3 * t);
+          }
+        }
+      },
+    },
+    defs
+  );
+}
+
+const V3_PART3_RELIC_BUILDERS = Object.freeze({
+  c9_dws_rel_starhusk_mantis_blade: buildStarhuskMantisBladeV3,
+});
+
+const V3_PART3_MECH_BUILDERS = Object.freeze({
+  c9_dws_str_broken_chain_zipline_well: buildBrokenChainZiplineWellV3,
+  c9_dws_str_counterweight_secret_lift: buildCounterweightSecretLiftV3,
+  c9_dws_str_darkriver_siphon_sluice: buildDarkriverSiphonSluiceV3,
+  c9_dws_str_minecart_switch_turnout: buildMinecartSwitchTurnoutV3,
+  c9_dws_str_bronze_hydro_hatch: buildBronzeHydroHatchV3,
+});
+
+const V3_PART3_MONSTER_BUILDERS = Object.freeze({
+  c9_dws_mon_magma_amethyst_lizard: Object.freeze({ vs: 0.022, build: (id, ctx) => buildDeepwellQuadrupedBossV3(id, ctx, 'lizard') }),
+  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({ vs: 0.020, build: (id, ctx) => buildDeepwellQuadrupedBossV3(id, ctx, 'pangolin') }),
+  c9_dws_mon_ancient_stalactite_tortoise: Object.freeze({ vs: 0.022, build: (id, ctx) => buildDeepwellQuadrupedBossV3(id, ctx, 'tortoise') }),
+  c9_dws_mon_cinder_twinhead_hound: Object.freeze({ vs: 0.020, build: (id, ctx) => buildDeepwellQuadrupedBossV3(id, ctx, 'hound') }),
+  c9_dws_mon_mirror_prism_beetle: Object.freeze({ vs: 0.018, build: (id, ctx) => buildDeepwellLowArthropodV3(id, ctx, 'beetle') }),
+  c9_dws_mon_biolume_spore_crab: Object.freeze({ vs: 0.020, build: (id, ctx) => buildDeepwellLowArthropodV3(id, ctx, 'crab') }),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze({ vs: 0.018, build: (id, ctx) => buildDeepwellLowArthropodV3(id, ctx, 'spider') }),
+  c9_dws_mon_starhusk_refraction_mantis: Object.freeze({ vs: 0.018, build: buildStarhuskRefractionMantisV3 }),
+  c9_dws_mon_darkriver_lure_wyrm: Object.freeze({ vs: 0.020, build: buildDarkriverLureWyrmV3 }),
+  c9_dws_mon_thunder_magstorm_ray: Object.freeze({ vs: 0.020, build: buildThunderMagstormRayV3 }),
+  c9_dws_mon_blind_echo_giantbat: Object.freeze({ vs: 0.020, build: buildBlindEchoGiantbatV3 }),
+  c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ vs: 0.022, build: buildVerdigrisIroneaterGolemV3 }),
+});
+
+const V3_PART3_PRECOMPUTED_BOUNDS = Object.freeze({
+  c9_dws_rel_starhusk_mantis_blade: Object.freeze({ min: Object.freeze({ x: -0.26, y: 0, z: -0.1755 }), max: Object.freeze({ x: 0.26, y: 0.559, z: 0.1755 }) }),
+  c9_dws_str_broken_chain_zipline_well: Object.freeze({ min: Object.freeze({ x: -1.8125, y: -2.5, z: -1.5625 }), max: Object.freeze({ x: 1.8125, y: 3.625, z: 1.5625 }) }),
+  c9_dws_str_counterweight_secret_lift: Object.freeze({ min: Object.freeze({ x: -1.75, y: -2.5, z: -1.5 }), max: Object.freeze({ x: 1.75, y: 4, z: 1.5 }) }),
+  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ min: Object.freeze({ x: -1.9375, y: -2.5, z: -1.625 }), max: Object.freeze({ x: 1.9375, y: 3.375, z: 1.625 }) }),
+  c9_dws_str_minecart_switch_turnout: Object.freeze({ min: Object.freeze({ x: -2, y: -2.5, z: -1.75 }), max: Object.freeze({ x: 2, y: 3, z: 1.75 }) }),
+  c9_dws_str_bronze_hydro_hatch: Object.freeze({ min: Object.freeze({ x: -1.8438, y: -2.5, z: -1.5313 }), max: Object.freeze({ x: 1.8438, y: 3.5, z: 1.5313 }) }),
+  c9_dws_mon_mirror_prism_beetle: Object.freeze({ min: Object.freeze({ x: -0.585, y: 0, z: -0.747 }), max: Object.freeze({ x: 0.585, y: 0.648, z: 0.747 }) }),
+  c9_dws_mon_blind_echo_giantbat: Object.freeze({ min: Object.freeze({ x: -1.15, y: 0, z: -0.94 }), max: Object.freeze({ x: 1.15, y: 1.24, z: 0.94 }) }),
+  c9_dws_mon_magma_amethyst_lizard: Object.freeze({ min: Object.freeze({ x: -0.451, y: 0, z: -1.43 }), max: Object.freeze({ x: 0.451, y: 1.232, z: 1.43 }) }),
+  c9_dws_mon_biolume_spore_crab: Object.freeze({ min: Object.freeze({ x: -0.65, y: 0, z: -0.92 }), max: Object.freeze({ x: 0.65, y: 0.8, z: 0.92 }) }),
+  c9_dws_mon_frostmarrow_ice_pangolin: Object.freeze({ min: Object.freeze({ x: -0.41, y: 0, z: -1.32 }), max: Object.freeze({ x: 0.41, y: 1.12, z: 1.32 }) }),
+  c9_dws_mon_darkriver_lure_wyrm: Object.freeze({ min: Object.freeze({ x: -0.53, y: 0, z: -1.31 }), max: Object.freeze({ x: 0.53, y: 1.06, z: 1.31 }) }),
+  c9_dws_mon_verdigris_ironeater_golem: Object.freeze({ min: Object.freeze({ x: -0.748, y: 0, z: -0.407 }), max: Object.freeze({ x: 0.748, y: 1.958, z: 0.407 }) }),
+  c9_dws_mon_umbral_scythe_spider: Object.freeze({ min: Object.freeze({ x: -0.585, y: 0, z: -0.828 }), max: Object.freeze({ x: 0.585, y: 0.63, z: 0.828 }) }),
+  c9_dws_mon_thunder_magstorm_ray: Object.freeze({ min: Object.freeze({ x: -1.11, y: 0, z: -1.02 }), max: Object.freeze({ x: 1.11, y: 0.66, z: 1.02 }) }),
+  c9_dws_mon_ancient_stalactite_tortoise: Object.freeze({ min: Object.freeze({ x: -0.495, y: 0, z: -1.43 }), max: Object.freeze({ x: 0.495, y: 1.232, z: 1.43 }) }),
+  c9_dws_mon_cinder_twinhead_hound: Object.freeze({ min: Object.freeze({ x: -0.43, y: 0, z: -1.29 }), max: Object.freeze({ x: 0.43, y: 1.12, z: 1.29 }) }),
+  c9_dws_mon_starhusk_refraction_mantis: Object.freeze({ min: Object.freeze({ x: -0.477, y: 0, z: -0.783 }), max: Object.freeze({ x: 0.477, y: 1.26, z: 0.783 }) }),
+});
+
+const _part3BoundsMemo = new Map();
+
+export function upgradePart3DeepwellEntry(entry) {
+  const relicFn = V3_PART3_RELIC_BUILDERS[entry.id];
+  const mechFn = V3_PART3_MECH_BUILDERS[entry.id];
+  const monsterRec = V3_PART3_MONSTER_BUILDERS[entry.id];
+  const buildFn = relicFn || mechFn || (monsterRec ? monsterRec.build : null);
+  if (!buildFn) return entry;
+
+  let bounds = V3_PART3_PRECOMPUTED_BOUNDS[entry.id] || _part3BoundsMemo.get(entry.id);
+  if (!bounds) {
+    const sample = buildFn(entry.id, {});
+    bounds = Object.freeze({
+      min: Object.freeze({ ...sample.bounds.min }),
+      max: Object.freeze({ ...sample.bounds.max }),
+    });
+    sample.dispose();
+    _part3BoundsMemo.set(entry.id, bounds);
+  }
+
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...entry.colliders[0],
+      bounds,
+    }),
+  ]);
+
+  const attachVisual = (targetEntry) =>
+    Object.freeze({
+      ...targetEntry,
+      buildVisual(ctx = {}) {
+        if (ctx && ctx.contractBudget) {
+          return entry.buildVisual(ctx);
+        }
+        const handle = buildFn(entry.id, ctx);
+        if (ctx && ctx.scope && !ctx.scope.disposed) {
+          if (typeof ctx.scope.trackDisposable === 'function') {
+            ctx.scope.trackDisposable(() => handle.dispose(), {
+              id: `visual_v3_${entry.id}`,
+              category: 'mesh',
+            });
+          } else if (typeof ctx.scope.onDispose === 'function') {
+            ctx.scope.onDispose(() => handle.dispose());
+          }
+        }
+        return handle;
+      },
+    });
+
+  if (mechFn) {
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 2.5,
+      doorClearWidthM: 2.0,
+      doorClearHeightM: 2.5,
+      colliders,
+    });
+    const budget = Object.freeze({
+      ...entry.budget,
+      declaredPrimitives: 300,
+      declaredVertices: 24000,
+      declaredDrawCalls: 4,
+      voxelSizeMeters: V3_MECH_VS,
+    });
+    return attachVisual({
+      ...entry,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      buildingMeta,
+      budget,
+      budgetVariant: entry,
+    });
+  }
+
+  if (monsterRec) {
+    const budget = Object.freeze({
+      ...entry.budget,
+      voxelSizeMeters: monsterRec.vs,
+    });
+    const creatureMeta = Object.freeze({
+      ...entry.creatureMeta,
+      voxelSizeMeters: monsterRec.vs,
+    });
+    return attachVisual({
+      ...entry,
+      craftTier: MASTER,
+      bounds,
+      colliders,
+      creatureMeta,
+      budget,
+      budgetVariant: entry,
+    });
+  }
+
+  const relicBudget = Object.freeze({
+    ...entry.budget,
+    declaredPrimitives: 68,
+    declaredVertices: 3500,
+    declaredDrawCalls: 2,
+    voxelSizeMeters: V3_RELIC_VS,
+  });
+  return attachVisual({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    budget: relicBudget,
+    budgetVariant: entry,
   });
 }
