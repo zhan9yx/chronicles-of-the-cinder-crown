@@ -33,6 +33,7 @@ import {
   MID_TIER_CARVED_PART_SPECS,
   MID_TIER_FIELD_TRACK_SPECS,
 } from './midTierTrackAndPartSpecs.js';
+import { upgradeMidTierBeastPart1Entry } from './mastercraftPart1.js';
 
 export {
   EIGHT_ECOSYSTEM_BIOMES,
@@ -476,15 +477,21 @@ function materializeCarvedPartEntry(spec) {
 }
 
 export const MID_TIER_BEAST_ENTRIES = Object.freeze(
-  MID_TIER_HUNTING_BEAST_SPECS.map((spec) => materializeMidTierBeastEntry(spec))
+  MID_TIER_HUNTING_BEAST_SPECS.map((spec) =>
+    upgradeMidTierBeastPart1Entry(materializeMidTierBeastEntry(spec))
+  )
 );
 
 export const MID_TIER_TRACK_ENTRIES = Object.freeze(
-  MID_TIER_FIELD_TRACK_SPECS.map((spec) => materializeFieldTrackEntry(spec))
+  MID_TIER_FIELD_TRACK_SPECS.map((spec) =>
+    upgradeMidTierBeastPart1Entry(materializeFieldTrackEntry(spec))
+  )
 );
 
 export const MID_TIER_CARVED_PART_ENTRIES = Object.freeze(
-  MID_TIER_CARVED_PART_SPECS.map((spec) => materializeCarvedPartEntry(spec))
+  MID_TIER_CARVED_PART_SPECS.map((spec) =>
+    upgradeMidTierBeastPart1Entry(materializeCarvedPartEntry(spec))
+  )
 );
 
 export const entries = Object.freeze([
