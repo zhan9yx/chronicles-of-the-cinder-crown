@@ -59,6 +59,7 @@ export default defineConfig({
         portal: path.resolve(__dirname, 'preview-portal.html'),
         pilot3d: path.resolve(__dirname, '3d-pilot-viewer.html'),
         assetViewer: path.resolve(__dirname, 'asset-viewer.html'),
+        worldChronicle: path.resolve(__dirname, 'world-chronicle.html'),
         lightingPreview: path.resolve(__dirname, 'lighting-preview.html'),
         uiPreview: path.resolve(__dirname, 'ui-preview.html'),
       },

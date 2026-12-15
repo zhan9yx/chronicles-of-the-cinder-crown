@@ -329,9 +329,10 @@ test('L10-04.5 Studio Lighting Presets, Metric Floor Grid, Tactile Dark-Walnut T
     'id="btn-scale-ref"',
     'id="btn-grid"',
     'id="insp-craft-badge"',
-    'clip-path: polygon(',
-    '--walnut-1:',
-    '--bronze-burnished:',
+    'showcaseShared.css',
+    'height: 100dvh;',
+    'touch-action: none;',
+    'id="btn-gallery-clear-cache"',
   ]) {
     assert.ok(html.includes(needle), `asset-viewer.html missing required v2 craft feature: ${needle}`);
   }

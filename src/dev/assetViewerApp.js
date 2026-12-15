@@ -15,6 +15,7 @@ import { actionNames } from '../core/creature_motion/CreatureActions.js';
 import { facadeSurvey } from '../core/FacadeSurvey.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import { packSources, readDescriptor, selectSources } from '../core/asset_runtime/PackSources.js';
+import { GalleryExperienceController } from './showcase/GalleryExperienceController.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -390,11 +391,13 @@ export function parseViewerUrlParams(search = '') {
           : null;
 
   const asset = qs.get('asset') ? String(qs.get('asset')).trim() : null;
+  const pack = qs.get('pack') ? String(qs.get('pack')).trim() : null;
 
   return {
     preset,
     auditIndex,
     asset,
+    pack,
     onlyPack: qs.get('onlyPack'),
     spin,
     scale,
@@ -1132,6 +1135,8 @@ export class AssetMuseumViewer {
     this._bindControls();
     this._bindUi();
     this._applyUrlParams();
+    this.showcaseExperience = new GalleryExperienceController(this);
+    this.showcaseExperience.onAfterInit();
     window.__assetViewer = this;
     this._bootCatalog();
     this._animate();
@@ -1810,12 +1815,15 @@ export class AssetMuseumViewer {
 
     // Prioritize Audit-12 packs when ?preset=audit12 is requested so the curated playlist loads first
     const auditPackSet = new Set(AUDIT_12_PRESET.map((a) => a.packId));
-    const orderedRecs = this._requestedAudit12
+    const baseOrderedRecs = this._requestedAudit12
       ? [
           ...this.packManifestEntries.filter((r) => auditPackSet.has(r.packId)),
           ...this.packManifestEntries.filter((r) => !auditPackSet.has(r.packId)),
         ]
       : this.packManifestEntries;
+    const orderedRecs = this.showcaseExperience
+      ? this.showcaseExperience.prioritizePacks(baseOrderedRecs, this._urlParams)
+      : baseOrderedRecs;
 
     // Preview prototypes only by explicit URL. Keep the production catalog and coverage untouched.
     if (['exemplar_humpback','exemplar_fourfold_wyvern'].includes(this._requestedAssetId)) {
@@ -1877,6 +1885,12 @@ export class AssetMuseumViewer {
           this._selectFilteredIndex(Math.min(this._requestedAuditIndex, this.filteredEntries.length - 1));
           initialVisualRendered = true;
         }
+      } else if (!initialVisualRendered && this._requestedAssetId) {
+        const earlyMatch = this.allEntries.find((x) => x.entry.id === this._requestedAssetId);
+        if (earlyMatch) {
+          this._renderEntry(earlyMatch);
+          initialVisualRendered = true;
+        }
       } else if (!initialVisualRendered && i === 0 && !this._requestedAssetId) {
         this._applyFilter();
         const firstRich = this.filteredEntries.findIndex(
@@ -1920,6 +1934,7 @@ export class AssetMuseumViewer {
     const missing = this._requestedAssetId && !this.allEntries.some(x=>x.entry.id===this._requestedAssetId);
     this._setStatus(failedPacks.length ? '素材包未加载 '+failedPacks.sort().join('、') :
       missing ? '当前目录未收录 '+this._requestedAssetId : '');
+    this.showcaseExperience?.onCatalogReady();
   }
 
   _applyFilter(preserveSelection = false) {
@@ -2051,10 +2066,16 @@ export class AssetMuseumViewer {
     this._highlightRow(idx);
     this._syncAudit12Ui();
     if (this.audit12Mode) this._syncUrlState();
-    this._renderEntry(this.filteredEntries[idx]);
+    const item = this.filteredEntries[idx];
+    this._renderEntry(item);
+    this.showcaseExperience?.onAssetSelected(item);
   }
 
-  _clearActiveVisual() {
+  _clearActiveVisual(forceDispose = false) {
+    if (this.showcaseExperience) {
+      this.showcaseExperience.releaseActiveVisual(forceDispose);
+      return;
+    }
     while (this.turntableGroup.children.length > 0) {
       this.turntableGroup.remove(this.turntableGroup.children[0]);
     }
@@ -2074,47 +2095,77 @@ export class AssetMuseumViewer {
     this._clearActiveVisual();
     const { entry, packId, domain, pack, manifestRec } = item;
 
+    const cached = this.showcaseExperience?.tryRestoreCachedEntry(item) || null;
     let converted = null;
     let buildError = null;
-    try {
-      if (typeof entry.buildVisual === 'function') {
-        let grid;
-        this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod,
-          inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
-          motionProfile:entry.motionProfile, availableActions:entry.availableActions });
-        converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
-        const {interiorMeta,facadePlan} = this.activeBuiltHandle;
-        if (this.currentLod===0) converted.facade = facadeSurvey(grid,interiorMeta?.plan??facadePlan);
-      } else {
+    let size;
+    let minY;
+    let building;
+    let handle;
+
+    if (cached) {
+      this.activeBuiltHandle = cached.builtHandle;
+      converted = cached.converted;
+      size = cached.size.clone();
+      minY = cached.minY;
+      building = cached.building;
+      handle = this.activeBuiltHandle;
+      this.activeConverted = converted;
+      this.surfaceTime = 0;
+      converted.updateSurfaces?.(0, STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
+      this.turntableGroup.rotation.y = 0;
+      this.turntableGroup.add(converted.group);
+    } else {
+      try {
+        if (typeof entry.buildVisual === 'function') {
+          let grid;
+          this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod,
+            inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
+            motionProfile:entry.motionProfile, availableActions:entry.availableActions });
+          converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
+          const {interiorMeta,facadePlan} = this.activeBuiltHandle;
+          if (this.currentLod===0) converted.facade = facadeSurvey(grid,interiorMeta?.plan??facadePlan);
+        } else {
+          converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
+        }
+      } catch (err) {
+        buildError = err;
         converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
       }
-    } catch (err) {
-      buildError = err;
-      converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
+
+      this.activeConverted = converted;
+      this.surfaceTime = 0;
+      converted.updateSurfaces?.(0,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
+      this.turntableGroup.rotation.y = 0;
+      this.turntableGroup.add(converted.group);
+
+      // Center X/Z and place bottom at y = 0
+      const box = new THREE.Box3().setFromObject(converted.group);
+      size = new THREE.Vector3();
+      const center = new THREE.Vector3();
+      box.getSize(size);
+      box.getCenter(center);
+
+      converted.group.position.x -= center.x;
+      converted.group.position.z -= center.z;
+      handle = this.activeBuiltHandle;
+      building = entry.buildingMeta || handle?.buildingMeta || handle?.interiorMeta ||
+        entry.category === 'building' || entry.category === 'complex' || handle?.isSubmergedFoundation ||
+        handle?.groundOffsetY != null;
+      converted.group.position.y = building ? (handle?.groundOffsetY ?? 0) : -box.min.y;
+      if (building) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
+      minY = box.min.y;
+      if (!buildError) {
+        this.showcaseExperience?.storeBuiltEntry(item, {
+          builtHandle: this.activeBuiltHandle,
+          converted,
+          size,
+          minY,
+          building,
+        });
+      }
     }
-
-    this.activeConverted = converted;
-    this.surfaceTime = 0;
-    converted.updateSurfaces?.(0,STUDIO_LIGHT_PRESETS[this.lightPresetIdx].hour ?? 12);
-    this.turntableGroup.rotation.y = 0;
-    this.turntableGroup.add(converted.group);
-
-    // Center X/Z and place bottom at y = 0
-    const box = new THREE.Box3().setFromObject(converted.group);
-    const size = new THREE.Vector3();
-    const center = new THREE.Vector3();
-    box.getSize(size);
-    box.getCenter(center);
-
-    converted.group.position.x -= center.x;
-    converted.group.position.z -= center.z;
-    const handle = this.activeBuiltHandle;
-    const building = entry.buildingMeta || handle?.buildingMeta || handle?.interiorMeta ||
-      entry.category === 'building' || entry.category === 'complex' || handle?.isSubmergedFoundation ||
-      handle?.groundOffsetY != null;
-    converted.group.position.y = building ? (handle?.groundOffsetY ?? 0) : -box.min.y;
-    if (building) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
-    this._configurePreview(handle, building, size, box.min.y);
+    this._configurePreview(handle, building, size, minY);
 
     // Compute bounding radius BEFORE fitting shadow frustum & camera
     const radius = Math.max(0.18, size.length() * 0.5);
@@ -2139,7 +2190,9 @@ export class AssetMuseumViewer {
     }
 
     this.target.set(0, Math.max(0.12, size.y * 0.46), 0);
-    this.distance = Math.max(0.75, radius * 2.55);
+    const aspect = this.camera?.aspect || 1;
+    const portraitBoost = aspect < 1 ? Math.min(2.6, 1.18 / Math.max(aspect, 0.42)) : 1;
+    this.distance = Math.max(0.75, radius * 2.55 * portraitBoost);
     this.yaw = 0.68;
     this.pitch = 0.34;
     this.defaultView = {

@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>烬冠之门 | 故事初稿与世界典藏</title>
+  <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
+  <style>
+    /* Thin reading progress bar tucked cleanly under sticky header */
+    .reading-progress-track {
+      position: fixed;
+      top: calc(var(--mg-header-h) + var(--mg-safe-top));
+      left: 0;
+      right: 0;
+      height: 2px;
+      background-color: transparent;
+      z-index: 390;
+      pointer-events: none;
+    }
+
+    .reading-progress-track[hidden] {
+      display: none;
+    }
+
+    .reading-progress-fill {
+      height: 100%;
+      width: 0;
+      background-color: var(--mg-accent);
+      transition: width 120ms linear;
+    }
+
+    /* Content-first Editorial Masthead (ZERO 100vh hero banner) */
+    .chronicle-shell {
+      width: 100%;
+      max-width: 1200px;
+      margin: 0 auto;
+      padding:
+        28px
+        max(20px, var(--mg-safe-right))
+        calc(64px + var(--mg-safe-bottom))
+        max(20px, var(--mg-safe-left));
+    }
+
+    .chronicle-masthead {
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 16px 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px solid var(--mg-border);
+      margin-bottom: 28px;
+    }
+
+    .chronicle-masthead h1 {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: clamp(1.75rem, 3.2vw, 2.35rem);
+      font-weight: 700;
+      line-height: 1.15;
+      letter-spacing: -0.02em;
+      color: var(--mg-ink);
+    }
+
+    .tab-subcount {
+      color: var(--mg-ink-muted);
+      font-size: var(--mg-text-sm);
+    }
+
+    .mg-segmented-item.is-active .tab-subcount {
+      color: var(--mg-accent);
+    }
+
+    .chronicle-panel[hidden] {
+      display: none;
+    }
+
+    /* Two-column editorial reading layout (Stories & World Bible) */
+    .editorial-layout {
+      display: grid;
+      grid-template-columns: 260px minmax(0, 1fr);
+      gap: 36px;
+      align-items: start;
+    }
+
+    .editorial-rail {
+      position: sticky;
+      top: calc(var(--mg-header-h) + var(--mg-safe-top) + 24px);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .rail-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .rail-heading {
+      margin: 0;
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-ink-muted);
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--mg-border);
+    }
+
+    .rail-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .rail-item {
+      width: 100%;
+      min-height: 44px;
+      padding: 8px 10px;
+      border: 1px solid transparent;
+      border-radius: 4px;
+      background-color: transparent;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .rail-item:hover {
+      background-color: var(--mg-surface);
+    }
+
+    .rail-item.is-active {
+      background-color: var(--mg-paper);
+      border-color: var(--mg-accent);
+    }
+
+    .rail-item-title {
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-ink);
+    }
+
+    .rail-item.is-active .rail-item-title {
+      color: var(--mg-accent);
+    }
+
+    .rail-item-meta {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .outline-list {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .outline-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 36px;
+      padding: 4px 10px;
+      border-left: 2px solid var(--mg-border);
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      text-decoration: none;
+      transition:
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .outline-link:hover {
+      border-left-color: var(--mg-accent);
+      color: var(--mg-accent);
+    }
+
+    .outline-empty {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+    }
+
+    .appendix-details {
+      border-top: 1px solid var(--mg-border);
+      padding-top: 12px;
+    }
+
+    .appendix-details summary {
+      min-height: 36px;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      cursor: pointer;
+      list-style: none;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .appendix-details summary::-webkit-details-marker {
+      display: none;
+    }
+
+    .appendix-details summary:hover {
+      color: var(--mg-ink);
+    }
+
+    .reading-controls-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+
+    .mobile-doc-picker {
+      display: none;
+      flex: 1;
+      min-width: 200px;
+    }
+
+    .mobile-doc-picker select {
+      width: 100%;
+      min-height: 44px;
+      padding: 6px 10px;
+      background-color: var(--mg-paper);
+      color: var(--mg-ink);
+      border: 1px solid var(--mg-border-strong);
+      border-radius: 4px;
+      font-size: 16px;
+    }
+
+    .font-scale-group {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin-left: auto;
+    }
+
+    .font-scale-label {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+    }
+
+    /* Pure Archival Paper Reading Sheet */
+    .reading-sheet {
+      background-color: var(--mg-paper);
+      border: 1px solid var(--mg-border);
+      border-radius: 4px;
+      padding: clamp(24px, 4vw, 48px) clamp(20px, 4.5vw, 56px);
+    }
+
+    .story-header {
+      max-width: 64ch;
+      padding-bottom: 20px;
+      margin-bottom: 28px;
+      border-bottom: 1px solid var(--mg-border);
+    }
+
+    .story-title {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: var(--mg-text-heading);
+      font-weight: 700;
+      line-height: 1.3;
+      color: var(--mg-ink);
+    }
+
+    .story-byline {
+      margin: 8px 0 0;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+    }
+
+    .resume-bar {
+      margin-top: 14px;
+      padding: 10px 14px;
+      background-color: var(--mg-surface);
+      border-radius: 4px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink);
+    }
+
+    .resume-bar[hidden] {
+      display: none;
+    }
+
+    .inline-action-btn {
+      min-height: 36px;
+      padding: 0 12px;
+      border: 1px solid var(--mg-accent);
+      border-radius: 4px;
+      background-color: var(--mg-paper);
+      color: var(--mg-accent);
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .story-mobile-chapters {
+      margin-top: 14px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 14px;
+    }
+
+    .chapter-jump-link {
+      min-height: 36px;
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--mg-accent);
+      font-size: var(--mg-text-sm);
+      font-weight: 500;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 4px;
+      text-decoration-color: var(--mg-border-strong);
+      transition:
+        color var(--mg-dur-fast) var(--mg-ease),
+        text-decoration-color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .chapter-jump-link:hover {
+      color: var(--mg-accent-hover);
+      text-decoration-color: var(--mg-accent);
+    }
+
+    /* Story & Bible Prose — strict comfortable reading measure (64ch) */
+    .story-prose,
+    .bible-prose {
+      max-width: 64ch;
+      font-size: var(--mg-text-body);
+      line-height: 1.88;
+      color: var(--mg-ink);
+    }
+
+    body[data-reading-scale="standard"] .story-prose,
+    body[data-reading-scale="standard"] .bible-prose {
+      font-size: 1rem;
+      line-height: 1.82;
+    }
+
+    body[data-reading-scale="comfortable"] .story-prose,
+    body[data-reading-scale="comfortable"] .bible-prose {
+      font-size: 1.0625rem;
+      line-height: 1.9;
+    }
+
+    body[data-reading-scale="large"] .story-prose,
+    body[data-reading-scale="large"] .bible-prose {
+      font-size: 1.1875rem;
+      line-height: 1.95;
+    }
+
+    .md-p {
+      margin: 0 0 1.25em;
+    }
+
+    .md-h {
+      font-family: var(--mg-font-display);
+      font-weight: 700;
+      color: var(--mg-ink);
+      scroll-margin-top: calc(var(--mg-header-h) + var(--mg-safe-top) + 24px);
+    }
+
+    .md-h--2 {
+      font-size: var(--mg-text-heading);
+      margin: 1.8em 0 0.7em;
+      padding-bottom: 6px;
+      border-bottom: 1px solid var(--mg-border);
+    }
+
+    .md-h--3,
+    .md-h--4 {
+      font-size: var(--mg-text-body);
+      margin: 1.4em 0 0.5em;
+    }
+
+    .md-list {
+      margin: 0 0 1.25em;
+      padding-left: 1.35em;
+    }
+
+    .md-list li {
+      margin-bottom: 0.45em;
+    }
+
+    .md-hr {
+      border: none;
+      border-top: 1px solid var(--mg-border);
+      margin: 2em 0;
+    }
+
+    .md-quote {
+      margin: 1.2em 0;
+      padding: 10px 16px;
+      border-left: 3px solid var(--mg-accent);
+      background-color: var(--mg-surface);
+      color: var(--mg-ink);
+    }
+
+    .md-code {
+      padding: 1px 6px;
+      background-color: var(--mg-surface);
+      border-radius: 3px;
+      font-size: var(--mg-text-sm);
+      font-variant-numeric: tabular-nums;
+      color: var(--mg-accent);
+    }
+
+    .md-doc-link {
+      padding: 0;
+      border: none;
+      background: transparent;
+      color: var(--mg-accent);
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+
+    .md-table-wrap {
+      width: 100%;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      margin: 1.4em 0;
+      border: 1px solid var(--mg-border);
+      border-radius: 4px;
+    }
+
+    .md-table {
+      width: 100%;
+      min-width: 520px;
+      border-collapse: collapse;
+      font-size: var(--mg-text-sm);
+      line-height: 1.55;
+    }
+
+    .md-table th,
+    .md-table td {
+      padding: 10px 12px;
+      text-align: left;
+      vertical-align: top;
+      border-bottom: 1px solid var(--mg-border);
+    }
+
+    .md-table th {
+      background-color: var(--mg-surface);
+      font-weight: 600;
+      color: var(--mg-ink);
+      white-space: nowrap;
+    }
+
+    .md-table tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Interactive story-to-codex term links */
+    .story-terms-section {
+      max-width: 64ch;
+      margin-top: 36px;
+      padding-top: 24px;
+      border-top: 1px solid var(--mg-border);
+    }
+
+    .story-terms-title {
+      margin: 0 0 12px;
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-ink-muted);
+    }
+
+    .story-terms-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .term-jump-btn {
+      min-height: 38px;
+      padding: 0 12px;
+      border: 1px solid var(--mg-border-strong);
+      border-radius: 4px;
+      background-color: var(--mg-bg);
+      color: var(--mg-accent);
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .term-jump-btn:hover {
+      background-color: var(--mg-accent-soft);
+      border-color: var(--mg-accent);
+    }
+
+    .term-plain {
+      display: inline-flex;
+      align-items: center;
+      min-height: 38px;
+      padding: 0 8px;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+    }
+
+    .story-archive-meta {
+      max-width: 64ch;
+      margin-top: 24px;
+      padding-top: 14px;
+      border-top: 1px solid var(--mg-border);
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+    }
+
+    .story-archive-meta summary {
+      cursor: pointer;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+    }
+
+    .story-archive-body {
+      margin-top: 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      line-height: 1.6;
+    }
+
+    /* World Codex Directory (#codex) */
+    .codex-toolbar {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+
+    .codex-controls-row {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px 14px;
+    }
+
+    .codex-search-input {
+      flex: 1;
+      min-width: 220px;
+      min-height: 44px;
+      padding: 8px 12px;
+      background-color: var(--mg-paper);
+      color: var(--mg-ink);
+      border: 1px solid var(--mg-border-strong);
+      border-radius: 4px;
+      font-size: var(--mg-text-body);
+    }
+
+    .codex-search-input:focus {
+      outline: none;
+      border-color: var(--mg-accent);
+    }
+
+    .codex-mode-select {
+      min-height: 44px;
+      padding: 8px 12px;
+      background-color: var(--mg-paper);
+      color: var(--mg-ink);
+      border: 1px solid var(--mg-border-strong);
+      border-radius: 4px;
+      font-size: var(--mg-text-sm);
+    }
+
+    .codex-result-summary {
+      margin: 0;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .codex-list {
+      background-color: var(--mg-paper);
+      border: 1px solid var(--mg-border);
+      border-radius: 4px;
+    }
+
+    .codex-row {
+      border-bottom: 1px solid var(--mg-border);
+    }
+
+    .codex-row:last-child {
+      border-bottom: none;
+    }
+
+    .codex-row.is-open {
+      background-color: var(--mg-bg);
+    }
+
+    .codex-row-trigger {
+      width: 100%;
+      padding: 18px 22px;
+      border: none;
+      background: transparent;
+      text-align: left;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      transition: background-color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .codex-row-trigger:hover {
+      background-color: var(--mg-surface);
+    }
+
+    .codex-row-head {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 6px 16px;
+    }
+
+    .codex-row-title {
+      margin: 0;
+      font-family: var(--mg-font-display);
+      font-size: var(--mg-text-body);
+      font-weight: 700;
+      color: var(--mg-ink);
+    }
+
+    .codex-row.is-open .codex-row-title {
+      color: var(--mg-accent);
+    }
+
+    .codex-row-meta {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .codex-row-summary {
+      margin: 0;
+      font-size: var(--mg-text-body);
+      color: var(--mg-ink-muted);
+      line-height: 1.6;
+      max-width: 65ch;
+    }
+
+    /* Expanded Codex Provenance Details */
+    .codex-detail {
+      padding: 4px 22px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .codex-detail-row {
+      display: grid;
+      grid-template-columns: 96px minmax(0, 1fr);
+      gap: 8px 16px;
+      align-items: start;
+      padding-top: 10px;
+      border-top: 1px solid var(--mg-border);
+    }
+
+    .detail-key {
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      color: var(--mg-ink-muted);
+    }
+
+    .detail-val {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink);
+      line-height: 1.6;
+    }
+
+    .detail-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px 12px;
+    }
+
+    .ref-link-btn {
+      padding: 2px 0;
+      border: none;
+      background: transparent;
+      color: var(--mg-accent);
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: var(--mg-border-strong);
+    }
+
+    .ref-link-btn:hover {
+      color: var(--mg-accent-hover);
+      text-decoration-color: var(--mg-accent);
+    }
+
+    .ref-plain {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+    }
+
+    .source-chain-list {
+      margin: 0;
+      padding: 0;
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .source-chain-item {
+      padding: 10px 12px;
+      background-color: var(--mg-paper);
+      border: 1px solid var(--mg-border);
+      border-radius: 4px;
+    }
+
+    .source-chain-head {
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink);
+      line-height: 1.55;
+    }
+
+    .source-chain-how {
+      margin: 4px 0 0;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink-muted);
+      line-height: 1.6;
+    }
+
+    .codex-asset-bar {
+      padding-top: 10px;
+      border-top: 1px solid var(--mg-border);
+    }
+
+    .codex-3d-link {
+      display: inline-flex;
+      align-items: center;
+      min-height: 44px;
+      padding: 0 18px;
+      border: 1px solid var(--mg-seal);
+      border-radius: 4px;
+      background-color: var(--mg-seal);
+      color: var(--mg-seal-ink);
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      text-decoration: none;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .codex-3d-link:hover {
+      background-color: var(--mg-seal-hover);
+      border-color: var(--mg-seal-hover);
+    }
+
+    .empty-note {
+      padding: 32px 20px;
+      margin: 0;
+      text-align: center;
+      color: var(--mg-ink-muted);
+      font-size: var(--mg-text-body);
+    }
+
+    @media (max-width: 880px) {
+      .editorial-layout {
+        grid-template-columns: 1fr;
+        gap: 16px;
+      }
+
+      .editorial-rail {
+        display: none;
+      }
+
+      .mobile-doc-picker {
+        display: block;
+      }
+
+      .codex-detail-row {
+        grid-template-columns: 1fr;
+        gap: 4px;
+      }
+    }
+
+    @media (max-width: 600px) {
+      .chronicle-shell {
+        padding-top: 18px;
+      }
+
+      .chronicle-masthead {
+        margin-bottom: 20px;
+      }
+
+      .codex-row-trigger {
+        padding: 16px;
+      }
+
+      .codex-detail {
+        padding: 4px 16px 18px;
+      }
+
+      .codex-search-input,
+      .codex-mode-select {
+        font-size: 16px;
+      }
+    }
+  </style>
+</head>
+<body class="mg-theme-light" data-reading-scale="comfortable">
+  <header class="mg-header">
+    <div class="mg-header-inner">
+      <a class="mg-brand" href="./preview-portal.html">
+        <span class="mg-brand-mark" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 17l3-9 6 4.5L18 8l3 9H3z" />
+            <path d="M5 20.5h14" />
+          </svg>
+        </span>
+        <span>烬冠之门<span class="mg-brand-sub">典藏馆</span></span>
+      </a>
+
+      <nav class="mg-nav" aria-label="展馆主导航">
+        <a class="mg-nav-link" href="./preview-portal.html">展馆首页</a>
+        <a class="mg-nav-link" href="./asset-viewer.html">3D 素材画廊</a>
+        <a class="mg-nav-link" href="./world-chronicle.html" aria-current="page">故事与世界典藏</a>
+      </nav>
+
+      <div class="mg-header-actions">
+        <button id="mg-cache-trigger" class="mg-util-btn" type="button" aria-expanded="false" aria-controls="mg-cache-popover">
+          缓存
+        </button>
+        <div id="mg-cache-popover" class="mg-cache-popover" hidden>
+          <p class="mg-cache-popover-title">展馆缓存管理</p>
+          <p class="mg-cache-popover-desc">清理已保存的阅读进度、筛选偏好与本地缓存。</p>
+          <div class="mg-cache-stats">
+            <div>
+              <span class="mg-cache-stat-label">本地记录</span>
+              <span id="mg-cache-storage-stat" class="mg-cache-stat-value">0 条</span>
+            </div>
+            <div>
+              <span class="mg-cache-stat-label">三维预览池</span>
+              <span id="mg-cache-gpu-stat" class="mg-cache-stat-value">0 / 6 项</span>
+            </div>
+          </div>
+          <button id="mg-cache-clear-btn" class="mg-cache-clear-btn" type="button">立即清理缓存</button>
+          <p id="mg-cache-feedback" class="mg-cache-feedback" aria-live="polite"></p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div id="reading-progress-track" class="reading-progress-track" aria-hidden="true">
+    <div id="reading-progress-fill" class="reading-progress-fill"></div>
+  </div>
+
+  <main class="chronicle-shell">
+    <div class="chronicle-masthead">
+      <h1>故事初稿与世界典藏</h1>
+      <div class="mg-segmented" role="tablist" aria-label="典藏板块切换">
+        <button class="mg-segmented-item is-active" type="button" role="tab" aria-selected="true" data-main-tab="stories">
+          <span>故事初稿馆</span>
+          <span id="tab-count-stories" class="mg-num tab-subcount">0</span>
+        </button>
+        <button class="mg-segmented-item" type="button" role="tab" aria-selected="false" data-main-tab="codex">
+          <span>世界词条库</span>
+          <span id="tab-count-codex" class="mg-num tab-subcount">0</span>
+        </button>
+        <button class="mg-segmented-item" type="button" role="tab" aria-selected="false" data-main-tab="world">
+          <span>世界观与地区志</span>
+          <span id="tab-count-world" class="mg-num tab-subcount">0</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Section 1: Pure Story Drafts (#stories) -->
+    <section class="chronicle-panel" data-main-panel="stories" aria-label="故事初稿馆">
+      <div class="editorial-layout">
+        <aside class="editorial-rail" aria-label="故事目录与章节">
+          <div class="rail-group">
+            <h2 class="rail-heading">纯故事初稿</h2>
+            <div id="story-nav-list" class="rail-list"></div>
+          </div>
+          <div class="rail-group">
+            <h2 class="rail-heading">章节速览</h2>
+            <nav id="story-outline-list" class="outline-list" aria-label="当前故事章节"></nav>
+          </div>
+        </aside>
+
+        <div>
+          <div class="reading-controls-bar">
+            <div class="mobile-doc-picker">
+              <select id="mobile-story-select" aria-label="选择故事初稿"></select>
+            </div>
+            <div class="font-scale-group">
+              <span class="font-scale-label">字号</span>
+              <div class="mg-segmented" role="tablist" aria-label="阅读字号调节">
+                <button class="mg-segmented-item" type="button" role="tab" aria-selected="false" data-font-scale="standard">标准</button>
+                <button class="mg-segmented-item is-active" type="button" role="tab" aria-selected="true" data-font-scale="comfortable">适中</button>
+                <button class="mg-segmented-item" type="button" role="tab" aria-selected="false" data-font-scale="large">舒朗</button>
+              </div>
+            </div>
+          </div>
+
+          <article id="story-article" class="reading-sheet"></article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Section 2: 5-Tier World Registry Codex (#codex) -->
+    <section class="chronicle-panel" data-main-panel="codex" aria-label="世界词条库" hidden>
+      <div class="codex-toolbar">
+        <div id="codex-layer-tabs" class="mg-segmented" role="tablist" aria-label="五层设定分组"></div>
+
+        <div class="codex-controls-row">
+          <input id="codex-search-input" class="codex-search-input" type="search" placeholder="搜索中文正名、别名或说明..." aria-label="搜索世界词条" />
+          <select id="codex-mode-select" class="codex-mode-select" aria-label="按内容筛选">
+            <option value="all">全部词条</option>
+            <option value="with_asset">仅看关联 3D 展品</option>
+            <option value="with_sources">仅看含获取来源链</option>
+          </select>
+        </div>
+
+        <p id="codex-result-summary" class="codex-result-summary"></p>
+      </div>
+
+      <div id="codex-list" class="codex-list"></div>
+    </section>
+
+    <!-- Section 3: Core World Lore & Regional Chronicles (#world) -->
+    <section class="chronicle-panel" data-main-panel="world" aria-label="世界观与地区志" hidden>
+      <div class="editorial-layout">
+        <aside class="editorial-rail" aria-label="世界志卷目">
+          <div class="rail-group">
+            <h2 class="rail-heading">总览与地区志</h2>
+            <div id="world-main-list" class="rail-list"></div>
+          </div>
+
+          <details class="appendix-details">
+            <summary><span>编写与入包附录</span><span aria-hidden="true">▾</span></summary>
+            <div id="world-appendix-list" class="rail-list"></div>
+          </details>
+        </aside>
+
+        <div>
+          <div class="reading-controls-bar">
+            <div class="mobile-doc-picker">
+              <select id="mobile-bible-select" aria-label="选择世界观文档"></select>
+            </div>
+            <div class="font-scale-group">
+              <span class="font-scale-label">字号</span>
+              <div class="mg-segmented" role="tablist" aria-label="世界志阅读字号">
+                <button class="mg-segmented-item" type="button" role="tab" aria-selected="false" data-font-scale="standard">标准</button>
+                <button class="mg-segmented-item is-active" type="button" role="tab" aria-selected="true" data-font-scale="comfortable">适中</button>
+                <button class="mg-segmented-item" type="button" role="tab" aria-selected="false" data-font-scale="large">舒朗</button>
+              </div>
+            </div>
+          </div>
+
+          <article id="world-bible-article" class="reading-sheet"></article>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/src/dev/worldChronicleApp.js"></script>
+</body>
+</html>
