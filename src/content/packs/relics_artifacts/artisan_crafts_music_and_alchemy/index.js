@@ -19,6 +19,7 @@ import {
 import { CRAFTS_AND_MUSIC_SPECS } from './sculptorsCraftsAndMusic.js';
 import { ALCHEMY_AND_CURIOS_SPECS } from './sculptorsAlchemyAndCurios.js';
 import { upgradeArtisanPart1Entry } from './mastercraftPart1.js';
+import { upgradeArtisanPart2Entry } from './mastercraftPart2.js';
 
 export const ARTISAN_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -302,7 +303,9 @@ function createArtisanEntryDescriptor(spec) {
 const ALL_ARTISAN_SPECS = [...CRAFTS_AND_MUSIC_SPECS, ...ALCHEMY_AND_CURIOS_SPECS];
 
 export const ARTISAN_MASTERWORK_ENTRIES = Object.freeze(
-  ALL_ARTISAN_SPECS.map((spec) => upgradeArtisanPart1Entry(createArtisanEntryDescriptor(spec)))
+  ALL_ARTISAN_SPECS.map((spec) =>
+    upgradeArtisanPart2Entry(upgradeArtisanPart1Entry(createArtisanEntryDescriptor(spec)))
+  )
 );
 
 export { ARTISAN_SHARED_MATERIAL_KEYS };
