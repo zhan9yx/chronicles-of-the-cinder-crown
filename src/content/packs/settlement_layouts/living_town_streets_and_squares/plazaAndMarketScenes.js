@@ -11,6 +11,7 @@
  */
 
 import { upgradeStreetPart1Entry } from './mastercraftPart1.js';
+import { upgradeStreetPart2Entry } from './mastercraftPart2.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -902,5 +903,5 @@ export const PLAZA_AND_MARKET_SCENE_SPECS = [
 ];
 
 export const PLAZA_AND_MARKET_SCENE_ENTRIES = Object.freeze(
-  PLAZA_AND_MARKET_SCENE_SPECS.map((spec) => upgradeStreetPart1Entry(createStreetSceneDescriptor(spec)))
+  PLAZA_AND_MARKET_SCENE_SPECS.map((spec) => upgradeStreetPart2Entry(upgradeStreetPart1Entry(createStreetSceneDescriptor(spec))))
 );

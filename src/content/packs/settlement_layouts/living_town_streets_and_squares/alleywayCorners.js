@@ -10,6 +10,7 @@
  */
 
 import { upgradeStreetPart1Entry } from './mastercraftPart1.js';
+import { upgradeStreetPart2Entry } from './mastercraftPart2.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -480,5 +481,5 @@ export const ALLEYWAY_CORNER_SPECS = [
 ];
 
 export const ALLEYWAY_CORNER_ENTRIES = Object.freeze(
-  ALLEYWAY_CORNER_SPECS.map((spec) => upgradeStreetPart1Entry(createStreetSceneDescriptor(spec)))
+  ALLEYWAY_CORNER_SPECS.map((spec) => upgradeStreetPart2Entry(upgradeStreetPart1Entry(createStreetSceneDescriptor(spec))))
 );
