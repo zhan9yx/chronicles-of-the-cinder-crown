@@ -19,6 +19,7 @@ import {
 import { FAUNA_SPECIES_SPECS } from './faunaSpeciesSpecs.js';
 import { buildNaturalFaunaVisual } from './voxelFaunaMesher.js';
 import { upgradeC2FaunaPart1Entry } from './mastercraftPart1.js';
+import { upgradeC2FaunaPart2Entry } from './mastercraftPart2.js';
 
 const NINE_CANONICAL_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -101,7 +102,9 @@ function createFaunaAssetEntry(spec) {
 }
 
 const ENTRIES = Object.freeze(
-  FAUNA_SPECIES_SPECS.map((spec) => upgradeC2FaunaPart1Entry(createFaunaAssetEntry(spec)))
+  FAUNA_SPECIES_SPECS.map((spec) =>
+    upgradeC2FaunaPart2Entry(upgradeC2FaunaPart1Entry(createFaunaAssetEntry(spec)))
+  )
 );
 
 export const pack = Object.freeze({
