@@ -31,6 +31,8 @@ import {
   sculptVenisonWellington,
   sculptWheatwindCharterCasket,
 } from './voxelCultureEngine.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgradeMorningstarEntry } from './mastercraftPart1.js';
 
 const POLITY_ID = 'kingdom_morningstar';
 const PACK_DOMAIN = 'cultures';
@@ -1442,20 +1444,22 @@ const ENTRY_QUEST_CHARTER = (() => {
   });
 })();
 
-const CULTURE_ENTRIES = Object.freeze([
-  ENTRY_BLD_CHANCERY,
-  ENTRY_BLD_CLOISTER,
-  ENTRY_FURN_HIGH_DESK,
-  ENTRY_FURN_HEARTH,
-  ENTRY_GARMENT_SURCOAT,
-  ENTRY_GARMENT_CORONET,
-  ENTRY_WEP_CLAYMORE,
-  ENTRY_INST_PSALTERY,
-  ENTRY_DISH_WELLINGTON,
-  ENTRY_DISH_MEAD,
-  ENTRY_RELIC_SIGNET,
-  ENTRY_QUEST_CHARTER,
-]);
+const CULTURE_ENTRIES = Object.freeze(
+  [
+    ENTRY_BLD_CHANCERY,
+    ENTRY_BLD_CLOISTER,
+    ENTRY_FURN_HIGH_DESK,
+    ENTRY_FURN_HEARTH,
+    ENTRY_GARMENT_SURCOAT,
+    ENTRY_GARMENT_CORONET,
+    ENTRY_WEP_CLAYMORE,
+    ENTRY_INST_PSALTERY,
+    ENTRY_DISH_WELLINGTON,
+    ENTRY_DISH_MEAD,
+    ENTRY_RELIC_SIGNET,
+    ENTRY_QUEST_CHARTER,
+  ].map(upgradeMorningstarEntry)
+);
 
 const BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',
@@ -1471,7 +1475,7 @@ export const pack = Object.freeze({
   contractVersion: 1,
   packId: 'pack_c3_culture_kingdom_morningstar',
   packVersion: '1.0.0',
-  craftTier: 'v2_sculpted',
+  craftTier: MASTER,
   domain: PACK_DOMAIN,
   polityIds: Object.freeze([POLITY_ID]),
   baseClassesUsed: BASE_CLASSES_USED,
