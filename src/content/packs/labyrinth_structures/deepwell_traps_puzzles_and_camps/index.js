@@ -34,6 +34,7 @@ import {
 } from './trapsAndPuzzlesSpecs.js';
 import { DEEPWELL_SAFEHOUSE_AND_CAMP_SPECS } from './safeHousesAndCampSpecs.js';
 import { upgradeC11DeepwellPart1Entry } from './mastercraftPart1.js';
+import { upgradeC11DeepwellPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
 export const PACK_VERSION = '1.0.0';
@@ -392,7 +393,7 @@ function materializeC11Entry(spec) {
     descriptor.buildingMeta = buildingMeta;
   }
 
-  return upgradeC11DeepwellPart1Entry(Object.freeze(descriptor));
+  return upgradeC11DeepwellPart2Entry(upgradeC11DeepwellPart1Entry(Object.freeze(descriptor)));
 }
 
 export const DEEPWELL_PHYSICAL_TRAP_ENTRIES = Object.freeze(
