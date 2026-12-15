@@ -34,6 +34,7 @@ import { PROVENANCE_WEAPON_SCULPTORS } from './provenanceWeaponSculptors.js';
 import { SIGNATURE_WEAPONS_CATALOG_A } from './signatureWeaponsCatalogA.js';
 import { SIGNATURE_WEAPONS_CATALOG_B } from './signatureWeaponsCatalogB.js';
 import { buildProvenanceWeaponVisualHandle } from './voxelProvenanceWeaponMesher.js';
+import { upgradePart1ProvenanceWeaponEntry } from './mastercraftPart1.js';
 
 export { NINE_POLITY_IDS, WEAPON_FAMILY_IDS };
 
@@ -230,7 +231,7 @@ function createProvenanceWeaponDescriptor(spec) {
 }
 
 export const entries = Object.freeze(
-  ALL_36_WEAPON_SPECS.map(createProvenanceWeaponDescriptor)
+  ALL_36_WEAPON_SPECS.map((spec) => upgradePart1ProvenanceWeaponEntry(createProvenanceWeaponDescriptor(spec)))
 );
 
 const activePackRecords = new Set();
