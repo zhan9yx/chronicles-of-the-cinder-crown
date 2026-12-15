@@ -24,6 +24,7 @@ import {
   buildMistfenMarketVisual,
   computeMistfenMarketBounds,
 } from './mistfenMarketMesher.js';
+import { MASTER, upgradeMistfenMarketEntry } from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -786,7 +787,9 @@ function createMistfenMarketEntry(spec, idxSeed) {
 }
 
 const MISTFEN_MARKET_ENTRIES = Object.freeze(
-  MISTFEN_MARKET_ASSET_SPECS.map((spec, idx) => createMistfenMarketEntry(spec, idx + 1))
+  MISTFEN_MARKET_ASSET_SPECS.map((spec, idx) =>
+    upgradeMistfenMarketEntry(createMistfenMarketEntry(spec, idx + 1))
+  )
 );
 
 const REGISTRY_METHOD_BY_BASE = Object.freeze({
@@ -801,6 +804,7 @@ const REGISTRY_METHOD_BY_BASE = Object.freeze({
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
+  craftTier: MASTER,
   packId: 'pack_c4_culture_mistfen_spore_alchemists_market',
   packVersion: '1.0.0',
   domain: 'cultures',
