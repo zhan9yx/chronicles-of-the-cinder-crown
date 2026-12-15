@@ -25,6 +25,7 @@ import {
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { SCRIPTORIUM_RECIPE_MAP } from './scriptoriumRecipes.js';
+import { upgradeScriptoriumCultureEntry } from './mastercraftPart1.js';
 import {
   SCRIPTORIUM_DUAL_MATERIAL_KEYS,
   SCRIPTORIUM_SINGLE_CULINARY_KEYS,
@@ -1152,7 +1153,8 @@ function createAstralCartographerScribeStaffEntry() {
  * Assemble Exact 12 Entries for pack_c4_culture_astral_order_scriptorium_sanctuary
  * ========================================================================== */
 
-export const SCRIPTORIUM_CULTURE_ENTRIES = Object.freeze([
+export const SCRIPTORIUM_CULTURE_ENTRIES = Object.freeze(
+  [
   // 1. Courtyard Scriptorium Building
   createSundialScriptoriumBuildingEntry(),
 
@@ -1542,12 +1544,14 @@ export const SCRIPTORIUM_CULTURE_ENTRIES = Object.freeze([
 
   // 12. Hired NPC Staff Contract - Astral Cartographer Scribe (12 GP/day, 0 raw affinity leak)
   createAstralCartographerScribeStaffEntry(),
-]);
+  ].map(upgradeScriptoriumCultureEntry)
+);
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: 'v3_mastercraft',
   domain: PACK_DOMAIN,
   polityIds: ASTRAL_POLITY_IDS,
   baseClassesUsed: BASE_CLASSES_USED,
