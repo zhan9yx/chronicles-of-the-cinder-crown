@@ -38,6 +38,7 @@ import {
   computeSteppedBoxBounds,
   getCompiledMidTierGearRecord,
 } from './mhMidTierVoxelEngine.js';
+import { upgradeMidTierArsenalPart1Entry } from './mastercraftPart1.js';
 
 export const PACK_ID = 'pack_c11_mh_mid_tier_forged_arsenal';
 export const PACK_VERSION = '1.0.0';
@@ -197,7 +198,9 @@ function createMidTierMonsterGearDescriptor(spec) {
 }
 
 export const entries = Object.freeze(
-  ALL_32_MH_MID_TIER_SPECS.map(createMidTierMonsterGearDescriptor)
+  ALL_32_MH_MID_TIER_SPECS.map((spec) =>
+    upgradeMidTierArsenalPart1Entry(createMidTierMonsterGearDescriptor(spec))
+  )
 );
 
 export const WEAPON_ENTRIES = Object.freeze(
