@@ -42,6 +42,7 @@ import {
   SHARED_RURAL_MATERIALS,
   buildRuralFarmlandVisualHandle,
 } from './farmlandVoxelEngine.js';
+import { upgradePart1RuralEntry } from './mastercraftPart1.js';
 
 export { FARMLAND_PLOTS_AND_FENCES_SPECS, RURAL_LABOR_AND_BUILDINGS_SPECS };
 
@@ -446,11 +447,11 @@ function createFarmlandPackEntry(spec, groupSource) {
 }
 
 export const FARMLAND_PLOT_AND_FENCE_ENTRIES = Object.freeze(
-  FARMLAND_PLOTS_AND_FENCES_SPECS.map((s) => createFarmlandPackEntry(s, 'plots_fences'))
+  FARMLAND_PLOTS_AND_FENCES_SPECS.map((s) => upgradePart1RuralEntry(createFarmlandPackEntry(s, 'plots_fences')))
 );
 
 export const RURAL_LABOR_AND_BUILDING_ENTRIES = Object.freeze(
-  RURAL_LABOR_AND_BUILDINGS_SPECS.map((s) => createFarmlandPackEntry(s, 'labor_buildings'))
+  RURAL_LABOR_AND_BUILDINGS_SPECS.map((s) => upgradePart1RuralEntry(createFarmlandPackEntry(s, 'labor_buildings')))
 );
 
 export const ALL_FARMLAND_RURAL_ENTRIES = Object.freeze([
