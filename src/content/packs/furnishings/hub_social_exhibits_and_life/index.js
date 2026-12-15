@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/furnishings/hub_social_exhibits_and_life/index.js
  * Wave 8 Track C Round C9 Subagent 3/10 Asset Pack: `pack_c9_hub_social_exhibits_and_life`
- * 32 fine micro-voxel (0.05m-0.07m) hub & estate social exhibits, guild interaction boards,
+ * 32 fine micro-voxel (0.015m-0.07m) hub & estate social exhibits, guild interaction boards,
  * and open-air plaza/harbor life furnishings (`domain: 'furnishings'`, `category: 'furnishing'`,
  * `baseClass: 'PlaceableInteriorFurnishingBase'`, ID prefix `c9_exh_`).
  */
@@ -19,6 +19,10 @@ import {
   computeExhibitLayout,
   inspectExhibitColorAndReliefMetrics,
 } from './hubExhibitsVoxelBuilder.js';
+import {
+  PART1_HUB_EXHIBIT_IDS,
+  upgradeHubExhibitsPart1Entry,
+} from './mastercraftPart1.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -308,7 +312,9 @@ function createHubExhibitEntry(spec) {
 }
 
 export const HUB_SOCIAL_EXHIBITS_AND_LIFE_ENTRIES = Object.freeze(
-  HUB_SOCIAL_EXHIBIT_SPECS.map((spec) => createHubExhibitEntry(spec))
+  HUB_SOCIAL_EXHIBIT_SPECS.map((spec) =>
+    upgradeHubExhibitsPart1Entry(createHubExhibitEntry(spec))
+  )
 );
 
 export const pack = Object.freeze({
@@ -358,8 +364,10 @@ export const pack = Object.freeze({
 export {
   HUB_SOCIAL_EXHIBIT_SPECS,
   NINE_CANONICAL_POLITY_IDS,
+  PART1_HUB_EXHIBIT_IDS,
   SHARED_HUB_EXHIBIT_MATERIAL_KEYS,
   inspectExhibitColorAndReliefMetrics,
+  upgradeHubExhibitsPart1Entry,
 };
 
 export default pack;
