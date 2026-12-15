@@ -29,6 +29,7 @@ import {
   inspectMeshReliefAndColorMetrics,
 } from './interiorShopsVoxelBuilder.js';
 import { upgradePart1Entry } from './mastercraftPart1.js';
+import { upgradePart2Entry } from './mastercraftPart2.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -711,7 +712,7 @@ export const INTERIOR_SHOP_BUILDING_ENTRIES = Object.freeze(
 
 export const INTERIOR_SHOP_FURNISHING_ENTRIES = Object.freeze(
   INTERIOR_SHOP_FURNISHING_SPECS.map((spec) =>
-    upgradePart1Entry(createShopFurnishingEntry(spec))
+    upgradePart2Entry(upgradePart1Entry(createShopFurnishingEntry(spec)))
   )
 );
 
