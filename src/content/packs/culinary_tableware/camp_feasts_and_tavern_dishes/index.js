@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/index.js
- * Round C6 Agent 7 Asset Pack (Resculpt Wave R2 V2 + Wave 03 V3 Mastercraft Part 1 Upgrade):
+ * Round C6 Agent 7 Asset Pack (Resculpt Wave R2 V2 + Wave 03/05 V3 Mastercraft Full 32/32 Upgrade):
  * `pack_c6_camp_feasts_and_tavern_dishes`
  *
  * Exports 32 camp cookware sets, tavern hard dishes, seafood platters, frontier monster
@@ -25,6 +25,7 @@ import {
   buildFeastVisualHandle,
 } from './feastVoxelMesher.js';
 import { upgradeCampFeastPart1Entry } from './mastercraftPart1.js';
+import { upgradeCampFeastPart2Entry } from './mastercraftPart2.js';
 
 export const C6_FEAST_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -205,7 +206,9 @@ function createCampFeastEntry(spec) {
 }
 
 export const C6_CAMP_FEAST_ENTRIES = Object.freeze(
-  C6_FEAST_CATALOG_SPECS.map((spec) => upgradeCampFeastPart1Entry(createCampFeastEntry(spec)))
+  C6_FEAST_CATALOG_SPECS.map((spec) =>
+    upgradeCampFeastPart2Entry(upgradeCampFeastPart1Entry(createCampFeastEntry(spec)))
+  )
 );
 
 export const pack = Object.freeze({
