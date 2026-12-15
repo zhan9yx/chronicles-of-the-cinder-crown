@@ -8,6 +8,7 @@
 
 import { upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
 import { wheatScepter } from './wheatScepter.js';
+import { upgradeRelicPart1Entry } from './mastercraftPart1.js';
 import { CONTRACT_VERSION } from '../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../registry/PolymorphicBaseClasses.js';
 import {
@@ -269,5 +270,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c2_relic_ss_golden_kingdom_sunken_scepter') return upgrade(entry, wheatScepter, 0.006, [48, 162, 42]);
-  return entry;
+  return upgradeRelicPart1Entry(entry);
 }
