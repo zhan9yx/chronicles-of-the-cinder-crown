@@ -5,7 +5,7 @@
  *   - 24 Stream, Lake, Coastal & Abyssal Fish / Shellfish (`fauna` -> `NaturalFaunaSizeTierArchetypeBase`)
  *   - 6 Angling & Livestock Husbandry Interactive Props (`prop` -> `IsekaiRelicAndGuildArtifactBase`)
  * Total: 54 entries, all declaring `domain: 'flora'`, stable `i18nKey` / `i18nLoreKey`,
- * with Part 1 (18 entries) + Part 2 (18 entries) upgraded to V3 Mastercraft (`36/54`).
+ * with Part 1 (18) + Part 2 (18) + Part 3 (18) upgraded to V3 Mastercraft (`54/54` full pack).
  */
 
 import {
@@ -24,6 +24,7 @@ import { SLOW_LIFE_SCULPTORS } from './slowLifeSculptors.js';
 import { SLOW_LIFE_TOOLS_SPECS } from './slowLifeToolsCatalog.js';
 import { upgradeSlowLifePart1Entry } from './mastercraftPart1.js';
 import { upgradeSlowLifePart2Entry } from './mastercraftPart2.js';
+import { upgradeSlowLifePart3Entry } from './mastercraftPart3.js';
 import {
   SHARED_SLOW_LIFE_MATERIALS,
   VALID_GROWTH_STAGES,
@@ -274,7 +275,9 @@ function createSlowLifeEntryDescriptor(spec) {
 
 const SLOW_LIFE_ENTRIES = Object.freeze(
   ALL_54_SPECS.map((spec) =>
-    upgradeSlowLifePart2Entry(upgradeSlowLifePart1Entry(createSlowLifeEntryDescriptor(spec)))
+    upgradeSlowLifePart3Entry(
+      upgradeSlowLifePart2Entry(upgradeSlowLifePart1Entry(createSlowLifeEntryDescriptor(spec)))
+    )
   )
 );
 
