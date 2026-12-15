@@ -1,3 +1,5 @@
+import { packDelivery } from './scripts/build/pack-delivery.mjs';
+import { copyArtGlyphsArtifacts } from './scripts/build/art-glyphs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,27 +9,6 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const ART_GLYPHS_SRC_DIR = path.resolve(__dirname, 'art/glyphs');
-
-function copyArtGlyphsArtifacts(srcDir, destDir) {
-  if (!fs.existsSync(srcDir)) return;
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const fileName of ['manifest.json', 'sprite.svg']) {
-    const srcFile = path.join(srcDir, fileName);
-    if (fs.existsSync(srcFile)) {
-      fs.copyFileSync(srcFile, path.join(destDir, fileName));
-    }
-  }
-  const svgSrcDir = path.join(srcDir, 'svg');
-  if (fs.existsSync(svgSrcDir)) {
-    const svgDestDir = path.join(destDir, 'svg');
-    fs.mkdirSync(svgDestDir, { recursive: true });
-    for (const entry of fs.readdirSync(svgSrcDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith('.svg')) {
-        fs.copyFileSync(path.join(svgSrcDir, entry.name), path.join(svgDestDir, entry.name));
-      }
-    }
-  }
-}
 
 /**
  * Multi-page GitHub Pages static preview build plugin:
@@ -60,7 +41,7 @@ export default defineConfig({
   base: './',
   publicDir: 'public',
   clearScreen: false,
-  plugins: [githubPagesStaticShowcasePlugin()],
+  plugins: [packDelivery('asset-viewer.html'), githubPagesStaticShowcasePlugin()],
   esbuild: {
     keepNames: true,
   },

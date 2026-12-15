@@ -1,5 +1,7 @@
 # Gemini Web Session 2 体素改造交接
 
+开工前先查 [18 固定构件与素材接入](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md)。复用结构与材质，独立交付可取物件。收件时核对单包预览、精确引用和实际使用位置。
+
 执行顺序与工作量见[总控执行单](PRODUCTION_WORKFLOW.md)。在途工单保留写锁，W13 后复扫，再按[生物基类](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md)、[原子拆件](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)、新房与构件依次放行。
 
 当前按 [精修总表](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) 与 [LA01 大建筑专波](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) 执行。大建筑按 [15 首交验收](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) 一席一栋。以下为早期改造档案。

@@ -33,6 +33,7 @@ import {
 import { HeightFogAtmosphereController } from '../engine/hybrid/HeightFogAndAtmosphereUpgrade.js';
 import { createFlowWaterMaterial } from '../engine/hybrid/WaterFlowAndCascadeUpgrade.js';
 import { VoxelCraftGrid, lerpColorHex } from '../core/VoxelCraftKernel.js';
+import { packSource } from '../core/asset_runtime/PackSources.js';
 import { PackLoader } from '../content/packs/PackLoader.js';
 
 export const LIGHTING_PRESET_ORDER = Object.freeze(['noon', 'dusk', 'night', 'rain']);
@@ -853,6 +854,14 @@ function buildLinearVoxelBufferGeometry(raw, { isMetal = false, isEmissive = fal
   return geo;
 }
 
+export function convertLandmark(handle, materials) {
+  const result = handle?.object3D?.buffers?.length
+    ? convertCraftBuffersToThreeGroup(handle.object3D, materials, handle.assetId)
+    : convertFreeportSubMeshesToThreeGroup(handle?.mesh, materials);
+  if (!result.geometries.length) throw Error('No renderable landmark geometry '+handle?.assetId);
+  return result;
+}
+
 export function convertFreeportSubMeshesToThreeGroup(meshData, materials) {
   const group = new THREE.Group();
   const geometries = [];
@@ -1237,12 +1246,7 @@ export class LightingPreviewApp {
     try {
       this.packLoader = new PackLoader({
         sessionId: 'lighting-preview',
-        moduleImporter: async (_modulePath, entry) => {
-          if (entry?.packId === FREEPORT_SHOWCASE_PACK_ID) {
-            return import('../content/packs/buildings_civic/grand_freeport_landmarks/index.js');
-          }
-          return import(/* @vite-ignore */ entry.resolvedUrl);
-        },
+        moduleImporter: packSource,
       });
 
       const packRecord = await this.packLoader.loadPack(FREEPORT_SHOWCASE_PACK_ID);
@@ -1255,12 +1259,12 @@ export class LightingPreviewApp {
 
       for (const spec of LANDMARK_PLACEMENTS) {
         const entry = packRecord.entries.find((e) => e.id === spec.entryId);
-        if (!entry || typeof entry.buildVisual !== 'function') continue;
+        if (typeof entry?.buildVisual !== 'function') throw Error('Missing landmark '+spec.entryId);
 
         const builtHandle = entry.buildVisual({ variantSeed: 909 });
         this._packHandles.push(builtHandle);
 
-        const converted = convertFreeportSubMeshesToThreeGroup(builtHandle.mesh, sharedMaterials);
+        const converted = convertLandmark(builtHandle, sharedMaterials);
         converted.group.name = spec.entryId;
         converted.group.position.set(spec.position[0], spec.position[1], spec.position[2]);
         converted.group.rotation.y = spec.rotationY;

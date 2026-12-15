@@ -29,7 +29,7 @@ test('L11-02 static hygiene: lighting-preview.html and lightingPreviewApp.js enf
     ['src/dev/lightingPreviewApp.js', js],
   ]) {
     assert.ok(!/blur\s*\(/i.test(source), `${label} must contain zero blur()`);
-    assert.ok(!/backdrop-filter/i.test(source), `${label} must contain zero backdrop-filter`);
+    assert.ok(!/backdrop-?filter/i.test(source), `${label} must contain zero backdrop effects`);
     assert.ok(!/!important/i.test(source), `${label} must contain zero !important`);
     assert.ok(!EMOJI_PATTERN.test(source), `${label} must contain zero Unicode Emoji`);
     assert.ok(!SPACED_MIDDOT_PATTERN.test(source), `${label} must contain zero spaced middle-dot`);
@@ -192,8 +192,16 @@ test('L11-02 diorama voxel geometry builders produce Baked-AO craft meshes, 1.75
     for (const placement of appMod.LANDMARK_PLACEMENTS) {
       const entry = rec.entries.find((e) => e.id === placement.entryId);
       assert.ok(entry, `Landmark "${placement.entryId}" must exist in ${appMod.FREEPORT_SHOWCASE_PACK_ID}`);
-      const handle = entry.buildVisual({ variantSeed: 909 });
-      const converted = appMod.convertFreeportSubMeshesToThreeGroup(handle.mesh, dummyMaterials);
+      const full = entry.buildVisual({ variantSeed: 909 });
+      const live = appMod.convertLandmark(full, dummyMaterials);
+      assert.ok(live.geometries.length > 0);
+      assert.equal(live.geometries.length, full.object3D.buffers.length);
+      assert.equal(live.geometries.reduce((n,g)=>n+g.attributes.position.count,0), full.stats.vertexCount);
+      for (const g of live.geometries) g.dispose();
+      full.dispose();
+
+      const handle = entry.buildVisual({ variantSeed: 909, contractBudget:true });
+      const converted = appMod.convertLandmark(handle, dummyMaterials);
       assert.ok(converted.geometries.length >= 3, `Landmark "${placement.entryId}" must convert multiple submeshes`);
       for (const g of converted.geometries) g.dispose();
       handle.dispose();

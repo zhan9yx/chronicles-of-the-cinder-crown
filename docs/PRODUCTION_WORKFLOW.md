@@ -1,21 +1,23 @@
 # 总控执行单 · 先验证玩法，再扩充素材
 
-**主控先做三件事。** 固定含本轮代码与已审词条的同一个版本，给十路 Astra 各发一份[独占工单](ASTRA_TURN10_WORKPACKAGES.md)。告知 Session 2 继续原波，锁住在途 ID 和文件。把已验设定目录交 Session 3 开写，同时让一名设定编辑管理氢模型的缺口清单。三条线可以同时推进，提交与推送都由主控统一处理。
+**主控按批次固定基线。** [Turn 10 的 A–J](ASTRA_TURN10_WORKPACKAGES.md) 保留在途写锁。同步 10B 后先跑 `npm run eng:fleet -- --wave 10b --preflight`，再从[新增十二席 K–V](ASTRA_TURN10B_WORKPACKAGES.md)派工。两批通过依赖注入独测，共享入口由主控按[全仓拆解决策](PROJECT_ARCHITECTURE_AUDIT.md)接入。Session 2 继续原波，锁住在途 ID 和文件。已验设定目录交 Session 3 开写，一名编辑管理氢模型的缺口清单。提交与推送由主控统一处理。
 
 ## 谁能写哪里
 
 | 负责人 | 单一写入范围 | 交给下一环 |
 |---|---|---|
 | 主控与 Astra 合流席 | 共享入口、旧服务接线、存档迁移、主线测试与发版 | 基线版本、接口、写锁、验真日志、收件状态 |
-| 十路 Astra | [机器分配表](engineering/astra_turn10_fleet.json) 内每人两个新模块及一套测试 | 可独测代码，构造参数接入外部系统。禁止依赖同批其他席文件 |
+| Astra A–J、K–V | [十席表](engineering/astra_turn10_fleet.json) 与 [十二席表](engineering/astra_turn10b_fleet.json)，各两份模块及一套测试 | 只使用本批基线和自己的文件，禁止依赖两批其他席的新文件 |
 | Session 2 | 已获锁的素材文件与指定 ID。公共入口另指定一人 | 模型、纯数据声明、近远档与交互证据。禁写 AI、账户、剧情和引擎 |
 | 生物专场 | 原素材席移交后的指定包，独立对话管理一族的完整交付 | 成体、形态、职阶、地域、装备与动作覆盖表，沿用 Session 2 工艺 |
 | 设定编辑与氢模型 | 独占隔离分支中获批的 00/10/20/30 词条，每份文件只由一人合并 | 别名、可见线索、反例、栖地、来源与未接入项。40 层特例由编剧提案、编辑入库 |
 | Session 3 | 认领的试读正文、旁单、脚本与任务文件 | 已登记事实、失败路径、可获得性、缺模请求与已核实替代品 |
 
-所有人随工单记录 `base / owner / packId / assetId / writePaths / dependsOn / state / evidence`。按包、路径和共享生成器加锁，包含大小写与 Unicode 归一后的同名路径。一个文件有多件时串行接力，只有主控预先拆出无共享写入的独立模块才可并行。不得并发改 manifest、索引、公共模板或同一个导出文件。冻结契约和 pilot 目录始终排除。十个代码席与十个美术席分别排班。
+所有人随工单记录 `base / owner / packId / assetId / writePaths / dependsOn / state / evidence`。按包、路径和共享生成器加锁，包含大小写与 Unicode 归一后的同名路径。一个文件有多件时串行接力，只有主控预先拆出无共享写入的独立模块才可并行。不得并发改 manifest、索引、公共模板或同一个导出文件。冻结契约和 pilot 目录始终排除。两批代码席与十个美术席分别排班。
 
 ## 素材主线与放行条件
+
+新旧件共用 [18 构件与接入](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md)。每个合并点由主控生成一份 `eng:routes -- --json`，各席复用目录和单包预览链接，标明正式消费入口及实测状态。目录发现、世界选用、交互权限和实际获取须分别验真。
 
 | 次序 | 任务 | 收件与下一步 |
 |---|---|---|
@@ -74,7 +76,7 @@ echo "$out"
 
 ## 词条与剧情不等建模
 
-**继续用氢模型，但按缺口定向扩充。** 本地 65 张卡对首批 30 类命中 7 张、5 个行为键、2 个实模绑定。只读核对 `7230be4` 的 246 张卡，命中 26 张、5 个行为键、18 个实模绑定，全部 50 对卡片资产引用均在当前可用目录中。另列 23 个旧模参考，可能与卡片绑定重合。以上只说明数据可对照，合流后仍需重新跑世界与玩法门禁。
+**继续用氢模型，但按缺口定向扩充。** 首版 65 张卡对首批 30 类命中 7 张、5 个行为键、2 个实模绑定。`2b8a439` 已有 246 张卡，命中 26 张、5 个行为键、18 个实模绑定，全部 50 对卡片资产引用均在当前可用目录中。另列 23 个旧模参考，可能与卡片绑定重合。以上只说明数据可对照，合流后仍需重新跑世界与玩法门禁。
 
 1. 先补麻雀、驴、猪、鸭。复用 `cave_spider`、`wild_boar`、`red_fox`、`brook_fish`、`hound`，其中溪鳟和猎犬先作为本批代表。优先补其他目标的别名、活动地点、可观察行为、反例、物产、取得事件和替代来源。无有效 `SPECIES` 行为键就暂缺 `species` 字段，主控接线后再由编辑补。每轮检查重复词和反向来源，避免为颜色、地名或职阶另造物种。
 2. Session 3 同步已审版本后，按 [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) 先查卡再写，缺词递交编辑，其他篇继续。沿用 [v3.3](SEED_QUEST_AUTHORING_SKILL.md) 自然中文和零分号，体量按全稿汉字、单线汉字、单线场景三者同时达标。micro 需完整事件，short 1,800 / 900 / 2，medium 4,500 / 2,400 / 4，long 10,000 / 5,200 / 7。
@@ -82,14 +84,14 @@ echo "$out"
 
 ## 过夜监看与交接
 
-先跑 `npm run eng:fleet -- --preflight`，按[执行单](ASTRA_TURN10_WORKPACKAGES.md)派发。各席在工作树外的同一个收件目录提供 `WP-A.json` 至 `WP-J.json`。主控可为各云端会话和编辑另写 `Session2.json`、`Session3.json`、`Registry.json`，仅记录真实收到的证据。文件先写临时名再原子替换，样例时间要替换为实际进展时刻。
+按已启用批次选 `--wave 10`、`--wave 10b` 或 `--wave all`。各席在工作树外的同一个收件目录提供各自的状态文件，两批齐开时为 `WP-A.json` 至 `WP-V.json`。主控可为各云端会话和编辑另写 `Session2.json`、`Session3.json`、`Registry.json`，仅记录真实收到的证据。文件先写临时名再原子替换，样例时间要替换为实际进展时刻。
 
 ~~~json
 {"state":"working","progressAtMs":1797379200000,"evidence":"已验上屉存取与读档，下屉隔离测试中"}
 ~~~
 
 ~~~sh
-npm run --silent eng:fleet -- --pulses "$PULSE_DIR" --include Session2,Session3,Registry --minutes 20
+npm run --silent eng:fleet -- --wave all --pulses "$PULSE_DIR" --include Session2,Session3,Registry --minutes 20
 ~~~
 
 此命令做一次快照，接到主控现有 watchdog 后每五分钟轮询。`working` 只有新增测试、可审差异、实拍或收件才刷新，20 分钟无进展、缺件、非法或 `blocked` 返回 2。`review` 待主控验收，`accepted` 仅由主控写。先核日志和版本，保留未收差异，释放已确认移交的锁，派无冲突任务。确认旧席停止写入后才可以同基线替换。禁止重复并发写同一路径、自动清树、跳过失败或以推送成功作开工条件。监看工具不启动会话、不发消息、不提交。
@@ -98,6 +100,6 @@ W03、06、09、12、13 交累计 ZIP，LA01 另留独立检查点，依[原导�
 
 ## 合流门禁
 
-- 每席只跑其写集、独占测试和两项严格检查。主控复核首批样板、空满、远近、跨区、争用、存读和回放，再按 [A–J 合流顺序](ASTRA_TURN10_WORKPACKAGES.md) 接入。旧档未迁移前保留旧路径，不许双记账。
+- 每席只跑其写集、独占测试和两项严格检查。主控复核首批样板、空满、远近、跨区、争用、存读和回放，再按 [A–J 原接口](ASTRA_TURN10_WORKPACKAGES.md) 和 [K–V 交叉验收](ASTRA_TURN10B_WORKPACKAGES.md) 接入。旧档未迁移前保留旧路径，不许双记账。
 - 单件跑 `eng:v3-admission -- --entry ID --strict-v3`、`eng:v3-scan -- --entry ID --json`。新交互或生物件另跑 `eng:atoms -- --entry ID --require host`，物品用 `item`，生物用 `family`。大建筑还需 `eng:architecture -- --strict` 与 `--review captures`。普通基线模式不能代替严检。
-- 合并点跑 `eng:contracts`、`eng:packs`、`eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:atoms`，更新任务资产请求报告，检查变更。全体改动和新增代码跑 Copy/IP、Astra `--strict`。运行 `node --test tests/*.test.js` 与经济、库存、联机和新增集成套件，`npm run build`、`npm run build:pages`、`git diff --check`。发版前另验实机帧时与完整同屏。禁止把本地测试当成已发布记录。
+- 合并点跑 `eng:health`、`eng:fleet -- --wave all`、`eng:routes`、`eng:contracts`、`eng:packs`、`eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:atoms`，更新任务资产请求报告，检查变更。全体改动和新增代码跑 Copy/IP、Astra `--strict`。运行 `node --test tests/*.test.js` 与经济、库存、联机和新增集成套件，`npm run build`、`npm run build:pages`、`git diff --check`。发版前另验实机帧时与完整同屏。禁止把本地测试当成已发布记录。

@@ -1,20 +1,24 @@
 #!/usr/bin/env node
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, lstatSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { execFileSync } from 'node:child_process';
 import fleet from '../../docs/engineering/astra_turn10_fleet.json' with {type:'json'};
 
+import second from '../../docs/engineering/astra_turn10b_fleet.json' with {type:'json'};
+
 const pathKey=p=>p.normalize('NFC').toLowerCase();
 const worker=/^(?:src\/(?:world\/interaction|ai\/ecology\/families|core\/creature_motion)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
 const test=/^tests\/[a-z0-9-]+\.test\.js$/;
-export function checkFleet(seats=fleet) {
+const extra=/^(?:src\/(?:app\/frame|save\/slices|network\/routes|world\/placement|combat\/effects|domain\/quests\/signals|domain\/inventory\/bindings|core\/geometry|core\/authoring|input\/prompts|core\/asset_runtime\/stream)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
+export function checkFleet(seats=fleet,additional=null) {
   const owners=new Map();
-  if (seats.length!==10) throw Error('Expected ten seats');
-  for (const [index,s] of seats.entries()) {
-    if (s.id!=='WP-'+String.fromCharCode(65+index) || !s.name || !s.files.length ||
-        !s.files.every(f=>worker.test(f)) || !test.test(s.test)) throw Error('Invalid assignment '+s.id);
+  if (seats.length!==10 || (additional!==null && additional.length!==12)) throw Error('Invalid fleet size');
+  for (const [index,s] of [...seats,...(additional??[])].entries()) {
+    const pattern=index<10?worker:extra;
+    if (s.id!=='WP-'+String.fromCharCode(65+index) || !s.name || s.files.length!==2 ||
+        !s.files.every(f=>pattern.test(f)) || !test.test(s.test)) throw Error('Invalid assignment '+s.id);
     for (const f of [...s.files,s.test]) {
       const key=pathKey(f);
       if (owners.has(key)) throw Error('Shared path '+f+' '+owners.get(key)+' '+s.id);
@@ -24,11 +28,29 @@ export function checkFleet(seats=fleet) {
   return owners;
 }
 
-export function checkDelta(id,paths) {
-  const owners=checkFleet();
-  if (!fleet.some(s=>s.id===id)) throw Error('Unknown seat '+id);
+export function checkDelta(id,paths,seats=[...fleet,...second],complete=false) {
+  const s=seats.find(row=>row.id===id);
+  if (!s) throw Error('Unknown seat '+id);
+  const expected=new Set([...s.files,s.test]);
   for (const path of paths) {
-    if (owners.get(pathKey(path))!==id) throw Error('Outside '+id+' '+path);
+    if (!expected.delete(path)) throw Error('Outside '+id+' '+path);
+  }
+  if (complete && expected.size) throw Error('Missing changes '+[...expected].join(', '));
+}
+
+function preflight(seats) {
+  const listed=execFileSync('git',['--no-optional-locks','ls-files','--cached','--others','--exclude-standard','-z'],
+    {encoding:'utf8',maxBuffer:16*1024*1024});
+  const occupied=new Set(listed.split('\0').map(pathKey));
+  for (const s of seats) for (const f of [...s.files,s.test]) {
+    const parts=f.split('/');
+    for (let i=1;i<parts.length;i++) {
+      const dir=parts.slice(0,i).join('/');
+      const stat=lstatSync(dir,{throwIfNoEntry:false});
+      if (stat && !stat.isDirectory()) throw Error('Invalid parent '+dir);
+    }
+    if (occupied.has(pathKey(f)) || lstatSync(f,{throwIfNoEntry:false}))
+      throw Error('Already exists, review ownership '+f);
   }
 }
 
@@ -44,20 +66,26 @@ export function pulse(row,now,timeoutMs) {
 
 function main() {
   const flag={type:'boolean'},str={type:'string'};
-  const {values:v}=parseArgs({options:{json:flag,preflight:flag,seat:str,pulses:str,minutes:str,include:str}});
-  const owners=checkFleet();
-  if (v.preflight) for (const s of fleet) for (const f of [...s.files,s.test])
-    if (existsSync(f)) throw Error('Already exists, review ownership '+f);
+  const {values:v}=parseArgs({options:{json:flag,preflight:flag,wave:str,seat:str,complete:flag,pulses:str,minutes:str,include:str}});
+  const owners=checkFleet(fleet,second);
+  const wave=v.wave??'10';
+  if (!['10','10b','all'].includes(wave) || (v.complete && !v.seat)) throw Error('Invalid wave or seat');
+  const seats=wave==='all'?[...fleet,...second]:wave==='10b'?second:fleet;
+  if (v.preflight) preflight(seats);
   if (v.seat) {
     const paths=execFileSync('git',['--no-optional-locks','status','--porcelain=v1','--no-renames',
       '--untracked-files=all','-z'],{encoding:'utf8'}).split('\0').filter(Boolean).map(line=>line.slice(3));
-    checkDelta(v.seat,paths);
+    checkDelta(v.seat,paths,seats,v.complete);
+    if (v.complete) for (const f of paths) {
+      const stat=lstatSync(f);
+      if (!stat.isFile() || !stat.size) throw Error('Invalid delivery '+f);
+    }
   }
   if (v.pulses) {
     const minutes=Number(v.minutes??20);
     if (!(minutes>0 && Number.isFinite(minutes))) throw Error('Invalid timeout');
     const now=Date.now(), rows=[];
-    for (const id of [...fleet.map(s=>s.id),...(v.include?.split(',')??[])]) {
+    for (const id of [...seats.map(s=>s.id),...(v.include?.split(',')??[])]) {
       if (!/^[A-Za-z0-9_-]+$/.test(id)) throw Error('Invalid stream id');
       let row, status;
       try {
@@ -69,6 +97,7 @@ function main() {
       if (['stale','blocked','missing','invalid'].includes(status)) process.exitCode=2;
     }
     console.log(JSON.stringify(rows));
-  } else console.log(v.json?JSON.stringify(fleet):'PASS '+fleet.length+' seats, '+owners.size+' exclusive paths');
+  } else console.log(v.json?JSON.stringify(seats):'PASS '+seats.length+' seats, '+seats.length*3+
+    ' exclusive paths ('+owners.size+' checked across both waves)');
 }
 if (resolve(process.argv[1]??'')===fileURLToPath(import.meta.url)) main();

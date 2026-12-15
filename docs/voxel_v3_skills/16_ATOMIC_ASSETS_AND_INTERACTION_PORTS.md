@@ -1,6 +1,6 @@
 # 16 可拆素材与交互挂点
 
-[总控排期](../PRODUCTION_WORKFLOW.md) · [声明校验](../../src/world/interaction/AtomicSpec.js) · [可复制模板](../../src/world/interaction/AtomicTemplates.js) · [库存事务](../../src/world/interaction/AtomicTransfer.js) · [验收测试](../../tests/atomic-interaction.test.js)
+[总控排期](../PRODUCTION_WORKFLOW.md) · [声明校验](../../src/world/interaction/AtomicSpec.js) · [纯数据模板](../../src/core/authoring/PortDeclarations.js) · [空架夹具](../../src/world/interaction/AtomicTemplates.js) · [构件与挂点](18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) · [库存事务](../../src/world/interaction/AtomicTransfer.js) · [验收测试](../../tests/atomic-interaction.test.js)
 
 ## 先画一张空架
 
@@ -22,7 +22,7 @@
 只在包入口提供可序列化的 `entry.atomicSpec`。旧件缺省返回 null，继续走原交互。新声明与现有 `entry.furnishingMeta` 同级。模板为普通数据，禁止资产作者启动事件循环、读背包或保存场景引用。
 
 ~~~js
-import { hostSpec, itemSpec, displayPort, drawerPort } from '../../src/world/interaction/AtomicTemplates.js'
+import { hostSpec, itemSpec, displayPort, drawerPort } from '../../src/core/authoring/PortDeclarations.js'
 
 const rack = hostSpec(
   displayPort('left','front',[-0.24,0.9,0],[0.30,1.5,0.18],['long_gear']),

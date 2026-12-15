@@ -47,7 +47,7 @@ import {
   isRewardAvailableInWorld,
 } from '../../core/WorldLootAvailability.js';
 import { PackRegistry } from '../../content/packs/PackRegistry.js';
-import { PackLoader } from '../../content/packs/PackLoader.js';
+import { createRuntimePackLoader } from '../../core/asset_runtime/RuntimePackLoader.js';
 
 export const WARFRONT_SETPIECE_PACK_ID = 'pack_c8_warfront_and_calamity_setpieces';
 
@@ -496,7 +496,7 @@ export class WarfrontAndCalamityDirector {
    */
   async verifyAndHydrateSetpiecePack(options = {}) {
     const registry = options.packRegistry || new PackRegistry();
-    const loader = options.packLoader || new PackLoader({ registry });
+    const loader = options.packLoader || createRuntimePackLoader({ registry });
     const loaded = await loader.loadPack(WARFRONT_SETPIECE_PACK_ID);
     const descriptorEntries = Array.isArray(loaded?.descriptor?.entries)
       ? loaded.descriptor.entries

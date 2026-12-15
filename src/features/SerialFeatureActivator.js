@@ -191,6 +191,7 @@ export class SerialFeatureActivator {
    * Activates stages strictly in serial order up to `maxStageOrder`.
    *
    * @param {object} [options]
+   * @param {Set<string>} [options.onlyFeatureIds] Selected roots and their dependency closure.
    * @param {number} [options.maxStageOrder=6]
    * @param {boolean} [options.includeDisabledFlags=false]
    * @param {boolean} [options.allowExperimentalMultiplayer=false]
@@ -231,6 +232,7 @@ export class SerialFeatureActivator {
       let stageStatus = 'ACTIVATED';
 
       for (const featureId of stage.featureIds) {
+        if (options.onlyFeatureIds && !options.onlyFeatureIds.has(featureId)) continue;
         const def = this._registry.get(featureId);
         const sliceKey = this._resolveSliceKey(featureId);
         const flagEnabled = this._flags.has(featureId)

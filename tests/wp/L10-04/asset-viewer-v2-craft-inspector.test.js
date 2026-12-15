@@ -49,8 +49,7 @@ function stripCssComments(css) {
 
 function assertAllHtmlOpeningTagsHaveClosedQuotes(html, label) {
   const withoutStyleAndScript = String(html || '')
-    .replace(/<style[\s\S]*?<\/style>/gi, '')
-    .replace(/<script[\s\S]*?<\/script>/gi, '');
+    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
   const tagRe = /<[a-zA-Z][^>]*>/g;
   let m;
   while ((m = tagRe.exec(withoutStyleAndScript)) !== null) {
@@ -283,7 +282,7 @@ test('L10-04.4 Craft Tier Filter & Audit-12 Curated Playlist Filtering Work Dete
 test('L10-04.5 Studio Lighting Presets, Metric Floor Grid, Tactile Dark-Walnut Theme & Zero Hygiene Violations', () => {
   assert.deepEqual(
     STUDIO_LIGHT_PRESETS.map((p) => p.label),
-    ['白昼工坊', '暮金斜照', '中性检视']
+    ['白昼工坊', '暮金斜照', '夜间验窗', '中性检视']
   );
 
   const html = fs.readFileSync(VIEWER_HTML_PATH, 'utf8');
@@ -294,9 +293,9 @@ test('L10-04.5 Studio Lighting Presets, Metric Floor Grid, Tactile Dark-Walnut T
   assertAllHtmlOpeningTagsHaveClosedQuotes(html, 'asset-viewer.html');
   assert.ok(html.includes('<script type="module" src="/src/dev/assetViewerApp.js"></script>'));
 
-  const styleMatch = /<style>([\s\S]*?)<\/style>/i.exec(html);
-  assert.ok(styleMatch, 'asset-viewer.html must contain inline tactile craft stylesheet');
-  const cleanCss = stripCssComments(styleMatch[1]);
+  const styles = [...html.matchAll(/<(style)\b[^>]*>([\s\S]*?)<\/\1>/gi)];
+  assert.ok(styles.length, 'asset-viewer.html must contain inline tactile craft stylesheet');
+  const cleanCss = stripCssComments(styles.map(m => m[2]).join('\n'));
   assert.equal(
     (cleanCss.match(/\{/g) || []).length,
     (cleanCss.match(/\}/g) || []).length,
@@ -323,6 +322,8 @@ test('L10-04.5 Studio Lighting Presets, Metric Floor Grid, Tactile Dark-Walnut T
     '白昼工坊',
     'data-light-preset="golden_dusk"',
     '暮金斜照',
+    'data-light-preset="moonlight"',
+    '夜间验窗',
     'data-light-preset="neutral_inspect"',
     '中性检视',
     'id="btn-scale-ref"',
@@ -340,12 +341,12 @@ test('L10-04.5 Studio Lighting Presets, Metric Floor Grid, Tactile Dark-Walnut T
   assert.ok(js.includes('step * 0.5'), 'assetViewerApp.js must emit 0.5m floor ticks');
   assert.equal(/EffectComposer|UnrealBloomPass|ShaderPass/i.test(js), false, 'Zero postprocessing blur passes allowed');
 
-  // Strict zero blur(), zero backdrop-filter, zero !important, zero emoji, zero spaced middle-dot, zero Copy/IP
+  // Check both CSS property names and their JS style equivalents.
   for (const [label, content] of [
     ['asset-viewer.html', html],
     ['src/dev/assetViewerApp.js', js],
   ]) {
-    assert.equal(/backdrop-filter/i.test(content), false, `Forbidden backdrop-filter in ${label}`);
+    assert.equal(/backdrop-?filter/i.test(content), false, `Forbidden backdrop effect in ${label}`);
     assert.equal(/blur\s*\(/i.test(content), false, `Forbidden blur() in ${label}`);
     assert.equal(/!important/i.test(content), false, `Forbidden !important in ${label}`);
 

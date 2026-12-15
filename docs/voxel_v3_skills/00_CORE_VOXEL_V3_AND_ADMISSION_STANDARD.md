@@ -1,5 +1,7 @@
 # Voxel V3 核心与准入标准
 
+开工前先查 [18 固定构件与素材接入](18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md)。复用结构与材质，独立交付可取物件。收件时核对单包预览、精确引用和实际使用位置。
+
 普通资产以 1.75 m 人像定标，V3.2 生物专用 1.80 m 参照。先写功能与负空间，再雕外轮廓，最后按材质铺色。重做前在 `asset-viewer.html?craft=v3&spin=0` 查同类样板。运行规则在 [VoxelV3Standards.js](../../src/core/VoxelV3Standards.js)，验证在 [check-voxel-v3-admission.mjs](../../scripts/engineering/check-voxel-v3-admission.mjs)。逐条读取 category、baseClass、名称与 ID。文化、宠物和首领包都混有其他类别。
 
 ## Tier A V3 画廊准入表

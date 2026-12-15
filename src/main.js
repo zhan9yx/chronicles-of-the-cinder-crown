@@ -186,11 +186,9 @@ import { queueWorldRestore, tickUnifiedWorld } from './app/UnifiedWorldRuntime.j
 import { queueSeedRestore, tickSeedQuests } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
 import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
-import {
-  FeatureFlags,
-  FEATURE_TIERS,
-  createFeatureFlags
-} from './features/FeatureFlags.js';
+import { FEATURE_TIERS } from './features/FeatureFlags.js';
+import { compileFeaturePlan } from './features/FeaturePlan.js';
+import { toSessionInventory, toCharacterInventory } from './domain/inventory/CharacterInventory.js';
 import {
   FeatureRegistry,
   createFeatureRegistry,
@@ -4026,7 +4024,9 @@ class CinderCrownSteamApp {
    * ========================================================================== */
 
   _initFeatureFlags(overrides = {}) {
-    this.featureFlags = createFeatureFlags(overrides);
+    this._featurePlan = compileFeaturePlan();
+    this.featureFlags = this._featurePlan.flags;
+    this.featureFlags.applyOverrides(overrides);
     return this.featureFlags;
   }
 
@@ -4080,7 +4080,7 @@ class CinderCrownSteamApp {
     });
     this.featureRegistry = options.featureRegistry instanceof FeatureRegistry
       ? options.featureRegistry
-      : createFeatureRegistry();
+      : this._featurePlan?.registry ?? createFeatureRegistry();
     this._wave5PreservedSlices = {};
     this._unsubMultiplayerState = null;
     this.multiplayerRuntime = null;
@@ -4090,7 +4090,7 @@ class CinderCrownSteamApp {
 
   _rebuildWave5SerialActivator(options = {}) {
     if (!this.featureFlags) this._initFeatureFlags();
-    if (!this.featureRegistry) this.featureRegistry = createFeatureRegistry();
+    if (!this.featureRegistry) this.featureRegistry = this._featurePlan?.registry ?? createFeatureRegistry();
     const sessionId = options.sessionId || this._activeSessionId || 'app_release_session';
     this.featureLoader = createFeatureLoader({
       registry: this.featureRegistry,
@@ -4104,6 +4104,7 @@ class CinderCrownSteamApp {
       flags: this.featureFlags,
       registry: this.featureRegistry,
       loader: this.featureLoader,
+      stages: this.featureRegistry === this._featurePlan?.registry ? this._featurePlan.stages : SERIAL_ACTIVATION_STAGES,
       sessionId
     });
     if (this._wave5PreservedSlices && Object.keys(this._wave5PreservedSlices).length > 0) {
@@ -4131,6 +4132,7 @@ class CinderCrownSteamApp {
       transactions: this.transactionCoordinator || null,
       transactionCoordinator: this.transactionCoordinator || null,
       commandBus: this.commandBus || null,
+      worldTickScheduler: this.worldTickScheduler || null,
       events: info.events || this.eventBus || null,
       eventBus: info.events || this.eventBus || null,
       resources: info.resources || this.appResourceScope || null,
@@ -4149,6 +4151,17 @@ class CinderCrownSteamApp {
     };
   }
 
+  _beginSessionFrame(frameId, dt) {
+    const scheduler = this.worldTickScheduler;
+    if (!scheduler || scheduler.disposed) return;
+    const frame = scheduler.beginFrame(frameId, dt);
+    // Only local systems run here. Room simulation and the director already have owners.
+    if (!frame.isNewFrame || !scheduler.systemCount || this.inTitleFlythrough || !this._activeSessionId ||
+        this.multiplayerRuntime?.session?.roomId || this.worldClock?.isPaused?.() ||
+        this.unifiedWorld?.paused?.()) return;
+    scheduler.runFrame(frameId, dt, { sessionId: this._activeSessionId });
+  }
+
   async activateSerialFeatures(options = {}) {
     if (!this.serialFeatureActivator || this.featureLoader?.disposed) {
       this._rebuildWave5SerialActivator(options);
@@ -4161,6 +4174,7 @@ class CinderCrownSteamApp {
       this.serialFeatureActivator.seedSavedSlices(this._wave5PreservedSlices);
     }
     const result = await this.serialFeatureActivator.activateAllSerially({
+      onlyFeatureIds: options.onlyFeatureIds,
       maxStageOrder: options.maxStageOrder ?? 6,
       includeDisabledFlags: options.includeDisabledFlags === true,
       allowExperimentalMultiplayer: options.allowExperimentalMultiplayer === true,
@@ -6574,7 +6588,7 @@ class CinderCrownSteamApp {
       eventBus: this.eventBus,
       itemCatalog: ALL_ITEMS_CATALOG
     });
-    this.inventoryService.ensureActor(heroId, Array.isArray(heroRecord?.inventory) ? heroRecord.inventory : []);
+    this.inventoryService.ensureActor(heroId, toSessionInventory(heroRecord?.inventory, ALL_ITEMS_CATALOG));
 
     this.lookupWearable = id => {
       const def = ALL_ITEMS_CATALOG[id];
@@ -6778,13 +6792,7 @@ class CinderCrownSteamApp {
     const goldGp = this.getAuthoritativeGoldGp(heroId);
     const liveInventory =
       this.inventoryService && !this.inventoryService.disposed && this.inventoryService.hasActor(heroId)
-        ? this.inventoryService.getInventory(heroId).map((it) => ({
-            id: it.id,
-            quantity: it.quantity,
-            ...(it.instanceId !== undefined ? { instanceId: it.instanceId } : {}),
-            ...(it.durability !== undefined ? { durability: it.durability } : {}),
-            ...(it.metadata !== undefined ? { metadata: structuredClone(it.metadata) } : {})
-          }))
+        ? toCharacterInventory(this.inventoryService.getInventory(heroId), baseRecord.inventory)
         : Array.isArray(baseRecord.inventory)
           ? structuredClone(baseRecord.inventory)
           : [];
@@ -7387,6 +7395,10 @@ class CinderCrownSteamApp {
     this.playerMovementController?.setSessionId?.(session.id);
     this._syncMovementControllerFromHero?.(this.party?.[0]);
     this._syncWorldClockPauseTokens();
+    if (this._featurePlan && this._featurePlan.registry === this.featureRegistry) {
+      const onlyFeatureIds = this._featurePlan.sessionFeatureIds();
+      if (onlyFeatureIds.size) await this.activateSerialFeatures({ onlyFeatureIds });
+    }
   }
 
   async _teardownManagedWorldSession(session) {
@@ -17947,9 +17959,7 @@ class CinderCrownSteamApp {
     if (!this.inTitleFlythrough && this.worldClock && !this.worldClock.disposed) {
       this.worldClock.tick(dt);
     }
-    if (this.worldTickScheduler && !this.worldTickScheduler.disposed) {
-      this.worldTickScheduler.beginFrame(frameId, dt);
-    }
+    this._beginSessionFrame(frameId, dt);
     this._syncCameraOrbitToRenderer?.(dt);
     if (
       !this.inTitleFlythrough &&

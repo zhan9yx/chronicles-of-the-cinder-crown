@@ -1,3 +1,4 @@
+import { indexPackEntries } from '../core/asset_runtime/AssetRoutes.js';
 import { PackAssetRuntime } from '../core/asset_runtime/PackAssetRuntime.js';
 import { ribbonPath } from './terrain/index.js';
 import { captureShellRooms } from './interior/InteriorShellSpec.js';
@@ -30,7 +31,7 @@ import { createZoneBlending } from '../app/WorldBlendingRuntimeAdapter.js';
 
 import * as THREE from 'three';
 import { createPackRegistry } from '../content/packs/PackRegistry.js';
-import { createPackLoader } from '../content/packs/PackLoader.js';
+import { createRuntimePackLoader } from '../core/asset_runtime/RuntimePackLoader.js';
 import {
   GRAND_HUB_ANCHORS,
   resolveHubAnchorByLegacyId,
@@ -1097,7 +1098,9 @@ export class PackWorldHydrator {
     this._prototypeScope = this._rootScope.createChildScope('PackWorldHydratorPrototypes');
 
     this.registry = options.packRegistry || createPackRegistry();
-    this.loader = options.packLoader || createPackLoader({ registry: this.registry });
+    this._ownsPackLoader = !options.packLoader;
+    this._packFailures = new Map();
+    this.loader = options.packLoader || createRuntimePackLoader({ registry: this.registry });
 
     this.rootGroup = new THREE.Group();
     this.rootGroup.name = 'PackWorldHydratorRoot3D';
@@ -1178,17 +1181,14 @@ export class PackWorldHydrator {
       .loadPack(packId)
       .then((mod) => {
         if (this._disposed) return null;
-        const byId = new Map();
-        const entries = Array.isArray(mod?.entries) ? mod.entries : [];
-        for (const entry of entries) {
-          const id = entry?.assetId || entry?.id;
-          if (id) byId.set(id, entry);
-        }
+        const byId = indexPackEntries(packId,mod.entries);
+        this._packFailures.delete(packId);
         this._packEntryMapCache.set(packId, byId);
         this._packLoadPromises.delete(packId);
         return byId;
       })
-      .catch(() => {
+      .catch(error => {
+        if (!this._disposed) this._packFailures.set(packId,error?.code ?? 'PACK_LOAD_FAILED');
         this._packLoadPromises.delete(packId);
         return null;
       });
@@ -4574,6 +4574,7 @@ export class PackWorldHydrator {
       l0MasterplanZones,
       packBackedZones,
       loadedPackCount: this._packEntryMapCache.size,
+      packFailures: Object.fromEntries(this._packFailures),
       renderedBuildings: { ...this.assetRuntime.budget.frame },
       cachedPrototypeCount: this._prototypeTemplateCache.size,
       buildings,
@@ -4600,6 +4601,8 @@ export class PackWorldHydrator {
     this._materials.clear();
     this._packEntryMapCache.clear();
     this._packLoadPromises.clear();
+    this._packFailures.clear();
+    if (this._ownsPackLoader) this.loader.dispose();
     this._rootScope.dispose();
   }
 }

@@ -162,6 +162,7 @@ export class WorldTickScheduler {
    * }} spec
    */
   register(spec) {
+    if (this._disposed) throw Error('Cannot register on a disposed scheduler');
     if (!spec || typeof spec !== 'object') {
       throw new Error('WorldTickScheduler.register requires a system specification object');
     }
@@ -743,6 +744,9 @@ export class WorldTickScheduler {
       deferredQueue: this.deferredQueue.getMetrics(),
     };
   }
+
+  get systemCount() { return this._systems.size; }
+  get disposed() { return this._disposed; }
 
   dispose() {
     this.deferredQueue.dispose();

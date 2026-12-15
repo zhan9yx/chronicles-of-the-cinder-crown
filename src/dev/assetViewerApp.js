@@ -14,14 +14,7 @@ import { liveExemplar, borrowPreview, avatarLabels } from './LiveExemplars.js';
 import { actionNames } from '../core/creature_motion/CreatureActions.js';
 import { facadeSurvey } from '../core/FacadeSurvey.js';
 import {standard} from '../core/VoxelV3Standards.js';
-import manifest from '../content/packs/manifest.json' with { type: 'json' };
-
-let PACK_MODULES = {};
-try {
-  PACK_MODULES = import.meta.glob('../content/packs/**/index.js');
-} catch (_err) {
-  PACK_MODULES = {};
-}
+import { packSources, readDescriptor, selectSources } from '../core/asset_runtime/PackSources.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -402,6 +395,7 @@ export function parseViewerUrlParams(search = '') {
     preset,
     auditIndex,
     asset,
+    onlyPack: qs.get('onlyPack'),
     spin,
     scale,
     panel,
@@ -1101,7 +1095,8 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
 
 export class AssetMuseumViewer {
   constructor() {
-    this.packManifestEntries = manifest.packs || [];
+    this._urlParams = parseViewerUrlParams(window.location.search);
+    this.packManifestEntries = packSources();
     this.loadedPacks = new Map();
     this.allEntries = [];
     this.filteredEntries = [];
@@ -1121,7 +1116,6 @@ export class AssetMuseumViewer {
 
     this._craftProbeDone = false;
     this._craftProbing = false;
-    this._urlParams = parseViewerUrlParams(window.location.search);
 
     this.activeBuiltHandle = null;
     this.activeConverted = null;
@@ -1695,16 +1689,9 @@ export class AssetMuseumViewer {
 
   async _loadPackByManifestRec(rec) {
     if (this.loadedPacks.has(rec.packId)) return this.loadedPacks.get(rec.packId);
-    const key = `../content/packs/${String(rec.modulePath).replace(/^\.\//, '')}`;
-    const loader = PACK_MODULES[key];
-    if (!loader) return null;
-    const mod = await loader();
-    const pack = mod.pack || mod.default;
-    if (pack && Array.isArray(pack.entries)) {
-      this.loadedPacks.set(rec.packId, pack);
-      return pack;
-    }
-    return null;
+    const pack = await readDescriptor(rec);
+    this.loadedPacks.set(rec.packId, pack);
+    return pack;
   }
 
   async _probePackCraftTiers() {
@@ -1781,6 +1768,12 @@ export class AssetMuseumViewer {
   }
 
   async _bootCatalogInternal() {
+    try {
+      this.packManifestEntries = selectSources(this.packManifestEntries, this._urlParams?.onlyPack);
+    } catch {
+      this._setStatus('未找到指定素材包，请检查 onlyPack。');
+      return;
+    }
     this._setStatus(`正在索引 ${this.packManifestEntries.length} 个素材包...`);
 
     const packSelect = document.getElementById('pack-select');
@@ -1840,11 +1833,16 @@ export class AssetMuseumViewer {
       packId:'dev_exemplars',craftTier:preview.craftTier,searchText:preview.name+' '+preview.id});
     let totalEntries = this.allEntries.length;
     let initialVisualRendered = false;
+    const failedPacks = [];
     const batchSize = 10;
 
     for (let i = 0; i < orderedRecs.length; i += batchSize) {
       const batch = orderedRecs.slice(i, i + batchSize);
-      const loaded = await Promise.all(batch.map((r) => this._loadPackByManifestRec(r).catch(() => null)));
+      const loaded = await Promise.all(batch.map((r) => this._loadPackByManifestRec(r).catch(error => {
+        failedPacks.push(r.packId);
+        console.warn('Cannot load gallery pack',r.packId,error);
+        return null;
+      })));
       for (let j = 0; j < batch.length; j += 1) {
         const rec = batch[j];
         const pack = loaded[j];
@@ -1919,7 +1917,9 @@ export class AssetMuseumViewer {
       }
     }
 
-    this._setStatus('');
+    const missing = this._requestedAssetId && !this.allEntries.some(x=>x.entry.id===this._requestedAssetId);
+    this._setStatus(failedPacks.length ? '素材包未加载 '+failedPacks.sort().join('、') :
+      missing ? '当前目录未收录 '+this._requestedAssetId : '');
   }
 
   _applyFilter(preserveSelection = false) {

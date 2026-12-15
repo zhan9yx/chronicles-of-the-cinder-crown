@@ -11,6 +11,7 @@
  * Strict Hygiene: 0 Emoji, 0 spaced middle-dots, keepNames-safe class definition.
  */
 
+import { bindFeaturePorts } from '../../features/FeaturePorts.js';
 import { CONTRACT_VERSION } from '../../contracts/validators.js';
 import { PremisesLeaseAndShopService } from './PremisesLeaseAndShopService.js';
 
@@ -50,7 +51,7 @@ export class CommerceAndPremisesFeature {
     this._service = null;
     this._initPromise = null;
     this._pendingRestoreSnapshot = null;
-    this._eventUnsubscribes = [];
+    this._releasePorts = null;
   }
 
   /**
@@ -154,21 +155,24 @@ export class CommerceAndPremisesFeature {
       );
     }
 
-    if (this._ctx?.clock && typeof this._ctx.clock.subscribe === 'function') {
-      this._service.bindWorldClock(this._ctx.clock);
-    }
-
-    if (this._ctx?.events && typeof this._ctx.events.subscribe === 'function') {
-      const unsub = this._ctx.events.subscribe('commerce.settle_day_requested', (evt) => {
-        if (this._state !== 'ACTIVE' || !this._service) return;
-        this._service.settleBusinessDay({
-          dayNumber: evt?.payload?.dayNumber ?? 1,
-          gameSeconds: evt?.gameSeconds,
-        });
-      });
-      if (typeof unsub === 'function') {
-        this._eventUnsubscribes.push(unsub);
+    try {
+      if (typeof this._ctx?.events?.subscribe === 'function') {
+        this._releasePorts = bindFeaturePorts({
+          ...this._ctx, featureId:this.id, sessionId:this._ctx.sessionId || this._ctx.events.sessionId || 'default',
+        }, {version:1,listeners:{
+          'commerce.settle_day_requested': evt => {
+            if (this._state !== 'ACTIVE' || !this._service) return;
+            this._service.settleBusinessDay({
+              dayNumber: evt?.payload?.dayNumber ?? 1,
+              gameSeconds: evt?.gameSeconds,
+            });
+          },
+        }});
       }
+      if (typeof this._ctx?.clock?.subscribe === 'function') this._service.bindWorldClock(this._ctx.clock);
+    } catch (error) {
+      this._clearSubscriptions();
+      throw error;
     }
 
     this._state = 'ACTIVE';
@@ -187,12 +191,8 @@ export class CommerceAndPremisesFeature {
     if (this._service) {
       this._service.unbindWorldClock();
     }
-    while (this._eventUnsubscribes.length > 0) {
-      const unsub = this._eventUnsubscribes.pop();
-      if (typeof unsub === 'function') {
-        unsub();
-      }
-    }
+    this._releasePorts?.();
+    this._releasePorts = null;
   }
 
   /**

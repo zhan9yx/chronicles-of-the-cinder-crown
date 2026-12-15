@@ -1,0 +1,14 @@
+[
+  {"id":"WP-K","name":"主循环帧分工","files":["src/app/frame/FramePhases.js","src/app/frame/WorldFrameInputs.js"],"test":"tests/frame-phases.test.js"},
+  {"id":"WP-L","name":"存档切片读写一致性","files":["src/save/slices/SlicePlan.js","src/save/slices/SessionSnapshots.js"],"test":"tests/session-snapshots.test.js"},
+  {"id":"WP-M","name":"联机命令适配和可见回执","files":["src/network/routes/HostIntentRoutes.js","src/network/routes/ReceiptProjection.js"],"test":"tests/host-intent-routes.test.js"},
+  {"id":"WP-N","name":"地表和地区放置规则","files":["src/world/placement/SiteRules.js","src/world/placement/PlacementCandidates.js"],"test":"tests/site-rules.test.js"},
+  {"id":"WP-O","name":"战斗技能效果和状态投影","files":["src/combat/effects/EffectPlan.js","src/combat/effects/EffectTiming.js"],"test":"tests/effect-plan.test.js"},
+  {"id":"WP-P","name":"已确认事实与剧情触发","files":["src/domain/quests/signals/QuestSignals.js","src/domain/quests/signals/SignalWindow.js"],"test":"tests/quest-signals.test.js"},
+  {"id":"WP-Q","name":"物品和来源对账","files":["src/domain/inventory/bindings/ItemBindings.js","src/domain/inventory/bindings/SourceCoverage.js"],"test":"tests/item-bindings.test.js"},
+  {"id":"WP-R","name":"网格转换和资源所有权","files":["src/core/geometry/VisualBuffers.js","src/core/geometry/BufferOwnership.js"],"test":"tests/visual-buffers.test.js"},
+  {"id":"WP-S","name":"结构件和空架模板","files":["src/core/authoring/Joinery.js","src/core/authoring/FixtureRecipes.js"],"test":"tests/fixture-recipes.test.js"},
+  {"id":"WP-T","name":"变更影响和增量验收","files":["scripts/engineering/plan-asset-checks.mjs","scripts/engineering/lib/asset-impact.mjs"],"test":"tests/asset-impact.test.js"},
+  {"id":"WP-U","name":"输入冲突和提示仲裁","files":["src/input/prompts/IntentPriority.js","src/input/prompts/PromptProjection.js"],"test":"tests/intent-priority.test.js"},
+  {"id":"WP-V","name":"流式装载与实例租约","files":["src/core/asset_runtime/stream/PrototypeLease.js","src/core/asset_runtime/stream/ZoneRequests.js"],"test":"tests/zone-requests.test.js"}
+]

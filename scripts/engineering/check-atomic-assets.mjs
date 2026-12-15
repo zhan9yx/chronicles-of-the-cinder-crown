@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { parseArgs } from 'node:util';
-import manifest from '../../src/content/packs/manifest.json' with {type:'json'};
+import { loadAssetCatalog } from './lib/asset-catalog.mjs';
 import { worldRegistry } from '../../src/content/world_registry/index.js';
 import { SPECIES } from '../../src/ai/ecology/SpeciesEcology.js';
 import { familyExamples } from '../../src/ai/ecology/FamilyExamples.js';
@@ -27,10 +27,9 @@ function validateFamily(entry,row) {
   row.family=entry.creatureFamily;
   familyModels++;
 }
-for (const p of manifest.packs) {
-  if (p.enabled===false) continue;
-  const m=await import(new URL('../../src/content/packs/'+p.modulePath,import.meta.url));
-  for (const entry of (m.pack??m.default).entries) {
+const {descriptors}=await loadAssetCatalog();
+for (const p of descriptors) {
+  for (const entry of p.entries) {
     try {
       const row=probeEntry(p.packId,entry);
       validateFamily(entry,row);

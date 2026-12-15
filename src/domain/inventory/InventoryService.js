@@ -201,6 +201,17 @@ export function normalizeIncomingItemSpec(raw) {
   return { ok: true, entry };
 }
 
+// Applies to a normalized entry, including a portable lot after its batch ID is removed.
+export function needsIndividualSlot(entry, definition) {
+  if (entry.instanceId !== undefined || entry.durability !== undefined) return true;
+  if (definition?.stackable === false || definition?.maxStack === 1) return true;
+  const meta = entry.metadata;
+  return isPlainObject(meta) && (
+    meta.unique === true || meta.dye !== undefined || meta.dyeChannels !== undefined ||
+    meta.tintPrimary !== undefined || meta.tintSecondary !== undefined
+  );
+}
+
 export function toItemAmounts(entries) {
   const agg = new Map();
   const ordered = [];
@@ -290,22 +301,8 @@ export class InventoryService {
   }
 
   _isUniqueEntry(entry) {
-    if (entry.instanceId !== undefined) return true;
-    if (entry.durability !== undefined) return true;
-    const def = this._getItemDefinition(entry.id);
-    if (def && (def.stackable === false || def.maxStack === 1)) return true;
-    if (isPlainObject(entry.metadata)) {
-      if (
-        entry.metadata.unique === true ||
-        entry.metadata.dye !== undefined ||
-        entry.metadata.dyeChannels !== undefined ||
-        entry.metadata.tintPrimary !== undefined ||
-        entry.metadata.tintSecondary !== undefined
-      ) {
-        return true;
-      }
-    }
-    return false;
+    if (entry.instanceId !== undefined || entry.durability !== undefined) return true;
+    return needsIndividualSlot(entry, this._getItemDefinition(entry.id));
   }
 
   _getMaxStackForEntry(entry, container) {

@@ -1,3 +1,5 @@
+import { packDelivery } from './scripts/build/pack-delivery.mjs';
+import { copyArtGlyphsArtifacts } from './scripts/build/art-glyphs.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -14,27 +16,6 @@ const STATIC_MIME_TYPES = Object.freeze({
   '.html': 'text/html; charset=utf-8',
   '.png': 'image/png'
 });
-
-function copyArtGlyphsArtifacts(srcDir, destDir) {
-  if (!fs.existsSync(srcDir)) return;
-  fs.mkdirSync(destDir, { recursive: true });
-  for (const fileName of ['manifest.json', 'sprite.svg']) {
-    const srcFile = path.join(srcDir, fileName);
-    if (fs.existsSync(srcFile)) {
-      fs.copyFileSync(srcFile, path.join(destDir, fileName));
-    }
-  }
-  const svgSrcDir = path.join(srcDir, 'svg');
-  if (fs.existsSync(svgSrcDir)) {
-    const svgDestDir = path.join(destDir, 'svg');
-    fs.mkdirSync(svgDestDir, { recursive: true });
-    for (const entry of fs.readdirSync(svgSrcDir, { withFileTypes: true })) {
-      if (entry.isFile() && entry.name.endsWith('.svg')) {
-        fs.copyFileSync(path.join(svgSrcDir, entry.name), path.join(svgDestDir, entry.name));
-      }
-    }
-  }
-}
 
 /**
  * Serves `art/glyphs/**` in Vite dev and copies runtime Track 1 glyph artifacts
@@ -80,7 +61,7 @@ export default defineConfig({
   base: './',
   publicDir: 'public',
   clearScreen: false,
-  plugins: [cinderCrownStaticArtPlugin()],
+  plugins: [packDelivery('index.html'), cinderCrownStaticArtPlugin()],
   esbuild: {
     keepNames: true
   },

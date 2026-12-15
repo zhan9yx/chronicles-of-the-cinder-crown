@@ -28,6 +28,7 @@ import { furnishInterior } from '../world/interior/ProceduralInteriorFurnisher.j
 import * as THREE from 'three';
 import { ResourceScope } from '../core/ResourceScope.js';
 import { PackRegistry } from '../content/packs/PackRegistry.js';
+import { createRuntimePackLoader } from '../core/asset_runtime/RuntimePackLoader.js';
 import { PackLoader } from '../content/packs/PackLoader.js';
 import {
   INTERACTION_KINDS,
@@ -1222,7 +1223,7 @@ export class InteriorFurnishingAndFurnitureInteraction {
       this.packLoader = options.packLoader;
     } else {
       this._ownsPackLoader = true;
-      this.packLoader = new PackLoader({
+      this.packLoader = createRuntimePackLoader({
         registry: this.packRegistry,
         resourceScope: this._rootScope.createChildScope('pack_loader_cache'),
         sessionId: this.sessionId,

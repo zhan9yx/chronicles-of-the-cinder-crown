@@ -29,7 +29,7 @@ import {
   isRewardAvailableInWorld,
 } from '../../core/WorldLootAvailability.js';
 import { validateTextHygiene } from '../../contracts/validators.js';
-import { createPackLoader } from '../../content/packs/PackLoader.js';
+import { createRuntimePackLoader } from '../../core/asset_runtime/RuntimePackLoader.js';
 import { createPackRegistry } from '../../content/packs/PackRegistry.js';
 import { createRegionRngStreams } from '../../world/generation/WorldRngStreams.js';
 import { RegionDeltaStore } from '../../world/regions/RegionDeltaStore.js';
@@ -714,7 +714,7 @@ export class ApexMonsterEcologyService {
   async verifyAndHydratePacks(externalPackLoader = null) {
     const ownsLoader = !externalPackLoader && !this._packLoader;
     const registry = this._packRegistry || createPackRegistry();
-    const loader = externalPackLoader || this._packLoader || createPackLoader({ registry });
+    const loader = externalPackLoader || this._packLoader || createRuntimePackLoader({ registry });
 
     try {
       const [c11Record, c8Record] = await Promise.all([

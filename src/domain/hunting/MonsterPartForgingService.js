@@ -41,7 +41,7 @@ import {
   validateProvenanceStamp,
   validateTextHygiene,
 } from '../../contracts/validators.js';
-import { createPackLoader } from '../../content/packs/PackLoader.js';
+import { createRuntimePackLoader } from '../../core/asset_runtime/RuntimePackLoader.js';
 import { createPackRegistry } from '../../content/packs/PackRegistry.js';
 import { V19_ANTI_INFLATION_CAPS } from '../rewards/MechanicAffixRegistry.js';
 import {
@@ -837,7 +837,7 @@ export class MonsterPartForgingService {
   async verifyAllRecipePackAssets(externalPackLoader = null) {
     const ownsLoader = !externalPackLoader && !this._packLoader;
     const registry = this._packRegistry || createPackRegistry();
-    const loader = externalPackLoader || this._packLoader || createPackLoader({ registry });
+    const loader = externalPackLoader || this._packLoader || createRuntimePackLoader({ registry });
 
     try {
       const [c11Beasts, c11Arsenal, c8Endgame] = await Promise.all([

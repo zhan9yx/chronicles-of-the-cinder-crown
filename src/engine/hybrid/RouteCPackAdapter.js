@@ -183,8 +183,6 @@ const DYE_KEYWORD_PALETTE = /*#__PURE__*/ Object.freeze([
   ['obsidian', 0x22252e],
 ]);
 
-// Runtime-assembled specifier + @vite-ignore keeps PackLoader and all packs 100% lazy.
-const PACK_LOADER_REL_SPEC = /*#__PURE__*/ ['..', '..', 'content', 'packs', 'PackLoader.js'].join('/');
 const DEG2RAD = Math.PI / 180;
 
 function clamp(v, lo, hi) {
@@ -497,21 +495,11 @@ export class RouteCPackAdapter {
     if (this._packLoader) return this._packLoader;
     if (!this._loaderInitPromise) {
       this._loaderInitPromise = (async () => {
-        const loaderUrl = new URL(PACK_LOADER_REL_SPEC, import.meta.url).href;
-        const mod = await import(/* @vite-ignore */ loaderUrl);
+        const { createRuntimePackLoader } = await import('../../core/asset_runtime/RuntimePackLoader.js');
         if (this._disposed) {
           throw new Error('[RouteCPackAdapter] Adapter disposed while initializing PackLoader');
         }
-        const factory =
-          typeof mod.createPackLoader === 'function'
-            ? (opts) => mod.createPackLoader(opts)
-            : typeof mod.PackLoader === 'function'
-              ? (opts) => new mod.PackLoader(opts)
-              : null;
-        if (!factory) {
-          throw new Error('[RouteCPackAdapter] PackLoader module did not export createPackLoader or PackLoader');
-        }
-        const loader = factory(this._packLoaderOptions || {});
+        const loader = createRuntimePackLoader(this._packLoaderOptions || {});
         this._packLoader = loader;
         this._ownsPackLoader = true;
         return loader;
