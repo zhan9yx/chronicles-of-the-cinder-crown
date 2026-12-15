@@ -13,6 +13,7 @@ import {
   QuestChainGraphBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { buildChronicleNarrativeZeroVisual } from './chronicleVoxelSculptor.js';
+import { upgradeChronicleMastercraftEntry } from './mastercraftPart1.js';
 
 const ZERO_BOUNDS = Object.freeze({
   min: Object.freeze({ x: 0, y: 0, z: 0 }),
@@ -765,5 +766,5 @@ const RAW_COMMISSION_NARRATIVE_SPECS = Object.freeze([
 ]);
 
 export const COMMISSION_NARRATIVE_ENTRIES = Object.freeze(
-  RAW_COMMISSION_NARRATIVE_SPECS.map((spec, idx) => createCommissionNarrativeEntry(spec, idx))
+  RAW_COMMISSION_NARRATIVE_SPECS.map((spec, idx) => upgradeChronicleMastercraftEntry(createCommissionNarrativeEntry(spec, idx)))
 );
