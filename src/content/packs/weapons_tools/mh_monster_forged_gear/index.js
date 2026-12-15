@@ -2,12 +2,14 @@
  * @file src/content/packs/weapons_tools/mh_monster_forged_gear/index.js
  * Track C Round C6 Agent 5 Isolated Polymorphic Asset Pack:
  * pack_c6_mh_monster_forged_gear (24 monster-forged weapons across 8 archetypes
- * paired 1-to-1 with Agent 4's 24 original monsters + 8 Route-C monster armors = 32 assets).
+ * paired 1-to-1 with Agent 4's 24 original monsters + 8 Route-C monster armors = 32 assets,
+ * 100% V3 Mastercraft 32/32 Finale preserving Golden Exemplar frosthorn.js & Part 1 untouched).
  */
 
-import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { MASTER, upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { frosthorn } from './frosthorn.js';
 import { upgradeMonsterForgedPart1Entry } from './mastercraftPart1.js';
+import { upgradeMonsterForgedPart2Entry } from './mastercraftPart2.js';
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
 import { MONSTER_FORGED_ARMOR_SPECS } from './armorSpecs.js';
@@ -262,7 +264,7 @@ export const MONSTER_WEAPON_ENTRIES = Object.freeze(
 );
 
 export const MONSTER_ARMOR_ENTRIES = Object.freeze(
-  MONSTER_FORGED_ARMOR_SPECS.map((spec) => materializeMonsterGearEntry(spec))
+  MONSTER_FORGED_ARMOR_SPECS.map((spec) => masterEntry(materializeMonsterGearEntry(spec)))
 );
 
 export const entries = Object.freeze([
@@ -274,6 +276,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: PACK_VERSION,
+  craftTier: MASTER,
   domain: PACK_DOMAIN,
   polityIds: PACK_POLITY_IDS,
   baseClassesUsed: PACK_BASE_CLASSES_USED,
@@ -303,5 +306,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c6_mhg_wep_frosthorn_greatsword') return upgrade(entry, frosthorn, 0.008, [59, 211, 19]);
-  return upgradeMonsterForgedPart1Entry(entry);
+  return upgradeMonsterForgedPart2Entry(upgradeMonsterForgedPart1Entry(entry));
 }
