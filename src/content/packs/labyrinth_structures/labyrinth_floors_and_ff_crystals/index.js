@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/index.js
- * Round C6 Agent 9 Isolated Polymorphic Asset Pack (Session 2 Voxel V3 Mastercraft Wave 03 Carbon-06 Part 1/2):
+ * Round C6 Agent 9 Isolated Polymorphic Asset Pack (Session 2 Voxel V3 Mastercraft Wave 11 Carbon-05 Full-Pack 28/28):
  * pack_c6_labyrinth_floors_and_ff_crystals
  * (28 multi-layer floating/subterranean labyrinth floor biomes, mana crystal cores,
  * mega-gates/safehouses/lifts, and disarmable mechanical traps).
@@ -16,6 +16,7 @@ import { FLOOR_BIOME_AND_CRYSTAL_ENTRIES as RAW_FLOOR_BIOME_AND_CRYSTAL_ENTRIES 
 import { GATES_AND_TRAPS_ENTRIES as RAW_GATES_AND_TRAPS_ENTRIES } from './gatesAndTraps.js';
 import { countUnsupportedFloatingVoxels } from './labyrinthVoxelEngine.js';
 import { upgradeLabyrinthPart1Entry } from './mastercraftPart1.js';
+import { upgradeLabyrinthPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c6_labyrinth_floors_and_ff_crystals';
 export const PACK_VERSION = '1.0.0';
@@ -37,11 +38,15 @@ export const PACK_BASE_CLASSES_USED = Object.freeze([
 ]);
 
 export const FLOOR_BIOME_AND_CRYSTAL_ENTRIES = Object.freeze(
-  RAW_FLOOR_BIOME_AND_CRYSTAL_ENTRIES.map((entry) => upgradeLabyrinthPart1Entry(entry))
+  RAW_FLOOR_BIOME_AND_CRYSTAL_ENTRIES.map((entry) =>
+    upgradeLabyrinthPart2Entry(upgradeLabyrinthPart1Entry(entry))
+  )
 );
 
 export const GATES_AND_TRAPS_ENTRIES = Object.freeze(
-  RAW_GATES_AND_TRAPS_ENTRIES.map((entry) => upgradeLabyrinthPart1Entry(entry))
+  RAW_GATES_AND_TRAPS_ENTRIES.map((entry) =>
+    upgradeLabyrinthPart2Entry(upgradeLabyrinthPart1Entry(entry))
+  )
 );
 
 export const entries = Object.freeze([
