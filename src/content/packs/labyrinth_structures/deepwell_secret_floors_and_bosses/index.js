@@ -18,6 +18,8 @@ import {
   buildC9DeepwellAssetVisual,
   computeExactC9DeepwellBounds,
   upgradePart1DeepwellEntry,
+  upgradePart2DeepwellEntry,
+  upgradePart3DeepwellEntry,
 } from './secretFloorVoxelEngine.js';
 import {
   BREAKABLE_MONSTER_RELIC_SPECS,
@@ -480,11 +482,15 @@ function materializeBreakableRelicEntry(spec) {
 }
 
 export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
-  SECRET_SHORTCUT_SPECS.map((spec) => upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
+  SECRET_SHORTCUT_SPECS.map((spec) =>
+    upgradePart3DeepwellEntry(upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
+  )
 );
 
 export const LOST_ENCLAVE_DWELLING_ENTRIES = Object.freeze(
-  LOST_ENCLAVE_DWELLING_SPECS.map((spec) => upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
+  LOST_ENCLAVE_DWELLING_SPECS.map((spec) =>
+    upgradePart2DeepwellEntry(upgradePart1DeepwellEntry(materializeStructureEntry(spec)))
+  )
 );
 
 export const SECRET_STRUCTURE_ENTRIES = Object.freeze([
@@ -493,11 +499,13 @@ export const SECRET_STRUCTURE_ENTRIES = Object.freeze([
 ]);
 
 export const SECRET_MONSTER_ENTRIES = Object.freeze(
-  SECRET_MUTATED_MONSTER_SPECS.map((spec) => materializeMonsterEntry(spec))
+  SECRET_MUTATED_MONSTER_SPECS.map((spec) => upgradePart3DeepwellEntry(materializeMonsterEntry(spec)))
 );
 
 export const BREAKABLE_RELIC_ENTRIES = Object.freeze(
-  BREAKABLE_MONSTER_RELIC_SPECS.map((spec) => materializeBreakableRelicEntry(spec))
+  BREAKABLE_MONSTER_RELIC_SPECS.map((spec) =>
+    upgradePart3DeepwellEntry(upgradePart2DeepwellEntry(materializeBreakableRelicEntry(spec)))
+  )
 );
 
 export const entries = Object.freeze([

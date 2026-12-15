@@ -21,6 +21,7 @@ import {
 import { ENDGAME_GEAR_SPECS } from './endgameGearSpecs.js';
 import { ENDGAME_MONSTER_SPECS } from './endgameMonsterSpecs.js';
 import { ENDGAME_PART_SPECS } from './endgamePartSpecs.js';
+import { upgradePart1EndgameEntry } from './mastercraftPart1.js';
 import {
   buildEndgameAssetVisual,
   makeEndgameEnvelopeBounds,
@@ -498,10 +499,10 @@ function createEndgameGearEntry(spec) {
 }
 
 export const ENDGAME_MONSTER_ENTRIES = Object.freeze(
-  ENDGAME_MONSTER_SPECS.map(createEndgameMonsterEntry)
+  ENDGAME_MONSTER_SPECS.map(createEndgameMonsterEntry).map(upgradePart1EndgameEntry)
 );
 export const ENDGAME_PART_ENTRIES = Object.freeze(
-  ENDGAME_PART_SPECS.map(createEndgamePartEntry)
+  ENDGAME_PART_SPECS.map(createEndgamePartEntry).map(upgradePart1EndgameEntry)
 );
 export const ENDGAME_GEAR_ENTRIES = Object.freeze(
   ENDGAME_GEAR_SPECS.map(createEndgameGearEntry)

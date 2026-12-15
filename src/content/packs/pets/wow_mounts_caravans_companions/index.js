@@ -31,6 +31,8 @@ import {
   SHARED_MOUNT_CARAVAN_MATERIALS,
   buildMountCaravanVisualHandle,
 } from './voxelMountCaravanMesher.js';
+import { upgradeMountCompanionPart1Entry } from './mastercraftPart1.js';
+import { upgradeMountCompanionPart2Entry } from './mastercraftPart2.js';
 
 export { NINE_POLITY_IDS };
 
@@ -309,7 +311,7 @@ function createMountCaravanEntryDescriptor(spec) {
 }
 
 const MOUNT_CARAVAN_ENTRIES = Object.freeze(
-  MOUNT_CARAVAN_SPECS.map(createMountCaravanEntryDescriptor)
+  MOUNT_CARAVAN_SPECS.map((spec) => upgradeMountCompanionPart2Entry(upgradeMountCompanionPart1Entry(createMountCaravanEntryDescriptor(spec))))
 );
 
 const activePackRecords = new Set();

@@ -26,6 +26,7 @@ import {
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { C8_FESTIVAL_CATALOG_SPECS } from './festivalCatalogSpecs.js';
 import { FESTIVAL_RECIPE_MAP } from './festivalSculptRecipes.js';
+import { upgradeSeasonalFestivalEntry } from './mastercraftPart1.js';
 import {
   FESTIVAL_BLD_VOXEL_M,
   FESTIVAL_FURN_VOXEL_M,
@@ -388,7 +389,9 @@ function createSeasonalFestivalEntry(spec, idx) {
 }
 
 export const C8_SEASONAL_FESTIVAL_ENTRIES = Object.freeze(
-  C8_FESTIVAL_CATALOG_SPECS.map((spec, idx) => createSeasonalFestivalEntry(spec, idx))
+  C8_FESTIVAL_CATALOG_SPECS.map((spec, idx) => createSeasonalFestivalEntry(spec, idx)).map(
+    upgradeSeasonalFestivalEntry
+  )
 );
 
 export const pack = Object.freeze({

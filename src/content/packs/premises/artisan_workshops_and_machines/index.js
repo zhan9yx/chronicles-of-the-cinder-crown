@@ -23,6 +23,8 @@ import {
   WORKSHOP_CATALOG_SPECS,
 } from './workshopCatalogSpecs.js';
 import { WORKSHOP_RECIPE_MAP } from './workshopSculptRecipes.js';
+import { upgradeArtisanWorkshopPart1Entry } from './mastercraftPart1.js';
+import { upgradeArtisanWorkshopPart2Entry } from './mastercraftPart2.js';
 import {
   MCH_BLD_VOXEL_M,
   MCH_FURN_VOXEL_M,
@@ -771,12 +773,18 @@ export const ARTISAN_WORKSHOPS_AND_MACHINES_ENTRIES = Object.freeze(
   WORKSHOP_CATALOG_SPECS.map((spec) => {
     if (spec.category === 'building') {
       buildingCounter += 1;
-      return createWorkshopBuildingEntry(spec, buildingCounter);
+      return upgradeArtisanWorkshopPart2Entry(
+        upgradeArtisanWorkshopPart1Entry(createWorkshopBuildingEntry(spec, buildingCounter))
+      );
     }
     if (spec.category === 'prop') {
-      return createPropApparatusEntry(spec);
+      return upgradeArtisanWorkshopPart2Entry(
+        upgradeArtisanWorkshopPart1Entry(createPropApparatusEntry(spec))
+      );
     }
-    return createFurnishingMachineEntry(spec);
+    return upgradeArtisanWorkshopPart2Entry(
+      upgradeArtisanWorkshopPart1Entry(createFurnishingMachineEntry(spec))
+    );
   })
 );
 

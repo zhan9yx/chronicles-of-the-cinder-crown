@@ -1,0 +1,1303 @@
+/**
+ * @file src/content/packs/fauna/mastercraftPart2.js
+ * Session 2 Voxel V3 Mastercraft Wave 09 (Carbon-04):
+ * Part 2 / 2 articulated V3 natural wildlife rework (final 13 species -> full pack 26/26 completion)
+ * for `pack_c2_fauna_natural_wildlife`:
+ *
+ *  Large Beasts & Colossal Megafauna:
+ *   14. `c2_fauna_plow_water_ox` (河谷耕牛 — `quadruped`, 24 nodes, `0.022m`)
+ *   15. `c2_fauna_tundra_antler_elk` (苔原大麋鹿 — `quadruped`, 24 nodes, `0.022m`)
+ *   16. `c2_fauna_coastal_humpback_whale` (近海座头鲸 — `serpentine_aquatic`, 13 nodes, `0.025m`)
+ *   17. `c2_fauna_frost_woolly_mammoth` (寒原长毛猛犸 — `quadruped`, 26 nodes w/ curling trunk, `0.025m`)
+ *   18. `c2_fauna_pelagic_reef_turtle` (远洋巨海龟 — `serpentine_aquatic`, 13 nodes, `0.020m`)
+ *
+ *  High-Frequency Riverbank, Woodland, Crag & Wetland Wildlife:
+ *   19. `c5_fau_riverbank_otter` (水獭 — `quadruped`, 24 nodes, `0.0080m`)
+ *   20. `c5_fau_woodland_red_fox` (红狐 — `quadruped`, 24 nodes, `0.0100m`)
+ *   21. `c5_fau_cliff_mountain_goat` (山羊 — `quadruped`, 24 nodes, `0.0140m`)
+ *   22. `c5_fau_pond_white_goose` (白鹅 — `avian`, 16 nodes, `0.0110m`)
+ *   23. `c5_fau_forest_spotted_deer` (林鹿 — `quadruped`, 24 nodes, `0.0145m`)
+ *   24. `c5_fau_thicket_hedgehog` (刺猬 — `quadruped`, 24 nodes, `0.0058m`)
+ *   25. `c5_fau_wetland_grey_crane` (灰鹤 — `avian`, 16 nodes, `0.0140m`)
+ *   26. `c5_fau_meadow_brown_hare` (野兔 — `quadruped`, 24 nodes, `0.0080m`)
+ *
+ * Strict hygiene: zero Unicode emoji, zero middle-dots, zero smooth geometry primitives.
+ */
+
+import { rig } from '../../../core/VoxelV3RigKernel.js';
+import { paint, strand, upgrade } from '../../../core/VoxelV3SurfaceCraft.js';
+
+function setC(g, x, y, z, mat) {
+  if (x < 0 || x >= g.dimX || y < 0 || y >= g.dimY || z < 0 || z >= g.dimZ) return;
+  g.set(x, y, z, typeof mat === 'function' ? mat(x, y, z) : mat);
+}
+
+/**
+ * Stamps a `2x2x2` solid joint core at `(ax, ay, az)` so:
+ *  1. Global bind-pose coordinate `bone.origin` is occupied (0 `DETACHED_*`).
+ *  2. `downsample(2)` at `lodLevel === 1` retains >= 2 voxels in its anchor cell (0 `Empty bone`).
+ * Then prunes any stray unattached voxel so every bone grid has `components === 1` (0 `DISCONNECTED`).
+ */
+function sealBone(g, ax, ay, az, coreMat) {
+  const x0 = Math.max(0, Math.min(g.dimX - 2, Math.round(ax)));
+  const y0 = Math.max(0, Math.min(g.dimY - 2, Math.round(ay)));
+  const z0 = Math.max(0, Math.min(g.dimZ - 2, Math.round(az)));
+  g.box(x0, y0, z0, x0 + 1, y0 + 1, z0 + 1, coreMat);
+
+  const { cells, dimX: X, dimY: Y, dimZ: Z } = g;
+  const S = X * Z;
+  const seed = Math.round(ay) * S + Math.round(az) * X + Math.round(ax);
+  const start = cells[seed] ? seed : y0 * S + z0 * X + x0;
+  if (!cells[start]) return;
+
+  const vis = new Uint8Array(cells.length);
+  const q = new Uint32Array(cells.length);
+  let head = 0;
+  let tail = 0;
+  vis[start] = 1;
+  q[tail++] = start;
+
+  while (head < tail) {
+    const cur = q[head++];
+    const x = cur % X;
+    const z = Math.floor(cur / X) % Z;
+    const y = Math.floor(cur / S);
+    if (x > 0 && cells[cur - 1] && !vis[cur - 1]) {
+      vis[cur - 1] = 1;
+      q[tail++] = cur - 1;
+    }
+    if (x + 1 < X && cells[cur + 1] && !vis[cur + 1]) {
+      vis[cur + 1] = 1;
+      q[tail++] = cur + 1;
+    }
+    if (z > 0 && cells[cur - X] && !vis[cur - X]) {
+      vis[cur - X] = 1;
+      q[tail++] = cur - X;
+    }
+    if (z + 1 < Z && cells[cur + X] && !vis[cur + X]) {
+      vis[cur + X] = 1;
+      q[tail++] = cur + X;
+    }
+    if (y > 0 && cells[cur - S] && !vis[cur - S]) {
+      vis[cur - S] = 1;
+      q[tail++] = cur - S;
+    }
+    if (y + 1 < Y && cells[cur + S] && !vis[cur + S]) {
+      vis[cur + S] = 1;
+      q[tail++] = cur + S;
+    }
+  }
+
+  for (let i = 0; i < cells.length; i += 1) {
+    if (cells[i] && !vis[i]) {
+      cells[i] = 0;
+    }
+  }
+}
+
+/* ============================================================================
+ * GROUP A: 9 QUADRUPED MAMMALS (Water Ox, Elk, Mammoth, Otter, Fox, Goat, Deer, Hedgehog, Hare)
+ * ========================================================================== */
+
+const QUADRUPED_SPECS = Object.freeze({
+  c2_fauna_plow_water_ox: {
+    vs: 0.022,
+    coat: paint('fur', 0x414852),
+    coatAlt: paint('fur', 0x2b3038),
+    belly: paint('fur', 0x5d6570),
+    accent: paint('metal', 0x707882),
+    hornBase: paint('timber', 0x807c74),
+    hornTip: 0x1a1d22,
+    pawCol: 0x1e2228,
+    noseCol: 0x3b2c30,
+    eyeCol: 0x181311,
+    pelvisOrigin: [0, 32, -24],
+    pelvisR: [13, 13.5, 16],
+    torsoOrigin: [0, 34, 8],
+    torsoR: [15.5, 16.5, 22],
+    neck0Origin: [0, 35, 26],
+    neck1Origin: [0, 34, 34],
+    headOrigin: [0, 33, 40],
+    headR: [9.5, 9.5, 11],
+    snoutR: [7, 6, 8],
+    earTip: [7, -2, -2],
+    frontHip: [10, 29, 18],
+    frontKnee: [10, 15, 17],
+    frontPaw: [10, 3, 18],
+    backHip: [10, 30, -22],
+    backKnee: [10, 15, -25],
+    backPaw: [10, 3, -23],
+    limbR: [5.2, 3.4, 5.6, 3.5],
+    tailChain: [
+      { origin: [0, 36, -39], delta: [0, -8, -5], r: 2.5 },
+      { origin: [0, 28, -44], delta: [0, -8, -3], r: 2.1 },
+      { origin: [0, 20, -47], delta: [0, -6, -2], r: 3.0 },
+    ],
+    variant: 'water_ox',
+  },
+
+  c2_fauna_tundra_antler_elk: {
+    vs: 0.022,
+    coat: paint('fur', 0x573d2b),
+    coatAlt: paint('fur', 0x362419),
+    belly: paint('fur', 0x876c56),
+    accent: paint('plaster', 0xc9b493),
+    pawCol: 0x241c17,
+    noseCol: 0x2e231e,
+    eyeCol: 0x17120e,
+    pelvisOrigin: [0, 42, -22],
+    pelvisR: [11.5, 12.5, 15],
+    torsoOrigin: [0, 46, 6],
+    torsoR: [13.5, 16, 20],
+    neck0Origin: [0, 50, 23],
+    neck1Origin: [0, 54, 30],
+    headOrigin: [0, 57, 36],
+    headR: [8.5, 8.5, 11],
+    snoutR: [6, 6.5, 9],
+    earTip: [7, 7, -4],
+    frontHip: [9, 41, 16],
+    frontKnee: [9, 21, 15],
+    frontPaw: [9, 3, 17],
+    backHip: [9, 41, -20],
+    backKnee: [9, 21, -24],
+    backPaw: [9, 3, -22],
+    limbR: [4.6, 2.8, 5.0, 2.9],
+    tailChain: [
+      { origin: [0, 46, -36], delta: [0, -3, -4], r: 2.6 },
+      { origin: [0, 43, -40], delta: [0, -3, -3], r: 2.2 },
+      { origin: [0, 40, -43], delta: [0, -2, -2], r: 1.8 },
+    ],
+    variant: 'elk',
+  },
+
+  c2_fauna_frost_woolly_mammoth: {
+    vs: 0.025,
+    coat: paint('fur', 0x593724),
+    coatAlt: paint('fur', 0x3b2316),
+    belly: paint('fur', 0x7d563c),
+    accent: paint('plaster', 0xefe7d6),
+    frostTip: paint('plaster', 0xd6dfe8),
+    pawCol: 0x2b211a,
+    noseCol: 0x452b1d,
+    eyeCol: 0x17110d,
+    pelvisOrigin: [0, 44, -26],
+    pelvisR: [16, 18, 19],
+    torsoOrigin: [0, 54, 6],
+    torsoR: [18.5, 22, 23],
+    neck0Origin: [0, 62, 24],
+    neck1Origin: [0, 66, 30],
+    headOrigin: [0, 70, 35],
+    headR: [12.5, 15, 12.5],
+    snoutR: [7, 8, 7],
+    earTip: [5, -3, -3],
+    frontHip: [11, 42, 16],
+    frontKnee: [11, 21, 16],
+    frontPaw: [11, 4, 17],
+    backHip: [11, 39, -24],
+    backKnee: [11, 20, -24],
+    backPaw: [11, 4, -23],
+    limbR: [6.8, 6.0, 6.6, 5.8],
+    tailChain: [
+      { origin: [0, 46, -44], delta: [0, -9, -4], r: 3.0 },
+      { origin: [0, 37, -48], delta: [0, -9, -3], r: 2.6 },
+      { origin: [0, 28, -51], delta: [0, -7, -2], r: 3.4 },
+    ],
+    variant: 'mammoth',
+  },
+
+  c5_fau_riverbank_otter: {
+    vs: 0.008,
+    coat: paint('fur', 0x633f28),
+    coatAlt: paint('fur', 0x42291a),
+    belly: paint('fur', 0xe6d8c3),
+    accent: paint('plaster', 0xf7f3eb),
+    pawCol: 0x3b2518,
+    noseCol: 0x1c1411,
+    eyeCol: 0x14100d,
+    pelvisOrigin: [0, 10, -13],
+    pelvisR: [6.8, 6.8, 10],
+    torsoOrigin: [0, 13, 3],
+    torsoR: [6.5, 6.8, 11],
+    neck0Origin: [0, 17, 12],
+    neck1Origin: [0, 20, 16],
+    headOrigin: [0, 22, 19],
+    headR: [5.8, 5, 6.5],
+    snoutR: [4.2, 3.4, 4.5],
+    earTip: [2, 2, -1],
+    frontHip: [5, 11, 8],
+    frontKnee: [6, 6, 9],
+    frontPaw: [6, 2, 12],
+    backHip: [6, 10, -12],
+    backKnee: [7, 5, -13],
+    backPaw: [7, 2, -10],
+    limbR: [2.8, 2.2, 3.2, 2.3],
+    longHindFoot: true,
+    tailChain: [
+      { origin: [0, 10, -22], delta: [0, -2, -10], r: 4.2 },
+      { origin: [0, 8, -32], delta: [0, -2, -10], r: 3.3 },
+      { origin: [0, 6, -42], delta: [0, -1, -9], r: 2.2 },
+    ],
+    variant: 'otter',
+  },
+
+  c5_fau_woodland_red_fox: {
+    vs: 0.01,
+    coat: paint('fur', 0xc95224),
+    coatAlt: paint('fur', 0x24201e),
+    belly: paint('fur', 0xf5efe6),
+    accent: paint('fur', 0xe67a35),
+    pawCol: 0x1c1918,
+    noseCol: 0x171312,
+    eyeCol: 0xc98a1e,
+    pelvisOrigin: [0, 19, -12],
+    pelvisR: [6.2, 6.8, 9.5],
+    torsoOrigin: [0, 20, 4],
+    torsoR: [6.8, 7.5, 12],
+    neck0Origin: [0, 24, 13],
+    neck1Origin: [0, 28, 17],
+    headOrigin: [0, 31, 20],
+    headR: [5.8, 5.5, 6.5],
+    snoutR: [3.2, 3.0, 6.0],
+    earTip: [4, 9, -2],
+    blackEarTip: true,
+    frontHip: [4, 18, 10],
+    frontKnee: [4, 10, 10],
+    frontPaw: [4, 2, 12],
+    backHip: [5, 18, -11],
+    backKnee: [5, 10, -14],
+    backPaw: [5, 2, -12],
+    limbR: [2.7, 2.0, 3.1, 2.0],
+    tailChain: [
+      { origin: [0, 20, -21], delta: [0, -2, -9], r: 4.2 },
+      { origin: [0, 18, -30], delta: [0, -1, -10], r: 4.8 },
+      { origin: [0, 17, -40], delta: [0, 2, -8], r: 3.8 },
+    ],
+    variant: 'red_fox',
+  },
+
+  c5_fau_cliff_mountain_goat: {
+    vs: 0.014,
+    coat: paint('fur', 0xeae5dc),
+    coatAlt: paint('fur', 0xb5afa4),
+    belly: paint('fur', 0xf7f4ee),
+    accent: paint('metal', 0x282b30),
+    pawCol: 0x22252a,
+    noseCol: 0x363940,
+    eyeCol: 0xc49a2c,
+    pelvisOrigin: [0, 27, -14],
+    pelvisR: [8, 9, 11],
+    torsoOrigin: [0, 29, 5],
+    torsoR: [9, 10.5, 13.5],
+    neck0Origin: [0, 34, 15],
+    neck1Origin: [0, 39, 19],
+    headOrigin: [0, 43, 22],
+    headR: [6, 6.5, 7.5],
+    snoutR: [4, 4.2, 5.5],
+    earTip: [5, 4, -2],
+    frontHip: [6, 25, 11],
+    frontKnee: [6, 13, 11],
+    frontPaw: [6, 2, 12],
+    backHip: [6, 26, -13],
+    backKnee: [6, 13, -16],
+    backPaw: [6, 2, -14],
+    limbR: [3.5, 2.3, 3.8, 2.3],
+    tailChain: [
+      { origin: [0, 31, -24], delta: [0, 4, -4], r: 2.5 },
+      { origin: [0, 35, -28], delta: [0, 3, -3], r: 2.2 },
+      { origin: [0, 38, -31], delta: [0, 2, -2], r: 1.8 },
+    ],
+    variant: 'mountain_goat',
+  },
+
+  c5_fau_forest_spotted_deer: {
+    vs: 0.0145,
+    coat: paint('fur', 0xbd7f42),
+    coatAlt: paint('fur', 0x8a5629),
+    belly: paint('fur', 0xf6ecdc),
+    accent: paint('plaster', 0xfff8eb),
+    pawCol: 0x2e231b,
+    noseCol: 0x261c17,
+    eyeCol: 0x1c1512,
+    pelvisOrigin: [0, 33, -15],
+    pelvisR: [7.5, 8.5, 11.5],
+    torsoOrigin: [0, 34, 5],
+    torsoR: [8.2, 9.2, 14],
+    neck0Origin: [0, 40, 16],
+    neck1Origin: [0, 47, 20],
+    headOrigin: [0, 53, 23],
+    headR: [5.8, 6, 7.5],
+    snoutR: [3.8, 3.8, 5.5],
+    earTip: [6, 8, -3],
+    frontHip: [6, 30, 12],
+    frontKnee: [6, 16, 11],
+    frontPaw: [6, 2, 13],
+    backHip: [6, 31, -14],
+    backKnee: [6, 16, -18],
+    backPaw: [6, 2, -16],
+    limbR: [3.3, 2.1, 3.7, 2.1],
+    tailChain: [
+      { origin: [0, 37, -26], delta: [0, 5, -4], r: 2.6 },
+      { origin: [0, 42, -30], delta: [0, 4, -3], r: 2.4 },
+      { origin: [0, 46, -33], delta: [0, 3, -2], r: 2.0 },
+    ],
+    variant: 'spotted_deer',
+  },
+
+  c5_fau_thicket_hedgehog: {
+    vs: 0.0058,
+    coat: paint('fur', 0x453b34),
+    coatAlt: paint('scale', 0x26211e),
+    belly: paint('fur', 0xe6d3be),
+    accent: paint('plaster', 0xf2ece2),
+    pawCol: 0x42352c,
+    noseCol: 0x171210,
+    eyeCol: 0x14100e,
+    pelvisOrigin: [0, 11, -7],
+    pelvisR: [10.5, 9.5, 10],
+    torsoOrigin: [0, 11, 4],
+    torsoR: [11, 10, 11],
+    neck0Origin: [0, 10, 12],
+    neck1Origin: [0, 10, 15],
+    headOrigin: [0, 10, 18],
+    headR: [6, 5.5, 6.5],
+    snoutR: [3.6, 3.4, 5.5],
+    earTip: [3, 4, -1],
+    frontHip: [6, 8, 8],
+    frontKnee: [6, 5, 9],
+    frontPaw: [6, 2, 11],
+    backHip: [6, 8, -7],
+    backKnee: [6, 5, -6],
+    backPaw: [6, 2, -4],
+    limbR: [2.6, 2.0, 2.8, 2.0],
+    tailChain: [
+      { origin: [0, 9, -16], delta: [0, -1, -3], r: 2.3 },
+      { origin: [0, 8, -19], delta: [0, -1, -2], r: 2.0 },
+      { origin: [0, 7, -21], delta: [0, 0, -2], r: 1.7 },
+    ],
+    variant: 'c5_hedgehog',
+  },
+
+  c5_fau_meadow_brown_hare: {
+    vs: 0.008,
+    coat: paint('fur', 0xa86b3a),
+    coatAlt: paint('fur', 0x734522),
+    belly: paint('fur', 0xf5ede0),
+    accent: paint('fur', 0xdfb08c),
+    pawCol: 0x87562e,
+    noseCol: 0xc97b6e,
+    eyeCol: 0x211712,
+    pelvisOrigin: [0, 15, -9],
+    pelvisR: [8, 8.5, 9.5],
+    torsoOrigin: [0, 17, 3],
+    torsoR: [7, 7.5, 10],
+    neck0Origin: [0, 22, 10],
+    neck1Origin: [0, 26, 13],
+    headOrigin: [0, 29, 15],
+    headR: [5.5, 6, 7.5],
+    snoutR: [4, 4, 5],
+    earTip: [4, 16, -4],
+    blackEarTip: true,
+    frontHip: [5, 15, 8],
+    frontKnee: [5, 8, 9],
+    frontPaw: [5, 2, 11],
+    backHip: [7, 15, -9],
+    backKnee: [7, 7, -4],
+    backPaw: [7, 2, 1],
+    limbR: [2.8, 2.0, 4.2, 2.4],
+    longHindFoot: true,
+    tailChain: [
+      { origin: [0, 17, -17], delta: [0, 4, -3], r: 3.6 },
+      { origin: [0, 21, -20], delta: [0, 3, -2], r: 3.4 },
+      { origin: [0, 24, -22], delta: [0, 2, -1], r: 2.5 },
+    ],
+    variant: 'brown_hare',
+  },
+});
+
+function buildPart2Quadruped(id, ctx = {}) {
+  const cfg = QUADRUPED_SPECS[id];
+  const { bone, complete } = rig(id, cfg.vs, 'quadruped', ctx, {
+    solve(n, t, clip) {
+      if (n.name === 'trunk_0') {
+        n.rotation.x = (clip === 'graze' ? -0.35 : 0.16) + 0.22 * Math.sin(t * 2.6) - (clip === 'attack' ? 0.55 * Math.abs(Math.sin(4 * t)) : 0);
+        n.rotation.y = 0.14 * Math.cos(t * 1.9);
+      } else if (n.name === 'trunk_1') {
+        n.rotation.x = 0.24 * Math.sin(t * 2.6 - 0.7) - (clip === 'attack' ? 0.45 * Math.abs(Math.sin(4 * t)) : 0);
+      }
+    },
+  });
+
+  bone('root', null, [0, 0, 0]);
+
+  // Pelvis
+  const [prx, pry, prz] = cfg.pelvisR;
+  bone('pelvis', 'root', cfg.pelvisOrigin, [42, 54, 48], [21, 27, 24], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, prx, pry, prz, (u, v, w) => (v < y - pry * 0.45 ? cfg.belly(u, v, w) : cfg.coat(u, v, w)));
+    if (cfg.variant === 'mammoth') {
+      // Long shaggy frost-tipped mammoth flank hair skirt hanging down!
+      for (const s of [-1, 1]) {
+        for (let dz = -15; dz <= 14; dz += 4) {
+          strand(g, [[x + s * (prx - 2), y - 4, z + dz], [x + s * (prx - 1), y - pry - 8, z + dz]], dz % 8 === 0 ? cfg.frostTip : cfg.coatAlt, 2.2);
+        }
+      }
+    } else if (cfg.variant === 'spotted_deer') {
+      for (const s of [-1, 1]) {
+        for (const [dy, dz] of [
+          [2, -6],
+          [4, 0],
+          [1, 5],
+        ]) {
+          g.ellipsoid(x + s * (prx - 0.6), y + dy, z + dz, 1.4, 1.4, 1.5, cfg.accent);
+        }
+      }
+    } else if (cfg.variant === 'c5_hedgehog') {
+      for (let dz = -9; dz <= 9; dz += 2) {
+        for (let dx = -9; dx <= 9; dx += 2) {
+          if (dx * dx + dz * dz <= 88) {
+            const sh = 6 + ((Math.abs(dx) + Math.abs(dz)) % 4);
+            strand(g, [[x + dx, y + 3, z + dz], [x + dx + Math.sign(dx), y + 4 + sh, z + dz - 2]], (dx + dz) % 4 === 0 ? cfg.accent : cfg.coatAlt, 1);
+          }
+        }
+      }
+    }
+    sealBone(g, x, y, z, cfg.coat);
+  });
+
+  // Torso
+  const [trx, tryy, trz] = cfg.torsoR;
+  bone('torso', 'pelvis', cfg.torsoOrigin, [48, 66, 58], [24, 34, 29], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, trx, tryy, trz, (u, v, w) => (v < y - tryy * 0.42 ? cfg.belly(u, v, w) : cfg.coat(u, v, w)));
+    strand(
+      g,
+      [
+        [x, y, z],
+        [
+          x + (cfg.pelvisOrigin[0] - cfg.torsoOrigin[0]),
+          y + (cfg.pelvisOrigin[1] - cfg.torsoOrigin[1]),
+          z + (cfg.pelvisOrigin[2] - cfg.torsoOrigin[2]) + Math.round(prz * 0.45),
+        ],
+      ],
+      cfg.coat,
+      Math.min(trx, prx) * 0.72
+    );
+
+    if (cfg.variant === 'elk') {
+      // Towering dark winter moose shoulder hump!
+      g.ellipsoid(x, y + tryy - 1, z + 6, 7.5, 6.5, 10, cfg.coatAlt);
+    } else if (cfg.variant === 'water_ox') {
+      // Broad muscular draft shoulders & dark dorsal ridge
+      g.ellipsoid(x, y + tryy - 2, z + 7, 9, 5, 11, cfg.coatAlt);
+    } else if (cfg.variant === 'mammoth') {
+      // Massive woolly shoulder dome & frost-rimmed shaggy belly fringe!
+      g.ellipsoid(x, y + tryy - 2, z + 7, 12, 9, 13, cfg.coatAlt);
+      for (const s of [-1, 1]) {
+        for (let dz = -18; dz <= 18; dz += 4) {
+          strand(g, [[x + s * (trx - 2), y - 5, z + dz], [x + s * (trx - 1), y - tryy - 10, z + dz]], dz % 8 === 0 ? cfg.frostTip : cfg.coatAlt, 2.5);
+        }
+      }
+    } else if (cfg.variant === 'spotted_deer') {
+      for (const s of [-1, 1]) {
+        for (const [dy, dz] of [
+          [2, -8],
+          [5, -3],
+          [1, 3],
+          [4, 8],
+        ]) {
+          g.ellipsoid(x + s * (trx - 0.6), y + dy, z + dz, 1.4, 1.4, 1.5, cfg.accent);
+        }
+      }
+    } else if (cfg.variant === 'c5_hedgehog') {
+      for (let dz = -10; dz <= 8; dz += 2) {
+        for (let dx = -10; dx <= 10; dx += 2) {
+          if (dx * dx + dz * dz <= 94) {
+            const sh = 7 + ((Math.abs(dx * 3) + Math.abs(dz)) % 4);
+            strand(g, [[x + dx, y + 3, z + dz], [x + dx + Math.sign(dx), y + 5 + sh, z + dz - 2]], (dx + dz) % 4 === 0 ? cfg.accent : cfg.coatAlt, 1);
+          }
+        }
+      }
+    }
+    sealBone(g, x, y, z, cfg.coat);
+  });
+
+  // Neck_0 & Neck_1
+  const dN01 = cfg.neck1Origin.map((v, i) => v - cfg.neck0Origin[i]);
+  const dN1H = cfg.headOrigin.map((v, i) => v - cfg.neck1Origin[i]);
+  const neckR = Math.max(3, Math.round(cfg.headR[0] * 0.74));
+
+  bone('neck_0', 'torso', cfg.neck0Origin, [34, 38, 34], [17, 19, 14], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x + dN01[0], y + dN01[1], z + dN01[2]]], cfg.coat, neckR);
+    if (cfg.variant === 'water_ox') {
+      // Pendulous water-ox throat dewlap fold!
+      for (let i = 0; i <= 8; i += 2) {
+        strand(g, [[x, y - 3, z + i], [x, y - 12, z + i + 1]], cfg.belly, 2.2);
+      }
+    } else if (cfg.variant === 'red_fox' || cfg.variant === 'spotted_deer') {
+      strand(g, [[x, y - 2, z + 2], [x + dN01[0], y + dN01[1] - 2, z + dN01[2] + 2]], cfg.belly, Math.max(2, neckR - 1.5));
+    }
+    sealBone(g, x, y, z, cfg.coat);
+  });
+
+  bone('neck_1', 'neck_0', cfg.neck1Origin, [32, 36, 32], [16, 18, 14], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x + dN1H[0], y + dN1H[1], z + dN1H[2]]], cfg.coat, Math.max(2.6, neckR - 0.6));
+    if (cfg.variant === 'elk') {
+      // Hanging dark moose throat bell beard (髯毛)!
+      strand(g, [[x, y - 4, z + 2], [x, y - 16, z + 3]], cfg.coatAlt, 2.4);
+    }
+    sealBone(g, x, y, z, cfg.coat);
+  });
+
+  // Head (+ species horns, palmate antlers, spiraled mammoth tusks, or otter whiskers)
+  const [hrx, hry, hrz] = cfg.headR;
+  const [srx, sry, srz] = cfg.snoutR;
+  const headCanvas = cfg.variant === 'elk' || cfg.variant === 'water_ox' ? [104, 72, 68] : cfg.variant === 'mammoth' ? [80, 68, 96] : [44, 48, 48];
+  const headAnchor = [Math.floor(headCanvas[0] / 2), 20, 20];
+
+  bone('head', 'neck_1', cfg.headOrigin, headCanvas, headAnchor, (g, x, y, z) => {
+    g.ellipsoid(x, y + 1, z + 3, hrx, hry, hrz, cfg.variant === 'c5_hedgehog' ? cfg.belly : cfg.coat);
+    if (cfg.variant === 'mammoth') {
+      // High conical woolly mammoth skull crown!
+      g.ellipsoid(x, y + 11, z + 1, 9.5, 8.5, 9, cfg.coatAlt);
+    }
+    g.ellipsoid(
+      x,
+      y - 2,
+      z + Math.round(hrz) + 2,
+      srx,
+      sry,
+      srz,
+      cfg.variant === 'red_fox' || cfg.variant === 'c5_hedgehog' ? cfg.belly : cfg.coat
+    );
+    const noseZ = z + Math.round(hrz + srz) + 1;
+    if (cfg.variant !== 'mammoth') {
+      g.ellipsoid(x, y - 2, noseZ, cfg.variant === 'water_ox' ? 5.5 : 2.5, cfg.variant === 'water_ox' ? 4 : 2.2, 2.2, cfg.noseCol);
+    }
+
+    // Eyes & species head ornaments
+    for (const s of [-1, 1]) {
+      const ex = x + s * Math.max(2, Math.round(hrx - 1));
+      g.ellipsoid(ex, y + 2, z + 5, 1.7, 1.9, 2, cfg.eyeCol);
+      setC(g, ex + s, y + 3, z + 6, 0xffffff);
+
+      if (cfg.variant === 'water_ox') {
+        // Wide sweeping crescent-curved ribbed water-buffalo horns with black tips!
+        strand(
+          g,
+          [
+            [x + s * 7, y + 6, z + 2],
+            [x + s * 22, y + 5, z - 2],
+            [x + s * 35, y + 9, z - 10],
+            [x + s * 39, y + 16, z - 19],
+          ],
+          cfg.hornBase,
+          3.4
+        );
+        strand(g, [[x + s * 35, y + 9, z - 10], [x + s * 40, y + 19, z - 22]], cfg.hornTip, 2.1);
+      } else if (cfg.variant === 'elk') {
+        // Broad palmate multi-tined northern moose/elk shovel antlers!
+        strand(g, [[x + s * 6, y + 6, z + 2], [x + s * 16, y + 12, z]], cfg.accent, 2.5);
+        // Broad palmate shovel plate
+        for (let u = 0; u <= 18; u += 1) {
+          const px = x + s * (15 + u);
+          const py = y + 12 + Math.round(u * 0.55);
+          g.box(px, py - 1, z - 8, px, py + 2, z + 6, cfg.accent);
+        }
+        // Upward & forward tines along palmate rim
+        for (const [tx, ty, tz] of [
+          [19, 17, 9],
+          [24, 24, 7],
+          [29, 30, 3],
+          [34, 34, -3],
+          [36, 33, -11],
+        ]) {
+          strand(g, [[x + s * (tx - 3), y + ty - 7, z + tz - 2], [x + s * tx, y + ty, z + tz]], cfg.accent, 1.5);
+        }
+      } else if (cfg.variant === 'mammoth') {
+        // Magnificent upward-and-inward spiraled ivory mammoth tusks!
+        strand(
+          g,
+          [
+            [x + s * 6, y - 4, z + 10],
+            [x + s * 13, y - 13, z + 24],
+            [x + s * 17, y - 12, z + 40],
+            [x + s * 14, y - 2, z + 52],
+            [x + s * 8, y + 11, z + 55],
+          ],
+          cfg.accent,
+          3.2
+        );
+      } else if (cfg.variant === 'mountain_goat') {
+        // Backward-swept ribbed black alpine goat horns
+        strand(
+          g,
+          [
+            [x + s * 3, y + 6, z + 2],
+            [x + s * 5, y + 15, z - 3],
+            [x + s * 6, y + 18, z - 11],
+          ],
+          cfg.accent,
+          2.0
+        );
+      } else if (cfg.variant === 'spotted_deer') {
+        // Young 2-tined woodland fork antlers (distinct from 4-tine sika deer!)
+        strand(g, [[x + s * 3, y + 5, z + 1], [x + s * 7, y + 14, z - 3], [x + s * 8, y + 21, z - 6]], cfg.coatAlt, 1.4);
+        strand(g, [[x + s * 6, y + 12, z - 2], [x + s * 8, y + 17, z + 3]], cfg.coatAlt, 1.1);
+      } else if (cfg.variant === 'otter') {
+        // Stiff white river-otter vibrissae whiskers
+        strand(g, [[x + s * 3, y - 1, noseZ - 2], [x + s * 8, y - 2, noseZ - 1]], cfg.accent, 0.9);
+      }
+    }
+    sealBone(g, x, y, z, cfg.coat);
+  });
+
+  // Articulated Curling Mammoth Trunk (`trunk_0` -> `trunk_1`)
+  if (cfg.variant === 'mammoth') {
+    const t0Origin = [0, cfg.headOrigin[1] - 4, cfg.headOrigin[2] + 12];
+    const t1Origin = [0, t0Origin[1] - 24, t0Origin[2] + 10];
+    bone('trunk_0', 'head', t0Origin, [24, 38, 26], [12, 30, 8], (g, x, y, z) => {
+      strand(g, [[x, y, z], [x, y - 13, z + 7], [x, y - 24, z + 10]], cfg.coat, 4.8);
+      sealBone(g, x, y, z, cfg.coat);
+    });
+    bone('trunk_1', 'trunk_0', t1Origin, [22, 30, 28], [11, 22, 10], (g, x, y, z) => {
+      strand(g, [[x, y, z], [x, y - 13, z + 4], [x, y - 15, z - 3], [x, y - 9, z - 6]], cfg.coatAlt, 3.6);
+      sealBone(g, x, y, z, cfg.coatAlt);
+    });
+  }
+
+  // Jaw (+ mountain goat white chin beard)
+  const jawOrigin = [0, cfg.headOrigin[1] - Math.max(2, Math.round(hry * 0.55)), cfg.headOrigin[2] + 3];
+  bone('jaw', 'head', jawOrigin, [26, 26, 28], [13, 14, 8], (g, x, y, z) => {
+    g.ellipsoid(x, y, z + 4, Math.max(2.5, srx - 0.7), 2.3, Math.max(3.5, srz - 1), cfg.belly);
+    if (cfg.variant === 'mountain_goat') {
+      strand(g, [[x, y - 1, z + 6], [x, y - 10, z + 5]], cfg.belly, 1.8);
+    }
+    sealBone(g, x, y, z, cfg.belly);
+  });
+
+  // Ears & 4 Articulated 3-Segment Limbs
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const earOrigin = [s * Math.max(2, Math.round(hrx - 1.5)), cfg.headOrigin[1] + Math.round(hry * 0.65), cfg.headOrigin[2] + 1];
+    bone('ear_' + side, 'head', earOrigin, [24, 28, 22], [12, 8, 11], (g, x, y, z) => {
+      const [edx, edy, edz] = cfg.earTip;
+      strand(g, [[x, y, z], [x + s * edx, y + edy, z + edz]], cfg.coat, 2.1);
+      if (cfg.blackEarTip) {
+        g.ellipsoid(x + s * edx, y + edy, z + edz, 1.9, 2.2, 1.9, cfg.coatAlt);
+      }
+      sealBone(g, x, y, z, cfg.coat);
+    });
+
+    for (const front of [true, false]) {
+      const prefix = 'leg_' + (front ? 'F' : 'B') + side;
+      const pawName = 'paw_' + (front ? 'F' : 'B') + side;
+      const hip = front ? [s * cfg.frontHip[0], cfg.frontHip[1], cfg.frontHip[2]] : [s * cfg.backHip[0], cfg.backHip[1], cfg.backHip[2]];
+      const knee = front ? [s * cfg.frontKnee[0], cfg.frontKnee[1], cfg.frontKnee[2]] : [s * cfg.backKnee[0], cfg.backKnee[1], cfg.backKnee[2]];
+      const paw = front ? [s * cfg.frontPaw[0], cfg.frontPaw[1], cfg.frontPaw[2]] : [s * cfg.backPaw[0], cfg.backPaw[1], cfg.backPaw[2]];
+      const rUp = front ? cfg.limbR[0] : cfg.limbR[2];
+      const rLo = front ? cfg.limbR[1] : cfg.limbR[3];
+
+      bone(prefix + '_upper', front ? 'torso' : 'pelvis', hip, [28, 38, 30], [14, 28, 15], (g, x, y, z) => {
+        strand(g, [[x, y, z], [x + (knee[0] - hip[0]), y + (knee[1] - hip[1]), z + (knee[2] - hip[2])]], cfg.coat, rUp);
+        g.ellipsoid(x, y - 2, z, rUp + 0.8, rUp + 1.2, rUp + 0.8, cfg.coat);
+        sealBone(g, x, y, z, cfg.coat);
+      });
+
+      bone(prefix + '_lower', prefix + '_upper', knee, [26, 36, 28], [13, 26, 14], (g, x, y, z) => {
+        const lowerMat = cfg.variant === 'red_fox' ? cfg.coatAlt : cfg.variant === 'mammoth' ? cfg.coat : cfg.coatAlt;
+        strand(g, [[x, y, z], [x + (paw[0] - knee[0]), y + (paw[1] - knee[1]), z + (paw[2] - knee[2])]], lowerMat, rLo);
+        sealBone(g, x, y, z, lowerMat);
+      });
+
+      bone(pawName, prefix + '_lower', paw, [22, 16, 24], [11, 7, 9], (g, x, y, z) => {
+        const footLen = !front && cfg.longHindFoot ? 6 : Math.max(3.2, rLo + 1.2);
+        g.ellipsoid(x, y, z + Math.round(footLen * 0.4), rLo + 0.9, Math.max(2.1, rLo * 0.65), footLen, cfg.pawCol);
+        sealBone(g, x, y, z, cfg.pawCol);
+      });
+    }
+  }
+
+  // 3-Segment Articulated Tail (`tail_0`, `tail_1`, `tail_2`)
+  for (let tIdx = 0; tIdx < 3; tIdx += 1) {
+    const seg = cfg.tailChain[tIdx];
+    const [dx, dy, dz] = seg.delta;
+    const tMat =
+      (cfg.variant === 'red_fox' && tIdx === 2) || cfg.variant === 'spotted_deer' || cfg.variant === 'brown_hare'
+        ? cfg.belly
+        : cfg.coat;
+    bone('tail_' + tIdx, tIdx === 0 ? 'pelvis' : 'tail_' + (tIdx - 1), seg.origin, [26, 28, 30], [13, 14, 15], (g, x, y, z) => {
+      strand(g, [[x, y, z], [x + dx, y + dy, z + dz]], tMat, seg.r);
+      sealBone(g, x, y, z, tMat);
+    });
+  }
+
+  return complete();
+}
+
+/* ============================================================================
+ * GROUP B: COASTAL HUMPBACK WHALE & PELAGIC REEF SEA TURTLE (`serpentine_aquatic`)
+ * ========================================================================== */
+
+/**
+ * 16. `c2_fauna_coastal_humpback_whale` (近海座头鲸 — `vs = 0.025m`, ~8.3m length, ~190,000v <= 280,000v)
+ */
+function buildCoastalHumpbackWhale(id, ctx = {}) {
+  const vs = 0.025;
+  const whaleSlate = paint('scale', 0x2c3e52);
+  const whaleIndigo = paint('glaze', 0x3f566e);
+  const whaleBelly = paint('plaster', 0xedf2f7);
+  const pleatShadow = paint('tile', 0x9aa9ba);
+  const barnacleIvory = paint('ashlar', 0xe6dec8);
+
+  const { bone, complete } = rig(id, vs, 'serpentine_aquatic', ctx, {
+    solve(n, t, clip) {
+      const rate = clip === 'run' ? 4.8 : clip === 'swim' ? 3.6 : 2.0;
+      const amp = clip === 'idle' ? 0.1 : 0.28;
+      if (n.name.startsWith('fin_L') || n.name.startsWith('fin_R')) {
+        const outer = n.name.endsWith('outer');
+        n.rotation.z = n.side * (amp * Math.sin(t * rate - (outer ? 0.6 : 0)));
+        n.rotation.x = 0.08 * Math.cos(t * rate);
+      } else if (n.name === 'tail_1') {
+        n.rotation.x = (clip === 'swim' || clip === 'run' ? 0.36 : 0.14) * Math.sin(t * rate - 1.4);
+      }
+    },
+  });
+
+  bone('root', null, [0, 0, 0]);
+
+  // Main cavernous ribbed torso (`torso`, center y=36, z=28 -> ~8.1m full whale length!)
+  bone('torso', 'root', [0, 36, 28], [72, 68, 124], [36, 34, 62], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, 26, 27, 54, (u, v, w) => {
+      if (v < y - 3) {
+        return Math.abs(u - x) % 3 === 0 ? pleatShadow(u, v, w) : whaleBelly(u, v, w);
+      }
+      return (u + w) % 9 === 0 ? whaleIndigo(u, v, w) : whaleSlate(u, v, w);
+    });
+    sealBone(g, x, y, z, whaleSlate);
+  });
+
+  // Broad tubercled rostrum (`head`) & pleated arched lower baleen `jaw`
+  bone('head', 'torso', [0, 38, 76], [58, 44, 92], [29, 18, 14], (g, x, y, z) => {
+    g.ellipsoid(x, y, z + 30, 20, 10.5, 42, whaleSlate);
+    g.ellipsoid(x, y + 10, z + 8, 5.5, 3, 9, whaleIndigo);
+    for (let bz = 14; bz <= 66; bz += 10) {
+      g.ellipsoid(x, y + 6 - Math.floor(bz * 0.07), z + bz, 2.3, 2.3, 2.3, barnacleIvory);
+      for (const sideS of [-1, 1]) {
+        g.ellipsoid(x + sideS * Math.max(4, 16 - Math.floor(bz * 0.18)), y + 2, z + bz, 2.1, 2.1, 2.1, barnacleIvory);
+      }
+    }
+    for (const sideS of [-1, 1]) {
+      g.ellipsoid(x + sideS * 19, y - 1, z + 10, 2, 2, 2.5, 0x12161c);
+      setC(g, x + sideS * 20, y, z + 11, 0xffffff);
+    }
+    sealBone(g, x, y, z, whaleSlate);
+  });
+
+  bone('jaw', 'head', [0, 30, 78], [56, 40, 92], [28, 22, 14], (g, x, y, z) => {
+    g.ellipsoid(x, y - 2, z + 30, 19, 12.5, 40, (u, v, w) => (Math.abs(u - x) % 3 === 0 ? pleatShadow(u, v, w) : whaleBelly(u, v, w)));
+    g.ellipsoid(x, y - 3, z + 68, 4.8, 3.6, 3.8, barnacleIvory);
+    sealBone(g, x, y, z, whaleBelly);
+  });
+
+  // Iconic ultra-long scalloped white-edged wing-like pectoral flippers (`fin_L/R_inner` + `fin_L/R_outer`)!
+  for (const sideS of [-1, 1]) {
+    const side = sideS < 0 ? 'L' : 'R';
+    bone(`fin_${side}_inner`, 'torso', [sideS * 22, 24, 40], [74, 34, 48], [37, 20, 24], (g, x, y, z) => {
+      for (let i = 0; i <= 30; i += 1) {
+        const t = i / 30;
+        const fx = x + sideS * i;
+        const fy = y - Math.round(t * 10);
+        const fz = z - Math.round(t * 6);
+        const chord = Math.round(12 - t * 1.5);
+        const bump = i % 5 === 0 ? 2 : 0;
+        g.box(fx, fy - 2, fz - chord, fx, fy + 1, fz + 3 + bump, whaleSlate);
+        g.box(fx, fy - 2, fz + 1, fx, fy + 1, fz + 3 + bump, whaleBelly);
+      }
+      sealBone(g, x, y, z, whaleSlate);
+    });
+
+    bone(`fin_${side}_outer`, `fin_${side}_inner`, [sideS * 52, 14, 34], [82, 32, 46], [41, 18, 24], (g, x, y, z) => {
+      for (let i = 0; i <= 34; i += 1) {
+        const t = i / 34;
+        const fx = x + sideS * i;
+        const fy = y - Math.round(t * 11);
+        const fz = z - Math.round(t * 10);
+        const chord = Math.max(3, Math.round(10.5 * (1 - t * 0.68)));
+        const bump = i % 5 === 0 ? 2 : 0;
+        g.box(fx, fy - 1, fz - chord, fx, fy + 1, fz + 2 + bump, t > 0.55 ? whaleBelly : whaleSlate);
+        g.box(fx, fy - 1, fz, fx, fy + 1, fz + 2 + bump, whaleBelly);
+      }
+      sealBone(g, x, y, z, whaleBelly);
+    });
+  }
+
+  // Characteristic low humpback dorsal fin seated solidly inside dorsal ridge (y=58 inside torso y<=62!)
+  bone('fin_dorsal', 'torso', [0, 56, 2], [18, 22, 34], [9, 6, 20], (g, x, y, z) => {
+    for (let i = 0; i <= 18; i += 1) {
+      const h = Math.max(3, Math.round(11 * Math.sin((i / 18) * Math.PI)));
+      g.box(x - 1, y - 2, z - i + 4, x + 1, y + h, z - i + 4, whaleIndigo);
+    }
+    sealBone(g, x, y, z, whaleIndigo);
+  });
+
+  // Tapering posterior body & caudal stock (`segment_0` -> `segment_1` -> `tail_0` -> `tail_1` flukes!)
+  bone('segment_0', 'torso', [0, 36, -22], [52, 50, 74], [26, 25, 42], (g, x, y, z) => {
+    g.ellipsoid(x, y, z - 16, 19.5, 20.5, 32, (u, v, w) => (v < y - 5 ? whaleBelly(u, v, w) : whaleSlate(u, v, w)));
+    sealBone(g, x, y, z, whaleSlate);
+  });
+
+  bone('segment_1', 'segment_0', [0, 36, -66], [42, 42, 68], [21, 21, 40], (g, x, y, z) => {
+    g.ellipsoid(x, y, z - 15, 13.5, 15, 28, (u, v, w) => (v < y - 5 ? whaleBelly(u, v, w) : whaleSlate(u, v, w)));
+    sealBone(g, x, y, z, whaleSlate);
+  });
+
+  bone('tail_0', 'segment_1', [0, 36, -106], [28, 30, 58], [14, 15, 36], (g, x, y, z) => {
+    g.ellipsoid(x, y, z - 14, 8, 10, 23, whaleSlate);
+    sealBone(g, x, y, z, whaleSlate);
+  });
+
+  // Broad serrated butterfly-notched horizontal tail flukes (`tail_1`)!
+  bone('tail_1', 'tail_0', [0, 36, -140], [118, 28, 56], [59, 14, 40], (g, x, y, z) => {
+    for (let dx = -52; dx <= 52; dx += 1) {
+      const u = Math.abs(dx) / 52;
+      const zLead = z - Math.round(u * 17);
+      const chord = Math.max(4, Math.round(21 * (1 - u * 0.72) - (Math.abs(dx) < 4 ? 5 - Math.abs(dx) : 0)));
+      const serrate = Math.abs(dx) % 4 === 0 ? 2 : 0;
+      const liftY = y + Math.round(u * u * 6);
+      g.box(x + dx, liftY, zLead - chord - serrate, x + dx, liftY + 2, zLead, whaleSlate);
+      g.box(x + dx, liftY - 1, zLead - chord + 2, x + dx, liftY, zLead - 2, u > 0.35 ? whaleBelly : pleatShadow);
+    }
+    sealBone(g, x, y, z, whaleSlate);
+  });
+
+  return complete();
+}
+
+/**
+ * 18. `c2_fauna_pelagic_reef_turtle` (远洋巨海龟 — `vs = 0.020m`, ~2.5m flipper span, ~95,000v)
+ */
+function buildPelagicReefTurtle(id, ctx = {}) {
+  const vs = 0.02;
+  const scuteMahogany = paint('scale', 0x7d3f24);
+  const scuteAmber = paint('glaze', 0xc27b32);
+  const scuteMoss = paint('thatch', 0x4f6e3a);
+  const seamDark = paint('ashlar', 0x362419);
+  const plastronCream = paint('plaster', 0xe6d4a8);
+  const skinOlive = paint('scale', 0x616b46);
+
+  const { bone, complete } = rig(id, vs, 'serpentine_aquatic', ctx, {
+    solve(n, t, clip) {
+      const rate = clip === 'run' ? 5.2 : clip === 'swim' ? 4.0 : 2.2;
+      const amp = clip === 'idle' ? 0.12 : 0.42;
+      if (n.name.startsWith('fin_L') || n.name.startsWith('fin_R')) {
+        const outer = n.name.endsWith('outer');
+        n.rotation.z = n.side * (amp * Math.sin(t * rate - (outer ? 0.65 : 0)));
+        n.rotation.y = n.side * 0.18 * Math.cos(t * rate);
+      } else if (n.name.startsWith('paddle_')) {
+        n.rotation.y = n.side * 0.22 * Math.sin(t * rate + Math.PI);
+      }
+    },
+  });
+
+  bone('root', null, [0, 0, 0]);
+
+  // Domed polygonal-scute anterior & posterior shell (`torso` + `segment_0`)
+  bone('torso', 'root', [0, 20, 8], [68, 38, 66], [34, 18, 33], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, 25, 13, 26, (u, v, w) => {
+      if (v < y - 3) return plastronCream(u, v, w);
+      const hexCell = Math.abs(Math.floor((u - x) / 9)) + Math.abs(Math.floor((w - z) / 10));
+      const onGroove = Math.abs((u - x) % 9) === 0 || Math.abs((w - z) % 10) === 0;
+      if (onGroove) return seamDark(u, v, w);
+      return hexCell % 3 === 0 ? scuteAmber(u, v, w) : hexCell % 3 === 1 ? scuteMahogany(u, v, w) : scuteMoss(u, v, w);
+    });
+    sealBone(g, x, y, z, scuteMahogany);
+  });
+
+  bone('segment_0', 'torso', [0, 19, -16], [56, 32, 46], [28, 16, 26], (g, x, y, z) => {
+    g.ellipsoid(x, y, z - 4, 20, 10.5, 16, (u, v, w) => {
+      if (v < y - 3) return plastronCream(u, v, w);
+      return (Math.floor(u / 8) + Math.floor(w / 8)) % 2 === 0 ? scuteMahogany(u, v, w) : scuteMoss(u, v, w);
+    });
+    sealBone(g, x, y, z, scuteMahogany);
+  });
+
+  // Neck, rounded parrot-beaked sea-turtle `head` & `jaw`
+  bone('neck_0', 'torso', [0, 19, 31], [24, 22, 24], [12, 11, 8], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x, y + 2, z + 9]], skinOlive, 6);
+    sealBone(g, x, y, z, skinOlive);
+  });
+
+  bone('head', 'neck_0', [0, 21, 39], [28, 26, 32], [14, 12, 8], (g, x, y, z) => {
+    g.ellipsoid(x, y + 1, z + 8, 8.5, 7.5, 11, (u, v, w) => ((u + v + w) % 4 === 0 ? scuteMahogany(u, v, w) : skinOlive(u, v, w)));
+    // Hooked horny sea-turtle upper beak
+    g.ellipsoid(x, y - 1, z + 18, 4.5, 4, 3.5, scuteAmber);
+    for (const s of [-1, 1]) {
+      g.ellipsoid(x + s * 7, y + 2, z + 10, 1.8, 2, 2, 0x141714);
+      setC(g, x + s * 8, y + 3, z + 11, 0xffffff);
+    }
+    sealBone(g, x, y, z, skinOlive);
+  });
+
+  bone('jaw', 'head', [0, 17, 44], [20, 14, 22], [10, 7, 6], (g, x, y, z) => {
+    g.ellipsoid(x, y, z + 6, 4.8, 2.5, 6.5, plastronCream);
+    sealBone(g, x, y, z, plastronCream);
+  });
+
+  // Long wing-like scaled front swimming flippers (`fin_L/R_inner` + `fin_L/R_outer`, swept in graceful dihedral!)
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    bone(`fin_${side}_inner`, 'torso', [s * 22, 17, 20], [46, 30, 36], [23, 14, 18], (g, x, y, z) => {
+      for (let i = 0; i <= 18; i += 1) {
+        const t = i / 18;
+        const fx = x + s * i;
+        const fy = y + Math.round(t * 7);
+        const fz = z - Math.round(t * 4);
+        const chord = Math.round(10 - t * 1.5);
+        g.box(fx, fy - 1, fz - chord, fx, fy + 1, fz + 2, i % 3 === 0 ? scuteMahogany : skinOlive);
+      }
+      sealBone(g, x, y, z, skinOlive);
+    });
+
+    bone(`fin_${side}_outer`, `fin_${side}_inner`, [s * 40, 24, 16], [52, 32, 38], [26, 14, 20], (g, x, y, z) => {
+      for (let i = 0; i <= 22; i += 1) {
+        const t = i / 22;
+        const fx = x + s * i;
+        const fy = y + Math.round(Math.sin(t * Math.PI * 0.7) * 8 - t * 5);
+        const fz = z - Math.round(t * 10);
+        const chord = Math.max(3, Math.round(8.5 * (1 - t * 0.65)));
+        g.box(fx, fy - 1, fz - chord, fx, fy + 1, fz + 1, i % 3 === 0 ? scuteAmber : skinOlive);
+      }
+      sealBone(g, x, y, z, skinOlive);
+    });
+
+    // Rear steering paddles (`paddle_L`, `paddle_R`, descending to y=0..2 so bounds stay grounded cleanly)
+    bone(`paddle_${side}`, 'segment_0', [s * 15, 13, -26], [32, 26, 34], [16, 16, 18], (g, x, y, z) => {
+      for (let i = 0; i <= 13; i += 1) {
+        const t = i / 13;
+        const px = x + s * Math.round(i * 0.8);
+        const py = y - Math.round(t * 11);
+        const pz = z - i;
+        g.box(px - 3, py, pz - 2, px + 3, py + 2, pz + 2, skinOlive);
+      }
+      sealBone(g, x, y, z, skinOlive);
+    });
+  }
+
+  // Short sea-turtle tail (`tail_0` -> `tail_1`)
+  bone('tail_0', 'segment_0', [0, 16, -31], [16, 16, 20], [8, 8, 12], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x, y - 3, z - 7]], skinOlive, 3.2);
+    sealBone(g, x, y, z, skinOlive);
+  });
+
+  bone('tail_1', 'tail_0', [0, 13, -38], [14, 14, 18], [7, 7, 11], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x, y - 2, z - 6]], skinOlive, 2.1);
+    sealBone(g, x, y, z, skinOlive);
+  });
+
+  return complete();
+}
+
+/* ============================================================================
+ * GROUP C: POND WHITE GOOSE & WETLAND RED-CROWNED GREY CRANE (`avian`, 16 nodes)
+ * ========================================================================== */
+
+const PART2_AVIAN_SPECS = Object.freeze({
+  c5_fau_pond_white_goose: {
+    vs: 0.011,
+    backMat: paint('feather', 0xedf1f7),
+    breastMat: paint('feather', 0xf7f4ec),
+    headMat: paint('feather', 0xf5f7fb),
+    wingInnerMat: paint('feather', 0xd9e1eb),
+    wingOuterMat: paint('feather', 0xc2ccd9),
+    accentMat: paint('glaze', 0xf06d22),
+    beakCol: 0xf27824,
+    legCol: 0xe66e22,
+    pelvisOrigin: [0, 15, -8],
+    torsoOrigin: [0, 19, 3],
+    torsoR: [8.5, 8.5, 12],
+    neck0Origin: [0, 26, 12],
+    neck1Origin: [0, 37, 11],
+    headOrigin: [0, 48, 14],
+    headR: [5.2, 5.2, 6],
+    beakLen: 8,
+    flatBill: true,
+    orangeKnob: true,
+    wingSpan: [12, 11],
+    wingLift: [5, 3],
+    legHipY: 13,
+    kneeY: 6,
+    tailLen: 11,
+    tailPitch: 3,
+    variant: 'goose',
+  },
+
+  c5_fau_wetland_grey_crane: {
+    vs: 0.014,
+    backMat: paint('feather', 0x7b8694),
+    breastMat: paint('feather', 0x9aa5b3),
+    headMat: paint('feather', 0x282d36),
+    wingInnerMat: paint('feather', 0x8d98a6),
+    wingOuterMat: paint('feather', 0x22262e),
+    accentMat: paint('silk', 0xd92626),
+    stripeMat: paint('plaster', 0xf5f7fa),
+    beakCol: 0x9c9e7a,
+    legCol: 0x2c3038,
+    pelvisOrigin: [0, 36, -6],
+    torsoOrigin: [0, 41, 4],
+    torsoR: [7.5, 8, 11],
+    neck0Origin: [0, 49, 11],
+    neck1Origin: [0, 61, 9],
+    headOrigin: [0, 73, 13],
+    headR: [4.8, 4.8, 5.5],
+    beakLen: 12,
+    wingSpan: [14, 14],
+    wingLift: [4, 1],
+    legHipY: 34,
+    kneeY: 17,
+    tailLen: 15,
+    tailPitch: -6,
+    variant: 'crane',
+  },
+});
+
+function buildPart2Avian(id, ctx = {}) {
+  const cfg = PART2_AVIAN_SPECS[id];
+  const { bone, complete } = rig(id, cfg.vs, 'avian', ctx);
+  bone('root', null, [0, 0, 0]);
+
+  const [trx, tryy, trz] = cfg.torsoR;
+
+  bone('pelvis', 'root', cfg.pelvisOrigin, [28, 28, 30], [14, 14, 15], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, trx * 0.85, tryy * 0.85, trz * 0.82, (u, v, w) =>
+      v < y ? cfg.breastMat(u, v, w) : cfg.backMat(u, v, w)
+    );
+    sealBone(g, x, y, z, cfg.backMat);
+  });
+
+  bone('torso', 'pelvis', cfg.torsoOrigin, [32, 32, 36], [16, 16, 18], (g, x, y, z) => {
+    g.ellipsoid(x, y, z, trx, tryy, trz, (u, v, w) =>
+      w > z + 2 || v < y - 1 ? cfg.breastMat(u, v, w) : cfg.backMat(u, v, w)
+    );
+    strand(
+      g,
+      [
+        [x, y, z],
+        [
+          x + (cfg.pelvisOrigin[0] - cfg.torsoOrigin[0]),
+          y + (cfg.pelvisOrigin[1] - cfg.torsoOrigin[1]),
+          z + (cfg.pelvisOrigin[2] - cfg.torsoOrigin[2]),
+        ],
+      ],
+      cfg.backMat,
+      trx * 0.68
+    );
+    sealBone(g, x, y, z, cfg.breastMat);
+  });
+
+  // Two-segment graceful S-curved goose/crane neck (`neck_0` -> `neck_1`)
+  const d0 = cfg.neck1Origin.map((v, i) => v - cfg.neck0Origin[i]);
+  const d1 = cfg.headOrigin.map((v, i) => v - cfg.neck1Origin[i]);
+  bone('neck_0', 'torso', cfg.neck0Origin, [22, 26, 24], [11, 6, 12], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x + d0[0], y + d0[1], z + d0[2]]], cfg.variant === 'crane' ? cfg.backMat : cfg.headMat, 3.6);
+    if (cfg.variant === 'crane') {
+      for (const s of [-1, 1]) {
+        strand(g, [[x + s * 3, y + 2, z], [x + d0[0] + s * 2, y + d0[1], z + d0[2]]], cfg.stripeMat, 1.2);
+      }
+    }
+    sealBone(g, x, y, z, cfg.backMat);
+  });
+
+  bone('neck_1', 'neck_0', cfg.neck1Origin, [22, 26, 24], [11, 6, 12], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x + d1[0], y + d1[1], z + d1[2]]], cfg.headMat, 3.1);
+    if (cfg.variant === 'crane') {
+      for (const s of [-1, 1]) {
+        strand(g, [[x + s * 2, y, z], [x + d1[0] + s * 2, y + d1[1], z + d1[2] - 1]], cfg.stripeMat, 1.2);
+      }
+    }
+    sealBone(g, x, y, z, cfg.headMat);
+  });
+
+  // Head + orange goose frontal knob OR crimson crane crown patch!
+  const [hrx, hry, hrz] = cfg.headR;
+  bone('head', 'neck_1', cfg.headOrigin, [28, 28, 38], [14, 12, 12], (g, x, y, z) => {
+    g.ellipsoid(x, y + 1, z + 2, hrx, hry, hrz, cfg.headMat);
+    if (cfg.flatBill) {
+      g.ellipsoid(x, y, z + Math.round(hrz) + 3, 3.2, 1.8, 5, cfg.beakCol);
+      if (cfg.orangeKnob) {
+        g.ellipsoid(x, y + 3, z + Math.round(hrz) + 1, 2.5, 2.4, 2.4, cfg.accentMat);
+      }
+    } else {
+      strand(g, [[x, y, z + Math.round(hrz)], [x, y - 1, z + Math.round(hrz) + cfg.beakLen]], cfg.beakCol, 1.8);
+    }
+    if (cfg.variant === 'crane') {
+      // Iconic vivid cinnabar-crimson crane crown patch & white cheek band!
+      g.ellipsoid(x, y + 5, z + 2, 3.2, 1.8, 3.6, cfg.accentMat);
+      for (const s of [-1, 1]) {
+        g.ellipsoid(x + s * 4, y + 1, z + 1, 1.4, 2, 3, cfg.stripeMat);
+      }
+    }
+    for (const s of [-1, 1]) {
+      const ex = x + s * Math.max(2, Math.round(hrx - 1));
+      g.ellipsoid(ex, y + 2, z + 3, 1.4, 1.5, 1.5, 0x171514);
+      setC(g, ex + s, y + 3, z + 4, 0xffffff);
+    }
+    sealBone(g, x, y, z, cfg.headMat);
+  });
+
+  bone('jaw', 'head', [0, cfg.headOrigin[1] - 2, cfg.headOrigin[2] + 4], [18, 14, 26], [9, 6, 6], (g, x, y, z) => {
+    strand(g, [[x, y, z], [x, y, z + Math.max(4, cfg.beakLen - 2)]], cfg.beakCol, 1.5);
+    sealBone(g, x, y, z, cfg.beakCol);
+  });
+
+  // Inner/Outer Articulated Wings & Legs
+  const [spanIn, spanOut] = cfg.wingSpan;
+  const [liftIn, liftOut] = cfg.wingLift;
+  for (const s of [-1, 1]) {
+    const side = s < 0 ? 'L' : 'R';
+    const inOrigin = [s * Math.max(4, Math.round(trx - 2)), cfg.torsoOrigin[1] + 2, cfg.torsoOrigin[2] + 2];
+    const outOrigin = [inOrigin[0] + s * spanIn, inOrigin[1] + liftIn, inOrigin[2] - 2];
+
+    bone(`wing_${side}_inner`, 'torso', inOrigin, [36, 28, 36], [18, 12, 20], (g, x, y, z) => {
+      for (let i = 0; i <= spanIn; i += 1) {
+        const t = i / spanIn;
+        const wx = x + s * i;
+        const wy = y + Math.round(liftIn * t);
+        const wz = z - Math.round(2 * t);
+        const chord = Math.round(9 + t * 4);
+        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz + 1, cfg.wingInnerMat);
+      }
+      sealBone(g, x, y, z, cfg.wingInnerMat);
+    });
+
+    bone(`wing_${side}_outer`, `wing_${side}_inner`, outOrigin, [38, 28, 38], [19, 12, 22], (g, x, y, z) => {
+      for (let i = 0; i <= spanOut; i += 1) {
+        const t = i / spanOut;
+        const wx = x + s * i;
+        const wy = y + Math.round(liftOut * t);
+        const wz = z - Math.round(4 * t);
+        const chord = Math.max(3, Math.round(12 * (1 - t * 0.65)));
+        g.box(wx, wy - 1, wz - chord, wx, wy + 1, wz, cfg.wingOuterMat);
+      }
+      sealBone(g, x, y, z, cfg.wingOuterMat);
+    });
+
+    const lx = s * Math.max(3, Math.round(trx * 0.52));
+    const hipOrigin = [lx, cfg.legHipY, cfg.pelvisOrigin[2] + 2];
+    const kneeOrigin = [lx, cfg.kneeY, cfg.pelvisOrigin[2] + 1];
+
+    bone(`leg_${side}_upper`, 'pelvis', hipOrigin, [16, 30, 18], [8, 22, 9], (g, x, y, z) => {
+      strand(g, [[x, y, z], [x, y + (cfg.kneeY - cfg.legHipY), z - 1]], cfg.legCol, 2);
+      g.ellipsoid(x, y - 1, z, 2.6, 3.2, 2.6, cfg.breastMat);
+      sealBone(g, x, y, z, cfg.legCol);
+    });
+
+    bone(`leg_${side}_lower`, `leg_${side}_upper`, kneeOrigin, [18, 28, 22], [9, 22, 9], (g, x, y, z) => {
+      strand(g, [[x, y, z], [x, y - (cfg.kneeY - 1), z + 1]], cfg.legCol, 1.6);
+      const fy = y - (cfg.kneeY - 1);
+      if (cfg.variant === 'goose') {
+        // Broad orange webbed goose feet
+        g.box(x - 3, fy, z + 1, x + 3, fy + 1, z + 7, cfg.legCol);
+      } else {
+        for (const td of [-2, 0, 2]) {
+          strand(g, [[x, fy, z + 1], [x + td, fy, z + 7]], cfg.legCol, 1);
+        }
+      }
+      strand(g, [[x, fy, z + 1], [x, fy, z - 3]], cfg.legCol, 1);
+      sealBone(g, x, y, z, cfg.legCol);
+    });
+  }
+
+  // Tail (`tail_0` — drooping ink-black bustle plumes on grey crane!)
+  const tail0Origin = [0, cfg.pelvisOrigin[1] + 1, cfg.pelvisOrigin[2] - Math.round(trz * 0.6)];
+  bone('tail_0', 'pelvis', tail0Origin, [28, 28, 38], [14, 16, 26], (g, x, y, z) => {
+    for (let i = 0; i <= cfg.tailLen; i += 1) {
+      const t = i / cfg.tailLen;
+      const hw = Math.round(3 + t * 4);
+      const ty = y + Math.round(cfg.tailPitch * t * t);
+      const mat = cfg.variant === 'crane' && i >= 5 ? cfg.wingOuterMat : cfg.backMat;
+      g.box(x - hw, ty, z - i, x + hw, ty + (cfg.variant === 'crane' ? 2 : 1), z - i, mat);
+    }
+    sealBone(g, x, y, z, cfg.backMat);
+  });
+
+  return complete();
+}
+
+/* ============================================================================
+ * PART 2 FAUNA V3 CONFIGS & UPGRADER (Final 13 Species -> 26/26 Full Pack)
+ * ========================================================================== */
+
+export const PART2_FAUNA_V3_CONFIGS = Object.freeze({
+  c2_fauna_plow_water_ox: {
+    build: buildPart2Quadruped,
+    vs: 0.022,
+    span: [85, 54, 115],
+  },
+  c2_fauna_tundra_antler_elk: {
+    build: buildPart2Quadruped,
+    vs: 0.022,
+    span: [67, 88, 106],
+  },
+  c2_fauna_coastal_humpback_whale: {
+    build: buildCoastalHumpbackWhale,
+    vs: 0.025,
+    span: [173, 66, 315],
+  },
+  c2_fauna_frost_woolly_mammoth: {
+    build: buildPart2Quadruped,
+    vs: 0.025,
+    span: [41, 92, 150],
+  },
+  c2_fauna_pelagic_reef_turtle: {
+    build: buildPelagicReefTurtle,
+    vs: 0.02,
+    span: [125, 32, 107],
+  },
+  c5_fau_riverbank_otter: {
+    build: buildPart2Quadruped,
+    vs: 0.008,
+    span: [21, 30, 87],
+  },
+  c5_fau_woodland_red_fox: {
+    build: buildPart2Quadruped,
+    vs: 0.01,
+    span: [21, 47, 88],
+  },
+  c5_fau_cliff_mountain_goat: {
+    build: buildPart2Quadruped,
+    vs: 0.014,
+    span: [25, 64, 73],
+  },
+  c5_fau_pond_white_goose: {
+    build: buildPart2Avian,
+    vs: 0.011,
+    span: [61, 55, 55],
+  },
+  c5_fau_forest_spotted_deer: {
+    build: buildPart2Quadruped,
+    vs: 0.0145,
+    span: [25, 76, 77],
+  },
+  c5_fau_thicket_hedgehog: {
+    build: buildPart2Quadruped,
+    vs: 0.0058,
+    span: [23, 27, 58],
+  },
+  c5_fau_wetland_grey_crane: {
+    build: buildPart2Avian,
+    vs: 0.014,
+    span: [69, 80, 61],
+  },
+  c5_fau_meadow_brown_hare: {
+    build: buildPart2Quadruped,
+    vs: 0.008,
+    span: [25, 52, 57],
+  },
+});
+
+export const PART2_FAUNA_IDS = Object.freeze(Object.keys(PART2_FAUNA_V3_CONFIGS));
+
+export function upgradeC2FaunaPart2Entry(entry) {
+  if (!entry || typeof entry !== 'object') return entry;
+  const spec = PART2_FAUNA_V3_CONFIGS[entry.id];
+  if (!spec) return entry;
+  return upgrade(entry, spec.build, spec.vs, spec.span);
+}

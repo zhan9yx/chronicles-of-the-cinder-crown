@@ -25,6 +25,7 @@ import {
   stampBlueprintCourtyardRelief,
   createEstateOrRenewalDescriptor,
 } from './blueprintVoxelEngine.js';
+import { upgradePart2BlueprintEntry } from './mastercraftPart2.js';
 
 /* ============================================================================
  * A. 5 Post-War Reconstruction Renewal Variants
@@ -739,5 +740,5 @@ const RENEWAL_AND_FESTIVAL_SPECS = [
 ];
 
 export const RENEWAL_AND_FESTIVAL_ENTRIES = Object.freeze(
-  RENEWAL_AND_FESTIVAL_SPECS.map((spec) => createEstateOrRenewalDescriptor(spec))
+  RENEWAL_AND_FESTIVAL_SPECS.map((spec) => upgradePart2BlueprintEntry(createEstateOrRenewalDescriptor(spec)))
 );

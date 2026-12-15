@@ -5,7 +5,7 @@
  *   - 24 Stream, Lake, Coastal & Abyssal Fish / Shellfish (`fauna` -> `NaturalFaunaSizeTierArchetypeBase`)
  *   - 6 Angling & Livestock Husbandry Interactive Props (`prop` -> `IsekaiRelicAndGuildArtifactBase`)
  * Total: 54 entries, all declaring `domain: 'flora'`, stable `i18nKey` / `i18nLoreKey`,
- * and V2 Baked-AO micro-voxel geometry (`VoxelCraftKernel.js`).
+ * with Part 1 (18 entries) + Part 2 (18 entries) upgraded to V3 Mastercraft (`36/54`).
  */
 
 import {
@@ -22,6 +22,8 @@ import { AQUATIC_FISH_SPECS } from './aquaticFishCatalog.js';
 import { CROPS_ORCHARDS_SPECS } from './cropsOrchardsCatalog.js';
 import { SLOW_LIFE_SCULPTORS } from './slowLifeSculptors.js';
 import { SLOW_LIFE_TOOLS_SPECS } from './slowLifeToolsCatalog.js';
+import { upgradeSlowLifePart1Entry } from './mastercraftPart1.js';
+import { upgradeSlowLifePart2Entry } from './mastercraftPart2.js';
 import {
   SHARED_SLOW_LIFE_MATERIALS,
   VALID_GROWTH_STAGES,
@@ -270,7 +272,11 @@ function createSlowLifeEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
-const SLOW_LIFE_ENTRIES = Object.freeze(ALL_54_SPECS.map(createSlowLifeEntryDescriptor));
+const SLOW_LIFE_ENTRIES = Object.freeze(
+  ALL_54_SPECS.map((spec) =>
+    upgradeSlowLifePart2Entry(upgradeSlowLifePart1Entry(createSlowLifeEntryDescriptor(spec)))
+  )
+);
 
 const activePackRecords = new Set();
 

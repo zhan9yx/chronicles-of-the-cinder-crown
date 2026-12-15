@@ -10,6 +10,8 @@
 
 import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { ungulateOrDrake } from '../../../../core/VoxelV3Anatomy.js';
+import { upgradePart1AmbientWildlifeEntry } from './mastercraftPart1.js';
+import { upgradePart2AmbientWildlifeEntry } from './mastercraftPart2.js';
 import {
   ASSET_BUDGETS,
   CANONICAL_COORDINATES,
@@ -263,11 +265,11 @@ export const FOREST_MEADOW_WILDLIFE_ENTRIES = Object.freeze(
 );
 
 export const PLAZA_COAST_WETLAND_WILDLIFE_ENTRIES = Object.freeze(
-  PLAZA_COAST_WETLAND_WILDLIFE_SPECS.map((spec) => materializeAmbientFaunaEntry(spec))
+  PLAZA_COAST_WETLAND_WILDLIFE_SPECS.map((spec) => masterEntry(materializeAmbientFaunaEntry(spec)))
 );
 
 export const ALPINE_ARID_NOCTURNAL_WILDLIFE_ENTRIES = Object.freeze(
-  ALPINE_ARID_NOCTURNAL_WILDLIFE_SPECS.map((spec) => materializeAmbientFaunaEntry(spec))
+  ALPINE_ARID_NOCTURNAL_WILDLIFE_SPECS.map((spec) => masterEntry(materializeAmbientFaunaEntry(spec)))
 );
 
 export const entries = Object.freeze([
@@ -326,5 +328,5 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c10_amb_forest_sika_deer') return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, false), 0.016, [45, 112, 115]);
-  return entry;
+  return upgradePart2AmbientWildlifeEntry(upgradePart1AmbientWildlifeEntry(entry));
 }

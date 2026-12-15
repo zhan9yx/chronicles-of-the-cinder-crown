@@ -32,6 +32,7 @@ import {
   sampleClueElevationDelta,
   stampClueSiteOntoPainter,
 } from './clueVoxelMesher.js';
+import { upgradeCluePart1Entry } from './mastercraftPart1.js';
 
 export const C9_CLUE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -323,7 +324,9 @@ function createClueSiteEntry(spec, idx) {
 }
 
 export const C9_RARE_CLUE_ENTRIES = Object.freeze(
-  C9_CLUE_CATALOG_SPECS.map((spec, idx) => createClueSiteEntry(spec, idx))
+  C9_CLUE_CATALOG_SPECS.map((spec, idx) =>
+    upgradeCluePart1Entry(createClueSiteEntry(spec, idx), spec, buildClueInteractionSockets)
+  )
 );
 
 export const pack = Object.freeze({

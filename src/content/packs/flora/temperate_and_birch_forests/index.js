@@ -24,6 +24,7 @@ import {
   stampFloraBoxesIntoPainter,
 } from './birchForestMesher.js';
 import { BIRCH_FOREST_FLORA_SPECS, NINE_POLITY_IDS } from './birchForestSpecs.js';
+import { upgradeBirchForestPart1Entry } from './mastercraftPart1.js';
 
 export const PACK_ID = 'pack_c10_temperate_and_birch_forests';
 
@@ -248,7 +249,7 @@ function createBirchFloraEntryDescriptor(spec) {
 }
 
 export const BIRCH_FOREST_FLORA_ENTRIES = Object.freeze(
-  BIRCH_FOREST_FLORA_SPECS.map(createBirchFloraEntryDescriptor)
+  BIRCH_FOREST_FLORA_SPECS.map((spec) => upgradeBirchForestPart1Entry(createBirchFloraEntryDescriptor(spec)))
 );
 
 export const pack = Object.freeze({

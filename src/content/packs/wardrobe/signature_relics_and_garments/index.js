@@ -1,15 +1,15 @@
 /**
  * @file src/content/packs/wardrobe/signature_relics_and_garments/index.js
- * Wave 8 Track C Round C9 / Resculpt Wave R2-04a Lazy-Loadable Asset Pack:
+ * Wave 8 Track C Round C9 / Voxel V3 Wave 04 Carbon-05 Lazy-Loadable Asset Pack:
  * `pack_c9_signature_relics_and_garments` (domain: 'wardrobe').
  *
- * Exports 32 V2-sculpted heirloom signature garments & carved relics (`c9_sig_*`):
- *   - 20 Route C v2 Signature Garments (`category: 'garment'`, `voxelSizeMeters: 0.018-0.025m`)
- *   - 12 Carved Heirloom Relics (`category: 'relic'`, `voxelSizeMeters: 0.012-0.013m`)
+ * Exports 32 heirloom signature garments & carved relics (`c9_sig_*`):
+ *   - 20 Route C Signature Garments (`category: 'garment'`, including 4 V3 ceremonial capes/cloaks)
+ *   - 12 V3 Mastercraft Carved Heirloom Relics (`category: 'relic'`, `voxelSizeMeters: 0.0055m`)
  *
  * Every entry provides top-level `i18nKey` & `i18nLoreKey`, complete `discoveryMeta`
  * compliant with `validateAssetDiscoveryMeta`, 26-neighbor Baked Vertex AO via
- * `VoxelCraftKernel`, >= 10 exposed distinct colors, and 6-BFS 0 floating voxels.
+ * `VoxelCraftKernel`, and 6-BFS 0 floating voxels.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -22,6 +22,7 @@ import {
 } from './signatureVoxelMesher.js';
 import { SIGNATURE_GARMENT_SPECS } from './sculptorsSignatureGarments.js';
 import { SIGNATURE_RELIC_SPECS } from './sculptorsSignatureRelics.js';
+import { upgradeSignaturePart1Entry } from './mastercraftPart1.js';
 
 export const SIGNATURE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -354,7 +355,11 @@ function createSignatureEntry(spec) {
     descriptor.interactionSockets = interactionSockets;
   }
 
-  return Object.freeze(descriptor);
+  return upgradeSignaturePart1Entry(
+    Object.freeze(descriptor),
+    spec,
+    buildRelicPedestalSockets
+  );
 }
 
 export const SIGNATURE_GARMENT_ENTRIES = Object.freeze(

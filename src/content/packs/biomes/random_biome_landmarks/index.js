@@ -27,6 +27,7 @@ import {
   stampLandmarkOntoPainter,
   sweepLandmarkFloatingVoxels,
 } from './landmarkVoxelMesher.js';
+import { upgradeLandmarkPart1Entry } from './mastercraftPart1.js';
 
 const PACK_ID = 'pack_c8_random_biome_landmarks';
 const PACK_DOMAIN = 'biomes';
@@ -339,7 +340,7 @@ function createLandmarkEntry(spec) {
 }
 
 const LANDMARK_ENTRIES = Object.freeze(
-  RANDOM_BIOME_LANDMARK_SPECS.map((spec) => createLandmarkEntry(spec))
+  RANDOM_BIOME_LANDMARK_SPECS.map((spec) => upgradeLandmarkPart1Entry(createLandmarkEntry(spec)))
 );
 
 export const pack = Object.freeze({

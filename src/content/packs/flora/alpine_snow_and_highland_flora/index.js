@@ -18,8 +18,16 @@
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { ALPINE_PALETTE, countUnsupportedFloatingVoxels } from './alpineVoxelEngine.js';
-import { CONIFER_AND_SHRUB_ENTRIES } from './conifersAndShrubs.js';
-import { HIGHLAND_ROCK_AND_SPRING_ENTRIES } from './highlandRocksAndSprings.js';
+import { CONIFER_AND_SHRUB_ENTRIES as RAW_CONIFER_AND_SHRUB_ENTRIES } from './conifersAndShrubs.js';
+import { HIGHLAND_ROCK_AND_SPRING_ENTRIES as RAW_HIGHLAND_ROCK_AND_SPRING_ENTRIES } from './highlandRocksAndSprings.js';
+import { upgradeC10AlpineFloraPart1Entry } from './mastercraftPart1.js';
+
+const CONIFER_AND_SHRUB_ENTRIES = Object.freeze(
+  RAW_CONIFER_AND_SHRUB_ENTRIES.map(upgradeC10AlpineFloraPart1Entry)
+);
+const HIGHLAND_ROCK_AND_SPRING_ENTRIES = Object.freeze(
+  RAW_HIGHLAND_ROCK_AND_SPRING_ENTRIES.map(upgradeC10AlpineFloraPart1Entry)
+);
 
 export const PACK_ID = 'pack_c10_alpine_snow_and_highland_flora';
 export const PACK_VERSION = '1.0.0';

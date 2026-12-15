@@ -22,6 +22,7 @@ import {
   sculptRacialExpressionBust,
   sweepFaceBustFloatingVoxels,
 } from './raceFaceVoxelMesher.js';
+import { upgradeRaceFacialEntry } from './mastercraftPart1.js';
 
 export { EMOTION_STATE_KEYS, PUPIL_SHAPES };
 
@@ -324,7 +325,9 @@ function createRaceFacialEntry(spec) {
   });
 }
 
-const RACE_FACIAL_ENTRIES = Object.freeze(RACE_FACIAL_SPECS.map((spec) => createRaceFacialEntry(spec)));
+const RACE_FACIAL_ENTRIES = Object.freeze(
+  RACE_FACIAL_SPECS.map((spec) => upgradeRaceFacialEntry(createRaceFacialEntry(spec)))
+);
 
 function normalizeLookupKey(raw) {
   return String(raw ?? '')

@@ -32,6 +32,7 @@ import {
 } from './underdarkVoxelMesher.js';
 import { FUNGI_AND_FLORA_SPECS } from './sculptorsFungiAndFlora.js';
 import { CRYSTALS_AND_CROSSINGS_SPECS } from './sculptorsCrystalsAndCrossings.js';
+import { upgradeSubterraneanPart1Entry } from './mastercraftPart1.js';
 
 export const UNDERDARK_POLITY_IDS = Object.freeze([
   'commonwealth_copperanvil',
@@ -261,7 +262,7 @@ function createUnderdarkEntry(spec) {
 const ALL_UNDERDARK_SPECS = [...FUNGI_AND_FLORA_SPECS, ...CRYSTALS_AND_CROSSINGS_SPECS];
 
 export const UNDERDARK_WONDER_ENTRIES = Object.freeze(
-  ALL_UNDERDARK_SPECS.map((spec) => createUnderdarkEntry(spec))
+  ALL_UNDERDARK_SPECS.map((spec) => upgradeSubterraneanPart1Entry(createUnderdarkEntry(spec)))
 );
 
 export { UDK_SHARED_MATERIAL_KEYS };

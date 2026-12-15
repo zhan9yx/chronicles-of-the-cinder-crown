@@ -33,6 +33,7 @@ import {
   NINE_CANONICAL_POLITY_IDS,
   PET_COMPANION_SPECS,
 } from './petSpecs.js';
+import { upgradePetCompanionEntry } from './mastercraftPart1.js';
 
 function round3(n) {
   return Math.round(n * 1000) / 1000;
@@ -1106,7 +1107,7 @@ function createPetEntryDescriptor(spec) {
 function buildAllPetEntries() {
   const list = [];
   for (let i = 0; i < PET_COMPANION_SPECS.length; i += 1) {
-    list.push(createPetEntryDescriptor(PET_COMPANION_SPECS[i]));
+    list.push(upgradePetCompanionEntry(createPetEntryDescriptor(PET_COMPANION_SPECS[i])));
   }
   return Object.freeze(list);
 }

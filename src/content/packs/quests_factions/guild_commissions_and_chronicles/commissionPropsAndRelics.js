@@ -19,6 +19,7 @@ import {
   computeChronicleBoundsAndAudit,
   getChronicleDeclaredBudget,
 } from './chronicleVoxelSculptor.js';
+import { upgradeChronicleMastercraftEntry } from './mastercraftPart1.js';
 
 function createChroniclePropOrRelicEntry(spec) {
   const category = spec.category || 'prop';
@@ -538,5 +539,5 @@ const RAW_COMMISSION_PROP_SPECS = Object.freeze([
 ]);
 
 export const COMMISSION_PROP_AND_RELIC_ENTRIES = Object.freeze(
-  RAW_COMMISSION_PROP_SPECS.map((spec) => createChroniclePropOrRelicEntry(spec))
+  RAW_COMMISSION_PROP_SPECS.map((spec) => upgradeChronicleMastercraftEntry(createChroniclePropOrRelicEntry(spec)))
 );

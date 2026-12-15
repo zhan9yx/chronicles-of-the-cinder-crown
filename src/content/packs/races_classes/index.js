@@ -1,11 +1,11 @@
 /**
  * @file src/content/packs/races_classes/index.js
- * Track C Carbon Subagent C2-01: Playable Races, Subraces, D&D 5e Classes, and Subclasses
+ * Track C Carbon Subagent C2-01: Playable Races, Subraces, Classes, and Subclasses
  * Asset Pack (`pack_c2_races_classes_builds`).
  *
  * Exports 29 deterministic entries:
- *   - 17 `RaceAndSubraceBase` full-body 0.05m micro-voxel character statues (`category: 'creature'`)
- *   - 12 `ClassAndSubclassBase` D&D 5e class blueprints & emblem pedestals (`category: 'prop'`)
+ *   - 17 `RaceAndSubraceBase` full-body articulated V3 micro-voxel character rigs (`category: 'creature'`)
+ *   - 12 `ClassAndSubclassBase` class blueprints & emblem pedestals (`category: 'prop'`)
  */
 
 import {
@@ -13,6 +13,11 @@ import {
   RaceAndSubraceBase,
 } from '../../../registry/PolymorphicBaseClasses.js';
 import { CLASS_SPECS } from './classSpecs.js';
+import { upgradeRacesClassesPart1Entry } from './mastercraftPart1.js';
+import {
+  PART2_RACE_IDS,
+  upgradeRacesClassesPart2Entry,
+} from './mastercraftPart2.js';
 import { RACE_SPECS } from './raceSpecs.js';
 import {
   buildLazyVoxelHandle,
@@ -372,8 +377,16 @@ function createClassEntryDescriptor(spec) {
 }
 
 const ALL_ENTRIES = Object.freeze([
-  ...RACE_SPECS.map(createRaceEntryDescriptor),
-  ...CLASS_SPECS.map(createClassEntryDescriptor),
+  ...RACE_SPECS.map((spec) =>
+    upgradeRacesClassesPart2Entry(
+      upgradeRacesClassesPart1Entry(createRaceEntryDescriptor(spec))
+    )
+  ),
+  ...CLASS_SPECS.map((spec) =>
+    upgradeRacesClassesPart2Entry(
+      upgradeRacesClassesPart1Entry(createClassEntryDescriptor(spec))
+    )
+  ),
 ]);
 
 const activePackDisposers = new Set();
@@ -455,5 +468,11 @@ export const pack = Object.freeze({
     activePackDisposers.clear();
   },
 });
+
+export {
+  PART2_RACE_IDS,
+  upgradeRacesClassesPart1Entry,
+  upgradeRacesClassesPart2Entry,
+};
 
 export default pack;

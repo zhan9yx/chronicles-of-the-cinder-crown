@@ -7,7 +7,16 @@
  * Strictly 1:1:1 linked with `apexMonsterSpecs.js` and `apexGearSpecs.js` via `apexFamilySlug`.
  */
 
-import { CH_BASE, CH_HARD, anatomicalColorFn } from './apexVoxelMesher.js';
+import {
+  CH_BASE,
+  CH_HARD,
+  anatomicalColorFn,
+  dualTonePaint,
+  finishV3Trophy,
+  sculptTrophyPedestalV3,
+  turnAxisY,
+} from './apexVoxelMesher.js';
+import { grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
 
 function sculptGuildTrophyCradle(g, cx, cz, rx = 5.0, rz = 5.0) {
   g.ellipsoid(
@@ -725,3 +734,869 @@ export const APEX_PART_SPECS = Object.freeze([
     },
   }),
 ]);
+
+/* ============================================================================
+ * Session 2 Voxel V3 Mastercraft — 16 Apex Monster Breakable Trophy Specimens
+ * (`small_props_culinary_relics`, vs in 0.0065m..0.0075m, <= 3 DC, >= 16 tones)
+ * ========================================================================== */
+
+function sweepCurve(g, pts, r0, r1, color, mat = 1) {
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const steps = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])));
+    for (let s = 0; s <= steps; s += 1) {
+      const u = s / steps;
+      const gt = (i - 1 + u) / (pts.length - 1);
+      const r = Math.max(0.8, r0 + (r1 - r0) * gt);
+      g.ellipsoid(
+        a[0] + (b[0] - a[0]) * u,
+        a[1] + (b[1] - a[1]) * u,
+        a[2] + (b[2] - a[2]) * u,
+        r,
+        r,
+        r,
+        color,
+        mat
+      );
+    }
+  }
+}
+
+function fillSheet(g, pA, pB, pC, color, mat = 1) {
+  const n = Math.max(
+    18,
+    Math.ceil(
+      Math.max(
+        Math.hypot(pB[0] - pA[0], pB[1] - pA[1], pB[2] - pA[2]),
+        Math.hypot(pC[0] - pA[0], pC[1] - pA[1], pC[2] - pA[2]),
+        Math.hypot(pC[0] - pB[0], pC[1] - pB[1], pC[2] - pB[2])
+      ) * 1.4
+    )
+  );
+  for (let i = 0; i <= n; i += 1) {
+    const u = i / n;
+    const q0 = [
+      pA[0] + (pB[0] - pA[0]) * u,
+      pA[1] + (pB[1] - pA[1]) * u,
+      pA[2] + (pB[2] - pA[2]) * u,
+    ];
+    const q1 = [
+      pA[0] + (pC[0] - pA[0]) * u,
+      pA[1] + (pC[1] - pA[1]) * u,
+      pA[2] + (pC[2] - pA[2]) * u,
+    ];
+    strand(g, [q0, q1], color, 0.75, mat);
+  }
+}
+
+export const APEX_PART_V3_BUILDERS = Object.freeze({
+  // 1. Icecrown Mammoth — Spiral Ice-Crystal Tusk Crown & Thick Snow-Fur Mount
+  c7_apex_part_icecrown_mammoth: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(72, 108, 86, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 24,
+        rz: 22,
+        baseHex: 0x3b2618,
+        padKind: 'fur',
+        padHex: 0xdbe7f2,
+        trimHex: 0x9fb8cc,
+      });
+      const fur = dualTonePaint('fur', 0x6b472d, 'fur', 0xe8f3fa, 4);
+      const ivory = paint('endgrain', 0xf3eee0);
+      const ice = paint('glaze', 0x67d4ff);
+      const iron = paint('metal', 0x4b5563);
+
+      // Thick snow-dusted woolly mammoth jaw-socket mount
+      g.ellipsoid(cx, 16, cz - 8, 16, 8, 14, fur);
+      for (const s of [-1, 1]) {
+        sweepCurve(g, [[cx + s * 10, 18, cz - 6], [cx + s * 15, 11, cz + 4]], 3.2, 1.5, fur);
+      }
+      // Colossal upward-spiraling permafrost ivory tusk + twin iron war-bands + ice-crown crystals
+      const tuskPts = [];
+      for (let i = 0; i <= 24; i += 1) {
+        const t = i / 24;
+        const x = cx + Math.sin(t * 2.4) * 11 * t;
+        const y = 17 + t * t * 76 + t * 8;
+        const z = cz - 8 + Math.sin(t * 1.45) * 34;
+        tuskPts.push([x, y, z]);
+      }
+      sweepCurve(g, tuskPts, 8.2, 1.4, ivory);
+      for (const idx of [5, 12]) {
+        const [bx, by, bz] = tuskPts[idx];
+        g.ellipsoid(bx, by, bz, 7.2 - idx * 0.25, 2.2, 7.2 - idx * 0.25, iron, 'trophy_gleam');
+      }
+      for (let i = 4; i <= 21; i += 3) {
+        const [tx, ty, tz] = tuskPts[i];
+        const s = i % 2 ? 1 : -1;
+        sweepCurve(
+          g,
+          [[tx, ty, tz], [tx + s * 7, ty + 9, tz - 4]],
+          2.4,
+          0.8,
+          ice,
+          'trophy_gleam'
+        );
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 2. Frostwing Icedrake — Translucent Hoarfrost Prism Reverse-Scale Wing-Spine Cluster
+  c7_apex_part_frostwing_icedrake: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(94, 96, 56, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 30,
+        rz: 17,
+        baseHex: 0x263447,
+        padHex: 0x1c3d5a,
+        trimHex: 0x9ec5e6,
+      });
+      const bonePaint = paint('ashlar', 0x627894);
+      const frostMem = dualTonePaint('feather', 0x4bb7e8, 'glaze', 0xd7f4ff, 3);
+      const prism = paint('glaze', 0x9be8ff);
+
+      const hub = [cx - 18, 15, cz];
+      g.ellipsoid(hub[0], 14, cz, 9, 6, 8, bonePaint);
+      const tips = [
+        [cx - 34, 82, cz - 3],
+        [cx - 4, 89, cz + 4],
+        [cx + 28, 74, cz - 2],
+        [cx + 38, 42, cz + 3],
+      ];
+      for (let i = 0; i < tips.length - 1; i += 1) {
+        fillSheet(g, hub, tips[i], tips[i + 1], frostMem);
+      }
+      fillSheet(g, hub, tips[3], [cx + 22, 13, cz], frostMem);
+      for (const tip of tips) {
+        sweepCurve(g, [hub, tip], 3.4, 1.1, bonePaint);
+      }
+      // Jagged frost prism reverse-scale cluster erupting along carpal joint & wing ribs
+      for (let k = 0; k < 7; k += 1) {
+        const t = k / 6;
+        const bx = hub[0] + (tips[1][0] - hub[0]) * t;
+        const by = hub[1] + (tips[1][1] - hub[1]) * t;
+        sweepCurve(
+          g,
+          [[bx, by, cz], [bx - 4 + (k % 3) * 3, by + 11, cz + (k % 2 ? 6 : -6)]],
+          2.3,
+          0.8,
+          prism,
+          'trophy_gleam'
+        );
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 3. Avalanche Sabertooth — Twin Curved Serrated Hoarfrost Canines & White-Tiger Striped Jaw Mount
+  c7_apex_part_avalanche_sabertooth: {
+    vs: 0.0065,
+    build(id, ctx) {
+      const g = grid(76, 104, 72, 0.0065);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 25,
+        rz: 20,
+        baseHex: 0x333c4a,
+        padKind: 'fur',
+        padHex: 0xe6edf5,
+        trimHex: 0xb8c9dc,
+      });
+      const tigerFur = (x, y, z) =>
+        Math.sin(x * 0.35 + y * 0.22) > 0.48
+          ? paint('fur', 0x2c3646)(x, y, z)
+          : paint('fur', 0xe8eff7)(x, y, z);
+      const fang = paint('endgrain', 0xf7fbff);
+      const frost = paint('glaze', 0x4cc9ff);
+
+      // Striped white-tiger upper maxilla & fur collar
+      g.ellipsoid(cx, 17, cz - 6, 19, 8, 14, tigerFur);
+      for (const s of [-1, 1]) {
+        const fx = cx + s * 13;
+        const pts = [
+          [fx, 18, cz - 5],
+          [fx + s * 3, 44, cz + 6],
+          [fx + s * 2, 72, cz + 15],
+          [fx - s * 2, 95, cz + 11],
+        ];
+        sweepCurve(g, pts, 5.2, 1.1, fang);
+        // Inner hoarfrost blood-groove & rear sawtooth serrations
+        sweepCurve(
+          g,
+          pts.map(([px, py, pz]) => [px - s * 1.5, py, pz + 1.5]),
+          1.8,
+          0.7,
+          frost,
+          'trophy_gleam'
+        );
+        for (let k = 0; k < 5; k += 1) {
+          const sy = 30 + k * 12;
+          const sz = cz + 2 + k * 2.4;
+          strand(g, [[fx, sy, sz], [fx, sy + 4, sz - 5]], frost, 1.1, 'trophy_gleam');
+        }
+        // Secondary carnassial ice-tooth
+        sweepCurve(g, [[cx + s * 6, 18, cz - 2], [cx + s * 5, 36, cz + 5]], 2.8, 0.9, fang);
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 4. Sandstorm Hornwhale — Helical Wind-Eroded Sand-Gold Drill-Horn & Baleen Brow Plate
+  c7_apex_part_sandstorm_hornwhale: {
+    vs: 0.0075,
+    build(id, ctx) {
+      const g = grid(70, 126, 70, 0.0075);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 23,
+        rz: 23,
+        baseHex: 0x5c3718,
+        padHex: 0x8f4719,
+        trimHex: 0xe3ad3b,
+      });
+      const baleen = dualTonePaint('scale', 0x6e431f, 'timber', 0x9c622b, 3);
+      const sandGold = paint('metal', 0xdfa234);
+      const hornCore = paint('endgrain', 0xf2d99b);
+
+      // Armored whale-baleen brow shield with ribbed plates
+      g.ellipsoid(cx, 15, cz, 18, 6, 18, baleen);
+      for (let a = 0; a < 8; a += 1) {
+        const ang = (a * Math.PI) / 4;
+        strand(
+          g,
+          [
+            [cx + Math.cos(ang) * 8, 17, cz + Math.sin(ang) * 8],
+            [cx + Math.cos(ang) * 19, 12, cz + Math.sin(ang) * 19],
+          ],
+          baleen,
+          1.6
+        );
+      }
+      // Towering helical sand-gold drill horn + dual counter-spiraling fluted ridges
+      turnAxisY(
+        g,
+        cx,
+        cz,
+        [
+          [16, 11.5],
+          [38, 9.2],
+          [68, 6.4],
+          [98, 3.5],
+          [121, 1.1],
+        ],
+        hornCore
+      );
+      for (const phase of [0, Math.PI]) {
+        const spiral = [];
+        for (let y = 17; y <= 118; y += 3) {
+          const t = (y - 17) / 101;
+          const rad = 11.2 * (1 - t * 0.86);
+          const ang = phase + t * Math.PI * 5.5;
+          spiral.push([cx + Math.cos(ang) * rad, y, cz + Math.sin(ang) * rad]);
+        }
+        sweepCurve(g, spiral, 2.2, 0.8, sandGold, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 5. Goldplate Scorpking — Gilded Heavy Great-Chela & Amber Venom-Crystal Tail Hook
+  c7_apex_part_goldplate_scorpking: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(74, 88, 98, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 24,
+        rz: 30,
+        baseHex: 0x4d2d14,
+        padHex: 0x6b1d24,
+        trimHex: 0xf0b429,
+      });
+      const goldShell = dualTonePaint('metal', 0xe6a822, 'scale', 0xb86f14, 4);
+      const darkChitin = paint('ashlar', 0x542c12);
+      const amber = paint('glaze', 0xff6b1a);
+
+      // Bulbous gilded heavy pincer chela (palm + serrated upper & lower crushing jaws)
+      sweepCurve(
+        g,
+        [[cx - 6, 14, cz - 20], [cx - 6, 23, cz - 2], [cx - 5, 25, cz + 12]],
+        6.5,
+        9.5,
+        goldShell
+      );
+      sweepCurve(
+        g,
+        [[cx - 5, 29, cz + 10], [cx - 4, 34, cz + 26], [cx - 5, 27, cz + 40]],
+        5.0,
+        1.3,
+        goldShell
+      );
+      sweepCurve(
+        g,
+        [[cx - 5, 19, cz + 10], [cx - 4, 16, cz + 25], [cx - 5, 22, cz + 38]],
+        4.4,
+        1.2,
+        darkChitin
+      );
+      for (const zt of [cz + 18, cz + 24, cz + 30]) {
+        g.ellipsoid(cx - 5, 25, zt, 1.6, 2.5, 1.6, 0xfff3c4, 'trophy_gleam');
+      }
+      // Companion arched scorpion tail-hook with glowing amber venom-crystal stinger
+      sweepCurve(
+        g,
+        [
+          [cx + 11, 14, cz - 16],
+          [cx + 15, 38, cz - 22],
+          [cx + 14, 64, cz - 10],
+          [cx + 10, 78, cz + 10],
+        ],
+        4.6,
+        2.4,
+        darkChitin
+      );
+      g.ellipsoid(cx + 10, 77, cz + 13, 4.8, 4.4, 5.8, amber, 'trophy_gleam');
+      sweepCurve(
+        g,
+        [[cx + 10, 76, cz + 17], [cx + 9, 64, cz + 27]],
+        2.2,
+        0.8,
+        amber,
+        'trophy_gleam'
+      );
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 6. Redsand Frilldrake — Deployed Crimson Fan-Shaped Threat Neck-Frill & Sand Crystals
+  c7_apex_part_redsand_frilldrake: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(104, 92, 54, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 30,
+        rz: 17,
+        baseHex: 0x542615,
+        padHex: 0x8c3b16,
+        trimHex: 0xe3a83b,
+      });
+      const boneRib = paint('endgrain', 0xf3d7b0);
+      const frillWeb = (x, y, z) => {
+        const d = Math.hypot(x - cx, y - 20);
+        if (Math.abs(d - 34) < 3.2) return paint('silk', 0xf6c445)(x, y, z);
+        return ((Math.floor(d / 4) + (x >> 2)) & 1)
+          ? paint('silk', 0xd62828)(x, y, z)
+          : paint('scale', 0xf77f00)(x, y, z);
+      };
+      const sandCrystal = paint('glaze', 0xffbe3b);
+
+      const hub = [cx, 16, cz];
+      g.ellipsoid(cx, 15, cz, 12, 6, 8, paint('scale', 0x7c2d12));
+      const ribs = [];
+      for (let i = 0; i <= 6; i += 1) {
+        const ang = Math.PI * (0.1 + (0.8 * i) / 6);
+        const len = i === 3 ? 68 : i === 2 || i === 4 ? 64 : 54;
+        ribs.push([
+          cx - Math.cos(ang) * (len * 0.72),
+          18 + Math.sin(ang) * len,
+          cz + (i % 2 ? 3 : -3),
+        ]);
+      }
+      for (let i = 0; i < ribs.length - 1; i += 1) {
+        fillSheet(g, hub, ribs[i], ribs[i + 1], frillWeb);
+      }
+      for (const rTip of ribs) {
+        sweepCurve(g, [hub, rTip], 2.5, 0.9, boneRib);
+      }
+      for (const s of [-1, 1]) {
+        sweepCurve(
+          g,
+          [[cx + s * 12, 13, cz + 2], [cx + s * 19, 27, cz + 7]],
+          3.0,
+          0.9,
+          sandCrystal,
+          'trophy_gleam'
+        );
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 7. Riptide Seawyrm — Azure Vortex Electro-Dorsal Fin Crest & Pearl-Coral Cradle
+  c7_apex_part_riptide_seawyrm: {
+    vs: 0.0068,
+    build(id, ctx) {
+      const g = grid(84, 102, 66, 0.0068);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 26,
+        rz: 20,
+        baseHex: 0x1d354d,
+        padHex: 0x134e5e,
+        trimHex: 0x7dd3fc,
+      });
+      const coral = paint('ashlar', 0xe06377);
+      const finScale = dualTonePaint('scale', 0x0369a1, 'glaze', 0x22d3ee, 3);
+      const spineBone = paint('endgrain', 0xe0f7ff);
+
+      // Living pink-coral & sea-pearl reef cradle
+      g.ellipsoid(cx, 15, cz, 18, 6, 12, coral);
+      for (const sx of [-13, 13]) {
+        g.ellipsoid(cx + sx, 17, cz + 6, 3.6, 3.6, 3.6, 0xfef9eb, 'trophy_gleam');
+      }
+      const baseHub = [cx - 10, 17, cz];
+      const rays = [
+        [cx - 28, 66, cz - 3],
+        [cx - 8, 92, cz + 3],
+        [cx + 16, 84, cz - 2],
+        [cx + 30, 52, cz + 3],
+        [cx + 18, 17, cz],
+      ];
+      for (let i = 0; i < rays.length - 1; i += 1) {
+        fillSheet(g, baseHub, rays[i], rays[i + 1], finScale);
+      }
+      for (let i = 0; i < 4; i += 1) {
+        sweepCurve(g, [baseHub, rays[i]], 3.0, 1.0, spineBone, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 8. Ironbeak Hammershark — Dark-Steel T-Hammer Cephalofoil Rostrum & Serrated Tooth Arch
+  c7_apex_part_ironbeak_hammershark: {
+    vs: 0.0075,
+    build(id, ctx) {
+      const g = grid(108, 76, 68, 0.0075);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 26,
+        rz: 20,
+        baseHex: 0x222933,
+        padHex: 0x16324a,
+        trimHex: 0x8ea4ba,
+      });
+      const darkSteel = dualTonePaint('metal', 0x323a46, 'ashlar', 0x526071, 4);
+      const boneJaw = paint('endgrain', 0xd8dee6);
+      const cyanOrb = paint('glaze', 0x38bdf8);
+
+      // Vertical cranial neck column rising from mount
+      sweepCurve(g, [[cx, 12, cz - 2], [cx, 44, cz]], 8.5, 7.0, darkSteel);
+      // Wide T-shaped black-iron cephalofoil hammer wings (x = cx - 44 .. cx + 44)
+      for (const s of [-1, 1]) {
+        sweepCurve(
+          g,
+          [
+            [cx, 48, cz + 1],
+            [cx + s * 22, 51, cz + 6],
+            [cx + s * 44, 53, cz + 1],
+          ],
+          7.6,
+          5.2,
+          darkSteel
+        );
+        // Leading metallic battering ridge & glowing orbital socket at hammer tip
+        sweepCurve(
+          g,
+          [[cx + s * 6, 50, cz + 8], [cx + s * 41, 53, cz + 6]],
+          2.6,
+          1.6,
+          boneJaw,
+          'trophy_gleam'
+        );
+        g.ellipsoid(cx + s * 45, 53, cz + 2, 3.2, 3.2, 3.8, cyanOrb, 'trophy_gleam');
+      }
+      // Curved lower shark jaw arch bristling with serrated white teeth
+      for (const s of [-1, 1]) {
+        sweepCurve(
+          g,
+          [[cx, 25, cz + 13], [cx + s * 15, 29, cz + 5], [cx + s * 18, 35, cz - 4]],
+          3.4,
+          2.2,
+          boneJaw
+        );
+      }
+      for (let tx = -12; tx <= 12; tx += 4) {
+        const tz = cz + 12 - Math.round((tx * tx) / 26);
+        strand(g, [[cx + tx, 27, tz], [cx + tx, 34, tz + 2]], 0xf8fafc, 1.0, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 9. Coralback Seaturtle — Ancient Carapace Shield Overgrown with Red-White Staghorn Coral
+  c7_apex_part_coralback_seaturtle: {
+    vs: 0.0075,
+    build(id, ctx) {
+      const g = grid(84, 92, 86, 0.0075);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 26,
+        rz: 26,
+        baseHex: 0x3d2b1f,
+        padHex: 0x164e52,
+        trimHex: 0xd4a34b,
+      });
+      const shell = dualTonePaint('scale', 0x155e59, 'ashlar', 0x26786f, 5);
+      const plastron = paint('endgrain', 0xe8d7b0);
+      const redCoral = paint('glaze', 0xf43f5e);
+      const whiteCoral = paint('ashlar', 0xfff5eb);
+      const cyanCoral = paint('glaze', 0x2dd4bf);
+
+      // Ancient domed hexagonal-scute turtle carapace tilted heroically on cradle
+      g.ellipsoid(cx, 22, cz, 28, 12, 30, shell);
+      g.ellipsoid(cx, 15, cz, 29, 3.5, 31, plastron);
+      for (let ring = -18; ring <= 18; ring += 12) {
+        strand(g, [[cx - 22, 28, cz + ring], [cx + 22, 28, cz + ring]], plastron, 1.3);
+      }
+      // Symbiotic red, ivory-white & turquoise staghorn coral antlers growing from carapace
+      const branches = [
+        { p: [[cx, 30, cz], [cx, 62, cz - 4], [cx - 10, 84, cz - 8]], c: redCoral },
+        { p: [[cx, 62, cz - 4], [cx + 12, 82, cz + 3]], c: redCoral },
+        { p: [[cx - 12, 28, cz + 6], [cx - 22, 58, cz + 12], [cx - 16, 74, cz + 18]], c: whiteCoral },
+        { p: [[cx + 12, 28, cz + 5], [cx + 23, 56, cz + 10], [cx + 28, 72, cz + 2]], c: whiteCoral },
+        { p: [[cx + 4, 29, cz - 12], [cx + 10, 54, cz - 20]], c: cyanCoral },
+      ];
+      for (const b of branches) {
+        sweepCurve(g, b.p, 3.6, 1.3, b.c, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 10. Magmacrown Tyrant — Molten-Fissured Obsidian Crown & Sweeping Great-Horns
+  c7_apex_part_magmacrown_tyrant: {
+    vs: 0.0072,
+    build(id, ctx) {
+      const g = grid(88, 94, 78, 0.0072);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 27,
+        rz: 23,
+        baseHex: 0x261d1d,
+        padHex: 0x6e1717,
+        trimHex: 0xd97724,
+      });
+      const obsidian = (x, y, z) =>
+        ((x + y + z) % 11 === 0)
+          ? paint('glaze', 0xff621a)(x, y, z)
+          : paint('ashlar', 0x252329)(x, y, z);
+      const magma = dualTonePaint('glaze', 0xff4d00, 'glaze', 0xffe066, 3);
+
+      // Heavy obsidian cranial brow-crest with glowing lava channels
+      g.ellipsoid(cx, 19, cz + 4, 22, 9, 15, obsidian);
+      // Central sovereign magma horn + twin sweeping lateral obsidian-ember horns
+      sweepCurve(
+        g,
+        [[cx, 23, cz + 6], [cx, 56, cz - 4], [cx, 88, cz - 18]],
+        6.5,
+        1.3,
+        obsidian
+      );
+      sweepCurve(
+        g,
+        [[cx, 24, cz + 9], [cx, 56, cz - 1], [cx, 85, cz - 15]],
+        2.2,
+        0.8,
+        magma,
+        'trophy_gleam'
+      );
+      for (const s of [-1, 1]) {
+        sweepCurve(
+          g,
+          [
+            [cx + s * 13, 20, cz + 4],
+            [cx + s * 28, 46, cz - 5],
+            [cx + s * 34, 76, cz - 19],
+          ],
+          5.4,
+          1.2,
+          obsidian
+        );
+        sweepCurve(
+          g,
+          [[cx + s * 14, 22, cz + 6], [cx + s * 31, 68, cz - 15]],
+          1.8,
+          0.8,
+          magma,
+          'trophy_gleam'
+        );
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 11. Ashplume Firebird — Ember-to-Gold Gradient Tail-Plume Sheaf & Fire-Jade Core
+  c7_apex_part_ashplume_firebird: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(86, 122, 58, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 25,
+        rz: 18,
+        baseHex: 0x332222,
+        padHex: 0x7a1c1c,
+        trimHex: 0xf2a93b,
+      });
+      const fireJade = paint('glaze', 0xff451a);
+      const quill = paint('metal', 0xd99b26);
+      const plumeGrad = (x, y, z) => {
+        if (y > 92) return paint('feather', 0xffe46b)(x, y, z);
+        if (y > 58) return paint('feather', 0xf26419)(x, y, z);
+        return paint('feather', 0x46424a)(x, y, z);
+      };
+
+      // Glowing Fire-Jade core nestled in gilded brazier claws
+      g.ellipsoid(cx, 18, cz, 10, 8, 9, fireJade, 'trophy_gleam');
+      // Central towering phoenix-like tail plume + twin flanking ember plumes
+      const mainQuill = [[cx, 18, cz], [cx, 66, cz + 3], [cx, 115, cz - 4]];
+      sweepCurve(g, mainQuill, 2.5, 0.9, quill, 'trophy_gleam');
+      for (const s of [-1, 1]) {
+        fillSheet(g, [cx, 26, cz], [cx + s * 18, 72, cz + 2], [cx, 114, cz - 4], plumeGrad);
+        const sideQuill = [
+          [cx + s * 6, 17, cz],
+          [cx + s * 24, 56, cz - 2],
+          [cx + s * 34, 96, cz - 6],
+        ];
+        sweepCurve(g, sideQuill, 2.1, 0.8, quill, 'trophy_gleam');
+        fillSheet(
+          g,
+          [cx + s * 6, 22, cz],
+          [cx + s * 37, 62, cz - 3],
+          [cx + s * 34, 95, cz - 6],
+          plumeGrad
+        );
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 12. Blacksteel Taildrake — Morningstar-Flanged Blacksteel Heavy Tail-Mace Segment
+  c7_apex_part_blacksteel_taildrake: {
+    vs: 0.0075,
+    build(id, ctx) {
+      const g = grid(84, 78, 98, 0.0075);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 25,
+        rz: 30,
+        baseHex: 0x2b2626,
+        padHex: 0x5c2318,
+        trimHex: 0xa1a8b3,
+      });
+      const blacksteel = dualTonePaint('metal', 0x272a30, 'ashlar', 0x464c57, 4);
+      const bladeEdge = paint('metal', 0xc9d2de);
+      const emberVein = paint('glaze', 0xf97316);
+
+      // Iron cradle supports + severed armored tail-stalk leading into colossal morningstar mace bulb
+      sweepCurve(
+        g,
+        [[cx, 14, cz - 26], [cx, 28, cz - 8], [cx, 36, cz + 12]],
+        7.5,
+        13.5,
+        blacksteel
+      );
+      g.ellipsoid(cx, 36, cz + 14, 17, 16, 22, blacksteel);
+      g.ellipsoid(cx, 37, cz + 14, 7, 17.5, 16, emberVein, 'trophy_gleam');
+
+      // 6 radiating flanged blacksteel morningstar blades & spikes
+      for (let i = 0; i < 6; i += 1) {
+        const ang = (i * Math.PI) / 3;
+        const dx = Math.cos(ang);
+        const dy = Math.sin(ang);
+        const p0 = [cx + dx * 12, 36 + dy * 12, cz + 2];
+        const p1 = [cx + dx * 29, 36 + dy * 25, cz + 15];
+        const p2 = [cx + dx * 12, 36 + dy * 12, cz + 28];
+        fillSheet(g, p0, p1, p2, bladeEdge, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 13. Brimstone Twinsalamander — Yellow-Green Sulfur Crystal Cluster & Twin Violet-Crimson Venom Horns
+  c7_apex_part_brimstone_twinsalamander: {
+    vs: 0.0068,
+    build(id, ctx) {
+      const g = grid(84, 92, 72, 0.0068);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 26,
+        rz: 21,
+        baseHex: 0x2e2330,
+        padHex: 0x4b1d52,
+        trimHex: 0xd4b838,
+      });
+      const sulfur = dualTonePaint('glaze', 0xd9f938, 'ashlar', 0xa3c91c, 3);
+      const venomSacL = paint('scale', 0xc99718);
+      const venomSacR = paint('scale', 0x9d2880);
+      const hornTox = dualTonePaint('glaze', 0xc026d3, 'scale', 0x7e1d5f, 3);
+
+      // Fused twin venom-gland bulbs (brimstone gold left, toxic violet-crimson right)
+      g.ellipsoid(cx - 11, 22, cz, 13, 12, 13, venomSacL);
+      g.ellipsoid(cx + 11, 22, cz, 13, 12, 13, venomSacR);
+
+      // Twin curving toxic gland-horns rising symmetrically & twisting inward
+      for (const s of [-1, 1]) {
+        sweepCurve(
+          g,
+          [
+            [cx + s * 12, 28, cz],
+            [cx + s * 22, 54, cz + 5],
+            [cx + s * 14, 83, cz - 4],
+          ],
+          5.2,
+          1.2,
+          hornTox
+        );
+      }
+      // Yellow-green sulfur crystal prism cluster erupting between the twin sacs
+      const crystals = [
+        [[cx, 20, cz + 2], [cx, 72, cz + 9]],
+        [[cx - 4, 20, cz - 2], [cx - 12, 58, cz - 12]],
+        [[cx + 4, 20, cz - 2], [cx + 13, 60, cz - 11]],
+        [[cx - 3, 18, cz + 6], [cx - 14, 46, cz + 17]],
+        [[cx + 3, 18, cz + 6], [cx + 15, 48, cz + 16]],
+      ];
+      for (const c of crystals) {
+        sweepCurve(g, c, 4.0, 1.2, sulfur, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 14. Crystalcluster Blinddrake — Subterranean Violet-White Echo-Resonance Faceted Crystal Skull-Plate
+  c7_apex_part_crystalcluster_blinddrake: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(82, 102, 78, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 25,
+        rz: 23,
+        baseHex: 0x272438,
+        padHex: 0x3b1f5e,
+        trimHex: 0xc2b8e8,
+      });
+      const skullPlate = dualTonePaint('ashlar', 0xd6d3e6, 'scale', 0x7c749e, 4);
+      const violetCrys = paint('glaze', 0xa855f7);
+      const whiteCrys = paint('glaze', 0xf3e8ff);
+      const cyanCrys = paint('glaze', 0x38bdf8);
+
+      // Blinddrake echo-chamber domed cranium armor plate with acoustic ridges
+      g.ellipsoid(cx, 19, cz, 20, 9, 19, skullPlate);
+      const spires = [
+        { p: [[cx, 22, cz], [cx, 94, cz - 3]], r: 6.2, c: violetCrys },
+        { p: [[cx - 7, 21, cz + 4], [cx - 22, 78, cz + 12]], r: 4.8, c: whiteCrys },
+        { p: [[cx + 7, 21, cz + 4], [cx + 23, 75, cz + 10]], r: 4.8, c: violetCrys },
+        { p: [[cx - 8, 21, cz - 5], [cx - 24, 66, cz - 15]], r: 4.4, c: cyanCrys },
+        { p: [[cx + 8, 21, cz - 5], [cx + 25, 69, cz - 14]], r: 4.4, c: whiteCrys },
+        { p: [[cx, 20, cz + 8], [cx, 58, cz + 23]], r: 3.8, c: cyanCrys },
+      ];
+      for (const s of spires) {
+        sweepCurve(g, s.p, s.r, 1.3, s.c, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 15. Gloomfungus Scythebug — Violet-Black Giant Mantis-Scythe Forelimb Parasitized by Glowing Blue Spore-Fungi
+  c7_apex_part_gloomfungus_scythebug: {
+    vs: 0.007,
+    build(id, ctx) {
+      const g = grid(88, 96, 74, 0.007);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 25,
+        rz: 21,
+        baseHex: 0x241f36,
+        padHex: 0x1e3a4c,
+        trimHex: 0x818cf8,
+      });
+      const chitin = dualTonePaint('scale', 0x2e1f5e, 'metal', 0x1a1438, 4);
+      const scytheEdge = paint('glaze', 0x6366f1);
+      const stalk = paint('endgrain', 0xdbeafe);
+      const capGlow = dualTonePaint('glaze', 0x22d3ee, 'silk', 0xa855f7, 3);
+
+      // Heavy serrated insect coxa/femur rising into sweeping curved mantis reaper-blade
+      const femur = [[cx - 14, 14, cz - 6], [cx - 22, 46, cz - 2], [cx - 8, 76, cz + 2]];
+      const bladeTip = [cx + 32, 34, cz + 8];
+      sweepCurve(g, femur, 6.2, 4.5, chitin);
+      sweepCurve(g, [[cx - 8, 76, cz + 2], [cx + 14, 62, cz + 6], bladeTip], 4.5, 1.1, chitin);
+      fillSheet(g, [cx - 15, 48, cz - 1], [cx - 7, 74, cz + 2], bladeTip, scytheEdge);
+
+      // Serrated inner chitin saw-barbs
+      for (let k = 0; k < 5; k += 1) {
+        const t = k / 4;
+        const bx = -4 + t * 28;
+        const by = 60 - t * 22;
+        strand(g, [[cx + bx, by, cz + 4], [cx + bx - 5, by - 9, cz + 6]], 0xe0e7ff, 1.1);
+      }
+      // Parasitic bioluminescent cave mushrooms sprouting from joint & carapace
+      const mushrooms = [
+        { base: [cx - 18, 34, cz + 2], top: [cx - 26, 54, cz + 10], r: 8.5 },
+        { base: [cx - 10, 74, cz + 2], top: [cx - 12, 90, cz - 4], r: 7.2 },
+        { base: [cx - 8, 16, cz + 4], top: [cx + 2, 32, cz + 14], r: 6.4 },
+      ];
+      for (const m of mushrooms) {
+        sweepCurve(g, [m.base, m.top], 2.2, 1.5, stalk);
+        g.ellipsoid(m.top[0], m.top[1], m.top[2], m.r, 3.4, m.r, capGlow, 'trophy_gleam');
+      }
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+
+  // 16. Darkmagnet Armorrhino — U-Shaped Electromagnetic Heavy Nasal Horn-Armor Adhering Magnetite Shards
+  c7_apex_part_darkmagnet_armorrhino: {
+    vs: 0.0072,
+    build(id, ctx) {
+      const g = grid(88, 98, 76, 0.0072);
+      const { cx, cz } = sculptTrophyPedestalV3(g, {
+        rx: 27,
+        rz: 22,
+        baseHex: 0x232730,
+        padHex: 0x28324e,
+        trimHex: 0x7c93c9,
+      });
+      const lodestone = dualTonePaint('metal', 0x232733, 'ashlar', 0x454d5e, 4);
+      const flux = dualTonePaint('glaze', 0x38bdf8, 'glaze', 0x818cf8, 2);
+      const oreShard = paint('ashlar', 0x6b7280);
+
+      // Massive armored rhino nasal brow-bridge
+      g.ellipsoid(cx, 18, cz - 2, 22, 8, 15, lodestone);
+      // U-shaped twin electromagnetic lodestone pole-horns + flux coils + adhered magnetite ore chunks
+      for (const s of [-1, 1]) {
+        const polePts = [
+          [cx + s * 15, 20, cz - 2],
+          [cx + s * 25, 48, cz + 5],
+          [cx + s * 21, 88, cz + 10],
+        ];
+        sweepCurve(g, polePts, 6.4, 2.4, lodestone);
+        // Glowing cyan-indigo magnetic pole cap & flux line
+        g.ellipsoid(cx + s * 21, 89, cz + 10, 3.6, 3.2, 3.6, flux, 'trophy_gleam');
+        sweepCurve(
+          g,
+          polePts.map(([px, py, pz]) => [px - s * 2.5, py, pz + 2]),
+          1.8,
+          1.0,
+          flux,
+          'trophy_gleam'
+        );
+        // Adhered jagged magnetite ore fragments bridged directly onto the magnetic pole faces
+        for (const oy of [38, 58, 76]) {
+          g.box(
+            cx + s * 24,
+            oy - 3,
+            cz + 2,
+            cx + s * 31,
+            oy + 3,
+            cz + 9,
+            oreShard
+          );
+        }
+      }
+      // Arc of magnetic flux Discharge bridging across the U-gap between the two horn tips
+      sweepCurve(
+        g,
+        [[cx - 19, 82, cz + 10], [cx, 74, cz + 12], [cx + 19, 82, cz + 10]],
+        1.6,
+        1.6,
+        flux,
+        'trophy_gleam'
+      );
+      return finishV3Trophy(id, g, ctx);
+    },
+  },
+});

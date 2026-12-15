@@ -17,6 +17,7 @@ import {
   QuestChainGraphBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { buildNarrativeZeroVisual } from './deepwellVoxelBuilder.js';
+import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
 
 const ZERO_BOUNDS = Object.freeze({
   min: Object.freeze({ x: 0, y: 0, z: 0 }),
@@ -1579,5 +1580,5 @@ const RAW_LIVING_NPC_SPECS = Object.freeze([
 ]);
 
 export const LIVING_NPC_ENCOUNTER_ENTRIES = Object.freeze(
-  RAW_LIVING_NPC_SPECS.map((spec, idx) => createLivingNpcEncounterEntry(spec, idx))
+  RAW_LIVING_NPC_SPECS.map((spec, idx) => upgradeDeepwellPart1Entry(createLivingNpcEncounterEntry(spec, idx)))
 );

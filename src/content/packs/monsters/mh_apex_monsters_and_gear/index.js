@@ -22,8 +22,8 @@ import {
   IsekaiRelicAndGuildArtifactBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
 import { APEX_GEAR_SPECS } from './apexGearSpecs.js';
-import { APEX_MONSTER_SPECS } from './apexMonsterSpecs.js';
-import { APEX_PART_SPECS } from './apexPartSpecs.js';
+import { APEX_MONSTER_SPECS, APEX_MONSTER_V3_BUILDERS } from './apexMonsterSpecs.js';
+import { APEX_PART_SPECS, APEX_PART_V3_BUILDERS } from './apexPartSpecs.js';
 import {
   buildApexAssetVisual,
   makeApexEnvelopeBounds,
@@ -485,7 +485,7 @@ function createApexGearEntry(spec) {
 }
 
 export const APEX_MONSTER_ENTRIES = Object.freeze(APEX_MONSTER_SPECS.map(createApexMonsterEntry).map(masterEntry));
-export const APEX_PART_ENTRIES = Object.freeze(APEX_PART_SPECS.map(createApexPartEntry));
+export const APEX_PART_ENTRIES = Object.freeze(APEX_PART_SPECS.map(createApexPartEntry).map(masterPartEntry));
 export const APEX_GEAR_ENTRIES = Object.freeze(APEX_GEAR_SPECS.map(createApexGearEntry));
 
 const ALL_ENTRIES = Object.freeze([
@@ -550,5 +550,40 @@ export default pack;
 
 function masterEntry(entry) {
   if (entry.id === 'c7_apex_frostwing_icedrake') return upgrade(entry, (id, ctx) => ungulateOrDrake(id, ctx, true), 0.032, [271, 87, 258]);
+  const spans = {
+    c7_apex_icecrown_mammoth: [69, 117, 201],
+    c7_apex_avalanche_sabertooth: [43, 75, 190],
+    c7_apex_sandstorm_hornwhale: [155, 55, 264],
+    c7_apex_goldplate_scorpking: [111, 112, 159],
+    c7_apex_redsand_frilldrake: [133, 86, 205],
+    c7_apex_riptide_seawyrm: [115, 87, 235],
+    c7_apex_ironbeak_hammershark: [141, 86, 197],
+  };
+  const v3 = APEX_MONSTER_V3_BUILDERS[entry.id];
+  if (v3) return upgrade(entry, v3.build, v3.vs, spans[entry.id]);
+  return entry;
+}
+
+function masterPartEntry(entry) {
+  const spans = {
+    c7_apex_part_icecrown_mammoth: [49, 103, 50],
+    c7_apex_part_frostwing_icedrake: [75, 96, 35],
+    c7_apex_part_avalanche_sabertooth: [51, 97, 41],
+    c7_apex_part_sandstorm_hornwhale: [47, 122, 47],
+    c7_apex_part_goldplate_scorpking: [49, 82, 72],
+    c7_apex_part_redsand_frilldrake: [75, 87, 35],
+    c7_apex_part_riptide_seawyrm: [61, 94, 41],
+    c7_apex_part_ironbeak_hammershark: [99, 59, 41],
+    c7_apex_part_coralback_seaturtle: [59, 86, 63],
+    c7_apex_part_magmacrown_tyrant: [71, 90, 47],
+    c7_apex_part_ashplume_firebird: [75, 116, 37],
+    c7_apex_part_blacksteel_taildrake: [59, 59, 70],
+    c7_apex_part_brimstone_twinsalamander: [53, 85, 43],
+    c7_apex_part_crystalcluster_blinddrake: [52, 96, 48],
+    c7_apex_part_gloomfungus_scythebug: [68, 94, 43],
+    c7_apex_part_darkmagnet_armorrhino: [63, 93, 45],
+  };
+  const v3 = APEX_PART_V3_BUILDERS[entry.id];
+  if (v3) return upgrade(entry, v3.build, v3.vs, spans[entry.id]);
   return entry;
 }

@@ -19,6 +19,7 @@ import {
   MonsterCulinaryIngredientAndDishBase,
   PlaceableInteriorFurnishingBase,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { upgradeMorningstarTourneyEntry } from './mastercraftPart1.js';
 import {
   TOURNEY_PALETTE,
   buildTourneyVoxelHandle,
@@ -1452,7 +1453,7 @@ const ENTRY_SAGA_CINDER_LISTS = (() => {
   });
 })();
 
-const TOURNEY_ENTRIES = Object.freeze([
+const TOURNEY_ENTRIES = Object.freeze(([
   ENTRY_BLD_GRANDSTAND,
   ENTRY_PREM_BAKERY_TEAHOUSE,
   ENTRY_FURN_BREAD_OVEN,
@@ -1465,7 +1466,7 @@ const TOURNEY_ENTRIES = Object.freeze([
   ENTRY_DISH_APPLE_CIDER,
   ENTRY_RELIC_CHAMPION_CHALICE,
   ENTRY_SAGA_CINDER_LISTS,
-]);
+]).map((entry) => upgradeMorningstarTourneyEntry(entry)));
 
 const BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',

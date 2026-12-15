@@ -4,7 +4,7 @@
  *
  * Exports 10 Isekai labyrinth ecology monsters (`IsekaiMonsterEcologyArchetypeBase`)
  * and 4 multi-joint boss colossi (`ArticulatedCreatureSculptBase`), totaling 14
- * articulated micro-voxel creature assets conforming to AssetPackContract v1.
+ * articulated micro-voxel creature assets upgraded 14/14 to V3 Mastercraft.
  */
 
 import {
@@ -20,6 +20,7 @@ import {
   computeMonsterSteppedBounds,
 } from './articulatedMonsterMesher.js';
 import { MONSTER_SCULPT_SPECS } from './monsterSculpts.js';
+import { upgradeIsekaiEcologyMonsterEntry } from './mastercraftPart1.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -228,7 +229,11 @@ function createMonsterEntryDescriptor(spec) {
   return Object.freeze(entry);
 }
 
-const MONSTER_ENTRIES = Object.freeze(MONSTER_SCULPT_SPECS.map(createMonsterEntryDescriptor));
+const MONSTER_ENTRIES = Object.freeze(
+  MONSTER_SCULPT_SPECS.map((spec) =>
+    upgradeIsekaiEcologyMonsterEntry(createMonsterEntryDescriptor(spec))
+  )
+);
 
 export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,

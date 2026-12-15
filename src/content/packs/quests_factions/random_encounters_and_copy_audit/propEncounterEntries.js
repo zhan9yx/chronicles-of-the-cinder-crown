@@ -25,6 +25,8 @@ import {
   freezeEncounterTemplate,
   getEncounterBlueprintBudget,
 } from './encounterPropSculptor.js';
+import { upgradeEncounterPart1Entry } from './mastercraftPart1.js';
+import { upgradeEncounterPart2Entry } from './mastercraftPart2.js';
 
 function createEncounterPropOrRelicEntry(spec) {
   const category = spec.category || 'prop';
@@ -1280,5 +1282,5 @@ const RAW_PROP_ENCOUNTER_SPECS = Object.freeze([
 ]);
 
 export const PROP_ENCOUNTER_ENTRIES = Object.freeze(
-  RAW_PROP_ENCOUNTER_SPECS.map((spec) => createEncounterPropOrRelicEntry(spec))
+  RAW_PROP_ENCOUNTER_SPECS.map((spec) => upgradeEncounterPart2Entry(upgradeEncounterPart1Entry(createEncounterPropOrRelicEntry(spec))))
 );

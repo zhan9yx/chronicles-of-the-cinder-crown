@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/index.js
- * Wave 8 Track C Round C11 Subagent 9/10 Isolated Lazy Asset Pack (Resculpt Wave R3 V2):
+ * Wave 8 Track C Round C11 Subagent 9/10 Isolated Lazy Asset Pack (Session 2 Voxel V3 Part 1/2):
  * pack_c11_deepwell_traps_puzzles_and_camps (32 entries under domain `labyrinth_structures`):
  * - 11 Deepwell Floors 1-100 3D physical trap mechanisms
  * - 11 Deepwell optical / hydraulic / runic 3D puzzle apparatuses
@@ -33,6 +33,8 @@ import {
   DEEPWELL_PUZZLE_APPARATUS_SPECS,
 } from './trapsAndPuzzlesSpecs.js';
 import { DEEPWELL_SAFEHOUSE_AND_CAMP_SPECS } from './safeHousesAndCampSpecs.js';
+import { upgradeC11DeepwellPart1Entry } from './mastercraftPart1.js';
+import { upgradeC11DeepwellPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c11_deepwell_traps_puzzles_and_camps';
 export const PACK_VERSION = '1.0.0';
@@ -391,7 +393,7 @@ function materializeC11Entry(spec) {
     descriptor.buildingMeta = buildingMeta;
   }
 
-  return Object.freeze(descriptor);
+  return upgradeC11DeepwellPart2Entry(upgradeC11DeepwellPart1Entry(Object.freeze(descriptor)));
 }
 
 export const DEEPWELL_PHYSICAL_TRAP_ENTRIES = Object.freeze(

@@ -19,6 +19,7 @@ import {
   computeSteppedBounds,
 } from './copperanvilMesher.js';
 import { COPPERANVIL_ASSET_SPECS } from './copperanvilCatalog.js';
+import { upgradeCopperanvilEntry } from './mastercraftPart1.js';
 
 export const COPPERANVIL_POLITY_IDS = Object.freeze(['commonwealth_copperanvil']);
 
@@ -425,7 +426,7 @@ function createCopperanvilEntryDescriptor(spec) {
 }
 
 const COPPERANVIL_ENTRIES = Object.freeze(
-  COPPERANVIL_ASSET_SPECS.map(createCopperanvilEntryDescriptor)
+  COPPERANVIL_ASSET_SPECS.map(createCopperanvilEntryDescriptor).map(upgradeCopperanvilEntry)
 );
 
 export const pack = Object.freeze({

@@ -19,6 +19,8 @@ import {
   buildNarrativeDataOnlyHandle,
   freezeEncounterTemplate,
 } from './encounterPropSculptor.js';
+import { upgradeEncounterPart1Entry } from './mastercraftPart1.js';
+import { upgradeEncounterPart2Entry } from './mastercraftPart2.js';
 
 const ZERO_BOUNDS = Object.freeze({
   min: Object.freeze({ x: 0, y: 0, z: 0 }),
@@ -966,5 +968,5 @@ const RAW_NARRATIVE_ENCOUNTER_SPECS = Object.freeze([
 ]);
 
 export const NARRATIVE_ENCOUNTER_ENTRIES = Object.freeze(
-  RAW_NARRATIVE_ENCOUNTER_SPECS.map((spec) => createNarrativeEncounterEntry(spec))
+  RAW_NARRATIVE_ENCOUNTER_SPECS.map((spec) => upgradeEncounterPart2Entry(upgradeEncounterPart1Entry(createNarrativeEncounterEntry(spec))))
 );

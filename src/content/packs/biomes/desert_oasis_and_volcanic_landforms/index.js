@@ -19,6 +19,7 @@ import { BiomeAndLandformBase } from '../../../../registry/PolymorphicBaseClasse
 import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import { C10_LANDFORM_CATALOG_SPECS } from './landformCatalogSpecs.js';
 import { LANDFORM_RECIPE_MAP } from './landformSculptRecipes.js';
+import { upgradePart1DesertVolcanicEntry } from './mastercraftPart1.js';
 import {
   DSV_FLORA_VOXEL_M,
   DSV_PROP_VOXEL_M,
@@ -271,7 +272,9 @@ function createLandformEntry(spec, idx) {
 }
 
 export const C10_DESERT_VOLCANIC_ENTRIES = Object.freeze(
-  C10_LANDFORM_CATALOG_SPECS.map((spec, idx) => createLandformEntry(spec, idx))
+  C10_LANDFORM_CATALOG_SPECS.map((spec, idx) =>
+    upgradePart1DesertVolcanicEntry(createLandformEntry(spec, idx))
+  )
 );
 
 export const pack = Object.freeze({

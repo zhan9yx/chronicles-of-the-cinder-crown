@@ -32,6 +32,8 @@ import {
   buildUrbanDirectVoxelData,
   buildUrbanFurnishingVisualHandle,
 } from './voxelUrbanMesher.js';
+import { upgradePart1UrbanEntry } from './mastercraftPart1.js';
+import { upgradePart2UrbanEntry } from './mastercraftPart2.js';
 
 export { NINE_POLITY_IDS, URBAN_FAMILY_IDS };
 
@@ -214,6 +216,8 @@ function createUrbanFurnishingDescriptor(spec) {
 
 export const entries = Object.freeze(
   ALL_36_URBAN_SPECS.map(createUrbanFurnishingDescriptor)
+    .map(upgradePart1UrbanEntry)
+    .map(upgradePart2UrbanEntry)
 );
 
 const activePackRecords = new Set();
