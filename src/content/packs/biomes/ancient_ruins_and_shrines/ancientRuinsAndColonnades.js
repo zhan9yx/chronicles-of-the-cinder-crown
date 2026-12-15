@@ -18,6 +18,7 @@ import {
   createRuinOrShrineDescriptor,
 } from './ruinVoxelEngine.js';
 import { upgradePart1Entry } from './mastercraftPart1.js';
+import { upgradePart2Entry } from './mastercraftPart2.js';
 
 function sculptBrokenPillarColonnade(vol, pal) {
   const k = vol.k;
@@ -462,5 +463,5 @@ const ANCIENT_RUIN_AND_COLONNADE_SPECS = [
 ];
 
 export const ANCIENT_RUIN_AND_COLONNADE_ENTRIES = Object.freeze(
-  ANCIENT_RUIN_AND_COLONNADE_SPECS.map((spec) => upgradePart1Entry(createRuinOrShrineDescriptor(spec)))
+  ANCIENT_RUIN_AND_COLONNADE_SPECS.map((spec) => upgradePart2Entry(upgradePart1Entry(createRuinOrShrineDescriptor(spec))))
 );

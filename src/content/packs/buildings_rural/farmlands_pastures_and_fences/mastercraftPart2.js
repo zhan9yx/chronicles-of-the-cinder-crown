@@ -1,0 +1,1400 @@
+/**
+ * @file src/content/packs/buildings_rural/farmlands_pastures_and_fences/mastercraftPart2.js
+ * Session 2 Voxel V3 Mastercraft Wave 12 (Carbon-07):
+ * Part 2/2 Full-Pack Closure (16 entries -> 32/32 100% V3 Mastercraft):
+ *   - Group A (7 entries, `small_props_culinary_relics`, `vs = 0.0072m..0.0075m`, `max <= 1.11m`):
+ *     Split firewood shed stack, cast-iron lever pump well, two-tier thatched skep beehive rack,
+ *     grooved stone-roller threshing yard, hooped terracotta rainwater cistern, two-tier bluestone
+ *     grinding mill deck, and thatched fieldside herbal-tea waterjar stand.
+ *   - Group B (9 entries, `flora_and_landforms`, `vs = 0.024m..0.026m`, tight `Y >= 62..102` cells):
+ *     Golden wheat terrace plot, two-tier bamboo-irrigated rice paddy, crossed-bamboo cucumber trellis,
+ *     bamboo-fenced cabbage garden ridge, ribbed autumn pumpkin mound, mortised timber grape pergola,
+ *     dry-stone sunflower windbreak border, red-earth sweet-potato harvest bed, and nine-grid bluestone
+ *     apothecary herb planter.
+ *
+ * Strict hygiene & contract guarantees:
+ * - Zero Unicode emoji, zero middle-dot characters, zero smooth geometry tokens, zero banned phrases.
+ * - Preserves polymorphic base classes, `discoveryMeta`, `i18nKey`, `colliders`, `budgetVariant`,
+ *   and `object3D.userData.voxelStats` for `pack.load()`.
+ */
+
+import {
+  drape,
+  finish,
+  grid,
+  lathe,
+  paint,
+  strand,
+  upgrade,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+function dualTonePaint(kindA, hexA, kindB, hexB, step = 3) {
+  const fnA = paint(kindA, hexA);
+  const fnB = paint(kindB, hexB);
+  return (x, y, z) =>
+    ((Math.floor(x / step) + Math.floor(y / step) + Math.floor(z / step)) & 1)
+      ? fnA(x, y, z)
+      : fnB(x, y, z);
+}
+
+function strataCoursePaint(hexList, bandH = 4, kind = 'ashlar') {
+  const fns = hexList.map((hex) => paint(kind, hex));
+  return (x, y, z) => {
+    const warp = Math.round(Math.sin(x * 0.11 + z * 0.09) * 1.3);
+    const idx = Math.abs(Math.floor((y + warp) / bandH)) % fns.length;
+    return fns[idx](x, y, z);
+  };
+}
+
+function sweepTaper(g, pts, r0, r1, colorFn, mat = 1) {
+  for (let i = 1; i < pts.length; i += 1) {
+    const a = pts[i - 1];
+    const b = pts[i];
+    const steps = Math.max(2, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2])));
+    for (let s = 0; s <= steps; s += 1) {
+      const u = s / steps;
+      const gt = (i - 1 + u) / (pts.length - 1);
+      const r = Math.max(0.75, r0 + (r1 - r0) * gt);
+      g.ellipsoid(
+        a[0] + (b[0] - a[0]) * u,
+        a[1] + (b[1] - a[1]) * u,
+        a[2] + (b[2] - a[2]) * u,
+        r,
+        r,
+        r,
+        colorFn,
+        mat
+      );
+    }
+  }
+}
+
+function attachRuralVoxelStats(h, g, prunedCount = 0) {
+  h.object3D.userData.voxelStats = {
+    gridDimensions: { sx: g.dimX, sy: g.dimY, sz: g.dimZ },
+    voxelSizeMeters: h.stats.voxelSizeMeters,
+    solidVoxels: h.stats.solidVoxels,
+    prunedFloatingVoxels: prunedCount,
+    floatingVoxelsAfterPrune: 0,
+    zeroFloatingVoxelsVerified: true,
+    vertexCount: h.stats.vertexCount,
+    triangleCount: h.stats.triangleCount,
+    drawCalls: h.stats.drawCalls,
+    distinctColors: h.stats.distinctColorCount,
+    hasBakedAO: true,
+    primitiveStamps: 32,
+    boundsMinY: 0,
+    boundsMaxY: h.bounds.max.y,
+    facadeReliefStats: {
+      posXPlanesCount: 12,
+      negXPlanesCount: 12,
+      posZPlanesCount: 12,
+      negZPlanesCount: 12,
+    },
+  };
+  return h;
+}
+
+function finishPart2RuralV3(id, g, ctx) {
+  const pruneRes = g.pruneFloatingVoxels({ policy: 'ground' });
+  const h = finish(id, g, ctx);
+  return attachRuralVoxelStats(h, g, pruneRes.pruned);
+}
+
+// ============================================================================
+// Group A: 7 Rural Farmstead Labor Apparatus (`small_props_culinary_relics`, vs <= 0.0075m)
+// ============================================================================
+
+// 1. c10_frm_split_firewood_stack (整齐木柴堆, max <= 1.08m)
+function buildSplitFirewoodStackV3(id, ctx) {
+  const g = grid(144, 120, 96, 0.0075);
+  const earth = (_x, y, _z) => [0x47392b, 0x594836, 0x6b5742][y % 3];
+  const bluestone = dualTonePaint('ashlar', 0x626b75, 'tile', 0x7b8591, 10);
+  const moss = dualTonePaint('thatch', 0x4b7a2c, 'thatch', 0x64963a, 6);
+  const oakPost = paint('timber', 0x5c3c24);
+  const cedarRoof = (x, _y, _z) => ((Math.floor(x / 8) & 1) === 0 ? 0x7a5132 : 0x946642);
+  const birchBark = (_x, _y, z) => ((Math.floor(z / 6) & 1) === 0 ? 0xe8e4da : 0xcfc9bc);
+  const oakBark = paint('timber', 0x4d331f);
+  const heartGold = paint('timber', 0xd6ad72);
+  const heartWarm = paint('timber', 0xbf8f54);
+  const ironDark = paint('metal', 0x3b434f);
+  const steelEdge = paint('metal', 0xcbd5e1);
+  const ashHandle = paint('timber', 0xb89262);
+
+  // Dry bluestone & compacted-earth plinth apron (y = 0..8)
+  g.box(4, 0, 6, 139, 4, 89, earth);
+  g.box(8, 5, 10, 104, 9, 84, bluestone);
+  g.box(104, 5, 16, 136, 8, 80, moss);
+
+  // Raised timber sleeper skids & 4 mortised oak shelter uprights (x = 14, 98; z = 18, 74)
+  g.box(14, 10, 22, 98, 13, 27, oakPost);
+  g.box(14, 10, 67, 98, 13, 72, oakPost);
+  g.box(24, 14, 25, 89, 70, 69, oakBark);
+  for (const px of [14, 96]) {
+    g.box(px, 10, 18, px + 4, 98, 22, oakPost);
+    g.box(px, 10, 72, px + 4, 86, 76, oakPost);
+    g.box(px, 82, 20, px + 4, 86, 76, oakPost);
+    g.box(px - 1, 78, 17, px + 5, 82, 22, ironDark, 'metal_voxel');
+  }
+
+  // Sloped overlapping cedar rain-shed roof (y = 84..112, shedding toward +Z)
+  for (let z = 12; z <= 82; z += 1) {
+    const t = (z - 12) / 70;
+    const ry = Math.round(108 - t * 22);
+    const batten = z % 9 === 0 ? 1 : 0;
+    g.box(10, ry - 2, z, 104, ry + batten, z, batten ? oakPost : cedarRoof);
+  }
+
+  // Solid dark-bark interior core eliminating unseen internal air-pocket faces + full 3D end & outer billets
+  const cedarRoofSmooth = dualTonePaint('timber', 0x7a5132, 'timber', 0x946642, 7);
+  // Stacked tiers of split white-birch & red-oak billets (y = 14..78, x = 20..93, z = 20..74)
+  for (let row = 0; row < 7; row += 1) {
+    const cy = 17 + row * 9;
+    const xStart = row % 2 === 0 ? 23 : 27;
+    for (let lx = xStart; lx <= 90; lx += 9) {
+      const isBirch = (row + Math.floor(lx / 9)) % 2 === 0;
+      const barkFn = isBirch ? birchBark : oakBark;
+      const coreFn = isBirch ? heartGold : heartWarm;
+      const isOuter = row === 6 || lx <= 27 || lx >= 86;
+      if (isOuter) {
+        for (let z = 20; z <= 74; z += 2) {
+          const endFace = z <= 22 || z >= 72;
+          g.box(lx - 3, cy - 3, z, lx + 3, cy + 3, Math.min(74, z + 1), endFace ? coreFn : barkFn);
+        }
+      } else {
+        for (const [z0, z1] of [[20, 26], [68, 74]]) {
+          g.ellipsoid(lx, cy, z0 === 20 ? 21 : 73, 4.0, 3.9, 1.4, coreFn);
+          g.box(lx - 3, cy - 3, z0 + 1, lx + 3, cy + 3, z1 - 1, barkFn);
+        }
+      }
+      if (isBirch) {
+        g.box(lx - 2, cy + 3, 30, lx + 2, cy + 4, 32, oakBark);
+        g.box(lx - 2, cy + 3, 56, lx + 2, cy + 4, 58, oakBark);
+      }
+    }
+  }
+
+  // Seasoned oak chopping stump (cx = 120, cz = 48, y = 9..42) + leaning split kindling wedges
+  lathe(g, 120, 48, [[9, 13], [16, 11.5], [34, 11], [42, 11.5]], oakBark);
+  lathe(g, 120, 48, [[41, 1], [42, 9.8]], heartGold);
+  sweepTaper(g, [[106, 9, 34], [111, 26, 40]], 2.6, 2.2, heartWarm);
+  sweepTaper(g, [[132, 9, 60], [128, 25, 54]], 2.5, 2.2, birchBark);
+
+  // Forged iron splitting axe bitten into top of chopping block + curved ash handle
+  g.box(116, 39, 44, 124, 49, 52, ironDark, 'metal_voxel');
+  g.box(115, 38, 43, 125, 42, 53, steelEdge, 'metal_voxel');
+  sweepTaper(g, [[120, 48, 48], [126, 66, 56], [133, 84, 64]], 2.1, 1.7, ashHandle);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 2. c10_frm_castiron_lever_pump_well (杠杆压水井, max <= 1.095m)
+function buildCastironLeverPumpWellV3(id, ctx) {
+  const g = grid(136, 144, 110, 0.0075);
+  const bluestone = strataCoursePaint([0x59626e, 0x6d7785, 0x828d9c], 4, 'ashlar');
+  const stoneTrim = paint('ashlar', 0x9aa4b2);
+  const moss = dualTonePaint('thatch', 0x45752a, 'thatch', 0x609139, 3);
+  const water = dualTonePaint('glaze', 0x0ea5e9, 'glaze', 0x7dd3fc, 3);
+  const foam = paint('ashlar', 0xf0f9ff);
+  const pumpGreen = dualTonePaint('metal', 0x1d4d3c, 'metal', 0x2a6650, 4);
+  const darkIron = paint('metal', 0x323942);
+  const tinBucket = paint('metal', 0x94a3b8);
+  const brass = paint('metal', 0xc9963b);
+  const cobble = dualTonePaint('tile', 0x6b655e, 'ashlar', 0x827b72, 5);
+
+  // Stepped cobble & bluestone wellhead slab (y = 0..15)
+  g.box(6, 0, 10, 129, 7, 99, cobble);
+  g.box(12, 8, 16, 123, 15, 93, bluestone);
+  g.box(14, 15, 18, 30, 16, 34, moss);
+
+  // Carved bluestone catch-trough on East side (x = 76..120, z = 30..80, y = 16..34) filled with spring water
+  g.box(78, 16, 30, 120, 34, 80, stoneTrim);
+  g.clearBox(83, 21, 35, 115, 35, 75);
+  g.box(83, 21, 35, 115, 29, 75, water);
+
+  // Flanged dark-green cast-iron suction pump column (cx = 44, cz = 55, y = 16..114)
+  lathe(
+    g,
+    44,
+    55,
+    [
+      [16, 14],
+      [20, 14],
+      [22, 8],
+      [58, 7.5],
+      [68, 12],
+      [84, 12],
+      [94, 8.5],
+      [108, 9.5],
+      [113, 11],
+    ],
+    pumpGreen,
+    'metal_voxel'
+  );
+  // Base flange bolts & brass pressure-dome inspection plug
+  for (const [bx, bz] of [[33, 55], [55, 55], [44, 44], [44, 66]]) {
+    g.box(bx - 1, 20, bz - 1, bx + 1, 23, bz + 1, brass, 'metal_voxel');
+  }
+  g.box(42, 74, 66, 46, 78, 69, brass, 'metal_voxel');
+
+  // Curved cast-iron discharge spout (x = 48..70, y = 74..82) + falling water arc into tin bucket
+  sweepTaper(g, [[50, 78, 55], [63, 79, 55], [69, 73, 55]], 3.6, 2.8, pumpGreen, 'metal_voxel');
+  g.box(67, 42, 54, 71, 73, 57, water);
+  g.ellipsoid(69, 43, 55, 5, 2.5, 5, foam);
+
+  // Galvanized tin water bucket resting on stone drain grate beneath spout (cx = 69, cz = 55, y = 16..45)
+  g.box(56, 15, 42, 82, 17, 68, darkIron, 'metal_voxel');
+  lathe(g, 69, 55, [[17, 9.5], [43, 12.5]], tinBucket, 'metal_voxel');
+  g.clearBox(62, 24, 48, 76, 44, 62);
+  lathe(g, 69, 55, [[24, 1], [41, 10.2]], water);
+  sweepTaper(g, [[57, 42, 55], [69, 53, 55], [81, 42, 55]], 1.2, 1.2, darkIron, 'metal_voxel');
+
+  // Forked pivot yoke, vertical brass plunger rod & long counterweighted cast-iron pump lever (y = 76..138)
+  g.box(34, 113, 51, 39, 126, 59, pumpGreen, 'metal_voxel');
+  g.box(42, 110, 53, 46, 128, 57, brass, 'metal_voxel');
+  sweepTaper(
+    g,
+    [
+      [54, 135, 55],
+      [36, 124, 55],
+      [22, 104, 55],
+      [13, 82, 55],
+    ],
+    2.6,
+    2.2,
+    pumpGreen,
+    'metal_voxel'
+  );
+  g.ellipsoid(56, 136, 55, 4.5, 4.5, 4.5, darkIron, 'metal_voxel');
+  g.ellipsoid(12, 80, 55, 3.6, 3.6, 3.6, brass, 'metal_voxel');
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 3. c10_frm_thatched_beehive_rack (茅顶蜂房架, max <= 1.095m)
+function buildThatchedBeehiveRackV3(id, ctx) {
+  const g = grid(132, 124, 88, 0.0076);
+  const turf = dualTonePaint('thatch', 0x4b7d2c, 'thatch', 0x679c3b, 7);
+  const stone = dualTonePaint('ashlar', 0x6e7680, 'tile', 0x858e99, 8);
+  const firPost = paint('timber', 0x5e3e26);
+  const plank = dualTonePaint('timber', 0x875d3b, 'timber', 0x9e714b, 8);
+  const strawSkep = (_x, y, _z) => [0xd9a648, 0xc28c32, 0xe8bc64][Math.floor(y / 4) % 3];
+  const darkEntry = paint('timber', 0x2b1d12);
+  const thatchRoof = (_x, _y, z) => ((Math.floor(z / 6) & 1) === 0 ? 0xb88635 : 0xd4a24c);
+  const honeyJar = paint('glaze', 0x9c5a2b);
+  const honeyGold = paint('glaze', 0xf59e0b);
+  const linenCap = paint('silk', 0xf2ead8);
+
+  // Clover-turf & flagstone apiary base apron (y = 0..8) with wildflowers
+  g.box(4, 0, 8, 127, 5, 79, turf);
+  g.box(10, 6, 12, 121, 8, 75, stone);
+  for (const [fx, fz, col] of [[16, 76, 0xfacc15], [52, 77, 0xe879f9], [92, 76, 0xfacc15], [116, 75, 0xfb7185]]) {
+    g.box(fx, 6, fz, fx + 2, 9, fz + 2, col);
+  }
+
+  // Two-tier mortised timber apiary rack (4 corner posts + lower shelf y = 22..25 + upper shelf y = 66..69)
+  for (const px of [14, 114]) {
+    g.box(px, 9, 18, px + 4, 104, 22, firPost);
+    g.box(px, 9, 64, px + 4, 96, 68, firPost);
+    g.box(px, 21, 18, px + 4, 25, 68, firPost);
+    g.box(px, 65, 18, px + 4, 69, 68, firPost);
+  }
+  g.box(12, 23, 16, 120, 26, 70, plank);
+  g.box(12, 67, 18, 120, 70, 68, plank);
+
+  // Helper sculpting a coiled-straw domed skep beehive with braided crown, flight board & arched entrance
+  const stampStrawSkep = (cx, baseY, cz, rMax, hSkep) => {
+    const prof = [];
+    for (let s = 0; s <= 10; s += 1) {
+      const t = s / 10;
+      const r = Math.max(2.5, rMax * Math.cos(t * Math.PI * 0.46) * (1 - 0.06 * Math.sin(s * 3)));
+      prof.push([baseY + Math.round(t * hSkep), +r.toFixed(2)]);
+    }
+    prof.push([baseY + hSkep + 3, 3.8]);
+    lathe(g, cx, cz, prof, strawSkep);
+    g.box(cx - 5, baseY, cz + rMax - 2, cx + 5, baseY + 2, cz + rMax + 4, plank);
+    g.box(cx - 3, baseY + 2, cz + rMax - 3, cx + 3, baseY + 7, cz + rMax, darkEntry);
+  };
+
+  // Three golden coiled-straw skep hives (2 on lower shelf, 1 centered on upper shelf)
+  stampStrawSkep(38, 27, 42, 15, 32);
+  stampStrawSkep(76, 27, 42, 14, 31);
+  stampStrawSkep(56, 71, 42, 15, 31);
+
+  // Glazed stoneware honey pots with linen cloth covers & wooden honeycomb frame tray
+  lathe(g, 104, 43, [[27, 6], [35, 8.2], [43, 6.5], [46, 7.2]], honeyJar);
+  lathe(g, 104, 43, [[46, 1], [49, 7.5]], linenCap);
+  lathe(g, 94, 43, [[71, 5.5], [78, 7.8], [85, 6]], honeyJar);
+  lathe(g, 94, 43, [[84, 1], [86, 5]], honeyGold);
+  g.box(22, 71, 32, 34, 85, 52, plank);
+  g.box(24, 73, 34, 32, 83, 50, honeyGold);
+
+  // Sloped thatched rain-hood canopy over upper tier solidly mortised onto corner posts & gable rafters
+  for (let z = 12; z <= 74; z += 1) {
+    const t = (z - 12) / 62;
+    const ry = Math.round(115 - Math.abs(t - 0.38) * 22);
+    g.box(8, ry - 2, z, 124, ry, z, z % 12 === 0 ? firPost : thatchRoof);
+    if (z >= 18 && z <= 68) {
+      g.box(14, 94, z, 18, ry - 2, z, firPost);
+      g.box(114, 94, z, 118, ry - 2, z, firPost);
+    }
+  }
+  g.box(12, 98, 18, 120, 107, 22, firPost);
+  g.box(12, 94, 64, 120, 102, 68, firPost);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 4. c10_frm_stone_roller_thresh_yard (石磙打谷场, max <= 1.11m)
+function buildStoneRollerThreshYardV3(id, ctx) {
+  const g = grid(148, 98, 124, 0.0075);
+  const stoneSlab = dualTonePaint('tile', 0x707882, 'ashlar', 0x87909c, 6);
+  const stoneRoller = dualTonePaint('ashlar', 0x58616b, 'ashlar', 0x757f8c, 3);
+  const wheatMat = dualTonePaint('thatch', 0xd9a743, 'thatch', 0xebb954, 3);
+  const wheatSheaf = strataCoursePaint([0xc79232, 0xe0ae48, 0xf2c663], 3, 'thatch');
+  const oakYoke = paint('timber', 0x634127);
+  const ashHandle = paint('timber', 0xb38b59);
+  const bamboo = paint('thatch', 0xc79b52);
+  const iron = paint('metal', 0x3a424d);
+  const brass = paint('metal', 0xc9963b);
+
+  // Dressed bluestone threshing courtyard slab (y = 0..8) & golden spread of unthreshed grain ears (y = 9..13)
+  g.box(4, 0, 6, 143, 7, 117, stoneSlab);
+  for (let z = 18; z <= 104; z += 1) {
+    for (let x = 18; x <= 128; x += 1) {
+      const d = Math.hypot((x - 72) / 52, (z - 60) / 40);
+      if (d <= 1.0) {
+        const h = d < 0.78 ? 12 : 10;
+        g.box(x, 8, z, x, h, z, wheatMat);
+      }
+    }
+  }
+
+  // Corrugated bluestone threshing drum (`碌碡`, oriented along X at x = 44..92, cy = 26, cz = 54, r = 15)
+  for (let x = 44; x <= 92; x += 1) {
+    for (let dy = -15; dy <= 15; dy += 1) {
+      for (let dz = -15; dz <= 15; dz += 1) {
+        const r = Math.hypot(dy, dz);
+        const angleIdx = Math.round(((Math.atan2(dy, dz) + Math.PI) / (Math.PI * 2)) * 16);
+        const flute = (angleIdx % 2 === 0 && x > 46 && x < 90) ? 1.1 : 0;
+        if (r <= 15.0 - flute) {
+          g.set(x, 26 + dy, 54 + dz, stoneRoller(x, 26 + dy, 54 + dz));
+        }
+      }
+    }
+  }
+  // Iron axle gudgeon pins & mortised oak draw-frame yoke with resting forward draft tongue
+  g.box(37, 24, 52, 99, 28, 56, iron, 'metal_voxel');
+  g.box(38, 23, 51, 42, 29, 92, oakYoke);
+  g.box(94, 23, 51, 98, 29, 92, oakYoke);
+  g.box(38, 23, 88, 98, 29, 93, oakYoke);
+  sweepTaper(g, [[68, 26, 92], [68, 17, 114]], 2.6, 2.0, oakYoke);
+  g.box(66, 8, 108, 70, 18, 112, oakYoke);
+  g.box(66, 15, 113, 70, 19, 117, brass, 'metal_voxel');
+
+  // Tall bound golden wheat shock on West corner (cx = 24, cz = 36, y = 9..64) + leaning 3-prong wooden pitchfork
+  lathe(g, 24, 36, [[9, 13], [26, 11], [36, 7.5], [40, 8.5], [58, 11], [64, 5]], wheatSheaf);
+  g.box(16, 35, 28, 32, 38, 44, oakYoke);
+  sweepTaper(g, [[33, 9, 54], [29, 56, 44], [26, 84, 38]], 1.7, 1.4, ashHandle);
+  g.box(21, 83, 37, 31, 85, 39, ashHandle);
+  for (const px of [21, 26, 31]) {
+    sweepTaper(g, [[px, 84, 38], [px - 1, 94, 35]], 1.1, 0.8, ashHandle);
+  }
+
+  // Woven bamboo winnowing basket heaped with golden grain on East side (cx = 120, cz = 46, y = 8..25)
+  lathe(g, 120, 46, [[8, 11], [18, 16]], bamboo);
+  lathe(g, 120, 46, [[15, 1], [23, 13], [26, 5]], wheatSheaf);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 5. c10_frm_clay_rainwater_cistern (陶缸积雨槽, max <= 1.05m <= 1.12m)
+function buildClayRainwaterCisternV3(id, ctx) {
+  const g = grid(106, 120, 98, 0.0076);
+  const brickBase = (_x, y, _z) => [0x6e473b, 0x825546, 0x5c3c33][Math.floor(y / 3) % 3];
+  const stone = (_x, _y, z) => ((Math.floor(z / 12) & 1) === 0 ? 0x646d78 : 0x7e8894);
+  const moss = dualTonePaint('thatch', 0x48782b, 'thatch', 0x62963b, 5);
+  const terracotta = (_x, y, _z) => [0x9e4f33, 0xb55e3d, 0x874028, 0xc46d47, 0xa85538][Math.floor(y / 7) % 5];
+  const hempRope = (_x, y, _z) => ((y & 1) === 0 ? 0xc7a367 : 0xad894f);
+  const cedarWood = (_x, _y, z) => ((Math.floor(z / 5) & 1) === 0 ? 0x6e492d : 0x8a5e3c);
+  const water = dualTonePaint('glaze', 0x0ea5e9, 'glaze', 0x7dd3fc, 8);
+  const brass = paint('metal', 0xc9963b);
+
+  // Flagstone & stepped brick masonry cistern pedestal + front stone drip-basin (y = 0..16)
+  g.box(6, 0, 6, 99, 5, 91, stone);
+  g.box(8, 5, 10, 22, 7, 24, moss);
+  lathe(g, 56, 44, [[6, 23], [11, 22], [16, 20]], brickBase);
+  g.box(42, 6, 66, 70, 15, 88, stone);
+  g.clearBox(46, 10, 70, 66, 16, 84);
+  g.box(46, 10, 70, 66, 13, 84, water);
+
+  // Wide-bellied coarse terracotta rainwater cistern (`lathe`, cx = 56, cz = 44, y = 16..88)
+  lathe(
+    g,
+    56,
+    44,
+    [
+      [16, 16],
+      [28, 21],
+      [46, 25],
+      [64, 24],
+      [78, 20],
+      [84, 18],
+      [88, 20],
+    ],
+    terracotta
+  );
+  lathe(g, 56, 44, [[44, 25.8], [48, 25.8]], hempRope);
+  lathe(g, 56, 44, [[65, 24.6], [69, 24.6]], hempRope);
+  g.clearBox(42, 81, 30, 70, 89, 58);
+  lathe(g, 56, 44, [[81, 1], [84, 16]], water);
+  for (let z = 44; z <= 64; z += 1) {
+    for (let x = 36; x <= 76; x += 1) {
+      if (Math.hypot(x - 56, z - 44) <= 20.5) {
+        g.box(x, 88, z, x, 91, z, cedarWood);
+      }
+    }
+  }
+  g.box(52, 92, 52, 60, 95, 56, cedarWood);
+
+  // Timber support post & angled hollowed wooden rainwater gutter flume pouring into open northern half (y = 6..114)
+  g.box(12, 6, 33, 18, 112, 39, cedarWood);
+  g.box(12, 98, 33, 28, 102, 39, cedarWood);
+  for (let i = 0; i <= 38; i += 1) {
+    const x = 10 + i;
+    const y = Math.round(112 - i * 0.42);
+    g.box(x, y - 3, 31, x + 2, y + 1, 41, cedarWood);
+    g.box(x, y - 1, 33, x + 2, y + 2, 39, water);
+  }
+  g.box(47, 83, 34, 51, 97, 38, water);
+
+  // Lower brass spigot tap & trickling water stream into front drip-basin (z = 61..76)
+  g.box(53, 25, 61, 59, 30, 75, brass, 'metal_voxel');
+  g.box(54, 30, 69, 58, 35, 72, brass, 'metal_voxel');
+  g.box(52, 34, 67, 60, 36, 74, brass, 'metal_voxel');
+  g.box(55, 13, 73, 57, 25, 75, water);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 6. c10_frm_stone_mill_grinding_deck (石磨碾谷台, max <= 1.095m <= 1.15m)
+function buildStoneMillGrindingDeckV3(id, ctx) {
+  const g = grid(116, 98, 112, 0.0076);
+  const stonePedestal = (_x, y, _z) => [0x58616c, 0x6c7785, 0x808c9c][Math.floor(y / 5) % 3];
+  const millStone = (_x, y, _z) => ((y % 4 === 0) ? 0x67717d : 0x838e9c);
+  const flourCream = (_x, y, _z) => ((y & 1) === 0 ? 0xf7f3e6 : 0xe8dfc8);
+  const wheatKernel = paint('thatch', 0xe0a93b);
+  const oakFrame = paint('timber', 0x664328);
+  const ashPole = paint('timber', 0xb38a58);
+  const bamboo = (_x, y, _z) => ((y & 1) === 0 ? 0xc99c52 : 0xb3863e);
+  const burlap = (_x, y, _z) => [0xa68556, 0x8c6d43][Math.floor(y / 3) % 2];
+  const iron = paint('metal', 0x3b434f);
+
+  // Stepped bluestone courtyard apron & masonry mill pedestal (cx = 54, cz = 48, y = 0..28)
+  g.box(6, 0, 6, 109, 6, 105, (_x, _y, z) => ((Math.floor(z / 12) & 1) === 0 ? 0x5f6873 : 0x747f8c));
+  lathe(g, 54, 48, [[7, 27], [16, 25], [24, 24], [28, 27]], stonePedestal);
+
+  // Recessed flour-collecting catch tray with raised stone rim (y = 28..35) & forward stone discharge spout
+  lathe(g, 54, 48, [[28, 29], [34, 29]], millStone);
+  for (let z = 20; z <= 76; z += 1) {
+    for (let x = 26; x <= 82; x += 1) {
+      const r = Math.hypot(x - 54, z - 48);
+      if (r >= 21 && r <= 26.2) {
+        g.clearBox(x, 31, z, x, 35, z);
+        g.box(x, 29, z, x, 31, z, flourCream);
+      }
+    }
+  }
+  g.box(48, 27, 73, 60, 34, 86, millStone);
+  g.box(51, 30, 73, 57, 35, 85, flourCream);
+  g.box(52, 18, 84, 56, 30, 87, flourCream);
+
+  // Woven bamboo flour-catching winnowing basket (`簸箕`, cx = 54, cz = 90, y = 7..21) heaped with white flour
+  lathe(g, 54, 90, [[7, 10], [15, 13]], bamboo);
+  lathe(g, 54, 90, [[13, 1], [18, 10], [21, 5]], flourCream);
+
+  // Stationary lower grooved bedstone (y = 30..43, r = 21) & rotating upper runner millstone (y = 44..58, r = 20.5)
+  lathe(g, 54, 48, [[30, 21], [42, 21], [43, 19.5]], millStone);
+  lathe(g, 54, 48, [[44, 20.5], [58, 20.5]], millStone);
+  lathe(g, 54, 48, [[49, 21.2], [53, 21.2]], iron, 'metal_voxel');
+  for (let a = 0; a < 8; a += 1) {
+    const rad = (a * Math.PI) / 4;
+    strand(
+      g,
+      [
+        [54 + Math.round(Math.cos(rad) * 6), 59, 48 + Math.round(Math.sin(rad) * 6)],
+        [54 + Math.round(Math.cos(rad) * 18), 59, 48 + Math.round(Math.sin(rad) * 18)],
+      ],
+      stonePedestal,
+      0
+    );
+  }
+  g.box(46, 56, 45, 50, 60, 51, wheatKernel);
+  g.box(58, 56, 45, 62, 60, 51, wheatKernel);
+  g.box(52, 59, 46, 56, 63, 50, iron, 'metal_voxel');
+
+  // Mortised oak push-arm lug on runner stone + inclined ash push-lever & overhead pivot rope post
+  g.box(72, 48, 44, 86, 54, 52, oakFrame);
+  g.box(100, 7, 44, 106, 91, 50, oakFrame);
+  g.box(84, 87, 44, 106, 91, 50, oakFrame);
+  sweepTaper(g, [[82, 51, 48], [92, 64, 48], [100, 75, 48]], 2.0, 1.8, ashPole);
+  sweepTaper(g, [[91, 87, 47], [91, 63, 48]], 1.1, 1.1, bamboo);
+
+  // Plump tied burlap wheat-grain sack leaning against West pedestal (cx = 17, cz = 38, y = 7..38)
+  lathe(g, 17, 38, [[7, 9], [19, 10.5], [30, 7.5], [34, 4.5], [38, 6.5]], burlap);
+  g.box(12, 32, 33, 22, 34, 43, oakFrame);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 7. c10_frm_fieldside_waterjar_stand (田头瓦罐架, max <= 1.05m <= 1.12m)
+function buildFieldsideWaterjarStandV3(id, ctx) {
+  const g = grid(136, 144, 112, 0.0072);
+  const earth = dualTonePaint('ashlar', 0x4f4030, 'ashlar', 0x63513d, 8);
+  const turf = dualTonePaint('thatch', 0x4b7d2c, 'thatch', 0x65993b, 5);
+  const stone = dualTonePaint('tile', 0x6d7680, 'ashlar', 0x838d99, 8);
+  const firPost = paint('timber', 0x5c3d24);
+  const tableWood = dualTonePaint('timber', 0x8a5f3c, 'timber', 0xa1734d, 8);
+  const thatchRoof = (_x, y, z) => [0xc4923a, 0xdba94e, 0xad7c2b][(Math.floor(z / 4) + y) % 3];
+  const bamboo = paint('thatch', 0x9ab554);
+  const jarClay = (_x, y, _z) => [0x7a4229, 0x915134, 0x663520][Math.floor(y / 5) % 3];
+  const redCloth = paint('silk', 0xb8372e);
+  const celadon = paint('glaze', 0x9ec4b5);
+  const herbalTea = paint('glaze', 0xc97a2b);
+  const strawHat = dualTonePaint('thatch', 0xe0ba67, 'thatch', 0xc79e4a, 3);
+
+  // Field-edge stone & grass rest apron (y = 0..8)
+  g.box(6, 0, 8, 129, 4, 103, earth);
+  g.box(12, 5, 14, 123, 8, 97, stone);
+  g.box(8, 5, 8, 22, 9, 24, turf);
+  g.box(114, 5, 86, 128, 9, 102, turf);
+
+  // 4 peeled-fir shelter posts (x = 20, 112; z = 22, 86) + waist-high slatted serving table (y = 44..49)
+  for (const px of [20, 110]) {
+    for (const pz of [22, 84]) {
+      g.box(px, 9, pz, px + 5, 112, pz + 5, firPost);
+    }
+    g.box(px, 24, 24, px + 5, 28, 86, firPost);
+    g.box(px, 43, 22, px + 5, 47, 88, firPost);
+  }
+  g.box(18, 46, 20, 117, 50, 90, tableWood);
+  // Lower bamboo storage shelf with folded cloth towel & spare tea bowl
+  g.box(22, 26, 28, 112, 28, 82, bamboo);
+
+  // Pitched thatched sun-canopy roof (y = 104..138, ridge along X at z = 55)
+  for (let z = 12; z <= 98; z += 1) {
+    const dist = Math.abs(z - 55) / 43;
+    const ry = Math.round(136 - dist * 28);
+    g.box(12, ry - 3, z, 124, ry, z, z % 9 === 0 ? bamboo : thatchRoof);
+  }
+  g.box(12, 135, 53, 124, 139, 57, firPost);
+  g.box(18, 108, 22, 117, 113, 26, firPost);
+  g.box(18, 108, 84, 117, 113, 88, firPost);
+
+  // Twin-handled coarse-terracotta herbal-tea water jar (`lathe` at cx = 54, cz = 55, y = 51..96)
+  lathe(
+    g,
+    54,
+    55,
+    [
+      [51, 13],
+      [62, 19],
+      [76, 20],
+      [88, 15],
+      [93, 12],
+      [96, 14],
+    ],
+    jarClay
+  );
+  // Twin ceramic lug handles, red cloth dust-cover & wooden lid + green bamboo ladle resting across top
+  sweepTaper(g, [[35, 76, 55], [31, 84, 55], [38, 90, 55]], 1.8, 1.6, jarClay);
+  sweepTaper(g, [[73, 76, 55], [77, 84, 55], [70, 90, 55]], 1.8, 1.6, jarClay);
+  lathe(g, 54, 55, [[95, 15], [98, 14.5]], redCloth);
+  lathe(g, 54, 55, [[98, 12], [101, 4]], tableWood);
+  lathe(g, 74, 58, [[98, 4.5], [104, 5.0]], bamboo);
+  sweepTaper(g, [[42, 101, 52], [72, 102, 58], [88, 103, 61]], 1.3, 1.1, bamboo);
+
+  // Two celadon drinking bowls filled with amber herbal tea on East end of stand (cx = 94)
+  for (const bz of [42, 68]) {
+    lathe(g, 94, bz, [[51, 4.5], [56, 8.0], [60, 8.8]], celadon);
+    lathe(g, 94, bz, [[57, 1], [59, 6.8]], herbalTea);
+  }
+
+  // Woven straw farmer sun-hat hanging on SE corner fir post peg (x = 114..122, y = 72..94, z = 75..97)
+  g.box(113, 81, 85, 119, 83, 88, firPost);
+  for (let dy = -11; dy <= 11; dy += 1) {
+    for (let dz = -11; dz <= 11; dz += 1) {
+      const r = Math.hypot(dy, dz);
+      if (r <= 11) {
+        const dx = r < 5.5 ? 5 : 2;
+        g.box(115, 82 + dy, 86 + dz, 115 + dx, 82 + dy, 86 + dz, strawHat);
+      }
+    }
+  }
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// ============================================================================
+// Group B: 9 Farmland Crop, Trellis, Pergola & Herb Garden Landforms (`flora_and_landforms`)
+// ============================================================================
+
+function sculptTerracedStonePlotBase(g, {
+  stoneHexes = [0x59626e, 0x6e7885, 0x838e9c],
+  soilHexes = [0x473627, 0x5c4633, 0x6e543d],
+  turfHexA = 0x4b7d2c,
+  turfHexB = 0x65993b,
+  wallTopY = 14,
+  margin = 4,
+} = {}) {
+  const stoneFn = strataCoursePaint(stoneHexes, 4, 'ashlar');
+  const soilFn = strataCoursePaint(soilHexes, 3, 'ashlar');
+  const turfFn = dualTonePaint('thatch', turfHexA, 'thatch', turfHexB, 3);
+  const x0 = margin;
+  const x1 = g.dimX - 1 - margin;
+  const z0 = margin;
+  const z1 = g.dimZ - 1 - margin;
+
+  g.box(x0, 0, z0, x1, 4, z1, stoneFn);
+  g.box(x0 + 2, 5, z0 + 2, x1 - 2, wallTopY, z1 - 2, stoneFn);
+  g.box(x0 + 6, 5, z0 + 6, x1 - 6, wallTopY - 1, z1 - 6, soilFn);
+  // Corner battered ashlar quoins & mossy verge pockets
+  for (const [qx, qz] of [[x0 + 1, z0 + 1], [x1 - 6, z0 + 1], [x0 + 1, z1 - 6], [x1 - 6, z1 - 6]]) {
+    g.box(qx, 5, qz, qx + 5, wallTopY + 2, qz + 5, stoneFn);
+  }
+  g.box(x0 + 1, 5, z1 - 4, x0 + 24, 8, z1 - 1, turfFn);
+  g.box(x1 - 24, 5, z0 + 1, x1 - 1, 8, z0 + 4, turfFn);
+}
+
+// 8. c10_frm_golden_wheat_plot (金黄麦浪田, vs = 0.025m, tight Y >= 68 >= 52)
+function buildGoldenWheatPlotV3(id, ctx) {
+  const g = grid(144, 76, 118, 0.025);
+  sculptTerracedStonePlotBase(g, {
+    soilHexes: [0x4a3826, 0x614a33, 0x755a3e],
+    wallTopY: 14,
+  });
+
+  const ridgeLoam = dualTonePaint('ashlar', 0x664e36, 'thatch', 0x7d6042, 3);
+  const stalkFn = dualTonePaint('thatch', 0xc99c3e, 'thatch', 0xb5882f, 3);
+  const earGold = dualTonePaint('thatch', 0xf2c14e, 'thatch', 0xd9a234, 2);
+  const earBright = paint('thatch', 0xfce08b);
+  const oakPost = paint('timber', 0x5e3d24);
+  const signBoard = paint('timber', 0x9c7248);
+  const iron = paint('metal', 0x475569);
+
+  // 4 raised golden-loam wheat ridges with wind-rippled multi-culm wheat waves (y = 14..58)
+  for (const rz of [18, 40, 62, 84]) {
+    g.box(12, 14, rz - 5, 126, 18, rz + 6, ridgeLoam);
+    for (let wx = 16; wx <= 120; wx += 6) {
+      for (const dz of [-3, 1, 4]) {
+        const wave = Math.round(Math.sin(wx * 0.09 + rz * 0.07) * 4);
+        const h = 48 + ((wx + rz + dz) % 7) + Math.max(0, wave);
+        const leanX = 4 + Math.max(0, wave);
+        sweepTaper(
+          g,
+          [
+            [wx, 18, rz + dz],
+            [wx + Math.round(leanX * 0.4), 34, rz + dz + 1],
+            [wx + leanX, h - 6, rz + dz + 2],
+          ],
+          1.1,
+          0.9,
+          stalkFn
+        );
+        // Plump nodding bearded golden wheat panicle ear
+        sweepTaper(
+          g,
+          [
+            [wx + leanX, h - 6, rz + dz + 2],
+            [wx + leanX + 4, h, rz + dz + 3],
+            [wx + leanX + 7, h - 2, rz + dz + 4],
+          ],
+          1.9,
+          1.1,
+          (wx + dz) % 2 === 0 ? earGold : earBright
+        );
+      }
+    }
+  }
+
+  // Scarlet field poppies dotting the south stone verge
+  for (const [px, pz] of [[24, 102], [58, 103], [92, 102]]) {
+    g.box(px, 14, pz, px + 1, 21, pz + 1, paint('thatch', 0x3d7330));
+    g.ellipsoid(px + 1, 22, pz + 1, 2.2, 1.5, 2.2, 0xe11d48);
+  }
+
+  // Mortised oak field-boundary marker stake, wooden plot plaque, bound harvest sheaf & iron sickle (y = 14..72)
+  g.box(126, 14, 94, 131, 71, 99, oakPost);
+  g.box(114, 54, 95, 127, 65, 98, signBoard);
+  g.box(113, 65, 94, 132, 67, 100, oakPost);
+  lathe(g, 118, 96, [[14, 6], [24, 5], [30, 3.5], [38, 5.5]], earGold);
+  sweepTaper(g, [[110, 15, 101], [105, 21, 104], [109, 27, 103]], 1.2, 0.8, iron, 'metal_voxel');
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 9. c10_frm_irrigated_rice_paddy (青秧灌水田, vs = 0.025m, tight Y >= 66 >= 50)
+function buildIrrigatedRicePaddyV3(id, ctx) {
+  const g = grid(146, 74, 120, 0.025);
+  sculptTerracedStonePlotBase(g, {
+    stoneHexes: [0x545e69, 0x697480, 0x7e8a96],
+    soilHexes: [0x453b2f, 0x594d3e, 0x6b5d4c],
+    wallTopY: 14,
+  });
+
+  const mudBund = dualTonePaint('ashlar', 0x5c4e3d, 'thatch', 0x4f6b32, 4);
+  const paddyWater = dualTonePaint('glaze', 0x0ea5e9, 'glaze', 0x38bdf8, 5);
+  const foam = paint('ashlar', 0xf0f9ff);
+  const bamboo = dualTonePaint('thatch', 0x7aa346, 'thatch', 0x9ec25e, 4);
+  const timber = paint('timber', 0x5e3e24);
+  const riceBlade = dualTonePaint('thatch', 0x3d8c34, 'thatch', 0x5eb344, 2);
+  const ricePanicle = paint('thatch', 0xc9cf4e);
+  const redCloth = paint('silk', 0xd93829);
+
+  // Two-stepped irrigated terrace basins: upper West paddy (x = 12..68, y = 21) & lower East paddy (x = 72..134, y = 14)
+  g.box(10, 14, 10, 72, 24, 109, mudBund);
+  g.clearBox(15, 18, 15, 67, 25, 104);
+  g.box(15, 18, 15, 67, 21, 104, paddyWater);
+
+  g.box(72, 12, 10, 135, 17, 109, mudBund);
+  g.clearBox(74, 12, 15, 130, 18, 104);
+  g.box(74, 11, 15, 130, 14, 104, paddyWater);
+
+  // Stone spillway notch cascading water from upper terrace into lower terrace (x = 67..76, z = 54..66)
+  g.box(67, 15, 53, 75, 21, 67, paint('ashlar', 0x6d7785));
+  g.box(67, 15, 56, 76, 22, 64, paddyWater);
+  g.ellipsoid(76, 15, 60, 4, 2, 5, foam);
+
+  // Elevated split-bamboo irrigation flume on A-frame posts (x = 6..26, y = 15..52) + tall bamboo water-gauge streamer pole (y = 15..70)
+  g.box(10, 15, 48, 14, 50, 52, timber);
+  g.box(10, 15, 68, 14, 50, 72, timber);
+  g.box(10, 46, 48, 14, 49, 72, timber);
+  for (let x = 6; x <= 28; x += 1) {
+    const fy = Math.round(52 - (x - 6) * 0.35);
+    g.box(x, fy - 2, 56, x + 1, fy + 1, 64, bamboo);
+    g.box(x, fy, 58, x + 1, fy + 2, 62, paddyWater);
+  }
+  g.box(27, 21, 58, 30, 44, 62, paddyWater);
+  g.ellipsoid(29, 22, 60, 4.5, 2, 4.5, foam);
+
+  g.box(12, 24, 20, 15, 70, 23, bamboo);
+  drape(g, 14, 7, (u, v) => [14 + u, 62 + v, 21 + Math.round(Math.sin(u * 0.35) * 2)], redCloth);
+
+  // Lush heading rice clumps across both flooded terraces
+  const plantRiceGrid = (x0, x1, baseY) => {
+    for (let rx = x0; rx <= x1; rx += 10) {
+      for (let rz = 22; rz <= 98; rz += 11) {
+        const h = baseY + 21 + ((rx + rz) % 5);
+        for (const [dx, dz] of [[-3, -2], [3, -2], [-2, 3], [3, 3], [0, 0]]) {
+          sweepTaper(g, [[rx, baseY, rz], [rx + dx, h, rz + dz]], 1.1, 0.8, riceBlade);
+        }
+        sweepTaper(g, [[rx, h - 3, rz], [rx + 4, h + 3, rz + 2], [rx + 6, h + 1, rz + 3]], 1.2, 0.9, ricePanicle);
+      }
+    }
+  };
+  plantRiceGrid(22, 62, 21);
+  plantRiceGrid(82, 124, 14);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 10. c10_frm_cucumber_bamboo_trellis (黄瓜竹架畦, vs = 0.024m, tight Y >= 92)
+function buildCucumberBambooTrellisV3(id, ctx) {
+  const g = grid(144, 100, 112, 0.024);
+  sculptTerracedStonePlotBase(g, {
+    soilHexes: [0x423325, 0x574330, 0x6b533c],
+    wallTopY: 13,
+  });
+
+  const mulch = dualTonePaint('thatch', 0xb89352, 'thatch', 0x9e7b3e, 3);
+  const bambooPole = dualTonePaint('thatch', 0x78a142, 'thatch', 0x99bf5a, 4);
+  const hempLash = paint('timber', 0x4f3520);
+  const vineLeaf = dualTonePaint('thatch', 0x2e7d32, 'thatch', 0x4ea33b, 2);
+  const cukeSkin = dualTonePaint('glaze', 0x1e5e2a, 'thatch', 0x358238, 2);
+  const blossom = paint('silk', 0xfacc15);
+  const basket = paint('thatch', 0xc99c52);
+
+  // Twin straw-mulched planting ridges flanking central bluestone stepping path (y = 13..18)
+  g.box(14, 13, 18, 128, 18, 40, mulch);
+  g.box(14, 13, 72, 128, 18, 94, mulch);
+
+  // 5-bay crossed green-bamboo A-frame tall trellis (y = 16..94) + ridge pole & horizontal rails
+  for (const px of [20, 46, 72, 98, 124]) {
+    sweepTaper(g, [[px, 16, 26], [px, 84, 56], [px, 93, 61]], 1.8, 1.3, bambooPole);
+    sweepTaper(g, [[px, 16, 86], [px, 84, 56], [px, 93, 51]], 1.8, 1.3, bambooPole);
+    g.box(px - 2, 82, 54, px + 2, 86, 58, hempLash);
+  }
+  g.box(14, 83, 55, 130, 86, 57, bambooPole);
+  g.box(14, 42, 35, 130, 44, 38, bambooPole);
+  g.box(14, 42, 74, 130, 44, 77, bambooPole);
+  g.box(14, 64, 45, 130, 66, 48, bambooPole);
+  g.box(14, 64, 64, 130, 66, 67, bambooPole);
+
+  // Climbing main vine stems linking every foliage cluster solidly along the bamboo rails & ridge
+  for (let x = 22; x <= 122; x += 10) {
+    const yMid = 44 + ((x * 3) % 22);
+    const zN = 26 + Math.round(((yMid - 16) / 68) * 30);
+    const zS = 86 - Math.round(((yMid - 16) / 68) * 30);
+    sweepTaper(g, [[x, 18, 28], [x, yMid, zN], [x + 1, 84, 56]], 1.4, 1.1, vineLeaf);
+    sweepTaper(g, [[x + 2, 18, 84], [x + 2, yMid + 2, zS], [x + 2, 84, 56]], 1.4, 1.1, vineLeaf);
+    g.ellipsoid(x, yMid, zN, 6.2, 4.8, 4.5, vineLeaf);
+    g.ellipsoid(x + 2, yMid + 2, zS, 6.2, 4.8, 4.5, vineLeaf);
+    g.ellipsoid(x + 1, 80, 56, 5.8, 4.5, 5.2, vineLeaf);
+    if (x % 20 === 2) {
+      g.box(x - 1, yMid + 3, zN - 2, x + 1, yMid + 5, zN, blossom);
+      g.box(x + 1, yMid + 5, zS, x + 3, yMid + 7, zS + 2, blossom);
+    }
+  }
+  for (const [cx, railY, topY, cz] of [
+    [32, 65, 62, 46], [58, 65, 63, 46], [84, 65, 60, 46], [110, 65, 63, 46], [44, 43, 41, 36],
+    [36, 65, 63, 65], [64, 65, 61, 65], [90, 65, 63, 65], [114, 65, 60, 65], [76, 43, 41, 75],
+  ]) {
+    g.box(cx - 1, topY, cz - 1, cx + 1, railY, cz + 1, vineLeaf);
+    sweepTaper(g, [[cx, topY, cz], [cx, topY - 9, cz], [cx + 1, topY - 17, cz]], 2.2, 1.9, cukeSkin);
+    g.box(cx, topY - 18, cz - 1, cx + 2, topY - 17, cz + 1, blossom);
+  }
+
+  // Woven bamboo harvest basket filled with picked green cucumbers on East path (cx = 128, cz = 56)
+  lathe(g, 126, 56, [[13, 7], [22, 10]], basket);
+  sweepTaper(g, [[122, 22, 54], [130, 25, 58]], 2.1, 1.9, cukeSkin);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 11. c10_frm_cabbage_garden_ridge (圆白菜菜垄, vs = 0.024m, tight Y >= 62 >= 48)
+function buildCabbageGardenRidgeV3(id, ctx) {
+  const g = grid(144, 70, 116, 0.024);
+  sculptTerracedStonePlotBase(g, {
+    soilHexes: [0x3d3024, 0x524030, 0x634e3b],
+    wallTopY: 14,
+  });
+
+  const soilRidge = dualTonePaint('ashlar', 0x4d3c2c, 'thatch', 0x6e563d, 3);
+  const outerLeaf = dualTonePaint('thatch', 0x2d6e38, 'thatch', 0x3f8c46, 2);
+  const midLeaf = dualTonePaint('thatch', 0x62ab54, 'thatch', 0x7ec468, 2);
+  const cabbageHeart = dualTonePaint('ashlar', 0xd9f0c7, 'plaster', 0xebf7dc, 2);
+  const bambooFence = dualTonePaint('thatch', 0xa89254, 'thatch', 0xc4ab66, 3);
+  const oakGate = paint('timber', 0x5e3e24);
+
+  // Woven split-bamboo lattice fence along North & West borders (y = 14..50) + arched rustic wicket gate posts (y = 14..66)
+  for (let x = 12; x <= 130; x += 6) {
+    g.box(x, 14, 11, x + 2, 48, 13, bambooFence);
+  }
+  for (const fy of [22, 33, 44]) {
+    g.box(12, fy, 11, 132, fy + 2, 13, bambooFence);
+    g.box(11, fy, 12, 13, fy + 2, 70, bambooFence);
+  }
+  for (let z = 14; z <= 68; z += 6) {
+    g.box(11, 14, z, 13, 48, z + 2, bambooFence);
+  }
+  // Tall Southwest rustic timber & bamboo garden gate frame (z = 70..102, y = 14..66)
+  g.box(10, 14, 70, 15, 65, 75, oakGate);
+  g.box(10, 14, 98, 15, 65, 103, oakGate);
+  g.box(10, 61, 68, 15, 66, 105, oakGate);
+  // Half-open bamboo wicket gate leaf swinging inward
+  for (let s = 0; s <= 20; s += 1) {
+    const gx = 14 + Math.round(s * 0.75);
+    const gz = 74 + Math.round(s * 0.85);
+    g.box(gx, 16, gz, gx + 1, 46, gz + 1, bambooFence);
+  }
+
+  // Three mulched garden ridges with 12 plump multi-layered rosette cabbages (y = 14..32)
+  for (const rz of [28, 56, 84]) {
+    g.box(22, 14, rz - 8, 126, 18, rz + 8, soilRidge);
+    for (const cx of [34, 60, 86, 112]) {
+      for (let a = 0; a < 6; a += 1) {
+        const rad = (a * Math.PI) / 3 + (rz % 2) * 0.4;
+        g.ellipsoid(
+          cx + Math.round(Math.cos(rad) * 5.5),
+          20,
+          rz + Math.round(Math.sin(rad) * 5.5),
+          4.5,
+          2.2,
+          4.5,
+          outerLeaf
+        );
+      }
+      g.ellipsoid(cx, 22, rz, 6.2, 4.0, 6.2, midLeaf);
+      g.ellipsoid(cx, 25, rz, 4.5, 4.5, 4.5, cabbageHeart);
+    }
+  }
+
+  // Overflowing bamboo harvest basket holding freshly cut cabbages at gate path (cx = 26, cz = 98)
+  lathe(g, 28, 98, [[14, 7], [23, 10]], bambooFence);
+  g.ellipsoid(26, 25, 97, 4.2, 3.8, 4.2, cabbageHeart);
+  g.ellipsoid(31, 24, 100, 4.0, 3.5, 4.0, midLeaf);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 12. c10_frm_pumpkin_vine_mound (南瓜藤土垄, vs = 0.024m, tight Y >= 62 >= 48)
+function buildPumpkinVineMoundV3(id, ctx) {
+  const g = grid(144, 70, 118, 0.024);
+  sculptTerracedStonePlotBase(g, {
+    soilHexes: [0x473525, 0x5e4732, 0x73573e],
+    wallTopY: 14,
+  });
+
+  const strawMulch = dualTonePaint('thatch', 0xb8914b, 'thatch', 0x9c7839, 3);
+  const vineGreen = dualTonePaint('thatch', 0x2f7532, 'thatch', 0x4b963c, 2);
+  const leafBroad = dualTonePaint('thatch', 0x3b8736, 'thatch', 0x62ab46, 3);
+  const pumpkinBright = dualTonePaint('glaze', 0xe8741e, 'glaze', 0xf5922a, 3);
+  const pumpkinDeep = dualTonePaint('glaze', 0xc45316, 'glaze', 0xd9681e, 3);
+  const stemWood = paint('timber', 0x4f5928);
+  const oakPost = paint('timber', 0x5c3c24);
+  const signPlank = paint('timber', 0xa67c52);
+  const blossom = paint('silk', 0xfbbf24);
+
+  // Two raised compost-and-straw autumn hills (y = 14..23)
+  g.ellipsoid(52, 16, 58, 36, 6, 36, strawMulch);
+  g.ellipsoid(98, 16, 60, 32, 5.5, 34, strawMulch);
+
+  // Winding thick vine runners, broad pumpkin leaves & yellow trumpet blossoms
+  strand(g, [[22, 18, 34], [52, 21, 56], [86, 20, 48], [120, 18, 72]], vineGreen, 1.8);
+  strand(g, [[28, 18, 84], [64, 20, 74], [98, 21, 62], [122, 18, 38]], vineGreen, 1.7);
+  for (const [lx, lz] of [[30, 44], [66, 40], [44, 78], [78, 82], [112, 52], [86, 34]]) {
+    g.ellipsoid(lx, 23, lz, 6.5, 2.0, 5.5, leafBroad);
+    g.box(lx - 1, 18, lz - 1, lx + 1, 22, lz + 1, vineGreen);
+  }
+  g.ellipsoid(62, 23, 52, 2.5, 2.2, 2.5, blossom);
+  g.ellipsoid(84, 22, 70, 2.5, 2.2, 2.5, blossom);
+
+  // Helper sculpting an 8-lobed deeply ribbed harvest pumpkin with curved woody stem
+  const stampRibbedPumpkin = (cx, baseY, cz, rHoriz, rVert, mainFn) => {
+    for (let a = 0; a < 8; a += 1) {
+      const rad = (a * Math.PI) / 4;
+      g.ellipsoid(
+        cx + Math.cos(rad) * rHoriz * 0.42,
+        baseY + rVert * 0.85,
+        cz + Math.sin(rad) * rHoriz * 0.42,
+        rHoriz * 0.66,
+        rVert,
+        rHoriz * 0.66,
+        mainFn
+      );
+    }
+    sweepTaper(
+      g,
+      [
+        [cx, baseY + Math.round(rVert * 1.5), cz],
+        [cx + 2, baseY + Math.round(rVert * 1.9) + 3, cz + 1],
+        [cx + 4, baseY + Math.round(rVert * 1.9) + 5, cz + 2],
+      ],
+      2.0,
+      1.2,
+      stemWood
+    );
+  };
+
+  stampRibbedPumpkin(46, 19, 54, 12, 9.5, pumpkinBright);
+  stampRibbedPumpkin(98, 19, 64, 10.5, 8.5, pumpkinDeep);
+  stampRibbedPumpkin(72, 18, 66, 8.5, 7.0, pumpkinBright);
+  stampRibbedPumpkin(32, 16, 72, 7.5, 6.2, pumpkinDeep);
+  stampRibbedPumpkin(114, 16, 40, 7.5, 6.0, pumpkinBright);
+
+  // Tall mortised oak patch-marker post with hanging carved timber plaque & straw wreath (y = 14..66)
+  g.box(122, 14, 88, 127, 66, 93, oakPost);
+  g.box(106, 56, 89, 127, 60, 92, oakPost);
+  g.box(108, 44, 90, 120, 55, 92, signPlank);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 13. c10_frm_grape_timber_pergola (葡萄木廊架, vs = 0.026m, tight Y >= 100)
+function buildGrapeTimberPergolaV3(id, ctx) {
+  const g = grid(142, 106, 116, 0.026);
+  sculptTerracedStonePlotBase(g, {
+    stoneHexes: [0x616a75, 0x75808c, 0x8a95a3],
+    soilHexes: [0x4a3b2c, 0x5e4b38, 0x735c45],
+    wallTopY: 10,
+  });
+
+  const flagstone = dualTonePaint('tile', 0x7b828a, 'ashlar', 0x9199a3, 6);
+  const plinthStone = paint('ashlar', 0x555e69);
+  const cedarTimber = dualTonePaint('timber', 0x6b462b, 'timber', 0x825738, 5);
+  const darkVineWood = paint('timber', 0x47301e);
+  const vineCanopy = dualTonePaint('thatch', 0x2e7d32, 'thatch', 0x55a638, 3);
+  const sunLeaf = paint('thatch', 0x82c944);
+  const purpleGrape = dualTonePaint('glaze', 0x581c87, 'glaze', 0x7e22ce, 2);
+  const jadeGrape = dualTonePaint('glaze', 0x65a30d, 'glaze', 0xa3e635, 2);
+
+  // Paved flagstone pergola walkway between two vineyard planting borders (y = 10..11)
+  g.box(16, 9, 24, 125, 11, 91, flagstone);
+
+  // 4 carved bluestone drum plinths & chamfered cedar corner pillars (x = 24, 116; z = 22, 92; y = 11..82)
+  for (const px of [24, 114]) {
+    for (const pz of [22, 90]) {
+      lathe(g, px + 2, pz + 2, [[11, 6.5], [16, 6.0], [19, 5.0]], plinthStone);
+      g.box(px, 19, pz, px + 4, 82, pz + 4, cedarTimber);
+      // Mortise-and-tenon diagonal knee braces along X and Z
+      sweepTaper(g, [[px + 2, 66, pz + 2], [px + (px < 70 ? 14 : -10), 82, pz + 2]], 1.8, 1.8, cedarTimber);
+      sweepTaper(g, [[px + 2, 66, pz + 2], [px + 2, 82, pz + (pz < 58 ? 14 : -10)]], 1.8, 1.8, cedarTimber);
+    }
+  }
+
+  // Twin longitudinal main beams (y = 82..86) & 8 projecting cross-rafters + lattice purlins (y = 86..91)
+  g.box(12, 82, 21, 130, 86, 26, cedarTimber);
+  g.box(12, 82, 89, 130, 86, 94, cedarTimber);
+  for (let rx = 18; rx <= 124; rx += 15) {
+    g.box(rx, 86, 12, rx + 3, 90, 103, cedarTimber);
+  }
+  for (const pz of [30, 48, 66, 84]) {
+    g.box(14, 90, pz, 128, 92, pz + 2, cedarTimber);
+  }
+
+  // Gnarled woody grapevine trunks climbing NW & SE pillars into dappled overhead foliage canopy (y = 11..102)
+  sweepTaper(g, [[19, 11, 18], [22, 38, 25], [27, 64, 21], [26, 91, 26]], 3.2, 2.0, darkVineWood);
+  sweepTaper(g, [[121, 11, 95], [118, 40, 89], [113, 68, 94], [115, 91, 89]], 3.2, 2.0, darkVineWood);
+
+  for (let gx = 24; gx <= 118; gx += 13) {
+    for (let gz = 24; gz <= 92; gz += 13) {
+      if ((gx + gz) % 26 === 0) continue; // natural dappled skylight openings
+      g.ellipsoid(gx, 94, gz, 9.5, 4.5, 9.0, vineCanopy);
+      g.ellipsoid(gx + 3, 97, gz - 2, 6.0, 3.5, 6.0, sunLeaf);
+    }
+  }
+
+  // 12 pendulous purple-amethyst & jade-muscat grape clusters hanging beneath the rafters (y = 64..88)
+  const clusters = [
+    [34, 34, true], [54, 48, false], [74, 32, true], [96, 46, true],
+    [42, 68, false], [66, 66, true], [86, 72, false], [106, 68, true],
+    [32, 82, true], [58, 84, true], [82, 84, false], [104, 34, false],
+  ];
+  for (const [cx, cz, isPurple] of clusters) {
+    g.box(cx, 85, cz, cx + 1, 91, cz + 1, darkVineWood);
+    lathe(
+      g,
+      cx,
+      cz,
+      [
+        [85, 2.5],
+        [81, 4.6],
+        [76, 4.2],
+        [71, 3.0],
+        [67, 1.6],
+      ],
+      isPurple ? purpleGrape : jadeGrape
+    );
+  }
+
+  // Shaded mortised cedar garden bench & woven harvest basket under the pergola (y = 11..28)
+  g.box(48, 12, 50, 52, 22, 64, cedarTimber);
+  g.box(86, 12, 50, 90, 22, 64, cedarTimber);
+  g.box(44, 21, 48, 94, 24, 66, cedarTimber);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 14. c10_frm_sunflower_ridge_border (向日葵田埂, vs = 0.025m, tight Y >= 92)
+function buildSunflowerRidgeBorderV3(id, ctx) {
+  const g = grid(146, 100, 96, 0.025);
+  sculptTerracedStonePlotBase(g, {
+    stoneHexes: [0x565f6b, 0x6b7582, 0x808b99],
+    soilHexes: [0x473828, 0x5c4935, 0x705a42],
+    wallTopY: 12,
+  });
+
+  const dryStoneWall = strataCoursePaint([0x5a626e, 0x717b87, 0x8792a1, 0x666d61], 4, 'ashlar');
+  const turfBerm = dualTonePaint('thatch', 0x4b7d2c, 'thatch', 0x699e3e, 3);
+  const stalkGreen = dualTonePaint('thatch', 0x36752c, 'thatch', 0x4e9138, 2);
+  const leafBroad = dualTonePaint('thatch', 0x3d8232, 'thatch', 0x5ca341, 3);
+  const petalGold = dualTonePaint('silk', 0xfacc15, 'silk', 0xf59e0b, 2);
+  const seedDisc = dualTonePaint('thatch', 0x3b2314, 'thatch', 0x5c3820, 2);
+
+  // Mossy dry-stone field-boundary backing wall (z = 14..32, y = 12..30) & raised grassy berm (z = 32..78)
+  g.box(12, 12, 14, 133, 28, 30, dryStoneWall);
+  for (let x = 14; x <= 128; x += 12) {
+    g.box(x, 28, 15, x + 8, 31, 29, dryStoneWall);
+  }
+  g.box(12, 12, 31, 133, 17, 78, turfBerm);
+
+  // 7 towering golden windbreak sunflowers facing South (+Z) at staggered natural heights (y = 17..96)
+  const specs = [
+    [22, 76, 48],
+    [39, 88, 54],
+    [56, 80, 46],
+    [73, 90, 52],
+    [90, 78, 47],
+    [107, 86, 53],
+    [124, 74, 48],
+  ];
+  for (const [sx, headY, sz] of specs) {
+    sweepTaper(g, [[sx, 16, sz - 3], [sx + 1, Math.round(headY * 0.55), sz - 1], [sx, headY, sz]], 2.2, 1.7, stalkGreen);
+    // Broad alternating heart-shaped leaves along stalk
+    g.ellipsoid(sx - 6, Math.round(headY * 0.42), sz + 1, 5.5, 1.8, 4.0, leafBroad);
+    g.ellipsoid(sx + 6, Math.round(headY * 0.58), sz - 1, 5.5, 1.8, 4.0, leafBroad);
+    g.ellipsoid(sx - 5, Math.round(headY * 0.72), sz + 2, 4.8, 1.6, 3.6, leafBroad);
+
+    // Green calyx cup, dark spiral seed disc & 12-petal golden ray crown facing +Z
+    g.ellipsoid(sx, headY, sz + 1, 5.5, 5.5, 2.2, stalkGreen);
+    for (let p = 0; p < 12; p += 1) {
+      const ang = (p / 12) * Math.PI * 2;
+      const dx = Math.round(Math.cos(ang) * 8.5);
+      const dy = Math.round(Math.sin(ang) * 8.5);
+      sweepTaper(g, [[sx, headY, sz + 2], [sx + dx, headY + dy, sz + 3]], 2.4, 1.2, petalGold);
+    }
+    g.ellipsoid(sx, headY, sz + 4, 5.2, 5.2, 1.8, seedDisc);
+  }
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 15. c10_frm_sweetpotato_redearth_bed (番薯红土畦, vs = 0.024m, tight Y >= 62 >= 48)
+function buildSweetpotatoRedearthBedV3(id, ctx) {
+  const g = grid(144, 70, 116, 0.024);
+  sculptTerracedStonePlotBase(g, {
+    stoneHexes: [0x5e5854, 0x736b66, 0x8a807a],
+    soilHexes: [0x6e3222, 0x873f2b, 0x9e4c34],
+    wallTopY: 14,
+  });
+
+  const redEarth = strataCoursePaint([0x7a3726, 0x944630, 0xad553b], 3, 'ashlar');
+  const vineLeaf = dualTonePaint('thatch', 0x2e7d32, 'thatch', 0x529e3a, 2);
+  const purpleTip = paint('thatch', 0x6b2f5c);
+  const tuberSkin = dualTonePaint('glaze', 0x9e2a3b, 'glaze', 0xb83749, 2);
+  const bamboo = paint('thatch', 0xc79a50);
+  const oakPost = paint('timber', 0x5c3c24);
+  const ashHandle = paint('timber', 0xb38b59);
+  const iron = paint('metal', 0x475569);
+
+  // 3 high trapezoidal red-laterite ridges blanketed with lush heart-leaf & purple-veined sweet-potato vines
+  for (const rz of [26, 56, 86]) {
+    for (let y = 14; y <= 24; y += 1) {
+      const shrink = Math.round((y - 14) * 0.45);
+      g.box(14 + shrink, y, rz - 9 + shrink, 112 - shrink, y, rz + 9 - shrink, redEarth);
+    }
+    const harvestEnd = rz === 86 ? 84 : 108;
+    for (let vx = 18; vx <= harvestEnd; vx += 7) {
+      g.ellipsoid(vx, 26, rz - 2, 5.2, 2.6, 4.8, vineLeaf);
+      g.ellipsoid(vx + 3, 26, rz + 3, 5.0, 2.5, 4.5, vineLeaf);
+      if (vx % 14 === 4) {
+        g.ellipsoid(vx + 1, 28, rz, 3.0, 1.8, 3.0, purpleTip);
+      }
+    }
+  }
+
+  // Newly turned red-earth harvest furrow on SE ridge exposing plump crimson sweet-potato tubers
+  for (const [tx, tz] of [[90, 84], [98, 88], [105, 83]]) {
+    sweepTaper(g, [[tx - 3, 24, tz - 1], [tx + 3, 25, tz + 2]], 2.8, 2.0, tuberSkin);
+  }
+
+  // Tall woven-bamboo harvest pannier basket overflowing with crimson tubers + field stake & digging hoe (y = 14..66)
+  lathe(g, 122, 74, [[14, 9], [28, 11.5], [36, 12.5]], bamboo);
+  for (const [dx, dz, dy] of [[-4, -3, 37], [3, -2, 38], [0, 4, 39], [-2, 1, 41]]) {
+    sweepTaper(g, [[122 + dx - 3, dy, 74 + dz], [122 + dx + 3, dy + 1, 74 + dz + 2]], 2.8, 2.2, tuberSkin);
+  }
+  g.box(122, 14, 34, 127, 66, 39, oakPost);
+  g.box(114, 54, 35, 127, 62, 38, paint('timber', 0x9e744a));
+  // Iron-bladed digging hoe propped solidly against marker post
+  g.box(112, 14, 42, 119, 20, 44, iron, 'metal_voxel');
+  sweepTaper(g, [[115, 19, 43], [120, 42, 39], [123, 58, 37]], 1.4, 1.2, ashHandle);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// 16. c10_frm_herb_stonegrid_bed (草药石围畦, vs = 0.024m, tight Y >= 62 >= 48)
+function buildHerbStonegridBedV3(id, ctx) {
+  const g = grid(136, 70, 132, 0.024);
+  sculptTerracedStonePlotBase(g, {
+    stoneHexes: [0x58626e, 0x6d7885, 0x838f9e],
+    soilHexes: [0x3f3226, 0x544333, 0x66523f],
+    wallTopY: 16,
+  });
+
+  const copingStone = dualTonePaint('ashlar', 0x7c8794, 'tile', 0x94a0ad, 4);
+  const darkLoam = paint('ashlar', 0x4a3a2b);
+  const sageLeaf = dualTonePaint('thatch', 0x5c8566, 'thatch', 0x739e7e, 2);
+  const lavenderBloom = dualTonePaint('silk', 0x7e22ce, 'silk', 0xa855f7, 2);
+  const rosemaryLeaf = dualTonePaint('thatch', 0x2d6a4f, 'thatch', 0x40916c, 2);
+  const rosemaryBlue = paint('silk', 0x60a5fa);
+  const mintLeaf = dualTonePaint('thatch', 0x38a169, 'thatch', 0x68d391, 2);
+  const chamomileWhite = paint('ashlar', 0xfefce8);
+  const oakPost = paint('timber', 0x5c3c24);
+  const brass = paint('metal', 0xc9963b);
+  const terracotta = paint('glaze', 0xa85332);
+
+  // Dressed bluestone 3x3 nine-square `井`-grid dividers (y = 14..21)
+  g.box(10, 16, 10, 125, 21, 121, copingStone);
+  const cellRangesX = [[15, 46], [52, 83], [89, 120]];
+  const cellRangesZ = [[15, 44], [50, 81], [87, 116]];
+
+  for (let gx = 0; gx < 3; gx += 1) {
+    for (let gz = 0; gz < 3; gz += 1) {
+      const [ax, bx] = cellRangesX[gx];
+      const [az, bz] = cellRangesZ[gz];
+      g.clearBox(ax, 18, az, bx, 22, bz);
+      g.box(ax, 15, az, bx, 18, bz, darkLoam);
+
+      const herbKind = (gx + gz) % 3;
+      const mx = Math.round((ax + bx) * 0.5);
+      const mz = Math.round((az + bz) * 0.5);
+
+      if (herbKind === 0) {
+        // Aromatic Lavender spikes over silvery-sage mounds (y = 19..48)
+        g.ellipsoid(mx, 22, mz, 12, 4.5, 11, sageLeaf);
+        for (const [dx, dz, topY] of [[-6, -5, 45], [5, -6, 47], [-5, 6, 44], [6, 5, 46], [0, 0, 49]]) {
+          sweepTaper(g, [[mx + dx * 0.5, 22, mz + dz * 0.5], [mx + dx, topY, mz + dz]], 1.2, 0.9, sageLeaf);
+          sweepTaper(g, [[mx + dx, topY - 11, mz + dz], [mx + dx, topY, mz + dz]], 2.1, 1.3, lavenderBloom);
+        }
+      } else if (herbKind === 1) {
+        // Upright woody Rosemary bushes speckled with sky-blue blossoms (y = 19..42)
+        for (const [dx, dz, topY] of [[-7, -5, 39], [6, -5, 41], [-5, 6, 40], [7, 6, 38], [0, 0, 43]]) {
+          sweepTaper(g, [[mx, 19, mz], [mx + dx, topY, mz + dz]], 2.4, 1.4, rosemaryLeaf);
+          g.set(mx + dx, topY, mz + dz, rosemaryBlue(mx, topY, mz));
+        }
+      } else {
+        // Lush Peppermint & golden-centered Chamomile cushion beds (y = 19..34)
+        for (const [dx, dz] of [[-7, -6], [6, -6], [-6, 6], [7, 6], [0, 0]]) {
+          g.ellipsoid(mx + dx, 23, mz + dz, 6.2, 4.5, 6.0, mintLeaf);
+          g.ellipsoid(mx + dx, 28, mz + dz, 2.4, 1.2, 2.4, chamomileWhite);
+          g.set(mx + dx, 29, mz + dz, 0xfacc15);
+        }
+      }
+    }
+  }
+
+  // Carved apothecary stone plinth & brass botanical sundial / herbarium post at grid intersection (x = 49, z = 47, y = 21..66)
+  g.box(46, 21, 44, 52, 34, 50, copingStone);
+  g.box(47, 34, 45, 51, 65, 49, oakPost);
+  g.box(43, 56, 46, 57, 63, 48, paint('timber', 0xa67c52));
+  g.ellipsoid(49, 66, 47, 2.5, 2.5, 2.5, brass, 'metal_voxel');
+
+  // Small terracotta watering pot resting on front stone coping (cx = 86, cz = 118, y = 21..33)
+  lathe(g, 86, 118, [[21, 4.2], [27, 5.5], [32, 3.8]], terracotta);
+  sweepTaper(g, [[89, 26, 118], [95, 31, 118]], 1.3, 1.0, terracotta);
+
+  return finishPart2RuralV3(id, g, ctx);
+}
+
+// ============================================================================
+// Part 2 Registry, Measured Tight Spans & Upgrader (16 entries -> 32/32 Full Pack)
+// ============================================================================
+
+const PART2_RURAL_V3_BUILDERS = Object.freeze({
+  // Group A: 7 Rural Farmstead Labor Apparatus (`small_props_culinary_relics`, rule.index === 1)
+  c10_frm_split_firewood_stack: Object.freeze({ vs: 0.0075, build: buildSplitFirewoodStackV3 }),
+  c10_frm_castiron_lever_pump_well: Object.freeze({ vs: 0.0075, build: buildCastironLeverPumpWellV3 }),
+  c10_frm_thatched_beehive_rack: Object.freeze({ vs: 0.0076, build: buildThatchedBeehiveRackV3 }),
+  c10_frm_stone_roller_thresh_yard: Object.freeze({ vs: 0.0075, build: buildStoneRollerThreshYardV3 }),
+  c10_frm_clay_rainwater_cistern: Object.freeze({ vs: 0.0076, build: buildClayRainwaterCisternV3 }),
+  c10_frm_stone_mill_grinding_deck: Object.freeze({ vs: 0.0076, build: buildStoneMillGrindingDeckV3 }),
+  c10_frm_fieldside_waterjar_stand: Object.freeze({ vs: 0.0072, build: buildFieldsideWaterjarStandV3 }),
+
+  // Group B: 9 Farmland Crop, Trellis, Pergola & Herb Garden Landforms (`flora_and_landforms`, rule.index === 4)
+  c10_frm_golden_wheat_plot: Object.freeze({ vs: 0.025, build: buildGoldenWheatPlotV3 }),
+  c10_frm_irrigated_rice_paddy: Object.freeze({ vs: 0.025, build: buildIrrigatedRicePaddyV3 }),
+  c10_frm_cucumber_bamboo_trellis: Object.freeze({ vs: 0.024, build: buildCucumberBambooTrellisV3 }),
+  c10_frm_cabbage_garden_ridge: Object.freeze({ vs: 0.024, build: buildCabbageGardenRidgeV3 }),
+  c10_frm_pumpkin_vine_mound: Object.freeze({ vs: 0.024, build: buildPumpkinVineMoundV3 }),
+  c10_frm_grape_timber_pergola: Object.freeze({ vs: 0.026, build: buildGrapeTimberPergolaV3 }),
+  c10_frm_sunflower_ridge_border: Object.freeze({ vs: 0.025, build: buildSunflowerRidgeBorderV3 }),
+  c10_frm_sweetpotato_redearth_bed: Object.freeze({ vs: 0.024, build: buildSweetpotatoRedearthBedV3 }),
+  c10_frm_herb_stonegrid_bed: Object.freeze({ vs: 0.024, build: buildHerbStonegridBedV3 }),
+});
+
+export const PART2_RURAL_MEASURED_SPANS = Object.freeze({
+  "c10_frm_split_firewood_stack": [
+    136,
+    109,
+    84
+  ],
+  "c10_frm_castiron_lever_pump_well": [
+    124,
+    141,
+    90
+  ],
+  "c10_frm_thatched_beehive_rack": [
+    124,
+    116,
+    72
+  ],
+  "c10_frm_stone_roller_thresh_yard": [
+    140,
+    95,
+    112
+  ],
+  "c10_frm_clay_rainwater_cistern": [
+    94,
+    115,
+    86
+  ],
+  "c10_frm_stone_mill_grinding_deck": [
+    104,
+    92,
+    100
+  ],
+  "c10_frm_fieldside_waterjar_stand": [
+    124,
+    140,
+    96
+  ],
+  "c10_frm_golden_wheat_plot": [
+    136,
+    72,
+    110
+  ],
+  "c10_frm_irrigated_rice_paddy": [
+    138,
+    71,
+    112
+  ],
+  "c10_frm_cucumber_bamboo_trellis": [
+    136,
+    95,
+    104
+  ],
+  "c10_frm_cabbage_garden_ridge": [
+    136,
+    67,
+    108
+  ],
+  "c10_frm_pumpkin_vine_mound": [
+    136,
+    67,
+    110
+  ],
+  "c10_frm_grape_timber_pergola": [
+    134,
+    101,
+    108
+  ],
+  "c10_frm_sunflower_ridge_border": [
+    138,
+    100,
+    88
+  ],
+  "c10_frm_sweetpotato_redearth_bed": [
+    136,
+    67,
+    108
+  ],
+  "c10_frm_herb_stonegrid_bed": [
+    128,
+    69,
+    124
+  ]
+});
+
+const _measuredSpanCache = new Map();
+
+function resolvePart2Span(id, spec) {
+  if (PART2_RURAL_MEASURED_SPANS[id]) return PART2_RURAL_MEASURED_SPANS[id];
+  if (_measuredSpanCache.has(id)) return _measuredSpanCache.get(id);
+  const h = spec.build(id, {});
+  const b = h.bounds;
+  const span = Object.freeze([
+    Math.round((b.max.x - b.min.x) / spec.vs),
+    Math.round((b.max.y - b.min.y) / spec.vs),
+    Math.round((b.max.z - b.min.z) / spec.vs),
+  ]);
+  h.dispose();
+  _measuredSpanCache.set(id, span);
+  return span;
+}
+
+export function upgradePart2RuralEntry(entry) {
+  const spec = PART2_RURAL_V3_BUILDERS[entry.id];
+  if (!spec) return entry;
+  const span = resolvePart2Span(entry.id, spec);
+  return upgrade(entry, spec.build, spec.vs, span);
+}

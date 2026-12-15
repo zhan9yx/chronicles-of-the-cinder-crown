@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/index.js
  * Wave 7 Round C7 Agent 10 (`pack_c7_deepwell_biomes_and_living_npcs`) lazy-loadable
- * polymorphic asset pack (`domain: 'labyrinth_structures'`).
+ * polymorphic asset pack (`domain: 'labyrinth_structures'`), upgraded 48/48 to V3 Mastercraft.
  *
  * Exports 48 entries:
  * - 18 heterogeneous 100-Floor Deepwell biome strata (`SubterraneanStratumBiomeBase`, Floors 1-100)
@@ -12,10 +12,13 @@
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
 import {
-  DEEPWELL_BIOME_WONDER_ENTRIES,
-  DEEPWELL_SAFE_CAMP_ENTRIES,
+  DEEPWELL_BIOME_WONDER_ENTRIES as RAW_BIOME_WONDER_ENTRIES,
+  DEEPWELL_SAFE_CAMP_ENTRIES as RAW_SAFE_CAMP_ENTRIES,
 } from './deepwellBiomesAndCamps.js';
-import { LIVING_NPC_ENCOUNTER_ENTRIES } from './livingNpcEncounters.js';
+import { LIVING_NPC_ENCOUNTER_ENTRIES as RAW_LIVING_NPC_ENTRIES } from './livingNpcEncounters.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
+import { upgradeDeepwellPart2Entry } from './mastercraftPart2.js';
 
 export const PACK_ID = 'pack_c7_deepwell_biomes_and_living_npcs';
 
@@ -31,17 +34,28 @@ export const NINE_CANONICAL_POLITY_IDS = Object.freeze([
   'neutral_clockwork_relic_expedition',
 ]);
 
+function applyMastercraftChain(entry) {
+  const afterPart1 = entry.craftTier === MASTER ? entry : upgradeDeepwellPart1Entry(entry);
+  return afterPart1.craftTier === MASTER ? afterPart1 : upgradeDeepwellPart2Entry(afterPart1);
+}
+
+export const DEEPWELL_BIOME_WONDER_ENTRIES = Object.freeze(
+  RAW_BIOME_WONDER_ENTRIES.map(applyMastercraftChain)
+);
+
+export const DEEPWELL_SAFE_CAMP_ENTRIES = Object.freeze(
+  RAW_SAFE_CAMP_ENTRIES.map(applyMastercraftChain)
+);
+
+export const LIVING_NPC_ENCOUNTER_ENTRIES = Object.freeze(
+  RAW_LIVING_NPC_ENTRIES.map(applyMastercraftChain)
+);
+
 export const DEEPWELL_AND_LIVING_NPC_ENTRIES = Object.freeze([
   ...DEEPWELL_BIOME_WONDER_ENTRIES,
   ...DEEPWELL_SAFE_CAMP_ENTRIES,
   ...LIVING_NPC_ENCOUNTER_ENTRIES,
 ]);
-
-export {
-  DEEPWELL_BIOME_WONDER_ENTRIES,
-  DEEPWELL_SAFE_CAMP_ENTRIES,
-  LIVING_NPC_ENCOUNTER_ENTRIES,
-};
 
 const BASE_CLASS_TO_REGISTRY_METHOD = Object.freeze({
   SubterraneanStratumBiomeBase: 'registerSubterraneanStratumBiome',

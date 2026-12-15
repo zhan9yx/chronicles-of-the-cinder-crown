@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/cultures/concord_emerald_bough/index.js
- * Track C Carbon Subagent C3-03 (`cultures/concord_emerald_bough` — 翠环精灵林间古盟)
- * isolated cultural micro-voxel asset pack: `pack_c3_culture_concord_emerald_bough` (12 assets).
+ * Track C Carbon Subagent C3-03 / Session 2 Voxel V3 Wave 13 Carbon-10 Full-Pack 12/12 Mastercraft:
+ * `pack_c3_culture_concord_emerald_bough` (12 assets across 5 V3 categories).
  */
 
 import {
@@ -17,8 +17,10 @@ import {
   PlaceableInteriorFurnishingBase,
   validatePlainNaturalFaunaName,
 } from '../../../../registry/PolymorphicBaseClasses.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { EMERALD_BOUGH_ASSET_SPECS } from './emeraldBoughAssets.js';
 import { buildEmeraldBoughVisual } from './emeraldBoughVoxelMesher.js';
+import { upgradeEmeraldBoughEntry } from './mastercraftPart1.js';
 
 const BASE_CLASS_CTORS = Object.freeze({
   ArchitecturalMassingAndDecayBase,
@@ -113,7 +115,9 @@ function createCultureEntryDescriptor(spec) {
   return Object.freeze(descriptor);
 }
 
-const ENTRIES = Object.freeze(EMERALD_BOUGH_ASSET_SPECS.map(createCultureEntryDescriptor));
+const ENTRIES = Object.freeze(
+  EMERALD_BOUGH_ASSET_SPECS.map((spec) => upgradeEmeraldBoughEntry(createCultureEntryDescriptor(spec)))
+);
 
 const BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',
@@ -127,7 +131,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: 'pack_c3_culture_concord_emerald_bough',
   packVersion: '1.0.0',
-  craftTier: 'v2_sculpted',
+  craftTier: MASTER,
   domain: 'cultures',
   polityIds: Object.freeze(['concord_emerald_bough']),
   baseClassesUsed: BASE_CLASSES_USED,

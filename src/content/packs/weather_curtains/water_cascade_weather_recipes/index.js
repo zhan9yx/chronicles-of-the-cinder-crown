@@ -12,6 +12,7 @@ import {
   NINE_CANONICAL_POLITY_IDS,
   WATER_CASCADE_ATMO_SPECS,
 } from './recipeCatalog.js';
+import { upgradeWaterCascadeWeatherEntry } from './mastercraftPart1.js';
 import {
   ATMO_MARKER_VOXEL_SIZE_M,
   SHARED_ATMO_RECIPE_MATERIAL_KEYS,
@@ -227,7 +228,7 @@ function materializeRecipeEntry(spec) {
 }
 
 export const entries = Object.freeze(
-  WATER_CASCADE_ATMO_SPECS.map((spec) => materializeRecipeEntry(spec))
+  WATER_CASCADE_ATMO_SPECS.map((spec) => upgradeWaterCascadeWeatherEntry(materializeRecipeEntry(spec)))
 );
 
 export const WATER_FLOW_RECIPE_ENTRIES = Object.freeze(

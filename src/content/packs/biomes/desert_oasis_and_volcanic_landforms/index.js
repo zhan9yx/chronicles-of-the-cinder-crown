@@ -1,6 +1,7 @@
 /**
  * @file src/content/packs/biomes/desert_oasis_and_volcanic_landforms/index.js
- * Wave 8 Round C10 Subagent 4 Asset Pack: `pack_c10_desert_oasis_and_volcanic_landforms`
+ * Wave 8 Round C10 Subagent 4 / Wave 12 Carbon-05 Full-Pack V3 Asset Pack:
+ * `pack_c10_desert_oasis_and_volcanic_landforms`
  *
  * Exports 32 desert-oasis vitality clusters, redrock-canyon yardang formations,
  * and volcanic-scoria basalt/crystal landforms (`domain: 'biomes'`, ID prefix `c10_dsv_`).
@@ -11,7 +12,7 @@
  * - Complete `discoveryMeta` on all 32 entries passing `validateAssetDiscoveryMeta`
  *   (`rarityTier` in `0..3`, `provenanceEligible: false`, `blueprintEligible: false`,
  *   `companionEligible: false`, 0 forbidden core-adjudicated fields).
- * - Single-draw-call greedy micro-voxel sculptures (`distinctColors >= 12`,
+ * - Greedy micro-voxel sculptures (`distinctColors >= 12`,
  *   `bounds.min.y === 0`, 6-BFS `0` floating voxels, `usesSmoothPrimitives: false`).
  */
 
@@ -20,6 +21,7 @@ import { ASSET_BUDGETS, CONTRACT_VERSION } from '../../../../contracts/validator
 import { C10_LANDFORM_CATALOG_SPECS } from './landformCatalogSpecs.js';
 import { LANDFORM_RECIPE_MAP } from './landformSculptRecipes.js';
 import { upgradePart1DesertVolcanicEntry } from './mastercraftPart1.js';
+import { upgradePart2DesertVolcanicEntry } from './mastercraftPart2.js';
 import {
   DSV_FLORA_VOXEL_M,
   DSV_PROP_VOXEL_M,
@@ -273,7 +275,9 @@ function createLandformEntry(spec, idx) {
 
 export const C10_DESERT_VOLCANIC_ENTRIES = Object.freeze(
   C10_LANDFORM_CATALOG_SPECS.map((spec, idx) =>
-    upgradePart1DesertVolcanicEntry(createLandformEntry(spec, idx))
+    upgradePart2DesertVolcanicEntry(
+      upgradePart1DesertVolcanicEntry(createLandformEntry(spec, idx))
+    )
   )
 );
 

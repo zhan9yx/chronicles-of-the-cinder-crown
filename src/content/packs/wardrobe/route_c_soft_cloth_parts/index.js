@@ -18,6 +18,7 @@ import {
 } from './softClothVoxelMesher.js';
 import { CAPES_AND_HEMS_SPECS } from './sculptorsCapesAndHems.js';
 import { SCARVES_AND_HAIR_SPECS } from './sculptorsScarvesAndHair.js';
+import { upgradeSoftClothPart1Entry } from './mastercraftPart1.js';
 
 export const SOFT_CLOTH_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -261,7 +262,7 @@ function createSoftClothWardrobeEntry(spec) {
 const ALL_SOFT_CLOTH_SPECS = [...CAPES_AND_HEMS_SPECS, ...SCARVES_AND_HAIR_SPECS];
 
 export const SOFT_CLOTH_ENTRIES = Object.freeze(
-  ALL_SOFT_CLOTH_SPECS.map((spec) => createSoftClothWardrobeEntry(spec))
+  ALL_SOFT_CLOTH_SPECS.map((spec) => upgradeSoftClothPart1Entry(createSoftClothWardrobeEntry(spec)))
 );
 
 export { SOFT_CLOTH_SHARED_MATERIAL_KEYS, parseDyeHex };

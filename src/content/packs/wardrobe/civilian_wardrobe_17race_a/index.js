@@ -1,17 +1,17 @@
 /**
  * @file src/content/packs/wardrobe/civilian_wardrobe_17race_a/index.js
- * Wave 8 Track C Round C11 — Subagent 1/10 Lazy-Loadable Asset Pack:
+ * Wave 8 Track C Round C11 / Voxel V3 Wave 13 Carbon-05 Lazy-Loadable Asset Pack:
  * `pack_c11_17race_civilian_wardrobe_a` (domain: 'wardrobe').
  *
  * Exports 36 core 7-race civilian attire, artisan aprons, winter cloaks, and occupational
  * headwear garments (`c11_wda_*`) across Human, Half-Elf, Elf, Halfling, Dwarf, Gnome, and Half-Orc:
- *   - Group 1 (11 items): Human & Half-Elf Town, Harbor & Caravan Daily Attire
- *   - Group 2 (10 items): Elf & Halfling Woodland & Pastoral Everyday Garments
- *   - Group 3 (15 items): Dwarf, Gnome & Half-Orc Workshop, Tinker & Frontier Attire
+ *   - Group 1 (11 items): Human & Half-Elf Town, Harbor & Caravan Daily Attire (V3 Part 1)
+ *   - Group 2 (10 items): Elf & Halfling Woodland & Pastoral Everyday Garments (7 V3 Part 1 + 3 Part 2)
+ *   - Group 3 (15 items): Dwarf, Gnome & Half-Orc Workshop, Tinker & Frontier Attire (Part 2)
  *
  * Every entry provides top-level `i18nKey` & `i18nLoreKey`, complete `discoveryMeta`
  * compliant with `validateAssetDiscoveryMeta`, Route C v2 `hybridRenderHints` + `garmentMeta`,
- * and grounded micro-voxel geometry with >= 10 exposed distinct colors and 6-BFS 0 floating voxels.
+ * and grounded micro-voxel geometry with 6-BFS 0 floating voxels.
  */
 
 import { IsekaiRelicAndGuildArtifactBase } from '../../../../registry/PolymorphicBaseClasses.js';
@@ -23,6 +23,7 @@ import {
 } from './civilianVoxelMesher.js';
 import { HUMAN_ELF_HALFLING_SPECS } from './sculptorsHumanElfHalfling.js';
 import { DWARF_GNOME_HALFORC_SPECS } from './sculptorsDwarfGnomeHalforc.js';
+import { upgradeCivilianWardrobeAPart1Entry } from './mastercraftPart1.js';
 
 export const CIVILIAN_A_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -270,7 +271,7 @@ function createCivilianGarmentEntry(spec) {
     return buildCivilianVisualHandle(frozenSpec, grid, ctx);
   }
 
-  return Object.freeze({
+  const descriptor = Object.freeze({
     id: spec.id,
     i18nKey,
     i18nLoreKey,
@@ -300,6 +301,8 @@ function createCivilianGarmentEntry(spec) {
     createInstance,
     buildVisual,
   });
+
+  return upgradeCivilianWardrobeAPart1Entry(descriptor);
 }
 
 const ALL_36_SPECS = Object.freeze([

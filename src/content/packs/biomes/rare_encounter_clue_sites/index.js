@@ -3,7 +3,8 @@
  * Wave 8 Round C9 Subagent 4 Asset Pack: `pack_c9_rare_encounter_clue_sites`
  *
  * Exports 36 diegetic, immediately eye-catching wilderness rare-encounter clue sites
- * across 6 anomaly themes (`domain: 'biomes'`, ID prefix `c9_clu_`).
+ * across 6 anomaly themes (`domain: 'biomes'`, ID prefix `c9_clu_`), upgraded 36/36
+ * to V3 Mastercraft via Part 1 + Part 2.
  *
  * Strictly enforces:
  * - 4-level relative imports to PolymorphicBaseClasses.js and validators.js only.
@@ -33,6 +34,7 @@ import {
   stampClueSiteOntoPainter,
 } from './clueVoxelMesher.js';
 import { upgradeCluePart1Entry } from './mastercraftPart1.js';
+import { upgradeCluePart2Entry } from './mastercraftPart2.js';
 
 export const C9_CLUE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -325,7 +327,11 @@ function createClueSiteEntry(spec, idx) {
 
 export const C9_RARE_CLUE_ENTRIES = Object.freeze(
   C9_CLUE_CATALOG_SPECS.map((spec, idx) =>
-    upgradeCluePart1Entry(createClueSiteEntry(spec, idx), spec, buildClueInteractionSockets)
+    upgradeCluePart2Entry(
+      upgradeCluePart1Entry(createClueSiteEntry(spec, idx), spec, buildClueInteractionSockets),
+      spec,
+      buildClueInteractionSockets
+    )
   )
 );
 

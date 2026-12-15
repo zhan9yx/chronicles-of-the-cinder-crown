@@ -18,6 +18,7 @@ import {
 } from './routeCVoxelMesher.js';
 import { CLOAKS_AND_GEAR_SPECS } from './sculptorsCloaksAndGear.js';
 import { FACE_AND_HAIR_SPECS } from './sculptorsFaceAndHair.js';
+import { upgradeRouteCPart1Entry } from './mastercraftPart1.js';
 
 export const ROUTE_C_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -220,7 +221,9 @@ function createRouteCWardrobeEntry(spec) {
 const ALL_ROUTE_C_SPECS = [...CLOAKS_AND_GEAR_SPECS, ...FACE_AND_HAIR_SPECS];
 
 export const ROUTE_C_ENTRIES = Object.freeze(
-  ALL_ROUTE_C_SPECS.map((spec) => createRouteCWardrobeEntry(spec))
+  ALL_ROUTE_C_SPECS.map((spec) =>
+    upgradeRouteCPart1Entry(createRouteCWardrobeEntry(spec), spec)
+  )
 );
 
 export { ROUTE_C_SHARED_MATERIAL_KEYS, parseDyeHex };

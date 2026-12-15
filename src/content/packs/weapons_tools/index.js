@@ -1,6 +1,6 @@
 /**
  * @file src/content/packs/weapons_tools/index.js
- * Track C C5-04 Isolated Polymorphic Asset Pack (Deep Micro-Voxel Rework + Expansion):
+ * Track C C5-04 Isolated Polymorphic Asset Pack (Wave 13 Carbon-09 V3 Full-Pack 30/30):
  * pack_c2_weapons_tools_instruments (12 multi-civilization weapons & shields +
  * 12 daily artisan workshop tools + 6 playable ethnic musical instruments = 30 assets).
  */
@@ -13,6 +13,8 @@ import {
   NINE_CANONICAL_POLITY_IDS,
   WEAPON_TOOL_INSTRUMENT_SPECS,
 } from './catalogSpecs.js';
+import { upgradePart1WeaponToolInstrumentEntry } from './mastercraftPart1.js';
+import { upgradePart2WeaponToolInstrumentEntry } from './mastercraftPart2.js';
 import {
   buildWeaponAttachmentAndSockets,
   createWeaponIconRecipe,
@@ -180,7 +182,11 @@ function materializeEntryDescriptor(spec) {
 }
 
 export const entries = Object.freeze(
-  WEAPON_TOOL_INSTRUMENT_SPECS.map((spec) => materializeEntryDescriptor(spec))
+  WEAPON_TOOL_INSTRUMENT_SPECS.map((spec) =>
+    upgradePart2WeaponToolInstrumentEntry(
+      upgradePart1WeaponToolInstrumentEntry(materializeEntryDescriptor(spec))
+    )
+  )
 );
 
 export const WEAPON_AND_SHIELD_ENTRIES = Object.freeze(
