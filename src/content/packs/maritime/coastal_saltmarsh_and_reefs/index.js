@@ -21,6 +21,7 @@ import {
   inspectCoastalClusterMetrics,
 } from './coastalSaltmarshVoxelBuilder.js';
 import { upgradeCoastalPart1Entry } from './mastercraftPart1.js';
+import { upgradeCoastalPart2Entry } from './mastercraftPart2.js';
 
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
 const UNIT_SCALE = Object.freeze({ x: 1, y: 1, z: 1 });
@@ -275,7 +276,10 @@ function createCoastalEntryDescriptor(spec) {
 
 export const COASTAL_SALTMARSH_AND_REEFS_ENTRIES = Object.freeze(
   COASTAL_SALTMARSH_SPECS.map((spec) =>
-    upgradeCoastalPart1Entry(createCoastalEntryDescriptor(spec), spec)
+    upgradeCoastalPart2Entry(
+      upgradeCoastalPart1Entry(createCoastalEntryDescriptor(spec), spec),
+      spec
+    )
   )
 );
 
