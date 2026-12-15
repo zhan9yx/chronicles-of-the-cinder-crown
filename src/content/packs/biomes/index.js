@@ -16,6 +16,7 @@ import {
   wrapVoxelPainter,
 } from './voxelWonderBuilder.js';
 import { RURAL_TRANSITION_BIOME_SPECS } from './ruralTransitionSculpts.js';
+import { upgradeBiomesSurfaceWonderEntry } from './mastercraftPart1.js';
 
 export const NINE_POLITY_IDS = Object.freeze([
   'kingdom_morningstar',
@@ -1073,7 +1074,9 @@ function createBiomeEntryDescriptor(spec) {
   });
 }
 
-const BIOME_ENTRIES = Object.freeze(BIOME_WONDER_SPECS.map(createBiomeEntryDescriptor));
+const BIOME_ENTRIES = Object.freeze(
+  BIOME_WONDER_SPECS.map((spec) => upgradeBiomesSurfaceWonderEntry(createBiomeEntryDescriptor(spec)))
+);
 
 let activePackDisposers = new Set();
 
