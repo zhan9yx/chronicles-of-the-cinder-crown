@@ -19,6 +19,14 @@ import {
   lerpColorHex,
   shadeColorHex,
 } from '../../../../core/VoxelCraftKernel.js';
+import {
+  MASTER,
+  finish,
+  grid,
+  paint,
+  relief,
+  strand,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
 
 export { VoxelCraftGrid, buildCraftAssetHandle, lerpColorHex, shadeColorHex };
 
@@ -497,4 +505,355 @@ export function buildApexAssetVisual(spec, ctx = {}) {
       rootObject3D.dispose();
     },
   };
+}
+
+/* ============================================================================
+ * Session 2 Voxel V3 Mastercraft Shared Rig & Trophy Surface Helpers
+ * (Uses only whitelisted VoxelCraftKernel + VoxelV3SurfaceCraft imports)
+ * ========================================================================== */
+
+export const V3_RIG_PROFILES = Object.freeze({
+  quadruped: { bones: 16, special: 'graze', pace: 5 },
+  biped: { bones: 12, special: 'roar', pace: 4 },
+  winged_drake: { bones: 18, special: 'fly', pace: 3 },
+  avian: { bones: 10, special: 'fly', pace: 7 },
+  serpentine_aquatic: { bones: 7, special: 'swim', pace: 3 },
+  arachnid: { bones: 18, special: 'scuttle', pace: 8 },
+  slime_elemental: { bones: 3, special: 'pulse', pace: 4 },
+});
+
+const V3_AXES = ['x', 'y', 'z'];
+const V3_EMPTY = Object.freeze({});
+const v3Vec = (x = 0, y = 0, z = 0) => ({ x, y, z });
+
+export function turnAxisY(g, cx, cz, profile, color, mat = 1) {
+  for (let i = 1; i < profile.length; i += 1) {
+    const [y0, r0] = profile[i - 1];
+    const [y1, r1] = profile[i];
+    for (let y = y0; y <= y1; y += 1) {
+      const r = Math.max(0.6, r0 + ((r1 - r0) * (y - y0)) / Math.max(1, y1 - y0));
+      g.ellipsoid(cx, y, cz, r, 0.6, r, color, mat);
+    }
+  }
+}
+
+export function dualTonePaint(kindA, hexA, kindB, hexB, scale = 4) {
+  const pA = paint(kindA, hexA);
+  const pB = paint(kindB, hexB);
+  return (x, y, z) => {
+    const band = Math.floor(x / scale) + Math.floor(y / scale) + Math.floor(z / scale);
+    return band & 1 ? pA(x, y, z) : pB(x, y, z);
+  };
+}
+
+export function countershadePaint(kind, dorsalHex, flankHex, bellyHex, yMid, halfH) {
+  const pD = paint(kind, dorsalHex);
+  const pF = paint(kind, flankHex);
+  const pB = paint(kind, bellyHex);
+  return (x, y, z) => {
+    const ny = (y - yMid) / Math.max(1, halfH);
+    if (ny > 0.32) return pD(x, y, z);
+    if (ny < -0.32) return pB(x, y, z);
+    return pF(x, y, z);
+  };
+}
+
+export function sculptTrophyPedestalV3(g, cfg) {
+  const cx = cfg.cx ?? Math.floor(g.dimX / 2);
+  const cz = cfg.cz ?? Math.floor(g.dimZ / 2);
+  const rx = cfg.rx ?? 18;
+  const rz = cfg.rz ?? 15;
+  const wood = paint(cfg.baseKind ?? 'timber', cfg.baseHex ?? 0x4a2c1d);
+  const trim = paint('metal', cfg.trimHex ?? 0xd49b38);
+  const pad = paint(cfg.padKind ?? 'silk', cfg.padHex ?? 0x7c1d2e);
+  const stone = paint('ashlar', cfg.stoneHex ?? 0x363d49);
+
+  // 3-stepped beveled trophy plinth (y = 0..8)
+  for (let h = 0; h < 3; h += 1) {
+    const sx = rx - h * 2;
+    const sz = rz - h * 2;
+    g.box(cx - sx, h * 3, cz - sz, cx + sx, h * 3 + 2, cz + sz, h === 1 ? stone : wood);
+  }
+  // Velvet/fur specimen cushion at y = 9..10
+  g.box(cx - rx + 5, 9, cz - rz + 5, cx + rx - 5, 10, cz + rz - 5, pad);
+
+  // Four chased metal corner brackets & rivets
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const bx = cx + sx * (rx - 2);
+      const bz = cz + sz * (rz - 2);
+      g.box(bx - 1, 1, bz - 1, bx + 1, 8, bz + 1, trim, 'trophy_gleam');
+      g.set(bx, 9, bz, 0xffe49c, 'trophy_gleam');
+    }
+  }
+
+  // Front guild appraisal nameplate with relief frame
+  const pw = Math.max(10, Math.min(20, rx - 4));
+  const pz = cz + rz - 1;
+  g.box(cx - Math.floor(pw / 2), 2, pz - 1, cx + Math.floor(pw / 2), 7, pz, trim, 'trophy_gleam');
+  relief(g, cx - Math.floor(pw / 2) - 1, 1, pz, pw + 2, 6, 0xf7d57e);
+  return { cx, cz, topY: 10, wood, trim, pad, stone };
+}
+
+export function finishV3Trophy(id, g, ctx) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  return finish(id, g, ctx);
+}
+
+export function createV3ApexRig(id, vs, archetype, ctx = {}, options = {}) {
+  const profile = { ...V3_RIG_PROFILES[archetype], ...options };
+  const joints = Object.create(null);
+  const nodes = [];
+  const bounds = {
+    min: v3Vec(Infinity, Infinity, Infinity),
+    max: v3Vec(-Infinity, -Infinity, -Infinity),
+  };
+  const stats = {
+    vertexCount: 0,
+    triangleCount: 0,
+    drawCalls: 0,
+    solidVoxels: 0,
+    hasBakedAO: true,
+    voxelSizeMeters: vs,
+  };
+
+  function bone(name, parent, origin, dims, anchor, sculpt) {
+    const base = joints[parent];
+    if (joints[name] || (!base && name !== 'root')) {
+      throw new Error(`Invalid bone ${name}`);
+    }
+    const pivotLocal = v3Vec(
+      ...origin.map((v, i) => (v - (base?.origin[i] ?? 0)) * vs)
+    );
+    const node = {
+      name,
+      origin,
+      pivotLocal,
+      position: { ...pivotLocal },
+      rotation: v3Vec(),
+      children: [],
+      buffers: [],
+      parentId: parent,
+      isBone: true,
+      side: /_L|_FL|_BL/.test(name) ? -1 : 1,
+      phase: /_FL|_BR|_L_|_L1|_L3|_R2|_R4/.test(name) ? Math.PI : 0,
+    };
+    if (base) base.children.push(node);
+    nodes.push(node);
+    joints[name] = node;
+    if (!sculpt) return;
+
+    const g = grid(...dims, vs);
+    sculpt(g, ...anchor);
+    g.pruneFloatingVoxels({ policy: 'largest_component' });
+    ctx.inspectGrid?.(
+      g,
+      name,
+      origin.map((n, i) => n - anchor[i])
+    );
+
+    const step = ctx.lodLevel >= 1 ? 2 : 1;
+    const meshGrid = step === 1 ? g : g.downsample(step);
+    const mesh = meshGrid.meshWithBakedAO();
+    if (!mesh.buffers.length) {
+      throw new Error(`Empty bone ${name}`);
+    }
+    const lo = [Infinity, Infinity, Infinity];
+    for (let i = 0; i < meshGrid.cells.length; i += 1) {
+      if (meshGrid.cells[i]) {
+        lo[0] = Math.min(lo[0], i % meshGrid.dimX);
+        lo[1] = Math.min(lo[1], Math.floor(i / meshGrid._strideY));
+        lo[2] = Math.min(lo[2], Math.floor(i / meshGrid.dimX) % meshGrid.dimZ);
+      }
+    }
+    for (const [i, k] of V3_AXES.entries()) {
+      const delta = (lo[i] * step - anchor[i]) * vs - mesh.bounds.min[k];
+      for (const b of mesh.buffers) {
+        for (let j = i; j < b.positions.length; j += 3) {
+          b.positions[j] += delta;
+        }
+      }
+      bounds.min[k] = Math.min(bounds.min[k], mesh.bounds.min[k] + delta + origin[i] * vs);
+      bounds.max[k] = Math.max(bounds.max[k], mesh.bounds.max[k] + delta + origin[i] * vs);
+    }
+    node.buffers = mesh.buffers;
+    node.voxelSizeMeters = meshGrid.voxelSizeMeters;
+    for (const key of ['vertexCount', 'triangleCount', 'drawCalls', 'solidVoxels']) {
+      stats[key] += mesh.stats[key];
+    }
+  }
+
+  /**
+   * World-lattice bone builder: author geometry directly in shared bind-pose lattice
+   * coordinates `[wx, wy, wz]` inside `[wMin[0]..wMax[0], wMin[1]..wMax[1], wMin[2]..wMax[2]]`
+   * around `origin`. Guarantees exact joint overlap with parent bone at `origin`.
+   */
+  function worldBone(name, parent, origin, wMin, wMax, sculptWorld) {
+    const dims = [
+      wMax[0] - wMin[0] + 1,
+      wMax[1] - wMin[1] + 1,
+      wMax[2] - wMin[2] + 1,
+    ];
+    const anchor = [
+      origin[0] - wMin[0],
+      origin[1] - wMin[1],
+      origin[2] - wMin[2],
+    ];
+    bone(name, parent, origin, dims, anchor, (g) => {
+      const ox = wMin[0];
+      const oy = wMin[1];
+      const oz = wMin[2];
+      const wrapColor = (c) =>
+        typeof c === 'function' ? (lx, ly, lz) => c(lx + ox, ly + oy, lz + oz) : c;
+      const w = {
+        g,
+        set(x, y, z, c, m = 1) {
+          g.set(Math.round(x) - ox, Math.round(y) - oy, Math.round(z) - oz, wrapColor(c), m);
+        },
+        box(x0, y0, z0, x1, y1, z1, c, m = 1) {
+          g.box(
+            Math.round(x0) - ox,
+            Math.round(y0) - oy,
+            Math.round(z0) - oz,
+            Math.round(x1) - ox,
+            Math.round(y1) - oy,
+            Math.round(z1) - oz,
+            wrapColor(c),
+            m
+          );
+        },
+        ellipsoid(x, y, z, rx, ry, rz, c, m = 1) {
+          g.ellipsoid(x - ox, y - oy, z - oz, rx, ry, rz, wrapColor(c), m);
+        },
+        strand(pts, c, r = 0, m = 1) {
+          strand(
+            g,
+            pts.map(([px, py, pz]) => [px - ox, py - oy, pz - oz]),
+            wrapColor(c),
+            r,
+            m
+          );
+        },
+      };
+      sculptWorld(w);
+    });
+  }
+
+  function complete() {
+    const root = joints.root;
+    stats.voxelSizeMeters = vs * (ctx.lodLevel >= 1 ? 2 : 1);
+    for (const k of V3_AXES) {
+      const shift = k === 'y' ? bounds.min[k] : (bounds.min[k] + bounds.max[k]) / 2;
+      root.position[k] = root.pivotLocal[k] -= shift;
+      for (const side of ['min', 'max']) {
+        bounds[side][k] = +(bounds[side][k] - shift).toFixed(5);
+      }
+    }
+    const schema = 'voxel_v3_articulated';
+    Object.assign(root, {
+      assetId: id,
+      craftTier: MASTER,
+      rigSchema: schema,
+      bounds,
+      stats,
+      userData: { hasBakedAO: true },
+    });
+    let disposed = false;
+    const { pace, special } = profile;
+
+    function animate(t, clip = 'idle', params = V3_EMPTY) {
+      if (disposed) return;
+      if (clip === 'special') clip = special;
+      const run = clip === 'run';
+      const speed = run ? 1.85 : 1;
+      const stride = run ? 0.63 : clip === 'walk' || clip === 'scuttle' || clip === 'swim' ? 0.36 : 0;
+      const beat = t * pace * speed;
+      const breath = Math.sin(2 * t);
+      const attack = clip === 'attack' ? Math.pow((1 - Math.cos(5 * t)) * 0.5, 3) : 0;
+
+      for (let i = 0; i < nodes.length; i += 1) {
+        const n = nodes[i];
+        const key = n.name;
+        const r = n.rotation;
+        const p = n.position;
+        const b = n.pivotLocal;
+        p.x = b.x;
+        p.y = b.y;
+        p.z = b.z;
+        r.x = 0;
+        r.y = 0;
+        r.z = 0;
+        const swing = Math.sin(beat + n.phase);
+        if (key === 'pelvis' || key === 'torso' || key === 'body') {
+          p.y += vs * (0.5 * breath + stride * Math.abs(swing) * 2 + (clip === 'fly' ? 5 * Math.sin(4 * t) : 0));
+          r.x = 0.018 * breath - 0.16 * attack;
+          if (archetype === 'slime_elemental' || archetype === 'serpentine_aquatic') {
+            r.y = stride * 0.25 * Math.sin(beat);
+            if (clip === special) r.z = 0.2 * Math.sin(beat);
+          }
+          if (clip === 'pulse') p.y += vs * 4 * Math.sin(beat);
+        } else if (key.startsWith('leg_') || key.startsWith('arm_')) {
+          r.x = stride * (key.endsWith('lower') ? Math.max(0, -swing) * 1.18 : swing);
+          if (clip === 'scuttle') r.z = n.side * 0.32 * Math.cos(beat + n.phase);
+          if (clip === 'fly') r.x = 0.7;
+        } else if (key.startsWith('neck') || key === 'head') {
+          r.x =
+            0.036 * breath +
+            0.25 * attack +
+            (clip === 'graze' ? 0.62 + 0.07 * Math.sin(3 * t) : 0) +
+            (params.headLook?.pitch ?? 0) * 0.33;
+          r.y = 0.05 * Math.sin(t * 1.5) + (params.headLook?.yaw ?? 0) * 0.33;
+        } else if (key === 'jaw') {
+          r.x = 0.05 + 0.04 * breath + 0.62 * attack + (clip === 'roar' ? 0.65 : 0);
+        } else if (key.startsWith('ear') || key.startsWith('frill')) {
+          r.z = n.side * (0.14 + 0.12 * Math.sin(4 * t + n.side) + 0.28 * attack);
+        } else if (key.startsWith('tail') || key.startsWith('segment') || key === 'stinger') {
+          r.y = (clip === 'swim' ? 0.42 : 0.14) * Math.sin(t * (2 + stride * 5) - i * 0.63);
+          r.x = 0.06 * Math.sin(3 * t - i * 0.35);
+        } else if (key.startsWith('fin') || key.startsWith('pelvic') || key.startsWith('fluke')) {
+          r.z = n.side * (0.12 * breath + (clip === 'swim' ? 0.38 : 0.22 * stride) * Math.sin(beat + n.phase));
+          r.x = 0.12 * attack;
+        } else if (key.startsWith('trunk')) {
+          r.x = -0.18 + 0.16 * Math.sin(2.5 * t) - 0.45 * attack + (clip === 'graze' ? 0.38 : 0);
+          r.y = 0.12 * Math.cos(2 * t);
+        } else if (key.startsWith('claw')) {
+          r.y = n.side * (0.12 + 0.08 * breath - 0.45 * attack);
+        } else if (key.startsWith('foot') || key.startsWith('paw')) {
+          r.x = -stride * 0.35 * swing;
+        }
+        profile.solve?.(n, t, clip, params, { beat, breath, attack, stride, swing });
+        if (n.object3D) {
+          n.object3D.rotation.set(r.x, r.y, r.z);
+          n.object3D.position.set(p.x, p.y, p.z);
+        }
+      }
+    }
+
+    return {
+      assetId: id,
+      object3D: root,
+      bounds,
+      stats,
+      joints,
+      archetype,
+      rigSchema: schema,
+      craftTier: MASTER,
+      clips: ['idle', 'walk', 'run', 'attack', special],
+      animate,
+      get disposed() {
+        return disposed;
+      },
+      isDisposed: () => disposed,
+      dispose() {
+        disposed = true;
+        for (const n of nodes) {
+          n.object3D = null;
+          n.buffers.length = 0;
+          n.children.length = 0;
+        }
+      },
+    };
+  }
+
+  return { bone, worldBone, complete, joints };
 }
