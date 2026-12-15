@@ -1,9 +1,9 @@
 /**
  * @file src/content/packs/wardrobe/index.js
- * Track C C2-05 / C5-10 / Voxel V3 Wave 12 Carbon-09 Lazy-Loadable Asset Pack:
+ * Track C C2-05 / C5-10 / Voxel V3 Wave 12 Carbon-09 + Wave 13 Carbon-08 Lazy-Loadable Asset Pack:
  * `pack_c2_wardrobe_fashion_dyes`
- * 35 Cross-Civilization & Everyday Adventurer Micro-Voxel Garments
- * (Part 1/2: 17 V3 Mastercraft Six-Polity Fashion Exhibits + 18 Part 2 Garments)
+ * 35 Cross-Civilization & Everyday Adventurer Micro-Voxel Garments (Full-Pack 35/35 V3 Mastercraft:
+ * Part 1/2: 17 Six-Polity Fashion Exhibits + Part 2/2: 18 Adventurer & Polity Garments)
  * with Anti-Clipping Layered Shell Clearance, Dual-Channel Dynamic Dyeing,
  * Fixed Hardware Channels, and Orthographic Atlas IconRecipes.
  *
@@ -26,9 +26,12 @@ import {
   WARDROBE_GARMENT_ENTRIES as RAW_WARDROBE_GARMENT_ENTRIES,
 } from './garmentCatalog.js';
 import { upgradeWardrobePart1Entry } from './mastercraftPart1.js';
+import { upgradeWardrobePart2Entry } from './mastercraftPart2.js';
 
 export const WARDROBE_GARMENT_ENTRIES = Object.freeze(
-  RAW_WARDROBE_GARMENT_ENTRIES.map((entry) => upgradeWardrobePart1Entry(entry))
+  RAW_WARDROBE_GARMENT_ENTRIES.map((entry) =>
+    upgradeWardrobePart2Entry(upgradeWardrobePart1Entry(entry))
+  )
 );
 
 export {
