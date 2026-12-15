@@ -26,6 +26,7 @@ import {
 import { CURIOS_AND_ART_SPECS } from './curiosAndArtSpecs.js';
 import { INSTRUMENT_COLLECTIBLE_SPECS } from './instrumentsSpecs.js';
 import { TEA_AND_BOARDGAME_SPECS } from './teaAndBoardgameSpecs.js';
+import { upgradeCollectiblePart1Entry } from './mastercraftPart1.js';
 
 export {
   INSTRUMENT_COLLECTIBLE_SPECS,
@@ -294,10 +295,14 @@ export const INSTRUMENT_ENTRIES = Object.freeze(
   INSTRUMENT_COLLECTIBLE_SPECS.map(createCollectibleEntry)
 );
 export const CURIOS_AND_ART_ENTRIES = Object.freeze(
-  CURIOS_AND_ART_SPECS.map(createCollectibleEntry)
+  CURIOS_AND_ART_SPECS.map((spec) =>
+    upgradeCollectiblePart1Entry(createCollectibleEntry(spec), spec, makeCollectibleSockets)
+  )
 );
 export const TEA_AND_BOARDGAME_ENTRIES = Object.freeze(
-  TEA_AND_BOARDGAME_SPECS.map(createCollectibleEntry)
+  TEA_AND_BOARDGAME_SPECS.map((spec) =>
+    upgradeCollectiblePart1Entry(createCollectibleEntry(spec), spec, makeCollectibleSockets)
+  )
 );
 
 const ALL_ENTRIES = Object.freeze([
