@@ -21,6 +21,7 @@ import {
   computeDeclaredLayerBudget,
   computeLayersBoundsAndAudit,
 } from './deepwellVoxelBuilder.js';
+import { upgradeDeepwellPart1Entry } from './mastercraftPart1.js';
 
 function makeAtlasIconRecipe(id, azimuthDeg = 36, elevationDeg = 26) {
   return Object.freeze({
@@ -628,5 +629,5 @@ export const DEEPWELL_BIOME_WONDER_ENTRIES = Object.freeze(
 );
 
 export const DEEPWELL_SAFE_CAMP_ENTRIES = Object.freeze(
-  RAW_DEEPWELL_SAFE_CAMP_SPECS.map((spec, idx) => createDeepwellSafeCampEntry(spec, idx))
+  RAW_DEEPWELL_SAFE_CAMP_SPECS.map((spec, idx) => upgradeDeepwellPart1Entry(createDeepwellSafeCampEntry(spec, idx)))
 );
