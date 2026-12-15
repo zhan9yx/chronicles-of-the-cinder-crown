@@ -1,10 +1,10 @@
 /**
  * @file src/content/packs/cultures/pelagic_eight_isles/index.js
- * Track C Subagent C3-10 (`cultures/pelagic_eight_isles`) lazy-loadable cultural
- * micro-voxel asset pack (`pack_c3_culture_pelagic_eight_isles`).
+ * Track C Subagent C3-10 / Session 2 Voxel V3 Wave 14 Carbon-07 Full-Pack 12/12 Mastercraft
+ * (`pack_c3_culture_pelagic_eight_isles`).
  *
  * Exports 12 Pelagic Eight Isles cultural assets across 6 polymorphic base classes:
- * - 2 Buildings (`ArchitecturalMassingAndDecayBase`, submerged -2.4m plinth, 6-BFS 0 floating)
+ * - 2 Buildings (`ArchitecturalMassingAndDecayBase`, submerged -2.4m plinth, 2-story enterable)
  * - 2 Interior Furnishings (`PlaceableInteriorFurnishingBase`, 3x1 counter & 1x3 daybed)
  * - 2 Cultural Garments (`IsekaiRelicAndGuildArtifactBase`, shellLayer 2 dual-dye attire)
  * - 2 Voyager Arms & Instrument (`IsekaiRelicAndGuildArtifactBase`, unit-quaternion grips & stow)
@@ -14,6 +14,7 @@
  */
 
 import { CONTRACT_VERSION } from '../../../../contracts/validators.js';
+import { MASTER } from '../../../../core/VoxelV3SurfaceCraft.js';
 import {
   PELAGIC_BUILDING_ENTRIES,
   PELAGIC_FURNISHING_ENTRIES,
@@ -24,17 +25,20 @@ import {
   PELAGIC_DISH_ENTRIES,
   PELAGIC_MARITIME_ENTRIES,
 } from './pelagicAttireArmsAndFeast.js';
+import { upgradePelagicEntry } from './mastercraftPart1.js';
 
 export const PACK_ID = 'pack_c3_culture_pelagic_eight_isles';
 
-export const PELAGIC_EIGHT_ISLES_ENTRIES = Object.freeze([
-  ...PELAGIC_BUILDING_ENTRIES,
-  ...PELAGIC_FURNISHING_ENTRIES,
-  ...PELAGIC_GARMENT_ENTRIES,
-  ...PELAGIC_WEAPON_INSTRUMENT_ENTRIES,
-  ...PELAGIC_DISH_ENTRIES,
-  ...PELAGIC_MARITIME_ENTRIES,
-]);
+export const PELAGIC_EIGHT_ISLES_ENTRIES = Object.freeze(
+  [
+    ...PELAGIC_BUILDING_ENTRIES,
+    ...PELAGIC_FURNISHING_ENTRIES,
+    ...PELAGIC_GARMENT_ENTRIES,
+    ...PELAGIC_WEAPON_INSTRUMENT_ENTRIES,
+    ...PELAGIC_DISH_ENTRIES,
+    ...PELAGIC_MARITIME_ENTRIES,
+  ].map((entry) => upgradePelagicEntry(entry))
+);
 
 export const PELAGIC_BASE_CLASSES_USED = Object.freeze([
   'ArchitecturalMassingAndDecayBase',
@@ -58,6 +62,7 @@ export const pack = Object.freeze({
   contractVersion: CONTRACT_VERSION,
   packId: PACK_ID,
   packVersion: '1.0.0',
+  craftTier: MASTER,
   domain: 'cultures',
   polityIds: Object.freeze(['kingdom_greyharbor_south']),
   baseClassesUsed: PELAGIC_BASE_CLASSES_USED,

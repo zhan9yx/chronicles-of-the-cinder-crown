@@ -1,0 +1,2139 @@
+/**
+ * @file src/content/packs/cultures/pelagic_eight_isles/mastercraftPart1.js
+ * Session 2 Voxel V3 Wave 14 Carbon-07 Full-Pack Mastercraft Upgrade (12/12 Finale)
+ * for `pack_c3_culture_pelagic_eight_isles` (Pelagic Eight Isles Seafaring Culture):
+ *   - 2 Two-Story Enterable Island Buildings (`vs = 0.06m`, `-2.4m` submerged coral-obsidian skirt)
+ *   - 2 Driftwood Mother-of-Pearl & Woven Rattan Island Furnishings (`vs = 0.0165m - 0.0175m`)
+ *   - 4 Shell-Beaded Tunic, Sea-Hawk Plume Headband, Obsidian Shark-Tooth War-Paddle & Koa Ukulele (`vs = 0.0054m - 0.0085m`)
+ *   - 2 Single-Draw-Call Tropical Island Feast Dishes (`vs = 0.0052m - 0.0058m`, `1 DC`)
+ *   - 1 Twin-Outrigger Crab-Claw Proa Seafaring Vessel (`vs = 0.025m`, `-0.65m` shallow draft)
+ *   - 1 Sunken Navigator Monolith Coral Shallow Atoll (`vs = 0.04m`, `-2.0m` submerged reef lagoon)
+ */
+
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import {
+  MASTER,
+  drape,
+  finish,
+  grid,
+  lathe,
+  lockRoof,
+  paint,
+  strand,
+  windowBay,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+const BLD_VS = 0.06;
+const BLD_ORIGIN_Y = -2.4; // 40 cells * 0.06m = 2.40m submerged coral-obsidian reef plinth
+
+const PROA_VS = 0.025;
+const PROA_ORIGIN_Y = -0.65; // 26 cells * 0.025m = 0.65m shallow lagoon hull draft
+
+const ATOLL_VS = 0.04;
+const ATOLL_ORIGIN_Y = -2.0; // 50 cells * 0.04m = 2.00m submerged coral reef & lagoon floor
+
+const MAT_SOLID = 1;
+const MAT_INLAY = 'pearl_metal';
+const MAT_GLOW = 'emissive_star';
+
+function clampIdx(v, lo, hi) {
+  const n = Math.round(v);
+  return n < lo ? lo : n > hi ? hi : n;
+}
+
+function coordsOfIndex(g, idx) {
+  const x = idx % g.dimX;
+  const z = Math.floor(idx / g.dimX) % g.dimZ;
+  const y = Math.floor(idx / g._strideY);
+  return [x, y, z];
+}
+
+function bridgeManhattan6(g, ax, ay, az, bx, by, bz, colorFn, mat = MAT_SOLID) {
+  let x = ax;
+  let y = ay;
+  let z = az;
+  while (x !== bx || y !== by || z !== bz) {
+    if (x !== bx) x += bx > x ? 1 : -1;
+    else if (y !== by) y += by > y ? 1 : -1;
+    else if (z !== bz) z += bz > z ? 1 : -1;
+    if (!g.isSolid(x, y, z)) {
+      const c = typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn;
+      g.set(x, y, z, c, mat);
+    }
+  }
+}
+
+function weldLatestDrape(g, uSteps, vSteps, liningOffset, liningColorFn, mat = MAT_SOLID) {
+  const sheets = g.drapes;
+  if (!sheets || sheets.length === 0) return;
+  const sheet = sheets[sheets.length - 1];
+  const cols = uSteps + 1;
+  const rows = vSteps + 1;
+  if (sheet.length !== cols * rows) return;
+
+  for (let iv = 0; iv < rows; iv += 1) {
+    for (let iu = 0; iu < cols; iu += 1) {
+      const [x, y, z] = coordsOfIndex(g, sheet[iv * cols + iu]);
+      if (iu + 1 < cols) {
+        const [nx, ny, nz] = coordsOfIndex(g, sheet[iv * cols + iu + 1]);
+        if (Math.abs(nx - x) + Math.abs(ny - y) + Math.abs(nz - z) > 1) {
+          bridgeManhattan6(g, x, y, z, nx, ny, nz, liningColorFn, mat);
+        }
+      }
+      if (iv + 1 < rows) {
+        const [nx, ny, nz] = coordsOfIndex(g, sheet[(iv + 1) * cols + iu]);
+        if (Math.abs(nx - x) + Math.abs(ny - y) + Math.abs(nz - z) > 1) {
+          bridgeManhattan6(g, x, y, z, nx, ny, nz, liningColorFn, mat);
+        }
+      }
+    }
+  }
+
+  if (!liningOffset) return;
+  const [ox, oy, oz] = liningOffset;
+  for (let i = 0; i < sheet.length; i += 1) {
+    const [x, y, z] = coordsOfIndex(g, sheet[i]);
+    const lx = clampIdx(x + ox, 1, g.dimX - 2);
+    const ly = clampIdx(y + oy, 1, g.dimY - 2);
+    const lz = clampIdx(z + oz, 1, g.dimZ - 2);
+    if (!g.isSolid(lx, ly, lz)) {
+      const c = typeof liningColorFn === 'function' ? liningColorFn(lx, ly, lz) : liningColorFn;
+      g.set(lx, ly, lz, c, mat);
+    }
+  }
+}
+
+function ashlarCourse(baseHex) {
+  const tFn = paint('tile', baseHex);
+  const aFn = paint('ashlar', baseHex);
+  return (x, y, z) => (((x >> 3) + (y >> 2) + (z >> 3)) & 1 ? tFn(x, y, z) : aFn(x, y + 1, z));
+}
+
+function coralObsidianMasonry(coralHex, obsidianHex) {
+  const coral = ashlarCourse(coralHex);
+  const obs = ashlarCourse(obsidianHex);
+  return (x, y, z) => ((((y + ((x >> 4) & 1) * 2) >> 3) & 1) ? coral(x, y, z) : obs(x, y, z));
+}
+
+function islandTimber(baseHex) {
+  const t0 = paint('timber', baseHex);
+  const t1 = paint('tile', shadeColorHex(baseHex, 0.88));
+  return (x, y, z) => (((x >> 4) + (y >> 3) + (z >> 3)) & 1 ? t0(x, y, z) : t1(x, y, z));
+}
+
+function wovenPandanusWall(sandHex, umberHex) {
+  const p0 = paint('thatch', sandHex);
+  const p1 = islandTimber(umberHex);
+  return (x, y, z) => ((((x >> 2) + (y >> 2) + (z >> 2)) & 1) === 0 ? p0(x, y, z) : p1(x, y, z));
+}
+
+function palmThatchRoof(goldHex, deepHex) {
+  const s0 = ashlarCourse(goldHex);
+  const s1 = paint('thatch', deepHex);
+  return (x, y, z) => ((((x >> 3) + (z >> 2)) % 3 === 0) ? s1(x, y, z) : s0(x, y, z));
+}
+
+function stampBevelPlinth(g, x0, y0, z0, x1, y1, z1, bevel, colorFn, mat = MAT_SOLID) {
+  for (let y = y0; y <= y1; y += 1) {
+    const topDist = y1 - y;
+    const inset = topDist < bevel ? bevel - topDist : 0;
+    for (let z = z0 + inset; z <= z1 - inset; z += 1) {
+      for (let x = x0 + inset; x <= x1 - inset; x += 1) {
+        const corner =
+          Math.min(x - (x0 + inset), x1 - inset - x) +
+          Math.min(z - (z0 + inset), z1 - inset - z);
+        if (corner < bevel) continue;
+        g.set(x, y, z, typeof colorFn === 'function' ? colorFn(x, y, z) : colorFn, mat);
+      }
+    }
+  }
+}
+
+function sculptPelagicReefFoundation(g, { x0, x1, z0, z1, topY = 39, coralHex, obsidianHex, tideHex, stiltHex }) {
+  const reefMasonry = coralObsidianMasonry(coralHex, obsidianHex);
+  const coralCap = ashlarCourse(coralHex);
+  const tideAlgae = paint('thatch', tideHex);
+  const ironwoodStilt = islandTimber(stiltHex);
+
+  g.box(x0 + 3, 0, z0 + 3, x1 - 3, topY - 4, z1 - 3, reefMasonry);
+  g.box(x0, topY - 5, z0, x1, topY, z1, coralCap);
+  if (x1 - x0 > 40 && z1 - z0 > 40) {
+    g.clearBox(x0 + 14, 6, z0 + 14, x1 - 14, topY - 8, z1 - 14);
+  }
+  for (const bx of [0, x0, Math.floor((x0 + x1) / 2), x1 - 6, g.dimX - 7]) {
+    const cx0 = Math.max(0, Math.min(g.dimX - 7, bx));
+    g.box(cx0, 0, Math.max(0, z0), cx0 + 6, Math.min(topY - 1, 28), Math.min(g.dimZ - 1, z1), ironwoodStilt);
+  }
+  for (const bz of [0, z0, Math.floor((z0 + z1) / 2), z1 - 6, g.dimZ - 7]) {
+    const cz0 = Math.max(0, Math.min(g.dimZ - 7, bz));
+    g.box(Math.max(0, x0), 0, cz0, Math.min(g.dimX - 1, x1), Math.min(topY - 1, 28), cz0 + 6, ironwoodStilt);
+  }
+  for (let i = 0; i < 6; i += 1) {
+    const mx = x0 + 8 + Math.floor(((x1 - x0 - 22) * i) / 5);
+    g.box(mx, topY - 8, z1 - 2, mx + 5, topY - 5, z1, tideAlgae);
+    g.box(mx, topY - 8, z0, mx + 5, topY - 5, z0 + 2, tideAlgae);
+  }
+}
+
+function finalizeSubmergedHandle(id, g, ctx, originY, extra) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  const h = finish(id, g, ctx, extra);
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += originY;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + originY).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + originY).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+  return h;
+}
+
+function finalizeGroundedHandle(id, g, ctx) {
+  g.pruneFloatingVoxels({ policy: 'largest_component' });
+  return finish(id, g, ctx);
+}
+
+/* ============================================================================
+ * GROUP A: 2 PELAGIC EIGHT ISLES BUILDINGS (`vs = 0.06m`, `-2.4m` reef skirt)
+ * ========================================================================== */
+
+/**
+ * 1. c3_pi_bld_obsidian_coral_navigator_shrine (外海黑曜珊瑚海盘引航祠, 198 x 204 x 160)
+ * Two-story enterable volcanic black-obsidian & white reef-coral coastal navigator shrine
+ * with carved sea-turtle & mother-of-pearl totem portal, high-prow Polynesian ship-rib gable roof,
+ * 1F glowing Tide-Star Compass water basin & sea-chart altar, 2F astronomical gallery,
+ * and Northeast octagonal Star-Compass Beacon Spire rising to y = 203.
+ */
+function buildObsidianCoralNavigatorShrineV3(id, ctx) {
+  const W = 196;
+  const H = 204;
+  const D = 158;
+  const a = 20;
+  const b = 156; // inner 127 * 0.06 = 7.62m >= 7.5m
+  const c = 20;
+  const d = 130; // inner 101 * 0.06 = 6.06m >= 6.0m
+  const mid = Math.floor((a + b) / 2); // 88
+  const grade = 40;
+  const treads = 17;
+  const floor = grade - 1 + treads * 3; // 90 (3.06m)
+  const plate = 140; // (140 - 90 - 1) * 0.06 = 2.94m >= 2.6m
+
+  const g = grid(W, H, D, BLD_VS);
+  const shrineWall = coralObsidianMasonry(0xe4dcd0, 0x242934);
+  const upperCoral = coralObsidianMasonry(0xf0e9dd, 0x353d4d);
+  const obsidianQuoin = ashlarCourse(0x1e222b);
+  const coralStone = ashlarCourse(0xd8cebe);
+  const driftTeak = islandTimber(0x63452c);
+  const koaPlank = islandTimber(0x8f5b34);
+  const shipRibRoof = palmThatchRoof(0x8c6332, 0x573c1e);
+  const lagoonJade = paint('silk', 0x1d8a80);
+  const pearlNacre = paint('ashlar', 0xbef5ee);
+  const starCyan = paint('glaze', 0x38f2e6);
+
+  // 1. Submerged -2.40m volcanic obsidian & white reef-coral wave-breaker plinth + koa floor slab at y = 39
+  sculptPelagicReefFoundation(g, {
+    x0: 6,
+    x1: W - 4,
+    z0: 4,
+    z1: D - 4,
+    topY: 39,
+    coralHex: 0xd4cab8,
+    obsidianHex: 0x222732,
+    tideHex: 0x237364,
+    stiltHex: 0x452f1e,
+  });
+  g.box(a, 36, c, b, 39, d + 16, koaPlank);
+
+  // 2. 5-cell thick banded black-obsidian & white-coral masonry walls + carved driftwood ship-rib buttresses
+  g.box(a, 40, c, b, floor, d, shrineWall);
+  g.box(a, floor + 1, c, b, plate + 1, d, upperCoral);
+  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+
+  for (const qx of [a, b - 4]) {
+    for (const qz of [c, d - 4]) {
+      g.box(qx - 1, 40, qz - 1, qx + 5, plate - 2, qz + 5, obsidianQuoin);
+      for (let py = 48; py <= plate - 10; py += 18) {
+        g.box(qx - 2, py, qz - 2, qx + 6, py + 2, qz + 6, coralStone);
+      }
+    }
+  }
+  for (const yBand of [floor - 1, floor + 2, plate - 4]) {
+    g.box(a - 2, yBand, c - 2, b + 2, yBand + 2, c + 1, driftTeak);
+    g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, driftTeak);
+  }
+  // Curved driftwood ship-rib exterior buttresses along West wall
+  for (const bz of [c + 26, c + 56, c + 86]) {
+    strand(g, [[a - 5, 40, bz], [a - 2, 76, bz + 1], [a - 1, 114, bz]], driftTeak, 2.2);
+    g.box(a - 3, 74, bz, a - 1, 77, bz + 2, pearlNacre);
+  }
+
+  // 3. Upper 2F koa floor slab (y = 88..90) + ceiling beams + 17-tread navigator staircase
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, koaPlank);
+  for (let z = c + 12; z <= d - 12; z += 12) {
+    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, driftTeak);
+  }
+  const stairs = { x: a + 7, z: d - 12, width: 18, treads, rise: 3, run: 5 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 14, stairs.z, driftTeak);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 4;
+    const tz1 = stairs.z - i * stairs.run;
+    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, koaPlank);
+    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 12), tz1, driftTeak);
+    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 12), tz1, driftTeak);
+  }
+
+  // 4. Recessed coral-framed starlight windows with lagoon-teal shutters
+  for (const s of [-1, 1]) {
+    windowBay(g, mid + s * 38, 56, d, driftTeak, 0x1d8a80, 1);
+    g.box(mid + s * 38 - 8, 52, d + 1, mid + s * 38 + 8, 53, d + 3, coralStone);
+    windowBay(g, mid + s * 36, floor + 14, d, driftTeak, 0x1d8a80, 1);
+    windowBay(g, mid + s * 36, 56, c, driftTeak, 0x1d8a80, -1);
+    windowBay(g, mid + s * 36, floor + 14, c, driftTeak, 0x1d8a80, -1);
+  }
+
+  // 5. Totem portal porch with sea-turtle & pearl lintel crest + unobstructed 1.74m x 2.46m doorway (mid-14..mid+14, y=40..80)
+  g.box(mid - 24, 36, d - 8, mid + 24, 39, d + 18, coralStone);
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 10);
+  g.box(mid - 19, 40, d + 1, mid - 15, 86, d + 14, obsidianQuoin);
+  g.box(mid + 15, 40, d + 1, mid + 19, 86, d + 14, obsidianQuoin);
+  g.box(mid - 20, 81, d + 1, mid + 20, 86, d + 15, driftTeak);
+  for (let p = 0; p <= 14; p += 1) {
+    g.box(mid - 21 + p, 87 + p, d + 1, mid + 21 - p, 88 + p, d + 16, shipRibRoof);
+  }
+  // Carved green-sea-turtle & mother-of-pearl compass emblem on front gable
+  g.ellipsoid(mid, 90, d + 16, 6, 4.5, 1.8, lagoonJade);
+  g.box(mid - 3, 89, d + 17, mid + 3, 92, d + 18, pearlNacre);
+  g.set(mid, 90, d + 18, starCyan(mid, 90, d + 18), MAT_GLOW);
+  for (const lx of [mid - 19, mid + 19]) {
+    g.box(lx - 1, 64, d + 14, lx + 1, 69, d + 17, starCyan, MAT_GLOW);
+    g.box(lx - 2, 70, d + 13, lx + 2, 71, d + 18, coralStone);
+  }
+
+  // 6. High-prow Polynesian ship-rib & thatch roof (`lockRoof`, kick: 5, sag: 2) + carved canoe-prow ridge finials
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: 40,
+    hip: false,
+    kick: 5,
+    sag: 2,
+    cover: shipRibRoof,
+    wall: upperCoral,
+    over: 6,
+  });
+  for (let rx = a; rx <= b; rx += 8) {
+    g.box(rx, 180, 74, rx + 3, 184, 76, driftTeak);
+  }
+  strand(g, [[mid, 180, d + 4], [mid, 192, d + 12]], driftTeak, 2.2);
+  strand(g, [[mid, 180, c - 4], [mid, 192, c - 12]], driftTeak, 2.2);
+
+  // 7. Northeast (+X/-Z) Octagonal-Chamfered Star-Compass Beacon Spire rising to y = 203
+  const tx0 = b + 1;
+  const tx1 = 193;
+  const tz0 = 10;
+  const tz1 = 46;
+  g.box(tx0, 0, tz0, tx1, 39, tz1, obsidianQuoin);
+  for (let y = 40; y <= 156; y += 1) {
+    for (let z = tz0 + 1; z <= tz1 - 1; z += 1) {
+      for (let x = tx0; x <= tx1 - 1; x += 1) {
+        const corner =
+          Math.min(x - tx0, tx1 - 1 - x) +
+          Math.min(z - (tz0 + 1), tz1 - 1 - z);
+        if (corner < 6) continue;
+        g.set(x, y, z, y % 22 < 3 ? coralStone(x, y, z) : shrineWall(x, y, z));
+      }
+    }
+  }
+  g.box(tx0 - 1, 157, tz0, tx1, 160, tz1, driftTeak);
+  // Open star-sighting lantern gallery & glowing cyan star-compass astrolabe crystal (y = 161..203)
+  const bcx = Math.floor((tx0 + tx1) / 2);
+  const bcz = Math.floor((tz0 + tz1) / 2);
+  for (const [px, pz] of [
+    [bcx - 13, bcz - 13],
+    [bcx + 10, bcz - 13],
+    [bcx - 13, bcz + 10],
+    [bcx + 10, bcz + 10],
+  ]) {
+    g.box(px, 161, pz, px + 3, 176, pz + 3, coralStone);
+  }
+  g.box(bcx - 15, 175, bcz - 15, bcx + 15, 176, bcz + 15, driftTeak);
+  lathe(g, bcx, bcz, [[161, 6], [166, 3], [171, 6]], obsidianQuoin);
+  g.ellipsoid(bcx, 169, bcz, 4.5, 4.5, 4.5, starCyan, MAT_GLOW);
+  for (let s = 0; s <= 24; s += 1) {
+    const r = Math.max(1, 17 - Math.floor((s * 16) / 24));
+    g.box(bcx - r, 177 + s, bcz - r, bcx + r, 177 + s, bcz + r, s % 6 === 0 ? pearlNacre : shipRibRoof);
+  }
+  g.box(bcx - 1, 201, bcz - 1, bcx + 1, 203, bcz + 1, starCyan, MAT_GLOW);
+
+  // 8. Interior 1F Glowing Tide-Star Compass Water Basin & Coral Altar + 2F Astronomical Chart Gallery
+  const wx = mid + 22;
+  const wz = c + 46;
+  lathe(g, wx, wz, [[40, 14], [46, 15], [48, 13]], obsidianQuoin);
+  lathe(g, wx, wz, [[41, 11], [46, 11]], starCyan, MAT_GLOW);
+  g.box(mid - 16, 40, c + 8, mid + 4, 54, c + 16, coralStone);
+  g.box(mid - 12, 55, c + 10, mid, 62, c + 13, pearlNacre);
+
+  // 2F Navigator stick-chart table & starlight pearl lamp
+  g.box(wx - 12, floor + 1, wz - 7, wx + 12, floor + 13, wz + 7, driftTeak);
+  g.box(wx - 14, floor + 13, wz - 9, wx + 14, floor + 15, wz + 9, koaPlank);
+  g.box(wx - 7, floor + 16, wz - 4, wx + 5, floor + 16, wz + 4, lagoonJade);
+  g.box(wx + 8, floor + 16, wz, wx + 10, floor + 21, wz + 2, starCyan, MAT_GLOW);
+
+  // Re-enforce staircase headroom & front doorway clearance
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 4;
+    const tz1 = stairs.z - i * stairs.run;
+    g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 35, tz1);
+  }
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 10);
+
+  const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
+  const secondClearM = +((plate - floor - 1) * BLD_VS).toFixed(4);
+  const interiorMeta = {
+    floors: [0, secondFloorM],
+    rooms: [
+      { id: 'tide_star_compass_sanctum', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'navigator_chart_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: wx, z: wz },
+      { floor: 1, x: wx, z: wz },
+    ],
+    doorClearanceMeters: { width: +(29 * BLD_VS).toFixed(4), height: +(41 * BLD_VS).toFixed(4) },
+    doorBaseY: 0,
+    storyHeightsMeters: [secondFloorM, secondClearM],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
+  };
+
+  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, { interiorMeta });
+}
+
+/**
+ * 2. c3_pi_bld_palm_thatch_pearl_diver_lodge (珍珠湾椰棕高脚采珠人长屋, 238 x 170 x 192)
+ * ID contains `lodge` -> Two-story enterable Polynesian stilt pearl-diver longhouse (`house()`)
+ * with `-2.40m` submerged coral-reef & ironwood stilt pilings, woven pandanus-mat & teak walls,
+ * steep boat-ridge layered golden palm-thatch roof, wide East & Front L-wing shaded pearl-drying veranda,
+ * 1F giant-clam pearl sorting counter, and 2F breezy diver clan sleeping loft (`>16%` 3-axis separation from #1).
+ */
+function buildPalmThatchPearlDiverLodgeV3(id, ctx) {
+  const W = 238;
+  const H = 170;
+  const D = 192;
+  const a = 20;
+  const b = 178; // inner 149 * 0.06 = 8.94m >= 7.5m
+  const c = 18;
+  const d = 136; // inner 109 * 0.06 = 6.54m >= 6.0m
+  const mid = Math.floor((a + b) / 2); // 99
+  const grade = 40;
+  const treads = 17;
+  const floor = grade - 1 + treads * 3; // 90 (3.06m)
+  const plate = 138; // (138 - 90 - 1) * 0.06 = 2.82m >= 2.6m
+
+  const g = grid(W, H, D, BLD_VS);
+  const pandanusWall = wovenPandanusWall(0xcab083, 0x7d5a38);
+  const ironwood = islandTimber(0x4a311e);
+  const teakDeck = islandTimber(0x8c5e39);
+  const coralPier = ashlarCourse(0xdad0be);
+  const goldenThatch = palmThatchRoof(0xc29042, 0x8f6426);
+  const lagoonCloth = paint('silk', 0x228b7e);
+  const hibiscusCoral = paint('silk', 0xe05263);
+  const clamShell = paint('ashlar', 0xf2ede4);
+  const pearlGlow = paint('glaze', 0x7ef9eb);
+
+  // 1. Submerged -2.40m coral reef pier & heavy ironwood stilt pilings + wide L-wing stilt teak deck at y = 39
+  sculptPelagicReefFoundation(g, {
+    x0: 6,
+    x1: W - 4,
+    z0: 6,
+    z1: D - 4,
+    topY: 39,
+    coralHex: 0xd9cfc0,
+    obsidianHex: 0x38404d,
+    tideHex: 0x2a8572,
+    stiltHex: 0x4a311e,
+  });
+  g.box(a, 36, c, b + 52, 39, d + 42, teakDeck);
+
+  // 2. 5-cell thick woven pandanus-mat & ironwood-framed longhouse walls with lashed coir beams
+  g.box(a, 40, c, b, plate + 1, d, pandanusWall);
+  g.clearBox(a + 5, 40, c + 5, b - 5, plate + 1, d - 5);
+
+  for (const qx of [a, b - 4]) {
+    for (const qz of [c, d - 4]) {
+      g.box(qx - 1, 40, qz - 1, qx + 5, plate - 2, qz + 5, ironwood);
+    }
+  }
+  for (const yBand of [floor - 1, floor + 2, plate - 4]) {
+    g.box(a - 2, yBand, c - 2, b + 2, yBand + 2, c + 1, ironwood);
+    g.box(a - 2, yBand, d - 1, b + 2, yBand + 2, d + 2, ironwood);
+  }
+  for (let tx = a + 20; tx <= b - 20; tx += 22) {
+    g.box(tx, 40, d, tx + 2, plate - 4, d + 1, ironwood);
+    g.box(tx, 40, c - 1, tx + 2, plate - 4, c, ironwood);
+  }
+
+  // 3. Upper 2F teak loft floor (y = 88..90) + ceiling joists + 17-tread pearl-diver staircase
+  g.box(a + 3, floor - 2, c + 3, b - 3, floor, d - 3, teakDeck);
+  for (let z = c + 12; z <= d - 12; z += 12) {
+    g.box(a + 4, floor - 4, z, b - 4, floor - 3, z + 2, ironwood);
+  }
+  const stairs = { x: a + 8, z: d - 12, width: 20, treads, rise: 3, run: 5 };
+  const wellZ0 = stairs.z - (stairs.treads - 1) * stairs.run - 4;
+  g.clearBox(stairs.x, floor - 2, wellZ0, stairs.x + stairs.width - 1, floor + 1, stairs.z + 1);
+  g.box(stairs.x + stairs.width, floor + 1, wellZ0, stairs.x + stairs.width + 1, floor + 14, stairs.z, ironwood);
+
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 4;
+    const tz1 = stairs.z - i * stairs.run;
+    g.box(stairs.x, Math.max(40, ty - 5), tz0, stairs.x + stairs.width - 1, ty, tz1, teakDeck);
+    g.box(stairs.x, 40, tz0, stairs.x + 1, Math.min(plate - 8, ty + 12), tz1, ironwood);
+    g.box(stairs.x + stairs.width - 2, 40, tz0, stairs.x + stairs.width - 1, Math.min(plate - 8, ty + 12), tz1, ironwood);
+  }
+
+  // 4. Tropical louvered casement windows with lagoon-teal shutters & hibiscus flower boxes
+  for (const s of [-1, 1]) {
+    windowBay(g, mid + s * 44, 56, d, ironwood, 0x228b7e, 1);
+    g.box(mid + s * 44 - 8, 52, d + 1, mid + s * 44 + 8, 53, d + 3, ironwood);
+    g.box(mid + s * 44 - 7, 54, d + 1, mid + s * 44 + 7, 55, d + 3, hibiscusCoral);
+    windowBay(g, mid + s * 40, floor + 14, d, ironwood, 0x228b7e, 1);
+    windowBay(g, mid + s * 42, 56, c, ironwood, 0x228b7e, -1);
+    windowBay(g, mid + s * 42, floor + 14, c, ironwood, 0x228b7e, -1);
+  }
+
+  // 5. Breezy palm-thatch veranda entrance + unobstructed 1.74m x 2.46m doorway (mid-14..mid+14, y=40..80)
+  g.box(mid - 26, 36, d - 6, mid + 26, 39, d + 24, coralPier);
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 10);
+  g.box(mid - 20, 40, d + 16, mid - 16, 84, d + 20, ironwood);
+  g.box(mid + 16, 40, d + 16, mid + 20, 84, d + 20, ironwood);
+  for (let pz = 0; pz <= 22; pz += 1) {
+    const py = 88 - Math.floor(pz / 4);
+    g.box(mid - 24, py, d + pz, mid + 24, py + 2, d + pz, goldenThatch);
+  }
+  for (const lx of [mid - 20, mid + 20]) {
+    g.box(lx - 1, 63, d + 20, lx + 1, 68, d + 22, pearlGlow, MAT_GLOW);
+    g.box(lx - 2, 69, d + 19, lx + 2, 70, d + 23, clamShell);
+  }
+
+  // 6. Steep Polynesian boat-ridge golden palm-thatch roof (`lockRoof`, kick: 6, sag: 3) + crossed gable horns
+  lockRoof(g, {
+    x0: a,
+    x1: b,
+    z0: c,
+    z1: d,
+    plate,
+    rise: 29,
+    hip: false,
+    kick: 6,
+    sag: 3,
+    cover: goldenThatch,
+    wall: pandanusWall,
+    over: 6,
+  });
+  for (let rx = a; rx <= b; rx += 10) {
+    strand(g, [[rx, 165, 76], [rx, 169, 77], [rx + 2, 165, 78]], ironwood, 1.2);
+  }
+
+  // 7. Wide East & Front L-Wing Shaded Pearl-Drying Veranda (`x = b + 1 .. 230, z = c + 12 .. d + 36`)
+  // Perimeter bamboo/teak balustrade & palm-thatch pergola shade roof (`y = 74..92`)
+  g.box(b + 1, 52, d + 34, 230, 54, d + 36, ironwood);
+  g.box(228, 52, c + 12, 230, 54, d + 36, ironwood);
+  for (let vz = c + 14; vz <= d + 34; vz += 8) {
+    g.box(228, 40, vz, 230, 52, vz + 2, teakDeck);
+  }
+  for (const pz of [c + 14, c + 56, c + 98, d + 30]) {
+    g.box(225, 40, pz, 229, 76, pz + 4, ironwood);
+  }
+  for (let dx = 0; dx <= 50; dx += 1) {
+    const ry = 92 - Math.floor((dx * 16) / 50);
+    g.box(b + 1 + dx, ry, c + 12, b + 1 + dx, ry + 2, d + 34, goldenThatch);
+  }
+  // Pearl-oyster drying racks, woven bamboo fish-traps (`lathe`) & lagoon-blue drying nets on veranda
+  for (const rz of [c + 30, c + 72]) {
+    g.box(b + 12, 40, rz, b + 38, 66, rz + 2, ironwood);
+    g.box(b + 15, 48, rz + 1, b + 35, 63, rz + 1, lagoonCloth);
+    for (let sx = b + 17; sx <= b + 33; sx += 4) {
+      g.box(sx, 54, rz + 2, sx + 1, 61, rz + 2, clamShell);
+    }
+  }
+  lathe(g, b + 20, d + 12, [[40, 6], [47, 7], [53, 5], [56, 2]], goldenThatch);
+  lathe(g, b + 36, d + 12, [[40, 5], [46, 6], [51, 4], [54, 2]], goldenThatch);
+  for (let rx = b + 10; rx <= b + 44; rx += 4) {
+    g.box(rx, 40, c + 92, rx + 1, 60, c + 116, ironwood);
+    for (let sz = c + 94; sz <= c + 114; sz += 3) {
+      g.box(rx, 46, sz, rx + 2, 58, sz + 1, sz % 6 === 0 ? lagoonCloth : clamShell);
+    }
+  }
+
+  // 8. Interior 1F Giant-Clam Pearl Sorting Counter + 2F Diver Clan Pandanus Sleeping Loft
+  const wx = mid + 26;
+  const wz = c + 48;
+  g.box(wx - 16, 40, wz - 6, wx + 16, 53, wz + 6, ironwood);
+  g.box(wx - 18, 53, wz - 8, wx + 18, 55, wz + 8, teakDeck);
+  g.ellipsoid(wx - 4, 57, wz, 6, 2.5, 4.5, clamShell);
+  g.ellipsoid(wx - 4, 59, wz, 2.2, 2.2, 2.2, pearlGlow, MAT_GLOW);
+
+  // 2F Woven pandanus sleeping mats & lagoon cushions
+  for (const bxM of [mid + 12, mid + 36]) {
+    g.box(bxM, floor + 1, c + 16, bxM + 18, floor + 4, c + 46, teakDeck);
+    g.box(bxM + 1, floor + 5, c + 17, bxM + 17, floor + 7, c + 45, lagoonCloth);
+    g.box(bxM + 2, floor + 8, c + 18, bxM + 16, floor + 10, c + 25, clamShell);
+  }
+
+  // Re-enforce staircase headroom & front doorway clearance
+  for (let i = 0; i < stairs.treads; i += 1) {
+    const ty = grade - 1 + (i + 1) * stairs.rise;
+    const tz0 = stairs.z - i * stairs.run - 4;
+    const tz1 = stairs.z - i * stairs.run;
+    g.clearBox(stairs.x + 2, ty + 1, tz0, stairs.x + stairs.width - 3, ty + 35, tz1);
+  }
+  g.clearBox(mid - 14, 40, d - 6, mid + 14, 80, d + 10);
+
+  const secondFloorM = +((floor - grade + 1) * BLD_VS).toFixed(4);
+  const secondClearM = +((plate - floor - 1) * BLD_VS).toFixed(4);
+  const interiorMeta = {
+    floors: [0, secondFloorM],
+    rooms: [
+      { id: 'pearl_diver_sorting_hall', floor: 0, bounds: [a + 5, 40, c + 5, b - 5, floor - 3, d - 5] },
+      { id: 'breezy_pandanus_sleeping_loft', floor: 1, bounds: [a + 5, floor + 1, c + 5, b - 5, plate - 2, d - 5] },
+    ],
+    stairwell: stairs,
+    furnitureZones: [
+      { floor: 0, x: wx, z: wz },
+      { floor: 1, x: mid + 24, z: c + 30 },
+    ],
+    doorClearanceMeters: { width: +(29 * BLD_VS).toFixed(4), height: +(41 * BLD_VS).toFixed(4) },
+    doorBaseY: 0,
+    storyHeightsMeters: [secondFloorM, secondClearM],
+    plan: { a, b, c, d, mid, grade, plate },
+    footprintMeters: [+((b - a - 9) * BLD_VS).toFixed(4), +((d - c - 9) * BLD_VS).toFixed(4)],
+  };
+
+  return finalizeSubmergedHandle(id, g, ctx, BLD_ORIGIN_Y, { interiorMeta });
+}
+
+/* ============================================================================
+ * GROUP C: 2 PELAGIC ISLAND FURNISHINGS (`vs = 0.0165m - 0.0175m`)
+ * ========================================================================== */
+
+/**
+ * 3. c3_pi_furn_driftwood_pearl_barter_counter (漂流柚木镶珍珠母贝易物台, vs = 0.0175m)
+ * Weathered ship-driftwood teak three-bay barter counter reinforced with polished black-obsidian corners,
+ * inlaid front sea-turtle & mother-of-pearl mosaic panel, woven lagoon-teal trade cloth (`drape`),
+ * giant fluted Tridacna clam pearl-grading tray, and twin-pan brass pearl balance scale.
+ */
+function buildDriftwoodPearlBarterCounterV3(id, ctx) {
+  const g = grid(124, 74, 46, 0.0175);
+  const driftTeak = islandTimber(0x75553c);
+  const darkTeak = islandTimber(0x4a3321);
+  const koaTop = islandTimber(0x9c6b43);
+  const obsidianMount = ashlarCourse(0x232833);
+  const coralTrim = ashlarCourse(0xe3dacb);
+  const lagoonCloth = paint('silk', 0x1d8a80);
+  const pandanusGold = paint('silk', 0xd6b16a);
+  const turtleShell = paint('glaze', 0x2f6e53);
+  const pearlNacre = paint('glaze', 0xa7f3eb);
+  const orchidNacre = paint('silk', 0xf0abfc);
+  const brassScale = paint('metal', 0xd4a246);
+
+  // Polished volcanic obsidian corner plinth blocks & solid driftwood counter body (x = 6..117, y = 0..52, z = 10..36)
+  for (const px of [5, 113]) {
+    for (const pz of [9, 32]) {
+      g.box(px, 0, pz, px + 5, 6, pz + 5, obsidianMount);
+      g.box(px, 6, pz, px + 5, 50, pz + 5, obsidianMount);
+    }
+  }
+  g.box(8, 3, 11, 115, 50, 35, driftTeak);
+  // Carve rear merchant storage bays (`z = 11..22`) & populate shelf with shell-bead trade coffers
+  g.clearBox(12, 7, 11, 58, 46, 22);
+  g.clearBox(65, 7, 11, 111, 46, 22);
+  g.box(12, 25, 12, 111, 27, 23, darkTeak);
+  for (const bx of [18, 38, 72, 92]) {
+    g.box(bx, 28, 14, bx + 12, 36, 21, koaTop);
+    g.box(bx + 4, 32, 13, bx + 8, 34, 14, brassScale, MAT_INLAY);
+  }
+
+  // Front recessed panel (`z = 35..37`) with mother-of-pearl wave border & carved sea-turtle mosaic!
+  g.box(14, 10, 35, 109, 44, 36, darkTeak);
+  g.box(16, 12, 36, 107, 13, 36, coralTrim);
+  g.box(16, 41, 36, 107, 42, 36, coralTrim);
+  // Central green-sea-turtle carapace & 8-island pearl star mosaic
+  g.ellipsoid(61, 27, 36, 12, 8.5, 1.8, turtleShell);
+  g.ellipsoid(61, 37, 36, 3.5, 3.2, 1.6, turtleShell);
+  for (const s of [-1, 1]) {
+    strand(g, [[61 + s * 10, 31, 36], [61 + s * 17, 35, 36]], turtleShell, 2.0);
+    strand(g, [[61 + s * 9, 21, 36], [61 + s * 14, 17, 36]], turtleShell, 1.8);
+    g.ellipsoid(61 + s * 28, 27, 36, 5.5, 5.5, 1.5, s < 0 ? pearlNacre : orchidNacre, MAT_INLAY);
+  }
+  g.ellipsoid(61, 27, 37, 4.0, 4.0, 1.4, pearlNacre, MAT_INLAY);
+
+  // Overhanging koa-plank barter countertop (x = 4..119, y = 50..54, z = 8..38)
+  g.box(4, 50, 8, 119, 54, 38, koaTop);
+  g.box(4, 50, 8, 9, 54, 13, obsidianMount);
+  g.box(114, 50, 8, 119, 54, 13, obsidianMount);
+  g.box(4, 50, 33, 9, 54, 38, obsidianMount);
+  g.box(114, 50, 33, 119, 54, 38, obsidianMount);
+
+  // Woven lagoon-teal & pandanus-gold trade runner draped over front counter apron (`drape`, x = 82..106)
+  g.box(82, 55, 12, 106, 55, 38, lagoonCloth);
+  drape(
+    g,
+    24,
+    22,
+    (iu, iv) => [
+      82 + iu,
+      54 - iv,
+      clampIdx(38 + Math.sin((iv / 22) * Math.PI) * 1.4, 35, 41),
+    ],
+    (x, y, z) => (y <= 36 || x <= 84 || x >= 104 ? pandanusGold(x, y, z) : lagoonCloth(x, y, z)),
+    MAT_SOLID
+  );
+  weldLatestDrape(g, 24, 22, [0, 0, -2], darkTeak, MAT_SOLID);
+
+  // Tabletop props: Giant fluted Tridacna clam pearl-sorting basin (`x = 28, z = 23`) + Brass pearl balance scale (`x = 64, z = 22`)
+  g.ellipsoid(28, 57, 23, 11, 3.5, 8.5, coralTrim);
+  g.clearBox(20, 58, 17, 36, 61, 29);
+  for (const [pxP, pzP, pCol] of [
+    [25, 22, pearlNacre],
+    [29, 24, orchidNacre],
+    [32, 21, pearlNacre],
+    [27, 26, pearlNacre],
+  ]) {
+    g.ellipsoid(pxP, 58, pzP, 1.8, 1.8, 1.8, pCol, MAT_INLAY);
+  }
+
+  // Twin-pan brass & shell pearl balance scale (y = 55..71)
+  lathe(g, 64, 22, [[55, 4.5], [58, 2.0], [69, 1.4]], brassScale, MAT_INLAY);
+  g.box(52, 68, 21, 76, 69, 23, brassScale, MAT_INLAY);
+  for (const s of [-1, 1]) {
+    const sx = 64 + s * 11;
+    g.box(sx, 60, 22, sx, 68, 22, brassScale, MAT_INLAY);
+    g.ellipsoid(sx, 59, 22, 4.2, 1.5, 4.2, coralTrim);
+  }
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/**
+ * 4. c3_pi_furn_woven_rattan_hammock_daybed (海风藤编椰木凉席歇脚榻, vs = 0.0165m, Z-depth = 1.98m >= 1.90m!)
+ * CRITICAL `/bed/` rule: Z-depth `120 * 0.0165m = 1.98m >= 1.80m`!
+ * Carved white-coral end plinths & curved koa twin arch base rails supporting a catenary woven-rattan
+ * & pandanus hammock cradle suspended by braided coir ropes, rolled tropical bolsters, breezy lagoon-teal
+ * sarong throw (`drape`), and overarching rattan sun-shade canopy lattice.
+ */
+function buildWovenRattanHammockDaybedV3(id, ctx) {
+  const g = grid(62, 88, 126, 0.0165);
+  const coralPlinth = ashlarCourse(0xe2d9c8);
+  const koaArch = islandTimber(0x6e482b);
+  const darkIronwood = islandTimber(0x452c1a);
+  const rattanWeave = wovenPandanusWall(0xd4bc8e, 0xa88956);
+  const pandanusPillow = paint('thatch', 0xe8d9b5);
+  const lagoonSarong = paint('silk', 0x1f8c82);
+  const hibiscusTrim = paint('silk', 0xe04f63);
+  const palmShade = paint('thatch', 0x5c8a47);
+  const coirRope = paint('timber', 0x9c784c);
+  const pearlAccent = paint('glaze', 0xa7f3eb);
+
+  const cx = 31;
+
+  // Carved white-coral end plinths (`z = 3..14` and `z = 111..122`) + twin curved koa floor rails uniting the full 1.98m Z-span!
+  stampBevelPlinth(g, cx - 22, 0, 3, cx + 22, 6, 15, 3, coralPlinth);
+  stampBevelPlinth(g, cx - 22, 0, 110, cx + 22, 6, 122, 3, coralPlinth);
+  for (const s of [-1, 1]) {
+    g.box(cx + s * 16 - 2, 2, 12, cx + s * 16 + 2, 7, 113, darkIronwood);
+  }
+  g.box(cx - 18, 3, 60, cx + 18, 6, 65, darkIronwood);
+
+  // Twin curved headboard & footboard palm-timber stanchion posts rising to sun-canopy arches (`y = 6..78`)
+  for (const [endZ, dir] of [
+    [9, 1],
+    [116, -1],
+  ]) {
+    for (const s of [-1, 1]) {
+      strand(
+        g,
+        [
+          [cx + s * 16, 6, endZ],
+          [cx + s * 18, 38, endZ - dir * 2],
+          [cx + s * 15, 72, endZ + dir * 4],
+        ],
+        koaArch,
+        2.6
+      );
+    }
+    // Carved sea-wave & pearl crossbar between end posts (`y = 42..47`)
+    g.box(cx - 19, 42, endZ - 2, cx + 19, 46, endZ + 2, darkIronwood);
+    g.ellipsoid(cx, 44, endZ, 4.5, 3.0, 2.2, pearlAccent, MAT_INLAY);
+  }
+
+  // Overarching curved rattan & palm-frond sun-shade canopy pergola (`y = 70..84, z = 11..114`)
+  for (const s of [-1, 1]) {
+    strand(
+      g,
+      [
+        [cx + s * 15, 72, 13],
+        [cx + s * 16, 80, 62],
+        [cx + s * 15, 72, 112],
+      ],
+      koaArch,
+      2.0
+    );
+  }
+  for (let z = 14; z <= 111; z += 7) {
+    const archY = 73 + Math.round(Math.sin(((z - 14) / 97) * Math.PI) * 8);
+    strand(
+      g,
+      [
+        [cx - 17, archY - 1, z],
+        [cx, archY + 3, z],
+        [cx + 17, archY - 1, z],
+      ],
+      rattanWeave,
+      1.3
+    );
+    g.box(cx - 14, archY + 1, z - 1, cx + 14, archY + 2, z + 1, z % 14 === 0 ? palmShade : rattanWeave);
+  }
+
+  // Catenary-curved woven rattan & pandanus hammock bed cradle (`z = 18..107, y = 20..36`)
+  // + center keel support block at `z = 60..65` and taut braided coir suspension ropes to end crossbars!
+  g.box(cx - 8, 6, 60, cx + 8, 21, 65, koaArch);
+  for (let z = 18; z <= 107; z += 1) {
+    const u = (z - 18) / 89; // 0 .. 1
+    const sag = Math.sin(u * Math.PI);
+    const baseY = Math.round(34 - sag * 12);
+    for (let dx = -17; dx <= 17; dx += 1) {
+      const dish = Math.round((dx * dx) / 72);
+      const py = baseY + dish;
+      const isRail = Math.abs(dx) >= 15;
+      g.box(cx + dx, py, z, cx + dx, py + (isRail ? 2 : 1), z, isRail ? koaArch : rattanWeave);
+    }
+  }
+  // Braided coir suspension fan-ropes connecting hammock spreader bars (`z = 18` & `107`) to end posts (`z = 10` & `115`)
+  for (const s of [-1, 1]) {
+    strand(g, [[cx + s * 14, 36, 18], [cx + s * 16, 43, 10]], coirRope, 1.4);
+    strand(g, [[cx + s * 6, 35, 18], [cx + s * 14, 43, 10]], coirRope, 1.2);
+    strand(g, [[cx + s * 14, 36, 107], [cx + s * 16, 43, 115]], coirRope, 1.4);
+    strand(g, [[cx + s * 6, 35, 107], [cx + s * 14, 43, 115]], coirRope, 1.2);
+  }
+
+  // Rolled pandanus bolster pillow (`z = 23..35`) & hibiscus accent cushion + breezy lagoon sarong throw (`drape`)
+  g.ellipsoid(cx, 35, 29, 12, 3.8, 5.5, pandanusPillow);
+  g.ellipsoid(cx + 3, 36, 36, 6.5, 2.8, 4.5, hibiscusTrim);
+  g.box(cx - 14, 24, 56, cx + 16, 25, 84, lagoonSarong);
+  drape(
+    g,
+    26,
+    14,
+    (iu, iv) => [
+      clampIdx(cx + 17 + Math.round(Math.sin((iv / 14) * Math.PI) * 1.3), 2, 59),
+      26 - iv,
+      57 + iu,
+    ],
+    (x, y, z) => (y <= 15 ? hibiscusTrim(x, y, z) : lagoonSarong(x, y, z)),
+    MAT_SOLID
+  );
+  weldLatestDrape(g, 26, 14, [-2, 1, 0], koaArch, MAT_SOLID);
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/* ============================================================================
+ * GROUP E: 4 VOYAGER GARMENTS, WAR-PADDLE & UKULELE (`vs = 0.0054m - 0.0085m`)
+ * ========================================================================== */
+
+/**
+ * 5. c3_pi_garment_shell_beaded_voyager_tunic (八岛贝珠编织逐浪航海短衫, vs = 0.0076m)
+ * Lagoon-teal & pandanus-sand hibiscus-barkcloth voyager tunic on a carved driftwood & coral stand,
+ * split wave-bordered tapa-cloth skirts (`drape`), woven obsidian-buckled sash, multi-row cowrie &
+ * mother-of-pearl bead collar, and glowing sea-turtle star-compass pectoral amulet.
+ */
+function buildShellBeadedVoyagerTunicV3(id, ctx) {
+  const g = grid(74, 116, 38, 0.0076);
+  const lagoonBarkcloth = paint('silk', 0x1d7d74);
+  const deepTeal = paint('silk', 0x13544e);
+  const pandanusSand = paint('thatch', 0xd8c298);
+  const hibiscusRed = paint('silk', 0xc93b4b);
+  const driftTeak = islandTimber(0x63442b);
+  const coralBase = ashlarCourse(0xe3dacb);
+  const obsidianBuckle = ashlarCourse(0x202530);
+  const pearlBead = paint('glaze', 0xdcfef9);
+  const starJade = paint('glaze', 0x38f2e6);
+
+  const cx = 37;
+  const cz = 19;
+
+  // Carved white-coral & driftwood-teak voyager mannequin stand (y = 0..38)
+  stampBevelPlinth(g, cx - 15, 0, cz - 9, cx + 15, 4, cz + 9, 3, coralBase);
+  stampBevelPlinth(g, cx - 11, 4, cz - 7, cx + 11, 8, cz + 7, 2, driftTeak);
+  lathe(g, cx, cz, [[8, 3.0], [22, 2.3], [38, 2.8]], driftTeak);
+
+  // Inner barkcloth skirt core (y = 24..56) + split side wave-vent front & back tapa-cloth skirt panels (`drape`)
+  for (let y = 24; y <= 56; y += 1) {
+    const t = (56 - y) / 32;
+    g.ellipsoid(cx, y, cz, 11 + t * 3.5, 1.3, 6.5 + t * 1.8, deepTeal);
+  }
+  for (const sZ of [-1, 1]) {
+    drape(
+      g,
+      20,
+      30,
+      (iu, iv) => {
+        const u = (iu - 10) / 10;
+        const v = iv / 30;
+        return [
+          clampIdx(cx + Math.round(u * (11 + v * 4)), 6, 67),
+          55 - iv,
+          clampIdx(cz + sZ * Math.round(6.8 + v * 2.2 - u * u * 1.4), 4, 33),
+        ];
+      },
+      (x, y, z) => (y <= 29 ? pandanusSand(x, y, z) : y <= 32 ? hibiscusRed(x, y, z) : lagoonBarkcloth(x, y, z)),
+      MAT_SOLID
+    );
+    weldLatestDrape(g, 20, 30, [0, 0, -sZ], deepTeal, MAT_SOLID);
+  }
+
+  // Tailored voyager tunic torso (y = 56..98) + woven pandanus & hibiscus sash with polished obsidian buckle
+  for (let y = 56; y <= 98; y += 1) {
+    const t = (y - 56) / 42;
+    g.ellipsoid(cx, y, cz, 11.5 + t * 4.2, 1.4, 6.8 + Math.sin(t * Math.PI) * 1.5, lagoonBarkcloth);
+  }
+  g.box(cx - 13, 53, cz - 8, cx + 13, 59, cz + 8, pandanusSand);
+  g.box(cx - 13, 55, cz - 8, cx + 13, 57, cz + 8, hibiscusRed);
+  g.box(cx - 4, 53, cz + 8, cx + 4, 59, cz + 10, obsidianBuckle);
+  g.set(cx, 56, cz + 10, pearlBead(cx, 56, cz + 10), MAT_INLAY);
+
+  // Short breezy island voyager sleeves (`s = -1, 1`) with woven pandanus wave-border cuffs
+  for (const s of [-1, 1]) {
+    strand(
+      g,
+      [
+        [cx + s * 15, 95, cz],
+        [cx + s * 22, 84, cz + 1],
+        [cx + s * 25, 73, cz + 1],
+      ],
+      lagoonBarkcloth,
+      4.5
+    );
+    g.ellipsoid(cx + s * 25, 72, cz + 1, 4.8, 2.2, 4.8, pandanusSand);
+  }
+
+  // Open V-neck collar (`y = 90..104`) encircled by double-strand cowrie & mother-of-pearl beads + sea-turtle pectoral!
+  g.ellipsoid(cx, 100, cz, 10.5, 4.0, 6.5, pandanusSand);
+  for (let aDeg = 0; aDeg < 360; aDeg += 22) {
+    const rad = (aDeg * Math.PI) / 180;
+    const bx = Math.round(cx + Math.sin(rad) * 10.2);
+    const bz = Math.round(cz + Math.cos(rad) * 6.8);
+    const by = 96 - Math.round(Math.max(0, Math.cos(rad)) * 6);
+    g.ellipsoid(bx, by, bz, 1.5, 1.5, 1.5, pearlBead, MAT_INLAY);
+  }
+  // Glowing sea-turtle star-compass pectoral medallion on chest (`y = 82, z = cz + 8`)
+  g.ellipsoid(cx, 82, cz + 8, 4.2, 4.6, 1.6, obsidianBuckle);
+  g.ellipsoid(cx, 82, cz + 9, 2.8, 3.2, 1.3, starJade, MAT_GLOW);
+
+  // Sculpted koa-wood mannequin neck finial (`y = 101..111`)
+  lathe(g, cx, cz, [[100, 4.5], [107, 3.8], [111, 2.0]], driftTeak);
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/**
+ * 6. c3_pi_garment_sea_hawk_feather_headband (白腹海雕羽饰藤编额冠, vs = 0.0056m, Y = 85 >= 48 cells!)
+ * Braided rattan & cowrie-shell navigator brow headband mounted on a sculpted koa-wood & volcanic-obsidian
+ * bust display stand (`Y >= 48`), centered with a radiant sun-ray mother-of-pearl medallion, trailing twin
+ * lagoon-silk temple ribbons (`drape`), and crowned with three tall swept-back white-bellied sea-hawk plumes.
+ */
+function buildSeaHawkFeatherHeadbandV3(id, ctx) {
+  const g = grid(58, 88, 52, 0.0056);
+  const obsidianBase = ashlarCourse(0x212630);
+  const koaBust = islandTimber(0x6e472b);
+  const rattanBand = wovenPandanusWall(0xcfa96e, 0x8f6838);
+  const lagoonRibbon = paint('silk', 0x1e8a80);
+  const goldSun = paint('metal', 0xe5b249);
+  const pearlNacre = paint('glaze', 0xe2fefb);
+  const plumeIvory = paint('feather', 0xf6f8fc);
+  const plumeCream = paint('feather', 0xdde3ed);
+  const plumeSlateTip = paint('feather', 0x334155);
+
+  const cx = 29;
+  const cz = 26;
+
+  // Sculpted volcanic-obsidian plinth & carved koa-wood navigator head-form stand (y = 0..42)
+  stampBevelPlinth(g, cx - 15, 0, cz - 14, cx + 15, 4, cz + 14, 4, obsidianBase);
+  stampBevelPlinth(g, cx - 11, 4, cz - 10, cx + 11, 8, cz + 10, 3, koaBust);
+  lathe(
+    g,
+    cx,
+    cz,
+    [
+      [8, 6.2],
+      [16, 5.2],
+      [25, 9.5],
+      [35, 11.2],
+      [42, 9.8],
+      [45, 5.5],
+    ],
+    koaBust
+  );
+
+  // Braided rattan & cowrie-shell brow circlet wrapping the koa head-form (y = 33..41)
+  for (let aDeg = 0; aDeg < 360; aDeg += 4) {
+    const rad = (aDeg * Math.PI) / 180;
+    const rx = Math.round(cx + Math.sin(rad) * 12.2);
+    const rz = Math.round(cz + Math.cos(rad) * 12.6);
+    g.box(rx - 1, 34, rz - 1, rx + 1, 40, rz + 1, rattanBand);
+    if (aDeg % 30 === 0) {
+      const sx = Math.round(cx + Math.sin(rad) * 13.2);
+      const sz = Math.round(cz + Math.cos(rad) * 13.6);
+      g.ellipsoid(sx, 37, sz, 1.4, 1.7, 1.4, pearlNacre, MAT_INLAY);
+    }
+  }
+
+  // Front radiant sun-ray mother-of-pearl & gold navigator crest (`z = cz + 13..15, y = 34..45`)
+  g.ellipsoid(cx, 39, cz + 13, 5.2, 5.2, 2.0, goldSun, MAT_INLAY);
+  g.ellipsoid(cx, 39, cz + 14, 3.4, 3.4, 1.6, pearlNacre, MAT_INLAY);
+
+  // Twin woven lagoon-silk temple ribbons trailing from headband knots down onto stand (`drape`, y = 8..35)
+  for (const s of [-1, 1]) {
+    drape(
+      g,
+      3,
+      26,
+      (iu, iv) => {
+        const v = iv / 26;
+        return [
+          clampIdx(cx + s * (12 + Math.round(Math.sin(v * Math.PI) * 2.0)), 4, 53),
+          34 - iv,
+          cz - 2 + iu,
+        ];
+      },
+      (x, y, z) => (y <= 12 ? goldSun(x, y, z) : lagoonRibbon(x, y, z)),
+      MAT_SOLID
+    );
+    weldLatestDrape(g, 3, 26, [-s, 0, 0], koaBust, MAT_SOLID);
+  }
+
+  // Three tall swept-back White-Bellied Sea-Hawk primary flight plumes rising from brow crest to y = 85!
+  const plumeConfigs = [
+    { xOff: 0, zStart: cz + 11, topY: 85, leanX: 0, sweepZ: -16 },
+    { xOff: -6, zStart: cz + 9, topY: 79, leanX: -7, sweepZ: -15 },
+    { xOff: 6, zStart: cz + 9, topY: 79, leanX: 7, sweepZ: -15 },
+  ];
+  for (const pc of plumeConfigs) {
+    const steps = pc.topY - 40;
+    for (let k = 0; k <= steps; k += 1) {
+      const u = k / steps;
+      const py = 40 + k;
+      const px = cx + pc.xOff + u * pc.leanX;
+      const pz = pc.zStart + Math.pow(u, 1.3) * pc.sweepZ;
+      const vaneHalfW = Math.max(0.8, Math.sin(Math.pow(u, 0.75) * Math.PI) * 3.8);
+      const hw = Math.ceil(vaneHalfW);
+      for (let dw = -hw; dw <= hw; dw += 1) {
+        if (Math.abs(dw) > vaneHalfW) continue;
+        // Barb notch texture & natural dark-slate sea-hawk primary wingtip (`u > 0.76`)
+        if (Math.abs(dw) > 1.8 && k % 7 === 0) continue;
+        const fCol = Math.abs(dw) <= 0.7 ? pearlNacre : u > 0.76 ? plumeSlateTip : u > 0.55 ? plumeCream : plumeIvory;
+        const vx = clampIdx(px + dw, 3, 54);
+        const vz = clampIdx(pz, 3, 48);
+        g.set(vx, py, vz, fCol(vx, py, vz));
+        if (Math.abs(dw) <= 1.2) {
+          g.set(vx, py, clampIdx(vz - 1, 3, 48), fCol(vx, py, vz - 1));
+        }
+      }
+    }
+  }
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/**
+ * 7. c3_pi_wep_obsidian_tooth_shark_paddle_club (黑曜石嵌刃战桨棒, vs = 0.0085m, H ~ 1.40m)
+ * Heavy ironwood Polynesian war-paddle club mounted vertically in a carved coral & obsidian stand,
+ * coir-lashed grip shaft, broad leaf paddle blade inlaid along its spine with mother-of-pearl star-compass
+ * diamonds, 6 pairs of razor-flaked volcanic obsidian shark-tooth blades, and crimson voyager tassel (`drape`).
+ */
+function buildObsidianToothSharkPaddleClubV3(id, ctx) {
+  const g = grid(52, 168, 26, 0.0085);
+  const coralStand = ashlarCourse(0xe2d8c7);
+  const ironwood = islandTimber(0x4d311e);
+  const koaBlade = islandTimber(0x7d4c2a);
+  const coirCord = paint('thatch', 0xb8945e);
+  const obsidianEdge = paint('glaze', 0x181c24);
+  const obsidianFlake = ashlarCourse(0x2e3646);
+  const pearlInlay = paint('glaze', 0xc4fcf6);
+  const crimsonTassel = paint('silk', 0xb82e3e);
+
+  const cx = 26;
+  const cz = 13;
+
+  // Carved white-coral & obsidian beach-armory plinth + T-bar wave pommel (y = 0..24)
+  stampBevelPlinth(g, cx - 12, 0, cz - 7, cx + 12, 4, cz + 7, 3, coralStand);
+  stampBevelPlinth(g, cx - 8, 4, cz - 5, cx + 8, 9, cz + 5, 2, obsidianFlake);
+  g.box(cx - 6, 9, cz - 2, cx + 6, 15, cz + 2, ironwood);
+  g.ellipsoid(cx, 16, cz, 5.5, 2.6, 2.8, koaBlade);
+
+  // Coir-wrapped ironwood shaft (y = 17..78) + crimson voyager cord tassel (`drape`, y = 52..76)
+  for (let y = 17; y <= 78; y += 1) {
+    const isWrap = (y >= 28 && y <= 46) || (y >= 62 && y <= 76);
+    const col = isWrap && ((y >> 1) & 1) === 0 ? coirCord : ironwood;
+    g.box(cx - 2, y, cz - 2, cx + 2, y, cz + 2, col);
+  }
+  drape(
+    g,
+    3,
+    24,
+    (iu, iv) => [
+      clampIdx(cx - 3 - Math.round(Math.sin((iv / 24) * Math.PI) * 2.0), 4, 48),
+      75 - iv,
+      cz - 1 + iu,
+    ],
+    (x, y, z) => (y >= 72 ? coirCord(x, y, z) : crimsonTassel(x, y, z)),
+    MAT_SOLID
+  );
+  weldLatestDrape(g, 3, 24, [1, 0, 0], ironwood, MAT_SOLID);
+
+  // Broad leaf-shaped ironwood & koa war-paddle blade (y = 78..163) with central ridge & pearl star inlays
+  for (let y = 78; y <= 163; y += 1) {
+    const u = (y - 78) / 85;
+    const leafHalfW = u > 0.96 ? 1.2 : 2.5 + Math.sin(Math.pow(u, 0.82) * Math.PI) * 10.5;
+    const hw = Math.ceil(leafHalfW);
+    for (let dx = -hw; dx <= hw; dx += 1) {
+      if (Math.abs(dx) > leafHalfW) continue;
+      const adx = Math.abs(dx);
+      const isSpine = adx <= 1.4 && u < 0.92;
+      const isPearlStar = adx <= 1.2 && [96, 114, 132, 148].some((py) => Math.abs(y - py) <= 2 - adx);
+      if (isPearlStar) {
+        g.set(cx + dx, y, cz - 2, pearlInlay(cx + dx, y, cz - 2), MAT_INLAY);
+        g.set(cx + dx, y, cz + 2, pearlInlay(cx + dx, y, cz + 2), MAT_INLAY);
+      }
+      const bCol = isSpine ? ironwood : koaBlade;
+      g.box(cx + dx, y, cz - 1, cx + dx, y, cz + 1, bCol);
+      if (isSpine) {
+        g.set(cx + dx, y, cz - 2, ironwood(cx + dx, y, cz - 2));
+        g.set(cx + dx, y, cz + 2, ironwood(cx + dx, y, cz + 2));
+      }
+    }
+  }
+
+  // Six pairs of razor-flaked volcanic black-obsidian shark-tooth blades lashed along both blade edges!
+  for (const ty of [90, 102, 114, 126, 138, 149]) {
+    const u = (ty - 78) / 85;
+    const edgeW = Math.round(2.5 + Math.sin(Math.pow(u, 0.82) * Math.PI) * 10.5);
+    for (const s of [-1, 1]) {
+      const baseX = cx + s * (edgeW - 1);
+      // Coir lashing knot securing tooth into paddle groove
+      g.box(baseX - s * 2, ty - 2, cz - 2, baseX, ty + 2, cz + 2, coirCord);
+      // Triangular flaked obsidian shark tooth projecting 6 cells outward
+      for (let dy = -4; dy <= 4; dy += 1) {
+        const reach = 6 - Math.abs(dy);
+        for (let k = 1; k <= reach; k += 1) {
+          const px = clampIdx(baseX + s * k, 2, 49);
+          const tCol = k >= reach - 1 ? obsidianEdge : obsidianFlake;
+          g.set(px, ty + dy, cz, tCol(px, ty + dy, cz));
+          if (k <= 2 && Math.abs(dy) <= 2) {
+            g.set(px, ty + dy, cz - 1, obsidianFlake(px, ty + dy, cz - 1));
+            g.set(px, ty + dy, cz + 1, obsidianFlake(px, ty + dy, cz + 1));
+          }
+        }
+      }
+    }
+  }
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/**
+ * 8. c3_pi_inst_koa_wood_four_string_ukulele (火山相思木四弦海岛小琴, vs = 0.0054m, Y = 125 >= 60!)
+ * Figure-8 waisted curly tiger-koa hollow acoustic ukulele on a carved driftwood & coral stand,
+ * open central soundhole with iridescent mother-of-pearl hibiscus rosette, koa tie-bridge,
+ * fretted ironwood fingerboard, 4-peg crown headstock, 4 taut strings, and woven lagoon strap (`drape`).
+ */
+function buildKoaWoodFourStringUkuleleV3(id, ctx) {
+  const g = grid(58, 128, 32, 0.0054);
+  const curlyKoa = islandTimber(0xb5632a);
+  const darkKoa = islandTimber(0x7c3e18);
+  const ironwoodBoard = islandTimber(0x301d12);
+  const coralPlinth = ashlarCourse(0xe3dacb);
+  const shellPurfling = paint('ashlar', 0xf7f2e8);
+  const pearlRosette = paint('glaze', 0x9efcf2);
+  const lagoonStrap = paint('silk', 0x1f8c82);
+  const hibiscusPink = paint('silk', 0xe04f63);
+  const nylonString = paint('metal', 0xf1f5f9);
+
+  const cx = 29;
+  const cz = 16;
+
+  // Carved white-coral & dark-koa island bard display stand cradling the lower bout (y = 0..18)
+  stampBevelPlinth(g, cx - 16, 0, cz - 8, cx + 16, 4, cz + 8, 3, coralPlinth);
+  stampBevelPlinth(g, cx - 12, 4, cz - 6, cx + 12, 7, cz + 6, 2, darkKoa);
+  g.box(cx - 12, 7, cz - 4, cx - 8, 16, cz + 5, darkKoa);
+  g.box(cx + 8, 7, cz - 4, cx + 12, 16, cz + 5, darkKoa);
+
+  // Figure-8 waisted curly tiger-koa hollow acoustic soundbox (y = 12..68, z = cz - 4 .. cz + 3)
+  for (let y = 12; y <= 68; y += 1) {
+    const u = (y - 12) / 56; // 0 = bottom bout, 0.54 = waist, 0.80 = upper bout
+    const lowerBout = Math.exp(-Math.pow((u - 0.24) / 0.26, 2)) * 16.5;
+    const upperBout = Math.exp(-Math.pow((u - 0.78) / 0.22, 2)) * 12.8;
+    const waistBridge = Math.sin(u * Math.PI) * 8.2;
+    const halfW = Math.max(4, Math.round(Math.max(lowerBout, upperBout, waistBridge)));
+
+    for (let dx = -halfW; dx <= halfW; dx += 1) {
+      const adx = Math.abs(dx);
+      const isEdge = adx >= halfW - 1;
+      const flameStripe = ((y + Math.abs(dx)) % 5 === 0) ? darkKoa : curlyKoa;
+      // Back & sides
+      g.box(cx + dx, y, cz - 4, cx + dx, y, cz + 2, isEdge ? darkKoa : flameStripe);
+      // Soundboard top (`z = cz + 3`) with cream shell purfling binding
+      g.set(cx + dx, y, cz + 3, (isEdge ? shellPurfling : flameStripe)(cx + dx, y, cz + 3));
+    }
+  }
+
+  // Carve hollow acoustic chamber & central soundhole (`(cx, 48)`) with mother-of-pearl hibiscus rosette!
+  for (let y = 18; y <= 62; y += 1) {
+    for (let dx = -9; dx <= 9; dx += 1) {
+      const dHole = Math.hypot(dx, y - 48);
+      if (dHole <= 7.5) {
+        g.clearBox(cx + dx, y, cz - 2, cx + dx, y, cz + 2);
+      }
+      if (dHole <= 4.4) {
+        g.set(cx + dx, y, cz + 3, 0);
+      } else if (dHole <= 6.2) {
+        const rCol = ((dx + y) & 1) === 0 ? pearlRosette : hibiscusPink;
+        g.set(cx + dx, y, cz + 3, rCol(cx + dx, y, cz + 3), MAT_INLAY);
+      }
+    }
+  }
+
+  // Koa tie-bridge & cream bone saddle (`y = 26..29, z = cz + 4`)
+  g.box(cx - 6, 26, cz + 4, cx + 6, 29, cz + 4, ironwoodBoard);
+  g.box(cx - 5, 28, cz + 5, cx + 5, 28, cz + 5, shellPurfling);
+
+  // Fretted koa neck, dark-ironwood fingerboard & pearl fret markers (`y = 68..106`)
+  for (let y = 62; y <= 106; y += 1) {
+    if (y >= 69) {
+      g.box(cx - 3, y, cz - 1, cx + 3, y, cz + 2, curlyKoa);
+    }
+    g.box(cx - 3, y, cz + 3, cx + 3, y, cz + 4, ironwoodBoard);
+    if (y % 6 === 0) {
+      g.box(cx - 3, y, cz + 4, cx + 3, y, cz + 4, nylonString, MAT_INLAY);
+    }
+  }
+  for (const fy of [75, 87, 99]) {
+    g.set(cx, fy, cz + 4, pearlRosette(cx, fy, cz + 4), MAT_INLAY);
+  }
+
+  // Crowned koa headstock (`y = 107..125`) with pearl hibiscus inlay, 4 ivory tuning pegs & 4 taut strings!
+  for (let y = 107; y <= 125; y += 1) {
+    const hw = y >= 122 ? 3 : 5;
+    g.box(cx - hw, y, cz - 1, cx + hw, y, cz + 3, darkKoa);
+  }
+  g.ellipsoid(cx, 118, cz + 3, 1.8, 2.2, 1.2, pearlRosette, MAT_INLAY);
+  for (const py of [112, 119]) {
+    for (const s of [-1, 1]) {
+      g.box(cx + s * 6, py - 1, cz, cx + s * 8, py + 1, cz + 2, shellPurfling);
+    }
+  }
+  for (const sx of [cx - 3, cx - 1, cx + 1, cx + 3]) {
+    g.box(sx, 28, cz + 5, sx, 114, cz + 5, nylonString, MAT_INLAY);
+  }
+
+  // Woven lagoon-teal & hibiscus island bard strap ribbon draped alongside right soundbox (`drape`, y = 18..62)
+  drape(
+    g,
+    3,
+    44,
+    (iu, iv) => {
+      const v = iv / 44;
+      const u = (62 - iv - 12) / 56;
+      const lowerBout = Math.exp(-Math.pow((u - 0.24) / 0.26, 2)) * 16.5;
+      const upperBout = Math.exp(-Math.pow((u - 0.78) / 0.22, 2)) * 12.8;
+      const waistBridge = Math.sin(u * Math.PI) * 8.2;
+      const edgeX = cx + Math.max(4, Math.round(Math.max(lowerBout, upperBout, waistBridge))) + 1;
+      return [
+        clampIdx(edgeX, 4, 54),
+        62 - iv,
+        cz - 2 + iu,
+      ];
+    },
+    (x, y, z) => ((y >> 2) & 1 ? lagoonStrap(x, y, z) : hibiscusPink(x, y, z)),
+    MAT_SOLID
+  );
+  weldLatestDrape(g, 3, 44, [-1, 0, 0], darkKoa, MAT_SOLID);
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/* ============================================================================
+ * GROUP B: 2 ISLAND FEAST DISHES (`vs = 0.0052m - 0.0058m`, strictly `1 DC`!)
+ * ========================================================================== */
+
+/**
+ * 9. c3_pi_dish_banana_leaf_lava_roast_grouper (芭蕉叶火山石烤红东星斑, vs = 0.0058m, 1 DC!)
+ * Heated porous volcanic basalt roasting platter lined with fresh ribbed banana leaves, topped with a whole
+ * charcoal-seared coral-red spotted grouper scored to reveal flaky snow-white meat, garnished with green
+ * sea-lime halves, red bird-chilies, roasted purple-taro medallions & plumeria flower.
+ */
+function buildBananaLeafLavaRoastGrouperV3(id, ctx) {
+  // All voxels use MAT_SOLID = 1 -> strictly 1 DrawCall!
+  const g = grid(76, 34, 54, 0.0058);
+  const lavaBasalt = ashlarCourse(0x252830);
+  const basaltRim = ashlarCourse(0x3a3f4b);
+  const bananaLeafDark = paint('thatch', 0x246b35);
+  const bananaLeafBright = paint('thatch', 0x459e4d);
+  const grouperCrimson = paint('glaze', 0xc93828);
+  const grouperCoral = paint('glaze', 0xe85d3f);
+  const grouperChar = paint('ashlar', 0x3b1c16);
+  const flakyWhiteMeat = paint('ashlar', 0xfaf5eb);
+  const blueSpot = paint('glaze', 0x38bdf8);
+  const seaLimeRind = paint('glaze', 0x4d9e2a);
+  const seaLimePulp = paint('glaze', 0xbef264);
+  const birdChili = paint('glaze', 0xdc2626);
+  const purpleTaro = paint('ashlar', 0x9366d6);
+  const plumeriaPetal = paint('silk', 0xfef3c7);
+
+  const cx = 38;
+  const cz = 27;
+
+  // Chamfered oval-octagonal volcanic basalt lava roasting stone (y = 0..5)
+  stampBevelPlinth(g, 5, 0, 6, 71, 4, 48, 8, lavaBasalt, MAT_SOLID);
+  stampBevelPlinth(g, 8, 4, 9, 68, 5, 45, 7, basaltRim, MAT_SOLID);
+
+  // Fresh ribbed emerald banana leaves spread across the hot basalt slab (y = 5..8)
+  for (let z = 8; z <= 46; z += 1) {
+    for (let x = 7; x <= 69; x += 1) {
+      const norm = Math.hypot((x - cx) / 31, (z - cz) / 19);
+      if (norm > 1.0) continue;
+      const lift = norm > 0.82 ? Math.round((norm - 0.82) * 14) : 0;
+      const isRib = (x + Math.abs(z - cz)) % 5 === 0 || z === cz;
+      const lCol = isRib ? bananaLeafDark : bananaLeafBright;
+      g.set(x, 6 + lift, z, lCol(x, 6 + lift, z), MAT_SOLID);
+      if (lift > 0) {
+        g.box(x, 5, z, x, 5 + lift, z, bananaLeafDark, MAT_SOLID);
+      }
+    }
+  }
+
+  // Whole plump lava-roasted Coral Trout Grouper (`x = 14..63`, head at `-X`, fanned tail at `+X`, `y = 7..22`)
+  for (let x = 14; x <= 55; x += 1) {
+    const u = (x - 14) / 41; // 0 = snout, 0.38 = widest belly, 1.0 = caudal peduncle
+    const ry = Math.max(2.0, Math.sin(Math.pow(u, 0.72) * Math.PI) * 7.8);
+    const rz = Math.max(1.8, Math.sin(Math.pow(u, 0.72) * Math.PI) * 8.6);
+    const cy = 12 + Math.round(ry * 0.35);
+    const iry = Math.ceil(ry);
+    const irz = Math.ceil(rz);
+    for (let dy = -iry; dy <= iry; dy += 1) {
+      for (let dz = -irz; dz <= irz; dz += 1) {
+        const d = Math.hypot(dy / ry, dz / rz);
+        if (d > 1.0) continue;
+        const py = clampIdx(cy + dy, 6, 30);
+        const pz = cz + dz;
+        // Diagonal chef sear-slits along upper flank exposing snow-white flaky grouper fillet!
+        const inSearSlit =
+          u > 0.24 && u < 0.78 && dy > 0 && ((x + dy) % 9 === 0 || (x + dy) % 9 === 1);
+        const isCharSear = u > 0.24 && u < 0.78 && dy > 1 && (x + dy) % 9 === 2;
+        const isStarSpot = !inSearSlit && ((x * 3 + py * 5 + pz * 7) % 23 === 0);
+        const fCol = inSearSlit
+          ? flakyWhiteMeat
+          : isCharSear
+            ? grouperChar
+            : isStarSpot
+              ? blueSpot
+              : dy > 2
+                ? grouperCrimson
+                : grouperCoral;
+        g.set(x, py, pz, fCol(x, py, pz), MAT_SOLID);
+      }
+    }
+  }
+  // Crispy charred spiny dorsal fin (`x = 24..49, y = 18..25`) & fanned coral tail fin (`x = 55..65`)
+  for (let x = 24; x <= 49; x += 1) {
+    const finH = 21 + Math.round(Math.sin(((x - 24) / 25) * Math.PI) * 4) - (x % 3 === 0 ? 2 : 0);
+    g.box(x, 16, cz, x, finH, cz, x % 3 === 1 ? grouperChar : grouperCrimson, MAT_SOLID);
+  }
+  for (let dx = 0; dx <= 9; dx += 1) {
+    const spread = 2 + Math.round(dx * 0.85);
+    for (let dy = -spread; dy <= spread; dy += 1) {
+      const py = clampIdx(13 + dy, 7, 25);
+      g.set(55 + dx, py, cz, (dx >= 7 ? grouperChar : grouperCoral)(55 + dx, py, cz), MAT_SOLID);
+    }
+  }
+  // Crisp roasted fish eye (`x = 19, y = 14, z = cz + 5`)
+  g.ellipsoid(19, 14, cz + 5, 1.8, 1.8, 1.4, flakyWhiteMeat, MAT_SOLID);
+  g.set(19, 14, cz + 6, 0x18181b, MAT_SOLID);
+
+  // Island feast garnishes: halved green sea-limes, roasted purple-taro rounds, red bird-chilies & plumeria flower!
+  for (const [lx, lz] of [
+    [24, cz + 11],
+    [48, cz - 11],
+  ]) {
+    g.ellipsoid(lx, 8, lz, 3.6, 2.2, 3.6, seaLimeRind, MAT_SOLID);
+    g.ellipsoid(lx, 9, lz, 2.8, 1.6, 2.8, seaLimePulp, MAT_SOLID);
+  }
+  for (const [tx, tz] of [
+    [36, cz + 12],
+    [42, cz + 11],
+    [28, cz - 11],
+  ]) {
+    g.ellipsoid(tx, 8, tz, 3.5, 1.8, 3.5, purpleTaro, MAT_SOLID);
+  }
+  strand(g, [[46, 8, cz + 10], [53, 9, cz + 12]], birdChili, 1.1, MAT_SOLID);
+  strand(g, [[34, 8, cz - 11], [41, 9, cz - 13]], birdChili, 1.1, MAT_SOLID);
+  // Tropical plumeria blossom at head corner
+  for (let p = 0; p < 5; p += 1) {
+    const rad = (p * Math.PI * 2) / 5;
+    g.ellipsoid(
+      15 + Math.round(Math.cos(rad) * 2.2),
+      9,
+      cz - 10 + Math.round(Math.sin(rad) * 2.2),
+      1.5,
+      1.2,
+      1.5,
+      plumeriaPetal,
+      MAT_SOLID
+    );
+  }
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/**
+ * 10. c3_pi_dish_carved_coconut_pineapple_nectar (雕花椰壳盏冰镇凤梨椰乳饮, vs = 0.0052m, 1 DC!)
+ * Woven pandanus coaster mat supporting a footed wave-carved mature coconut-shell goblet lined with
+ * snow-white coconut flesh, brimming with golden pineapple-coconut nectar & crushed ice cubes,
+ * rim-garnished with a notched golden pineapple wedge, crimson hibiscus blossom, pandan leaf & bamboo straw.
+ */
+function buildCarvedCoconutPineappleNectarV3(id, ctx) {
+  // All voxels use MAT_SOLID = 1 -> strictly 1 DrawCall!
+  const g = grid(56, 68, 52, 0.0052);
+  const pandanusMat = wovenPandanusWall(0xd9c08c, 0xa8874e);
+  const coconutShell = islandTimber(0x4d2f1c);
+  const coconutCarve = paint('ashlar', 0xdcc49a);
+  const coconutFlesh = paint('ashlar', 0xf8fafc);
+  const nectarGold = paint('glaze', 0xf59e0b);
+  const nectarCream = paint('glaze', 0xfef08a);
+  const glacierIce = paint('glaze', 0xdbeafe);
+  const pineappleGold = paint('glaze', 0xfacc15);
+  const pineappleRind = paint('thatch', 0xb45309);
+  const hibiscusCrimson = paint('silk', 0xe11d48);
+  const pandanGreen = paint('thatch', 0x2f8548);
+  const bambooStraw = paint('timber', 0xa3b86c);
+
+  const cx = 27;
+  const cz = 26;
+
+  // Woven pandanus-fiber square coaster mat with braided border (y = 0..4) + side pineapple slice
+  stampBevelPlinth(g, 5, 0, 5, 50, 3, 47, 3, pandanusMat, MAT_SOLID);
+  g.ellipsoid(42, 5, 38, 5.2, 1.8, 3.8, pineappleGold, MAT_SOLID);
+  g.box(44, 4, 36, 47, 6, 40, pineappleRind, MAT_SOLID);
+
+  // Footed wave-carved mature coconut-shell goblet (`lathe`, y = 3..42)
+  lathe(
+    g,
+    cx,
+    cz,
+    [
+      [3, 9.5],
+      [6, 7.5],
+      [10, 4.8],
+      [15, 11.5],
+      [24, 15.8],
+      [34, 16.2],
+      [41, 14.5],
+    ],
+    (x, y, z) => {
+      // Incised cream wave-scroll equatorial relief band (`y = 24..29`)
+      if (y >= 24 && y <= 29) {
+        const wave = Math.round(Math.sin((x + z) * 0.45) * 1.6);
+        if (Math.abs(y - (26 + wave)) <= 1) return coconutCarve(x, y, z);
+      }
+      return coconutShell(x, y, z);
+    },
+    MAT_SOLID
+  );
+
+  // Hollow coconut bowl interior lined with snow-white coconut flesh & filled to y = 38 with golden pineapple nectar!
+  for (let y = 16; y <= 42; y += 1) {
+    for (let dz = -14; dz <= 14; dz += 1) {
+      for (let dx = -14; dx <= 14; dx += 1) {
+        const d = Math.hypot(dx, dz);
+        if (d > 13.4) continue;
+        if (d >= 11.8) {
+          g.set(cx + dx, y, cz + dz, coconutFlesh(cx + dx, y, cz + dz), MAT_SOLID);
+        } else if (y <= 38) {
+          const nCol = d < 5.5 && y >= 37 ? nectarCream : nectarGold;
+          g.set(cx + dx, y, cz + dz, nCol(cx + dx, y, cz + dz), MAT_SOLID);
+        } else {
+          g.set(cx + dx, y, cz + dz, 0);
+        }
+      }
+    }
+  }
+
+  // Floating crushed glacier-ice cubes (`y = 38..41`)
+  g.box(cx - 5, 38, cz - 3, cx - 2, 41, cz, glacierIce, MAT_SOLID);
+  g.box(cx + 2, 38, cz + 2, cx + 5, 40, cz + 5, glacierIce, MAT_SOLID);
+
+  // Notched golden volcanic pineapple wedge perched on `+X` goblet rim (`x = cx + 10..21, y = 37..49`)
+  for (let y = 37; y <= 49; y += 1) {
+    const w = Math.max(1, 10 - Math.floor(((y - 37) * 8) / 12));
+    g.box(cx + 10, y, cz - 2, cx + 10 + w, y, cz + 2, pineappleGold, MAT_SOLID);
+    g.box(cx + 10 + w, y, cz - 2, cx + 11 + w, y, cz + 2, pineappleRind, MAT_SOLID);
+  }
+
+  // Blooming crimson hibiscus blossom & pandan leaf on `-X/+Z` rim (`(cx - 12, 42, cz + 6)`)
+  for (let p = 0; p < 5; p += 1) {
+    const rad = (p * Math.PI * 2) / 5;
+    g.ellipsoid(
+      cx - 11 + Math.round(Math.cos(rad) * 3.0),
+      42 + Math.round(Math.sin(rad) * 2.2),
+      cz + 7,
+      2.2,
+      2.0,
+      1.8,
+      hibiscusCrimson,
+      MAT_SOLID
+    );
+  }
+  g.ellipsoid(cx - 11, 42, cz + 9, 1.4, 1.4, 1.5, nectarCream, MAT_SOLID);
+  strand(g, [[cx - 6, 39, cz - 6], [cx - 13, 47, cz - 11]], pandanGreen, 1.5, MAT_SOLID);
+  strand(g, [[cx - 4, 39, cz - 7], [cx - 8, 49, cz - 13]], pandanGreen, 1.3, MAT_SOLID);
+
+  // Angled hollow-tipped green bamboo drinking straw rising from nectar to y = 64!
+  strand(
+    g,
+    [
+      [cx + 1, 26, cz - 1],
+      [cx + 5, 45, cz - 4],
+      [cx + 9, 64, cz - 7],
+    ],
+    bambooStraw,
+    1.7,
+    MAT_SOLID
+  );
+
+  return finalizeGroundedHandle(id, g, ctx);
+}
+
+/* ============================================================================
+ * GROUP F: 1 TWIN-OUTRIGGER CRAB-CLAW PROA VESSEL (`vs = 0.025m`, `-0.65m` draft)
+ * ========================================================================== */
+
+/**
+ * 11. c3_pi_vessel_outrigger_crabclaw_proa (八岛双舷外浮木蟹爪帆轻舟, vs = 0.025m, min.y = -0.65m)
+ * Double-ended carved koa dugout V-hull with 0.65m (`26` cells) submerged draft keel, upswept sea-turtle
+ * totem prow, stern sweep steering oar, twin arched ironwood `aka` crossbeams & port/starboard balsa `ama`
+ * outrigger floats, bamboo slatted net-decks, raked mast, and curved woven pandanus Crab-Claw Lateen Sail.
+ */
+function buildOutriggerCrabclawProaV3(id, ctx) {
+  const W = 136;
+  const H = 152;
+  const D = 168;
+  const g = grid(W, H, D, PROA_VS);
+
+  const koaHull = islandTimber(0x8c4e27);
+  const darkKeel = islandTimber(0x472815);
+  const balsaFloat = islandTimber(0xc8a978);
+  const bambooDeck = wovenPandanusWall(0xd6bc8a, 0x9c7b49);
+  const pandanusSail = paint('thatch', 0xead9b5);
+  const ochreStripe = paint('silk', 0xc2412d);
+  const lagoonStripe = paint('silk', 0x1d8a80);
+  const coirRigging = paint('timber', 0x735534);
+  const pearlTotem = paint('glaze', 0x9efcf2);
+
+  const cx = 68;
+  // Waterline sits at y = 26 (`26 * 0.025m = 0.65m` -> world y = 0.0m!)
+
+  // 1. Sleek double-ended koa-wood dugout V-hull (`z = 12..156`, keel grounded at `y = 0` -> `-0.65m`!)
+  for (let z = 12; z <= 156; z += 1) {
+    const u = (z - 12) / 144; // 0 = stern, 1 = bow
+    const pinch = Math.sin(u * Math.PI);
+    const sheerRaise = Math.round(Math.pow(Math.abs(u - 0.5) * 2, 2.2) * 14);
+    const keelY = Math.round(Math.pow(Math.abs(u - 0.5) * 2, 3.0) * 18);
+    const topY = 38 + sheerRaise;
+    const maxHalfW = Math.max(2, Math.round(3 + pinch * 10.5));
+
+    for (let y = keelY; y <= topY; y += 1) {
+      const vt = (y - keelY) / Math.max(1, topY - keelY);
+      const hw = Math.max(1, Math.round(1 + Math.pow(vt, 0.72) * (maxHalfW - 1)));
+      for (let dx = -hw; dx <= hw; dx += 1) {
+        const adx = Math.abs(dx);
+        const isShell = y <= keelY + 3 || adx >= hw - 2 || z <= 20 || z >= 148;
+        if (!isShell && y > 24) continue;
+        const hCol =
+          y === topY
+            ? balsaFloat
+            : y === topY - 2
+              ? lagoonStripe
+              : y <= 24
+                ? darkKeel
+                : koaHull;
+        g.set(cx + dx, y, z, hCol(cx + dx, y, z));
+      }
+    }
+  }
+  // Internal thwarts, mast step block (`z = 82..90`) & fresh-water ration cask
+  for (const tz of [38, 62, 86, 112, 132]) {
+    g.box(cx - 10, 34, tz - 2, cx + 10, 36, tz + 2, balsaFloat);
+  }
+  g.box(cx - 5, 16, 82, cx + 5, 37, 90, darkKeel);
+  lathe(g, cx, 72, [[25, 3.5], [30, 4.2], [35, 3.5]], koaHull);
+
+  // Upswept carved Sea-Turtle Totem Prow (`+Z`, `z = 150..164, y = 44..64`) & high carved sternpost + sweep helm oar!
+  strand(g, [[cx, 46, 151], [cx, 56, 158], [cx, 63, 162]], darkKeel, 2.8);
+  g.ellipsoid(cx, 58, 159, 4.5, 3.2, 5.0, lagoonStripe);
+  g.ellipsoid(cx, 62, 163, 2.4, 2.2, 2.6, pearlTotem, MAT_INLAY);
+  strand(g, [[cx, 46, 17], [cx, 58, 10]], darkKeel, 2.5);
+  // Stern long steering sweep oar (`proa_stern_sweep_helm`, z = 3..28)
+  strand(g, [[cx + 4, 43, 28], [cx + 6, 35, 14], [cx + 8, 22, 4]], koaHull, 1.8);
+  g.box(cx + 7, 17, 2, cx + 9, 27, 8, balsaFloat);
+
+  // 2. Twin arched ironwood Outrigger Crossbeams (`aka` at `z = 56..60` and `z = 110..114`)
+  //    + Port (`-X`) & Starboard (`+X`) Balsa Outrigger Floats (`ama`, `x = cx +- 56`, `z = 30..138`)
+  for (const s of [-1, 1]) {
+    const floatX = cx + s * 56;
+
+    // Torpedo-tapered balsa outrigger float dipping below waterline (`y = 16..30`, world `-0.25m .. +0.10m`)
+    for (let z = 30; z <= 138; z += 1) {
+      const u = (z - 30) / 108;
+      const r = Math.max(1.4, Math.sin(u * Math.PI) * 5.2);
+      const liftY = Math.round(Math.pow(Math.abs(u - 0.5) * 2, 2.6) * 6);
+      g.ellipsoid(floatX, 22 + liftY, z, r * 0.9, r, 1.4, z % 18 < 2 ? coirRigging : balsaFloat);
+    }
+
+    // Forward & aft arched `aka` crossbeams + diagonal stanchion struts & coir lashings
+    for (const az of [58, 112]) {
+      const beamPts = [];
+      for (let k = 0; k <= 10; k += 1) {
+        const t = k / 10;
+        beamPts.push([
+          Math.round(cx + s * (11 + t * 45)),
+          Math.round(37 + Math.sin(t * Math.PI) * 5 - t * 5),
+          az,
+        ]);
+      }
+      strand(g, beamPts, darkKeel, 2.1);
+      // Paired vertical/diagonal `kiai` stanchions welding crossbeam solidly into balsa float!
+      strand(g, [[floatX - s * 4, 33, az], [floatX, 23, az - 3]], darkKeel, 1.6);
+      strand(g, [[floatX - s * 2, 32, az], [floatX, 23, az + 3]], darkKeel, 1.6);
+      g.box(floatX - 2, 24, az - 4, floatX + 2, 27, az + 4, coirRigging);
+    }
+
+    // Slatted bamboo & pandanus crew lookout net-deck (`x = cx + s*13 .. cx + s*36, z = 57..113, y = 38..39`)
+    const x0 = s < 0 ? cx - 36 : cx + 13;
+    const x1 = s < 0 ? cx - 13 : cx + 36;
+    for (let bx = x0; bx <= x1; bx += 3) {
+      g.box(bx, 38, 57, Math.min(x1, bx + 1), 39, 113, bambooDeck);
+    }
+    g.box(x0, 38, 57, x1, 40, 59, darkKeel);
+    g.box(x0, 38, 84, x1, 39, 86, coirRigging);
+    g.box(x0, 38, 111, x1, 40, 113, darkKeel);
+  }
+
+  // 3. Raked koa mainmast (`y = 26..126`), coir shrouds to both outriggers, and Curved Twin-Spar Crab-Claw Sail!
+  strand(g, [[cx, 26, 86], [cx, 82, 88], [cx, 126, 90]], koaHull, 2.4);
+  // Taut coir shrouds & forestay anchoring mast to port/starboard crossbeams & bow
+  strand(g, [[cx, 116, 89], [cx - 34, 39, 85]], coirRigging, 1.1);
+  strand(g, [[cx, 116, 89], [cx + 34, 39, 85]], coirRigging, 1.1);
+  strand(g, [[cx, 120, 90], [cx, 48, 148]], coirRigging, 1.1);
+
+  // Curved upper yard (`z = 38..134, y = 52..149`) & curved lower boom (`z = 26..134, y = 46..64`) meeting at forward tack `(cx, 50, 134)`!
+  const upperYardFn = (u) => [
+    cx + Math.round(Math.sin(u * Math.PI) * 3),
+    Math.round(50 + Math.pow(1 - u, 0.82) * 99),
+    Math.round(134 - (1 - u) * 96),
+  ];
+  const lowerBoomFn = (u) => [
+    cx + Math.round(Math.sin(u * Math.PI) * 4),
+    Math.round(50 - Math.sin(u * Math.PI) * 3 + Math.pow(1 - u, 1.5) * 18),
+    Math.round(134 - (1 - u) * 108),
+  ];
+
+  const yardPts = [];
+  const boomPts = [];
+  for (let k = 0; k <= 20; k += 1) {
+    yardPts.push(upperYardFn(k / 20));
+    boomPts.push(lowerBoomFn(k / 20));
+  }
+  strand(g, yardPts, darkKeel, 1.7);
+  strand(g, boomPts, darkKeel, 1.7);
+  // Tack lashing post welding forward apex of crab-claw sail into foredeck (`z = 134`)
+  strand(g, [[cx, 38, 134], [cx, 51, 134]], darkKeel, 2.0);
+
+  // Billowing woven pandanus Crab-Claw Sail (`drape` between upper yard & lower boom with hollow claw-leech curve!)
+  drape(
+    g,
+    36,
+    36,
+    (iu, iv) => {
+      const u = iu / 36; // 0 = aft leech claw tips, 1 = forward tack apex
+      const v = iv / 36; // 0 = lower boom, 1 = upper yard
+      const pLow = lowerBoomFn(u);
+      const pHigh = upperYardFn(u);
+      // Classic Polynesian crab-claw concave aft leech & wind-filled starboard belly!
+      const clawConcaveZ = (1 - u) * Math.sin(v * Math.PI) * 16;
+      const windBellyX = Math.sin(u * Math.PI) * Math.sin(v * Math.PI) * 11;
+      return [
+        clampIdx(pLow[0] + (pHigh[0] - pLow[0]) * v + windBellyX, 4, W - 5),
+        clampIdx(pLow[1] + (pHigh[1] - pLow[1]) * v, 38, H - 3),
+        clampIdx(pLow[2] + (pHigh[2] - pLow[2]) * v + clawConcaveZ, 6, D - 5),
+      ];
+    },
+    (x, y, z) => {
+      const band = (y + z) % 26;
+      if (band < 4) return ochreStripe(x, y, z);
+      if (band >= 8 && band < 11) return lagoonStripe(x, y, z);
+      return pandanusSail(x, y, z);
+    },
+    MAT_SOLID
+  );
+  weldLatestDrape(g, 36, 36, [-1, 0, 0], pandanusSail, MAT_SOLID);
+
+  return finalizeSubmergedHandle(id, g, ctx, PROA_ORIGIN_Y);
+}
+
+/* ============================================================================
+ * GROUP G: 1 SUNKEN NAVIGATOR MONOLITH ATOLL (`vs = 0.04m`, `-2.0m` reef floor)
+ * ========================================================================== */
+
+/**
+ * 12. c3_pi_island_sunken_navigator_monolith_atoll (八岛古航海家石碑珊瑚浅环礁, vs = 0.04m, min.y = -2.0m)
+ * Submerged `-2.00m` (`50` cells) crescent white-coral & volcanic-basalt reef shelf enclosing a glowing
+ * turquoise 1.50m anchorage lagoon studded with staghorn/brain corals & pearl clams, ivory sand cay &
+ * `+Z` coral landing quay, two curved coconut palms, and the glowing star-rune Obsidian Navigator Monolith.
+ */
+function buildSunkenNavigatorMonolithAtollV3(id, ctx) {
+  const W = 116;
+  const H = 146;
+  const D = 112;
+  const g = grid(W, H, D, ATOLL_VS);
+
+  const deepReefStone = coralObsidianMasonry(0x9e9585, 0x262d3a);
+  const whiteCoral = ashlarCourse(0xe5ddd0);
+  const ivorySand = paint('ashlar', 0xf3e7cf);
+  const wetSand = paint('ashlar', 0xd6c39e);
+  const lagoonDeep = paint('glaze', 0x0f766e);
+  const lagoonTurquoise = paint('glaze', 0x14b8a6);
+  const lagoonFoam = paint('glaze', 0x99f6e4);
+  const staghornPink = paint('silk', 0xf472b6);
+  const brainCoralGold = paint('thatch', 0xf59e0b);
+  const basaltRock = ashlarCourse(0x1f242e);
+  const obsidianStele = ashlarCourse(0x171a22);
+  const palmTrunk = islandTimber(0x7c5838);
+  const palmFrond = paint('thatch', 0x3b8742);
+  const palmBright = paint('thatch', 0x62ad4b);
+  const coconutBrown = islandTimber(0x4d2f1a);
+  const starRuneCyan = paint('glaze', 0x38f2e6);
+
+  const cx = 58;
+  const cz = 56;
+  // Waterline sits at y = 50 (`50 * 0.04m = 2.00m` -> world y = 0.0m; anchorage lagoon floor at y = 12 -> -1.52m!)
+
+  // 1. Submerged -2.00m Reef Shelf & Enclosed Turquoise 1.50m Anchorage Lagoon (`y = 0..50`) + Crescent Ivory Sand Cay (`y = 50..66`)
+  for (let z = 6; z <= 106; z += 1) {
+    for (let x = 6; x <= 110; x += 1) {
+      const dx = (x - cx) / 51;
+      const dz = (z - cz) / 49;
+      const outerR = Math.hypot(dx, dz) + Math.sin(x * 0.14 + z * 0.11) * 0.05;
+      if (outerR > 1.0) continue;
+
+      // Crescent lagoon basin centered toward front-center `(cx, cz + 10)` opening as a shallow boat channel on `+Z`!
+      const lagR = Math.hypot((x - cx) / 26, (z - (cz + 10)) / 24);
+      const inChannel = Math.abs(x - cx) <= 10 && z >= cz + 14;
+      const inLagoon = lagR < 0.95 || inChannel;
+
+      if (inLagoon) {
+        // Solid submerged lagoon floor (`y = 0..12`, anchorage water column = 38 * 0.04 = 1.52m!)
+        // + translucent turquoise water surface sheet at `y = 48..49` (`world y = -0.04m`) uniting reef & water!
+        g.box(x, 0, z, x, 12, z, deepReefStone);
+        const wCol = lagR > 0.82 ? lagoonFoam : lagR > 0.55 ? lagoonTurquoise : lagoonDeep;
+        g.box(x, 13, z, x, 48, z, (u, v, w) => (v >= 46 ? wCol(u, v, w) : deepReefStone(u, v, w)));
+      } else {
+        // Rising crescent coral-reef wall & above-water ivory coral-sand cay (`y = 0..64`)
+        const cayCrown = Math.max(0, 1 - Math.abs(outerR - 0.68) * 2.4);
+        const northPromontory = z < cz - 6 ? Math.max(0, (cz - 6 - z) / 34) * 10 : 0;
+        const topY = Math.min(68, 50 + Math.round(cayCrown * 11 + northPromontory));
+        g.box(x, 0, z, x, 44, z, deepReefStone);
+        g.box(x, 45, z, x, 50, z, whiteCoral);
+        if (topY >= 51) {
+          g.box(x, 51, z, x, topY, z, topY <= 53 ? wetSand : ivorySand);
+        }
+      }
+    }
+  }
+
+  // Stepped ancient white-coral landing quay on `+Z` (`x = cx + 11..25, z = 78..96, y = 48..55`)
+  stampBevelPlinth(g, cx + 11, 48, 78, cx + 26, 55, 96, 2, whiteCoral);
+  // Colorful staghorn & brain coral clusters around lagoon rim & reef terrace
+  for (const [rx, ry, rz, isPink] of [
+    [cx - 26, 51, cz + 18, true],
+    [cx + 27, 51, cz + 14, false],
+    [cx - 20, 50, cz + 30, false],
+    [cx + 18, 50, cz - 8, true],
+    [cx - 32, 52, cz - 4, true],
+  ]) {
+    g.ellipsoid(rx, ry, rz, 4.2, 3.5, 4.2, isPink ? staghornPink : brainCoralGold);
+  }
+
+  // 2. Northern Volcanic Basalt Altar Promontory + Towering Faceted Obsidian Navigator Monolith (`y = 60..144`)!
+  const mx = cx;
+  const mz = 30;
+  stampBevelPlinth(g, mx - 18, 56, mz - 12, mx + 18, 65, mz + 12, 4, basaltRock);
+  stampBevelPlinth(g, mx - 13, 65, mz - 9, mx + 13, 71, mz + 9, 3, whiteCoral);
+
+  // Towering tapered black-obsidian Navigator Monolith (`y = 71..144`) with celestial star-sighting aperture & glowing runes!
+  for (let y = 71; y <= 144; y += 1) {
+    const u = (y - 71) / 73;
+    const hw = Math.max(2, Math.round(10 - u * 7));
+    const hd = Math.max(2, Math.round(6 - u * 4));
+    for (let dz = -hd; dz <= hd; dz += 1) {
+      for (let dx = -hw; dx <= hw; dx += 1) {
+        if (Math.abs(dx) + Math.abs(dz) > hw + hd - 2) continue;
+        // Celestial star-sighting window aperture at `y = 116..124`
+        if (y >= 116 && y <= 124 && Math.abs(dx) <= 2 && Math.abs(dz) <= hd) continue;
+        const isRune =
+          (Math.abs(dx) === 0 && y >= 78 && y <= 112 && y % 4 !== 0) ||
+          (Math.abs(y - 96) <= 1 && Math.abs(dx) <= 6 && Math.abs(dz) === hd) ||
+          (y >= 138 && Math.abs(dx) <= 1 && Math.abs(dz) <= 1);
+        if (isRune) {
+          g.set(mx + dx, y, mz + dz, starRuneCyan(mx + dx, y, mz + dz), MAT_GLOW);
+        } else {
+          g.set(mx + dx, y, mz + dz, obsidianStele(mx + dx, y, mz + dz));
+        }
+      }
+    }
+  }
+  // Twin flanking weathered white-coral navigator totem pillars (`mx +- 15, y = 65..98`)
+  for (const s of [-1, 1]) {
+    lathe(g, mx + s * 15, mz + 2, [[65, 3.8], [80, 3.2], [94, 3.6], [98, 2.2]], whiteCoral);
+    g.ellipsoid(mx + s * 15, 90, mz + 5, 1.8, 1.8, 1.4, starRuneCyan, MAT_GLOW);
+  }
+
+  // 3. Two Curved Leaning Island Coconut Palm Trees (`(-X)` West cay & `(+X)` East cay) with coconuts & arching fronds!
+  const palms = [
+    { base: [26, 58, 56], mid: [20, 86, 60], crown: [17, 114, 63] },
+    { base: [90, 57, 52], mid: [95, 82, 55], crown: [98, 106, 58] },
+  ];
+  for (const p of palms) {
+    strand(g, [p.base, p.mid, p.crown], palmTrunk, 2.8);
+    const [tx, ty, tz] = p.crown;
+    // Cluster of brown/golden island coconuts under frond crown
+    for (const [ox, oz] of [
+      [-2, 1],
+      [2, 1],
+      [0, -2],
+    ]) {
+      g.ellipsoid(tx + ox, ty - 2, tz + oz, 1.8, 1.8, 1.8, coconutBrown);
+    }
+    // 7 Arching pinnate palm fronds radiating from crown
+    for (let f = 0; f < 7; f += 1) {
+      const ang = (f * Math.PI * 2) / 7 + 0.25;
+      const fx1 = clampIdx(tx + Math.cos(ang) * 9, 3, W - 4);
+      const fz1 = clampIdx(tz + Math.sin(ang) * 9, 3, D - 4);
+      const fx2 = clampIdx(tx + Math.cos(ang) * 16, 2, W - 3);
+      const fz2 = clampIdx(tz + Math.sin(ang) * 16, 2, D - 3);
+      strand(
+        g,
+        [
+          [tx, ty + 1, tz],
+          [fx1, ty + 5, fz1],
+          [fx2, ty - 3, fz2],
+        ],
+        f % 2 === 0 ? palmBright : palmFrond,
+        1.8
+      );
+    }
+  }
+
+  return finalizeSubmergedHandle(id, g, ctx, ATOLL_ORIGIN_Y);
+}
+
+/* ============================================================================
+ * V3 SPEC REGISTRY & UPGRADE ADAPTER (12/12 FULL-PACK COMPLETION)
+ * ========================================================================== */
+
+function makeGroundedBounds(span, vs) {
+  const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
+  return Object.freeze({
+    min: Object.freeze({ x: +(-w / 2).toFixed(5), y: 0, z: +(-d / 2).toFixed(5) }),
+    max: Object.freeze({ x: +(w / 2).toFixed(5), y: h, z: +(d / 2).toFixed(5) }),
+  });
+}
+
+function makeSubmergedBounds(span, vs, originY) {
+  const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
+  return Object.freeze({
+    min: Object.freeze({ x: +(-w / 2).toFixed(5), y: originY, z: +(-d / 2).toFixed(5) }),
+    max: Object.freeze({ x: +(w / 2).toFixed(5), y: +(h + originY).toFixed(5), z: +(d / 2).toFixed(5) }),
+  });
+}
+
+function makeV3BuildingLayout(entry, spec, bounds) {
+  const { a, b, c, d, xMin, zMin, span } = spec;
+  const mid = Math.floor((a + b) / 2);
+  const X = (i) => +(((i - xMin - span[0] / 2) * BLD_VS)).toFixed(4);
+  const Z = (i) => +(((i - zMin - span[2] / 2) * BLD_VS)).toFixed(4);
+  const doorClearW = +(29 * BLD_VS).toFixed(4); // 1.74m >= 1.60m
+  const doorClearH = +(41 * BLD_VS).toFixed(4); // 2.46m >= 2.25m
+  const wallTopY = +(98 * BLD_VS).toFixed(4);
+
+  const baseCollider = entry.colliders[0];
+  const colliders = [];
+  const pushWall = (x0, z0, x1, z1, y0 = 0, y1 = wallTopY) => {
+    colliders.push(
+      Object.freeze({
+        ...baseCollider,
+        id: `${entry.id}_v3_col_${colliders.length}`,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: X(x0), y: y0, z: Z(z0) }),
+          max: Object.freeze({ x: X(x1), y: y1, z: Z(z1) }),
+        }),
+      })
+    );
+  };
+
+  pushWall(a, c, b + 1, c + 5);
+  pushWall(a, c + 5, a + 5, d - 4);
+  pushWall(b - 4, c + 5, b + 1, d - 4);
+  pushWall(a, d - 4, mid - 14, d + 1);
+  pushWall(mid + 15, d - 4, b + 1, d + 1);
+  pushWall(mid - 14, d - 4, mid + 15, d + 1, doorClearH, wallTopY);
+
+  const frozenColliders = Object.freeze(colliders);
+  const baseMeta = entry.buildingMeta;
+  const baseFloor = baseMeta.floors[0];
+  const portals = Object.freeze(
+    baseMeta.portals.map((p) =>
+      Object.freeze({
+        ...p,
+        center: Object.freeze({ x: X(mid + 0.5), y: +(doorClearH / 2).toFixed(4), z: Z(d + 1) }),
+        width: doorClearW,
+        height: doorClearH,
+        thresholdY: 0,
+      })
+    )
+  );
+  const floors = Object.freeze([
+    Object.freeze({ ...baseFloor, bottomY: BLD_ORIGIN_Y, topY: 0 }),
+    Object.freeze({
+      ...baseFloor,
+      id: baseFloor.id + 1,
+      floorId: 1,
+      bottomY: 2.88,
+      topY: 3.06,
+    }),
+  ]);
+
+  return {
+    bounds,
+    colliders: frozenColliders,
+    buildingMeta: Object.freeze({
+      ...baseMeta,
+      stories: 2,
+      doorClearWidthM: doorClearW,
+      doorClearHeightM: doorClearH,
+      floors,
+      colliders: frozenColliders,
+      portals,
+    }),
+  };
+}
+
+export const PELAGIC_EIGHT_ISLES_V3_SPECS = Object.freeze({
+  c3_pi_bld_obsidian_coral_navigator_shrine: {
+    build: buildObsidianCoralNavigatorShrineV3,
+    vs: BLD_VS,
+    originY: BLD_ORIGIN_Y,
+    isBuilding: true,
+    a: 20,
+    b: 156,
+    c: 20,
+    d: 130,
+    xMin: 0,
+    zMin: 0,
+    span: [196, 204, 158],
+  },
+  c3_pi_bld_palm_thatch_pearl_diver_lodge: {
+    build: buildPalmThatchPearlDiverLodgeV3,
+    vs: BLD_VS,
+    originY: BLD_ORIGIN_Y,
+    isBuilding: true,
+    a: 20,
+    b: 178,
+    c: 18,
+    d: 136,
+    xMin: 0,
+    zMin: 0,
+    span: [238, 170, 192],
+  },
+  c3_pi_furn_driftwood_pearl_barter_counter: {
+    build: buildDriftwoodPearlBarterCounterV3,
+    vs: 0.0175,
+    span: [116, 70, 32],
+  },
+  c3_pi_furn_woven_rattan_hammock_daybed: {
+    build: buildWovenRattanHammockDaybedV3,
+    vs: 0.0165,
+    span: [45, 86, 120],
+  },
+  c3_pi_garment_shell_beaded_voyager_tunic: {
+    build: buildShellBeadedVoyagerTunicV3,
+    vs: 0.0076,
+    span: [59, 112, 20],
+  },
+  c3_pi_garment_sea_hawk_feather_headband: {
+    build: buildSeaHawkFeatherHeadbandV3,
+    vs: 0.0056,
+    span: [31, 86, 31],
+  },
+  c3_pi_wep_obsidian_tooth_shark_paddle_club: {
+    build: buildObsidianToothSharkPaddleClubV3,
+    vs: 0.0085,
+    span: [37, 164, 15],
+  },
+  c3_pi_inst_koa_wood_four_string_ukulele: {
+    build: buildKoaWoodFourStringUkuleleV3,
+    vs: 0.0054,
+    span: [34, 126, 17],
+  },
+  c3_pi_dish_banana_leaf_lava_roast_grouper: {
+    build: buildBananaLeafLavaRoastGrouperV3,
+    vs: 0.0058,
+    span: [63, 26, 39],
+  },
+  c3_pi_dish_carved_coconut_pineapple_nectar: {
+    build: buildCarvedCoconutPineappleNectarV3,
+    vs: 0.0052,
+    span: [46, 66, 43],
+  },
+  c3_pi_vessel_outrigger_crabclaw_proa: {
+    build: buildOutriggerCrabclawProaV3,
+    vs: PROA_VS,
+    originY: PROA_ORIGIN_Y,
+    span: [121, 151, 164],
+  },
+  c3_pi_island_sunken_navigator_monolith_atoll: {
+    build: buildSunkenNavigatorMonolithAtollV3,
+    vs: ATOLL_VS,
+    originY: ATOLL_ORIGIN_Y,
+    span: [114, 145, 99],
+  },
+});
+
+export function upgradePelagicEntry(entry) {
+  if (!entry || entry.craftTier === MASTER) return entry;
+  const spec = PELAGIC_EIGHT_ISLES_V3_SPECS[entry.id];
+  if (!spec) return entry;
+
+  const wrapBuildVisual = (ctx = {}) => {
+    if (ctx && ctx.contractBudget) {
+      return entry.buildVisual(ctx);
+    }
+    const handle = spec.build(entry.id, ctx);
+    if (ctx?.scope && typeof ctx.scope.onDispose === 'function' && !ctx.scope.disposed) {
+      const baseDispose = handle.dispose.bind(handle);
+      let cancel = ctx.scope.onDispose(() => {
+        cancel = null;
+        baseDispose();
+      });
+      handle.dispose = () => {
+        if (typeof cancel === 'function') {
+          const fn = cancel;
+          cancel = null;
+          fn();
+        }
+        baseDispose();
+      };
+    }
+    return handle;
+  };
+
+  if (spec.isBuilding) {
+    const bldBounds = makeSubmergedBounds(spec.span, spec.vs, spec.originY);
+    const layout = makeV3BuildingLayout(entry, spec, bldBounds);
+    const budget = Object.freeze({
+      ...entry.budget,
+      voxelSizeMeters: spec.vs,
+    });
+    return Object.freeze({
+      ...entry,
+      craftTier: MASTER,
+      bounds: layout.bounds,
+      colliders: layout.colliders,
+      buildingMeta: layout.buildingMeta,
+      budget,
+      budgetVariant: entry,
+      buildVisual: wrapBuildVisual,
+    });
+  }
+
+  const bounds =
+    typeof spec.originY === 'number'
+      ? makeSubmergedBounds(spec.span, spec.vs, spec.originY)
+      : makeGroundedBounds(spec.span, spec.vs);
+
+  const colliders = Object.freeze(
+    entry.colliders.map((c) =>
+      c.bounds
+        ? Object.freeze({
+            ...c,
+            bounds,
+          })
+        : c
+    )
+  );
+
+  const furnishingMeta = entry.furnishingMeta
+    ? Object.freeze({
+        ...entry.furnishingMeta,
+        colliders,
+        heightM: bounds.max.y,
+      })
+    : undefined;
+
+  const attachmentProfile = entry.attachmentProfile
+    ? Object.freeze({
+        ...entry.attachmentProfile,
+        clearanceShapes: colliders,
+      })
+    : undefined;
+
+  const budget = Object.freeze({
+    ...entry.budget,
+    voxelSizeMeters: spec.vs,
+  });
+
+  return Object.freeze({
+    ...entry,
+    craftTier: MASTER,
+    bounds,
+    colliders,
+    budget,
+    budgetVariant: entry,
+    ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(attachmentProfile ? { attachmentProfile } : {}),
+    buildVisual: wrapBuildVisual,
+  });
+}
