@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { VoxelCraftGrid } from '../src/core/VoxelCraftKernel.js';
 import { categories } from '../src/core/VoxelV3Standards.js';
+import { polishPlan } from '../scripts/engineering/lib/v3-polish.mjs';
+import { visualEvidence } from '../scripts/engineering/lib/v3-visual.mjs';
+import { axialPinches } from '../scripts/engineering/lib/v3-anatomy.mjs';
 import { scan } from '../scripts/engineering/lib/v3-inventory.mjs';
 import { diagnose, levels, budgets, shellReady } from '../scripts/engineering/lib/v3-rules.mjs';
 import { countMesh, pruneGround } from '../scripts/engineering/lib/v3-mesh.mjs';
@@ -80,15 +83,15 @@ test('real Wave 01–02 full scan, three geometry baselines, actionable evidence
   assert.equal(summaryOf(rows).assets,347);
 });
 
-test('all 7 categories run on upgraded exemplars and old entries are counted separately',async()=>{
-  const result=await scan({'all-v3':true,fast:true});
+test('all 7 categories, 13 visual controls and a disjoint complete ten-seat dispatch',async()=>{
+  const result=await scan({'all-v3':true});
   assert.equal(result.rows.length+result.skipped.length,2661);
   assert.deepEqual(new Set(result.rows.map(r=>r.category)),new Set(categories));
   for(const id of ['c2_dish_feast_greyharbor_seafood_paella_pan','c4_eb_furn_moss_canopy_cradle_daybed',
     'c10_amb_forest_sika_deer','c7_apex_frostwing_icedrake','c1_flora_spring_blossom_cherry_tree',
     'c6_mhg_wep_frosthorn_greatsword','c11_veh_arched_merchant_wagon']) {
     const r=result.rows.find(r=>r.id===id);
-    assert.ok(r?.lod0?.vertices>0 && !r.error && !r.lod1,id);
+    assert.ok(r?.lod0?.vertices>0 && !r.error && r.lod1.vertices<r.lod0.vertices,id);
     if(r.rig) assert.deepEqual(r.rig.errors,[]);
     if(id==='c10_amb_forest_sika_deer' || id==='c11_veh_arched_merchant_wagon') {
       assert.equal(r.rig.footGap,0);
@@ -97,9 +100,11 @@ test('all 7 categories run on upgraded exemplars and old entries are counted sep
     if(r.category===categories[5]) assert.ok(!r.defects.some(d=>d.code==='avatar_socket_transform_gap'));
     if(r.shape.tones) assert.ok(r.shape.tones>=16);
   }
+  verifyCalibration(result);
   const one=await scan({waves:'2',entry:'c9_fpt_octagonal_auction_hall',category:categories[0],
     pack:'pack_c9_grand_freeport_landmarks',severity:'P0',fast:true});
   assert.equal(one.rows.length,1);
+  assert.equal(one.rows[0].lod1,undefined);
   assert.deepEqual(one.rows[0].defects.map(d=>d.severity),[levels[0]]);
   await assert.rejects(scan({waves:'2-1'}));
   await assert.rejects(scan({severity:'P3'}));
@@ -191,4 +196,100 @@ test('avatar display matrices and garment region clearances reject inconsistent 
   assert.deepEqual(codes(5,{assetType:'garment',garment}),[]);
   garment.clearanceByRegion.NECK=0;
   assert.deepEqual(codes(5,{assetType:'garment',garment}),['garment_clearance_gap']);
+});
+
+function verifyCalibration(scan) {
+  const byId=new Map(scan.rows.map(r=>[r.id,r]));
+  function check(id,code,severity=1) {
+    const row=byId.get(id);
+    assert.ok(row && !row.error,id);
+    const d=row.defects.find(d=>d.code===code);
+    assert.equal(d?.severity,levels[severity],id+' / '+code);
+    return d.metric;
+  }
+  const sanctuary=check('c1_civic_dawn_crown_twin_belfry_sanctuary','hub_vertex_budget_bloat',0);
+  assert.deepEqual(sanctuary.shell.map(s=>s.vertices),[69836,10684]);
+  assert.ok(check('c10_dsv_desert_rose_gypsum_cluster','baked_coaster_base_disk').iou>.98);
+  const maple='c1_flora_autumn_crimson_maple_tree';
+  check(maple,'baked_coaster_base_disk');
+  assert.ok(check(maple,'flat_pancake_canopy').bands.length>=3);
+  check('c8_fest_summer_iced_fruit_stall','missing_support_surface_meta');
+  assert.equal(byId.get('c7_apex_goldplate_scorpking').rig.footGap,0);
+  assert.ok(!byId.get('c7_apex_goldplate_scorpking').defects.some(d=>d.code==='creature_grounding_offset'));
+  const brig=check('c4_gh_vessel_gilded_merchant_brigantine','perforated_sheet_surface');
+  assert.ok(brig.sheets.some(s=>s.holes>100 && s.void>.17));
+  check('c6_mhg_arm_magmacore_heavy_plate','equipment_vertex_budget_bloat',2);
+  const whale='c2_fauna_coastal_humpback_whale',wyvern='c6_mhe_redscale_wyvern';
+  assert.equal(check(whale,'creature_scale_mismatch').length,7.875);
+  assert.ok(check(whale,'ellipsoid_sausage_segmentation').pinches.length>=2);
+  assert.deepEqual(check(wyvern,'stiff_two_fold_wing').wings,[2,2]);
+  assert.equal(check(wyvern,'creature_scale_mismatch').span,2.856);
+  assert.equal(check('c1_weather_autumn_maple_gust','replace_with_engine_system',2).system,'weather_fx');
+  const gap=check('c6_guild_stone_windmill_gristmill','kinetic_clearance_clip');
+  assert.ok(gap.clearanceM>0 && gap.clearanceM<.3 && gap.projected>0 && !gap.overlap);
+  check('c9_blp_fountain_atrium_courtyard','missing_shell_spec');
+  check('c1_furn_apothecary_herb_drawer_cabinet','missing_support_surface_meta');
+
+  const {requests}=JSON.parse(readFileSync('docs/voxel_v3/QUEST_CUSTOM_ASSET_REQUESTS.json'));
+  const plan=polishPlan(scan,requests),seen=new Set();
+  assert.equal(plan.packs.length,100);
+  const reference=verifySchedule(scan);
+  assert.equal(reference.replacements.length,150);
+  const scheduled=makeSchedule(scan,true).waves.flatMap(w=>w.assignments.flatMap(j=>j.entries));
+  assert.ok(scheduled.every(e=>!byId.get(e.id).replacement));
+  for(const jobs of plan.waves) {
+    assert.equal(jobs.length,10);
+    const writes=new Set();
+    for(const {entries,paths,packId} of jobs) {
+      assert.ok(entries.length>0 && entries.length<=12);
+      for(const p of [packId,...paths]) {
+        const k=p.normalize('NFC').toLowerCase();
+        assert.ok(!writes.has(k),p);
+        writes.add(k);
+      }
+      for(const e of entries) {
+        assert.ok(!seen.has(e.id) && !byId.get(e.id)?.replacement,e.id);
+        assert.ok(e.writePaths.every(p=>paths.includes(p)));
+        seen.add(e.id);
+      }
+    }
+  }
+  for(const r of scan.rows) if(r.defects.some(d=>d.severity!==levels[2])) assert.ok(seen.has(r.id),r.id);
+  for(const q of requests) assert.ok(plan.waves[0].some(j=>j.entries.some(t=>t.id===q.assetId)));
+  assert.equal(plan.tasks.filter(t=>t.features.some(k=>k.startsWith('M'))).length,3);
+  assert.ok(plan.tasks.find(t=>t.id===whale).features.includes('D'));
+  assert.ok(plan.tasks.find(t=>t.id==='c9_blp_fountain_atrium_courtyard').features.includes('W'));
+}
+
+test('a healthy distant mesh softens gallery pressure, never broken LOD, extreme cost or heavy shells',()=>{
+  const risk=(n,m)=>diagnose(sample(1,{lod0:{vertices:n,draws:1},lod1:{vertices:m,draws:1}}));
+  assert.equal(risk(76000,19000)[0].severity,levels[2]);
+  assert.equal(risk(76000,26000)[0].severity,levels[1]);
+  assert.equal(risk(80001,10000)[0].severity,levels[0]);
+  assert.ok(risk(2000,2000).some(d=>d.code==='invalid_lod1' && d.severity===levels[0]));
+  const r=sample(0,{shell:[{vertices:41000},{vertices:10001}]});
+  assert.ok(diagnose(r).some(d=>d.code==='hub_vertex_budget_bloat' && d.severity===levels[0]));
+});
+
+test('exclude intended plates, nets, solid fabric, single crowns, tapered bodies and juvenile anatomy',()=>{
+  const g=new VoxelCraftGrid(64,64,64),white=0xffffff;
+  const bounds={X:64,Y:64,Z:64,y0:0,y1:63};
+  for(let x=0;x<64;x++) for(let z=0;z<64;z++) if(Math.hypot(x-32,z-32)<28) g.set(x,0,z,white);
+  g.box(5,40,5,56,43,56,white);
+  assert.ok(visualEvidence(g,1,'gypsum',bounds).disk);
+  assert.ok(!visualEvidence(g,1,'gypsum platter',bounds).disk);
+  assert.ok(!visualEvidence(g,4,'oak tree',bounds).crown);
+  g.drapes=[[g._idx(5,40,5),g._idx(56,43,56)]];
+  assert.ok(!visualEvidence(g,6,'sailboat').sheets);
+  for(let x=7;x<=54;x+=2) for(let z=7;z<=54;z+=2) for(let y=40;y<=43;y++) g.clear(x,y,z);
+  assert.ok(visualEvidence(g,6,'sailboat').sheets);
+  assert.ok(!visualEvidence(g,6,'sailboat net').sheets);
+  const hull=new VoxelCraftGrid(4,24,84);
+  for(let z=0;z<84;z++) hull.box(0,0,z,3,22-Math.floor(z/5),z,white);
+  assert.deepEqual(axialPinches(new Map([['spine_0',{g:hull,origin:[0,0,0]}]])),[]);
+  const rig={errors:[],wings:[4,4]};
+  assert.deepEqual(codes(3,{id:'juvenile_wyvern',rig}),[]);
+  assert.deepEqual(codes(3,{id:'butterfly',rig:{...rig,wings:[1,1]}}),[]);
+  assert.deepEqual(codes(3,{id:'humpback',size:[8,3,16],rig}),[]);
+  assert.deepEqual(codes(3,{id:'wyvern',size:[6,3,5],rig}),[]);
 });

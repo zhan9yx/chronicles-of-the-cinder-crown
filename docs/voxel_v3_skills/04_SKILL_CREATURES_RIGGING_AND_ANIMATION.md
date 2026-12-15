@@ -1,6 +1,6 @@
 # 生物与骨骼制作与验收
 
-`creatures_fauna_and_pets` 以 1.75 m 人像为尺。格距上限 0.025，colossal_megafauna 0.036 m。实际 X×Y×Z 至少 16×22×20 格。可见基色 ≥12 种，LOD0 ≤360,000 顶点、≤36 次绘制。高 ≥0.08 m，最长边 ≤25 m。四足鹿含角高 1.792 m，巨龙翼展 8.672 m。
+`creatures_fauna_and_pets` 以 1.80 m 人像为尺。新版另读 [04 连续解剖](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [11 动作](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md)。格距上限 0.025，colossal_megafauna 0.036 m。实际 X×Y×Z 至少 16×22×20 格。可见基色 ≥12 种，LOD0 ≤360,000 顶点、≤36 次绘制。高 ≥0.08 m，最长边 ≤25 m。四足鹿含角高 1.792 m，巨龙翼展 8.672 m。
 
 参照 `src/core/VoxelV3Anatomy.js` 与 `VoxelV3RigKernel.js`。先以 +Z 为正面排布绑定姿态。bone(name,parent,origin,dims,anchor,sculpt) 的 origin 是全身统一格坐标，anchor 是局部画布格坐标。内核计算 pivotLocal 米制父级偏移。每个非根节点有独立连通表面，面接触父节点。不可对 LOD0 二次降采样。
 
@@ -14,7 +14,7 @@
 | arachnid |18|scuttle|
 | slime_elemental |3|pulse|
 
-用 pelvis、torso、neck_0、head、jaw、ear_L/R、leg_FL_upper/lower、tail_0/1/2 等标准名。飞翼内外段分开。传入可选 solve(node,t,clip,params) 定制关节。实测 idle、walk、run、attack、特技在 0.13 和 0.74 秒的有限增量，并和同一时间待机比对。headLook 使用 yaw、pitch 弧度。检查头转时角跟随，跑动时四足交错，飞行时翼端滞后。
+用 pelvis、torso、neck_0、head、jaw、ear_L/R、leg_FL_upper/lower、tail_0/1/2 等标准名。旧准入保留 inner 与 outer，新作禁止双折板翼，按四段链和兼容挂点交付。传入可选 solve(node,t,clip,params) 定制关节。实测 idle、walk、run、attack、特技在 0.13 和 0.74 秒的有限增量，并和同一时间待机比对。headLook 使用 yaw、pitch 弧度。检查头转时角跟随，跑动时四足交错，飞行时翼端滞后。
 
 fur 顺躯干排斑点，scale 强调脊线，feather 沿翼肋分区。图 4 的小网格和图 6 的悬空条同样会破坏肢端与翼膜。
 
@@ -40,6 +40,6 @@ npm run eng:packs
 <a id="v31"></a>
 ## V3.1 群体实例与接地
 
-[creature](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md#v31) 目标为 LOD0 85000 顶点、20 批，LOD1 30000 顶点、16 批。优先减远景碎斑和内层毛束，保留四肢之间的负形、头颈比例、尾端和翼缘。与 1.75 m 人像并排，从侧面和正面确认种属、幼成年比例与重心。拒收等粗筒状躯干、悬肢和看不出肩胯的方块。高 <0.08 m、最长边 >25 m 记 P1。
+[creature](00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md#v31) 群体优化目标为 LOD0 85000 顶点、20 批，LOD1 30000 顶点、16 批。优先减远景碎斑和内层毛束，保留四肢之间的负形、头颈比例、尾端和翼缘。与 1.80 m 人像并排，从侧面和正面确认种属、幼成年比例与重心。拒收等粗筒状躯干、悬肢和看不出肩胯的方块。高 <0.08 m、最长边 >25 m 记 P1。
 
 陆栖绑定姿态以足底或腹底 y=0 为准，整体最低点误差 ≤0.001 m，各下肢足底距最低点 ≤0.025 m。有独立蹄、足、爪时量末端，缺少独立足部时才量下肢末节。游泳型按水线和轨迹单验。父子体素须在统一绑定坐标重合或六邻接，枢轴与所有采样分量有限。逐骨检查转轴穿过关节接面。缺骨、脱节、静止或复制待机的动作记 P0。对 idle、walk、run、attack、special 在两时刻采样，再慢放完整周期，核对支撑脚不滑、换步不穿地、翼膜不断裂。

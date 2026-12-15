@@ -1,6 +1,6 @@
 # 11 物种动作参数与微行为 V3.2
 
-先按 [04](04_SKILL_CREATURES_RIGGING_AND_ANIMATION.md) 交合格骨架和五态动画。运动原型只描述动作层，继续使用已有骨骼层级、绑定姿态与物种专属几何。无 motionProfile 时沿用原五态求解器。
+先按 [04](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 交合格骨架和五态动画。运动原型只描述动作层，继续使用已有骨骼层级、绑定姿态与物种专属几何。旧条目无声明时沿用原五态，选择新增动作才初始化扩展驱动。
 
 ## 选原型再选习性
 
@@ -11,11 +11,11 @@
 | avian_winged | 左右相位差、内外翼滞后、滑翔 | 翼根连续、折翼不穿胸 |
 | serpentine | 沿 segment 传播弯曲波 | 相邻节顺序及腹面贴地 |
 | crustacean_arachnid | 侧移和错相摆腿 | leg 编号控制相位 |
-| aquatic | 躯干俯仰、鳍尾横摆 | 摆尾方向与水流一致 |
+| aquatic | 躯干俯仰、鳍尾分段传播 | 摆尾方向与水流一致 |
 | floating_ethereal | 周期升沉和侧漂 | 上下净空覆盖完整周期 |
 | colossal_boss | 低频负重、明显前摇 | 确认受力脚、镜头和判定时间 |
 
-按 **真实运动差异** 设计物种。对同原型相邻物种至少改变一项主步态、一项次级动作和一种待机习性。禁止全靠换色或相位差。头部扫视、觅食、梳羽等只影响姿态；移动路径、警戒目标和伤害窗口由游戏逻辑判定。
+按 **真实运动差异** 设计物种。对同原型相邻物种至少改变一项主步态、一项次级动作和一种待机习性。禁止全靠换色或相位差。头部扫视、觅食、梳羽等只影响姿态，移动路径、警戒目标和伤害窗口由游戏逻辑判定。
 
 ~~~js
 const motionProfile = {
@@ -31,10 +31,46 @@ handle.dispose()
 ## 参数和生命周期
 
 - 资产可在条目上声明 motionProfile，或将它交给 `rig(...,ctx,{motionProfile})`。预览时 ctx 同名字段优先。保留原来的 rig archetype 和对应 special。世界克隆独立持有姿态，使用稳定放置 ID 区分同种个体，禁止依赖全局随机数。
-- strideHz、breathHz 为每秒周期且必须 >0。lateral、breath 为米。sway、counter、tailLag、crestLag、curiosity 为弧度。翼类另给 wingAsymmetry、glideRatio，范围 0–1。glideRatio 越高滑翔越长。windup 是正秒数，攻击开场收身后接回原有攻击动作；独立战斗时钟可传 attackElapsed。
-- idle 仅取 graze、preen、prowl、perch、coil、guard、forage。结合食性、栖地、戒备心理选取。骨名沿用 pelvis、torso、head、neck_0、leg_FL_upper、wing_L_outer、tail_0、crest、ear_L 等；数字尾节由根到尖递增。新挂点在 [动作驱动](../../src/core/creature_motion/CreatureMotionDriver.js) 中统一映射。
+- strideHz、breathHz 为每秒周期且必须 >0。lateral、breath 为米。sway、counter、tailLag、crestLag、curiosity 为弧度。翼类另给 wingAsymmetry、glideRatio，范围 0–1。glideRatio 越高，旧 fly 振幅越小，显式 fly_glide 用低幅翼弧。windup 是正秒数，攻击开场收身后接回原有攻击动作，独立战斗时钟可传 attackElapsed。
+- idle 仅取 graze、preen、prowl、perch、coil、guard、forage。结合食性、栖地、戒备心理选取。骨名沿用 pelvis、torso、head、neck_0、leg_FL_upper、wing_L_outer、tail_0、crest、ear_L 等，数字尾节由根到尖递增。新挂点在 [动作驱动](../../src/core/creature_motion/CreatureMotionDriver.js) 中统一映射。
 - 输入绝对秒数与米制 distance。近景全速，中距约 12 Hz，95 m 起暂停。切回近景直接采样当前相位。战斗前摇只定表现，不得依赖可见性推进玩法。卸载释放句柄。
 
 ## 验收
 
-在同一时刻、同一实例相位对比两物种。录 idle、walk、run、attack、special，至少取 0、0.3、0.6、0.9 秒的头、胸、腿和尾轨迹；核对足端漂移、膝肘反折、待机穿插及重复取样无累积。再测 35 m 与 95 m 两侧和同种多只。交 [DNA 预设](../../src/core/creature_motion/CreatureMotionDNA.js) 覆写值、实例预算与 [真实灰狼和鹿的测试](../../tests/asset-nextgen-runtime.test.js) 同类证据。仍须通过原五态准入。
+在同一时刻、同一实例相位对比两物种。录 idle、walk、run、attack、special，至少取 0、0.3、0.6、0.9 秒的头、胸、腿和尾轨迹，核对足端漂移、膝肘反折、待机穿插及重复取样无累积。再测 35 m 与 95 m 两侧和同种多只。交 [DNA 预设](../../src/core/creature_motion/CreatureMotionDNA.js) 覆写值、实例预算与 [真实灰狼和鹿的测试](../../tests/asset-nextgen-runtime.test.js) 同类证据。仍须通过原五态准入。
+
+## V3.2 物种动作清单
+
+[动作库](../../src/core/creature_motion/CreatureActions.js) 提供 31 个调用键，含五个兼容入口，其中 special 是原型特技别名。保留 handle.clips 的顺序，扩展项读 handle.availableActions。大型飞龙、鲸与主战首领按习性选择至少 16 个入口，不能用同一动作改名凑数。野生小动物和无翼物种只交生理上有意义的子集。预览前五键和暂停位置不变，扩展键按清单追加。
+
+| 用途 | 调用键 |
+|---|---|
+| 兼容 | idle、walk、run、attack、special |
+| 接近与撤离 | prowl、backstep |
+| 水生 | swim、dive、surface、bank |
+| 飞行 | takeoff、fly_flap、fly_glide、land |
+| 接触与冲击 | attack_bite、attack_claw_l、attack_claw_r、attack_tail_sweep、attack_charge、attack_pounce、attack_stomp |
+| 专属攻击 | attack_wing_gust、attack_breath、attack_breach_slam |
+| 受击与生态 | hit_flinch、stagger、roar、graze、sleep、death |
+
+~~~js
+const motionProfile = {
+  archetype:'avian_winged', strideHz:1.17, wingLag:0.67, wingAsymmetry:0.09,
+  glideRatio:0.47, tailLag:0.74, crestLag:0.32, curiosity:0.08, idle:'guard',
+  windup:0.64, strike:0.22, recovery:0.68
+}
+const availableActions = [
+  'prowl','backstep','takeoff','fly_flap','fly_glide','land','attack_bite',
+  'attack_claw_l','attack_claw_r','attack_tail_sweep','attack_wing_gust',
+  'attack_breath','hit_flinch','stagger','roar','sleep','death'
+]
+const h = entry.buildVisual({motionProfile,availableActions,instanceId:'cliff_guard'})
+for (const actionElapsed of [0,0.64,0.86,1.54]) {
+  h.animate(10+actionElapsed,'attack_bite',{actionElapsed,distance:8})
+}
+h.dispose()
+~~~
+
+1. 新作在条目上并列声明两字段，并原样透传 ctx 至 rig。也可传 rig 第五参。ctx 优先，未知动作报错，五个兼容入口自动补齐。world 实例用独立时钟和骨架，切换 root.userData.clip，单次动作结束由玩法切回 idle。重复同一击可显式重置 actionElapsed，旧 attackElapsed 优先。不可依赖渲染次数触发命中。
+2. windup、strike、recovery 皆为正秒数。前摇重心后移或张口，到达出击峰后平滑回收。逐击对比收身、命中与回位，验左右爪反相、尾扫从根到尖、咬合闭颌、吐息持续张颌、跃水时整条脊柱俯仰。受击和死亡不取代战斗判定。
+3. 机翼按肩、内翼、腕、翼尖传播，阶段差为 wingLag 弧度。地面 idle、walk、prowl 三态验收翼，滑翔保留弧度。腹尾按 tailLag，颈与冠按 crestLag。对照 [鲸](../../src/core/creature_motion/HumpbackExemplar.js) 的五节背线及 [飞龙](../../src/core/creature_motion/WyvernExemplar.js) 的四段翼和棘尾，禁串珠躯干与两段板翼。用 1.80 m 人像复核成年鲸 14–24 m、飞龙展翼 4.5–9 m。

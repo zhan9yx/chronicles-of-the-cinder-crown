@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import { actionNames } from '../core/creature_motion/CreatureActions.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import manifest from '../content/packs/manifest.json' with { type: 'json' };
 
@@ -782,7 +783,7 @@ function makeMaterialForKey(materialKey = '', hasVertexColors = true, wireframe 
     roughness = 0.36;
     metalness = 0.62;
   } else if (
-    key.includes('emissive') ||
+    (key.includes('emissive') && !key.includes('glass')) ||
     key.includes('glow') ||
     key.includes('lantern') ||
     key.includes('ember') ||
@@ -926,7 +927,7 @@ export function convertHandleToThreeGroup(builtHandle, wireframe = false, lodLev
     const hasVC = res instanceof THREE.BufferGeometry ? Boolean(geo.getAttribute('color')) : res.hasVertexColors;
     const mat = makeMaterialForKey(materialKey, hasVC, wireframe);
     const mesh = new THREE.Mesh(geo, mat);
-    mesh.castShadow = true;
+    mesh.castShadow = !String(materialKey).includes('glass');
     mesh.receiveShadow = true;
     if (transformNode) applyNodeTransform(mesh, transformNode);
     parent.add(mesh);
@@ -1786,7 +1787,18 @@ export class AssetMuseumViewer {
         ]
       : this.packManifestEntries;
 
-    let totalEntries = 0;
+    // Preview prototypes only by explicit URL. Keep the production catalog and coverage untouched.
+    if (['exemplar_humpback','exemplar_fourfold_wyvern'].includes(this._requestedAssetId)) {
+      const whale = this._requestedAssetId === 'exemplar_humpback';
+      const buildVisual = whale
+        ? (await import('../core/creature_motion/HumpbackExemplar.js')).buildColossalHumpbackWhaleExemplar
+        : (await import('../core/creature_motion/WyvernExemplar.js')).buildFourFoldWyvernExemplar;
+      const entry = { id:this._requestedAssetId, category:'creature', craftTier:'v3_mastercraft', buildVisual,
+        creatureMeta:{sizeTier:whale?'colossal_megafauna':'apex'}, name:whale?'近海座头鲸 / 放样样板':'赤鳞飞龙 / 四段翼样板' };
+      this.allEntries.push({entry, domain:'fauna', packId:'dev_exemplars', craftTier:entry.craftTier,
+        hasBakedAO:true, searchText:entry.name+' '+entry.id});
+    }
+    let totalEntries = this.allEntries.length;
     let initialVisualRendered = false;
     const batchSize = 10;
 
@@ -2026,7 +2038,8 @@ export class AssetMuseumViewer {
     let buildError = null;
     try {
       if (typeof entry.buildVisual === 'function') {
-        this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod });
+        this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod,
+          motionProfile:entry.motionProfile, availableActions:entry.availableActions });
         converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod);
       } else {
         converted = convertHandleToThreeGroup({ bounds: entry.bounds }, this.wireframe, this.currentLod);
@@ -2070,9 +2083,10 @@ export class AssetMuseumViewer {
     this.sunLight.shadow.normalBias = Math.max(0.004, shadowHalf * 0.0022);
     this.sunLight.shadow.camera.updateProjectionMatrix();
 
-    // Place the 1.75m human scale reference neatly to the left-front
+    // The creature scale card uses 1.80 m. Other galleries keep the original 1.75 m reference.
     if (this.scaleRefGroup) {
       this.scaleRefGroup.visible = this.showScaleRef;
+      this.scaleRefGroup.scale.setScalar(standard(entry).index===3 ? 1.8/1.75 : 1);
       const offsetX = -Math.max(0.72, size.x * 0.5 + 0.68);
       const offsetZ = Math.max(0.35, size.z * 0.35);
       this.scaleRefGroup.position.set(offsetX, 0, offsetZ);
@@ -2296,18 +2310,22 @@ export class AssetMuseumViewer {
     if (typeof handle?.animate === 'function') {
       const names = ['待机','行走','奔跑','攻击','特技'];
       const clips = handle.clips || ['idle','walk','run','attack','special'];
-      names.forEach((label, i) => add(label, () => {
-        this.activeClip = clips[i] || 'special';
+      const select = key => () => {
+        this.activeClip = key;
         this.clipTime = 0;
         this.paused = false;
         pause.textContent = '暂停';
-      }, i === 0));
+      };
+      names.forEach((label,i)=>add(label,select(clips[i] || 'special'),i===0));
       const pause = add('暂停', button => {
         this.paused = !this.paused;
         button.textContent = this.paused ? '继续' : '暂停';
         button.setAttribute('aria-pressed', String(this.paused));
         return false;
       });
+      for (const key of handle.availableActions || []) {
+        if (key!=='special' && !clips.slice(0,4).includes(key) && actionNames[key]) add(actionNames[key],select(key));
+      }
     }
     bar.hidden = !bar.childElementCount;
   }

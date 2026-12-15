@@ -6,7 +6,12 @@ import { KineticAndWaterDriver } from '../src/core/asset_runtime/KineticAndWater
 import { DesktopRenderBudgetManager, desktopProfiles, distanceLevel, measureRenderCost }
   from '../src/core/asset_runtime/DesktopRenderBudgetManager.js';
 import { assembleMonument } from '../src/core/asset_runtime/MonumentalModularAssembler.js';
-import { buildPalaceGate, buildWindmillFountain, furnitureEntry, buildMotionPair }
+import { inspect } from '../scripts/engineering/check-voxel-v3-admission.mjs';
+import { measure } from '../scripts/engineering/lib/v3-measure.mjs';
+import { actionNames, actionsFor } from '../src/core/creature_motion/CreatureActions.js';
+import { AssetMuseumViewer, convertHandleToThreeGroup } from '../src/dev/assetViewerApp.js';
+import { buildColossalHumpbackWhaleExemplar, buildFourFoldWyvernExemplar,
+  buildPalaceGate, buildWindmillFountain, furnitureEntry, buildMotionPair }
   from '../src/core/asset_runtime/NextGenExemplarBuilders.js';
 import { locomotors, motionDNA } from '../src/core/creature_motion/CreatureMotionDNA.js';
 import { CreatureMotionDriver } from '../src/core/creature_motion/CreatureMotionDriver.js';
@@ -389,4 +394,132 @@ test('real Freeport builds all 31 shells, meets each managed budget, and release
     hyd.unloadZone(zone.zoneKey);
     assert.equal(records.length,0);
   } finally {hyd.dispose();}
+});
+
+test('world lookup excludes presentation models even on fallback, scripted clones and mixed packs',()=>{
+  const hyd=new PackWorldHydrator();
+  let calls=0;
+  const blocked={id:'c1_settle_planner_concentric_royal_capital',buildVisual(){calls++;}};
+  const bridge={id:'c1_settle_landmark_three_arch_stone_bridge',baseClass:'SettlementLayoutPlannerBase'};
+  const court={id:'c9_blp_fountain_atrium_courtyard',baseClass:bridge.baseClass};
+  try {
+    const pack='pack_c1_settlement_layouts_landmarks';
+    hyd._packEntryMapCache.set(pack,new Map([blocked,bridge,court].map(e=>[e.id,e])));
+    assert.equal(hyd.cloneLoadedAsset(pack,blocked.id),null);
+    assert.equal(hyd._lookupPackEntrySync(pack,'c1_settle_polity_test'),null);
+    assert.equal(hyd._lookupPackEntrySync(pack,'missing'),bridge);
+    assert.equal(hyd._lookupPackEntrySync(pack,court.id),court);
+    const weather='pack_c1_weather_curtains_volumetric';
+    hyd._packEntryMapCache.set(weather,new Map([['preview',blocked]]));
+    assert.equal(hyd._lookupPackEntrySync(weather,'other'),null);
+    assert.equal(hyd.cloneLoadedAsset(weather,'preview'),null);
+    assert.equal(calls,0);
+  } finally {hyd.dispose();}
+});
+
+function exemplar(buildVisual) {
+  const h=buildVisual(),{assetId:id,bounds,craftTier}=h;
+  h.dispose();
+  const entry={id,name:id,bounds,craftTier,category:'creature',buildVisual,
+    creatureMeta:{sizeTier:id.includes('humpback')?'colossal_megafauna':'apex'}};
+  const result=inspect(entry);
+  assert.deepEqual(result.issues,[]);
+  assert.ok(result.lod1<result.vertices/4);
+  const row=measure(entry,'dev_exemplars');
+  assert.deepEqual(row.rig.errors,[]);
+  assert.deepEqual(row.rig.pinches,[]);
+  assert.ok(row.defects.every(d=>d.code==='creature_vertex_budget_bloat' && d.severity==='P2_POLISH'));
+  return row;
+}
+
+test('both continuous lofts pass untouched Tier A, with correct bind dimensions and contact',()=>{
+  const whale=exemplar(buildColossalHumpbackWhaleExemplar);
+  close(whale.size[2],16.03);
+  const wyvern=exemplar(buildFourFoldWyvernExemplar);
+  assert.deepEqual(wyvern.rig.wings,[4,4]);
+  assert.deepEqual(wyvern.size,[5.825,3.425,6.95]);
+  assert.equal(wyvern.rig.contacts,4);
+  assert.equal(wyvern.rig.footGap,0);
+});
+
+function pose(h,k,elapsed,t=.58) {
+  h.animate(t,k,{actionElapsed:elapsed});
+  const values=Object.values(h.joints).flatMap(j=>[...Object.values(j.rotation),...Object.values(j.position)]);
+  assert.ok(values.every(Number.isFinite),k);
+  return JSON.stringify(values);
+}
+
+test('ten distinct attacks wind up, strike, recover and replay, jaw and spine articulate',()=>{
+  const attacks=new Map();
+  for(const h of [buildColossalHumpbackWhaleExemplar(),buildFourFoldWyvernExemplar()]) {
+    try {
+      const {windup:w,strike:s,recovery:r}=h.motionProfile;
+      assert.ok(h.availableActions.length>=16);
+      for(const k of h.availableActions) {
+        assert.ok(actionNames[k]);
+        const loaded=pose(h,k,w);
+        if(!k.startsWith('attack_')) continue;
+        const strike=pose(h,k,w+s),rest=pose(h,k,w+s+r+.1);
+        assert.notEqual(loaded,strike,k);
+        assert.notEqual(rest,strike,k);
+        assert.equal(rest,pose(h,k,0),k);
+        assert.equal(strike,pose(h,k,w+s),k);
+        attacks.set(k,strike);
+      }
+      pose(h,'roar',.5);
+      assert.ok(h.joints.jaw.rotation.x>.6);
+      if(h.joints.spine_0) {
+        pose(h,'swim',1);
+        const bends=Array.from({length:5},(_,i)=>h.joints['spine_'+i].rotation.x);
+        assert.equal(new Set(bends).size,5);
+        pose(h,'dive',1);
+        assert.ok(h.joints.spine_0.rotation.x>bends[0]+.4);
+        assert.ok(!h.availableActions.includes('fly_glide'));
+      } else {
+        pose(h,'attack_bite',w);
+        assert.ok(h.joints.jaw.rotation.x>.75);
+        pose(h,'attack_breath',w+s);
+        assert.ok(h.joints.jaw.rotation.x>.55);
+        assert.notEqual(h.joints.leg_FR_lower.side,h.joints.leg_FL_lower.side);
+      }
+    } finally {h.dispose();}
+  }
+  assert.equal(new Set(attacks.values()).size,10);
+  assert.throws(()=>actionsFor('avian',[],['missing']),RangeError);
+  assert.throws(()=>motionDNA({strike:0},'quadruped'),RangeError);
+  assert.throws(()=>motionDNA({recovery:NaN},'quadruped'),RangeError);
+});
+
+test('four hinged panels tuck on the ground, glide and flap, with selectable viewer actions',()=>{
+  const h=buildFourFoldWyvernExemplar(),cv=convertHandleToThreeGroup(h);
+  const bar={children:[],replaceChildren(){this.children=[];},appendChild(b){this.children.push(b);},
+    get childElementCount(){return this.children.length;}};
+  const old=globalThis.document;
+  globalThis.document={getElementById:()=>bar,createElement:()=>({classList:{toggle(){}},setAttribute(){}})};
+  try {
+    const viewer={};
+    AssetMuseumViewer.prototype._configurePreview.call(viewer,h,false);
+    assert.deepEqual(bar.children.slice(0,6).map(b=>b.textContent),['待机','行走','奔跑','攻击','特技','暂停']);
+    bar.children.find(b=>b.textContent==='吐息').onclick();
+    assert.equal(viewer.activeClip,'attack_breath');
+    assert.equal(viewer.clipTime,0);
+    const span=k=>{
+      pose(h,k,.6);
+      return new THREE.Box3().setFromObject(cv.group,true).getSize(new THREE.Vector3()).x;
+    };
+    const open=span('fly_glide');
+    for(const k of ['idle','walk','prowl']) assert.ok(span(k)<open*.65);
+    const wing=['shoulder','inner','wrist','tip'].map(b=>h.joints['wing_L_'+b]);
+    for(let i=1;i<4;i++) assert.equal(wing[i].parentId,wing[i-1].name);
+    pose(h,'fly_flap',.42,.42);
+    const z=wing.map(b=>b.rotation.z);
+    assert.equal(new Set(z).size,4);
+    pose(h,'fly_flap',.74,.74);
+    assert.ok(wing.every((b,i)=>Math.abs(b.rotation.z-z[i])>.01));
+    assert.equal(h.animate(1.5,'attack_bite',{distance:95}),false);
+  } finally {
+    if(old) globalThis.document=old;
+    else delete globalThis.document;
+    cv.dispose();h.dispose();
+  }
 });

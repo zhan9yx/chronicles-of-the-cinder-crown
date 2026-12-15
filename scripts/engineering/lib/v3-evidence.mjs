@@ -80,7 +80,7 @@ export function project(g,plan,kind) {
   }
   const counts=[...colors.values()];
   const crown=y0+Math.floor(Y*.4),trunk=y0+Math.floor(Y*.25);
-  return {front:round(sum(front)/(X*Y)),side:round(sum(side)/(Z*Y)),plan:round(sum(foot)/(X*Z)),
+  return {bounds:{X,Y,Z,y0,y1},front:round(sum(front)/(X*Y)),side:round(sum(side)/(Z*Y)),plan:round(sum(foot)/(X*Z)),
     ...(kind===0 ? {street:envelope(lower,w,d),roof:envelope(upper,w,d),twins:plan?exteriorTwins(g,plan):[]} : {}),
     ...(kind===1 ? {tones:counts.filter(n=>n>=Math.max(3,visible*.0003)).length,
       dominant:round(counts.reduce((a,b)=>Math.max(a,b),0)/visible)} : {}),

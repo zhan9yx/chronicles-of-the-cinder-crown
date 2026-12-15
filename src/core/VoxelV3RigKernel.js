@@ -1,3 +1,4 @@
+import { actionsFor } from './creature_motion/CreatureActions.js';
 import { CreatureMotionDriver } from './creature_motion/CreatureMotionDriver.js';
 import {grid,MASTER} from './VoxelV3SurfaceCraft.js';
 
@@ -15,6 +16,8 @@ const axes=['x','y','z'];
 export function rig(id,vs,archetype,ctx={},options={}){
   const profile={...profiles[archetype],...options};
   const joints=Object.create(null),nodes=[];
+  const step=ctx.lodLevel>=1?(profile.lodStep??2):1;
+  if(!Number.isInteger(step)||step<1||step>8) throw RangeError('Invalid rig reduction');
   const bounds={min:vec(Infinity,Infinity,Infinity),max:vec(-Infinity,-Infinity,-Infinity)};
   const stats={vertexCount:0,triangleCount:0,drawCalls:0,solidVoxels:0,hasBakedAO:true,voxelSizeMeters:vs};
   function bone(name,parent,origin,dims,anchor,sculpt){
@@ -22,7 +25,7 @@ export function rig(id,vs,archetype,ctx={},options={}){
     if(joints[name]||(!base&&name!=='root'))throw Error('Invalid bone '+name);
     const pivotLocal=vec(...origin.map((v,i)=>(v-(base?.origin[i]??0))*vs));
     const node={name,origin,pivotLocal,position:{...pivotLocal},rotation:vec(),children:[],buffers:[],parentId:parent,
-      isBone:true,side:/_L|_FL|_BL/.test(name)?-1:1,phase:/_FL|_BR|_L_/.test(name)?Math.PI:0};
+      isBone:true,side:/_(?:L|FL|BL)(?:_|$)/i.test(name)?-1:1,phase:/_FL|_BR|_L_/i.test(name)?Math.PI:0};
     if(base)base.children.push(node);
     nodes.push(node);joints[name]=node;
     if(!sculpt)return;
@@ -30,7 +33,6 @@ export function rig(id,vs,archetype,ctx={},options={}){
     sculpt(g,...anchor);
     ctx.inspectGrid?.(g,name,origin.map((n,i)=>n-anchor[i]));
     // Preserve the true joint pivot when the greedy mesher recentres occupied cells.
-    const step=ctx.lodLevel>=1?2:1;
     const meshGrid=step===1?g:g.downsample(step);
     const mesh=meshGrid.meshWithBakedAO();
     if(!mesh.buffers.length)throw Error('Empty bone '+name);
@@ -53,7 +55,7 @@ export function rig(id,vs,archetype,ctx={},options={}){
 
   function complete(){
     const root=joints.root;
-    stats.voxelSizeMeters=vs*(ctx.lodLevel>=1?2:1);
+    stats.voxelSizeMeters=vs*step;
     for(const k of axes){
       const shift=k==='y'?bounds.min[k]:(bounds.min[k]+bounds.max[k])/2;
       root.position[k]=root.pivotLocal[k]-=shift;
@@ -63,6 +65,11 @@ export function rig(id,vs,archetype,ctx={},options={}){
     Object.assign(root,{assetId:id,craftTier:MASTER,rigSchema:schema,bounds,stats,userData:{hasBakedAO:true}});
     let disposed=false;
     const {pace,special}=profile;
+    // Keep old outer-wing sockets addressable without traversing a wrist twice.
+    for(const side of ['L','R']) {
+      const outer='wing_'+side+'_outer',wrist=joints['wing_'+side+'_wrist'];
+      if(wrist && !joints[outer]) Object.defineProperty(joints,outer,{value:wrist});
+    }
     function sample(pose,t,clip='idle',params=empty){
       if(clip==='special')clip=special;
       const run=clip==='run',speed=run?1.85:1;
@@ -110,18 +117,32 @@ export function rig(id,vs,archetype,ctx={},options={}){
     function bindMotion(group,dna,instanceId){
       const pose=nodes.map(n=>({...n,rotation:vec(),position:{...n.pivotLocal},
         object3D:group.getObjectByName(n.name)}));
-      const clone={assetId:id,archetype,joints:pose,animate:(t,clip,params)=>sample(pose,t,clip,params)};
+      const clone={assetId:id,archetype,special,joints:pose,animate:(t,clip,params)=>sample(pose,t,clip,params)};
       return new CreatureMotionDriver(clone,dna,instanceId,pace);
     }
-    const handle={assetId:id,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
+    const handle={assetId:id,special,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
       clips:['idle','walk','run','attack',special],animate,
       get disposed(){return disposed;},isDisposed:()=>disposed,
       dispose(){disposed=true;for(const n of nodes){n.object3D=null;n.buffers.length=0;n.children.length=0;}}};
-    const dna=ctx.motionProfile??options.motionProfile;
+    const declared=ctx.availableActions??options.availableActions;
+    const dna=ctx.motionProfile??options.motionProfile??(declared && archetype!=='wagon'?empty:null);
+    handle.availableActions=actionsFor(archetype,nodes,declared??dna?.availableActions,id);
     if(dna){
       const driver=new CreatureMotionDriver(handle,dna,ctx.instanceId??id,pace);
       handle.motionProfile=driver.dna;
       handle.animate=driver.update.bind(driver);
+    }else if(handle.availableActions.length){
+      // Catalogue rigs retain their original pose solver and timing for the five slots.
+      let extra;
+      handle.animate=(t,clip='idle',params)=>{
+        if(handle.clips.includes(clip) || clip==='special' || !handle.availableActions.includes(clip)){
+          if(extra) extra.clip=null;
+          return animate(t,clip,params);
+        }
+        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,animate,
+          get disposed(){return disposed;}},{},id,pace);
+        return extra.update(t,clip,params);
+      };
     }
     return handle;
   }

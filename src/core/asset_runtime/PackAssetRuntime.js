@@ -45,6 +45,12 @@ function reduce(source, step) {
   return out;
 }
 
+/** Shared with offline calibration. Keep proxy sampling independent of gallery LOD1. */
+export function buildShellGrids(grid) {
+  const middle = reduce(grid,4);
+  return [middle,reduce(middle,3)];
+}
+
 function ignoreProxy() {}
 
 const tags = ['kineticParts','clothParts','glassPanes','waterFeatures'];
@@ -78,9 +84,8 @@ export class PackAssetRuntime {
       pane.castShadow = false;
     }
     const size = new THREE.Box3().setFromObject(template).getSize(new THREE.Vector3());
-    const middle = reduce(grid,4);
     const proxies = [];
-    for (const coarse of [middle,reduce(middle,3)]) {
+    for (const coarse of buildShellGrids(grid)) {
       const raw = coarse.meshWithBakedAO().buffers[0];
       if (!raw) return;
       const geometry = convert(raw);

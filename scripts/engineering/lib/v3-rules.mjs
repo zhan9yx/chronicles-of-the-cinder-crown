@@ -1,4 +1,6 @@
 import { categories, categoryIndex } from '../../../src/core/VoxelV3Standards.js';
+import { checkAnatomy } from './v3-anatomy.mjs';
+import { checkVisual } from './v3-visual.mjs';
 import { round } from './v3-evidence.mjs';
 
 // The legacy vessel category also contains wagons and aircraft, and a few
@@ -8,18 +10,8 @@ export function scanCategory(entry) {
 }
 
 export const levels=['P0_BLOCKER','P1_MUST_FIX','P2_POLISH'];
-// Each triple gives the exclusive lower bounds for P2, P1, P0 in that order.
-export const budgets={
-  major_landmark: [[150000,220000,300000],[52000,90000,150000],[3,4,5],[2,3,4]],
-  medium_building:[[100000,160000,260000],[35000,65000,125000],[3,4,5],[2,3,4]],
-  small_building: [[65000,110000,180000],[22000,45000,85000],[2,3,4],[1,2,3]],
-  small_prop:     [[12000,24000,50000],[4000,9000,20000],[1,2,3],[1,2,3]],
-  furniture:      [[30000,60000,120000],[10000,22000,50000],[2,3,4],[1,2,3]],
-  creature:       [[85000,150000,260000],[30000,65000,115000],[20,28,36],[16,24,32]],
-  flora:          [[35000,80000,160000],[12000,30000,65000],[1,2,3],[1,2,3]],
-  equipment:      [[18000,36000,65000],[6000,14000,28000],[2,3,4],[1,2,3]],
-  vehicle:        [[70000,110000,155000],[25000,45000,70000],[6,8,10],[4,6,8]],
-};
+export { budgets } from './v3-budget.mjs';
+import { cost } from './v3-budget.mjs';
 const skills=['01_SKILL_BUILDINGS_AND_INTERIORS','02_SKILL_SMALL_PROPS_FOOD_AND_RELICS',
   '03_SKILL_FURNITURE_AND_DECOR','04_SKILL_CREATURES_RIGGING_AND_ANIMATION',
   '05_SKILL_FLORA_AND_LANDFORMS','06_SKILL_WEAPONS_TOOLS_AND_WARDROBE',
@@ -43,24 +35,6 @@ export function tierFor(row) {
   if(/grand_freeport|capital_core|landmark/.test(row.packId) ||
     /palace|cathedral|clocktower|auction_hall/.test(row.id)) return 'major_landmark';
   return row.complex || row.size[0]*row.size[2]>=90 ? 'medium_building' : 'small_building';
-}
-
-function cost(row,add) {
-  const tier=tierFor(row),caps=budgets[tier];
-  const values=[row.lod0.vertices,row.lod1?.vertices,row.lod0.draws,row.lod1?.draws];
-  const level=Math.max(...values.map((v,i)=>caps[i].filter(limit=>v>limit).length));
-  if(level) {
-    const code=row.kind===0?'hub_vertex_budget_bloat':tier+'_vertex_budget_bloat';
-    add(code,3-level,{tier,lod0:row.lod0,lod1:row.lod1??null},
-      {lod0:caps[0],lod1:caps[1],draws0:caps[2],draws1:caps[3]},
-      row.kind===0?'合并同材质细条与碎面，远景只留外壳、门窗和剪影，复测两级网格。':'合并同材质面，简化远景细节，核对两级顶点和材质批次。',true);
-  }
-  if(row.lod1 && (!(row.lod1.vertices>0) || row.lod1.vertices>=row.lod0.vertices)) {
-    add('invalid_lod1',0,row.lod1,{min:1,below:row.lod0.vertices},'修复空网格或重复的远景模型。',true);
-  }
-  if(row.density>450 && row.boxes>4000) add('stamp_density_outlier',2,
-    {boxes:row.boxes,perSquareMeter:row.density},{boxes:4000,perSquareMeter:450},
-    '复核密集逐格盖印与重叠面，先合并不可见层，再比较近景。',true);
 }
 
 function building(row,add,label) {
@@ -168,7 +142,13 @@ export function diagnose(row) {
     return defects;
   }
   const label=(row.id+' '+row.name).toLowerCase(),[w,h,d]=row.size,long=Math.max(w,h,d);
-  cost(row,add);
+  if(row.replacement) {
+    add('replace_with_engine_system',2,{system:row.replacement},{staticWorld:false},
+      '保留画廊预览，世界侧改由效果、布局或数据系统消费，禁止派体素返修。',true);
+    return defects;
+  }
+  cost(row,tierFor(row),add);
+  checkVisual(row.shape,add);
   if(kind===0) building(row,add,label);
   if(kind===1) {
     const limit=row.dish ? .9 : 1.2;
@@ -182,6 +162,7 @@ export function diagnose(row) {
   }
   if(kind===2) furniture(row,add,label);
   if(kind===3) {
+    checkAnatomy(row,label,add);
     if(row.rig?.errors?.length || !row.rig) add('rig_or_clip_defect',0,row.rig??{rig:null},
       {errors:0},'补齐骨架父子接触与关节，逐段检查动作差异和有限姿态。');
     if(!row.aquatic && (Math.abs(row.minY)>.001 || row.rig?.footGap>.025)) {
@@ -212,11 +193,17 @@ export function diagnose(row) {
     if(long<1.5 || (cart && (w<1.5 || h<1.5 || d<2.5))) {
       add('scale_or_aspect_anomaly',1,row.size,{min:1.5,cart:[1.5,1.5,2.5]},'用人像复测舱室与轮距，重校车体尺寸。');
     }
-    if((cart && (row.rig?.wheels!==4 || row.rig?.errors?.length || row.rig?.footGap>.04)) ||
+    const hullMismatch=ship && (row.hull?.length>d*1.1 || row.hull?.beam>w*1.1);
+    if(hullMismatch || (cart && (row.rig?.wheels!==4 || row.rig?.errors?.length || row.rig?.footGap>.04)) ||
       (!ship && !flying && Math.abs(row.minY)>.01) || (ship && !(row.waterline>row.minY && row.waterline<row.minY+h))) {
-      add('vehicle_grounding_or_wheel_gap',1,{minY:row.minY,rig:row.rig??null,waterline:row.waterline??null},
-        {cartWheels:4,maxWheelGap:.04,tolerance:.01,waterlineInsideHull:true},'量出轮缘最低点、轴心和船体吃水，复测滚动与靠岸。');
+      add('vehicle_grounding_or_wheel_gap',1,{minY:row.minY,rig:row.rig??null,waterline:row.waterline??null,hull:row.hull,size:row.size},
+        {cartWheels:4,maxWheelGap:.04,tolerance:.01,waterlineInsideHull:true,maxHullToBounds:1.1},'核对轮缘、轴心、吃水和船体长宽，复测滚动、甲板站位与靠岸。');
     }
+  }
+  const rotor=row.shape.rotor;
+  if(rotor && (rotor.clearanceM<.3 || rotor.projected>=16)) {
+    add('kinetic_clearance_clip',rotor.evidence==='projection_only'?2:1,rotor,
+      {minClearanceM:.3,maxProjected:15},'检查叶端整周扫掠和正面遮挡，外移转轴或调整屋檐，交侧面净距和整周回放。');
   }
   const mechanism=label.match(/clock|gear|windmill|watermill|winch|钟楼|齿轮|风车|绞盘/);
   if((kind===0 || kind===6) && mechanism) add('mechanical_detail_review',2,

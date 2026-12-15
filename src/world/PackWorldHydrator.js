@@ -36,6 +36,7 @@ import {
   resolveHubAnchorByLegacyId,
   resolveCanonicalHubId,
 } from '../core/GrandHubTopologySpec.js';
+import { replacementSystem } from '../core/asset_runtime/WorldAssetPolicy.js';
 import { ResourceScope } from '../core/ResourceScope.js';
 import {
   extractRealEntryLocalBounds,
@@ -1205,7 +1206,11 @@ export class PackWorldHydrator {
     if (!packId) return null;
     const entryMap = this._packEntryMapCache.get(packId);
     if (!entryMap) return null;
-    return entryMap.get(assetId) || Array.from(entryMap.values())[0] || null;
+    if (replacementSystem(packId,{id:assetId})) return null;
+    const exact = entryMap.get(assetId);
+    if (exact) return replacementSystem(packId,exact) ? null : exact;
+    for (const entry of entryMap.values()) if (!replacementSystem(packId,entry)) return entry;
+    return null;
   }
 
   /** Borrow cached buffers for a zone-independent scripted scene. Never substitute another entry. */
@@ -1232,7 +1237,7 @@ export class PackWorldHydrator {
       try {
         visual = entry.buildVisual({
           inspectGrid: g => { grid=g; },
-          motionProfile:entry.motionProfile,
+          motionProfile:entry.motionProfile, availableActions:entry.availableActions,
           interiorMode, shellOnly: interiorMode === 'procedural',
           seed: 101 + variantSlot * 37,
           polityId: polityKey,

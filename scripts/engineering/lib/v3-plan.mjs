@@ -36,7 +36,7 @@ export function summaryOf(rows) {
 /** Reserve entire packs and shared paths, including case aliases on macOS. */
 export function makeSchedule(scan,includePolish=false) {
   const groups=new Map(),queue=[],waves=[],ids=new Set();
-  const selected=scan.rows.filter(row=>priority(row)<(includePolish?3:2)).sort(compare);
+  const selected=scan.rows.filter(row=>!row.replacement && priority(row)<(includePolish?3:2)).sort(compare);
   for(const row of selected) {
     if(ids.has(row.id)) throw Error('Duplicate job: '+row.id);
     ids.add(row.id);
@@ -47,8 +47,8 @@ export function makeSchedule(scan,includePolish=false) {
       groups.set(key,job);
       queue.push(job);
     }
-    const {id,name,category,tier,lod0,lod1,defects}=row;
-    job.entries.push({id,name,category,tier,lod0,lod1,defects});
+    const {id,name,category,tier,lod0,lod1,shell,defects}=row;
+    job.entries.push({id,name,category,tier,lod0,lod1,shell,defects});
   }
   while(queue.length) {
     const occupied=new Set(),packs=new Set(),assignments=[],wave=waves.length+1;
@@ -62,18 +62,21 @@ export function makeSchedule(scan,includePolish=false) {
     }
     waves.push({wave,assignments});
   }
-  return {version:'3.1',mode:scan.mode,selection:scan.selection,severity:scan.severity,
+  const replacements=scan.rows.filter(r=>r.replacement).map(r=>({id:r.id,system:r.replacement}))
+    .sort((a,b)=>a.id.localeCompare(b.id));
+  return {version:'3.2',replacements,mode:scan.mode,selection:scan.selection,severity:scan.severity,
     includePolish,scanned:scan.rows.length,skipped:scan.skipped.length,scheduled:ids.size,
     maxEntries:12,maxAgents:10,waves};
 }
 
 export function brief(scan,schedule,scheduleName) {
   const {rows,mode,selection}=scan,stats=summaryOf(rows);
-  const lines=['# V3.1 返修派工单','',
+  const lines=['# V3.2 校准扫描清单','',
     '范围 '+(selection.waves?'Wave '+selection.waves:'当前 V3')+'，'+mode+'。筛选 '+
       [...scan.severity,selection.pack,selection.entry,selection.category].filter(Boolean).join(' / ')+'。',
     '已测 '+stats.assets+' 件，未升级跳过 '+scan.skipped.length+' 件，有记录 '+stats.flagged+' 件。排入 '+schedule.scheduled+
       ' 件，共 '+schedule.waves.length+' 波。','',
+    '引擎或数据分流 '+schedule.replacements.length+' 件（只记 P2 路由，任何模式均不派体素返修）。建筑 shell 为运行时中、远档候选，lod1 为画廊数据。', '',
     '每条记录只计一个最高严重度。涉及资产可跨级，按最高级归类的资产互斥。P2 单独成单'+
       (schedule.includePolish?'已开启。':'已关闭，同件附带的 P2 仍供复核。'),'',
     '| 等级 | 记录 | 涉及资产 | 按最高级归类 |','|---|---:|---:|---:|'];
@@ -94,6 +97,10 @@ export function brief(scan,schedule,scheduleName) {
     lines.push('### 第 '+w.wave+' 波','');
     for(const a of w.assignments) lines.push('- '+a.agent+' '+a.packId+' × '+a.entries.length+'，首件 '+a.entries[0].id);
     lines.push('');
+  }
+  if(!Object.values(selection).some(Boolean) && !schedule.includePolish) {
+    lines.push('## 交接','','以上是扫描器的基础分组，唯一执行顺序见 [Session 2 总派工](SESSION2_FINAL_POLISH_DISPATCH.md)。禁止把两份波次叠加执行。','');
+    return lines.join('\n');
   }
   lines.push('## 发给 Session 2','', '~~~text',
     '读取 '+scheduleName+' 与 docs/voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md，按每条 skillRef 打开分类规范。',

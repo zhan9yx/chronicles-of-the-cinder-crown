@@ -1,12 +1,13 @@
 # 后续 Astra (`01a277a9`) 复用评审与系统演进 TODO 清单
 
-> 更新时间：2026-12-15 18:22  
-> 关联保留会话：`01a277a9-6c87-7961-977f-9a0d05663f25`（全程严守 `model_auto_compact_token_limit=230000`，每次大里程碑结束立即原生 Compact）  
+> 更新时间：2026-12-15 20:05
+> 关联保留会话：`01a277a9-6c87-7961-977f-9a0d05663f25`（全程严守 `model_auto_compact_token_limit=230000`，每次大里程碑结束立即原生 Compact，已完成第 5 次压缩 `01a27991-dc3e-7ff3-8a07-b71648eed2bc`）
 > **当前进度**：
-> - **TODO 1 + TODO 2（✅ 已完成并升级至 v3.1 氢模型自然中文流 + 零分号规范）**；
+> - **TODO 1 + TODO 2（✅ 已完成并升级至 v3.2 模块化世界观渐进加载 + 自由多分支纯故事 Stage A + 零分号规范）**；
 > - **TODO 2.5（✅ 已于 Astra Turn 5 交付并通过 50/50 测试）**：两段式“先写纯故事再结构化”流水线 + 任务专属素材需求单队列（`QUEST_CUSTOM_ASSET_REQUESTS.json`）+ 8 种发现模式 / 6 态任务日志 / `[J]` 界面与防剧透追踪 HUD；
 > - **TODO 3 · Part 3A（✅ 已于 Astra Turn 4 交付并通过 39/39 测试）**：巨构、机械/布料/玻璃/水体、关节交互家具、物种运动 DNA 与桌面 60 FPS LOD 预算（自由港顶点 `-85.8%`，批次 `-61.4%`）；
-> - **紧接推进**：**TODO 3 · Part 3B**（Session 2 Wave 16 已合入 10/10 席正在跑全库 2,661/2,661 终审门禁，拿包合入后立刻跑 0 Token 全库扫描 + 7 大类每类 1 件 WebGL2 精审）以及 **Session 3 按 v3.1 两段式剧本返修 Round Q1**。
+> - **TODO 3 · Part 3B（✅ 已于 Astra Turn 6B 交付并通过 28/28 回归 + 全库 2,661/2,661 校准）**：100 包粒度分流（150 件禁放项拦截 + 2,511 实物）、13 张 WebGL2 实机图视觉校准、31 动作 / 10 攻击 / 4 段折翼 / 连续放样生物引擎（含 16.03m 座头鲸 + 5.825m 赤鳞飞龙金标示范）、校准版 0-Token 扫描器（必修从 1,896 压降至 868 `-54.2%`，新增 7 类视觉盲区探针命中 168 件），并冻结 Session 2 收官唯一派工表 [SESSION2_FINAL_POLISH_DISPATCH.md](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md)（13 波 × 10 席 = 1,000 件，W03/06/09/12/13 累计交包）；
+> - **正在/待启动**：**Session 2 13 波最终精修与 V3.2 统一派工（W01–W03 首段立即发射 + 15 分钟守望）**，以及 **Session 3 Stage A 自由多分支长中短故事试点（待用户确认开跑）**。
 
 ---
 
@@ -67,14 +68,15 @@
    - 针对自由港 31 栋 LOD0 实测已达 631 万顶点的现况，落地多级 **LOD0/LOD1/LOD2/远景代理**、共享材质桶合批与实例化（`opaque_voxel / cloth_wind / glass_window / water_surface / emissive`）、室内家具按进屋/临近动态水合与卸载、视锥/距离剔除、阴影级联与 Shader 变体预算守卫，以及自动化性能基线验证。
 7. **交付物**：完整架构方案 + 扩展 Voxel V3.2 Skill 集 + 真实可复用运行时引擎代码（动态机械/风场布料/玻璃/水体/关节家具交互/参数化生物运动/性能与 LOD 守卫）+ 示范资产端到端验证与单测。
 
-### Part 3B：Session 2 全量完工后的零 Token 全库扫描 + 每类 1 件精抽（共 7 件）
-- **触发时机**：Session 2 完成 Waves 14–16（全部 **2,661 / 2,661 = 100%** Voxel V3 资产合入 `main`）后。
-- **省 Token 精准流程**：
-  1. **全库自动化扫描（0 LLM Token）**：本地直接运行 `npm run eng:v3-scan -- --all-v3 --emit-plan docs/voxel_v3/ALL_WAVES_REMEDIATION_PLAN.md --emit-schedule docs/voxel_v3/all_waves_remediation_schedule.json`，十几秒全扫 2,661 件并生成零冲突 Session 2 返修排期。
-  2. **每类抽 1 件给 Astra 精审（仅 7 件，极省 Token）**：从 Session 2 新产出的全部 **7 个资产类别**各抽 1 件代表资产，拍 WebGL2 实机图 + 源码交 Astra 复核并校准扫描器阈值，随后将“全库返修单 + Part 3A 新规范精细化单 + TODO 2.5 任务专属素材单”统一发回 Session 2 推进。
+### Part 3B：Session 2 全量完工后的 100 包粒度审计、13 图视觉校准、生物引擎重构与统一 13 波派工（✅ 已于 Astra Turn 6B 交付并完成原生 Compact `01a27991`）
+- **实绩汇总**：
+  1. **100 包世界放置审计**：[PACK_GRANULARITY_DISPOSITION_AUDIT.md](voxel_v3/PACK_GRANULARITY_DISPOSITION_AUDIT.md) + `WorldAssetPolicy.js` + `PackWorldHydrator.js` 拦截 3 整包（`pack_c1_weather_curtains_volumetric`、`pack_c7_water_cascade_weather_recipes`、`pack_c7_race_facial_expressions`）及 9 混合包共 **150 件**非实物项，其余 **2,511 件**走实物路径。
+  2. **13 张真实 WebGL2 实机图校准 + 7 类视觉盲区自动探针**：[SEVEN_CAT_CALIBRATION_AUDIT.md](voxel_v3/SEVEN_CAT_CALIBRATION_AUDIT.md) + 校准版 `npm run eng:v3-scan`，新增底盘圆台（73）、扁平叠饼树冠（2）、穿孔筛网帆（7）、椭圆香肠串珠（21）、尺度异常（5）、两段硬翼（65）、转子净空（2）共 **168 件**真实视觉缺陷自动检出，同时将必修单噪点由 `1,896 → 868`（`-54.2%`），P0 阻断由 `608 → 48`。
+  3. **生物骨骼动作引擎与双金标示范**：`CreatureActions.js`（31 动作 / 10 攻击）、`AnatomyLoft.js`、`HumpbackExemplar.js`（16.03m 五段脊柱座头鲸）、`WyvernExemplar.js`（5.825m 展翼四段翼赤鳞飞龙），接入 `asset-viewer.html` 物种专属动作面板，Skills `00 / 04 / 11` 同步升级。
+  4. **唯一收官派工单**：[SESSION2_FINAL_POLISH_DISPATCH.md](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md)（13 波 × 10 Carbon = 130 席，1,000 件去重资产含 W01 Carbon-01 `pack_c12_quest_bespoke_props` 两件任务专属资产，W03/W06/W09/W12/W13 累计 ZIP 交接，全程零同波文件锁冲突）。
 
 ---
 
 ## 并行后台工厂跟踪（15 分钟自动守望）
-- **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— Waves 01–13（**2,217 / 2,661 = 83.3%**）已合入并部署至 `gh-pages`（`ba2e548`）；当前正跑最后三波 **Waves 14–16** 收官冲刺。
-- **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— Round Q1 已落盘但文风未达标，**已暂停 Round Q2**，待 Astra 完成 v3.0 校准 + 用户确认示范文本后再派发返修与新批次。
+- **Session 2（素材工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/dfb4d6851cbc3290`（浏览器子代理 `f681978f`）— 首轮 Waves 01–16（**2,661 / 2,661 = 100%**）已全部合入并上线 `gh-pages`（`ded1510`）；即刻拉取 Turn 6B 最新 `origin/main` 启动 **Final Polish W01–W13（首段 W01–W03，满编 10 Carbon/波）**，本地期间严格冻结 `src/content/packs/**` 零冲突。
+- **Session 3（剧情工厂 · Carbon Agent）**：`https://gemini.google.com/u/1/app/32e80153cb90dc06`（浏览器子代理 `512050ff`）— 暂停等待用户点头后，按 `docs/world_bible/` 渐进世界观 + `SEED_QUEST_AUTHORING_SKILL.md` v3.2 开展 **Stage A 自由多分支故事试点（首批 5 包）**。

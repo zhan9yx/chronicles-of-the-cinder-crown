@@ -48,8 +48,8 @@ async function main() {
   const elapsedMs=Math.round(performance.now()-start),scheduled=schedule.scheduled,waves=schedule.waves.length;
   if(v.json) console.log(JSON.stringify({...result,summary,scheduled,waves,elapsedMs}));
   else {
-    console.log('V3.1',result.mode,'scanned',summary.assets,'skipped',result.skipped.length,
-      'flagged',summary.flagged,'scheduled',scheduled,'waves',waves,'elapsed',elapsedMs+' ms');
+    console.log('V3.2',result.mode,'scanned',summary.assets,'skipped',result.skipped.length,
+      'routed',schedule.replacements.length,'flagged',summary.flagged,'scheduled',scheduled,'waves',waves,'elapsed',elapsedMs+' ms');
     console.table(summary.severity);
     console.table(summary.categories);
     if(v.entry || v.pack) for(const r of result.rows) console.log(r.id,r.defects.map(d=>d.code).join(', '));

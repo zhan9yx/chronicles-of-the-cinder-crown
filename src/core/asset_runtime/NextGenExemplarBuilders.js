@@ -151,3 +151,6 @@ export function furnitureEntry(chest=false) {
     },
   };
 }
+
+export { buildColossalHumpbackWhaleExemplar } from '../creature_motion/HumpbackExemplar.js';
+export { buildFourFoldWyvernExemplar } from '../creature_motion/WyvernExemplar.js';

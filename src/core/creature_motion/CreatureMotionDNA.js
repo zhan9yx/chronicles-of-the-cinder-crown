@@ -2,6 +2,7 @@
 const defaults = {
   strideHz:1, sway:0.045, lateral:0.012, counter:0.04, wingAsymmetry:0.05, glideRatio:0.25,
   tailLag:0.65, crestLag:0.3, breathHz:0.35, breath:0.006, curiosity:0.14, idle:'guard', windup:0.4,
+  strike:0.19, recovery:0.48, wingLag:0.54,
 };
 
 export const locomotors = Object.freeze({
@@ -28,7 +29,7 @@ export function motionDNA(profile,rigType) {
     if (k==='idle') continue;
     if (!Number.isFinite(dna[k]) || dna[k]<0) throw RangeError('Invalid motion parameter '+k);
   }
-  if (!idles.includes(dna.idle) || !dna.strideHz || !dna.breathHz || !dna.windup ||
+  if (!idles.includes(dna.idle) || !dna.strideHz || !dna.breathHz || !dna.windup || !dna.strike || !dna.recovery ||
       dna.glideRatio>1 || dna.wingAsymmetry>1) throw RangeError('Invalid gait or idle');
   return Object.freeze(dna);
 }
