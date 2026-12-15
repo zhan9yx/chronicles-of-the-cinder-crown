@@ -1,7 +1,7 @@
 /**
  * @file src/content/packs/flora/alpine_snow_and_highland_flora/index.js
  * Wave 8 Track C Round C10 Isolated Lazy Asset Pack:
- * `pack_c10_alpine_snow_and_highland_flora` (`domain: 'flora'`)
+ * `pack_c10_alpine_snow_and_highland_flora` (`domain: 'flora'`), upgraded 32/32 to V3 Mastercraft.
  *
  * 32 Subarctic Alpine Snowline, Conifer Forest, Tundra Understory, Highland Crag,
  * and Geothermal Hot-Spring Micro-Voxel Assets (`c10_alp_*`):
@@ -11,7 +11,7 @@
  *
  * Strict 4-level relative import isolation & hygiene compliance:
  * - Only imports `../../../../contracts/validators.js` and local `./*.js` modules.
- * - Zero Unicode emoji, zero middle-dot characters, zero Mithril, zero external IP names.
+ * - Zero Unicode emoji, zero middle-dot characters, zero external IP names.
  * - Zero smooth Three.js primitives (100% stepped micro-voxel greedy quad meshes).
  * - Zero top-level Three.js instantiation.
  */
@@ -21,12 +21,17 @@ import { ALPINE_PALETTE, countUnsupportedFloatingVoxels } from './alpineVoxelEng
 import { CONIFER_AND_SHRUB_ENTRIES as RAW_CONIFER_AND_SHRUB_ENTRIES } from './conifersAndShrubs.js';
 import { HIGHLAND_ROCK_AND_SPRING_ENTRIES as RAW_HIGHLAND_ROCK_AND_SPRING_ENTRIES } from './highlandRocksAndSprings.js';
 import { upgradeC10AlpineFloraPart1Entry } from './mastercraftPart1.js';
+import { upgradeC10AlpineFloraPart2Entry } from './mastercraftPart2.js';
+
+function upgradeAlpineEntry(entry) {
+  return upgradeC10AlpineFloraPart2Entry(upgradeC10AlpineFloraPart1Entry(entry));
+}
 
 const CONIFER_AND_SHRUB_ENTRIES = Object.freeze(
-  RAW_CONIFER_AND_SHRUB_ENTRIES.map(upgradeC10AlpineFloraPart1Entry)
+  RAW_CONIFER_AND_SHRUB_ENTRIES.map(upgradeAlpineEntry)
 );
 const HIGHLAND_ROCK_AND_SPRING_ENTRIES = Object.freeze(
-  RAW_HIGHLAND_ROCK_AND_SPRING_ENTRIES.map(upgradeC10AlpineFloraPart1Entry)
+  RAW_HIGHLAND_ROCK_AND_SPRING_ENTRIES.map(upgradeAlpineEntry)
 );
 
 export const PACK_ID = 'pack_c10_alpine_snow_and_highland_flora';
