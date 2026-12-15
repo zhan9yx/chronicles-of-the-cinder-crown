@@ -1765,7 +1765,15 @@ class CinderCrownSteamApp {
       const fl = this.labyrinthController.activeFloorData?.floorNumber || 1;
       return `${s?.labyrinthNameZh || '百层深井迷宫'}（第 ${fl} 层）`;
     }
-    return this.worldDirector?.getAllWorldLocations(true)?.[this.currentRegionIdx]?.nameZh || '碎石水车峡谷驿';
+    return (
+      this.worldDirector?.getAllWorldLocations(true)?.[this.currentRegionIdx]?.nameZh ||
+      this._currentRegionName ||
+      '碎石水车峡谷驿'
+    );
+  }
+
+  set currentRegionName(value) {
+    this._currentRegionName = value;
   }
 
   _buildTitleConfig() {
