@@ -78,3 +78,13 @@ const creatureFamily = {
 - 以鹿群换哨为例，两个活体跨时段轮换，近景拍当班个体侧耳、抬首和转向，核实另一只仍在取食或休息。兔竖耳后停住，狗歪头追听，猫压低头并轻摆尾尖。为不同耳型和体龄分别复验，只有耳形贴图的旧模应列为缺骨。
 - 营地把已确认的技能 ID 和时序交给 [动作驱动](../../src/core/creature_motion/CreatureMotionDriver.js)。切换装备和打断动作时，对照右臂、持物端、左臂与躯干，逐帧核对时间和触地。缺模型、缺动作、未获装备授权各报一项。相同模板的不同名字或播放速度不能算作新动作。
 - 运行 [第三批实模测试](../../tests/turn17-motion.test.js)，再按 [11 的验收流程](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 补齐完整过程与独立审片。族群样板通过后仍要复测批注指向的旧包 ID。
+
+## 统一身体绑定与跨端穿戴复用
+
+[BodyBindings](../../src/core/creature_motion/BodyBindings.js) 提供声明优先的纯数据编译器 `compileBodyBindings(definitions)`，返回冻结的 `{ resolve }`。调用 `resolve({ entry, variant, nodes })` 返回冻结的 `{ actions, motionFit, wearable, gaps }`；非法运行时输入返回 `{ ok: false, reason }`，编译期错误明确指出定义 ID 与字段名。
+
+1. **声明优先与旧适配边界**：严格保留 `actionNames` 的 31 个标准动作与既有别名，以及 [ReviewedMotionFits](../../src/registry/ReviewedMotionFits.js) 与矿灯盔的精确旧适配。新增能力只认显式声明（精确 `entryId`、`familyId`、`archetype`、`match` 与真实骨架节点），禁止新增资产 ID 正则推断。
+2. **专属动作与真实驱动**：扩展专属动作不得 shadowing 标准 31 动作或旧别名，且必须映射到兼容的 `baseClip`（以及可选 `alert` 或 `attack_thrust`/`attack_sweep`/`attack_cleave`/`attack_smash`/`attack_cast` 驱动变体），并在 [CreatureMotionDriver](../../src/core/creature_motion/CreatureMotionDriver.js) 中复核 `requiredJoints`、`requiredChains` 与 `hearing`/手臂前提。缺骨或重名节点时拒绝开放该动作并输出 `{ scope, target, reason, detail }` 缺口（如 `missing_action_joint`、`duplicate_node`、`missing_nodes`），不能只改菜单。
+3. **穿戴复用与缺口记录**：[WearableMounts](../../src/avatar/WearableMounts.js)、[WearablePreview](../../src/avatar/WearablePreview.js) 与 [FamilyVisuals](../../src/core/creature_motion/FamilyVisuals.js) 共用 `inspectWearableDescriptor` 与 `validateWearableBuffer`。独立 `voxel_v3_wearable` 描述符在展馆切换种族或体型、以及在同族不同体型生物挂载时均复制独立缓冲并随目标挂点运动，卸载互不干扰且只释放一次。静态旧服饰保留展品并明确回报 `static_legacy_garment`；缺骨、缺挂点、重复挂点与非法缓冲均上报具体目标名。
+4. **入口完整性与 `createInstance`**：[FamilyRuntime](../../src/app/FamilyRuntime.js) 在 `installVisuals` 中对重复 ID（`duplicate_entry`）、缺 `buildVisual`（`missing_build_visual`）、未知族群与缺 `createInstance`（`missing_create_instance`，例如 `cfam_goblin_elite_hierarchy`）记录冻结 `runtime.gaps`。缺 `createInstance` 的条目仍可经 `buildVisual` 按需挂载，但不得走批量 `pack.load`。
+5. **定向回归**：运行 `node --test --test-concurrency=1 tests/turn18-body.test.js`，再按本席双严检核验。

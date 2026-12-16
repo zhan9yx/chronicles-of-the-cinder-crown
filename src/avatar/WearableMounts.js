@@ -9,14 +9,17 @@ import {
 } from '../physics/RigAttachmentResolver.js';
 import { SoftClothSim } from '../engine/hybrid/SoftClothAttachment3D.js';
 import { copyVoxelGeometry } from '../core/asset_runtime/SpecialMaterialChannels.js';
+import { inspectWearableDescriptor, validateWearableBuffer } from '../core/creature_motion/BodyBindings.js';
 import { compileDrapeZones } from './DrapeZones.js';
 import { selectDrapeMode } from './DrapeCadence.js';
 
-const fail = (code,reasonZh) => ({ok:false,code,reasonZh});
+const fail = (code,reasonZh,target = null,detail = null,reason = code.toLowerCase()) =>
+  Object.freeze({ok:false,code,reason,reasonZh,target,detail});
 const validId = id => typeof id === 'string' && id.trim().length > 0;
-function requireValid(ok, code, message) {
-  if (!ok) throw Object.assign(new Error(message),{code});
+function requireValid(ok, code, message, target = null, detail = null, reason) {
+  if (!ok) throw Object.assign(new Error(message),{code,target,detail,reason});
 }
+const labelTarget = (base, target) => target ? `${base}: ${target}` : base;
 
 function mask(regions = []) {
   if (regions instanceof Uint32Array)
@@ -29,14 +32,23 @@ function mask(regions = []) {
 function normalize(descriptor,avatar) {
   const meta = descriptor?.garmentMeta ?? descriptor;
   const itemId = descriptor?.itemId ?? meta?.id, slot = meta?.slot ?? descriptor?.slot;
+  const isLegacy = descriptor && typeof descriptor === 'object' && descriptor.rigSchema !== 'voxel_v3_wearable' &&
+    (descriptor.category === 'garment' || descriptor.garmentMeta != null || validId(slot));
   requireValid(descriptor?.rigSchema === 'voxel_v3_wearable' && validId(itemId) && validId(slot),
-    'INVALID_DESCRIPTOR','需要可穿戴物件和有效栏位');
+    'INVALID_DESCRIPTOR',
+    isLegacy ? labelTarget('静态旧服饰缺少独立穿戴部件', itemId) : '需要可穿戴物件和有效栏位',
+    validId(itemId) ? itemId : null,
+    isLegacy ? 'missing voxel_v3_wearable descriptor' : null,
+    isLegacy ? 'static_legacy_garment' : 'invalid_descriptor');
   const profile = descriptor.attachmentProfile;
   const parts = [];
   let panels = descriptor.clothPanels ?? [];
-  if (descriptor.hybridRenderHints?.softClothZones?.length || panels.some(p => p?.zoneId != null)) {
+  if (descriptor.hybridRenderHints?.softClothZones?.length ||
+      (Array.isArray(panels) && panels.some(p => p?.zoneId != null))) {
     const {zones,gaps} = compileDrapeZones({hints:descriptor.hybridRenderHints,panels,boneMap:descriptor.boneMap});
-    requireValid(!gaps.length,'DRAPE_GAP','衣物软区缺少面片、固定边或挂点映射');
+    requireValid(!gaps.length,'DRAPE_GAP',
+      labelTarget('衣物软区缺少面片、固定边或挂点映射', gaps[0]?.zoneId),
+      gaps[0]?.zoneId ?? null,gaps[0]?.reason ?? null);
     panels = zones.map(zone => zone.panel);
   }
   const hasSocket = id => {
@@ -48,38 +60,56 @@ function normalize(descriptor,avatar) {
     }
     return false;
   };
+  requireValid(meta.requiredBones == null || Array.isArray(meta.requiredBones),
+    'INVALID_DESCRIPTOR','requiredBones 必须是数组',itemId);
+  requireValid(descriptor.wearableParts == null ||
+    (typeof descriptor.wearableParts === 'object' && !Array.isArray(descriptor.wearableParts)),
+    'INVALID_BUFFER','wearableParts 必须是挂点映射',itemId);
+  requireValid(panels == null || Array.isArray(panels),'INVALID_PANEL','clothPanels 必须是数组',itemId);
   for (const id of meta.requiredBones ?? [])
-    requireValid(avatar.bones.has(id) && hasSocket(id),'MISSING_BONE','角色缺少所需骨骼');
+    requireValid(avatar.bones.has(id) && hasSocket(id),'MISSING_BONE',
+      labelTarget('角色缺少所需骨骼', id),id,`required bone ${id} missing`);
   for (const [id,buffers] of Object.entries(descriptor.wearableParts ?? {})) {
-    requireValid(hasSocket(id),'MISSING_SOCKET','衣物挂点不存在');
+    requireValid(hasSocket(id),'MISSING_SOCKET',labelTarget('衣物挂点不存在', id),id,`socket ${id} missing`);
+    requireValid(Array.isArray(buffers),'INVALID_BUFFER',
+      labelTarget('需要独立且不含展台的部件缓冲', id),id,`wearableParts.${id} must be an array`);
     for (const buffer of buffers) {
-      const source = buffer?.geometry ?? buffer;
-      const pos = source?.attributes?.position ?? source?.positions;
-      const coords = pos?.array ?? pos;
-      requireValid(!buffer?.isObject3D && !buffer?.userData?.isDisplayStand && !source?.userData?.isDisplayStand &&
-        buffer?.name !== '__display_stand' && source?.name !== '__display_stand' && coords?.length >= 9 &&
-        coords.length%3 === 0 && coords.every(Number.isFinite),'INVALID_BUFFER','需要独立且不含展台的部件缓冲');
-      parts.push({id,source,key:buffer.materialKey ?? source.userData?.materialKey ?? 'opaque_voxel'});
+      const checked = validateWearableBuffer(buffer);
+      requireValid(checked.ok,'INVALID_BUFFER',
+        labelTarget('需要独立且不含展台的部件缓冲', id),id,checked.ok ? null : checked.detail);
+      parts.push({id,source:checked.source,key:checked.materialKey});
     }
   }
-  for (const panel of panels) {
-    requireValid(hasSocket(panel.socketId),'MISSING_SOCKET','布料挂点不存在');
+  const inspection = inspectWearableDescriptor(
+    {...descriptor,clothPanels:panels},
+    {hasBone:id => avatar.bones.has(id) && hasSocket(id),hasSocket,panels},
+  );
+  for (const panel of Array.isArray(panels) ? panels : []) {
+    requireValid(hasSocket(panel?.socketId),'MISSING_SOCKET',
+      labelTarget('布料挂点不存在', panel?.socketId),panel?.socketId ?? null,'cloth panel socket missing');
     requireValid((panel.pinnedEdge ?? 'top') === 'top' && !panel.buffer?.userData?.isDisplayStand,
-      'INVALID_PANEL','布料必须固定上缘');
+      'INVALID_PANEL',labelTarget('布料必须固定上缘', panel?.socketId),panel?.socketId ?? null);
   }
-  requireValid(parts.length || panels.length,'EMPTY_WEARABLE','物件没有穿戴部件');
+  requireValid(parts.length || panels.length,'EMPTY_WEARABLE',labelTarget('物件没有穿戴部件', itemId),itemId);
   if (profile) {
-    requireValid(parts.length > 0,'INVALID_PROFILE','刚性挂接缺少实体部件');
+    requireValid(parts.length > 0,'INVALID_PROFILE','刚性挂接缺少实体部件',itemId);
     requireValid(profile.inheritScale === false && Array.isArray(profile.clearanceShapes) &&
-      Array.isArray(profile.exclusiveChannels),'INVALID_PROFILE','手持件需要刚性挂接声明');
+      Array.isArray(profile.exclusiveChannels),'INVALID_PROFILE','手持件需要刚性挂接声明',itemId);
     for (const k of ['primary','secondary','stow']) {
       const id = profile[k+'Socket'], grip = profile[k+'Grip'];
       if (k !== 'primary' && id == null && grip == null) continue;
-      requireValid(hasSocket(id),'MISSING_SOCKET','物件挂点不存在');
+      requireValid(hasSocket(id),'MISSING_SOCKET',
+        labelTarget('物件挂点不存在', id),id ?? null,`${k}Socket missing`);
       requireValid(grip && (grip.isMatrix4 || grip.length === 16 || grip.localMatrix?.length === 16 || grip.position)
-        && validateAttachmentMatrix(toThreeMatrix4(grip)).ok,'INVALID_GRIP','持握矩阵无效');
+        && validateAttachmentMatrix(toThreeMatrix4(grip)).ok,'INVALID_GRIP',
+        labelTarget('持握矩阵无效', id),id ?? null);
     }
-    requireValid(descriptor.mode !== 'stowed' || profile.stowSocket,'MISSING_SOCKET','缺少收纳挂点');
+    requireValid(descriptor.mode !== 'stowed' || profile.stowSocket,'MISSING_SOCKET','缺少收纳挂点',itemId);
+  }
+  if (!inspection.ok) {
+    const first = inspection.gaps[0];
+    requireValid(false,first.reason.toUpperCase(),
+      labelTarget('穿戴描述符校验失败', first.target),first.target,first.detail,first.reason);
   }
   const view = descriptor.firstPersonViewmodel ?? profile?.firstPersonViewmodel;
   if (view) {
@@ -284,21 +314,25 @@ export class WearableMounts {
   applyAppearance(appearance,lookup) {
     if (appearance?.actorId !== this.avatar.actorId || !Array.isArray(appearance?.equippedIds))
       return fail('INVALID_APPEARANCE','角色或装备清单不匹配');
+    if (typeof lookup !== 'function' && typeof lookup?.get !== 'function')
+      return fail('LOOKUP_FAILED','装备查询接口无效');
     try {
       const descriptors = [...appearance.equippedIds].sort().map(id => {
         const d = typeof lookup === 'function' ? lookup(id) : lookup.get(id);
         requireValid(validId(id) && (d?.itemId ?? d?.garmentMeta?.id ?? d?.id) === id,
-          'UNKNOWN_ITEM','未找到对应物件');
+          'UNKNOWN_ITEM',labelTarget('未找到对应物件', id),validId(id) ? id : null);
         return d;
       });
       return this.replace(descriptors);
     } catch (error) {
-      return fail(error.code ?? 'LOOKUP_FAILED','装备清单无法解析');
+      return fail(error.code ?? 'LOOKUP_FAILED',error.code ? error.message : '装备清单无法解析',
+        error.target ?? null,error.detail ?? null,error.reason);
     }
   }
 
   replace(descriptors) {
     if (this.disposed) return fail('DISPOSED','穿戴组件已释放');
+    if (!Array.isArray(descriptors)) return fail('INVALID_DESCRIPTOR','装备列表必须是数组');
     const next = new Map(), created = [];
     let mask;
     try {
@@ -308,11 +342,11 @@ export class WearableMounts {
       for (const item of items) {
         requireValid(!ids.has(item.id) && !items.some(other => other !== item &&
           (other.slot === item.slot || other.tags.some(t => item.incompatible.includes(t)))),
-          'ITEM_CONFLICT','栏位或装备标签互斥');
+          'ITEM_CONFLICT',labelTarget('栏位或装备标签互斥', item.id),item.id);
         ids.add(item.id);
         for (const c of item.exclusive) {
           requireValid(!occupied.has(c) && !this.attachmentResolver?.isChannelOccupied?.(c),
-            'CHANNEL_CONFLICT','装备通道已占用');
+            'CHANNEL_CONFLICT',labelTarget('装备通道已占用', c),c);
           occupied.add(c);
         }
       }
@@ -330,7 +364,8 @@ export class WearableMounts {
       mask = this.fitResolver.applyBodyMaskToRig(this.avatar.root,items);
     } catch (error) {
       for (const entry of created) release(entry);
-      return fail(error.code ?? 'INVALID_WEARABLE',error.code ? error.message : '穿戴部件拟合失败');
+      return fail(error.code ?? 'INVALID_WEARABLE',error.code ? error.message : '穿戴部件拟合失败',
+        error.target ?? null,error.detail ?? null,error.reason);
     }
     for (const [slot,entry] of this.equipped) if (next.get(slot) !== entry) release(entry);
     this.equipped = next;

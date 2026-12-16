@@ -4,6 +4,7 @@ import { AnimalBonds } from '../ai/ecology/families/AnimalBonds.js';
 import { planCampDuties } from '../ai/ecology/families/CampDuties.js';
 import { FamilyVisuals } from '../core/creature_motion/FamilyVisuals.js';
 import { declaredLooks } from '../core/creature_motion/FamilyCoverage.js';
+import { compileBodyBindings, sortBodyGaps } from '../core/creature_motion/BodyBindings.js';
 
 // Positions, care decisions and site rosters enter from the authority only.
 // A reference illustration on a world card does not certify a fitted rig.
@@ -20,14 +21,53 @@ export class FamilyRuntime {
     for (const {site,roster} of ports.wildSites??[]) this.wild.mount(site,roster);
     this.bonds=new AnimalBonds({profiles:families.domestic,roll,
       canReach:ports.animalReachable??(()=>false),canCare:ports.canCare??(()=>false)});
+    this.bodyBindings=ports.bodyBindings && typeof ports.bodyBindings.resolve==='function'
+      ? ports.bodyBindings
+      : compileBodyBindings(ports.bodyBindings??[]);
+    this.gaps=sortBodyGaps([]);
     this.installVisuals(ports.familyEntries??[],ports.familyChannels);
   }
 
   installVisuals(entries,channels) {
     const ports=this.ports;
-    const models=entries.map(entry=>({entry,matches:declaredLooks(families.byCard[entry.creatureFamily.id],entry)}));
-    this.visuals=new FamilyVisuals({resolveEntry:ports.resolveFamily??(look=>models.find(m=>m.matches(look))?.entry),
-      activityFor:id=>this.attention.get(id),wear:ports.fitCreature,channels});
+    const list=Array.isArray(entries)?entries:[];
+    const models=[], gaps=[], seen=new Set();
+    for (const entry of list) {
+      if (!entry || typeof entry!=='object') {
+        gaps.push({scope:'entry',target:null,reason:'invalid_entry',detail:'family entry must be an object'});
+        continue;
+      }
+      const id=typeof entry.id==='string' && entry.id.trim()?entry.id.trim():null;
+      if (id && seen.has(id)) {
+        gaps.push({scope:'entry',target:id,reason:'duplicate_entry',detail:`duplicate family entry ${id} ignored`});
+        continue;
+      }
+      if (id) seen.add(id);
+      if (typeof entry.createInstance!=='function') {
+        gaps.push({scope:'entry',target:id,reason:'missing_create_instance',
+          detail:'entry lacks createInstance; use buildVisual only and skip bulk pack load'});
+      }
+      if (typeof entry.buildVisual!=='function') {
+        gaps.push({scope:'entry',target:id,reason:'missing_build_visual',detail:'entry lacks buildVisual factory'});
+        continue;
+      }
+      const familyId=entry.creatureFamily?.id;
+      const spec=typeof familyId==='string'?families.byCard[familyId]:null;
+      if (!spec) {
+        gaps.push({scope:'entry',target:id,reason:'unknown_family',detail:`unknown creatureFamily ${String(familyId)}`});
+        continue;
+      }
+      try {
+        models.push({entry,matches:declaredLooks(spec,entry)});
+      } catch (error) {
+        gaps.push({scope:'entry',target:id,reason:'invalid_family_looks',detail:error.message});
+      }
+    }
+    this.gaps=sortBodyGaps(gaps);
+    this.visuals=new FamilyVisuals({
+      resolveEntry:ports.resolveFamily??(look=>models.find(m=>m.matches(look))?.entry),
+      activityFor:id=>this.attention.get(id),wear:ports.fitCreature,channels,bodyBindings:this.bodyBindings,
+    });
     this.hasModels=Boolean(models.length || ports.resolveFamily);
   }
 

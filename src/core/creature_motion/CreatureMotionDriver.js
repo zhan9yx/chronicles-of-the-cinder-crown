@@ -63,22 +63,73 @@ export class CreatureMotionDriver {
     this.pace=pace;
     this.last=-Infinity;
     this.clip=null;
+    this.requestedClip=null;
+    this.jointByName=new Map(this.joints.map(b=>[b.joint.name,b]));
+    this.actionBindings=new Map();
+    this.actionAliases=new Map();
+    this.bodyBinding=null;
+    if (handle.bodyBinding) this.setBodyBinding(handle.bodyBinding);
+  }
+
+  setBodyBinding(binding) {
+    this.actionBindings.clear();
+    this.actionAliases.clear();
+    this.bodyBinding=binding??null;
+    const mappings=binding?.actions?.mappings;
+    if (!mappings || typeof mappings!=='object') return;
+    const hasArm=side=>{
+      const upper=`arm_${side}_upper`,lower=`arm_${side}_lower`;
+      return this.jointByName.has(upper) && this.jointByName.get(lower)?.joint.parentId===upper;
+    };
+    for (const [id,mapping] of Object.entries(mappings)) {
+      if (!mapping || typeof mapping!=='object') continue;
+      const joints=mapping.requiredJoints??[];
+      const chains=mapping.requiredChains??[];
+      if (joints.some(name=>!this.jointByName.has(name))) continue;
+      if (chains.some(chain=>chain.some((name,i)=>
+        !this.jointByName.has(name) || (i>0 && this.jointByName.get(name).joint.parentId!==chain[i-1])))) continue;
+      const variant=mapping.variant??null;
+      if (variant==='alert' && (!this.jointByName.has('head') || !mapping.hearing)) continue;
+      if (variant && variant.startsWith('attack_') && (!Object.hasOwn(variantNames,variant) || !hasArm('R'))) continue;
+      const dna=mapping.timing?Object.freeze({...this.dna,...mapping.timing}):this.dna;
+      const shield=Boolean(mapping.shield) && hasArm('L');
+      this.actionBindings.set(id,Object.freeze({...mapping,dna,shield}));
+      for (const alias of mapping.aliases??[]) this.actionAliases.set(alias,id);
+    }
   }
 
   update(t,clip='idle',params=empty) {
     if (this.handle.disposed) return false;
-    clip=actionKey(clip,this.handle.special);
+    const requested=typeof clip==='string'?clip:'idle';
+    clip=actionKey(requested,this.handle.special);
+    const aliased=this.actionAliases.get(requested)??this.actionAliases.get(clip);
+    const bound=this.actionBindings.get(requested)??this.actionBindings.get(clip)??
+      (aliased?this.actionBindings.get(aliased):null);
     const variants=this.handle.variants;
-    const basic=clip==='attack';
-    clip=resolveMotionClip(clip,variants,params);
+    let basic=clip==='attack';
+    if (bound) {
+      let merged=params;
+      if (bound.params) merged={...bound.params,...params};
+      if (bound.headLook && merged.headLook==null) {
+        merged=merged===params?{...params,headLook:bound.headLook}:{...merged,headLook:bound.headLook};
+      }
+      params=merged;
+      clip=bound.variant??bound.baseClip;
+      basic=bound.baseClip==='attack' && !bound.variant;
+    } else {
+      clip=resolveMotionClip(clip,variants,params);
+    }
+    const trackKey=bound?bound.id:clip;
     const distance=params.distance??0;
-    if (distance>=95 || (this.clip===clip && !animationDue(distance,t,this.last))) return false;
-    if (clip!==this.clip || t<this.last) this.start=t;
+    const changed=this.clip!==clip || this.requestedClip!==trackKey;
+    if (distance>=95 || (!changed && !animationDue(distance,t,this.last))) return false;
+    if (changed || t<this.last) this.start=t;
     this.last=t;
     this.clip=clip;
-    const d=this.dna, type=d.archetype;
+    this.requestedClip=trackKey;
+    const d=bound?bound.dna:this.dna, type=d.archetype;
     const travelling=clip==='walk'||clip==='run'||clip==='backstep'||clip==='prowl';
-    const speed=clip==='run'?1.85:clip==='prowl'?.56:clip==='backstep'?-.75:1;
+    const speed=(clip==='run'?1.85:clip==='prowl'?.56:clip==='backstep'?-.75:1)*(bound?.speedScale??1);
     const beat=t*tau*d.strideHz*speed+this.phase;
     const breath=sin(t*tau*d.breathHz+this.phase);
     const pulse=Math.pow((1+sin(t*0.93+this.phase))/2,4);
@@ -86,9 +137,12 @@ export class CreatureMotionDriver {
     let attackTime=elapsed;
     if(basic && params.attackElapsed==null && params.actionElapsed==null)
       attackTime%=d.windup+d.strike+d.recovery;
-    const hand=variants?.arms && (basic || variants.clips.includes(clip)) &&
-      clip.startsWith('attack_') && Object.hasOwn(variantNames,clip);
-    const hearing=variants?.hearing && hearingPose(variants.hearing,clip,elapsed,this.phase,params.alertYaw);
+    const hand=(variants?.arms && (basic || variants.clips.includes(clip)) &&
+      clip.startsWith('attack_') && Object.hasOwn(variantNames,clip)) ||
+      Boolean(bound?.variant && bound.variant.startsWith('attack_') && Object.hasOwn(variantNames,bound.variant));
+    const shield=bound?.variant?bound.shield:variants?.shield;
+    const hearingHabit=bound?.variant==='alert'?bound.hearing:variants?.hearing;
+    const hearing=hearingHabit && hearingPose(hearingHabit,clip,elapsed,this.phase,params.alertYaw);
     const timeline=params.timeline;
     if (hand && timeline) {
       // The confirmed window can be shorter than the authored preview.
@@ -137,7 +191,7 @@ export class CreatureMotionDriver {
       if ((!hearing && clip==='idle')||clip==='preen') idlePose(joint,role,clip==='preen'?'preen':d.idle,pulse,beat,bone.share);
       if (!(variants?.coffer && clip==='attack_bite')) this.action.apply(bone);
       if (hearing) applyHearing(bone,hearing);
-      if (hand) applyHandAction(bone,this.action,variants.shield);
+      if (hand) applyHandAction(bone,this.action,shield);
       // A fused lower leg cannot flatten an ankle. On a level stance leave
       // the pelvis in bind and shift breathing/rotation to the free trunk.
       if (bone.main && bone.rear && variants?.handAction && !this.handle.fitted && (hand || clip==='idle')) {

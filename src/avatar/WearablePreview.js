@@ -1,5 +1,6 @@
 import { VoxelCraftGrid } from '../core/VoxelCraftKernel.js';
 import { paint } from '../core/VoxelV3SurfaceCraft.js';
+import { inspectWearableDescriptor, sortBodyGaps } from '../core/creature_motion/BodyBindings.js';
 import { createPlayableAvatar } from './PlayableAvatarRig.js';
 import { sampleAvatarPose } from './AvatarActions.js';
 import { WearableMounts } from './WearableMounts.js';
@@ -10,7 +11,7 @@ const minerPack = 'pack_c3_culture_commonwealth_copperanvil';
 // Only this specific revision of the copperanvil sculpture has the following
 // pedestal, pole and brow coordinates. Never infer a cut plane from a slot.
 function minerHelmDescriptor(entry, source, lodLevel, crownY) {
-  if (entry.id !== minerHelm || entry.garmentMeta?.slot !== 'headwear_hat' ||
+  if (!Number.isFinite(crownY) || entry.id !== minerHelm || entry.garmentMeta?.slot !== 'headwear_hat' ||
       source?.dimX !== 58 || source.dimY !== 86 || source.dimZ !== 60 ||
       source.voxelSizeMeters !== 0.008 || !source.isSolid(29, 0, 28) ||
       !source.isSolid(29, 40, 28) || !source.isSolid(29, 46, 47)) return null;
@@ -53,7 +54,13 @@ function minerHelmDescriptor(entry, source, lodLevel, crownY) {
 
 // The gallery owns an isolated rig. WearableMounts copies and fits the local
 // buffers, so the source handle can be released without touching the actor.
-export function buildWearablePreview({ entry, packId }, ctx) {
+export function buildWearablePreview({ entry, packId } = {}, ctx = {}) {
+  if (typeof entry?.buildVisual !== 'function') {
+    const id = typeof entry?.id === 'string' ? entry.id : null;
+    throw Object.assign(new Error('缺少可构建的穿戴入口'), {
+      code: 'MISSING_BUILD_VISUAL', reason: 'missing_build_visual', target: id, detail: 'entry.buildVisual missing',
+    });
+  }
   let grid;
   const adapt = packId === minerPack && entry.id === minerHelm;
   const source = entry.buildVisual({ ...ctx, mode: 'wearable',
@@ -65,20 +72,44 @@ export function buildWearablePreview({ entry, packId }, ctx) {
   let avatar, mounts, keepSource = false;
   try {
     const ready = source?.rigSchema === 'voxel_v3_wearable';
-    if (ready || adapt) avatar = createPlayableAvatar({ actorId: 'gallery/' + entry.id, headSockets: true });
+    const headSockets = ctx.headSockets ?? true;
+    if (ready || adapt) {
+      avatar = createPlayableAvatar({
+        actorId: ctx.actorId ?? ('gallery/' + entry.id),
+        raceId: ctx.raceId,
+        heightScale: ctx.heightScale,
+        bodyBuildId: ctx.bodyBuildId,
+        channels: ctx.channels,
+        headSockets,
+      });
+    }
     const descriptor = ready ? source :
-      adapt && minerHelmDescriptor(entry, grid, ctx.lodLevel, avatar.sockets['head.crown'].position.y);
+      adapt && minerHelmDescriptor(entry, grid, ctx.lodLevel ?? 0, avatar.sockets['head.crown']?.position.y);
     if (!descriptor) {
       avatar?.dispose();
       keepSource = true;
-      return { handle: source, wearableGap: true, note: '旧陈列件，缺少可独立穿戴的部件。' };
+      const inspected = inspectWearableDescriptor(source ?? entry, { garmentLike: true });
+      const reason = inspected.staticLegacy ? 'static_legacy_garment' : (inspected.gaps[0]?.reason ?? 'static_legacy_garment');
+      const rawGaps = inspected.gaps.length
+        ? inspected.gaps.map(g => (g.target === null && entry.id ? { ...g, target: entry.id } : g))
+        : [{ scope: 'wearable', target: entry.id ?? null, reason, detail: 'missing voxel_v3_wearable descriptor' }];
+      return {
+        handle: source, wearableGap: true, reason, gaps: sortBodyGaps(rawGaps),
+        note: '旧陈列件，缺少可独立穿戴的部件。',
+      };
     }
-    mounts = new WearableMounts({ avatar });
+    mounts = new WearableMounts({ avatar, fitResolver: ctx.fitResolver, channels: ctx.channels });
     const result = mounts.applyAppearance({ actorId: avatar.actorId, equippedIds: [entry.id] }, () => descriptor);
-    if (!result.ok) throw new Error(result.reasonZh);
+    if (!result.ok) {
+      throw Object.assign(new Error(result.reasonZh), {
+        code: result.code, reason: result.reason, target: result.target ?? null, detail: result.detail ?? null,
+      });
+    }
     let last = 0, disposed = false;
     return {
       note: adapt && source !== descriptor ? '人体试戴，已拆除矿灯盔的底座和木杆。' : '人体试穿，使用独立穿戴部件。',
+      wearableGap: false,
+      gaps: sortBodyGaps([]),
       handle: {
         assetId: entry.id, nativePreview: true, craftTier: entry.craftTier,
         group: avatar.root, avatar, mounts,
@@ -86,7 +117,7 @@ export function buildWearablePreview({ entry, packId }, ctx) {
           if (disposed) return;
           sampleAvatarPose(avatar, { clip, elapsedMs: (params.actionElapsed ?? t) * 1000 });
           mounts.update(Math.max(0, t - last), params.distanceM);
-          avatar.channels.update(t, params.hour);
+          if (!ctx.channels) avatar.channels.update(t, params.hour);
           last = t;
         },
         dispose() {

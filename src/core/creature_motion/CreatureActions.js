@@ -8,6 +8,7 @@ export const actionNames = Object.freeze({
   hit_flinch:'受击',stagger:'踉跄',roar:'长啸',graze:'低头觅食',sleep:'休息',death:'倒下',
 });
 const aliases={breath_fire:'attack_breath',breach_slam:'attack_breach_slam',tail_sweep:'attack_tail_sweep',bite:'attack_bite'};
+export const actionAliases = Object.freeze({...aliases});
 export function actionKey(key,special) {
   if(key==='special') return special??key;
   return Object.hasOwn(aliases,key)?aliases[key]:key;
@@ -24,6 +25,10 @@ const defaults={
   serpentine_aquatic:['swim','dive','attack_charge'],
   slime_elemental:['attack_charge'],
 };
+
+export function actionDefaults(type) {
+  return Object.freeze([...(defaults[type]??[])]);
+}
 
 function repertoire(type,id) {
   if(type==='serpentine_aquatic' && /whale/.test(id))
