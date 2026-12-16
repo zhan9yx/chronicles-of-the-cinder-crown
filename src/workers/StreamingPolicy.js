@@ -95,6 +95,7 @@ export const STREAMING_FALLBACK_REASONS = Object.freeze({
   EXCLUSION_ZONE_OVERLAP: 'exclusion_zone_overlap',
   BUILTIN_EXCLUSIONS_MODIFIED: 'builtin_exclusions_modified',
   STRUCTURE_PROPS: 'structure_props',
+  MICRO_FOLIAGE_REQUIRED: 'micro_foliage_required',
   NON_SHARED_MACRO_GRAPH: 'non_shared_macro_graph',
   UNSUPPORTED_LOD: 'unsupported_lod',
   INVALID_SEED: 'invalid_seed',
@@ -105,6 +106,8 @@ export const STREAMING_FALLBACK_REASONS = Object.freeze({
   GPU_MEMORY_BUDGET_EXCEEDED: 'gpu_memory_budget_exceeded',
   WORKER_RESULT_INVALID: 'worker_result_invalid',
   STALE_EPOCH: 'stale_epoch',
+  DUPLICATE_UPLOAD: 'duplicate_upload',
+  EXPIRED_LEASE: 'expired_lease',
 });
 
 export const STREAMING_EXCLUSION_MARGIN_M = 32.0;
@@ -691,6 +694,16 @@ export function classifyChunkWorkerEquivalence(context = {}) {
   }
   if (context.hasStructureProps) {
     return { equivalent: false, reason: STREAMING_FALLBACK_REASONS.STRUCTURE_PROPS };
+  }
+  if (context.microFoliageEnabled === true) {
+    if (context.hasMicroFoliageAnchors === true || context.microFoliageProvenEmpty !== true) {
+      return { equivalent: false, reason: STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_REQUIRED };
+    }
+  } else if (
+    context.microFoliageEnabled !== false &&
+    (context.hasMicroFoliageAnchors === true || context.microFoliageProvenEmpty === false)
+  ) {
+    return { equivalent: false, reason: STREAMING_FALLBACK_REASONS.MICRO_FOLIAGE_REQUIRED };
   }
   return { equivalent: true, reason: null };
 }

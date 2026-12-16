@@ -44,6 +44,7 @@ import {
   createChunkRequest,
   formatChunkKey,
   normalizeZero,
+  parseChunkKey,
   registerDefaultFallbackChunkBuilder,
 } from '../workers/ChunkBuildProtocol.js';
 import { ChunkWorkerPool } from '../workers/ChunkWorkerPool.js';
@@ -3146,7 +3147,10 @@ export class ChunkStreamer3D {
       });
 
       // Next-Gen 6-Pool GPU Instanced 0.025m~0.055m Wind-Swaying Micro-Foliage & Volumetric Canopy System
-      this.microFoliage = new InstancedMicroFoliage3D(this.rootGroup, options.microFoliageOptions || {});
+      this.microFoliage =
+        options.enableMicroFoliage === false || options.microFoliage === false
+          ? null
+          : new InstancedMicroFoliage3D(this.rootGroup, options.microFoliageOptions || {});
     }
 
     this.loadedChunks = new Map(); // key "cx,cz" -> chunkRecord
@@ -3184,6 +3188,12 @@ export class ChunkStreamer3D {
     this._syncFallbackByKey = new Map();
     this._syncFallbackTotal = 0;
     this._lastSyncFallback = null;
+    this._rejectedUploadCounts = Object.create(null);
+    this._rejectedUploadTotal = 0;
+    this._lastRejectedUpload = null;
+    this._microFoliageEmptyCache = new Map();
+    this._releasedPreparedGeometries = new WeakSet();
+    this._disposed = false;
     this._queueBackpressureCount = 0;
     this._builtinsLocked = false;
     this._builtinsModified = false;
@@ -4412,7 +4422,7 @@ export class ChunkStreamer3D {
     }
 
     // Pass 3B: Streamed GPU Instanced 0.025m~0.045m Grass Tufts, 5-Species Wildflowers, Ferns, Cattails & Canopy Boughs
-    if (this.microFoliage) {
+    if (this._isMicroFoliageActive()) {
       this.microFoliage.populateChunk(key, cx, cz, {
         gridSamples,
         gridSize: GRID,
@@ -4779,6 +4789,13 @@ export class ChunkStreamer3D {
     this._lastSyncFallback = { key: key ?? '*', reason: label, epoch: this.streamingEpoch };
   }
 
+  _recordRejectedUpload(key, reason) {
+    const label = typeof reason === 'string' && reason ? reason : STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID;
+    this._rejectedUploadTotal += 1;
+    this._rejectedUploadCounts[label] = (this._rejectedUploadCounts[label] || 0) + 1;
+    this._lastRejectedUpload = { key: key ?? '*', reason: label, epoch: this.streamingEpoch };
+  }
+
   getStreamingPolicy() {
     return this.streamingPolicy;
   }
@@ -4795,6 +4812,9 @@ export class ChunkStreamer3D {
       fallbackTotal: this._syncFallbackTotal,
       fallbackCounts: { ...this._syncFallbackCounts },
       lastFallback: this._lastSyncFallback ? { ...this._lastSyncFallback } : null,
+      rejectedUploadTotal: this._rejectedUploadTotal,
+      rejectedUploadCounts: { ...this._rejectedUploadCounts },
+      lastRejectedUpload: this._lastRejectedUpload ? { ...this._lastRejectedUpload } : null,
       backpressureCount: this._queueBackpressureCount,
       asyncDispatched: this._asyncDispatchedKeys.size,
       workerPool: this.workerPool ? this.workerPool.getStats() : null,
@@ -4810,7 +4830,7 @@ export class ChunkStreamer3D {
     );
   }
 
-  _requeuePendingChunk(cx, cz, forceSync = false, fallbackReason = null) {
+  _requeuePendingChunk(cx, cz, forceSync = false, fallbackReason = null, fallbackRecorded = false) {
     const key = ChunkStreamer3D.chunkKey(cx, cz);
     if (this.loadedChunks.has(key) || this._asyncDispatchedKeys.has(key)) return;
     if (this.pendingSet.has(key)) {
@@ -4819,6 +4839,7 @@ export class ChunkStreamer3D {
         if (existing) {
           existing.forceSync = true;
           existing.fallbackReason = fallbackReason;
+          existing.fallbackRecorded = Boolean(existing.fallbackRecorded || fallbackRecorded);
         }
       }
       return;
@@ -4828,7 +4849,15 @@ export class ChunkStreamer3D {
     const dx = cx - refCx;
     const dz = cz - refCz;
     this.pendingSet.add(key);
-    this.pendingQueue.push({ cx, cz, key, distSq: dx * dx + dz * dz, forceSync, fallbackReason });
+    this.pendingQueue.push({
+      cx,
+      cz,
+      key,
+      distSq: dx * dx + dz * dz,
+      forceSync,
+      fallbackReason,
+      fallbackRecorded: Boolean(fallbackRecorded),
+    });
   }
 
   _isWonderEdgeChunk(cx, cz) {
@@ -4914,11 +4943,126 @@ export class ChunkStreamer3D {
     return true;
   }
 
+  _isMicroFoliageActive() {
+    return Boolean(this.microFoliage && typeof this.microFoliage.populateChunk === 'function');
+  }
+
+  _hasMicroFoliageAnchors(cx, cz, features) {
+    const baseWx = cx * CHUNK_SIZE_M;
+    const baseWz = cz * CHUNK_SIZE_M;
+    const maxWx = baseWx + CHUNK_SIZE_M;
+    const maxWz = baseWz + CHUNK_SIZE_M;
+    // Sync-only hero trees (painter.overlapsM(-36, -32, 36, 28), default pad 0.5) emit treeBoughs;
+    // gorge limestone buttresses (-22..26, -22..15) emit cragFernAnchors strictly inside this region.
+    if (maxWx >= -36.5 && baseWx <= 36.5 && maxWz >= -32.5 && baseWz <= 28.5) {
+      return true;
+    }
+    // Town planter beds emit cragFernAnchors/treeBoughs and InstancedMicroFoliage3D planterBeds
+    // inside +/-56m (plus 3.4m cull pad -> 60m) around anchor_high_town.
+    let htX = 172;
+    let htZ = -95;
+    const ht = this.macroGraph?.anchorMap?.get?.('anchor_high_town');
+    if (ht && typeof ht.x === 'number' && typeof ht.z === 'number') {
+      htX = ht.x;
+      htZ = ht.z;
+    }
+    if (maxWx >= htX - 60 && baseWx <= htX + 60 && maxWz >= htZ - 60 && baseWz <= htZ + 60) {
+      return true;
+    }
+    if (features && Array.isArray(features.structures)) {
+      for (let i = 0; i < features.structures.length; i++) {
+        if (features.structures[i]?.type === 'town_market_plaza') return true;
+      }
+    }
+    return false;
+  }
+
+  _isMicroFoliageProvenEmpty(cx, cz, features) {
+    if (!this._isMicroFoliageActive()) return true;
+    // Custom populateChunk handlers have no proven empty-chunk invariant and stay synchronous.
+    if (!(this.microFoliage instanceof InstancedMicroFoliage3D)) return false;
+    if (this._hasMicroFoliageAnchors(cx, cz, features)) return false;
+    const mg = this.macroGraph;
+    if (!mg) return false;
+    const key = ChunkStreamer3D.chunkKey(cx, cz);
+    const cached = this._microFoliageEmptyCache.get(key);
+    if (cached !== undefined) return cached;
+
+    let provenEmpty = false;
+    const baseWx = cx * CHUNK_SIZE_M;
+    const baseWz = cz * CHUNK_SIZE_M;
+    const snapshot = this._initialGridSnapshots?.get(key) ?? null;
+
+    let maybeAllDeepWater = true;
+    if (!snapshot && typeof mg.sampleMacro === 'function') {
+      const probes = [
+        [baseWx + 0.125, baseWz + 0.125],
+        [baseWx + 15.875, baseWz + 0.125],
+        [baseWx + 0.125, baseWz + 15.875],
+        [baseWx + 15.875, baseWz + 15.875],
+        [baseWx + 8.125, baseWz + 8.125],
+      ];
+      for (let i = 0; i < probes.length; i++) {
+        const s = mg.sampleMacro(probes[i][0], probes[i][1]);
+        if (!s || !s.isWater || !(s.height - s.waterY < -0.36)) {
+          maybeAllDeepWater = false;
+          break;
+        }
+      }
+    }
+
+    if (maybeAllDeepWater) {
+      // Exact early-exit shared by InstancedMicroFoliage3D.populateChunk (isGridWater && height - waterY < -0.36)
+      // and _synthesizeSuburbanAndBoulevardCanopies (isTreeGridWater || height - waterY < 0.24).
+      const grid = snapshot || (typeof mg.sampleChunkGrid === 'function' ? mg.sampleChunkGrid(cx, cz) : null);
+      if (grid && grid.isTypedGrid) {
+        const sHeights = grid.heights;
+        const sWaterYs = grid.waterYs;
+        const sFlags = grid.flags;
+        let allDeepWater = true;
+        for (let lz = 0; lz < 64 && allDeepWater; lz++) {
+          const row = (lz + 1) * 66 + 1;
+          for (let lx = 0; lx < 64; lx++) {
+            const k = row + lx;
+            if ((sFlags[k] & 1) === 0 || !(sHeights[k] - sWaterYs[k] < -0.36)) {
+              allDeepWater = false;
+              break;
+            }
+          }
+        }
+        provenEmpty = allDeepWater;
+      } else if (typeof mg.sampleMacro === 'function') {
+        let allDeepWater = true;
+        for (let lz = 0; lz < 64 && allDeepWater; lz++) {
+          const wz = baseWz + lz * TERRAIN_VOXEL_SIZE + 0.125;
+          for (let lx = 0; lx < 64; lx++) {
+            const wx = baseWx + lx * TERRAIN_VOXEL_SIZE + 0.125;
+            const s = mg.sampleMacro(wx, wz);
+            if (!s || !(s.isWater || s.isOcean || s.isLake) || !(s.height - s.waterY < -0.36)) {
+              allDeepWater = false;
+              break;
+            }
+          }
+        }
+        provenEmpty = allDeepWater;
+      }
+    }
+
+    if (this._microFoliageEmptyCache.size >= 1024) {
+      this._microFoliageEmptyCache.clear();
+    }
+    this._microFoliageEmptyCache.set(key, provenEmpty);
+    return provenEmpty;
+  }
+
   /**
    * Returns whether chunk `(cx, cz)` at `lod` can be reproduced equivalently by the
-   * frozen worker `ChunkRequest` without dropping wonders, exclusions, or 3D props.
+   * frozen worker `ChunkRequest` without dropping wonders, exclusions, 3D props, or micro-foliage.
    */
   canBuildChunkInWorker(cx, cz, lod = 0, checkOptions = null) {
+    if (!Number.isInteger(cx) || !Number.isInteger(cz)) {
+      return { equivalent: false, reason: STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID };
+    }
     const seedStr = typeof this.macroGraph?.seed === 'string' ? this.macroGraph.seed.trim() : '';
     const isWonderChunk = Boolean(this.wonderWorld?.atChunk?.(cx, cz));
     const isWonderEdge = !isWonderChunk && this._isWonderEdgeChunk(cx, cz);
@@ -4926,7 +5070,7 @@ export class ChunkStreamer3D {
       this.macroGraph && typeof this.macroGraph.getChunkFeatures === 'function'
         ? this.macroGraph.getChunkFeatures(cx, cz)
         : null;
-    return classifyChunkWorkerEquivalence({
+    const baseContext = {
       useWorkers: checkOptions?.ignoreDisabled ? true : this.useWorkers,
       disabledReason: this._streamingDisabledReason,
       headlessDataOnly: this.headlessDataOnly,
@@ -4938,25 +5082,65 @@ export class ChunkStreamer3D {
       builtinsModified: this._builtinsModified,
       hasExclusionOverlap: this._hasNonBuiltinExclusionOverlap(cx, cz),
       hasStructureProps: this._chunkHasStructureProps(cx, cz, features),
+    };
+    const baseCheck = classifyChunkWorkerEquivalence(baseContext);
+    if (!baseCheck.equivalent) {
+      return baseCheck;
+    }
+    const microFoliageEnabled = this._isMicroFoliageActive();
+    const hasMicroFoliageAnchors = microFoliageEnabled
+      ? this._hasMicroFoliageAnchors(cx, cz, features)
+      : false;
+    const microFoliageProvenEmpty = microFoliageEnabled
+      ? (!hasMicroFoliageAnchors && this._isMicroFoliageProvenEmpty(cx, cz, features))
+      : true;
+    return classifyChunkWorkerEquivalence({
+      ...baseContext,
+      microFoliageEnabled,
+      hasMicroFoliageAnchors,
+      microFoliageProvenEmpty,
     });
   }
 
   _enqueueWorkerResult(result) {
-    if (!result || typeof result !== 'object') return;
+    if (this._disposed || !result || typeof result !== 'object') return;
     this._asyncDispatchedKeys.delete(result.key);
     const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
-    if (
-      !this.uploadQueue ||
-      result.epoch !== this.streamingEpoch ||
-      (result.seed !== undefined && result.seed !== activeSeed) ||
-      this.loadedChunks.has(result.key)
-    ) {
+    if (!this.uploadQueue || this.uploadQueue.disposed) {
       return;
+    }
+    if (
+      result.epoch !== this.streamingEpoch ||
+      (result.seed !== undefined && result.seed !== activeSeed)
+    ) {
+      this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.STALE_EPOCH);
+      return;
+    }
+    const pendingExisting =
+      this.uploadQueue._byKey instanceof Map ? this.uploadQueue._byKey.get(result.key) : null;
+    if (
+      this.loadedChunks.has(result.key) ||
+      (pendingExisting && pendingExisting.result?.epoch === result.epoch)
+    ) {
+      this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.DUPLICATE_UPLOAD);
+      return;
+    }
+    if (this.useWorkers && Number.isInteger(result.cx) && Number.isInteger(result.cz)) {
+      const equiv = this.canBuildChunkInWorker(result.cx, result.cz, result.lod ?? 0);
+      if (!equiv.equivalent) {
+        this._recordSyncFallback(result.key, equiv.reason);
+        if (this._isChunkInRenderWindow(result.cx, result.cz)) {
+          this._requeuePendingChunk(result.cx, result.cz, true, equiv.reason, true);
+        }
+        return;
+      }
     }
     const prio = computeChunkPriority(result.cx, result.cz, this._observerPose);
     try {
       const res = this.uploadQueue.enqueue(result, prio);
-      if (res && !res.accepted && res.reason === 'queue_full' && this._isChunkInRenderWindow(result.cx, result.cz)) {
+      if (res && !res.accepted && res.reason === 'stale_epoch') {
+        this._recordRejectedUpload(result.key, STREAMING_FALLBACK_REASONS.STALE_EPOCH);
+      } else if (res && !res.accepted && res.reason === 'queue_full' && this._isChunkInRenderWindow(result.cx, result.cz)) {
         this._queueBackpressureCount += 1;
         this._requeuePendingChunk(result.cx, result.cz, false, null);
       }
@@ -5001,6 +5185,19 @@ export class ChunkStreamer3D {
           nowFn: options.nowFn ?? runtime.nowFn ?? undefined,
           initialEpoch: this.streamingEpoch,
           onMount: (result, preparedGeoms) => this.mountChunkFromWorkerResult(result, preparedGeoms),
+          onMemoryReject: (info) => {
+            if (this._disposed || !info || info.epoch !== this.streamingEpoch || typeof info.key !== 'string') return;
+            const parsed = parseChunkKey(info.key);
+            if (!parsed) return;
+            if (!this.loadedChunks.has(info.key) && this._isChunkInRenderWindow(parsed.cx, parsed.cz)) {
+              this._requeuePendingChunk(
+                parsed.cx,
+                parsed.cz,
+                true,
+                STREAMING_FALLBACK_REASONS.GPU_MEMORY_BUDGET_EXCEEDED
+              );
+            }
+          },
         });
         this._ownsUploadQueue = true;
       }
@@ -5040,70 +5237,157 @@ export class ChunkStreamer3D {
     return this;
   }
 
+  _isPreparedLeaseExpired(key, preparedGeometries) {
+    if (!preparedGeometries || typeof preparedGeometries !== 'object') {
+      return false;
+    }
+    const hasLeaseMeta = Boolean(
+      preparedGeometries.leaseId !== undefined ||
+      typeof preparedGeometries.release === 'function' ||
+      Array.isArray(preparedGeometries.leases)
+    );
+    if (
+      hasLeaseMeta &&
+      (this._streamingRuntime?.bufferScope?.disposed || this.uploadQueue?._bufferScope?.disposed)
+    ) {
+      return true;
+    }
+    if (
+      preparedGeometries.released === true ||
+      preparedGeometries.expired === true ||
+      preparedGeometries.disposed === true ||
+      preparedGeometries.active === false ||
+      (preparedGeometries.epoch !== undefined && preparedGeometries.epoch !== this.streamingEpoch) ||
+      this._releasedPreparedGeometries.has(preparedGeometries)
+    ) {
+      return true;
+    }
+    if (
+      preparedGeometries.solidGeometry?.disposed === true ||
+      preparedGeometries.emissiveGeometry?.disposed === true ||
+      preparedGeometries.subseaGeometry?.disposed === true ||
+      preparedGeometries.waterGeometry?.disposed === true
+    ) {
+      return true;
+    }
+    if (Array.isArray(preparedGeometries.leases)) {
+      for (let i = 0; i < preparedGeometries.leases.length; i++) {
+        const item = preparedGeometries.leases[i];
+        if (!item || item.released === true || item.expired === true || item.geometry?.disposed === true) {
+          return true;
+        }
+      }
+    }
+    if (typeof preparedGeometries.leaseId === 'number' && this.uploadQueue) {
+      if (this.uploadQueue.disposed) {
+        return true;
+      }
+      if (this.uploadQueue._activeLeases instanceof Map) {
+        const activeLease = this.uploadQueue._activeLeases.get(preparedGeometries.leaseId);
+        if (!activeLease || activeLease.released === true || activeLease.key !== key) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
   /**
    * Mounts pre-assembled BufferGeometries from FrameUploadQueue into the live Three.js scene.
    */
   mountChunkFromWorkerResult(chunkResult, preparedGeometries) {
     const releasePrepared = () => {
-      if (!preparedGeometries) return;
+      if (!preparedGeometries || typeof preparedGeometries !== 'object') return;
+      if (this._releasedPreparedGeometries.has(preparedGeometries)) return;
+      this._releasedPreparedGeometries.add(preparedGeometries);
       if (typeof preparedGeometries.release === 'function') {
         preparedGeometries.release();
         return;
       }
-      preparedGeometries.solidGeometry?.dispose();
-      preparedGeometries.emissiveGeometry?.dispose();
-      preparedGeometries.subseaGeometry?.dispose();
-      preparedGeometries.waterGeometry?.dispose();
+      if (Array.isArray(preparedGeometries.leases) && preparedGeometries.leases.length > 0) {
+        for (let i = 0; i < preparedGeometries.leases.length; i++) {
+          preparedGeometries.leases[i]?.release?.();
+        }
+        return;
+      }
+      preparedGeometries.solidGeometry?.dispose?.();
+      preparedGeometries.emissiveGeometry?.dispose?.();
+      preparedGeometries.subseaGeometry?.dispose?.();
+      preparedGeometries.waterGeometry?.dispose?.();
     };
 
-    const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
-    if (
-      !chunkResult ||
-      chunkResult.epoch !== this.streamingEpoch ||
-      (chunkResult.seed !== undefined && chunkResult.seed !== activeSeed)
-    ) {
+    if (this._disposed) {
       releasePrepared();
       return null;
     }
 
-    const isWonderChunk = Boolean(this.wonderWorld?.atChunk?.(chunkResult.cx, chunkResult.cz));
-    const isWonderEdge = !isWonderChunk && this._isWonderEdgeChunk(chunkResult.cx, chunkResult.cz);
+    if (
+      !chunkResult ||
+      typeof chunkResult !== 'object' ||
+      !Number.isInteger(chunkResult.cx) ||
+      !Number.isInteger(chunkResult.cz) ||
+      typeof chunkResult.key !== 'string' ||
+      chunkResult.key !== formatChunkKey(chunkResult.cx, chunkResult.cz)
+    ) {
+      releasePrepared();
+      this._recordRejectedUpload(chunkResult?.key, STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID);
+      return null;
+    }
+
+    const { key, cx, cz } = chunkResult;
+    const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+    if (
+      chunkResult.epoch !== this.streamingEpoch ||
+      (chunkResult.seed !== undefined && chunkResult.seed !== activeSeed)
+    ) {
+      releasePrepared();
+      this._recordRejectedUpload(key, STREAMING_FALLBACK_REASONS.STALE_EPOCH);
+      return null;
+    }
+
+    if (this._isPreparedLeaseExpired(key, preparedGeometries)) {
+      releasePrepared();
+      this._recordRejectedUpload(key, STREAMING_FALLBACK_REASONS.EXPIRED_LEASE);
+      return null;
+    }
+
+    if (this.loadedChunks.has(key)) {
+      releasePrepared();
+      this._recordRejectedUpload(key, STREAMING_FALLBACK_REASONS.DUPLICATE_UPLOAD);
+      return null;
+    }
+
+    const isWonderChunk = Boolean(this.wonderWorld?.atChunk?.(cx, cz));
+    const isWonderEdge = !isWonderChunk && this._isWonderEdgeChunk(cx, cz);
     if (isWonderChunk || isWonderEdge) {
       releasePrepared();
       if (this.useWorkers) {
         const reason = isWonderChunk
           ? STREAMING_FALLBACK_REASONS.WONDER_CHUNK
           : STREAMING_FALLBACK_REASONS.WONDER_EDGE;
-        this._recordSyncFallback(chunkResult.key, reason);
-        if (this._isChunkInRenderWindow(chunkResult.cx, chunkResult.cz)) {
-          this._requeuePendingChunk(chunkResult.cx, chunkResult.cz, true, reason);
+        this._recordSyncFallback(key, reason);
+        if (this._isChunkInRenderWindow(cx, cz)) {
+          this._requeuePendingChunk(cx, cz, true, reason, true);
         }
       }
       return null;
     }
 
-    if (
-      this.useWorkers &&
-      (this._builtinsModified || this._hasNonBuiltinExclusionOverlap(chunkResult.cx, chunkResult.cz))
-    ) {
-      releasePrepared();
-      const reason = this._builtinsModified
-        ? STREAMING_FALLBACK_REASONS.BUILTIN_EXCLUSIONS_MODIFIED
-        : STREAMING_FALLBACK_REASONS.EXCLUSION_ZONE_OVERLAP;
-      this._recordSyncFallback(chunkResult.key, reason);
-      if (this._isChunkInRenderWindow(chunkResult.cx, chunkResult.cz)) {
-        this._requeuePendingChunk(chunkResult.cx, chunkResult.cz, true, reason);
+    if (this.useWorkers) {
+      const equiv = this.canBuildChunkInWorker(cx, cz, chunkResult.lod ?? 0);
+      if (!equiv.equivalent) {
+        releasePrepared();
+        this._recordSyncFallback(key, equiv.reason);
+        if (this._isChunkInRenderWindow(cx, cz)) {
+          this._requeuePendingChunk(cx, cz, true, equiv.reason, true);
+        }
+        return null;
       }
-      return null;
     }
 
-    const { key, cx, cz } = chunkResult;
-    if (this.loadedChunks.has(key)) {
-      releasePrepared();
-      return this.loadedChunks.get(key);
-    }
-
-    const hasLease = typeof preparedGeometries?.release === 'function';
+    const hasLease =
+      typeof preparedGeometries?.release === 'function' ||
+      (Array.isArray(preparedGeometries?.leases) && preparedGeometries.leases.length > 0);
     const baseWx = cx * CHUNK_SIZE_M;
     const baseWz = cz * CHUNK_SIZE_M;
     const chunkGroup = new THREE.Group();
@@ -5170,8 +5454,8 @@ export class ChunkStreamer3D {
       checksum: chunkResult.checksum,
       group: chunkGroup,
       stats: chunkResult.stats || {
-        solidQuads: (chunkResult.indices.length / 6) | 0,
-        emissiveQuads: chunkResult.emissiveLayer ? (chunkResult.emissiveLayer.indices.length / 6) | 0 : 0,
+        solidQuads: chunkResult.indices ? (chunkResult.indices.length / 6) | 0 : 0,
+        emissiveQuads: chunkResult.emissiveLayer?.indices ? (chunkResult.emissiveLayer.indices.length / 6) | 0 : 0,
       },
       supportData: {
         voxelSize: chunkResult.supportVoxelSize || TERRAIN_VOXEL_SIZE,
@@ -5182,7 +5466,7 @@ export class ChunkStreamer3D {
         occupancySy: chunkResult.occupancySy || 0,
       },
       ownedDisposables,
-      _releaseGpuLease: hasLease ? preparedGeometries.release : null,
+      _releaseGpuLease: hasLease ? releasePrepared : null,
       gpuLeaseBytes: hasLease ? (preparedGeometries.byteLength ?? 0) : 0,
     };
 
@@ -5233,6 +5517,7 @@ export class ChunkStreamer3D {
 
     this._asyncDispatchedKeys.clear();
     this._syncFallbackByKey.clear();
+    this._microFoliageEmptyCache.clear();
     this.pendingQueue.length = 0;
     this.pendingSet.clear();
 
@@ -5307,7 +5592,9 @@ export class ChunkStreamer3D {
 
       if (next.forceSync) {
         if (syncBuiltThisFrame < maxSyncPerFrame) {
-          this._recordSyncFallback(next.key, next.fallbackReason || STREAMING_FALLBACK_REASONS.POOL_ERROR);
+          if (!next.fallbackRecorded) {
+            this._recordSyncFallback(next.key, next.fallbackReason || STREAMING_FALLBACK_REASONS.POOL_ERROR);
+          }
           this.buildChunkNow(next.cx, next.cz);
           syncBuiltThisFrame += 1;
         } else {
@@ -12676,27 +12963,35 @@ export class ChunkStreamer3D {
     if (this.surfaceRegistry) {
       this.surfaceRegistry.unregisterChunkSurfaces(key);
     }
-    if (this.microFoliage) {
+    if (this.microFoliage && typeof this.microFoliage.removeChunk === 'function') {
       this.microFoliage.removeChunk(key);
     }
 
-    this.rootGroup.remove(rec.group);
+    if (this.rootGroup) {
+      this.rootGroup.remove(rec.group);
+    }
     if (typeof rec._releaseGpuLease === 'function') {
       rec._releaseGpuLease();
       rec._releaseGpuLease = null;
     }
+    const disposed = new Set();
     rec.group.traverse((child) => {
       if (
         child.isMesh &&
         child.geometry &&
         !child.userData?.sharedPropGeometry &&
-        !child.userData?.leasedGeometry
+        !child.userData?.leasedGeometry &&
+        !disposed.has(child.geometry)
       ) {
+        disposed.add(child.geometry);
         child.geometry.dispose();
       }
     });
     for (const d of rec.ownedDisposables) {
-      if (d && typeof d.dispose === 'function') d.dispose();
+      if (d && typeof d.dispose === 'function' && !disposed.has(d)) {
+        disposed.add(d);
+        d.dispose();
+      }
     }
 
     this.animatedProps = this.animatedProps.filter((p) => p.chunkKey !== key);
@@ -12754,6 +13049,8 @@ export class ChunkStreamer3D {
   }
 
   dispose() {
+    if (this._disposed) return null;
+    this._disposed = true;
     for (const key of Array.from(this.loadedChunks.keys())) {
       this.unloadChunk(key);
     }
@@ -12778,8 +13075,11 @@ export class ChunkStreamer3D {
     this.useWorkers = false;
     this._asyncDispatchedKeys.clear();
     this._syncFallbackByKey.clear();
+    this._microFoliageEmptyCache.clear();
     if (this.microFoliage) {
-      this.microFoliage.dispose();
+      if (typeof this.microFoliage.dispose === 'function') {
+        this.microFoliage.dispose();
+      }
       this.microFoliage = null;
     }
     if (this._sharedSplashGeoms) {
