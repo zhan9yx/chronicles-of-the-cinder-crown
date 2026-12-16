@@ -9,6 +9,8 @@ import {
 } from '../physics/RigAttachmentResolver.js';
 import { SoftClothSim } from '../engine/hybrid/SoftClothAttachment3D.js';
 import { copyVoxelGeometry } from '../core/asset_runtime/SpecialMaterialChannels.js';
+import { compileDrapeZones } from './DrapeZones.js';
+import { selectDrapeMode } from './DrapeCadence.js';
 
 const fail = (code,reasonZh) => ({ok:false,code,reasonZh});
 const validId = id => typeof id === 'string' && id.trim().length > 0;
@@ -30,7 +32,13 @@ function normalize(descriptor,avatar) {
   requireValid(descriptor?.rigSchema === 'voxel_v3_wearable' && validId(itemId) && validId(slot),
     'INVALID_DESCRIPTOR','需要可穿戴物件和有效栏位');
   const profile = descriptor.attachmentProfile;
-  const parts = [], panels = descriptor.clothPanels ?? [];
+  const parts = [];
+  let panels = descriptor.clothPanels ?? [];
+  if (descriptor.hybridRenderHints?.softClothZones?.length || panels.some(p => p?.zoneId != null)) {
+    const {zones,gaps} = compileDrapeZones({hints:descriptor.hybridRenderHints,panels,boneMap:descriptor.boneMap});
+    requireValid(!gaps.length,'DRAPE_GAP','衣物软区缺少面片、固定边或挂点映射');
+    panels = zones.map(zone => zone.panel);
+  }
   const hasSocket = id => {
     const node = avatar.sockets.get(id);
     if (!node) return false;
@@ -151,12 +159,14 @@ function panelGeometry(panel, avatar) {
   return {geometry,sim,mode:'near',inverse:new THREE.Matrix4(),point:new THREE.Vector3()};
 }
 
-function stepPanel(panel,avatar,dt,distance) {
+function stepPanel(panel,avatar,dt,distance,options) {
   const {mesh,sim,geometry,inverse,point} = panel;
   const {bones,root} = avatar;
-  const mode = distance < 12 ? 'near' : distance < 95 ? 'wind' : 'frozen';
+  const {mode,reset} = selectDrapeMode({distanceM:distance,previous:panel.mode,
+    paused:dt <= 0 || options.paused,visible:options.visible ?? root.visible});
   const {aFlow,position} = geometry.attributes;
   const speed = root.userData.speed ?? 0;
+  if (reset) sim.prev.set(sim.pos);
   if (mode === 'near') {
     inverse.copy(mesh.matrixWorld).invert();
     for (const cap of sim.bodyCapsules) {
@@ -168,15 +178,17 @@ function stepPanel(panel,avatar,dt,distance) {
       cap.bx = point.x; cap.by = point.y; cap.bz = point.z;
       cap.radius = avatar.bodyProfile.hipWidth*0.26;
     }
-    if (panel.mode !== mode || dt <= 0) sim.prev.set(sim.pos);
-    sim.step(dt,{characterVelocity:{z:speed},cameraDistanceM:distance});
+    sim.step(dt,{characterVelocity:{z:speed},cameraDistanceM:distance,
+      wind:options.wind,angularVelocityY:options.angularVelocityY});
     position.needsUpdate = true;
     geometry.computeVertexNormals();
-  } else if (mode === 'wind' && panel.mode !== mode) {
+  } else if (mode === 'wind' && reset) {
     sim.pos.set(sim.rest);
+    sim.prev.set(sim.pos);
     position.needsUpdate = true;
+    geometry.computeVertexNormals();
   }
-  if (mode === 'wind' || panel.mode !== mode) {
+  if (mode === 'wind' || reset) {
     for (let i = 0; i < sim.count; i++)
       aFlow.setXYZW(i,mode === 'wind' && !sim.pinned[i] ? 1 : 0,speed,
         bones['thigh.L'].rotation.x,bones['thigh.R'].rotation.x);
@@ -378,17 +390,18 @@ export class WearableMounts {
     for (const spec of item.panels) {
       const panel = panelGeometry(spec,avatar);
       panel.mesh = add(spec.socketId,panel.geometry,'cloth_wearable');
+      if (spec.zoneId) panel.mesh.userData.zoneId = spec.zoneId;
       panel.mesh.frustumCulled = false;
       entry.cloth.push(panel);
     }
   }
 
-  update(dtSec,distanceM = 0) {
+  update(dtSec,distanceM = 0,options = {}) {
     if (this.disposed) return;
     this.avatar.root.updateWorldMatrix(true,true);
     this.onPose();
     for (const entry of this.equipped.values()) for (const panel of entry.cloth)
-      stepPanel(panel,this.avatar,dtSec,distanceM);
+      stepPanel(panel,this.avatar,dtSec,distanceM,options);
   }
 
   dispose() {

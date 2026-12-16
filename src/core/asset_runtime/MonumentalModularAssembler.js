@@ -34,6 +34,32 @@ function compileBays(bays, library) {
   return batches;
 }
 
+function instanceLevel(name,items,lod,library,materials) {
+  const {geometry,channel='opaque_voxel'} = library.get(name)[lod];
+  const mesh = new THREE.InstancedMesh(geometry,materials.get(channel),items.length);
+  mesh.name = name;
+  mesh.castShadow = lod===0 && channel==='opaque_voxel';
+  mesh.receiveShadow = lod<2;
+  items.forEach(({matrix,tint},i)=>{
+    mesh.setMatrixAt(i,matrix);
+    mesh.setColorAt(i,tint);
+  });
+  mesh.computeBoundingSphere();
+  return mesh;
+}
+
+// Spatial plans request only one active level per segment. Instance buffers
+// belong to the segment. A shared prototype library retains the geometry.
+export function assembleSector(batch,library,materials) {
+  const items=compileBays(batch.bays,library);
+  if (items.size!==1 || items.get(batch.module)?.length!==batch.instanceIds.length)
+    throw TypeError('Invalid sector membership');
+  const root=instanceLevel(batch.module,items.get(batch.module),batch.lod,library,materials);
+  root.position.fromArray(batch.origin);
+  root.userData.instanceIds=Object.freeze([...batch.instanceIds]);
+  return {root,release(){ root.removeFromParent(); root.dispose(); }};
+}
+
 /** Library-owned module geometry can serve many monuments. Instance buffers belong to this handle. */
 export function assembleMonument(spec,library,{driver,budget,createInterior}) {
   if (!spec.bays?.length) throw Error('Empty monument');
@@ -45,16 +71,7 @@ export function assembleMonument(spec,library,{driver,budget,createInterior}) {
     const group = new THREE.Group();
     group.name = spec.id+'_lod'+lod;
     for (const [name,items] of batches) {
-      const {geometry,channel='opaque_voxel'} = library.get(name)[lod];
-      const mesh = new THREE.InstancedMesh(geometry,driver.materials.get(channel),items.length);
-      mesh.name = name;
-      mesh.castShadow = lod===0 && channel==='opaque_voxel';
-      mesh.receiveShadow = lod<2;
-      items.forEach(({matrix,tint},i)=>{
-        mesh.setMatrixAt(i,matrix);
-        mesh.setColorAt(i,tint);
-      });
-      mesh.computeBoundingSphere();
+      const mesh=instanceLevel(name,items,lod,library,driver.materials);
       instances.push(mesh);
       group.add(mesh);
     }

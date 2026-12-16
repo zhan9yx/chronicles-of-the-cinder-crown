@@ -95,7 +95,9 @@ h.dispose()
 
 ## Turn 15 从足迹设计动作
 
-先标支撑面和目标，再调步态。参考[第二批测量](../TURN15_WORLD_REVIEW.md)与[工单 A–E、G、J](../ASTRA_TURN15_WORKPACKAGES.md)。本轮 [readMotionFit](../../src/core/creature_motion/MotionFit.js) 已校验并保存可选声明。驱动的支撑求解、姿态切换、骑姿跟随和展台按钮去重由下一批合流。新件把同一份声明透传到 `rig(...,ctx,{motionFit})`，显式 ctx 优先。旧件继续运行，欠缺的指标标为待验。
+先标支撑面和目标，再调步态。参考[第二批测量](../TURN15_WORLD_REVIEW.md)与[实模回归](../../tests/turn16-motion.test.js)。新件在条目声明 motionFit 并透传到 `rig(...,ctx,{motionFit})`，显式 ctx 优先。[readMotionFit](../../src/core/creature_motion/MotionFit.js) 校验声明，[FittedMotion](../../src/core/creature_motion/FittedMotion.js) 在旧五态、DNA、克隆尾端统一求解。旧件有七份临时标定。换骨长、足形或体素间距后按两档重新量锚，交作者声明替换临时标定。
+
+展台使用移动地面和可释放的坐卧量尺。现场从演员矩阵和可走面取斜率，调用端给真实目标。核对 `motionState.supports`、`residuals` 和 `forage.reachable`，缺采样留待验。口鼻够不到时调整站位或复核颈链，保留脚底和关节限制。动作探针再量末端实格，区分锚点锁定、掌缘穿插、转弯打滑和有意腾空。
 
 ~~~js
 // 例中每个蹄的本地原点恰在蹄底上方 0.04 m。实作逐蹄量出数值。

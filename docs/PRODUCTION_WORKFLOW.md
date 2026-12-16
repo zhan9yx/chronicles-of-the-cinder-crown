@@ -8,7 +8,7 @@
 |---|---|---|---|
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
 | **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
-| **Turn 15 引擎与工程工单** | [逐条复审](TURN15_WORLD_REVIEW.md) 和 [A–P 工单](ASTRA_TURN15_WORKPACKAGES.md) | 主控按[名单](engineering/astra_turn15_fleet.json)派隔离树，各两份实现与一份测试 | 派发前 `eng:fleet -- --wave 15 --preflight`，合流查 all、跨模块运行、释放与存档 |
+| **Turn 16 动作、交互和巨构接入** | [逐条复审](TURN15_WORLD_REVIEW.md) 和 [A–P 接口](ASTRA_TURN15_WORKPACKAGES.md) | Astra 会话内直接分波，按[路径表](engineering/astra_turn15_fleet.json)复核归属。主线程持共享入口 | `eng:fleet -- --wave all`、`tests/turn16-*.test.js`、双严检、合流后串行全量验收 |
 | **超高、多翼或超大占地建筑群** | [Skill 19](voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md) 与 01、08、15 | 主控持总图、地址与场址。每席一个新模块，CX 与 LA 分锁 | `eng:complex` 验布局，首件、两层转角、整址试走、成本与独立签收分开 |
 | **展馆第二批动作与交互** | [原话定位](review_annotations/batch_20261216_02_indexed.md) 和 [逐件清单](review_annotations/batch_20261216_02_review.json)，按用途读 00、02、04、11、12、13、16、17 | 工厂交新增模块与证据。主控持驱动、绑定和展馆接线 | `eng:pose-sample`、`eng:atoms`、`eng:review`、实机过程与独立复验 |
 | **展馆第一批世界用途二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md) · [复验清单](review_annotations/batch_20261216_01_review.json) · Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
@@ -30,9 +30,28 @@
 
 ---
 
-## Turn 15 当前派工与审批
+## Turn 16 接入和签收
 
-基线 `be8a991`，W01–W13、LA01 与 30 族实模已经合入。104 包 2,697 件。下面保留旧轮次的历史验收数字和当时的排期。本轮已交第二批收件、姿态与建筑布局协议、诊断和旧室内修正。16 席及 CX 样段待主控派发，未进入正式世界。
+基线 `9359ff7`。A–P 是接口和测试归属，已由四条原生子代理工作线完成。A/D/P 负责承重接触、取食与整址签收，B/C/E/F/J 负责步态、胶体和独立复量，G/H/I 负责交互，K–O 负责建筑群。主线程统一接入入口、存档、展台和工程命令。复验从下表开始，无需重派 16 个进程。重型测试与门禁串行运行。
+
+| 范围 | 已接入 | 正式使用前还需什么 |
+|---|---|---|
+| 动作与展台 | [FittedMotion](../src/core/creature_motion/FittedMotion.js) 在旧驱动、DNA 和克隆中共用相位、实地支撑和关节限角。营地首次需要时从三包描述符选外观，每帧最多替换一个近处演员。展馆按真实第五槽去重，坐卧用可释放的量尺。跑 [实模回归](../tests/turn16-motion.test.js) 和 `eng:pose-sample` | [七件过渡标定](../src/registry/ReviewedMotionFits.js) 仅适用于原骨长与两档原点。新件交 motionFit。族群目录 34 项覆盖 30 族。核心包的 cfam_goblin_elite_hierarchy 缺 createInstance，云端须在解除写锁后修批量 load 并复测。营地仅取外观工厂。实测掌缘、够草、眼睛遮挡及慢放仍须逐件复核 |
+| 骑乘、分餐与穿戴 | [联调测试](../tests/turn16-interactions.test.js) 串起坐骑和信任、餐厅和原烹饪库存、穿戴和布片步进。餐桌回执随生活存档，首份扣一盘、末份才归还餐具 | 主机提供 worldPorts.resolveRide 和 worldPorts.dining。只有通过授权的真实鞍位和菜品才用新能力。未提供服务时沿原有目录和单盘流程。两道菜缺份额绑定、披风缺布片，普通熊未授权。联机需另测真实两端和掉线 |
+| 巨构 | [ComplexWorld](../src/app/ComplexWorld.js) 经 UnifiedWorldRuntime 更新与读档。已接站址、实格路线、三档分区合批、碰撞租约和主机差量。跑 [小样](../tests/turn16-complex-site.test.js)、[运行回归](../tests/turn16-complex-runtime.test.js) 和 `eng:complex-review` | worldPorts.complexes 默认为空。研究图仅作站址和布局验证，正式挂载需 [Skill 19](voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md) 的同版三档原型、真实接边和整帧实测。批准后由可信会话提供配置。客户端不能自行改房，跨端同步与正式整址实走另验 |
+
+普通收件、CPU 测量和正式签收分别记录。按下方步骤收两批批注与水景。巨构按计划单独送审。未交证据时两个严格命令都应返回非零，保留原始诊断。门禁通过不代表画面已经获批。
+
+### Turn 16 合流实测
+
+- 首轮根目录 `node --test --test-concurrency=3 tests/*.test.js` 通过 1,309/1,309。之后增补营地、缓存、存档、审批与动作复测，最终串行运行 A–P、五套 Turn 16 联调和相关回归共 173/173，另跑 L10-04 与 WP-00-06 共 18/18。两轮有重叠，分别记账。84 个变更脚本、源码和测试通过 Copy/IP 与 Astra 双严格检查。
+- `npm run eng:pose-sample` 对 Batch 2 的 16 件各取两档，累计 15,360 帧。按每件声明的必测动作聚合，滑泥史莱姆、C2 野猪、浣熊、棕熊和灰狼通过。棕熊承重前掌最大悬空从 78.9 mm 降到 1 mm 以内，骷髅退蹲从 8.9 mm 降到 1 mm 以内。骷髅坐卧仍缺真实承托面。GOOD 族群野猪保留原驱动，缺接触声明。鞍马两档取食的口鼻残差约 0.15 m，交建模席核对颈长、枢轴与取食姿态，保持当前限角和实地支撑。
+- 形体单独判定。黑曜野猪、岩熊掌、枭熊和棕熊至少一档失败，短腿猎犬与环境野猪缺形体证据。岩熊掌 LOD0 连续截面为 253、1、67、127、161 格。复查入口见[第二批清单](review_annotations/batch_20261216_02_review.json)。脚掌边缘、变形观感、多人同步与整址帧耗仍需真机验收。
+- `eng:review -- --strict` 的 41 项缺回执。`eng:complex-review -- --strict` 的旅馆 2,884 格、宫城 628 格均缺实格、往返路线、低档和均衡档的整帧实测、视图及回执。两个命令均返回 1。保持研究图未激活，等实建后按同版证据复测。
+
+## Turn 15 收件与审批基线
+
+基线 `be8a991`，W01–W13、LA01 与 30 族实模已经合入。104 包 2,697 件。当时已交第二批收件、姿态与建筑布局协议、诊断和旧室内修正。引擎接入见上节，CX 样段按独立写锁生产。
 
 1. **收件去重**。运行 `npm run eng:review -- --json` 得到按批次排列的数组。核对原文摘要、索引、批注 ID 和展馆标记。旧 ID 同版回看，变更重核。Batch 1 原 16 条另有 9 个水景样本，Batch 2 新 16 条，含 1 条 GOOD。当前 41 项待签，GOOD 仅留样。按 [H2 对照](TURN15_WORLD_REVIEW.md) 合并 9 项工期，原扫描产物只读。已派、已实现、已审批分开记录。
 2. **双线并行**。主控先同步本轮协议与两份布局。Astra 按[工单波次](ASTRA_TURN15_WORKPACKAGES.md)在会话内分派 16 个独立写集，每波最多四席，只导入基线与本席模块，重型全库测试合流后串行运行。A–E 动作先接，F/J 对照，G–I 走权限、餐饮、穿戴。K/O 站址与索引、L 实门连通、M/N 加载与成本、P 审批。另一路工厂按仓库 AGENTS 使用 Neon，三会话各五席，每席一个复杂件，三波连续，独立新模块和旁单，已有文件由主控统一接线。LA02/03 与 H1 的锁不移交。出包记 ZIP 名、件数、字节与 SHA-256，提醒下载后续派无冲突件。

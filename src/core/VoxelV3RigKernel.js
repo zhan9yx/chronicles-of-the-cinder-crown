@@ -1,3 +1,6 @@
+import { reviewedMotionFit } from '../registry/ReviewedMotionFits.js';
+import { createFittedMotion } from './creature_motion/FittedMotion.js';
+import { motionDNA } from './creature_motion/CreatureMotionDNA.js';
 import { readMotionFit } from './creature_motion/MotionFit.js';
 import { commitJoint, jointLimits } from './creature_motion/JointConstraints.js';
 import { actionsFor, actionKey, jawAngle } from './creature_motion/CreatureActions.js';
@@ -77,8 +80,11 @@ export function rig(id,vs,archetype,ctx={},options={}){
     Object.assign(root,{assetId:id,craftTier:MASTER,rigSchema:schema,bounds,stats,userData:{hasBakedAO:true}});
     let disposed=false;
     const {pace,special}=profile;
-    const input=ctx.motionFit===undefined ? options.motionFit : ctx.motionFit;
+    const input=ctx.motionFit!==undefined ? ctx.motionFit : options.motionFit!==undefined ?
+      options.motionFit : reviewedMotionFit(id,joints,step);
     const motionFit=input===undefined?undefined:readMotionFit(input,joints);
+    const fitted=createFittedMotion({fit:motionFit,nodes,bounds});
+    const baseDNA=fitted && motionDNA({},archetype);
     // Keep old outer-wing sockets addressable without traversing a wrist twice.
     for(const side of ['L','R']) {
       const outer='wing_'+side+'_outer',wrist=joints['wing_'+side+'_wrist'];
@@ -87,7 +93,8 @@ export function rig(id,vs,archetype,ctx={},options={}){
     function sample(pose,t,clip='idle',params=empty,defer=false){
       clip=actionKey(clip,special);
       const run=clip==='run',speed=run?1.85:1;
-      const stride=run?.63:clip==='walk'||clip==='scuttle'?.36:0;
+      // Fitted gel appendages are lobes of the membrane, not walking limbs.
+      const stride=motionFit?.preset==='gel'?0:run?.63:clip==='walk'||clip==='scuttle'?.36:0;
       const beat=t*pace*speed,breath=Math.sin(2*t),attack=!defer && clip==='attack'?Math.pow((1-Math.cos(5*t))*.5,3):0;
       for(let i=0;i<pose.length;i++){
         const n=pose[i],key=n.name,r=n.rotation,p=n.position,b=n.pivotLocal;
@@ -118,26 +125,38 @@ export function rig(id,vs,archetype,ctx={},options={}){
           r.z=n.side*((clip==='fly'?.62:.055)*Math.sin(t*(clip==='fly'?5:2)-(outer?.8:0))+.22*attack);
         }else if(key.startsWith('wheel'))r.x=t*(run?7:clip==='idle'?.65:clip==='roll'?5:3);
         profile.solve?.(n,t,clip,params);
-        if(!defer) commitJoint(n);
+        if(!defer && !fitted) commitJoint(n);
       }
     }
-    function animate(t,clip,params,defer){
-      if(!disposed) sample(nodes,t,clip,params,defer);
+    function animate(t,clip='idle',params=empty,defer=false){
+      if(disposed) return false;
+      clip=actionKey(clip,special);
+      const heavy=!defer && motionFit?.preset==='heavy' && clip==='attack';
+      sample(nodes,t,heavy?'idle':clip,params,defer);
+      if(!defer && fitted) {
+        const elapsed=params.attackElapsed??params.actionElapsed??(heavy?
+          t%(baseDNA.windup+baseDNA.strike+baseDNA.recovery):t);
+        fitted.finish(t,clip,params,baseDNA,elapsed);
+      }
     }
     // A zone clone borrows the skeleton and solver only. Its pose must survive raw buffer disposal.
     function bindMotion(group,dna,instanceId){
       const pose=nodes.map(n=>({...n,rotation:vec(),position:{...n.pivotLocal},
         object3D:group.getObjectByName(n.name)}));
-      const clone={assetId:id,archetype,special,motionFit,joints:pose,animate:(t,k,p,defer)=>sample(pose,t,k,p,defer)};
-      return new CreatureMotionDriver(clone,dna,instanceId,pace);
+      const pass=createFittedMotion({fit:motionFit,nodes:pose,bounds});
+      const clone={assetId:id,archetype,special,motionFit,fitted:pass,get motionState(){return pass?.state;},
+        joints:pose,animate:(t,k,p,defer)=>sample(pose,t,k,p,defer)};
+      return new CreatureMotionDriver(clone,dna??baseDNA??{},instanceId,pace);
     }
-    const handle={assetId:id,special,motionFit,oral:profile.oral,lodStep:step,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
+    const handle={assetId:id,special,motionFit,fitted,get motionState(){return fitted?.state;},oral:profile.oral,lodStep:step,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
       clips:['idle','walk','run','attack',special],animate,
       get disposed(){return disposed;},isDisposed:()=>disposed,
       dispose(){disposed=true;for(const n of nodes){n.object3D=null;n.buffers.length=0;n.children.length=0;}}};
     const declared=ctx.availableActions??options.availableActions;
     const dna=ctx.motionProfile??options.motionProfile??(declared && archetype!=='wagon'?empty:null);
     handle.availableActions=actionsFor(archetype,nodes,declared??dna?.availableActions,id);
+    if(motionFit?.preset==='heavy') handle.availableActions=Object.freeze(
+      [...new Set([...handle.availableActions,'attack_claw_l','attack_claw_r'])]);
     if(dna){
       const driver=new CreatureMotionDriver(handle,dna,ctx.instanceId??id,pace);
       handle.motionProfile=driver.dna;
@@ -151,7 +170,7 @@ export function rig(id,vs,archetype,ctx={},options={}){
           if(extra) extra.clip=null;
           return animate(t,clip,params);
         }
-        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,special,motionFit,animate,
+        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,special,motionFit,fitted,animate,
           get disposed(){return disposed;}},{},id,pace);
         return extra.update(t,clip,params);
       };

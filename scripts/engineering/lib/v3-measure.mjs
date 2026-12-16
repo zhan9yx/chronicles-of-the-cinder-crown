@@ -85,7 +85,7 @@ export function measure(entry,packId,fast=false) {
   const {box,pruneFloatingVoxels,meshWithBakedAO}=proto;
   const grids=new Map(),kind=scanCategory(entry);
   const replacement=replacementSystem(packId,entry);
-  const context={motionProfile:entry.motionProfile,availableActions:entry.availableActions};
+  const context={motionFit:entry.motionFit, motionProfile:entry.motionProfile,availableActions:entry.availableActions};
   let boxes=0,h,lod;
   proto.box=function(...args){boxes++;return box.apply(this,args);};
   proto.pruneFloatingVoxels=function(options) {

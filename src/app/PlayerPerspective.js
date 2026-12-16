@@ -75,16 +75,21 @@ export class PlayerPerspective {
     if (blocked || r.cameraController.inDialogue || r.tacticalCombatCamera?.isActiveOrTransitioning?.()) {
       this.releaseCamera();
       this.show(false);
+      this.mounts.update(0,0,{visible:false});
       return;
     }
     if (this.rig.first || this.rig.progress>0) r.perspectiveRig=this.rig;
     else this.releaseCamera();
     this.show(Boolean(r.perspectiveRig || this.worn));
-    if (!this.avatar.root.visible) return;
+    if (!this.avatar.root.visible) {
+      this.mounts.update(0,0,{visible:false});
+      return;
+    }
     const t=timelines?.find(t=>t.actorId===this.entity.id);
     const clip=t?.clip ?? this.entity.animState;
     this.view.sample({clip:Object.hasOwn(AVATAR_ACTIONS,clip)?clip:'idle',elapsedMs:t?.elapsedMs ?? elapsed*1000});
-    this.mounts.update(dt);
+    const distance = r.perspectiveRig ? 0 : r.cameraController.currentDistance;
+    this.mounts.update(dt,Number.isFinite(distance) ? Math.max(0,distance) : 0);
     if (this.ownsChannels) this.avatar.channels.update(elapsed,this.game.worldClock?.getHourOfDayFloat?.());
   }
 

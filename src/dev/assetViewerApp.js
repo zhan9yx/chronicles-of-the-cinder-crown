@@ -12,7 +12,7 @@ import { featureSpec, KineticAndWaterDriver } from '../core/asset_runtime/Kineti
 import { measureRenderCost } from '../core/asset_runtime/DesktopRenderBudgetManager.js';
 import { SpecialMaterialChannels, voxelSurfaceChannel } from '../core/asset_runtime/SpecialMaterialChannels.js';
 import { liveExemplar, borrowPreview, avatarLabels } from './LiveExemplars.js';
-import { actionNames } from '../core/creature_motion/CreatureActions.js';
+import { previewClips, previewTiming, postureGauge } from './MotionPreview.js';
 import { facadeSurvey } from '../core/FacadeSurvey.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import { packSources, readDescriptor, selectSources } from '../core/asset_runtime/PackSources.js';
@@ -2154,6 +2154,8 @@ export class AssetMuseumViewer {
   }
 
   _clearActiveVisual(forceDispose = false) {
+    this.postureGauge?.dispose();
+    this.postureGauge = null;
     if (this.showcaseExperience) {
       this.showcaseExperience.releaseActiveVisual(forceDispose);
       return;
@@ -2205,7 +2207,7 @@ export class AssetMuseumViewer {
           let grid;
           this.activeBuiltHandle = entry.buildVisual({ lodLevel: this.currentLod,
             inspectGrid:(g,key='root')=>{ if (key==='root') grid=g; },
-            motionProfile:entry.motionProfile, availableActions:entry.availableActions });
+            motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions });
           converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
           const {interiorMeta,facadePlan} = this.activeBuiltHandle;
           if (this.currentLod===0) converted.facade = facadeSurvey(grid,interiorMeta?.plan??facadePlan);
@@ -2685,15 +2687,18 @@ export class AssetMuseumViewer {
     }
 
     if (hasAnimate) {
-      const names = ['待机', '行走', '奔跑', '攻击', '特技'];
-      const clips = handle.clips || ['idle', 'walk', 'run', 'attack', 'special'];
+      const {primary,extra} = previewClips(handle);
       const selectClip = (key) => () => {
+        this.postureGauge?.dispose();
+        this.postureGauge = postureGauge(handle,this.activeConverted?.group,key,()=>{
+          this.postureGauge=null;
+        });
         this.activeClip = key;
         this.clipTime = 0;
         this._applyPreviewPausedState(false);
       };
-      names.forEach((label, i) =>
-        addSelectable(label, selectClip(clips[i] || 'special'), {
+      primary.forEach(({key,label}, i) =>
+        addSelectable(label, selectClip(key), {
           selected: i === 0 && stageItems.length === 0,
           resumesPlayback: true,
         })
@@ -2723,10 +2728,8 @@ export class AssetMuseumViewer {
           addSelectable(label, selectClip(key), { resumesPlayback: true });
         }
       } else {
-        for (const key of handle.availableActions || []) {
-          if (key !== 'special' && !clips.slice(0, 4).includes(key) && actionNames[key]) {
-            addSelectable(actionNames[key], selectClip(key), { resumesPlayback: true });
-          }
+        for (const {key,label} of extra) {
+          addSelectable(label, selectClip(key), { resumesPlayback: true });
         }
       }
     }
@@ -2784,7 +2787,8 @@ export class AssetMuseumViewer {
       else if (handle.nativePreview) {
         const once = /^(attack|hit_|stagger|cast|parry|dodge|special)/.test(this.activeClip);
         handle.animate(this.clipTime,this.activeClip,{actionElapsed:once ? this.clipTime%1.55 : this.clipTime});
-      } else handle.animate(this.clipTime, this.activeClip);
+      } else handle.animate(this.clipTime, this.activeClip,
+        previewTiming(handle,this.activeClip,this.clipTime,this.postureGauge?.surface));
       if (!handle.rigSchema) this.activeConverted.syncPose();
     }
     this.lastTick = now;

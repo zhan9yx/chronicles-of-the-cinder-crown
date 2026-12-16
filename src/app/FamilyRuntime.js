@@ -18,10 +18,14 @@ export class FamilyRuntime {
     for (const {site,roster} of ports.wildSites??[]) this.wild.mount(site,roster);
     this.bonds=new AnimalBonds({profiles:families.domestic,roll,
       canReach:ports.animalReachable??(()=>false),canCare:ports.canCare??(()=>false)});
-    const entries=ports.familyEntries??[];
+    this.installVisuals(ports.familyEntries??[],ports.familyChannels);
+  }
+
+  installVisuals(entries,channels) {
+    const ports=this.ports;
     const models=entries.map(entry=>({entry,matches:declaredLooks(families.byCard[entry.creatureFamily.id],entry)}));
     this.visuals=new FamilyVisuals({resolveEntry:ports.resolveFamily??(look=>models.find(m=>m.matches(look))?.entry),
-      wear:ports.fitCreature,channels:ports.familyChannels});
+      wear:ports.fitCreature,channels});
     this.hasModels=Boolean(models.length || ports.resolveFamily);
   }
 

@@ -131,8 +131,8 @@ test('complex plans reject incompatible lots, projected overlaps, scaled copies 
 
 const frame={at:[0,-.03,0],up:[0,1,0],forward:[0,0,1]};
 const fit=()=>structuredClone({version:1,preset:'gel',contacts:[{id:'base',chain:['body'],...frame}]});
-function gel() {
-  const r=rig('contact_gel',.01,'slime_elemental',{motionFit:fit()});
+function gel(fitted=true) {
+  const r=rig('contact_gel',.01,'slime_elemental',fitted?{motionFit:fit()}:{});
   r.bone('root',null,[0,0,0]);
   r.bone('body','root',[0,3,0],[6,6,6],[3,3,3],g=>g.box(0,0,0,5,5,5,0x8090aa));
   return r.complete();
@@ -158,7 +158,7 @@ test('broken contact chains, stale anchors and nonrigid bases fail before admiss
   assert.throws(()=>readMotionFit(f,{upper:{},shoeL:{parentId:'upper'},shoeR:{parentId:'root'}}),/chain/);
 });
 test('posed vertex probe catches signed ground crossings even when bind bounds stay fixed',()=>{
-  const h=gel();
+  const h=gel(false);
   try {
     const sampled=sampleContact(h,'pulse');
     assert.equal(sampled.frames,120);

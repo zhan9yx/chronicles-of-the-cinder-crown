@@ -66,3 +66,7 @@ const creatureFamily = {
 同一运动方式共享步序、动作时钟和角色支撑逻辑。每只交自己的骨长、关节范围、足底锚和用途目标。以马科为例，先过一匹实速走、跑、够草和载人转身，再复验短腿、长腿和负载边界。按运动方式、骨架版本、驱动路径和表面材质分组。共用失败先修模板，每个变体重新采样，按残差只返修需要拆骨或改形的个体。FamilyCoverage 的外观齐全只说明有模型。
 
 背上有载荷时标出袋盖、贴背面、负重带与固定点，交空载与满载对照。固定搭扣随躯干，可移走的行李按 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 拆分。可骑变体另交 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 的 seat 锚、上下骑净空与载重来源。G 席按主机物种许可、信任、占用、负重和可退位置逐项核对。随鞍验证骨盆、腿和鞍具，普通同种、幼体、陪伴点和货架不自动开放骑乘。
+
+营地默认读取已启用的 fauna/creature_families_ 系列包描述符。按外观元组选一条工厂，只构建靠近玩家的演员。扩充包时给每个条目实测 buildVisual，另验证包自己的 load 与 dispose。如果 load 调用全部条目的 createInstance，逐条验证该入口。外观目录覆盖和整包加载分别验收。
+
+对照 [骑乘联调](../../tests/turn16-interactions.test.js)。主机在 `worldPorts.resolveRide` 按 mount、update、restore 和下骑阶段返回实时许可、鞍锚、骨矩阵、骨盆坐标、负重和落脚条件。家养个体同时交 AnimalBonds 与 animalId。上骑成功才确认请求，恢复时核对原槽位。拍急转、出口被占、被打断和换乘各一次。

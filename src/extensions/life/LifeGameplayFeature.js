@@ -223,6 +223,7 @@ export class LifeGameplayFeature {
 
     this.dining = new DiningSessionCoordinator({
       sessionId,
+      diningAuthority: merged.diningAuthority ?? merged.worldPorts?.dining,
       socketRegistry: this.socketRegistry,
       platingDirector: this.platingDirector,
       transactionCoordinator: this.transactions,
@@ -349,6 +350,9 @@ export class LifeGameplayFeature {
     if (this._state === 'UNLOADED') {
       await this.initialize(this._options);
     }
+    // Reject broken serving history before replacing the matching cooking slice.
+    if (snapshot.dining?.servings) this.dining?.validateServings(snapshot.dining,
+      snapshot.fishingAndCooking?.cooking?.cookedDishes ?? this.cooking?.cookedDishes);
     if (snapshot.farming && this.farming) {
       this.farming.deserialize(snapshot.farming);
     }

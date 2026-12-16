@@ -156,6 +156,7 @@ export class CompanionsAndAffinityFeature {
       this._options.mountController ||
       new MountAndFlightController3D({
         scene: this._options.scene || null,
+        resolveRide: this._options.resolveRide ?? this._context.resolveRide ?? this._context.worldPorts?.resolveRide,
         getGroundHeight: getTerrainHeight,
         isWalkableGround,
         enableFloatingArchipelago: this._options.enableFloatingArchipelago === true,

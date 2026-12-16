@@ -92,7 +92,9 @@ const result = transfer.execute({
 <a id="serving"></a>
 ## 餐桌、菜品与份额
 
-餐桌上放与取沿用 surface。菜品可单独搬运时交 itemSpec，餐厅的就座权沿用 seat。**用餐**由餐饮域处理。主控将下面的纯数据旁单与具体菜品目录键配对，WP-15H 的 readMealBinding 负责读取。它独立于 atomicSpec 的 20 种口，尚待接入。示意变量要替换为受信目录里的真实 ID。
+餐桌上放与取沿用 surface。菜品可单独搬运时交 itemSpec，餐厅的就座权沿用 seat。**用餐**由餐饮域处理。主控将下面的纯数据旁单与具体菜品目录键配对，[readMealBinding](../../src/domain/dining/MealBinding.js) 负责读取。它独立于 atomicSpec 的 20 种口。示意变量要替换为受信目录里的真实 ID。
+
+主机经 `worldPorts.dining` 提供 hasRecipe、hasItem、resolve(dishUid)、positionOf(actorId)、authorize 和可选的 onServing。先把角色真正落座，再经 [DiningSessionCoordinator](../../src/extensions/life/DiningSessionCoordinator.js) 的 consumePortion 提交。首份移交整盘，后续份读餐桌存档，末份返器皿。效果由原烹饪服务结算，投影失败只重绘。按 [两人实配方用例](../../tests/turn16-interactions.test.js) 复跑满包与冷读档。
 
 ~~~js
 const servingSpec = {

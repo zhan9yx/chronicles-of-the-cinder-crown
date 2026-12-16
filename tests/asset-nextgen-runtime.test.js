@@ -507,7 +507,7 @@ test('four hinged panels tuck on the ground, glide and flap, with selectable vie
   try {
     const viewer=Object.create(AssetMuseumViewer.prototype);
     AssetMuseumViewer.prototype._configurePreview.call(viewer,h,false);
-    assert.deepEqual(bar.children.slice(0,6).map(b=>b.textContent),['待机','行走','奔跑','攻击','特技','暂停']);
+    assert.deepEqual(bar.children.slice(0,6).map(b=>b.textContent),['待机','行走','奔跑','攻击','飞行','暂停']);
     bar.children.find(b=>b.textContent==='吐息').onclick();
     assert.equal(viewer.activeClip,'attack_breath');
     assert.equal(viewer.clipTime,0);

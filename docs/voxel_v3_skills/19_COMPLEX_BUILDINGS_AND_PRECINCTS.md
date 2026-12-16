@@ -54,7 +54,7 @@ node --test tests/turn15-contracts.test.js
 1. ID 用小写字母开头的字母、数字、下划线，至多 64 字符。长度量到毫米，位置允许负值。组的 atM 是旋转后的最小角，边界左闭右开。repeat 是站址局部固定三轴上的正整数计数；turn=0/1/2/3 绕 +Y 转 0/90/180/270 度，旋转的是模块，奇数交换宽深。局部 +Z 指正面，正西朝向取 3。布置点为旋转后地块底面中心。空院、层间挑空、缺跨和错层用不同组留出。相邻可共边，不得重叠。
 2. 同一 choices 内模块必须同原始尺寸、同 interfaceId。接口另交局部接边图，注明承重线、地面标高、洞口中心及外法线、通行宽高、门扇扫掠、窗台与管道边界。门厅必须能接真实楼梯，转角至少两条对应轴线。检验不同房型与各朝向的最坏组合；一张平面图不能证明门洞存在。只有单个选项的组固定。无障碍房、任务房和已入住客房用确切地址固定选择，数量配额由规划者预分配。
 3. `readComplexPlan(raw)` 只建组表。`complexCell(plan,'east',[2,0,0],{siteId:'harbour',seed:7})` 只解析指定格。实例键为 JSON 数组编码的 [站址,计划,组,ix,iy,iz]。布局修订和种子参与选择，交换列表顺序不改变选择。pin 限兼容集。组名或编号体系改变须提交迁移表。显示房号另映射，换房型、切画质与反复入住要能找回同一处门锁和寄存格。
-4. 工厂只交几何原型与旁单。绑定表另列 planId、revision、moduleId、源文件、内容摘要、三档原点与包络、interfaceId 对应接边图、动态节点、碰撞、门口与证据目录。地图与房间服务归主控。**布局文件仅接受示例字段**。通达、租约、地形、审批的接口见 K–P，待下一批实现。
+4. 工厂只交几何原型与旁单。绑定表另列 planId、revision、moduleId、源文件、内容摘要、三档原点与包络、interfaceId 对应接边图、动态节点、碰撞、门口与证据目录。地图与房间服务归主控。**布局文件仅接受示例字段**。通达、租约、地形和审批按下方接口交接。
 
 ## 从一跨走到整个街区
 
@@ -73,7 +73,13 @@ node --test tests/turn15-contracts.test.js
 
 - 复用 [距离策略](../../src/core/asset_runtime/AssetCadence.js) 的 35 / 95 / 240 m 和内室 8 m 进入、13 m 退出滞回，以上为起调值。超远地标如需持续可见，另审地平线代理。门内可见区域和已占用区优先。近档保留人眼尺度细节，中档合并楼板、窗列和屋瓦，远档按翼烘焙遮蔽和轮廓，剔除内部陈设。画廊 LOD1 不等于世界远景。
 - 以 [现有预算](../../src/core/asset_runtime/DesktopRenderBudgetManager.js) 为整帧上限。balanced 为 90 万顶点、45 万三角、88 颜色批、36 阴影批、32 骨架、160 MiB 缓冲。每次先扣除街道、植被、角色与特效。例，2,884 格各绘 1,000 顶点已达 288.4 万，实例化也超额。按可见实例累乘顶点与三角，分组和透明双遍另计，底层数组按引用去重；不可见常驻档、实例矩阵、纹理与阴影贴图另报驻留。实测 low 和 balanced，记录硬件、分辨率、峰值、CPU/GPU 帧时 p50/p95、进门尖峰和反复卸载后的驻留差。目标 60 fps 档按 16.7 ms 检查整帧 p95，未测硬件不许承诺。
-- 当前 `eng:complex` 验结构、尺寸、重复、重叠、入口索引、地址首尾和占地。输出 geometry、routes、frameCost 为 unverified。严格放行还需 K–P、真实模块、独立审稿和整场实机回放。
+- `eng:complex` 验结构、尺寸、重复、重叠、入口索引、地址首尾和占地。输出 geometry、routes、frameCost 为 unverified。正式放行另走以下流程。
+
+## 交付、复核和接入
+
+1. 对照 [证据测试](../../tests/complex-evidence.test.js) 准备 surveys.json、journeys.json、costs.json、current.json、receipts.json 和可选 previous.json。源文件与实拍 PNG 使用证据目录内的相对路径。单计划直接用 DIR，多计划各放在 DIR/计划ID。首轮用 `npm run eng:complex-review -- --plan FILE --evidence DIR --json` 核实缺项和 reviewDigest，独立复审者回看同版全程录像、签署对应摘要后追加 `--strict` 重验。图像跨计划复用、错版、少档或缺整帧成本都要重交。
+2. 仅从严格通过的 `items[].review` 取部署记录。可信会话用 [ComplexWorld](../../src/app/ComplexWorld.js) 装配 worldPorts.complexes。每项给 spec、siteId、transform、sample、protectedAreas、review、measure、interest 以及场景与资源服务。library 是模块 ID 到近中远三档的 Map，同模块各档 digest 均指向签收的同一源文件。试建时选取覆盖全部候选模块的布置，每种候选房型都要有真实测量。planDigest 绑定规范化后的总图，即使沿用旧版本号，改动位置也会拒收。更改模块或总图要重新审签、换代，存档只提供变化的门牌、选项与服务 ID。
+3. measure(site) 返回实格 interiors、cells、portals、targets 及关闭状态。室内通路、街口与两侧接缝共同证明往返。interest(site,position) 返回局部 box、世界 focus、visible、occupied、pinned 和整数 revision，变更时更新 revision，隐藏时给 null。按段申请 caps，原型共享静态缓冲，acquire 为室内与动态件返回 root、release。otherRoots 提供其余场景成本。按 [跨门回归](../../tests/turn16-complex-runtime.test.js) 检查预算不足、延迟、失败、换房、撤销与读档。旧安全面保留到新面通过，onTransition 成功后才开放通行。
 
 ## 试制派工
 

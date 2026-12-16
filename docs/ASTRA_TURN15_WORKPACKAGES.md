@@ -2,7 +2,11 @@
 
 [总控入口](PRODUCTION_WORKFLOW.md) · [诊断](TURN15_WORLD_REVIEW.md) · [派发源](engineering/astra_turn15_fleet.json) · [复验对象](review_annotations/batch_20261216_02_review.json) · [巨构 Skill](voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md)
 
-## 开工与交付
+## Turn 16 落地状态
+
+A–P 的 32 个实现文件与 16 套独立测试均已收齐。Astra 在同一会话内直接派出四条工作线并合流。下方保留原始写锁、接口和独立开发说明，验收从[总控接入表](PRODUCTION_WORKFLOW.md)与 `tests/turn16-*.test.js` 开始。已有文件用 `npm run eng:fleet -- --wave all` 复核归属。空目录预检和单席干净树检查仅用于首次派发。
+
+## 原始开工与交付
 
 主控先收下本轮工作树，所有隔离工作树从含下列协议和两份研究布局的**同一新基线**起步。仅有 be8a991 的分支缺协议。模型统一为 `gpt-6.3-astra`，`reasoningEffort=xhigh`。先读 AGENTS、CLAUDE 和总控 §0。每席限下表两份新模块和一套测试。导出顺序与文件顺序相同。仅导入同步基线和本席文件，跨席输入用下述结构的本地夹具，拒绝执行素材回调。既有入口、资源绑定、授权、存档迁移、包、文档、画廊、依赖与 npm 均由后续合流席维护。封存契约、展馆标记、扫描器产物和在途云端模块只读。
 

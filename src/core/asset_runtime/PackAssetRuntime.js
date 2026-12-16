@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { motionTerrain } from '../creature_motion/MotionTerrain.js';
 import { resolveFixtureWater } from '../water/FixtureLayout.js';
 import { VoxelCraftGrid } from '../VoxelCraftKernel.js';
 import { DesktopRenderBudgetManager, desktopProfiles } from './DesktopRenderBudgetManager.js';
@@ -56,7 +57,8 @@ function ignoreProxy() {}
 
 /** Shares proxy geometry with the hydrator prototype scope. Instances live in the zone scope. */
 export class PackAssetRuntime {
-  constructor(profile,world) {
+  constructor(profile,world,sampleGroundY) {
+    this.sampleGroundY=sampleGroundY;
     this.world = world;
     this.followQuality = !profile;
     this.materials = new SpecialMaterialChannels();
@@ -86,9 +88,10 @@ export class PackAssetRuntime {
 
   prepare(template,visual,grid,scope,convert,entry,lod=0) {
     if (!template) return;
-    if (visual.bindMotion && visual.motionProfile) {
+    if (visual.bindMotion && (visual.motionProfile || visual.motionFit)) {
       template.userData.bindMotion = visual.bindMotion;
-      template.userData.motionProfile = visual.motionProfile;
+      template.userData.motionProfile = visual.motionProfile ?? {};
+      template.userData.motionFit = visual.motionFit;
     }
     for (const key of featureChannels) {
       if (visual[key]) template.userData[key] = visual[key];
@@ -144,6 +147,7 @@ export class PackAssetRuntime {
       if (dna && meta.bindMotion) {
         const id = meta.placementId??(zone.zoneKey+'_'+root.position.x+'_'+root.position.z);
         const actor = {root,driver:meta.bindMotion(root,dna,id),point:new THREE.Vector3(),params:{}};
+        if (meta.motionFit) actor.terrain=motionTerrain(root,this.sampleGroundY);
         this.poses.add(actor);
         zone.scope.trackDisposable(()=>this.poses.delete(actor));
       }
@@ -190,13 +194,14 @@ export class PackAssetRuntime {
       this.frustum.setFromProjectionMatrix(this.clip);
     }
     const frame = this.budget.update(focus,seconds,camera?.isCamera ? this.frustum : null);
-    for (const {root,driver,point,params} of this.poses) {
+    for (const {root,driver,point,params,terrain} of this.poses) {
       if (!root.visible) continue;
       root.getWorldPosition(point);
       params.distance = Math.hypot(point.x-focus.x,point.y-(focus.y??0),point.z-focus.z);
       if (params.distance>=95) continue;
       if (frame.rigs>=this.budget.caps.rigs) { frame.frozen++; continue; }
       frame.rigs++;
+      terrain?.(params);
       driver.update(seconds,root.userData.clip??'idle',params);
     }
     this.driver.update(seconds,hour,focus);

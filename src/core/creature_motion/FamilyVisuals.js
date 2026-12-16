@@ -98,7 +98,7 @@ function bindModel(handle, ctx, scope) {
     const driver = handle.bindMotion(group, ctx.motionProfile, ctx.instanceId);
     if (typeof driver?.dispose === 'function') scope.trackDisposable(driver);
     if (typeof driver?.update !== 'function') throw TypeError('Invalid creature pose binding');
-    return { group, sample:driver.update.bind(driver) };
+    return { group, sample:driver.update.bind(driver), motion:driver.handle };
   }
   return { group, sample:handle.animate.bind(handle) };
 }
@@ -201,7 +201,7 @@ export class FamilyVisuals {
       const channels = this.channels ?? new SpecialMaterialChannels();
       if (ownsChannels) scope.trackDisposable(channels);
       const ctx = { look, appearance:saved, lodLevel:lod, channels, instanceId:saved.actorId,
-        phase:phaseFor(saved.actorId), motionProfile:entry.motionProfile, availableActions:entry.availableActions };
+        phase:phaseFor(saved.actorId), motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions };
       const handle = this.build(entry, ctx);
       if (typeof handle?.dispose !== 'function') throw TypeError('Missing creature handle or disposal');
       scope.trackDisposable(handle);
@@ -214,7 +214,7 @@ export class FamilyVisuals {
           (handle.motionProfile?.archetype && handle.motionProfile.archetype !== type)) {
         throw TypeError('Creature rig locomotor mismatch');
       }
-      const { group, sample } = bindModel(handle, ctx, scope);
+      const { group, sample, motion=handle } = bindModel(handle, ctx, scope);
       group.userData.familyLook = look;
       if (look !== requested) group.userData.requestedLook = requested;
       const availableActions = Object.freeze([...spec.availableActions]);
@@ -229,7 +229,8 @@ export class FamilyVisuals {
         for (const frame of rigid) compensateMountedNodeRigidWorldMatrix(frame);
         return true;
       };
-      return { group, availableActions, animate, dispose:() => scope.dispose() };
+      return { group, availableActions, animate, motionFit:handle.motionFit,
+        get motionState(){return motion.motionState;}, dispose:() => scope.dispose() };
     } catch (error) {
       scope.dispose();
       throw new Error('Family visual ' + look.familyId + ' LOD' + lod + ' ' + error.message, { cause:error });

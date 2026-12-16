@@ -1019,7 +1019,9 @@ const CORE_COMPANION_PLACEMENTS = {
 };
 
 class CinderCrownSteamApp {
-  constructor() {
+  constructor({worldPorts} = {}) {
+    // Host capabilities are supplied by the application, never the URL or save.
+    this.worldPorts = worldPorts ?? {};
     this._headlessPolicy = resolveHeadlessPolicy({
       search: typeof location !== 'undefined' ? location.search : '',
       userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : '',
@@ -4128,6 +4130,8 @@ class CinderCrownSteamApp {
     return {
       sessionId: info.sessionId || this._activeSessionId || 'default',
       featureId: info.featureId || null,
+      diningAuthority: this.worldPorts?.dining,
+      resolveRide: this.worldPorts?.resolveRide,
       actorId: heroId,
       localPeerId: this._localCoopPeerId || `peer_${String(this.seed || 'hero').slice(0, 6).toLowerCase()}_01`,
       clock: this.worldClock ? this.worldClock.asReadonly?.() || this.worldClock : null,
@@ -18907,6 +18911,7 @@ class CinderCrownSteamApp {
 
     // 3. Mount Terrestrial & Aerial Flight Mount Controller (+32m True 3D Skyriding & 5 Skybound Floating Ruin Islands)
     this.mountController = new MountAndFlightController3D({
+      resolveRide: this.worldPorts?.resolveRide,
       seed: this.seed,
       scene: this.renderer3d.scene,
       cameraController: this.renderer3d.cameraController,
@@ -20419,9 +20424,9 @@ class CinderCrownSteamApp {
     const heroEnt = this.worldEntities.find((e) => e.id === hero?.id);
     if (!hero || !heroEnt) return { ok: false, reason: 'no_rider' };
 
-    this.activePaths.delete(hero.id);
-    const res = mc.mountUp(heroEnt.mesh, resolvedId, options);
+    const res = mc.mountUp(heroEnt.mesh, resolvedId, { ...options, actorId: hero.id });
     if (res?.ok) {
+      this.activePaths.delete(hero.id);
       this.audio?.playUiClick?.();
       const cat = MOUNT_CATALOG[resolvedId];
       this.hud?.showRegionBanner?.(

@@ -46,3 +46,5 @@ const jacket = {
 ## 从软区提示到可穿戴实物
 
 绯绒披风的领扣用硬件，背幅与下摆用面片。按 `hybridRenderHints.softClothZones` 的实际边界交逐区映射，每个软区有唯一 zoneId、对应 clothPanels、标准 socketId 和 top 钉边。旧 clavicle_bridge 或 spine_upper 由适配表映射至实际锚，如 cape.root，重算本地坐标。拍穿戴模式而非展架。逐区关掉面片，应只剩硬件和内衬。软区提示本身不生成面片。I 席校验缺区与映射，复用既有步进器，避免双层。另交急转、逆风、低头、蹲伏、跨 12/95 m、暂停恢复和双人换色的证据。裙摆、袖口、旗带按各自固定边和碰撞体复用。
+
+在穿戴描述符上提供 `boneMap`。有软区声明时，[WearableMounts](../../src/avatar/WearableMounts.js) 逐一核对软区名、实片、钉边和映射。出现 DRAPE_GAP 时保留旧装并按 [DrapeZones](../../src/avatar/DrapeZones.js) 的 gaps 补件。近距模拟、中距风动、远距或暂停冻结，回程分别进到 93 m 与 11.5 m 以内恢复。切档首帧清除旧速度。用 `tests/drape-zones.test.js` 与 `tests/turn16-interactions.test.js` 复验。

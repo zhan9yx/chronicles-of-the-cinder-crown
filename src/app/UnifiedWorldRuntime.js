@@ -1,3 +1,4 @@
+import { ComplexWorld } from './ComplexWorld.js';
 import { chooseIntent } from '../input/prompts/IntentPriority.js';
 import { RaidRuntime } from '../party/raid/RaidRuntime.js';
 import { ResidentInteractions } from './ResidentInteractions.js';
@@ -20,6 +21,7 @@ export class UnifiedWorldRuntime {
     this.epoch=this.tickId=this.simMs=this.elapsed=0;
     this.raid=new RaidRuntime(this.key,game.party[0].id);
     this.syncParty();
+    this.complexes=new ComplexWorld(game);
     this.wild=new WildernessStream(game,game.worldPorts);
     this.residents=new ResidentInteractions(game,this.raid,game.worldPorts);
     this.keydown=e=>this.shortcut(e);
@@ -163,6 +165,10 @@ export class UnifiedWorldRuntime {
       this.room=session ? new OnlineCombatView(g,session) : null;
     }
     const pause=this.paused();
+    if (!pause && this.complexes) {
+      if (!this.complexes.initialized) this.complexes.restore();
+      this.complexes.step(g.party[0].position,underground);
+    }
     // Room gameplay ticks own combat and the calendar. Port leases, fuel and
     // regrowth still need a monotonic simulation clock, on the host alone.
     if (session?.role==='host' && !pause && !this.room.active && dt>0) {
@@ -225,7 +231,7 @@ export class UnifiedWorldRuntime {
     const live=!this.online && this.battle && g.combat.inCombat;
     return structuredClone({version:1,key:this.key,mode:this.mode,epoch:this.epoch,tickId:this.tickId,simMs:this.simMs,
       previousSeconds:this.previousSeconds,raid:this.raid.serialize(),wild:this.wild.serialize(),
-      residents:this.residents.serialize(),recruits:g.party.filter(u=>u.raidCompanion),
+      complexes:this.complexes.serialize(),residents:this.residents.serialize(),recruits:g.party.filter(u=>u.raidCompanion),
       battle:live?this.battle.serialize():null,
       rules:live && !g.seedQuestRuntime?.combatPending ? g.combatService.serializeCombatState():null});
   }
@@ -233,6 +239,7 @@ export class UnifiedWorldRuntime {
   restore(s) {
     if (s.version!==1 || this.key!==s.key || !Object.hasOwn(modes,s.mode)) throw Error('World session mismatch');
     const g=this.game;
+    this.complexes.restore(s.complexes);
     for (const key of ['mode','epoch','tickId','simMs','previousSeconds']) this[key]=s[key];
     this.wild.restore(s.wild);
     this.residents.restore(s.residents);
@@ -279,6 +286,7 @@ export class UnifiedWorldRuntime {
     this.room?.dispose();
     this.view?.dispose();
     this.battle?.dispose();
+    this.complexes.dispose();
     this.wild.dispose();
     this.residents.brain.dispose();
   }

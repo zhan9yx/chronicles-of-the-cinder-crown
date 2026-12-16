@@ -2,6 +2,7 @@ import { createSettlementTopology } from '../world/topology/SettlementTopology.j
 import { worldSight } from './WorldSight.js';
 import { families } from '../ai/ecology/FamilyCatalog.js';
 import { terrain } from '../world/placement/PlacementCandidates.js';
+import { motionTerrain } from '../core/creature_motion/MotionTerrain.js';
 import { FamilyRuntime } from './FamilyRuntime.js';
 import { worldRegistry } from '../content/world_registry/index.js';
 import { catalogLoadout } from '../ai/ecology/MoveRepertoire.js';
@@ -60,6 +61,7 @@ export class WildernessStream {
     this.mounted = new Set();
     this.dormant = new Map();
     this.entities = new Map();
+    this.awaitingVisual = new Set();
     this.goals = new Map();
     const species=ports.species ?? families.residents;
     this.species=species;
@@ -159,19 +161,58 @@ export class WildernessStream {
     g._primeUnitV10CombatStats?.(unit);
     unit.hp = Math.max(1,Math.round(unit.maxHp*a.hpRatio));
     const ent = g._spawnUnitEntity(unit,{kind:'camp_resident',archetype:skins[species] ?? species});
-    const visual = this.ports.buildMonster?.(look) ?? this.population.visual(look,1) ?? (species==='mire_slime'?buildSlimeExemplar({
+    const catalog=g.worldDirector?.packWorldHydrator;
+    const deferred=catalog?.loadFamilyEntries && !this.ports.buildMonster &&
+      !this.ports.resolveFamily && !this.ports.familyEntries && families.profiles[species];
+    if (deferred) {
+      this.awaitingVisual.add(a.actorId);
+      this.requestModels(catalog,a.actorId);
+    }
+    const visual = this.ports.buildMonster?.(look) ?? (deferred?null:this.population.visual(look,1)) ??
+      (species==='mire_slime'?buildSlimeExemplar({
       lodLevel:1,channels:g.worldDirector?.packWorldHydrator?.assetRuntime?.materials,
       phase:this.roll(a.actorId+'/phase')*Math.PI*2,
       gelColor:{frost:0x80bdea,volcanic:0xcb614a,swamp:0x77ae58,coastal:0x4daac6}[look.biomeId],
     }):null);
-    if (visual) {
-      for (const child of ent.mesh.children) if (child!==ent.ringMesh) child.visible=false;
-      ent.mesh.add(visual.group);
-      visual.group.traverse(n=>{n.userData.entity=ent;});
-      ent.campVisual = visual;
-    }
+    if (visual) this.attachVisual(ent,visual);
     this.entities.set(a.actorId,ent);
     this.dirty=true;
+  }
+
+  requestModels(catalog,actorId) {
+    if (this.modelSource===catalog && this.loadingModels) return;
+    this.modelSource=catalog;
+    this.modelsReady=false;
+    const pending=catalog.loadFamilyEntries().then(entries=>{
+      if (this.disposed || this.loadingModels!==pending) return;
+      if (catalog!==this.game.worldDirector?.packWorldHydrator || !entries.length) {
+        this.loadingModels=null;
+        return;
+      }
+      this.population.installVisuals(entries,this.ports.familyChannels??catalog.assetRuntime?.materials);
+      this.modelsReady=true;
+    }).catch(error=>{
+      if (this.disposed || this.loadingModels!==pending) return;
+      this.loadingModels=null;
+      this.ports.onFamilyGap?.(actorId,error.message);
+    });
+    this.loadingModels=pending;
+  }
+
+  attachVisual(ent,visual) {
+    const g=this.game;
+    ent.campVisual?.dispose();
+    ent.campVisual?.group.removeFromParent();
+    ent.motionTerrain=null;
+    for (const child of ent.mesh.children) if (child!==ent.ringMesh) child.visible=false;
+    ent.mesh.add(visual.group);
+    visual.group.traverse(n=>{n.userData.entity=ent;});
+    ent.campVisual = visual;
+    if (visual.motionFit) ent.motionTerrain=motionTerrain(visual.group,(x,z)=>{
+      if (g.worldDirector?.getWalkableY) return g.worldDirector.getWalkableY(x,z);
+      const plane=this.graph?.sampleMacro?.(x,z);
+      return plane?.walkableY??plane?.height;
+    });
   }
 
   remove(id) {
@@ -184,6 +225,7 @@ export class WildernessStream {
     if (index>=0) g.worldEntities.splice(index,1);
     if (g.hoveredEntity===ent) g.hoveredEntity=null;
     this.entities.delete(id);
+    this.awaitingVisual.delete(id);
     this.goals.delete(id);
     this.dirty=true;
   }
@@ -248,11 +290,22 @@ export class WildernessStream {
   }
 
   animate(dt,time,timelines) {
+    // Attach at most one visible family per frame. Never capture an actor in
+    // a loader callback: the camp can unload or change its roster in flight.
+    let canBuild=this.modelsReady && this.awaitingVisual.size>0 &&
+      this.modelSource===this.game.worldDirector?.packWorldHydrator;
     for (const [id,e] of this.entities) {
       const d=this.goals.get(id), p=e.unit.position;
+      if (canBuild && this.awaitingVisual.has(id) && distance(p,this.game.party[0].position)<95) {
+        this.awaitingVisual.delete(id);
+        const visual=this.population.visual(e.unit.monsterAppearance,1);
+        if (visual) this.attachVisual(e,visual);
+        canBuild=false;
+      }
       const dest=!this.game.combat.inCombat && d?.destination;
       const active=timelines?.find(t=>t.actorId===id);
       const moving=dest && distance(p,dest)>0.35;
+      const startX=p.x,startZ=p.z;
       if (moving) {
         const k=Math.min(1,dt*1.55/distance(p,dest));
         e.mesh.rotation.y=Math.atan2(dest.x-p.x,dest.z-p.z);
@@ -267,7 +320,16 @@ export class WildernessStream {
       const clip=e.unit.hp<=0?'death':active?.clip ?? (moving?'walk':d?.clip ?? 'idle');
       e.animState=clip==='death'?'dead':clip;
       const h=e.campVisual;
-      h?.animate(time,h.availableActions.includes(clip)?clip:'idle',active?{actionElapsed:active.elapsedMs/1000}:{});
+      if (h) {
+        const params=active?{actionElapsed:active.elapsedMs/1000}:{};
+        if (e.motionTerrain) {
+          e.motionTerrain(params);
+          if (moving && dt>0) params.speedMps=Math.hypot(p.x-startX,p.z-startZ)/dt;
+          if (clip==='graze') params.forageTarget=this.ports.forageTarget?.(id,d);
+          params.distance=distance(p,this.game.party[0].position);
+        }
+        h.animate(time,h.availableActions.includes(clip)?clip:'idle',params);
+      }
     }
   }
 
@@ -281,6 +343,7 @@ export class WildernessStream {
   }
 
   dispose() {
+    this.disposed=true;
     this.hide();
     this.population.dispose();
     this.camps.dispose();

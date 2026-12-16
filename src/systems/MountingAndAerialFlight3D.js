@@ -20,6 +20,8 @@
  */
 
 import * as THREE from 'three';
+import { checkRide } from '../world/riding/RidePolicy.js';
+import { resolveRiderFrame } from '../world/riding/RiderFrame.js';
 import {
   MAT_MATTE,
   MAT_METAL,
@@ -3472,6 +3474,10 @@ function buildEmeraldDrakeBundle(id, vs) {
  * 4. `buildMount3DRig` — Articulated Mount Rig Builder & Multi-Joint Animator
  * ========================================================================== */
 
+// Only locally built stable rigs can use legacy access. A borrowed creature
+// cannot impersonate one by copying its id, userData, or socket labels.
+const stableRigs = new WeakMap();
+
 /**
  * Instantiates an articulated 0.038m 3D micro-voxel mount rig from `MOUNT_CATALOG`
  * using cached `BufferGeometry` prototypes, complete with `saddleAnchor`, calibrated
@@ -3492,6 +3498,7 @@ export function buildMount3DRig(mountId, options = {}) {
 
   const root = new THREE.Group();
   root.name = `MountRig3D_${canonicalId}`;
+  stableRigs.set(root,canonicalId);
 
   const attitudePivot = new THREE.Group();
   attitudePivot.name = 'mountAttitudePivot';
@@ -5977,6 +5984,8 @@ function restoreBoneSnapshot(bone, snap) {
 
 export class MountAndFlightController3D {
   constructor(options = {}) {
+    this._resolveRide = options.resolveRide;
+    this._ride = null;
     this.scene = options.scene || null;
     this.cameraController = options.cameraController || null;
     this.getGroundHeight = typeof options.getGroundHeight === 'function' ? options.getGroundHeight : () => 0;
@@ -6526,6 +6535,46 @@ export class MountAndFlightController3D {
    * B. Zero-Clipping 3D Rider Seating Fusion (`mountUp` / `dismount` / `[V]`)
    * ---------------------------------------------------------------------- */
 
+  // The resolver is injected by the host, never read from the mount model or action options.
+  // For a domestic animal its pending request and eventual slot come from AnimalBonds.
+  _readRide(actorId,mountId,mountGroup,phase) {
+    const current = phase === 'update' ? this._ride : this._restoringRide;
+    try {
+      const facts = this._resolveRide?.({actorId,mountId,mountGroup,phase});
+      if (!current && (!this._resolveRide || facts?.legacy === true)) return {ok:true,legacy:true};
+      if (!facts || (current && (facts.animalId !== current.animalId || actorId !== current.actorId ||
+          (phase === 'update' && current.bonds !== facts.bonds))))
+        return {ok:false,reason:'missing_ride_authority'};
+      const {bonds,animalId,seat,pelvisLocal} = facts;
+      const domestic = bonds?.rideFacts(animalId,actorId);
+      if ((bonds || current?.slotId) && (!domestic?.trusted ||
+          (current ? domestic.slotId !== current.slotId : domestic.slotId || !domestic.requestId)))
+        return {ok:false,reason:'missing_ride_request'};
+      // A blocked exit can delay dismounting. It must not eject an existing
+      // rider onto the same obstruction while the mount travels past it.
+      const permission = checkRide({...facts,actorId,mountId,bond:domestic ?? facts.bond,
+        exitClear:phase === 'update' || facts.exitClear === true});
+      if (!permission.ok) return permission;
+      const frame = resolveRiderFrame({seat,boneWorld:facts.boneWorld,pelvisLocal});
+      if (!frame.ok) return frame;
+      return {ok:true,actorId,animalId,bonds,requestId:domestic?.requestId,
+        slotId:current?.slotId,world:frame.world};
+    } catch {
+      return {ok:false,reason:'missing_ride_authority'};
+    }
+  }
+
+  _syncRiderFrame() {
+    const mesh = this.activeRiderMesh;
+    if (!this._ride) return;
+    // Cancel the socket's inherited scale without lossy decomposition into local TRS.
+    const world = new THREE.Matrix4().fromArray(this._ride.world).scale(this._savedRiderState.localScale);
+    mesh.matrixAutoUpdate = false;
+    mesh.matrix.copy(mesh.parent.matrixWorld).invert().multiply(world);
+    mesh.matrixWorldNeedsUpdate = true;
+    mesh.updateMatrixWorld(true);
+  }
+
   mountUp(riderEntity, mountId = this.selectedMountId, options = {}) {
     if (this.inTurnBasedCombat) {
       return { ok: false, reason: 'blocked_in_turn_based_combat' };
@@ -6548,14 +6597,24 @@ export class MountAndFlightController3D {
       return { ok: false, reason: 'invalid_rider_entity' };
     }
 
+    const liveActorId = riderEntity?.actorId ?? riderMesh.userData?.actorId ??
+      riderMesh.userData?.entity?.id ?? (!riderEntity.isObject3D ? riderEntity.id : null);
+    if (this._resolveRide && liveActorId != null && options.actorId != null &&
+        String(liveActorId) !== String(options.actorId)) return {ok:false,reason:'invalid_identity'};
     const riderActorId = String(
       options.actorId ||
-      riderEntity?.actorId ||
+      liveActorId ||
       riderEntity?.id ||
-      riderMesh.userData?.actorId ||
       riderMesh.uuid ||
       'player'
     );
+    if (this._ride && this._ride.actorId !== riderActorId) return {ok:false,reason:'occupied'};
+    const ride = this._readRide(riderActorId,targetMountId,options.mountGroup,
+      this._restoringRide ? 'restore' : 'mount');
+    if (!ride.ok) return ride;
+    if (ride.legacy && options.mountGroup && stableRigs.get(options.mountGroup) !== targetMountId)
+      return {ok:false,reason:'missing_ride_authority'};
+    if (!ride.legacy && !this.unlockedMounts.has(targetMountId)) return {ok:false,reason:'mount_locked'};
 
     // If an external pre-spawned mountGroup is targeted and already occupied by another actor, reject immediately
     if (options.mountGroup?.interactionSocket) {
@@ -6662,7 +6721,8 @@ export class MountAndFlightController3D {
     }
 
     if (this.isMounted) {
-      this.dismount('switch_mount');
+      const released = this.dismount('switch_mount');
+      if (!released.ok) return released;
     }
 
     const terrainY = this.getGroundHeight(startPos.x, startPos.z);
@@ -6678,6 +6738,7 @@ export class MountAndFlightController3D {
       localPos: riderMesh.position.clone(),
       localRot: riderMesh.rotation.clone(),
       localScale: riderMesh.scale.clone(),
+      matrixAutoUpdate: riderMesh.matrixAutoUpdate,
       hadMeshWalkCapsuleKey: Object.prototype.hasOwnProperty.call(
         riderMesh.userData || {},
         'walkCapsulePaused'
@@ -6696,17 +6757,6 @@ export class MountAndFlightController3D {
       rightLeg: captureBoneSnapshot(riderRig?.rightLegPivot || riderMesh.rightLegPivot),
     };
 
-    if (this.cameraController) {
-      this._savedCameraState = {
-        distance: this.cameraController.distance,
-        maxY: this.cameraController.bounds?.maxY ?? 70,
-        maxDistance: this.cameraController.maxDistance ?? 58,
-      };
-      if (this.cameraController.bounds && this.cameraController.bounds.maxY < terrainY + MAX_FLIGHT_ALTITUDE_AGL + 25) {
-        this.cameraController.bounds.maxY = terrainY + MAX_FLIGHT_ALTITUDE_AGL + 25;
-      }
-    }
-
     const mountGroup =
       options.mountGroup && options.mountGroup.isObject3D
         ? options.mountGroup
@@ -6714,9 +6764,14 @@ export class MountAndFlightController3D {
     if (!mountGroup.interactionSocket || !mountGroup.dismountSockets) {
       attachBaseMountSockets3D(mountGroup, { mountId: targetMountId, catalogEntry: entry });
     }
+    if (!mountGroup.saddleAnchor) {
+      mountGroup.saddleAnchor = mountGroup.saddleSocket;
+      if (!mountGroup.saddleAnchor.parent) mountGroup.add(mountGroup.saddleAnchor);
+    }
 
     // Reserve SaddleSocket exclusively in InteractionSocketRegistry
-    if (!this.socketRegistry.getSocket(mountGroup.interactionSocket.id)) {
+    const registered = this.socketRegistry.getSocket(mountGroup.interactionSocket.id);
+    if (!registered) {
       this.socketRegistry.registerSocket(mountGroup.interactionSocket);
     }
     const resv = this.socketRegistry.beginInteraction(
@@ -6738,6 +6793,33 @@ export class MountAndFlightController3D {
         errorCode: resv.code || 'SOCKET_OCCUPIED',
         mountId: targetMountId,
       };
+    }
+    if (ride.bonds && !ride.slotId) {
+      const slotId = resv.reservation.reservationId;
+      let result;
+      try {
+        result = ride.bonds.apply({type:'slotResult',actorId:ride.animalId,
+          eventId:JSON.stringify(['ride',ride.animalId,ride.requestId]),
+          payload:{ownerId:riderActorId,requestId:ride.requestId,accepted:true,slotId}});
+      } catch { result = {ok:false,reason:'ride_request_failed'}; }
+      if (!result?.ok) {
+        resv.driver.cancelSync('USER_CANCELLED');
+        if (!registered) this.socketRegistry.unregisterEntity(mountGroup.interactionSocket.entityId);
+        this._savedRiderState = null;
+        return result ?? {ok:false,reason:'ride_request_failed'};
+      }
+      ride.slotId = slotId;
+    }
+    this._ride = ride.legacy ? null : ride;
+    if (this.cameraController) {
+      this._savedCameraState = {
+        distance: this.cameraController.distance,
+        maxY: this.cameraController.bounds?.maxY ?? 70,
+        maxDistance: this.cameraController.maxDistance ?? 58,
+      };
+      if (this.cameraController.bounds && this.cameraController.bounds.maxY < terrainY + MAX_FLIGHT_ALTITUDE_AGL + 25) {
+        this.cameraController.bounds.maxY = terrainY + MAX_FLIGHT_ALTITUDE_AGL + 25;
+      }
     }
     mountGroup.interactionSocket.occupancy = 'occupied';
     mountGroup.interactionSocket.occupantId = riderActorId;
@@ -6804,6 +6886,7 @@ export class MountAndFlightController3D {
     this._applySeatedRiderPosture(0, 0.25);
     mountGroup.updateMatrixWorld(true);
     this._saddleWorldMatrix.copy((mountGroup.saddleSocket || mountGroup.saddleAnchor).matrixWorld);
+    this._syncRiderFrame();
 
     const heightScale = clamp(Number(riderMesh.scale?.y ?? 1.0) || 1.0, 0.88, 1.14);
     this._lastSolvedContactPose = solveHeightAdaptiveContactPose({
@@ -6836,6 +6919,15 @@ export class MountAndFlightController3D {
   dismount(reason = 'manual') {
     if (!this.isMounted || !this.activeRiderMesh) {
       return { ok: false, reason: 'not_mounted' };
+    }
+    const voluntary = this._ride && ['manual','switch_mount','hotkey_toggle_v','hotkey_toggle','hud_quick_bar'].includes(reason);
+    if (voluntary) {
+      let clear;
+      try {
+        clear = this._resolveRide({actorId:this._ride.actorId,mountId:this.activeMountId,
+          mountGroup:this.activeMountGroup,phase:'dismount'})?.exitClear;
+      } catch { clear = false; }
+      if (clear !== true) return {ok:false,reason:'unsafe_exit'};
     }
 
     const riderMesh = this.activeRiderMesh;
@@ -6892,6 +6984,15 @@ export class MountAndFlightController3D {
         this.yaw,
         this.position.y
       );
+    }
+    if (voluntary &&
+        (!this.isWalkableGround(safeGroundPos.x,safeGroundPos.z) ||
+          !Number.isFinite(this.getGroundHeight(safeGroundPos.x,safeGroundPos.z))))
+      return {ok:false,reason:'unsafe_exit'};
+    if (this._ride) {
+      const {bonds,animalId,actorId,slotId} = this._ride;
+      bonds?.releaseRide(animalId,actorId,slotId);
+      this._ride = null;
     }
 
     if (riderMesh.parent) {
@@ -6954,6 +7055,8 @@ export class MountAndFlightController3D {
 
     riderMesh.position.copy(safeGroundPos);
     riderMesh.rotation.set(0, this.yaw, 0);
+    riderMesh.updateMatrix();
+    riderMesh.matrixAutoUpdate = saved?.matrixAutoUpdate ?? true;
     riderMesh.updateMatrixWorld(true);
 
     this._syncExternalRiderEntityCoords(riderEntity, safeGroundPos, this.yaw);
@@ -8033,6 +8136,12 @@ export class MountAndFlightController3D {
 
     this._applySeatedRiderPosture(this.elapsedTime, clampedDt);
     this.activeMountGroup.updateMatrixWorld(true);
+    if (this._ride) {
+      const live = this._readRide(this._ride.actorId,this.activeMountId,this.activeMountGroup,'update');
+      if (!live.ok) return this.dismount('ride_revoked');
+      this._ride = live;
+      this._syncRiderFrame();
+    }
     this._saddleWorldMatrix.copy(this.activeMountGroup.saddleAnchor.matrixWorld);
     this.activeMountGroup.saddleAnchor.getWorldPosition(this._tmpSaddlePos);
     this._syncExternalRiderEntityCoords(this.activeRiderEntity, this.position, this.yaw);
@@ -8196,6 +8305,8 @@ export class MountAndFlightController3D {
       mountedSnapshot: this.isMounted
         ? {
             mountId: this.activeMountId,
+            ...(this._ride ? {ride:{actorId:this._ride.actorId,animalId:this._ride.animalId,
+              slotId:this._ride.slotId}} : {}),
             flightMode: this.flightMode,
             position: { x: this.position.x, y: this.position.y, z: this.position.z },
             yaw: this.yaw,
@@ -8307,7 +8418,16 @@ export class MountAndFlightController3D {
     const snapMountId = data.mountedSnapshot ? resolveCanonicalMountId(data.mountedSnapshot.mountId) : null;
     if (data.mountedSnapshot && riderEntityToRemount && MOUNT_CATALOG[snapMountId]) {
       const snap = data.mountedSnapshot;
-      const res = this.mountUp(riderEntityToRemount, snapMountId, { immediate: true });
+      this._restoringRide = snap.ride ?? null;
+      let res;
+      try {
+        res = this.mountUp(riderEntityToRemount, snapMountId, { immediate: true,
+          actorId:riderEntityToRemount.actorId ?? riderEntityToRemount.userData?.actorId ??
+            riderEntityToRemount.userData?.entity?.id });
+      } finally {
+        this._restoringRide = null;
+      }
+      if (snap.ride && !res.ok) return res;
       if (res.ok && snap.position) {
         const px = Number(snap.position.x || 0);
         const py = Number(snap.position.y || 0);

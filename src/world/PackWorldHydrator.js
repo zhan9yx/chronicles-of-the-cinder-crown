@@ -36,6 +36,7 @@ import { createZoneBlending } from '../app/WorldBlendingRuntimeAdapter.js';
 import * as THREE from 'three';
 import { createPackRegistry } from '../content/packs/PackRegistry.js';
 import { createRuntimePackLoader } from '../core/asset_runtime/RuntimePackLoader.js';
+import { readDescriptor } from '../core/asset_runtime/PackSources.js';
 import {
   GRAND_HUB_ANCHORS,
   resolveHubAnchorByLegacyId,
@@ -935,7 +936,8 @@ export class PackWorldHydrator {
       this._rootScope.track(this.rootGroup, { kind: 'mesh', category: 'scene_root' });
     }
 
-    this.assetRuntime = new PackAssetRuntime(options.desktopProfile,this.worldDirector);
+    this.assetRuntime = new PackAssetRuntime(options.desktopProfile,this.worldDirector,
+      (x,z)=>this._sampleGroundY(x,z,NaN));
     this._materials = new Map();
     this._packEntryMapCache = new Map();
     this._packLoadPromises = new Map();
@@ -1033,6 +1035,19 @@ export class PackWorldHydrator {
     return Promise.all(unique.map((id) => this._ensurePackLoaded(id)));
   }
 
+  // Only request the registered family collections. Reading a descriptor does
+  // not instantiate every variant, or select an arbitrary entry from a pack.
+  async loadFamilyEntries() {
+    if (this._disposed) return [];
+    const records=this.registry.listByDomain('fauna')
+      .filter(p=>p.enabled && p.modulePath?.startsWith('./fauna/creature_families_'));
+    // These are sculpt factories. Some entries have no createInstance and
+    // cannot go through bulk pack.load. Build only the selected look later.
+    const packs=await Promise.all(records.map(p=>readDescriptor(p)));
+    return this._disposed?[]:packs.flatMap(pack=>pack.entries.filter(
+      e=>e.creatureFamily && !replacementSystem(pack.packId,e)));
+  }
+
   _lookupPackEntrySync(packId, assetId) {
     if (!packId) return null;
     const entryMap = this._packEntryMapCache.get(packId);
@@ -1070,7 +1085,7 @@ export class PackWorldHydrator {
     let build;
     try {
       build=buildBuildingVisual(entry,{
-        motionProfile:entry.motionProfile, availableActions:entry.availableActions,
+        motionFit:entry.motionFit, motionProfile:entry.motionProfile, availableActions:entry.availableActions,
         interiorMode, shellOnly: interiorMode === 'procedural',
         seed,lod,lodLevel:lod,polityId:polityKey,prosperityState,
       },{

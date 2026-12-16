@@ -1,0 +1,64 @@
+export function bipedLegs(fit) {
+  if (fit?.preset!=='humanoid' || !Array.isArray(fit.contacts) || fit.contacts.length!==2 ||
+      !['L','R'].every(side=>fit.contacts.some(c=>c.id===side && Array.isArray(c.chain) && c.chain.length>=2)))
+    throw TypeError('Expected left and right humanoid leg chains');
+  return fit.contacts;
+}
+
+function hands(value) {
+  if (Array.isArray(value) || value instanceof Set) {
+    const occupied = new Set(value);
+    for (const id of occupied) if (id!=='L' && id!=='R') throw TypeError('Unknown hand');
+    return occupied;
+  }
+  if (value && Object.getPrototypeOf(value)===Object.prototype &&
+      Object.keys(value).every(id=>(id==='L'||id==='R') && typeof value[id]==='boolean'))
+    return new Set(Object.keys(value).filter(id=>value[id]));
+  throw TypeError('Invalid occupied hands');
+}
+
+const ease = v => {
+  const t=Math.min(1,Math.max(0,v));
+  return t*t*(3-2*t);
+};
+
+/** One arm may be reserved without changing the rhythm of the legs or its peer. */
+export function sampleBipedSwing({fit,phase,speedMps,occupiedHands=[],strideM,legM}) {
+  if (!Number.isFinite(phase) || phase<0 || phase>1 || !Number.isFinite(speedMps))
+    throw RangeError('Invalid biped phase or speed');
+  const occupied=hands(occupiedHands);
+  const speed=Math.abs(speedMps);
+  const running=ease((speed-1.5)/2);
+  const amplitude=ease(speed/.85)*(.36+.26*running);
+  const duty=.62-.22*running;
+  if ([strideM,legM].some(x=>x!=null && (!Number.isFinite(x) || x<=0)))
+    throw RangeError('Invalid biped stride or leg length');
+  const feet=[], rotation={};
+  const lean=.06*running;
+  for (const {id,chain,at} of bipedLegs(fit)) {
+    // Measure the hip-to-ankle span. The pad remains level and does not
+    // contribute to the swinging arc when the ankle is articulated.
+    const span=chain.length>2 && at ? legM-Math.hypot(...at) : legM;
+    const reach=strideM && span>0 ? ease(speed/.85)*Math.asin(Math.min(.53,strideM*duty/(2*span))) : amplitude;
+    const q=(phase+(id==='R'?.5:0))%1;
+    const stance=q<duty;
+    const weight=ease(Math.min(q,duty-q)/.08);
+    feet.push({id,stance:!speed || stance,weight:speed?weight:1});
+    const u=stance?q/duty:(q-duty)/(1-duty);
+    const knee=stance?0:amplitude*1.6*Math.sin(Math.PI*u);
+    const arc=stance?2*u-1:1+2*((1-duty)*u-ease(u))/duty;
+    const pitch=reach*arc-.5*knee-lean;
+    rotation[chain[0]]=[pitch,0,0];
+    rotation[chain[1]]=[knee,0,0];
+    if (chain.length>2) rotation[chain.at(-1)]=[-pitch-knee-lean,0,0];
+    const fixed=occupied.has(id);
+    const arm='arm_'+id;
+    rotation[arm+'_upper']=[fixed?-.18:-.9*pitch,0,0];
+    rotation[arm+'_lower']=[fixed?-.92:-amplitude*(.42+.5*running),0,0];
+  }
+  const twist=.16*amplitude*Math.cos(2*Math.PI*phase);
+  const roll=.085*amplitude*Math.sin(2*Math.PI*(phase+.06));
+  rotation.pelvis=[lean,twist,-.45*roll];
+  rotation.torso=[.11*running,-2*twist,roll];
+  return {pose:{mainDelta:[0,0,0],rotation},feet};
+}

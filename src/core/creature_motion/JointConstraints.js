@@ -43,5 +43,6 @@ export function commitJoint(joint) {
   if(object3D) {
     object3D.rotation.set(r.x,r.y,r.z);
     object3D.position.set(p.x,p.y,p.z);
+    if (joint.scale) object3D.scale.set(joint.scale.x,joint.scale.y,joint.scale.z);
   }
 }

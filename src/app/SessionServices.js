@@ -3,6 +3,7 @@ import { SessionSnapshots } from '../save/slices/SessionSnapshots.js';
 import { queueWorldRestore } from './UnifiedWorldRuntime.js';
 import { queueSeedRestore } from './SeedQuestRuntimeAdapter.js';
 import { AtomicWorld } from './AtomicWorld.js';
+import { validateComplexSnapshots } from './ComplexWorld.js';
 
 // Both outer save formats are already verified and migrated by the save loader.
 // Handle the tier bag only. JSON writers omit optional fields on old live records.
@@ -31,6 +32,7 @@ for (const [key,service] of Object.entries(queues)) {
     (key==='seedQuests'?game.pendingSeedQuests:game.pendingUnifiedWorld)??null,(value,ctx)=>{
     if (value && (key==='unifiedWorld'?value.version!==1:!value.director?.binder))
       throw Error('Invalid '+key);
+    if (key==='unifiedWorld') validateComplexSnapshots(ctx.game,value?.complexes);
     return {apply(){ctx[key]=value;},rollback(){delete ctx[key];}};
   }));
 }

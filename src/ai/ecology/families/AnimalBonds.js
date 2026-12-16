@@ -350,6 +350,25 @@ export class AnimalBonds {
       nextProductDay: owned ? r.nextProductDay : null };
   }
 
+  // Only a live, owned domestic animal may contribute a saddle reservation.
+  // A saved relationship without a fresh world sample is insufficient.
+  rideFacts(actorId, ownerId) {
+    const r = this.#records.get(actorId), actor = this.#live.get(actorId);
+    if (!this.#profiles || !r || r.speciesId !== 'horse' || r.ownerId !== ownerId ||
+        !actor || actor.alive === false || actor.danger || r.frightened ||
+        !this.#reachable(actorId,this.#live.get(ownerId),ownerId)) return null;
+    return {ownerId,trusted:(r.trust.get(ownerId) ?? 0) >= familiar,slotId:r.rideSlot,
+      requestId:r.pending?.kind === 'mount' ? r.pending.requestId : null};
+  }
+
+  // Lease cleanup must still work after distance, trust or care permission changes.
+  releaseRide(actorId, ownerId, slotId) {
+    const r = this.#records.get(actorId);
+    if (!r || r.ownerId !== ownerId || !id(slotId) || r.rideSlot !== slotId) return false;
+    r.rideSlot = null;
+    return true;
+  }
+
   serialize() {
     check(this.#profiles);
     const records = [...this.#records.values()].sort((a, b) => compare(a.actorId, b.actorId)).map(r => ({

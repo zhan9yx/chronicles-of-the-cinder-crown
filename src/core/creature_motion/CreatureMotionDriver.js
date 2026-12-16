@@ -82,10 +82,11 @@ export class CreatureMotionDriver {
     let attackTime=elapsed;
     if(clip==='attack' && params.attackElapsed==null && params.actionElapsed==null)
       attackTime%=d.windup+d.strike+d.recovery;
-    const baseClip=this.action.sample(clip,attackTime,beat,d);
+    const heavy=this.handle.motionFit?.preset==='heavy' && ['attack','attack_claw_l','attack_claw_r'].includes(clip);
+    const baseClip=this.action.sample(heavy?'idle':clip,attackTime,beat,d);
     const windup=clip==='attack' && elapsed<d.windup;
     const baseTime=travelling?beat/((clip==='run'?1.85:1)*this.pace):t+this.phase;
-    this.base(baseTime,windup?'idle':clip==='attack'?'attack':baseClip,params,true);
+    this.base(baseTime,heavy||windup?'idle':clip==='attack'?'attack':baseClip,params,true);
     const motion=travelling?1:0.18;
     const wave=sin(beat)*motion;
     for (const bone of this.joints) {
@@ -118,8 +119,9 @@ export class CreatureMotionDriver {
       }
       if (clip==='idle'||clip==='preen') idlePose(joint,role,clip==='preen'?'preen':d.idle,pulse,beat,bone.share);
       this.action.apply(bone);
-      commitJoint(joint);
+      if (!this.handle.fitted) commitJoint(joint);
     }
+    this.handle.fitted?.finish(t,clip,params,d,attackTime,this.phase/tau);
     return true;
   }
 }
