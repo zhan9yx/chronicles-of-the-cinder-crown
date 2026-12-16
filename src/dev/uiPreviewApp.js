@@ -1,4 +1,6 @@
-// The same controller, events, and stylesheet as the client. No world, transport or save writer.
+// Synchronous compatibility entry for legacy callers and unit tests.
+// ui-preview.html boots through ./uiPreviewBoot.js so the initial title view
+// avoids loading the full HUD, minimap, and glyph bundles eagerly.
 import { applyRootDesignTokens } from '../ui/design/index.js';
 import { mountGlyphSpriteSheet } from '../ui/glyphs/index.js';
 import { DiegeticHudController } from '../ui/DiegeticHudController.js';
@@ -7,384 +9,78 @@ import { InteractiveDialogueModalUI } from '../ui/InteractiveDialogueModalUI.js'
 import { resolveZoneRealmPolicy } from '../core/RealmVisibilityPolicy.js';
 import { buildPersonalTravelJournalView } from '../core/DiscoveryJournalRules.js';
 import { getPublicFortuneView } from '../core/HiddenLuckService.js';
+import {
+  PREVIEW_DIALOGUE_CONTEXT,
+  PREVIEW_DIALOGUE_NPC,
+  buildPreviewTitleConfig,
+  composeSampleWave8ViewData,
+  renderHudView,
+  syncPreviewSwitcher,
+} from './uiPreviewViews.js';
 
 export function buildSampleWave8ViewData() {
-  const worlds = [
-    {
-      worldId: 'world_std01_chronicle',
-      worldName: '官方精选大陆（第一纪元）',
-      worldMode: 'official_standard',
-      presetId: 'standard_01',
-      worldSeed: 'CINDER-STD-01-CHRONICLE',
-    },
-    {
-      worldId: 'world_free_birch_9a3f',
-      worldName: '翠环白桦自由星海',
-      worldMode: 'free_random',
-      presetId: null,
-      worldSeed: 'BIRCH-FREE-9A3F',
-    },
-  ];
-
-  const emberBladeProvenance = {
-    instanceId: 'inst_cinder_blade_01',
-    rewardDefinitionId: 'relic_ember_oath_blade',
-    itemNameZh: '烬誓古剑',
-    originWorldId: 'world_std01_chronicle',
-    originWorldName: '官方精选大陆',
-    originSeedDigest: 'STD1',
-    acquiredGameDay: 27,
-    acquiredAt: '2026-12-14T08:15:00Z',
-    originalOwnerPassportId: 'pass_thorin_01',
-    originalOwnerName: '索林·铜砧',
-    provenanceClass: 'world_unique',
-    itemQuality: 'mythic',
-    encounterTier: 'T4',
-    acquisitionContextZh: '灰帆深井第30层守卫战后亲手锻成',
-    issuerSignature: 'sig_std1_ember_oath',
-    transferHistory: [],
-  };
-
-  const shuttleProvenance = {
-    instanceId: 'inst_birch_shuttle_02',
-    rewardDefinitionId: 'relic_old_tailor_shuttle',
-    itemNameZh: '古黄杨织梭',
-    originWorldId: 'world_free_birch_9a3f',
-    originWorldName: '翠环白桦自由星海',
-    originSeedDigest: '9A3F',
-    acquiredGameDay: 31,
-    acquiredAt: '2026-12-14T09:00:00Z',
-    originalOwnerPassportId: 'pass_elira_02',
-    originalOwnerName: '艾琳·银叶',
-    provenanceClass: 'world_unique',
-    itemQuality: 'legendary',
-    encounterTier: 'T3',
-    acquisitionContextZh: '白桦裁缝老铺暗格奇遇赠礼',
-    issuerSignature: 'sig_9a3f_tailor_shuttle',
-    transferHistory: [{ fromName: '艾琳·银叶', toName: '索林·铜砧', transferredAt: '2026-12-14T09:05:00Z' }],
-  };
-
-  const passports = [
-    {
-      passportId: 'pass_thorin_01',
-      identity: {
-        name: '索林·铜砧',
-        raceId: 'dwarf',
-        raceNameZh: '盾矮人',
-        classId: 'fighter',
-        classNameZh: '战士',
-      },
-      progression: { level: 8 },
-      lifeProfessions: { smithing: { level: 4 }, brewing: { level: 3 } },
-      homeWorldId: 'world_std01_chronicle',
-      currentWorldId: 'world_std01_chronicle',
-      travelState: 'at_home',
-      claimBox: [
-        {
-          claimEntryId: 'claim_01',
-          status: 'pending',
-          reason: 'bag_full',
-          rewardNameZh: '霜纹古锻锤',
-          itemInstance: {
-            instanceId: 'inst_frost_hammer_03',
-            name: '霜纹古锻锤',
-            nameZh: '霜纹古锻锤',
-            rarityTier: 'T3',
-          },
-        },
-      ],
-      possessions: {
-        inventory: [
-          {
-            instanceId: 'inst_cinder_blade_01',
-            name: '烬誓古剑',
-            nameZh: '烬誓古剑',
-            category: 'weapon',
-            rarityTier: 'T4',
-            provenance: emberBladeProvenance,
-          },
-          {
-            instanceId: 'inst_birch_shuttle_02',
-            name: '古黄杨织梭',
-            nameZh: '古黄杨织梭',
-            category: 'life_masterwork',
-            rarityTier: 'T3',
-            provenance: shuttleProvenance,
-          },
-        ],
-        packedBlueprints: [
-          {
-            blueprintId: 'bp_harbor_bakery_01',
-            nameZh: '灰帆石窑麦香工坊',
-            plotWidthM: 16,
-            plotDepthM: 14,
-            tier: 2,
-          },
-        ],
-      },
-      ownedPlotRefs: [{ plotId: 'plot_freeport_01', nameZh: '海角橡木庄园', tier: 2 }],
-    },
-    {
-      passportId: 'pass_elira_02',
-      identity: {
-        name: '艾琳·银叶',
-        raceId: 'elf',
-        raceNameZh: '林地精灵',
-        classId: 'ranger',
-        classNameZh: '游侠',
-      },
-      progression: { level: 6 },
-      lifeProfessions: { herbalism: { level: 4 }, tailoring: { level: 3 } },
-      homeWorldId: 'world_free_birch_9a3f',
-      currentWorldId: 'world_std01_chronicle',
-      travelState: 'visiting_other_world',
-      claimBox: [],
-      possessions: { inventory: [], packedBlueprints: [] },
-      ownedPlotRefs: [],
-    },
-    {
-      passportId: 'pass_kael_03',
-      identity: {
-        name: '凯尔·悬渡',
-        raceId: 'human',
-        raceNameZh: '海湾人类',
-        classId: 'bard',
-        classNameZh: '诗人',
-      },
-      progression: { level: 5 },
-      lifeProfessions: { fishing: { level: 3 }, cooking: { level: 4 } },
-      homeWorldId: 'world_std01_chronicle',
-      currentWorldId: 'world_std01_chronicle',
-      travelState: 'at_home',
-      claimBox: [],
-      possessions: { inventory: [], packedBlueprints: [] },
-      ownedPlotRefs: [],
-    },
-  ];
-
-  const rawEntries = [
-    {
-      entryId: 'disc_mill_dispute',
-      category: 'encounter',
-      titleZh: '灰帆灯塔夜雾潮钟',
-      summaryZh: '在云泊栈桥协助老司索校准雾钟，获知外海暗礁古航道海图。',
-      noteZh: '在云泊栈桥协助老司索校准雾钟，获知外海暗礁古航道海图。',
-      worldId: 'world_std01_chronicle',
-      worldLabelZh: '官方精选大陆',
-      firstWitnessedAt: '2026-12-14T08:40:00Z',
-      witnessPassportId: 'pass_thorin_01',
-    },
-    {
-      entryId: 'disc_tailor_shuttle',
-      category: 'artisan',
-      titleZh: '御工街老裁缝无损裁绒法',
-      summaryZh: '以传世铜剪顺织纹斜裁，珍稀云锦损耗率降至零。',
-      noteZh: '以传世铜剪顺织纹斜裁，珍稀云锦损耗率降至零。',
-      worldId: 'world_free_birch_9a3f',
-      worldLabelZh: '翠环白桦自由星海',
-      firstWitnessedAt: '2026-12-14T09:10:00Z',
-      witnessPassportId: 'pass_thorin_01',
-    },
-    {
-      entryId: 'disc_saltpan_tracks',
-      category: 'ecology',
-      titleZh: '盐滩潮汐巨螯蟹迁徙痕',
-      summaryZh: '满月退潮时在礁湾北侧拾得完整的蓝晶甲壳蜕皮。',
-      noteZh: '满月退潮时在礁湾北侧拾得完整的蓝晶甲壳蜕皮。',
-      worldId: 'world_std01_chronicle',
-      worldLabelZh: '官方精选大陆',
-      firstWitnessedAt: '2026-12-14T09:20:00Z',
-      witnessPassportId: 'pass_thorin_01',
-    },
-  ];
-
-  const personalTravelJournal = buildPersonalTravelJournalView(rawEntries, {
-    worldNameById: Object.fromEntries(worlds.map((w) => [w.worldId, w.worldName])),
-  });
-
-  const activeRealmPolicy = resolveZoneRealmPolicy({
-    hubId: 'hub_grand_freeport',
-    topologyLayer: 'L0_fixed_core',
-    networkOnline: true,
-  });
-
-  const publicFortuneView = getPublicFortuneView(
-    { baseLuck: 0.72, karmaEcho: 0.18, pityCounters: { T3: 2, T4: 1 } },
-    { sourceTone: 'fortune_teller' }
-  );
-
-  return {
-    profileId: 'prof_local_preview',
-    profile: {
-      profileId: 'prof_local_preview',
-      displayName: '灰帆远行者名册',
-      activePassportId: 'pass_thorin_01',
-      passportIds: passports.map((p) => p.passportId),
-      worldIds: worlds.map((w) => w.worldId),
-    },
-    activePassportId: 'pass_thorin_01',
-    activePassport: passports[0],
-    passport: passports[0],
-    passports,
-    worlds,
-    activeWorldId: 'world_std01_chronicle',
-    activeWorldMode: 'official_standard',
-    activeRealmPolicy,
-    heirloomStash: {
-      stashId: 'stash_account_shared',
-      capacity: 64,
-      items: [
-        { instanceId: 'inst_heir_01', nameZh: '银月星灯徽章', rarityTier: 'T3', category: 'relic' },
-        { instanceId: 'inst_heir_02', nameZh: '赤铜秘酿橡木桶', rarityTier: 'T2', category: 'life_masterwork' },
-        { instanceId: 'inst_heir_03', nameZh: '海湾丝绒礼披', rarityTier: 'T3', category: 'garment' },
-      ],
-      revision: 3,
-    },
-    selectedCarryMode: 'level_sync',
-    discoveryCodex: {
-      entriesById: Object.fromEntries(rawEntries.map((e) => [e.entryId, e])),
-    },
-    personalTravelJournal,
-    claimBox: passports[0].claimBox,
-    publicFortuneView,
-    omenSourceTone: 'fortune_teller',
-    inspectedInstanceId: 'inst_cinder_blade_01',
-    inspectedProvenance: emberBladeProvenance,
-    estateTier: 2,
-    ownedPlots: passports[0].ownedPlotRefs,
-    packedBlueprints: passports[0].possessions.packedBlueprints,
-    visitorPermissions: {
-      visit: true,
-      interact: true,
-      harvest: false,
-      build: false,
-      manage: false,
-    },
-    allowOfflineSnapshotVisit: true,
-    friendEstates: [
-      {
-        plotId: 'plot_friend_birch',
-        ownerNameZh: '林溪·白桦',
-        estateNameZh: '银月茶亭别苑',
-        online: true,
-        tier: 3,
-      },
-    ],
-  };
-}
-
-function renderHudView(hud, combat, wild) {
-  const sampleParty = [
-    {
-      id: 'p1',
-      name: '索林·铜砧',
-      raceId: 'dwarf',
-      classId: 'fighter',
-      className: '战士',
-      level: 8,
-      hp: 62,
-      maxHp: 74,
-      ac: 18,
-      actionLeft: 1,
-      bonusLeft: 1,
-      moveLeft: 9,
-      maxMove: 9,
-      abilities: [
-        { id: 'melee_strike', name: '重锤挥击', icon: 'weapon.greatsword', cost: 'action', range: 2 },
-        { id: 'shield_bash', name: '盾击震退', icon: 'armor.shield', cost: 'bonus', range: 2 },
-        { id: 'second_wind', name: '回气稳心', icon: 'spell.heal', cost: 'bonus', range: 0 },
-        { id: 'cleave_arc', name: '横扫裂甲', icon: 'combat.slash', cost: 'action', range: 2.5 },
-        { id: 'campfire_rest', name: '扎营休整', icon: 'craft.cooking', cost: 'free', range: 0 },
-      ],
-    },
-    {
-      id: 'p2',
-      name: '艾琳·银叶',
-      raceId: 'elf',
-      classId: 'ranger',
-      className: '游侠',
-      level: 6,
-      hp: 46,
-      maxHp: 46,
-      ac: 15,
-      abilities: [],
-    },
-    {
-      id: 'p3',
-      name: '凯尔·悬渡',
-      raceId: 'human',
-      classId: 'bard',
-      className: '诗人',
-      level: 5,
-      hp: 38,
-      maxHp: 42,
-      ac: 14,
-      abilities: [],
-    },
-  ];
-
-  hud.renderPartyRail(sampleParty, 'p1', 'p1');
-  const battle = combat ? { active:true, currentActorId:'p1', round:2, order:sampleParty } : null;
-  hud.renderActionDeck(sampleParty[0], battle);
-  const place = wild ? '白桦林·盐风小径' : '灰帆自由港·钟楼大道';
-  hud.updateCompassYaw(0.42, place);
-  hud.updateSeasonWeatherBadge({
-    seasonId: 'spring',
-    seasonNameZh: '初春',
-    weatherNameZh: '晴朗微风',
-    phaseZh: '晨间',
-    clockText: '09:20',
-  });
-  hud.updateRealmBadge(resolveZoneRealmPolicy(wild
-    ? { topologyLayer:'L1', networkOnline:false }
-    : { hubId:'hub_grand_freeport', topologyLayer:'L0_fixed_core', networkOnline:true }));
-  hud.updateRegionalEcologyBriefing({ regionNameZh:place, folded:true });
-  new LiveWorldMinimapWidget({
-    parent:hud.els.uiLayer,
-    initialState:{ playerPos:{ x:124, z:713 }, cameraYaw:.42, seed:'CINDER-PREVIEW' }
+  return composeSampleWave8ViewData({
+    resolveZoneRealmPolicy: resolveZoneRealmPolicy,
+    buildPersonalTravelJournalView: buildPersonalTravelJournalView,
+    getPublicFortuneView: getPublicFortuneView,
   });
 }
 
 export function mountPreview(root, view, params = new URLSearchParams()) {
   const navigate = (next) => {
-    params.set('view', next);
-    window.location.search = params.toString();
+    const nextParams = new URLSearchParams(params ? params.toString() : '');
+    nextParams.set('view', next);
+    if (typeof window !== 'undefined' && window.location) {
+      window.location.search = nextParams.toString();
+    }
   };
-  const hud = new DiegeticHudController({ rootEl:root, titleConfig:{
-    hasSave:true, enableMultiplayer:true, hideExitButton:true,
-    rosterSummary:{ characterCount:3, worldCount:2, activeCharacterName:'索林·铜砧' },
-    onContinueGame:() => navigate('hud'), onCreateCharacter:() => navigate('hud'),
-    onOpenMultiplayerCoop:() => hud.v11Panels.openMultiplayerCoopLobbyModal({connectionState:'DISCONNECTED'})
-  } });
+  let hud = null;
+  hud = new DiegeticHudController({
+    rootEl: root,
+    titleConfig: buildPreviewTitleConfig(navigate, () => hud),
+  });
   if (view === 'title' || view === 'creator') {
     hud.showTitleScreen();
-    if (view === 'creator') hud.openCharacterCreationWizard({
-      step:Number(params.get('step')) || 4, raceId:'dwarf', classId:'fighter',
-      name:'索林·铜砧', seed:'CINDER-7042', onConfirm:() => navigate('hud')
-    });
+    if (view === 'creator') {
+      hud.openCharacterCreationWizard({
+        step: Number(params.get('step')) || 4,
+        raceId: 'dwarf',
+        classId: 'fighter',
+        name: '索林·铜砧',
+        seed: 'CINDER-7042',
+        onConfirm: () => navigate('hud'),
+      });
+    }
     return hud;
   }
   hud.hideTitleScreen();
   switch (view) {
     case 'hud':
     case 'combat':
-      renderHudView(hud, view === 'combat', params.get('realm') === 'wild');
+      renderHudView(hud, view === 'combat', params.get('realm') === 'wild', {
+        resolveZoneRealmPolicy: resolveZoneRealmPolicy,
+        LiveWorldMinimapWidget: LiveWorldMinimapWidget,
+      });
       break;
     case 'coop':
-      hud.v11Panels.openMultiplayerCoopLobbyModal({ connectionState:'DISCONNECTED' });
+      hud.v11Panels.openMultiplayerCoopLobbyModal({ connectionState: 'DISCONNECTED' });
       break;
     case 'dialogue':
       hud.setHudMode('dialogue');
-      new InteractiveDialogueModalUI({ mountParent:root }).openDialogue(
-        { npcId:'dockmaster_hawke', nameZh:'老霍克', occupationId:'harbor_dockmaster' },
-        { hourOfDay:14, weather:'clear' });
+      new InteractiveDialogueModalUI({ mountParent: root }).openDialogue(
+        { ...PREVIEW_DIALOGUE_NPC },
+        { ...PREVIEW_DIALOGUE_CONTEXT }
+      );
       break;
     case 'guild': hud.openGuildBoardModal({}); break;
     case 'cooking': hud.openCookingModal({}); break;
     case 'fishing': hud.openFishingOverlay({}); break;
-    case 'trade': hud.openRegionalTradeModal({ onSite:true, distanceM:1.5, partyGold:240 }); break;
+    case 'trade': hud.openRegionalTradeModal({ onSite: true, distanceM: 1.5, partyGold: 240 }); break;
     default:
-      hud.openWave8RosterAndCodexModal(['estate','roster'].includes(view) ? view : 'codex', buildSampleWave8ViewData());
+      hud.openWave8RosterAndCodexModal(
+        ['estate', 'roster'].includes(view) ? view : 'codex',
+        buildSampleWave8ViewData()
+      );
   }
   return hud;
 }
@@ -394,14 +90,10 @@ function boot(root) {
   mountGlyphSpriteSheet();
   const params = new URLSearchParams(window.location.search);
   const view = params.get('view') || 'title';
-  const nav = document.getElementById('preview-switcher');
-  nav.hidden = params.get('chrome') === '0';
-  for (const link of nav.querySelectorAll('a[data-view]')) {
-    if (link.dataset.view === view) link.setAttribute('aria-current', 'page');
-  }
+  syncPreviewSwitcher(document.getElementById('preview-switcher'), view, params);
   mountPreview(root, view, params);
   window.__UI_PREVIEW_READY__ = view;
 }
 
 const root = typeof document !== 'undefined' && document.getElementById('preview-root');
-if (root) boot(root);
+if (root && (!root.hasAttribute || !root.hasAttribute('data-preview-managed'))) boot(root);

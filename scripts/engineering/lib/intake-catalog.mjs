@@ -41,7 +41,7 @@ function sources(dir,ids) {
 
 // Instrument imports only in this serial CLI, including eager builds in
 // indirect map callbacks. Restore the original even if a pack throws.
-async function observe(record) {
+export async function observe(record, loadDescriptor = readDescriptor) {
   const proto=VoxelCraftGrid.prototype, mesh=proto.meshWithBakedAO;
   const sites=new Set();
   let calls=0;
@@ -52,7 +52,7 @@ async function observe(record) {
     sites.add(locations.findLast(s=>s.includes('mastercraftPart')) ?? locations.at(-1) ?? 'unknown');
     return mesh.apply(this,args);
   };
-  try {return {descriptor:await readDescriptor(record),calls,sites:[...sites].sort()};}
+  try {return {descriptor:await loadDescriptor(record),calls,sites:[...sites].sort()};}
   finally {proto.meshWithBakedAO=mesh;}
 }
 
