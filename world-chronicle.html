@@ -23,9 +23,12 @@
 
     .reading-progress-fill {
       height: 100%;
-      width: 0;
+      width: 100%;
       background-color: var(--mg-accent);
-      transition: width 120ms linear;
+      transform: scaleX(0);
+      transform-origin: left center;
+      will-change: transform;
+      transition: transform 90ms linear;
     }
 
     /* Content-first Editorial Masthead (ZERO 100vh hero banner) */
@@ -594,6 +597,12 @@
 
     .codex-row {
       border-bottom: 1px solid var(--mg-border);
+      contain: layout style;
+    }
+
+    .codex-row:not(.is-open) {
+      content-visibility: auto;
+      contain-intrinsic-size: auto 96px;
     }
 
     .codex-row:last-child {
@@ -820,12 +829,14 @@
       }
     }
   </style>
-  <script type="module" crossorigin src="./assets/worldChronicle-gmejrg_2.js"></script>
+  <script type="module" crossorigin src="./assets/worldChronicle-C1d4uk2x.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/modulepreload-polyfill-BdX5DvLD.js">
-  <link rel="modulepreload" crossorigin href="./assets/AnnotationDock-BrikcckT.js">
-  <link rel="modulepreload" crossorigin href="./assets/06_wilderness_and_deepwell-VP56rVpV.js">
-  <link rel="modulepreload" crossorigin href="./assets/index-cJbop3JU.js">
+  <link rel="modulepreload" crossorigin href="./assets/AnnotationDock-TEOXr6dN.js">
+  <link rel="modulepreload" crossorigin href="./assets/preload-helper-D18webUp.js">
   <link rel="stylesheet" crossorigin href="./assets/AnnotationDock-DdTG6gQU.css">
+  <meta name="cc-chronicle-index" content="./assets/showcase-chronicle-index-05c1b7c65ce0.json" />
+  <meta name="cc-chronicle-hash" content="05c1b7c65ce0" />
+  <link rel="preload" href="./assets/showcase-chronicle-index-05c1b7c65ce0.json" as="fetch" crossorigin="anonymous" />
 </head>
 <body class="mg-theme-light" data-reading-scale="comfortable">
   <header class="mg-header">

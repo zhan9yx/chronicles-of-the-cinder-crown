@@ -1,0 +1,1 @@
+const t=["第一折：裂木铜钉与车厢暗缝","第二折：河门界石边的最后一声","第三折：长街截车与圣殿石阶前的终局"],s=["钱币","冒险者公会","契约印鉴","鉴定","驿站","车夫","马","面粉","晨辉城","招魂蜡","催脉汤"],e=[],o={route:t,terms:s,questIds:e};export{o as default,e as questIds,t as route,s as terms};
