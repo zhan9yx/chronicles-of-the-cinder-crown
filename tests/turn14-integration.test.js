@@ -140,10 +140,10 @@ test('stale visibility frames cannot undo fuel exhaustion or restore hidden plan
 });
 
 test('the room host advances one monotonic fuel clock, paused, tactical and client frames cannot spend it',()=>{
-  const session={roomId:'room',role:'host'};
+  const session={roomId:'room',role:'host',onSyncFrame:()=>()=>{},getCombatProjection:()=>null};
   const game={multiplayerRuntime:{session},worldClock:{getActivePauseReasons:()=>[]}};
   const runtime=Object.assign(Object.create(UnifiedWorldRuntime.prototype),
-    {game,room:{session},simMs:0,tickId:0,elapsed:0});
+    {game,room:{session,dispose(){}},roomId:'room',roomRole:'host',wild:{hide(){}},simMs:0,tickId:0,elapsed:0});
   runtime.step(.0165,false,true);
   runtime.step(.0165,false,true);
   assert.equal(runtime.simMs,33);
