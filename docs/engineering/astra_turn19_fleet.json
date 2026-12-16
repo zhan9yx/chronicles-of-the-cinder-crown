@@ -1,0 +1,591 @@
+[
+  {
+    "id": "WP-19A",
+    "dimension": "streaming",
+    "title": "补齐分块等价性判定与失败回退",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/workers/StreamingPolicy.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "tests/turn19-chunk-parity.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/workers/ChunkBuildProtocol.js",
+      "src/workers/ChunkWorkerPool.js",
+      "src/workers/FrameUploadQueue.js",
+      "src/world/InstancedMicroFoliage3D.js",
+      "tests/turn18-streaming.test.js"
+    ],
+    "referenceExemplar": "同种子的草丛和树冠块在装饰开启时回到同步路径，空白对照块按原资格执行。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-chunk-parity.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/workers/StreamingPolicy.js src/world/MicroVoxelDioramaBuilder.js tests/turn19-chunk-parity.test.js",
+      "npm run eng:copy-ip -- --strict src/workers/StreamingPolicy.js src/world/MicroVoxelDioramaBuilder.js tests/turn19-chunk-parity.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。先复现 18D 缺口。以同步 populateChunk 所需采样和锚点为准，无法证明等价就新增可计数的同步原因并在判定及挂载时防止遗漏。不能仅凭 hasStructureProps 推断没有植被。拒绝旧 epoch、重复上传、过期租约。比较表面、可见色量化误差、排除区、微植被数量和二次释放。冻结协议，保持默认关，不借禁用全部可等价块过关。"
+  },
+  {
+    "id": "WP-19B",
+    "dimension": "rules",
+    "title": "用真实规则表和区域写入口消除悬空校验",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/rules/expansions/SurfaceRules.js",
+      "src/world/regions/RegionSubjectKey.js",
+      "src/world/regions/RegionDeltaStore.js",
+      "tests/turn19-rule-consumers.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/ContactRules.js",
+      "src/world/regions/RegionCheckpointManager.js",
+      "src/save/slices/WorldSystemSlice.js",
+      "tests/turn18-contacts.test.js",
+      "tests/turn18-save.test.js"
+    ],
+    "referenceExemplar": "雨灭火优先于点火，混入伪造状态 flag 的整批区域变更不写一条。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-rule-consumers.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/rules/expansions/SurfaceRules.js src/world/regions/RegionSubjectKey.js src/world/regions/RegionDeltaStore.js tests/turn19-rule-consumers.test.js",
+      "npm run eng:copy-ip -- --strict src/rules/expansions/SurfaceRules.js src/world/regions/RegionSubjectKey.js src/world/regions/RegionDeltaStore.js tests/turn19-rule-consumers.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。18E 的生产查表索引直接从 SURFACE_REACTION_RULES 建立，保持旧上下文和优先级。18Q 的 validateRegionOperation 用于 RegionDeltaStore.appendOperations 全批预验，放在分配序号和修改 region 之前。核对真实调用的可选字段、权限元数据与兼容读法，合法旧记录回放不漂移。未知操作或伪装变更不得进入网络，状态仍留在原切片，不能主动改写旧档。"
+  },
+  {
+    "id": "WP-19C",
+    "dimension": "intake",
+    "title": "阻断数值楼层和缺失烟道导致的整场崩溃",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/world/interior/InteriorShellSpec.js",
+      "src/world/hearth/BuiltFacilities.js",
+      "src/app/WorldFacilities.js",
+      "tests/turn19-shell-intake.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/hearth/FlueSurvey.js",
+      "src/world/PackWorldHydrator.js",
+      "src/world/architecture/BuildingSurvey.js",
+      "tests/asset-nextgen-runtime.test.js",
+      "tests/interior-furnishing.test.js",
+      "tests/seed-quest-packs-q1.test.js"
+    ],
+    "referenceExemplar": "同场保留一栋 floors 为数量的静态建筑、一件缺烟道的冷炉和一件可点火的合格炉。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-shell-intake.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/interior/InteriorShellSpec.js src/world/hearth/BuiltFacilities.js src/app/WorldFacilities.js tests/turn19-shell-intake.test.js",
+      "npm run eng:copy-ip -- --strict src/world/interior/InteriorShellSpec.js src/world/hearth/BuiltFacilities.js src/app/WorldFacilities.js tests/turn19-shell-intake.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。只在入口收敛两种楼层写法。数量不得当作高度数组，优先可信房间或测得楼面，有缺口则不给虚构房间。缺烟道或 grid 时保留可见家具和其他合格端口，独立拒绝点燃并报告带资产和端口标识的 gap。禁止伪造 flue、吞掉所有异常或降低有效通道的探测强度。小合成夹具验证，三项原失败由宿主串行复测。",
+    "hostAcceptanceCommands": [
+      "node --test --test-concurrency=1 tests/asset-nextgen-runtime.test.js tests/interior-furnishing.test.js tests/seed-quest-packs-q1.test.js"
+    ]
+  },
+  {
+    "id": "WP-19D",
+    "dimension": "preview",
+    "title": "修正能力分流、批注展示和懒视图等待",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/dev/showcase/AnnotationDock.js",
+      "src/dev/showcase/WeatherPreview.js",
+      "src/dev/uiPreviewViews.js",
+      "tests/wp/ASTRA-REBUILD/dom-qa.mjs",
+      "tests/turn19-preview-routing.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/dev/showcase/PreviewCapabilities.js",
+      "src/dev/assetViewerApp.js",
+      "src/dev/uiPreviewBoot.js",
+      "tests/turn18-showcase.test.js",
+      "tests/turn18-loading.test.js"
+    ],
+    "referenceExemplar": "同一旧批注回看时不露版本或原始包名，存储与深链逐字段不变。延迟加载的 journal 仅在准备完毕后通过。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-preview-routing.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/dev/showcase/AnnotationDock.js src/dev/showcase/WeatherPreview.js src/dev/uiPreviewViews.js tests/wp/ASTRA-REBUILD/dom-qa.mjs tests/turn19-preview-routing.test.js",
+      "npm run eng:copy-ip -- --strict src/dev/showcase/AnnotationDock.js src/dev/showcase/WeatherPreview.js src/dev/uiPreviewViews.js tests/wp/ASTRA-REBUILD/dom-qa.mjs tests/turn19-preview-routing.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。18O 在已懒载的天气构造器内消费 supportsWeatherPreview，真实 42 项和隐藏 108 项按能力保留。AnnotationDock 的全部展示分支复用现有包名和工艺格式化函数。18S 默认视图路由消费 PREVIEW_VIEWS，保留扩展 loader 和同步标题。DOM QA 有界等待目标 READY 及对应弹窗可见，超时给真实视图和错误，不使用固定 sleep，不开放重型主页，不在工作树构建。"
+  },
+  {
+    "id": "WP-19E",
+    "dimension": "production",
+    "title": "保留物品实例和生产事务回执",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [],
+    "writePaths": [
+      "src/domain/economy/ProductionService.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "tests/turn19-dish-identity.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/inventory/InventoryService.js",
+      "src/domain/economy/TransactionCoordinator.js",
+      "src/domain/dining/MealEffects.js",
+      "tests/turn18-meals.test.js"
+    ],
+    "referenceExemplar": "同锅两盘热菜各有唯一物品实例，只吃第二盘，存档重放后第一盘和旧堆叠都在。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-dish-identity.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/economy/ProductionService.js src/systems/FishingAndCookingSystem.js tests/turn19-dish-identity.test.js",
+      "npm run eng:copy-ip -- --strict src/domain/economy/ProductionService.js src/systems/FishingAndCookingSystem.js tests/turn19-dish-identity.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。查清 normalizeItemAmountList 到库存写入、撤销和缓存命令的全部路径。仅保留有效实例，一份一 ID，拒绝重复和歧义数量，禁止把不同实例并成堆。让烹饪传入已有合法实例标识并从真实回执取回，移除新路径的事后拆堆补救，保留旧档读取。覆盖满包、材料回滚、失败不发热食事实、普通可堆叠配方和同命令重放。"
+  },
+  {
+    "id": "WP-19F",
+    "dimension": "botany",
+    "title": "从一个样本推导可复现的生长与形态",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [],
+    "writePaths": [
+      "src/world/botany/PlantStand.js",
+      "src/world/botany/PlantHabit.js",
+      "src/world/botany/PlantDevelopment.js",
+      "tests/turn19-plant-development.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/botany/PlantSource.js",
+      "src/world/botany/BranchSkeleton.js",
+      "src/world/botany/RootContact.js",
+      "src/world/botany/PlantCollision.js",
+      "src/world/ProceduralBotanicalTrees3D.js",
+      "src/world/generation/WorldRngStreams.js",
+      "src/world/placement/SiteSubjects.js",
+      "src/content/packs/flora/index.js",
+      "tests/turn14-plant-world.test.js"
+    ],
+    "referenceExemplar": "同一蓍草样本跨干湿环境，两株枫树跨幼、成、老阶段，远近切换和逆序生成保持同一株身份。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-plant-development.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/botany/PlantStand.js src/world/botany/PlantHabit.js src/world/botany/PlantDevelopment.js tests/turn19-plant-development.test.js",
+      "npm run eng:copy-ip -- --strict src/world/botany/PlantStand.js src/world/botany/PlantHabit.js src/world/botany/PlantDevelopment.js tests/turn19-plant-development.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。按方案接口实现 compilePlantProfile 与 plantDevelopment，声明高度、冠幅、密度、弯曲和阶段范围并校验有限值、次序、尺寸和上限。启用的 buildPlant 在既有生态流上按 placement 分叉，稳定骨架与叶簇独立派生。大跳步直接定位阶段，碰撞与根系由永久骨架生成。不可变的旧 placement 与未启用时的 hash、age、plantVersion 和 yield 完全兼容。引用现有样本做只读对照，禁止整包 import、按文件名猜产出或切图。"
+  },
+  {
+    "id": "WP-19G",
+    "dimension": "materials",
+    "title": "统一材质环境输入和质量降级",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [],
+    "writePaths": [
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/core/asset_runtime/MaterialChannels.js",
+      "src/core/asset_runtime/SpecialMaterialChannels.js",
+      "src/core/asset_runtime/PackAssetRuntime.js",
+      "tests/turn19-surface-frame.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/EnvironmentSample.js",
+      "src/core/asset_runtime/DesktopRenderBudgetManager.js",
+      "src/engine/ShaderQuality.js",
+      "src/engine/shaders/EffectsShaderPolicy.js",
+      "src/avatar/WearableMounts.js",
+      "tests/avatar-wearables-materials.test.js"
+    ],
+    "referenceExemplar": "同样的雨风输入下，露天布幔挠动且外层变湿，遮蔽处安静。缺锚点的实心布块不产生布料运动。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-surface-frame.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/asset_runtime/SurfaceFrame.js src/core/asset_runtime/MaterialChannels.js src/core/asset_runtime/SpecialMaterialChannels.js src/core/asset_runtime/PackAssetRuntime.js tests/turn19-surface-frame.test.js",
+      "npm run eng:copy-ip -- --strict src/core/asset_runtime/SurfaceFrame.js src/core/asset_runtime/MaterialChannels.js src/core/asset_runtime/SpecialMaterialChannels.js src/core/asset_runtime/PackAssetRuntime.js tests/turn19-surface-frame.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。按方案实现纯 surfaceFrame 和共享材质 applySurfaceFrame，接 PackAssetRuntime 的真实更新。九通道做能力与缺属性降级表，水面、布料保留各自锚点约束。只更新已有 uniform 和缓存策略，禁止逐物逐帧建材质或改共享实例上的局部状态，缺帧维持旧外观。覆盖静态近远档、夜间发光、透明排序、释放和同帧重复，验证 shader 变体键不含时间。"
+  },
+  {
+    "id": "WP-19H",
+    "dimension": "authority",
+    "title": "把主机本地条件送入受限查询并验证离房释放",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-19B"
+    ],
+    "writePaths": [
+      "src/network/HostAuthoritativeSession.js",
+      "src/network/HostRaidEncounter.js",
+      "src/app/WorldSystemPorts.js",
+      "tests/turn19-raid-status.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/network/routes/RoomEffects.js",
+      "src/combat/effects/EncounterConditions.js",
+      "src/app/WorldSystemBinding.js",
+      "src/app/WorldSystems.js",
+      "tests/turn18-encounter.test.js",
+      "tests/turn18-room-effects.test.js"
+    ],
+    "referenceExemplar": "同一法术在本地与真实主机 inspect 得到同等临时条件，访客只见获准的公开字段。换房后旧查询失效。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-raid-status.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/HostAuthoritativeSession.js src/network/HostRaidEncounter.js src/app/WorldSystemPorts.js tests/turn19-raid-status.test.js",
+      "npm run eng:copy-ip -- --strict src/network/HostAuthoritativeSession.js src/network/HostRaidEncounter.js src/app/WorldSystemPorts.js tests/turn19-raid-status.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。18R/J/M 新锁协作。只从当前主机且同世界、同 raid 代次的合法战斗员导出单演员 combatRows 或等价受限只读结果。readEphemeralRows 按权威分支优先本地 battle 或当前主机 raid，二者不叠加。不要为读取调用会清空 timelines 的 snapshot。绝不输出完整 conditionState、私密 NPC 数据或新协议字段，guest 和旧房间拒绝，持久化行保持零 combat 前缀。"
+  },
+  {
+    "id": "WP-19I",
+    "dimension": "foliage",
+    "title": "实体骨架、定向叶簇和角色穿行",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-19A",
+      "WP-19F",
+      "WP-19G"
+    ],
+    "writePaths": [
+      "src/world/botany/PlantBatch.js",
+      "src/world/botany/PlantWind.js",
+      "src/world/botany/BranchSkeleton.js",
+      "tests/turn19-foliage-lod.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/botany/PlantStand.js",
+      "src/world/botany/PlantDevelopment.js",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/world/botany/PlantCollision.js",
+      "src/world/InstancedMicroFoliage3D.js",
+      "src/core/geometry/BufferOwnership.js",
+      "tests/turn14-plant-world.test.js"
+    ],
+    "referenceExemplar": "同株枫树近景看得到枝条，中景叶簇保持冠形。穿行芦苇后回弹，树干、根和收获点不漂移。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-foliage-lod.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/botany/PlantBatch.js src/world/botany/PlantWind.js src/world/botany/BranchSkeleton.js tests/turn19-foliage-lod.test.js",
+      "npm run eng:copy-ip -- --strict src/world/botany/PlantBatch.js src/world/botany/PlantWind.js src/world/botany/BranchSkeleton.js tests/turn19-foliage-lod.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。实现 bindPlantBatch 的可选混合策略和方案中的 update 输入。保留旧盒体路径，用有朝向的交叉叶簇或窄叶带，轮廓裁切与阴影一致，远处合簇或剔除。落叶密度和颜色服从 profile。固定容量的局部角色影响按距离选取，风、接触、根部约束同在 GPU 计算，不读回。禁逐叶对象、整株朝向镜头、每帧重铺实例。记录各档实例、三角、提交、上传和释放，过绘需实机复核。"
+  },
+  {
+    "id": "WP-19J",
+    "dimension": "atmosphere",
+    "title": "让天空、光照、雾与两种水面共用展示帧",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-19G"
+    ],
+    "writePaths": [
+      "src/engine/AtmosphereAndWeather3D.js",
+      "src/engine/CelestialSkyAndAuroraDome3D.js",
+      "src/engine/shaders/WaterShaderFactory.js",
+      "src/engine/shaders/FixtureWaterMaterial.js",
+      "src/engine/shaders/EffectsShaderPolicy.js",
+      "tests/turn19-weather-visuals.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/engine/ShaderQuality.js",
+      "src/engine/SeasonsAndDynamicWeather3D.js",
+      "src/engine/hybrid/HeightFogAndAtmosphereUpgrade.js",
+      "src/core/water/FixtureLayout.js",
+      "src/world/EnvironmentSample.js"
+    ],
+    "referenceExemplar": "雨前到暴雨时云遮、地表受光、雾和开阔水面涟漪连续变化，遮蔽水盆无雨波，水流方向不被改写。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-weather-visuals.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/engine/AtmosphereAndWeather3D.js src/engine/CelestialSkyAndAuroraDome3D.js src/engine/shaders/WaterShaderFactory.js src/engine/shaders/FixtureWaterMaterial.js src/engine/shaders/EffectsShaderPolicy.js tests/turn19-weather-visuals.test.js",
+      "npm run eng:copy-ip -- --strict src/engine/AtmosphereAndWeather3D.js src/engine/CelestialSkyAndAuroraDome3D.js src/engine/shaders/WaterShaderFactory.js src/engine/shaders/FixtureWaterMaterial.js src/engine/shaders/EffectsShaderPolicy.js tests/turn19-weather-visuals.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。给现有 AtmosphereAndWeather3D 及着色器工厂增加方案约定的 applySurfaceFrame，复用已有雾、云、阳光和水材质参数。只从已批准的质量预算降级，不增第二天气时钟、不覆盖水流锚点、不改游戏命中。验证低档、无扩展设备、昼夜边界、切换缓存和 dispose。缺少可控参数时记录能力缺口，不造全屏叠层伪装云雾。"
+  },
+  {
+    "id": "WP-19K",
+    "dimension": "ecology",
+    "title": "让争食、合作与退让落到同一权威资源",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-19F",
+      "WP-19H"
+    ],
+    "writePaths": [
+      "src/app/WildernessStream.js",
+      "src/app/FamilyRuntime.js",
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/families/WildPopulation.js",
+      "src/ai/ecology/ForageRequests.js",
+      "tests/turn19-forage-requests.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/ai/DecisionPolicy.js",
+      "src/app/WorldSystemPorts.js",
+      "src/world/placement/SiteSubjects.js",
+      "src/world/botany/PlantSource.js",
+      "src/app/AtomicWorld.js",
+      "src/world/interaction/InteractionAuthority.js",
+      "tests/turn18-decisions.test.js",
+      "tests/turn18-sites.test.js"
+    ],
+    "referenceExemplar": "饥饿的两只同群动物和玩家看见最后一份果子，只有一个可获得，失败方按性格退让或再规划。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-forage-requests.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WildernessStream.js src/app/FamilyRuntime.js src/ai/ecology/CampSimulation.js src/ai/ecology/families/WildPopulation.js src/ai/ecology/ForageRequests.js tests/turn19-forage-requests.test.js",
+      "npm run eng:copy-ip -- --strict src/app/WildernessStream.js src/app/FamilyRuntime.js src/ai/ecology/CampSimulation.js src/ai/ecology/families/WildPopulation.js src/ai/ecology/ForageRequests.js tests/turn19-forage-requests.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。由真实感知、饥饿和社会性产生候选，沿已有策略决定。用方案约定的 forageRequests 生成可追溯的本步请求并接 WildernessStream，未来由 M 消费。不得直接更改库存或果树，不虚构演员背包。覆盖同分稳定排序、隐蔽/过期/跨域剔除、无访问能力、动物卸载、重复决策和预算截断。使用注入授权回执验证行为反馈，真实资源竞争由 M 联测。"
+  },
+  {
+    "id": "WP-19L",
+    "dimension": "architecture",
+    "title": "把实建构件和真实入池资格贯穿建筑入口",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-19C"
+    ],
+    "writePaths": [
+      "src/world/architecture/BuildingVisual.js",
+      "src/world/architecture/LayoutVariant.js",
+      "scripts/engineering/check-asset-routes.mjs",
+      "tests/turn19-built-fixtures.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/architecture/FixtureBindings.js",
+      "src/world/architecture/RoomKit.js",
+      "src/world/architecture/BuildingSurvey.js",
+      "src/world/interior/InteriorAssetCatalogIndex.js",
+      "src/world/interior/InteriorShellSpec.js",
+      "tests/turn18-fixtures.test.js"
+    ],
+    "referenceExemplar": "同一扇窗在有效子件、缺件、受阻、无探针与缓存命中五种情况下分别给出真实资格。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-built-fixtures.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/architecture/BuildingVisual.js src/world/architecture/LayoutVariant.js scripts/engineering/check-asset-routes.mjs tests/turn19-built-fixtures.test.js",
+      "npm run eng:copy-ip -- --strict src/world/architecture/BuildingVisual.js src/world/architecture/LayoutVariant.js scripts/engineering/check-asset-routes.mjs tests/turn19-built-fixtures.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。接 18L。先选布局再由 verify 得到实建 root、handle、grid、blocked，然后执行同一构件校验。不得在 build 前传未赋值的变量，也不得重复 build。缓存键包含对应变体和审查依据，缺探针不签通过，冻结单体只报告缺口，失败释放句柄。路由脚本读 item.inPool 和 roleSource，消除再次按包名判断。"
+  },
+  {
+    "id": "WP-19M",
+    "dimension": "plants",
+    "title": "把生长、采集和角色影响接回流送与存档",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-19B",
+      "WP-19F",
+      "WP-19H",
+      "WP-19I",
+      "WP-19K"
+    ],
+    "writePaths": [
+      "src/app/PlantWorld.js",
+      "src/world/botany/PlantSource.js",
+      "src/app/AtomicWorld.js",
+      "src/world/interaction/ResourceActions.js",
+      "tests/turn19-living-stand.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/botany/PlantDevelopment.js",
+      "src/world/botany/PlantStand.js",
+      "src/world/botany/PlantBatch.js",
+      "src/ai/ecology/ForageRequests.js",
+      "src/app/WildernessStream.js",
+      "src/world/placement/SiteSubjects.js",
+      "src/world/interaction/InteractionAuthority.js",
+      "src/app/WorldSystemBinding.js",
+      "src/save/slices/WorldSystemSlice.js",
+      "tests/turn18-world-integration.test.js"
+    ],
+    "referenceExemplar": "一片可穿行草、一株能收获的果丛和一棵逐龄枫树经过玩家及两只动物、卸载、跨日重进与冷启动，最后一份果实只交付一次。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-living-stand.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/PlantWorld.js src/world/botany/PlantSource.js src/app/AtomicWorld.js src/world/interaction/ResourceActions.js tests/turn19-living-stand.test.js",
+      "npm run eng:copy-ip -- --strict src/app/PlantWorld.js src/world/botany/PlantSource.js src/app/AtomicWorld.js src/world/interaction/ResourceActions.js tests/turn19-living-stand.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。在 PlantWorld.update 消费 F/I/K 的接口。只在阶段或可见档变化时更新部件，复用原 site、根系和稳定宿主，保留 PlantSource 作为唯一产量时钟。真实 NPC 需经已注册 actor、可见、同域、距离、租约和库存校验，合规命令经 AtomicWorld.execute，没权限则拒绝并反馈。禁止替 NPC 建假账户或给玩家记 NPC 任务。旧档保持旧逻辑，无需持久化风和接触。测试启用/关闭、二次载入、访客只读、切档不刷新收成和阶段失败回滚。"
+  },
+  {
+    "id": "WP-19N",
+    "dimension": "measurement",
+    "title": "把模块成本和世界渲染对照纳入同一报告",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-19A",
+      "WP-19D",
+      "WP-19G",
+      "WP-19I",
+      "WP-19J"
+    ],
+    "writePaths": [
+      "scripts/engineering/inspect-world-cost.mjs",
+      "scripts/engineering/lib/world-cost.mjs",
+      "scripts/engineering/lib/intake-catalog.mjs",
+      "tests/turn19-seed-cost.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/workers/StreamingPolicy.js",
+      "src/engine/ShaderQuality.js",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/world/botany/PlantBatch.js",
+      "src/engine/shaders/EffectsShaderPolicy.js",
+      "tests/turn18-loading.test.js"
+    ],
+    "referenceExemplar": "同种子、同镜头的盒体与混合叶簇报告，缺 GPU 计时明确为 unknown，入口源码图与实际产物分列。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-seed-cost.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/engineering/inspect-world-cost.mjs scripts/engineering/lib/world-cost.mjs scripts/engineering/lib/intake-catalog.mjs tests/turn19-seed-cost.test.js",
+      "npm run eng:copy-ip -- --strict scripts/engineering/inspect-world-cost.mjs scripts/engineering/lib/world-cost.mjs scripts/engineering/lib/intake-catalog.mjs tests/turn19-seed-cost.test.js"
+    ],
+    "authorization": "按 CLAUDE.md §2.4 特许宿主隔离的 neon-xhigh 席位仅编辑本席 writePaths 中逐个列明的文件，含所列核心路径。禁止编辑 src/main.js。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。18S 的 inspectSourceModules 接入真实 CLI 源图分支。给既有报告增加可选配对样本输入，校验设备、版本、种子、镜头、质量档和冷热运行一致，输出 CPU 帧分位、GPU 可用性、上传量、批次、透明过绘证据、回退原因和释放后残留。保留旧报告兼容。禁止伪造 GPU 时间或以源图代替构建，包探针保持隔离。仅测小夹具，宿主独占双构建和硬件对照。",
+    "hostAcceptanceCommands": [
+      "node scripts/engineering/inspect-world-cost.mjs --dist dist-pages",
+      "node scripts/engineering/inspect-world-cost.mjs --dist dist",
+      "node --test --test-concurrency=1 tests/wp/ASTRA-REBUILD/interface.test.js",
+      "node tests/wp/ASTRA-REBUILD/dom-qa.mjs"
+    ]
+  },
+  {
+    "id": "WP-19O",
+    "dimension": "integration",
+    "title": "Astra 单线程终接线与拒收复核",
+    "worker": "astra",
+    "wave": 5,
+    "dependsOn": [
+      "WP-19A",
+      "WP-19B",
+      "WP-19C",
+      "WP-19D",
+      "WP-19E",
+      "WP-19F",
+      "WP-19G",
+      "WP-19H",
+      "WP-19I",
+      "WP-19J",
+      "WP-19K",
+      "WP-19L",
+      "WP-19M",
+      "WP-19N"
+    ],
+    "writePaths": [
+      "src/main.js",
+      "src/app/WorldSystemBinding.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "tests/turn19-seed-integration.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/TURN19_SEED_PLAN.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/app/frame/SessionFrame.js",
+      "src/app/PlantWorld.js",
+      "src/app/WorldSystemPorts.js",
+      "src/core/asset_runtime/SurfaceFrame.js",
+      "src/core/asset_runtime/PackAssetRuntime.js",
+      "src/engine/AtmosphereAndWeather3D.js",
+      "src/world/botany/PlantDevelopment.js",
+      "src/app/WildernessStream.js",
+      "scripts/engineering/inspect-world-cost.mjs",
+      "tests/turn18-world-integration.test.js"
+    ],
+    "referenceExemplar": "同一场雨贯穿天光、露天水面、布幔和草木，人物穿行并与动物争食，跨区、读档、重连和释放对照旧档与关停态。同步更新 docs/PRODUCTION_WORKFLOW.md。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn19-seed-integration.test.js tests/turn18-world-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/WorldSystemBinding.js src/app/UnifiedWorldRuntime.js tests/turn19-seed-integration.test.js",
+      "npm run eng:copy-ip -- --strict src/main.js src/app/WorldSystemBinding.js src/app/UnifiedWorldRuntime.js tests/turn19-seed-integration.test.js"
+    ],
+    "authorization": "仅 Astra 单线程收口，限本席 writePaths。冻结 src/contracts/**、src/content/packs/**、dispatchedAnnotations.json 和其他席路径。不得改全局设置、派生席位、提交或部署。",
+    "brief": "先读总控 §0 和 Turn 19 方案，保留旧 API。仅在现有帧票据和生命周期注入展示帧、按能力提供局部样本与实验开关，保持旧入口和一套权威。检查所有新增导出有真实消费者、跨域信息最小化、旧版本哈希、无孤立时钟、每帧预算和回退。按 18B 拒收表逐项复审，阻塞回原锁。未拿到宿主序列验收和硬件对照前不得宣称整轮完成或默认提档。"
+  }
+]

@@ -185,7 +185,8 @@ import {
 import { captureServices, restoreServices, connectAtomicWorld } from './app/SessionServices.js';
 import { nearbyIntent } from './app/InteriorIntents.js';
 import { createSessionFrame } from './app/frame/SessionFrame.js';
-import { queueWorldRestore } from './app/UnifiedWorldRuntime.js';
+import { queueWorldRestore, validateWorldSeed } from './app/UnifiedWorldRuntime.js';
+import { applyWeatherSurfaces, directorWorldOptions, installWorldBinding, roomWorldOptions } from './app/WorldSystemBinding.js';
 import { queueSeedRestore } from './app/SeedQuestRuntimeAdapter.js';
 import { seedRewardCatalog } from './domain/quests/seed/SeedRewards.js';
 import { connectInteriorRuntime, interactWithInterior, restoreFurniture } from './app/InteriorFurnishingRuntimeAdapter.js';
@@ -4325,6 +4326,7 @@ class CinderCrownSteamApp {
       undefined;
 
     const runtime = createMultiplayerRuntime({
+      ...roomWorldOptions(this, liveWorldDescriptor, () => runtime.session),
       getAtomicWorld: () => this.atomicWorld,
       getCombatActor: id => this.worldEntities.find(e=>e.id===id && !e.removed)?.unit,
       getRaidCompanions: () => (this.party ?? []).slice(1).filter(u => u.hp > 0),
@@ -6490,6 +6492,8 @@ class CinderCrownSteamApp {
   }
 
   _disposeTier0SessionServices() {
+    this.worldBinding?.dispose();
+    this.pendingWorldSystems = this.pendingWorldConsequences = null;
     this.atomicWorld?.dispose();
     this.atomicWorld=null;
     this.pendingAtomic=null;
@@ -6692,6 +6696,7 @@ class CinderCrownSteamApp {
       actorId: heroId
     });
 
+    installWorldBinding(this);
     if (session && typeof session === 'object') {
       session.services = this.getTier0Services();
     }
@@ -7329,14 +7334,15 @@ class CinderCrownSteamApp {
     // the old terrain slice. Never downgrade a new world to generator one.
     const loading=Object.hasOwn(pendingData,'slotId');
     const rebuild=Boolean(this.renderer3d?.scene && pendingData.domainState);
+    const seed=pendingData.worldSeed || session.worldSeed || this.seed;
+    validateWorldSeed(seed,pendingData.extensions?.tier0Services?.unifiedWorld);
     if (rebuild) {
-      const seed=pendingData.worldSeed || session.worldSeed || this.seed;
       const terrain=loading ? pendingData.extensions?.tier0Services?.wonders ?? null : undefined;
       this._rebuildWorldForSeed(seed,{characterRecord:pendingData.character},terrain,session);
     }
     this._activeWorldSession = session;
     this._activeSessionId = session.id;
-    this.seed = pendingData.worldSeed || session.worldSeed || this.seed;
+    this.seed = seed;
     if (pendingData.campaignId || session.campaignId) {
       this.setActiveCampaignId?.(pendingData.campaignId || session.campaignId);
     }
@@ -8100,6 +8106,7 @@ class CinderCrownSteamApp {
             ? this.macroWorldGraph
             : new MacroWorldGraph(this.seed));
     this.worldDirector = new UnifiedOpenWorldDirector({
+      ...directorWorldOptions(this),
       wonderState,
       gameSeconds: () => this.worldClock?.getTotalGameSeconds(),
       scene: this.renderer3d.scene,
@@ -13312,6 +13319,7 @@ class CinderCrownSteamApp {
     }
 
     try {
+      validateWorldSeed(resolvedSeed,data.tier0Services?.unifiedWorld);
       validateWonderSave(resolvedSeed,data.tier0Services?.wonders);
     } catch (error) {
       this.hud.showRegionBanner('卷宗读取受阻','地貌记录与存档不符，已保留当前场景。');
@@ -16269,9 +16277,7 @@ class CinderCrownSteamApp {
           targetUnit.hp = clamp(targetUnit.hp - diff, 0, targetUnit.maxHp);
         }
         if (weatherMods.extinguishBurningSurfaces && this.combat?.surfaces?.length > 0) {
-          this.combat.surfaces = this.combat.surfaces.filter(
-            (s) => !String(s.type || '').includes('fire') && !String(s.type || '').includes('inferno')
-          );
+          if (applyWeatherSurfaces(this)) this._refreshSurfaceMeshes();
         }
       }
 
@@ -19143,11 +19149,7 @@ class CinderCrownSteamApp {
 
     // 2. Combat Linkage: Rain / Thunderstorm immediately extinguishes burning ground surfaces
     if (mods?.combat?.extinguishBurningSurfaces && this.combat?.surfaces?.length > 0) {
-      const prevLen = this.combat.surfaces.length;
-      this.combat.surfaces = this.combat.surfaces.filter(
-        (s) => !String(s.type || '').includes('fire') && !String(s.type || '').includes('inferno')
-      );
-      if (this.combat.surfaces.length < prevLen) {
+      if (applyWeatherSurfaces(this)) {
         this._refreshSurfaceMeshes();
         if (!silent) {
           this.hud?.appendCombatLog?.({
@@ -22266,8 +22268,9 @@ class CinderCrownSteamApp {
       this.mountController?.packCompanionEnabled ? this.mountController?.packCompanionBeastId || '' : ''
     );
     const temperature = this.activeMealBuff?.thermalStatus;
-    const mealEffect = temperature && mealTravelEffect(temperature, this.worldClock?.getTotalGameSeconds(),
-      temperature.kind === 'chilled' ? this.worldDirector?.ambientCAt?.({x:wx,z:wz}, sample.temperature) : null);
+    const mealEffect = this.worldBinding?.travelEffect() ?? (temperature && mealTravelEffect(temperature,
+      this.worldClock?.getTotalGameSeconds(),
+      temperature.kind === 'chilled' ? this.worldDirector?.ambientCAt?.({x:wx,z:wz}, sample.temperature) : null));
     const hasWarmKumisOrSoup =
       Number(this._v17WarmKumisColdImmunityTimer || 0) > 0 ||
       Boolean(this.utilityPropState?.coldImmunityActive) ||
@@ -24699,7 +24702,8 @@ class CinderCrownSteamApp {
       mountId: this.mountController?.activeMountId,
       packBeastId: this.mountController?.packCompanionBeastId,
       coldImmune: this._v17WarmKumisColdImmunityTimer > 0 ||
-        mealTravelEffect(this.activeMealBuff?.thermalStatus, this.worldClock?.getTotalGameSeconds()) === 'warmth'
+        (this.worldBinding?.travelEffect() ??
+          mealTravelEffect(this.activeMealBuff?.thermalStatus, this.worldClock?.getTotalGameSeconds())) === 'warmth'
     });
     const customWeatherBuff = dispelStatus?.active
       ? `梵铃/驱雾结界生效中（周身 ${Math.round(dispelStatus.radiusM || 18)}m 毒灰寒雾净除）`
@@ -30442,7 +30446,8 @@ ${res.journal.recipeOrEcologyNoteZh || ''}`,
     if (this.sessionFrame?.finish(activeFrameId,hero,inLabyrinthNow)) {
       atomic?.plants.update(hero,inLabyrinthNow);
       atomic?.updateFacilities({seconds:this.elapsed});
-      this.interiorFurnitureController?.featureDriver?.update(this.elapsed,this.worldDirector?._hourOfDay??12,hero?.position);
+      this.interiorFurnitureController?.featureDriver?.update(this.elapsed,this.worldDirector?._hourOfDay??12,
+        hero?.position, this.worldClock?.getHourOfDayFloat?.(), this.worldPorts.windAt);
     }
     this.interiorRuntime?.update(dt, this.worldDirector, inLabyrinthNow ? null : hero)
       .catch(error => console.error('Interior entry', error));

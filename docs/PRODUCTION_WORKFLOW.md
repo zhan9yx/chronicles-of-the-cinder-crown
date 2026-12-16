@@ -6,6 +6,7 @@
 
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
+| **通用世界接线与下一轮引擎扩展** | [Turn 18 框架](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md) §4–5、[18B 复审](#turn-18b)、[Turn 19](TURN19_SEED_PLAN.md) | 按 [18 席位表](engineering/astra_turn18_fleet.json) 或 [19 席位表](engineering/astra_turn19_fleet.json) 的单席精确授权。低额度模式由宿主按 AGENTS.md §2 临时锁定 Neon，Astra 单线程收口 | 每席定向测试和双严检，逐包人工审查实际调用和拒绝路径。宿主串行跑 §5，旧资产另按 Skill 20 签收 |
 | **所有新作、返工与批注二审** | [Skill 20](voxel_v3_skills/20_LOCAL_ASSET_REVIEW.md)、[第三批诊断](TURN17_WORLD_REVIEW.md)、[逐件检查](review_annotations/batch_20261216_03_review.json)、[实建清单](review_annotations/batch_20261216_03_inventory.json) | 作者只写指定新模块、旁单与证据，主控锁计划、集成与签收，独立复验人负责本地 Hydrogen 记录 | 精确 ID、双档实建、用途实测、同场截图、本地 Hydrogen、独立签收全部完成才交用户 |
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
 | **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
@@ -30,6 +31,47 @@
 3. **核心代码库归 Astra 维护**：非 Astra subagent 严禁改动核心引擎代码（`src/core/**`、`src/app/**`、`src/domain/**`、`src/network/**`、`src/ai/**`、`src/features/**`、`src/world/**`、`src/save/**`、`src/physics/**`、`src/contracts/**`、`src/main.js`）。
 
 ---
+
+<a id="turn-18b"></a>
+
+## Turn 18B 生产接线与复审
+
+基线 `bb88f7e`。T 的运行样例在 `tests/turn18-world-integration.test.js`。下表区分实际接线、定向实测和待办，不能用各席测试替代整轮签收。
+
+| 早波 | 生产路径与本席证据 | 仍需复核 |
+|---|---|---|
+| A/B/C/E | `SessionFrame.finish` 的一次性票据进入 `UnifiedWorldRuntime.step`，再由 `WorldSystemBinding` 读取世界、角色、时钟、领域与邻域。M 默认定义合并餐食、接触、战斗。两处天气清火共用 `lookupSurface` | 手动暂停和战术暂停不结算，combat_freeze 可结算且不另走时钟。旧 RNG、V10 营养与旧档旅行判定仍保留 |
+| D/I | 主入口向 Director 传流送选项。炉火受库存、烟道和权限约束，热源按同域、楼层、视线查询，雨灭火意图下一步执行。室内和包驱动取同一风源 | Worker 默认关，无头和软件渲染不启用。缺微植被等价证据。未带空间域的餐盘按当前队伍所在域采样，跨室异地餐桌仍需显式位置元数据 |
+| F/G/H/J/K | 烹饪与餐厅消费传回执和实例，旅行与 NPC 读取投影。现场植物可供荒野观察。两种本地战斗的真实命中只发布一次，遭遇条件只参与查询。族群、动作和穿戴保留已有 FamilyRuntime 与预览入口 | 测到食物耗尽后不再可见，尚未证明两只动物实际争抢成交。骨架注册不等于全库已拆件。主机遭遇条件的统一查询仍有缺口 |
+| L | 家具控制器与目录可报告缺失子件，保留静态外壳 | 建筑实建、扫掠与目录路由未全部接通，见下表 |
+| M/N/Q | M 只在单人或主机结算，N 只消费提交后的事实。普通端口收成转为端口到角色，多品按行放入 N，保留 M 的原回执。植物独占自己的采集。两个存档切片一起预验后挂载 | 已测真背包、个人任务完成、奖励、授权出售、重复与读档。成交与领奖测试显式提交合法事实，旧商店和旧任务 UI 没有被重写。切勿将已成交的 UI 回调再次转成卖出命令 |
+| O/P/S | 展馆能力筛选和 GDR2 布景沿用独立入口。访客和展馆不获主机写口。轻量标题与动态视图分开 | 展馆仅静态复核。重建后核对 42 个天气、108 个隐藏占位、批注、移动端净空和动态视图。源码图大小不能替代包体或帧耗时 |
+| R/T | 生产房间构造透传同一 worldId，主机仅从已裁剪同步帧取远端姿态。默认只向已连接成员显示自身，额外可见键须可信策略。访客停放本地切片，只读协商视图，退出后复原 | 已测两端协议序列化、独立访客、重建屏障和释放。尚缺真机断网、换房及跨代迟包的联合试验 |
+
+**使用与回退**。创建会话前可传 `worldPorts.worldSystems=false` 退出新会话接线，`worldPorts.streaming.enabled=true` 仅供显式对照。两开关独立，保留旧档。只把已提交的领域回执交 `worldPorts.onFact`，交易还需纯函数 `worldPorts.worldConsequences.authorizeTrade` 在收件与执行时均批准。外部监听只做观察。查 `worldBinding.lastError`、`lastResult.rejected`、`failedCommitted`、`worldEffectsStatus` 和两份待挂载切片。不得用清账、伪造 sequence 或重新扣款修复重试。无序回执上限默认 16384，长期运行需持续观测。销毁必须撤回回调与同步订阅，解除两份切片、风源和烹饪绑定。
+
+### §5 拒收清单
+
+以下为 T 对合入范围 `cdd9a2b..bb88f7e` 新增具名导出与调用点的静态复查，含脚本、同文件使用和动态加载。五个新增名字在非测试代码只找到声明。已有 HullCollision 的 `SPATIAL_DOMAIN_OVERWORLD` 属基线兼容导出。仅为凑引用而增加 import 不通过。
+
+| 归属与定位 | 观察及最小修复 |
+|---|---|
+| 18D `src/world/MicroVoxelDioramaBuilder.js:4415,4929,5046–5203`、`src/workers/StreamingPolicy.js:661` | 同步路径消费地表采样、树枝和蕨类锚点，Worker 资格未判装饰需求，挂载直接登记区块且不调用 populateChunk。先把需微植被的块退同步，再验证颜色量化、支持面、碰撞、卸载和重建。未实测 GPU 差值 |
+| 18E `src/rules/expansions/SurfaceRules.js:723` | `SURFACE_REACTION_RULES` 仅测试使用。让真实反应索引消费这个排序表，保留优先级和旧查表结果 |
+| 18Q `src/world/regions/RegionSubjectKey.js:369` | `validateRegionOperation` 未守住实际写入。接到 `RegionDeltaStore.js:251` 整批预检需新增授权，禁止把稀疏状态塞进 flag |
+| 18O `src/dev/showcase/WeatherPreview.js:13` | `supportsWeatherPreview` 未被生产消费。实际创建预览的入口应复用同一判定，保留列表轻载 |
+| 18S `src/dev/uiPreviewViews.js:9` 和 `scripts/engineering/lib/world-cost.mjs:1402` | `PREVIEW_VIEWS` 用于真实路由校验，`inspectSourceModules` 用于真实 CLI 源图分析。勿将 HUD 提前引入标题 |
+| 18M/J/R `src/app/WorldSystemPorts.js:614–617`、`src/network/HostRaidEncounter.js:42,136–138` | 临时行只取本地 battle 的条件。主机战斗走独立 raid，公开快照只有座次和时间线。增加受限主机只读条件查询供 M 使用，不能广播内部状态或持久化临时行 |
+| 18L 相邻入口 `src/world/architecture/BuildingVisual.js:45`、`scripts/engineering/check-asset-routes.mjs:44` | 前者没有传实建件给构件校验，后者用包白名单重算入池。实建后校验并读目录的 inPool，缺探针仍为未验证。两处需新锁 |
+| 18I/N `src/app/AtomicWorld.js:336–350`、`src/app/WorldConsequences.js:1007–1035` | 操作方向与收成方向相反，N 拒绝多行。T 已在唯一接线处对调且按行幂等分发，定向测试覆盖。若原席以后统一原生方向，须同时保留直接收成与回放测试 |
+
+**本席门禁**。以下三条退出码均为 0，集成测试 9/9 通过，两项严格检查各扫描 4 个文件，错误与警告均为 0。两个生产读档入口都在恢复切片前核对已存会话键中的种子。已测同世界 ID 错种子被拒、无该切片的旧档可继续。仍需关闭上述阻塞并由主控按[方案 §5](UNIVERSAL_WORLD_FRAMEWORK_PLAN.md)串行留档。原有五项外部异常及素材债务见[后续分流](TURN19_SEED_PLAN.md)。当前不签整轮完成或提速。
+
+```sh
+node --test --test-concurrency=1 tests/turn18-world-integration.test.js
+node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn18-world-integration.test.js
+npm run eng:copy-ip -- --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn18-world-integration.test.js
+```
 
 ## Turn 16 接入和签收
 

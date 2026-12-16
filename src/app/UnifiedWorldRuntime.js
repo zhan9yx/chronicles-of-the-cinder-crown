@@ -9,6 +9,16 @@ import { LiveEncounter } from './LiveEncounter.js';
 import { weatherAt } from './SeedQuestTelemetry.js';
 
 const keyOf=g=>JSON.stringify([g.activeWorldId ?? null,g.seed,g.party[0].id]);
+
+// The hero may not exist yet. Check the seed carried by the existing session
+// key before restoring sibling services, then check the full key in restore().
+export function validateWorldSeed(seed,snapshot) {
+  if (snapshot==null) return;
+  const key=Object.getOwnPropertyDescriptor(snapshot,'key')?.value;
+  const parts=typeof key==='string' ? JSON.parse(key) : null;
+  if (!Array.isArray(parts) || parts.length!==3 || parts[1]!==seed) throw Error('World seed mismatch');
+}
+
 const modes={TURN_BASED:'战术回合',REALTIME:'即时战斗',ACTIVE_PAUSE:'战术暂停'};
 const choices={ACCEPT_TOLL_TRUCE:'交钱通行',BRIBE:'尝试收买',DEMAND_SURRENDER:'要求投降',
   INTIMIDATE:'威吓',LEAVE:'退开'};
@@ -197,7 +207,8 @@ export class UnifiedWorldRuntime {
           const gameSeconds=clock.getTotalGameSeconds(),fromSec=this.previousSeconds ?? gameSeconds;
           this.previousSeconds=gameSeconds;
           const tick=++this.tickId;
-          const frame={tick,dtMs,simMs:this.simMs,gameSeconds,revision:tick,date:clock.getCalendarDate(),
+          const frame={tick,dtMs,simMs:this.simMs,gameSeconds,gameSec:gameSeconds,worldId:g.activeWorldId??'local',
+            revision:tick,date:clock.getCalendarDate(),
             weather:g._getActiveV18WeatherId?weatherAt(g):'clear',
             interval:gameSeconds-fromSec>1?{fromSec,toSec:gameSeconds,elapsedSec:gameSeconds-fromSec,
               reason:'world_clock',sequence:tick}:null};
@@ -207,6 +218,9 @@ export class UnifiedWorldRuntime {
       }
       this.wild.animate(this.mode==='ACTIVE_PAUSE'?0:dt,g.elapsed ?? this.simMs/1000,this.battle?.timelines);
     }
+    // SessionFrame.finish owns this ticket. Underground and combat still have
+    // authoritative receipts even when wilderness movement is suspended.
+    g.worldBinding?.step(this, !pause && dt>0 && (!projectionOnly || underground || this.online));
     if (this.view && this.view.avatar.root.parent!==this.view.entity.mesh) {
       this.view.dispose();
       this.view=null;
