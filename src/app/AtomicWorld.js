@@ -17,10 +17,13 @@ import { WorldFacilities } from './WorldFacilities.js';
 import { PlantWorld, plantGoods } from './PlantWorld.js';
 import { OccupantActions } from '../world/interaction/OccupantActions.js';
 import { worldSight } from './WorldSight.js';
+import { subjectKey, worldFact } from '../domain/world/WorldContext.js';
 
 const denied=()=>false;
 const missing=()=>null;
 const fail=reason=>({ok:false,reason});
+const moveVerbs=new Set(['place','take','deposit','withdraw']);
+const roleKinds=new Set(['seat','rest','passenger','helm','counter','station']);
 
 function goods(options) {
   const {packs=[],items=[],hasItem=denied,registry=worldRegistry}=options;
@@ -81,7 +84,9 @@ export class AtomicWorld {
         options.readSource ? options.readSource(id,...args) : this.facility.source(id,...args),
       commitSource:c=>this.plants.owns(c.hostId)?this.plants.commitSource(c):options.commitSource?.(c),
       itemsForCard:this.bindings.itemsForCard});
-    const facility=this.facility=new WorldFacilities({...options,game,consume:this.resources.consume});
+    const facilityOptions={...options,game,consume:this.resources.consume};
+    delete facilityOptions.onFact;
+    const facility=this.facility=new WorldFacilities(facilityOptions);
     const occupant=this.occupant=new OccupantActions({clock:game.restResolver??game.worldClock,
       vehicle:options.vehicle,align:options.align??(({pose},ctx)=>{
         const a=ctx.actor;
@@ -240,12 +245,171 @@ export class AtomicWorld {
     this.mounts.unmount(id);
   }
 
+  resolveWorldId(frame) {
+    const raw=this.options.worldId??this.game.activeWorldId??frame?.worldId;
+    return typeof raw==='string' && raw.length>0 && raw.trim()===raw ? raw : 'local';
+  }
+
+  resolveGameSec(frame,simMs) {
+    const clockSec=this.game.worldClock?.getTotalGameSeconds?.();
+    if (typeof clockSec==='number' && Number.isFinite(clockSec) && clockSec>=0)
+      return clockSec===0 ? 0 : clockSec;
+    if (typeof frame?.gameSec==='number' && Number.isFinite(frame.gameSec) && frame.gameSec>=0)
+      return frame.gameSec===0 ? 0 : frame.gameSec;
+    const sec=Number.isFinite(simMs) && simMs>=0 ? simMs/1000 : 0;
+    return sec===0 ? 0 : sec;
+  }
+
+  #readDrawerState(hostId,port) {
+    const binding=this.controller.articulated.bindings.get(hostId);
+    if (!binding?.parts) return null;
+    if (port.node) return binding.parts.get(port.node)?.open===true ? '1' : '0';
+    return Array.from(binding.parts.values()).map(p=>p.open===true ? '1' : '0').join('');
+  }
+
+  #capturePortSnapshot(cmd) {
+    if (!cmd || typeof cmd!=='object' || typeof cmd.hostId!=='string' || typeof cmd.portId!=='string') return null;
+    const host=this.hosts.get(cmd.hostId)?.host;
+    let port=null;
+    if (host) {
+      try { port=readAtomicSpec(host.entry)?.ports?.find(p=>p.id===cmd.portId)??null; }
+      catch { port=null; }
+    }
+    const isDrawer=!!port && (port.kind==='storage' ||
+      (port.kind==='door' && Object.hasOwn(this.options.doors?.(cmd.hostId)??{},port.id)));
+    return {
+      portKind:port?.kind??null,
+      port,
+      isDrawer,
+      drawerState:isDrawer ? this.#readDrawerState(cmd.hostId,port) : null,
+      plantOwned:this.plants.owns(cmd.hostId),
+      rolePort:typeof cmd.actorId==='string' ? this.authority.rolePort(cmd.actorId) : undefined,
+    };
+  }
+
+  #dispatchFact(input) {
+    const listener=this.options.onFact;
+    if (typeof listener!=='function') return;
+    const fact=worldFact(input);
+    if (fact.ok===false) {
+      this.lastProjectionError=fact.reason;
+      return;
+    }
+    try { listener(fact); }
+    catch (error) { this.lastProjectionError=error.message; }
+  }
+
+  #emitSystemFacts(events,frame,meta={}) {
+    if (typeof this.options.onFact!=='function' || !Array.isArray(events) || !events.length) return;
+    const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
+    const worldId=this.resolveWorldId(frame);
+    const gameSec=this.resolveGameSec(frame,simMs);
+    for (const ev of events) {
+      const hostId=ev?.payload?.hostId;
+      const portId=ev?.payload?.portId;
+      if (typeof hostId!=='string' || typeof portId!=='string') continue;
+      const targetKey=subjectKey({worldId,kind:'port',id:JSON.stringify([hostId,portId])});
+      if (typeof targetKey!=='string') continue;
+      const actorId=typeof ev.actorId==='string' ? ev.actorId : null;
+      const sourceKey=meta.sourceKey!==undefined ? meta.sourceKey :
+        (actorId!==null ? subjectKey({worldId,kind:'actor',id:actorId}) : null);
+      if (sourceKey!==null && typeof sourceKey!=='string') continue;
+      const cause=meta.cause ??
+        (ev.type==='facility.changed' && actorId===null && typeof ev.eventId==='string' &&
+          ev.eventId.startsWith('burnout/') ? 'burnout' : undefined);
+      const payload=cause!==undefined ? {...ev.payload,cause} : {...ev.payload};
+      this.#dispatchFact({eventId:ev.eventId,type:ev.type,actorId,sourceKey,targetKey,gameSec,payload});
+    }
+  }
+
+  #emitCommandFacts(cmd,result,before) {
+    if (typeof this.options.onFact!=='function' || !before) return;
+    // PlantWorld gather facts are emitted exclusively by the plant/site layer (WP-18K).
+    if (cmd.verb==='gather' && (before.plantOwned || this.plants.owns(cmd.hostId))) return;
+    const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
+    const worldId=this.resolveWorldId();
+    const gameSec=this.resolveGameSec(null,simMs);
+    const targetKey=subjectKey({worldId,kind:'port',id:JSON.stringify([cmd.hostId,cmd.portId])});
+    const sourceKey=subjectKey({worldId,kind:'actor',id:cmd.actorId});
+    if (typeof targetKey!=='string' || typeof sourceKey!=='string') return;
+    if (Array.isArray(result.events) && result.events.length>0) {
+      for (const ev of result.events) {
+        const payload=ev.payload && typeof ev.payload==='object' ? {...ev.payload} : {};
+        if (!Object.hasOwn(payload,'verb')) payload.verb=cmd.verb;
+        if (!Object.hasOwn(payload,'portId')) payload.portId=cmd.portId;
+        if (!Object.hasOwn(payload,'hostId')) payload.hostId=cmd.hostId;
+        this.#dispatchFact({
+          eventId:ev.eventId,
+          type:ev.type,
+          actorId:ev.actorId===null ? null : (ev.actorId??cmd.actorId),
+          sourceKey:ev.actorId===null ? null : sourceKey,
+          targetKey,
+          gameSec,
+          payload,
+        });
+      }
+      return;
+    }
+    const eventId='facility/'+JSON.stringify([cmd.actorId,result.sequence,result.commandId]);
+    if (moveVerbs.has(cmd.verb) && cmd.args) {
+      const payload={
+        hostId:cmd.hostId,portId:cmd.portId,kind:before.portKind,verb:cmd.verb,
+        itemId:cmd.args.itemId,quantity:cmd.args.quantity,revision:result.revision,
+        ...(cmd.args.instanceId ? {instanceId:cmd.args.instanceId} : {}),
+      };
+      this.#dispatchFact({eventId,type:'facility.changed',actorId:cmd.actorId,sourceKey,targetKey,gameSec,payload});
+      return;
+    }
+    if (before.isDrawer && (cmd.verb==='open' || cmd.verb==='close')) {
+      if (this.#readDrawerState(cmd.hostId,before.port)!==before.drawerState) {
+        const payload={hostId:cmd.hostId,portId:cmd.portId,kind:before.portKind,verb:cmd.verb,active:cmd.verb==='open'};
+        this.#dispatchFact({eventId,type:'facility.changed',actorId:cmd.actorId,sourceKey,targetKey,gameSec,payload});
+      }
+      return;
+    }
+    if (roleKinds.has(before.portKind) && this.authority.rolePort(cmd.actorId)!==before.rolePort) {
+      const payload={hostId:cmd.hostId,portId:cmd.portId,kind:before.portKind,verb:cmd.verb,active:cmd.verb!=='leave'};
+      this.#dispatchFact({eventId,type:'facility.changed',actorId:cmd.actorId,sourceKey,targetKey,gameSec,payload});
+    }
+  }
+
+  extinguishByContact({hostId,portId,commandId,cause='environment',sourceKey=null,frame}={}) {
+    if (this.client || this.busy || this.disposed) return fail('unavailable');
+    if (typeof hostId!=='string' || typeof portId!=='string' || typeof commandId!=='string')
+      return fail('invalid_command');
+    const bound=this.hosts.get(hostId);
+    if (!bound) return fail('unbound');
+    const port=readAtomicSpec(bound.host.entry)?.ports?.find(p=>p.id===portId);
+    if (!port || port.kind!=='light') return fail('unsupported');
+    this.busy=true;
+    try {
+      this.updateFacilities(frame);
+      const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
+      const result=this.facility.extinguishByContact({hostId,portId,commandId,simMs,cause});
+      if (result.ok && result.changed) {
+        this.project(hostId);
+        const events=result.events??[];
+        try { this.options.onCommit?.(null,events); }
+        catch (error) { this.lastProjectionError=error.message; }
+        this.#emitSystemFacts(events,frame,{sourceKey,cause:result.cause});
+        const room=this.game.multiplayerRuntime?.session;
+        if (room?.role==='host') room.syncPortChanges?.();
+      }
+      return result;
+    } finally { this.busy=false; }
+  }
+
   updateFacilities(frame={}) {
     const simMs=this.game.unifiedWorld?.simMs??this.game.pendingUnifiedWorld?.simMs??0;
     const events=this.facility.update({seconds:simMs/1000,...frame,simMs,guest:!!this.client});
     if (events?.length) {
-      try { this.options.onCommit?.(null,events); }
-      catch (error) { this.lastProjectionError=error.message; }
+      const wasBusy=this.busy;
+      this.busy=true;
+      try {
+        try { this.options.onCommit?.(null,events); }
+        catch (error) { this.lastProjectionError=error.message; }
+        this.#emitSystemFacts(events,frame);
+      } finally { this.busy=wasBusy; }
     }
     const room=this.game.multiplayerRuntime?.session;
     if (room?.role==='host' && (events?.length || !(simMs<this.nextSyncMs))) {
@@ -261,11 +425,13 @@ export class AtomicWorld {
     this.networkActor=actor;
     try {
       this.updateFacilities();
+      const before=typeof this.options.onFact==='function' ? this.#capturePortSnapshot(cmd) : null;
       const result=this.authority.execute(cmd);
       if (result.ok && !result.replay) {
         this.project(cmd.hostId);
         try { this.options.onCommit?.(cmd,result.events??[]); }
         catch (error) { this.lastProjectionError=error.message; }
+        this.#emitCommandFacts(cmd,result,before);
       }
       return result;
     } finally { this.networkActor=null; this.busy=false; }

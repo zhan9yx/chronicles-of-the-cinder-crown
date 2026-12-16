@@ -6,6 +6,16 @@ import { checkActuatorSweep } from '../world/machinery/ActuatorSweep.js';
 import { FacilitiesView } from './FacilitiesView.js';
 
 const key = (hostId,portId)=>JSON.stringify([hostId,portId]);
+const compareCodePoint = (a,b)=>{
+  if (a===b) return 0;
+  let i = 0;
+  while (i<a.length && i<b.length) {
+    const ca = a.codePointAt(i), cb = b.codePointAt(i);
+    if (ca!==cb) return ca<cb ? -1 : 1;
+    i += ca>0xffff ? 2 : 1;
+  }
+  return a.length<b.length ? -1 : 1;
+};
 const measured = (id,row)=>({...surveyFlue(row.grid,row.flue),id});
 const fail = reason=>({ok:false,reason});
 
@@ -14,9 +24,11 @@ function readBindings(host,{hearths=[],actuators=[]}) {
   const local = {host,hearths:new Map(),controls:new Map()};
   const flues = new Set();
   for (const row of hearths) {
-    const {portId,flue,burnMs} = row;
+    const {portId,flue,burnMs,radiusM,deltaC} = row;
     if (!ports.some(p=>p.id===portId && p.kind==='light') || local.hearths.has(portId) ||
-        flues.has(flue.id) || !Number.isFinite(burnMs) || burnMs<=0 || burnMs>Number.MAX_SAFE_INTEGER)
+        flues.has(flue.id) || !Number.isFinite(burnMs) || burnMs<=0 || burnMs>Number.MAX_SAFE_INTEGER ||
+        (radiusM!==undefined && (!Number.isFinite(radiusM) || radiusM<=0)) ||
+        (deltaC!==undefined && (!Number.isFinite(deltaC) || deltaC<0)))
       throw Error('Invalid hearth binding');
     flues.add(flue.id);
     const survey = ()=>measured(key(host.id,portId),row);
@@ -24,7 +36,7 @@ function readBindings(host,{hearths=[],actuators=[]}) {
     if (fuel && (!ports.some(p=>p.kind==='fuel' && p.id===fuel.portId) ||
         !Number.isSafeInteger(fuel.quantity) || fuel.quantity<1 ||
         typeof fuel.itemId!=='string' || !fuel.itemId.trim())) throw Error('Invalid hearth fuel route');
-    local.hearths.set(portId,{survey,flue:survey(),burnMs,
+    local.hearths.set(portId,{survey,flue:survey(),burnMs,radiusM,deltaC,
       fuel:fuel && Object.freeze({portId:fuel.portId,itemId:fuel.itemId,quantity:fuel.quantity})});
   }
   for (const {portId,binding=host.binding,bounds,blocked} of actuators) {
@@ -150,6 +162,65 @@ export class WorldFacilities extends FacilityActions {
     const result = super.handle(cmd,ctx);
     if (result.ok && result.events?.length) this.#project(row);
     return result;
+  }
+
+  extinguishByContact(params) {
+    if (this.#guest) return fail('unavailable');
+    const row = this.#bound.get(params?.hostId);
+    const hearth = row?.hearths.get(params?.portId);
+    const result = super.extinguishByContact({
+      ...params,
+      ...(hearth ? {hearth:{flue:hearth.flue,burnMs:hearth.burnMs}} : {}),
+    });
+    if (result.ok && result.changed) this.#project(row);
+    return result;
+  }
+
+  inspectBindings() {
+    if (this.#guest) return Object.freeze([]);
+    const rows = [];
+    const hostIds = Array.from(this.#bound.keys()).sort(compareCodePoint);
+    for (let i = 0; i < hostIds.length; i += 1) {
+      const row = this.#bound.get(hostIds[i]);
+      const hearths = [];
+      const hearthIds = Array.from(row.hearths.keys()).sort(compareCodePoint);
+      for (let j = 0; j < hearthIds.length; j += 1) {
+        const portId = hearthIds[j];
+        const source = row.hearths.get(portId);
+        hearths.push(Object.freeze({
+          portId,
+          burnMs:source.burnMs,
+          radiusM:source.radiusM,
+          deltaC:source.deltaC,
+          fuel:source.fuel ?? null,
+          flue:Object.freeze({
+            id:source.flue.id,
+            status:source.flue.status,
+            fireAt:source.flue.fireAt ? Object.freeze([...source.flue.fireAt]) : null,
+            smokeAt:source.flue.smokeAt ? Object.freeze([...source.flue.smokeAt]) : null,
+          }),
+          state:this.hearthState(row.host.id,portId),
+        }));
+      }
+      const controls = [];
+      const controlIds = Array.from(row.controls.keys()).sort(compareCodePoint);
+      for (let j = 0; j < controlIds.length; j += 1) {
+        const portId = controlIds[j];
+        const ctrl = row.controls.get(portId);
+        controls.push(Object.freeze({
+          portId,
+          node:ctrl.part.node,
+          state:Object.freeze(this.control(row.host.id,portId)),
+        }));
+      }
+      rows.push(Object.freeze({
+        hostId:row.host.id,
+        host:row.host,
+        hearths:Object.freeze(hearths),
+        controls:Object.freeze(controls),
+      }));
+    }
+    return Object.freeze(rows);
   }
 
   update(frame) {

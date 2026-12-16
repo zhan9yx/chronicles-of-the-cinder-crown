@@ -7,6 +7,7 @@ import { resolveFixtureWater } from '../water/FixtureLayout.js';
 import { buildWaterGeometry } from '../water/WaterGeometry.js';
 import { bindWaterBatch } from '../water/WaterBatch.js';
 import { normalizeShaderQualityTier } from '../../engine/ShaderQuality.js';
+import { sampleDrive } from '../../domain/world/ContactRules.js';
 
 export const featureChannels = Object.freeze(['kineticParts','clothParts','glassPanes','waterFeatures']);
 
@@ -26,24 +27,48 @@ export function featureSpec(handle, entry = {}) {
   return spec;
 }
 
-const modes = ['rotate','oscillate','clock','gear','actuator'];
+const modes = ['rotate','oscillate','clock','gear','actuator','wind'];
 const tau = Math.PI * 2;
+const calmWind = Object.freeze({x:0,z:0});
 
 function finite(n) {
   if (!Number.isFinite(n)) throw RangeError('Invalid motion parameter');
   return n;
 }
 
+function validateWindSource(wind) {
+  if (wind === null || wind === undefined) return null;
+  if (typeof wind === 'function' || typeof wind === 'object') return wind;
+  throw TypeError('Invalid wind source');
+}
+
 function train(root, parts) {
   const nodes = new Map();
   for (const p of parts) {
     if (nodes.has(p.node) || !modes.includes(p.mode)) throw Error('Invalid kinetic part '+p.node);
+    const windDriven = p.mode === 'wind' || (p.mode === 'rotate' && p.wind === true);
+    if (p.wind !== undefined && !(windDriven && p.wind === true) && !(p.mode === 'rotate' && p.wind === false))
+      throw TypeError('Invalid wind binding '+p.node);
     if (p.travel!==undefined && (p.mode!=='actuator' || !['slide','rotate'].includes(p.travel)))
       throw TypeError('Invalid actuator travel '+p.node);
     if (p.cycleSeconds!==undefined && (p.mode!=='actuator' || !(finite(p.cycleSeconds)>0)))
       throw TypeError('Invalid actuator period '+p.node);
+    if (windDriven) {
+      let matches = 0;
+      root.traverse(obj => { if (obj !== root && obj.name === p.node) matches += 1; });
+      if (matches !== 1) throw Error('Ambiguous or missing wind child '+p.node);
+    }
     const part = {apply:bindPart(root,p,p.travel==='slide'), angle:0, phase:finite(p.phase??0), mode:p.mode,
       amplitude:finite(p.amplitude??1), speed:finite(p.speed??1), target:0, progress:0};
+    if (windDriven) {
+      const target = root.getObjectByName(p.node);
+      part.node = p.node;
+      part.windDriven = true;
+      part.angle = part.phase;
+      part.angularVelocity = 0;
+      part.localAxis = new THREE.Vector3(...p.axis);
+      part.parent = target.parent;
+    }
     if (p.mode==='actuator') part.motion={node:p.node,mode:p.mode,axis:[...p.axis],
       pivot:p.pivot?[...p.pivot]:root.getObjectByName(p.node).position.toArray(),
       phase:part.phase,amplitude:part.amplitude,speed:part.speed,
@@ -99,6 +124,9 @@ export class KineticAndWaterDriver {
   constructor(materials) {
     this.materials = materials;
     this.bindings = new Set();
+    this.worldAxis = new THREE.Vector3();
+    this.worldQuat = new THREE.Quaternion();
+    this.axisTuple = [0,0,0];
   }
 
   bind(root,spec={},options={}) {
@@ -109,6 +137,7 @@ export class KineticAndWaterDriver {
     const bad=findings.find(f=>f.severity==='error' && f.code!=='surface_tilted');
     if (bad) throw TypeError(bad.channel+'['+bad.index+'].'+bad.field+' '+bad.message);
     const {lod=0,handle,tier}=options;
+    const initialWind = validateWindSource(options.wind);
     const fixture=options.fixture??resolveFixtureWater(handle,spec);
     const nodes = train(root,kineticParts);
     const sheets=[], meshes=[];
@@ -141,22 +170,30 @@ export class KineticAndWaterDriver {
       throw error;
     }
     const state = {root,nodes,last:-Infinity,point:new THREE.Vector3(),meshes,water,fixture,surfaceFindings:findings,
+      wind:initialWind,
       setOpen(name,open) {
         const n = nodes.get(name);
         if (n?.mode!=='actuator') throw Error('Unknown actuator '+name);
         n.target = open ? 1 : 0;
       },
+      setWind(wind) {
+        state.wind = validateWindSource(wind);
+      },
       dispose:()=>{
         if (!this.bindings.delete(state)) return;
+        state.wind = null;
         release();
-        for (const n of nodes.values()) n.apply(0);
+        for (const n of nodes.values()) {
+          if (n.windDriven) n.angularVelocity = 0;
+          n.apply(0);
+        }
         nodes.clear();
       }};
     this.bindings.add(state);
     return state;
   }
 
-  update(seconds,hour,focus={x:0,y:0,z:0},clockHour=hour) {
+  update(seconds,hour,focus={x:0,y:0,z:0},clockHour=hour,wind) {
     this.materials.update(seconds,hour,focus);
     // All roles borrow the very same clock cells. No per-mesh frame writes.
     for (const b of this.bindings) {
@@ -164,20 +201,44 @@ export class KineticAndWaterDriver {
       const p = b.root.getWorldPosition(b.point);
       const distance = Math.hypot(p.x-focus.x,p.y-(focus.y??0),p.z-focus.z);
       if (!animationDue(distance,seconds,b.last)) continue;
-      const dt = Math.max(0,Math.min(seconds-b.last,0.25));
+      const prev = b.last;
+      const dt = Math.max(0,Math.min(seconds-prev,0.25));
+      const windDt = Number.isFinite(prev) && Number.isFinite(seconds) ? dt : 0;
       b.last = seconds;
       for (const n of b.nodes.values()) {
-        switch (n.mode) {
-          case 'rotate': n.angle = n.phase + n.speed*seconds; break;
-          case 'oscillate': n.angle = n.amplitude*Math.sin(n.phase + n.speed*seconds); break;
-          case 'clock': n.angle = n.phase + n.rate*clockHour; break;
-          case 'gear': n.angle = n.phase + n.source.angle*n.ratio; break;
-          case 'actuator':
-            n.progress = THREE.MathUtils.damp(n.progress,n.target,Math.abs(n.speed),dt);
-            // Only a projected, active host control can energize the swing.
-            // Its envelope is exactly the travel checked by the host sweep.
-            n.angle = n.phase + n.amplitude*n.progress*(n.motion.cycleSeconds ?
-              (1-Math.cos(tau*((seconds%n.motion.cycleSeconds)/n.motion.cycleSeconds)))/2 : 1);
+        if (n.windDriven) {
+          if (!n.parent) { n.angularVelocity = 0; continue; }
+          const source = b.wind !== null ? b.wind : wind;
+          let sample = calmWind;
+          if (typeof source === 'function') {
+            try { sample = source(p,b,n.node) ?? calmWind; }
+            catch { sample = null; }
+          } else if (source !== null && source !== undefined) {
+            sample = source;
+          }
+          n.parent.updateWorldMatrix(true,false);
+          n.parent.getWorldQuaternion(this.worldQuat);
+          this.worldAxis.copy(n.localAxis).applyQuaternion(this.worldQuat);
+          this.axisTuple[0] = this.worldAxis.x;
+          this.axisTuple[1] = this.worldAxis.y;
+          this.axisTuple[2] = this.worldAxis.z;
+          const omega = sample !== null ? sampleDrive({wind:sample,axis:this.axisTuple}) : null;
+          const rate = typeof omega === 'number' ? omega * n.speed : 0;
+          n.angularVelocity = Number.isFinite(rate) && rate !== 0 ? rate : 0;
+          n.angle += n.angularVelocity * windDt;
+        } else {
+          switch (n.mode) {
+            case 'rotate': n.angle = n.phase + n.speed*seconds; break;
+            case 'oscillate': n.angle = n.amplitude*Math.sin(n.phase + n.speed*seconds); break;
+            case 'clock': n.angle = n.phase + n.rate*clockHour; break;
+            case 'gear': n.angle = n.phase + n.source.angle*n.ratio; break;
+            case 'actuator':
+              n.progress = THREE.MathUtils.damp(n.progress,n.target,Math.abs(n.speed),dt);
+              // Only a projected, active host control can energize the swing.
+              // Its envelope is exactly the travel checked by the host sweep.
+              n.angle = n.phase + n.amplitude*n.progress*(n.motion.cycleSeconds ?
+                (1-Math.cos(tau*((seconds%n.motion.cycleSeconds)/n.motion.cycleSeconds)))/2 : 1);
+          }
         }
         n.apply(n.angle);
       }

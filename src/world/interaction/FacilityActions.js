@@ -159,6 +159,53 @@ export class FacilityActions {
     if (!this.#hearths.has(key(hostId,portId))) this.#enabled.delete(key(hostId,portId,'light'));
   }
 
+  hearthState(hostId,portId) {
+    if (!id(hostId) || !id(portId)) return null;
+    const state = this.#hearths.get(key(hostId,portId));
+    return state ? Object.freeze({...state}) : null;
+  }
+
+  // Host-only environmental extinguish (e.g. rain or water contact). Never
+  // debits inventory, preserves monotone revision and HearthCycle save validity.
+  extinguishByContact({hostId,portId,commandId,simMs,hearth,cause}={}) {
+    if (this.#busy || this.#disposed) return fail('unavailable');
+    if (!id(hostId) || !id(portId) || !id(commandId) || !Number.isFinite(simMs) || simMs<0)
+      return fail('invalid_command');
+    this.#busy = true;
+    try {
+      const address = key(hostId,portId,'light');
+      if (!this.#enabled.has(address)) return {ok:true,changed:false,events:[]};
+      const target = key(hostId,portId);
+      const prior = this.#hearths.get(target);
+      const revision = (prior?.revision??0)+1;
+      if (!Number.isSafeInteger(revision)) return fail('invalid_revision');
+      const systemActor = 'system/environment';
+      const eventId = 'facility/'+key(systemActor,revision,commandId);
+      const change = {
+        eventId, type:'facility.changed', actorId:systemActor,
+        payload:{hostId,portId,kind:'light',verb:'extinguish',active:false},
+      };
+      if (prior) {
+        if (!hearth) return fail('missing_hearth');
+        const cycle = advanceHearth(prior,{revision,change,fuel:null},{
+          ...hearth, simMs:Math.max(simMs,prior.settledAtMs),
+        });
+        if (!cycle.ok) return fail(cycle.reason);
+        this.#hearths.set(target,cycle.state);
+      }
+      this.#enabled.delete(address);
+      const event = {
+        eventId, type:'facility.changed', actorId:null,
+        payload:{hostId,portId,kind:'light',verb:'extinguish',active:false},
+      };
+      return {
+        ok:true, changed:true, revision,
+        cause:typeof cause==='string' && cause.trim() ? cause : 'environment',
+        events:[event],
+      };
+    } finally { this.#busy = false; }
+  }
+
   hearth(hostId,portId,{flue,burnMs}) {
     const previous = this.#hearths.get(key(hostId,portId));
     const result = advanceHearth(previous,null,{simMs:previous?.settledAtMs??0,flue,burnMs});
