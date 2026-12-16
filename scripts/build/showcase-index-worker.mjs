@@ -9,6 +9,10 @@
 
 import { parentPort, workerData } from 'node:worker_threads';
 import { readDescriptor } from '../../src/core/asset_runtime/PackSources.js';
+import {
+  CAPABILITY_FLAGS,
+  classifyEntryCapabilities,
+} from '../../src/dev/showcase/PreviewCapabilities.js';
 
 export const AUDIT_12_IDS = new Set([
   'c7_life_redspot_brook_trout',
@@ -75,6 +79,7 @@ export async function extractPackIndexRecord(rec, options = {}) {
     const tags = Array.isArray(entry?.tags)
       ? entry.tags.map((t) => String(t).trim()).filter(Boolean)
       : [];
+    const cap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO: tier !== 0 });
     if (tier === 0 && hasBuildVisual) hasLegacyVisual = true;
     rows[i] = {
       id,
@@ -84,6 +89,8 @@ export async function extractPackIndexRecord(rec, options = {}) {
       tier,
       hasBakedAO: tier !== 0,
       hasBuildVisual,
+      capabilityFlags: cap.flags,
+      replacementSystem: cap.replacementSystem,
       tags,
     };
   }
@@ -122,6 +129,7 @@ export async function extractPackIndexRecord(rec, options = {}) {
         if (isV2) {
           rows[idx].tier = isV3 ? 2 : Math.max(rows[idx].tier, 1);
           rows[idx].hasBakedAO = true;
+          rows[idx].capabilityFlags |= CAPABILITY_FLAGS.HAS_BAKED_AO;
           if (!AUDIT_12_IDS.has(rows[idx].id)) packDetectedV2 = true;
         }
       } catch {
@@ -140,6 +148,7 @@ export async function extractPackIndexRecord(rec, options = {}) {
         if (rows[i].hasBuildVisual && !AUDIT_12_IDS.has(rows[i].id)) {
           if (rows[i].tier < 2) rows[i].tier = 1;
           rows[i].hasBakedAO = true;
+          rows[i].capabilityFlags |= CAPABILITY_FLAGS.HAS_BAKED_AO;
         }
       }
     }

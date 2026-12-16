@@ -239,8 +239,16 @@ test('L10-04.3 Craft Telemetry Detects v2_sculpted, Baked Vertex AO, Metric WxDx
 test('L10-04.4 Craft Tier Filter & Audit-12 Curated Playlist Filtering Work Deterministically', () => {
   assert.deepEqual(
     CRAFT_FILTER_OPTIONS.map((o) => o.label),
-    ['全部', '精雕 v3', '仅精雕 v2', '待重雕 v1']
+    ['全部', '高精雕琢', '烘焙光影', '基础待修']
   );
+  assert.deepEqual(
+    CRAFT_FILTER_OPTIONS.map((o) => o.id),
+    ['all', 'v3_mastercraft', 'v2_sculpted', 'v1_legacy']
+  );
+  assert.equal(parseViewerUrlParams('?craft=v3').craft, 'v3_mastercraft');
+  assert.equal(parseViewerUrlParams('?craft=v2').craft, 'v2_sculpted');
+  assert.equal(parseViewerUrlParams('?craft=v1').craft, 'v1_legacy');
+  assert.equal(parseViewerUrlParams('?craft=all').craft, 'all');
 
   // Build synthetic catalog containing all 12 audit items (with 3 upgraded to v2_sculpted) + 2 extra items
   const mockEntries = [
@@ -314,10 +322,12 @@ test('L10-04.5 Studio Lighting Presets, Metric Floor Grid, Tactile Dark-Walnut T
     'id="btn-audit12"',
     '12 件精雕抽检',
     'data-craft-filter="all"',
+    'data-craft-filter="v3_mastercraft"',
     'data-craft-filter="v2_sculpted"',
     'data-craft-filter="v1_legacy"',
-    '仅精雕 v2',
-    '待重雕 v1',
+    '高精雕琢',
+    '烘焙光影',
+    '基础待修',
     'data-light-preset="daylight_workshop"',
     '白昼工坊',
     'data-light-preset="golden_dusk"',

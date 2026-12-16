@@ -307,6 +307,7 @@ export class VirtualAssetList {
     slot.el.dataset.idx = String(idx);
     slot.el.dataset.assetId = vm.assetId;
     slot.el.classList.toggle('active', isActive);
+    slot.el.classList.toggle('asset-item--replaced', Boolean(vm.isHiddenReplacement));
     slot.el.setAttribute('aria-selected', String(isActive));
     slot.el.setAttribute('aria-posinset', String(idx + 1));
     slot.el.setAttribute('aria-setsize', String(total));
@@ -335,8 +336,13 @@ export class VirtualAssetList {
       slot.annBadge.hidden = true;
     }
 
-    slot.tierPill.className = `tier-pill ${vm.tierClass}`;
-    slot.tierPill.textContent = vm.tierLabel;
+    if (vm.tierLabel) {
+      slot.tierPill.className = `tier-pill ${vm.tierClass || 'tier-pill--v1'}`;
+      slot.tierPill.textContent = vm.tierLabel;
+      slot.tierPill.hidden = false;
+    } else {
+      slot.tierPill.hidden = true;
+    }
     slot.cat.textContent = vm.domainLabel;
     slot.meta.textContent = vm.metaSub;
   }

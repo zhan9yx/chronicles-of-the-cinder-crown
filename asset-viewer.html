@@ -379,8 +379,14 @@
     .asset-list-empty[hidden],
     .asset-item[hidden],
     .ann-badge[hidden],
-    .audit-idx[hidden] {
+    .audit-idx[hidden],
+    .tier-pill[hidden],
+    .hidden-entry-banner[hidden] {
       display: none;
+    }
+
+    .asset-item--replaced {
+      opacity: 0.72;
     }
 
     .ann-badge--dispatched {
@@ -677,6 +683,61 @@
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
+    }
+
+    .hidden-entry-banner {
+      display: inline-flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      background-color: rgba(16, 25, 32, 0.95);
+      border: 1px solid var(--mg-seal);
+      color: var(--mg-ink);
+      font-size: var(--mg-text-sm);
+      pointer-events: auto;
+      max-width: min(680px, 100%);
+    }
+
+    .hidden-entry-btn {
+      min-height: 30px;
+      padding: 0 10px;
+      border-radius: 4px;
+      border: 1px solid var(--mg-border-strong);
+      background-color: var(--mg-paper);
+      color: var(--mg-ink);
+      font-size: var(--mg-text-sm);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .hidden-entry-btn:hover {
+      border-color: var(--mg-accent);
+      color: var(--mg-accent);
+    }
+
+    .adv-toggle-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .adv-toggle-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-height: 34px;
+      font-size: var(--mg-text-sm);
+      color: var(--mg-ink);
+      cursor: pointer;
+    }
+
+    .adv-toggle-row input[type="checkbox"] {
+      width: 16px;
+      height: 16px;
+      accent-color: var(--mg-accent);
+      flex-shrink: 0;
     }
 
     /* External Always-Visible Stage Action & View Switcher Bar */
@@ -1444,7 +1505,7 @@
           <h1>3D 素材画廊</h1>
           <div class="sub">
             <span id="total-summary">读取目录中...</span>
-            <span id="v2-coverage-pill" class="coverage-pill">v2: 0</span>
+            <span id="v2-coverage-pill" class="coverage-pill">高精 0 | 光影 0</span>
           </div>
         </div>
         <button id="btn-sidebar-close" class="icon-btn" type="button" title="收起目录" aria-label="收起目录">
@@ -1456,9 +1517,12 @@
 
       <div class="controls">
         <input id="search-input" type="search" placeholder="搜索展品名称或关键词..." aria-label="搜索展品" />
+        <select id="capability-select" aria-label="按预览能力筛选">
+          <option value="all">全部预览能力</option>
+        </select>
 
         <details class="adv-filters">
-          <summary><span>按素材包、工艺与分类筛选</span><span aria-hidden="true">▾</span></summary>
+          <summary><span>按素材包、能力与分类筛选</span><span aria-hidden="true">▾</span></summary>
           <div class="adv-filters-body">
             <select id="pack-select" aria-label="按素材包筛选"></select>
 
@@ -1467,14 +1531,16 @@
               <span id="audit12-badge" class="audit-tag">重点对比</span>
             </button>
 
-            <div id="craft-filter-bar" class="craft-filter-bar" role="group" aria-label="工艺分级">
+            <div id="craft-filter-bar" class="craft-filter-bar" role="group" aria-label="精修程度">
               <button class="craft-filter-btn active" type="button" data-craft-filter="all">全部</button>
-              <button class="craft-filter-btn" type="button" data-craft-filter="v3_mastercraft">精雕 v3</button>
-              <button class="craft-filter-btn" type="button" data-craft-filter="v2_sculpted">仅精雕 v2</button>
-              <button class="craft-filter-btn" type="button" data-craft-filter="v1_legacy">待重雕 v1</button>
+              <button class="craft-filter-btn" type="button" data-craft-filter="v3_mastercraft">高精雕琢</button>
+              <button class="craft-filter-btn" type="button" data-craft-filter="v2_sculpted">烘焙光影</button>
+              <button class="craft-filter-btn" type="button" data-craft-filter="v1_legacy">基础待修</button>
             </div>
 
-            <div id="domain-chips" class="domain-chips" role="group" aria-label="工艺分类"></div>
+            <div id="domain-chips" class="domain-chips" role="group" aria-label="展品分类"></div>
+
+            <button id="btn-open-advanced" class="btn" type="button">设置 / 高级</button>
           </div>
         </details>
       </div>
@@ -1525,6 +1591,11 @@
               <path d="M4 4L12 12M12 4L4 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
             </svg>
           </button>
+        </div>
+        <div id="hidden-entry-banner" class="hidden-entry-banner" role="status" aria-live="polite" hidden>
+          <span id="hidden-entry-text"></span>
+          <button id="btn-hidden-enable-replaced" class="hidden-entry-btn" type="button">在目录中显示</button>
+          <button id="btn-hidden-open-advanced" class="hidden-entry-btn" type="button">设置 / 高级</button>
         </div>
         <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
       </div>
@@ -1622,6 +1693,22 @@
                 <a class="btn" href="?asset=exemplar_wearable_avatar&amp;craft=v3&amp;spin=0">港灯巡守</a>
               </div>
             </div>
+
+            <div class="sheet-section">
+              <details id="advanced-settings" class="adv-filters">
+                <summary><span>设置 / 高级</span><span aria-hidden="true">▾</span></summary>
+                <div class="adv-filters-body adv-toggle-list">
+                  <label class="adv-toggle-row">
+                    <input id="toggle-show-replaced" type="checkbox" />
+                    <span id="toggle-show-replaced-label">显示已替代静态占位</span>
+                  </label>
+                  <label class="adv-toggle-row">
+                    <input id="toggle-show-tech-ids" type="checkbox" />
+                    <span>显示技术编号与原始包名</span>
+                  </label>
+                </div>
+              </details>
+            </div>
           </div>
 
           <div class="sheet-panel" data-sheet-panel="inspector" hidden>
@@ -1632,8 +1719,7 @@
                   <div class="en" id="insp-sub"></div>
                 </div>
                 <div id="insp-craft-badge" class="craft-seal craft-seal--v1" data-craft-tier="v1_legacy">
-                  <span>旧版 v1</span>
-                  <span class="seal-code">v1_legacy</span>
+                  <span>基础待修</span>
                 </div>
               </div>
               <div class="audit-note" id="insp-audit-note"></div>

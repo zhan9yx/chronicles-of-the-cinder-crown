@@ -6,8 +6,38 @@
  * eager imports of the 104+ Track C pack JS chunks.
  */
 
+import {
+  CAPABILITY_FLAGS,
+  PREVIEW_CAPABILITY_SCHEMA_VERSION,
+  capabilitiesFromFlags,
+  formatPackDisplayName,
+} from './PreviewCapabilities.js';
+
 export const TIER_BY_CODE = Object.freeze(['v1_legacy', 'v2_sculpted', 'v3_mastercraft']);
 export const CATALOG_INDEX_CACHE_PREFIX = 'showcase-catalog-index-';
+export const CATALOG_INDEX_SCHEMA_VERSION = PREVIEW_CAPABILITY_SCHEMA_VERSION;
+
+export function inspectCatalogIndexPayload(payload) {
+  if (!payload || typeof payload !== 'object' || Array.isArray(payload)) {
+    return Object.freeze({ ok: false, reason: 'invalid_payload', version: null, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
+  }
+  if (payload.v !== CATALOG_INDEX_SCHEMA_VERSION) {
+    return Object.freeze({
+      ok: false,
+      reason: 'stale_schema',
+      version: payload.v ?? null,
+      expectedVersion: CATALOG_INDEX_SCHEMA_VERSION,
+    });
+  }
+  if (!Array.isArray(payload.packs) || !Array.isArray(payload.entries) || !Array.isArray(payload.systems)) {
+    return Object.freeze({ ok: false, reason: 'invalid_payload', version: payload.v, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
+  }
+  return Object.freeze({ ok: true, version: payload.v, expectedVersion: CATALOG_INDEX_SCHEMA_VERSION });
+}
+
+export function isCatalogIndexCurrent(payload) {
+  return inspectCatalogIndexPayload(payload).ok;
+}
 
 export function readCatalogIndexMeta(doc = typeof document !== 'undefined' ? document : null) {
   if (!doc || typeof doc.querySelector !== 'function') return null;
@@ -41,13 +71,14 @@ export function resolveCatalogIndexUrl(rawUrl, baseHref = null) {
  * @param {Array<object>} manifestEntries Filtered `packSources()` records (already narrowed by `?onlyPack=` if set)
  */
 export function decodeCatalogIndex(payload, manifestEntries = []) {
-  if (!payload || typeof payload !== 'object' || !Array.isArray(payload.packs) || !Array.isArray(payload.entries)) {
+  if (!isCatalogIndexCurrent(payload)) {
     return null;
   }
 
   const domains = Array.isArray(payload.domains) ? payload.domains : [];
   const categories = Array.isArray(payload.categories) ? payload.categories : [];
   const tagTable = Array.isArray(payload.tags) ? payload.tags : [];
+  const systems = payload.systems;
   const rawPacks = payload.packs;
   const rawEntries = payload.entries;
 
@@ -72,13 +103,21 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       continue;
     }
     matchedPackIds.add(packId);
-    packMetaByIdx[i] = { packId, domain: manifestRec?.domain || domain, manifestRec };
+    packMetaByIdx[i] = {
+      packId,
+      packDisplayName: formatPackDisplayName(packId),
+      domain: manifestRec?.domain || domain,
+      manifestRec,
+    };
   }
 
   const items = [];
   let v1Count = 0;
   let v2Count = 0;
   let v3Count = 0;
+  let liveWeatherCount = 0;
+  let hiddenReplacementCount = 0;
+  let visibleEntryCount = 0;
 
   for (let i = 0; i < rawEntries.length; i += 1) {
     const tuple = rawEntries[i];
@@ -93,13 +132,20 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
     const category = catIdx >= 0 && catIdx < categories.length ? String(categories[catIdx]) : '';
     const tierCode = tuple[5] === 2 ? 2 : tuple[5] === 1 ? 1 : 0;
     const craftTier = TIER_BY_CODE[tierCode];
-    const flags = Number(tuple[6]) || 0;
-    const hasBakedAO = (flags & 1) !== 0;
-    const hasBuildVisual = (flags & 2) !== 0;
+    const flags = Number(tuple[6]) | 0;
+    const hasBakedAO = (flags & CAPABILITY_FLAGS.HAS_BAKED_AO) !== 0;
+    const hasBuildVisual = (flags & CAPABILITY_FLAGS.HAS_BUILD_VISUAL) !== 0;
+    const sysIdx = tuple.length >= 9 && Number.isInteger(tuple[8]) ? tuple[8] : -1;
+    const replacementSystem = sysIdx >= 0 && sysIdx < systems.length ? String(systems[sysIdx]) : null;
+    const cap = capabilitiesFromFlags(flags, replacementSystem);
 
     if (tierCode === 2) v3Count += 1;
     else if (tierCode === 1) v2Count += 1;
     else v1Count += 1;
+
+    if (cap.hasLiveWeather) liveWeatherCount += 1;
+    if (cap.hiddenByDefault) hiddenReplacementCount += 1;
+    else visibleEntryCount += 1;
 
     const rawTagIds = tuple[7];
     let tags = [];
@@ -112,10 +158,11 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       tagsText = tags.join(' ');
     }
 
-    const searchText = `${name} ${nameEn} ${id} ${packMeta.packId} ${category} ${tagsText}`.toLowerCase();
+    const searchText = `${name} ${nameEn} ${id} ${packMeta.packId} ${packMeta.packDisplayName} ${category} ${tagsText}`.toLowerCase();
 
     items.push({
       packId: packMeta.packId,
+      packDisplayName: packMeta.packDisplayName,
       domain: packMeta.domain,
       pack: null,
       manifestRec: packMeta.manifestRec,
@@ -133,6 +180,11 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
       craftTier,
       hasBakedAO,
       hasBuildVisual,
+      capabilityFlags: cap.flags,
+      capabilities: cap.list,
+      replacementSystem: cap.replacementSystem,
+      hasLiveWeather: cap.hasLiveWeather,
+      hiddenByDefault: cap.hiddenByDefault,
       searchText,
       _hydrated: false,
     });
@@ -140,9 +192,15 @@ export function decodeCatalogIndex(payload, manifestEntries = []) {
 
   return {
     items,
+    schemaVersion: payload.v,
     probed: Boolean(payload.probed),
     matchedPackCount: matchedPackIds.size,
     tierCounts: { v1_legacy: v1Count, v2_sculpted: v2Count, v3_mastercraft: v3Count },
+    visibilityCounts: {
+      visible: visibleEntryCount,
+      liveWeather: liveWeatherCount,
+      hiddenReplacement: hiddenReplacementCount,
+    },
   };
 }
 
@@ -164,7 +222,9 @@ export async function loadPrebuiltCatalogIndex({
 
   const isHashed = Boolean(meta.hash) && resolvedUrl.includes(CATALOG_INDEX_CACHE_PREFIX);
   let payload = null;
+  let usedCache = false;
   if (isHashed && cache && typeof cache.fetchCachedJson === 'function') {
+    usedCache = true;
     payload = await cache.fetchCachedJson(resolvedUrl, {
       prunePrefix: CATALOG_INDEX_CACHE_PREFIX,
       fetchOptions: { credentials: 'same-origin' },
@@ -177,11 +237,24 @@ export async function loadPrebuiltCatalogIndex({
     payload = await resp.json();
   }
 
-  const decoded = decodeCatalogIndex(payload, manifestEntries);
+  let revalidated = false;
+  let decoded = decodeCatalogIndex(payload, manifestEntries);
+  if (!decoded && usedCache) {
+    if (typeof cache.pruneCacheEntriesByPrefix === 'function') {
+      await cache.pruneCacheEntriesByPrefix(CATALOG_INDEX_CACHE_PREFIX);
+    }
+    const freshResp = await fetch(resolvedUrl, { credentials: 'same-origin', cache: 'no-store' });
+    if (freshResp.ok) {
+      payload = await freshResp.json();
+      decoded = decodeCatalogIndex(payload, manifestEntries);
+      revalidated = Boolean(decoded);
+    }
+  }
   if (!decoded) return null;
   return {
     ...decoded,
     url: resolvedUrl,
     hash: meta.hash || '',
+    revalidated,
   };
 }

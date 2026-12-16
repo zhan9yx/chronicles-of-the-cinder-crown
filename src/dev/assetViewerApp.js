@@ -10,8 +10,21 @@ import { threeVisualGeometry } from '../core/geometry/ThreeVisualGeometry.js';
 import * as THREE from 'three';
 import { featureSpec, KineticAndWaterDriver } from '../core/asset_runtime/KineticAndWaterDriver.js';
 import { replacementSystem } from '../core/asset_runtime/WorldAssetPolicy.js';
-import { attachMechanismPreview } from './showcase/MechanismPreview.js';
+import { attachMechanismPreview, buildRoomKitPreview } from './showcase/MechanismPreview.js';
 import { mealThermalProfile } from '../domain/dining/ThermalStatus.js';
+import {
+  CAPABILITY_FILTER_OPTIONS,
+  capabilitiesFromFlags,
+  classifyEntryCapabilities,
+  describeHiddenReplacement,
+  formatCapabilityLabels,
+  formatCraftTierLabel,
+  formatPackDisplayName,
+  formatPrimaryCapabilityBadge,
+  hasLiveWeatherAdapter,
+  isHiddenReplacement,
+  matchesCapabilityFilter,
+} from './showcase/PreviewCapabilities.js';
 import { measureRenderCost } from '../core/asset_runtime/DesktopRenderBudgetManager.js';
 import { SpecialMaterialChannels, voxelSurfaceChannel } from '../core/asset_runtime/SpecialMaterialChannels.js';
 import { liveExemplar, borrowPreview, avatarLabels } from './LiveExemplars.js';
@@ -184,11 +197,13 @@ export const AUDIT_12_BY_ID = Object.freeze(
   Object.fromEntries(AUDIT_12_PRESET.map((item) => [item.id, item]))
 );
 
+export { CAPABILITY_FILTER_OPTIONS, formatPackDisplayName };
+
 export const CRAFT_FILTER_OPTIONS = Object.freeze([
   Object.freeze({ id: 'all', label: '全部' }),
-  Object.freeze({ id: 'v3_mastercraft', label: '精雕 v3' }),
-  Object.freeze({ id: 'v2_sculpted', label: '仅精雕 v2' }),
-  Object.freeze({ id: 'v1_legacy', label: '待重雕 v1' }),
+  Object.freeze({ id: 'v3_mastercraft', label: formatCraftTierLabel('v3_mastercraft') }),
+  Object.freeze({ id: 'v2_sculpted', label: formatCraftTierLabel('v2_sculpted') }),
+  Object.freeze({ id: 'v1_legacy', label: formatCraftTierLabel('v1_legacy') }),
 ]);
 
 /**
@@ -459,6 +474,23 @@ export function parseViewerUrlParams(search = '') {
   const asset = qs.get('asset') ? String(qs.get('asset')).trim() : null;
   const pack = qs.get('pack') ? String(qs.get('pack')).trim() : null;
 
+  const rawCapability = String(qs.get('capability') || '').trim().toLowerCase();
+  const capability = CAPABILITY_FILTER_OPTIONS.some((o) => o.id === rawCapability)
+    ? rawCapability
+    : null;
+
+  const rawShowReplaced = qs.get('showReplaced');
+  const rawAdvanced = qs.get('advanced');
+  const showReplaced =
+    rawShowReplaced === '1' || rawAdvanced === '1'
+      ? true
+      : rawShowReplaced === '0'
+        ? false
+        : null;
+
+  const rawShowTech = qs.get('showTech');
+  const showTechnicalIds = rawShowTech === '1' ? true : rawShowTech === '0' ? false : null;
+
   return {
     preset,
     auditIndex,
@@ -472,6 +504,9 @@ export function parseViewerUrlParams(search = '') {
     scene,
     light,
     craft,
+    capability,
+    showReplaced,
+    showTechnicalIds,
   };
 }
 
@@ -784,6 +819,8 @@ export function filterCatalogItems(allEntries, options = {}) {
     audit12Mode = false,
     audit12Items = null,
     craftFilter = 'all',
+    capabilityFilter = 'all',
+    showHiddenReplacements = false,
     domain = 'all',
     packId = 'all',
     searchQuery = '',
@@ -812,16 +849,20 @@ export function filterCatalogItems(allEntries, options = {}) {
 
   const query = typeof searchQuery === 'string' ? searchQuery.trim().toLowerCase() : String(searchQuery || '').trim().toLowerCase();
   const hasCraft = craftFilter !== 'all';
+  const hasCapability = capabilityFilter !== 'all' && Boolean(capabilityFilter);
+  const includeHidden = Boolean(showHiddenReplacements || capabilityFilter === 'replacement_stub');
   const hasDomain = !audit12Mode && domain !== 'all';
   const hasPack = !audit12Mode && packId !== 'all';
-  if (!hasCraft && !hasDomain && !hasPack && !query) {
+  if (!hasCraft && !hasCapability && includeHidden && !hasDomain && !hasPack && !query) {
     return baseList.slice();
   }
 
   const out = [];
   for (let i = 0; i < baseList.length; i += 1) {
     const item = baseList[i];
+    if (!includeHidden && isHiddenReplacement(item)) continue;
     if (hasCraft && (item.craftTier || 'v1_legacy') !== craftFilter) continue;
+    if (hasCapability && !matchesCapabilityFilter(item, capabilityFilter)) continue;
     if (hasDomain && item.domain !== domain) continue;
     if (hasPack && item.packId !== packId) continue;
     if (query) {
@@ -1190,6 +1231,11 @@ export class AssetMuseumViewer {
     this._audit12Items = [];
     this.indexedPackCount = 0;
     this._v2Count = 0;
+    this._v3Count = 0;
+    this._hiddenReplacementCount = 0;
+    this._liveWeatherCount = 0;
+    this.activeHiddenNotice = null;
+    this._lastStageBoxHtml = '';
     this._selectionToken = 0;
     this._usingPrebuiltIndex = false;
     this._inspectorDirty = false;
@@ -1217,6 +1263,9 @@ export class AssetMuseumViewer {
     this.selectedDomain = 'all';
     this.selectedPackId = 'all';
     this.selectedCraftFilter = 'all';
+    this.selectedCapabilityFilter = 'all';
+    this.showHiddenReplacements = false;
+    this.showTechnicalIds = false;
     this.audit12Mode = false;
     this.searchQuery = '';
     this.currentIndex = -1;
@@ -1287,6 +1336,20 @@ export class AssetMuseumViewer {
       this.selectedCraftFilter = p.craft;
       this._syncCraftFilterUi();
     }
+    if (p.showReplaced !== null) {
+      this.showHiddenReplacements = p.showReplaced;
+    }
+    if (p.showTechnicalIds !== null) {
+      this.showTechnicalIds = p.showTechnicalIds;
+    }
+    if (p.capability) {
+      this.selectedCapabilityFilter = p.capability;
+      if (p.capability === 'replacement_stub') {
+        this.showHiddenReplacements = true;
+      }
+    }
+    this._refreshCapabilitySelectOptions();
+    this._syncAdvancedSettingsUi();
     this._requestedAssetId = p.asset;
     this._requestedAudit12 = p.preset === 'audit12';
     this._requestedAuditIndex = p.auditIndex;
@@ -1397,11 +1460,14 @@ export class AssetMuseumViewer {
     const clamped = Math.max(0, Math.min(AUDIT_12_PRESET.length - 1, Number(index) || 0));
     this.audit12Mode = true;
     this.selectedCraftFilter = 'all';
+    this.selectedCapabilityFilter = 'all';
     this.selectedDomain = 'all';
     this.selectedPackId = 'all';
     this.searchQuery = '';
     const searchEl = document.getElementById('search-input');
     if (searchEl) searchEl.value = '';
+    const capEl = document.getElementById('capability-select');
+    if (capEl) capEl.value = 'all';
     const packEl = document.getElementById('pack-select');
     if (packEl) packEl.value = 'all';
     document.querySelectorAll('#domain-chips .chip').forEach((c) => {
@@ -1439,6 +1505,62 @@ export class AssetMuseumViewer {
     this._applyFilter(true);
     if (this.filteredEntries.length > 0 && (this.currentIndex < 0 || this.currentIndex >= this.filteredEntries.length)) {
       this._selectFilteredIndex(0);
+    }
+  }
+
+  setCapabilityFilter(capId) {
+    const valid = CAPABILITY_FILTER_OPTIONS.some((o) => o.id === capId) ? capId : 'all';
+    this.selectedCapabilityFilter = valid;
+    if (valid === 'replacement_stub' && !this.showHiddenReplacements) {
+      this.showHiddenReplacements = true;
+      this._syncAdvancedSettingsUi();
+    }
+    const capEl = typeof document !== 'undefined' ? document.getElementById('capability-select') : null;
+    if (capEl && capEl.value !== valid) capEl.value = valid;
+    this._applyFilter(true);
+    if (this.filteredEntries.length > 0 && (this.currentIndex < 0 || this.currentIndex >= this.filteredEntries.length)) {
+      this._selectFilteredIndex(0);
+    }
+  }
+
+  setShowHiddenReplacements(enabled) {
+    this.showHiddenReplacements = Boolean(enabled);
+    if (!this.showHiddenReplacements && this.selectedCapabilityFilter === 'replacement_stub') {
+      this.selectedCapabilityFilter = 'all';
+    }
+    this._refreshCapabilitySelectOptions();
+    this._syncAdvancedSettingsUi();
+    this._updateTotalSummary();
+    this._applyFilter(true);
+    this._updateHiddenEntryBanner(this.currentItem);
+  }
+
+  setShowTechnicalIds(enabled) {
+    this.showTechnicalIds = Boolean(enabled);
+    this._syncAdvancedSettingsUi();
+    this._refreshPackSelectOptions();
+    this._virtualList?.refreshVisibleRows();
+    if (this._lastInspectorArgs) {
+      const { item, telemetry, buildError } = this._lastInspectorArgs;
+      this._renderInspectorPanel(item, telemetry, buildError, {
+        force: Boolean(this.showcaseExperience?.detailsOpen && this.showcaseExperience?.activeSheetTab === 'inspector'),
+      });
+    }
+  }
+
+  openAdvancedSettings() {
+    if (this.showcaseExperience) {
+      this.showcaseExperience.setDetailsOpen(true);
+      this.showcaseExperience.setSheetTab('controls');
+    }
+    const details = typeof document !== 'undefined' ? document.getElementById('advanced-settings') : null;
+    if (details) {
+      details.open = true;
+      if (typeof details.scrollIntoView === 'function') {
+        try {
+          details.scrollIntoView({ block: 'nearest' });
+        } catch (_err) {}
+      }
     }
   }
 
@@ -1734,6 +1856,33 @@ export class AssetMuseumViewer {
       });
     });
 
+    document.getElementById('capability-select')?.addEventListener('change', (e) => {
+      this.setCapabilityFilter(e.target.value || 'all');
+    });
+
+    document.getElementById('btn-open-advanced')?.addEventListener('click', () => {
+      this.openAdvancedSettings();
+    });
+    document.getElementById('btn-hidden-open-advanced')?.addEventListener('click', () => {
+      this.openAdvancedSettings();
+    });
+    document.getElementById('btn-hidden-enable-replaced')?.addEventListener('click', () => {
+      this.setShowHiddenReplacements(true);
+      if (this.currentItem?.entry?.id) {
+        const idx = this.filteredEntries.findIndex((x) => x.entry?.id === this.currentItem.entry.id);
+        if (idx >= 0) {
+          this.currentIndex = idx;
+          this._highlightRow(idx);
+        }
+      }
+    });
+    document.getElementById('toggle-show-replaced')?.addEventListener('change', (e) => {
+      this.setShowHiddenReplacements(Boolean(e.target.checked));
+    });
+    document.getElementById('toggle-show-tech-ids')?.addEventListener('change', (e) => {
+      this.setShowTechnicalIds(Boolean(e.target.checked));
+    });
+
     const searchInput = document.getElementById('search-input');
     if (searchInput) {
       const commitSearch = (raw) => {
@@ -1864,6 +2013,93 @@ export class AssetMuseumViewer {
     });
   }
 
+  _syncAdvancedSettingsUi() {
+    if (typeof document === 'undefined') return;
+    const repEl = document.getElementById('toggle-show-replaced');
+    if (repEl) repEl.checked = Boolean(this.showHiddenReplacements);
+    const repLabelEl = document.getElementById('toggle-show-replaced-label');
+    if (repLabelEl) {
+      const count = this._hiddenReplacementCount ?? 0;
+      repLabelEl.textContent = count > 0 ? `显示已替代静态占位 (${count})` : '显示已替代静态占位';
+    }
+    const techEl = document.getElementById('toggle-show-tech-ids');
+    if (techEl) techEl.checked = Boolean(this.showTechnicalIds);
+  }
+
+  _refreshCapabilitySelectOptions() {
+    if (typeof document === 'undefined') return;
+    const capSelect = document.getElementById('capability-select');
+    if (!capSelect || typeof document.createElement !== 'function') return;
+    const frag = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : null;
+    const nodes = [];
+    for (const optDef of CAPABILITY_FILTER_OPTIONS) {
+      if (optDef.advancedOnly && !this.showHiddenReplacements) continue;
+      const opt = document.createElement('option');
+      opt.value = optDef.id;
+      opt.textContent = optDef.label;
+      if (frag) frag.appendChild(opt);
+      else nodes.push(opt);
+    }
+    if (frag && typeof capSelect.replaceChildren === 'function') capSelect.replaceChildren(frag);
+    else if (typeof capSelect.replaceChildren === 'function') capSelect.replaceChildren(...nodes);
+    capSelect.value = this.selectedCapabilityFilter || 'all';
+  }
+
+  _refreshPackSelectOptions() {
+    if (typeof document === 'undefined') return;
+    const packSelect = document.getElementById('pack-select');
+    if (!packSelect || typeof document.createElement !== 'function') return;
+    const list = Array.isArray(this.packManifestEntries) ? this.packManifestEntries : [];
+    const optFrag = typeof document.createDocumentFragment === 'function' ? document.createDocumentFragment() : null;
+    const nodes = [];
+    const pushNode = (node) => {
+      if (optFrag) optFrag.appendChild(node);
+      else nodes.push(node);
+    };
+    const allOpt = document.createElement('option');
+    allOpt.value = 'all';
+    allOpt.textContent = `全部素材包 (${list.length} 包)`;
+    pushNode(allOpt);
+    for (const rec of list) {
+      const opt = document.createElement('option');
+      opt.value = rec.packId;
+      const packLabel = formatPackDisplayName(rec.packId, { showTechnical: Boolean(this.showTechnicalIds) });
+      opt.textContent = `[${DOMAIN_LABELS_ZH[rec.domain] || rec.domain}] ${packLabel}`;
+      pushNode(opt);
+    }
+    if (typeof packSelect.replaceChildren === 'function') {
+      if (optFrag) packSelect.replaceChildren(optFrag);
+      else packSelect.replaceChildren(...nodes);
+    }
+    packSelect.value = this.selectedPackId || 'all';
+  }
+
+  _updateHiddenEntryBanner(item) {
+    const info = item && !this.showHiddenReplacements ? describeHiddenReplacement(item) : null;
+    this.activeHiddenNotice = info;
+    if (typeof document === 'undefined') return;
+    const banner = document.getElementById('hidden-entry-banner');
+    const textEl = document.getElementById('hidden-entry-text');
+    if (!banner) return;
+    if (!info) {
+      banner.hidden = true;
+      if (textEl) textEl.textContent = '';
+      return;
+    }
+    if (textEl) textEl.textContent = `${info.summary}${info.reason}`;
+    banner.hidden = false;
+  }
+
+  _updateTotalSummary() {
+    if (typeof document === 'undefined') return;
+    const totalEl = document.getElementById('total-summary');
+    if (!totalEl) return;
+    const totalAll = this.allEntries.length;
+    const hiddenCount = this._hiddenReplacementCount ?? 0;
+    const visibleTotal = this.showHiddenReplacements ? totalAll : Math.max(0, totalAll - hiddenCount);
+    totalEl.textContent = `${this.indexedPackCount} 包 / ${visibleTotal} 项`;
+  }
+
   _syncAudit12Ui() {
     const btn = document.getElementById('btn-audit12');
     const badge = document.getElementById('audit12-badge');
@@ -1908,19 +2144,24 @@ export class AssetMuseumViewer {
       formatRow: (item) => {
         const assetId = item.entry.id;
         const auditMeta = this.audit12Mode ? AUDIT_12_BY_ID[assetId] || null : null;
-        const isV2 = item.craftTier !== 'v1_legacy';
+        const badge = formatPrimaryCapabilityBadge(item);
         const annStore = this.showcaseExperience?.annotationDock?.store || null;
         const annSummary = annStore ? annStore.getTargetStatusSummary('asset', assetId) : null;
+        const packLabel = formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
+        const domainLabel = DOMAIN_LABELS_ZH[item.domain] || item.domain;
         return {
           assetId,
           name: item.entry.name || assetId,
           auditLabel: auditMeta ? `#${String(auditMeta.index + 1).padStart(2, '0')}` : '',
-          tierClass: isV2 ? 'tier-pill--v2' : 'tier-pill--v1',
-          tierLabel: item.craftTier === 'v3_mastercraft' ? 'v3' : isV2 ? 'v2' : 'v1',
-          domainLabel: DOMAIN_LABELS_ZH[item.domain] || item.domain,
+          tierClass: badge.cls,
+          tierLabel: badge.label,
+          domainLabel,
+          isHiddenReplacement: isHiddenReplacement(item),
           metaSub: auditMeta
-            ? `旧评 ${auditMeta.baselineScore.toFixed(1)}/10 | ${assetId}`
-            : `${item.packId} | ${assetId}`,
+            ? `基准 ${auditMeta.baselineScore.toFixed(1)}/10${this.showTechnicalIds ? ` | ${assetId}` : ''}`
+            : this.showTechnicalIds
+              ? `${item.packId} | ${assetId}`
+              : `${packLabel} | ${domainLabel}`,
           annotationOpen: annSummary ? annSummary.open : 0,
           annotationDispatched: annSummary ? annSummary.dispatched : 0,
         };
@@ -2003,6 +2244,22 @@ export class AssetMuseumViewer {
   }
 
   _registerCatalogItem(item) {
+    if (item && typeof item.capabilityFlags !== 'number') {
+      const rawCap = classifyEntryCapabilities(item.packId, item.entry, { hasBakedAO: item.hasBakedAO });
+      const decoded = capabilitiesFromFlags(rawCap.flags, rawCap.replacementSystem);
+      item.capabilityFlags = decoded.flags;
+      item.capabilities = decoded.list;
+      item.replacementSystem = decoded.replacementSystem;
+      item.hasLiveWeather = decoded.hasLiveWeather;
+      item.hiddenByDefault = decoded.hiddenByDefault;
+    }
+    if (item && !item.packDisplayName && item.packId) {
+      item.packDisplayName = formatPackDisplayName(item.packId);
+      const lowerLabel = item.packDisplayName.toLowerCase();
+      if (lowerLabel && typeof item.searchText === 'string' && !item.searchText.includes(lowerLabel)) {
+        item.searchText = `${item.searchText} ${lowerLabel}`;
+      }
+    }
     this.allEntries.push(item);
     const id = item?.entry?.id;
     if (id && !this._entryById.has(id)) {
@@ -2017,7 +2274,15 @@ export class AssetMuseumViewer {
       bucket.push(item);
     }
     if (item?.craftTier === 'v2_sculpted') {
-      this._v2Count += 1;
+      this._v2Count = (this._v2Count ?? 0) + 1;
+    } else if (item?.craftTier === 'v3_mastercraft') {
+      this._v3Count = (this._v3Count ?? 0) + 1;
+    }
+    if (item?.hasLiveWeather) {
+      this._liveWeatherCount = (this._liveWeatherCount ?? 0) + 1;
+    }
+    if (isHiddenReplacement(item)) {
+      this._hiddenReplacementCount = (this._hiddenReplacementCount ?? 0) + 1;
     }
   }
 
@@ -2033,15 +2298,18 @@ export class AssetMuseumViewer {
   _updateV2CoveragePill() {
     const pill = document.getElementById('v2-coverage-pill');
     if (!pill) return;
-    pill.textContent = `精雕 v2: ${this._v2Count} / ${this.allEntries.length}`;
+    pill.textContent = `高精 ${this._v3Count ?? 0} | 光影 ${this._v2Count ?? 0}`;
   }
 
   _recomputeV2Count() {
     let v2 = 0;
+    let v3 = 0;
     for (let i = 0; i < this.allEntries.length; i += 1) {
       if (this.allEntries[i].craftTier === 'v2_sculpted') v2 += 1;
+      else if (this.allEntries[i].craftTier === 'v3_mastercraft') v3 += 1;
     }
     this._v2Count = v2;
+    this._v3Count = v3;
   }
 
   _setStatus(text) {
@@ -2112,7 +2380,7 @@ export class AssetMuseumViewer {
   async _probePackCraftTiers() {
     if (this._craftProbeDone || this._craftProbing) return;
     this._craftProbing = true;
-    this._setStatus('正在快速检测全库精雕 v2 与烘焙 AO 状态...');
+    this._setStatus('正在快速检测全库精雕与烘焙 AO 状态...');
     try {
       const byPack = new Map();
       for (const item of this.allEntries) {
@@ -2212,25 +2480,10 @@ export class AssetMuseumViewer {
     }
     this._setStatus('正在加载展品目录...');
 
-    const packSelect = document.getElementById('pack-select');
     const domains = new Set(['all']);
-    if (packSelect) {
-      const optFrag = document.createDocumentFragment();
-      const allOpt = document.createElement('option');
-      allOpt.value = 'all';
-      allOpt.textContent = `全部素材包 (${this.packManifestEntries.length} 包)`;
-      optFrag.appendChild(allOpt);
-      for (const rec of this.packManifestEntries) {
-        domains.add(rec.domain);
-        const opt = document.createElement('option');
-        opt.value = rec.packId;
-        opt.textContent = `[${DOMAIN_LABELS_ZH[rec.domain] || rec.domain}] ${rec.packId}`;
-        optFrag.appendChild(opt);
-      }
-      packSelect.replaceChildren(optFrag);
-    } else {
-      for (const rec of this.packManifestEntries) domains.add(rec.domain);
-    }
+    for (const rec of this.packManifestEntries) domains.add(rec.domain);
+    this._refreshPackSelectOptions();
+    this._refreshCapabilitySelectOptions();
 
     const chipHost = document.getElementById('domain-chips');
     if (chipHost) {
@@ -2321,11 +2574,9 @@ export class AssetMuseumViewer {
       this.indexedPackCount = prebuilt.matchedPackCount;
       this._craftProbeDone = Boolean(prebuilt.probed);
 
-      const totalEl = document.getElementById('total-summary');
-      if (totalEl) {
-        totalEl.textContent = `${this.indexedPackCount} 包 / ${this.allEntries.length} 项`;
-      }
+      this._updateTotalSummary();
       this._updateV2CoveragePill();
+      this._syncAdvancedSettingsUi();
       this._setStatus('');
 
       let initialPromise = null;
@@ -2407,26 +2658,34 @@ export class AssetMuseumViewer {
         if (!pack) continue;
         for (const entry of pack.entries) {
           const staticTier = detectStaticCraftTier(entry, pack, rec);
+          const hasBakedAO = staticTier !== 'v1_legacy';
+          const rawCap = classifyEntryCapabilities(rec.packId, entry, { hasBakedAO });
+          const cap = capabilitiesFromFlags(rawCap.flags, rawCap.replacementSystem);
+          const packDisplayName = formatPackDisplayName(rec.packId);
           this._registerCatalogItem({
             packId: rec.packId,
+            packDisplayName,
             domain: rec.domain,
             pack,
             manifestRec: rec,
             entry,
             craftTier: staticTier,
-            hasBakedAO: staticTier !== 'v1_legacy',
+            hasBakedAO,
             hasBuildVisual: typeof entry.buildVisual === 'function',
-            searchText: `${entry.name || ''} ${entry.nameEn || ''} ${entry.id || ''} ${rec.packId} ${entry.category || ''} ${(entry.tags || []).join(' ')}`.toLowerCase(),
+            capabilityFlags: cap.flags,
+            capabilities: cap.list,
+            replacementSystem: cap.replacementSystem,
+            hasLiveWeather: cap.hasLiveWeather,
+            hiddenByDefault: cap.hiddenByDefault,
+            searchText: `${entry.name || ''} ${entry.nameEn || ''} ${entry.id || ''} ${rec.packId} ${packDisplayName} ${entry.category || ''} ${(entry.tags || []).join(' ')}`.toLowerCase(),
             _hydrated: true,
           });
         }
       }
       this.indexedPackCount = this.loadedPacks.size;
-      const totalEl = document.getElementById('total-summary');
-      if (totalEl) {
-        totalEl.textContent = `${this.indexedPackCount} 包 / ${this.allEntries.length} 项`;
-      }
+      this._updateTotalSummary();
       this._updateV2CoveragePill();
+      this._syncAdvancedSettingsUi();
 
       if (!initialVisualRendered && this._requestedAudit12) {
         this._rebuildAudit12Cache();
@@ -2483,7 +2742,7 @@ export class AssetMuseumViewer {
     const missing = this._requestedAssetId && !this._entryById.has(this._requestedAssetId);
     this._setStatus(
       failedPacks.length
-        ? `素材包未加载 ${failedPacks.sort().join('、')}`
+        ? `素材包未加载 ${failedPacks.sort().map((id) => formatPackDisplayName(id, { showTechnical: Boolean(this.showTechnicalIds) })).join('、')}`
         : missing
           ? `当前目录未收录 ${this._requestedAssetId}`
           : ''
@@ -2501,16 +2760,22 @@ export class AssetMuseumViewer {
       audit12Mode: this.audit12Mode,
       audit12Items: this._audit12Items,
       craftFilter: this.selectedCraftFilter,
+      capabilityFilter: this.selectedCapabilityFilter,
+      showHiddenReplacements: this.showHiddenReplacements,
       domain: this.selectedDomain,
       packId: this.selectedPackId,
       searchQuery: this.searchQuery,
     });
 
+    const hiddenCount = this._hiddenReplacementCount ?? 0;
+    const baseTotal = this.showHiddenReplacements
+      ? this.allEntries.length
+      : Math.max(0, this.allEntries.length - hiddenCount);
     const countEl = document.getElementById('list-count');
     if (countEl) {
       countEl.textContent = this.audit12Mode
         ? `抽检清单 ${this.filteredEntries.length} / 12 项`
-        : `显示 ${this.filteredEntries.length} / ${this.allEntries.length} 项`;
+        : `显示 ${this.filteredEntries.length} / ${baseTotal} 项`;
     }
 
     let nextActiveIndex = -1;
@@ -2521,7 +2786,7 @@ export class AssetMuseumViewer {
 
     const emptyMessage =
       this.selectedCraftFilter === 'v2_sculpted'
-        ? '当前尚未检出精雕 v2 资产（待重雕合入后即刻显现）'
+        ? '当前尚未检出烘焙光影资产（待精修合入后即刻显现）'
         : '未找到符合筛选条件的资产';
 
     if (!this._virtualList) {
@@ -2566,9 +2831,9 @@ export class AssetMuseumViewer {
     if (!row) return;
     const pill = row.querySelector('.tier-pill');
     if (!pill) return;
-    const isV2 = item.craftTier !== 'v1_legacy';
-    pill.className = `tier-pill ${isV2 ? 'tier-pill--v2' : 'tier-pill--v1'}`;
-    pill.textContent = item.craftTier === 'v3_mastercraft' ? 'v3' : isV2 ? 'v2' : 'v1';
+    const badge = formatPrimaryCapabilityBadge(item);
+    pill.className = `tier-pill ${badge.cls}`;
+    pill.textContent = badge.label;
   }
 
   _stepSelection(delta) {
@@ -2632,8 +2897,9 @@ export class AssetMuseumViewer {
 
   async _hydrateAndRenderEntry(item, token) {
     const needsLoad = !this.loadedPacks.has(item.packId);
+    const packLabel = formatPackDisplayName(item.packId, { showTechnical: Boolean(this.showTechnicalIds) });
     if (needsLoad) {
-      this._setStatus(`正在加载素材包 ${item.packId}...`);
+      this._setStatus(`正在加载素材包 ${packLabel}...`);
       // Yield one macrotask so the active highlight, title, and status banner paint
       // before importing a pack module whose top-level evaluation may take seconds.
       await new Promise((r) => setTimeout(r, 0));
@@ -2645,7 +2911,7 @@ export class AssetMuseumViewer {
     } catch (err) {
       if (token !== this._selectionToken) return false;
       console.warn('Cannot load gallery pack', item.packId, err);
-      this._setStatus(`素材包未加载 ${item.packId}`);
+      this._setStatus(`素材包未加载 ${packLabel}`);
       return false;
     }
 
@@ -2692,7 +2958,7 @@ export class AssetMuseumViewer {
         // Only the hydrated selection may import an engine or allocate a rig.
         // A late chunk must never replace or dispose a more recent selection.
         const stale = () => token !== this._selectionToken || this._contextLost;
-        if (system === 'weather_fx' || system === 'water_weather_fx') {
+        if ((system === 'weather_fx' || system === 'water_weather_fx') && hasLiveWeatherAdapter(entry, system)) {
           const { buildWeatherPreview } = await import('./showcase/WeatherPreview.js');
           if (stale()) return false;
           preview = await buildWeatherPreview(entry, ctx);
@@ -2703,10 +2969,9 @@ export class AssetMuseumViewer {
           if (stale()) return false;
           preview = buildWearablePreview(item, ctx);
         } else if (Object.hasOwn(entry,'roomKit')) {
-          const { buildInspectionVisual } = await import('../world/architecture/BuildingVisual.js');
-          if (stale()) return false;
-          preview = {handle:buildInspectionVisual(entry,ctx),note:'固定布局样本，通达与替换按建筑审查结果验收。'};
-        } else if (mealThermalProfile({ id: entry.id })) {
+          preview = await buildRoomKitPreview(entry, ctx);
+          if (stale()) { preview?.handle?.dispose?.(); return false; }
+        } else if (mealThermalProfile(entry)) {
           attachThermal = (await import('./showcase/ThermalPreview.js')).attachThermalPreview;
           if (stale()) return false;
         }
@@ -2715,6 +2980,7 @@ export class AssetMuseumViewer {
           converted = convertHandleToThreeGroup(this.activeBuiltHandle, this.wireframe, this.currentLod, entry);
           converted.previewNote = preview?.note;
           converted.wearableGap = preview?.wearableGap;
+          converted.wearableGaps = preview?.gaps || [];
           converted.stage = this.activeBuiltHandle.stage;
           const {interiorMeta,facadePlan} = this.activeBuiltHandle;
           if (this.currentLod===0) converted.facade = facadeSurvey(grid,interiorMeta?.plan??facadePlan);
@@ -2754,8 +3020,13 @@ export class AssetMuseumViewer {
       if (building) size.y = Math.max(0.1, box.max.y + converted.group.position.y);
       minY = box.min.y;
       if (!buildError) {
-        attachThermal?.(converted, entry.id);
-        attachMechanismPreview(converted);
+        attachThermal?.(converted, entry.id, undefined, { entry });
+        attachMechanismPreview(converted, {
+          entry,
+          handle,
+          root: converted.group,
+          layout: handle?.interiorMeta?.layout,
+        });
         this.showcaseExperience?.storeBuiltEntry(item, {
           builtHandle: this.activeBuiltHandle,
           converted,
@@ -2832,14 +3103,17 @@ export class AssetMuseumViewer {
 
     // Sync live tier back into catalog row & coverage pill
     if (item.craftTier !== telemetry.craftTier) {
-      if (item.craftTier === 'v2_sculpted') this._v2Count = Math.max(0, this._v2Count - 1);
+      if (item.craftTier === 'v2_sculpted') this._v2Count = Math.max(0, (this._v2Count ?? 0) - 1);
+      else if (item.craftTier === 'v3_mastercraft') this._v3Count = Math.max(0, (this._v3Count ?? 0) - 1);
       item.craftTier = telemetry.craftTier;
       item.hasBakedAO = telemetry.hasBakedAO;
-      if (item.craftTier === 'v2_sculpted') this._v2Count += 1;
+      if (item.craftTier === 'v2_sculpted') this._v2Count = (this._v2Count ?? 0) + 1;
+      else if (item.craftTier === 'v3_mastercraft') this._v3Count = (this._v3Count ?? 0) + 1;
       this._updateRowTierBadge(item);
       this._updateV2CoveragePill();
     }
 
+    this._updateHiddenEntryBanner?.(item);
     this._renderInspectorPanel(item, telemetry, buildError);
     this.showcaseExperience?.onViewerContextChanged?.();
     this.requestRender?.({ shadow: true });
@@ -2900,21 +3174,34 @@ export class AssetMuseumViewer {
     const subEl = document.getElementById('insp-sub');
     const badgeEl = document.getElementById('insp-craft-badge');
 
+    const showTech = Boolean(this.showTechnicalIds);
+    const packLabel = formatPackDisplayName(packId, { showTechnical: showTech });
     if (nameEl) nameEl.textContent = entry.name || entry.id;
-    if (subEl) subEl.textContent = `${entry.nameEn || entry.id} | ${packId}`;
+    if (subEl) {
+      subEl.textContent = showTech
+        ? `${entry.nameEn || entry.id} | ${packId}`
+        : `${entry.nameEn || DOMAIN_LABELS_ZH[domain] || ''} | ${packLabel}`;
+    }
 
+    const hiddenInfo = describeHiddenReplacement(item);
     if (badgeEl && telemetry.engineEffect) {
       badgeEl.className = 'craft-seal craft-seal--v2';
       badgeEl.dataset.craftTier = telemetry.craftTier;
       badgeEl.textContent = '引擎动态预览';
+    } else if (badgeEl && hiddenInfo) {
+      badgeEl.className = 'craft-seal craft-seal--v1';
+      badgeEl.dataset.craftTier = telemetry.craftTier;
+      badgeEl.innerHTML = showTech
+        ? `<span>静态替代占位</span><span class="seal-code">${escapeHtml(hiddenInfo.system || '')}</span>`
+        : '<span>静态替代占位</span>';
     } else if (badgeEl) {
       const isV2 = telemetry.craftTier !== 'v1_legacy';
+      const tierText = formatCraftTierLabel(telemetry.craftTier);
       badgeEl.className = `craft-seal ${isV2 ? 'craft-seal--v2' : 'craft-seal--v1'}`;
       badgeEl.dataset.craftTier = telemetry.craftTier;
-      badgeEl.innerHTML = telemetry.craftTier === 'v3_mastercraft'
-        ? '<span>精雕 v3</span><span class="seal-code">v3_mastercraft</span>' : isV2
-        ? '<span>精雕 v2</span><span class="seal-code">v2_sculpted</span>'
-        : '<span>待重雕 v1</span><span class="seal-code">v1_legacy</span>';
+      badgeEl.innerHTML = showTech
+        ? `<span>${escapeHtml(tierText)}</span><span class="seal-code">${escapeHtml(telemetry.craftTier)}</span>`
+        : `<span>${escapeHtml(tierText)}</span>`;
     }
 
     this._lastInspectorArgs = { item, telemetry, buildError };
@@ -3004,7 +3291,17 @@ export class AssetMuseumViewer {
         <div class="subv">${Object.entries({front:'前',rear:'后',left:'左',right:'右'}).map(([key,label])=>
           label+' '+survey.faces[key].blankM.toFixed(2)).join('　')}</div>
       </div>` : '';
-      statsEl.innerHTML = `${live}${walls}
+      const hiddenBox = hiddenInfo
+        ? `<div class="stat-box">
+            <div class="k">系统分流说明</div>
+            <div class="v stat-v--warn">${escapeHtml(hiddenInfo.label)}</div>
+            <div class="subv">${escapeHtml(hiddenInfo.reason)} 可在「设置 / 高级」中开启显示。</div>
+          </div>`
+        : '';
+      const stageBoxHtml = this._renderStageInspectionHtml();
+      const stageBox = `<div id="insp-stage-box">${stageBoxHtml}</div>`;
+      this._lastStageBoxHtml = stageBoxHtml;
+      statsEl.innerHTML = `${hiddenBox}${stageBox}${live}${walls}
         <div class="stat-box">
           <div class="k">烘焙顶点 AO</div>
           <div class="v ${aoCls}">${escapeHtml(telemetry.bakedAoLabelZh)}</div>
@@ -3031,7 +3328,7 @@ export class AssetMuseumViewer {
           <div class="subv">${escapeHtml(socketSub)}</div>
         </div>
         <div class="stat-box">
-          <div class="k">归属域 / 工艺档位</div>
+          <div class="k">归属域 / 分类</div>
           <div class="v">${escapeHtml(DOMAIN_LABELS_ZH[domain] || domain)}</div>
           <div class="subv">${escapeHtml(entry.category || telemetry.bucket)}</div>
         </div>
@@ -3043,13 +3340,18 @@ export class AssetMuseumViewer {
       if (telemetry.engineEffect) {
         tags.push({ text: '引擎着色器', cls: 'emerald' });
       } else if (telemetry.craftTier !== 'v1_legacy') {
-        tags.push({ text: 'VoxelCraftKernel 精雕', cls: 'emerald' });
+        tags.push({ text: formatCraftTierLabel(telemetry.craftTier), cls: 'emerald' });
+      }
+      for (const capLabel of formatCapabilityLabels(item.capabilityFlags)) {
+        if (!tags.some((x) => x.text === capLabel)) {
+          tags.push({ text: capLabel, cls: capLabel === '静态替代占位' ? 'gold' : 'emerald' });
+        }
       }
       if (this.activeConverted?.isDataOnly) {
         tags.push({ text: '纯数据/配方条目（线框占位）', cls: 'gold' });
       }
       if (entry.hybridRenderHints) {
-        tags.push({ text: '路线 C 混合渲染兼容', cls: 'gold' });
+        tags.push({ text: '混合渲染兼容', cls: 'gold' });
       }
       if (entry.discoveryMeta?.rarityTier !== undefined) {
         tags.push({ text: `稀有度 T${entry.discoveryMeta.rarityTier}`, cls: 'gold' });
@@ -3090,10 +3392,94 @@ export class AssetMuseumViewer {
     }
   }
 
+  _renderStageInspectionHtml() {
+    const converted = this.activeConverted;
+    const insp = converted?.stage?.inspection;
+    const blocks = [];
+    if (insp?.kind === 'thermal') {
+      const env = insp.environment;
+      const food = insp.food;
+      const actor = insp.actor;
+      const bystander = insp.bystander;
+      const heatNote = env.heatC > 0 ? `，含局部热源 +${env.heatC}℃` : '';
+      const rainNote = env.rain01 > 0 ? ` | 降雨 ${Math.round(env.rain01 * 100)}%` : ' | 无雨';
+      const shelterNote = env.shelter01 > 0 ? ` | 遮蔽 ${Math.round(env.shelter01 * 100)}%` : '';
+      const foodState = food.effectId
+        ? `${food.effectId} | 剩余 ${Math.ceil(food.remainingSec)} 秒 / 到期 ${food.expiresAt} 秒`
+        : '已回到常温（无生效温度状态）';
+      const actorRow = actor.active[0] || null;
+      const actorState = actorRow
+        ? `${actorRow.effectId} | 剩余 ${Math.ceil(actorRow.remainingSec)} 秒 | 来源 ${actorRow.sourceKey}`
+        : '暂无食用后状态';
+      const exposureLine = insp.dishKind === 'warm'
+        ? `寒冷暴露 ${actor.baseColdExposure} -> ${actor.coldExposure}（未食用同伴 ${bystander.coldExposure}）`
+        : `炎热暴露 ${actor.baseHeatExposure} -> ${actor.heatExposure}（未食用同伴 ${bystander.heatExposure}）`;
+      const plumeLabel = insp.dishKind === 'warm' ? '蒸汽强度' : '冷雾强度';
+      blocks.push(`<div class="stat-box">
+        <div class="k">隔离环境采样</div>
+        <div class="v">${escapeHtml(env.label)} ${env.ambientC}℃</div>
+        <div class="subv">背景 ${env.backgroundC}℃${escapeHtml(heatNote)}${escapeHtml(rainNote)}${escapeHtml(shelterNote)}</div>
+      </div>
+      <div class="stat-box">
+        <div class="k">菜品状态与来源</div>
+        <div class="v">${escapeHtml(foodState)}</div>
+        <div class="subv">来源 ${escapeHtml(food.sourceKey)} | ${plumeLabel} ${(food.intensity * 100).toFixed(0)}%</div>
+      </div>
+      <div class="stat-box">
+        <div class="k">食用者独立状态</div>
+        <div class="v">${escapeHtml(actorState)}</div>
+        <div class="subv">${escapeHtml(exposureLine)}</div>
+      </div>`);
+    } else if (insp?.kind === 'mechanism') {
+      const movableCount = insp.actuators.length + insp.articulations.length;
+      const windPart = insp.hasWind ? ` | 风速 ${insp.windSpeedMps} m/s` : '';
+      const gapPart = insp.gaps.length > 0 ? ` | 缺口 ${insp.gaps.length} 项` : '';
+      blocks.push(`<div class="stat-box">
+        <div class="k">已验证机构绑定</div>
+        <div class="v">可动 ${movableCount} / 运动件 ${insp.kinetics.length} / 端口 ${insp.ports.length}</div>
+        <div class="subv">展台独立驱动${escapeHtml(windPart)}${escapeHtml(gapPart)}</div>
+      </div>`);
+    }
+    const fixtureGaps = Array.isArray(converted?.fixtureGaps) ? converted.fixtureGaps : [];
+    if (fixtureGaps.length > 0) {
+      const lines = fixtureGaps.slice(0, 4).map((g) => `${g.scope}: ${g.target || '-'} [${g.reason}]`);
+      blocks.push(`<div class="stat-box">
+        <div class="k">机构与装配缺口</div>
+        <div class="v stat-v--warn">${fixtureGaps.length} 项</div>
+        <div class="subv">${escapeHtml(lines.join(' | '))}</div>
+      </div>`);
+    }
+    const wearableGaps = Array.isArray(converted?.wearableGaps) ? converted.wearableGaps : [];
+    if (wearableGaps.length > 0) {
+      const lines = wearableGaps.slice(0, 4).map((g) => `${g.target || '-'} [${g.reason}]`);
+      blocks.push(`<div class="stat-box">
+        <div class="k">穿戴适配缺口</div>
+        <div class="v stat-v--warn">${wearableGaps.length} 项</div>
+        <div class="subv">${escapeHtml(lines.join(' | '))}</div>
+      </div>`);
+    }
+    return blocks.join('');
+  }
+
   _syncStageStatus() {
-    if (!this._stageStatus) return;
-    const label = this.activeConverted?.stage?.status || this.activeConverted?.previewNote || '';
-    if (this._stageStatus.textContent !== label) this._stageStatus.textContent = label;
+    if (this._stageStatus) {
+      const label = this.activeConverted?.stage?.status || this.activeConverted?.previewNote || '';
+      if (this._stageStatus.textContent !== label) this._stageStatus.textContent = label;
+    }
+    if (typeof document === 'undefined') return;
+    if (
+      this.showcaseExperience &&
+      (!this.showcaseExperience.detailsOpen || this.showcaseExperience.activeSheetTab !== 'inspector')
+    ) {
+      return;
+    }
+    const box = document.getElementById('insp-stage-box');
+    if (!box) return;
+    const nextHtml = this._renderStageInspectionHtml();
+    if (nextHtml !== this._lastStageBoxHtml) {
+      this._lastStageBoxHtml = nextHtml;
+      box.innerHTML = nextHtml;
+    }
   }
 
   _configurePreview(handle, building, size, minY) {

@@ -1,17 +1,19 @@
 import { Box3, BufferAttribute, Group, Mesh, PlaneGeometry, Vector3 } from 'three';
 import { createHeightFogAtmosphereController } from '../../engine/hybrid/HeightFogAndAtmosphereUpgrade.js';
 import { createRouteCPackAdapter } from '../../engine/hybrid/RouteCPackAdapter.js';
+import {
+  WEATHER_PARTICLE_SHAPES,
+  hasLiveWeatherAdapter,
+} from './PreviewCapabilities.js';
 
-// These are the engine's particle shapes. Colour, speed, scale and wind come
-// from the selected profile. Hail needs both streaks and round ice particles.
-const shapes = new Map([
-  ['slanted_rain_streaks', ['rain']], ['thunder_storm_hail', ['rain', 'snow']],
-  ['sakura_petals', ['autumn_leaves']], ['autumn_maple_leaves', ['autumn_leaves']],
-  ['crystalline_snowflakes', ['snow']], ['volcanic_cinder_ash', ['ember_ash']],
-  ['mana_aurora_spores', ['pollen']], ['subterranean_glow_spores', ['pollen']],
-  ['crimson_miasma_wisp', ['pollen']], ['golden_meadow_pollen', ['pollen']],
-  ['coastal_sea_mist_spray', ['pollen']], ['badland_ochre_sand', ['pollen']],
-]);
+// Shared morphology map lives in PreviewCapabilities.js so build-time indexing
+// and the runtime shader adapter always agree.
+const shapes = new Map(Object.entries(WEATHER_PARTICLE_SHAPES));
+
+export function supportsWeatherPreview(entry, packId = '') {
+  if (!entry || typeof entry !== 'object') return false;
+  return hasLiveWeatherAdapter(packId ? { ...entry, packId } : entry, null);
+}
 
 function curtain(profile, tier) {
   const p = profile?.particleCurtainSpec, w = profile?.windVectorSpec;
@@ -29,7 +31,8 @@ function curtain(profile, tier) {
     u.uFallSpeed.value = fall;
     u.uDriftAmp.value = p.flutterAmplitudeM;
     u.uQuadWidth.value = weatherMode === 'rain' ? size * 0.3 : size;
-    u.uQuadHeight.value = index ? size : size * p.stretchAlongVelocityFactor;
+    const stretch = Number.isFinite(p.stretchAlongVelocityFactor) ? p.stretchAlongVelocityFactor : 1;
+    u.uQuadHeight.value = index ? size : size * stretch;
     const share = modes.length === 1 ? 1 : index ? 0.25 : 0.75;
     c.weatherFieldMesh.count = Math.floor(Math.min(p.maxParticleCount, c.weatherFieldMesh.count) * share);
     return c;

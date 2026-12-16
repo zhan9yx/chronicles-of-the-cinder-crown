@@ -27,14 +27,19 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import { PackRegistry } from '../../src/content/packs/PackRegistry.js';
 import { createWorldRegistry } from '../../src/domain/world/WorldRegistry.js';
+import {
+  CAPABILITY_FLAGS,
+  PREVIEW_CAPABILITY_SCHEMA_VERSION,
+  classifyEntryCapabilities,
+} from '../../src/dev/showcase/PreviewCapabilities.js';
 import { extractPackIndexRecord } from './showcase-index-worker.mjs';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const WORKER_URL = new URL('./showcase-index-worker.mjs', import.meta.url);
 
-export const SHOWCASE_INDEX_SCHEMA_VERSION = 1;
-const CACHE_FORMAT_VERSION = 'v1';
+export const SHOWCASE_INDEX_SCHEMA_VERSION = PREVIEW_CAPABILITY_SCHEMA_VERSION;
+const CACHE_FORMAT_VERSION = `v${PREVIEW_CAPABILITY_SCHEMA_VERSION}`;
 const MAX_CACHE_FILES = 400;
 const INLINE_CHRONICLE_MAX_BYTES = 32 * 1024;
 const APPENDIX_FILES = new Set(['INDEX.md', 'REGISTRY_AND_SESSION3.md']);
@@ -309,6 +314,8 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
   const catIdxByName = new Map();
   const tags = [];
   const tagIdxByName = new Map();
+  const systems = [];
+  const sysIdxByName = new Map();
 
   const intern = (list, map, value) => {
     const key = String(value || '');
@@ -327,6 +334,9 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
   let v3Count = 0;
   let v2Count = 0;
   let v1Count = 0;
+  let liveWeatherCount = 0;
+  let hiddenReplacementCount = 0;
+  let visibleEntryCount = 0;
 
   for (let pIdx = 0; pIdx < packRecords.length; pIdx += 1) {
     const pack = packRecords[pIdx];
@@ -341,13 +351,34 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
       if (tier === 2) v3Count += 1;
       else if (tier === 1) v2Count += 1;
       else v1Count += 1;
-      const flags = (row.hasBakedAO ? 1 : 0) | (row.hasBuildVisual ? 2 : 0);
+
+      let capFlags;
+      let repSystem;
+      if (typeof row.capabilityFlags === 'number' && Number.isFinite(row.capabilityFlags)) {
+        capFlags = row.capabilityFlags | 0;
+        repSystem = typeof row.replacementSystem === 'string' && row.replacementSystem.length > 0
+          ? row.replacementSystem
+          : null;
+      } else {
+        const cap = classifyEntryCapabilities(pack.packId, row, { hasBakedAO: Boolean(row.hasBakedAO) });
+        capFlags = cap.flags;
+        repSystem = cap.replacementSystem;
+      }
+      const flags = (capFlags & ~3) | (row.hasBakedAO ? 1 : 0) | (row.hasBuildVisual ? 2 : 0);
+      if ((flags & CAPABILITY_FLAGS.LIVE_WEATHER) !== 0) liveWeatherCount += 1;
+      if ((flags & CAPABILITY_FLAGS.HIDDEN_REPLACEMENT) !== 0) hiddenReplacementCount += 1;
+      else visibleEntryCount += 1;
+
+      const sysIdx = repSystem ? intern(systems, sysIdxByName, repSystem) : -1;
       const tagIds = Array.isArray(row.tags) && row.tags.length > 0
         ? row.tags.map((t) => intern(tags, tagIdxByName, t)).filter((idx) => idx >= 0)
         : 0;
-      // Omit trailing empty tagIds (0) to shave bytes from raw JSON.
+      // Omit trailing empty tagIds and absent replacementSystem to keep JSON compact.
       const tuple = [pIdx, row.id, row.name || '', row.nameEn || '', catIdx, tier, flags];
-      if (tagIds !== 0) tuple.push(tagIds);
+      if (tagIds !== 0 || sysIdx >= 0) {
+        tuple.push(tagIds !== 0 ? tagIds : 0);
+        if (sysIdx >= 0) tuple.push(sysIdx);
+      }
       entries.push(tuple);
     }
   }
@@ -358,15 +389,32 @@ export function encodeCatalogIndex(packRecords, { probed = true } = {}) {
     packCount: packs.length,
     entryCount: entries.length,
     tiers: [v1Count, v2Count, v3Count],
+    visibility: [visibleEntryCount, liveWeatherCount, hiddenReplacementCount],
     domains,
     categories,
     tags,
+    systems,
     packs,
     entries,
   };
   const json = JSON.stringify(payload);
   const hash = sha256(json).slice(0, 12);
-  return { payload, json, hash, stats: { packCount: packs.length, entryCount: entries.length, v1Count, v2Count, v3Count, domainCount: domains.length } };
+  return {
+    payload,
+    json,
+    hash,
+    stats: {
+      packCount: packs.length,
+      entryCount: entries.length,
+      visibleEntryCount,
+      liveWeatherCount,
+      hiddenReplacementCount,
+      v1Count,
+      v2Count,
+      v3Count,
+      domainCount: domains.length,
+    },
+  };
 }
 
 /**
@@ -399,8 +447,20 @@ export async function buildCatalogIndex({
       ? null
       : cacheDir || path.join(absRoot, 'node_modules/.cache/cc-showcase-index');
 
-  const workerSrc = fs.readFileSync(path.join(__dirname, 'showcase-index-worker.mjs'));
-  const generatorHash = sha256(`${CACHE_FORMAT_VERSION}:${probeLegacy}:${sha256(workerSrc)}`);
+  const hashOptionalFile = (absPath) => {
+    try {
+      return sha256(fs.readFileSync(absPath));
+    } catch {
+      return 'missing';
+    }
+  };
+  const workerHash = hashOptionalFile(path.join(__dirname, 'showcase-index-worker.mjs'));
+  const capHash = hashOptionalFile(path.join(absRoot, 'src/dev/showcase/PreviewCapabilities.js'));
+  const policyHash = hashOptionalFile(path.join(absRoot, 'src/core/asset_runtime/WorldAssetPolicy.js'));
+  const thermalHash = hashOptionalFile(path.join(absRoot, 'src/domain/dining/ThermalStatus.js'));
+  const generatorHash = sha256(
+    `${CACHE_FORMAT_VERSION}:${SHOWCASE_INDEX_SCHEMA_VERSION}:${probeLegacy}:${workerHash}:${capHash}:${policyHash}:${thermalHash}`
+  );
   const fileInfoCache = new Map();
 
   const resolvedPacks = new Array(records.length);
@@ -749,7 +809,13 @@ export function showcaseIndexesPlugin(options = {}) {
     },
     configureServer(server) {
       const invalidatePacks = (changedPath) => {
-        if (String(changedPath || '').includes(`${path.sep}src${path.sep}content${path.sep}packs${path.sep}`)) {
+        const posix = String(changedPath || '').split(path.sep).join('/');
+        if (
+          posix.includes('/src/content/packs/') ||
+          posix.endsWith('/src/dev/showcase/PreviewCapabilities.js') ||
+          posix.endsWith('/src/core/asset_runtime/WorldAssetPolicy.js') ||
+          posix.endsWith('/src/domain/dining/ThermalStatus.js')
+        ) {
           devCatalogPromise = null;
         }
       };
