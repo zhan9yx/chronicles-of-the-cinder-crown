@@ -1,0 +1,824 @@
+/**
+ * c3_sk_bld_falconer_relay_horse_station — 草原海东青驿马换乘大棚 (Steppe Gyrfalcon and Relay-Horse Exchange Station)
+ * LA32 Seat 8 standalone mastercraft module (pure-local, zero-conflict).
+ *
+ * Architectural highlights:
+ * - Deep grounded frost-proof steppe granite and cobble foundation (minY = -1.0m <= -0.875m) with stepped
+ *   ashlar plinths supporting the L-wing relay complex
+ * - Domed white-felt main relay yurt pavilion wrapped in dark larch khana lattice ribs, madder-red and ochre
+ *   geometric tapestry bands, recessed horn-pane windows (glassPanes), and an arched south portal crowned by
+ *   a gilt-bronze wolf-head lintel medallion
+ * - Central milk-tea and roast-meat stone hearth with a true continuous hollow vertical smoke flue rising
+ *   straight through the domed yurt crown smokehole (registered in interiorMeta.facilities.hearths)
+ * - Northwest two-story timber falconer lookout loft with carved balustrade, walkable ladder-stair, shingled
+ *   spire with bronze gyrfalcon finial, and cantilevered T-bar timber falcon perches
+ * - East three-bay timber relay horse shed and split-rail hitching corral featuring a dry-carved granite and
+ *   iron-hooped horse watering trough (strictly zero baked static water voxels; registered in spec.waterBasin
+ *   and interiorMeta.waterBasins)
+ * - Twin gilt-bronze wolf-head wind-banner standards and falcon-loft pennants (clothParts strictly pin: 'top'
+ *   or 'left'); banner, bronze bell, and relay lantern sway metadata mounted in kineticMetadata with
+ *   kineticParts strictly empty
+ */
+
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+
+const VS = 1 / 16;
+const GRADE = 16;
+const ORIGIN_Y = -1.0;
+
+const W = 200;
+const H = 196;
+const D = 168;
+
+const CX = 100;
+const CZ = 84;
+
+const FLOOR_Y = 24;
+const EAVES_Y = 78;
+const DOME_TOP_Y = 132;
+
+// Main Domed Felt Yurt Pavilion (West-Center)
+const YURT_CX = 72;
+const YURT_CZ = 86;
+const YURT_R = 44;
+
+// Central Milk-Tea & Roast-Meat Hearth + Continuous Hollow Smokehole Flue
+const HEARTH_CX = YURT_CX;
+const HEARTH_CZ = YURT_CZ;
+const FLUE_X0 = HEARTH_CX - 3;
+const FLUE_X1 = HEARTH_CX + 3;
+const FLUE_Z0 = HEARTH_CZ - 3;
+const FLUE_Z1 = HEARTH_CZ + 3;
+const FLUE_BOTTOM_Y = FLOOR_Y + 6;
+const FLUE_TOP_Y = DOME_TOP_Y + 4;
+
+// Northwest Two-Story Falconer Lookout & Gyrfalcon Roost Tower
+const FT_X0 = 20;
+const FT_X1 = 56;
+const FT_Z0 = 18;
+const FT_Z1 = 54;
+const FT_F2_Y = 66;
+const FT_EAVES_Y = 128;
+
+// East Three-Bay Timber Relay Horse Shed & Hitching Corral
+const ST_X0 = 118;
+const ST_X1 = 184;
+const ST_Z0 = 32;
+const ST_Z1 = 132;
+
+// Dry-Carved Granite & Timber Horse Watering Trough (East Corral South)
+const TROUGH_X0 = 148;
+const TROUGH_X1 = 174;
+const TROUGH_Z0 = 108;
+const TROUGH_Z1 = 122;
+const TROUGH_FLOOR_Y = 25;
+const TROUGH_RIM_Y = 34;
+
+function toWorldX(vx) {
+  return +((vx - CX) * VS).toFixed(4);
+}
+
+function toWorldY(vy) {
+  return +(vy * VS + ORIGIN_Y).toFixed(4);
+}
+
+function toWorldZ(vz) {
+  return +((vz - CZ) * VS).toFixed(4);
+}
+
+const WATER_BASIN_SPEC = Object.freeze({
+  id: 'relay_corral_horse_watering_trough',
+  kind: 'horse_watering_trough',
+  dryCarved: true,
+  floorY: toWorldY(TROUGH_FLOOR_Y),
+  rimY: toWorldY(TROUGH_RIM_Y),
+  waterLevelY: toWorldY(TROUGH_RIM_Y - 2),
+  bounds: Object.freeze({
+    minX: toWorldX(TROUGH_X0 + 2),
+    maxX: toWorldX(TROUGH_X1 - 2),
+    minY: toWorldY(TROUGH_FLOOR_Y),
+    maxY: toWorldY(TROUGH_RIM_Y),
+    minZ: toWorldZ(TROUGH_Z0 + 2),
+    maxZ: toWorldZ(TROUGH_Z1 - 2),
+  }),
+  inlet: Object.freeze({
+    x: toWorldX(TROUGH_X0 + 2),
+    y: toWorldY(TROUGH_RIM_Y + 3),
+    z: toWorldZ(115),
+    source: 'timber_well_chute_spout',
+  }),
+  outlet: Object.freeze({
+    x: toWorldX(TROUGH_X1 - 2),
+    y: toWorldY(TROUGH_FLOOR_Y + 1),
+    z: toWorldZ(115),
+    target: 'gravel_corral_soak_drain',
+  }),
+});
+
+const YURT_HEARTH_SPEC = Object.freeze({
+  id: 'yurt_central_milk_tea_hearth',
+  roomId: 'main_relay_yurt_pavilion',
+  kind: 'steppe_yurt_central_hearth',
+  firebox: Object.freeze({
+    x: toWorldX(HEARTH_CX),
+    y: toWorldY(FLOOR_Y + 4),
+    z: toWorldZ(HEARTH_CZ),
+    minX: toWorldX(HEARTH_CX - 7),
+    maxX: toWorldX(HEARTH_CX + 7),
+    minY: toWorldY(FLOOR_Y + 1),
+    maxY: toWorldY(FLOOR_Y + 10),
+    minZ: toWorldZ(HEARTH_CZ - 7),
+    maxZ: toWorldZ(HEARTH_CZ + 7),
+  }),
+  flue: Object.freeze({
+    continuousHollow: true,
+    minX: toWorldX(FLUE_X0),
+    maxX: toWorldX(FLUE_X1),
+    minZ: toWorldZ(FLUE_Z0),
+    maxZ: toWorldZ(FLUE_Z1),
+    bottomY: toWorldY(FLUE_BOTTOM_Y),
+    topY: toWorldY(FLUE_TOP_Y),
+  }),
+  chimneyCapY: toWorldY(DOME_TOP_Y + 2),
+});
+
+export const entryId = 'c3_sk_bld_falconer_relay_horse_station';
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '草原海东青驿马换乘大棚',
+  nameEn: 'Steppe Gyrfalcon and Relay-Horse Exchange Station',
+  buildingRole: 'steppe_relay_horse_station',
+  factionId: 'neutral_steppe_nomad_khanate',
+  lore: '金帐汗庭官道每隔百里设立的穹顶毡帐驿马换乘站，主帐以茜草红几何毡带与落叶松哈那木格箍紧，中央火塘直通穹顶天窗烟口供信使饮热奶茶烤肉，东翼为防风木栅驿马棚与干雕石砌马槽，西北耸立二层驯鹰师海东青栖楼与金铜狼首风幡。',
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  stories: 2,
+  storyHeightsMeters: Object.freeze([3.375, 2.625]),
+  doorClearWidthM: 1.75,
+  doorClearHeightM: 2.375,
+  footprintMeters: Object.freeze({ width: 10.5, depth: 8.625 }),
+  waterBasin: WATER_BASIN_SPEC,
+  palette: Object.freeze({
+    graniteDark: 0x564c44,
+    graniteMid: 0x6f6358,
+    quoinLight: 0x8d8072,
+    feltIvory: 0xdcd2be,
+    feltCream: 0xd0c4ac,
+    madderRed: 0x9d3428,
+    madderDeep: 0x7c261d,
+    ochreGold: 0xc88d36,
+    larchDark: 0x4b3322,
+    larchMid: 0x6e4a31,
+    birchLight: 0xc9b494,
+    shingleDark: 0x4a3b2e,
+    shingleMid: 0x5c4a3a,
+    giltBronze: 0xc89a3c,
+    forgedIron: 0x444b52,
+    emberGlow: 0xe86c2c,
+    hayStraw: 0xd2a44c,
+  }),
+});
+
+export const facadePlan = Object.freeze({
+  a: 20,
+  b: 184,
+  c: 18,
+  d: 148,
+  grade: GRADE,
+  plate: 96,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  walkable: true,
+  floorElevationsMeters: Object.freeze([toWorldY(FLOOR_Y), toWorldY(FT_F2_Y)]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'main_relay_yurt_pavilion',
+      name: '穹顶毡帐信使主亭',
+      floorY: toWorldY(FLOOR_Y),
+      bounds: Object.freeze({
+        minX: toWorldX(YURT_CX - 36),
+        maxX: toWorldX(YURT_CX + 36),
+        minZ: toWorldZ(YURT_CZ - 36),
+        maxZ: toWorldZ(YURT_CZ + 36),
+      }),
+    }),
+    Object.freeze({
+      id: 'east_relay_horse_corral',
+      name: '东翼木栅驿马棚',
+      floorY: toWorldY(FLOOR_Y),
+      bounds: Object.freeze({
+        minX: toWorldX(ST_X0 + 2),
+        maxX: toWorldX(ST_X1 - 2),
+        minZ: toWorldZ(ST_Z0 + 4),
+        maxZ: toWorldZ(ST_Z1 - 4),
+      }),
+    }),
+    Object.freeze({
+      id: 'northwest_falconer_loft',
+      name: '西北驯鹰海东青栖楼',
+      floorY: toWorldY(FT_F2_Y),
+      bounds: Object.freeze({
+        minX: toWorldX(FT_X0 + 4),
+        maxX: toWorldX(FT_X1 - 4),
+        minZ: toWorldZ(FT_Z0 + 4),
+        maxZ: toWorldZ(FT_Z1 - 4),
+      }),
+    }),
+  ]),
+  sockets: Object.freeze([
+    Object.freeze({
+      id: 'relay_dispatch_hearth',
+      action: 'present_paiza_for_mount',
+      position: Object.freeze([toWorldX(YURT_CX - 14), toWorldY(FLOOR_Y), toWorldZ(YURT_CZ + 12)]),
+    }),
+    Object.freeze({
+      id: 'falcon_loft_roost',
+      action: 'dispatch_courier_falcon',
+      position: Object.freeze([toWorldX(38), toWorldY(FT_F2_Y), toWorldZ(36)]),
+    }),
+  ]),
+  waterBasins: Object.freeze([WATER_BASIN_SPEC]),
+  facilities: Object.freeze({
+    hearths: Object.freeze([YURT_HEARTH_SPEC]),
+    wateringTroughs: Object.freeze([WATER_BASIN_SPEC]),
+  }),
+});
+
+function hash3(x, y, z) {
+  let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0;
+  h = ((h ^ (h >> 13)) * 1274126177) | 0;
+  return ((h ^ (h >> 16)) >>> 0) & 255;
+}
+
+function setBox(g, x0, y0, z0, x1, y1, z1, colorOrFn, mat) {
+  const bx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
+  const bx1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
+  const by0 = Math.max(0, Math.floor(Math.min(y0, y1)));
+  const by1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
+  const bz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
+  const bz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
+  const isFn = typeof colorOrFn === 'function';
+  for (let y = by0; y <= by1; y++) {
+    for (let z = bz0; z <= bz1; z++) {
+      for (let x = bx0; x <= bx1; x++) {
+        const col = isFn ? colorOrFn(x, y, z) : colorOrFn;
+        g.set(x, y, z, col, mat);
+      }
+    }
+  }
+}
+
+function clearBox(g, x0, y0, z0, x1, y1, z1) {
+  const bx0 = Math.max(0, Math.floor(Math.min(x0, x1)));
+  const bx1 = Math.min(W - 1, Math.floor(Math.max(x0, x1)));
+  const by0 = Math.max(0, Math.floor(Math.min(y0, y1)));
+  const by1 = Math.min(H - 1, Math.floor(Math.max(y0, y1)));
+  const bz0 = Math.max(0, Math.floor(Math.min(z0, z1)));
+  const bz1 = Math.min(D - 1, Math.floor(Math.max(z0, z1)));
+  for (let y = by0; y <= by1; y++) {
+    for (let z = bz0; z <= bz1; z++) {
+      for (let x = bx0; x <= bx1; x++) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
+function pickGranite(x, y, z, coarse) {
+  if (coarse || y < GRADE) return 0x64594e;
+  const h = hash3(x >> 3, y >> 2, z >> 3);
+  if (h < 72) return 0x564c44;
+  if (h < 185) return 0x6f6358;
+  return 0x817568;
+}
+
+function pickFelt(x, y, z, coarse) {
+  if (coarse) return 0xd6cab4;
+  const h = hash3(x >> 3, y >> 3, z >> 3);
+  return h < 120 ? 0xdcd2be : 0xd0c4ac;
+}
+
+function pickShingle(x, y, z, coarse) {
+  if (coarse) return 0x524234;
+  const h = hash3(x >> 2, y >> 1, z >> 2);
+  return h < 130 ? 0x4a3b2e : 0x5c4a3a;
+}
+
+function buildStationVoxels(lodLevel) {
+  const coarse = lodLevel >= 1;
+  const g = grid(W, H, D, VS);
+  const glassPanes = [];
+  const clothParts = [];
+
+  const stoneFn = (x, y, z) => pickGranite(x, y, z, coarse);
+  const feltFn = (x, y, z) => pickFelt(x, y, z, coarse);
+  const shingleFn = (x, y, z) => pickShingle(x, y, z, coarse);
+
+  // 1. Deep Grounded Steppe Granite & Cobble Foundation (Y: 0..24 -> -1.0m..+0.5m)
+  // Main yurt circular stepped plinth
+  for (let y = 0; y <= FLOOR_Y; y++) {
+    const rPad = y < GRADE ? 5 : y < FLOOR_Y - 2 ? 3 : 1;
+    const rMax = YURT_R + rPad;
+    const r2 = rMax * rMax;
+    for (let z = YURT_CZ - rMax; z <= YURT_CZ + rMax; z++) {
+      for (let x = YURT_CX - rMax; x <= YURT_CX + rMax; x++) {
+        const dx = x - YURT_CX;
+        const dz = z - YURT_CZ;
+        if (dx * dx + dz * dz <= r2) {
+          const isCurb = y >= FLOOR_Y - 2 && dx * dx + dz * dz >= (rMax - 3) * (rMax - 3);
+          g.set(x, y, z, isCurb ? 0x8d8072 : stoneFn(x, y, z), 'stone');
+        }
+      }
+    }
+  }
+
+  // Northwest falconer tower foundation & stepped stone plinth
+  setBox(g, FT_X0 - 4, 0, FT_Z0 - 4, FT_X1 + 4, GRADE - 1, FT_Z1 + 4, stoneFn, 'stone');
+  setBox(g, FT_X0 - 2, GRADE, FT_Z0 - 2, FT_X1 + 2, FLOOR_Y, FT_Z1 + 2, stoneFn, 'stone');
+  setBox(g, FT_X0 - 3, FLOOR_Y - 2, FT_Z0 - 3, FT_X1 + 3, FLOOR_Y, FT_Z1 + 3, 0x8d8072, 'stone');
+
+  // East relay horse shed & hitching corral foundation
+  setBox(g, ST_X0 - 4, 0, ST_Z0 - 4, ST_X1 + 4, GRADE - 1, ST_Z1 + 4, stoneFn, 'stone');
+  setBox(g, ST_X0 - 2, GRADE, ST_Z0 - 2, ST_X1 + 2, FLOOR_Y - 2, ST_Z1 + 2, stoneFn, 'stone');
+  setBox(g, ST_X0, FLOOR_Y - 1, ST_Z0, ST_X1, FLOOR_Y, ST_Z1, coarse ? 0x7b6b59 : stoneFn, 'stone');
+
+  // South portal entry terrace & stone stairs (+Z)
+  setBox(g, YURT_CX - 22, 0, YURT_CZ + 36, YURT_CX + 22, FLOOR_Y, YURT_CZ + 58, stoneFn, 'stone');
+  setBox(g, YURT_CX - 18, FLOOR_Y - 6, YURT_CZ + 58, YURT_CX + 18, FLOOR_Y - 4, YURT_CZ + 62, 0x8d8072, 'stone');
+  setBox(g, YURT_CX - 18, FLOOR_Y - 4, YURT_CZ + 54, YURT_CX + 18, FLOOR_Y - 2, YURT_CZ + 58, 0x8d8072, 'stone');
+  setBox(g, YURT_CX - 18, FLOOR_Y - 2, YURT_CZ + 50, YURT_CX + 18, FLOOR_Y, YURT_CZ + 54, 0x8d8072, 'stone');
+
+  // Birch plank interior floor & madder-red woven wool carpet inside yurt
+  for (let z = YURT_CZ - 38; z <= YURT_CZ + 38; z++) {
+    for (let x = YURT_CX - 38; x <= YURT_CX + 38; x++) {
+      const d2 = (x - YURT_CX) * (x - YURT_CX) + (z - YURT_CZ) * (z - YURT_CZ);
+      if (d2 <= 38 * 38) {
+        const isCarpet = d2 <= 28 * 28 && d2 >= 10 * 10;
+        const isGoldBorder = !coarse && (Math.abs(Math.sqrt(d2) - 27) < 1.2 || Math.abs(Math.sqrt(d2) - 12) < 1.0);
+        const col = isGoldBorder ? 0xc88d36 : isCarpet ? 0x9d3428 : 0xc9b494;
+        g.set(x, FLOOR_Y, z, col, isCarpet ? undefined : 'wood');
+      }
+    }
+  }
+
+  // 2. Main Domed Felt Yurt Relay Pavilion (Y: 25..132)
+  // Cylindrical wall shell (Y: 25..78) with external khana ribs & madder-red tapestry bands
+  for (let y = FLOOR_Y + 1; y <= EAVES_Y; y++) {
+    const isBandLow = y >= 32 && y <= 36;
+    const isBandMid = y >= 50 && y <= 55;
+    const isBandTop = y >= 71 && y <= 76;
+    const rOuter = isBandLow || isBandMid || isBandTop ? YURT_R + 2 : YURT_R;
+    const rInner = YURT_R - 5;
+    for (let z = YURT_CZ - rOuter; z <= YURT_CZ + rOuter; z++) {
+      for (let x = YURT_CX - rOuter; x <= YURT_CX + rOuter; x++) {
+        const dx = x - YURT_CX;
+        const dz = z - YURT_CZ;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= rOuter && dist >= rInner) {
+          let col = feltFn(x, y, z);
+          let mat;
+          if (dist > YURT_R - 0.5) {
+            if (isBandMid) {
+              const ang = Math.atan2(dz, dx);
+              const pat = Math.floor(((ang + Math.PI) / (Math.PI * 2)) * 32);
+              col = (pat + y) % 2 === 0 ? 0x9d3428 : 0xc88d36;
+            } else if (isBandLow || isBandTop) {
+              col = (y >> 1) % 2 === 0 ? 0x9d3428 : 0x7c261d;
+            }
+          }
+          g.set(x, y, z, col, mat);
+        }
+      }
+    }
+  }
+
+  // 16 External stepped birch/larch khana ribs & relief pilasters around yurt perimeter
+  const ribCount = coarse ? 12 : 16;
+  for (let i = 0; i < ribCount; i++) {
+    const ang = (i / ribCount) * Math.PI * 2;
+    const rx = Math.round(YURT_CX + Math.cos(ang) * (YURT_R + 1.5));
+    const rz = Math.round(YURT_CZ + Math.sin(ang) * (YURT_R + 1.5));
+    if (rz > YURT_CZ + 36 && Math.abs(rx - YURT_CX) < 18) continue;
+    if (rx > YURT_CX + 38 && Math.abs(rz - YURT_CZ) < 14) continue;
+    setBox(g, rx - 1, FLOOR_Y, rz - 1, rx + 1, EAVES_Y + 1, rz + 1, 0x4b3322, 'wood');
+    setBox(g, rx - 2, FLOOR_Y, rz - 2, rx + 2, FLOOR_Y + 6, rz + 2, 0x8d8072, 'stone');
+    if (!coarse) {
+      setBox(g, rx - 1, EAVES_Y - 3, rz - 1, rx + 1, EAVES_Y, rz + 1, 0xc89a3c, 'metal');
+    }
+  }
+
+  // Domed Ribbed Felt Yurt Roof (Y: 79..132) with Open Crown Smokehole
+  for (let y = EAVES_Y + 1; y <= DOME_TOP_Y; y++) {
+    const t = (y - EAVES_Y) / (DOME_TOP_Y - EAVES_Y);
+    const rProfile = YURT_R + 3 - Math.pow(t, 1.35) * (YURT_R - 11);
+    const rOut = Math.round(rProfile);
+    const rIn = Math.max(8, rOut - 4);
+    for (let z = YURT_CZ - rOut; z <= YURT_CZ + rOut; z++) {
+      for (let x = YURT_CX - rOut; x <= YURT_CX + rOut; x++) {
+        const dx = x - YURT_CX;
+        const dz = z - YURT_CZ;
+        const dist = Math.hypot(dx, dz);
+        if (dist <= rOut && dist >= rIn) {
+          const ang = Math.atan2(dz, dx);
+          const ribPhase = Math.abs(Math.sin(ang * 8));
+          const isEaveTrim = y <= EAVES_Y + 4;
+          const isCrownBand = y >= DOME_TOP_Y - 6;
+          const isRib = !coarse && ribPhase > 0.94 && dist > rOut - 1.6;
+          let col = feltFn(x, y, z);
+          let mat;
+          if (isEaveTrim) {
+            col = (y >> 1) % 2 === 0 ? 0x9d3428 : 0xc88d36;
+          } else if (isCrownBand) {
+            col = 0x4b3322;
+            mat = 'wood';
+          } else if (isRib) {
+            col = 0x6e4a31;
+            mat = 'wood';
+          }
+          g.set(x, y, z, col, mat);
+        }
+      }
+    }
+  }
+
+  // Crown Toono Smokehole Ring (gilt-bronze & carved larch rim, leaving central flue strictly hollow)
+  for (let y = DOME_TOP_Y - 2; y <= DOME_TOP_Y + 4; y++) {
+    for (let z = YURT_CZ - 13; z <= YURT_CZ + 13; z++) {
+      for (let x = YURT_CX - 13; x <= YURT_CX + 13; x++) {
+        const dist = Math.hypot(x - YURT_CX, z - YURT_CZ);
+        if (dist <= 13 && dist >= 9) {
+          const isGilt = y >= DOME_TOP_Y + 2;
+          g.set(x, y, z, isGilt ? 0xc89a3c : 0x4b3322, isGilt ? 'metal' : 'wood');
+        }
+      }
+    }
+  }
+
+  // 3. South Arched Portal (+Z) with Wolf-Head Lintel Medallion & Portico Hood
+  const portalZ = YURT_CZ + 44;
+  clearBox(g, YURT_CX - 14, FLOOR_Y + 1, YURT_CZ + 34, YURT_CX + 14, FLOOR_Y + 39, portalZ + 8);
+  const stampPortal = wallFrame(g, 'front', portalZ + 4);
+  steppedPier(stampPortal, {
+    center: YURT_CX - 16,
+    base: FLOOR_Y,
+    spring: FLOOR_Y + 38,
+    half: 3,
+    stone: 0x4b3322,
+    trim: 0x8d8072,
+  });
+  steppedPier(stampPortal, {
+    center: YURT_CX + 16,
+    base: FLOOR_Y,
+    spring: FLOOR_Y + 38,
+    half: 3,
+    stone: 0x4b3322,
+    trim: 0x8d8072,
+  });
+  archRing(stampPortal, {
+    center: YURT_CX,
+    spring: FLOOR_Y + 26,
+    radius: 13,
+    thickness: 4,
+    depth: 5,
+    stone: 0x6e4a31,
+    joint: 0x4b3322,
+    key: 0xc89a3c,
+  });
+  // Projecting madder-red & shingle portico canopy hood
+  setBox(g, YURT_CX - 22, FLOOR_Y + 42, portalZ - 2, YURT_CX + 22, FLOOR_Y + 46, portalZ + 12, 0x4b3322, 'wood');
+  for (let s = 0; s <= 7; s++) {
+    setBox(g, YURT_CX - 24 + s, FLOOR_Y + 46 + s, portalZ - 2, YURT_CX + 24 - s, FLOOR_Y + 47 + s, portalZ + 13 - s, shingleFn, 'wood');
+  }
+  // Gilt-bronze wolf-head medallion crest above portico lintel
+  setBox(g, YURT_CX - 5, FLOOR_Y + 44, portalZ + 11, YURT_CX + 5, FLOOR_Y + 52, portalZ + 14, 0xc89a3c, 'metal');
+  setBox(g, YURT_CX - 3, FLOOR_Y + 52, portalZ + 12, YURT_CX - 1, FLOOR_Y + 56, portalZ + 14, 0xc89a3c, 'metal');
+  setBox(g, YURT_CX + 1, FLOOR_Y + 52, portalZ + 12, YURT_CX + 3, FLOOR_Y + 56, portalZ + 14, 0xc89a3c, 'metal');
+  // Hanging amber relay lanterns on portal cheek piers
+  for (const lx of [YURT_CX - 16, YURT_CX + 16]) {
+    setBox(g, lx - 1, FLOOR_Y + 34, portalZ + 9, lx + 1, FLOOR_Y + 40, portalZ + 11, 0x444b52, 'metal');
+    setBox(g, lx - 1, FLOOR_Y + 35, portalZ + 9, lx + 1, FLOOR_Y + 38, portalZ + 11, 0xe86c2c, undefined);
+  }
+
+  // Recessed glazed horn-pane windows on West (-X) yurt wall
+  clearBox(g, YURT_CX - YURT_R - 3, FLOOR_Y + 18, YURT_CZ - 8, YURT_CX - YURT_R + 7, FLOOR_Y + 34, YURT_CZ + 8);
+  setBox(g, YURT_CX - YURT_R - 3, FLOOR_Y + 16, YURT_CZ - 10, YURT_CX - YURT_R + 2, FLOOR_Y + 18, YURT_CZ + 10, 0xc9b494, 'wood');
+  setBox(g, YURT_CX - YURT_R - 4, FLOOR_Y + 34, YURT_CZ - 11, YURT_CX - YURT_R + 2, FLOOR_Y + 37, YURT_CZ + 11, 0x9d3428, 'wood');
+  setBox(g, YURT_CX - YURT_R - 2, FLOOR_Y + 18, YURT_CZ - 10, YURT_CX - YURT_R + 1, FLOOR_Y + 34, YURT_CZ - 8, 0x4b3322, 'wood');
+  setBox(g, YURT_CX - YURT_R - 2, FLOOR_Y + 18, YURT_CZ + 8, YURT_CX - YURT_R + 1, FLOOR_Y + 34, YURT_CZ + 10, 0x4b3322, 'wood');
+  glassPanes.push({
+    position: [toWorldX(YURT_CX - YURT_R - 1), toWorldY(FLOOR_Y + 26), toWorldZ(YURT_CZ)],
+    rotation: [0, Math.PI / 2, 0],
+    size: [1.0, 1.0],
+    tint: 0xdcc494,
+    opacity: 0.42,
+  });
+
+  // East pass-through doorway from yurt into relay horse shed
+  clearBox(g, YURT_CX + YURT_R - 8, FLOOR_Y + 1, YURT_CZ - 11, ST_X0 + 6, FLOOR_Y + 36, YURT_CZ + 11);
+  setBox(g, ST_X0 - 4, FLOOR_Y + 36, YURT_CZ - 13, ST_X0 + 2, FLOOR_Y + 40, YURT_CZ + 13, 0x4b3322, 'wood');
+
+  // 4. Central Milk-Tea & Roast-Meat Hearth + Continuous Hollow Flue
+  setBox(g, HEARTH_CX - 8, FLOOR_Y + 1, HEARTH_CZ - 8, HEARTH_CX + 8, FLOOR_Y + 5, HEARTH_CZ + 8, 0x564c44, 'stone');
+  setBox(g, HEARTH_CX - 6, FLOOR_Y + 5, HEARTH_CZ - 6, HEARTH_CX + 6, FLOOR_Y + 8, HEARTH_CZ + 6, 0x8d8072, 'stone');
+  clearBox(g, HEARTH_CX - 4, FLOOR_Y + 2, HEARTH_CZ - 4, HEARTH_CX + 4, FLOOR_Y + 12, HEARTH_CZ + 4);
+  setBox(g, HEARTH_CX - 3, FLOOR_Y + 2, HEARTH_CZ - 3, HEARTH_CX + 3, FLOOR_Y + 3, HEARTH_CZ + 3, 0xe86c2c, undefined);
+  for (const [tx, tz] of [
+    [HEARTH_CX - 5, HEARTH_CZ - 5],
+    [HEARTH_CX + 5, HEARTH_CZ - 5],
+    [HEARTH_CX, HEARTH_CZ + 5],
+  ]) {
+    setBox(g, tx, FLOOR_Y + 5, tz, tx + 1, FLOOR_Y + 16, tz + 1, 0x444b52, 'metal');
+  }
+  setBox(g, YURT_CX - 28, FLOOR_Y + 1, YURT_CZ - 12, YURT_CX - 20, FLOOR_Y + 9, YURT_CZ + 14, 0x6e4a31, 'wood');
+  setBox(g, YURT_CX - 27, FLOOR_Y + 10, YURT_CZ - 11, YURT_CX - 21, FLOOR_Y + 11, YURT_CZ + 13, 0xc9b494, 'wood');
+
+  // STRICTLY clear the continuous hollow vertical smoke flue straight through the domed crown smokehole!
+  clearBox(g, FLUE_X0, FLUE_BOTTOM_Y, FLUE_Z0, FLUE_X1, FLUE_TOP_Y + 6, FLUE_Z1);
+
+  // 5. Northwest Two-Story Timber Falconer Lookout & Gyrfalcon Roost Tower (X: 20..56, Z: 18..54)
+  setBox(g, FT_X0, FLOOR_Y + 1, FT_Z0, FT_X1, FT_F2_Y - 1, FT_Z1, stoneFn, 'stone');
+  clearBox(g, FT_X0 + 5, FLOOR_Y + 1, FT_Z0 + 5, FT_X1 - 5, FT_F2_Y - 1, FT_Z1 - 5);
+  for (const qx of [FT_X0 - 2, FT_X1 - 3]) {
+    for (const qz of [FT_Z0 - 2, FT_Z1 - 3]) {
+      setBox(g, qx, GRADE, qz, qx + 5, FT_F2_Y, qz + 5, 0x8d8072, 'stone');
+      setBox(g, qx + 1, FT_F2_Y, qz + 1, qx + 4, FT_EAVES_Y, qz + 4, 0x4b3322, 'wood');
+    }
+  }
+  // Relief piers & timber courses on tower North (-Z) and West (-X) faces
+  const stampTowerNorth = wallFrame(g, 'rear', FT_Z0);
+  const stampTowerWest = wallFrame(g, 'left', FT_X0);
+  steppedPier(stampTowerNorth, { center: 38, base: FLOOR_Y, spring: FT_F2_Y - 2, half: 2, stone: 0x6f6358, trim: 0x8d8072 });
+  steppedPier(stampTowerWest, { center: 36, base: FLOOR_Y, spring: FT_F2_Y - 2, half: 2, stone: 0x6f6358, trim: 0x8d8072 });
+
+  // 2F Cantilevered Falconer Gallery Deck & Balustrade (Y: 66..84)
+  setBox(g, FT_X0 - 6, FT_F2_Y - 2, FT_Z0 - 6, FT_X1 + 6, FT_F2_Y, FT_Z1 + 6, 0x6e4a31, 'wood');
+  for (let bx = FT_X0 - 2; bx <= FT_X1 + 2; bx += 9) {
+    setBox(g, bx, FT_F2_Y - 7, FT_Z0 - 5, bx + 2, FT_F2_Y - 2, FT_Z0, 0x4b3322, 'wood');
+    setBox(g, bx, FT_F2_Y - 7, FT_Z1, bx + 2, FT_F2_Y - 2, FT_Z1 + 5, 0x4b3322, 'wood');
+  }
+  for (let bz = FT_Z0 - 2; bz <= FT_Z1 + 2; bz += 9) {
+    setBox(g, FT_X0 - 5, FT_F2_Y - 7, bz, FT_X0, FT_F2_Y - 2, bz + 2, 0x4b3322, 'wood');
+  }
+  setBox(g, FT_X0 - 6, FT_F2_Y + 12, FT_Z0 - 6, FT_X1 + 6, FT_F2_Y + 14, FT_Z0 - 4, 0xc9b494, 'wood');
+  setBox(g, FT_X0 - 6, FT_F2_Y + 12, FT_Z1 + 4, FT_X1 + 6, FT_F2_Y + 14, FT_Z1 + 6, 0xc9b494, 'wood');
+  setBox(g, FT_X0 - 6, FT_F2_Y + 12, FT_Z0 - 6, FT_X0 - 4, FT_F2_Y + 14, FT_Z1 + 6, 0xc9b494, 'wood');
+  setBox(g, FT_X1 + 4, FT_F2_Y + 12, FT_Z0 - 6, FT_X1 + 6, FT_F2_Y + 14, FT_Z1 + 6, 0xc9b494, 'wood');
+  for (let u = FT_X0 - 6; u <= FT_X1 + 6; u += 6) {
+    setBox(g, u, FT_F2_Y + 1, FT_Z0 - 6, u + 1, FT_F2_Y + 12, FT_Z0 - 5, 0x4b3322, 'wood');
+    setBox(g, u, FT_F2_Y + 1, FT_Z1 + 5, u + 1, FT_F2_Y + 12, FT_Z1 + 6, 0x4b3322, 'wood');
+  }
+  for (let v = FT_Z0 - 6; v <= FT_Z1 + 6; v += 6) {
+    setBox(g, FT_X0 - 6, FT_F2_Y + 1, v, FT_X0 - 5, FT_F2_Y + 12, v + 1, 0x4b3322, 'wood');
+    setBox(g, FT_X1 + 5, FT_F2_Y + 1, v, FT_X1 + 6, FT_F2_Y + 12, v + 1, 0x4b3322, 'wood');
+  }
+
+  // 2F Falconer Loft Timber Walls (Y: 67..128) with open roost arches & madder felt trim
+  setBox(g, FT_X0 + 2, FT_F2_Y + 1, FT_Z0 + 2, FT_X1 - 2, FT_EAVES_Y, FT_Z1 - 2, 0x6e4a31, 'wood');
+  clearBox(g, FT_X0 + 6, FT_F2_Y + 1, FT_Z0 + 6, FT_X1 - 6, FT_EAVES_Y - 2, FT_Z1 - 6);
+  clearBox(g, FT_X0 + 12, FT_F2_Y + 16, FT_Z0, FT_X1 - 12, FT_EAVES_Y - 12, FT_Z1);
+  clearBox(g, FT_X0, FT_F2_Y + 16, FT_Z0 + 12, FT_X1, FT_EAVES_Y - 12, FT_Z1 - 12);
+  setBox(g, FT_X0, FT_EAVES_Y - 6, FT_Z0, FT_X1, FT_EAVES_Y - 2, FT_Z1, 0x9d3428, undefined);
+  clearBox(g, FT_X0 + 5, FT_EAVES_Y - 6, FT_Z0 + 5, FT_X1 - 5, FT_EAVES_Y - 2, FT_Z1 - 5);
+
+  glassPanes.push({
+    position: [toWorldX(38), toWorldY(FT_F2_Y + 32), toWorldZ(FT_Z0 + 3)],
+    rotation: [0, 0, 0],
+    size: [0.85, 0.9],
+    tint: 0xdcc494,
+    opacity: 0.38,
+  });
+
+  // Walkable exterior timber ladder-stair climbing up the tower's south-west side to 2F
+  for (let s = 0; s < 14; s++) {
+    const sy = FLOOR_Y + 2 + s * 3;
+    const sx = FT_X0 - 11;
+    const sz = FT_Z1 + 2 - s * 2;
+    setBox(g, sx, sy, sz - 2, FT_X0 - 4, sy + 1, sz, 0xc9b494, 'wood');
+  }
+  setBox(g, FT_X0 - 12, FLOOR_Y, FT_Z1 + 2, FT_X0 - 11, FT_F2_Y + 10, FT_Z1 + 3, 0x4b3322, 'wood');
+
+  // Steeply pitched 4-sided shingled Falconer Tower Spire (Y: 128..172) & Gilt-Bronze Falcon Finial
+  for (let step = 0; step <= 21; step++) {
+    const ry = FT_EAVES_Y + step * 2;
+    const inset = step;
+    const rx0 = FT_X0 - 6 + inset;
+    const rx1 = FT_X1 + 6 - inset;
+    const rz0 = FT_Z0 - 6 + inset;
+    const rz1 = FT_Z1 + 6 - inset;
+    if (rx0 > rx1 || rz0 > rz1) break;
+    setBox(g, rx0, ry, rz0, rx1, ry + 1, rz1, shingleFn, 'wood');
+    if (rx1 - rx0 > 6 && rz1 - rz0 > 6 && step < 18) {
+      clearBox(g, rx0 + 3, ry, rz0 + 3, rx1 - 3, ry + 1, rz1 - 3);
+    }
+  }
+  setBox(g, 37, 170, 35, 39, 184, 37, 0xc89a3c, 'metal');
+  setBox(g, 34, 178, 35, 42, 181, 37, 0xc89a3c, 'metal');
+  setBox(g, 36, 183, 34, 40, 186, 38, 0xc89a3c, 'metal');
+
+  // High Carved Timber Falcon Perches (高耸木雕栖鹰架) cantilevered West (-X) & North (-Z)
+  setBox(g, 6, 114, 34, FT_X0 + 2, 118, 38, 0xc9b494, 'wood');
+  setBox(g, 10, 106, 35, FT_X0, 114, 37, 0x4b3322, 'wood');
+  setBox(g, 5, 113, 24, 9, 119, 48, 0x4b3322, 'wood');
+  setBox(g, 4, 112, 22, 10, 120, 25, 0xc89a3c, 'metal');
+  setBox(g, 4, 112, 47, 10, 120, 50, 0xc89a3c, 'metal');
+  setBox(g, 36, 114, 6, 40, 118, FT_Z0 + 2, 0xc9b494, 'wood');
+  setBox(g, 26, 113, 5, 50, 119, 9, 0x4b3322, 'wood');
+  setBox(g, 24, 112, 4, 27, 120, 10, 0xc89a3c, 'metal');
+  setBox(g, 49, 112, 4, 52, 120, 10, 0xc89a3c, 'metal');
+
+  // 6. East Three-Bay Timber Relay Horse Shed & Split-Rail Hitching Corral (X: 118..184, Z: 32..132)
+  setBox(g, ST_X0, FLOOR_Y + 1, ST_Z0, ST_X1, 74, ST_Z0 + 5, stoneFn, 'stone');
+  const stampRearShed = wallFrame(g, 'rear', ST_Z0);
+  for (const bx of [ST_X0 + 14, ST_X0 + 38, ST_X1 - 6]) {
+    steppedPier(stampRearShed, { center: bx, base: GRADE, spring: 72, half: 2, stone: 0x6f6358, trim: 0x8d8072 });
+  }
+  clearBox(g, ST_X0 + 22, 48, ST_Z0 - 1, ST_X0 + 32, 62, ST_Z0 + 6);
+  setBox(g, ST_X0 + 21, 47, ST_Z0 - 2, ST_X0 + 33, 49, ST_Z0 + 1, 0xc9b494, 'wood');
+  setBox(g, ST_X0 + 21, 62, ST_Z0 - 2, ST_X0 + 33, 65, ST_Z0 + 1, 0x9d3428, 'wood');
+
+  // Heavy larch shed columns & stone plinth bases along 3 horse bays
+  const shedZPosts = [ST_Z0 + 2, 64, 98, ST_Z1 - 3];
+  for (const px of [ST_X0 + 2, ST_X0 + 32, ST_X1 - 4]) {
+    for (const pz of shedZPosts) {
+      const colTop = px >= ST_X1 - 4 ? 72 : px >= ST_X0 + 32 ? 82 : 90;
+      setBox(g, px - 1, FLOOR_Y, pz - 1, px + 4, FLOOR_Y + 6, pz + 4, 0x8d8072, 'stone');
+      setBox(g, px, FLOOR_Y + 6, pz, px + 3, colTop, pz + 3, 0x4b3322, 'wood');
+    }
+  }
+  setBox(g, ST_X0, 88, ST_Z0, ST_X0 + 5, 92, ST_Z1, 0x4b3322, 'wood');
+  setBox(g, ST_X0 + 31, 80, ST_Z0, ST_X0 + 36, 84, ST_Z1, 0x4b3322, 'wood');
+  setBox(g, ST_X1 - 5, 70, ST_Z0, ST_X1, 74, ST_Z1, 0x4b3322, 'wood');
+
+  // Sloped larch-shingle lean-to shed roof with projecting rafter tails
+  for (let x = ST_X0 - 4; x <= ST_X1 + 6; x++) {
+    const t = (x - ST_X0) / (ST_X1 - ST_X0);
+    const ry = Math.round(93 - t * 22);
+    setBox(g, x, ry, ST_Z0 - 4, x, ry + 2, ST_Z1 + 4, shingleFn, 'wood');
+    if (x === ST_X1 + 5) {
+      setBox(g, x, ry - 2, ST_Z0 - 4, x + 1, ry, ST_Z1 + 4, 0x9d3428, undefined);
+    }
+  }
+  for (let rz = ST_Z0; rz <= ST_Z1; rz += 8) {
+    setBox(g, ST_X1 + 2, 68, rz, ST_X1 + 8, 70, rz + 2, 0x4b3322, 'wood');
+  }
+
+  // Timber stall dividers, hay racks & split-rail corral fence (木栅)
+  for (const divZ of [64, 98]) {
+    setBox(g, ST_X0 + 4, FLOOR_Y + 1, divZ, ST_X0 + 46, FLOOR_Y + 20, divZ + 2, 0x6e4a31, 'wood');
+    setBox(g, ST_X0 + 6, FLOOR_Y + 10, divZ - 6, ST_X0 + 22, FLOOR_Y + 16, divZ - 1, 0x4b3322, 'wood');
+    setBox(g, ST_X0 + 8, FLOOR_Y + 15, divZ - 5, ST_X0 + 20, FLOOR_Y + 19, divZ - 2, 0xd2a44c, undefined);
+  }
+  for (let z = ST_Z0 + 6; z <= ST_Z1 - 6; z += 14) {
+    setBox(g, ST_X1 - 3, FLOOR_Y + 1, z, ST_X1 - 1, FLOOR_Y + 22, z + 2, 0x4b3322, 'wood');
+  }
+  setBox(g, ST_X1 - 3, FLOOR_Y + 9, ST_Z0 + 4, ST_X1 - 2, FLOOR_Y + 11, ST_Z1 - 4, 0xc9b494, 'wood');
+  setBox(g, ST_X1 - 3, FLOOR_Y + 17, ST_Z0 + 4, ST_X1 - 2, FLOOR_Y + 19, ST_Z1 - 4, 0xc9b494, 'wood');
+  setBox(g, ST_X0 + 22, FLOOR_Y + 11, ST_Z1 - 3, ST_X1 - 4, FLOOR_Y + 13, ST_Z1 - 1, 0xc9b494, 'wood');
+  setBox(g, ST_X0 + 22, FLOOR_Y + 18, ST_Z1 - 3, ST_X1 - 4, FLOOR_Y + 20, ST_Z1 - 1, 0xc9b494, 'wood');
+
+  // 7. Dry-Carved Granite & Iron-Hooped Horse Watering Trough (STRICTLY ZERO BAKED WATER VOXELS)
+  setBox(g, TROUGH_X0, TROUGH_FLOOR_Y - 1, TROUGH_Z0, TROUGH_X1, TROUGH_RIM_Y, TROUGH_Z1, 0x6f6358, 'stone');
+  setBox(g, TROUGH_X0 - 1, TROUGH_RIM_Y - 2, TROUGH_Z0 - 1, TROUGH_X1 + 1, TROUGH_RIM_Y, TROUGH_Z1 + 1, 0x4b3322, 'wood');
+  setBox(g, TROUGH_X0 - 1, TROUGH_FLOOR_Y + 2, TROUGH_Z0 - 1, TROUGH_X1 + 1, TROUGH_FLOOR_Y + 3, TROUGH_Z1 + 1, 0x444b52, 'metal');
+  clearBox(g, TROUGH_X0 + 2, TROUGH_FLOOR_Y + 1, TROUGH_Z0 + 2, TROUGH_X1 - 2, TROUGH_RIM_Y + 4, TROUGH_Z1 - 2);
+  setBox(g, TROUGH_X0 - 3, FLOOR_Y + 1, 114, TROUGH_X0 - 1, TROUGH_RIM_Y + 5, 116, 0x4b3322, 'wood');
+  setBox(g, TROUGH_X0 - 2, TROUGH_RIM_Y + 2, 114, TROUGH_X0 + 3, TROUGH_RIM_Y + 4, 116, 0xc89a3c, 'metal');
+
+  // 8. Twin Gilt-Bronze Wolf-Head Wind-Banner Standards (South Courtyard)
+  for (const [bx, bz] of [
+    [34, 144],
+    [126, 144],
+  ]) {
+    setBox(g, bx - 3, GRADE, bz - 3, bx + 3, FLOOR_Y + 6, bz + 3, 0x6f6358, 'stone');
+    setBox(g, bx - 1, FLOOR_Y + 6, bz - 1, bx + 1, 118, bz + 1, 0x4b3322, 'wood');
+    setBox(g, bx - 8, 108, bz - 1, bx + 8, 110, bz + 1, 0xc9b494, 'wood');
+    setBox(g, bx - 2, 118, bz - 2, bx + 2, 126, bz + 2, 0xc89a3c, 'metal');
+  }
+
+  // 9. Cloth Wind-Banners & Falcon-Loft Pennants (pin strictly 'top' or 'left')
+  clothParts.push(
+    {
+      position: [toWorldX(34), toWorldY(92), toWorldZ(145)],
+      rotation: [0, 0, 0],
+      size: [0.75, 2.2],
+      tint: 0x9d3428,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 0.0,
+    },
+    {
+      position: [toWorldX(126), toWorldY(92), toWorldZ(145)],
+      rotation: [0, 0, 0],
+      size: [0.75, 2.2],
+      tint: 0xc88d36,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 1.5,
+    },
+    {
+      position: [toWorldX(12), toWorldY(108), toWorldZ(36)],
+      rotation: [0, -Math.PI / 2, 0],
+      size: [0.65, 1.5],
+      tint: 0x9d3428,
+      pin: 'left',
+      amplitude: 0.1,
+      phase: 2.8,
+    },
+    {
+      position: [toWorldX(38), toWorldY(108), toWorldZ(12)],
+      rotation: [0, 0, 0],
+      size: [0.65, 1.5],
+      tint: 0xc88d36,
+      pin: 'left',
+      amplitude: 0.1,
+      phase: 4.1,
+    }
+  );
+
+  return { g, glassPanes, clothParts };
+}
+
+function shiftBuffersY(handle, deltaY) {
+  if (!handle?.object3D?.buffers) return;
+  for (let bi = 0; bi < handle.object3D.buffers.length; bi++) {
+    const buf = handle.object3D.buffers[bi];
+    const pos = buf.positions;
+    if (pos) {
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += deltaY;
+      }
+    }
+    if (buf.bounds) {
+      buf.bounds.min.y = +(buf.bounds.min.y + deltaY).toFixed(4);
+      buf.bounds.max.y = +(buf.bounds.max.y + deltaY).toFixed(4);
+    }
+  }
+  if (handle.bounds) {
+    handle.bounds.min.y = +(handle.bounds.min.y + deltaY).toFixed(4);
+    handle.bounds.max.y = +(handle.bounds.max.y + deltaY).toFixed(4);
+  }
+  handle.groundOffsetY = 0;
+  if (handle.object3D) {
+    handle.object3D.bounds = handle.bounds;
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const lodLevel = ctx?.lodLevel ?? 0;
+  const { g, glassPanes, clothParts } = buildStationVoxels(lodLevel);
+  ctx.inspectGrid?.(g, 'root');
+
+  const kineticMetadata = Object.freeze({
+    wolfHeadWindBanners: Object.freeze({
+      mode: 'oscillate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([toWorldX(34), toWorldY(110), toWorldZ(144)]),
+      amplitudeRad: 0.14,
+      periodSeconds: 3.2,
+    }),
+    falconPerchBronzeBells: Object.freeze({
+      mode: 'oscillate',
+      axis: Object.freeze([1, 0, 0]),
+      pivot: Object.freeze([toWorldX(7), toWorldY(112), toWorldZ(36)]),
+      amplitudeRad: 0.12,
+      periodSeconds: 2.6,
+    }),
+    portalRelayLanterns: Object.freeze({
+      mode: 'oscillate',
+      axis: Object.freeze([0, 0, 1]),
+      pivot: Object.freeze([toWorldX(YURT_CX - 16), toWorldY(FLOOR_Y + 40), toWorldZ(YURT_CZ + 54)]),
+      amplitudeRad: 0.08,
+      periodSeconds: 4.0,
+    }),
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'walkable',
+    shellSpec: spec,
+    foundationMeta: {
+      minY: ORIGIN_Y,
+      groundY: 0,
+      plinthHeightM: 0.5,
+      deepFoundation: true,
+    },
+    groundOffsetY: 0,
+    glassPanes,
+    clothParts,
+    kineticParts: [],
+  });
+
+  shiftBuffersY(handle, ORIGIN_Y);
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.kineticParts = Object.freeze([]);
+  handle.kineticMetadata = kineticMetadata;
+
+  return handle;
+}

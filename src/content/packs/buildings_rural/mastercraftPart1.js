@@ -24,6 +24,15 @@ import * as la27EmeraldboughApiary from './la27_emeraldbough_apiary.js';
 import * as la27IronthornCabin from './la27_ironthorn_cabin.js';
 import * as la27SteppeCorral from './la27_steppe_corral.js';
 import * as la27GreyharborFisherCot from './la27_greyharbor_fisher_cot.js';
+import * as la28RurMistfenReedHerbDryingYard from './la28_rur_mistfen_reed_herb_drying_yard.js';
+import * as la28RurBeekeeperLavenderApiaryCottage from './la28_rur_beekeeper_lavender_apiary_cottage.js';
+import * as la28RurCarpenterSawhorseJoinery from './la28_rur_carpenter_sawhorse_joinery.js';
+import * as la28RurForesterAntlerTrophyCabin from './la28_rur_forester_antler_trophy_cabin.js';
+import * as la29RurHillsideShepherdStonecroft from './la29_rur_hillside_shepherd_stonecroft.js';
+import * as la29RurLakesideAnglerNetBoathouse from './la29_rur_lakeside_angler_net_boathouse.js';
+import * as la29RurOrchardCiderPressBarn from './la29_rur_orchard_cider_press_barn.js';
+import * as la29RurStiltedTimberGranary from './la29_rur_stilted_timber_granary.js';
+import * as la29RurWaterwheelGrainMill from './la29_rur_waterwheel_grain_mill.js';
 
 /* ============================================================================
  * V3.2 Wave W02 (Carbon-06 / L016) Architectural Upgrades for 10 Rural Buildings
@@ -3225,53 +3234,87 @@ function collectRuralLaChildNames(root) {
   return names;
 }
 
+const ruralLaR5 = (n) => +n.toFixed(5);
+const ruralLaParseTint = (val, fallback) => {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const s = val.trim().replace(/^#/, '');
+    if (/^(?:0x)?[0-9a-fA-F]{3,6}$/.test(s)) return Number.parseInt(s.replace(/^0x/i, ''), 16);
+  }
+  return fallback;
+};
+
 function finalizeLaRuralHandle(handle, mod) {
   if (!handle) return handle;
   const targetMinY = handle.bounds?.min?.y;
-  const buffers = handle.object3D?.buffers;
-  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
     let bufMinY = Infinity;
-    for (const buf of buffers) {
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
       const pos = buf?.positions;
-      if (!pos) continue;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
       for (let i = 1; i < pos.length; i += 3) {
         if (pos[i] < bufMinY) bufMinY = pos[i];
       }
     }
     if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
-      const seen = new Set();
-      for (const buf of buffers) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
         const pos = buf?.positions;
-        if (!pos || seen.has(pos)) continue;
-        seen.add(pos);
-        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
-        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
-          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
-          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = ruralLaR5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = ruralLaR5(buf.bounds.max.y + targetMinY);
         }
       }
-      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
-        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
-        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = ruralLaR5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = ruralLaR5(handle.object3D.bounds.max.y + targetMinY);
       }
-      for (const child of handle.object3D?.children || []) {
-        const arr = child?.geometry?.attributes?.position?.array;
-        if (arr && !seen.has(arr)) {
-          seen.add(arr);
-          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+            seenBounds.add(bb);
+            bb.min.y = ruralLaR5(bb.min.y + targetMinY);
+            bb.max.y = ruralLaR5(bb.max.y + targetMinY);
+          }
+          shiftChildren(child);
         }
-        const bb = child?.geometry?.boundingBox;
-        if (bb?.min && bb?.max && bb.min.y > -0.01) {
-          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
-          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
-        }
-      }
+      };
+      shiftChildren(handle.object3D);
     }
   }
   handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? VS_W02;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 16;
   if (!handle.spec && mod?.spec) handle.spec = mod.spec;
-  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
-  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
   if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
     const childNames = collectRuralLaChildNames(handle.object3D);
     const valid = handle.kineticParts.filter(
@@ -3282,39 +3325,87 @@ function finalizeLaRuralHandle(handle, mod) {
       handle.kineticParts = valid;
     }
   }
-  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
-    handle.glassPanes = Object.freeze(
-      handle.glassPanes.map((p) =>
-        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
-          ? Object.freeze({
-              position: Object.freeze([p.cx, p.cy, p.cz]),
-              size: Object.freeze([p.w, p.h]),
-              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
-              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
-            })
-          : p
-      )
-    );
-  }
   if (
-    Array.isArray(handle.clothParts) &&
-    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+    Array.isArray(handle.glassPanes) &&
+    handle.glassPanes.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.size.length !== 2 || typeof p.tint === 'string' || !Array.isArray(p.rotation)))
   ) {
-    handle.clothParts = Object.freeze(
-      handle.clothParts.map((p, idx) => {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) => {
         if (!p) return p;
         if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
           return Object.freeze({
             position: Object.freeze([p.cx, p.cy, p.cz]),
             size: Object.freeze([p.w, p.h]),
             rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
-            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
-            pin: p.pin === 'left' ? 'left' : 'top',
-            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
-            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+            tint: ruralLaParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
           });
         }
-        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+        if (!Array.isArray(p.position) && Array.isArray(p.center) && Array.isArray(p.size)) {
+          const n = Array.isArray(p.normal) ? p.normal : [0, 0, 1];
+          const horiz = Math.abs(n[1] || 0) > 0.9;
+          const size = horiz
+            ? Object.freeze([p.size[0], p.size[2] ?? p.size[1]])
+            : Object.freeze([p.size.length === 3 ? Math.max(p.size[0], p.size[2]) : p.size[0], p.size[1]]);
+          const rotation = horiz
+            ? Object.freeze([ruralLaR5(-Math.sign(n[1]) * Math.PI * 0.5), 0, 0])
+            : Object.freeze([0, ruralLaR5(Math.atan2(n[0] || 0, n[2] || 0)), 0]);
+          return Object.freeze({
+            position: Object.freeze([...p.center]),
+            size,
+            rotation,
+            tint: ruralLaParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+          });
+        }
+        return Object.freeze({
+          ...p,
+          size: Array.isArray(p.size) && p.size.length === 3 ? Object.freeze([Math.max(p.size[0], p.size[2]), p.size[1]]) : p.size,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          tint: ruralLaParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+        });
+      })
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint === 'string' || !Array.isArray(p.rotation) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        const tint = ruralLaParseTint(p.tint ?? p.color ?? p.colorHex ?? p.tintHex, 0x962626);
+        const pin = p.pin === 'left' ? 'left' : 'top';
+        const amplitude = Number.isFinite(p.amplitude) ? p.amplitude : 0.08;
+        const phase = Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2);
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+            pin,
+            amplitude,
+            phase,
+          });
+        }
+        if (!Array.isArray(p.position) && Array.isArray(p.origin)) {
+          return Object.freeze({
+            position: Object.freeze([...p.origin]),
+            size: Object.freeze([p.width, p.height]),
+            rotation: Array.isArray(p.rotation) ? Object.freeze([...p.rotation]) : Object.freeze([0, 0, 0]),
+            tint,
+            pin,
+            amplitude,
+            phase,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          tint,
+          pin,
+          amplitude,
+          phase,
+        });
       })
     );
   }
@@ -3353,6 +3444,16 @@ const LA_RURAL_SPECS = Object.freeze({
   c1_rural_ironthorn_larch_snowroof_cabin: laRuralSpec(la27IronthornCabin, [200, 154, 168], { oneArg: true, minY: 0 }),
   c1_rural_steppe_birch_felt_relay_corral: laRuralSpec(la27SteppeCorral, [216, 136, 184], { oneArg: true, minY: 0 }),
   c1_rural_greyharbor_saltpan_fisher_cot: laRuralSpec(la27GreyharborFisherCot, [200, 146, 168], { oneArg: true, minY: 0 }),
+  // LA28-LA29 (9, Session 2 Skill 15 grade=16, minY=-1, 2-arg build)
+  c1_rural_mistfen_reed_herb_drying_yard: laRuralSpec(la28RurMistfenReedHerbDryingYard, [161, 154, 123]),
+  c5_rur_beekeeper_lavender_apiary_cottage: laRuralSpec(la28RurBeekeeperLavenderApiaryCottage, [178, 165, 147]),
+  c5_rur_carpenter_sawhorse_joinery: laRuralSpec(la28RurCarpenterSawhorseJoinery, [177, 169, 141]),
+  c5_rur_forester_antler_trophy_cabin: laRuralSpec(la28RurForesterAntlerTrophyCabin, [166, 176, 146]),
+  c5_rur_hillside_shepherd_stonecroft: laRuralSpec(la29RurHillsideShepherdStonecroft, [161, 147, 123]),
+  c5_rur_lakeside_angler_net_boathouse: laRuralSpec(la29RurLakesideAnglerNetBoathouse, [192, 169, 128]),
+  c5_rur_orchard_cider_press_barn: laRuralSpec(la29RurOrchardCiderPressBarn, [191, 195, 147]),
+  c5_rur_stilted_timber_granary: laRuralSpec(la29RurStiltedTimberGranary, [175, 177, 138]),
+  c5_rur_waterwheel_grain_mill: laRuralSpec(la29RurWaterwheelGrainMill, [165, 147, 127]),
 });
 
 function makeLaRuralSocket(prev, socketId, x, y, z) {

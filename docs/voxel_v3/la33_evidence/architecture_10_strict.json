@@ -1,0 +1,743 @@
+{
+  "wave": "LA33",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "buildings": [
+    {
+      "status": "PASS",
+      "entryId": "c4_as_lab_starfall_resonator_vault",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la33_as_lab_starfall_resonator_vault.js",
+      "bytes": 37655,
+      "sha256": "642f6b9fc8b7432556c8ae83002386157107e1beae633b5f99edf44e95781715",
+      "lod0": {
+        "vertices": 147500,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 55352,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 96.04,
+      "bounds": {
+        "min": {
+          "x": -5.15625,
+          "y": -1,
+          "z": -4.65625
+        },
+        "max": {
+          "x": 5.15625,
+          "y": 11.125,
+          "z": 4.65625
+        }
+      },
+      "channels": {
+        "glassPanes": 28,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 183.454,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 52.477,
+          "relief": 0.603,
+          "contrast": 0.215,
+          "blankM": 0.938,
+          "corner": [
+            69,
+            92
+          ]
+        },
+        "rear": {
+          "areaM2": 52.477,
+          "relief": 0.617,
+          "contrast": 0.211,
+          "blankM": 0.813,
+          "corner": [
+            90,
+            25
+          ]
+        },
+        "left": {
+          "areaM2": 39.25,
+          "relief": 0.631,
+          "contrast": 0.195,
+          "blankM": 0.375,
+          "corner": [
+            29,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 39.25,
+          "relief": 0.631,
+          "contrast": 0.193,
+          "blankM": 0.375,
+          "corner": [
+            29,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_cw_bld_grand_brass_orrery_rotunda",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/la33_cw_bld_grand_brass_orrery_rotunda.js",
+      "bytes": 28438,
+      "sha256": "6ce338170cab53eeb3fd427adb42b3713f42830f8e6b67de8f9c33e36e4cd98c",
+      "lod0": {
+        "vertices": 171384,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 90596,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 93.84,
+      "bounds": {
+        "min": {
+          "x": -4.8125,
+          "y": -1,
+          "z": -4.875
+        },
+        "max": {
+          "x": 4.8125,
+          "y": 11.6875,
+          "z": 4.875
+        }
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 167.25,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 41.977,
+          "relief": 0.823,
+          "contrast": 0.065,
+          "blankM": 0.813,
+          "corner": [
+            94,
+            66
+          ]
+        },
+        "rear": {
+          "areaM2": 41.977,
+          "relief": 0.726,
+          "contrast": 0.084,
+          "blankM": 1.563,
+          "corner": [
+            88,
+            35
+          ]
+        },
+        "left": {
+          "areaM2": 41.648,
+          "relief": 0.749,
+          "contrast": 0.063,
+          "blankM": 1.563,
+          "corner": [
+            88,
+            36
+          ]
+        },
+        "right": {
+          "areaM2": 41.648,
+          "relief": 0.745,
+          "contrast": 0.066,
+          "blankM": 1.375,
+          "corner": [
+            84,
+            50
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/la33_cw_prem_chronometer_lens_tinker_shop.js",
+      "bytes": 30594,
+      "sha256": "ba717e574d64c1a5c73f73c540f7502d69e82a5f6b902873e3317c43d2296f41",
+      "lod0": {
+        "vertices": 63448,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 29700,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 88.1,
+      "bounds": {
+        "min": {
+          "x": -5.5938,
+          "y": -1,
+          "z": -3.9375
+        },
+        "max": {
+          "x": 5.5938,
+          "y": 9.4375,
+          "z": 3.9375
+        }
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_bld_blast_furnace_trip_hammer_foundry.js",
+      "bytes": 32997,
+      "sha256": "fe70dbe9d941124af47e42ca5ec59fe9805afe0abe1b5506490b66bcead7917b",
+      "lod0": {
+        "vertices": 91500,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 47840,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 118.94,
+      "bounds": {
+        "min": {
+          "x": -5.4063,
+          "y": -1.25,
+          "z": -5.5
+        },
+        "max": {
+          "x": 5.4063,
+          "y": 10.5625,
+          "z": 5.5
+        }
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 181.134,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 49.922,
+          "relief": 0.613,
+          "contrast": 0.195,
+          "blankM": 1.063,
+          "corner": [
+            101,
+            48
+          ]
+        },
+        "rear": {
+          "areaM2": 49.922,
+          "relief": 0.468,
+          "contrast": 0.322,
+          "blankM": 1.813,
+          "corner": [
+            97,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 40.645,
+          "relief": 0.565,
+          "contrast": 0.257,
+          "blankM": 2.188,
+          "corner": [
+            79,
+            78
+          ]
+        },
+        "right": {
+          "areaM2": 40.645,
+          "relief": 0.536,
+          "contrast": 0.212,
+          "blankM": 1.375,
+          "corner": [
+            79,
+            91
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_ca_lab_minecart_turntable_switchhouse",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_lab_minecart_turntable_switchhouse.js",
+      "bytes": 34894,
+      "sha256": "642a4c7881aa660fe3cd8bde5ed72647fcbcbb19d82af6bc41102de62ad892a2",
+      "lod0": {
+        "vertices": 89416,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 41192,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 108.93,
+      "bounds": {
+        "min": {
+          "x": -5.28125,
+          "y": -1,
+          "z": -5.15625
+        },
+        "max": {
+          "x": 5.28125,
+          "y": 10.8125,
+          "z": 5.15625
+        }
+      },
+      "channels": {
+        "glassPanes": 21,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 157.11,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 50.34,
+          "relief": 0.528,
+          "contrast": 0.19,
+          "blankM": 1.063,
+          "corner": [
+            90,
+            41
+          ]
+        },
+        "rear": {
+          "areaM2": 50.34,
+          "relief": 0.465,
+          "contrast": 0.235,
+          "blankM": 0.813,
+          "corner": [
+            34,
+            25
+          ]
+        },
+        "left": {
+          "areaM2": 28.215,
+          "relief": 0.626,
+          "contrast": 0.183,
+          "blankM": 0.438,
+          "corner": [
+            47,
+            61
+          ]
+        },
+        "right": {
+          "areaM2": 28.215,
+          "relief": 0.629,
+          "contrast": 0.18,
+          "blankM": 0.438,
+          "corner": [
+            47,
+            61
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_eb_bld_silverloom_brocade_atelier",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_bld_silverloom_brocade_atelier.js",
+      "bytes": 39539,
+      "sha256": "ef451a2288b03e3eca2c6d66abc89fe00be809e650d73d1002d6bd0bea43dab6",
+      "lod0": {
+        "vertices": 136276,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 64772,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 101.51,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -1,
+          "z": -4.4375
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 10.25,
+          "z": 4.4375
+        }
+      },
+      "channels": {
+        "glassPanes": 33,
+        "clothParts": 6
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_eb_prem_moonpetal_perfumery_boutique",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_prem_moonpetal_perfumery_boutique.js",
+      "bytes": 25271,
+      "sha256": "2194bf60f3c27815281415383d700657078c6ff12449f46fffaf9004d6d72112",
+      "lod0": {
+        "vertices": 117820,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 60652,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 81.57,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -1,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 8.8125,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 134.36,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 37.828,
+          "relief": 0.72,
+          "contrast": 0.17,
+          "blankM": 0.688,
+          "corner": [
+            84,
+            24
+          ]
+        },
+        "rear": {
+          "areaM2": 37.828,
+          "relief": 0.527,
+          "contrast": 0.332,
+          "blankM": 0.938,
+          "corner": [
+            78,
+            57
+          ]
+        },
+        "left": {
+          "areaM2": 29.352,
+          "relief": 0.594,
+          "contrast": 0.262,
+          "blankM": 0.625,
+          "corner": [
+            61,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 29.352,
+          "relief": 0.567,
+          "contrast": 0.273,
+          "blankM": 1,
+          "corner": [
+            85,
+            46
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_bld_drydock_gantry_ropewalk_shed",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_drydock_gantry_ropewalk_shed.js",
+      "bytes": 31327,
+      "sha256": "e04bdbcdc6b047fc445d718378bf545a8e8c933c935f25f293b3cfaf8697a716",
+      "lod0": {
+        "vertices": 94084,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 40812,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 109.52,
+      "bounds": {
+        "min": {
+          "x": -5.375,
+          "y": -1,
+          "z": -5.0938
+        },
+        "max": {
+          "x": 5.375,
+          "y": 10.5,
+          "z": 5.0938
+        }
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 4
+      },
+      "areaM2": 194.462,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 55.895,
+          "relief": 0.503,
+          "contrast": 0.069,
+          "blankM": 1.75,
+          "corner": [
+            151,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 55.895,
+          "relief": 0.572,
+          "contrast": 0.106,
+          "blankM": 0.75,
+          "corner": [
+            24,
+            43
+          ]
+        },
+        "left": {
+          "areaM2": 41.336,
+          "relief": 0.501,
+          "contrast": 0.054,
+          "blankM": 0.75,
+          "corner": [
+            26,
+            29
+          ]
+        },
+        "right": {
+          "areaM2": 41.336,
+          "relief": 0.647,
+          "contrast": 0.058,
+          "blankM": 1.125,
+          "corner": [
+            52,
+            94
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_maritime_prize_auction_rotunda.js",
+      "bytes": 33302,
+      "sha256": "59fe39b9be46c9589154709da15584c772552d44eeb73dbc89e22d8ee453e1b0",
+      "lod0": {
+        "vertices": 193300,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 83956,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 133.69,
+      "bounds": {
+        "min": {
+          "x": -5.7813,
+          "y": -1.25,
+          "z": -5.7813
+        },
+        "max": {
+          "x": 5.7813,
+          "y": 11.4375,
+          "z": 5.7813
+        }
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 200.68,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 55.348,
+          "relief": 0.802,
+          "contrast": 0.063,
+          "blankM": 0.813,
+          "corner": [
+            101,
+            86
+          ]
+        },
+        "rear": {
+          "areaM2": 55.348,
+          "relief": 0.716,
+          "contrast": 0.036,
+          "blankM": 1.438,
+          "corner": [
+            96,
+            61
+          ]
+        },
+        "left": {
+          "areaM2": 44.992,
+          "relief": 0.876,
+          "contrast": 0.025,
+          "blankM": 0.938,
+          "corner": [
+            85,
+            100
+          ]
+        },
+        "right": {
+          "areaM2": 44.992,
+          "relief": 0.876,
+          "contrast": 0.025,
+          "blankM": 0.938,
+          "corner": [
+            85,
+            100
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_it_bld_frostpass_portcullis_tollgate",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/la33_it_bld_frostpass_portcullis_tollgate.js",
+      "bytes": 33594,
+      "sha256": "9e2313b8e8c26514316c6aaa7a6675bb7acb30b21f27123a0caca248216295d1",
+      "lod0": {
+        "vertices": 113232,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 44068,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 93.93,
+      "bounds": {
+        "min": {
+          "x": -5.40625,
+          "y": -1,
+          "z": -4.34375
+        },
+        "max": {
+          "x": 5.40625,
+          "y": 10.9375,
+          "z": 4.34375
+        }
+      },
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 216.298,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 62.016,
+          "relief": 0.522,
+          "contrast": 0.2,
+          "blankM": 1.688,
+          "corner": [
+            34,
+            61
+          ]
+        },
+        "rear": {
+          "areaM2": 62.016,
+          "relief": 0.532,
+          "contrast": 0.196,
+          "blankM": 1.688,
+          "corner": [
+            140,
+            61
+          ]
+        },
+        "left": {
+          "areaM2": 46.133,
+          "relief": 0.525,
+          "contrast": 0.227,
+          "blankM": 1.188,
+          "corner": [
+            40,
+            61
+          ]
+        },
+        "right": {
+          "areaM2": 46.133,
+          "relief": 0.525,
+          "contrast": 0.223,
+          "blankM": 1.188,
+          "corner": [
+            40,
+            61
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

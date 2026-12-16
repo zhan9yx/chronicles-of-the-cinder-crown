@@ -1,0 +1,117 @@
+{
+  "wave": "LA30",
+  "generatedAt": "2026-12-16T11:06:41.343Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c8_fest_winter_solstice_pavilion",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la30_fest_winter_solstice_pavilion.js",
+      "bytes": 22835,
+      "sha256": "c43ffc52acc078e73e55d3ebc3372a25fe98f499d2d0765f888c684d35ee3805",
+      "footprintM2": 112.89,
+      "lod0Vertices": 175248,
+      "lod1Vertices": 73648,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_castle_turret_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_castle_turret_ruin.js",
+      "bytes": 25543,
+      "sha256": "a1ffd645dba17a18173753fe160987a09b29365b6c7a8be6821222a85fe01552",
+      "footprintM2": 71.94,
+      "lod0Vertices": 138612,
+      "lod1Vertices": 60564,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_dwarven_furnace_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_dwarven_furnace_ruin.js",
+      "bytes": 27129,
+      "sha256": "42992df313edd4c8a839dd3e6266b13d06e31ffe93520be5e3ae346a645c81b3",
+      "footprintM2": 89.88,
+      "lod0Vertices": 78136,
+      "lod1Vertices": 48512,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_half_collapsed_cloister",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_half_collapsed_cloister.js",
+      "bytes": 31862,
+      "sha256": "addf276d2ea79d4945d499fdefefd9da78ce12e3db71c3c20d06ec10caed499d",
+      "footprintM2": 109.69,
+      "lod0Vertices": 92288,
+      "lod1Vertices": 39260,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_moss_roof_prayer_pavilion",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_moss_roof_prayer_pavilion.js",
+      "bytes": 26467,
+      "sha256": "4121eb571089bf01df70b9223862fd4082e1d506b6a58c91170ebe465076ead5",
+      "footprintM2": 82.7,
+      "lod0Vertices": 162868,
+      "lod1Vertices": 63800,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_rusted_winch_gatehouse",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_rusted_winch_gatehouse.js",
+      "bytes": 32176,
+      "sha256": "15c13b53888503748780dc8db92357fb89785450361c09c4027d1df12e17ee98",
+      "footprintM2": 89.78,
+      "lod0Vertices": 93236,
+      "lod1Vertices": 36516,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_summit_brass_observatory",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_summit_brass_observatory.js",
+      "bytes": 26398,
+      "sha256": "5094a90a8fb17c81834b603808430c438b4974076b0beffa07035d5a7cc9ff74",
+      "footprintM2": 90.06,
+      "lod0Vertices": 114372,
+      "lod1Vertices": 62652,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_sunken_stairwell_mouth",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_sunken_stairwell_mouth.js",
+      "bytes": 25864,
+      "sha256": "8225b257d58576ccc99c5cd9ae6f94aaf7b8771af7867408f9cc88b9fc1950fd",
+      "footprintM2": 84.4,
+      "lod0Vertices": 138528,
+      "lod1Vertices": 57656,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_run_vine_broken_belfry",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_vine_broken_belfry.js",
+      "bytes": 25562,
+      "sha256": "94c114c239a5c76f344f8cd8f320ab3e3f0ed51f36f860343130f50d936b6dc3",
+      "footprintM2": 65.01,
+      "lod0Vertices": 89076,
+      "lod1Vertices": 42180,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_as_bld_alabaster_zenith_observatory",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/la30_as_bld_alabaster_zenith_observatory.js",
+      "bytes": 41834,
+      "sha256": "11e4b578acd5bfd6661f6ebab36a3189821b2ba4878720bb819759d4f27f4980",
+      "footprintM2": 115.88,
+      "lod0Vertices": 166772,
+      "lod1Vertices": 82832,
+      "draws": 3,
+      "bufMinY": -1.25
+    }
+  ]
+}

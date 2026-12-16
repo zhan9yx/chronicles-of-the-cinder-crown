@@ -1,0 +1,742 @@
+{
+  "wave": "LA32",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "buildings": [
+    {
+      "status": "PASS",
+      "entryId": "c3_ms_bld_griffin_chancery_manor",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/la32_ms_bld_griffin_chancery_manor.js",
+      "bytes": 23797,
+      "sha256": "44e6b30aa054ff7144cc4963dd27937a5d89517f43c43d1aca6a99b45d852f29",
+      "lod0": {
+        "vertices": 151452,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 59328,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 87,
+      "bounds": {
+        "min": {
+          "x": -5.4375,
+          "y": -1,
+          "z": -4
+        },
+        "max": {
+          "x": 5.4375,
+          "y": 8.6875,
+          "z": 4
+        }
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 4,
+        "kineticMetadata": 3
+      },
+      "areaM2": 148.5,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 42.969,
+          "relief": 0.522,
+          "contrast": 0.335,
+          "blankM": 1.688,
+          "corner": [
+            81,
+            23
+          ]
+        },
+        "rear": {
+          "areaM2": 42.969,
+          "relief": 0.578,
+          "contrast": 0.291,
+          "blankM": 1.063,
+          "corner": [
+            83,
+            38
+          ]
+        },
+        "left": {
+          "areaM2": 31.281,
+          "relief": 0.481,
+          "contrast": 0.363,
+          "blankM": 1.313,
+          "corner": [
+            60,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 31.281,
+          "relief": 0.523,
+          "contrast": 0.34,
+          "blankM": 0.938,
+          "corner": [
+            49,
+            38
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_it_bld_crenellated_signal_watchhouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_crenellated_signal_watchhouse.js",
+      "bytes": 38470,
+      "sha256": "6aac11967e0e1f4e4927c7f548db2fec1fd512deaf1966cc15eb93c356bf61d7",
+      "lod0": {
+        "vertices": 103780,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 42232,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 90.44,
+      "bounds": {
+        "min": {
+          "x": -5.2813,
+          "y": -1,
+          "z": -4.2813
+        },
+        "max": {
+          "x": 5.2813,
+          "y": 11.625,
+          "z": 4.2813
+        }
+      },
+      "channels": {
+        "glassPanes": 25,
+        "clothParts": 4
+      },
+      "areaM2": 213.33,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 59.688,
+          "relief": 0.541,
+          "contrast": 0.118,
+          "blankM": 1.313,
+          "corner": [
+            68,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 59.688,
+          "relief": 0.49,
+          "contrast": 0.106,
+          "blankM": 1.313,
+          "corner": [
+            72,
+            59
+          ]
+        },
+        "left": {
+          "areaM2": 46.977,
+          "relief": 0.487,
+          "contrast": 0.132,
+          "blankM": 1.063,
+          "corner": [
+            72,
+            78
+          ]
+        },
+        "right": {
+          "areaM2": 46.977,
+          "relief": 0.495,
+          "contrast": 0.103,
+          "blankM": 1.25,
+          "corner": [
+            34,
+            62
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_smoked_larch_pelt_storehouse.js",
+      "bytes": 35116,
+      "sha256": "0e3b95db4f5fd8ac977d6c39341a9e4acbf7002b47e7e9ef591c87cefba50a3b",
+      "lod0": {
+        "vertices": 131092,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 76512,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 93,
+      "bounds": {
+        "min": {
+          "x": -5.5938,
+          "y": -1,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 5.5938,
+          "y": 9.25,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 3,
+        "kineticMetadata": 3
+      },
+      "areaM2": 156.242,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 43.98,
+          "relief": 0.624,
+          "contrast": 0.085,
+          "blankM": 0.875,
+          "corner": [
+            27,
+            16
+          ]
+        },
+        "rear": {
+          "areaM2": 43.98,
+          "relief": 0.535,
+          "contrast": 0.075,
+          "blankM": 1.063,
+          "corner": [
+            54,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 34.141,
+          "relief": 0.496,
+          "contrast": 0.101,
+          "blankM": 1.063,
+          "corner": [
+            58,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 34.141,
+          "relief": 0.711,
+          "contrast": 0.077,
+          "blankM": 1.313,
+          "corner": [
+            81,
+            28
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "bytes": 30465,
+      "sha256": "50f6302c3e4cee0b3a5d89ff3a76e1cbae15bb8d3fe4bba5a11b96cdd5a1f3cf",
+      "lod0": {
+        "vertices": 79948,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 43484,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 115.09,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -1.25,
+          "z": -5.0313
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 9.25,
+          "z": 5.0313
+        }
+      },
+      "channels": {
+        "glassPanes": 9,
+        "clothParts": 12,
+        "kineticMetadata": 2
+      },
+      "areaM2": 141.734,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 32.992,
+          "relief": 0.675,
+          "contrast": 0.115,
+          "blankM": 1.063,
+          "corner": [
+            80,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 32.992,
+          "relief": 0.712,
+          "contrast": 0.121,
+          "blankM": 0.813,
+          "corner": [
+            87,
+            80
+          ]
+        },
+        "left": {
+          "areaM2": 37.875,
+          "relief": 0.594,
+          "contrast": 0.125,
+          "blankM": 1.188,
+          "corner": [
+            53,
+            51
+          ]
+        },
+        "right": {
+          "areaM2": 37.875,
+          "relief": 0.64,
+          "contrast": 0.077,
+          "blankM": 1.438,
+          "corner": [
+            71,
+            42
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "bytes": 30927,
+      "sha256": "429f8c866e82307fd2981bf3ebc0540a9f272ef10a6d46e89616d744e4d32666",
+      "lod0": {
+        "vertices": 60260,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 33728,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 90.13,
+      "bounds": {
+        "min": {
+          "x": -5.1875,
+          "y": -1,
+          "z": -4.3438
+        },
+        "max": {
+          "x": 5.1875,
+          "y": 10.75,
+          "z": 4.3438
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_pi_bld_obsidian_coral_navigator_shrine",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/la32_pi_bld_obsidian_coral_navigator_shrine.js",
+      "bytes": 33320,
+      "sha256": "ad8cb34b21d4f929b2d798cb40f00daffc6923d34736429bd27b1cac29f092d4",
+      "lod0": {
+        "vertices": 200164,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 95456,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 92.29,
+      "bounds": {
+        "min": {
+          "x": -5.4688,
+          "y": -1,
+          "z": -4.2188
+        },
+        "max": {
+          "x": 5.4688,
+          "y": 12,
+          "z": 4.2188
+        }
+      },
+      "channels": {
+        "glassPanes": 22,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 137.648,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 37.543,
+          "relief": 0.7,
+          "contrast": 0.225,
+          "blankM": 0.438,
+          "corner": [
+            87,
+            45
+          ]
+        },
+        "rear": {
+          "areaM2": 37.543,
+          "relief": 0.6,
+          "contrast": 0.23,
+          "blankM": 0.688,
+          "corner": [
+            74,
+            61
+          ]
+        },
+        "left": {
+          "areaM2": 31.281,
+          "relief": 0.682,
+          "contrast": 0.248,
+          "blankM": 0.375,
+          "corner": [
+            39,
+            26
+          ]
+        },
+        "right": {
+          "areaM2": 31.281,
+          "relief": 0.482,
+          "contrast": 0.414,
+          "blankM": 1.25,
+          "corner": [
+            60,
+            56
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/la32_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "bytes": 30403,
+      "sha256": "b9b31d791f3122fbaa5e412f83f89ab200bed706696d567118cd166d7265943a",
+      "lod0": {
+        "vertices": 65844,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 36892,
+        "draws": 2,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 122.24,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -1.25,
+          "z": -5.3438
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 8.6875,
+          "z": 5.3438
+        }
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 10,
+        "kineticMetadata": 2
+      },
+      "areaM2": 131.944,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 35.316,
+          "relief": 0.862,
+          "contrast": 0.021,
+          "blankM": 1,
+          "corner": [
+            82,
+            28
+          ]
+        },
+        "rear": {
+          "areaM2": 35.316,
+          "relief": 0.736,
+          "contrast": 0.027,
+          "blankM": 0.813,
+          "corner": [
+            143,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 30.656,
+          "relief": 0.69,
+          "contrast": 0.024,
+          "blankM": 0.938,
+          "corner": [
+            60,
+            47
+          ]
+        },
+        "right": {
+          "areaM2": 30.656,
+          "relief": 0.819,
+          "contrast": 0.021,
+          "blankM": 1.063,
+          "corner": [
+            116,
+            42
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_sk_bld_falconer_relay_horse_station",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_falconer_relay_horse_station.js",
+      "bytes": 33174,
+      "sha256": "1354c165066b64e444ed98f1b9f8ff395163c21ad257d16733389311ed85d3f7",
+      "lod0": {
+        "vertices": 235752,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 78412,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 107.05,
+      "bounds": {
+        "min": {
+          "x": -5.9063,
+          "y": -1,
+          "z": -4.5313
+        },
+        "max": {
+          "x": 5.9063,
+          "y": 10.6875,
+          "z": 4.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 2,
+        "clothParts": 4
+      },
+      "areaM2": 169.734,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 46.66,
+          "relief": 0.71,
+          "contrast": 0.123,
+          "blankM": 1.375,
+          "corner": [
+            156,
+            47
+          ]
+        },
+        "rear": {
+          "areaM2": 46.66,
+          "relief": 0.623,
+          "contrast": 0.185,
+          "blankM": 0.938,
+          "corner": [
+            137,
+            25
+          ]
+        },
+        "left": {
+          "areaM2": 38.207,
+          "relief": 0.715,
+          "contrast": 0.131,
+          "blankM": 0.938,
+          "corner": [
+            78,
+            81
+          ]
+        },
+        "right": {
+          "areaM2": 38.207,
+          "relief": 0.843,
+          "contrast": 0.074,
+          "blankM": 0.438,
+          "corner": [
+            18,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_sk_bld_golden_horn_council_pavilion",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_golden_horn_council_pavilion.js",
+      "bytes": 26676,
+      "sha256": "b495fb734fa31ba4770da12804d965375a44843292269215844a6628cc174f38",
+      "lod0": {
+        "vertices": 208632,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 91316,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 97.42,
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -1,
+          "z": -5.0938
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 11.4375,
+          "z": 5.0938
+        }
+      },
+      "channels": {
+        "glassPanes": 13,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_as_bld_celestial_sundial_scriptorium",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la32_as_bld_celestial_sundial_scriptorium.js",
+      "bytes": 34721,
+      "sha256": "7f991ae42c70b1f56d74e0a5a58469a3b3a528fd3282b4d25142cbaa41aaaa88",
+      "lod0": {
+        "vertices": 89816,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 56304,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 133.68,
+      "bounds": {
+        "min": {
+          "x": -5.8438,
+          "y": -1.25,
+          "z": -5.7188
+        },
+        "max": {
+          "x": 5.8438,
+          "y": 10.3125,
+          "z": 5.7188
+        }
+      },
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 186.72,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 57.813,
+          "relief": 0.475,
+          "contrast": 0.157,
+          "blankM": 1.875,
+          "corner": [
+            32,
+            26
+          ]
+        },
+        "rear": {
+          "areaM2": 57.813,
+          "relief": 0.516,
+          "contrast": 0.151,
+          "blankM": 0.688,
+          "corner": [
+            92,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 35.547,
+          "relief": 0.471,
+          "contrast": 0.164,
+          "blankM": 1,
+          "corner": [
+            59,
+            62
+          ]
+        },
+        "right": {
+          "areaM2": 35.547,
+          "relief": 0.471,
+          "contrast": 0.164,
+          "blankM": 1,
+          "corner": [
+            59,
+            62
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

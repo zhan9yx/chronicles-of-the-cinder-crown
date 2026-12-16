@@ -1,0 +1,117 @@
+{
+  "wave": "LA28",
+  "generatedAt": "2026-12-16T11:05:58.583Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c7_town_defense_barbican_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_defense_barbican_t2.js",
+      "bytes": 28773,
+      "sha256": "000d71e5a8044cf1116f07e8e993ab55b9d6cc44b4e3d1af682edcfb7b09c4f5",
+      "footprintM2": 72.83,
+      "lod0Vertices": 111940,
+      "lod1Vertices": 71864,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c7_town_guild_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_guild_t3.js",
+      "bytes": 45168,
+      "sha256": "be125a372665a68f4055a45e26b75be479d576a483adb563ed7c366d91f4b36f",
+      "footprintM2": 108.66,
+      "lod0Vertices": 233484,
+      "lod1Vertices": 73124,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c7_town_housing_rowhouse_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_housing_rowhouse_t2.js",
+      "bytes": 32953,
+      "sha256": "27ab19773a41a218713262292bbe6bc4dd91dd64bacb8fa7baf8cf860f63e78d",
+      "footprintM2": 107.02,
+      "lod0Vertices": 98716,
+      "lod1Vertices": 60884,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c7_town_lord_manor_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_lord_manor_t3.js",
+      "bytes": 27983,
+      "sha256": "92596f9b0f87b51aee646365f10aa190e3aa8673e18b53eb2579325a3a462474",
+      "footprintM2": 109.12,
+      "lod0Vertices": 213948,
+      "lod1Vertices": 88948,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c7_town_market_arcade_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_market_arcade_t3.js",
+      "bytes": 27644,
+      "sha256": "49f5b5ae52687524e27c47a571a5e59bf4a22bfd9fa78c4441cc0ee80e00a712",
+      "footprintM2": 129.55,
+      "lod0Vertices": 120948,
+      "lod1Vertices": 67728,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c7_town_tavern_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_tavern_t3.js",
+      "bytes": 35381,
+      "sha256": "74fe1f3c062fcf7434b71c5babc0d68c751ea1bb1ff1f0720d109412d797ca0e",
+      "footprintM2": 118.95,
+      "lod0Vertices": 104468,
+      "lod1Vertices": 68560,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c1_rural_mistfen_reed_herb_drying_yard",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_mistfen_reed_herb_drying_yard.js",
+      "bytes": 26138,
+      "sha256": "ccccf56041f14e9a12402bc569ada59e726d8ea5c2fa9d69c0a5cd0520f83e65",
+      "footprintM2": 77.36,
+      "lod0Vertices": 156232,
+      "lod1Vertices": 71076,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_beekeeper_lavender_apiary_cottage.js",
+      "bytes": 42530,
+      "sha256": "d2f55b57f014f07804c1dd25387016ff2f372061bb27c58a558dbadf055fc0c7",
+      "footprintM2": 102.21,
+      "lod0Vertices": 182472,
+      "lod1Vertices": 95476,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_carpenter_sawhorse_joinery",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_carpenter_sawhorse_joinery.js",
+      "bytes": 27230,
+      "sha256": "76a48d5616bf8790155c294f05569cb1885573bb06346e8bc7050fe0d88a81bd",
+      "footprintM2": 97.49,
+      "lod0Vertices": 142084,
+      "lod1Vertices": 65524,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_forester_antler_trophy_cabin",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_forester_antler_trophy_cabin.js",
+      "bytes": 39014,
+      "sha256": "c16d6d79d97827b241a617b5c88897b489bb399bdb33bd3888d625de1797a778",
+      "footprintM2": 94.67,
+      "lod0Vertices": 171628,
+      "lod1Vertices": 44072,
+      "draws": 3,
+      "bufMinY": -1
+    }
+  ]
+}

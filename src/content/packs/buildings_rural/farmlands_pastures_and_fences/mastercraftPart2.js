@@ -27,6 +27,9 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgrade as _wthmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _wthmMod0 from './wt_01_castiron_pump_well.js';
+import * as _wthmMod1 from './wt_01_clay_rainwater_cistern.js';
 
 function dualTonePaint(kindA, hexA, kindB, hexB, step = 3) {
   const fnA = paint(kindA, hexA);
@@ -1392,7 +1395,413 @@ function resolvePart2Span(id, spec) {
   return span;
 }
 
+
+const _WTHM_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const _wthmR5 = (n) => +n.toFixed(5);
+
+function _wthmParseTint(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const s = val.trim().replace(/^#/, '');
+    if (/^(?:0x)?[0-9a-fA-F]{3,6}$/.test(s)) return Number.parseInt(s.replace(/^0x/i, ''), 16);
+  }
+  return fallback;
+}
+
+function _wthmIsAtomicV1(spec) {
+  return Boolean(spec && typeof spec === 'object' && spec.version === 1 && (('ports' in spec) !== ('item' in spec)));
+}
+
+function _wthmVec3(v) {
+  if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) return v;
+  if (v && typeof v === 'object' && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)) {
+    return [v.x, v.y, v.z];
+  }
+  return null;
+}
+
+function _wthmRotFromSpec(p) {
+  const r = _wthmVec3(p.rotation ?? p.rot);
+  if (r) return Object.freeze([...r]);
+  if (Number.isFinite(p.rotationY ?? p.rotY)) {
+    return Object.freeze([p.rotX ?? 0, p.rotationY ?? p.rotY, p.rotZ ?? 0]);
+  }
+  if (Array.isArray(p.normal) && p.normal.length === 3) {
+    const n = p.normal;
+    if (Math.abs(n[1] || 0) > 0.9) {
+      return Object.freeze([_wthmR5(-Math.sign(n[1]) * Math.PI * 0.5), 0, 0]);
+    }
+    return Object.freeze([0, _wthmR5(Math.atan2(n[0] || 0, n[2] || 0)), 0]);
+  }
+  if (p.axis === 'x' || p.axis === 'X') return Object.freeze([0, _wthmR5(Math.PI * 0.5), 0]);
+  return Object.freeze([0, 0, 0]);
+}
+
+function _wthmNormalizeGlass(p) {
+  if (!p) return p;
+  if (
+    Array.isArray(p.position) && p.position.length === 3 &&
+    Array.isArray(p.size) && p.size.length === 2 &&
+    Array.isArray(p.rotation) && p.rotation.length === 3 &&
+    typeof p.tint === 'number' && Number.isFinite(p.tint)
+  ) {
+    return p;
+  }
+  const pos = _wthmVec3(p.position ?? p.pos ?? p.center ?? p.anchor)
+    ?? (Number.isFinite(p.cx) ? [p.cx, p.cy, p.cz] : null);
+  let size;
+  if (Array.isArray(p.size) && p.size.length === 2) {
+    size = [p.size[0], p.size[1]];
+  } else if (Array.isArray(p.size) && p.size.length === 3) {
+    const horiz = Array.isArray(p.normal) && Math.abs(p.normal[1] || 0) > 0.9;
+    size = horiz ? [p.size[0], p.size[2]] : [Math.max(p.size[0], p.size[2]), p.size[1]];
+  } else {
+    size = [p.w ?? p.width ?? p.widthM ?? 0.5, p.h ?? p.height ?? p.heightM ?? 0.5];
+  }
+  return Object.freeze({
+    position: Object.freeze(pos ? [...pos] : [0, 0, 0]),
+    size: Object.freeze(size),
+    rotation: _wthmRotFromSpec(p),
+    tint: _wthmParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+  });
+}
+
+function _wthmNormalizeCloth(p, idx) {
+  if (!p) return p;
+  const pin = p.pin === 'left' ? 'left' : 'top';
+  const amplitude = Number.isFinite(p.amplitude) ? p.amplitude : 0.08;
+  const phase = Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2);
+  const tint = _wthmParseTint(p.tint ?? p.color ?? p.colorHex ?? p.tintHex, 0x962626);
+  const pos = _wthmVec3(p.position ?? p.pos ?? p.origin ?? p.anchor ?? p.center)
+    ?? (Number.isFinite(p.cx) ? [p.cx, p.cy, p.cz] : null);
+  const size = Array.isArray(p.size) && p.size.length === 2
+    ? [p.size[0], p.size[1]]
+    : [p.w ?? p.width ?? p.widthM ?? 0.4, p.h ?? p.height ?? p.heightM ?? 0.4];
+  return Object.freeze({
+    position: Object.freeze(pos ? [...pos] : [0, 0, 0]),
+    size: Object.freeze(size),
+    rotation: _wthmRotFromSpec(p),
+    tint,
+    pin,
+    amplitude,
+    phase,
+  });
+}
+
+function _finalizeWthmHandle(handle, mod, defaultVs, waterLayout = null) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 0.005) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds)) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = _wthmR5(buf.bounds.min.y + deltaY);
+          buf.bounds.max.y = _wthmR5(buf.bounds.max.y + deltaY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds)) {
+        handle.object3D.bounds.min.y = _wthmR5(handle.object3D.bounds.min.y + deltaY);
+        handle.object3D.bounds.max.y = _wthmR5(handle.object3D.bounds.max.y + deltaY);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb?.max && !seenBounds.has(bb)) {
+            seenBounds.add(bb);
+            bb.min.y = _wthmR5(bb.min.y + deltaY);
+            bb.max.y = _wthmR5(bb.max.y + deltaY);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? modSpec.voxelSize ?? handle.stats?.voxelSizeMeters ?? defaultVs;
+  const gradeVal = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeVal });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeVal,
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters)) {
+    handle.stats = Object.freeze({ ...handle.stats, voxelSizeMeters: vs });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeVal });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeVal }) });
+  if (!handle.facilities && mod?.facilities) handle.facilities = mod.facilities;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  const rawAtomic = handle.atomicSpec ?? mod?.atomicSpec;
+  if (rawAtomic) {
+    if (_wthmIsAtomicV1(rawAtomic)) {
+      handle.atomicSpec = rawAtomic;
+    } else {
+      handle.atomicMetadata = rawAtomic;
+      delete handle.atomicSpec;
+    }
+  }
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && _WTHM_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata
+        ? Object.freeze([...handle.kineticMetadata, ...handle.kineticParts])
+        : handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.length > 0) {
+    handle.glassPanes = Object.freeze(handle.glassPanes.map(_wthmNormalizeGlass));
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.length > 0) {
+    handle.clothParts = Object.freeze(handle.clothParts.map(_wthmNormalizeCloth));
+  }
+  if (waterLayout) {
+    handle.waterLayout = waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _wthmMergeSocketPose(basePose, nextPose, fallbackId, fallbackBone) {
+  const pos = nextPose?.position ?? basePose?.position ?? { x: 0, y: 0, z: 0 };
+  let rotation = nextPose?.rotation;
+  if (!rotation && Number.isFinite(nextPose?.yaw)) {
+    const half = nextPose.yaw * 0.5;
+    rotation = Object.freeze({ x: 0, y: _wthmR5(Math.sin(half)), z: 0, w: _wthmR5(Math.cos(half)) });
+  }
+  return Object.freeze({
+    ...(basePose || {}),
+    ...(nextPose || {}),
+    socketId: nextPose?.socketId ?? basePose?.socketId ?? fallbackId,
+    parentBoneId: nextPose?.parentBoneId ?? basePose?.parentBoneId ?? fallbackBone,
+    position: Object.freeze({ x: _wthmR5(pos.x), y: _wthmR5(pos.y), z: _wthmR5(pos.z) }),
+    rotation: rotation ?? basePose?.rotation ?? Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: nextPose?.scale ?? basePose?.scale ?? Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: nextPose?.inheritScale ?? basePose?.inheritScale ?? false,
+  });
+}
+
+function _upgradeWthmEntry(entry, cfg) {
+  const mod = cfg.mod;
+  const rawSpec = mod?.spec || {};
+  const vs = cfg.vs;
+  const gradeVal = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 0;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeVal })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeVal });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeVal }) });
+  const buildFn = (idOrCtx, maybeCtx = {}) => {
+    const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
+    const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+    const targetId = typeof idOrCtx === 'string' ? idOrCtx : (mod.entryId || entry.id);
+    const raw = cfg.oneArg ? mod.build(mergedCtx) : mod.build(targetId, mergedCtx);
+    return _finalizeWthmHandle(raw, mod, vs, cfg.waterLayout || null);
+  };
+  const {
+    shellSpec: _dropShell,
+    shellOnly: _dropShellOnly,
+    clothParts: _dropCloth,
+    glassPanes: _dropGlass,
+    kineticParts: _dropKinetic,
+    waterFeatures: _dropWf,
+    ...cleanEntry
+  } = entry;
+  const up = _wthmUpgrade(cleanEntry, buildFn, vs, cfg.span, {
+    bounds: cfg.bounds,
+    budgetVariant: entry,
+    allowSubmergedBelowZero: cfg.bounds.min.y < -0.001,
+  });
+  let mergedFm = up.furnishingMeta;
+  if (mod?.furnishingMeta && up.furnishingMeta) {
+    const fmBase = up.furnishingMeta;
+    const fmMod = mod.furnishingMeta;
+    const tplSock = fmBase.interactionSockets?.[0] ?? entry.interactionSockets?.[0] ?? {};
+    const interactionSockets = Array.isArray(fmMod.interactionSockets)
+      ? Object.freeze(
+          fmMod.interactionSockets.map((s) =>
+            Object.freeze({
+              ...tplSock,
+              ...s,
+              id: s.id,
+              entityId: s.entityId ?? tplSock.entityId ?? entry.id,
+              floorId: s.floorId ?? tplSock.floorId ?? 0,
+              approachLocal: _wthmMergeSocketPose(tplSock.approachLocal, s.approachLocal, `${s.id}_app`, 'root'),
+              contactLocal: _wthmMergeSocketPose(tplSock.contactLocal, s.contactLocal, `${s.id}_con`, 'hand.R'),
+              exitLocal: _wthmMergeSocketPose(tplSock.exitLocal, s.exitLocal, `${s.id}_ext`, 'root'),
+            })
+          )
+        )
+      : fmBase.interactionSockets;
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      heightM: _wthmR5(cfg.bounds.max.y - Math.max(0, cfg.bounds.min.y)),
+      ...(fmBase.colliders ? { colliders: fmBase.colliders } : {}),
+      ...(interactionSockets ? { interactionSockets } : {}),
+    };
+    if (mod.atomicSpec && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  }
+  const hasAtomicV1 = _wthmIsAtomicV1(mod?.atomicSpec);
+  const out = {
+    ...up,
+    spec,
+    facadePlan,
+    interiorMeta,
+    ...(mod?.facilities ? { facilities: mod.facilities } : {}),
+    ...(mod?.kineticMetadata ? { kineticMetadata: mod.kineticMetadata } : {}),
+    ...(rawSpec.waterBasin ? { waterBasin: rawSpec.waterBasin } : {}),
+    ...(hasAtomicV1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(!hasAtomicV1 && mod?.atomicSpec ? { atomicMetadata: mod.atomicSpec } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+// Turn 14 3D waterLayout v2 measured from wt_01_castiron_pump_well stone catch trough
+// (interior x=63..93 -> [0.056, 0.296], z=29..67 -> [-0.152, 0.152], floorY=0.072,
+//  east overflow notch starts at y=16 -> 0.128 so levelY=0.12, waveM=0.006, rimY=0.16;
+//  spout tip ends at x=71 (0.128m), y=67..68 (0.536..0.552m), z=0).
+const _WTHM_PUMP_WELL_WATER = Object.freeze({
+  version: 2,
+  pools: Object.freeze([
+    Object.freeze({
+      id: 'pump_catch_trough',
+      outlineXZ: Object.freeze([
+        Object.freeze([0.056, -0.152]),
+        Object.freeze([0.296, -0.152]),
+        Object.freeze([0.296, 0.152]),
+        Object.freeze([0.056, 0.152]),
+      ]),
+      bottomY: 0.072,
+      levelY: 0.12,
+      rimY: 0.16,
+      waveM: 0.006,
+    }),
+  ]),
+  flows: Object.freeze([
+    Object.freeze({
+      id: 'pump_spout_pour',
+      kind: 'pour',
+      source: Object.freeze([0.132, 0.538, 0]),
+      receiver: 'pump_catch_trough',
+      landingXZ: Object.freeze([0.168, 0]),
+      widthM: 0.024,
+    }),
+  ]),
+});
+
+// Turn 14 3D waterLayout v2 measured from wt_01_clay_rainwater_cistern terracotta jar interior
+// (regular octagon r=0.176m centered at (0.04, -0.016), all 8 vertices clear at y=70..72;
+//  floorY=0.12, overflow notch starts at y=71 -> 0.568 so levelY=0.552, waveM=0.006, rimY=0.608;
+//  downspout ends at lx=-0.056, ly=0.672, z=-0.024).
+const _WTHM_CISTERN_WATER = Object.freeze({
+  version: 2,
+  pools: Object.freeze([
+    Object.freeze({
+      id: 'clay_cistern_basin',
+      outlineXZ: Object.freeze([
+        Object.freeze([0.2026, 0.0514]),
+        Object.freeze([0.1074, 0.1466]),
+        Object.freeze([-0.0274, 0.1466]),
+        Object.freeze([-0.1226, 0.0514]),
+        Object.freeze([-0.1226, -0.0834]),
+        Object.freeze([-0.0274, -0.1786]),
+        Object.freeze([0.1074, -0.1786]),
+        Object.freeze([0.2026, -0.0834]),
+      ]),
+      bottomY: 0.12,
+      levelY: 0.552,
+      rimY: 0.608,
+      waveM: 0.006,
+    }),
+  ]),
+  flows: Object.freeze([
+    Object.freeze({
+      id: 'cistern_downspout_pour',
+      kind: 'pour',
+      source: Object.freeze([-0.048, 0.672, -0.024]),
+      receiver: 'clay_cistern_basin',
+      landingXZ: Object.freeze([-0.016, -0.024]),
+      widthM: 0.026,
+    }),
+  ]),
+});
+
+const _WTHM_DELEGATES = Object.freeze({
+  c10_frm_castiron_lever_pump_well: Object.freeze({
+    mod: _wthmMod0,
+    vs: 0.008,
+    span: Object.freeze([104, 122, 88]),
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.416, y: 0, z: -0.352 }), max: Object.freeze({ x: 0.416, y: 0.976, z: 0.352 }) }),
+    oneArg: true,
+    waterLayout: _WTHM_PUMP_WELL_WATER,
+  }),
+  c10_frm_clay_rainwater_cistern: Object.freeze({
+    mod: _wthmMod1,
+    vs: 0.008,
+    span: Object.freeze([79, 109, 74]),
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.316, y: 0, z: -0.296 }), max: Object.freeze({ x: 0.316, y: 0.872, z: 0.296 }) }),
+    oneArg: true,
+    waterLayout: _WTHM_CISTERN_WATER,
+  }),
+});
+
 export function upgradePart2RuralEntry(entry) {
+  if (entry?.id && Object.hasOwn(_WTHM_DELEGATES, entry.id)) {
+    return _upgradeWthmEntry(entry, _WTHM_DELEGATES[entry.id]);
+  }
   if (W04_PART2_RURAL_SPECS[entry.id]) return upgradeW04Part2RuralEntry(entry);
   const spec = PART2_RURAL_V3_BUILDERS[entry.id];
   if (!spec) return entry;

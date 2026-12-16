@@ -43,6 +43,8 @@ import * as la17TownQuarryT2 from './la17_town_quarry_t2.js';
 import * as la17TownQuarryT3 from './la17_town_quarry_t3.js';
 import * as la17TownTavernT1 from './la17_town_tavern_t1.js';
 import * as la17TownTavernT2 from './la17_town_tavern_t2.js';
+import * as la28TownLordManorT3 from './la28_town_lord_manor_t3.js';
+import * as la28TownTavernT3 from './la28_town_tavern_t3.js';
 
 const VS = 1 / 16; // 0.0625m exact binary step
 const GRADE = 4;   // Ground floor surface at voxel boundary 4 -> world y = 0.00m (bounds.min.y = -0.25m)
@@ -1004,60 +1006,95 @@ function decorateTavernLine(g, spec, S, info) {
  * ========================================================================== */
 
 const TOWN_P1_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const townP1R5 = (n) => +n.toFixed(5);
+const townP1ParseTint = (val, fallback) => {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const s = val.trim().replace(/^#/, '');
+    if (/^(?:0x)?[0-9a-fA-F]{3,6}$/.test(s)) return Number.parseInt(s.replace(/^0x/i, ''), 16);
+  }
+  return fallback;
+};
 
 function finalizeLaTownPart1Handle(handle, mod) {
   if (!handle) return handle;
   const targetMinY = handle.bounds?.min?.y;
-  const buffers = handle.object3D?.buffers;
-  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
     let bufMinY = Infinity;
-    for (const buf of buffers) {
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
       const pos = buf?.positions;
-      if (!pos) continue;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
       for (let i = 1; i < pos.length; i += 3) {
         if (pos[i] < bufMinY) bufMinY = pos[i];
       }
     }
     if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
-      const seen = new Set();
-      for (const buf of buffers) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
         const pos = buf?.positions;
-        if (!pos || seen.has(pos)) continue;
-        seen.add(pos);
-        for (let i = 1; i < pos.length; i += 3) {
-          pos[i] += targetMinY;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
         }
-        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
-          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
-          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = townP1R5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = townP1R5(buf.bounds.max.y + targetMinY);
         }
       }
-      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
-        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
-        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = townP1R5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = townP1R5(handle.object3D.bounds.max.y + targetMinY);
       }
-      for (const child of handle.object3D?.children || []) {
-        const arr = child?.geometry?.attributes?.position?.array;
-        if (arr && !seen.has(arr)) {
-          seen.add(arr);
-          for (let i = 1; i < arr.length; i += 3) {
-            arr[i] += targetMinY;
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
           }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+            seenBounds.add(bb);
+            bb.min.y = townP1R5(bb.min.y + targetMinY);
+            bb.max.y = townP1R5(bb.max.y + targetMinY);
+          }
+          shiftChildren(child);
         }
-        const bb = child?.geometry?.boundingBox;
-        if (bb?.min && bb?.max && bb.min.y > -0.01) {
-          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
-          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
-        }
-      }
+      };
+      shiftChildren(handle.object3D);
     }
   }
   handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? VS;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 16;
   if (!handle.spec && mod?.spec) handle.spec = mod.spec;
-  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
-  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
   if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
-    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
     const valid = handle.kineticParts.filter(
       (p) => p && typeof p.node === 'string' && TOWN_P1_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
     );
@@ -1066,9 +1103,88 @@ function finalizeLaTownPart1Handle(handle, mod) {
       handle.kineticParts = valid;
     }
   }
-  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+  if (
+    Array.isArray(handle.glassPanes) &&
+    handle.glassPanes.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.size.length !== 2 || typeof p.tint === 'string' || !Array.isArray(p.rotation)))
+  ) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: townP1ParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+          });
+        }
+        if (!Array.isArray(p.position) && Array.isArray(p.center) && Array.isArray(p.size)) {
+          const n = Array.isArray(p.normal) ? p.normal : [0, 0, 1];
+          const horiz = Math.abs(n[1] || 0) > 0.9;
+          const size = horiz
+            ? Object.freeze([p.size[0], p.size[2] ?? p.size[1]])
+            : Object.freeze([p.size.length === 3 ? Math.max(p.size[0], p.size[2]) : p.size[0], p.size[1]]);
+          const rotation = horiz
+            ? Object.freeze([townP1R5(-Math.sign(n[1]) * Math.PI * 0.5), 0, 0])
+            : Object.freeze([0, townP1R5(Math.atan2(n[0] || 0, n[2] || 0)), 0]);
+          return Object.freeze({
+            position: Object.freeze([...p.center]),
+            size,
+            rotation,
+            tint: townP1ParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+          });
+        }
+        return Object.freeze({
+          ...p,
+          size: Array.isArray(p.size) && p.size.length === 3 ? Object.freeze([Math.max(p.size[0], p.size[2]), p.size[1]]) : p.size,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          tint: townP1ParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+        });
+      })
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint === 'string' || !Array.isArray(p.rotation) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
     handle.clothParts = Object.freeze(
-      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        const tint = townP1ParseTint(p.tint ?? p.color ?? p.colorHex ?? p.tintHex, 0x962626);
+        const pin = p.pin === 'left' ? 'left' : 'top';
+        const amplitude = Number.isFinite(p.amplitude) ? p.amplitude : 0.08;
+        const phase = Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2);
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+            pin,
+            amplitude,
+            phase,
+          });
+        }
+        if (!Array.isArray(p.position) && Array.isArray(p.origin)) {
+          return Object.freeze({
+            position: Object.freeze([...p.origin]),
+            size: Object.freeze([p.width, p.height]),
+            rotation: Array.isArray(p.rotation) ? Object.freeze([...p.rotation]) : Object.freeze([0, 0, 0]),
+            tint,
+            pin,
+            amplitude,
+            phase,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          tint,
+          pin,
+          amplitude,
+          phase,
+        });
+      })
     );
   }
   return handle;
@@ -1088,6 +1204,8 @@ const LA_TOWN_PART1_SPECS = Object.freeze({
   c7_town_quarry_t3: { mod: la17TownQuarryT3, span: [167, 191, 119] },
   c7_town_tavern_t1: { mod: la17TownTavernT1, span: [172, 174, 159] },
   c7_town_tavern_t2: { mod: la17TownTavernT2, span: [182, 181, 138] },
+  c7_town_lord_manor_t3: { mod: la28TownLordManorT3, span: [185, 225, 151] },
+  c7_town_tavern_t3: { mod: la28TownTavernT3, span: [210, 219, 145] },
 });
 
 function buildLaTownPart1(id, ctx = {}) {

@@ -1,0 +1,117 @@
+{
+  "wave": "LA29",
+  "generatedAt": "2026-12-16T11:06:19.608Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c5_rur_hillside_shepherd_stonecroft",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_hillside_shepherd_stonecroft.js",
+      "bytes": 24472,
+      "sha256": "dab6174b7602bb8f1388ae315d8b4910d4ce2f759cad2e646c05da019e38b803",
+      "footprintM2": 77.36,
+      "lod0Vertices": 148396,
+      "lod1Vertices": 68956,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_lakeside_angler_net_boathouse",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_lakeside_angler_net_boathouse.js",
+      "bytes": 32611,
+      "sha256": "2fada7a8bae18f99f06a38180f50e4b1a9464a90a2398a9988985dfa841d31f3",
+      "footprintM2": 96,
+      "lod0Vertices": 90484,
+      "lod1Vertices": 59596,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_orchard_cider_press_barn",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_orchard_cider_press_barn.js",
+      "bytes": 39871,
+      "sha256": "ea3d47fcbdc75448fe9d4d83a5702436a7665b38bd834c0096a16f7ab3159e72",
+      "footprintM2": 109.68,
+      "lod0Vertices": 170816,
+      "lod1Vertices": 48660,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_stilted_timber_granary",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_stilted_timber_granary.js",
+      "bytes": 35303,
+      "sha256": "0ef8403d4ca59d4d87fb06fcb762df593ea378f2596cb375a685430a234247d3",
+      "footprintM2": 94.34,
+      "lod0Vertices": 175500,
+      "lod1Vertices": 82560,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c5_rur_waterwheel_grain_mill",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_waterwheel_grain_mill.js",
+      "bytes": 28152,
+      "sha256": "c519b778d320ba0e70f7665340683c997f0c54dab34dbc138fae7f023e23ead7",
+      "footprintM2": 81.86,
+      "lod0Vertices": 137676,
+      "lod1Vertices": 70784,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_frm_timber_water_windmill",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_timber_water_windmill.js",
+      "bytes": 40137,
+      "sha256": "a213ab19f6914605a95d8fb8ccba0cb4c307b11d547e813bde6ec518d93ab876",
+      "footprintM2": 74.21,
+      "lod0Vertices": 150060,
+      "lod1Vertices": 58896,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c10_frm_tool_thatch_shed",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_tool_thatch_shed.js",
+      "bytes": 37887,
+      "sha256": "68bee7d20b444b773e48dd7948a96f7f02f6236a76fb18b0bde3e721df65510c",
+      "footprintM2": 111.4,
+      "lod0Vertices": 162692,
+      "lod1Vertices": 87452,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c8_fest_autumn_pumpkin_arcade",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_autumn_pumpkin_arcade.js",
+      "bytes": 24539,
+      "sha256": "0cc2d6d410cf0aea3fb27ea83da9d0a9d5ca49c581afffaacf5e1cf1f28e5389",
+      "footprintM2": 71.59,
+      "lod0Vertices": 134188,
+      "lod1Vertices": 58576,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c8_fest_spring_bunting_gate",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_spring_bunting_gate.js",
+      "bytes": 25558,
+      "sha256": "1f9b1cc5ed83da16b7c29c84f80c4b36fdbb57f4a3321909b0af7122d6dfd205",
+      "footprintM2": 58.69,
+      "lod0Vertices": 53172,
+      "lod1Vertices": 30240,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c8_fest_summer_lantern_pier",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_summer_lantern_pier.js",
+      "bytes": 28920,
+      "sha256": "a3db0c2d436becc0c5fc10c4836c97232e8196422d9b68dd1a1dd9888a20a9f7",
+      "footprintM2": 86.13,
+      "lod0Vertices": 176144,
+      "lod1Vertices": 65264,
+      "draws": 3,
+      "bufMinY": -1
+    }
+  ]
+}

@@ -1,0 +1,1012 @@
+/**
+ * @file src/content/packs/buildings_rural/la28_rur_beekeeper_lavender_apiary_cottage.js
+ * LA28 Seat 8 / 10: c5_rur_beekeeper_lavender_apiary_cottage
+ * Flower-Hedge Thatched Beekeeper Lavender Apiary Cottage (花篱草顶蜂农蜜舍 / 养蜂人薰衣草蜂房小屋)
+ *
+ * Voxel V3 Mastercraft standalone module (1/16m = 0.0625m):
+ * - Deep hollow limestone slope plinth (-1.0m below grade, zero-drift LOD0/LOD1 Y-alignment)
+ * - Warm yellow-cream plaster half-timbered L-wing cottage with stepped corner quoins,
+ *   exposed timber framing, recessed mullioned windows with emerald shutters and blooming
+ *   purple lavender window boxes, and climbing emerald ivy vines
+ * - Thick golden-ochre thatched hipped roof with rolled eaves, woven ridge cap, and dual
+ *   dormer windows
+ * - South timber entry porch with chamfered oak posts, hanging wrought-iron hexagonal
+ *   honeycomb signboard, warm lantern, and lavender-dyed linen awning valances
+ * - East stone-curbed lavender hedge terrace with open-rafter timber apiary pergola,
+ *   4 tiered painted wooden Langstroth beehives (gold, mint, rose, lilac), terracotta
+ *   honey jars, and a dry-masonry shallow bee-drinking stone trough (zero baked water voxels)
+ * - West rubble-stone and brick wax-melting hearth with continuous unobstructed vertical
+ *   hollow through-flue straight out the corbeled chimney crown
+ * - Walkable ground-floor honey extraction parlor and oak-stairway beeswax drying loft
+ */
+
+import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c5_rur_beekeeper_lavender_apiary_cottage';
+
+const VS = 1 / 16; // 0.0625m
+const GRADE = 16; // 1.0m foundation skirt
+const ORIGIN_Y = -(GRADE * VS); // -1.0m
+
+const GX = 198;
+const GY = 176;
+const GZ = 162;
+
+const HALF_X = GX * 0.5;
+const HALF_Z = GZ * 0.5;
+const toX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
+const toY = (gy) => +((gy - GRADE) * VS).toFixed(4);
+const toZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
+
+// Main cottage footprint
+const A = 18;
+const B = 146;
+const C = 18;
+const D = 122;
+const WALL_T = 5;
+const FL1_Y = GRADE + 50; // y = 66 (floor 1 joists at 66..68, walkable at 69)
+const PLATE_Y = 110; // roof eaves plate
+const RIDGE_Y = 146; // thatch roof ridge
+
+const DOOR_X0 = 68;
+const DOOR_X1 = 98; // 30 vox = 1.875m clear width
+const DOOR_Y1 = GRADE + 40; // 40 vox = 2.5m clear height
+
+// East apiary terrace
+const TERR_X0 = B + 1; // 147
+const TERR_X1 = 186;
+const TERR_Z0 = 24;
+const TERR_Z1 = 142;
+
+// Dry-masonry bee-drinking shallow stone trough on SE apiary terrace (zero baked water voxels)
+const BASIN_X0 = 152;
+const BASIN_X1 = 168;
+const BASIN_Z0 = 122;
+const BASIN_Z1 = 136;
+const BASIN_FLOOR_Y = GRADE + 2; // 18 -> +0.125m
+const BASIN_RIM_Y = GRADE + 7; // 23 -> +0.4375m
+const BASIN_WATER_Y = GRADE + 5; // 21 -> +0.3125m
+
+// West hearth and continuous hollow chimney flue
+const CHIM_X0 = 10;
+const CHIM_X1 = 23;
+const CHIM_Z0 = 56;
+const CHIM_Z1 = 84;
+const FLUE_X0 = 14;
+const FLUE_X1 = 18;
+const FLUE_Z0 = 67;
+const FLUE_Z1 = 73;
+const CHIM_TOP_Y = 164;
+
+const MAT_METAL = 'forged_metal';
+const MAT_LAMP = 'emissive_lamp';
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: Math.round((A + B) * 0.5),
+  grade: GRADE,
+  plate: PLATE_Y,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '花篱草顶蜂农蜜舍',
+  nameEn: 'Flower-Hedge Thatched Beekeeper Lavender Apiary Cottage',
+  polityId: 'concord_emerald_bough',
+  buildingRole: 'lavender_apiary_cottage',
+  massingTopology: 'L_wing',
+  defaultConditionGrade: 'weathered_commoner',
+  stories: 2,
+  voxelSizeMeters: VS,
+  plan: Object.freeze([A, B, C, D]),
+  grade: GRADE,
+  plate: PLATE_Y,
+  span: Object.freeze([GX, GY, GZ]),
+  minY: ORIGIN_Y,
+  primaryWidthM: 8.0,
+  primaryDepthM: 6.5,
+  primaryWallHeightM: 5.875,
+  doorClearWidthM: (DOOR_X1 - DOOR_X0) * VS,
+  doorClearHeightM: (DOOR_Y1 - GRADE) * VS,
+  waterBasin: Object.freeze({
+    id: 'bee_drinking_stone_trough',
+    kind: 'shallow_stone_trough',
+    dryMasonryBakedWaterVoxels: 0,
+    floorY: toY(BASIN_FLOOR_Y),
+    rimY: toY(BASIN_RIM_Y),
+    waterLevelY: toY(BASIN_WATER_Y),
+    bounds: Object.freeze({
+      minX: toX(BASIN_X0 + 2),
+      maxX: toX(BASIN_X1 - 2),
+      minZ: toZ(BASIN_Z0 + 2),
+      maxZ: toZ(BASIN_Z1 - 2),
+    }),
+  }),
+  tags: Object.freeze(['rural', 'c5_rework', 'beekeeper_cottage', 'L_wing', 'ivy_dappled', 'emerald_bough']),
+});
+
+export const interiorMeta = Object.freeze({
+  plan: Object.freeze([A, B, C, D]),
+  grade: GRADE,
+  plate: PLATE_Y,
+  walkable: true,
+  storyHeightsMeters: Object.freeze([
+    +((FL1_Y - GRADE) * VS).toFixed(4),
+    +((PLATE_Y - FL1_Y) * VS).toFixed(4),
+  ]),
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_main_door',
+      face: 'south',
+      center: Object.freeze([toX((DOOR_X0 + DOOR_X1) * 0.5), 0, toZ(D)]),
+      clearWidthM: +((DOOR_X1 - DOOR_X0) * VS).toFixed(4),
+      clearHeightM: +((DOOR_Y1 - GRADE) * VS).toFixed(4),
+    }),
+    Object.freeze({
+      id: 'east_apiary_door',
+      face: 'east',
+      center: Object.freeze([toX(B), 0, toZ(99)]),
+      clearWidthM: +(22 * VS).toFixed(4),
+      clearHeightM: +(38 * VS).toFixed(4),
+    }),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'ground_extraction_parlor',
+      name: '摇蜜封罐花房',
+      kind: 'apiary_extraction_parlor',
+      floor: 0,
+      floorY: 0,
+      ceilingY: toY(FL1_Y),
+    }),
+    Object.freeze({
+      id: 'upper_beeswax_loft',
+      name: '香草蜂蜡阁',
+      kind: 'lavender_beeswax_loft',
+      floor: 1,
+      floorY: toY(FL1_Y + 3),
+      ceilingY: toY(PLATE_Y),
+    }),
+  ]),
+  stairs: Object.freeze([
+    Object.freeze({
+      id: 'interior_loft_stair',
+      fromFloor: 0,
+      toFloor: 1,
+      treads: 16,
+      start: Object.freeze({ x: toX(127), y: 0, z: toZ(74) }),
+      end: Object.freeze({ x: toX(127), y: toY(FL1_Y + 2), z: toZ(36) }),
+      widthM: +(18 * VS).toFixed(4),
+    }),
+  ]),
+  furnitureZones: Object.freeze([
+    Object.freeze({ id: 'honey_extractor_bench', floor: 0, x: toX(56), y: 0, z: toZ(39), tag: 'honey_extractor_bench' }),
+    Object.freeze({ id: 'wax_melting_hearth_apron', floor: 0, x: toX(28), y: 0, z: toZ(70), tag: 'wax_melting_hearth_apron' }),
+    Object.freeze({ id: 'beeswax_drying_loft', floor: 1, x: toX(48), y: toY(FL1_Y + 3), z: toZ(37), tag: 'beeswax_drying_loft' }),
+  ]),
+  facilities: Object.freeze({
+    hearths: Object.freeze([
+      Object.freeze({
+        id: 'west_wax_melting_hearth',
+        kind: 'wax_melting_fireplace',
+        floor: 0,
+        continuousFlue: true,
+        position: Object.freeze([toX(18), 0.375, toZ(70)]),
+        flueBounds: Object.freeze({
+          minX: toX(FLUE_X0),
+          maxX: toX(FLUE_X1 + 1),
+          minZ: toZ(FLUE_Z0),
+          maxZ: toZ(FLUE_Z1 + 1),
+          minY: toY(GRADE + 6),
+          maxY: toY(CHIM_TOP_Y),
+        }),
+        flueTopY: toY(CHIM_TOP_Y),
+      }),
+    ]),
+  }),
+  waterBasins: Object.freeze([
+    Object.freeze({
+      id: 'bee_drinking_stone_trough',
+      kind: 'shallow_stone_trough',
+      floorY: toY(BASIN_FLOOR_Y),
+      rimY: toY(BASIN_RIM_Y),
+      waterLevelY: toY(BASIN_WATER_Y),
+      bounds: Object.freeze({
+        minX: toX(BASIN_X0 + 2),
+        maxX: toX(BASIN_X1 - 2),
+        minZ: toZ(BASIN_Z0 + 2),
+        maxZ: toZ(BASIN_Z1 - 2),
+      }),
+    }),
+  ]),
+});
+
+const PAL = Object.freeze({
+  plinth: 0x5d6659,
+  wainscot: 0x768072,
+  quoin: 0x8b9687,
+  cobble: 0x8d887c,
+  cobbleAlt: 0x787468,
+  wall: 0xede5cb,
+  wallUpper: 0xe6dec2,
+  timber: 0x523923,
+  timberDark: 0x3f2a18,
+  plank: 0x8f6842,
+  plankLight: 0xa67c52,
+  roof: 0xc28938,
+  roofAlt: 0x9c6b28,
+  roofLight: 0xd69e4a,
+  ridgeCap: 0x7a511e,
+  shutter: 0x2d6a4f,
+  brick: 0x8b523d,
+  foliage: 0x457335,
+  bloomA: 0x9333ea,
+  bloomB: 0xc084fc,
+  bloomDeep: 0x7e22ce,
+  hiveGold: 0xeec759,
+  hiveMint: 0x74be9d,
+  hiveRose: 0xdf99b0,
+  hiveLilac: 0xcbb3f2,
+  hiveCream: 0xf5efe0,
+  terracotta: 0xb95f3c,
+  honeyAmber: 0xd98a1f,
+  iron: 0x31363b,
+  brass: 0xc4953b,
+  copper: 0xa8643c,
+  lampGlow: 0xffd17a,
+  emberGlow: 0xff7b29,
+  linen: 0xc8b2e3,
+  linenTrim: 0x6d3b9e,
+  stoneRim: 0x9aa294,
+});
+
+function blockTone(base, x, y, z, amp = 0.055, sx = 8, sy = 6, sz = 8) {
+  const bx = Math.floor(x / sx);
+  const by = Math.floor(y / sy);
+  const bz = Math.floor(z / sz);
+  const h = (((bx * 374761393) ^ (by * 668265263) ^ (bz * 2147483647)) >>> 0) % 5;
+  const delta = (h - 2) * (amp * 0.5);
+  return shadeColorHex(base, 1 + delta);
+}
+
+function setVox(g, x, y, z, col, mat = null) {
+  if (x < 0 || x >= GX || y < 0 || y >= GY || z < 0 || z >= GZ) return;
+  g.set(x, y, z, col, mat);
+}
+
+function fillBox(g, x0, y0, z0, x1, y1, z1, colOrFn, mat = null) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(GX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(GY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(GZ - 1, Math.max(z0, z1));
+  const isFn = typeof colOrFn === 'function';
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.set(x, y, z, isFn ? colOrFn(x, y, z) : colOrFn, mat);
+      }
+    }
+  }
+}
+
+function clearBox(g, x0, y0, z0, x1, y1, z1) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(GX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(GY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(GZ - 1, Math.max(z0, z1));
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
+function stoneFn(base, sx = 8, sy = 6, sz = 8) {
+  return (x, y, z) => blockTone(base, x, y, z, 0.06, sx, sy, sz);
+}
+
+function plasterFn(base) {
+  return (x, y, z) => blockTone(base, x, y, z, 0.03, 10, 8, 10);
+}
+
+function timberFn(base) {
+  return (x, y, z) => blockTone(base, x, y, z, 0.045, 8, 8, 8);
+}
+
+function thatchFn(x, y, z) {
+  const course = Math.floor(y / 6);
+  const base = course % 3 === 0 ? PAL.roofAlt : course % 3 === 1 ? PAL.roof : PAL.roofLight;
+  return blockTone(base, x, y, z, 0.05, 10, 6, 10);
+}
+
+function cobbleFn(x, y, z) {
+  const tx = Math.floor(x / 6);
+  const tz = Math.floor(z / 6);
+  const base = (tx + tz) % 2 === 0 ? PAL.cobble : PAL.cobbleAlt;
+  return blockTone(base, x, y, z, 0.045, 6, 4, 6);
+}
+
+function plankFloorFn(x, y, z) {
+  const strip = Math.floor(z / 6);
+  const base = strip % 2 === 0 ? PAL.plank : PAL.plankLight;
+  return blockTone(base, x, y, z, 0.04, 12, 4, 6);
+}
+
+function lavenderBloomFn(x, y, z) {
+  const h = (((Math.floor(x / 4) * 31) ^ (Math.floor(z / 4) * 17) ^ (Math.floor(y / 2) * 13)) >>> 0) % 3;
+  return h === 0 ? PAL.bloomA : h === 1 ? PAL.bloomB : PAL.bloomDeep;
+}
+
+const sPlinth = stoneFn(PAL.plinth, 10, 6, 10);
+const sWainscot = stoneFn(PAL.wainscot, 8, 6, 8);
+const sQuoin = stoneFn(PAL.quoin, 8, 6, 8);
+const sBrick = stoneFn(PAL.brick, 8, 5, 8);
+const sPlasterLow = plasterFn(PAL.wall);
+const sPlasterHigh = plasterFn(PAL.wallUpper);
+const sTimber = timberFn(PAL.timber);
+const sTimberDark = timberFn(PAL.timberDark);
+const sPlank = timberFn(PAL.plank);
+const sShutter = timberFn(PAL.shutter);
+const sFoliage = stoneFn(PAL.foliage, 6, 6, 6);
+
+function buildFoundationAndTerrace(g) {
+  // Main cottage hollow stone slope plinth (y = 0..GRADE-1)
+  fillBox(g, A - 2, 0, C - 2, B + 2, GRADE - 1, D + 2, sPlinth);
+  clearBox(g, A + 5, 3, C + 5, B - 5, GRADE - 3, D - 5);
+  // Stepped bevelled stone water-table footing at bottom
+  fillBox(g, A - 3, 0, C - 3, B + 3, 5, D + 3, sPlinth);
+  clearBox(g, A + 5, 3, C + 5, B - 5, 5, D - 5);
+  fillBox(g, A - 1, GRADE - 2, C - 1, B + 1, GRADE - 1, D + 1, sQuoin);
+  // Interior ground floor oak planks
+  fillBox(g, A + WALL_T, GRADE - 2, C + WALL_T, B - WALL_T, GRADE - 1, D - WALL_T, plankFloorFn);
+
+  // South timber entry porch foundation + stone steps (x = 62..104, z = D+1..144)
+  fillBox(g, 62, 0, D + 1, 104, GRADE - 1, 144, sPlinth);
+  clearBox(g, 68, 3, D + 5, 98, GRADE - 3, 138);
+  fillBox(g, 62, GRADE - 2, D + 1, 104, GRADE - 1, 144, cobbleFn);
+  // Wide inviting front stone steps descending from porch south edge
+  fillBox(g, 70, 0, 145, 96, GRADE - 4, 150, sWainscot);
+  fillBox(g, 72, 0, 151, 94, GRADE - 8, 155, sPlinth);
+
+  // East Lavender Hedge Terrace & Apiary Yard (x = TERR_X0..TERR_X1, z = TERR_Z0..TERR_Z1)
+  fillBox(g, TERR_X0, 0, TERR_Z0, TERR_X1, GRADE - 1, TERR_Z1, sPlinth);
+  clearBox(g, TERR_X0 + 5, 3, TERR_Z0 + 6, TERR_X1 - 6, GRADE - 3, TERR_Z1 - 6);
+  fillBox(g, TERR_X0, GRADE - 2, TERR_Z0, TERR_X1, GRADE - 1, TERR_Z1, cobbleFn);
+  // Coping stones around east terrace perimeter
+  fillBox(g, TERR_X0, GRADE - 1, TERR_Z0, TERR_X1, GRADE, TERR_Z0 + 2, sQuoin);
+  fillBox(g, TERR_X0, GRADE - 1, TERR_Z1 - 2, TERR_X1, GRADE, TERR_Z1, sQuoin);
+  fillBox(g, TERR_X1 - 2, GRADE - 1, TERR_Z0, TERR_X1, GRADE, TERR_Z1, sQuoin);
+
+  // West chimney breast & firewood yard foundation
+  fillBox(g, CHIM_X0 - 1, 0, CHIM_Z0 - 1, A, GRADE - 1, CHIM_Z1 + 1, sPlinth);
+  fillBox(g, 10, 0, 24, A - 1, GRADE - 1, 52, sPlinth);
+  fillBox(g, 10, GRADE - 2, 24, A - 1, GRADE - 1, 52, cobbleFn);
+}
+
+function buildRecessedWindow(g, face, cx, y0, y1, halfW, glassList, opts = {}) {
+  const { shutters = true, flowerBox = true, archTop = false } = opts;
+  const wTop = y1;
+  const wBot = y0;
+  const zOrX = face === 'south' ? D : face === 'north' ? C : face === 'west' ? A : B;
+  const dir = face === 'south' || face === 'east' ? 1 : -1;
+
+  if (face === 'south' || face === 'north') {
+    const zIn = face === 'south' ? D - WALL_T + 1 : C;
+    const zOut = face === 'south' ? D : C + WALL_T - 1;
+    clearBox(g, cx - halfW, wBot, zIn, cx + halfW, wTop, zOut);
+    fillBox(g, cx - halfW - 2, wBot - 2, zOrX - (dir > 0 ? 1 : 0), cx + halfW + 2, wBot - 1, zOrX + dir * 2, sTimber);
+    fillBox(g, cx - halfW - 2, wTop + 1, zOrX - (dir > 0 ? 1 : 0), cx + halfW + 2, wTop + 3, zOrX + dir * 2, sTimber);
+    fillBox(g, cx - halfW - 2, wBot, zOrX - (dir > 0 ? 1 : 0), cx - halfW - 1, wTop, zOrX + dir, sTimber);
+    fillBox(g, cx + halfW + 1, wBot, zOrX - (dir > 0 ? 1 : 0), cx + halfW + 2, wTop, zOrX + dir, sTimber);
+    if (archTop) {
+      fillBox(g, cx - halfW - 3, wTop + 3, zOrX, cx + halfW + 3, wTop + 4, zOrX + dir * 2, sQuoin);
+    }
+    const zMid = face === 'south' ? D - 2 : C + 2;
+    fillBox(g, cx, wBot, zMid, cx, wTop, zMid, sTimberDark);
+    const yMid = Math.floor((wBot + wTop) / 2);
+    fillBox(g, cx - halfW, yMid, zMid, cx + halfW, yMid, zMid, sTimberDark);
+
+    if (shutters) {
+      const shW = Math.max(4, Math.floor(halfW * 0.8));
+      const zSh = zOrX + dir;
+      fillBox(g, cx - halfW - 2 - shW, wBot, zSh, cx - halfW - 3, wTop, zSh + dir, sShutter);
+      fillBox(g, cx + halfW + 3, wBot, zSh, cx + halfW + 2 + shW, wTop, zSh + dir, sShutter);
+      for (const hy of [wBot + 3, wTop - 3]) {
+        fillBox(g, cx - halfW - 2 - shW, hy, zSh + dir, cx - halfW - 3, hy, zSh + dir, PAL.iron, MAT_METAL);
+        fillBox(g, cx + halfW + 3, hy, zSh + dir, cx + halfW + 2 + shW, hy, zSh + dir, PAL.iron, MAT_METAL);
+      }
+    }
+
+    if (flowerBox) {
+      const zBox0 = zOrX + dir;
+      const zBox1 = zOrX + dir * 5;
+      fillBox(g, cx - halfW - 2, wBot - 6, zBox0, cx + halfW + 2, wBot - 2, zBox1, sPlank);
+      fillBox(g, cx - halfW, wBot - 9, zBox0, cx - halfW + 1, wBot - 7, zBox0 + dir * 2, sTimberDark);
+      fillBox(g, cx + halfW - 1, wBot - 9, zBox0, cx + halfW, wBot - 7, zBox0 + dir * 2, sTimberDark);
+      fillBox(g, cx - halfW - 1, wBot - 1, zBox0 + dir, cx + halfW + 1, wBot + 1, zBox1 - dir, sFoliage);
+      for (let lx = cx - halfW; lx <= cx + halfW; lx += 4) {
+        fillBox(g, lx, wBot + 2, zBox0 + dir * 2, lx + 1, wBot + 4, zBox0 + dir * 3, lavenderBloomFn);
+      }
+    }
+
+    glassList.push({
+      center: [toX(cx), toY((wBot + wTop) * 0.5), toZ(zMid)],
+      size: [+(halfW * 2 * VS).toFixed(4), +((wTop - wBot) * VS).toFixed(4), 0.04],
+      normal: [0, 0, dir],
+      tint: 0xd9e8d2,
+      opacity: 0.42,
+    });
+  } else {
+    const xIn = face === 'east' ? B - WALL_T + 1 : A;
+    const xOut = face === 'east' ? B : A + WALL_T - 1;
+    clearBox(g, xIn, wBot, cx - halfW, xOut, wTop, cx + halfW);
+    fillBox(g, zOrX - (dir > 0 ? 1 : 0), wBot - 2, cx - halfW - 2, zOrX + dir * 2, wBot - 1, cx + halfW + 2, sTimber);
+    fillBox(g, zOrX - (dir > 0 ? 1 : 0), wTop + 1, cx - halfW - 2, zOrX + dir * 2, wTop + 3, cx + halfW + 2, sTimber);
+    fillBox(g, zOrX - (dir > 0 ? 1 : 0), wBot, cx - halfW - 2, zOrX + dir, wTop, cx - halfW - 1, sTimber);
+    fillBox(g, zOrX - (dir > 0 ? 1 : 0), wBot, cx + halfW + 1, zOrX + dir, wTop, cx + halfW + 2, sTimber);
+    const xMid = face === 'east' ? B - 2 : A + 2;
+    fillBox(g, xMid, wBot, cx, xMid, wTop, cx, sTimberDark);
+    const yMid = Math.floor((wBot + wTop) / 2);
+    fillBox(g, xMid, yMid, cx - halfW, xMid, yMid, cx + halfW, sTimberDark);
+
+    if (shutters) {
+      const shW = Math.max(4, Math.floor(halfW * 0.8));
+      const xSh = zOrX + dir;
+      fillBox(g, xSh, wBot, cx - halfW - 2 - shW, xSh + dir, wTop, cx - halfW - 3, sShutter);
+      fillBox(g, xSh, wBot, cx + halfW + 3, xSh + dir, wTop, cx + halfW + 2 + shW, sShutter);
+      for (const hy of [wBot + 3, wTop - 3]) {
+        fillBox(g, xSh + dir, hy, cx - halfW - 2 - shW, xSh + dir, hy, cx - halfW - 3, PAL.iron, MAT_METAL);
+        fillBox(g, xSh + dir, hy, cx + halfW + 3, xSh + dir, hy, cx + halfW + 2 + shW, PAL.iron, MAT_METAL);
+      }
+    }
+
+    if (flowerBox) {
+      const xBox0 = zOrX + dir;
+      const xBox1 = zOrX + dir * 5;
+      fillBox(g, xBox0, wBot - 6, cx - halfW - 2, xBox1, wBot - 2, cx + halfW + 2, sPlank);
+      fillBox(g, xBox0, wBot - 9, cx - halfW, xBox0 + dir * 2, wBot - 7, cx - halfW + 1, sTimberDark);
+      fillBox(g, xBox0, wBot - 9, cx + halfW - 1, xBox0 + dir * 2, wBot - 7, cx + halfW, sTimberDark);
+      fillBox(g, xBox0 + dir, wBot - 1, cx - halfW - 1, xBox1 - dir, wBot + 1, cx + halfW + 1, sFoliage);
+      for (let lz = cx - halfW; lz <= cx + halfW; lz += 4) {
+        fillBox(g, xBox0 + dir * 2, wBot + 2, lz, xBox0 + dir * 3, wBot + 4, lz + 1, lavenderBloomFn);
+      }
+    }
+
+    glassList.push({
+      center: [toX(xMid), toY((wBot + wTop) * 0.5), toZ(cx)],
+      size: [0.04, +((wTop - wBot) * VS).toFixed(4), +(halfW * 2 * VS).toFixed(4)],
+      normal: [dir, 0, 0],
+      tint: 0xd9e8d2,
+      opacity: 0.42,
+    });
+  }
+}
+
+function buildMainWallsAndHalfTimber(g, glassList) {
+  const wainscotTop = GRADE + 14; // y = 30
+  // South wall
+  fillBox(g, A, GRADE, D - WALL_T + 1, B, wainscotTop, D, sWainscot);
+  fillBox(g, A, wainscotTop + 1, D - WALL_T + 1, B, FL1_Y, D, sPlasterLow);
+  fillBox(g, A, FL1_Y + 1, D - WALL_T + 1, B, PLATE_Y, D, sPlasterHigh);
+
+  // North wall
+  fillBox(g, A, GRADE, C, B, wainscotTop, C + WALL_T - 1, sWainscot);
+  fillBox(g, A, wainscotTop + 1, C, B, FL1_Y, C + WALL_T - 1, sPlasterLow);
+  fillBox(g, A, FL1_Y + 1, C, B, PLATE_Y, C + WALL_T - 1, sPlasterHigh);
+
+  // West wall
+  fillBox(g, A, GRADE, C, A + WALL_T - 1, wainscotTop, D, sWainscot);
+  fillBox(g, A, wainscotTop + 1, C, A + WALL_T - 1, FL1_Y, D, sPlasterLow);
+  fillBox(g, A, FL1_Y + 1, C, A + WALL_T - 1, PLATE_Y, D, sPlasterHigh);
+
+  // East wall
+  fillBox(g, B - WALL_T + 1, GRADE, C, B, wainscotTop, D, sWainscot);
+  fillBox(g, B - WALL_T + 1, wainscotTop + 1, C, B, FL1_Y, D, sPlasterLow);
+  fillBox(g, B - WALL_T + 1, FL1_Y + 1, C, B, PLATE_Y, D, sPlasterHigh);
+
+  // Stone corner quoins
+  const corners = [
+    [A, C, -1, -1],
+    [B, C, 1, -1],
+    [A, D, -1, 1],
+    [B, D, 1, 1],
+  ];
+  for (const [cx, cz, dx, dz] of corners) {
+    for (let y = GRADE; y <= FL1_Y; y += 6) {
+      const longX = ((y - GRADE) / 6) % 2 === 0;
+      const lenX = longX ? 7 : 4;
+      const lenZ = longX ? 4 : 7;
+      const x0 = dx < 0 ? cx - 2 : cx - lenX + 2;
+      const x1 = dx < 0 ? cx + lenX - 2 : cx + 2;
+      const z0 = dz < 0 ? cz - 2 : cz - lenZ + 2;
+      const z1 = dz < 0 ? cz + lenZ - 2 : cz + 2;
+      fillBox(g, x0, y, z0, x1, Math.min(FL1_Y, y + 4), z1, sQuoin);
+    }
+  }
+
+  // Projecting horizontal timber belt courses + stone drip ledge
+  for (const by of [wainscotTop, FL1_Y, PLATE_Y - 2]) {
+    const col = by === wainscotTop ? sQuoin : sTimber;
+    const thick = by === FL1_Y ? 3 : 2;
+    fillBox(g, A - 2, by, C - 2, B + 2, by + thick - 1, C, col);
+    fillBox(g, A - 2, by, D, B + 2, by + thick - 1, D + 2, col);
+    fillBox(g, A - 2, by, C - 2, A, by + thick - 1, D + 2, col);
+    fillBox(g, B, by, C - 2, B + 2, by + thick - 1, D + 2, col);
+  }
+
+  // Corbel brackets along second-floor belt course
+  for (let x = A + 10; x <= B - 10; x += 14) {
+    fillBox(g, x - 1, FL1_Y - 4, D + 1, x + 1, FL1_Y - 1, D + 3, sTimberDark);
+    fillBox(g, x - 1, FL1_Y - 4, C - 3, x + 1, FL1_Y - 1, C - 1, sTimberDark);
+  }
+  for (let z = C + 10; z <= D - 10; z += 14) {
+    fillBox(g, A - 3, FL1_Y - 4, z - 1, A - 1, FL1_Y - 1, z + 1, sTimberDark);
+    fillBox(g, B + 1, FL1_Y - 4, z - 1, B + 3, FL1_Y - 1, z + 1, sTimberDark);
+  }
+
+  // Exposed half-timber vertical studs + recessed plaster bays on all 4 facades
+  const xStuds = [A + 2, A + 26, A + 48, A + 82, A + 104, B - 2];
+  for (const sx of xStuds) {
+    fillBox(g, sx - 1, wainscotTop + 1, D - 1, sx + 1, PLATE_Y - 1, D + 1, sTimber);
+    fillBox(g, sx - 1, wainscotTop + 1, C - 1, sx + 1, PLATE_Y - 1, C + 1, sTimber);
+  }
+  for (let i = 0; i < xStuds.length - 1; i += 1) {
+    const x0 = xStuds[i] + 2;
+    const x1 = xStuds[i + 1] - 2;
+    if (x1 - x0 < 12) continue;
+    clearBox(g, x0 + 1, FL1_Y + 4, D, x1 - 1, PLATE_Y - 4, D);
+    clearBox(g, x0 + 1, FL1_Y + 4, C, x1 - 1, PLATE_Y - 4, C);
+    for (let k = 0; k < 7; k += 1) {
+      setVox(g, x0 + k, PLATE_Y - 3 - k, D, PAL.timber);
+      setVox(g, x1 - k, PLATE_Y - 3 - k, D, PAL.timber);
+      setVox(g, x0 + k, PLATE_Y - 3 - k, C, PAL.timber);
+      setVox(g, x1 - k, PLATE_Y - 3 - k, C, PAL.timber);
+    }
+  }
+
+  const zStuds = [C + 2, C + 26, C + 52, C + 78, D - 2];
+  for (const sz of zStuds) {
+    fillBox(g, A - 1, wainscotTop + 1, sz - 1, A + 1, PLATE_Y - 1, sz + 1, sTimber);
+    fillBox(g, B - 1, wainscotTop + 1, sz - 1, B + 1, PLATE_Y - 1, sz + 1, sTimber);
+  }
+  for (let i = 0; i < zStuds.length - 1; i += 1) {
+    const z0 = zStuds[i] + 2;
+    const z1 = zStuds[i + 1] - 2;
+    clearBox(g, A, FL1_Y + 4, z0 + 1, A, PLATE_Y - 4, z1 - 1);
+    clearBox(g, B, FL1_Y + 4, z0 + 1, B, PLATE_Y - 4, z1 - 1);
+    for (let k = 0; k < 7; k += 1) {
+      setVox(g, A, PLATE_Y - 3 - k, z0 + k, PAL.timber);
+      setVox(g, A, PLATE_Y - 3 - k, z1 - k, PAL.timber);
+      setVox(g, B, PLATE_Y - 3 - k, z0 + k, PAL.timber);
+      setVox(g, B, PLATE_Y - 3 - k, z1 - k, PAL.timber);
+    }
+  }
+
+  // Clear wide walk-in South main doorway
+  clearBox(g, DOOR_X0, GRADE, D - WALL_T + 1, DOOR_X1, DOOR_Y1, D + 1);
+  fillBox(g, DOOR_X0 - 3, GRADE, D - 1, DOOR_X0 - 1, DOOR_Y1 + 2, D + 2, sTimberDark);
+  fillBox(g, DOOR_X1 + 1, GRADE, D - 1, DOOR_X1 + 3, DOOR_Y1 + 2, D + 2, sTimberDark);
+  fillBox(g, DOOR_X0 - 4, DOOR_Y1 + 1, D - 1, DOOR_X1 + 4, DOOR_Y1 + 4, D + 2, sTimberDark);
+  // Half-open timber cottage door leaf swung inward on west jamb
+  fillBox(g, DOOR_X0, GRADE, D - 14, DOOR_X0 + 2, DOOR_Y1 - 1, D - 3, sPlank);
+  fillBox(g, DOOR_X0 + 2, GRADE + 18, D - 12, DOOR_X0 + 3, GRADE + 20, D - 10, PAL.brass, MAT_METAL);
+
+  // Secondary East apiary garden doorway
+  clearBox(g, B - WALL_T + 1, GRADE, 88, B + 1, GRADE + 38, 110);
+  fillBox(g, B - 1, GRADE, 86, B + 2, GRADE + 40, 87, sTimberDark);
+  fillBox(g, B - 1, GRADE, 111, B + 2, GRADE + 40, 112, sTimberDark);
+  fillBox(g, B - 1, GRADE + 39, 85, B + 2, GRADE + 41, 113, sTimberDark);
+
+  // Recessed mullioned windows with emerald shutters & purple lavender flowerboxes
+  buildRecessedWindow(g, 'south', 42, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'south', 124, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'south', 42, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'south', 83, FL1_Y + 14, FL1_Y + 32, 7, glassList, { shutters: true, flowerBox: false, archTop: true });
+  buildRecessedWindow(g, 'south', 124, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+
+  buildRecessedWindow(g, 'north', 44, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'north', 82, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'north', 122, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'north', 54, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'north', 110, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+
+  buildRecessedWindow(g, 'east', 46, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'east', 46, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'east', 96, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+
+  buildRecessedWindow(g, 'west', 38, GRADE + 20, GRADE + 38, 6, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'west', 102, GRADE + 18, GRADE + 38, 7, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'west', 38, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+  buildRecessedWindow(g, 'west', 102, FL1_Y + 12, FL1_Y + 30, 6, glassList, { shutters: true, flowerBox: true });
+}
+
+function buildThatchedRoofAndDormers(g, glassList) {
+  const over = 7;
+  const rx0 = A - over;
+  const rx1 = B + over;
+  const rz0 = C - over;
+  const rz1 = D + over;
+  const halfZ = (rz1 - rz0) * 0.5;
+  const zCenter = (rz0 + rz1) * 0.5;
+  const rise = RIDGE_Y - PLATE_Y;
+
+  for (let y = PLATE_Y - 2; y <= RIDGE_Y; y += 1) {
+    const t = Math.max(0, (y - PLATE_Y) / rise);
+    const insetZ = Math.round(t * (halfZ - 3));
+    const insetX = Math.round(t * 24);
+    const xa = rx0 + insetX;
+    const xb = rx1 - insetX;
+    const za = rz0 + insetZ;
+    const zb = rz1 - insetZ;
+    if (xa >= xb || za >= zb) break;
+
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        const isEdge = z <= za + 4 || z >= zb - 4 || x <= xa + 4 || x >= xb - 4 || y >= RIDGE_Y - 3;
+        if (!isEdge) continue;
+        const dxNorm = Math.abs((x - (A + B) * 0.5) / ((B - A) * 0.5));
+        const sagDrop = y > PLATE_Y + 4 && y < RIDGE_Y - 2 ? Math.round((1 - dxNorm * dxNorm) * 2) : 0;
+        setVox(g, x, y - sagDrop, z, thatchFn(x, y, z));
+      }
+    }
+  }
+
+  // Woven dark-thatch ridge cap beam with decorative crossed timber ridge finials
+  const ridgeX0 = rx0 + 22;
+  const ridgeX1 = rx1 - 22;
+  fillBox(g, ridgeX0, RIDGE_Y - 2, Math.round(zCenter) - 3, ridgeX1, RIDGE_Y + 2, Math.round(zCenter) + 3, timberFn(PAL.ridgeCap));
+  for (let x = ridgeX0 + 4; x <= ridgeX1 - 4; x += 10) {
+    fillBox(g, x, RIDGE_Y + 2, Math.round(zCenter) - 2, x + 2, RIDGE_Y + 3, Math.round(zCenter) + 2, sTimberDark);
+  }
+  for (const fx of [ridgeX0 + 1, ridgeX1 - 1]) {
+    fillBox(g, fx - 1, RIDGE_Y + 2, Math.round(zCenter) - 1, fx + 1, RIDGE_Y + 9, Math.round(zCenter) + 1, sTimberDark);
+    fillBox(g, fx, RIDGE_Y + 10, Math.round(zCenter), fx, RIDGE_Y + 12, Math.round(zCenter), PAL.brass, MAT_METAL);
+  }
+
+  // Exposed oak rafter tails under South & North overhanging thatch eaves
+  for (let x = A - 2; x <= B + 2; x += 10) {
+    fillBox(g, x, PLATE_Y - 4, D + 1, x + 1, PLATE_Y - 2, D + over - 1, sTimberDark);
+    fillBox(g, x, PLATE_Y - 4, C - over + 1, x + 1, PLATE_Y - 2, C - 1, sTimberDark);
+  }
+
+  // Dual Dormer Windows (South center & North center)
+  const dormers = [
+    { cx: 83, face: 'south', zFront: D - 2, zBack: D - 20, dir: 1 },
+    { cx: 82, face: 'north', zFront: C + 2, zBack: C + 20, dir: -1 },
+  ];
+  for (const dm of dormers) {
+    const dx0 = dm.cx - 11;
+    const dx1 = dm.cx + 11;
+    const dy0 = PLATE_Y + 4;
+    const dy1 = PLATE_Y + 22;
+    const zMin = Math.min(dm.zFront, dm.zBack);
+    const zMax = Math.max(dm.zFront, dm.zBack);
+    fillBox(g, dx0, dy0, zMin, dx1, dy1, zMax, sPlasterHigh);
+    clearBox(g, dx0 + 3, dy0 + 2, zMin + (dm.dir > 0 ? 0 : 3), dx1 - 3, dy1 - 3, zMax - (dm.dir > 0 ? 3 : 0));
+    clearBox(g, dm.cx - 6, dy0 + 3, dm.zFront - 2, dm.cx + 6, dy1 - 4, dm.zFront + 2);
+    fillBox(g, dm.cx - 7, dy0 + 2, dm.zFront, dm.cx + 7, dy0 + 2, dm.zFront + dm.dir, sTimber);
+    fillBox(g, dm.cx - 7, dy0 + 2, dm.zFront, dm.cx - 7, dy1 - 3, dm.zFront + dm.dir, sTimber);
+    fillBox(g, dm.cx + 7, dy0 + 2, dm.zFront, dm.cx + 7, dy1 - 3, dm.zFront + dm.dir, sTimber);
+    fillBox(g, dm.cx, dy0 + 3, dm.zFront, dm.cx, dy1 - 4, dm.zFront, sTimberDark);
+    for (let k = 0; k <= 9; k += 1) {
+      fillBox(g, dx0 - 3 + k, dy1 + k, zMin - 2, dx1 + 3 - k, dy1 + k + 1, zMax + 2, thatchFn);
+    }
+    glassList.push({
+      center: [toX(dm.cx), toY((dy0 + 3 + dy1 - 4) * 0.5), toZ(dm.zFront)],
+      size: [+(12 * VS).toFixed(4), +(11 * VS).toFixed(4), 0.04],
+      normal: [0, 0, dm.dir],
+      tint: 0xd9e8d2,
+      opacity: 0.42,
+    });
+  }
+}
+
+function buildSouthEntryPorchAndSign(g, clothList) {
+  const pyTop = GRADE + 42;
+  const postXs = [64, 72, 94, 102];
+  for (const px of postXs) {
+    fillBox(g, px - 1, GRADE, 140, px + 1, GRADE + 5, 142, sQuoin);
+    fillBox(g, px - 1, GRADE + 6, 140, px + 1, pyTop, 142, sTimber);
+  }
+  fillBox(g, 64, GRADE + 10, 141, 72, GRADE + 12, 141, sTimberDark);
+  fillBox(g, 94, GRADE + 10, 141, 102, GRADE + 12, 141, sTimberDark);
+  fillBox(g, 65, GRADE + 10, D + 1, 65, GRADE + 12, 141, sTimberDark);
+  fillBox(g, 101, GRADE + 10, D + 1, 101, GRADE + 12, 141, sTimberDark);
+  for (let z = D + 5; z <= 137; z += 6) {
+    fillBox(g, 65, GRADE, z, 65, GRADE + 10, z + 1, sPlank);
+    fillBox(g, 101, GRADE, z, 101, GRADE + 10, z + 1, sPlank);
+  }
+
+  fillBox(g, 62, pyTop, 139, 104, pyTop + 3, 143, sTimberDark);
+  for (let z = D + 1; z <= 147; z += 1) {
+    const drop = Math.floor((z - D) / 3);
+    fillBox(g, 60, pyTop + 11 - drop, z, 106, pyTop + 14 - drop, z, thatchFn);
+  }
+
+  // Wrought-iron bracket & hexagonal honeycomb signboard
+  fillBox(g, 103, pyTop - 2, 141, 118, pyTop - 1, 141, PAL.iron, MAT_METAL);
+  fillBox(g, 103, pyTop - 8, 141, 105, pyTop - 2, 141, PAL.iron, MAT_METAL);
+  for (let k = 0; k < 6; k += 1) {
+    setVox(g, 105 + k, pyTop - 7 + k, 141, PAL.iron, MAT_METAL);
+  }
+  fillBox(g, 109, pyTop - 6, 141, 109, pyTop - 2, 141, PAL.iron, MAT_METAL);
+  fillBox(g, 115, pyTop - 6, 141, 115, pyTop - 2, 141, PAL.iron, MAT_METAL);
+  fillBox(g, 107, pyTop - 16, 140, 117, pyTop - 7, 142, PAL.iron, MAT_METAL);
+  fillBox(g, 108, pyTop - 15, 140, 116, pyTop - 8, 142, PAL.hiveGold);
+  fillBox(g, 110, pyTop - 13, 140, 114, pyTop - 10, 142, PAL.honeyAmber);
+
+  // Warm hanging porch lantern on west porch post
+  fillBox(g, 56, pyTop - 2, 141, 63, pyTop - 1, 141, PAL.iron, MAT_METAL);
+  fillBox(g, 57, pyTop - 9, 140, 60, pyTop - 4, 142, PAL.iron, MAT_METAL);
+  fillBox(g, 58, pyTop - 8, 141, 59, pyTop - 5, 141, PAL.lampGlow, MAT_LAMP);
+
+  clothList.push(
+    {
+      id: 'porch_valance_west',
+      origin: [toX(68), toY(pyTop - 1), toZ(143.5)],
+      width: 0.62,
+      height: 0.42,
+      color: PAL.linen,
+      accentColor: PAL.linenTrim,
+      pin: 'top',
+    },
+    {
+      id: 'porch_valance_east',
+      origin: [toX(98), toY(pyTop - 1), toZ(143.5)],
+      width: 0.62,
+      height: 0.42,
+      color: PAL.linen,
+      accentColor: PAL.linenTrim,
+      pin: 'top',
+    },
+  );
+}
+
+function buildEastApiaryTerraceAndBasin(g, clothList) {
+  // Stone-curbed blooming purple lavender hedge along East & North-East perimeter
+  fillBox(g, 177, GRADE, TERR_Z0 + 3, 184, GRADE + 6, TERR_Z1 - 4, sWainscot);
+  fillBox(g, 178, GRADE + 7, TERR_Z0 + 5, 183, GRADE + 12, TERR_Z1 - 6, sFoliage);
+  for (let z = TERR_Z0 + 6; z <= TERR_Z1 - 10; z += 6) {
+    fillBox(g, 178, GRADE + 13, z, 182, GRADE + 17, z + 3, lavenderBloomFn);
+  }
+  fillBox(g, TERR_X0 + 4, GRADE, TERR_Z0 + 2, 175, GRADE + 5, TERR_Z0 + 8, sWainscot);
+  fillBox(g, TERR_X0 + 5, GRADE + 6, TERR_Z0 + 3, 174, GRADE + 10, TERR_Z0 + 7, sFoliage);
+  for (let x = TERR_X0 + 6; x <= 170; x += 6) {
+    fillBox(g, x, GRADE + 11, TERR_Z0 + 4, x + 3, GRADE + 14, TERR_Z0 + 6, lavenderBloomFn);
+  }
+
+  // Open-rafter oak timber apiary pergola shading the beehives
+  const pergTop = GRADE + 42;
+  for (const pz of [36, 76, 114]) {
+    fillBox(g, 172, GRADE, pz - 1, 174, pergTop, pz + 1, sTimber);
+    for (let k = 0; k < 5; k += 1) {
+      setVox(g, 171 - k, pergTop - 5 + k, pz, PAL.timberDark);
+    }
+  }
+  fillBox(g, 172, pergTop, 34, 174, pergTop + 2, 116, sTimberDark);
+  for (let z = 36; z <= 114; z += 10) {
+    fillBox(g, B + 1, pergTop + 2, z, 176, pergTop + 4, z + 1, sPlank);
+  }
+  fillBox(g, 166, pergTop + 5, 38, 175, pergTop + 7, 112, sFoliage);
+  for (let z = 42; z <= 108; z += 12) {
+    fillBox(g, 168, pergTop + 8, z, 173, pergTop + 10, z + 4, lavenderBloomFn);
+  }
+
+  // 4 Tiered Painted Wooden Langstroth Beehives on oak stands
+  const hiveColors = [PAL.hiveGold, PAL.hiveMint, PAL.hiveRose, PAL.hiveLilac];
+  const hiveZs = [44, 66, 88, 108];
+  for (let i = 0; i < 4; i += 1) {
+    const hz = hiveZs[i];
+    const hx = 160;
+    const paint = timberFn(hiveColors[i]);
+    const cream = plasterFn(PAL.hiveCream);
+    fillBox(g, hx - 6, GRADE, hz - 6, hx - 4, GRADE + 5, hz - 4, sTimberDark);
+    fillBox(g, hx + 4, GRADE, hz - 6, hx + 6, GRADE + 5, hz - 4, sTimberDark);
+    fillBox(g, hx - 6, GRADE, hz + 4, hx - 4, GRADE + 5, hz + 6, sTimberDark);
+    fillBox(g, hx + 4, GRADE, hz + 4, hx + 6, GRADE + 5, hz + 6, sTimberDark);
+    fillBox(g, hx - 6, GRADE + 5, hz - 6, hx + 6, GRADE + 6, hz + 6, sPlank);
+    fillBox(g, hx + 6, GRADE + 6, hz - 5, hx + 8, GRADE + 6, hz + 5, sPlank);
+    fillBox(g, hx - 5, GRADE + 7, hz - 5, hx + 5, GRADE + 14, hz + 5, paint);
+    clearBox(g, hx + 5, GRADE + 7, hz - 2, hx + 5, GRADE + 8, hz + 2);
+    fillBox(g, hx - 5, GRADE + 15, hz - 5, hx + 5, GRADE + 21, hz + 5, cream);
+    fillBox(g, hx - 5, GRADE + 22, hz - 5, hx + 5, GRADE + 25, hz + 5, paint);
+    fillBox(g, hx - 7, GRADE + 26, hz - 7, hx + 7, GRADE + 27, hz + 7, timberFn(PAL.copper));
+    fillBox(g, hx - 5, GRADE + 28, hz - 5, hx + 5, GRADE + 28, hz + 5, timberFn(PAL.copper));
+  }
+
+  // Terracotta honey jars near east cottage wall
+  for (const [jx, jz] of [[150, 56], [150, 62], [150, 118]]) {
+    fillBox(g, jx, GRADE, jz, jx + 3, GRADE + 5, jz + 3, stoneFn(PAL.terracotta, 4, 4, 4));
+    fillBox(g, jx + 1, GRADE + 6, jz + 1, jx + 2, GRADE + 7, jz + 2, PAL.honeyAmber);
+  }
+
+  // Dry-masonry shallow bee-drinking stone trough (ZERO baked water voxels)
+  fillBox(g, BASIN_X0, GRADE, BASIN_Z0, BASIN_X1, BASIN_RIM_Y, BASIN_Z1, stoneFn(PAL.stoneRim, 6, 4, 6));
+  clearBox(g, BASIN_X0 + 2, BASIN_FLOOR_Y + 1, BASIN_Z0 + 2, BASIN_X1 - 2, BASIN_RIM_Y + 2, BASIN_Z1 - 2);
+  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y - 1, BASIN_Z0 - 1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z0, sQuoin);
+  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y - 1, BASIN_Z1, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1 + 1, sQuoin);
+  fillBox(g, BASIN_X0 - 1, BASIN_RIM_Y - 1, BASIN_Z0, BASIN_X0, BASIN_RIM_Y, BASIN_Z1, sQuoin);
+  fillBox(g, BASIN_X1, BASIN_RIM_Y - 1, BASIN_Z0, BASIN_X1 + 1, BASIN_RIM_Y, BASIN_Z1, sQuoin);
+  fillBox(g, BASIN_X0 + 5, BASIN_FLOOR_Y + 1, BASIN_Z0 + 5, BASIN_X0 + 6, BASIN_FLOOR_Y + 2, BASIN_Z0 + 6, sWainscot);
+  fillBox(g, BASIN_X1 - 6, BASIN_FLOOR_Y + 1, BASIN_Z1 - 6, BASIN_X1 - 5, BASIN_FLOOR_Y + 2, BASIN_Z1 - 5, sWainscot);
+
+  clothList.push({
+    id: 'apiary_pergola_pennant',
+    origin: [toX(174.5), toY(pergTop - 6), toZ(114)],
+    width: 0.72,
+    height: 0.45,
+    color: PAL.hiveGold,
+    accentColor: PAL.timber,
+    pin: 'left',
+  });
+}
+
+function buildWestHearthChimneyAndRearAwning(g, clothList) {
+  // Exterior stepped stone & brick chimney breast on West wall
+  fillBox(g, CHIM_X0, GRADE, CHIM_Z0, CHIM_X1, FL1_Y, CHIM_Z1, sWainscot);
+  fillBox(g, CHIM_X0 + 1, FL1_Y + 1, CHIM_Z0 + 3, CHIM_X1 - 1, PLATE_Y + 22, CHIM_Z1 - 3, sBrick);
+  fillBox(g, CHIM_X0 + 2, PLATE_Y + 23, CHIM_Z0 + 6, CHIM_X1 - 2, CHIM_TOP_Y, CHIM_Z1 - 6, sBrick);
+  fillBox(g, CHIM_X0 + 1, CHIM_TOP_Y - 4, CHIM_Z0 + 5, CHIM_X1 - 1, CHIM_TOP_Y - 2, CHIM_Z1 - 5, sQuoin);
+  fillBox(g, CHIM_X0 + 1, CHIM_TOP_Y - 1, CHIM_Z0 + 5, CHIM_X1 - 1, CHIM_TOP_Y, CHIM_Z1 - 5, sBrick);
+
+  // Interior wax-melting hearth firebox opening
+  clearBox(g, FLUE_X0, GRADE + 2, CHIM_Z0 + 6, CHIM_X1 + 2, GRADE + 20, CHIM_Z1 - 6);
+  fillBox(g, CHIM_X1 + 1, GRADE, CHIM_Z0 + 3, CHIM_X1 + 8, GRADE + 1, CHIM_Z1 - 3, sQuoin);
+  fillBox(g, CHIM_X1, GRADE + 21, CHIM_Z0 + 4, CHIM_X1 + 4, GRADE + 23, CHIM_Z1 - 4, sTimberDark);
+  fillBox(g, FLUE_X0 + 1, GRADE + 2, CHIM_Z0 + 10, FLUE_X1 + 2, GRADE + 3, CHIM_Z1 - 10, PAL.emberGlow, MAT_LAMP);
+  fillBox(g, FLUE_X1 + 1, GRADE + 6, 68, FLUE_X1 + 4, GRADE + 10, 72, PAL.copper, MAT_METAL);
+
+  // True continuous unobstructed vertical hollow through-flue from firebox throat straight out crown
+  clearBox(g, FLUE_X0, GRADE + 6, FLUE_Z0, FLUE_X1, CHIM_TOP_Y + 4, FLUE_Z1);
+
+  // NW Firewood & Spare Hive-Frame Lean-to Shelter
+  fillBox(g, 11, GRADE, 27, 12, GRADE + 24, 28, sTimberDark);
+  fillBox(g, 11, GRADE, 48, 12, GRADE + 24, 49, sTimberDark);
+  for (let x = 10; x <= A; x += 1) {
+    const rise = Math.floor((x - 10) / 2);
+    fillBox(g, x, GRADE + 25 + rise, 25, x, GRADE + 26 + rise, 51, sPlank);
+  }
+  fillBox(g, 13, GRADE, 30, 17, GRADE + 12, 46, timberFn(PAL.plankLight));
+
+  // North Rear Herb & Lavender Drying Awning + Workbench
+  fillBox(g, 58, 0, 10, 108, GRADE - 1, C - 1, sPlinth);
+  fillBox(g, 58, GRADE - 2, 10, 108, GRADE - 1, C - 1, cobbleFn);
+  for (const px of [60, 106]) {
+    fillBox(g, px - 1, GRADE, 11, px + 1, GRADE + 34, 13, sTimber);
+  }
+  for (let z = 9; z <= C - 1; z += 1) {
+    const rise = Math.floor((z - 9) / 2);
+    fillBox(g, 57, GRADE + 35 + rise, z, 109, GRADE + 36 + rise, z, thatchFn);
+  }
+  fillBox(g, 66, GRADE, 12, 100, GRADE + 10, 17, sPlank);
+  fillBox(g, 70, GRADE + 11, 13, 73, GRADE + 16, 16, stoneFn(PAL.terracotta, 4, 4, 4));
+  fillBox(g, 92, GRADE + 11, 13, 95, GRADE + 16, 16, stoneFn(PAL.terracotta, 4, 4, 4));
+
+  clothList.push({
+    id: 'north_herb_drying_cloth',
+    origin: [toX(83), toY(GRADE + 34), toZ(12)],
+    width: 0.95,
+    height: 0.48,
+    color: PAL.linen,
+    accentColor: PAL.bloomA,
+    pin: 'top',
+  });
+
+  // Climbing emerald ivy vines on SW, NW, and NE corners
+  const ivyClusters = [
+    { x0: A - 1, x1: A, z0: 108, z1: 120, y0: GRADE + 2, y1: FL1_Y + 14 },
+    { x0: A + 4, x1: A + 18, z0: C - 1, z1: C, y0: GRADE + 4, y1: FL1_Y + 18 },
+    { x0: B - 16, x1: B - 4, z0: C - 1, z1: C, y0: GRADE + 2, y1: FL1_Y + 12 },
+  ];
+  for (const iv of ivyClusters) {
+    for (let y = iv.y0; y <= iv.y1; y += 4) {
+      for (let z = iv.z0; z <= iv.z1; z += 4) {
+        for (let x = iv.x0; x <= iv.x1; x += 4) {
+          if (((x + y + z) & 3) !== 0) {
+            fillBox(g, x, y, z, x + 1, y + 1, z + 1, sFoliage);
+          }
+        }
+      }
+    }
+  }
+}
+
+function buildWalkableInteriorAndLoft(g) {
+  fillBox(g, A + WALL_T, FL1_Y, C + WALL_T, B - WALL_T, FL1_Y + 2, D - WALL_T, plankFloorFn);
+  clearBox(g, 114, FL1_Y, 34, 138, FL1_Y + 3, 76);
+
+  const treads = 16;
+  for (let i = 0; i < treads; i += 1) {
+    const ty = GRADE + Math.round(((i + 1) * (FL1_Y + 2 - GRADE)) / treads);
+    const tz0 = 72 - i * 2;
+    fillBox(g, 118, ty - 2, tz0, 136, ty, tz0 + 2, sPlank);
+  }
+  fillBox(g, 113, FL1_Y + 3, 34, 114, FL1_Y + 15, 76, sTimber);
+  fillBox(g, 113, FL1_Y + 3, 75, 138, FL1_Y + 15, 76, sTimber);
+
+  fillBox(g, 42, GRADE, 32, 72, GRADE + 12, 46, sPlank);
+  fillBox(g, 48, GRADE + 13, 35, 58, GRADE + 22, 43, timberFn(PAL.copper));
+  fillBox(g, 62, GRADE + 13, 36, 66, GRADE + 18, 40, PAL.honeyAmber);
+
+  fillBox(g, 82, FL1_Y - 12, 74, 84, FL1_Y - 1, 76, PAL.iron, MAT_METAL);
+  fillBox(g, 78, FL1_Y - 13, 72, 88, FL1_Y - 11, 78, PAL.iron, MAT_METAL);
+  fillBox(g, 80, FL1_Y - 10, 74, 86, FL1_Y - 9, 76, PAL.lampGlow, MAT_LAMP);
+
+  fillBox(g, 34, FL1_Y + 3, 32, 62, FL1_Y + 18, 42, sTimber);
+  fillBox(g, 36, FL1_Y + 10, 34, 60, FL1_Y + 12, 40, PAL.hiveGold);
+  fillBox(g, 36, FL1_Y + 16, 34, 60, FL1_Y + 18, 40, lavenderBloomFn);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(GX, GY, GZ, VS);
+  const glassPanes = [];
+  const clothParts = [];
+
+  buildFoundationAndTerrace(g);
+  buildMainWallsAndHalfTimber(g, glassPanes);
+  buildThatchedRoofAndDormers(g, glassPanes);
+  buildSouthEntryPorchAndSign(g, clothParts);
+  buildEastApiaryTerraceAndBasin(g, clothParts);
+  buildWestHearthChimneyAndRearAwning(g, clothParts);
+  buildWalkableInteriorAndLoft(g);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    groundOffsetY: 0,
+    glassPanes: Object.freeze(glassPanes),
+    clothParts: Object.freeze(clothParts),
+    kineticParts: Object.freeze([]),
+  });
+
+  // Shift vertex buffers directly by ORIGIN_Y and sync buffer/object bounds for LOD0 & LOD1 zero-drift alignment
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += ORIGIN_Y;
+    }
+    if (buf.bounds?.min && buf.bounds?.max) {
+      buf.bounds.min.y = +(buf.bounds.min.y + ORIGIN_Y).toFixed(4);
+      buf.bounds.max.y = +(buf.bounds.max.y + ORIGIN_Y).toFixed(4);
+    }
+  }
+  h.groundOffsetY = 0;
+  h.bounds.min.y = ORIGIN_Y;
+  h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
+  h.object3D.bounds = h.bounds;
+
+  h.spec = spec;
+  h.facadePlan = facadePlan;
+  h.interiorMeta = interiorMeta;
+  h.glassPanes = Object.freeze(glassPanes);
+  h.clothParts = Object.freeze(clothParts);
+  h.kineticParts = Object.freeze([]);
+  h.kineticMetadata = Object.freeze([
+    Object.freeze({
+      id: 'honeycomb_iron_signboard',
+      kind: 'hanging_sign_sway',
+      pivot: Object.freeze([toX(112), toY(GRADE + 40), toZ(141)]),
+      axis: 'x',
+      amplitudeRad: 0.06,
+    }),
+    Object.freeze({
+      id: 'west_chimney_smoke_emitter',
+      kind: 'smoke_vent',
+      position: Object.freeze([toX(16.5), toY(CHIM_TOP_Y + 1), toZ(70)]),
+    }),
+  ]);
+
+  return h;
+}

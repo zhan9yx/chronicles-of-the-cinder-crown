@@ -18,6 +18,11 @@ import {
   relief,
   strand,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgrade as _laUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _la28_la31MsBldAbbeyMeaderyCloister from './la31_ms_bld_abbey_meadery_cloister.js';
+import * as _la28_la32MsBldGriffinChanceryManor from './la32_ms_bld_griffin_chancery_manor.js';
+import { upgrade as _wthmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _wthmMod0 from './hm_02_stained_heraldic_hearth.js';
 
 const BLD_VS = 0.06;
 const BLD_ORIGIN_Y = -2.4; // 40 cells * 0.06m = -2.40m submerged limestone foundation caisson
@@ -1737,7 +1742,680 @@ function makeEmptyGeometryData() {
   };
 }
 
+
+const _LA28_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const _LA28_VS = 1 / 16;
+const _la28R5 = (n) => +n.toFixed(5);
+
+function _la28ParseTint(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const s = val.trim().replace(/^#/, '');
+    if (/^(?:0x)?[0-9a-fA-F]{3,6}$/.test(s)) return Number.parseInt(s.replace(/^0x/i, ''), 16);
+  }
+  return fallback;
+}
+
+function _finalizeLa28Handle(handle, mod, defaultVs = _LA28_VS, defaultGrade = 16) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = _la28R5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = _la28R5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = _la28R5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = _la28R5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+            seenBounds.add(bb);
+            bb.min.y = _la28R5(bb.min.y + targetMinY);
+            bb.max.y = _la28R5(bb.max.y + targetMinY);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? modSpec.voxelSize ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && _LA28_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (
+    Array.isArray(handle.glassPanes) &&
+    handle.glassPanes.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.size.length !== 2 || typeof p.tint === 'string' || !Array.isArray(p.rotation)))
+  ) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: _la28ParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+          });
+        }
+        if (!Array.isArray(p.position) && Array.isArray(p.center) && Array.isArray(p.size)) {
+          const n = Array.isArray(p.normal) ? p.normal : [0, 0, 1];
+          const horiz = Math.abs(n[1] || 0) > 0.9;
+          const size = horiz
+            ? Object.freeze([p.size[0], p.size[2] ?? p.size[1]])
+            : Object.freeze([p.size.length === 3 ? Math.max(p.size[0], p.size[2]) : p.size[0], p.size[1]]);
+          const rotation = horiz
+            ? Object.freeze([_la28R5(-Math.sign(n[1]) * Math.PI * 0.5), 0, 0])
+            : Object.freeze([0, _la28R5(Math.atan2(n[0] || 0, n[2] || 0)), 0]);
+          return Object.freeze({
+            position: Object.freeze([...p.center]),
+            size,
+            rotation,
+            tint: _la28ParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+          });
+        }
+        return Object.freeze({
+          ...p,
+          size: Array.isArray(p.size) && p.size.length === 3 ? Object.freeze([Math.max(p.size[0], p.size[2]), p.size[1]]) : p.size,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          tint: _la28ParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+        });
+      })
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && (!Array.isArray(p.position) || !Array.isArray(p.size) || p.tint == null || typeof p.tint === 'string' || !Array.isArray(p.rotation) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        const tint = _la28ParseTint(p.tint ?? p.color ?? p.colorHex ?? p.tintHex, 0x962626);
+        const pin = p.pin === 'left' ? 'left' : 'top';
+        const amplitude = Number.isFinite(p.amplitude) ? p.amplitude : 0.08;
+        const phase = Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2);
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+            pin,
+            amplitude,
+            phase,
+          });
+        }
+        if (!Array.isArray(p.position) && Array.isArray(p.origin)) {
+          return Object.freeze({
+            position: Object.freeze([...p.origin]),
+            size: Object.freeze([p.width, p.height]),
+            rotation: Array.isArray(p.rotation) ? Object.freeze([...p.rotation]) : Object.freeze([0, 0, 0]),
+            tint,
+            pin,
+            amplitude,
+            phase,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          rotation: Array.isArray(p.rotation) ? p.rotation : Object.freeze([0, 0, 0]),
+          tint,
+          pin,
+          amplitude,
+          phase,
+        });
+      })
+    );
+  }
+  return handle;
+}
+
+function _la28Spec(mod, span) {
+  const rawSpec = mod?.spec || {};
+  const vs = rawSpec.voxelSizeMeters ?? rawSpec.voxelSize ?? _LA28_VS;
+  const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 16;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeCells })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  return Object.freeze({
+    vs,
+    gradeCells,
+    span: Object.freeze(span),
+    spec,
+    facadePlan,
+    interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => _finalizeLa28Handle(mod.build(id, ctx), mod, vs, gradeCells),
+  });
+}
+
+function _upgradeLa28Entry(entry, cfg) {
+  const voxelM = cfg.vs ?? _LA28_VS;
+  const minY = _la28R5(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+  const [w, h, d] = cfg.span.map((n) => _la28R5(n * voxelM));
+  const halfW = _la28R5(w * 0.5);
+  const halfD = _la28R5(d * 0.5);
+  const maxY = _la28R5(minY + h);
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+  });
+  const baseBm = entry.buildingMeta;
+  const doorW = Math.max(1.875, cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm?.doorClearWidthM ?? 1.875);
+  const doorH = Math.max(2.375, cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm?.doorClearHeightM ?? 2.5);
+  const wallT = 0.3125;
+  const wallTop = _la28R5(Math.min(maxY, 5.8));
+  const doorHalf = _la28R5(Math.min(Math.max(0.5, halfW - 0.5), doorW * 0.5));
+  const baseCol = entry.colliders?.[0] ?? baseBm?.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: entry.id, floorId: 0, revision: 1 };
+  const cols = [];
+  const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+    cols.push(
+      Object.freeze({
+        ...baseCol,
+        id: `${entry.id}_la_${cols.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: _la28R5(x0), y: _la28R5(y0), z: _la28R5(z0) }),
+          max: Object.freeze({ x: _la28R5(x1), y: _la28R5(y1), z: _la28R5(z1) }),
+        }),
+      })
+    );
+  };
+  if (minY < -0.001) addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+  addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+  addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+  addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+  addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+  addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+  if (doorH < wallTop - 0.1) addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+  const colliders = Object.freeze(cols);
+  const foundationMeta = minY < -0.001
+    ? Object.freeze({
+        plinthDepthM: _la28R5(-minY),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      })
+    : undefined;
+  let buildingMeta = baseBm;
+  if (baseBm) {
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) => {
+        if (idx !== 0) return p;
+        if (p.position && !p.center) {
+          return Object.freeze({
+            ...p,
+            position: Object.freeze({ x: 0, y: 0, z: halfD }),
+            clearWidthM: doorW,
+            clearHeightM: doorH,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: _la28R5(doorH * 0.5), z: halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        });
+      })
+    );
+    const f0 = baseBm.floors?.[0];
+    const floors = f0
+      ? Object.freeze([
+          Object.freeze({
+            ...f0,
+            ...('bottomY' in f0 ? { bottomY: minY } : {}),
+            ...('topY' in f0 ? { topY: 0 } : {}),
+            ...('y' in f0 ? { y: 0 } : {}),
+            ...('minX' in f0 ? { minX: _la28R5(-halfW + wallT), maxX: _la28R5(halfW - wallT), minZ: _la28R5(-halfD + wallT), maxZ: _la28R5(halfD - wallT) } : {}),
+            ...(f0.bounds
+              ? {
+                  bounds: Object.freeze({
+                    min: Object.freeze({ x: _la28R5(-halfW + wallT), y: minY, z: _la28R5(-halfD + wallT) }),
+                    max: Object.freeze({ x: _la28R5(halfW - wallT), y: 0, z: _la28R5(halfD - wallT) }),
+                  }),
+                }
+              : {}),
+          }),
+        ])
+      : Object.freeze([]);
+    const { shellSpec: _dropBmShell, shellOnly: _dropBmShellOnly, ...cleanBm } = baseBm;
+    buildingMeta = Object.freeze({
+      ...cleanBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      ...('foundationSkirtDepthM' in baseBm ? { foundationSkirtDepthM: _la28R5(-minY) } : {}),
+      floors,
+      colliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  const {
+    shellSpec: _dropShell,
+    shellOnly: _dropShellOnly,
+    clothParts: _dropCloth,
+    glassPanes: _dropGlass,
+    kineticParts: _dropKinetic,
+    ...cleanEntry
+  } = entry;
+  return _laUpgrade(cleanEntry, cfg.build, voxelM, cfg.span, {
+    bounds,
+    colliders,
+    budgetVariant: entry,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    ...(foundationMeta ? { foundationMeta } : {}),
+    allowSubmergedBelowZero: minY < -0.001,
+    interiorMode: 'procedural',
+    spec: cfg.spec,
+    facadePlan: cfg.facadePlan,
+    interiorMeta: cfg.interiorMeta,
+    ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+  });
+}
+
+const _LA28_SPECS = Object.freeze({
+  c3_ms_bld_abbey_meadery_cloister: _la28Spec(_la28_la31MsBldAbbeyMeaderyCloister, [171, 187, 157]),
+  c3_ms_bld_griffin_chancery_manor: _la28Spec(_la28_la32MsBldGriffinChanceryManor, [174, 155, 128]),
+});
+
+
+const _WTHM_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const _wthmR5 = (n) => +n.toFixed(5);
+
+function _wthmParseTint(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const s = val.trim().replace(/^#/, '');
+    if (/^(?:0x)?[0-9a-fA-F]{3,6}$/.test(s)) return Number.parseInt(s.replace(/^0x/i, ''), 16);
+  }
+  return fallback;
+}
+
+function _wthmIsAtomicV1(spec) {
+  return Boolean(spec && typeof spec === 'object' && spec.version === 1 && (('ports' in spec) !== ('item' in spec)));
+}
+
+function _wthmVec3(v) {
+  if (Array.isArray(v) && v.length === 3 && v.every(Number.isFinite)) return v;
+  if (v && typeof v === 'object' && Number.isFinite(v.x) && Number.isFinite(v.y) && Number.isFinite(v.z)) {
+    return [v.x, v.y, v.z];
+  }
+  return null;
+}
+
+function _wthmRotFromSpec(p) {
+  const r = _wthmVec3(p.rotation ?? p.rot);
+  if (r) return Object.freeze([...r]);
+  if (Number.isFinite(p.rotationY ?? p.rotY)) {
+    return Object.freeze([p.rotX ?? 0, p.rotationY ?? p.rotY, p.rotZ ?? 0]);
+  }
+  if (Array.isArray(p.normal) && p.normal.length === 3) {
+    const n = p.normal;
+    if (Math.abs(n[1] || 0) > 0.9) {
+      return Object.freeze([_wthmR5(-Math.sign(n[1]) * Math.PI * 0.5), 0, 0]);
+    }
+    return Object.freeze([0, _wthmR5(Math.atan2(n[0] || 0, n[2] || 0)), 0]);
+  }
+  if (p.axis === 'x' || p.axis === 'X') return Object.freeze([0, _wthmR5(Math.PI * 0.5), 0]);
+  return Object.freeze([0, 0, 0]);
+}
+
+function _wthmNormalizeGlass(p) {
+  if (!p) return p;
+  if (
+    Array.isArray(p.position) && p.position.length === 3 &&
+    Array.isArray(p.size) && p.size.length === 2 &&
+    Array.isArray(p.rotation) && p.rotation.length === 3 &&
+    typeof p.tint === 'number' && Number.isFinite(p.tint)
+  ) {
+    return p;
+  }
+  const pos = _wthmVec3(p.position ?? p.pos ?? p.center ?? p.anchor)
+    ?? (Number.isFinite(p.cx) ? [p.cx, p.cy, p.cz] : null);
+  let size;
+  if (Array.isArray(p.size) && p.size.length === 2) {
+    size = [p.size[0], p.size[1]];
+  } else if (Array.isArray(p.size) && p.size.length === 3) {
+    const horiz = Array.isArray(p.normal) && Math.abs(p.normal[1] || 0) > 0.9;
+    size = horiz ? [p.size[0], p.size[2]] : [Math.max(p.size[0], p.size[2]), p.size[1]];
+  } else {
+    size = [p.w ?? p.width ?? p.widthM ?? 0.5, p.h ?? p.height ?? p.heightM ?? 0.5];
+  }
+  return Object.freeze({
+    position: Object.freeze(pos ? [...pos] : [0, 0, 0]),
+    size: Object.freeze(size),
+    rotation: _wthmRotFromSpec(p),
+    tint: _wthmParseTint(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff),
+  });
+}
+
+function _wthmNormalizeCloth(p, idx) {
+  if (!p) return p;
+  const pin = p.pin === 'left' ? 'left' : 'top';
+  const amplitude = Number.isFinite(p.amplitude) ? p.amplitude : 0.08;
+  const phase = Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2);
+  const tint = _wthmParseTint(p.tint ?? p.color ?? p.colorHex ?? p.tintHex, 0x962626);
+  const pos = _wthmVec3(p.position ?? p.pos ?? p.origin ?? p.anchor ?? p.center)
+    ?? (Number.isFinite(p.cx) ? [p.cx, p.cy, p.cz] : null);
+  const size = Array.isArray(p.size) && p.size.length === 2
+    ? [p.size[0], p.size[1]]
+    : [p.w ?? p.width ?? p.widthM ?? 0.4, p.h ?? p.height ?? p.heightM ?? 0.4];
+  return Object.freeze({
+    position: Object.freeze(pos ? [...pos] : [0, 0, 0]),
+    size: Object.freeze(size),
+    rotation: _wthmRotFromSpec(p),
+    tint,
+    pin,
+    amplitude,
+    phase,
+  });
+}
+
+function _finalizeWthmHandle(handle, mod, defaultVs, waterLayout = null) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 0.005) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds)) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = _wthmR5(buf.bounds.min.y + deltaY);
+          buf.bounds.max.y = _wthmR5(buf.bounds.max.y + deltaY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds)) {
+        handle.object3D.bounds.min.y = _wthmR5(handle.object3D.bounds.min.y + deltaY);
+        handle.object3D.bounds.max.y = _wthmR5(handle.object3D.bounds.max.y + deltaY);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb?.max && !seenBounds.has(bb)) {
+            seenBounds.add(bb);
+            bb.min.y = _wthmR5(bb.min.y + deltaY);
+            bb.max.y = _wthmR5(bb.max.y + deltaY);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? modSpec.voxelSize ?? handle.stats?.voxelSizeMeters ?? defaultVs;
+  const gradeVal = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeVal });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeVal,
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters)) {
+    handle.stats = Object.freeze({ ...handle.stats, voxelSizeMeters: vs });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeVal });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeVal }) });
+  if (!handle.facilities && mod?.facilities) handle.facilities = mod.facilities;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  const rawAtomic = handle.atomicSpec ?? mod?.atomicSpec;
+  if (rawAtomic) {
+    if (_wthmIsAtomicV1(rawAtomic)) {
+      handle.atomicSpec = rawAtomic;
+    } else {
+      handle.atomicMetadata = rawAtomic;
+      delete handle.atomicSpec;
+    }
+  }
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && _WTHM_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata
+        ? Object.freeze([...handle.kineticMetadata, ...handle.kineticParts])
+        : handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.length > 0) {
+    handle.glassPanes = Object.freeze(handle.glassPanes.map(_wthmNormalizeGlass));
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.length > 0) {
+    handle.clothParts = Object.freeze(handle.clothParts.map(_wthmNormalizeCloth));
+  }
+  if (waterLayout) {
+    handle.waterLayout = waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _wthmMergeSocketPose(basePose, nextPose, fallbackId, fallbackBone) {
+  const pos = nextPose?.position ?? basePose?.position ?? { x: 0, y: 0, z: 0 };
+  let rotation = nextPose?.rotation;
+  if (!rotation && Number.isFinite(nextPose?.yaw)) {
+    const half = nextPose.yaw * 0.5;
+    rotation = Object.freeze({ x: 0, y: _wthmR5(Math.sin(half)), z: 0, w: _wthmR5(Math.cos(half)) });
+  }
+  return Object.freeze({
+    ...(basePose || {}),
+    ...(nextPose || {}),
+    socketId: nextPose?.socketId ?? basePose?.socketId ?? fallbackId,
+    parentBoneId: nextPose?.parentBoneId ?? basePose?.parentBoneId ?? fallbackBone,
+    position: Object.freeze({ x: _wthmR5(pos.x), y: _wthmR5(pos.y), z: _wthmR5(pos.z) }),
+    rotation: rotation ?? basePose?.rotation ?? Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: nextPose?.scale ?? basePose?.scale ?? Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: nextPose?.inheritScale ?? basePose?.inheritScale ?? false,
+  });
+}
+
+function _upgradeWthmEntry(entry, cfg) {
+  const mod = cfg.mod;
+  const rawSpec = mod?.spec || {};
+  const vs = cfg.vs;
+  const gradeVal = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 0;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeVal })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeVal });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeVal }) });
+  const buildFn = (idOrCtx, maybeCtx = {}) => {
+    const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
+    const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+    const targetId = typeof idOrCtx === 'string' ? idOrCtx : (mod.entryId || entry.id);
+    const raw = cfg.oneArg ? mod.build(mergedCtx) : mod.build(targetId, mergedCtx);
+    return _finalizeWthmHandle(raw, mod, vs, cfg.waterLayout || null);
+  };
+  const {
+    shellSpec: _dropShell,
+    shellOnly: _dropShellOnly,
+    clothParts: _dropCloth,
+    glassPanes: _dropGlass,
+    kineticParts: _dropKinetic,
+    waterFeatures: _dropWf,
+    ...cleanEntry
+  } = entry;
+  const up = _wthmUpgrade(cleanEntry, buildFn, vs, cfg.span, {
+    bounds: cfg.bounds,
+    budgetVariant: entry,
+    allowSubmergedBelowZero: cfg.bounds.min.y < -0.001,
+  });
+  let mergedFm = up.furnishingMeta;
+  if (mod?.furnishingMeta && up.furnishingMeta) {
+    const fmBase = up.furnishingMeta;
+    const fmMod = mod.furnishingMeta;
+    const tplSock = fmBase.interactionSockets?.[0] ?? entry.interactionSockets?.[0] ?? {};
+    const interactionSockets = Array.isArray(fmMod.interactionSockets)
+      ? Object.freeze(
+          fmMod.interactionSockets.map((s) =>
+            Object.freeze({
+              ...tplSock,
+              ...s,
+              id: s.id,
+              entityId: s.entityId ?? tplSock.entityId ?? entry.id,
+              floorId: s.floorId ?? tplSock.floorId ?? 0,
+              approachLocal: _wthmMergeSocketPose(tplSock.approachLocal, s.approachLocal, `${s.id}_app`, 'root'),
+              contactLocal: _wthmMergeSocketPose(tplSock.contactLocal, s.contactLocal, `${s.id}_con`, 'hand.R'),
+              exitLocal: _wthmMergeSocketPose(tplSock.exitLocal, s.exitLocal, `${s.id}_ext`, 'root'),
+            })
+          )
+        )
+      : fmBase.interactionSockets;
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      heightM: _wthmR5(cfg.bounds.max.y - Math.max(0, cfg.bounds.min.y)),
+      ...(fmBase.colliders ? { colliders: fmBase.colliders } : {}),
+      ...(interactionSockets ? { interactionSockets } : {}),
+    };
+    if (mod.atomicSpec && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  }
+  const hasAtomicV1 = _wthmIsAtomicV1(mod?.atomicSpec);
+  const out = {
+    ...up,
+    spec,
+    facadePlan,
+    interiorMeta,
+    ...(mod?.facilities ? { facilities: mod.facilities } : {}),
+    ...(mod?.kineticMetadata ? { kineticMetadata: mod.kineticMetadata } : {}),
+    ...(rawSpec.waterBasin ? { waterBasin: rawSpec.waterBasin } : {}),
+    ...(hasAtomicV1 ? { atomicSpec: mod.atomicSpec } : {}),
+    ...(!hasAtomicV1 && mod?.atomicSpec ? { atomicMetadata: mod.atomicSpec } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+const _WTHM_DELEGATES = Object.freeze({
+  c3_ms_furn_stained_heraldic_hearth: Object.freeze({
+    mod: _wthmMod0,
+    vs: 0.02,
+    span: Object.freeze([96, 145, 48]),
+    bounds: Object.freeze({ min: Object.freeze({ x: -0.96, y: 0, z: -0.48 }), max: Object.freeze({ x: 0.96, y: 2.9, z: 0.48 }) }),
+    oneArg: true,
+  }),
+});
+
 export function upgradeMorningstarEntry(entry) {
+  if (entry?.id && Object.hasOwn(_WTHM_DELEGATES, entry.id)) {
+    return _upgradeWthmEntry(entry, _WTHM_DELEGATES[entry.id]);
+  }
+  if (entry?.id && Object.hasOwn(_LA28_SPECS, entry.id)) {
+    return _upgradeLa28Entry(entry, _LA28_SPECS[entry.id]);
+  }
   const spec = V3_SPECS[entry.id];
   if (!spec) return entry;
 

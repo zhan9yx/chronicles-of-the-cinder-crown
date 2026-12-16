@@ -1,0 +1,117 @@
+{
+  "wave": "LA33",
+  "generatedAt": "2026-12-16T11:25:35.034Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c4_as_lab_starfall_resonator_vault",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la33_as_lab_starfall_resonator_vault.js",
+      "bytes": 37655,
+      "sha256": "642f6b9fc8b7432556c8ae83002386157107e1beae633b5f99edf44e95781715",
+      "footprintM2": 96.04,
+      "lod0Vertices": 147500,
+      "lod1Vertices": 55352,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_cw_bld_grand_brass_orrery_rotunda",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/la33_cw_bld_grand_brass_orrery_rotunda.js",
+      "bytes": 28438,
+      "sha256": "6ce338170cab53eeb3fd427adb42b3713f42830f8e6b67de8f9c33e36e4cd98c",
+      "footprintM2": 93.84,
+      "lod0Vertices": 171384,
+      "lod1Vertices": 90596,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_cw_prem_chronometer_lens_tinker_shop",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/la33_cw_prem_chronometer_lens_tinker_shop.js",
+      "bytes": 30594,
+      "sha256": "ba717e574d64c1a5c73f73c540f7502d69e82a5f6b902873e3317c43d2296f41",
+      "footprintM2": 88.1,
+      "lod0Vertices": 63448,
+      "lod1Vertices": 29700,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_ca_bld_blast_furnace_trip_hammer_foundry",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_bld_blast_furnace_trip_hammer_foundry.js",
+      "bytes": 32997,
+      "sha256": "fe70dbe9d941124af47e42ca5ec59fe9805afe0abe1b5506490b66bcead7917b",
+      "footprintM2": 118.94,
+      "lod0Vertices": 91500,
+      "lod1Vertices": 47840,
+      "draws": 3,
+      "bufMinY": -1.25
+    },
+    {
+      "entryId": "c4_ca_lab_minecart_turntable_switchhouse",
+      "modulePath": "src/content/packs/cultures/copperanvil_deepforge_railworks/la33_ca_lab_minecart_turntable_switchhouse.js",
+      "bytes": 34894,
+      "sha256": "642a4c7881aa660fe3cd8bde5ed72647fcbcbb19d82af6bc41102de62ad892a2",
+      "footprintM2": 108.93,
+      "lod0Vertices": 89416,
+      "lod1Vertices": 41192,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_eb_bld_silverloom_brocade_atelier",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_bld_silverloom_brocade_atelier.js",
+      "bytes": 39539,
+      "sha256": "ef451a2288b03e3eca2c6d66abc89fe00be809e650d73d1002d6bd0bea43dab6",
+      "footprintM2": 101.51,
+      "lod0Vertices": 136276,
+      "lod1Vertices": 64772,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_eb_prem_moonpetal_perfumery_boutique",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/la33_eb_prem_moonpetal_perfumery_boutique.js",
+      "bytes": 25271,
+      "sha256": "2194bf60f3c27815281415383d700657078c6ff12449f46fffaf9004d6d72112",
+      "footprintM2": 81.57,
+      "lod0Vertices": 117820,
+      "lod1Vertices": 60652,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_gh_bld_drydock_gantry_ropewalk_shed",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_drydock_gantry_ropewalk_shed.js",
+      "bytes": 31327,
+      "sha256": "e04bdbcdc6b047fc445d718378bf545a8e8c933c935f25f293b3cfaf8697a716",
+      "footprintM2": 109.52,
+      "lod0Vertices": 94084,
+      "lod1Vertices": 40812,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_gh_bld_maritime_prize_auction_rotunda",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/la33_gh_bld_maritime_prize_auction_rotunda.js",
+      "bytes": 33302,
+      "sha256": "59fe39b9be46c9589154709da15584c772552d44eeb73dbc89e22d8ee453e1b0",
+      "footprintM2": 133.69,
+      "lod0Vertices": 193300,
+      "lod1Vertices": 83956,
+      "draws": 3,
+      "bufMinY": -1.25
+    },
+    {
+      "entryId": "c4_it_bld_frostpass_portcullis_tollgate",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/la33_it_bld_frostpass_portcullis_tollgate.js",
+      "bytes": 33594,
+      "sha256": "9e2313b8e8c26514316c6aaa7a6675bb7acb30b21f27123a0caca248216295d1",
+      "footprintM2": 93.93,
+      "lod0Vertices": 113232,
+      "lod1Vertices": 44068,
+      "draws": 4,
+      "bufMinY": -1
+    }
+  ]
+}

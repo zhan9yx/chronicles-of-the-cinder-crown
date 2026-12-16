@@ -1,0 +1,824 @@
+{
+  "wave": "LA28",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "buildings": [
+    {
+      "status": "PASS",
+      "entryId": "c7_town_defense_barbican_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_defense_barbican_t2.js",
+      "bytes": 28773,
+      "sha256": "000d71e5a8044cf1116f07e8e993ab55b9d6cc44b4e3d1af682edcfb7b09c4f5",
+      "lod0": {
+        "vertices": 111940,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 71864,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 72.83,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -1,
+          "z": -3.5313
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 11.1875,
+          "z": 3.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 194.89,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 54.781,
+          "relief": 0.531,
+          "contrast": 0.047,
+          "blankM": 1,
+          "corner": [
+            20,
+            23
+          ]
+        },
+        "rear": {
+          "areaM2": 54.781,
+          "relief": 0.531,
+          "contrast": 0.047,
+          "blankM": 1,
+          "corner": [
+            20,
+            23
+          ]
+        },
+        "left": {
+          "areaM2": 42.664,
+          "relief": 0.552,
+          "contrast": 0.051,
+          "blankM": 1,
+          "corner": [
+            20,
+            23
+          ]
+        },
+        "right": {
+          "areaM2": 42.664,
+          "relief": 0.583,
+          "contrast": 0.041,
+          "blankM": 1,
+          "corner": [
+            20,
+            23
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_guild_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_guild_t3.js",
+      "bytes": 45168,
+      "sha256": "be125a372665a68f4055a45e26b75be479d576a483adb563ed7c366d91f4b36f",
+      "lod0": {
+        "vertices": 233484,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 73124,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 108.66,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -1,
+          "z": -4.75
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 13,
+          "z": 4.75
+        }
+      },
+      "channels": {
+        "glassPanes": 26,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 263.064,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 76.727,
+          "relief": 0.705,
+          "contrast": 0.131,
+          "blankM": 1.438,
+          "corner": [
+            82,
+            20
+          ]
+        },
+        "rear": {
+          "areaM2": 76.727,
+          "relief": 0.678,
+          "contrast": 0.122,
+          "blankM": 1.438,
+          "corner": [
+            89,
+            20
+          ]
+        },
+        "left": {
+          "areaM2": 54.805,
+          "relief": 0.623,
+          "contrast": 0.123,
+          "blankM": 0.938,
+          "corner": [
+            72,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 54.805,
+          "relief": 0.682,
+          "contrast": 0.127,
+          "blankM": 1.063,
+          "corner": [
+            71,
+            26
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_housing_rowhouse_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_housing_rowhouse_t2.js",
+      "bytes": 32953,
+      "sha256": "27ab19773a41a218713262292bbe6bc4dd91dd64bacb8fa7baf8cf860f63e78d",
+      "lod0": {
+        "vertices": 98716,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 60884,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 107.02,
+      "bounds": {
+        "min": {
+          "x": -6.4375,
+          "y": -1,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 6.4375,
+          "y": 9.6875,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 30,
+        "clothParts": 6
+      },
+      "areaM2": 182.078,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 56.512,
+          "relief": 0.668,
+          "contrast": 0.059,
+          "blankM": 0.75,
+          "corner": [
+            99,
+            71
+          ]
+        },
+        "rear": {
+          "areaM2": 56.512,
+          "relief": 0.647,
+          "contrast": 0.041,
+          "blankM": 0.75,
+          "corner": [
+            99,
+            71
+          ]
+        },
+        "left": {
+          "areaM2": 34.527,
+          "relief": 0.53,
+          "contrast": 0.076,
+          "blankM": 1.313,
+          "corner": [
+            70,
+            23
+          ]
+        },
+        "right": {
+          "areaM2": 34.527,
+          "relief": 0.53,
+          "contrast": 0.08,
+          "blankM": 1.313,
+          "corner": [
+            70,
+            23
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_lord_manor_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_lord_manor_t3.js",
+      "bytes": 27983,
+      "sha256": "92596f9b0f87b51aee646365f10aa190e3aa8673e18b53eb2579325a3a462474",
+      "lod0": {
+        "vertices": 213948,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 88948,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 109.12,
+      "bounds": {
+        "min": {
+          "x": -5.7813,
+          "y": -1,
+          "z": -4.7188
+        },
+        "max": {
+          "x": 5.7813,
+          "y": 13.0625,
+          "z": 4.7188
+        }
+      },
+      "channels": {
+        "glassPanes": 28,
+        "clothParts": 6
+      },
+      "areaM2": 245.782,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 73.633,
+          "relief": 0.546,
+          "contrast": 0.344,
+          "blankM": 0.938,
+          "corner": [
+            49,
+            39
+          ]
+        },
+        "rear": {
+          "areaM2": 73.633,
+          "relief": 0.536,
+          "contrast": 0.347,
+          "blankM": 1,
+          "corner": [
+            98,
+            75
+          ]
+        },
+        "left": {
+          "areaM2": 49.258,
+          "relief": 0.51,
+          "contrast": 0.379,
+          "blankM": 0.938,
+          "corner": [
+            49,
+            38
+          ]
+        },
+        "right": {
+          "areaM2": 49.258,
+          "relief": 0.52,
+          "contrast": 0.388,
+          "blankM": 0.938,
+          "corner": [
+            84,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_market_arcade_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_market_arcade_t3.js",
+      "bytes": 27644,
+      "sha256": "49f5b5ae52687524e27c47a571a5e59bf4a22bfd9fa78c4441cc0ee80e00a712",
+      "lod0": {
+        "vertices": 120948,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 67728,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 129.55,
+      "bounds": {
+        "min": {
+          "x": -6.2813,
+          "y": -1,
+          "z": -5.1563
+        },
+        "max": {
+          "x": 6.2813,
+          "y": 9.3125,
+          "z": 5.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 12,
+        "kineticMetadata": 2
+      },
+      "areaM2": 229.5,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 64.875,
+          "relief": 0.51,
+          "contrast": 0.318,
+          "blankM": 1.688,
+          "corner": [
+            93,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 64.875,
+          "relief": 0.495,
+          "contrast": 0.333,
+          "blankM": 1.688,
+          "corner": [
+            93,
+            21
+          ]
+        },
+        "left": {
+          "areaM2": 49.875,
+          "relief": 0.51,
+          "contrast": 0.315,
+          "blankM": 1.25,
+          "corner": [
+            78,
+            21
+          ]
+        },
+        "right": {
+          "areaM2": 49.875,
+          "relief": 0.52,
+          "contrast": 0.304,
+          "blankM": 1.25,
+          "corner": [
+            78,
+            21
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c7_town_tavern_t3",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la28_town_tavern_t3.js",
+      "bytes": 35381,
+      "sha256": "74fe1f3c062fcf7434b71c5babc0d68c751ea1bb1ff1f0720d109412d797ca0e",
+      "lod0": {
+        "vertices": 104468,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 68560,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 118.95,
+      "bounds": {
+        "min": {
+          "x": -6.5625,
+          "y": -1,
+          "z": -4.5313
+        },
+        "max": {
+          "x": 6.5625,
+          "y": 12.6875,
+          "z": 4.5313
+        }
+      },
+      "channels": {
+        "glassPanes": 36,
+        "clothParts": 8
+      },
+      "areaM2": 272.494,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 85.059,
+          "relief": 0.597,
+          "contrast": 0.121,
+          "blankM": 1.75,
+          "corner": [
+            72,
+            122
+          ]
+        },
+        "rear": {
+          "areaM2": 85.059,
+          "relief": 0.489,
+          "contrast": 0.145,
+          "blankM": 1.938,
+          "corner": [
+            72,
+            76
+          ]
+        },
+        "left": {
+          "areaM2": 51.188,
+          "relief": 0.546,
+          "contrast": 0.172,
+          "blankM": 1.063,
+          "corner": [
+            74,
+            23
+          ]
+        },
+        "right": {
+          "areaM2": 51.188,
+          "relief": 0.522,
+          "contrast": 0.165,
+          "blankM": 1.688,
+          "corner": [
+            69,
+            23
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_rural_mistfen_reed_herb_drying_yard",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_mistfen_reed_herb_drying_yard.js",
+      "bytes": 26138,
+      "sha256": "ccccf56041f14e9a12402bc569ada59e726d8ea5c2fa9d69c0a5cd0520f83e65",
+      "lod0": {
+        "vertices": 156232,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 71076,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 77.36,
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -1,
+          "z": -3.8438
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 8.625,
+          "z": 3.8438
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 122.312,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 33.547,
+          "relief": 0.585,
+          "contrast": 0.245,
+          "blankM": 0.938,
+          "corner": [
+            30,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 33.547,
+          "relief": 0.475,
+          "contrast": 0.3,
+          "blankM": 1.188,
+          "corner": [
+            67,
+            67
+          ]
+        },
+        "left": {
+          "areaM2": 27.609,
+          "relief": 0.554,
+          "contrast": 0.263,
+          "blankM": 0.813,
+          "corner": [
+            32,
+            67
+          ]
+        },
+        "right": {
+          "areaM2": 27.609,
+          "relief": 0.45,
+          "contrast": 0.432,
+          "blankM": 1.688,
+          "corner": [
+            22,
+            21
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_beekeeper_lavender_apiary_cottage",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_beekeeper_lavender_apiary_cottage.js",
+      "bytes": 42530,
+      "sha256": "d2f55b57f014f07804c1dd25387016ff2f372061bb27c58a558dbadf055fc0c7",
+      "lod0": {
+        "vertices": 182472,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 95476,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 102.21,
+      "bounds": {
+        "min": {
+          "x": -5.5625,
+          "y": -1,
+          "z": -4.5938
+        },
+        "max": {
+          "x": 5.5625,
+          "y": 9.3125,
+          "z": 4.5938
+        }
+      },
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4,
+        "kineticMetadata": 2
+      },
+      "areaM2": 167.444,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 46.07,
+          "relief": 0.657,
+          "contrast": 0.12,
+          "blankM": 0.75,
+          "corner": [
+            76,
+            16
+          ]
+        },
+        "rear": {
+          "areaM2": 46.07,
+          "relief": 0.538,
+          "contrast": 0.187,
+          "blankM": 1.625,
+          "corner": [
+            70,
+            71
+          ]
+        },
+        "left": {
+          "areaM2": 37.652,
+          "relief": 0.497,
+          "contrast": 0.139,
+          "blankM": 1.563,
+          "corner": [
+            58,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 37.652,
+          "relief": 0.607,
+          "contrast": 0.159,
+          "blankM": 0.563,
+          "corner": [
+            63,
+            47
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_carpenter_sawhorse_joinery",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_carpenter_sawhorse_joinery.js",
+      "bytes": 27230,
+      "sha256": "76a48d5616bf8790155c294f05569cb1885573bb06346e8bc7050fe0d88a81bd",
+      "lod0": {
+        "vertices": 142084,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 65524,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 97.49,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -1,
+          "z": -4.4063
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 9.5625,
+          "z": 4.4063
+        }
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 4
+      },
+      "areaM2": 155.374,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 46.406,
+          "relief": 0.665,
+          "contrast": 0.169,
+          "blankM": 1,
+          "corner": [
+            93,
+            77
+          ]
+        },
+        "rear": {
+          "areaM2": 46.406,
+          "relief": 0.598,
+          "contrast": 0.233,
+          "blankM": 0.938,
+          "corner": [
+            49,
+            39
+          ]
+        },
+        "left": {
+          "areaM2": 31.281,
+          "relief": 0.598,
+          "contrast": 0.252,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            75
+          ]
+        },
+        "right": {
+          "areaM2": 31.281,
+          "relief": 0.571,
+          "contrast": 0.204,
+          "blankM": 1.25,
+          "corner": [
+            64,
+            70
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_forester_antler_trophy_cabin",
+      "modulePath": "src/content/packs/buildings_rural/la28_rur_forester_antler_trophy_cabin.js",
+      "bytes": 39014,
+      "sha256": "c16d6d79d97827b241a617b5c88897b489bb399bdb33bd3888d625de1797a778",
+      "lod0": {
+        "vertices": 171628,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 44072,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 94.67,
+      "bounds": {
+        "min": {
+          "x": -5.1875,
+          "y": -1,
+          "z": -4.5625
+        },
+        "max": {
+          "x": 5.1875,
+          "y": 10,
+          "z": 4.5625
+        }
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 4,
+        "kineticMetadata": 1
+      },
+      "areaM2": 147.344,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 40.039,
+          "relief": 0.698,
+          "contrast": 0.194,
+          "blankM": 0.688,
+          "corner": [
+            133,
+            74
+          ]
+        },
+        "rear": {
+          "areaM2": 40.039,
+          "relief": 0.499,
+          "contrast": 0.207,
+          "blankM": 1.188,
+          "corner": [
+            93,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 33.633,
+          "relief": 0.604,
+          "contrast": 0.154,
+          "blankM": 1.813,
+          "corner": [
+            31,
+            21
+          ]
+        },
+        "right": {
+          "areaM2": 33.633,
+          "relief": 0.609,
+          "contrast": 0.221,
+          "blankM": 0.688,
+          "corner": [
+            82,
+            28
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

@@ -1,0 +1,772 @@
+/**
+ * @file src/content/packs/buildings_rural/la29_rur_lakeside_angler_net_boathouse.js
+ * LA29 Seat 2 Dedicated Mastercraft Architecture Module:
+ * `c5_rur_lakeside_angler_net_boathouse` (Lakeside Stilted Net-Drying Angler Boathouse / 临水吊脚晒网渔屋)
+ *
+ * Signature Lakeside Stilted Timber Boathouse & Net-Drying Loft Architecture:
+ *  1. Grounded Fieldstone Embankment & Dry-Carved Boathouse Boat Slip (STRICTLY ZERO BAKED WATER
+ *     VOXELS): 16-cell (-1.00m) solid lakebed stone foundation skirt with zero ground-offset drift
+ *     on both LOD0 and LOD1 (`bufMinY = bounds.min.y = -1.00m`, `groundOffsetY = 0`), a cleanly
+ *     carved dry cobblestone boat-slip berth and timber slipway rollers on the West flank beneath
+ *     tarred-oak pilings (exact `floorY`, `rimY`, `waterLevelY`, inlet and outlet registered in
+ *     `spec.waterBasin` and `interiorMeta.waterBasins`), and a moored oak fishing skiff.
+ *  2. Jettied Two-Story Weathered-Timber Facades & Draped Fishing Nets: open Front boat-slip arch
+ *     portal, cantilevered Front & Rear 2F net-drying timber balconies, West oar-and-net rack,
+ *     East fish-curing & firewood lean-to, stepped fieldstone corner piers (`steppedPier`),
+ *     projecting 2F timber pilasters and belt-course moldings, deeply recessed shuttered lakeside
+ *     windows & brass storm lanterns (`glassPanes`), and draped hemp fishing nets & sailcloth
+ *     awnings (`clothParts`, strictly `pin: 'top'`).
+ *  3. East Fish-Smoking Stone Hearth & True Vertical Unobstructed Flue: 1F stone smokehouse
+ *     fireplace with glowing alder coals and a continuous 4x4 unobstructed vertical hollow flue
+ *     rising straight through the 2F loft and shingle roof out the open stone chimney crown
+ *     (+9.50m), registered in `interiorMeta.facilities.hearths`.
+ *  4. Walkable Two-Story Boathouse Interior: 1F boat-slip catwalk, tackle workshop, rod racks,
+ *     wicker fish creels, and solid oak staircase ascending to the 2F angler living and net-mending
+ *     loft with bunk bed, mending table, and gable hoist beam.
+ *
+ * Strict hygiene: zero Unicode emoji, zero spaced middle-dot, zero external IP names, zero
+ * Mithril, zero smooth Three.js primitives, zero baked water voxels, empty `kineticParts`.
+ */
+
+import { shadeColorHex } from '../../../core/VoxelCraftKernel.js';
+import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c5_rur_lakeside_angler_net_boathouse';
+
+const VS = 1 / 16; // 0.0625m architectural grain
+const GRADE = 16; // 16 * 0.0625m = 1.00m solid lakebed stone foundation skirt -> minY = -1.00m
+const ORIGIN_Y = -(GRADE * VS);
+
+const MAT_METAL = 'forged_metal';
+const MAT_LAMP = 'emissive_lamp';
+
+const DIM_X = 216;
+const DIM_Y = 180;
+const DIM_Z = 168;
+
+const A = 28;
+const B = 188;
+const C = 32;
+const D = 128;
+const MID_X = 108;
+const MID_Z = 80;
+
+const FLOOR1_Y = 20; // +0.25m timber pier & tackle workshop floor
+const FLOOR2_Y = 72; // +3.50m jettied 2F angler loft & net-drying gallery
+const PLATE_Y = 112; // +6.00m weathered shingle roof eave plate
+const RIDGE_Y = 152; // +8.50m pitched lakeside gable ridge
+const CHIMNEY_TOP_Y = 168; // +9.50m stone fish-smoker chimney crown
+
+// West covered boathouse boat-slip channel (STRICTLY ZERO BAKED WATER VOXELS)
+const SLIP_BASIN = Object.freeze({
+  x0: 34,
+  x1: 86,
+  z0: 46,
+  z1: 138,
+  floorY: 12, // -0.25m dry carved stone slipway floor
+  waterLevelY: 16, // 0.00m lakeside water surface level
+  rimY: 20, // +0.25m timber dock catwalk rim
+});
+
+// Weathered lakeside timber, fieldstone, hemp-net & sea-slate palette
+const PAL = Object.freeze({
+  stoneDeep: 0x4c5259,
+  plinthA: 0x616870,
+  plinthB: 0x50565e,
+  quoin: 0x7d858f,
+  cobbleSlip: 0x5c5b56,
+  timberTar: 0x3b2f26,
+  timberWeathered: 0x6b5a4b,
+  timberPlank: 0x8c735b,
+  wallPlaster: 0xd9d2c3,
+  wallAged: 0xc2baa9,
+  shingleMain: 0x4b5c66,
+  shingleAlt: 0x3b4a52,
+  shutterTeal: 0x3c5f69,
+  netHemp: 0xb8a482,
+  sailCream: 0xe3dac8,
+  sailBlue: 0x446b7d,
+  corkFloat: 0xc97b42,
+  iron: 0x343a42,
+  brass: 0xc49543,
+  lanternGlow: 0xffcf70,
+  hearthGlow: 0xff6e29,
+  skiffWood: 0x996d45,
+  quiltRed: 0x943f38,
+});
+
+function toLocalX(gx) {
+  return +((gx - DIM_X * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +((gy - GRADE) * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
+}
+
+const waterBasinDescriptor = Object.freeze({
+  id: 'boathouse_west_covered_boat_slip',
+  bakedWaterVoxels: false,
+  minX: toLocalX(SLIP_BASIN.x0 + 2),
+  maxX: toLocalX(SLIP_BASIN.x1 - 2),
+  minZ: toLocalZ(SLIP_BASIN.z0 + 2),
+  maxZ: toLocalZ(SLIP_BASIN.z1 - 1),
+  floorY: toLocalY(SLIP_BASIN.floorY),
+  waterLevelY: toLocalY(SLIP_BASIN.waterLevelY),
+  rimY: toLocalY(SLIP_BASIN.rimY),
+  suggestedWaterSurfaceY: toLocalY(SLIP_BASIN.waterLevelY),
+  inlet: Object.freeze({
+    x: toLocalX(Math.floor((SLIP_BASIN.x0 + SLIP_BASIN.x1) / 2)),
+    y: toLocalY(SLIP_BASIN.waterLevelY),
+    z: toLocalZ(SLIP_BASIN.z1 - 2),
+  }),
+  outlet: Object.freeze({
+    x: toLocalX(Math.floor((SLIP_BASIN.x0 + SLIP_BASIN.x1) / 2)),
+    y: toLocalY(SLIP_BASIN.floorY + 1),
+    z: toLocalZ(SLIP_BASIN.z0 + 3),
+  }),
+});
+
+const hearthFacilities = Object.freeze([
+  Object.freeze({
+    id: 'boathouse_east_fish_smoker_hearth',
+    room: 'tackle_workshop_and_smoker_1f',
+    fireboxCenter: Object.freeze({ x: toLocalX(174), y: toLocalY(FLOOR1_Y + 6), z: toLocalZ(78) }),
+    flueBounds: Object.freeze({
+      minX: toLocalX(174),
+      maxX: toLocalX(177),
+      minZ: toLocalZ(76),
+      maxZ: toLocalZ(79),
+      baseY: toLocalY(FLOOR1_Y + 4),
+      topY: toLocalY(CHIMNEY_TOP_Y + 2),
+    }),
+    openToSky: true,
+  }),
+]);
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID_X,
+  grade: GRADE,
+  plate: PLATE_Y,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  ownerNum: 518,
+  name: '临水吊脚晒网渔屋',
+  nameEn: 'Lakeside Stilted Net-Drying Angler Boathouse',
+  lore: '伸向湖湾浅滩的双层吊脚挑楼渔家船屋，下层粗木桩基与干砌船坞滑道旁系靠木舢板与鱼篓，上层外挑木廊垂挂晾晒渔网、浮标串与暖光防风马灯。',
+  polityId: 'kingdom_greyharbor_south',
+  buildingRole: 'lakeside_angler_boathouse',
+  massingTopology: 'jettied_upper',
+  stories: 2,
+  doorClearWidthM: 1.75,
+  voxelSize: VS,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE_Y,
+  crown: CHIMNEY_TOP_Y,
+  plan: Object.freeze([A, B, C, D]),
+  waterBasin: waterBasinDescriptor,
+  tags: Object.freeze(['rural', 'c5_rework', 'angler_boathouse', 'jettied_upper', 'weathered_commoner', 'greyharbor_south']),
+});
+
+export const interiorMeta = Object.freeze({
+  interiorMode: 'procedural',
+  stories: 2,
+  floors: 2,
+  storyHeightsMeters: Object.freeze([3.25, 2.5]),
+  plan: Object.freeze({
+    minX: toLocalX(A + 5),
+    maxX: toLocalX(B - 5),
+    minZ: toLocalZ(C + 5),
+    maxZ: toLocalZ(D - 5),
+    a: A,
+    b: B,
+    c: C,
+    d: D,
+    mid: MID_X,
+    grade: GRADE,
+    plate: PLATE_Y,
+  }),
+  waterBasins: Object.freeze([waterBasinDescriptor]),
+  facilities: Object.freeze({
+    hearths: hearthFacilities,
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'covered_boat_slip_bay_1f',
+      name: '一层船坞泊位与栈道',
+      floor: 1,
+      floorY: toLocalY(FLOOR1_Y),
+      ceilingY: toLocalY(FLOOR2_Y - 2),
+      bounds: Object.freeze({
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(96),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
+      }),
+      passable: true,
+      features: Object.freeze(['dry_carved_cobblestone_boat_slip', 'moored_wooden_skiff_and_oars', 'timber_dock_catwalk']),
+    }),
+    Object.freeze({
+      id: 'tackle_workshop_and_smoker_1f',
+      name: '一层渔具整理与熏鱼炉间',
+      floor: 1,
+      floorY: toLocalY(FLOOR1_Y),
+      ceilingY: toLocalY(FLOOR2_Y - 2),
+      bounds: Object.freeze({
+        minX: toLocalX(97),
+        maxX: toLocalX(B - 5),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
+      }),
+      passable: true,
+      features: Object.freeze(['east_fish_smoker_hearth_with_true_flue', 'angler_rod_and_creel_bench', 'solid_oak_staircase']),
+    }),
+    Object.freeze({
+      id: 'angler_net_mending_loft_2f',
+      name: '二层晒网挑廊与渔夫寝阁',
+      floor: 2,
+      floorY: toLocalY(FLOOR2_Y),
+      ceilingY: toLocalY(PLATE_Y - 2),
+      bounds: Object.freeze({
+        minX: toLocalX(A + 5),
+        maxX: toLocalX(B - 5),
+        minZ: toLocalZ(C + 5),
+        maxZ: toLocalZ(D - 5),
+      }),
+      passable: true,
+      features: Object.freeze(['net_drying_balcony', 'net_mending_table', 'angler_bunk_bed', 'gable_hoist_beam']),
+    }),
+  ]),
+});
+
+function box(g, x0, x1, y0, y1, z0, z1, col, mat) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.set(x, y, z, col, mat);
+      }
+    }
+  }
+}
+
+function clearBox(g, x0, x1, y0, y1, z0, z1) {
+  const xa = Math.max(0, Math.min(x0, x1));
+  const xb = Math.min(g.dimX - 1, Math.max(x0, x1));
+  const ya = Math.max(0, Math.min(y0, y1));
+  const yb = Math.min(g.dimY - 1, Math.max(y0, y1));
+  const za = Math.max(0, Math.min(z0, z1));
+  const zb = Math.min(g.dimZ - 1, Math.max(z0, z1));
+  for (let y = ya; y <= yb; y += 1) {
+    for (let z = za; z <= zb; z += 1) {
+      for (let x = xa; x <= xb; x += 1) {
+        g.clear(x, y, z);
+      }
+    }
+  }
+}
+
+function stoneTone(x, y, z) {
+  const course = Math.floor(y / 5);
+  const block = Math.floor((x + z + (course % 2) * 4) / 8);
+  const h = (course * 23 + block * 17) & 7;
+  if (h === 0) return PAL.quoin;
+  if (h < 4) return PAL.plinthA;
+  return PAL.plinthB;
+}
+
+function measureOccupied(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minY = g.dimY;
+  let maxY = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  for (let i = 0; i < g.cells.length; i += 1) {
+    if (!g.cells[i]) continue;
+    const x = i % g.dimX;
+    const z = Math.floor(i / g.dimX) % g.dimZ;
+    const y = Math.floor(i / g._strideY);
+    if (x < minX) minX = x;
+    if (x > maxX) maxX = x;
+    if (y < minY) minY = y;
+    if (y > maxY) maxY = y;
+    if (z < minZ) minZ = z;
+    if (z > maxZ) maxZ = z;
+  }
+  return {
+    minX,
+    maxX,
+    minY,
+    maxY,
+    minZ,
+    maxZ,
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function buildFoundationDryBoatSlipAndSkiff(g) {
+  // 1. Solid fieldstone lakebed foundation skirt (y = 0 .. GRADE) -> minY = -1.00m
+  for (let y = 0; y <= GRADE; y += 1) {
+    for (let z = C - 10; z <= D + 18; z += 1) {
+      for (let x = A - 10; x <= B + 10; x += 1) {
+        g.set(x, y, z, stoneTone(x, y, z));
+      }
+    }
+  }
+  // Raised pier deck & workshop floor (y = GRADE + 1 .. FLOOR1_Y)
+  for (let y = GRADE + 1; y <= FLOOR1_Y; y += 1) {
+    for (let z = C - 4; z <= D + 14; z += 1) {
+      for (let x = A - 4; x <= B + 4; x += 1) {
+        const plank = Math.floor(x / 4) % 2 === 0 ? PAL.timberPlank : PAL.timberWeathered;
+        g.set(x, y, z, y === FLOOR1_Y ? plank : stoneTone(x, y, z));
+      }
+    }
+  }
+
+  // 2. Carve CLEAN DRY Cobblestone Boat-Slip Berth (STRICTLY ZERO BAKED WATER VOXELS!)
+  clearBox(g, SLIP_BASIN.x0 + 2, SLIP_BASIN.x1 - 2, SLIP_BASIN.floorY + 1, FLOOR1_Y + 2, SLIP_BASIN.z0 + 2, SLIP_BASIN.z1 + 8);
+  // Dry cobblestone slipway floor & timber slip rollers
+  box(g, SLIP_BASIN.x0 + 2, SLIP_BASIN.x1 - 2, SLIP_BASIN.floorY, SLIP_BASIN.floorY, SLIP_BASIN.z0 + 2, SLIP_BASIN.z1 + 4, PAL.cobbleSlip);
+  for (let rz = SLIP_BASIN.z0 + 10; rz <= SLIP_BASIN.z1 - 4; rz += 12) {
+    box(g, SLIP_BASIN.x0 + 8, SLIP_BASIN.x1 - 8, SLIP_BASIN.floorY + 1, SLIP_BASIN.floorY + 2, rz, rz + 2, PAL.timberTar);
+  }
+
+  // Heavy tarred-oak dock pilings framing the dry boat slip & front pier apron
+  for (const px of [A - 4, SLIP_BASIN.x0, SLIP_BASIN.x1, 128, 160, B + 4]) {
+    box(g, px - 2, px + 2, GRADE - 4, FLOOR1_Y + 10, D + 11, D + 15, PAL.timberTar);
+  }
+  // Front-East timber dock steps & wooden bollard railing
+  box(g, 118, 158, GRADE + 1, GRADE + 2, D + 14, D + 18, PAL.plinthA);
+  box(g, 120, 156, GRADE + 3, FLOOR1_Y, D + 10, D + 14, PAL.timberPlank);
+  box(g, SLIP_BASIN.x1 + 2, 118, FLOOR1_Y + 8, FLOOR1_Y + 10, D + 12, D + 13, PAL.timberWeathered);
+  box(g, 158, B + 4, FLOOR1_Y + 8, FLOOR1_Y + 10, D + 12, D + 13, PAL.timberWeathered);
+
+  // 3. Moored Wooden Fishing Skiff (舢板) resting neatly on dry slipway rollers (x = 48..72, z = 62..118)
+  box(g, 50, 70, SLIP_BASIN.floorY + 3, SLIP_BASIN.floorY + 5, 66, 114, PAL.skiffWood);
+  box(g, 54, 66, SLIP_BASIN.floorY + 3, SLIP_BASIN.floorY + 6, 60, 66, PAL.skiffWood);
+  box(g, 54, 66, SLIP_BASIN.floorY + 3, SLIP_BASIN.floorY + 6, 114, 122, PAL.skiffWood);
+  box(g, 49, 51, SLIP_BASIN.floorY + 5, SLIP_BASIN.floorY + 10, 66, 114, PAL.timberPlank);
+  box(g, 69, 71, SLIP_BASIN.floorY + 5, SLIP_BASIN.floorY + 10, 66, 114, PAL.timberPlank);
+  box(g, 51, 69, SLIP_BASIN.floorY + 8, SLIP_BASIN.floorY + 9, 84, 88, PAL.timberWeathered);
+  box(g, 51, 69, SLIP_BASIN.floorY + 8, SLIP_BASIN.floorY + 9, 100, 104, PAL.timberWeathered);
+}
+
+function buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw) {
+  // 1. 1F Stone & Weathered-Timber Boathouse Walls (y = FLOOR1_Y + 1 .. FLOOR2_Y)
+  for (let y = FLOOR1_Y + 1; y <= FLOOR2_Y; y += 1) {
+    const isStoneBase = y <= FLOOR1_Y + 14;
+    for (let x = A; x <= B; x += 1) {
+      const col = isStoneBase ? stoneTone(x, y, D) : (y % 5 === 0 ? PAL.timberTar : PAL.timberWeathered);
+      for (let t = 0; t < 5; t += 1) {
+        g.set(x, y, C + t, col);
+        g.set(x, y, D - t, col);
+      }
+    }
+    for (let z = C; z <= D; z += 1) {
+      const col = isStoneBase ? stoneTone(A, y, z) : (y % 5 === 0 ? PAL.timberTar : PAL.timberWeathered);
+      for (let t = 0; t < 5; t += 1) {
+        g.set(A + t, y, z, col);
+        g.set(B - t, y, z, col);
+      }
+    }
+  }
+
+  // Carve Wide Open Front (+Z) Boat-Slip Arch Portal (x = 36..84, y = FLOOR1_Y + 1 .. FLOOR1_Y + 38)
+  clearBox(g, 36, 84, FLOOR1_Y + 1, FLOOR1_Y + 36, D - 7, D + 3);
+  box(g, 34, 86, FLOOR1_Y + 36, FLOOR1_Y + 39, D - 2, D + 3, PAL.timberTar);
+  // Front-East Landside Angler Workshop Doorway (x = 124..152, clear width 1.75m)
+  clearBox(g, 124, 152, FLOOR1_Y + 1, FLOOR1_Y + 34, D - 7, D + 3);
+  box(g, 122, 154, FLOOR1_Y + 34, FLOOR1_Y + 37, D - 1, D + 3, PAL.timberTar);
+  // Hanging brass storm lanterns flanking both portals
+  for (const lx of [34, 86, 121, 155]) {
+    box(g, lx - 1, lx + 1, FLOOR1_Y + 26, FLOOR1_Y + 31, D + 2, D + 4, PAL.lanternGlow, MAT_LAMP);
+    box(g, lx - 2, lx + 2, FLOOR1_Y + 32, FLOOR1_Y + 33, D + 1, D + 5, PAL.brass, MAT_METAL);
+    glassRaw.push({ gx: lx, gy: FLOOR1_Y + 28.5, gz: D + 4.5, rot: [0, 0, 0], size: [0.25, 0.3125], tint: 0xffcf70 });
+  }
+  // Rear (-Z) lakeside rear supply doorway
+  clearBox(g, 124, 148, FLOOR1_Y + 1, FLOOR1_Y + 32, C - 2, C + 6);
+  box(g, 122, 150, FLOOR1_Y + 32, FLOOR1_Y + 34, C - 3, C + 1, PAL.timberTar);
+
+  // 2. Four-Way Jettied 2F Angler Living Loft & Wrap-Around Net-Drying Balconies
+  const jA = A - 4;
+  const jB = B + 4;
+  const jC = C - 4;
+  const jD = D + 4;
+  box(g, jA, jB, FLOOR2_Y - 3, FLOOR2_Y, jC, jD, PAL.timberTar);
+  for (let z = C + 5; z <= D - 5; z += 1) {
+    for (let x = A + 5; x <= B - 5; x += 1) {
+      g.set(x, FLOOR2_Y, z, z % 6 === 0 ? PAL.timberTar : PAL.timberPlank);
+    }
+  }
+  // Carved oak jetty corbel brackets on all 4 elevations
+  for (let x = A + 6; x <= B - 6; x += 16) {
+    for (const side of [-1, 1]) {
+      const zBase = side < 0 ? C : D;
+      box(g, x - 1, x + 1, FLOOR2_Y - 7, FLOOR2_Y - 3, zBase, zBase + side * 4, PAL.timberTar);
+    }
+  }
+  for (let z = C + 8; z <= D - 8; z += 16) {
+    for (const side of [-1, 1]) {
+      const xBase = side < 0 ? A : B;
+      box(g, xBase, xBase + side * 4, FLOOR2_Y - 7, FLOOR2_Y - 3, z - 1, z + 1, PAL.timberTar);
+    }
+  }
+
+  // 2F Lime-Plaster & Weathered-Timber Half-Framed Walls (y = FLOOR2_Y + 1 .. PLATE_Y)
+  for (let y = FLOOR2_Y + 1; y <= PLATE_Y; y += 1) {
+    const isRail = y <= FLOOR2_Y + 2 || y === FLOOR2_Y + 20 || y >= PLATE_Y - 2;
+    for (let x = jA; x <= jB; x += 1) {
+      const isPost = Math.abs((x - jA) % 20) <= 1 || x <= jA + 3 || x >= jB - 3;
+      const col = isRail || isPost ? PAL.timberWeathered : PAL.wallPlaster;
+      for (let t = 0; t < 4; t += 1) {
+        g.set(x, y, jC + t, t === 0 ? col : PAL.wallAged);
+        g.set(x, y, jD - t, t === 0 ? col : PAL.wallAged);
+      }
+    }
+    for (let z = jC; z <= jD; z += 1) {
+      const isPost = Math.abs((z - jC) % 16) <= 1 || z <= jC + 3 || z >= jD - 3;
+      const col = isRail || isPost ? PAL.timberWeathered : PAL.wallPlaster;
+      for (let t = 0; t < 4; t += 1) {
+        g.set(jA + t, y, z, t === 0 ? col : PAL.wallAged);
+        g.set(jB - t, y, z, t === 0 ? col : PAL.wallAged);
+      }
+    }
+  }
+  clearBox(g, jA + 4, jB - 4, FLOOR2_Y + 1, PLATE_Y - 2, jC + 4, jD - 4);
+
+  // Projecting 2F Front (+Z) & Rear (-Z) Net-Drying Gallery Balconies
+  box(g, jA + 4, jB - 4, FLOOR2_Y - 2, FLOOR2_Y, jD + 1, jD + 11, PAL.timberTar);
+  for (let bx = jA + 6; bx <= jB - 6; bx += 8) {
+    box(g, bx, bx + 1, FLOOR2_Y + 1, FLOOR2_Y + 11, jD + 10, jD + 11, PAL.timberPlank);
+  }
+  box(g, jA + 4, jB - 4, FLOOR2_Y + 11, FLOOR2_Y + 13, jD + 9, jD + 11, PAL.timberTar);
+  for (let cx = jA + 12; cx <= jB - 12; cx += 14) {
+    box(g, cx - 1, cx + 1, FLOOR2_Y + 8, FLOOR2_Y + 10, jD + 12, jD + 13, PAL.corkFloat);
+  }
+
+  // Rear (-Z) 2F Net-Drying Balcony & 1F Fish-Cleaning Porch Bench
+  box(g, jA + 12, jB - 12, FLOOR2_Y - 2, FLOOR2_Y, jC - 9, jC - 1, PAL.timberTar);
+  for (let bx = jA + 14; bx <= jB - 14; bx += 8) {
+    box(g, bx, bx + 1, FLOOR2_Y + 1, FLOOR2_Y + 11, jC - 9, jC - 8, PAL.timberPlank);
+  }
+  box(g, jA + 12, jB - 12, FLOOR2_Y + 11, FLOOR2_Y + 13, jC - 9, jC - 7, PAL.timberTar);
+  for (const px of [jA + 16, 92, jB - 16]) {
+    box(g, px - 1, px + 1, FLOOR1_Y + 1, FLOOR2_Y - 2, jC - 8, jC - 6, PAL.timberTar);
+  }
+  box(g, 42, 86, FLOOR1_Y + 1, FLOOR1_Y + 10, C - 8, C - 2, PAL.timberPlank);
+
+  // West (-X) Exterior Oar-and-Net Drying Frame & East (+X) Fish-Curing Lean-To Rack
+  for (const [sideX, dir] of [[A, -1], [B, 1]]) {
+    const xOut = sideX + dir * 8;
+    const xMin = Math.min(sideX + dir * 2, xOut);
+    const xMax = Math.max(sideX + dir * 2, xOut);
+    for (const pz of [46, 80, 114]) {
+      box(g, xOut - 1, xOut + 1, FLOOR1_Y + 1, FLOOR1_Y + 34, pz - 1, pz + 1, PAL.timberTar);
+    }
+    box(g, xMin, xMax, FLOOR1_Y + 33, FLOOR1_Y + 36, 44, 116, PAL.shingleAlt);
+    box(g, xMin, xMax, FLOOR1_Y + 10, FLOOR1_Y + 12, 46, 114, PAL.timberPlank);
+    box(g, xMin, xMax, FLOOR1_Y + 21, FLOOR1_Y + 23, 46, 114, PAL.timberPlank);
+    // Projecting 2F side timber balconies / net rails
+    const jSide = dir < 0 ? jA : jB;
+    box(g, Math.min(jSide + dir, jSide + dir * 6), Math.max(jSide + dir, jSide + dir * 6), FLOOR2_Y - 2, FLOOR2_Y, 44, 116, PAL.timberTar);
+    for (let bz = 46; bz <= 114; bz += 8) {
+      box(g, jSide + dir * 5, jSide + dir * 6, FLOOR2_Y + 1, FLOOR2_Y + 10, bz, bz + 1, PAL.timberPlank);
+    }
+    box(g, jSide + dir * 5, jSide + dir * 6, FLOOR2_Y + 10, FLOOR2_Y + 12, 44, 116, PAL.timberTar);
+  }
+
+  // Projecting 2F Timber Pilasters & Horizontal Belt-Course Moldings across all 4 elevations
+  for (const px of [jA + 4, 82, 134, jB - 4]) {
+    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jC - 3, jC - 1, PAL.timberTar);
+    box(g, px - 2, px + 2, FLOOR2_Y + 1, PLATE_Y, jD + 1, jD + 3, PAL.timberTar);
+  }
+  for (const pz of [jC + 4, MID_Z, jD - 4]) {
+    box(g, jA - 3, jA - 1, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberTar);
+    box(g, jB + 1, jB + 3, FLOOR2_Y + 1, PLATE_Y, pz - 2, pz + 2, PAL.timberTar);
+  }
+  for (const sy of [FLOOR2_Y + 6, PLATE_Y - 4]) {
+    box(g, jA, jB, sy, sy + 1, jC - 2, jC - 1, PAL.timberPlank);
+    box(g, jA, jB, sy, sy + 1, jD + 1, jD + 2, PAL.timberPlank);
+    box(g, jA - 2, jA - 1, sy, sy + 1, jC, jD, PAL.timberPlank);
+    box(g, jB + 1, jB + 2, sy, sy + 1, jC, jD, PAL.timberPlank);
+  }
+
+  // 3. Four-Facade Stepped Fieldstone Piers & Shuttered Lakeside Windows
+  const frontStamp = wallFrame(g, 'front', D);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+  for (const px of [A + 4, 96, B - 4]) {
+    steppedPier(frontStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.quoin });
+    steppedPier(rearStamp, { center: px, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.quoin });
+  }
+  for (const pz of [C + 5, 62, 98, D - 5]) {
+    steppedPier(leftStamp, { center: pz, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.quoin });
+    steppedPier(rightStamp, { center: pz, base: GRADE, spring: FLOOR2_Y - 2, half: 4, stone: PAL.plinthA, trim: PAL.quoin });
+  }
+
+  const addWin = (face, plane, center, sillY, wHalf, h) => {
+    const topY = sillY + h;
+    const isZ = face === 'front' || face === 'rear';
+    const dir = face === 'front' || face === 'right' ? 1 : -1;
+    if (isZ) {
+      clearBox(g, center - wHalf, center + wHalf, sillY, topY, plane - dir * 5, plane + dir * 2);
+      box(g, center - wHalf - 2, center + wHalf + 2, sillY - 2, sillY - 1, plane - dir * 1, plane + dir * 3, PAL.timberTar);
+      box(g, center - wHalf - 2, center + wHalf + 2, topY + 1, topY + 2, plane - dir * 1, plane + dir * 3, PAL.timberTar);
+      box(g, center, center, sillY, topY, plane - dir * 2, plane - dir * 1, PAL.timberPlank);
+      box(g, center - wHalf - 4, center - wHalf - 2, sillY, topY, plane + dir * 1, plane + dir * 2, PAL.shutterTeal);
+      box(g, center + wHalf + 2, center + wHalf + 4, sillY, topY, plane + dir * 1, plane + dir * 2, PAL.shutterTeal);
+      glassRaw.push({
+        gx: center,
+        gy: sillY + h * 0.5,
+        gz: plane - dir * 1.5,
+        rot: [0, face === 'front' ? 0 : Math.PI, 0],
+        size: [+((wHalf * 2) * VS).toFixed(4), +(h * VS).toFixed(4)],
+        tint: 0xffcf70,
+      });
+    } else {
+      clearBox(g, plane - dir * 5, plane + dir * 2, sillY, topY, center - wHalf, center + wHalf);
+      box(g, plane - dir * 1, plane + dir * 3, sillY - 2, sillY - 1, center - wHalf - 2, center + wHalf + 2, PAL.timberTar);
+      box(g, plane - dir * 1, plane + dir * 3, topY + 1, topY + 2, center - wHalf - 2, center + wHalf + 2, PAL.timberTar);
+      box(g, plane - dir * 2, plane - dir * 1, sillY, topY, center, center, PAL.timberPlank);
+      box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center - wHalf - 4, center - wHalf - 2, PAL.shutterTeal);
+      box(g, plane + dir * 1, plane + dir * 2, sillY, topY, center + wHalf + 2, center + wHalf + 4, PAL.shutterTeal);
+      glassRaw.push({
+        gx: plane - dir * 1.5,
+        gy: sillY + h * 0.5,
+        gz: center,
+        rot: [0, face === 'right' ? Math.PI * 0.5 : -Math.PI * 0.5, 0],
+        size: [+((wHalf * 2) * VS).toFixed(4), +(h * VS).toFixed(4)],
+        tint: 0xffcf70,
+      });
+    }
+  };
+
+  for (const wx of [60, 108, 156]) {
+    addWin('front', jD, wx, FLOOR2_Y + 10, 7, 19);
+    addWin('rear', jC, wx, FLOOR2_Y + 10, 7, 19);
+  }
+  for (const wx of [60, 168]) {
+    addWin('rear', C, wx, FLOOR1_Y + 16, 7, 20);
+  }
+  for (const wz of [56, 104]) {
+    addWin('left', A, wz, FLOOR1_Y + 16, 6, 19);
+    addWin('left', jA, wz, FLOOR2_Y + 10, 6, 19);
+    addWin('right', jB, wz, FLOOR2_Y + 10, 6, 19);
+  }
+  addWin('right', B, 56, FLOOR1_Y + 16, 6, 19);
+  addWin('right', B, 104, FLOOR1_Y + 16, 6, 19);
+
+  // Draped Hemp Fishing Nets & Lakeside Sailcloth Canopies (`10 clothParts`, strictly `pin: 'top'`)
+  const cloths = [
+    { gx: 44, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.125, 2.0], tint: PAL.netHemp, pin: 'top' },
+    { gx: 76, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.125, 2.0], tint: PAL.netHemp, pin: 'top' },
+    { gx: 108, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.0, 1.75], tint: PAL.sailBlue, pin: 'top' },
+    { gx: 140, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.125, 2.0], tint: PAL.netHemp, pin: 'top' },
+    { gx: 170, gy: FLOOR2_Y + 10, gz: jD + 12, rot: [0, 0, 0], size: [1.0, 1.875], tint: PAL.sailCream, pin: 'top' },
+    { gx: 60, gy: FLOOR2_Y + 10, gz: jC - 10, rot: [0, Math.PI, 0], size: [1.125, 1.75], tint: PAL.netHemp, pin: 'top' },
+    { gx: 156, gy: FLOOR2_Y + 10, gz: jC - 10, rot: [0, Math.PI, 0], size: [1.125, 1.75], tint: PAL.sailBlue, pin: 'top' },
+    { gx: jA - 7, gy: FLOOR2_Y + 10, gz: MID_Z, rot: [0, -Math.PI * 0.5, 0], size: [1.25, 1.75], tint: PAL.netHemp, pin: 'top' },
+    { gx: jB + 7, gy: FLOOR2_Y + 10, gz: 56, rot: [0, Math.PI * 0.5, 0], size: [1.125, 1.625], tint: PAL.sailCream, pin: 'top' },
+    { gx: jB + 7, gy: FLOOR2_Y + 10, gz: 104, rot: [0, Math.PI * 0.5, 0], size: [1.125, 1.625], tint: PAL.netHemp, pin: 'top' },
+  ];
+  for (const c of cloths) clothRaw.push(c);
+}
+
+function buildShingleRoofHoistAndSmokerChimney(g, glassRaw) {
+  // 1. Weathered Blue-Grey Shingle Gable Roof with Gable Hoist Beam & Front/Rear Dormers
+  const rA = A - 10;
+  const rB = B + 10;
+  const rC = C - 10;
+  const rD = D + 10;
+  const halfZ = Math.floor((rD - rC) / 2); // 58
+  const rise = RIDGE_Y - PLATE_Y; // 40
+
+  for (let dz = 0; dz <= halfZ; dz += 1) {
+    const t = 1 - dz / halfZ;
+    const roofY = PLATE_Y + Math.round(t * rise);
+    const col = dz % 4 === 0 ? PAL.shingleAlt : PAL.shingleMain;
+    for (const z of [MID_Z - dz, MID_Z + dz]) {
+      box(g, rA, rB, roofY - 1, roofY + 1, z, z, col);
+      if (roofY > PLATE_Y + 1 && z >= C - 4 && z <= D + 4) {
+        const isBeam = (roofY - PLATE_Y) % 14 === 0 || Math.abs(z - MID_Z) <= 1;
+        const gCol = isBeam ? PAL.timberTar : PAL.wallPlaster;
+        box(g, A - 4, A - 1, PLATE_Y + 1, roofY - 1, z, z, gCol);
+        box(g, B + 1, B + 4, PLATE_Y + 1, roofY - 1, z, z, gCol);
+      }
+    }
+  }
+  box(g, rA - 1, rB + 1, RIDGE_Y + 1, RIDGE_Y + 3, MID_Z - 2, MID_Z + 2, PAL.timberTar);
+  // Projecting West gable net-hoist beam & iron pulley hook
+  box(g, rA - 10, A, RIDGE_Y - 10, RIDGE_Y - 7, MID_Z - 2, MID_Z + 2, PAL.timberTar);
+  box(g, rA - 8, rA - 6, RIDGE_Y - 16, RIDGE_Y - 10, MID_Z - 1, MID_Z + 1, PAL.iron, MAT_METAL);
+
+  // Front & Rear Gabled Roof Dormers (x = MID_X)
+  for (const side of [-1, 1]) {
+    const dz = side > 0 ? D + 2 : C - 2;
+    box(g, MID_X - 11, MID_X + 11, PLATE_Y + 4, PLATE_Y + 20, Math.min(dz, dz - side * 12), Math.max(dz, dz - side * 12), PAL.wallPlaster);
+    clearBox(g, MID_X - 7, MID_X + 7, PLATE_Y + 8, PLATE_Y + 17, Math.min(dz + side * 2, dz - side * 4), Math.max(dz + side * 2, dz - side * 4));
+    box(g, MID_X, MID_X, PLATE_Y + 8, PLATE_Y + 17, dz, dz, PAL.timberTar);
+    for (let k = 0; k < 9; k += 1) {
+      box(g, MID_X - 13 + k, MID_X + 13 - k, PLATE_Y + 20 + k, PLATE_Y + 21 + k, Math.min(dz + side * 2, dz - side * 14), Math.max(dz + side * 2, dz - side * 14), PAL.shingleAlt);
+    }
+    glassRaw.push({
+      gx: MID_X,
+      gy: PLATE_Y + 12.5,
+      gz: dz + side * 0.5,
+      rot: [0, side > 0 ? 0 : Math.PI, 0],
+      size: [0.875, 0.5625],
+      tint: 0xffcf70,
+    });
+  }
+
+  // 2. East Fish-Smoking Stone Hearth & TRUE Vertical Unobstructed Flue (x = 174..177, z = 76..79)
+  const hx0 = 166;
+  const hx1 = 184;
+  const hz0 = 70;
+  const hz1 = 86;
+  for (let y = FLOOR1_Y + 1; y <= FLOOR1_Y + 26; y += 1) {
+    box(g, hx0, hx1, y, y, hz0, hz1, stoneTone(hx0, y, hz0));
+  }
+  clearBox(g, hx0 - 1, 177, FLOOR1_Y + 1, FLOOR1_Y + 16, 74, 82);
+  box(g, hx0 + 2, 176, FLOOR1_Y + 1, FLOOR1_Y + 3, 75, 81, PAL.hearthGlow, MAT_LAMP);
+  box(g, hx0 - 2, hx0, FLOOR1_Y + 19, FLOOR1_Y + 21, hz0 - 1, hz1 + 1, PAL.timberTar);
+
+  for (let y = FLOOR1_Y + 27; y <= CHIMNEY_TOP_Y; y += 1) {
+    const isBand = y === CHIMNEY_TOP_Y || y === CHIMNEY_TOP_Y - 3;
+    const pad = isBand ? 1 : 0;
+    box(g, 171 - pad, 180 + pad, y, y, 73 - pad, 82 + pad, isBand ? PAL.quoin : stoneTone(175, y, 78));
+  }
+  // STRICTLY CLEAR continuous 4x4 vertical unobstructed flue straight from firebox throat out chimney crown
+  clearBox(g, 174, 177, FLOOR1_Y + 4, CHIMNEY_TOP_Y + 4, 76, 79);
+}
+
+function buildInteriorWorkshopAndLoft(g) {
+  // 1. 1F Angler Tackle Bench, Wicker Fish Creels & Bait Barrels
+  box(g, 100, 146, FLOOR1_Y + 1, FLOOR1_Y + 10, C + 10, C + 20, PAL.timberWeathered);
+  box(g, 99, 147, FLOOR1_Y + 10, FLOOR1_Y + 11, C + 9, C + 21, PAL.timberPlank);
+  for (const cx of [106, 122, 138]) {
+    box(g, cx - 3, cx + 3, FLOOR1_Y + 12, FLOOR1_Y + 16, C + 12, C + 18, PAL.netHemp);
+  }
+  box(g, 94, 96, FLOOR1_Y + 1, FLOOR2_Y - 2, C + 5, 62, PAL.timberWeathered);
+
+  // 2. Solid 6-Connected Interior Oak Staircase (x = 148..164, z = 44..88) ascending 1F -> 2F
+  clearBox(g, 146, 166, FLOOR2_Y - 4, FLOOR2_Y + 2, 44, 88);
+  for (let s = 0; s < 26; s += 1) {
+    const sy = FLOOR1_Y + 1 + s * 2;
+    const sz = 86 - Math.floor(s * 1.5);
+    box(g, 148, 164, FLOOR1_Y + 1, sy, sz - 2, sz, s % 2 === 0 ? PAL.timberPlank : PAL.timberWeathered);
+  }
+  box(g, 146, 147, FLOOR2_Y + 1, FLOOR2_Y + 10, 44, 88, PAL.timberTar);
+
+  // 3. 2F Angler Living & Net-Mending Loft Furnishings
+  box(g, 52, 86, FLOOR2_Y + 1, FLOOR2_Y + 10, 72, 86, PAL.timberWeathered);
+  box(g, 56, 82, FLOOR2_Y + 11, FLOOR2_Y + 13, 74, 84, PAL.netHemp);
+  box(g, 48, 76, FLOOR2_Y + 1, FLOOR2_Y + 6, C + 10, C + 24, PAL.timberTar);
+  box(g, 49, 75, FLOOR2_Y + 7, FLOOR2_Y + 9, C + 11, C + 23, PAL.quiltRed);
+  box(g, 50, 56, FLOOR2_Y + 9, FLOOR2_Y + 11, C + 12, C + 22, PAL.sailCream);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const glassRaw = [];
+  const clothRaw = [];
+
+  buildFoundationDryBoatSlipAndSkiff(g);
+  buildBoathouseShellAndNetGallery(g, glassRaw, clothRaw);
+  buildShingleRoofHoistAndSmokerChimney(g, glassRaw);
+  buildInteriorWorkshopAndLoft(g);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const occ = measureOccupied(g);
+  const lx = (gx) => +((gx - occ.cx) * VS).toFixed(4);
+  const ly = (gy) => +((gy - GRADE) * VS).toFixed(4);
+  const lz = (gz) => +((gz - occ.cz) * VS).toFixed(4);
+
+  const glassPanes = Object.freeze(
+    glassRaw.map((p) =>
+      Object.freeze({
+        position: Object.freeze([lx(p.gx), ly(p.gy), lz(p.gz)]),
+        rotation: Object.freeze([...p.rot]),
+        size: Object.freeze([...p.size]),
+        tint: p.tint ?? 0xffcf70,
+      })
+    )
+  );
+
+  const clothParts = Object.freeze(
+    clothRaw.map((cp, idx) =>
+      Object.freeze({
+        position: Object.freeze([lx(cp.gx), ly(cp.gy), lz(cp.gz)]),
+        rotation: Object.freeze([...cp.rot]),
+        size: Object.freeze([...cp.size]),
+        tint: cp.tint,
+        pin: cp.pin === 'left' ? 'left' : 'top',
+        amplitude: cp.amplitude ?? 0.05,
+        phase: +(idx * 0.74).toFixed(2),
+      })
+    )
+  );
+
+  const halfWM = +(((occ.maxX - occ.minX + 1) * VS) * 0.5).toFixed(4);
+  const halfDM = +(((occ.maxZ - occ.minZ + 1) * VS) * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    skirtDepthMeters: +(GRADE * VS).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y, z: -halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y, z: -halfDM }),
+      Object.freeze({ x: -halfWM, y: ORIGIN_Y, z: halfDM }),
+      Object.freeze({ x: halfWM, y: ORIGIN_Y, z: halfDM }),
+    ]),
+  });
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    foundationMeta,
+    groundOffsetY: 0,
+    glassPanes,
+    clothParts,
+    kineticParts: [],
+  });
+
+  // Directly shift vertex Y buffers & per-buffer bounds by ORIGIN_Y (-GRADE * VS) for zero-drift alignment on LOD0 & LOD1
+  for (let bi = 0; bi < h.object3D.buffers.length; bi += 1) {
+    const buf = h.object3D.buffers[bi];
+    for (let i = 1; i < buf.positions.length; i += 3) {
+      buf.positions[i] += ORIGIN_Y;
+    }
+    if (buf.bounds && buf.bounds.min && buf.bounds.max) {
+      buf.bounds.min.y = +(buf.bounds.min.y + ORIGIN_Y).toFixed(4);
+      buf.bounds.max.y = +(buf.bounds.max.y + ORIGIN_Y).toFixed(4);
+    }
+  }
+  h.bounds.min.y = ORIGIN_Y;
+  h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
+  h.object3D.bounds = h.bounds;
+
+  h.spec = spec;
+  h.facadePlan = facadePlan;
+  h.interiorMeta = interiorMeta;
+  h.kineticParts = [];
+  h.paletteAccentHex = shadeColorHex(PAL.shingleMain, 0.94);
+
+  return h;
+}

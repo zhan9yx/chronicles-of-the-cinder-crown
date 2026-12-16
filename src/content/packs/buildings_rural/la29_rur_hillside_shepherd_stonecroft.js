@@ -1,0 +1,604 @@
+/**
+ * @file src/content/packs/buildings_rural/la29_rur_hillside_shepherd_stonecroft.js
+ * Session 4 LA29 Seat 1 Dedicated Mastercraft Architecture Module:
+ * `c5_rur_hillside_shepherd_stonecroft` (Hillside Shepherd Stonecroft / 山坡牧羊人石屋农舍)
+ *
+ * Highland Dry-Stone Shepherd Croft, Battered Slope Buttresses & Walled Sheepfold:
+ *  1. Deep Solid Highland Fieldstone Slope Foundation (`minY = -1.0m`): continuous sub-grade
+ *     fieldstone footing descending to `gy = 0`, shifted cleanly on both LOD0 and LOD1 via
+ *     direct `object3D.buffers[i].positions` Y-offset (`groundOffsetY = 0`,
+ *     `bufMinY === bounds.min.y === -1.0m`), with `handle.spec`, `handle.facadePlan`, and
+ *     `handle.interiorMeta` attached.
+ *  2. West Dry-Stone Sheepfold Enclosure, Covered Hay Manger & Zero-Water Stone Trough:
+ *     moss-coped dry-stone sheepfold wall with timber paddock gate, covered golden hay
+ *     manger lean-to, stacked sheared wool bales, and a dry-carved highland stone watering
+ *     trough (`spec.waterBasin`, `interiorMeta.waterBasins`, ZERO static water voxels).
+ *  3. Walkable Flagstone Hearth Hall, Wool Loft & True Unobstructed Rear Stone Chimney:
+ *     stepped battered east hillside buttresses, walkable `shepherd_hearth_hall` with
+ *     wool-carding bench and solid oak interior stair to `hay_and_wool_loft` (`+3.00m`),
+ *     and a projecting north stone-and-brick chimney breast with a TRUE UNOBSTRUCTED
+ *     VERTICAL THROUGH-FLUE rising cleanly to `+8.125m` (`interiorMeta.hearth`,
+ *     `interiorMeta.smokeFlue`, `interiorMeta.facilities.hearths`).
+ *  4. Mossy Highland Slate Gable Roof, Shuttered Windows & Wool-Plaid Awnings:
+ *     heavy mossy-slate pitched roof with twin dormers and exposed rafter tails, 16 deep
+ *     shuttered croft windows (`glassPanes`), 8 highland wool-tartan awnings and shepherd
+ *     pennants (`clothParts`, strict `pin: 'top'`), and `kineticParts = []` with
+ *     `kineticMetadata`.
+ *
+ * Strict hygiene: zero Unicode emoji, zero spaced middle-dot, zero external IP names, zero
+ * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
+ */
+
+import { finish, grid } from '../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c5_rur_hillside_shepherd_stonecroft';
+
+const VS = 1 / 16; // 0.0625m human-scale voxel grain
+const GRADE = 16; // 16 * 0.0625m = 1.00m solid highland fieldstone foundation -> minY = -1.0m
+const ORIGIN_Y = -(GRADE * VS);
+
+const MAT_METAL = 'forged_metal';
+const MAT_LAMP = 'emissive_lamp';
+
+const DIM_X = 176;
+const DIM_Y = 152;
+const DIM_Z = 140;
+
+const PLAN_A = 46;
+const PLAN_B = 158;
+const PLAN_C = 22;
+const PLAN_D = 114;
+const MID_X = 102;
+const MID_Z = 68;
+
+const FLOOR_1_Y = 18; // +0.125m flagstone hearth hall floor
+const LOFT_Y = 64; // +3.000m upper hay & wool storage loft
+const PLATE = 92; // +4.750m mossy-slate eaves plate
+
+// Unobstructed north projecting stone-and-brick shepherd chimney flue
+const CROFT_FLUE = Object.freeze({ x0: 100, x1: 104, z0: 18, z1: 22, topY: 146 });
+
+const HALF_X = DIM_X * 0.5;
+const HALF_Z = DIM_Z * 0.5;
+const toX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
+const toY = (gy) => +((gy - GRADE) * VS).toFixed(4);
+const toZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
+
+const FLOOR1_M = toY(FLOOR_1_Y);
+const LOFT_M = toY(LOFT_Y);
+const STORY1_H = +((LOFT_Y - FLOOR_1_Y) * VS).toFixed(4);
+const STORY2_H = +((PLATE - LOFT_Y) * VS).toFixed(4);
+
+// Dry-carved highland stone sheep watering trough in West sheepfold (ZERO static water voxels)
+const SHEEP_TROUGH_BASIN = Object.freeze({
+  id: 'west_sheepfold_watering_trough',
+  kind: 'stone_watering_trough',
+  dryCarved: true,
+  floorY: toY(20),
+  rimY: toY(27),
+  waterLevelY: toY(25),
+  inlet: Object.freeze({ x: toX(24), y: toY(27), z: toZ(76) }),
+  outlet: Object.freeze({ x: toX(24), y: toY(20), z: toZ(96) }),
+  bounds: Object.freeze({
+    min: Object.freeze({ x: toX(18), y: toY(20), z: toZ(76) }),
+    max: Object.freeze({ x: toX(30), y: toY(27), z: toZ(98) }),
+  }),
+});
+
+export const facadePlan = Object.freeze({
+  a: PLAN_A,
+  b: PLAN_B,
+  c: PLAN_C,
+  d: PLAN_D,
+  mid: MID_X,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '山坡牧羊人石屋农舍',
+  nameEn: 'Hillside Shepherd Stonecroft',
+  buildingRole: 'hillside_shepherd_stonecroft',
+  tier: 2,
+  voxelSizeMeters: VS,
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  grade: GRADE,
+  plate: PLATE,
+  span: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  minY: ORIGIN_Y,
+  doorW: 24 / 16,
+  doorH: 36 / 16,
+  waterBasin: SHEEP_TROUGH_BASIN,
+});
+
+const HEARTH_RECORD = Object.freeze({
+  id: 'shepherd_stone_hearth',
+  hearthCenter: Object.freeze({ x: toX(102), y: toY(24), z: toZ(20) }),
+  flueUnobstructed: true,
+  chimneyOutletY: toY(CROFT_FLUE.topY),
+});
+
+export const interiorMeta = Object.freeze({
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  grade: GRADE,
+  plate: PLATE,
+  walkable: true,
+  storyHeightsMeters: Object.freeze([STORY1_H, STORY2_H]),
+  waterBasins: Object.freeze([SHEEP_TROUGH_BASIN]),
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'south_croft_stone_portal',
+      side: 'front',
+      x: toX(MID_X),
+      y: FLOOR1_M,
+      z: toZ(PLAN_D),
+      clearWidthM: +(24 * VS).toFixed(4),
+      clearHeightM: +(36 * VS).toFixed(4),
+    }),
+    Object.freeze({
+      id: 'west_sheepfold_side_door',
+      side: 'left',
+      x: toX(PLAN_A),
+      y: FLOOR1_M,
+      z: toZ(86),
+      clearWidthM: +(18 * VS).toFixed(4),
+      clearHeightM: +(32 * VS).toFixed(4),
+    }),
+  ]),
+  stairs: Object.freeze([
+    Object.freeze({
+      id: 'southeast_oak_loft_stair',
+      fromFloor: 0,
+      toFloor: 1,
+      start: Object.freeze({ x: toX(144), y: FLOOR1_M, z: toZ(102) }),
+      end: Object.freeze({ x: toX(144), y: LOFT_M, z: toZ(70) }),
+      widthM: +(12 * VS).toFixed(4),
+    }),
+  ]),
+  hearth: HEARTH_RECORD,
+  smokeFlue: Object.freeze({
+    id: 'shepherd_croft_chimney_flue',
+    unobstructed: true,
+    inlet: Object.freeze({ x: toX(102), y: toY(24), z: toZ(20) }),
+    outlet: Object.freeze({ x: toX(102), y: toY(CROFT_FLUE.topY), z: toZ(20) }),
+    bounds: Object.freeze({
+      min: Object.freeze({ x: toX(CROFT_FLUE.x0), y: toY(22), z: toZ(CROFT_FLUE.z0) }),
+      max: Object.freeze({ x: toX(CROFT_FLUE.x1), y: toY(CROFT_FLUE.topY), z: toZ(CROFT_FLUE.z1) }),
+    }),
+  }),
+  facilities: Object.freeze({
+    hearths: Object.freeze([HEARTH_RECORD]),
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'shepherd_hearth_hall',
+      name: '一层干砌石屋壁炉起居厅',
+      floor: 0,
+      floorY: FLOOR1_M,
+      ceilingY: LOFT_M,
+      openAir: false,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: toX(50), y: FLOOR1_M, z: toZ(26) }),
+        max: Object.freeze({ x: toX(154), y: LOFT_M, z: toZ(110) }),
+      }),
+    }),
+    Object.freeze({
+      id: 'hay_and_wool_loft',
+      name: '二层干草羊毛储藏阁楼',
+      floor: 1,
+      floorY: LOFT_M,
+      ceilingY: toY(PLATE),
+      openAir: false,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: toX(50), y: LOFT_M, z: toZ(26) }),
+        max: Object.freeze({ x: toX(154), y: toY(PLATE), z: toZ(68) }),
+      }),
+    }),
+  ]),
+  furnitureZones: Object.freeze([
+    Object.freeze({ id: 'wool_carding_table', role: 'workbench', x: toX(98), y: FLOOR1_M, z: toZ(68) }),
+    Object.freeze({ id: 'north_shepherd_hearth', role: 'hearth', x: toX(102), y: FLOOR1_M, z: toZ(28) }),
+    Object.freeze({ id: 'west_sheepfold_manger', role: 'manger', x: toX(28), y: FLOOR1_M, z: toZ(54) }),
+  ]),
+});
+
+// Highland Dry-Stone Ashlar, Mossy Slate, Oak Timber, Golden Hay & Sheared Wool Palette
+const PAL = Object.freeze({
+  plinthDark: 0x45413c,
+  plinthMid: 0x55504a,
+  wainscot: 0x736d65,
+  quoinStone: 0x878077,
+  wallStoneA: 0x8f887e,
+  wallStoneB: 0x999287,
+  flagstoneA: 0x6e6860,
+  flagstoneB: 0x5c5750,
+  brickChimney: 0x7a4b3a,
+  timberDark: 0x3d291b,
+  timberMid: 0x593d28,
+  plankOak: 0x785336,
+  shutterBrown: 0x4a382b,
+  roofSlateA: 0x4b5945,
+  roofSlateB: 0x3b4537,
+  roofRidge: 0x2f382c,
+  mossGreen: 0x4d6b2a,
+  mossDark: 0x354d1c,
+  hayGold: 0xdab248,
+  woolLight: 0xf2ede2,
+  woolWarm: 0xe3ddd0,
+  plaidRust: 0x7a382a,
+  plaidMoss: 0x455c3c,
+  windowWarm: 0xe8c47a,
+  lanternWarm: 0xffc857,
+  hearthEmber: 0xff7b24,
+  ironDark: 0x2d3033,
+});
+
+function highlandAshlar(x, y, z) {
+  const m = (x * 7 + y * 13 + z * 11) % 13;
+  if (m === 0 && y <= 34) return PAL.mossGreen;
+  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
+  if (h === 0) return PAL.wainscot;
+  if (h === 1) return PAL.wallStoneA;
+  return PAL.wallStoneB;
+}
+
+function mossySlateRoof(x, y, z) {
+  const m = (x * 5 + y * 11 + z * 7) % 14;
+  if (m === 0) return PAL.mossGreen;
+  return (((x >> 2) + (y >> 1) + (z >> 2)) & 1) === 0 ? PAL.roofSlateA : PAL.roofSlateB;
+}
+
+/**
+ * 1. Deep Solid Highland Fieldstone Slope Foundation (`minY = -1.0m`) & Flagstone Yard.
+ */
+function buildFoundation(g) {
+  g.box(8, 0, 10, DIM_X - 8, 11, DIM_Z - 8, PAL.plinthDark);
+  g.box(8, 12, 10, DIM_X - 8, 15, DIM_Z - 8, PAL.plinthMid);
+  g.box(10, 16, 12, DIM_X - 10, 17, DIM_Z - 10, PAL.quoinStone);
+  // Flagstone floor inside croft, front step apron & west sheepfold yard (`y = 18`)
+  g.box(12, 18, 16, DIM_X - 10, 18, DIM_Z - 10, (x, y, z) =>
+    (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.flagstoneA : PAL.flagstoneB
+  );
+}
+
+/**
+ * 2. Dry-Stone Shepherd Croft Body, East Battered Hillside Buttresses, West Walled
+ *    Sheepfold & Covered Hay Manger, Dry-Carved Watering Trough & Rear Chimney Breast.
+ */
+function buildStonecroftAndSheepfold(g, frames, isLod1, panesRaw, clothRaw) {
+  // Thick dry-stone ashlar walls (`4 voxels thick`, `y = 18..PLATE`)
+  g.box(PLAN_A, 18, PLAN_C, PLAN_B, PLATE, PLAN_C + 3, highlandAshlar);
+  g.box(PLAN_A, 18, PLAN_D - 3, PLAN_B, PLATE, PLAN_D, highlandAshlar);
+  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, PLATE, PLAN_D, highlandAshlar);
+  g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, PLATE, PLAN_D, highlandAshlar);
+
+  // Heavy battered stone water-table drip course (`y = 18..24`) & timber eaves collar (`y = 88..92`)
+  g.box(PLAN_A - 2, 18, PLAN_C - 2, PLAN_B + 2, 23, PLAN_D + 2, PAL.plinthMid);
+  g.box(PLAN_A - 2, 54, PLAN_C - 2, PLAN_B + 2, 57, PLAN_D + 2, PAL.quoinStone);
+  g.box(PLAN_A - 2, 88, PLAN_C - 2, PLAN_B + 2, 92, PLAN_D + 2, PAL.timberDark);
+
+  // Hollow out walkable hearth hall
+  g.clear(PLAN_A + 4, 19, PLAN_C + 4, PLAN_B - 4, PLATE - 1, PLAN_D - 4);
+
+  // Four-sided `steppedPier` highland stone quoins & hillside buttresses
+  for (const cx of [50, 76, 128, 154]) {
+    steppedPier(frames.front, { center: cx, base: 18, spring: 88, half: 3, stone: PAL.quoinStone, trim: PAL.plinthMid });
+    steppedPier(frames.rear, { center: cx, base: 18, spring: 88, half: 3, stone: PAL.quoinStone, trim: PAL.plinthMid });
+  }
+  for (const cz of [26, 52, 84, 110]) {
+    steppedPier(frames.left, { center: cz, base: 18, spring: 88, half: 3, stone: PAL.quoinStone, trim: PAL.plinthMid });
+    steppedPier(frames.right, { center: cz, base: 18, spring: 88, half: 3, stone: PAL.quoinStone, trim: PAL.plinthMid });
+  }
+
+  // East Heavy Battered Hillside Buttresses bracing against mountain slope (`x = PLAN_B..PLAN_B + 8`)
+  for (const bz of [34, 68, 102]) {
+    g.box(PLAN_B, 18, bz - 5, PLAN_B + 8, 38, bz + 5, highlandAshlar);
+    g.box(PLAN_B, 39, bz - 4, PLAN_B + 6, 62, bz + 4, highlandAshlar);
+    g.box(PLAN_B, 63, bz - 3, PLAN_B + 4, 86, bz + 3, PAL.quoinStone);
+  }
+  // Exposed overhanging eave rafter tails on all 4 facades (`y = 84..91`)
+  for (const cx of [62, 88, 114, 140]) {
+    g.box(cx - 1, 84, PLAN_D + 1, cx + 1, 91, PLAN_D + 4, PAL.timberDark);
+    g.box(cx - 1, 84, PLAN_C - 4, cx + 1, 91, PLAN_C - 1, PAL.timberDark);
+  }
+  for (const cz of [40, 68, 96]) {
+    g.box(PLAN_A - 4, 84, cz - 1, PLAN_A - 1, 91, cz + 1, PAL.timberDark);
+    g.box(PLAN_B + 1, 84, cz - 1, PLAN_B + 4, 91, cz + 1, PAL.timberDark);
+  }
+
+  // --- SOUTH FRONT ARCHED STONE DOORWAY & TIMBER STORM PORCH ---
+  g.clear(MID_X - 12, 19, PLAN_D - 4, MID_X + 12, 52, PLAN_D + 4);
+  archRing(frames.front, {
+    center: MID_X,
+    spring: 38,
+    radius: 12,
+    thickness: 4,
+    depth: 4,
+    stone: PAL.quoinStone,
+    joint: PAL.plinthDark,
+    key: PAL.timberDark,
+  });
+  for (const vx of [82, 122]) {
+    g.box(vx - 2, 19, PLAN_D + 8, vx + 2, 58, PLAN_D + 12, highlandAshlar);
+  }
+  g.box(78, 57, PLAN_D, 126, 61, PLAN_D + 14, PAL.timberDark);
+  g.box(80, 61, PLAN_D, 124, 65, PLAN_D + 10, mossySlateRoof);
+  g.box(82, 65, PLAN_D, 122, 68, PLAN_D + 6, mossySlateRoof);
+  // Stacked sheared wool bales beside front porch
+  g.box(64, 19, PLAN_D + 3, 76, 28, PLAN_D + 10, PAL.woolLight);
+  g.box(66, 29, PLAN_D + 4, 74, 35, PLAN_D + 9, PAL.woolWarm);
+  g.box(128, 19, PLAN_D + 3, 140, 27, PLAN_D + 9, PAL.plankOak); // shearing bench
+
+  // Warm shepherd lanterns flanking front portal & sheepfold gate
+  for (const [lx, ly, lz] of [
+    [84, 52, PLAN_D + 13],
+    [120, 52, PLAN_D + 13],
+    [20, 38, 120],
+    [40, 38, 120],
+  ]) {
+    g.box(lx - 1, ly + 2, lz - 1, lx + 1, ly + 4, lz + 1, PAL.ironDark, MAT_METAL);
+    g.box(lx - 1, ly - 1, lz - 1, lx + 1, ly + 1, lz + 1, PAL.lanternWarm, MAT_LAMP);
+    g.box(lx - 1, ly - 2, lz - 1, lx + 1, ly - 2, lz + 1, PAL.ironDark, MAT_METAL);
+  }
+
+  // --- WEST DRY-STONE SHEEPFOLD ENCLOSURE, COVERED HAY MANGER & DRY WATERING TROUGH ---
+  // Low moss-coped dry-stone paddock perimeter wall (`x = 12..46, z = 44..122, y = 19..34`)
+  g.box(12, 19, 44, 16, 33, 122, highlandAshlar);
+  g.box(12, 34, 44, 16, 35, 122, PAL.mossGreen);
+  g.box(12, 19, 44, PLAN_A, 33, 48, highlandAshlar);
+  g.box(12, 19, 118, 22, 33, 122, highlandAshlar);
+  g.box(38, 19, 118, PLAN_A, 33, 122, highlandAshlar);
+  // Timber sheepfold gateposts & half-open timber hurdle gate (`x = 22..38, z = 118..122`)
+  g.box(21, 19, 118, 23, 38, 122, PAL.timberDark);
+  g.box(37, 19, 118, 39, 38, 122, PAL.timberDark);
+  g.box(23, 24, 119, 37, 26, 121, PAL.plankOak);
+  g.box(23, 31, 119, 37, 33, 121, PAL.plankOak);
+  // Covered golden hay manger lean-to (`x = 14..46, z = 44..66, y = 19..56`)
+  g.box(14, 19, 64, 17, 50, 66, PAL.timberDark);
+  g.box(13, 50, 42, PLAN_A, 54, 68, PAL.timberMid);
+  g.box(13, 54, 42, PLAN_A, 58, 66, mossySlateRoof);
+  g.box(18, 19, 49, 42, 30, 61, PAL.plankOak); // wooden manger crib
+  g.box(20, 29, 51, 40, 38, 59, PAL.hayGold); // heaped golden highland hay
+  // Dry-carved stone sheep watering trough (`x = 16..32, z = 74..100, y = 19..27`) — ZERO static water!
+  g.box(16, 19, 74, 32, 27, 100, highlandAshlar);
+  g.clear(18, 21, 76, 30, 29, 98); // clean dry hollow stone basin
+  // Walkable west side doorway from croft hall into sheepfold
+  g.clear(PLAN_A - 4, 19, 77, PLAN_A + 4, 51, 95);
+
+  // --- NORTH PROJECTING STONE-AND-BRICK CHIMNEY BREAST & TRUE FLUE ---
+  g.box(94, 18, 14, 110, 64, 26, highlandAshlar);
+  g.box(96, 65, 15, 108, 112, 25, PAL.brickChimney);
+  g.box(97, 113, 16, 107, CROFT_FLUE.topY, 24, PAL.brickChimney);
+  g.box(96, CROFT_FLUE.topY - 2, 15, 108, CROFT_FLUE.topY, 25, PAL.ironDark, MAT_METAL);
+  // Open shepherd hearth firebox facing south into hearth hall (`y = 20..32`)
+  g.clear(99, 20, 20, 105, 32, 28);
+  g.box(100, 20, 19, 104, 22, 23, PAL.hearthEmber, MAT_LAMP);
+
+  // --- WALKABLE INTERIOR WOOL TABLE, UPPER LOFT & SOLID OAK STAIR ---
+  g.box(88, 19, 62, 112, 28, 74, PAL.timberMid);
+  g.box(90, 29, 64, 98, 33, 72, PAL.woolLight);
+  g.box(50, LOFT_Y, 26, 154, LOFT_Y + 2, 68, PAL.plankOak);
+  g.box(50, LOFT_Y + 3, 66, 154, LOFT_Y + 11, 68, PAL.timberDark);
+  g.clear(52, LOFT_Y + 4, 66, 152, LOFT_Y + 9, 68);
+  // Solid stepped oak staircase along southeast interior wall (`x = 138..150, z = 102..70`)
+  for (let step = 0; step < 15; step++) {
+    const sy = 19 + step * 3;
+    const sz = 102 - step * 2;
+    g.box(138, 19, sz - 1, 150, sy + 2, sz + 1, PAL.timberMid);
+    g.box(138, sy + 2, sz - 1, 150, sy + 2, sz + 1, PAL.plankOak);
+  }
+  g.clear(138, LOFT_Y, 64, 151, LOFT_Y + 20, 74);
+
+  // --- RECESSED SHUTTERED CROFT WINDOWS (`16 glassPanes`) ---
+  const addCroftWindow = (face, u0, u1, y0, y1, wallPos, outwardSign) => {
+    if (face === 'front' || face === 'rear') {
+      const zMin = outwardSign > 0 ? wallPos - 2 : wallPos;
+      const zMax = outwardSign > 0 ? wallPos : wallPos + 2;
+      g.box(u0 - 2, y0 - 2, zMin - 1, u1 + 2, y1 + 2, zMax + 1, PAL.timberDark);
+      g.clear(u0, y0, zMin - 1, u1, y1, zMax + 1);
+      const zShut = wallPos + outwardSign * 2;
+      g.box(u0 - 4, y0, zShut, u0 - 2, y1, zShut, PAL.shutterBrown);
+      g.box(u1 + 2, y0, zShut, u1 + 4, y1, zShut, PAL.shutterBrown);
+      g.box(u0 - 2, y0 - 3, zShut - outwardSign, u1 + 2, y0 - 1, zShut + outwardSign, PAL.quoinStone);
+      const um = (u0 + u1) >> 1;
+      g.box(um, y0, wallPos, um, y1, wallPos, PAL.plankOak);
+      panesRaw.push({
+        cx: toX((u0 + u1) * 0.5),
+        cy: toY((y0 + y1) * 0.5),
+        cz: toZ(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
+        w: +((u1 - u0) * VS).toFixed(4),
+        h: +((y1 - y0) * VS).toFixed(4),
+        rotY: outwardSign > 0 ? 0 : Math.PI,
+        tintHex: PAL.windowWarm,
+      });
+    } else {
+      const xMin = outwardSign > 0 ? wallPos - 2 : wallPos;
+      const xMax = outwardSign > 0 ? wallPos : wallPos + 2;
+      g.box(xMin - 1, y0 - 2, u0 - 2, xMax + 1, y1 + 2, u1 + 2, PAL.timberDark);
+      g.clear(xMin - 1, y0, u0, xMax + 1, y1, u1);
+      const xShut = wallPos + outwardSign * 2;
+      g.box(xShut, y0, u0 - 4, xShut, y1, u0 - 2, PAL.shutterBrown);
+      g.box(xShut, y0, u1 + 2, xShut, y1, u1 + 4, PAL.shutterBrown);
+      g.box(xShut - outwardSign, y0 - 3, u0 - 2, xShut + outwardSign, y0 - 1, u1 + 2, PAL.quoinStone);
+      const um = (u0 + u1) >> 1;
+      g.box(wallPos, y0, um, wallPos, y1, um, PAL.plankOak);
+      panesRaw.push({
+        cx: toX(wallPos + (outwardSign > 0 ? -0.5 : 0.5)),
+        cy: toY((y0 + y1) * 0.5),
+        cz: toZ((u0 + u1) * 0.5),
+        w: +((u1 - u0) * VS).toFixed(4),
+        h: +((y1 - y0) * VS).toFixed(4),
+        rotY: outwardSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5,
+        tintHex: PAL.windowWarm,
+      });
+    }
+  };
+
+  // Front windows (4)
+  addCroftWindow('front', 58, 70, 30, 44, PLAN_D, 1);
+  addCroftWindow('front', 134, 146, 30, 44, PLAN_D, 1);
+  addCroftWindow('front', 58, 70, 66, 80, PLAN_D, 1);
+  addCroftWindow('front', 134, 146, 66, 80, PLAN_D, 1);
+  // Rear windows (4 flanking north chimney breast)
+  addCroftWindow('rear', 58, 70, 30, 44, PLAN_C, -1);
+  addCroftWindow('rear', 134, 146, 30, 44, PLAN_C, -1);
+  addCroftWindow('rear', 58, 70, 66, 80, PLAN_C, -1);
+  addCroftWindow('rear', 134, 146, 66, 80, PLAN_C, -1);
+  // Left windows (4)
+  addCroftWindow('left', 32, 44, 66, 80, PLAN_A, -1);
+  addCroftWindow('left', 62, 74, 66, 80, PLAN_A, -1);
+  addCroftWindow('left', 92, 104, 66, 80, PLAN_A, -1);
+  addCroftWindow('left', 30, 42, 30, 42, PLAN_A, -1);
+  // Right windows (4)
+  addCroftWindow('right', 46, 58, 30, 44, PLAN_B, 1);
+  addCroftWindow('right', 78, 90, 30, 44, PLAN_B, 1);
+  addCroftWindow('right', 46, 58, 66, 80, PLAN_B, 1);
+  addCroftWindow('right', 78, 90, 66, 80, PLAN_B, 1);
+
+  // --- HIGHLAND WOOL-PLAID AWNINGS & SHEPHERD PENNANTS (`clothParts`, STRICT `pin: 'top'`) ---
+  const addCloth = (gx, gy, gz, wVox, hVox, rotY, colorHex) => {
+    clothRaw.push({
+      cx: toX(gx),
+      cy: toY(gy),
+      cz: toZ(gz),
+      w: +(wVox * VS).toFixed(4),
+      h: +(hVox * VS).toFixed(4),
+      rotY,
+      colorHex,
+      pin: 'top',
+    });
+  };
+  addCloth(64, 49, PLAN_D + 3, 18, 6, 0, PAL.plaidRust);
+  addCloth(140, 49, PLAN_D + 3, 18, 6, 0, PAL.plaidMoss);
+  addCloth(80, 50, PLAN_D + 13, 6, 16, 0, PAL.plaidRust);
+  addCloth(124, 50, PLAN_D + 13, 6, 16, 0, PAL.plaidRust);
+  addCloth(64, 49, PLAN_C - 3, 18, 6, Math.PI, PAL.plaidMoss);
+  addCloth(140, 49, PLAN_C - 3, 18, 6, Math.PI, PAL.plaidRust);
+  addCloth(PLAN_A - 3, 62, 68, 20, 6, -Math.PI * 0.5, PAL.plaidMoss);
+  addCloth(PLAN_B + 3, 62, 68, 20, 6, Math.PI * 0.5, PAL.plaidRust);
+
+  if (!isLod1) {
+    // Mossy highland heather & stone plinth accents
+    for (const [hx, hz] of [[PLAN_A - 1, PLAN_D + 1], [PLAN_B + 1, PLAN_D + 1], [PLAN_B + 1, PLAN_C - 1]]) {
+      g.box(hx - 1, 19, hz - 1, hx + 1, 32, hz + 1, PAL.mossDark);
+      g.box(hx - 1, 26, hz - 1, hx + 1, 36, hz + 1, PAL.mossGreen);
+    }
+  }
+}
+
+/**
+ * 3. Mossy Highland Slate Pitched Gable Roof with Twin Dormers + FINAL Unobstructed Flue Carve.
+ */
+function buildSlateRoofAndCarveFlue(g) {
+  for (let s = 0; s <= 22; s++) {
+    const y0 = 91 + s * 2;
+    const zInset = s * 2;
+    const z0 = PLAN_C - 6 + zInset;
+    const z1 = PLAN_D + 6 - zInset;
+    if (z0 > z1) break;
+    g.box(PLAN_A, y0, Math.max(PLAN_C, z0 + 4), PLAN_A + 3, y0 + 1, Math.min(PLAN_D, z1 - 4), highlandAshlar);
+    g.box(PLAN_B - 3, y0, Math.max(PLAN_C, z0 + 4), PLAN_B, y0 + 1, Math.min(PLAN_D, z1 - 4), highlandAshlar);
+    g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 1, z0 + 4, mossySlateRoof);
+    g.box(PLAN_A - 6, y0, z1 - 4, PLAN_B + 6, y0 + 1, z1, mossySlateRoof);
+    g.box(PLAN_A - 6, y0, z0, PLAN_A - 4, y0 + 2, z0 + 3, PAL.timberDark);
+    g.box(PLAN_A - 6, y0, z1 - 3, PLAN_A - 4, y0 + 2, z1, PAL.timberDark);
+    g.box(PLAN_B + 4, y0, z0, PLAN_B + 6, y0 + 2, z0 + 3, PAL.timberDark);
+    g.box(PLAN_B + 4, y0, z1 - 3, PLAN_B + 6, y0 + 2, z1, PAL.timberDark);
+    if (z1 - z0 <= 8) {
+      g.box(PLAN_A - 6, y0, z0, PLAN_B + 6, y0 + 2, z1, PAL.roofRidge);
+      break;
+    }
+  }
+  g.box(PLAN_A - 6, 134, MID_Z - 3, PLAN_B + 6, 137, MID_Z + 3, PAL.roofRidge);
+
+  // Twin Pitched Dormers on South & North roof slopes (`x = 90..114, y = 96..118`)
+  for (const [z0, z1] of [[PLAN_D - 14, PLAN_D + 2], [PLAN_C - 2, PLAN_C + 14]]) {
+    g.box(90, 96, z0, 114, 110, z1, highlandAshlar);
+    g.box(89, 96, z0, 91, 110, z1, PAL.timberDark);
+    g.box(113, 96, z0, 115, 110, z1, PAL.timberDark);
+    for (let ds = 0; ds <= 7; ds++) {
+      g.box(88 + ds * 2, 110 + ds, z0 - 2, 116 - ds * 2, 111 + ds, z1 + 2, mossySlateRoof);
+    }
+  }
+
+  // Re-assert North brick-and-stone chimney cleanly above the roof overhang
+  g.box(97, 90, 16, 107, CROFT_FLUE.topY, 24, PAL.brickChimney);
+  g.box(96, CROFT_FLUE.topY - 2, 15, 108, CROFT_FLUE.topY, 25, PAL.ironDark, MAT_METAL);
+
+  // FINAL PASS: Carve the Shepherd Stone Hearth Flue 100% unobstructed from hearth to open sky!
+  g.clear(CROFT_FLUE.x0, 23, CROFT_FLUE.z0, CROFT_FLUE.x1, CROFT_FLUE.topY + 4, CROFT_FLUE.z1);
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = ctx.lodLevel === 1 || ctx.lod === 1;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const frames = {
+    front: wallFrame(g, 'front', PLAN_D),
+    rear: wallFrame(g, 'rear', PLAN_C),
+    left: wallFrame(g, 'left', PLAN_A),
+    right: wallFrame(g, 'right', PLAN_B),
+  };
+
+  const panesRaw = [];
+  const clothRaw = [];
+
+  buildFoundation(g);
+  buildStonecroftAndSheepfold(g, frames, isLod1, panesRaw, clothRaw);
+  buildSlateRoofAndCarveFlue(g);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    foundationMeta: {
+      minY: ORIGIN_Y,
+      gradeVoxels: GRADE,
+      plinthHeightM: +(GRADE * VS).toFixed(4),
+      solidSkirt: true,
+    },
+    groundOffsetY: 0,
+    glassPanes: panesRaw,
+    clothParts: clothRaw,
+  });
+
+  // Direct Y-shift of every vertex buffer & buffer bounds by ORIGIN_Y on both LOD0 and LOD1
+  if (h?.object3D?.buffers) {
+    for (let bi = 0; bi < h.object3D.buffers.length; bi++) {
+      const buf = h.object3D.buffers[bi];
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += ORIGIN_Y;
+      }
+      if (buf.bounds?.min && buf.bounds?.max) {
+        buf.bounds.min.y = +(buf.bounds.min.y + ORIGIN_Y).toFixed(4);
+        buf.bounds.max.y = +(buf.bounds.max.y + ORIGIN_Y).toFixed(4);
+      }
+    }
+  }
+  if (h?.bounds) {
+    h.groundOffsetY = 0;
+    h.bounds.min.y = ORIGIN_Y;
+    h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
+    if (h.object3D) h.object3D.bounds = h.bounds;
+  }
+
+  // Attach required LA28/LA29 handle metadata & strict kineticParts compliance
+  h.spec = spec;
+  h.facadePlan = facadePlan;
+  h.interiorMeta = interiorMeta;
+  h.kineticParts = [];
+  h.kineticMetadata = [
+    {
+      id: 'west_sheepfold_hurdle_gate',
+      kind: 'hinged_gate',
+      pivot: { x: toX(22), y: toY(28), z: toZ(120) },
+      axis: 'y',
+    },
+  ];
+
+  return h;
+}

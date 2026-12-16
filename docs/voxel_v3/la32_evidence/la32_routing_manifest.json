@@ -1,0 +1,117 @@
+{
+  "wave": "LA32",
+  "generatedAt": "2026-12-16T11:25:10.386Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c3_ms_bld_griffin_chancery_manor",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/la32_ms_bld_griffin_chancery_manor.js",
+      "bytes": 23797,
+      "sha256": "44e6b30aa054ff7144cc4963dd27937a5d89517f43c43d1aca6a99b45d852f29",
+      "footprintM2": 87,
+      "lod0Vertices": 151452,
+      "lod1Vertices": 59328,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_it_bld_crenellated_signal_watchhouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_crenellated_signal_watchhouse.js",
+      "bytes": 38470,
+      "sha256": "6aac11967e0e1f4e4927c7f548db2fec1fd512deaf1966cc15eb93c356bf61d7",
+      "footprintM2": 90.44,
+      "lod0Vertices": 103780,
+      "lod1Vertices": 42232,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_it_bld_smoked_larch_pelt_storehouse",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/la32_it_bld_smoked_larch_pelt_storehouse.js",
+      "bytes": 35116,
+      "sha256": "0e3b95db4f5fd8ac977d6c39341a9e4acbf7002b47e7e9ef591c87cefba50a3b",
+      "footprintM2": 93,
+      "lod0Vertices": 131092,
+      "lod1Vertices": 76512,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_mf_bld_indigo_dyeworks_drying_pavilion",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_indigo_dyeworks_drying_pavilion.js",
+      "bytes": 30465,
+      "sha256": "50f6302c3e4cee0b3a5d89ff3a76e1cbae15bb8d3fe4bba5a11b96cdd5a1f3cf",
+      "footprintM2": 115.09,
+      "lod0Vertices": 79948,
+      "lod1Vertices": 43484,
+      "draws": 3,
+      "bufMinY": -1.25
+    },
+    {
+      "entryId": "c3_mf_bld_stilted_bamboo_apothecary_hall",
+      "modulePath": "src/content/packs/cultures/neutral_mistfen_apothecary_coven/la32_mf_bld_stilted_bamboo_apothecary_hall.js",
+      "bytes": 30927,
+      "sha256": "429f8c866e82307fd2981bf3ebc0540a9f272ef10a6d46e89616d744e4d32666",
+      "footprintM2": 90.13,
+      "lod0Vertices": 60260,
+      "lod1Vertices": 33728,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_pi_bld_obsidian_coral_navigator_shrine",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/la32_pi_bld_obsidian_coral_navigator_shrine.js",
+      "bytes": 33320,
+      "sha256": "ad8cb34b21d4f929b2d798cb40f00daffc6923d34736429bd27b1cac29f092d4",
+      "footprintM2": 92.29,
+      "lod0Vertices": 200164,
+      "lod1Vertices": 95456,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_pi_bld_palm_thatch_pearl_diver_lodge",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/la32_pi_bld_palm_thatch_pearl_diver_lodge.js",
+      "bytes": 30403,
+      "sha256": "b9b31d791f3122fbaa5e412f83f89ab200bed706696d567118cd166d7265943a",
+      "footprintM2": 122.24,
+      "lod0Vertices": 65844,
+      "lod1Vertices": 36892,
+      "draws": 3,
+      "bufMinY": -1.25
+    },
+    {
+      "entryId": "c3_sk_bld_falconer_relay_horse_station",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_falconer_relay_horse_station.js",
+      "bytes": 33174,
+      "sha256": "1354c165066b64e444ed98f1b9f8ff395163c21ad257d16733389311ed85d3f7",
+      "footprintM2": 107.05,
+      "lod0Vertices": 235752,
+      "lod1Vertices": 78412,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_sk_bld_golden_horn_council_pavilion",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/la32_sk_bld_golden_horn_council_pavilion.js",
+      "bytes": 26676,
+      "sha256": "b495fb734fa31ba4770da12804d965375a44843292269215844a6628cc174f38",
+      "footprintM2": 97.42,
+      "lod0Vertices": 208632,
+      "lod1Vertices": 91316,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c4_as_bld_celestial_sundial_scriptorium",
+      "modulePath": "src/content/packs/cultures/astral_order_scriptorium_sanctuary/la32_as_bld_celestial_sundial_scriptorium.js",
+      "bytes": 34721,
+      "sha256": "7f991ae42c70b1f56d74e0a5a58469a3b3a528fd3282b4d25142cbaa41aaaa88",
+      "footprintM2": 133.68,
+      "lod0Vertices": 89816,
+      "lod1Vertices": 56304,
+      "draws": 3,
+      "bufMinY": -1.25
+    }
+  ]
+}

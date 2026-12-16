@@ -1,0 +1,743 @@
+{
+  "wave": "LA30",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "buildings": [
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_winter_solstice_pavilion",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la30_fest_winter_solstice_pavilion.js",
+      "bytes": 22835,
+      "sha256": "c43ffc52acc078e73e55d3ebc3372a25fe98f499d2d0765f888c684d35ee3805",
+      "lod0": {
+        "vertices": 175248,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 73648,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 112.89,
+      "bounds": {
+        "min": {
+          "x": -5.3125,
+          "y": -1,
+          "z": -5.3125
+        },
+        "max": {
+          "x": 5.3125,
+          "y": 9.5625,
+          "z": 5.3125
+        }
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticMetadata": 2
+      },
+      "areaM2": 123.57,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 31.094,
+          "relief": 0.861,
+          "contrast": 0.079,
+          "blankM": 0.313,
+          "corner": [
+            63,
+            19
+          ]
+        },
+        "rear": {
+          "areaM2": 31.094,
+          "relief": 0.856,
+          "contrast": 0.079,
+          "blankM": 0.313,
+          "corner": [
+            63,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 30.691,
+          "relief": 0.859,
+          "contrast": 0.081,
+          "blankM": 0.313,
+          "corner": [
+            63,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 30.691,
+          "relief": 0.858,
+          "contrast": 0.078,
+          "blankM": 0.313,
+          "corner": [
+            63,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_castle_turret_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_castle_turret_ruin.js",
+      "bytes": 25543,
+      "sha256": "a1ffd645dba17a18173753fe160987a09b29365b6c7a8be6821222a85fe01552",
+      "lod0": {
+        "vertices": 138612,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 60564,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 71.94,
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -1,
+          "z": -3.9688
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 7.75,
+          "z": 3.9688
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 149.876,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 40.219,
+          "relief": 0.506,
+          "contrast": 0.196,
+          "blankM": 1.125,
+          "corner": [
+            71,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 40.219,
+          "relief": 0.476,
+          "contrast": 0.264,
+          "blankM": 1,
+          "corner": [
+            106,
+            35
+          ]
+        },
+        "left": {
+          "areaM2": 34.719,
+          "relief": 0.507,
+          "contrast": 0.208,
+          "blankM": 1.438,
+          "corner": [
+            43,
+            31
+          ]
+        },
+        "right": {
+          "areaM2": 34.719,
+          "relief": 0.473,
+          "contrast": 0.245,
+          "blankM": 1.375,
+          "corner": [
+            41,
+            31
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_dwarven_furnace_ruin",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_dwarven_furnace_ruin.js",
+      "bytes": 27129,
+      "sha256": "42992df313edd4c8a839dd3e6266b13d06e31ffe93520be5e3ae346a645c81b3",
+      "lod0": {
+        "vertices": 78136,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 48512,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 89.88,
+      "bounds": {
+        "min": {
+          "x": -5.4063,
+          "y": -1,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 5.4063,
+          "y": 9.8125,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 6
+      },
+      "areaM2": 190.914,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 55.125,
+          "relief": 0.518,
+          "contrast": 0.16,
+          "blankM": 1.125,
+          "corner": [
+            150,
+            78
+          ]
+        },
+        "rear": {
+          "areaM2": 55.125,
+          "relief": 0.538,
+          "contrast": 0.119,
+          "blankM": 0.813,
+          "corner": [
+            102,
+            32
+          ]
+        },
+        "left": {
+          "areaM2": 40.332,
+          "relief": 0.557,
+          "contrast": 0.157,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 40.332,
+          "relief": 0.557,
+          "contrast": 0.153,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_half_collapsed_cloister",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_half_collapsed_cloister.js",
+      "bytes": 31862,
+      "sha256": "addf276d2ea79d4945d499fdefefd9da78ce12e3db71c3c20d06ec10caed499d",
+      "lod0": {
+        "vertices": 92288,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 39260,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 109.69,
+      "bounds": {
+        "min": {
+          "x": -5.625,
+          "y": -1,
+          "z": -4.875
+        },
+        "max": {
+          "x": 5.625,
+          "y": 6.0625,
+          "z": 4.875
+        }
+      },
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 3
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_moss_roof_prayer_pavilion",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_moss_roof_prayer_pavilion.js",
+      "bytes": 26467,
+      "sha256": "4121eb571089bf01df70b9223862fd4082e1d506b6a58c91170ebe465076ead5",
+      "lod0": {
+        "vertices": 162868,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 63800,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 82.7,
+      "bounds": {
+        "min": {
+          "x": -4.9375,
+          "y": -1,
+          "z": -4.1875
+        },
+        "max": {
+          "x": 4.9375,
+          "y": 8.3125,
+          "z": 4.1875
+        }
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 138.914,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 38.887,
+          "relief": 0.626,
+          "contrast": 0.259,
+          "blankM": 1.563,
+          "corner": [
+            75,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 38.887,
+          "relief": 0.573,
+          "contrast": 0.293,
+          "blankM": 1.563,
+          "corner": [
+            75,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 30.57,
+          "relief": 0.577,
+          "contrast": 0.296,
+          "blankM": 0.938,
+          "corner": [
+            101,
+            77
+          ]
+        },
+        "right": {
+          "areaM2": 30.57,
+          "relief": 0.629,
+          "contrast": 0.265,
+          "blankM": 0.938,
+          "corner": [
+            41,
+            77
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_rusted_winch_gatehouse",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_rusted_winch_gatehouse.js",
+      "bytes": 32176,
+      "sha256": "15c13b53888503748780dc8db92357fb89785450361c09c4027d1df12e17ee98",
+      "lod0": {
+        "vertices": 93236,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 36516,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 89.78,
+      "bounds": {
+        "min": {
+          "x": -5.2813,
+          "y": -1,
+          "z": -4.25
+        },
+        "max": {
+          "x": 5.2813,
+          "y": 8.3125,
+          "z": 4.25
+        }
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_summit_brass_observatory",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_summit_brass_observatory.js",
+      "bytes": 26398,
+      "sha256": "5094a90a8fb17c81834b603808430c438b4974076b0beffa07035d5a7cc9ff74",
+      "lod0": {
+        "vertices": 114372,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 62652,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 90.06,
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -1,
+          "z": -4.9688
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 9.9375,
+          "z": 4.9688
+        }
+      },
+      "channels": {
+        "glassPanes": 4,
+        "clothParts": 3,
+        "kineticMetadata": 3
+      },
+      "areaM2": 109.204,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 25.602,
+          "relief": 0.756,
+          "contrast": 0.042,
+          "blankM": 0.563,
+          "corner": [
+            82,
+            22
+          ]
+        },
+        "rear": {
+          "areaM2": 25.602,
+          "relief": 0.754,
+          "contrast": 0.061,
+          "blankM": 0.563,
+          "corner": [
+            82,
+            22
+          ]
+        },
+        "left": {
+          "areaM2": 29,
+          "relief": 0.664,
+          "contrast": 0.063,
+          "blankM": 0.875,
+          "corner": [
+            62,
+            27
+          ]
+        },
+        "right": {
+          "areaM2": 29,
+          "relief": 0.609,
+          "contrast": 0.24,
+          "blankM": 1.813,
+          "corner": [
+            65,
+            22
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_sunken_stairwell_mouth",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_sunken_stairwell_mouth.js",
+      "bytes": 25864,
+      "sha256": "8225b257d58576ccc99c5cd9ae6f94aaf7b8771af7867408f9cc88b9fc1950fd",
+      "lod0": {
+        "vertices": 138528,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 57656,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 84.4,
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -1,
+          "z": -4.6563
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 7.75,
+          "z": 4.6563
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 169.126,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 41.594,
+          "relief": 0.486,
+          "contrast": 0.218,
+          "blankM": 1.188,
+          "corner": [
+            71,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 41.594,
+          "relief": 0.476,
+          "contrast": 0.17,
+          "blankM": 1.25,
+          "corner": [
+            106,
+            33
+          ]
+        },
+        "left": {
+          "areaM2": 42.969,
+          "relief": 0.529,
+          "contrast": 0.174,
+          "blankM": 0.938,
+          "corner": [
+            41,
+            34
+          ]
+        },
+        "right": {
+          "areaM2": 42.969,
+          "relief": 0.531,
+          "contrast": 0.169,
+          "blankM": 0.938,
+          "corner": [
+            41,
+            34
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_run_vine_broken_belfry",
+      "modulePath": "src/content/packs/biomes/ancient_ruins_and_shrines/la30_run_vine_broken_belfry.js",
+      "bytes": 25562,
+      "sha256": "94c114c239a5c76f344f8cd8f320ab3e3f0ed51f36f860343130f50d936b6dc3",
+      "lod0": {
+        "vertices": 89076,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 42180,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 65.01,
+      "bounds": {
+        "min": {
+          "x": -4.0313,
+          "y": -1,
+          "z": -4.0313
+        },
+        "max": {
+          "x": 4.0313,
+          "y": 9.9375,
+          "z": 4.0313
+        }
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4,
+        "kineticMetadata": 3
+      },
+      "areaM2": 175.312,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 43.828,
+          "relief": 0.5,
+          "contrast": 0.391,
+          "blankM": 1.313,
+          "corner": [
+            69,
+            29
+          ]
+        },
+        "rear": {
+          "areaM2": 43.828,
+          "relief": 0.473,
+          "contrast": 0.416,
+          "blankM": 1.563,
+          "corner": [
+            70,
+            29
+          ]
+        },
+        "left": {
+          "areaM2": 43.828,
+          "relief": 0.509,
+          "contrast": 0.381,
+          "blankM": 1.063,
+          "corner": [
+            66,
+            20
+          ]
+        },
+        "right": {
+          "areaM2": 43.828,
+          "relief": 0.471,
+          "contrast": 0.42,
+          "blankM": 1.938,
+          "corner": [
+            58,
+            31
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_as_bld_alabaster_zenith_observatory",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/la30_as_bld_alabaster_zenith_observatory.js",
+      "bytes": 41834,
+      "sha256": "11e4b578acd5bfd6661f6ebab36a3189821b2ba4878720bb819759d4f27f4980",
+      "lod0": {
+        "vertices": 166772,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 82832,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 115.88,
+      "bounds": {
+        "min": {
+          "x": -5.6875,
+          "y": -1.25,
+          "z": -5.0938
+        },
+        "max": {
+          "x": 5.6875,
+          "y": 11.875,
+          "z": 5.0938
+        }
+      },
+      "channels": {
+        "glassPanes": 29,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 178.266,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 44.703,
+          "relief": 0.587,
+          "contrast": 0.126,
+          "blankM": 0.75,
+          "corner": [
+            71,
+            98
+          ]
+        },
+        "rear": {
+          "areaM2": 44.703,
+          "relief": 0.585,
+          "contrast": 0.148,
+          "blankM": 0.688,
+          "corner": [
+            80,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 44.43,
+          "relief": 0.486,
+          "contrast": 0.165,
+          "blankM": 1.188,
+          "corner": [
+            69,
+            60
+          ]
+        },
+        "right": {
+          "areaM2": 44.43,
+          "relief": 0.599,
+          "contrast": 0.142,
+          "blankM": 1.125,
+          "corner": [
+            104,
+            62
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

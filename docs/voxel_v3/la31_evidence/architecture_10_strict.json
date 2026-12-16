@@ -1,0 +1,702 @@
+{
+  "wave": "LA31",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "buildings": [
+    {
+      "status": "PASS",
+      "entryId": "c3_as_bld_starfall_vellum_cloister_library",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/la31_as_bld_starfall_vellum_cloister_library.js",
+      "bytes": 30391,
+      "sha256": "a581eefe5772eb84d8047f3184d3cd185f0adcea6ca3ed908c60fc5af2df60fe",
+      "lod0": {
+        "vertices": 115904,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 71948,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 118.75,
+      "bounds": {
+        "min": {
+          "x": -5.9375,
+          "y": -1,
+          "z": -5
+        },
+        "max": {
+          "x": 5.9375,
+          "y": 9.875,
+          "z": 5
+        }
+      },
+      "channels": {
+        "glassPanes": 26,
+        "clothParts": 3,
+        "kineticMetadata": 2
+      },
+      "areaM2": 180.132,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 55.828,
+          "relief": 0.653,
+          "contrast": 0.037,
+          "blankM": 1.375,
+          "corner": [
+            76,
+            84
+          ]
+        },
+        "rear": {
+          "areaM2": 55.828,
+          "relief": 0.541,
+          "contrast": 0.048,
+          "blankM": 1.188,
+          "corner": [
+            82,
+            71
+          ]
+        },
+        "left": {
+          "areaM2": 34.238,
+          "relief": 0.536,
+          "contrast": 0.083,
+          "blankM": 1.438,
+          "corner": [
+            52,
+            36
+          ]
+        },
+        "right": {
+          "areaM2": 34.238,
+          "relief": 0.683,
+          "contrast": 0.068,
+          "blankM": 1,
+          "corner": [
+            20,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/la31_cw_bld_pendulum_chronometer_bellhouse.js",
+      "bytes": 33633,
+      "sha256": "85e3fac442bd8ec655e36424045168fb2d313f1a8b03bb8ad188d2c01580d3ce",
+      "lod0": {
+        "vertices": 94712,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 40008,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 59.4,
+      "bounds": {
+        "min": {
+          "x": -4.2813,
+          "y": -1,
+          "z": -3.4688
+        },
+        "max": {
+          "x": 4.2813,
+          "y": 14.5625,
+          "z": 3.4688
+        }
+      },
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_cw_bld_skylight_truss_drafting_hall",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/la31_cw_bld_skylight_truss_drafting_hall.js",
+      "bytes": 27534,
+      "sha256": "b47db916bc8425764fbdfb1488338d885deb8db9b2ee4e81867cf3c383277635",
+      "lod0": {
+        "vertices": 170364,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 77192,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 90.24,
+      "bounds": {
+        "min": {
+          "x": -5.4688,
+          "y": -1,
+          "z": -4.125
+        },
+        "max": {
+          "x": 5.4688,
+          "y": 8.9375,
+          "z": 4.125
+        }
+      },
+      "channels": {
+        "glassPanes": 28,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 152.626,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 44.344,
+          "relief": 0.531,
+          "contrast": 0.3,
+          "blankM": 1.688,
+          "corner": [
+            81,
+            22
+          ]
+        },
+        "rear": {
+          "areaM2": 44.344,
+          "relief": 0.504,
+          "contrast": 0.322,
+          "blankM": 1.063,
+          "corner": [
+            46,
+            37
+          ]
+        },
+        "left": {
+          "areaM2": 31.969,
+          "relief": 0.542,
+          "contrast": 0.275,
+          "blankM": 1.188,
+          "corner": [
+            64,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 31.969,
+          "relief": 0.471,
+          "contrast": 0.314,
+          "blankM": 1.063,
+          "corner": [
+            65,
+            36
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_bld_geothermal_malt_brewhouse",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_geothermal_malt_brewhouse.js",
+      "bytes": 25087,
+      "sha256": "2e69fe5fe15d262a7a34d5a9eb5cbcabed7d9b62832a87f6aad11ab60726c5ca",
+      "lod0": {
+        "vertices": 101956,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 57948,
+        "draws": 2,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 81.57,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -1,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 8.625,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 162.436,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 43.484,
+          "relief": 0.542,
+          "contrast": 0.137,
+          "blankM": 1.125,
+          "corner": [
+            69,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 43.484,
+          "relief": 0.54,
+          "contrast": 0.167,
+          "blankM": 1.188,
+          "corner": [
+            104,
+            33
+          ]
+        },
+        "left": {
+          "areaM2": 37.734,
+          "relief": 0.533,
+          "contrast": 0.166,
+          "blankM": 1,
+          "corner": [
+            50,
+            72
+          ]
+        },
+        "right": {
+          "areaM2": 37.734,
+          "relief": 0.467,
+          "contrast": 0.214,
+          "blankM": 2.188,
+          "corner": [
+            50,
+            42
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_stepped_gable_assay_guildhall.js",
+      "bytes": 29742,
+      "sha256": "f290ad77383561d0b1d730b6ef084e0fa04cd11666558cbd0107d34d3fab7009",
+      "lod0": {
+        "vertices": 81636,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 39192,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 72.76,
+      "bounds": {
+        "min": {
+          "x": -4.6563,
+          "y": -1,
+          "z": -3.9063
+        },
+        "max": {
+          "x": 4.6563,
+          "y": 10.6875,
+          "z": 3.9063
+        }
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_eb_bld_canopy_herb_tea_house",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/la31_eb_bld_canopy_herb_tea_house.js",
+      "bytes": 24648,
+      "sha256": "d672aa709ba44b6ba1d5cffaf808422e304db79d4f73aa6b05e28e8a406f897a",
+      "lod0": {
+        "vertices": 146964,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 58340,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 86.84,
+      "bounds": {
+        "min": {
+          "x": -5.3438,
+          "y": -1,
+          "z": -4.0625
+        },
+        "max": {
+          "x": 5.3438,
+          "y": 8.5,
+          "z": 4.0625
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 148.5,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 42.281,
+          "relief": 0.63,
+          "contrast": 0.161,
+          "blankM": 0.938,
+          "corner": [
+            46,
+            77
+          ]
+        },
+        "rear": {
+          "areaM2": 42.281,
+          "relief": 0.605,
+          "contrast": 0.172,
+          "blankM": 0.938,
+          "corner": [
+            46,
+            40
+          ]
+        },
+        "left": {
+          "areaM2": 31.969,
+          "relief": 0.495,
+          "contrast": 0.221,
+          "blankM": 1.188,
+          "corner": [
+            62,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 31.969,
+          "relief": 0.618,
+          "contrast": 0.167,
+          "blankM": 1.125,
+          "corner": [
+            82,
+            37
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/la31_eb_bld_heartwood_moonwell_pavilion.js",
+      "bytes": 25017,
+      "sha256": "83b43c2b6e4d1270a759066a2e016acb3a1734164b905aa574b63720957602e7",
+      "lod0": {
+        "vertices": 113552,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 57220,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 77.6,
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -1,
+          "z": -4.2813
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 8.8125,
+          "z": 4.2813
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 168.186,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 43.484,
+          "relief": 0.533,
+          "contrast": 0.204,
+          "blankM": 1.188,
+          "corner": [
+            71,
+            31
+          ]
+        },
+        "rear": {
+          "areaM2": 43.484,
+          "relief": 0.492,
+          "contrast": 0.223,
+          "blankM": 1.313,
+          "corner": [
+            106,
+            36
+          ]
+        },
+        "left": {
+          "areaM2": 40.609,
+          "relief": 0.514,
+          "contrast": 0.189,
+          "blankM": 0.938,
+          "corner": [
+            33,
+            36
+          ]
+        },
+        "right": {
+          "areaM2": 40.609,
+          "relief": 0.516,
+          "contrast": 0.179,
+          "blankM": 0.938,
+          "corner": [
+            33,
+            36
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_gh_bld_coral_arcade_customs_house",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_coral_arcade_customs_house.js",
+      "bytes": 32573,
+      "sha256": "02e3cda1ccc483d26871de9c18a1d5b9196e77dea8e9427c0e1676390ab250e2",
+      "lod0": {
+        "vertices": 117248,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 72600,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 108.77,
+      "bounds": {
+        "min": {
+          "x": -5.6875,
+          "y": -1,
+          "z": -4.7813
+        },
+        "max": {
+          "x": 5.6875,
+          "y": 10.375,
+          "z": 4.7813
+        }
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 3,
+        "kineticMetadata": 3
+      },
+      "areaM2": 185.586,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 55,
+          "relief": 0.506,
+          "contrast": 0.093,
+          "blankM": 1.125,
+          "corner": [
+            56,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 55,
+          "relief": 0.594,
+          "contrast": 0.088,
+          "blankM": 0.875,
+          "corner": [
+            38,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 37.793,
+          "relief": 0.57,
+          "contrast": 0.086,
+          "blankM": 1.563,
+          "corner": [
+            100,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 37.793,
+          "relief": 0.544,
+          "contrast": 0.116,
+          "blankM": 0.875,
+          "corner": [
+            18,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "bytes": 36786,
+      "sha256": "344373b9abb0d8d2a9aa8fb34afd89ca7d63c5c00ee39811526c2c1006882191",
+      "lod0": {
+        "vertices": 142736,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "lod1": {
+        "vertices": 74124,
+        "draws": 3,
+        "bufMinY": -1.25
+      },
+      "bufMinY": -1.25,
+      "groundOffsetY": 0,
+      "footprintM2": 119.53,
+      "bounds": {
+        "min": {
+          "x": -5.625,
+          "y": -1.25,
+          "z": -5.3125
+        },
+        "max": {
+          "x": 5.625,
+          "y": 9.8125,
+          "z": 5.3125
+        }
+      },
+      "channels": {
+        "glassPanes": 27,
+        "clothParts": 8,
+        "kineticMetadata": 2
+      },
+      "areaM2": 181.976,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 49.363,
+          "relief": 0.634,
+          "contrast": 0.166,
+          "blankM": 0.875,
+          "corner": [
+            99,
+            91
+          ]
+        },
+        "rear": {
+          "areaM2": 49.363,
+          "relief": 0.526,
+          "contrast": 0.222,
+          "blankM": 1.125,
+          "corner": [
+            77,
+            30
+          ]
+        },
+        "left": {
+          "areaM2": 41.625,
+          "relief": 0.482,
+          "contrast": 0.21,
+          "blankM": 1.125,
+          "corner": [
+            44,
+            27
+          ]
+        },
+        "right": {
+          "areaM2": 41.625,
+          "relief": 0.56,
+          "contrast": 0.19,
+          "blankM": 1.125,
+          "corner": [
+            101,
+            91
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ms_bld_abbey_meadery_cloister",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/la31_ms_bld_abbey_meadery_cloister.js",
+      "bytes": 31335,
+      "sha256": "cfb26218cd07329974f37e7bf138b357c0c5a7075fd372e996bb91fa68ba9fd8",
+      "lod0": {
+        "vertices": 102528,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 45368,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 104.87,
+      "bounds": {
+        "min": {
+          "x": -5.3438,
+          "y": -1,
+          "z": -4.9063
+        },
+        "max": {
+          "x": 5.3438,
+          "y": 10.6875,
+          "z": 4.9063
+        }
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    }
+  ]
+}

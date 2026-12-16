@@ -1,0 +1,783 @@
+{
+  "wave": "LA29",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "buildings": [
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_hillside_shepherd_stonecroft",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_hillside_shepherd_stonecroft.js",
+      "bytes": 24472,
+      "sha256": "dab6174b7602bb8f1388ae315d8b4910d4ce2f759cad2e646c05da019e38b803",
+      "lod0": {
+        "vertices": 148396,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 68956,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 77.36,
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -1,
+          "z": -3.8438
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 8.1875,
+          "z": 3.8438
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 122.312,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 33.547,
+          "relief": 0.539,
+          "contrast": 0.243,
+          "blankM": 1.063,
+          "corner": [
+            93,
+            26
+          ]
+        },
+        "rear": {
+          "areaM2": 33.547,
+          "relief": 0.474,
+          "contrast": 0.293,
+          "blankM": 0.938,
+          "corner": [
+            56,
+            32
+          ]
+        },
+        "left": {
+          "areaM2": 27.609,
+          "relief": 0.495,
+          "contrast": 0.282,
+          "blankM": 0.875,
+          "corner": [
+            46,
+            20
+          ]
+        },
+        "right": {
+          "areaM2": 27.609,
+          "relief": 0.598,
+          "contrast": 0.17,
+          "blankM": 0.438,
+          "corner": [
+            31,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_lakeside_angler_net_boathouse",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_lakeside_angler_net_boathouse.js",
+      "bytes": 32611,
+      "sha256": "2fada7a8bae18f99f06a38180f50e4b1a9464a90a2398a9988985dfa841d31f3",
+      "lod0": {
+        "vertices": 90484,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 59596,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 96,
+      "bounds": {
+        "min": {
+          "x": -6,
+          "y": -1,
+          "z": -4
+        },
+        "max": {
+          "x": 6,
+          "y": 9.5625,
+          "z": 4
+        }
+      },
+      "channels": {
+        "glassPanes": 22,
+        "clothParts": 10
+      },
+      "areaM2": 178.538,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 54.871,
+          "relief": 0.641,
+          "contrast": 0.166,
+          "blankM": 1.188,
+          "corner": [
+            159,
+            33
+          ]
+        },
+        "rear": {
+          "areaM2": 54.871,
+          "relief": 0.647,
+          "contrast": 0.149,
+          "blankM": 1.188,
+          "corner": [
+            103,
+            23
+          ]
+        },
+        "left": {
+          "areaM2": 34.398,
+          "relief": 0.721,
+          "contrast": 0.101,
+          "blankM": 0.5,
+          "corner": [
+            76,
+            59
+          ]
+        },
+        "right": {
+          "areaM2": 34.398,
+          "relief": 0.721,
+          "contrast": 0.103,
+          "blankM": 0.5,
+          "corner": [
+            76,
+            59
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_orchard_cider_press_barn",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_orchard_cider_press_barn.js",
+      "bytes": 39871,
+      "sha256": "ea3d47fcbdc75448fe9d4d83a5702436a7665b38bd834c0096a16f7ab3159e72",
+      "lod0": {
+        "vertices": 170816,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 48660,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 109.68,
+      "bounds": {
+        "min": {
+          "x": -5.9688,
+          "y": -1,
+          "z": -4.5938
+        },
+        "max": {
+          "x": 5.9688,
+          "y": 11.1875,
+          "z": 4.5938
+        }
+      },
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 5,
+        "kineticMetadata": 1
+      },
+      "areaM2": 173.25,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 48.469,
+          "relief": 0.677,
+          "contrast": 0.127,
+          "blankM": 1.563,
+          "corner": [
+            74,
+            20
+          ]
+        },
+        "rear": {
+          "areaM2": 48.469,
+          "relief": 0.641,
+          "contrast": 0.124,
+          "blankM": 1.438,
+          "corner": [
+            78,
+            20
+          ]
+        },
+        "left": {
+          "areaM2": 38.156,
+          "relief": 0.618,
+          "contrast": 0.106,
+          "blankM": 0.938,
+          "corner": [
+            70,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 38.156,
+          "relief": 0.763,
+          "contrast": 0.094,
+          "blankM": 0.688,
+          "corner": [
+            41,
+            35
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_stilted_timber_granary",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_stilted_timber_granary.js",
+      "bytes": 35303,
+      "sha256": "0ef8403d4ca59d4d87fb06fcb762df593ea378f2596cb375a685430a234247d3",
+      "lod0": {
+        "vertices": 175500,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 82560,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 94.34,
+      "bounds": {
+        "min": {
+          "x": -5.4688,
+          "y": -1,
+          "z": -4.3125
+        },
+        "max": {
+          "x": 5.4688,
+          "y": 10.0625,
+          "z": 4.3125
+        }
+      },
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 4
+      },
+      "areaM2": 165.21,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 49.328,
+          "relief": 0.585,
+          "contrast": 0.279,
+          "blankM": 1.438,
+          "corner": [
+            89,
+            41
+          ]
+        },
+        "rear": {
+          "areaM2": 49.328,
+          "relief": 0.54,
+          "contrast": 0.32,
+          "blankM": 0.875,
+          "corner": [
+            60,
+            89
+          ]
+        },
+        "left": {
+          "areaM2": 33.277,
+          "relief": 0.498,
+          "contrast": 0.367,
+          "blankM": 1.188,
+          "corner": [
+            66,
+            78
+          ]
+        },
+        "right": {
+          "areaM2": 33.277,
+          "relief": 0.503,
+          "contrast": 0.377,
+          "blankM": 1.188,
+          "corner": [
+            66,
+            78
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c5_rur_waterwheel_grain_mill",
+      "modulePath": "src/content/packs/buildings_rural/la29_rur_waterwheel_grain_mill.js",
+      "bytes": 28152,
+      "sha256": "c519b778d320ba0e70f7665340683c997f0c54dab34dbc138fae7f023e23ead7",
+      "lod0": {
+        "vertices": 137676,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 70784,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 81.86,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -1,
+          "z": -3.9688
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 8.1875,
+          "z": 3.9688
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticMetadata": 1
+      },
+      "areaM2": 126.75,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 34.43,
+          "relief": 0.614,
+          "contrast": 0.243,
+          "blankM": 1.063,
+          "corner": [
+            96,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 34.43,
+          "relief": 0.554,
+          "contrast": 0.282,
+          "blankM": 1.188,
+          "corner": [
+            95,
+            66
+          ]
+        },
+        "left": {
+          "areaM2": 28.945,
+          "relief": 0.597,
+          "contrast": 0.236,
+          "blankM": 0.75,
+          "corner": [
+            32,
+            70
+          ]
+        },
+        "right": {
+          "areaM2": 28.945,
+          "relief": 0.513,
+          "contrast": 0.263,
+          "blankM": 0.938,
+          "corner": [
+            60,
+            32
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_frm_timber_water_windmill",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_timber_water_windmill.js",
+      "bytes": 40137,
+      "sha256": "a213ab19f6914605a95d8fb8ccba0cb4c307b11d547e813bde6ec518d93ab876",
+      "lod0": {
+        "vertices": 150060,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 58896,
+        "draws": 4,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 74.21,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -1,
+          "z": -3.7813
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 14.0625,
+          "z": 3.7813
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4
+      },
+      "areaM2": null,
+      "weak": [],
+      "faces": null,
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c10_frm_tool_thatch_shed",
+      "modulePath": "src/content/packs/buildings_rural/farmlands_pastures_and_fences/la29_frm_tool_thatch_shed.js",
+      "bytes": 37887,
+      "sha256": "68bee7d20b444b773e48dd7948a96f7f02f6236a76fb18b0bde3e721df65510c",
+      "lod0": {
+        "vertices": 162692,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 87452,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 111.4,
+      "bounds": {
+        "min": {
+          "x": -6.0625,
+          "y": -1,
+          "z": -4.5938
+        },
+        "max": {
+          "x": 6.0625,
+          "y": 8.75,
+          "z": 4.5938
+        }
+      },
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 4,
+        "kineticMetadata": 2
+      },
+      "areaM2": 182.014,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 52.191,
+          "relief": 0.601,
+          "contrast": 0.114,
+          "blankM": 0.813,
+          "corner": [
+            30,
+            16
+          ]
+        },
+        "rear": {
+          "areaM2": 52.191,
+          "relief": 0.535,
+          "contrast": 0.116,
+          "blankM": 0.813,
+          "corner": [
+            30,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 38.816,
+          "relief": 0.606,
+          "contrast": 0.109,
+          "blankM": 0.813,
+          "corner": [
+            30,
+            16
+          ]
+        },
+        "right": {
+          "areaM2": 38.816,
+          "relief": 0.647,
+          "contrast": 0.076,
+          "blankM": 1.125,
+          "corner": [
+            55,
+            36
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_autumn_pumpkin_arcade",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_autumn_pumpkin_arcade.js",
+      "bytes": 24539,
+      "sha256": "0cc2d6d410cf0aea3fb27ea83da9d0a9d5ca49c581afffaacf5e1cf1f28e5389",
+      "lod0": {
+        "vertices": 134188,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 58576,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 71.59,
+      "bounds": {
+        "min": {
+          "x": -4.6563,
+          "y": -1,
+          "z": -3.8438
+        },
+        "max": {
+          "x": 4.6563,
+          "y": 8.4375,
+          "z": 3.8438
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 12,
+        "kineticMetadata": 1
+      },
+      "areaM2": 135.282,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 38.086,
+          "relief": 0.502,
+          "contrast": 0.189,
+          "blankM": 1.5,
+          "corner": [
+            69,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 38.086,
+          "relief": 0.49,
+          "contrast": 0.173,
+          "blankM": 1.5,
+          "corner": [
+            69,
+            21
+          ]
+        },
+        "left": {
+          "areaM2": 29.555,
+          "relief": 0.466,
+          "contrast": 0.201,
+          "blankM": 0.938,
+          "corner": [
+            41,
+            31
+          ]
+        },
+        "right": {
+          "areaM2": 29.555,
+          "relief": 0.458,
+          "contrast": 0.207,
+          "blankM": 0.938,
+          "corner": [
+            41,
+            31
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_spring_bunting_gate",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_spring_bunting_gate.js",
+      "bytes": 25558,
+      "sha256": "1f9b1cc5ed83da16b7c29c84f80c4b36fdbb57f4a3321909b0af7122d6dfd205",
+      "lod0": {
+        "vertices": 53172,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 30240,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 58.69,
+      "bounds": {
+        "min": {
+          "x": -5.6563,
+          "y": -1,
+          "z": -2.5938
+        },
+        "max": {
+          "x": 5.6563,
+          "y": 9.3125,
+          "z": 2.5938
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 12
+      },
+      "areaM2": 103.906,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 33.258,
+          "relief": 0.631,
+          "contrast": 0.134,
+          "blankM": 1,
+          "corner": [
+            36,
+            66
+          ]
+        },
+        "rear": {
+          "areaM2": 33.258,
+          "relief": 0.625,
+          "contrast": 0.143,
+          "blankM": 1,
+          "corner": [
+            36,
+            66
+          ]
+        },
+        "left": {
+          "areaM2": 18.695,
+          "relief": 0.502,
+          "contrast": 0.213,
+          "blankM": 1,
+          "corner": [
+            49,
+            66
+          ]
+        },
+        "right": {
+          "areaM2": 18.695,
+          "relief": 0.502,
+          "contrast": 0.21,
+          "blankM": 1,
+          "corner": [
+            49,
+            66
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c8_fest_summer_lantern_pier",
+      "modulePath": "src/content/packs/cultures/seasonal_festivals_and_fairs/la29_fest_summer_lantern_pier.js",
+      "bytes": 28920,
+      "sha256": "a3db0c2d436becc0c5fc10c4836c97232e8196422d9b68dd1a1dd9888a20a9f7",
+      "lod0": {
+        "vertices": 176144,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "lod1": {
+        "vertices": 65264,
+        "draws": 3,
+        "bufMinY": -1
+      },
+      "bufMinY": -1,
+      "groundOffsetY": 0,
+      "footprintM2": 86.13,
+      "bounds": {
+        "min": {
+          "x": -4.6875,
+          "y": -1,
+          "z": -4.5938
+        },
+        "max": {
+          "x": 4.6875,
+          "y": 8.625,
+          "z": 4.5938
+        }
+      },
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 4,
+        "kineticMetadata": 4
+      },
+      "areaM2": 147.64,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 40.961,
+          "relief": 0.555,
+          "contrast": 0.232,
+          "blankM": 1.563,
+          "corner": [
+            76,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 40.961,
+          "relief": 0.559,
+          "contrast": 0.225,
+          "blankM": 1.563,
+          "corner": [
+            76,
+            25
+          ]
+        },
+        "left": {
+          "areaM2": 32.859,
+          "relief": 0.538,
+          "contrast": 0.252,
+          "blankM": 0.938,
+          "corner": [
+            84,
+            39
+          ]
+        },
+        "right": {
+          "areaM2": 32.859,
+          "relief": 0.577,
+          "contrast": 0.213,
+          "blankM": 0.938,
+          "corner": [
+            58,
+            39
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}

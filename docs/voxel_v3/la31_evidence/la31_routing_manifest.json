@@ -1,0 +1,117 @@
+{
+  "wave": "LA31",
+  "generatedAt": "2026-12-16T11:24:42.757Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c3_as_bld_starfall_vellum_cloister_library",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/la31_as_bld_starfall_vellum_cloister_library.js",
+      "bytes": 30391,
+      "sha256": "a581eefe5772eb84d8047f3184d3cd185f0adcea6ca3ed908c60fc5af2df60fe",
+      "footprintM2": 118.75,
+      "lod0Vertices": 115904,
+      "lod1Vertices": 71948,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_cw_bld_pendulum_chronometer_bellhouse",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/la31_cw_bld_pendulum_chronometer_bellhouse.js",
+      "bytes": 33633,
+      "sha256": "85e3fac442bd8ec655e36424045168fb2d313f1a8b03bb8ad188d2c01580d3ce",
+      "footprintM2": 59.4,
+      "lod0Vertices": 94712,
+      "lod1Vertices": 40008,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_cw_bld_skylight_truss_drafting_hall",
+      "modulePath": "src/content/packs/cultures/neutral_clockwork_relic_expedition/la31_cw_bld_skylight_truss_drafting_hall.js",
+      "bytes": 27534,
+      "sha256": "b47db916bc8425764fbdfb1488338d885deb8db9b2ee4e81867cf3c383277635",
+      "footprintM2": 90.24,
+      "lod0Vertices": 170364,
+      "lod1Vertices": 77192,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_ca_bld_geothermal_malt_brewhouse",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_geothermal_malt_brewhouse.js",
+      "bytes": 25087,
+      "sha256": "2e69fe5fe15d262a7a34d5a9eb5cbcabed7d9b62832a87f6aad11ab60726c5ca",
+      "footprintM2": 81.57,
+      "lod0Vertices": 101956,
+      "lod1Vertices": 57948,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_ca_bld_stepped_gable_assay_guildhall",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/la31_ca_bld_stepped_gable_assay_guildhall.js",
+      "bytes": 29742,
+      "sha256": "f290ad77383561d0b1d730b6ef084e0fa04cd11666558cbd0107d34d3fab7009",
+      "footprintM2": 72.76,
+      "lod0Vertices": 81636,
+      "lod1Vertices": 39192,
+      "draws": 4,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_eb_bld_canopy_herb_tea_house",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/la31_eb_bld_canopy_herb_tea_house.js",
+      "bytes": 24648,
+      "sha256": "d672aa709ba44b6ba1d5cffaf808422e304db79d4f73aa6b05e28e8a406f897a",
+      "footprintM2": 86.84,
+      "lod0Vertices": 146964,
+      "lod1Vertices": 58340,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_eb_bld_heartwood_moonwell_pavilion",
+      "modulePath": "src/content/packs/cultures/concord_emerald_bough/la31_eb_bld_heartwood_moonwell_pavilion.js",
+      "bytes": 25017,
+      "sha256": "83b43c2b6e4d1270a759066a2e016acb3a1734164b905aa574b63720957602e7",
+      "footprintM2": 77.6,
+      "lod0Vertices": 113552,
+      "lod1Vertices": 57220,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_gh_bld_coral_arcade_customs_house",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_coral_arcade_customs_house.js",
+      "bytes": 32573,
+      "sha256": "02e3cda1ccc483d26871de9c18a1d5b9196e77dea8e9427c0e1676390ab250e2",
+      "footprintM2": 108.77,
+      "lod0Vertices": 117248,
+      "lod1Vertices": 72600,
+      "draws": 3,
+      "bufMinY": -1
+    },
+    {
+      "entryId": "c3_gh_bld_shiprib_cantilever_sailor_inn",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/la31_gh_bld_shiprib_cantilever_sailor_inn.js",
+      "bytes": 36786,
+      "sha256": "344373b9abb0d8d2a9aa8fb34afd89ca7d63c5c00ee39811526c2c1006882191",
+      "footprintM2": 119.53,
+      "lod0Vertices": 142736,
+      "lod1Vertices": 74124,
+      "draws": 3,
+      "bufMinY": -1.25
+    },
+    {
+      "entryId": "c3_ms_bld_abbey_meadery_cloister",
+      "modulePath": "src/content/packs/cultures/kingdom_morningstar/la31_ms_bld_abbey_meadery_cloister.js",
+      "bytes": 31335,
+      "sha256": "cfb26218cd07329974f37e7bf138b357c0c5a7075fd372e996bb91fa68ba9fd8",
+      "footprintM2": 104.87,
+      "lod0Vertices": 102528,
+      "lod1Vertices": 45368,
+      "draws": 4,
+      "bufMinY": -1
+    }
+  ]
+}
