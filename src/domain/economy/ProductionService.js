@@ -22,6 +22,7 @@ import {
   validateDomainEvent,
   validateTextHygiene,
 } from '../../contracts/validators.js';
+import { parseIdentityId } from '../../core/IdentityIds.js';
 import { deepClonePlain, deepFreeze, sanitizeHygieneText } from './EconomyLedger.js';
 
 export const PRODUCTION_DOMAINS = Object.freeze([
@@ -51,12 +52,37 @@ function isNonEmptyString(value) {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
+const MAX_INSTANCE_ID_LENGTH = 256;
+const DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
 function isPositiveInteger(value) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 1;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 1;
 }
 
 function isNonNegativeInteger(value) {
-  return typeof value === 'number' && Number.isInteger(value) && value >= 0;
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+}
+
+function readOwnDataProperty(obj, key) {
+  if (!Object.prototype.hasOwnProperty.call(obj, key)) {
+    return { present: false, invalid: false, value: undefined };
+  }
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { present: true, invalid: true, value: undefined };
+  }
+  return { present: true, invalid: false, value: desc.value };
+}
+
+function isValidInstanceId(value) {
+  if (typeof value !== 'string' || value.length === 0 || value.length > MAX_INSTANCE_ID_LENGTH) {
+    return false;
+  }
+  if (value.trim() !== value || DANGEROUS_KEYS.has(value)) {
+    return false;
+  }
+  const parsed = parseIdentityId(value);
+  return !parsed.valid || parsed.kind === 'instance';
 }
 
 function normalizeItemAmountList(rawList, label = 'items') {
@@ -67,28 +93,62 @@ function normalizeItemAmountList(rawList, label = 'items') {
     return { ok: false, reason: `${label} must be an array` };
   }
   const normalized = [];
+  const seenInstanceIds = new Set();
   for (let i = 0; i < rawList.length; i += 1) {
     const item = rawList[i];
     if (!isPlainObject(item)) {
       return { ok: false, reason: `${label}[${i}] must be an object` };
     }
-    const itemId = isNonEmptyString(item.itemId)
-      ? item.itemId.trim()
-      : isNonEmptyString(item.id)
-        ? item.id.trim()
+    const itemIdProp = readOwnDataProperty(item, 'itemId');
+    const idProp = readOwnDataProperty(item, 'id');
+    const qtyProp = readOwnDataProperty(item, 'quantity');
+    const qualityProp = readOwnDataProperty(item, 'quality');
+    const instProp = readOwnDataProperty(item, 'instanceId');
+    if (
+      itemIdProp.invalid ||
+      idProp.invalid ||
+      qtyProp.invalid ||
+      qualityProp.invalid ||
+      instProp.invalid
+    ) {
+      return { ok: false, reason: `${label}[${i}] must use plain data properties` };
+    }
+    const itemId = isNonEmptyString(itemIdProp.value)
+      ? itemIdProp.value.trim()
+      : isNonEmptyString(idProp.value)
+        ? idProp.value.trim()
         : null;
     if (!itemId) {
       return { ok: false, reason: `${label}[${i}] requires a non-empty itemId` };
     }
-    if (!isPositiveInteger(item.quantity)) {
+    if (!isPositiveInteger(qtyProp.value)) {
       return { ok: false, reason: `${label}[${i}] ("${itemId}") requires a positive integer quantity` };
     }
     const rec = {
       itemId,
-      quantity: item.quantity,
+      quantity: qtyProp.value,
     };
-    if (isNonEmptyString(item.quality)) {
-      rec.quality = item.quality.trim();
+    if (isNonEmptyString(qualityProp.value)) {
+      rec.quality = qualityProp.value.trim();
+    }
+    if (instProp.present && instProp.value !== undefined) {
+      if (!isValidInstanceId(instProp.value)) {
+        return { ok: false, reason: `${label}[${i}] ("${itemId}") requires a valid instanceId` };
+      }
+      if (instProp.value === itemId) {
+        return { ok: false, reason: `${label}[${i}] ("${itemId}") instanceId must not equal itemId` };
+      }
+      if (qtyProp.value !== 1) {
+        return {
+          ok: false,
+          reason: `${label}[${i}] ("${itemId}") with instanceId "${instProp.value}" requires quantity === 1`,
+        };
+      }
+      if (seenInstanceIds.has(instProp.value)) {
+        return { ok: false, reason: `${label}[${i}] duplicates instanceId "${instProp.value}"` };
+      }
+      seenInstanceIds.add(instProp.value);
+      rec.instanceId = instProp.value;
     }
     const hygiene = validateTextHygiene(rec, `${label}[${i}]`);
     if (!hygiene.ok) {
@@ -97,6 +157,201 @@ function normalizeItemAmountList(rawList, label = 'items') {
     normalized.push(rec);
   }
   return { ok: true, items: normalized };
+}
+
+function entryToItemAmount(entry) {
+  if (!isPlainObject(entry)) return null;
+  const idProp = readOwnDataProperty(entry, 'id');
+  const itemIdProp = readOwnDataProperty(entry, 'itemId');
+  const qtyProp = readOwnDataProperty(entry, 'quantity');
+  const qualityProp = readOwnDataProperty(entry, 'quality');
+  const metaProp = readOwnDataProperty(entry, 'metadata');
+  const instProp = readOwnDataProperty(entry, 'instanceId');
+  if (
+    idProp.invalid ||
+    itemIdProp.invalid ||
+    qtyProp.invalid ||
+    qualityProp.invalid ||
+    metaProp.invalid ||
+    instProp.invalid
+  ) {
+    return null;
+  }
+  const itemId = isNonEmptyString(idProp.value)
+    ? idProp.value.trim()
+    : isNonEmptyString(itemIdProp.value)
+      ? itemIdProp.value.trim()
+      : null;
+  if (!itemId || !isPositiveInteger(qtyProp.value)) return null;
+  const rec = { itemId, quantity: qtyProp.value };
+  let quality = null;
+  if (isNonEmptyString(qualityProp.value)) {
+    quality = qualityProp.value.trim();
+  } else if (isPlainObject(metaProp.value)) {
+    const metaQualityProp = readOwnDataProperty(metaProp.value, 'quality');
+    if (metaQualityProp.invalid) return null;
+    if (isNonEmptyString(metaQualityProp.value)) {
+      quality = metaQualityProp.value.trim();
+    }
+  }
+  if (quality) rec.quality = quality;
+  if (instProp.present && instProp.value !== undefined) {
+    if (!isValidInstanceId(instProp.value) || instProp.value === itemId || qtyProp.value !== 1) {
+      return null;
+    }
+    rec.instanceId = instProp.value;
+  }
+  return rec;
+}
+
+function buildItemAmountTotals(list) {
+  const totals = new Map();
+  for (let i = 0; i < list.length; i += 1) {
+    const item = list[i];
+    const key = JSON.stringify([item.itemId, item.quality ?? '']);
+    totals.set(key, (totals.get(key) ?? 0) + item.quantity);
+  }
+  return totals;
+}
+
+function sameTotals(a, b) {
+  if (a.size !== b.size) return false;
+  for (const [key, qty] of a.entries()) {
+    if (b.get(key) !== qty) return false;
+  }
+  return true;
+}
+
+function requestMatchesCachedItems(requestedList, cachedList) {
+  if (!Array.isArray(cachedList)) return false;
+  if (!sameTotals(buildItemAmountTotals(requestedList), buildItemAmountTotals(cachedList))) {
+    return false;
+  }
+  const cachedByInstance = new Map();
+  for (let i = 0; i < cachedList.length; i += 1) {
+    const entry = cachedList[i];
+    if (entry && entry.instanceId !== undefined) {
+      cachedByInstance.set(entry.instanceId, entry);
+    }
+  }
+  for (let i = 0; i < requestedList.length; i += 1) {
+    const req = requestedList[i];
+    if (req.instanceId !== undefined) {
+      const hit = cachedByInstance.get(req.instanceId);
+      if (
+        !hit ||
+        hit.itemId !== req.itemId ||
+        hit.quantity !== 1 ||
+        (hit.quality ?? undefined) !== (req.quality ?? undefined)
+      ) {
+        return false;
+      }
+    }
+  }
+  return true;
+}
+
+function reconcileProducedEntries(producedList, addRes) {
+  if (producedList.length === 0) {
+    return { ok: true, items: [] };
+  }
+  const expectsInstance = producedList.some((item) => item.instanceId !== undefined);
+  if (!Array.isArray(addRes.addedEntries)) {
+    if (expectsInstance) {
+      return { ok: false, reason: 'Inventory receipt missing addedEntries for instanced output' };
+    }
+    return { ok: true, items: producedList };
+  }
+  const mapped = [];
+  const seen = new Set();
+  for (let i = 0; i < addRes.addedEntries.length; i += 1) {
+    const rec = entryToItemAmount(addRes.addedEntries[i]);
+    if (!rec) {
+      return { ok: false, reason: `Inventory receipt addedEntries[${i}] is invalid` };
+    }
+    if (rec.instanceId !== undefined) {
+      if (seen.has(rec.instanceId)) {
+        return { ok: false, reason: `Inventory receipt duplicates instanceId "${rec.instanceId}"` };
+      }
+      seen.add(rec.instanceId);
+    }
+    mapped.push(rec);
+  }
+  if (!requestMatchesCachedItems(producedList, mapped)) {
+    return { ok: false, reason: 'Inventory receipt dropped or altered produced item identity' };
+  }
+  return { ok: true, items: mapped };
+}
+
+function verifyRemovedInstances(consumedList, remRes) {
+  const expected = consumedList.filter((item) => item.instanceId !== undefined);
+  if (expected.length === 0) return { ok: true };
+  if (!Array.isArray(remRes.removedEntries)) {
+    return { ok: false, reason: 'Inventory receipt missing removedEntries for instanced input' };
+  }
+  const removedByInstance = new Map();
+  for (let i = 0; i < remRes.removedEntries.length; i += 1) {
+    const rec = entryToItemAmount(remRes.removedEntries[i]);
+    if (rec && rec.instanceId !== undefined) {
+      if (removedByInstance.has(rec.instanceId)) {
+        return { ok: false, reason: `Inventory receipt duplicates removed instanceId "${rec.instanceId}"` };
+      }
+      removedByInstance.set(rec.instanceId, rec);
+    }
+  }
+  for (let i = 0; i < expected.length; i += 1) {
+    const req = expected[i];
+    const hit = removedByInstance.get(req.instanceId);
+    if (
+      !hit ||
+      hit.itemId !== req.itemId ||
+      hit.quantity !== 1 ||
+      (req.quality !== undefined && hit.quality !== req.quality)
+    ) {
+      return { ok: false, reason: `Inventory receipt did not remove instanceId "${req.instanceId}"` };
+    }
+  }
+  return { ok: true };
+}
+
+function matchesCachedReceipt(cached, request) {
+  if (
+    request.stationId !== undefined &&
+    (!isNonEmptyString(request.stationId) || request.stationId.trim() !== cached.stationId)
+  ) {
+    return false;
+  }
+  const cachedActorId = Array.isArray(cached.events) && cached.events[0] ? cached.events[0].actorId : null;
+  if (cachedActorId && request.actorId !== undefined && request.actorId !== cachedActorId) {
+    return false;
+  }
+  if (request.recipeId !== undefined) {
+    if (request.recipeId === null) {
+      if ((cached.recipeId ?? null) !== null) return false;
+    } else if (!isNonEmptyString(request.recipeId) || request.recipeId.trim() !== cached.recipeId) {
+      return false;
+    }
+  }
+  if (request.consumed !== undefined) {
+    const parsed = normalizeItemAmountList(request.consumed, 'consumed');
+    if (!parsed.ok || !requestMatchesCachedItems(parsed.items, cached.consumed)) {
+      return false;
+    }
+  }
+  if (cached.ok === false) {
+    return request.craftSucceeded === false;
+  }
+  if (request.craftSucceeded === false) {
+    return false;
+  }
+  if (request.produced !== undefined || request.yields !== undefined) {
+    const raw = request.produced !== undefined ? request.produced : request.yields;
+    const parsed = normalizeItemAmountList(raw, 'produced');
+    if (!parsed.ok || !requestMatchesCachedItems(parsed.items, cached.produced)) {
+      return false;
+    }
+  }
+  return true;
 }
 
 function scaleItemAmounts(items, multiplier) {
@@ -272,6 +527,11 @@ export class ProductionService {
     return r ? deepFreeze(deepClonePlain(r)) : null;
   }
 
+  getReceipt(commandId) {
+    if (!isNonEmptyString(commandId)) return null;
+    return this._receipts.get(commandId.trim()) ?? null;
+  }
+
   _nextSequence() {
     if (this._eventBus && typeof this._eventBus.getLastSequence === 'function') {
       this._nextEventSeq = Math.max(this._nextEventSeq, this._eventBus.getLastSequence());
@@ -402,8 +662,18 @@ export class ProductionService {
 
     const commandId = isNonEmptyString(request.commandId) ? request.commandId.trim() : null;
     if (commandId && this._receipts.has(commandId)) {
+      const cached = this._receipts.get(commandId);
+      if (!matchesCachedReceipt(cached, request)) {
+        return this._makeFailure({
+          code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
+          stationId: cached.stationId,
+          recipeId: cached.recipeId ?? null,
+          stationRevision: cached.stationRevision ?? 0,
+          reason: `command_conflict: commandId "${commandId}" was already committed with a different request`,
+        });
+      }
       return deepFreeze({
-        ...this._receipts.get(commandId),
+        ...cached,
         idempotentReplay: true,
       });
     }
@@ -576,7 +846,17 @@ export class ProductionService {
       }
       consumedList = parsedIn.items;
     } else if (recipe) {
-      consumedList = scaleItemAmounts(recipe.inputs, batchQty);
+      const parsedScaledIn = normalizeItemAmountList(scaleItemAmounts(recipe.inputs, batchQty), 'consumed');
+      if (!parsedScaledIn.ok) {
+        return this._makeFailure({
+          code: PRODUCTION_ERROR_CODES.MISSING_MATERIALS,
+          stationId: station.stationId,
+          recipeId,
+          stationRevision: station.revision,
+          reason: parsedScaledIn.reason,
+        });
+      }
+      consumedList = parsedScaledIn.items;
     } else {
       consumedList = [];
     }
@@ -641,6 +921,7 @@ export class ProductionService {
     const eqSavepoint = this._equipment ? this._equipment.createSavepoint() : null;
     const prevStationRevision = station.revision;
     const prevStationCharges = station.remainingCharges;
+    const prevNextEventSeq = this._nextEventSeq;
 
     const rollbackAll = () => {
       this._inventory.rollbackToSavepoint(invSavepoint);
@@ -649,158 +930,192 @@ export class ProductionService {
       }
       station.revision = prevStationRevision;
       station.remainingCharges = prevStationCharges;
+      this._nextEventSeq = prevNextEventSeq;
     };
 
-    // Step 1: Tool check & durability deduction
-    let toolDurabilityDelta = 0;
-    if (toolDurabilityCost > 0 || request.tool !== undefined) {
-      const costToApply = toolDurabilityCost > 0
-        ? toolDurabilityCost
-        : isPlainObject(request.tool) && isPositiveInteger(request.tool.durabilityCost)
-          ? request.tool.durabilityCost
-          : 1;
-      const toolRes = this._applyToolDurabilityCost(actorId, request.tool, costToApply);
-      if (!toolRes.ok) {
-        rollbackAll();
-        return this._makeFailure({
-          code: toolRes.code,
-          stationId: station.stationId,
-          recipeId,
-          stationRevision: station.revision,
-          reason: toolRes.reason,
-        });
+    let domainEvent;
+    let frozenResult;
+    try {
+      // Step 1: Tool check & durability deduction
+      let toolDurabilityDelta = 0;
+      if (toolDurabilityCost > 0 || request.tool !== undefined) {
+        const costToApply = toolDurabilityCost > 0
+          ? toolDurabilityCost
+          : isPlainObject(request.tool) && isPositiveInteger(request.tool.durabilityCost)
+            ? request.tool.durabilityCost
+            : 1;
+        const toolRes = this._applyToolDurabilityCost(actorId, request.tool, costToApply);
+        if (!toolRes.ok) {
+          rollbackAll();
+          return this._makeFailure({
+            code: toolRes.code,
+            stationId: station.stationId,
+            recipeId,
+            stationRevision: station.revision,
+            reason: toolRes.reason,
+          });
+        }
+        toolDurabilityDelta = toolRes.actualDelta;
       }
-      toolDurabilityDelta = toolRes.actualDelta;
-    }
 
-    // Step 2: Deduct consumed materials
-    if (consumedList.length > 0) {
-      const remRes = this._inventory.removeItems(actorId, consumedList, { suppressBusPublish: true });
-      if (!remRes.ok) {
-        rollbackAll();
-        return this._makeFailure({
-          code: PRODUCTION_ERROR_CODES.MISSING_MATERIALS,
-          stationId: station.stationId,
-          recipeId,
-          stationRevision: station.revision,
-          reason: remRes.reason,
-        });
+      // Step 2: Deduct consumed materials
+      if (consumedList.length > 0) {
+        const remRes = this._inventory.removeItems(actorId, consumedList, { suppressBusPublish: true });
+        if (!remRes.ok) {
+          rollbackAll();
+          return this._makeFailure({
+            code: PRODUCTION_ERROR_CODES.MISSING_MATERIALS,
+            stationId: station.stationId,
+            recipeId,
+            stationRevision: station.revision,
+            reason: remRes.reason,
+          });
+        }
+        const remCheck = verifyRemovedInstances(consumedList, remRes);
+        if (!remCheck.ok) {
+          rollbackAll();
+          return this._makeFailure({
+            code: PRODUCTION_ERROR_CODES.MISSING_MATERIALS,
+            stationId: station.stationId,
+            recipeId,
+            stationRevision: station.revision,
+            reason: remCheck.reason,
+          });
+        }
       }
-    }
 
-    // Handle explicit recipe failure (craftSucceeded === false)
-    if (!craftSucceeded) {
-      const consumeOnFailure =
-        request.consumeOnFailure !== undefined
-          ? request.consumeOnFailure === true
-          : Boolean(recipe && recipe.consumeOnFailure);
+      // Handle explicit recipe failure (craftSucceeded === false)
+      if (!craftSucceeded) {
+        const consumeOnFailure =
+          request.consumeOnFailure !== undefined
+            ? request.consumeOnFailure === true
+            : Boolean(recipe && recipe.consumeOnFailure);
 
-      if (!consumeOnFailure) {
-        rollbackAll();
-        return this._makeFailure({
+        if (!consumeOnFailure) {
+          rollbackAll();
+          return this._makeFailure({
+            code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
+            stationId: station.stationId,
+            recipeId,
+            stationRevision: station.revision,
+            reason: request.reason ?? 'Crafting failed; materials preserved',
+          });
+        }
+
+        // Materials consumed on failed batch, STRICTLY zero items produced!
+        if (station.remainingCharges !== null) {
+          station.remainingCharges = Math.max(0, station.remainingCharges - batchQty);
+        }
+        station.revision += 1;
+
+        const failedCommitted = this._makeFailure({
           code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
           stationId: station.stationId,
           recipeId,
           stationRevision: station.revision,
-          reason: request.reason ?? 'Crafting failed; materials preserved',
+          consumed: consumedList,
+          toolDurabilityDelta,
+          elapsedGameSeconds,
+          reason: request.reason ?? 'Crafting batch failed; zero output produced',
         });
+        if (commandId) {
+          this._receipts.set(commandId, failedCommitted);
+        }
+        return failedCommitted;
       }
 
-      // Materials consumed on failed batch, STRICTLY zero items produced!
+      // Step 3: Add exact produced outputs ONLY when producedList.length > 0.
+      // STRICT REDLINE: When producedList.length === 0, add NOTHING — zero fallback items!
+      let committedProduced = [];
+      if (producedList.length > 0) {
+        const addRes = this._inventory.addItems(actorId, producedList, { suppressBusPublish: true });
+        if (!addRes.ok) {
+          rollbackAll();
+          return this._makeFailure({
+            code: addRes.code === 'INVENTORY_FULL'
+              ? PRODUCTION_ERROR_CODES.INVENTORY_FULL
+              : PRODUCTION_ERROR_CODES.CRAFT_FAILED,
+            stationId: station.stationId,
+            recipeId,
+            stationRevision: station.revision,
+            reason: addRes.reason,
+          });
+        }
+        const reconciled = reconcileProducedEntries(producedList, addRes);
+        if (!reconciled.ok) {
+          rollbackAll();
+          return this._makeFailure({
+            code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
+            stationId: station.stationId,
+            recipeId,
+            stationRevision: station.revision,
+            reason: reconciled.reason,
+          });
+        }
+        committedProduced = reconciled.items;
+      }
+
+      // Step 4: Advance station charges & stationRevision
       if (station.remainingCharges !== null) {
         station.remainingCharges = Math.max(0, station.remainingCharges - batchQty);
       }
       station.revision += 1;
 
-      const failedCommitted = this._makeFailure({
-        code: PRODUCTION_ERROR_CODES.CRAFT_FAILED,
-        stationId: station.stationId,
-        recipeId,
-        stationRevision: station.revision,
-        consumed: consumedList,
-        toolDurabilityDelta,
-        elapsedGameSeconds,
-        reason: request.reason ?? 'Crafting batch failed; zero output produced',
-      });
-      if (commandId) {
-        this._receipts.set(commandId, failedCommitted);
-      }
-      return failedCommitted;
-    }
-
-    // Step 3: Add exact produced outputs ONLY when producedList.length > 0.
-    // STRICT REDLINE: When producedList.length === 0, add NOTHING — zero fallback items!
-    if (producedList.length > 0) {
-      const addRes = this._inventory.addItems(actorId, producedList, { suppressBusPublish: true });
-      if (!addRes.ok) {
-        rollbackAll();
-        return this._makeFailure({
-          code: PRODUCTION_ERROR_CODES.INVENTORY_FULL,
-          stationId: station.stationId,
-          recipeId,
-          stationRevision: station.revision,
-          reason: addRes.reason,
-        });
-      }
-    }
-
-    // Step 4: Advance station charges & stationRevision
-    if (station.remainingCharges !== null) {
-      station.remainingCharges = Math.max(0, station.remainingCharges - batchQty);
-    }
-    station.revision += 1;
-
-    const sequence = this._nextSequence();
-    const sessionId = isNonEmptyString(request.sessionId) ? request.sessionId : this._sessionId;
-    const domainEvent = deepFreeze({
-      eventId: `evt_prod_${station.stationId}_${station.revision}_${sequence}`,
-      type: 'economy.production_committed',
-      category: 'inventory',
-      sessionId,
-      sequence,
-      revision: station.revision,
-      timestampMs: Date.now(),
-      causedByCommandId: commandId,
-      actorId,
-      payload: {
+      const sequence = this._nextSequence();
+      const sessionId = isNonEmptyString(request.sessionId) ? request.sessionId : this._sessionId;
+      domainEvent = deepFreeze({
+        eventId: `evt_prod_${station.stationId}_${station.revision}_${sequence}`,
+        type: 'economy.production_committed',
+        category: 'inventory',
+        sessionId,
+        sequence,
+        revision: station.revision,
+        timestampMs: Date.now(),
+        causedByCommandId: commandId,
         actorId,
+        payload: {
+          actorId,
+          stationId: station.stationId,
+          domain: station.domain,
+          recipeId,
+          consumed: consumedList,
+          produced: committedProduced,
+          toolDurabilityDelta,
+          stationRevision: station.revision,
+          remainingCharges: station.remainingCharges,
+          elapsedGameSeconds,
+        },
+      });
+
+      const eventCheck = validateDomainEvent(domainEvent);
+      if (!eventCheck.ok) {
+        throw new Error(`ProductionService constructed invalid DomainEvent: ${eventCheck.errors[0].message}`);
+      }
+
+      const resultObj = {
+        ok: true,
         stationId: station.stationId,
-        domain: station.domain,
         recipeId,
         consumed: consumedList,
-        produced: producedList,
+        produced: committedProduced,
         toolDurabilityDelta,
         stationRevision: station.revision,
-        remainingCharges: station.remainingCharges,
         elapsedGameSeconds,
-      },
-    });
+        events: [domainEvent],
+      };
+      if (isNonEmptyString(request.reason)) {
+        resultObj.reason = sanitizeHygieneText(request.reason, 'Production committed');
+      }
+      if (commandId) {
+        resultObj.commandId = commandId;
+        resultObj.idempotentReplay = false;
+      }
 
-    const eventCheck = validateDomainEvent(domainEvent);
-    if (!eventCheck.ok) {
-      throw new Error(`ProductionService constructed invalid DomainEvent: ${eventCheck.errors[0].message}`);
+      frozenResult = deepFreeze(resultObj);
+    } catch (err) {
+      rollbackAll();
+      throw err;
     }
-
-    const resultObj = {
-      ok: true,
-      stationId: station.stationId,
-      recipeId,
-      consumed: consumedList,
-      produced: producedList,
-      toolDurabilityDelta,
-      stationRevision: station.revision,
-      elapsedGameSeconds,
-      events: [domainEvent],
-    };
-    if (isNonEmptyString(request.reason)) {
-      resultObj.reason = sanitizeHygieneText(request.reason, 'Production committed');
-    }
-    if (commandId) {
-      resultObj.commandId = commandId;
-      resultObj.idempotentReplay = false;
-    }
-
-    const frozenResult = deepFreeze(resultObj);
     if (commandId) {
       this._receipts.set(commandId, frozenResult);
     }
@@ -874,7 +1189,7 @@ export class ProductionService {
     if (Array.isArray(snapshot.receipts)) {
       for (const rec of snapshot.receipts) {
         if (isPlainObject(rec) && isNonEmptyString(rec.commandId) && isPlainObject(rec.result)) {
-          nextReceipts.set(rec.commandId, deepFreeze(deepClonePlain(rec.result)));
+          nextReceipts.set(rec.commandId.trim(), deepFreeze(deepClonePlain(rec.result)));
         }
       }
     }

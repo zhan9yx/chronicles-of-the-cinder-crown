@@ -17,6 +17,7 @@
  */
 
 import * as THREE from 'three';
+import { parseIdentityId } from '../core/IdentityIds.js';
 import { activeMealTemperature, startMealTemperature } from '../domain/dining/ThermalStatus.js';
 import { isMealId } from '../domain/dining/MealBinding.js';
 import { validServingReceipt } from '../domain/dining/MealEffects.js';
@@ -16390,6 +16391,72 @@ export function wrapPantryAliasProxy(targetObj) {
   });
 }
 
+function isValidCookInstanceId(value, itemId = null, recipeId = null) {
+  if (!isMealId(value) || value.length > 256) return false;
+  if (value === '__proto__' || value === 'constructor' || value === 'prototype') return false;
+  if ((itemId && value === itemId) || (recipeId && value === recipeId)) return false;
+  const parsed = parseIdentityId(value);
+  return !parsed.valid || parsed.kind === 'instance';
+}
+
+function readExplicitCookInstanceId(cookContext) {
+  if (cookContext == null || typeof cookContext !== 'object') {
+    return { present: false, invalid: false, value: undefined };
+  }
+  const desc = Object.getOwnPropertyDescriptor(cookContext, 'instanceId');
+  if (!desc) return { present: false, invalid: false, value: undefined };
+  if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+    return { present: true, invalid: true, value: undefined };
+  }
+  if (desc.value === undefined) {
+    return { present: false, invalid: false, value: undefined };
+  }
+  return { present: true, invalid: false, value: desc.value };
+}
+
+function extractProducedInstanceId(entries, itemId, requestedInstanceId) {
+  if (!Array.isArray(entries)) return null;
+  let firstValid = null;
+  for (let i = 0; i < entries.length; i += 1) {
+    const entry = entries[i];
+    if (!entry || typeof entry !== 'object') continue;
+    const entryItemId = entry.itemId ?? entry.id;
+    if (entryItemId !== itemId || entry.quantity !== 1) continue;
+    if (!isValidCookInstanceId(entry.instanceId, itemId, null)) continue;
+    if (requestedInstanceId && entry.instanceId === requestedInstanceId) {
+      return entry.instanceId;
+    }
+    if (firstValid === null) {
+      firstValid = entry.instanceId;
+    }
+  }
+  return requestedInstanceId ? null : firstValid;
+}
+
+function mapCookCommitFailureReason(commitRes) {
+  if (commitRes.code === 'INVENTORY_FULL') return 'inventory_full';
+  if (
+    commitRes.code === 'DUPLICATE_INSTANCE' ||
+    (typeof commitRes.reason === 'string' && commitRes.reason.includes('Duplicate instanceId'))
+  ) {
+    return 'duplicate_instance';
+  }
+  if (
+    commitRes.reason === 'invalid_instance_id' ||
+    commitRes.reason === 'invalid_command' ||
+    commitRes.reason === 'missing_instance_receipt'
+  ) {
+    return commitRes.reason;
+  }
+  if (typeof commitRes.reason === 'string' && commitRes.reason.startsWith('command_conflict')) {
+    return 'command_conflict';
+  }
+  if (commitRes.code === 'MISSING_MATERIALS' || commitRes.code === 'INSUFFICIENT_ITEMS') {
+    return 'missing_ingredient';
+  }
+  return 'craft_failed';
+}
+
 export class CookingSystemV10 {
   constructor(options = {}) {
     this._rng = makeRng(options.seed);
@@ -16628,67 +16695,184 @@ export class CookingSystemV10 {
     return { ok: true, consumedList };
   }
 
-  _assignCookedInventoryInstanceId(actorId, itemId, requestedInstanceId) {
-    const inv = this._inventoryService;
-    if (!inv || typeof inv.getInventory !== 'function' ||
-        typeof inv.createSavepoint !== 'function' || typeof inv.rollbackToSavepoint !== 'function') {
+  _validateCookCommandId(cookContext) {
+    if (cookContext == null || typeof cookContext !== 'object') {
+      return { ok: true, commandId: null };
+    }
+    const desc = Object.getOwnPropertyDescriptor(cookContext, 'commandId');
+    if (!desc) return { ok: true, commandId: null };
+    if (!Object.prototype.hasOwnProperty.call(desc, 'value')) {
+      return { ok: false, reason: 'invalid_command', messageZh: '无效的烹饪命令编号。' };
+    }
+    if (desc.value === undefined) return { ok: true, commandId: null };
+    if (typeof desc.value !== 'string' || desc.value.trim().length === 0) {
+      return { ok: false, reason: 'invalid_command', messageZh: '无效的烹饪命令编号。' };
+    }
+    return { ok: true, commandId: desc.value.trim() };
+  }
+
+  _captureCookRollbackState() {
+    return {
+      activeUtensilId: this.activeUtensilId,
+      unlockedRecipes: new Set(this.unlockedRecipes),
+      comprehendedRecipes: new Set(this.comprehendedRecipes),
+      recipeCookCounts: { ...this.recipeCookCounts },
+      greatSuccessCounts: { ...this.greatSuccessCounts },
+      dubiousCookCount: this.dubiousCookCount,
+      culinaryXp: this.culinaryXp,
+      chefXp: this.chefXp,
+      culinaryLevel: this.culinaryLevel,
+      chefLevel: this.chefLevel,
+      dishSeq: this._dishSeq,
+      preprocessedIngredients: { ...this.preprocessedIngredients },
+      monsterPrepLedger: JSON.parse(JSON.stringify(this.monsterPrepLedger)),
+    };
+  }
+
+  _restoreCookRollbackState(snapshot) {
+    if (!snapshot) return;
+    this.activeUtensilId = snapshot.activeUtensilId;
+    this.unlockedRecipes = snapshot.unlockedRecipes;
+    this.comprehendedRecipes = snapshot.comprehendedRecipes;
+    this.recipeCookCounts = snapshot.recipeCookCounts;
+    this.greatSuccessCounts = snapshot.greatSuccessCounts;
+    this.dubiousCookCount = snapshot.dubiousCookCount;
+    this.culinaryXp = snapshot.culinaryXp;
+    this.chefXp = snapshot.chefXp;
+    this.culinaryLevel = snapshot.culinaryLevel;
+    this.chefLevel = snapshot.chefLevel;
+    this._dishSeq = snapshot.dishSeq;
+    this.preprocessedIngredients = snapshot.preprocessedIngredients;
+    this.monsterPrepLedger = snapshot.monsterPrepLedger;
+  }
+
+  _buildCookReplayPayload(cached, cookContext, expectedItemId, recipe = null) {
+    const produced = Array.isArray(cached.produced) ? cached.produced : [];
+    const matchedEntry =
+      produced.length === 1 && (!expectedItemId || produced[0].itemId === expectedItemId)
+        ? produced[0]
+        : null;
+    if (!matchedEntry) {
+      return {
+        ok: false,
+        reason: 'command_conflict',
+        code: 'CRAFT_FAILED',
+        messageZh: '同命令编号已用于其他料理。',
+      };
+    }
+    const instProp = readExplicitCookInstanceId(cookContext);
+    if (instProp.invalid) {
+      return { ok: false, reason: 'invalid_instance_id', code: 'CRAFT_FAILED', messageZh: '无效的物品实例标识。' };
+    }
+    if (instProp.present && instProp.value !== matchedEntry.instanceId) {
+      return {
+        ok: false,
+        reason: 'command_conflict',
+        code: 'CRAFT_FAILED',
+        messageZh: '同命令编号已绑定其他物品实例。',
+      };
+    }
+    const receipt = cached.idempotentReplay === true && Object.isFrozen(cached)
+      ? cached
+      : Object.freeze({ ...cached, idempotentReplay: true });
+    const existingDish = matchedEntry.instanceId
+      ? this.cookedDishes.find((d) => d.instanceId === matchedEntry.instanceId || d.uid === matchedEntry.instanceId) ?? null
+      : this.cookedDishes.find((d) => d.itemId === matchedEntry.itemId && d.instanceId === undefined) ?? null;
+    return {
+      ok: true,
+      idempotentReplay: true,
+      isDubious: Boolean(existingDish?.isDubious),
+      isEmergentDish: Boolean(existingDish?.isEmergentDish),
+      isSignatureRecipe: Boolean(existingDish?.isSignatureRecipe ?? recipe),
+      isGreatSuccess: Boolean(existingDish?.isGreatSuccess),
+      utensilId: existingDish?.utensilId ?? cookContext?.utensilId ?? this.activeUtensilId,
+      recipe,
+      dish: existingDish,
+      receipt,
+      mealConsumption: null,
+      messageZh: existingDish
+        ? `已复用同命令烹饪回执：《${existingDish.displayName || existingDish.name}》。`
+        : '已复用同命令烹饪回执。',
+    };
+  }
+
+  _resolveCachedCookReplay(cookContext, expectedItemId, recipe = null) {
+    if (!this._productionService || typeof this._productionService.getReceipt !== 'function') {
       return null;
     }
-    if (inv.getEntryByInstanceId?.(actorId, requestedInstanceId)) {
-      return requestedInstanceId;
+    const cmdCheck = this._validateCookCommandId(cookContext);
+    if (!cmdCheck.ok || !cmdCheck.commandId) return null;
+    const cached = this._productionService.getReceipt(cmdCheck.commandId);
+    if (!cached) return null;
+    const stationId = cookContext?.stationId || this._cookingStationId;
+    const cachedActorId = Array.isArray(cached.events) && cached.events[0] ? cached.events[0].actorId : null;
+    if (
+      cached.ok !== true ||
+      cached.stationId !== stationId ||
+      (cachedActorId && cachedActorId !== this._actorId)
+    ) {
+      return {
+        ok: false,
+        reason: 'command_conflict',
+        code: cached.code || 'CRAFT_FAILED',
+        messageZh: '同命令编号已用于其他烹饪事务。',
+      };
     }
-    const slots = inv.getInventory(actorId);
-    if (!Array.isArray(slots)) return null;
-    const hasPlainUnit = slots.some(
-      (s) => s.id === itemId && s.instanceId === undefined && s.durability === undefined &&
-        s.metadata === undefined && s.quantity >= 1
-    );
-    if (!hasPlainUnit) return null;
-    const totalCount = inv.getItemCount(actorId, itemId);
-    if (!Number.isInteger(totalCount) || totalCount < 1) return null;
-    const savepoint = inv.createSavepoint();
-    const quiet = { suppressBusPublish: true };
-    const rem = inv.removeItems(actorId, [{ itemId, quantity: totalCount }], quiet);
-    if (!rem.ok || !Array.isArray(rem.removedEntries)) {
-      inv.rollbackToSavepoint(savepoint);
-      return null;
+    return this._buildCookReplayPayload(cached, cookContext, expectedItemId, recipe);
+  }
+
+  _handleCookCommitResult(commitRes, cookContext, expectedItemId, recipe = null) {
+    if (!commitRes.ok) {
+      this._restoreCookRollbackState(cookContext._cookRollbackState);
+      return {
+        ok: false,
+        reason: mapCookCommitFailureReason(commitRes),
+        code: commitRes.code,
+        messageZh: commitRes.reason || '烹饪提交库存失败。',
+      };
     }
-    const replacements = [];
-    let promoted = false;
-    for (const entry of rem.removedEntries) {
-      if (!promoted && entry.instanceId === undefined && entry.durability === undefined &&
-          entry.metadata === undefined && entry.quantity >= 1) {
-        promoted = true;
-        if (entry.quantity > 1) {
-          replacements.push({ id: entry.id, quantity: entry.quantity - 1 });
-        }
-        replacements.push({ id: entry.id, quantity: 1, instanceId: requestedInstanceId });
-      } else {
-        replacements.push(entry);
-      }
+    if (commitRes.idempotentReplay === true) {
+      this._restoreCookRollbackState(cookContext._cookRollbackState);
+      return this._buildCookReplayPayload(commitRes, cookContext, expectedItemId, recipe);
     }
-    if (!promoted) {
-      inv.rollbackToSavepoint(savepoint);
-      return null;
-    }
-    const add = inv.addItems(actorId, replacements, quiet);
-    if (!add.ok) {
-      inv.rollbackToSavepoint(savepoint);
-      return null;
-    }
-    return requestedInstanceId;
+    return null;
   }
 
   _commitCookedDishToDomainServices(consumedList, dishInstance, cookContext = {}) {
     if (!this._inventoryService && !this._productionService) {
       return { ok: true };
     }
-    const wantsInstance = Boolean(dishInstance.thermalStatus) || isMealId(cookContext.instanceId);
-    const requestedInstanceId = isMealId(cookContext.instanceId) ? cookContext.instanceId : dishInstance.uid;
+    const instProp = readExplicitCookInstanceId(cookContext);
+    if (
+      instProp.invalid ||
+      (instProp.present && !isValidCookInstanceId(instProp.value, dishInstance.itemId, dishInstance.recipeId))
+    ) {
+      return { ok: false, code: 'CRAFT_FAILED', reason: 'invalid_instance_id' };
+    }
+    const wantsInstance = Boolean(dishInstance.thermalStatus) || instProp.present;
+    const requestedInstanceId = instProp.present ? instProp.value : dishInstance.uid;
+    if (wantsInstance && !isValidCookInstanceId(requestedInstanceId, dishInstance.itemId, dishInstance.recipeId)) {
+      return { ok: false, code: 'CRAFT_FAILED', reason: 'invalid_instance_id' };
+    }
+    const canPrecheckDuplicate =
+      !this._productionService || typeof this._productionService.getReceipt === 'function';
+    if (
+      wantsInstance &&
+      canPrecheckDuplicate &&
+      this.cookedDishes.some((d) => d.instanceId === requestedInstanceId || d.uid === requestedInstanceId)
+    ) {
+      return {
+        ok: false,
+        code: 'DUPLICATE_INSTANCE',
+        reason: `Duplicate instanceId "${requestedInstanceId}" in cooked dish pouch`,
+      };
+    }
     const producedItem = wantsInstance
       ? { itemId: dishInstance.itemId, quantity: 1, instanceId: requestedInstanceId }
       : { itemId: dishInstance.itemId, quantity: 1 };
-    const cmdId = cookContext.commandId || `cmd_cook_dish_${this._domainCmdSeq++}`;
+    const cmdId = typeof cookContext.commandId === 'string' && cookContext.commandId.trim()
+      ? cookContext.commandId.trim()
+      : `cmd_cook_dish_${this._domainCmdSeq++}`;
     const stationId = cookContext.stationId || this._cookingStationId;
     if (this._productionService && typeof this._productionService.commit === 'function') {
       const prodRes = this._productionService.commit({
@@ -16701,18 +16885,31 @@ export class CookingSystemV10 {
         produced: [producedItem],
         elapsedGameSeconds: 0,
       });
-      if (prodRes.ok && prodRes.idempotentReplay !== true && wantsInstance && this._inventoryService) {
-        const assigned = this._assignCookedInventoryInstanceId(
-          this._actorId,
-          dishInstance.itemId,
-          requestedInstanceId
-        );
-        if (assigned) {
-          dishInstance.instanceId = assigned;
-          dishInstance.uid = assigned;
-        } else if (dishInstance.thermalStatus) {
-          dishInstance.thermalStatus = null;
+      if (!prodRes.ok || prodRes.idempotentReplay === true) {
+        return prodRes;
+      }
+      const receiptInstanceId = extractProducedInstanceId(
+        prodRes.produced,
+        dishInstance.itemId,
+        wantsInstance ? requestedInstanceId : null
+      );
+      if (wantsInstance) {
+        if (!receiptInstanceId) {
+          if (dishInstance.thermalStatus) {
+            dishInstance.thermalStatus = null;
+          }
+          return {
+            ok: false,
+            code: 'CRAFT_FAILED',
+            reason: 'missing_instance_receipt',
+            receipt: prodRes,
+          };
         }
+        dishInstance.instanceId = receiptInstanceId;
+        dishInstance.uid = receiptInstanceId;
+      } else if (receiptInstanceId) {
+        dishInstance.instanceId = receiptInstanceId;
+        dishInstance.uid = receiptInstanceId;
       }
       return prodRes;
     }
@@ -16729,14 +16926,30 @@ export class CookingSystemV10 {
       this._inventoryService.rollbackToSavepoint(savepoint);
       return add;
     }
+    const receiptInstanceId = extractProducedInstanceId(
+      add.addedEntries,
+      dishInstance.itemId,
+      wantsInstance ? requestedInstanceId : null
+    );
     if (wantsInstance) {
-      const addedEntry = Array.isArray(add.addedEntries) ? add.addedEntries[0] : null;
-      if (addedEntry && isMealId(addedEntry.instanceId)) {
-        dishInstance.instanceId = addedEntry.instanceId;
-        dishInstance.uid = addedEntry.instanceId;
+      if (!receiptInstanceId) {
+        this._inventoryService.rollbackToSavepoint(savepoint);
+        return { ok: false, code: 'CRAFT_FAILED', reason: 'missing_instance_receipt' };
       }
+      dishInstance.instanceId = receiptInstanceId;
+      dishInstance.uid = receiptInstanceId;
+    } else if (receiptInstanceId) {
+      dishInstance.instanceId = receiptInstanceId;
+      dishInstance.uid = receiptInstanceId;
     }
-    return { ok: true, consumed: consumedList, produced: [producedItem] };
+    const committedProduced = Array.isArray(add.addedEntries)
+      ? add.addedEntries.map((entry) => ({
+          itemId: entry.id ?? entry.itemId,
+          quantity: entry.quantity,
+          ...(entry.instanceId !== undefined ? { instanceId: entry.instanceId } : {}),
+        }))
+      : [producedItem];
+    return { ok: true, consumed: consumedList, produced: committedProduced };
   }
 
   dispose() {
@@ -17158,6 +17371,17 @@ export class CookingSystemV10 {
     if (!recipe) {
       return { ok: false, reason: 'unknown_recipe', messageZh: '未找到该食谱记录。' };
     }
+    const cmdCheck = this._validateCookCommandId(cookContext);
+    if (!cmdCheck.ok) return cmdCheck;
+    const instProp = readExplicitCookInstanceId(cookContext);
+    if (
+      instProp.invalid ||
+      (instProp.present && !isValidCookInstanceId(instProp.value, `dish_${recipe.id}`, recipe.id))
+    ) {
+      return { ok: false, reason: 'invalid_instance_id', messageZh: '无效的物品实例标识。' };
+    }
+    const cachedReplay = this._resolveCachedCookReplay(cookContext, `dish_${recipe.id}`, recipe);
+    if (cachedReplay) return cachedReplay;
     if (!this.unlockedRecipes.has(recipeId) && !cookContext.allowLocked) {
       return {
         ok: false,
@@ -17202,6 +17426,7 @@ export class CookingSystemV10 {
       }
     }
 
+    const cookRollbackState = authoritativeConsumedList ? this._captureCookRollbackState() : null;
     const wasNewMemory = !this.comprehendedRecipes.has(recipe.id);
     this.comprehendedRecipes.add(recipe.id);
     const preferredUtensil = resolveRecipePreferredUtensil(recipe);
@@ -17212,6 +17437,7 @@ export class CookingSystemV10 {
         ...cookContext,
         utensilId: cookContext.utensilId || preferredUtensil,
         _authoritativeConsumedList: authoritativeConsumedList,
+        _cookRollbackState: cookRollbackState,
       },
       false,
       wasNewMemory
@@ -17235,6 +17461,16 @@ export class CookingSystemV10 {
       };
     }
 
+    const cmdCheck = this._validateCookCommandId(cookContext);
+    if (!cmdCheck.ok) return cmdCheck;
+    const instProp = readExplicitCookInstanceId(cookContext);
+    if (instProp.invalid || (instProp.present && !isValidCookInstanceId(instProp.value))) {
+      return { ok: false, reason: 'invalid_instance_id', messageZh: '无效的物品实例标识。' };
+    }
+    const cachedReplay = this._resolveCachedCookReplay(cookContext, null);
+    if (cachedReplay) return cachedReplay;
+
+    const prevUtensilId = this.activeUtensilId;
     const canonicalUtensilId = normalizeCookingUtensilId(
       utensilId || cookContext.utensilId || cookContext.technique || this.activeUtensilId || 'cast_iron_pot'
     );
@@ -17295,7 +17531,11 @@ export class CookingSystemV10 {
           authoritativeConsumedList.push({ itemId: mId, quantity: 1 });
         }
       }
-      cookContext = { ...cookContext, _authoritativeConsumedList: authoritativeConsumedList };
+      cookContext = {
+        ...cookContext,
+        _authoritativeConsumedList: authoritativeConsumedList,
+        _cookRollbackState: { ...this._captureCookRollbackState(), activeUtensilId: prevUtensilId },
+      };
     } else {
       for (const [ingId, qty] of Object.entries(neededCulinary)) {
         this.ingredients[ingId] -= qty;
@@ -17412,20 +17652,16 @@ export class CookingSystemV10 {
           ? `${utensilDef.nameZh}里混入了不该下锅的生怪素材，腾起一团微妙的焦糊烟气，勉强能恢复 ${healHp} 点生命值。`
           : `${utensilDef.nameZh}干烧调料腾起一阵焦烟，只剩下一团微妙的焦糊杂烩，勉强能恢复 ${healHp} 点生命值。`,
     };
+    let commitReceipt = null;
     if (Array.isArray(cookContext._authoritativeConsumedList)) {
       const commitRes = this._commitCookedDishToDomainServices(
         cookContext._authoritativeConsumedList,
         dubiousInstance,
         cookContext
       );
-      if (!commitRes.ok) {
-        return {
-          ok: false,
-          reason: commitRes.code === 'INVENTORY_FULL' ? 'inventory_full' : 'missing_ingredient',
-          code: commitRes.code,
-          messageZh: commitRes.reason || '烹饪提交库存失败。',
-        };
-      }
+      const early = this._handleCookCommitResult(commitRes, cookContext, dubiousInstance.itemId, null);
+      if (early) return early;
+      commitReceipt = commitRes;
     }
     this.cookedDishes.push(dubiousInstance);
     let mealConsumption = null;
@@ -17440,6 +17676,7 @@ export class CookingSystemV10 {
       newlyComprehendedRecipe: false,
       utensilId,
       dish: dubiousInstance,
+      ...(commitReceipt ? { receipt: commitReceipt } : {}),
       mealConsumption,
       chefLevel: updatedMastery.chefLevel,
       culinaryLevel: updatedMastery.culinaryLevel,
@@ -17848,20 +18085,16 @@ export class CookingSystemV10 {
       },
     };
 
+    let commitReceipt = null;
     if (Array.isArray(cookContext._authoritativeConsumedList)) {
       const commitRes = this._commitCookedDishToDomainServices(
         cookContext._authoritativeConsumedList,
         dishInstance,
         cookContext
       );
-      if (!commitRes.ok) {
-        return {
-          ok: false,
-          reason: commitRes.code === 'INVENTORY_FULL' ? 'inventory_full' : 'missing_ingredient',
-          code: commitRes.code,
-          messageZh: commitRes.reason || '烹饪提交库存失败。',
-        };
-      }
+      const early = this._handleCookCommitResult(commitRes, cookContext, null, null);
+      if (early) return early;
+      commitReceipt = commitRes;
     }
 
     this.cookedDishes.push(dishInstance);
@@ -17884,6 +18117,7 @@ export class CookingSystemV10 {
       utensilId,
       recipe: null,
       dish: dishInstance,
+      ...(commitReceipt ? { receipt: commitReceipt } : {}),
       mealConsumption,
       xpGained,
       chefLevel: updatedMastery.chefLevel,
@@ -18077,20 +18311,16 @@ export class CookingSystemV10 {
       },
     };
 
+    let commitReceipt = null;
     if (Array.isArray(cookContext._authoritativeConsumedList)) {
       const commitRes = this._commitCookedDishToDomainServices(
         cookContext._authoritativeConsumedList,
         dishInstance,
         cookContext
       );
-      if (!commitRes.ok) {
-        return {
-          ok: false,
-          reason: commitRes.code === 'INVENTORY_FULL' ? 'inventory_full' : 'missing_ingredient',
-          code: commitRes.code,
-          messageZh: commitRes.reason || '烹饪提交库存失败。',
-        };
-      }
+      const early = this._handleCookCommitResult(commitRes, cookContext, dishInstance.itemId, recipe);
+      if (early) return early;
+      commitReceipt = commitRes;
     }
 
     this.cookedDishes.push(dishInstance);
@@ -18120,6 +18350,7 @@ export class CookingSystemV10 {
       utensilId,
       recipe,
       dish: dishInstance,
+      ...(commitReceipt ? { receipt: commitReceipt } : {}),
       mealConsumption,
       xpGained,
       chefLevel: updatedMastery.chefLevel,
