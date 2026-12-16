@@ -1,0 +1,671 @@
+[
+  {
+    "id": "c10_rdw_masonry_elevated_aqueduct",
+    "vertices": 219492,
+    "calls": 3,
+    "lod1": 93420,
+    "submitted": {
+      "vertices": 219814,
+      "calls": 5,
+      "triangles": 110244
+    },
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 9
+    },
+    "survey": {
+      "areaM2": 216.844,
+      "faces": {
+        "front": {
+          "areaM2": 72.848,
+          "relief": 0.674,
+          "contrast": 0.148,
+          "blankM": 0.938,
+          "corner": [
+            176,
+            29
+          ]
+        },
+        "rear": {
+          "areaM2": 72.848,
+          "relief": 0.674,
+          "contrast": 0.147,
+          "blankM": 0.938,
+          "corner": [
+            176,
+            29
+          ]
+        },
+        "left": {
+          "areaM2": 35.574,
+          "relief": 0.553,
+          "contrast": 0.174,
+          "blankM": 1,
+          "corner": [
+            20,
+            37
+          ]
+        },
+        "right": {
+          "areaM2": 35.574,
+          "relief": 0.557,
+          "contrast": 0.178,
+          "blankM": 0.875,
+          "corner": [
+            43,
+            9
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "17cc5875818024683125f7fabb8f2b94bfa564ee881004eda7b5bae273bc344f",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_stream_timber_waterwheel",
+    "vertices": 243192,
+    "calls": 3,
+    "lod1": 105404,
+    "submitted": {
+      "vertices": 243828,
+      "calls": 5,
+      "triangles": 122588
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 16
+    },
+    "survey": {
+      "areaM2": 139.516,
+      "faces": {
+        "front": {
+          "areaM2": 39.188,
+          "relief": 0.711,
+          "contrast": 0.136,
+          "blankM": 0.625,
+          "corner": [
+            77,
+            24
+          ]
+        },
+        "rear": {
+          "areaM2": 39.188,
+          "relief": 0.681,
+          "contrast": 0.171,
+          "blankM": 0.688,
+          "corner": [
+            33,
+            36
+          ]
+        },
+        "left": {
+          "areaM2": 30.57,
+          "relief": 0.749,
+          "contrast": 0.099,
+          "blankM": 0.188,
+          "corner": [
+            33,
+            13
+          ]
+        },
+        "right": {
+          "areaM2": 30.57,
+          "relief": 0.681,
+          "contrast": 0.151,
+          "blankM": 1,
+          "corner": [
+            64,
+            20
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "85e4ec34c29e029a9ccd3103344e995013236677a9cb76e635328d49a9f503d3",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_highway_relay_pavilion",
+    "vertices": 300540,
+    "calls": 3,
+    "lod1": 106416,
+    "submitted": {
+      "vertices": 301565,
+      "calls": 5,
+      "triangles": 151962
+    },
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 6
+    },
+    "survey": {
+      "areaM2": 133.782,
+      "faces": {
+        "front": {
+          "areaM2": 42.914,
+          "relief": 0.705,
+          "contrast": 0.123,
+          "blankM": 0.625,
+          "corner": [
+            146,
+            10
+          ]
+        },
+        "rear": {
+          "areaM2": 42.914,
+          "relief": 0.669,
+          "contrast": 0.186,
+          "blankM": 0.563,
+          "corner": [
+            30,
+            58
+          ]
+        },
+        "left": {
+          "areaM2": 23.977,
+          "relief": 0.626,
+          "contrast": 0.207,
+          "blankM": 1,
+          "corner": [
+            54,
+            28
+          ]
+        },
+        "right": {
+          "areaM2": 23.977,
+          "relief": 0.69,
+          "contrast": 0.13,
+          "blankM": 0.875,
+          "corner": [
+            49,
+            13
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "c7c1b216784a40130a54cf23a97073d7e08117a369af2f55e8d6cff527e403b3",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_roadwatch_timber_lookout",
+    "vertices": 215444,
+    "calls": 3,
+    "lod1": 94244,
+    "submitted": {
+      "vertices": 216048,
+      "calls": 5,
+      "triangles": 108698
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 8
+    },
+    "survey": {
+      "areaM2": 154.438,
+      "faces": {
+        "front": {
+          "areaM2": 41.25,
+          "relief": 0.625,
+          "contrast": 0.252,
+          "blankM": 0.688,
+          "corner": [
+            62,
+            110
+          ]
+        },
+        "rear": {
+          "areaM2": 41.25,
+          "relief": 0.652,
+          "contrast": 0.243,
+          "blankM": 0.688,
+          "corner": [
+            62,
+            110
+          ]
+        },
+        "left": {
+          "areaM2": 35.969,
+          "relief": 0.67,
+          "contrast": 0.234,
+          "blankM": 0.625,
+          "corner": [
+            28,
+            110
+          ]
+        },
+        "right": {
+          "areaM2": 35.969,
+          "relief": 0.669,
+          "contrast": 0.235,
+          "blankM": 0.625,
+          "corner": [
+            28,
+            110
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "dcb670a6afc60fa654e2989e58b75ddab31b463afc9b7dc50c9d7582610cbf74",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_fountain_plaza",
+    "vertices": 175272,
+    "calls": 3,
+    "lod1": 77568,
+    "submitted": {
+      "vertices": 176448,
+      "calls": 5,
+      "triangles": 89572
+    },
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 8
+    },
+    "survey": {
+      "areaM2": 143.952,
+      "faces": {
+        "front": {
+          "areaM2": 35.988,
+          "relief": 0.713,
+          "contrast": 0.11,
+          "blankM": 1.125,
+          "corner": [
+            11,
+            8
+          ]
+        },
+        "rear": {
+          "areaM2": 35.988,
+          "relief": 0.711,
+          "contrast": 0.123,
+          "blankM": 1.125,
+          "corner": [
+            11,
+            8
+          ]
+        },
+        "left": {
+          "areaM2": 35.988,
+          "relief": 0.711,
+          "contrast": 0.123,
+          "blankM": 1.125,
+          "corner": [
+            11,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 35.988,
+          "relief": 0.713,
+          "contrast": 0.11,
+          "blankM": 1.125,
+          "corner": [
+            11,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "0b2c018ba1ef0f09ff583e0b6b8a4b37603ad5bdb6af5ff168ddd66cbc72ead2",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_gate_bulletin_kiosk",
+    "vertices": 153052,
+    "calls": 3,
+    "lod1": 67936,
+    "submitted": {
+      "vertices": 153926,
+      "calls": 5,
+      "triangles": 77974
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 4
+    },
+    "survey": {
+      "areaM2": 107.156,
+      "faces": {
+        "front": {
+          "areaM2": 32.539,
+          "relief": 0.698,
+          "contrast": 0.223,
+          "blankM": 0.688,
+          "corner": [
+            56,
+            41
+          ]
+        },
+        "rear": {
+          "areaM2": 32.539,
+          "relief": 0.696,
+          "contrast": 0.226,
+          "blankM": 0.688,
+          "corner": [
+            56,
+            41
+          ]
+        },
+        "left": {
+          "areaM2": 21.039,
+          "relief": 0.747,
+          "contrast": 0.166,
+          "blankM": 0.625,
+          "corner": [
+            48,
+            40
+          ]
+        },
+        "right": {
+          "areaM2": 21.039,
+          "relief": 0.747,
+          "contrast": 0.167,
+          "blankM": 0.625,
+          "corner": [
+            48,
+            40
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "b1c71fd23d82ef6c22f4aaa374e2a9cd2297305f9e3a70a36389ab31e136a8a6",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_open_timber_stage",
+    "vertices": 264932,
+    "calls": 3,
+    "lod1": 105836,
+    "submitted": {
+      "vertices": 266239,
+      "calls": 5,
+      "triangles": 134636
+    },
+    "channels": {
+      "clothParts": 9,
+      "glassPanes": 5
+    },
+    "survey": {
+      "areaM2": 159.118,
+      "faces": {
+        "front": {
+          "areaM2": 53.555,
+          "relief": 0.573,
+          "contrast": 0.231,
+          "blankM": 0.813,
+          "corner": [
+            76,
+            56
+          ]
+        },
+        "rear": {
+          "areaM2": 53.555,
+          "relief": 0.584,
+          "contrast": 0.141,
+          "blankM": 1.063,
+          "corner": [
+            95,
+            42
+          ]
+        },
+        "left": {
+          "areaM2": 26.004,
+          "relief": 0.684,
+          "contrast": 0.117,
+          "blankM": 0.813,
+          "corner": [
+            32,
+            67
+          ]
+        },
+        "right": {
+          "areaM2": 26.004,
+          "relief": 0.684,
+          "contrast": 0.113,
+          "blankM": 0.813,
+          "corner": [
+            32,
+            67
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "ebc1510a6f014248cb89e2d93bc895f79f383ea984dbb197ee50d0ac4448a610",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_bell_drum_platform",
+    "vertices": 281424,
+    "calls": 3,
+    "lod1": 108988,
+    "submitted": {
+      "vertices": 282457,
+      "calls": 5,
+      "triangles": 142408
+    },
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 8
+    },
+    "survey": {
+      "areaM2": 150.742,
+      "faces": {
+        "front": {
+          "areaM2": 45.871,
+          "relief": 0.797,
+          "contrast": 0.054,
+          "blankM": 0.688,
+          "corner": [
+            85,
+            88
+          ]
+        },
+        "rear": {
+          "areaM2": 45.871,
+          "relief": 0.704,
+          "contrast": 0.041,
+          "blankM": 0.438,
+          "corner": [
+            39,
+            97
+          ]
+        },
+        "left": {
+          "areaM2": 29.5,
+          "relief": 0.7,
+          "contrast": 0.053,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            96
+          ]
+        },
+        "right": {
+          "areaM2": 29.5,
+          "relief": 0.684,
+          "contrast": 0.057,
+          "blankM": 0.438,
+          "corner": [
+            51,
+            74
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "bbbc367c3477e59fe4898156cf6ef2ec6704cf8c940bc4fa202b986194734c40",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_locust_shade_court",
+    "vertices": 327100,
+    "calls": 3,
+    "lod1": 130404,
+    "submitted": {
+      "vertices": 327958,
+      "calls": 4,
+      "triangles": 164990
+    },
+    "channels": {
+      "clothParts": 6
+    },
+    "survey": {
+      "areaM2": 143.46,
+      "faces": {
+        "front": {
+          "areaM2": 39.16,
+          "relief": 0.744,
+          "contrast": 0.124,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            6
+          ]
+        },
+        "rear": {
+          "areaM2": 39.16,
+          "relief": 0.739,
+          "contrast": 0.126,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            6
+          ]
+        },
+        "left": {
+          "areaM2": 32.57,
+          "relief": 0.701,
+          "contrast": 0.142,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 32.57,
+          "relief": 0.703,
+          "contrast": 0.141,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            6
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "c33a656596fa8f30309ca2d32c1a1c3e204f43eceab25224304c1260fe4fbc86",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_nightwatch_booth",
+    "vertices": 180128,
+    "calls": 3,
+    "lod1": 70836,
+    "submitted": {
+      "vertices": 180442,
+      "calls": 5,
+      "triangles": 90558
+    },
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 7
+    },
+    "survey": {
+      "areaM2": 108.374,
+      "faces": {
+        "front": {
+          "areaM2": 31.078,
+          "relief": 0.689,
+          "contrast": 0.144,
+          "blankM": 1.5,
+          "corner": [
+            60,
+            23
+          ]
+        },
+        "rear": {
+          "areaM2": 31.078,
+          "relief": 0.57,
+          "contrast": 0.159,
+          "blankM": 0.875,
+          "corner": [
+            64,
+            33
+          ]
+        },
+        "left": {
+          "areaM2": 23.109,
+          "relief": 0.59,
+          "contrast": 0.196,
+          "blankM": 1.063,
+          "corner": [
+            21,
+            28
+          ]
+        },
+        "right": {
+          "areaM2": 23.109,
+          "relief": 0.763,
+          "contrast": 0.089,
+          "blankM": 0.625,
+          "corner": [
+            42,
+            59
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "30ddf2327aa38b501130f910472d3886f11a640c90d1c7a2b23b46bc26099caf",
+    "status": "PASS",
+    "errors": []
+  }
+]

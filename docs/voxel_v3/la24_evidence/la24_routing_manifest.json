@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA24-homeland10",
+  "packId": "pack_c7_homeland_micro_villages_b+pack_c6_homeland_spawns_villages",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la24_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+      "shortName": "lizardfolk_smokefish_bamboo_hut",
+      "label": "熏鱼竹架屋",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_lizardfolk_smokefish_bamboo_hut.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "shortName": "lizardfolk_fen_dugout_landing",
+      "label": "泥泽独木埠",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_lizardfolk_fen_dugout_landing.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c7_homeb_catfolk_canopy_walkway_house",
+      "shortName": "catfolk_canopy_walkway_house",
+      "label": "悬木吊栈屋",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_canopy_walkway_house.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c7_homeb_catfolk_rattan_fish_terrace",
+      "shortName": "catfolk_rattan_fish_terrace",
+      "label": "藤编晒鱼台",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_rattan_fish_terrace.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c7_homeb_catfolk_treetop_lookout_lodge",
+      "shortName": "catfolk_treetop_lookout_lodge",
+      "label": "林梢瞭望舍",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_treetop_lookout_lodge.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c7_homeb_ridgeborn_boulder_windbreak_hall",
+      "shortName": "ridgeborn_boulder_windbreak_hall",
+      "label": "巨石挡风庐",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_ridgeborn_boulder_windbreak_hall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c7_homeb_giantkin_cedar_longhall",
+      "shortName": "giantkin_cedar_longhall",
+      "label": "雪松原木堂",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_giantkin_cedar_longhall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c7_homeb_giantkin_mossstone_sheepfold",
+      "shortName": "giantkin_mossstone_sheepfold",
+      "label": "苔石牧羊舍",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_giantkin_mossstone_sheepfold.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_human_birch_farmhouse",
+      "shortName": "human_birch_farmhouse",
+      "label": "白桦农舍",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la24_human_birch_farmhouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_human_postroad_stable",
+      "shortName": "human_postroad_stable",
+      "label": "驿道马棚",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la24_human_postroad_stable.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    }
+  ]
+}

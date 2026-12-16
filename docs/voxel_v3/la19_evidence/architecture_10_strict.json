@@ -1,0 +1,652 @@
+[
+  {
+    "id": "c10_rdw_bluestone_single_arch_bridge",
+    "vertices": 163552,
+    "calls": 3,
+    "lod1": 66832,
+    "submitted": {
+      "vertices": 164196,
+      "calls": 5,
+      "triangles": 82772
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 18
+    },
+    "survey": {
+      "areaM2": 112.89,
+      "faces": {
+        "front": {
+          "areaM2": 34.879,
+          "relief": 0.688,
+          "contrast": 0.19,
+          "blankM": 0.813,
+          "corner": [
+            35,
+            6
+          ]
+        },
+        "rear": {
+          "areaM2": 34.879,
+          "relief": 0.688,
+          "contrast": 0.192,
+          "blankM": 0.813,
+          "corner": [
+            35,
+            6
+          ]
+        },
+        "left": {
+          "areaM2": 21.566,
+          "relief": 0.825,
+          "contrast": 0.119,
+          "blankM": 0.875,
+          "corner": [
+            8,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 21.566,
+          "relief": 0.814,
+          "contrast": 0.128,
+          "blankM": 0.875,
+          "corner": [
+            8,
+            6
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "4a8dae0b75b45fe2d35c1e1f87da5d082f7c0f380682b8b713aba8b972132480",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_twinpier_covered_bridge",
+    "vertices": 265412,
+    "calls": 3,
+    "lod1": 112104,
+    "submitted": {
+      "vertices": 266882,
+      "calls": 5,
+      "triangles": 135126
+    },
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 10
+    },
+    "survey": {
+      "areaM2": 152.196,
+      "faces": {
+        "front": {
+          "areaM2": 55.18,
+          "relief": 0.744,
+          "contrast": 0.132,
+          "blankM": 0.688,
+          "corner": [
+            22,
+            6
+          ]
+        },
+        "rear": {
+          "areaM2": 55.18,
+          "relief": 0.744,
+          "contrast": 0.129,
+          "blankM": 0.688,
+          "corner": [
+            22,
+            6
+          ]
+        },
+        "left": {
+          "areaM2": 20.918,
+          "relief": 0.57,
+          "contrast": 0.265,
+          "blankM": 0.438,
+          "corner": [
+            40,
+            91
+          ]
+        },
+        "right": {
+          "areaM2": 20.918,
+          "relief": 0.57,
+          "contrast": 0.257,
+          "blankM": 0.438,
+          "corner": [
+            40,
+            91
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "3e49e91b96ea4a462bb611c3fd2171f39ef9c408ade52e3a08cb762ec83326ef",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_gorge_rope_plank_bridge",
+    "vertices": 277820,
+    "calls": 3,
+    "lod1": 107724,
+    "submitted": {
+      "vertices": 279298,
+      "calls": 5,
+      "triangles": 141334
+    },
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 12
+    },
+    "survey": {
+      "areaM2": 142.556,
+      "faces": {
+        "front": {
+          "areaM2": 46.391,
+          "relief": 0.767,
+          "contrast": 0.083,
+          "blankM": 0.313,
+          "corner": [
+            12,
+            13
+          ]
+        },
+        "rear": {
+          "areaM2": 46.391,
+          "relief": 0.757,
+          "contrast": 0.101,
+          "blankM": 0.313,
+          "corner": [
+            12,
+            13
+          ]
+        },
+        "left": {
+          "areaM2": 24.887,
+          "relief": 0.646,
+          "contrast": 0.172,
+          "blankM": 0.625,
+          "corner": [
+            12,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 24.887,
+          "relief": 0.646,
+          "contrast": 0.165,
+          "blankM": 0.625,
+          "corner": [
+            12,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "88fd6a42ccc652097790c26cf7b55de174ad7d83ef5265724a65345b5d4bb0aa",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_redbrick_twin_arch_bridge",
+    "vertices": 170892,
+    "calls": 3,
+    "lod1": 69068,
+    "submitted": {
+      "vertices": 171333,
+      "calls": 5,
+      "triangles": 86172
+    },
+    "channels": {
+      "clothParts": 3,
+      "glassPanes": 3
+    },
+    "survey": {
+      "areaM2": 120.93,
+      "faces": {
+        "front": {
+          "areaM2": 42.414,
+          "relief": 0.669,
+          "contrast": 0.183,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 42.414,
+          "relief": 0.689,
+          "contrast": 0.191,
+          "blankM": 0.438,
+          "corner": [
+            203,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 18.051,
+          "relief": 0.692,
+          "contrast": 0.168,
+          "blankM": 0.375,
+          "corner": [
+            17,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 18.051,
+          "relief": 0.692,
+          "contrast": 0.173,
+          "blankM": 0.375,
+          "corner": [
+            17,
+            6
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b269e89f503d871f4af46a8e380da27423ac6cec1312d4bceb24cff8fc9a6b2d",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_ironchain_slab_bridge",
+    "vertices": 194720,
+    "calls": 3,
+    "lod1": 80764,
+    "submitted": {
+      "vertices": 195324,
+      "calls": 5,
+      "triangles": 98336
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 8
+    },
+    "survey": {
+      "areaM2": 137.64,
+      "faces": {
+        "front": {
+          "areaM2": 43.695,
+          "relief": 0.722,
+          "contrast": 0.171,
+          "blankM": 0.563,
+          "corner": [
+            28,
+            23
+          ]
+        },
+        "rear": {
+          "areaM2": 43.695,
+          "relief": 0.722,
+          "contrast": 0.177,
+          "blankM": 0.563,
+          "corner": [
+            28,
+            23
+          ]
+        },
+        "left": {
+          "areaM2": 25.125,
+          "relief": 0.62,
+          "contrast": 0.214,
+          "blankM": 0.75,
+          "corner": [
+            28,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 25.125,
+          "relief": 0.62,
+          "contrast": 0.21,
+          "blankM": 0.75,
+          "corner": [
+            28,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "222ab1f02bf8e69f2ab81c28358e394457c0e88879ffc1a3f60c24882df56193",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_cliff_cantilever_trestle",
+    "vertices": 293664,
+    "calls": 3,
+    "lod1": 133364,
+    "submitted": {
+      "vertices": 293970,
+      "calls": 5,
+      "triangles": 147322
+    },
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 5
+    },
+    "survey": {
+      "areaM2": 213.452,
+      "faces": {
+        "front": {
+          "areaM2": 81.156,
+          "relief": 0.839,
+          "contrast": 0.094,
+          "blankM": 0.5,
+          "corner": [
+            27,
+            6
+          ]
+        },
+        "rear": {
+          "areaM2": 81.156,
+          "relief": 0.663,
+          "contrast": 0.245,
+          "blankM": 0.5,
+          "corner": [
+            19,
+            6
+          ]
+        },
+        "left": {
+          "areaM2": 25.57,
+          "relief": 0.66,
+          "contrast": 0.223,
+          "blankM": 0.688,
+          "corner": [
+            67,
+            32
+          ]
+        },
+        "right": {
+          "areaM2": 25.57,
+          "relief": 0.661,
+          "contrast": 0.209,
+          "blankM": 0.688,
+          "corner": [
+            67,
+            32
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "883269fec74163776ddd934575280f7584f3a8837d9257e9a8f844d255077a26",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_culvert_stone_causeway",
+    "vertices": 129160,
+    "calls": 3,
+    "lod1": 57128,
+    "submitted": {
+      "vertices": 129534,
+      "calls": 5,
+      "triangles": 65104
+    },
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 22
+    },
+    "survey": {
+      "areaM2": 136.124,
+      "faces": {
+        "front": {
+          "areaM2": 43.574,
+          "relief": 0.57,
+          "contrast": 0.269,
+          "blankM": 0.75,
+          "corner": [
+            90,
+            23
+          ]
+        },
+        "rear": {
+          "areaM2": 43.574,
+          "relief": 0.565,
+          "contrast": 0.309,
+          "blankM": 0.813,
+          "corner": [
+            90,
+            23
+          ]
+        },
+        "left": {
+          "areaM2": 24.488,
+          "relief": 0.62,
+          "contrast": 0.223,
+          "blankM": 0.875,
+          "corner": [
+            8,
+            6
+          ]
+        },
+        "right": {
+          "areaM2": 24.488,
+          "relief": 0.622,
+          "contrast": 0.212,
+          "blankM": 0.875,
+          "corner": [
+            8,
+            6
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "d6388b6a1e0fb0b7d2be584b73e54c6da032625481daa140992cf603620bd974",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_fork_twinpost_wood_arch",
+    "vertices": 274212,
+    "calls": 3,
+    "lod1": 87624,
+    "submitted": {
+      "vertices": 275110,
+      "calls": 5,
+      "triangles": 138566
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 10
+    },
+    "survey": {
+      "areaM2": 150.93,
+      "faces": {
+        "front": {
+          "areaM2": 52.992,
+          "relief": 0.745,
+          "contrast": 0.206,
+          "blankM": 0.938,
+          "corner": [
+            78,
+            75
+          ]
+        },
+        "rear": {
+          "areaM2": 52.992,
+          "relief": 0.749,
+          "contrast": 0.194,
+          "blankM": 0.938,
+          "corner": [
+            78,
+            75
+          ]
+        },
+        "left": {
+          "areaM2": 22.473,
+          "relief": 0.781,
+          "contrast": 0.139,
+          "blankM": 0.688,
+          "corner": [
+            51,
+            5
+          ]
+        },
+        "right": {
+          "areaM2": 22.473,
+          "relief": 0.783,
+          "contrast": 0.136,
+          "blankM": 0.688,
+          "corner": [
+            51,
+            5
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b97d222905b47925e510c3264e63cda25bf865a417ef0a63ed177813e0049844",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_thatched_roadside_teashed",
+    "vertices": 190400,
+    "calls": 3,
+    "lod1": 81680,
+    "submitted": {
+      "vertices": 190837,
+      "calls": 5,
+      "triangles": 95924
+    },
+    "channels": {
+      "clothParts": 3,
+      "glassPanes": 2
+    },
+    "survey": {
+      "areaM2": 119.304,
+      "faces": {
+        "front": {
+          "areaM2": 39.41,
+          "relief": 0.673,
+          "contrast": 0.195,
+          "blankM": 0.75,
+          "corner": [
+            47,
+            11
+          ]
+        },
+        "rear": {
+          "areaM2": 39.41,
+          "relief": 0.608,
+          "contrast": 0.242,
+          "blankM": 0.75,
+          "corner": [
+            24,
+            11
+          ]
+        },
+        "left": {
+          "areaM2": 20.242,
+          "relief": 0.595,
+          "contrast": 0.258,
+          "blankM": 0.875,
+          "corner": [
+            29,
+            11
+          ]
+        },
+        "right": {
+          "areaM2": 20.242,
+          "relief": 0.618,
+          "contrast": 0.263,
+          "blankM": 0.875,
+          "corner": [
+            29,
+            11
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "25efc7fdb3c05a9307cf5a9d816f4a60fcf6c526bcb8fcc199db2eaea44f6b12",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_caravan_campfire_laager",
+    "vertices": 207964,
+    "calls": 3,
+    "lod1": 89480,
+    "submitted": {
+      "vertices": 208993,
+      "calls": 5,
+      "triangles": 105676
+    },
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 7
+    },
+    "survey": {
+      "areaM2": 108.5,
+      "faces": {
+        "front": {
+          "areaM2": 32.156,
+          "relief": 0.732,
+          "contrast": 0.212,
+          "blankM": 0.563,
+          "corner": [
+            12,
+            4
+          ]
+        },
+        "rear": {
+          "areaM2": 32.156,
+          "relief": 0.718,
+          "contrast": 0.208,
+          "blankM": 0.563,
+          "corner": [
+            198,
+            4
+          ]
+        },
+        "left": {
+          "areaM2": 22.094,
+          "relief": 0.738,
+          "contrast": 0.191,
+          "blankM": 0.563,
+          "corner": [
+            168,
+            4
+          ]
+        },
+        "right": {
+          "areaM2": 22.094,
+          "relief": 0.767,
+          "contrast": 0.173,
+          "blankM": 0.563,
+          "corner": [
+            18,
+            4
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "faa47f599ac09fa28f2b64bd9ceb48ca8cde343e74dab043ea6194d0e65334a2",
+    "status": "PASS",
+    "errors": []
+  }
+]

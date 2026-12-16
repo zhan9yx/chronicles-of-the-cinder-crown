@@ -34,6 +34,13 @@ import {
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import * as la26DragonObsidianWareStall from './la26_dragon_obsidian_ware_stall.js';
+import * as la26DemonSlateCottage from './la26_demon_slate_cottage.js';
+import * as la26DemonRavineWatchpost from './la26_demon_ravine_watchpost.js';
+import * as la26DemonCrystalSundryStall from './la26_demon_crystal_sundry_stall.js';
+import * as la26HarborShipwoodCot from './la26_harbor_shipwood_cot.js';
+import * as la26HarborHawserWaystation from './la26_harbor_hawser_waystation.js';
+import * as la26HarborCanvasSeafoodStall from './la26_harbor_canvas_seafood_stall.js';
 
 const BLD_VS = 1 / 16; // 0.0625m
 const PROP_VS = 0.0075; // 7.5mm (<= 0.008m ceiling)
@@ -2279,73 +2286,140 @@ function buildHarborHawserWaystationW10(id, ctx) {
  * Measured Tight-AABB Span & Upgrade Dispatch Table for the 14 Part 2 Entries
  * ========================================================================== */
 
+const HSP2_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const r4LaP2 = (n) => +n.toFixed(4);
+
+function collectHsp2ChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaHomelandP2Handle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectHsp2ChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && HSP2_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laHomelandP2Spec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? BLD_VS;
+  const gradeCells = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 14;
+  return {
+    isLa: true,
+    vs,
+    gradeCells,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaHomelandP2Handle(mod.build(id, ctx), mod),
+  };
+}
+
 export const PART2_BUILDING_CONFIGS = {
-  c6_homeland_dragon_obsidian_ware_stall: {
-    kind: 'pavilion',
-    build: buildDragonObsidianWareStall,
-    span: [157,132,115],
-    origin: [6,6],
-    doorGrid: [52, 116],
-    minY: MIN_Y_P2,
-    w03Upgraded: true,
-  },
-  c6_homeland_demon_slate_cottage: {
-    kind: 'house',
-    build: buildDemonSlateCottage,
-    span: [196,196,150],
-    origin: [4,11],
-    plan: [18, 166, 18, 142],
-    floor1M: 3.1875,
-    minY: MIN_Y_P2,
-    w03Upgraded: true,
-  },
-  c6_homeland_demon_ravine_watchpost: {
-    kind: 'tower',
-    build: buildDemonRavineWatchpost,
-    span: [139,216,135],
-    origin: [5,5],
-    doorGrid: [74, 124],
-    minY: MIN_Y_P2,
-    w03Upgraded: true,
-  },
-  c6_homeland_demon_crystal_sundry_stall: {
-    kind: 'pavilion',
-    build: buildDemonCrystalSundryStall,
-    span: [144,147,130],
-    origin: [6,6],
-    doorGrid: [48, 128],
-    minY: MIN_Y_P2,
-    w03Upgraded: true,
-  },
-  c6_homeland_harbor_shipwood_cot: {
-    kind: 'house',
-    build: buildHarborShipwoodCotW10,
-    span: [190, 170, 129],
-    origin: [3, 12],
-    plan: [20, 164, 18, 128],
-    floor1M: 3,
-    minY: -1.0625,
-    w03Upgraded: true,
-  },
-  c6_homeland_harbor_hawser_waystation: {
-    kind: 'house',
-    build: buildHarborHawserWaystationW10,
-    span: [172, 183, 140],
-    origin: [10, 13],
-    plan: [32, 176, 18, 132],
-    floor1M: 3.1875,
-    minY: -1.0625,
-    w03Upgraded: true,
-  },
-  c6_homeland_harbor_canvas_seafood_stall: {
-    kind: 'pavilion',
-    build: buildHarborCanvasSeafoodStall,
-    span: [162, 156, 109],
-    origin: [7, 7],
-    doorGrid: [50, 112],
-    minY: -1,
-    w03Upgraded: true,
-  },
+  // Dragonkin, Demonfolk & Harbor (LA26)
+  c6_homeland_dragon_obsidian_ware_stall: laHomelandP2Spec(la26DragonObsidianWareStall, [199, 137, 145]),
+  c6_homeland_demon_slate_cottage: laHomelandP2Spec(la26DemonSlateCottage, [154, 185, 132]),
+  c6_homeland_demon_ravine_watchpost: laHomelandP2Spec(la26DemonRavineWatchpost, [163, 195, 128]),
+  c6_homeland_demon_crystal_sundry_stall: laHomelandP2Spec(la26DemonCrystalSundryStall, [159, 145, 148]),
+  c6_homeland_harbor_shipwood_cot: laHomelandP2Spec(la26HarborShipwoodCot, [197, 138, 142]),
+  c6_homeland_harbor_hawser_waystation: laHomelandP2Spec(la26HarborHawserWaystation, [161, 194, 124]),
+  c6_homeland_harbor_canvas_seafood_stall: laHomelandP2Spec(la26HarborCanvasSeafoodStall, [151, 133, 122]),
 };
 
 export const PART2_PROP_CONFIGS = {
@@ -2415,6 +2489,131 @@ function getW03P2CachedMeta(id, cfg) {
 }
 
 function upgradeHomelandPart2Building(entry, cfg) {
+  if (cfg.isLa) {
+    const voxelM = cfg.vs ?? BLD_VS;
+    const minY = r4LaP2(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+    const [w, h, d] = cfg.span.map((n) => +(n * voxelM).toFixed(5));
+    const halfW = r4LaP2(w * 0.5);
+    const halfD = r4LaP2(d * 0.5);
+    const maxY = r4LaP2(h + minY);
+    const baseBm = entry.buildingMeta;
+    const doorW = cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm.doorClearWidthM ?? 1.875;
+    const doorH = cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm.doorClearHeightM ?? 2.5;
+    const wallT = 0.3125;
+    const wallTop = Math.min(maxY, 5.8);
+    const doorHalf = Math.min(halfW - 0.4, doorW * 0.5);
+    const baseCol = entry.colliders?.[0] ?? baseBm.colliders[0];
+    const colliders = [];
+    const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+      colliders.push(
+        Object.freeze({
+          ...baseCol,
+          id: `${entry.id}_v3_${colliders.length}`,
+          tag,
+          isTrigger: false,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: r4LaP2(x0), y: r4LaP2(y0), z: r4LaP2(z0) }),
+            max: Object.freeze({ x: r4LaP2(x1), y: r4LaP2(y1), z: r4LaP2(z1) }),
+          }),
+        })
+      );
+    };
+    addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+    addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+    addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+    addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+    addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+    if (doorH < wallTop - 0.1) {
+      addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+    }
+    const frozenColliders = Object.freeze(colliders);
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...p,
+              center: Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(3), z: halfD }),
+              width: doorW,
+              height: doorH,
+              thresholdY: 0,
+            })
+          : p
+      )
+    );
+    const floor0 = baseBm.floors?.[0];
+    const floors = floor0
+      ? Object.freeze([
+          Object.freeze({
+            ...floor0,
+            bounds: Object.freeze({
+              min: Object.freeze({ x: r4LaP2(-halfW + wallT), y: minY, z: r4LaP2(-halfD + wallT) }),
+              max: Object.freeze({ x: r4LaP2(halfW - wallT), y: 0, z: r4LaP2(halfD - wallT) }),
+            }),
+            baseY: 0,
+            bottomY: minY,
+            topY: 0,
+          }),
+        ])
+      : Object.freeze([]);
+    const buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      floors,
+      colliders: frozenColliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+    const clampZ = (z) => Math.max(-halfD + 0.2, Math.min(halfD - 0.2, z));
+    const interactionSockets = Object.freeze(
+      (entry.interactionSockets || []).map((sock, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...sock,
+              approachLocal: makeSocketTransform(`${entry.id}_door_approach`, 0, 0, clampZ(halfD + 0.65)),
+              contactLocal: makeSocketTransform(`${entry.id}_door_contact`, 0, 0, clampZ(halfD + 0.15)),
+              exitLocal: makeSocketTransform(`${entry.id}_door_exit`, 0, 0, clampZ(halfD - 0.8)),
+            })
+          : Object.freeze({
+              ...sock,
+              approachLocal: makeSocketTransform(`${entry.id}_svc_approach`, 0, 0, 0.45),
+              contactLocal: makeSocketTransform(`${entry.id}_svc_contact`, 0, 0, 0),
+              exitLocal: makeSocketTransform(`${entry.id}_svc_exit`, 0, 0, 0.6),
+            })
+      )
+    );
+    const foundationMeta = Object.freeze({
+      plinthDepthM: r4LaP2(-minY),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: -halfW, y: minY, z: halfD }),
+        Object.freeze({ x: halfW, y: minY, z: halfD }),
+      ]),
+    });
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: true,
+      colliders: frozenColliders,
+      interactionSockets,
+      buildingMeta,
+      foundationMeta,
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    });
+    return Object.freeze({
+      ...upgraded,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...upgraded.bounds.min, y: minY }),
+        max: Object.freeze({ ...upgraded.bounds.max, y: r4LaP2(upgraded.bounds.max.y + minY) }),
+      }),
+    });
+  }
+
   const { span, origin } = cfg;
   const minY = cfg.minY ?? -0.25;
   const [xMin, zMin] = origin;

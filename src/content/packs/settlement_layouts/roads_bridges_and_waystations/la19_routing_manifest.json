@@ -1,0 +1,68 @@
+{
+  "wave": "LA19",
+  "packId": "pack_c10_roads_bridges_and_waystations",
+  "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+  "generatedAt": "2026-12-16",
+  "routes": [
+    {
+      "entryId": "c10_rdw_bluestone_single_arch_bridge",
+      "modulePath": "la19_bluestone_arch_bridge.js",
+      "name": "青石单拱桥",
+      "nameEn": "Bluestone Single-Arch Bridge"
+    },
+    {
+      "entryId": "c10_rdw_twinpier_covered_bridge",
+      "modulePath": "la19_twinpier_covered_bridge.js",
+      "name": "双墩木廊桥",
+      "nameEn": "Twin-Pier Covered Timber Bridge"
+    },
+    {
+      "entryId": "c10_rdw_gorge_rope_plank_bridge",
+      "modulePath": "la19_gorge_rope_bridge.js",
+      "name": "峡谷绳吊桥",
+      "nameEn": "Gorge Hemp-Rope Plank Bridge"
+    },
+    {
+      "entryId": "c10_rdw_redbrick_twin_arch_bridge",
+      "modulePath": "la19_redbrick_twin_bridge.js",
+      "name": "红砖双拱桥",
+      "nameEn": "Red-Brick Twin-Arch Carriage Bridge"
+    },
+    {
+      "entryId": "c10_rdw_ironchain_slab_bridge",
+      "modulePath": "la19_ironchain_slab_bridge.js",
+      "name": "铁链石板桥",
+      "nameEn": "Forged-Chain Granite Slab Bridge"
+    },
+    {
+      "entryId": "c10_rdw_cliff_cantilever_trestle",
+      "modulePath": "la19_cliff_cantilever_trestle.js",
+      "name": "山崖挑栈桥",
+      "nameEn": "Cliffside Cantilever Timber Trestle"
+    },
+    {
+      "entryId": "c10_rdw_culvert_stone_causeway",
+      "modulePath": "la19_culvert_stone_causeway.js",
+      "name": "涵洞石路堤",
+      "nameEn": "Box-Culvert Masonry Causeway"
+    },
+    {
+      "entryId": "c10_rdw_fork_twinpost_wood_arch",
+      "modulePath": "la19_fork_twinpost_arch.js",
+      "name": "三岔木牌坊",
+      "nameEn": "Crossroad Twin-Post Timber Archway"
+    },
+    {
+      "entryId": "c10_rdw_thatched_roadside_teashed",
+      "modulePath": "la19_roadside_teashed.js",
+      "name": "茅顶歇茶棚",
+      "nameEn": "Thatched Roadside Tea Shed"
+    },
+    {
+      "entryId": "c10_rdw_caravan_campfire_laager",
+      "modulePath": "la19_caravan_laager.js",
+      "name": "商队围车营",
+      "nameEn": "Caravan Wagon Campfire Laager"
+    }
+  ]
+}

@@ -1,0 +1,282 @@
+[
+  {
+    "id": "c10_rdw_bluestone_single_arch_bridge",
+    "module": "la19_bluestone_arch_bridge.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      222,
+      116,
+      102
+    ],
+    "exposedColors": 55,
+    "groundedMinY": 0,
+    "vertices": 163552,
+    "lod1Vertices": 66832,
+    "drawCalls": 3,
+    "submittedVertices": 164196,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 18
+    },
+    "areaM2": 112.89,
+    "minFaceRelief": 0.688,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_twinpier_covered_bridge",
+    "module": "la19_twinpier_covered_bridge.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      232,
+      148,
+      116
+    ],
+    "exposedColors": 91,
+    "groundedMinY": 0,
+    "vertices": 265412,
+    "lod1Vertices": 112104,
+    "drawCalls": 3,
+    "submittedVertices": 266882,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 10
+    },
+    "areaM2": 152.196,
+    "minFaceRelief": 0.57,
+    "maxFaceBlankM": 0.688,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_gorge_rope_plank_bridge",
+    "module": "la19_gorge_rope_bridge.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      225,
+      124,
+      104
+    ],
+    "exposedColors": 107,
+    "groundedMinY": 0,
+    "vertices": 277820,
+    "lod1Vertices": 107724,
+    "drawCalls": 3,
+    "submittedVertices": 279298,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 12
+    },
+    "areaM2": 142.556,
+    "minFaceRelief": 0.646,
+    "maxFaceBlankM": 0.625,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_redbrick_twin_arch_bridge",
+    "module": "la19_redbrick_twin_bridge.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      240,
+      125,
+      114
+    ],
+    "exposedColors": 101,
+    "groundedMinY": 0,
+    "vertices": 170892,
+    "lod1Vertices": 69068,
+    "drawCalls": 3,
+    "submittedVertices": 171333,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 3,
+      "glassPanes": 3
+    },
+    "areaM2": 120.93,
+    "minFaceRelief": 0.669,
+    "maxFaceBlankM": 0.438,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_ironchain_slab_bridge",
+    "module": "la19_ironchain_slab_bridge.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      220,
+      125,
+      104
+    ],
+    "exposedColors": 67,
+    "groundedMinY": 0,
+    "vertices": 194720,
+    "lod1Vertices": 80764,
+    "drawCalls": 3,
+    "submittedVertices": 195324,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 8
+    },
+    "areaM2": 137.64,
+    "minFaceRelief": 0.62,
+    "maxFaceBlankM": 0.75,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_cliff_cantilever_trestle",
+    "module": "la19_cliff_cantilever_trestle.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      220,
+      116,
+      101
+    ],
+    "exposedColors": 99,
+    "groundedMinY": 0,
+    "vertices": 293664,
+    "lod1Vertices": 133364,
+    "drawCalls": 3,
+    "submittedVertices": 293970,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 5
+    },
+    "areaM2": 213.452,
+    "minFaceRelief": 0.66,
+    "maxFaceBlankM": 0.688,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_culvert_stone_causeway",
+    "module": "la19_culvert_stone_causeway.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      222,
+      116,
+      102
+    ],
+    "exposedColors": 78,
+    "groundedMinY": 0,
+    "vertices": 129160,
+    "lod1Vertices": 57128,
+    "drawCalls": 3,
+    "submittedVertices": 129534,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 22
+    },
+    "areaM2": 136.124,
+    "minFaceRelief": 0.565,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_fork_twinpost_wood_arch",
+    "module": "la19_fork_twinpost_arch.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      184,
+      140,
+      104
+    ],
+    "exposedColors": 82,
+    "groundedMinY": 0,
+    "vertices": 274212,
+    "lod1Vertices": 87624,
+    "drawCalls": 3,
+    "submittedVertices": 275110,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 10
+    },
+    "areaM2": 150.93,
+    "minFaceRelief": 0.745,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_thatched_roadside_teashed",
+    "module": "la19_roadside_teashed.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      184,
+      122,
+      118
+    ],
+    "exposedColors": 120,
+    "groundedMinY": 0,
+    "vertices": 190400,
+    "lod1Vertices": 81680,
+    "drawCalls": 3,
+    "submittedVertices": 190837,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 3,
+      "glassPanes": 2
+    },
+    "areaM2": 119.304,
+    "minFaceRelief": 0.595,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_caravan_campfire_laager",
+    "module": "la19_caravan_laager.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      220,
+      109,
+      188
+    ],
+    "exposedColors": 85,
+    "groundedMinY": 0,
+    "vertices": 207964,
+    "lod1Vertices": 89480,
+    "drawCalls": 3,
+    "submittedVertices": 208993,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 7
+    },
+    "areaM2": 108.5,
+    "minFaceRelief": 0.718,
+    "maxFaceBlankM": 0.563,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

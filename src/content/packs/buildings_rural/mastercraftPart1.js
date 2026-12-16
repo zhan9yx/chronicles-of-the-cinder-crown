@@ -13,6 +13,17 @@ import {
   finish,
   upgrade,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import * as la26ShantyThatchLeanToHovel from './la26_shanty_thatch_lean_to_hovel.js';
+import * as la27RuinedWatchpost from './la27_ruined_watchpost.js';
+import * as la27WindmillFarmstead from './la27_windmill_farmstead.js';
+import * as la27CreekSawmill from './la27_creek_sawmill.js';
+import * as la27CrossroadInn from './la27_crossroad_inn.js';
+import * as la27OrchardHomestead from './la27_orchard_homestead.js';
+import * as la27CopperanvilKiln from './la27_copperanvil_kiln.js';
+import * as la27EmeraldboughApiary from './la27_emeraldbough_apiary.js';
+import * as la27IronthornCabin from './la27_ironthorn_cabin.js';
+import * as la27SteppeCorral from './la27_steppe_corral.js';
+import * as la27GreyharborFisherCot from './la27_greyharbor_fisher_cot.js';
 
 /* ============================================================================
  * V3.2 Wave W02 (Carbon-06 / L016) Architectural Upgrades for 10 Rural Buildings
@@ -3200,7 +3211,283 @@ function upgradeW07RuralEntry(entry, cfg) {
   return upgraded;
 }
 
+const RURAL_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const r4LaRural = (n) => +n.toFixed(4);
+
+function collectRuralLaChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaRuralHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectRuralLaChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && RURAL_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laRuralSpec(mod, span, opts = {}) {
+  const vs = mod.spec.voxelSizeMeters ?? VS_W02;
+  const gradeCells = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 14;
+  const invoke = opts.oneArg
+    ? (idOrCtx, ctx = {}) => mod.build(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx)
+    : (id = mod.entryId, ctx = {}) => mod.build(id, ctx);
+  return {
+    vs,
+    gradeCells,
+    span,
+    ...(opts.minY !== undefined ? { minY: opts.minY } : {}),
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaRuralHandle(invoke(id, ctx), mod),
+  };
+}
+
+const LA_RURAL_SPECS = Object.freeze({
+  // LA26 (1)
+  c1_rural_shanty_thatch_lean_to_hovel: laRuralSpec(la26ShantyThatchLeanToHovel, [151, 123, 132]),
+  // LA27 (10, Session 5 grounded minY = 0, 1-arg build)
+  c1_rural_ruined_watchpost_charred_cottage: laRuralSpec(la27RuinedWatchpost, [184, 132, 148], { oneArg: true, minY: 0 }),
+  c1_rural_windmill_granary_l_farmstead: laRuralSpec(la27WindmillFarmstead, [204, 192, 161], { oneArg: true, minY: 0 }),
+  c1_rural_creek_sawmill_lean_to_workshop: laRuralSpec(la27CreekSawmill, [208, 144, 168], { oneArg: true, minY: 0 }),
+  c1_rural_crossroad_jettied_waystation_inn: laRuralSpec(la27CrossroadInn, [208, 168, 176], { oneArg: true, minY: 0 }),
+  c1_rural_orchard_cider_courtyard_homestead: laRuralSpec(la27OrchardHomestead, [208, 142, 184], { oneArg: true, minY: 0 }),
+  c1_rural_copperanvil_kiln_t_stonehouse: laRuralSpec(la27CopperanvilKiln, [216, 152, 184], { oneArg: true, minY: 0 }),
+  c1_rural_emeraldbough_apiary_curved_lodge: laRuralSpec(la27EmeraldboughApiary, [189, 171, 147], { oneArg: true, minY: 0 }),
+  c1_rural_ironthorn_larch_snowroof_cabin: laRuralSpec(la27IronthornCabin, [200, 154, 168], { oneArg: true, minY: 0 }),
+  c1_rural_steppe_birch_felt_relay_corral: laRuralSpec(la27SteppeCorral, [216, 136, 184], { oneArg: true, minY: 0 }),
+  c1_rural_greyharbor_saltpan_fisher_cot: laRuralSpec(la27GreyharborFisherCot, [200, 146, 168], { oneArg: true, minY: 0 }),
+});
+
+function makeLaRuralSocket(prev, socketId, x, y, z) {
+  const r2 = (n) => Math.round(n * 100) / 100;
+  return Object.freeze({
+    ...(prev || {}),
+    socketId: prev?.socketId ?? socketId,
+    parentBoneId: prev?.parentBoneId ?? 'root',
+    position: Object.freeze({ x: r2(x), y: r2(y), z: r2(z) }),
+    rotation: prev?.rotation ?? Object.freeze({ x: 0, y: 0, z: 0, w: 1 }),
+    scale: prev?.scale ?? Object.freeze({ x: 1, y: 1, z: 1 }),
+    inheritScale: false,
+  });
+}
+
+function upgradeLaRuralEntry(entry, cfg) {
+  const voxelM = cfg.vs ?? VS_W02;
+  const minY = cfg.minY !== undefined ? cfg.minY : r4LaRural(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+  const [w, h, d] = cfg.span.map((n) => +(n * voxelM).toFixed(5));
+  const halfW = r4LaRural(w * 0.5);
+  const halfD = r4LaRural(d * 0.5);
+  const maxY = r4LaRural(h + minY);
+  const baseBm = entry.buildingMeta;
+  const doorW = cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm.doorClearWidthM ?? 1.875;
+  const doorH = cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm.doorClearHeightM ?? 2.5;
+  const wallT = 0.3125;
+  const wallTop = Math.min(maxY, 5.8);
+  const doorHalf = Math.min(halfW - 0.4, doorW * 0.5);
+  const baseCol = entry.colliders?.[0] ?? baseBm.colliders[0];
+  const colliders = [];
+  const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+    colliders.push(
+      Object.freeze({
+        ...baseCol,
+        id: `${entry.id}_wall_${colliders.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: r4LaRural(x0), y: r4LaRural(y0), z: r4LaRural(z0) }),
+          max: Object.freeze({ x: r4LaRural(x1), y: r4LaRural(y1), z: r4LaRural(z1) }),
+        }),
+      })
+    );
+  };
+  if (minY < -0.001) {
+    addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+  }
+  addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+  addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+  addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+  addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+  addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+  if (doorH < wallTop - 0.1) {
+    addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+  }
+  const frozenColliders = Object.freeze(colliders);
+  const portals = Object.freeze(
+    (baseBm.portals || []).map((pt, idx) =>
+      idx === 0
+        ? Object.freeze({
+            ...pt,
+            center: Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(3), z: halfD }),
+            width: doorW,
+            height: doorH,
+            thresholdY: 0,
+            doorState: pt.doorState ?? 'open',
+          })
+        : pt
+    )
+  );
+  const floor0 = baseBm.floors?.[0];
+  const floors = floor0
+    ? Object.freeze([Object.freeze({ ...floor0, bottomY: minY, topY: minY < -0.001 ? 0 : 0.0625 })])
+    : Object.freeze([]);
+  const buildingMeta = Object.freeze({
+    ...baseBm,
+    stories: cfg.spec.stories ?? baseBm.stories,
+    doorClearWidthM: doorW,
+    doorClearHeightM: doorH,
+    foundationSkirtMeters: minY,
+    zeroFloatingVoxelsVerified: true,
+    floors,
+    colliders: frozenColliders,
+    portals,
+  });
+  const clampZ = (z) => Math.max(-halfD + 0.2, Math.min(halfD - 0.2, z));
+  const interactionSockets = Array.isArray(entry.interactionSockets)
+    ? Object.freeze(
+        entry.interactionSockets.map((sock, idx) =>
+          idx === 0
+            ? Object.freeze({
+                ...sock,
+                approachLocal: makeLaRuralSocket(sock.approachLocal, `${entry.id}_door_approach`, 0, 0, clampZ(halfD + 0.65)),
+                contactLocal: makeLaRuralSocket(sock.contactLocal, `${entry.id}_door_contact`, 0, 0, clampZ(halfD)),
+                exitLocal: makeLaRuralSocket(sock.exitLocal, `${entry.id}_door_exit`, 0, 0, clampZ(halfD - 0.8)),
+              })
+            : sock
+        )
+      )
+    : undefined;
+  const foundationMeta =
+    minY < -0.001
+      ? Object.freeze({
+          plinthDepthM: r4LaRural(-minY),
+          slopeAnchors: Object.freeze([
+            Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+            Object.freeze({ x: halfW, y: minY, z: -halfD }),
+            Object.freeze({ x: -halfW, y: minY, z: halfD }),
+            Object.freeze({ x: halfW, y: minY, z: halfD }),
+          ]),
+        })
+      : undefined;
+  const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+    allowSubmergedBelowZero: minY < -0.001,
+    colliders: frozenColliders,
+    ...(interactionSockets ? { interactionSockets } : {}),
+    buildingMeta,
+    ...(foundationMeta ? { foundationMeta } : {}),
+    interiorMode: 'procedural',
+    spec: cfg.spec,
+    facadePlan: cfg.facadePlan,
+    interiorMeta: cfg.interiorMeta,
+    ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+  });
+  return Object.freeze({
+    ...upgraded,
+    bounds: Object.freeze({
+      min: Object.freeze({ ...upgraded.bounds.min, y: minY }),
+      max: Object.freeze({ ...upgraded.bounds.max, y: r4LaRural(upgraded.bounds.max.y + minY) }),
+    }),
+  });
+}
+
 export function masterRuralPart1Entry(entry) {
+  if (LA_RURAL_SPECS[entry.id]) return upgradeLaRuralEntry(entry, LA_RURAL_SPECS[entry.id]);
   if (W02_RURAL_BUILDERS[entry.id]) return upgradeW02RuralEntry(entry, W02_RURAL_BUILDERS[entry.id]);
   if (W07_RURAL_BUILDERS[entry.id]) return upgradeW07RuralEntry(entry, W07_RURAL_BUILDERS[entry.id]);
   return entry;

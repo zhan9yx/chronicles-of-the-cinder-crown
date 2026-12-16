@@ -1,0 +1,68 @@
+{
+  "wave": "LA27",
+  "packId": "pack_c1_buildings_rural",
+  "packDir": "src/content/packs/buildings_rural",
+  "generatedAt": "2026-12-16",
+  "routes": [
+    {
+      "entryId": "c1_rural_ruined_watchpost_charred_cottage",
+      "modulePath": "la27_ruined_watchpost.js",
+      "name": "战损断壁焦梁边哨残宅",
+      "nameEn": "Battle-Scarred Charred Watchpost Ruined Cottage"
+    },
+    {
+      "entryId": "c1_rural_windmill_granary_l_farmstead",
+      "modulePath": "la27_windmill_farmstead.js",
+      "name": "金穗风车谷仓L翼农庄",
+      "nameEn": "Golden-Ear Windmill Granary L-Wing Farmstead"
+    },
+    {
+      "entryId": "c1_rural_creek_sawmill_lean_to_workshop",
+      "modulePath": "la27_creek_sawmill.js",
+      "name": "溪畔水轮木工披屋作坊",
+      "nameEn": "Creekside Waterwheel Sawmill Lean-To Workshop"
+    },
+    {
+      "entryId": "c1_rural_crossroad_jettied_waystation_inn",
+      "modulePath": "la27_crossroad_inn.js",
+      "name": "官道十字挑楼乡间驿站",
+      "nameEn": "Royal Crossroad Jettied Timber Waystation Inn"
+    },
+    {
+      "entryId": "c1_rural_orchard_cider_courtyard_homestead",
+      "modulePath": "la27_orchard_homestead.js",
+      "name": "晴野果园酿酒三合院农舍",
+      "nameEn": "Sunlit Orchard Cider Press Courtyard Homestead"
+    },
+    {
+      "entryId": "c1_rural_copperanvil_kiln_t_stonehouse",
+      "modulePath": "la27_copperanvil_kiln.js",
+      "name": "铜砧山麓炭窑T型石砌工舍",
+      "nameEn": "Copperanvil Foothill Charcoal Kiln T-Junction Stonehouse"
+    },
+    {
+      "entryId": "c1_rural_emeraldbough_apiary_curved_lodge",
+      "modulePath": "la27_emeraldbough_apiary.js",
+      "name": "翠环林间养蜂曲檐角塔木庐",
+      "nameEn": "Emeraldbough Sylvan Apiary Curved-Eave Turret Lodge"
+    },
+    {
+      "entryId": "c1_rural_ironthorn_larch_snowroof_cabin",
+      "modulePath": "la27_ironthorn_cabin.js",
+      "name": "北境抗雪厚落叶松猎户木屋",
+      "nameEn": "Ironthorn Heavy Larch Snow-Shedding Trapper Cabin"
+    },
+    {
+      "entryId": "c1_rural_steppe_birch_felt_relay_corral",
+      "modulePath": "la27_steppe_corral.js",
+      "name": "草原白桦毛毡换马驿棚院",
+      "nameEn": "Steppe Birch and Felt Relay Horse Corral Compound"
+    },
+    {
+      "entryId": "c1_rural_greyharbor_saltpan_fisher_cot",
+      "modulePath": "la27_greyharbor_fisher_cot.js",
+      "name": "南洋晒盐滩涂高脚挑檐渔舍",
+      "nameEn": "Greyharbor Saltpan Tidal Stilt Jettied Fisher Cot"
+    }
+  ]
+}

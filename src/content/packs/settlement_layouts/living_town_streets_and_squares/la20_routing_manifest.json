@@ -1,0 +1,78 @@
+{
+  "wave": "LA20",
+  "packId": "pack_c10_roads_bridges_and_waystations+pack_c8_living_town_streets_and_squares",
+  "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+  "generatedAt": "2026-12-16",
+  "routes": [
+    {
+      "entryId": "c10_rdw_masonry_elevated_aqueduct",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "modulePath": "la20_elevated_aqueduct.js",
+      "name": "高架引水渠",
+      "nameEn": "Arched Masonry Elevated Aqueduct"
+    },
+    {
+      "entryId": "c10_rdw_stream_timber_waterwheel",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "modulePath": "la20_stream_waterwheel.js",
+      "name": "溪流大水车",
+      "nameEn": "Stream-Driven Timber Waterwheel Mill"
+    },
+    {
+      "entryId": "c10_rdw_highway_relay_pavilion",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "modulePath": "la20_relay_pavilion.js",
+      "name": "换马小驿亭",
+      "nameEn": "Highway Courier Relay Pavilion"
+    },
+    {
+      "entryId": "c10_rdw_roadwatch_timber_lookout",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "modulePath": "la20_roadwatch_lookout.js",
+      "name": "守路木望台",
+      "nameEn": "Roadwatch Timber Lookout Tower"
+    },
+    {
+      "entryId": "c8_str_fountain_plaza",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "modulePath": "la20_fountain_plaza.js",
+      "name": "石砌喷泉坪",
+      "nameEn": "Flagstone Fountain Plaza Square"
+    },
+    {
+      "entryId": "c8_str_gate_bulletin_kiosk",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "modulePath": "la20_gate_bulletin_kiosk.js",
+      "name": "镇口布告亭",
+      "nameEn": "Town-Gate Municipal Notice Kiosk"
+    },
+    {
+      "entryId": "c8_str_open_timber_stage",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "modulePath": "la20_open_timber_stage.js",
+      "name": "露天木戏台",
+      "nameEn": "Open-Air Camphor Timber Stage"
+    },
+    {
+      "entryId": "c8_str_bell_drum_platform",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "modulePath": "la20_bell_drum_platform.js",
+      "name": "钟鼓报时台",
+      "nameEn": "Morning-Bell and Dusk-Drum Terrace"
+    },
+    {
+      "entryId": "c8_str_locust_shade_court",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "modulePath": "la20_locust_shade_court.js",
+      "name": "老槐纳凉坪",
+      "nameEn": "Old Locust Tree Shade Tea-Court"
+    },
+    {
+      "entryId": "c8_str_nightwatch_booth",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "modulePath": "la20_nightwatch_booth.js",
+      "name": "巡夜更夫亭",
+      "nameEn": "Night-Watchman Stove Shelter Booth"
+    }
+  ]
+}

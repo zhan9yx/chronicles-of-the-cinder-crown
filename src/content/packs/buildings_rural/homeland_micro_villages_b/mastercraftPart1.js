@@ -65,6 +65,14 @@ import * as la23HomebTieflingDarkironSpireHouse from './la23_homeb_tiefling_dark
 import * as la23HomebTieflingCrimsonElixirLab from './la23_homeb_tiefling_crimson_elixir_lab.js';
 import * as la23HomebTieflingCinderSpiceTavern from './la23_homeb_tiefling_cinder_spice_tavern.js';
 import * as la23HomebLizardfolkStiltedReedLodge from './la23_homeb_lizardfolk_stilted_reed_lodge.js';
+import * as la24LizardfolkSmokefishBambooHut from './la24_lizardfolk_smokefish_bamboo_hut.js';
+import * as la24LizardfolkFenDugoutLanding from './la24_lizardfolk_fen_dugout_landing.js';
+import * as la24CatfolkCanopyWalkwayHouse from './la24_catfolk_canopy_walkway_house.js';
+import * as la24CatfolkRattanFishTerrace from './la24_catfolk_rattan_fish_terrace.js';
+import * as la24CatfolkTreetopLookoutLodge from './la24_catfolk_treetop_lookout_lodge.js';
+import * as la24RidgebornBoulderWindbreakHall from './la24_ridgeborn_boulder_windbreak_hall.js';
+import * as la24GiantkinCedarLonghall from './la24_giantkin_cedar_longhall.js';
+import * as la24GiantkinMossstoneSheepfold from './la24_giantkin_mossstone_sheepfold.js';
 
 const VS = 1 / 16; // 0.0625m
 const GRADE = 4;   // y = 4 -> world y = 0.0m after -0.25m foundation shift
@@ -3579,53 +3587,20 @@ export const HOMELAND_B_MASTERCRAFT_TABLE = Object.freeze({
   c7_homeb_tiefling_crimson_elixir_lab: laHomelandSpec(la23HomebTieflingCrimsonElixirLab, [183, 174, 122]),
   c7_homeb_tiefling_cinder_spice_tavern: laHomelandSpec(la23HomebTieflingCinderSpiceTavern, [181, 191, 137]),
 
-  // 6. Lizardfolk Marsh (LA23 + 2 untouched)
+  // 6. Lizardfolk Marsh (LA23 + LA24)
   c7_homeb_lizardfolk_stilted_reed_lodge: laHomelandSpec(la23HomebLizardfolkStiltedReedLodge, [145, 144, 126]),
-  c7_homeb_lizardfolk_smokefish_bamboo_hut: {
-    w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildLizardfolkSmokefishBambooHut, vs: VS,
-    span: [166, 142, 138], origin: [0, 0], deckY: 25, doorGrid: [83, 120],
-  },
-  c7_homeb_lizardfolk_fen_dugout_landing: {
-    w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildLizardfolkFenDugoutLanding, vs: VS,
-    span: [184, 126, 128], origin: [0, 0], deckY: 47, doorGrid: [92, 83],
-  },
+  c7_homeb_lizardfolk_smokefish_bamboo_hut: laHomelandSpec(la24LizardfolkSmokefishBambooHut, [173, 136, 139]),
+  c7_homeb_lizardfolk_fen_dugout_landing: laHomelandSpec(la24LizardfolkFenDugoutLanding, [189, 124, 146]),
 
-  // 7. Catfolk Canopy
-  c7_homeb_catfolk_canopy_walkway_house: {
-    w03: true, kind: 'house', build: buildCatfolkCanopyWalkwayHouse, vs: VS,
-    span: [181,182,128], origin: [3,10], plan: [44, 176, 18, 128], treads: 16, plate: 108,
-    stairSide: 'right',
-    roomKinds: ['canopy_hammock_parlor', 'walkway_lookout_loft'],
-    windowOpts: { skipWest1F: true, chimneyXs: [126] },
-  },
-  c7_homeb_catfolk_rattan_fish_terrace: {
-    w03: true, kind: 'civic', build: buildCatfolkRattanFishTerrace, vs: VS,
-    span: [160,135,135], origin: [2,10], deckY: 24, doorGrid: [88, 128],
-  },
-  c7_homeb_catfolk_treetop_lookout_lodge: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildCatfolkTreetopLookoutLodge, vs: VS,
-    span: [159, 196, 126], origin: [10, 8], plan: [16, 146, 16, 124], treads: 16, plate: 110,
-    roomKinds: ['catfolk_featherbell_hall', 'treetop_windwatch_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [65] },
-  },
+  // 7. Catfolk Canopy (LA24)
+  c7_homeb_catfolk_canopy_walkway_house: laHomelandSpec(la24CatfolkCanopyWalkwayHouse, [133, 172, 137]),
+  c7_homeb_catfolk_rattan_fish_terrace: laHomelandSpec(la24CatfolkRattanFishTerrace, [169, 140, 158]),
+  c7_homeb_catfolk_treetop_lookout_lodge: laHomelandSpec(la24CatfolkTreetopLookoutLodge, [131, 186, 138]),
 
-  // 8. Ridgeborn & Woodland Giantkin
-  c7_homeb_ridgeborn_boulder_windbreak_hall: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildRidgebornBoulderWindbreakHall, vs: VS,
-    span: [220, 169, 166], origin: [2, 2], plan: [22, 198, 18, 158], treads: 17, plate: 113,
-    roomKinds: ['windbreak_hearth_longhall', 'highland_felt_bunkloft'],
-    windowOpts: { chimneyXs: [88] },
-  },
-  c7_homeb_giantkin_cedar_longhall: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildGiantkinCedarLonghall, vs: VS,
-    span: [223, 180, 175], origin: [9, 12], plan: [18, 188, 20, 158], treads: 17, plate: 113,
-    roomKinds: ['giantkin_cedar_feast_longhall', 'elder_tapestry_highloft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [79] },
-  },
-  c7_homeb_giantkin_mossstone_sheepfold: {
-    w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildGiantkinMossstoneSheepfold, vs: VS,
-    span: [185, 136, 154], origin: [4, 5], deckY: 24, doorGrid: [95, 142],
-  },
+  // 8. Ridgeborn & Woodland Giantkin (LA24)
+  c7_homeb_ridgeborn_boulder_windbreak_hall: laHomelandSpec(la24RidgebornBoulderWindbreakHall, [181, 134, 135]),
+  c7_homeb_giantkin_cedar_longhall: laHomelandSpec(la24GiantkinCedarLonghall, [217, 172, 151]),
+  c7_homeb_giantkin_mossstone_sheepfold: laHomelandSpec(la24GiantkinMossstoneSheepfold, [147, 128, 134]),
 });
 
 export function upgradeHomelandBEntry(entry) {

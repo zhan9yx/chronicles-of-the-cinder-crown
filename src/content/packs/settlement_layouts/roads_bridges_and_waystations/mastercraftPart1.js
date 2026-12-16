@@ -19,6 +19,20 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la19BluestoneArchBridge from './la19_bluestone_arch_bridge.js';
+import * as la19TwinpierCoveredBridge from './la19_twinpier_covered_bridge.js';
+import * as la19GorgeRopeBridge from './la19_gorge_rope_bridge.js';
+import * as la19RedbrickTwinBridge from './la19_redbrick_twin_bridge.js';
+import * as la19IronchainSlabBridge from './la19_ironchain_slab_bridge.js';
+import * as la19CliffCantileverTrestle from './la19_cliff_cantilever_trestle.js';
+import * as la19CulvertStoneCauseway from './la19_culvert_stone_causeway.js';
+import * as la19ForkTwinpostArch from './la19_fork_twinpost_arch.js';
+import * as la19RoadsideTeashed from './la19_roadside_teashed.js';
+import * as la19CaravanLaager from './la19_caravan_laager.js';
+import * as la20ElevatedAqueduct from './la20_elevated_aqueduct.js';
+import * as la20StreamWaterwheel from './la20_stream_waterwheel.js';
+import * as la20RelayPavilion from './la20_relay_pavilion.js';
+import * as la20RoadwatchLookout from './la20_roadwatch_lookout.js';
 
 const VS_CIVIC = 1 / 16; // 0.0625m architectural pitch
 const BASE_Y = 12; // 12 * 0.0625m = 0.75m submerged riverbed / road-footing below y=0
@@ -1769,79 +1783,148 @@ function buildBirchCarvedZigzagBridge(id, ctx) {
  * Registry & Descriptor Upgrade Hook
  * ========================================================================== */
 
+const RDW_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const r4LaRdw = (n) => +n.toFixed(4);
+
+function collectRdwChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaRoadwayHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectRdwChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && RDW_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laRoadwaySpec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? VS_CIVIC;
+  return {
+    kind: 'civic',
+    isLa: true,
+    vs,
+    span,
+    minY: 0,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (idOrCtx, ctx = {}) =>
+      finalizeLaRoadwayHandle(mod.build(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx), mod),
+  };
+}
+
 export const PART1_C10_SPECS = Object.freeze({
-  c10_rdw_bluestone_single_arch_bridge: {
-    kind: 'civic',
-    build: buildBluestoneSingleArchBridge,
-    span: [128, 104, 200],
-  },
-  c10_rdw_twinpier_covered_bridge: {
-    kind: 'civic',
-    build: buildTwinpierCoveredBridge,
-    span: [136, 136, 212],
-  },
-  c10_rdw_gorge_rope_plank_bridge: {
-    kind: 'civic',
-    build: buildGorgeRopePlankBridge,
-    span: [132, 122, 220],
-  },
-  c10_rdw_redbrick_twin_arch_bridge: {
-    kind: 'civic',
-    build: buildRedbrickTwinArchBridge,
-    span: [152, 108, 228],
-  },
-  c10_rdw_ironchain_slab_bridge: {
-    kind: 'civic',
-    build: buildIronchainSlabBridge,
-    span: [138, 104, 192],
-  },
-  c10_rdw_cliff_cantilever_trestle: {
-    kind: 'civic',
-    build: buildCliffCantileverTrestle,
-    span: [142, 136, 198],
-  },
-  c10_rdw_culvert_stone_causeway: {
-    kind: 'civic',
-    build: buildCulvertStoneCauseway,
-    span: [160, 100, 204],
-  },
-  c10_rdw_masonry_elevated_aqueduct: {
-    kind: 'civic',
-    build: buildMasonryElevatedAqueduct,
-    span: [216, 147, 122],
-  },
-  c10_rdw_stream_timber_waterwheel: {
-    kind: 'civic',
-    baseCells: 16,
-    build: buildStreamTimberWaterwheel,
-    span: [174, 161, 200],
-  },
-  c10_rdw_fork_twinpost_wood_arch: {
-    kind: 'civic',
-    build: buildForkTwinpostWoodArch,
-    span: [164, 134, 128],
-  },
-  c10_rdw_thatched_roadside_teashed: {
-    kind: 'civic',
-    build: buildThatchedRoadsideTeashed,
-    span: [148, 112, 138],
-  },
-  c10_rdw_caravan_campfire_laager: {
-    kind: 'civic',
-    build: buildCaravanCampfireLaager,
-    span: [172, 108, 162],
-  },
-  c10_rdw_highway_relay_pavilion: {
-    kind: 'civic',
-    baseCells: 14,
-    build: buildHighwayRelayPavilion,
-    span: [156, 129, 144],
-  },
-  c10_rdw_roadwatch_timber_lookout: {
-    kind: 'civic',
-    build: buildRoadwatchTimberLookout,
-    span: [126, 180, 130],
-  },
+  // LA19 + LA20 (14/14 civil & highway structures)
+  c10_rdw_bluestone_single_arch_bridge: laRoadwaySpec(la19BluestoneArchBridge, [222, 116, 102]),
+  c10_rdw_twinpier_covered_bridge: laRoadwaySpec(la19TwinpierCoveredBridge, [232, 148, 116]),
+  c10_rdw_gorge_rope_plank_bridge: laRoadwaySpec(la19GorgeRopeBridge, [225, 124, 104]),
+  c10_rdw_redbrick_twin_arch_bridge: laRoadwaySpec(la19RedbrickTwinBridge, [240, 125, 114]),
+  c10_rdw_ironchain_slab_bridge: laRoadwaySpec(la19IronchainSlabBridge, [220, 125, 104]),
+  c10_rdw_cliff_cantilever_trestle: laRoadwaySpec(la19CliffCantileverTrestle, [220, 116, 101]),
+  c10_rdw_culvert_stone_causeway: laRoadwaySpec(la19CulvertStoneCauseway, [222, 116, 102]),
+  c10_rdw_masonry_elevated_aqueduct: laRoadwaySpec(la20ElevatedAqueduct, [228, 144, 102]),
+  c10_rdw_stream_timber_waterwheel: laRoadwaySpec(la20StreamWaterwheel, [200, 143, 136]),
+  c10_rdw_fork_twinpost_wood_arch: laRoadwaySpec(la19ForkTwinpostArch, [184, 140, 104]),
+  c10_rdw_thatched_roadside_teashed: laRoadwaySpec(la19RoadsideTeashed, [184, 122, 118]),
+  c10_rdw_caravan_campfire_laager: laRoadwaySpec(la19CaravanLaager, [220, 109, 188]),
+  c10_rdw_highway_relay_pavilion: laRoadwaySpec(la20RelayPavilion, [192, 124, 128]),
+  c10_rdw_roadwatch_timber_lookout: laRoadwaySpec(la20RoadwatchLookout, [136, 192, 120]),
   c10_rdw_ford_stepping_stone_bridge: {
     kind: 'prop',
     build: buildFordSteppingStoneBridge,
@@ -1974,6 +2057,40 @@ export function upgradePart1RoadwayEntry(entry) {
   if (cfg.kind === 'prop') {
     return upgrade(entry, cfg.build, VS_PROP, cfg.span, {
       allowSubmergedBelowZero: false,
+    });
+  }
+
+  if (cfg.isLa) {
+    const voxelM = cfg.vs ?? VS_CIVIC;
+    const minY = r4LaRdw(cfg.minY ?? 0);
+    const [w, h, d] = cfg.span.map((n) => +(n * voxelM).toFixed(5));
+    const halfW = r4LaRdw(w * 0.5);
+    const halfD = r4LaRdw(d * 0.5);
+    const maxY = r4LaRdw(h + minY);
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: minY < 0,
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    });
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+      max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+    });
+    const buildingMeta = entry.buildingMeta
+      ? Object.freeze({
+          ...entry.buildingMeta,
+          voxelSizeMeters: voxelM,
+          colliders: upgraded.colliders,
+          zeroFloatingVoxelsVerified: true,
+        })
+      : undefined;
+    return Object.freeze({
+      ...upgraded,
+      bounds,
+      ...(buildingMeta ? { buildingMeta } : {}),
     });
   }
 

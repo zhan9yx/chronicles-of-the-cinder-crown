@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA25-homeland10",
+  "packId": "pack_c6_homeland_spawns_villages",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la25_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c6_homeland_human_wheat_market_pavilion",
+      "shortName": "human_wheat_market_pavilion",
+      "label": "麦穗集摊",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_human_wheat_market_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_dwarf_greystone_house",
+      "shortName": "dwarf_greystone_house",
+      "label": "灰岩矿屋",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_greystone_house.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_dwarf_copperfurnace_smithy",
+      "shortName": "dwarf_copperfurnace_smithy",
+      "label": "铜炉铁匠棚",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_copperfurnace_smithy.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c6_homeland_dwarf_ore_market_stall",
+      "shortName": "dwarf_ore_market_stall",
+      "label": "矿石货摊",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_dwarf_ore_market_stall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_elf_bough_cottage",
+      "shortName": "elf_bough_cottage",
+      "label": "翠枝树屋",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_elf_bough_cottage.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_elf_root_teapost",
+      "shortName": "elf_root_teapost",
+      "label": "树根茶驿",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_elf_root_teapost.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_elf_vine_herb_stall",
+      "shortName": "elf_vine_herb_stall",
+      "label": "花藤药摊",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_elf_vine_herb_stall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_orc_hide_yurt_lodge",
+      "shortName": "orc_hide_yurt_lodge",
+      "label": "兽皮毡庐",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_hide_yurt_lodge.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_orc_rib_butcher_shed",
+      "shortName": "orc_rib_butcher_shed",
+      "label": "骨架肉铺棚",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_rib_butcher_shed.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_orc_pelt_bazaar_stall",
+      "shortName": "orc_pelt_bazaar_stall",
+      "label": "毛皮市摊",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la25_orc_pelt_bazaar_stall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

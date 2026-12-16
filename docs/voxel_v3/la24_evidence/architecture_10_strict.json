@@ -1,0 +1,743 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA24-homeland10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+      "shortName": "lizardfolk_smokefish_bamboo_hut",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_lizardfolk_smokefish_bamboo_hut.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.4063,
+          "y": -0.875,
+          "z": -4.3438
+        },
+        "max": {
+          "x": 5.4063,
+          "y": 7.625,
+          "z": 4.3438
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 128952,
+      "lod1Vertices": 51536,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 130454,
+        "calls": 4,
+        "triangles": 66912
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 121,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.25,
+            "relief": 0.822,
+            "contrast": 0.066,
+            "blankM": 0.625
+          },
+          "rear": {
+            "areaM2": 37.25,
+            "relief": 0.655,
+            "contrast": 0.108,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 23.25,
+            "relief": 0.786,
+            "contrast": 0.065,
+            "blankM": 0.375
+          },
+          "right": {
+            "areaM2": 23.25,
+            "relief": 0.627,
+            "contrast": 0.114,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_lizardfolk_fen_dugout_landing",
+      "shortName": "lizardfolk_fen_dugout_landing",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_lizardfolk_fen_dugout_landing.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.9063,
+          "y": -0.875,
+          "z": -4.5625
+        },
+        "max": {
+          "x": 5.9063,
+          "y": 6.875,
+          "z": 4.5625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 90888,
+      "lod1Vertices": 49848,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 92382,
+        "calls": 4,
+        "triangles": 47876
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "waterBasin": {
+        "kind": "dry_stone_mooring_slip",
+        "surfaceY": -0.1875,
+        "floorY": -0.625,
+        "depthM": 0.4375,
+        "min": {
+          "x": 1,
+          "y": -0.625,
+          "z": -2.5
+        },
+        "max": {
+          "x": 4.5,
+          "y": -0.1875,
+          "z": 3.5
+        }
+      },
+      "survey": {
+        "areaM2": 128.46,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.91,
+            "relief": 0.67,
+            "contrast": 0.086,
+            "blankM": 1.313
+          },
+          "rear": {
+            "areaM2": 38.91,
+            "relief": 0.598,
+            "contrast": 0.1,
+            "blankM": 1
+          },
+          "left": {
+            "areaM2": 25.32,
+            "relief": 0.652,
+            "contrast": 0.095,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 25.32,
+            "relief": 0.626,
+            "contrast": 0.118,
+            "blankM": 1
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_catfolk_canopy_walkway_house",
+      "shortName": "catfolk_canopy_walkway_house",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_canopy_walkway_house.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.1563,
+          "y": -0.875,
+          "z": -4.2813
+        },
+        "max": {
+          "x": 4.1563,
+          "y": 9.875,
+          "z": 4.2813
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 181660,
+      "lod1Vertices": 98908,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 183468,
+        "calls": 5,
+        "triangles": 93756
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 23
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 156.11,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 41.258,
+            "relief": 0.622,
+            "contrast": 0.176,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 41.258,
+            "relief": 0.593,
+            "contrast": 0.171,
+            "blankM": 2.313
+          },
+          "left": {
+            "areaM2": 36.797,
+            "relief": 0.696,
+            "contrast": 0.19,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 36.797,
+            "relief": 0.692,
+            "contrast": 0.196,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_catfolk_rattan_fish_terrace",
+      "shortName": "catfolk_rattan_fish_terrace",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_rattan_fish_terrace.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.2813,
+          "y": -0.875,
+          "z": -4.9375
+        },
+        "max": {
+          "x": 5.2813,
+          "y": 7.875,
+          "z": 4.9375
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 113424,
+      "lod1Vertices": 53784,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 115498,
+        "calls": 5,
+        "triangles": 60108
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 149.68,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.707,
+            "relief": 0.653,
+            "contrast": 0.206,
+            "blankM": 1.188
+          },
+          "rear": {
+            "areaM2": 38.707,
+            "relief": 0.605,
+            "contrast": 0.288,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 36.133,
+            "relief": 0.68,
+            "contrast": 0.261,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 36.133,
+            "relief": 0.571,
+            "contrast": 0.31,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_catfolk_treetop_lookout_lodge",
+      "shortName": "catfolk_treetop_lookout_lodge",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_catfolk_treetop_lookout_lodge.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.0938,
+          "y": -0.875,
+          "z": -4.3125
+        },
+        "max": {
+          "x": 4.0938,
+          "y": 10.75,
+          "z": 4.3125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 216592,
+      "lod1Vertices": 81964,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 218404,
+        "calls": 5,
+        "triangles": 111224
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 140.048,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 35.211,
+            "relief": 0.734,
+            "contrast": 0.072,
+            "blankM": 1
+          },
+          "rear": {
+            "areaM2": 35.211,
+            "relief": 0.699,
+            "contrast": 0.086,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 34.813,
+            "relief": 0.691,
+            "contrast": 0.075,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 34.813,
+            "relief": 0.72,
+            "contrast": 0.068,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_ridgeborn_boulder_windbreak_hall",
+      "shortName": "ridgeborn_boulder_windbreak_hall",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_ridgeborn_boulder_windbreak_hall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.6563,
+          "y": -0.875,
+          "z": -4.2188
+        },
+        "max": {
+          "x": 5.6563,
+          "y": 7.5,
+          "z": 4.2188
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 138624,
+      "lod1Vertices": 52972,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 140126,
+        "calls": 4,
+        "triangles": 71748
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 118.188,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.055,
+            "relief": 0.606,
+            "contrast": 0.195,
+            "blankM": 1.25
+          },
+          "rear": {
+            "areaM2": 37.055,
+            "relief": 0.649,
+            "contrast": 0.183,
+            "blankM": 0.5
+          },
+          "left": {
+            "areaM2": 22.039,
+            "relief": 0.639,
+            "contrast": 0.2,
+            "blankM": 0.5
+          },
+          "right": {
+            "areaM2": 22.039,
+            "relief": 0.566,
+            "contrast": 0.21,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_giantkin_cedar_longhall",
+      "shortName": "giantkin_cedar_longhall",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_giantkin_cedar_longhall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -6.7813,
+          "y": -0.875,
+          "z": -4.7188
+        },
+        "max": {
+          "x": 6.7813,
+          "y": 9.875,
+          "z": 4.7188
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 152716,
+      "lod1Vertices": 76680,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 154512,
+        "calls": 4,
+        "triangles": 79278
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 161.03,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 51.148,
+            "relief": 0.654,
+            "contrast": 0.122,
+            "blankM": 0.625
+          },
+          "rear": {
+            "areaM2": 51.148,
+            "relief": 0.644,
+            "contrast": 0.145,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 29.367,
+            "relief": 0.666,
+            "contrast": 0.059,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 29.367,
+            "relief": 0.666,
+            "contrast": 0.059,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_homeb_giantkin_mossstone_sheepfold",
+      "shortName": "giantkin_mossstone_sheepfold",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la24_giantkin_mossstone_sheepfold.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.5938,
+          "y": -0.875,
+          "z": -4.1875
+        },
+        "max": {
+          "x": 4.5938,
+          "y": 7.125,
+          "z": 4.1875
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 232064,
+      "lod1Vertices": 86176,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 233558,
+        "calls": 5,
+        "triangles": 118464
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 107.196,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 28.977,
+            "relief": 0.547,
+            "contrast": 0.368,
+            "blankM": 1.25
+          },
+          "rear": {
+            "areaM2": 28.977,
+            "relief": 0.601,
+            "contrast": 0.372,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 24.621,
+            "relief": 0.628,
+            "contrast": 0.328,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 24.621,
+            "relief": 0.628,
+            "contrast": 0.323,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_human_birch_farmhouse",
+      "shortName": "human_birch_farmhouse",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la24_human_birch_farmhouse.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.0625,
+          "y": -0.875,
+          "z": -5.125
+        },
+        "max": {
+          "x": 5.0625,
+          "y": 10.1875,
+          "z": 5.125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 97680,
+      "lod1Vertices": 49320,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 99492,
+        "calls": 5,
+        "triangles": 51768
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 195.72,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 50.594,
+            "relief": 0.642,
+            "contrast": 0.144,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 50.594,
+            "relief": 0.557,
+            "contrast": 0.159,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 47.266,
+            "relief": 0.639,
+            "contrast": 0.146,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 47.266,
+            "relief": 0.497,
+            "contrast": 0.139,
+            "blankM": 1.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_human_postroad_stable",
+      "shortName": "human_postroad_stable",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la24_human_postroad_stable.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.5938,
+          "y": -0.875,
+          "z": -3.8438
+        },
+        "max": {
+          "x": 4.5938,
+          "y": 6.3125,
+          "z": 3.8438
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 141180,
+      "lod1Vertices": 69644,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 142674,
+        "calls": 5,
+        "triangles": 73022
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 16
+      },
+      "waterBasin": {
+        "surfaceY": 0.5625,
+        "bottomY": 0.1875,
+        "min": {
+          "x": -3.25,
+          "y": 0.1875,
+          "z": 3.4375
+        },
+        "max": {
+          "x": -2.0625,
+          "y": 0.625,
+          "z": 3.875
+        }
+      },
+      "survey": {
+        "areaM2": 100.25,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 27.391,
+            "relief": 0.686,
+            "contrast": 0.171,
+            "blankM": 1.188
+          },
+          "rear": {
+            "areaM2": 27.391,
+            "relief": 0.597,
+            "contrast": 0.271,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 22.734,
+            "relief": 0.677,
+            "contrast": 0.214,
+            "blankM": 0.875
+          },
+          "right": {
+            "areaM2": 22.734,
+            "relief": 0.68,
+            "contrast": 0.203,
+            "blankM": 0.875
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

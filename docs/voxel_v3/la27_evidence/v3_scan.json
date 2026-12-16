@@ -1,0 +1,311 @@
+[
+  {
+    "id": "c1_rural_ruined_watchpost_charred_cottage",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_ruined_watchpost.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      184,
+      132,
+      148
+    ],
+    "exposedColors": 94,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 214052,
+    "lod1Vertices": 82600,
+    "drawCalls": 2,
+    "submittedVertices": 214338,
+    "submittedDrawCalls": 3,
+    "channels": {
+      "clothParts": 2
+    },
+    "areaM2": 134.814,
+    "minFaceRelief": 0.566,
+    "maxFaceBlankM": 1.313,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_windmill_granary_l_farmstead",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_windmill_farmstead.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      204,
+      192,
+      161
+    ],
+    "exposedColors": 86,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 382632,
+    "lod1Vertices": 146968,
+    "drawCalls": 3,
+    "submittedVertices": 383431,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 21
+    },
+    "areaM2": 206.1,
+    "minFaceRelief": 0.718,
+    "maxFaceBlankM": 1.188,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_creek_sawmill_lean_to_workshop",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_creek_sawmill.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      208,
+      144,
+      168
+    ],
+    "exposedColors": 75,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 356184,
+    "lod1Vertices": 142060,
+    "drawCalls": 3,
+    "submittedVertices": 357066,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 6
+    },
+    "areaM2": 162.734,
+    "minFaceRelief": 0.615,
+    "maxFaceBlankM": 1.063,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_crossroad_jettied_waystation_inn",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_crossroad_inn.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      208,
+      168,
+      176
+    ],
+    "exposedColors": 95,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 352176,
+    "lod1Vertices": 163120,
+    "drawCalls": 3,
+    "submittedVertices": 352856,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 27
+    },
+    "areaM2": 232.054,
+    "minFaceRelief": 0.698,
+    "maxFaceBlankM": 1.125,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_orchard_cider_courtyard_homestead",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_orchard_homestead.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      208,
+      142,
+      184
+    ],
+    "exposedColors": 58,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 363792,
+    "lod1Vertices": 137948,
+    "drawCalls": 3,
+    "submittedVertices": 364623,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 29
+    },
+    "areaM2": 231.602,
+    "minFaceRelief": 0.681,
+    "maxFaceBlankM": 1.125,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_copperanvil_kiln_t_stonehouse",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_copperanvil_kiln.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      216,
+      152,
+      184
+    ],
+    "exposedColors": 63,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 390596,
+    "lod1Vertices": 150828,
+    "drawCalls": 3,
+    "submittedVertices": 391113,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 3,
+      "glassPanes": 22
+    },
+    "areaM2": 216.368,
+    "minFaceRelief": 0.648,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_emeraldbough_apiary_curved_lodge",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_emeraldbough_apiary.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      189,
+      171,
+      147
+    ],
+    "exposedColors": 91,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 351520,
+    "lod1Vertices": 127280,
+    "drawCalls": 3,
+    "submittedVertices": 352307,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 18
+    },
+    "areaM2": 174.486,
+    "minFaceRelief": 0.632,
+    "maxFaceBlankM": 1.063,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_ironthorn_larch_snowroof_cabin",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_ironthorn_cabin.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      200,
+      154,
+      168
+    ],
+    "exposedColors": 71,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 361244,
+    "lod1Vertices": 139424,
+    "drawCalls": 3,
+    "submittedVertices": 361983,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 6
+    },
+    "areaM2": 135.782,
+    "minFaceRelief": 0.738,
+    "maxFaceBlankM": 1.5,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_steppe_birch_felt_relay_corral",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_steppe_corral.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      216,
+      136,
+      184
+    ],
+    "exposedColors": 80,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 253328,
+    "lod1Vertices": 93752,
+    "drawCalls": 3,
+    "submittedVertices": 254210,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 6
+    },
+    "areaM2": 168.476,
+    "minFaceRelief": 0.569,
+    "maxFaceBlankM": 0.563,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_greyharbor_saltpan_fisher_cot",
+    "packDir": "src/content/packs/buildings_rural",
+    "module": "la27_greyharbor_fisher_cot.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      200,
+      146,
+      168
+    ],
+    "exposedColors": 38,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 163344,
+    "lod1Vertices": 85992,
+    "drawCalls": 3,
+    "submittedVertices": 163968,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 13
+    },
+    "areaM2": 165.094,
+    "minFaceRelief": 0.657,
+    "maxFaceBlankM": 1.625,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

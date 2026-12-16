@@ -1,0 +1,658 @@
+/**
+ * @file src/content/packs/buildings_rural/la27_greyharbor_fisher_cot.js
+ * Skill 15 Mastercraft standalone building module for LA27 Buildings Rural (Seat 10):
+ * `c1_rural_greyharbor_saltpan_fisher_cot`
+ * (南洋晒盐滩涂高脚挑檐渔舍 / Greyharbor Saltpan Tidal Stilt Jettied Fisher Cot).
+ *
+ * Coastal southern tidal-flat stilt fisher cottage architecture:
+ * - Grounded coral-stone seawall footings at y = 0 framing a clean DRY-STONE recessed
+ *   saltpan and tidal brine evaporation basin cavity recorded in `spec.waterBasin` and
+ *   `interiorMeta.waterCavities` (zero baked painted water planes).
+ * - Braced salt-bleached teak pilings with diagonal X-bracing lifting a wrap-around
+ *   stilt veranda deck, wooden south access gangway, and jettied fisher cabin above the tide.
+ * - Cantilevered wide-eave palm-thatch and weathered shingle roof with exposed teak rafter
+ *   tails and upturned coastal ridge finials.
+ * - Slatted louvered sea-breeze shutters with warm interior glazing (`glassPanes`),
+ *   bamboo salt-basket racks, drying fish-net and sailcloth sun-curtains (`clothParts`),
+ *   and walkable stilt veranda and cabin interiors (`interiorMeta.rooms`).
+ */
+
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+import { finish, grid, paint, strand } from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c1_rural_greyharbor_saltpan_fisher_cot';
+
+const VOXEL_SIZE = 1 / 16; // 0.0625m
+const DIM_X = 208; // 13.0m
+const DIM_Y = 152; // 9.5m
+const DIM_Z = 176; // 11.0m
+
+export const facadePlan = Object.freeze({
+  a: 20,
+  b: 187,
+  c: 20,
+  d: 152,
+  grade: 10,
+  plate: 98,
+});
+
+const BASIN_BED_Y = 4; // 0.25m dry-stone saltpan evaporation floor
+const BASIN_RIM_Y = 13; // 0.8125m coral-stone seawall bund lip
+const STILT_DECK_Y = 38; // 2.375m elevated teak veranda & cabin floor
+const PLATE_Y = facadePlan.plate; // 98 -> 6.125m eave plate
+const CABIN_X0 = 36;
+const CABIN_X1 = 171;
+const CABIN_Z0 = 32;
+const CABIN_Z1 = 128;
+
+const r3 = (n) => Number(n.toFixed(3));
+const r4 = (n) => Number(n.toFixed(4));
+
+// Occupied footprint spans x = 4..203 (cx = 104), z = 4..171 (cz = 88), y = 0..145
+const NOMINAL_CX = 104;
+const NOMINAL_CZ = 88;
+const localPos = (x, y, z) =>
+  Object.freeze([
+    r4((x - NOMINAL_CX) * VOXEL_SIZE),
+    r4(y * VOXEL_SIZE),
+    r4((z - NOMINAL_CZ) * VOXEL_SIZE),
+  ]);
+
+const SALTPAN_BASIN = Object.freeze({
+  id: 'tidal_saltpan_evaporation_basin',
+  kind: 'dry_stone_tidal_saltpan',
+  bedY: r4(BASIN_BED_Y * VOXEL_SIZE),
+  lipY: r4(BASIN_RIM_Y * VOXEL_SIZE),
+  surfaceY: r4(10.5 * VOXEL_SIZE),
+  bedYMeters: r4(BASIN_BED_Y * VOXEL_SIZE),
+  rimYMeters: r4(BASIN_RIM_Y * VOXEL_SIZE),
+  surfaceYMeters: r4(10.5 * VOXEL_SIZE),
+  boundsVoxels: Object.freeze({ x0: 18, y0: BASIN_BED_Y, z0: 18, x1: 189, y1: BASIN_RIM_Y, z1: 146 }),
+  rimBoundsVoxels: Object.freeze({ x0: 10, y0: 0, z0: 10, x1: 197, y1: BASIN_RIM_Y + 2, z1: 154 }),
+  min: localPos(18, BASIN_BED_Y, 18),
+  max: localPos(190, BASIN_RIM_Y, 147),
+  liveShaderWater: true,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([r3((PLATE_Y - STILT_DECK_Y) * VOXEL_SIZE)]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'stilt_veranda_deck',
+      name: '高脚环廊晒盐木台',
+      floor: 1,
+      floorYMeters: r3(STILT_DECK_Y * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({ x0: 20, x1: 187, y0: STILT_DECK_Y + 1, y1: PLATE_Y - 4, z0: 20, z1: 150 }),
+      walkable: true,
+    }),
+    Object.freeze({
+      id: 'fisher_cabin_interior',
+      name: '南洋渔舍高脚主舱室',
+      floor: 1,
+      floorYMeters: r3(STILT_DECK_Y * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({
+        x0: CABIN_X0 + 6,
+        x1: CABIN_X1 - 6,
+        y0: STILT_DECK_Y + 1,
+        y1: PLATE_Y - 2,
+        z0: CABIN_Z0 + 6,
+        z1: CABIN_Z1 - 6,
+      }),
+      walkable: true,
+    }),
+  ]),
+  doors: Object.freeze([
+    Object.freeze({
+      id: 'south_cabin_veranda_door',
+      face: 'front',
+      floor: 1,
+      clearWidthMeters: r3(30 * VOXEL_SIZE),
+      clearHeightMeters: r3(42 * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({ x0: 89, x1: 118, y0: STILT_DECK_Y + 1, y1: STILT_DECK_Y + 42, z0: CABIN_Z1 - 6, z1: CABIN_Z1 + 4 }),
+    }),
+  ]),
+  waterCavities: Object.freeze([SALTPAN_BASIN]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '南洋晒盐滩涂高脚挑檐渔舍',
+  nameZh: '南洋晒盐滩涂高脚挑檐渔舍',
+  nameEn: 'Greyharbor Saltpan Tidal Stilt Jettied Fisher Cot',
+  lore: '珊瑚礁石堤围出潮汐晒盐干池，盐渍柚木斜撑高脚挑起环廊渔舍，宽大棕榈茅瓦挑檐悬垂晾渔网与帆布遮阳帘，木栈桥直通滩涂码头。',
+  category: 'building',
+  archetype: 'ArchitecturalMassingAndDecayBase',
+  baseClass: 'ArchitecturalMassingAndDecayBase',
+  polityId: 'kingdom_greyharbor_south',
+  stories: 1,
+  footprintW: r3(200 * VOXEL_SIZE),
+  footprintD: r3(168 * VOXEL_SIZE),
+  wallHeightM: r3(PLATE_Y * VOXEL_SIZE),
+  totalHeightM: r3(145 * VOXEL_SIZE),
+  roofStyle: 'cantilevered_palm_thatch_gable',
+  massingTopology: 'tidal_stilt_jettied_cottage',
+  signatureFeature: 'braced_teak_stilts_over_dry_saltpan_basin_and_wide_thatch_eaves',
+  voxelSize: VOXEL_SIZE,
+  voxelSizeMeters: VOXEL_SIZE,
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  waterBasin: SALTPAN_BASIN,
+  tags: Object.freeze(['rural', 'coastal', 'stilt_house', 'saltpan', 'fisher_cot', 'greyharbor']),
+});
+
+function measureOccupiedBounds(g) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (!g.get(x, y, z)) continue;
+        if (x < minVX) minVX = x;
+        if (x > maxVX) maxVX = x;
+        if (y < minVY) minVY = y;
+        if (y > maxVY) maxVY = y;
+        if (z < minVZ) minVZ = z;
+        if (z > maxVZ) maxVZ = z;
+      }
+    }
+  }
+  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
+function coarsePaint(kind, base, step = 8) {
+  const fn = paint(kind, base);
+  return (x, y, z) =>
+    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+}
+
+// Coastal slatted louvered sea-breeze window with warm recessed glazing & teak shutters
+function addLouveredSeaWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P, glassSpecs) {
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const u0 = uCenter - halfW;
+  const u1 = uCenter + halfW;
+  const v1 = vBase + height;
+
+  const c0 = side ? [plane + sign * -6, vBase, u0] : [u0, vBase, plane + sign * -6];
+  const c1 = side ? [plane + sign * 2, v1, u1] : [u1, v1, plane + sign * 2];
+  g.clearBox(
+    Math.min(c0[0], c1[0]),
+    Math.min(c0[1], c1[1]),
+    Math.min(c0[2], c1[2]),
+    Math.max(c0[0], c1[0]),
+    Math.max(c0[1], c1[1]),
+    Math.max(c0[2], c1[2])
+  );
+
+  // Recessed warm lantern glow behind bamboo-teak mullions
+  stamp(u0 + 1, vBase + 1, -4, u1 - 1, v1 - 1, -4, P.windowGlow, 'emissive_glass');
+  for (let u = u0; u <= u1; u += 4) {
+    stamp(u, vBase, -3, u, v1, -2, P.teakDark);
+  }
+  for (let v = vBase; v <= v1; v += 6) {
+    stamp(u0, v, -3, u1, v, -2, P.teakDark);
+  }
+
+  // Carved teak frame, projecting sill & angled monsoon sun-hood
+  stamp(u0 - 2, vBase, -1, u0, v1, 2, P.teakMid);
+  stamp(u1, vBase, -1, u1 + 2, v1, 2, P.teakMid);
+  stamp(u0 - 4, vBase - 2, -2, u1 + 4, vBase - 1, 3, P.teakBleached);
+  stamp(u0 - 4, v1 + 1, -1, u1 + 4, v1 + 2, 4, P.shingleWeather);
+  stamp(u0 - 3, v1 + 3, 0, u1 + 3, v1 + 3, 2, P.teakDark);
+
+  // Slatted sea-breeze louvered shutters on both sides
+  const shutterW = 5;
+  for (const dir of [-1, 1]) {
+    const su0 = dir < 0 ? u0 - 2 - shutterW : u1 + 3;
+    const su1 = dir < 0 ? u0 - 3 : u1 + 2 + shutterW;
+    stamp(su0, vBase, 1, su1, v1, 1, P.shutterDeep);
+    stamp(su0, vBase, 2, su0, v1, 2, P.shutterTeal);
+    stamp(su1, vBase, 2, su1, v1, 2, P.shutterTeal);
+    for (let lv = vBase + 2; lv <= v1 - 2; lv += 3) {
+      stamp(su0 + 1, lv, 2, su1 - 1, lv, 3, P.shutterTeal);
+    }
+    stamp(dir < 0 ? su1 - 1 : su0, vBase + 3, 3, dir < 0 ? su1 : su0 + 1, vBase + 4, 3, P.bronzeMid, 'forged_metal');
+    stamp(dir < 0 ? su1 - 1 : su0, v1 - 4, 3, dir < 0 ? su1 : su0 + 1, v1 - 3, 3, P.bronzeMid, 'forged_metal');
+  }
+
+  glassSpecs.push({
+    face,
+    plane,
+    u: uCenter,
+    v: vBase + height * 0.5,
+    d: -2.4,
+    size: [r3((halfW * 2 - 1) * VOXEL_SIZE), r3((height - 1) * VOXEL_SIZE)],
+    tint: 0xffe49e,
+  });
+}
+
+// Woven bamboo salt-basket filled with white harvested sea-salt crystals
+function addSaltBasket(g, cx, baseY, cz, P) {
+  clampBox(g, cx - 3, baseY, cz - 3, cx + 3, baseY + 6, cz + 3, P.bambooLight);
+  clampBox(g, cx - 4, baseY + 2, cz - 3, cx + 4, baseY + 5, cz + 3, P.bambooDark);
+  clampBox(g, cx - 3, baseY + 2, cz - 4, cx + 3, baseY + 5, cz + 4, P.bambooDark);
+  clampBox(g, cx - 2, baseY + 7, cz - 2, cx + 2, baseY + 8, cz + 2, P.saltWhite);
+  clampBox(g, cx - 1, baseY + 9, cz - 1, cx + 1, baseY + 9, cz + 1, P.saltCrystal);
+}
+
+// Hanging brass storm-lantern
+function addStormLantern(g, cx, topY, cz, P, glassSpecs, face) {
+  clampBox(g, cx, topY - 2, cz, cx, topY, cz, P.ironDark, 'forged_metal');
+  clampBox(g, cx - 2, topY - 4, cz - 2, cx + 2, topY - 3, cz + 2, P.bronzeMid, 'forged_metal');
+  clampBox(g, cx - 2, topY - 9, cz - 2, cx + 2, topY - 5, cz + 2, P.lanternGlow, 'emissive_glass');
+  for (const dx of [-2, 2]) {
+    for (const dz of [-2, 2]) {
+      clampBox(g, cx + dx, topY - 9, cz + dz, cx + dx, topY - 5, cz + dz, P.ironDark, 'forged_metal');
+    }
+  }
+  clampBox(g, cx - 2, topY - 10, cz - 2, cx + 2, topY - 10, cz + 2, P.bronzeMid, 'forged_metal');
+
+  const side = face === 'left' || face === 'right';
+  glassSpecs.push({
+    face,
+    plane: side ? cx : cz,
+    u: side ? cz : cx,
+    v: topY - 7,
+    d: 0,
+    size: [r3(5 * VOXEL_SIZE), r3(5 * VOXEL_SIZE)],
+    tint: 0xffdf8e,
+  });
+}
+
+export function build(ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+
+  const P = {
+    coralDark: coarsePaint('ashlar', 0x787166, 8),
+    coralMid: coarsePaint('ashlar', 0x999081, 8),
+    coralLight: 0xb6ad9d,
+    dryPanBed: coarsePaint('ashlar', 0x867e70, 8),
+    saltWhite: 0xf2efe6,
+    saltCrystal: 0xe3dfd2,
+    teakDark: 0x4b392a,
+    teakMid: 0x6f5741,
+    teakBleached: 0x9c8871,
+    teakPlank: coarsePaint('timber', 0x8b7256, 8),
+    wallLime: coarsePaint('plaster', 0xece3ce, 8),
+    wallClapboard: 0xa68d6f,
+    shutterTeal: 0x2e6f78,
+    shutterDeep: 0x1e4c54,
+    bambooLight: 0xc29e5e,
+    bambooDark: 0x9c7b42,
+    thatchBase: 0xb59555,
+    thatchAlt: 0x9e7f44,
+    shingleWeather: 0x685a4a,
+    ridgeCap: 0x7c5a34,
+    ironDark: 0x2e343c,
+    bronzeMid: 0xc49440,
+    windowGlow: 0xffd97d,
+    lanternGlow: 0xffe59c,
+    sailCream: 0xf1e8d4,
+    netHemp: 0xb69c74,
+    curtainIndigo: 0x325b78,
+    terracottaPot: 0xba5d3f,
+  };
+
+  const glassSpecs = [];
+  const clothSpecs = [];
+
+  // =========================================================================
+  // 1. GROUNDED CORAL-STONE SEAWALL FOOTINGS & DRY-STONE SALTPAN BASIN (y = 0..14)
+  //    (STRICTLY DRY STONE CAVITY - ZERO PAINTED WATER PLANES!)
+  // =========================================================================
+  // Solid grounded coral-stone tidal-flat bed (x = 4..203, z = 4..171, y = 0..3)
+  clampBox(g, 4, 0, 4, 203, 3, 171, P.coralDark);
+  // Dry-stone saltpan evaporation basin floor (x = 18..189, z = 18..146, y = 3)
+  clampBox(g, 18, 3, 18, 189, 3, 146, P.dryPanBed);
+
+  // Perimeter stepped coral-stone seawall bunds enclosing the recessed dry saltpan cavity
+  clampBox(g, 10, 4, 10, 197, BASIN_RIM_Y, 17, P.coralMid);
+  clampBox(g, 10, 4, 147, 197, BASIN_RIM_Y, 154, P.coralMid);
+  clampBox(g, 10, 4, 10, 17, BASIN_RIM_Y, 154, P.coralMid);
+  clampBox(g, 190, 4, 10, 197, BASIN_RIM_Y, 154, P.coralMid);
+  // Weathered coral coping cap & white evaporated sea-salt crust rims along inner bund lip
+  clampBox(g, 12, BASIN_RIM_Y, 12, 195, BASIN_RIM_Y + 1, 17, P.coralLight);
+  clampBox(g, 12, BASIN_RIM_Y, 147, 195, BASIN_RIM_Y + 1, 152, P.coralLight);
+  clampBox(g, 12, BASIN_RIM_Y, 12, 17, BASIN_RIM_Y + 1, 152, P.coralLight);
+  clampBox(g, 190, BASIN_RIM_Y, 12, 195, BASIN_RIM_Y + 1, 152, P.coralLight);
+  // Low dry-stone central saltpan divider dike with sluice weir notch (x = 101..106)
+  clampBox(g, 101, 4, 18, 106, 11, 146, P.coralMid);
+  g.clearBox(101, 8, 76, 106, 12, 88);
+  // Evaporated dry salt-crystal mounds piled on dry stone salt-raking ledges inside the bund
+  for (const [sx, sz] of [[32, 34], [174, 34], [32, 130], [174, 130]]) {
+    clampBox(g, sx - 5, 4, sz - 5, sx + 5, 6, sz + 5, P.saltCrystal);
+    clampBox(g, sx - 3, 7, sz - 3, sx + 3, 9, sz + 3, P.saltWhite);
+  }
+
+  // =========================================================================
+  // 2. BRACED SALT-BLEACHED TEAK STILT PILINGS & CORAL FOOTINGS (y = 0..38)
+  // =========================================================================
+  const stiltXs = [22, 54, 86, 121, 153, 185];
+  const stiltZs = [22, 56, 90, 124, 150];
+  for (const sx of stiltXs) {
+    for (const sz of stiltZs) {
+      // Coral-stone stilt pier footing grounded to y = 0
+      clampBox(g, sx - 4, 0, sz - 4, sx + 4, 14, sz + 4, P.coralMid);
+      clampBox(g, sx - 3, 15, sz - 3, sx + 3, 17, sz + 3, P.coralLight);
+      // Salt-bleached teak piling rising to veranda deck beams
+      clampBox(g, sx - 2, 14, sz - 2, sx + 2, STILT_DECK_Y - 1, sz + 2, P.teakBleached);
+      // Forged-iron piling collar strap
+      clampBox(g, sx - 3, 25, sz - 3, sx + 3, 26, sz + 3, P.ironDark, 'forged_metal');
+    }
+  }
+  // Diagonal teak X-bracing between outer perimeter stilt pilings (front, rear, left, right)
+  for (let i = 0; i < stiltXs.length - 1; i += 1) {
+    const xA = stiltXs[i];
+    const xB = stiltXs[i + 1];
+    for (const sz of [22, 150]) {
+      strand(g, [[xA, 16, sz], [xB, 35, sz]], P.teakMid, 0);
+      strand(g, [[xB, 16, sz], [xA, 35, sz]], P.teakMid, 0);
+    }
+  }
+  for (let j = 0; j < stiltZs.length - 1; j += 1) {
+    const zA = stiltZs[j];
+    const zB = stiltZs[j + 1];
+    for (const sx of [22, 185]) {
+      strand(g, [[sx, 16, zA], [sx, 35, zB]], P.teakMid, 0);
+      strand(g, [[sx, 16, zB], [sx, 35, zA]], P.teakMid, 0);
+    }
+  }
+  // Heavy longitudinal & transverse teak bearer beams supporting the stilt veranda deck
+  for (const sz of stiltZs) {
+    clampBox(g, 18, STILT_DECK_Y - 3, sz - 2, 189, STILT_DECK_Y - 1, sz + 2, P.teakDark);
+  }
+  for (const sx of stiltXs) {
+    clampBox(g, sx - 2, STILT_DECK_Y - 3, 18, sx + 2, STILT_DECK_Y - 1, 152, P.teakDark);
+  }
+
+  // =========================================================================
+  // 3. WRAP-AROUND STILT VERANDA DECK, RAILINGS & SOUTH ACCESS GANGWAY
+  // =========================================================================
+  // Elevated teak plank veranda deck (x = 18..189, z = 18..152, y = 37..38)
+  clampBox(g, 18, STILT_DECK_Y - 1, 18, 189, STILT_DECK_Y, 152, P.teakPlank);
+  // Veranda perimeter posts rising to roof eaves + slatted timber veranda balustrade
+  for (const sx of stiltXs) {
+    for (const sz of [20, 150]) {
+      clampBox(g, sx - 1, STILT_DECK_Y + 1, sz - 1, sx + 1, PLATE_Y - 2, sz + 1, P.teakMid);
+      // Curved diagonal teak eave brackets
+      strand(g, [[sx, PLATE_Y - 14, sz], [sx, PLATE_Y - 3, sz + (sz < 80 ? -6 : 6)]], P.teakDark, 0);
+    }
+  }
+  for (const sz of [56, 90, 124]) {
+    for (const sx of [20, 187]) {
+      clampBox(g, sx - 1, STILT_DECK_Y + 1, sz - 1, sx + 1, PLATE_Y - 2, sz + 1, P.teakMid);
+      strand(g, [[sx, PLATE_Y - 14, sz], [sx + (sx < 100 ? -6 : 6), PLATE_Y - 3, sz]], P.teakDark, 0);
+    }
+  }
+  // Open slatted teak veranda balustrades (leaving south gangway x = 88..119 open!)
+  const addVerandaRailX = (x0, x1, z) => {
+    clampBox(g, x0, STILT_DECK_Y + 1, z - 1, x1, STILT_DECK_Y + 2, z + 1, P.teakDark);
+    clampBox(g, x0, STILT_DECK_Y + 13, z - 1, x1, STILT_DECK_Y + 14, z + 1, P.teakBleached);
+    for (let x = x0 + 3; x <= x1 - 3; x += 5) {
+      clampBox(g, x, STILT_DECK_Y + 3, z, x + 1, STILT_DECK_Y + 12, z, P.bambooLight);
+    }
+  };
+  const addVerandaRailZ = (z0, z1, x) => {
+    clampBox(g, x - 1, STILT_DECK_Y + 1, z0, x + 1, STILT_DECK_Y + 2, z1, P.teakDark);
+    clampBox(g, x - 1, STILT_DECK_Y + 13, z0, x + 1, STILT_DECK_Y + 14, z1, P.teakBleached);
+    for (let z = z0 + 3; z <= z1 - 3; z += 5) {
+      clampBox(g, x, STILT_DECK_Y + 3, z, x, STILT_DECK_Y + 12, z + 1, P.bambooLight);
+    }
+  };
+  addVerandaRailX(22, 185, 20);
+  addVerandaRailX(22, 85, 150);
+  addVerandaRailX(122, 185, 150);
+  addVerandaRailZ(22, 148, 20);
+  addVerandaRailZ(22, 148, 187);
+
+  // Wooden south access gangway ramp & stepped dock stairs descending from y = 38 to y = 0 (z = 152..171)
+  clampBox(g, 84, 0, 166, 123, 6, 171, P.coralMid);
+  for (let step = 0; step <= 18; step += 1) {
+    const gy = Math.max(4, STILT_DECK_Y - Math.round((step / 18) * (STILT_DECK_Y - 4)));
+    const gz = 152 + step;
+    clampBox(g, 88, gy - 2, gz, 119, gy, gz, P.teakPlank);
+    // Gangway side handrail posts & rope rail
+    if (step % 5 === 0) {
+      clampBox(g, 88, 0, gz, 89, gy + 12, gz + 1, P.teakMid);
+      clampBox(g, 118, 0, gz, 119, gy + 12, gz + 1, P.teakMid);
+    }
+    clampBox(g, 88, gy + 11, gz, 89, gy + 12, gz, P.teakBleached);
+    clampBox(g, 118, gy + 11, gz, 119, gy + 12, gz, P.teakBleached);
+  }
+
+  // =========================================================================
+  // 4. JETTIED STILT-DECK FISHER CABIN & WALKABLE INTERIOR (y = 39..98)
+  // =========================================================================
+  // Lower bleached clapboard cabin band (y = 39..64) + jettied lime-plaster upper band (y = 65..98)
+  clampBox(g, CABIN_X0, STILT_DECK_Y + 1, CABIN_Z0, CABIN_X1, 64, CABIN_Z1, P.wallClapboard);
+  clampBox(g, CABIN_X0 - 2, 65, CABIN_Z0 - 2, CABIN_X1 + 2, PLATE_Y, CABIN_Z1 + 2, P.wallLime);
+  // Carve spacious walkable cabin interior
+  g.clearBox(CABIN_X0 + 6, STILT_DECK_Y + 1, CABIN_Z0 + 6, CABIN_X1 - 6, PLATE_Y - 2, CABIN_Z1 - 6);
+
+  // Jettied underside teak corbel brackets around all 4 cabin faces (y = 61..65)
+  for (let x = CABIN_X0 + 4; x <= CABIN_X1 - 4; x += 12) {
+    clampBox(g, x - 1, 61, CABIN_Z0 - 2, x + 1, 64, CABIN_Z0, P.teakDark);
+    clampBox(g, x - 1, 61, CABIN_Z1, x + 1, 64, CABIN_Z1 + 2, P.teakDark);
+  }
+  for (let z = CABIN_Z0 + 4; z <= CABIN_Z1 - 4; z += 12) {
+    clampBox(g, CABIN_X0 - 2, 61, z - 1, CABIN_X0, 64, z + 1, P.teakDark);
+    clampBox(g, CABIN_X1, 61, z - 1, CABIN_X1 + 2, 64, z + 1, P.teakDark);
+  }
+
+  // Four-side cabin framing, stepped teak piers, belt courses & louvered sea-breeze windows
+  const fFront = wallFrame(g, 'front', CABIN_Z1 + 2);
+  const fRear = wallFrame(g, 'rear', CABIN_Z0 - 2);
+  const fLeft = wallFrame(g, 'left', CABIN_X0 - 2);
+  const fRight = wallFrame(g, 'right', CABIN_X1 + 2);
+
+  for (const [stamp, u0, u1] of [
+    [fFront, CABIN_X0 - 2, CABIN_X1 + 2],
+    [fRear, CABIN_X0 - 2, CABIN_X1 + 2],
+    [fLeft, CABIN_Z0 - 2, CABIN_Z1 + 2],
+    [fRight, CABIN_Z0 - 2, CABIN_Z1 + 2],
+  ]) {
+    stamp(u0, 65, 1, u1, 66, 2, P.teakDark);
+    stamp(u0, 94, 1, u1, 97, 3, P.teakDark);
+    steppedPier(stamp, { center: u0 + 3, base: 65, spring: 94, half: 2, stone: P.teakMid, trim: P.teakBleached });
+    steppedPier(stamp, { center: u1 - 3, base: 65, spring: 94, half: 2, stone: P.teakMid, trim: P.teakBleached });
+  }
+
+  // Main south cabin portal (clear x = 89..118, y = 39..80)
+  g.clearBox(89, STILT_DECK_Y + 1, CABIN_Z1 - 6, 118, STILT_DECK_Y + 42, CABIN_Z1 + 6);
+  archRing(fFront, {
+    center: 104,
+    spring: 68,
+    radius: 15,
+    thickness: 3,
+    depth: 4,
+    stone: P.teakMid,
+    joint: P.teakDark,
+    key: P.bronzeMid,
+  });
+
+  // Louvered sea-breeze windows on all 4 cabin facades
+  for (const wx of [62, 146]) {
+    addLouveredSeaWindow(g, fFront, 'front', CABIN_Z1 + 2, wx, 52, 7, 22, P, glassSpecs);
+  }
+  for (const wx of [66, 104, 142]) {
+    addLouveredSeaWindow(g, fRear, 'rear', CABIN_Z0 - 2, wx, 52, 7, 22, P, glassSpecs);
+  }
+  for (const wz of [56, 102]) {
+    addLouveredSeaWindow(g, fLeft, 'left', CABIN_X0 - 2, wz, 52, 7, 22, P, glassSpecs);
+    addLouveredSeaWindow(g, fRight, 'right', CABIN_X1 + 2, wz, 52, 7, 22, P, glassSpecs);
+  }
+
+  // Walkable cabin interior furnishings: fish-sorting workbench, salt sacks, sleeping cot
+  clampBox(g, 82, STILT_DECK_Y + 1, 64, 124, STILT_DECK_Y + 10, 82, P.teakMid);
+  g.clearBox(85, STILT_DECK_Y + 1, 67, 121, STILT_DECK_Y + 8, 79);
+  clampBox(g, 46, STILT_DECK_Y + 1, 42, 74, STILT_DECK_Y + 8, 56, P.bambooLight);
+  clampBox(g, 140, STILT_DECK_Y + 1, 42, 160, STILT_DECK_Y + 12, 56, P.saltWhite);
+
+  // =========================================================================
+  // 5. SALT-BASKET RACKS, STORM LANTERNS & WIDE-EAVE PALM-THATCH ROOF
+  // =========================================================================
+  // Bamboo salt-basket racks on west & east veranda decks
+  for (const [bx, bz] of [[28, 44], [28, 74], [28, 106], [178, 44], [178, 74], [178, 106]]) {
+    addSaltBasket(g, bx, STILT_DECK_Y + 1, bz, P);
+  }
+  // Hanging brass storm lanterns at cabin portal & south gangway posts
+  addStormLantern(g, 84, 82, 134, P, glassSpecs, 'front');
+  addStormLantern(g, 123, 82, 134, P, glassSpecs, 'front');
+  addStormLantern(g, 86, 94, 152, P, glassSpecs, 'front');
+  addStormLantern(g, 121, 94, 152, P, glassSpecs, 'front');
+
+  // Cantilevered wide-eave palm-thatch & weathered shingle roof (x = 10..197, z = 10..158, y = 98..145)
+  const rx0 = 10;
+  const rx1 = 197;
+  const rz0 = 10;
+  const rz1 = 158;
+  const rcx = (rx0 + rx1) * 0.5;
+  const rcz = (rz0 + rz1) * 0.5;
+  const halfX = (rx1 - rx0) * 0.5;
+  const halfZ = (rz1 - rz0) * 0.5;
+  const roofRise = 41; // peaks at y = 98 + 41 = 139
+
+  // Exposed teak rafter tails under all 4 wide overhanging eaves
+  for (let x = rx0 + 6; x <= rx1 - 6; x += 8) {
+    clampBox(g, x, PLATE_Y - 2, rz0 + 2, x + 1, PLATE_Y - 1, CABIN_Z0, P.teakDark);
+    clampBox(g, x, PLATE_Y - 2, CABIN_Z1, x + 1, PLATE_Y - 1, rz1 - 2, P.teakDark);
+  }
+  for (let z = rz0 + 6; z <= rz1 - 6; z += 8) {
+    clampBox(g, rx0 + 2, PLATE_Y - 2, z, CABIN_X0, PLATE_Y - 1, z + 1, P.teakDark);
+    clampBox(g, CABIN_X1, PLATE_Y - 2, z, rx1 - 2, PLATE_Y - 1, z + 1, P.teakDark);
+  }
+
+  // Sweeping double-pitched coastal palm-thatch & shingle hipped roof
+  for (let z = rz0; z <= rz1; z += 1) {
+    for (let x = rx0; x <= rx1; x += 1) {
+      const u = Math.abs(x - rcx) / halfX;
+      const v = Math.abs(z - rcz) / halfZ;
+      const hipT = Math.max(v, Math.max(0, (u - 0.44) / 0.56));
+      if (hipT > 1.02) continue;
+      // Subtle concave tropical eave flare kick at the outer eaves
+      const kick = Math.pow(hipT, 3) * 4;
+      const h = PLATE_Y + Math.round(roofRise * Math.max(0, 1 - hipT) + kick * 0.35);
+      const layerBand = Math.floor((h - PLATE_Y) / 7) % 2 === 0;
+      const col = hipT > 0.84 ? P.shingleWeather : layerBand ? P.thatchBase : P.thatchAlt;
+      clampBox(g, x, Math.max(PLATE_Y, h - 2), z, x, h, z, col);
+    }
+  }
+  // Woven ridge beam & upturned coastal finials (y = 139..145)
+  clampBox(g, 56, PLATE_Y + roofRise, rcz - 2, 151, PLATE_Y + roofRise + 2, rcz + 2, P.ridgeCap);
+  for (const fx of [56, 151]) {
+    clampBox(g, fx - 2, PLATE_Y + roofRise + 2, rcz - 1, fx + 2, PLATE_Y + roofRise + 4, rcz + 1, P.teakDark);
+    clampBox(g, fx - 1, PLATE_Y + roofRise + 5, rcz - 1, fx + 1, PLATE_Y + roofRise + 6, rcz + 1, P.bronzeMid, 'forged_metal');
+  }
+
+  // =========================================================================
+  // 6. DRYING FISH-NETS & SAILCLOTH SUN-CURTAINS (`clothParts`)
+  // =========================================================================
+  // Sailcloth sun-curtains hanging from the wide cantilevered veranda eaves
+  for (const [cx0, tint] of [[42, P.sailCream], [165, P.curtainIndigo]]) {
+    clothSpecs.push({
+      pos: [cx0, 82, 153.2],
+      size: [1.45, 1.65],
+      tint,
+      pin: 'top',
+      amplitude: 0.055,
+    });
+  }
+  // Drying hemp fish-nets draped along the west & east veranda eaves
+  clothSpecs.push({
+    pos: [16.8, 76, 86],
+    size: [1.85, 1.75],
+    rotation: [0, Math.PI * 0.5, 0],
+    tint: P.netHemp,
+    pin: 'top',
+    amplitude: 0.06,
+  });
+  clothSpecs.push({
+    pos: [190.2, 76, 86],
+    size: [1.85, 1.75],
+    rotation: [0, Math.PI * 0.5, 0],
+    tint: P.sailCream,
+    pin: 'top',
+    amplitude: 0.06,
+  });
+
+  // Re-assert clear south cabin portal
+  g.clearBox(89, STILT_DECK_Y + 1, CABIN_Z1 - 6, 118, STILT_DECK_Y + 42, CABIN_Z1 + 6);
+
+  // =========================================================================
+  // 7. LOCAL WORLD-SPACE MAPPING FOR `glassPanes` & `clothParts`
+  // =========================================================================
+  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
+  const cx = (minVX + maxVX + 1) * 0.5;
+  const cz = (minVZ + maxVZ + 1) * 0.5;
+  const local = (x, y, z) =>
+    Object.freeze([
+      r4((x - cx) * VOXEL_SIZE),
+      r4((y - minVY) * VOXEL_SIZE),
+      r4((z - cz) * VOXEL_SIZE),
+    ]);
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((gs) => {
+      const side = gs.face === 'left' || gs.face === 'right';
+      const sign = gs.face === 'left' || gs.face === 'rear' ? -1 : 1;
+      const vx = side ? gs.plane + sign * gs.d : gs.u;
+      const vz = side ? gs.u : gs.plane + sign * gs.d;
+      const pane = {
+        position: local(vx, gs.v, vz),
+        size: Object.freeze(gs.size),
+        tint: gs.tint,
+      };
+      if (side) {
+        pane.rotation = Object.freeze([0, r4(Math.PI * 0.5), 0]);
+      }
+      return Object.freeze(pane);
+    })
+  );
+
+  const clothParts = Object.freeze(
+    clothSpecs.map((cs, idx) => {
+      const part = {
+        position: local(cs.pos[0], cs.pos[1], cs.pos[2]),
+        size: Object.freeze(cs.size),
+        tint: cs.tint,
+        pin: cs.pin,
+        amplitude: cs.amplitude,
+        phase: r3(idx * 0.89),
+      };
+      if (cs.rotation) {
+        part.rotation = Object.freeze(cs.rotation.map((v) => r4(v)));
+      }
+      return Object.freeze(part);
+    })
+  );
+
+  return finish(entryId, g, ctx, {
+    facadePlan,
+    interiorMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+}
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  spec,
+  build,
+});

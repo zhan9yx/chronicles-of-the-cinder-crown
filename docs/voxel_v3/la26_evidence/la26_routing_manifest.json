@@ -1,0 +1,261 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA26-homeland10",
+  "packId": "pack_c6_homeland_spawns_villages+pack_c1_buildings_rural_structures",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la26_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c6_homeland_dragon_basalt_dwelling",
+      "shortName": "dragon_basalt_dwelling",
+      "label": "玄武石居",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_basalt_dwelling.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_dragon_magma_forge_shed",
+      "shortName": "dragon_magma_forge_shed",
+      "label": "熔火锻铁棚",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_magma_forge_shed.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c6_homeland_dragon_obsidian_ware_stall",
+      "shortName": "dragon_obsidian_ware_stall",
+      "label": "黑曜器摊",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_obsidian_ware_stall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_demon_slate_cottage",
+      "shortName": "demon_slate_cottage",
+      "label": "紫瓦石屋",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_slate_cottage.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_demon_ravine_watchpost",
+      "shortName": "demon_ravine_watchpost",
+      "label": "幽谷哨驿",
+      "batch": "A",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_ravine_watchpost.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_demon_crystal_sundry_stall",
+      "shortName": "demon_crystal_sundry_stall",
+      "label": "晶尘杂货摊",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_crystal_sundry_stall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_harbor_shipwood_cot",
+      "shortName": "harbor_shipwood_cot",
+      "label": "船木渔屋",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_shipwood_cot.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_harbor_hawser_waystation",
+      "shortName": "harbor_hawser_waystation",
+      "label": "旧港缆驿",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_hawser_waystation.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 28
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_homeland_harbor_canvas_seafood_stall",
+      "shortName": "harbor_canvas_seafood_stall",
+      "label": "帆布海味摊",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_canvas_seafood_stall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_rural_shanty_thatch_lean_to_hovel",
+      "shortName": "shanty_thatch_lean_to_hovel",
+      "label": "边荒漏顶茅草歪柱披屋破舍",
+      "batch": "B",
+      "module": "src/content/packs/buildings_rural/la26_shanty_thatch_lean_to_hovel.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

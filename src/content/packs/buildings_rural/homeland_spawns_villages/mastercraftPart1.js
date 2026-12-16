@@ -37,6 +37,20 @@ import {
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { VoxelCraftGrid, shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import * as la24HumanBirchFarmhouse from './la24_human_birch_farmhouse.js';
+import * as la24HumanPostroadStable from './la24_human_postroad_stable.js';
+import * as la25HumanWheatMarketPavilion from './la25_human_wheat_market_pavilion.js';
+import * as la25DwarfGreystoneHouse from './la25_dwarf_greystone_house.js';
+import * as la25DwarfCopperfurnaceSmithy from './la25_dwarf_copperfurnace_smithy.js';
+import * as la25DwarfOreMarketStall from './la25_dwarf_ore_market_stall.js';
+import * as la25ElfBoughCottage from './la25_elf_bough_cottage.js';
+import * as la25ElfRootTeapost from './la25_elf_root_teapost.js';
+import * as la25ElfVineHerbStall from './la25_elf_vine_herb_stall.js';
+import * as la25OrcHideYurtLodge from './la25_orc_hide_yurt_lodge.js';
+import * as la25OrcRibButcherShed from './la25_orc_rib_butcher_shed.js';
+import * as la25OrcPeltBazaarStall from './la25_orc_pelt_bazaar_stall.js';
+import * as la26DragonBasaltDwelling from './la26_dragon_basalt_dwelling.js';
+import * as la26DragonMagmaForgeShed from './la26_dragon_magma_forge_shed.js';
 
 const VS = 1 / 16; // 0.0625m
 const GRADE = 4; // y = 4 -> world y = 0.0m after -0.25m foundation shift
@@ -3208,140 +3222,151 @@ function buildElfRootTeapostW10(id, ctx) {
  * Measured Tight-AABB Span & Spatial Metadata Table for the 14 Part 1 Entries
  * ========================================================================== */
 
+const HSP1_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const r4LaP1 = (n) => +n.toFixed(4);
+
+function collectHsp1ChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaHomelandP1Handle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectHsp1ChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && HSP1_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laHomelandP1Spec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? VS;
+  const gradeCells = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 14;
+  return {
+    isLa: true,
+    vs,
+    gradeCells,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaHomelandP1Handle(mod.build(id, ctx), mod),
+  };
+}
+
 export const PART1_V3_CONFIGS = {
-  c6_homeland_human_birch_farmhouse: {
-    kind: 'house',
-    build: buildHumanBirchFarmhouseW10,
-    span: [171, 167, 132],
-    origin: [10, 13],
-    plan: [38, 172, 18, 126],
-    floor1M: 3,
-    minY: -1.0625,
-    w03Upgraded: true,
-  },
-  c6_homeland_human_postroad_stable: {
-    kind: 'house',
-    build: buildHumanPostroadStableW10,
-    span: [176, 163, 130],
-    origin: [11, 13],
-    plan: [16, 158, 18, 124],
-    floor1M: 3,
-    minY: -1.0625,
-    w03Upgraded: true,
-  },
-  c6_homeland_human_wheat_market_pavilion: {
-    kind: 'pavilion',
-    build: buildHumanWheatMarketPavilion,
-    span: [144,135,119],
-    origin: [6,6],
-    doorGrid: [77, 118],
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
-  c6_homeland_dwarf_greystone_house: {
-    kind: 'house',
-    build: buildDwarfGreystoneHouseW03,
-    span: [174,159,131],
-    origin: [11,10],
-    plan: [50, 180, 14, 122],
-    floor1M: 3.1875,
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
-  c6_homeland_dwarf_copperfurnace_smithy: {
-    kind: 'pavilion',
-    build: buildDwarfCopperfurnaceSmithy,
-    span: [157,165,121],
-    origin: [9,8],
-    doorGrid: [82, 124],
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
-  c6_homeland_dwarf_ore_market_stall: {
-    kind: 'pavilion',
-    build: buildDwarfOreMarketStall,
-    span: [130,119,102],
-    origin: [6,6],
-    doorGrid: [90, 103],
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
-  c6_homeland_elf_bough_cottage: {
-    kind: 'house',
-    build: buildElfBoughCottageW10,
-    span: [186, 191, 131],
-    origin: [13, 11],
-    plan: [20, 152, 18, 126],
-    floor1M: 3.1875,
-    minY: -1.0625,
-    w03Upgraded: true,
-  },
-  c6_homeland_elf_root_teapost: {
-    kind: 'house',
-    build: buildElfRootTeapostW10,
-    span: [160, 177, 131],
-    origin: [18, 15],
-    plan: [34, 172, 20, 128],
-    floor1M: 3.375,
-    minY: -1.0625,
-    w03Upgraded: true,
-  },
-  c6_homeland_elf_vine_herb_stall: {
-    kind: 'pavilion',
-    build: buildElfVineHerbStall,
-    span: [138, 127, 107],
-    origin: [9, 6],
-    doorGrid: [47, 109],
-    minY: -1,
-    w03Upgraded: true,
-  },
-  c6_homeland_orc_hide_yurt_lodge: {
-    kind: 'house',
-    build: buildOrcHideYurtLodgeW03,
-    span: [187,160,136],
-    origin: [10,11],
-    plan: [48, 188, 16, 128],
-    floor1M: 3.0,
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
-  c6_homeland_orc_rib_butcher_shed: {
-    kind: 'pavilion',
-    build: buildOrcRibButcherShed,
-    span: [148, 142, 108],
-    origin: [8, 9],
-    doorGrid: [70, 113],
-    minY: -1,
-    w03Upgraded: true,
-  },
-  c6_homeland_orc_pelt_bazaar_stall: {
-    kind: 'pavilion',
-    build: buildOrcPeltBazaarStall,
-    span: [130, 136, 96],
-    origin: [9, 7],
-    doorGrid: [94, 99],
-    minY: -1,
-    w03Upgraded: true,
-  },
-  c6_homeland_dragon_basalt_dwelling: {
-    kind: 'house',
-    build: buildDragonBasaltDwellingW03,
-    span: [171,172,129],
-    origin: [12,10],
-    plan: [16, 146, 14, 120],
-    floor1M: 3.1875,
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
-  c6_homeland_dragon_magma_forge_shed: {
-    kind: 'pavilion',
-    build: buildDragonMagmaForgeShed,
-    span: [168,157,116],
-    origin: [9,9],
-    doorGrid: [95, 121],
-    minY: MIN_Y_W03,
-    w03Upgraded: true,
-  },
+  // Human Plains (LA24 + LA25)
+  c6_homeland_human_birch_farmhouse: laHomelandP1Spec(la24HumanBirchFarmhouse, [162, 177, 164]),
+  c6_homeland_human_postroad_stable: laHomelandP1Spec(la24HumanPostroadStable, [147, 115, 123]),
+  c6_homeland_human_wheat_market_pavilion: laHomelandP1Spec(la25HumanWheatMarketPavilion, [167, 149, 112]),
+  // Dwarf Mountain Mining (LA25)
+  c6_homeland_dwarf_greystone_house: laHomelandP1Spec(la25DwarfGreystoneHouse, [175, 182, 138]),
+  c6_homeland_dwarf_copperfurnace_smithy: laHomelandP1Spec(la25DwarfCopperfurnaceSmithy, [159, 158, 142]),
+  c6_homeland_dwarf_ore_market_stall: laHomelandP1Spec(la25DwarfOreMarketStall, [149, 133, 122]),
+  // Elf Forest Canopy (LA25)
+  c6_homeland_elf_bough_cottage: laHomelandP1Spec(la25ElfBoughCottage, [129, 171, 129]),
+  c6_homeland_elf_root_teapost: laHomelandP1Spec(la25ElfRootTeapost, [199, 138, 144]),
+  c6_homeland_elf_vine_herb_stall: laHomelandP1Spec(la25ElfVineHerbStall, [163, 141, 111]),
+  // Orc Steppe Hunting (LA25)
+  c6_homeland_orc_hide_yurt_lodge: laHomelandP1Spec(la25OrcHideYurtLodge, [139, 134, 148]),
+  c6_homeland_orc_rib_butcher_shed: laHomelandP1Spec(la25OrcRibButcherShed, [178, 138, 142]),
+  c6_homeland_orc_pelt_bazaar_stall: laHomelandP1Spec(la25OrcPeltBazaarStall, [160, 128, 124]),
+  // Dragonkin Volcanic Ridge (LA26)
+  c6_homeland_dragon_basalt_dwelling: laHomelandP1Spec(la26DragonBasaltDwelling, [165, 168, 126]),
+  c6_homeland_dragon_magma_forge_shed: laHomelandP1Spec(la26DragonMagmaForgeShed, [152, 165, 146]),
 };
 
 function makeSocketTransform(socketId, x, y, z) {
@@ -3375,6 +3400,131 @@ function getW03P1CachedMeta(id, cfg) {
 export function upgradeHomelandPart1Entry(entry) {
   const cfg = PART1_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
+
+  if (cfg.isLa) {
+    const voxelM = cfg.vs ?? VS;
+    const minY = r4LaP1(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+    const [w, h, d] = cfg.span.map((n) => +(n * voxelM).toFixed(5));
+    const halfW = r4LaP1(w * 0.5);
+    const halfD = r4LaP1(d * 0.5);
+    const maxY = r4LaP1(h + minY);
+    const baseBm = entry.buildingMeta;
+    const doorW = cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm.doorClearWidthM ?? 1.875;
+    const doorH = cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm.doorClearHeightM ?? 2.5;
+    const wallT = 0.3125;
+    const wallTop = Math.min(maxY, 5.8);
+    const doorHalf = Math.min(halfW - 0.4, doorW * 0.5);
+    const baseCol = entry.colliders?.[0] ?? baseBm.colliders[0];
+    const colliders = [];
+    const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+      colliders.push(
+        Object.freeze({
+          ...baseCol,
+          id: `${entry.id}_v3_${colliders.length}`,
+          tag,
+          isTrigger: false,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: r4LaP1(x0), y: r4LaP1(y0), z: r4LaP1(z0) }),
+            max: Object.freeze({ x: r4LaP1(x1), y: r4LaP1(y1), z: r4LaP1(z1) }),
+          }),
+        })
+      );
+    };
+    addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+    addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+    addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+    addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+    addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+    if (doorH < wallTop - 0.1) {
+      addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+    }
+    const frozenColliders = Object.freeze(colliders);
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...p,
+              center: Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(3), z: halfD }),
+              width: doorW,
+              height: doorH,
+              thresholdY: 0,
+            })
+          : p
+      )
+    );
+    const floor0 = baseBm.floors?.[0];
+    const floors = floor0
+      ? Object.freeze([
+          Object.freeze({
+            ...floor0,
+            bounds: Object.freeze({
+              min: Object.freeze({ x: r4LaP1(-halfW + wallT), y: minY, z: r4LaP1(-halfD + wallT) }),
+              max: Object.freeze({ x: r4LaP1(halfW - wallT), y: 0, z: r4LaP1(halfD - wallT) }),
+            }),
+            baseY: 0,
+            bottomY: minY,
+            topY: 0,
+          }),
+        ])
+      : Object.freeze([]);
+    const buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      floors,
+      colliders: frozenColliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+    const clampZ = (z) => Math.max(-halfD + 0.2, Math.min(halfD - 0.2, z));
+    const interactionSockets = Object.freeze(
+      (entry.interactionSockets || []).map((sock, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...sock,
+              approachLocal: makeSocketTransform(`${entry.id}_door_approach`, 0, 0, clampZ(halfD + 0.65)),
+              contactLocal: makeSocketTransform(`${entry.id}_door_contact`, 0, 0, clampZ(halfD + 0.15)),
+              exitLocal: makeSocketTransform(`${entry.id}_door_exit`, 0, 0, clampZ(halfD - 0.8)),
+            })
+          : Object.freeze({
+              ...sock,
+              approachLocal: makeSocketTransform(`${entry.id}_svc_approach`, 0, 0, 0.45),
+              contactLocal: makeSocketTransform(`${entry.id}_svc_contact`, 0, 0, 0),
+              exitLocal: makeSocketTransform(`${entry.id}_svc_exit`, 0, 0, 0.6),
+            })
+      )
+    );
+    const foundationMeta = Object.freeze({
+      plinthDepthM: r4LaP1(-minY),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: -halfW, y: minY, z: halfD }),
+        Object.freeze({ x: halfW, y: minY, z: halfD }),
+      ]),
+    });
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: true,
+      colliders: frozenColliders,
+      interactionSockets,
+      buildingMeta,
+      foundationMeta,
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    });
+    return Object.freeze({
+      ...upgraded,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...upgraded.bounds.min, y: minY }),
+        max: Object.freeze({ ...upgraded.bounds.max, y: r4LaP1(upgraded.bounds.max.y + minY) }),
+      }),
+    });
+  }
 
   const { span, origin } = cfg;
   const minY = cfg.minY ?? -0.25;

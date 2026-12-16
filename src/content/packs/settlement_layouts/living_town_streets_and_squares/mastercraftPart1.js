@@ -28,6 +28,12 @@ import * as la21StrCoachRelayPost from './la21_str_coach_relay_post.js';
 import * as la21StrSpiceDriedfruitArcade from './la21_str_spice_driedfruit_arcade.js';
 import * as la21StrLivestockTradePen from './la21_str_livestock_trade_pen.js';
 import * as la21StrStoneArchSkybridge from './la21_str_stone_arch_skybridge.js';
+import * as la20FountainPlaza from './la20_fountain_plaza.js';
+import * as la20GateBulletinKiosk from './la20_gate_bulletin_kiosk.js';
+import * as la20OpenTimberStage from './la20_open_timber_stage.js';
+import * as la20BellDrumPlatform from './la20_bell_drum_platform.js';
+import * as la20LocustShadeCourt from './la20_locust_shade_court.js';
+import * as la20NightwatchBooth from './la20_nightwatch_booth.js';
 
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
@@ -2407,17 +2413,194 @@ function finalizeLaStreetHandle(handle, mod) {
       handle.kineticParts = valid;
     }
   }
-  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
     handle.clothParts = Object.freeze(
-      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
     );
   }
   return handle;
 }
 
-function laStreetSpec(mod, span) {
+function makeLa20OctagonOutlineXZ(cx, cz, a, b) {
+  return Object.freeze([
+    Object.freeze([+(cx + a).toFixed(4), +(cz + b).toFixed(4)]),
+    Object.freeze([+(cx + b).toFixed(4), +(cz + a).toFixed(4)]),
+    Object.freeze([+(cx - b).toFixed(4), +(cz + a).toFixed(4)]),
+    Object.freeze([+(cx - a).toFixed(4), +(cz + b).toFixed(4)]),
+    Object.freeze([+(cx - a).toFixed(4), +(cz - b).toFixed(4)]),
+    Object.freeze([+(cx - b).toFixed(4), +(cz - a).toFixed(4)]),
+    Object.freeze([+(cx + b).toFixed(4), +(cz - a).toFixed(4)]),
+    Object.freeze([+(cx + a).toFixed(4), +(cz - b).toFixed(4)]),
+  ]);
+}
+
+function makeLa20FountainPlazaWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  const cx = 0.03125;
+  const cz = 0.03125;
+  const t1Bottom = coarse ? 3.125 : 3.0625;
+  const t1Level = coarse ? 3.25 : 3.1875;
+  const t1Rim = coarse ? 3.375 : 3.3125;
+  const t2Bottom = coarse ? 4.75 : 4.6875;
+  const t2Level = coarse ? 4.875 : 4.8125;
+  const t2Rim = coarse ? 5.0 : 4.9375;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'main_basin',
+        outlineXZ: makeLa20OctagonOutlineXZ(cx, cz, 1.78, 0.737),
+        bottomY: 0.625,
+        levelY: 1.1875,
+        rimY: 1.375,
+        waveM: 0.024,
+      }),
+      Object.freeze({
+        id: 'tier1_bowl',
+        outlineXZ: makeLa20OctagonOutlineXZ(cx, cz, 0.9, 0.373),
+        bottomY: t1Bottom,
+        levelY: t1Level,
+        rimY: t1Rim,
+        waveM: 0.018,
+      }),
+      Object.freeze({
+        id: 'tier2_bowl',
+        outlineXZ: makeLa20OctagonOutlineXZ(cx, cz, 0.54, 0.224),
+        bottomY: t2Bottom,
+        levelY: t2Level,
+        rimY: t2Rim,
+        waveM: 0.015,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'spire_jet',
+        kind: 'jet',
+        source: Object.freeze([cx, 5.8125, cz + 0.125]),
+        receiver: 'tier2_bowl',
+        landingXZ: Object.freeze([cx, cz + 0.38]),
+        apexY: 6.25,
+        widthM: 0.09,
+      }),
+      Object.freeze({
+        id: 'tier1_cascade_south',
+        kind: 'cascade',
+        source: Object.freeze([cx, 3.125, cz + 1.25]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx, cz + 1.48]),
+        widthM: 0.24,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'tier1_cascade_north',
+        kind: 'cascade',
+        source: Object.freeze([cx, 3.125, cz - 1.25]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx, cz - 1.48]),
+        widthM: 0.24,
+        spanXZ: Object.freeze([-1, 0]),
+      }),
+      Object.freeze({
+        id: 'tier1_cascade_east',
+        kind: 'cascade',
+        source: Object.freeze([cx + 1.25, 3.125, cz]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx + 1.48, cz]),
+        widthM: 0.24,
+        spanXZ: Object.freeze([0, -1]),
+      }),
+      Object.freeze({
+        id: 'tier1_cascade_west',
+        kind: 'cascade',
+        source: Object.freeze([cx - 1.25, 3.125, cz]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx - 1.48, cz]),
+        widthM: 0.24,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'plinth_jet_south',
+        kind: 'jet',
+        source: Object.freeze([cx, 1.375, cz + 0.9375]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx, cz + 1.32]),
+        apexY: 1.625,
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'plinth_jet_north',
+        kind: 'jet',
+        source: Object.freeze([cx, 1.375, cz - 0.9375]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx, cz - 1.32]),
+        apexY: 1.625,
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'plinth_jet_east',
+        kind: 'jet',
+        source: Object.freeze([cx + 0.9375, 1.375, cz]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx + 1.32, cz]),
+        apexY: 1.625,
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'plinth_jet_west',
+        kind: 'jet',
+        source: Object.freeze([cx - 0.9375, 1.375, cz]),
+        receiver: 'main_basin',
+        landingXZ: Object.freeze([cx - 1.32, cz]),
+        apexY: 1.625,
+        widthM: 0.1,
+      }),
+    ]),
+  });
+}
+
+const LA20_FOUNTAIN_PLAZA_WATER_LAYOUT_LOD0 = makeLa20FountainPlazaWaterLayout(0);
+
+function laStreetSpec(mod, span, opts = {}) {
   const vs = mod.spec.voxelSizeMeters ?? (1 / 16);
-  const subY = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 16;
+  const subY =
+    opts.subY !== undefined
+      ? opts.subY
+      : (mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 16);
+  const makeWater = opts.makeWaterLayout ?? null;
+  const invoke = opts.oneArg
+    ? (idOrCtx, ctx = {}) => mod.build(typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx)
+    : (id = mod.entryId, ctx = {}) => mod.build(id, ctx);
   return {
     isLa: true,
     vs,
@@ -2426,32 +2609,30 @@ function laStreetSpec(mod, span) {
     spec: mod.spec,
     facadePlan: mod.facadePlan,
     interiorMeta: mod.interiorMeta,
-    build: (id = mod.entryId, ctx = {}) => finalizeLaStreetHandle(mod.build(id, ctx), mod),
+    ...(opts.waterLayout ? { waterLayout: opts.waterLayout } : {}),
+    build: (id = mod.entryId, ctx = {}) => {
+      const actualCtx = opts.oneArg && typeof id === 'object' && id !== null ? id : ctx;
+      const handle = finalizeLaStreetHandle(invoke(id, ctx), mod);
+      if (handle && makeWater) {
+        handle.waterLayout = makeWater(actualCtx?.lodLevel ?? 0);
+      }
+      return handle;
+    },
   };
 }
 
 const PART1_MASTERCRAFT_SPECS = Object.freeze({
-  c8_str_fountain_plaza: {
-    build: buildFountainPlaza,
-    vs: 1 / 16,
-    span: [168, 122, 168],
-    subY: 17,
-    waterFeatures: Object.freeze([
-      Object.freeze({ kind: 'surface', position: Object.freeze([0.0313, 0.9, 0.0313]), size: Object.freeze([3.12, 3.12]), tint: 0x389fb0, amplitude: 0.06, phase: 0 }),
-      Object.freeze({ kind: 'surface', position: Object.freeze([0.0313, 2.725, 0.0313]), size: Object.freeze([1.72, 1.72]), tint: 0x4fb3c4, amplitude: 0.05, phase: 0.61 }),
-      Object.freeze({ kind: 'surface', position: Object.freeze([0.0313, 4.5375, 0.0313]), size: Object.freeze([1.02, 1.02]), tint: 0x68c6d6, amplitude: 0.04, phase: 1.22 }),
-      Object.freeze({ kind: 'jet', position: Object.freeze([0.0313, 5.5625, 0.0313]), size: Object.freeze([0.28, 1.35]), tint: 0x9fe6f2, amplitude: 0.14, phase: 1.83 }),
-      Object.freeze({ kind: 'cascade', position: Object.freeze([0.0313, 1.375, 1.0625]), rotation: Object.freeze([0, 0, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 2.44 }),
-      Object.freeze({ kind: 'cascade', position: Object.freeze([0.0313, 1.375, -0.9375]), rotation: Object.freeze([0, Math.PI, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 3.05 }),
-      Object.freeze({ kind: 'cascade', position: Object.freeze([1.0625, 1.375, 0.0313]), rotation: Object.freeze([0, Math.PI * 0.5, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 3.66 }),
-      Object.freeze({ kind: 'cascade', position: Object.freeze([-0.9375, 1.375, 0.0313]), rotation: Object.freeze([0, -Math.PI * 0.5, 0]), size: Object.freeze([0.38, 0.96]), tint: 0x7fd8e8, amplitude: 0.1, phase: 4.27 }),
-    ]),
-  },
-  c8_str_gate_bulletin_kiosk: { build: buildGateBulletinKiosk, vs: 1 / 16, span: [152, 135, 116], subY: 16 },
-  c8_str_open_timber_stage: { build: buildOpenTimberStage, vs: 1 / 16, span: [180, 153, 140], subY: 18 },
-  c8_str_bell_drum_platform: { build: buildBellDrumPlatform, vs: 1 / 16, span: [144, 173, 132], subY: 16 },
-  c8_str_locust_shade_court: { build: buildLocustShadeCourt, vs: 1 / 16, span: [170, 152, 154], subY: 18 },
-  c8_str_nightwatch_booth: { build: buildNightwatchBooth, vs: 1 / 16, span: [131, 131, 118], subY: 16 },
+  c8_str_fountain_plaza: laStreetSpec(la20FountainPlaza, [208, 115, 208], {
+    oneArg: true,
+    subY: 0,
+    makeWaterLayout: makeLa20FountainPlazaWaterLayout,
+    waterLayout: LA20_FOUNTAIN_PLAZA_WATER_LAYOUT_LOD0,
+  }),
+  c8_str_gate_bulletin_kiosk: laStreetSpec(la20GateBulletinKiosk, [160, 120, 120], { oneArg: true, subY: 0 }),
+  c8_str_open_timber_stage: laStreetSpec(la20OpenTimberStage, [192, 143, 125], { oneArg: true, subY: 0 }),
+  c8_str_bell_drum_platform: laStreetSpec(la20BellDrumPlatform, [184, 154, 144], { oneArg: true, subY: 0 }),
+  c8_str_locust_shade_court: laStreetSpec(la20LocustShadeCourt, [208, 136, 192], { oneArg: true, subY: 0 }),
+  c8_str_nightwatch_booth: laStreetSpec(la20NightwatchBooth, [148, 124, 124], { oneArg: true, subY: 0 }),
   c8_str_open_smithy_shed: laStreetSpec(la21StrOpenSmithyShed, [151, 167, 118]),
   c8_str_fishmarket_boardwalk: laStreetSpec(la21StrFishmarketBoardwalk, [183, 82, 132]),
   c8_str_coach_relay_post: laStreetSpec(la21StrCoachRelayPost, [183, 162, 143]),
@@ -2485,6 +2666,7 @@ export function upgradeStreetPart1Entry(entry) {
       : {}),
     ...(cfg.clothParts ? { clothParts: cfg.clothParts } : {}),
     ...(cfg.waterFeatures ? { waterFeatures: cfg.waterFeatures } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
     ...(cfg.isLa
       ? {
           interiorMode: 'procedural',

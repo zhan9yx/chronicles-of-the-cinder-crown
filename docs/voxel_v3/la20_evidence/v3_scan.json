@@ -1,0 +1,311 @@
+[
+  {
+    "id": "c10_rdw_masonry_elevated_aqueduct",
+    "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+    "module": "la20_elevated_aqueduct.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      228,
+      144,
+      102
+    ],
+    "exposedColors": 89,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 219492,
+    "lod1Vertices": 93420,
+    "drawCalls": 3,
+    "submittedVertices": 219814,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 9
+    },
+    "areaM2": 216.844,
+    "minFaceRelief": 0.553,
+    "maxFaceBlankM": 1,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_stream_timber_waterwheel",
+    "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+    "module": "la20_stream_waterwheel.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      200,
+      143,
+      136
+    ],
+    "exposedColors": 108,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 243192,
+    "lod1Vertices": 105404,
+    "drawCalls": 3,
+    "submittedVertices": 243828,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 16
+    },
+    "areaM2": 139.516,
+    "minFaceRelief": 0.681,
+    "maxFaceBlankM": 1,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_highway_relay_pavilion",
+    "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+    "module": "la20_relay_pavilion.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      192,
+      124,
+      128
+    ],
+    "exposedColors": 81,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 300540,
+    "lod1Vertices": 106416,
+    "drawCalls": 3,
+    "submittedVertices": 301565,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 6
+    },
+    "areaM2": 133.782,
+    "minFaceRelief": 0.626,
+    "maxFaceBlankM": 1,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c10_rdw_roadwatch_timber_lookout",
+    "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+    "module": "la20_roadwatch_lookout.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      136,
+      192,
+      120
+    ],
+    "exposedColors": 80,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 215444,
+    "lod1Vertices": 94244,
+    "drawCalls": 3,
+    "submittedVertices": 216048,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 8
+    },
+    "areaM2": 154.438,
+    "minFaceRelief": 0.625,
+    "maxFaceBlankM": 0.688,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_fountain_plaza",
+    "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+    "module": "la20_fountain_plaza.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      208,
+      115,
+      208
+    ],
+    "exposedColors": 63,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 175272,
+    "lod1Vertices": 77568,
+    "drawCalls": 3,
+    "submittedVertices": 176448,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 8
+    },
+    "areaM2": 143.952,
+    "minFaceRelief": 0.711,
+    "maxFaceBlankM": 1.125,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_gate_bulletin_kiosk",
+    "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+    "module": "la20_gate_bulletin_kiosk.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      160,
+      120,
+      120
+    ],
+    "exposedColors": 66,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 153052,
+    "lod1Vertices": 67936,
+    "drawCalls": 3,
+    "submittedVertices": 153926,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 4
+    },
+    "areaM2": 107.156,
+    "minFaceRelief": 0.696,
+    "maxFaceBlankM": 0.688,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_open_timber_stage",
+    "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+    "module": "la20_open_timber_stage.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      192,
+      143,
+      125
+    ],
+    "exposedColors": 76,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 264932,
+    "lod1Vertices": 105836,
+    "drawCalls": 3,
+    "submittedVertices": 266239,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 9,
+      "glassPanes": 5
+    },
+    "areaM2": 159.118,
+    "minFaceRelief": 0.573,
+    "maxFaceBlankM": 1.063,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_bell_drum_platform",
+    "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+    "module": "la20_bell_drum_platform.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      184,
+      154,
+      144
+    ],
+    "exposedColors": 41,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 281424,
+    "lod1Vertices": 108988,
+    "drawCalls": 3,
+    "submittedVertices": 282457,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 8
+    },
+    "areaM2": 150.742,
+    "minFaceRelief": 0.684,
+    "maxFaceBlankM": 0.688,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_locust_shade_court",
+    "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+    "module": "la20_locust_shade_court.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      208,
+      136,
+      192
+    ],
+    "exposedColors": 74,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 327100,
+    "lod1Vertices": 130404,
+    "drawCalls": 3,
+    "submittedVertices": 327958,
+    "submittedDrawCalls": 4,
+    "channels": {
+      "clothParts": 6
+    },
+    "areaM2": 143.46,
+    "minFaceRelief": 0.701,
+    "maxFaceBlankM": 0.438,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c8_str_nightwatch_booth",
+    "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+    "module": "la20_nightwatch_booth.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      148,
+      124,
+      124
+    ],
+    "exposedColors": 88,
+    "groundedMinY": 0,
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "vertices": 180128,
+    "lod1Vertices": 70836,
+    "drawCalls": 3,
+    "submittedVertices": 180442,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 2,
+      "glassPanes": 7
+    },
+    "areaM2": 108.374,
+    "minFaceRelief": 0.57,
+    "maxFaceBlankM": 1.5,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

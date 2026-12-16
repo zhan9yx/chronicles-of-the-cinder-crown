@@ -1,0 +1,671 @@
+[
+  {
+    "id": "c1_rural_ruined_watchpost_charred_cottage",
+    "vertices": 214052,
+    "calls": 2,
+    "lod1": 82600,
+    "submitted": {
+      "vertices": 214338,
+      "calls": 3,
+      "triangles": 107506
+    },
+    "channels": {
+      "clothParts": 2
+    },
+    "survey": {
+      "areaM2": 134.814,
+      "faces": {
+        "front": {
+          "areaM2": 39.094,
+          "relief": 0.631,
+          "contrast": 0.177,
+          "blankM": 0.938,
+          "corner": [
+            58,
+            24
+          ]
+        },
+        "rear": {
+          "areaM2": 39.094,
+          "relief": 0.566,
+          "contrast": 0.2,
+          "blankM": 1.313,
+          "corner": [
+            68,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 28.313,
+          "relief": 0.691,
+          "contrast": 0.151,
+          "blankM": 0.813,
+          "corner": [
+            70,
+            69
+          ]
+        },
+        "right": {
+          "areaM2": 28.313,
+          "relief": 0.725,
+          "contrast": 0.11,
+          "blankM": 0.438,
+          "corner": [
+            69,
+            29
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "7f8a6eeaa95fcc59829d09403dd48f499c3186f0eaa4a3cbef3b0afb9fc5a49a",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_windmill_granary_l_farmstead",
+    "vertices": 382632,
+    "calls": 3,
+    "lod1": 146968,
+    "submitted": {
+      "vertices": 383431,
+      "calls": 5,
+      "triangles": 192558
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 206.1,
+      "faces": {
+        "front": {
+          "areaM2": 58.73,
+          "relief": 0.758,
+          "contrast": 0.086,
+          "blankM": 1.188,
+          "corner": [
+            151,
+            44
+          ]
+        },
+        "rear": {
+          "areaM2": 58.73,
+          "relief": 0.722,
+          "contrast": 0.13,
+          "blankM": 0.313,
+          "corner": [
+            31,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 44.32,
+          "relief": 0.722,
+          "contrast": 0.122,
+          "blankM": 0.313,
+          "corner": [
+            27,
+            10
+          ]
+        },
+        "right": {
+          "areaM2": 44.32,
+          "relief": 0.718,
+          "contrast": 0.111,
+          "blankM": 1.188,
+          "corner": [
+            105,
+            44
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "36811468e269fe6d4e4d59865b84b043a802bf46035b18449450e479233c5c2c",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_creek_sawmill_lean_to_workshop",
+    "vertices": 356184,
+    "calls": 3,
+    "lod1": 142060,
+    "submitted": {
+      "vertices": 357066,
+      "calls": 5,
+      "triangles": 179544
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 6
+    },
+    "survey": {
+      "areaM2": 162.734,
+      "faces": {
+        "front": {
+          "areaM2": 42.672,
+          "relief": 0.746,
+          "contrast": 0.108,
+          "blankM": 0.625,
+          "corner": [
+            106,
+            17
+          ]
+        },
+        "rear": {
+          "areaM2": 42.672,
+          "relief": 0.615,
+          "contrast": 0.166,
+          "blankM": 1.063,
+          "corner": [
+            24,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 38.695,
+          "relief": 0.662,
+          "contrast": 0.147,
+          "blankM": 0.625,
+          "corner": [
+            30,
+            17
+          ]
+        },
+        "right": {
+          "areaM2": 38.695,
+          "relief": 0.809,
+          "contrast": 0.092,
+          "blankM": 0.563,
+          "corner": [
+            78,
+            20
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "17677737dd1dd5ac9cb60f59e6cf287c4ca1c6278532cae9bb111e2ebca15517",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_crossroad_jettied_waystation_inn",
+    "vertices": 352176,
+    "calls": 3,
+    "lod1": 163120,
+    "submitted": {
+      "vertices": 352856,
+      "calls": 5,
+      "triangles": 177102
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 27
+    },
+    "survey": {
+      "areaM2": 232.054,
+      "faces": {
+        "front": {
+          "areaM2": 67.617,
+          "relief": 0.737,
+          "contrast": 0.133,
+          "blankM": 0.938,
+          "corner": [
+            97,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 67.617,
+          "relief": 0.698,
+          "contrast": 0.118,
+          "blankM": 1.125,
+          "corner": [
+            48,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 48.41,
+          "relief": 0.707,
+          "contrast": 0.159,
+          "blankM": 1.063,
+          "corner": [
+            57,
+            26
+          ]
+        },
+        "right": {
+          "areaM2": 48.41,
+          "relief": 0.707,
+          "contrast": 0.157,
+          "blankM": 1.063,
+          "corner": [
+            57,
+            26
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "c42c14e0c46083b7ea1f0d67881d003a63ebe2e98b886a4a4eda9fd2e7c2bb0a",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_orchard_cider_courtyard_homestead",
+    "vertices": 363792,
+    "calls": 3,
+    "lod1": 137948,
+    "submitted": {
+      "vertices": 364623,
+      "calls": 5,
+      "triangles": 183154
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 29
+    },
+    "survey": {
+      "areaM2": 231.602,
+      "faces": {
+        "front": {
+          "areaM2": 63.086,
+          "relief": 0.681,
+          "contrast": 0.124,
+          "blankM": 0.813,
+          "corner": [
+            35,
+            63
+          ]
+        },
+        "rear": {
+          "areaM2": 63.086,
+          "relief": 0.732,
+          "contrast": 0.132,
+          "blankM": 1.125,
+          "corner": [
+            64,
+            20
+          ]
+        },
+        "left": {
+          "areaM2": 52.715,
+          "relief": 0.828,
+          "contrast": 0.128,
+          "blankM": 0.438,
+          "corner": [
+            146,
+            24
+          ]
+        },
+        "right": {
+          "areaM2": 52.715,
+          "relief": 0.802,
+          "contrast": 0.13,
+          "blankM": 0.438,
+          "corner": [
+            146,
+            24
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "009c54a4d01657d9e6704e88e61409e4b87a859f05e26ac80c40fd91daa1396c",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_copperanvil_kiln_t_stonehouse",
+    "vertices": 390596,
+    "calls": 3,
+    "lod1": 150828,
+    "submitted": {
+      "vertices": 391113,
+      "calls": 5,
+      "triangles": 196062
+    },
+    "channels": {
+      "clothParts": 3,
+      "glassPanes": 22
+    },
+    "survey": {
+      "areaM2": 216.368,
+      "faces": {
+        "front": {
+          "areaM2": 59.125,
+          "relief": 0.734,
+          "contrast": 0.097,
+          "blankM": 0.688,
+          "corner": [
+            77,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 59.125,
+          "relief": 0.648,
+          "contrast": 0.115,
+          "blankM": 0.938,
+          "corner": [
+            72,
+            20
+          ]
+        },
+        "left": {
+          "areaM2": 49.059,
+          "relief": 0.722,
+          "contrast": 0.112,
+          "blankM": 0.625,
+          "corner": [
+            138,
+            42
+          ]
+        },
+        "right": {
+          "areaM2": 49.059,
+          "relief": 0.718,
+          "contrast": 0.117,
+          "blankM": 0.625,
+          "corner": [
+            138,
+            42
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "4c2f220f94c499e5010770753293829f0f1118e96bf9bdc9b67eb379343c512e",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_emeraldbough_apiary_curved_lodge",
+    "vertices": 351520,
+    "calls": 3,
+    "lod1": 127280,
+    "submitted": {
+      "vertices": 352307,
+      "calls": 5,
+      "triangles": 176996
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 18
+    },
+    "survey": {
+      "areaM2": 174.486,
+      "faces": {
+        "front": {
+          "areaM2": 52.813,
+          "relief": 0.677,
+          "contrast": 0.148,
+          "blankM": 1.063,
+          "corner": [
+            158,
+            10
+          ]
+        },
+        "rear": {
+          "areaM2": 52.813,
+          "relief": 0.637,
+          "contrast": 0.183,
+          "blankM": 0.938,
+          "corner": [
+            86,
+            13
+          ]
+        },
+        "left": {
+          "areaM2": 34.43,
+          "relief": 0.736,
+          "contrast": 0.163,
+          "blankM": 0.5,
+          "corner": [
+            37,
+            44
+          ]
+        },
+        "right": {
+          "areaM2": 34.43,
+          "relief": 0.632,
+          "contrast": 0.2,
+          "blankM": 1.063,
+          "corner": [
+            102,
+            10
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "115c15c2bd3419cbe9ff0491f22aa66d689c229d3e397005f2cc58d7efa95781",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_ironthorn_larch_snowroof_cabin",
+    "vertices": 361244,
+    "calls": 3,
+    "lod1": 139424,
+    "submitted": {
+      "vertices": 361983,
+      "calls": 5,
+      "triangles": 181834
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 6
+    },
+    "survey": {
+      "areaM2": 135.782,
+      "faces": {
+        "front": {
+          "areaM2": 41.18,
+          "relief": 0.75,
+          "contrast": 0.143,
+          "blankM": 0.5,
+          "corner": [
+            70,
+            21
+          ]
+        },
+        "rear": {
+          "areaM2": 41.18,
+          "relief": 0.738,
+          "contrast": 0.107,
+          "blankM": 1.5,
+          "corner": [
+            90,
+            17
+          ]
+        },
+        "left": {
+          "areaM2": 26.711,
+          "relief": 0.776,
+          "contrast": 0.155,
+          "blankM": 0.813,
+          "corner": [
+            36,
+            17
+          ]
+        },
+        "right": {
+          "areaM2": 26.711,
+          "relief": 0.776,
+          "contrast": 0.155,
+          "blankM": 0.813,
+          "corner": [
+            36,
+            17
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "3b1d8f49fb87df33574a168bcaf9c71df1f15565da51ad855bae2538c8c2eb0c",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_steppe_birch_felt_relay_corral",
+    "vertices": 253328,
+    "calls": 3,
+    "lod1": 93752,
+    "submitted": {
+      "vertices": 254210,
+      "calls": 5,
+      "triangles": 128116
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 6
+    },
+    "survey": {
+      "areaM2": 168.476,
+      "faces": {
+        "front": {
+          "areaM2": 47.238,
+          "relief": 0.715,
+          "contrast": 0.137,
+          "blankM": 0.563,
+          "corner": [
+            100,
+            19
+          ]
+        },
+        "rear": {
+          "areaM2": 47.238,
+          "relief": 0.569,
+          "contrast": 0.2,
+          "blankM": 0.563,
+          "corner": [
+            27,
+            47
+          ]
+        },
+        "left": {
+          "areaM2": 37,
+          "relief": 0.732,
+          "contrast": 0.142,
+          "blankM": 0.563,
+          "corner": [
+            27,
+            47
+          ]
+        },
+        "right": {
+          "areaM2": 37,
+          "relief": 0.71,
+          "contrast": 0.133,
+          "blankM": 0.5,
+          "corner": [
+            30,
+            18
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "7198d684f6878daa4b6c4d7691c7ce9a8df4b1bde4d5bbb99bed0c2cfe863803",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c1_rural_greyharbor_saltpan_fisher_cot",
+    "vertices": 163344,
+    "calls": 3,
+    "lod1": 85992,
+    "submitted": {
+      "vertices": 163968,
+      "calls": 5,
+      "triangles": 82658
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 13
+    },
+    "survey": {
+      "areaM2": 165.094,
+      "faces": {
+        "front": {
+          "areaM2": 47.961,
+          "relief": 0.657,
+          "contrast": 0.117,
+          "blankM": 1.625,
+          "corner": [
+            91,
+            51
+          ]
+        },
+        "rear": {
+          "areaM2": 47.961,
+          "relief": 0.752,
+          "contrast": 0.088,
+          "blankM": 0.75,
+          "corner": [
+            58,
+            80
+          ]
+        },
+        "left": {
+          "areaM2": 34.586,
+          "relief": 0.759,
+          "contrast": 0.08,
+          "blankM": 1,
+          "corner": [
+            71,
+            75
+          ]
+        },
+        "right": {
+          "areaM2": 34.586,
+          "relief": 0.758,
+          "contrast": 0.081,
+          "blankM": 1,
+          "corner": [
+            71,
+            75
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "bufMinY": 0,
+    "boundsMinY": 0,
+    "digest": "c85866e8ab067bf85f0de2bb4a53a37201e098fc1a0ed2d0d968f6b375092385",
+    "status": "PASS",
+    "errors": []
+  }
+]

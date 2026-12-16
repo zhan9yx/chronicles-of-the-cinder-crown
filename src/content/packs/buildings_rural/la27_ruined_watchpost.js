@@ -1,0 +1,697 @@
+/**
+ * @file src/content/packs/buildings_rural/la27_ruined_watchpost.js
+ * Skill 15 Mastercraft standalone architecture module for LA27 Buildings Rural:
+ * `c1_rural_ruined_watchpost_charred_cottage` (战损断壁焦梁边哨残宅 / Battle-Scarred Charred Watchpost Ruined Cottage).
+ *
+ * Battle-scarred frontier watchpost ruined stone cottage:
+ * - Grounded at y = 0 on a weathered stone rubble plinth with fallen ashlar talus heaps,
+ *   moss-tufted masonry debris, and a stepped south watchpost entry stoop.
+ * - Thick ashlar-and-fieldstone walls with rusticated corner quoins, stepped buttress piers,
+ *   jagged breached upper masonry along the west/southwest flank, soot-stained courses,
+ *   arched guard windows with weathered timber shutters hanging askew, and walkable ruined
+ *   interior guardroom and partial east watch-loft.
+ * - Sagging half-collapsed east slate gable roof transitioning into charred blackened exposed
+ *   roof rafters and snapped ridge purlins over the burned west bay.
+ * - Intact towering north stone chimney stack with a TRUE hollow unobstructed vertical flue
+ *   from hearth throat through the chimney crown (`interiorMeta.flueChannels`, zero baked
+ *   static fire or smoke voxels) and a snapped watch-banner pole with tattered `clothParts`.
+ */
+
+import { archRing, steppedPier, wallFrame } from '../../../core/ArchitecturalRelief.js';
+import { finish, grid, paint } from '../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c1_rural_ruined_watchpost_charred_cottage';
+
+const VOXEL_SIZE = 1 / 16; // 0.0625m
+const DIM_X = 188; // 11.75m
+const DIM_Y = 136; // 8.50m
+const DIM_Z = 152; // 9.50m
+
+export const facadePlan = Object.freeze({
+  a: 20,
+  b: 168,
+  c: 20,
+  d: 128,
+  grade: 10,
+  plate: 82,
+});
+
+const FLOOR1_Y = facadePlan.grade; // 10 -> 0.625m
+const LOFT_Y = 48; // 3.00m partial surviving east loft
+const PLATE_Y = facadePlan.plate; // 82 -> 5.125m
+const CHIMNEY_TOP_Y = 131; // 8.1875m
+
+const r3 = (n) => Number(n.toFixed(3));
+const r4 = (n) => Number(n.toFixed(4));
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([
+    r3((LOFT_Y - FLOOR1_Y) * VOXEL_SIZE),
+    r3((PLATE_Y - LOFT_Y) * VOXEL_SIZE),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'ruined_watchpost_guardroom',
+      name: '战损边哨底层值守大厅',
+      floor: 1,
+      floorYMeters: r3(FLOOR1_Y * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({ x0: 26, x1: 162, y0: 11, y1: 46, z0: 26, z1: 122 }),
+      walkable: true,
+    }),
+    Object.freeze({
+      id: 'east_surviving_watch_loft',
+      name: '东侧残存木结构哨望阁楼',
+      floor: 2,
+      floorYMeters: r3(LOFT_Y * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({ x0: 112, x1: 162, y0: 49, y1: 81, z0: 26, z1: 122 }),
+      walkable: true,
+    }),
+  ]),
+  stairs: Object.freeze([
+    Object.freeze({
+      id: 'east_watch_loft_ladder_stair',
+      fromFloor: 1,
+      toFloor: 2,
+      boundsVoxels: Object.freeze({ x0: 146, x1: 160, y0: FLOOR1_Y + 1, y1: LOFT_Y, z0: 32, z1: 72 }),
+      direction: 'north',
+    }),
+  ]),
+  doors: Object.freeze([
+    Object.freeze({
+      id: 'south_watchpost_portal',
+      face: 'front',
+      floor: 1,
+      clearWidthMeters: r3(32 * VOXEL_SIZE),
+      clearHeightMeters: r3(42 * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({ x0: 76, x1: 108, y0: 11, y1: 52, z0: 122, z1: 132 }),
+    }),
+    Object.freeze({
+      id: 'north_rear_postern',
+      face: 'rear',
+      floor: 1,
+      clearWidthMeters: r3(20 * VOXEL_SIZE),
+      clearHeightMeters: r3(34 * VOXEL_SIZE),
+      boundsVoxels: Object.freeze({ x0: 126, x1: 146, y0: 11, y1: 44, z0: 16, z1: 26 }),
+    }),
+  ]),
+  flueChannels: Object.freeze([
+    Object.freeze({
+      id: 'north_watchpost_chimney_flue',
+      hearthBoundsVoxels: Object.freeze({ x0: 66, x1: 90, y0: 11, y1: 38, z0: 14, z1: 32 }),
+      boundsVoxels: Object.freeze({ x0: 75, x1: 81, y0: 18, y1: CHIMNEY_TOP_Y, z0: 15, z1: 21 }),
+      hollow: true,
+      hearthFloors: Object.freeze([0]),
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '战损断壁焦梁边哨残宅',
+  nameZh: '战损断壁焦梁边哨残宅',
+  nameEn: 'Battle-Scarred Charred Watchpost Ruined Cottage',
+  lore: '饱经战火摧残的边塞石砌哨所残宅，西侧石墙上部呈锯齿状崩塌并熏黑留痕，焦黑屋架椽梁半塌悬垂，北侧完整石烟囱留存贯通中空烟道，残破木百叶斜挂窗框，碎石基座旁斜插断旗杆。',
+  category: 'building',
+  archetype: 'ArchitecturalMassingAndDecayBase',
+  baseClass: 'ArchitecturalMassingAndDecayBase',
+  polityId: 'kingdom_greyharbor_south',
+  stories: 2,
+  footprintW: r3(184 * VOXEL_SIZE),
+  footprintD: r3(148 * VOXEL_SIZE),
+  wallHeightM: r3(PLATE_Y * VOXEL_SIZE),
+  totalHeightM: r3(132 * VOXEL_SIZE),
+  roofStyle: 'half_collapsed_charred_gable',
+  massingTopology: 'battle_scarred_ruined_watchpost',
+  signatureFeature: 'breached_walls_charred_rafters_and_hollow_chimney',
+  voxelSize: VOXEL_SIZE,
+  voxelSizeMeters: VOXEL_SIZE,
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  tags: Object.freeze(['rural', 'ruined', 'watchpost', 'battle_scarred', 'charred', 'decay']),
+});
+
+function measureOccupiedBounds(g) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (!g.get(x, y, z)) continue;
+        if (x < minVX) minVX = x;
+        if (x > maxVX) maxVX = x;
+        if (y < minVY) minVY = y;
+        if (y > maxVY) maxVY = y;
+        if (z < minVZ) minVZ = z;
+        if (z > maxVZ) maxVZ = z;
+      }
+    }
+  }
+  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
+// Coarse-quantized painter keeps stone/timber weathering crisp while keeping greedy meshing lean
+function coarsePaint(kind, base, step = 4) {
+  const fn = paint(kind, base);
+  return (x, y, z) =>
+    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+}
+
+// Battle-scarred arched watchpost window with optional askew hanging shutter & broken iron bars
+function addRuinedWindow(g, stamp, face, plane, uCenter, vBase, halfW, height, P, opts = {}) {
+  const { askewLeft = false, askewRight = false, charred = false, brokenBars = false } = opts;
+  const side = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const u0 = uCenter - halfW;
+  const u1 = uCenter + halfW;
+  const v1 = vBase + height;
+
+  const c0 = side ? [plane + sign * -6, vBase, u0] : [u0, vBase, plane + sign * -6];
+  const c1 = side ? [plane + sign * 2, v1, u1] : [u1, v1, plane + sign * 2];
+  g.clearBox(
+    Math.min(c0[0], c1[0]),
+    Math.min(c0[1], c1[1]),
+    Math.min(c0[2], c1[2]),
+    Math.max(c0[0], c1[0]),
+    Math.max(c0[1], c1[1]),
+    Math.max(c0[2], c1[2])
+  );
+
+  // Forged iron guard bars (partially bent/broken if battle-damaged)
+  for (let u = u0 + 3; u <= u1 - 3; u += 4) {
+    const barTop = brokenBars && (u - u0) % 8 === 3 ? vBase + Math.floor(height * 0.55) : v1 - 1;
+    stamp(u, vBase + 1, -2, u, barTop, -2, P.iron, 'forged_metal');
+  }
+  stamp(u0 + 1, vBase + Math.floor(height * 0.45), -2, u1 - 1, vBase + Math.floor(height * 0.45), -2, P.iron, 'forged_metal');
+
+  // Carved stone jambs, projecting drip sill & corbels
+  stamp(u0 - 2, vBase, -2, u0, v1, 2, charred ? P.sootStone : P.quoinStone);
+  stamp(u1, vBase, -2, u1 + 2, v1, 2, P.quoinStone);
+  stamp(u0 - 3, vBase - 2, -2, u1 + 3, vBase - 1, 3, P.stoneCap);
+  stamp(u0 - 2, vBase - 4, 1, u0 - 1, vBase - 3, 2, P.quoinStone);
+  stamp(u1 + 1, vBase - 4, 1, u1 + 2, vBase - 3, 2, P.quoinStone);
+
+  // Stone arch ring over window head
+  if (halfW >= 6) {
+    archRing(stamp, {
+      center: uCenter,
+      spring: v1 - 2,
+      radius: halfW - 1,
+      thickness: 3,
+      depth: 4,
+      stone: charred ? P.sootStone : P.quoinStone,
+      joint: P.mortarJoint,
+      key: P.stoneCap,
+    });
+  } else {
+    stamp(u0 - 2, v1 + 1, -1, u1 + 2, v1 + 2, 3, P.stoneCap);
+  }
+
+  // Weathered timber shutters (normal or hanging askew on one surviving iron hinge!)
+  const shutterW = 6;
+  for (const [dir, isAskew] of [
+    [-1, askewLeft],
+    [1, askewRight],
+  ]) {
+    const su0 = dir < 0 ? u0 - 2 - shutterW : u1 + 3;
+    const su1 = dir < 0 ? u0 - 3 : u1 + 2 + shutterW;
+    if (isAskew) {
+      // Tilted askew shutter hanging downward off its lower hinge
+      for (let step = 0; step < 5; step += 1) {
+        const ySeg0 = vBase - 3 + step * 4;
+        const ySeg1 = ySeg0 + 3;
+        const shiftU = dir * step;
+        stamp(su0 + shiftU, ySeg0, 1, su1 + shiftU, ySeg1, 2, P.timberWeather);
+        if (step % 2 === 0) {
+          stamp(su0 + shiftU, ySeg0 + 1, 2, su1 + shiftU, ySeg0 + 1, 3, P.timberDarkFlat);
+        }
+      }
+      // Surviving lower forged iron hinge strap
+      stamp(dir < 0 ? su1 - 1 : su0, vBase + 1, 3, dir < 0 ? su1 : su0 + 1, vBase + 3, 3, P.iron, 'forged_metal');
+    } else {
+      stamp(su0, vBase, 1, su1, v1, 2, P.timberWeather);
+      for (let lv = vBase + 3; lv <= v1 - 3; lv += 4) {
+        stamp(su0 + 1, lv, 2, su1 - 1, lv + 1, 3, P.timberDarkFlat);
+      }
+      stamp(dir < 0 ? su1 - 1 : su0, vBase + 3, 3, dir < 0 ? su1 : su0 + 1, vBase + 4, 3, P.iron, 'forged_metal');
+      stamp(dir < 0 ? su1 - 1 : su0, v1 - 4, 3, dir < 0 ? su1 : su0 + 1, v1 - 3, 3, P.iron, 'forged_metal');
+    }
+  }
+}
+
+function addCornerQuoins(stamp, uEdge, inwardSign, y0, y1, P) {
+  for (let y = y0; y <= y1 - 3; y += 5) {
+    const len = Math.floor((y - y0) / 5) % 2 === 0 ? 7 : 4;
+    const ua = uEdge;
+    const ub = uEdge + inwardSign * len;
+    stamp(Math.min(ua, ub), y, 1, Math.max(ua, ub), y + 3, 2, P.quoinStone);
+  }
+}
+
+function addRubblePile(g, cx, cz, rx, rz, maxH, P) {
+  for (let dz = -rz; dz <= rz; dz += 1) {
+    for (let dx = -rx; dx <= rx; dx += 1) {
+      const dist = Math.hypot(dx / rx, dz / rz);
+      if (dist > 1.0) continue;
+      const noise = ((Math.abs(dx * 7 + dz * 13) % 5) - 2) * 0.14;
+      const h = Math.max(3, Math.round(maxH * Math.max(0, 1 - dist * dist + noise)));
+      const col = (dx + dz) % 3 === 0 ? P.rubbleLight : (dx * dz) % 5 === 0 ? P.mossDark : P.rubbleStone;
+      clampBox(g, cx + dx, 3, cz + dz, cx + dx, 3 + h, cz + dz, col);
+    }
+  }
+}
+
+export function build(ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+  const { a, b, c, d, grade, plate } = facadePlan;
+
+  const P = {
+    earthBase: coarsePaint('ashlar', 0x4c473e, 4),
+    plinthDark: coarsePaint('ashlar', 0x56544e, 4),
+    plinthStone: coarsePaint('ashlar', 0x6f6c64, 4),
+    rubbleStone: coarsePaint('ashlar', 0x7c786e, 4),
+    rubbleLight: 0x9b968a,
+    wallStone: coarsePaint('ashlar', 0x8e887b, 4),
+    wallDark: coarsePaint('ashlar', 0x726d62, 4),
+    quoinStone: 0xa7a091,
+    stoneCap: 0xbcb5a6,
+    mortarJoint: 0x4e4a43,
+    sootStone: 0x43413d,
+    sootDark: 0x2d2b28,
+    charredBeam: 0x242220,
+    charredEdge: 0x383430,
+    ashBed: 0x5c5b59,
+    timberWeather: coarsePaint('timber', 0x6b5642, 4),
+    timberDark: coarsePaint('timber', 0x4a3829, 4),
+    timberDarkFlat: 0x4a3829,
+    timberPlank: coarsePaint('timber', 0x7b6249, 4),
+    slateRoof: coarsePaint('tile', 0x4a525b, 4),
+    slateAlt: coarsePaint('tile', 0x5c646d, 4),
+    slateRidge: 0x3b4148,
+    iron: 0x333940,
+    bronze: 0x9c7b42,
+    mossDark: 0x45633f,
+    mossLight: 0x618253,
+    bannerTatter: 0x7d2c28,
+    bannerAsh: 0x584c45,
+  };
+
+  const clothSpecs = [];
+
+  // =========================================================================
+  // 1. GROUNDED STONE RUBBLE PLINTH, STOOP & FALLEN TALUS (y = 0..10)
+  // =========================================================================
+  // Continuous grounded base slab at y = 0..2 (occupied x = 2..185, z = 2..149)
+  clampBox(g, 2, 0, 2, 185, 2, 149, P.earthBase);
+  clampBox(g, 12, 3, 12, 176, 6, 136, P.plinthDark);
+  clampBox(g, 16, 7, 16, 172, grade, 132, P.plinthStone);
+
+  // South watchpost entry stone stoop & broken steps (z = 132..147)
+  clampBox(g, 68, 3, 132, 116, 9, 139, P.plinthStone);
+  clampBox(g, 72, 3, 140, 112, 6, 144, P.rubbleStone);
+  clampBox(g, 76, 3, 145, 108, 3, 147, P.rubbleLight);
+  // Flanking entry cheek stones
+  for (const sx of [66, 114]) {
+    clampBox(g, sx, 4, 132, sx + 4, 15, 142, P.quoinStone);
+    clampBox(g, sx - 1, 16, 132, sx + 5, 17, 143, P.stoneCap);
+  }
+
+  // Tumbled battle rubble heaps around the breached west/southwest corners & yard
+  addRubblePile(g, 14, 122, 11, 14, 15, P);
+  addRubblePile(g, 18, 42, 10, 12, 11, P);
+  addRubblePile(g, 48, 136, 12, 9, 10, P);
+  addRubblePile(g, 174, 96, 9, 12, 10, P);
+  addRubblePile(g, 140, 138, 10, 8, 8, P);
+
+  // =========================================================================
+  // 2. MAIN ASHLAR SHELL, WALKABLE RUINED INTERIOR & PARTIAL EAST LOFT
+  // =========================================================================
+  clampBox(g, a, grade, c, b, plate, d, P.wallStone);
+  // Carve walkable interior guardroom & upper volume (x = 26..162, z = 26..122, y = 11..84)
+  g.clearBox(a + 6, grade + 1, c + 6, b - 6, plate + 2, d - 6);
+
+  // Ground-floor cracked stone flagstone paving
+  for (let z = c + 6; z <= d - 6; z += 8) {
+    for (let x = a + 6; x <= b - 6; x += 8) {
+      const alt = ((Math.floor(x / 8) + Math.floor(z / 8)) % 2) === 0;
+      clampBox(g, x, grade, z, Math.min(b - 6, x + 7), grade, Math.min(d - 6, z + 7), alt ? P.plinthStone : P.rubbleStone);
+    }
+  }
+
+  // Surviving partial East timber watch-loft floor (x = 112..162, y = 46..48, z = 26..122)
+  clampBox(g, 112, LOFT_Y - 2, c + 6, b - 6, LOFT_Y, d - 6, P.timberPlank);
+  // Jagged charred broken edge along the west side of the loft floor (x = 104..112)
+  for (let z = c + 8; z <= d - 8; z += 6) {
+    const ext = 3 + (z % 7);
+    clampBox(g, 112 - ext, LOFT_Y - 2, z, 112, LOFT_Y - 1, z + 3, P.charredBeam);
+  }
+  // Heavy loft support cross-beams & interior east stair-ladder
+  for (const bz of [42, 74, 106]) {
+    clampBox(g, 108, LOFT_Y - 4, bz - 1, b - 6, LOFT_Y - 2, bz + 1, P.timberDarkFlat);
+  }
+  g.clearBox(146, LOFT_Y - 2, 32, 160, LOFT_Y + 1, 70);
+  for (let s = 0; s < 19; s += 1) {
+    const sy = FLOOR1_Y + 1 + s * 2;
+    const sz = 70 - s * 2;
+    clampBox(g, 148, FLOOR1_Y + 1, sz - 1, 159, sy, sz, P.timberWeather);
+  }
+
+  // Interior fallen charred roof beam & rubble scatter in the breached west guardroom
+  for (let step = 0; step <= 26; step += 1) {
+    const bx = 34 + step;
+    const by = 11 + Math.round((step / 26) * 20);
+    const bz = 92 - Math.round((step / 26) * 24);
+    clampBox(g, bx - 1, by, bz - 1, bx + 1, by + 2, bz + 1, P.charredBeam);
+  }
+  addRubblePile(g, 38, 104, 10, 10, 8, P);
+
+  // =========================================================================
+  // 3. FOUR-SIDE ARCHITECTURAL RELIEF, WINDOWS & ASKEW SHUTTERS
+  // =========================================================================
+  const fFront = wallFrame(g, 'front', d);
+  const fRear = wallFrame(g, 'rear', c);
+  const fLeft = wallFrame(g, 'left', a);
+  const fRight = wallFrame(g, 'right', b);
+
+  // Continuous plinth dado band, mid-wall belt course & corner quoins on all 4 faces
+  for (const [stamp, u0, u1] of [
+    [fFront, a, b],
+    [fRear, a, b],
+    [fLeft, c, d],
+    [fRight, c, d],
+  ]) {
+    stamp(u0, grade, 1, u1, grade + 3, 2, P.plinthStone);
+    stamp(u0, grade + 4, 1, u1, grade + 5, 3, P.stoneCap);
+    // Mid-wall stone stringcourse (y = 46..49)
+    stamp(u0, 46, 1, u1, 47, 2, P.quoinStone);
+    stamp(u0, 48, 1, u1, 49, 3, P.stoneCap);
+    // Upper corbelled eave band (y = 77..80)
+    stamp(u0, 77, 1, u1, 78, 2, P.quoinStone);
+    stamp(u0, 79, 1, u1, 80, 3, P.stoneCap);
+    addCornerQuoins(stamp, u0, 1, grade + 6, plate - 5, P);
+    addCornerQuoins(stamp, u1, -1, grade + 6, plate - 5, P);
+  }
+
+  // --- FRONT (SOUTH) FACADE ---
+  for (const px of [30, 68, 116, 158]) {
+    steppedPier(fFront, { center: px, base: grade, spring: 45, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+    steppedPier(fFront, { center: px, base: 50, spring: 76, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+  }
+  // Main watchpost arched doorway (x = 76..108, y = 11..52)
+  g.clearBox(76, grade + 1, d - 6, 108, 52, d + 4);
+  archRing(fFront, {
+    center: 92,
+    spring: 36,
+    radius: 16,
+    thickness: 4,
+    depth: 5,
+    stone: P.quoinStone,
+    joint: P.mortarJoint,
+    key: P.stoneCap,
+  });
+  fFront(72, grade + 1, -2, 75, 42, 3, P.quoinStone);
+  fFront(109, grade + 1, -2, 112, 42, 3, P.quoinStone);
+  // Broken timber door leaf half-open on east jamb
+  clampBox(g, 106, grade + 1, d - 14, 108, 46, d - 2, P.timberWeather);
+  clampBox(g, 105, 22, d - 13, 109, 24, d - 3, P.iron, 'forged_metal');
+  clampBox(g, 105, 38, d - 13, 109, 40, d - 3, P.iron, 'forged_metal');
+  // Front flanking windows (west bay charred/broken, east bay with askew shutter)
+  addRuinedWindow(g, fFront, 'front', d, 49, 22, 7, 20, P, { askewLeft: true, charred: true, brokenBars: true });
+  addRuinedWindow(g, fFront, 'front', d, 137, 22, 8, 20, P, { askewRight: true });
+  // Upper east loft window on front facade
+  addRuinedWindow(g, fFront, 'front', d, 137, 56, 7, 17, P, { brokenBars: true });
+
+  // --- REAR (NORTH) FACADE ---
+  for (const px of [30, 56, 104, 158]) {
+    steppedPier(fRear, { center: px, base: grade, spring: 45, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+    steppedPier(fRear, { center: px, base: 50, spring: 76, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+  }
+  // Rear postern doorway (x = 126..146, y = 11..44)
+  g.clearBox(126, grade + 1, c - 4, 146, 44, c + 6);
+  archRing(fRear, {
+    center: 136,
+    spring: 34,
+    radius: 10,
+    thickness: 3,
+    depth: 4,
+    stone: P.quoinStone,
+    joint: P.mortarJoint,
+    key: P.stoneCap,
+  });
+  addRuinedWindow(g, fRear, 'rear', c, 43, 22, 6, 19, P, { charred: true, brokenBars: true });
+  addRuinedWindow(g, fRear, 'rear', c, 136, 56, 7, 17, P, { askewLeft: true });
+
+  // --- LEFT (WEST) FACADE ---
+  for (const pz of [30, 74, 118]) {
+    steppedPier(fLeft, { center: pz, base: grade, spring: 45, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+    steppedPier(fLeft, { center: pz, base: 50, spring: 70, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+  }
+  addRuinedWindow(g, fLeft, 'left', a, 52, 22, 8, 20, P, { askewLeft: true, charred: true, brokenBars: true });
+  addRuinedWindow(g, fLeft, 'left', a, 96, 22, 8, 20, P, { askewRight: true, charred: true });
+  addRuinedWindow(g, fLeft, 'left', a, 52, 54, 6, 14, P, { charred: true, brokenBars: true });
+
+  // --- RIGHT (EAST) FACADE ---
+  for (const pz of [30, 74, 118]) {
+    steppedPier(fRight, { center: pz, base: grade, spring: 45, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+    steppedPier(fRight, { center: pz, base: 50, spring: 76, half: 3, stone: P.quoinStone, trim: P.stoneCap });
+  }
+  addRuinedWindow(g, fRight, 'right', b, 52, 22, 8, 20, P, { askewRight: true });
+  addRuinedWindow(g, fRight, 'right', b, 96, 22, 8, 20, P, {});
+  addRuinedWindow(g, fRight, 'right', b, 52, 56, 7, 17, P, {});
+  addRuinedWindow(g, fRight, 'right', b, 96, 56, 7, 17, P, { brokenBars: true });
+
+  // =========================================================================
+  // 4. JAGGED BREACHED UPPER WALLS & SOOT-BLACKENED SCORCH BANDS
+  // =========================================================================
+  // Carve dramatic jagged battle-breaches along the upper west and southwest walls
+  // while keeping structural piers and lower/mid courses strong for 4-face relief!
+  const frontBreachProfile = [
+    [22, 34, 60],
+    [35, 46, 56],
+    [47, 58, 64],
+    [59, 72, 58],
+    [73, 86, 68],
+    [87, 102, 74],
+  ];
+  for (const [x0, x1, keepY] of frontBreachProfile) {
+    g.clearBox(x0, keepY + 1, d - 6, x1, plate + 4, d + 6);
+    clampBox(g, x0, keepY - 2, d - 5, x1, keepY, d, P.sootStone);
+  }
+  // West wall jagged upper breach (z = 68..126)
+  const westBreachProfile = [
+    [68, 82, 66],
+    [83, 98, 58],
+    [99, 112, 64],
+    [113, 126, 56],
+  ];
+  for (const [z0, z1, keepY] of westBreachProfile) {
+    g.clearBox(a - 5, keepY + 1, z0, a + 6, plate + 4, z1);
+    clampBox(g, a, keepY - 2, z0, a + 5, keepY, z1, P.sootStone);
+  }
+  // Rear wall minor upper breach on northwest bay (x = 22..52)
+  g.clearBox(24, 68, c - 4, 48, plate + 4, c + 6);
+  clampBox(g, 24, 65, c, 48, 67, c + 5, P.sootStone);
+
+  // Soot & fire-scorch staining fanning above breached windows
+  for (const [sx, sz] of [
+    [49, d],
+    [92, d],
+  ]) {
+    clampBox(g, sx - 5, 44, sz, sx + 5, 53, sz, P.sootDark);
+  }
+
+  // =========================================================================
+  // 5. INTACT STONE CHIMNEY STACK WITH TRUE HOLLOW VERTICAL FLUE (y = 4..131)
+  // =========================================================================
+  // Hearth mass against north wall (x = 66..90, z = 12..32, y = 4..40)
+  clampBox(g, 66, 4, 12, 90, 40, 31, P.wallDark);
+  // Cold soot-blackened hearth firebox opening facing south into guardroom (ZERO fire/smoke!)
+  g.clearBox(71, grade + 1, 22, 85, 29, 33);
+  clampBox(g, 71, grade, 22, 85, grade, 31, P.ashBed);
+  clampBox(g, 71, grade + 1, 21, 85, 29, 21, P.sootDark);
+  // Carved stone mantelpiece & corbels
+  clampBox(g, 64, 31, 22, 92, 34, 33, P.stoneCap);
+  // Tapered masonry chimney stack rising from y = 41 to y = 131
+  clampBox(g, 69, 41, 11, 87, 88, 26, P.wallDark);
+  clampBox(g, 71, 89, 12, 85, 125, 24, P.wallStone);
+  // Decorative stepped chimney quoins & belt courses
+  for (const cy of [62, 88, 108]) {
+    clampBox(g, 69, cy, 10, 87, cy + 2, 26, P.stoneCap);
+  }
+  // Corbelled soot-stained chimney crown (y = 126..131)
+  clampBox(g, 69, 126, 10, 87, 128, 26, P.stoneCap);
+  clampBox(g, 70, 129, 11, 86, CHIMNEY_TOP_Y, 25, P.sootStone);
+  // Carve TRUE unobstructed hollow vertical flue from hearth throat through chimney crown
+  g.clearBox(75, 18, 15, 81, CHIMNEY_TOP_Y + 4, 21);
+
+  // =========================================================================
+  // 6. SAGGING HALF-COLLAPSED EAST GABLE ROOF & CHARRED BLACKENED RAFTERS
+  // =========================================================================
+  const midZ = Math.round((c + d) * 0.5); // 74
+  const halfSpanZ = (d - c) * 0.5 + 8; // 62
+  const roofRise = 35; // peaks at y = 82 + 35 = 117
+
+  // Solid East Gable end masonry wall triangle (x = b-5..b, y = 81..115)
+  for (let z = c; z <= d; z += 1) {
+    const t = Math.abs(z - midZ) / ((d - c) * 0.5);
+    const gh = plate + Math.round((roofRise - 2) * Math.max(0, 1 - t));
+    clampBox(g, b - 5, plate, z, b, gh, z, P.wallStone);
+  }
+  // Upper East Gable arched lancet window (z = 74, y = 86..102)
+  addRuinedWindow(g, fRight, 'right', b, midZ, 86, 6, 14, P, { brokenBars: true });
+
+  // Surviving weathered & sagging East half-roof (x = 98..174) with battle holes
+  for (let x = 98; x <= b + 6; x += 1) {
+    // Roof sags slightly downward toward the burned breach at x = 98
+    const sagT = Math.max(0, (124 - x) / 26);
+    const sagDrop = Math.round(sagT * sagT * 6);
+    for (let z = c - 7; z <= d + 7; z += 1) {
+      const v = Math.abs(z - midZ) / halfSpanZ;
+      if (v > 1.01) continue;
+      // Jagged burned edge on the west margin of the surviving roof (x = 98..112)
+      const edgeCut = 98 + Math.round(Math.abs(Math.sin(z * 0.22)) * 12);
+      if (x < edgeCut) continue;
+      const h = plate + Math.round(roofRise * Math.max(0, 1 - v)) - sagDrop;
+      const rib = Math.floor(x / 5) % 2 === 0 ? 1 : 0;
+      const isScorchedEdge = x < edgeCut + 6;
+      const col = isScorchedEdge ? P.charredEdge : rib ? P.slateRoof : P.slateAlt;
+      clampBox(g, x, Math.max(plate - 4, h - 2), z, x, h + rib, z, col);
+    }
+  }
+  // Surviving ridge beam & scorched slate ridge cap
+  clampBox(g, 102, plate + roofRise - 1, midZ - 2, b + 6, plate + roofRise + 1, midZ + 2, P.slateRidge);
+
+  // Charred blackened exposed roof rafters & snapped ridge purlin over the burned west bay (x = 24..104)
+  // Snapped charred ridge purlin extending west from the surviving gable (x = 56..108)
+  for (let x = 56; x <= 108; x += 1) {
+    const droop = Math.round(Math.pow(Math.max(0, (108 - x) / 52), 2) * 14);
+    const ry = plate + roofRise - 2 - droop;
+    clampBox(g, x, ry - 1, midZ - 1, x, ry + 1, midZ + 1, P.charredBeam);
+  }
+  // Exposed blackened diagonal rafters rising from the north wall (intact) & south wall toward the charred ridge
+  for (const rx of [32, 46, 60, 74, 88, 98]) {
+    const droop = Math.round(Math.pow(Math.max(0, (108 - rx) / 52), 2) * 14);
+    const ridgeY = plate + roofRise - 2 - droop;
+    // North slope charred rafters (anchored into north wall at z = c)
+    const maxNorthStep = rx < 50 ? 22 : 54;
+    for (let s = 0; s <= maxNorthStep; s += 1) {
+      const z = c + s;
+      const t = s / 54;
+      const y = plate - 1 + Math.round((ridgeY - (plate - 1)) * t);
+      if (y >= 56) {
+        clampBox(g, rx - 1, y - 1, z, rx + 1, y + 1, z, P.charredBeam);
+      }
+    }
+    // South slope charred rafters (snapped shorter over the breached south wall)
+    if (rx >= 60) {
+      const maxSouthStep = rx < 82 ? 26 : 54;
+      for (let s = 0; s <= maxSouthStep; s += 1) {
+        const z = d - s;
+        const t = s / 54;
+        const baseSouthY = rx < 76 ? 60 : rx < 88 ? 68 : 74;
+        const y = baseSouthY + Math.round((ridgeY - baseSouthY) * t);
+        clampBox(g, rx - 1, y - 1, z, rx + 1, y + 1, z, P.charredBeam);
+      }
+    }
+  }
+  // Charred horizontal longitudinal purlins binding the exposed rafters together
+  clampBox(g, 46, 94, c + 24, 108, 96, c + 26, P.charredBeam);
+  clampBox(g, 60, 86, d - 22, 108, 88, d - 20, P.charredBeam);
+
+  // =========================================================================
+  // 7. BROKEN WATCH-BANNER POLE & TATTERED BANNERS (`clothParts`)
+  // =========================================================================
+  // Stone socket & leaning snapped watch-banner pole near southeast corner (x = 175, z = 134)
+  clampBox(g, 171, 3, 130, 179, 12, 138, P.plinthStone);
+  clampBox(g, 172, 13, 131, 178, 14, 137, P.stoneCap);
+  for (let y = 14; y <= 104; y += 1) {
+    const leanX = Math.round(((y - 14) / 90) * 6);
+    clampBox(g, 175 + leanX, y, 134, 176 + leanX, y, 135, P.timberDarkFlat);
+  }
+  // Forged iron banner crossbar & snapped finial tip
+  clampBox(g, 180, 95, 128, 182, 96, 140, P.iron, 'forged_metal');
+  clampBox(g, 180, 105, 134, 182, 107, 135, P.bronze, 'forged_metal');
+
+  // Tattered watchpost banner on the leaning pole + charred cloth remnant on exposed rafter
+  clothSpecs.push(
+    {
+      pos: [181, 86, 134],
+      size: [0.64, 1.32],
+      rotation: [0, Math.PI * 0.5, 0.08],
+      tint: P.bannerTatter,
+      pin: 'top',
+      amplitude: 0.07,
+    },
+    {
+      pos: [74, 80, d - 21],
+      size: [0.48, 0.85],
+      rotation: [0, 0, -0.12],
+      tint: P.bannerAsh,
+      pin: 'top',
+      amplitude: 0.065,
+    }
+  );
+
+  // Final re-assertion of TRUE unobstructed hollow chimney flue and walkable portals
+  g.clearBox(75, 18, 15, 81, CHIMNEY_TOP_Y + 4, 21);
+  g.clearBox(76, grade + 1, d - 6, 108, 52, d + 4);
+  g.clearBox(126, grade + 1, c - 4, 146, 44, c + 6);
+
+  // =========================================================================
+  // 8. LOCAL WORLD-SPACE MAPPING FOR `clothParts`
+  // =========================================================================
+  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
+  const cx = (minVX + maxVX + 1) * 0.5;
+  const cz = (minVZ + maxVZ + 1) * 0.5;
+  const local = (x, y, z) =>
+    Object.freeze([
+      r4((x - cx) * VOXEL_SIZE),
+      r4((y - minVY) * VOXEL_SIZE),
+      r4((z - cz) * VOXEL_SIZE),
+    ]);
+
+  const clothParts = Object.freeze(
+    clothSpecs.map((cs, idx) => {
+      const part = {
+        position: local(cs.pos[0], cs.pos[1], cs.pos[2]),
+        size: Object.freeze(cs.size),
+        tint: cs.tint,
+        pin: cs.pin,
+        amplitude: cs.amplitude,
+        phase: r3(idx * 0.83),
+      };
+      if (cs.rotation) {
+        part.rotation = Object.freeze(cs.rotation.map((v) => r4(v)));
+      }
+      return Object.freeze(part);
+    })
+  );
+
+  return finish(entryId, g, ctx, {
+    facadePlan,
+    interiorMeta,
+    clothParts,
+    groundOffsetY: 0,
+  });
+}
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  spec,
+  build,
+});

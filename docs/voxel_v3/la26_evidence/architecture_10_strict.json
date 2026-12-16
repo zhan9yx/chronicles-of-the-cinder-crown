@@ -1,0 +1,732 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA26-homeland10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c6_homeland_dragon_basalt_dwelling",
+      "shortName": "dragon_basalt_dwelling",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_basalt_dwelling.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -0.875,
+          "z": -3.9375
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 9.625,
+          "z": 3.9375
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 152220,
+      "lod1Vertices": 73200,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 154032,
+        "calls": 4,
+        "triangles": 79038
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 182.814,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 56.641,
+            "relief": 0.563,
+            "contrast": 0.155,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 56.641,
+            "relief": 0.568,
+            "contrast": 0.145,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 34.766,
+            "relief": 0.56,
+            "contrast": 0.149,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 34.766,
+            "relief": 0.506,
+            "contrast": 0.131,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_dragon_magma_forge_shed",
+      "shortName": "dragon_magma_forge_shed",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_magma_forge_shed.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.75,
+          "y": -0.875,
+          "z": -4.5625
+        },
+        "max": {
+          "x": 4.75,
+          "y": 9.4375,
+          "z": 4.5625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 75716,
+      "lod1Vertices": 36940,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 77496,
+        "calls": 5,
+        "triangles": 40770
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "waterBasin": {
+        "kind": "dragon_quenching_trough",
+        "shape": "rect",
+        "minX": -3.1875,
+        "maxX": -2.1875,
+        "minY": 0.1875,
+        "maxY": 0.8125,
+        "waterLevelY": 0.6875,
+        "minZ": 1.5625,
+        "maxZ": 2.3125
+      },
+      "survey": {
+        "areaM2": 161.836,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 41.855,
+            "relief": 0.608,
+            "contrast": 0.109,
+            "blankM": 1.188
+          },
+          "rear": {
+            "areaM2": 41.855,
+            "relief": 0.56,
+            "contrast": 0.147,
+            "blankM": 1.313
+          },
+          "left": {
+            "areaM2": 39.063,
+            "relief": 0.547,
+            "contrast": 0.152,
+            "blankM": 1.188
+          },
+          "right": {
+            "areaM2": 39.063,
+            "relief": 0.51,
+            "contrast": 0.106,
+            "blankM": 1.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_dragon_obsidian_ware_stall",
+      "shortName": "dragon_obsidian_ware_stall",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_dragon_obsidian_ware_stall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -6.2188,
+          "y": -0.875,
+          "z": -4.5313
+        },
+        "max": {
+          "x": 6.2188,
+          "y": 7.6875,
+          "z": 4.5313
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 81460,
+      "lod1Vertices": 48016,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 83240,
+        "calls": 4,
+        "triangles": 43642
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 120.61,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 36.313,
+            "relief": 0.812,
+            "contrast": 0.063,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 36.313,
+            "relief": 0.657,
+            "contrast": 0.06,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 23.992,
+            "relief": 0.636,
+            "contrast": 0.083,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 23.992,
+            "relief": 0.636,
+            "contrast": 0.083,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_demon_slate_cottage",
+      "shortName": "demon_slate_cottage",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_slate_cottage.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.8125,
+          "y": -0.875,
+          "z": -4.125
+        },
+        "max": {
+          "x": 4.8125,
+          "y": 10.6875,
+          "z": 4.125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 176804,
+      "lod1Vertices": 83332,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 178608,
+        "calls": 5,
+        "triangles": 91326
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 22
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 169.15,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 46.512,
+            "relief": 0.602,
+            "contrast": 0.018,
+            "blankM": 1.438
+          },
+          "rear": {
+            "areaM2": 46.512,
+            "relief": 0.48,
+            "contrast": 0.036,
+            "blankM": 1.313
+          },
+          "left": {
+            "areaM2": 38.063,
+            "relief": 0.517,
+            "contrast": 0.018,
+            "blankM": 1.313
+          },
+          "right": {
+            "areaM2": 38.063,
+            "relief": 0.523,
+            "contrast": 0.034,
+            "blankM": 1.063
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_demon_ravine_watchpost",
+      "shortName": "demon_ravine_watchpost",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_ravine_watchpost.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.0938,
+          "y": -0.875,
+          "z": -4
+        },
+        "max": {
+          "x": 5.0938,
+          "y": 11.3125,
+          "z": 4
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 188244,
+      "lod1Vertices": 81316,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 190056,
+        "calls": 4,
+        "triangles": 97050
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 179.688,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 55.078,
+            "relief": 0.491,
+            "contrast": 0.129,
+            "blankM": 1.313
+          },
+          "rear": {
+            "areaM2": 55.078,
+            "relief": 0.525,
+            "contrast": 0.144,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 34.766,
+            "relief": 0.521,
+            "contrast": 0.133,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 34.766,
+            "relief": 0.521,
+            "contrast": 0.134,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_demon_crystal_sundry_stall",
+      "shortName": "demon_crystal_sundry_stall",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_demon_crystal_sundry_stall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -0.875,
+          "z": -4.625
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 8.1875,
+          "z": 4.625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 72208,
+      "lod1Vertices": 33908,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 73988,
+        "calls": 5,
+        "triangles": 39016
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 147.078,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.617,
+            "relief": 0.678,
+            "contrast": 0.11,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 37.617,
+            "relief": 0.632,
+            "contrast": 0.134,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 35.922,
+            "relief": 0.593,
+            "contrast": 0.146,
+            "blankM": 1.313
+          },
+          "right": {
+            "areaM2": 35.922,
+            "relief": 0.636,
+            "contrast": 0.096,
+            "blankM": 1.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_harbor_shipwood_cot",
+      "shortName": "harbor_shipwood_cot",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_shipwood_cot.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -6.1563,
+          "y": -0.875,
+          "z": -4.4375
+        },
+        "max": {
+          "x": 6.1563,
+          "y": 7.75,
+          "z": 4.4375
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 101832,
+      "lod1Vertices": 55816,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 103620,
+        "calls": 4,
+        "triangles": 53832
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 120.406,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 36.383,
+            "relief": 0.809,
+            "contrast": 0.055,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 36.383,
+            "relief": 0.68,
+            "contrast": 0.111,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 23.82,
+            "relief": 0.634,
+            "contrast": 0.126,
+            "blankM": 1.125
+          },
+          "right": {
+            "areaM2": 23.82,
+            "relief": 0.587,
+            "contrast": 0.147,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_harbor_hawser_waystation",
+      "shortName": "harbor_hawser_waystation",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_hawser_waystation.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -0.875,
+          "z": -3.875
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 11.25,
+          "z": 3.875
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 130712,
+      "lod1Vertices": 70920,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 132540,
+        "calls": 4,
+        "triangles": 68292
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 28
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 182.814,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 56.641,
+            "relief": 0.63,
+            "contrast": 0.144,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 56.641,
+            "relief": 0.554,
+            "contrast": 0.108,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 34.766,
+            "relief": 0.523,
+            "contrast": 0.108,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 34.766,
+            "relief": 0.523,
+            "contrast": 0.108,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_homeland_harbor_canvas_seafood_stall",
+      "shortName": "harbor_canvas_seafood_stall",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/homeland_spawns_villages/la26_harbor_canvas_seafood_stall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.7188,
+          "y": -0.875,
+          "z": -3.8125
+        },
+        "max": {
+          "x": 4.7188,
+          "y": 7.4375,
+          "z": 3.8125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 110416,
+      "lod1Vertices": 56944,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 112482,
+        "calls": 5,
+        "triangles": 58600
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 16
+      },
+      "waterBasin": {
+        "kind": "live_fish_stone_trough",
+        "dryCarvedCavity": true,
+        "surfaceHeightMeters": 0.5,
+        "widthMeters": 0.375,
+        "depthMeters": 1.125,
+        "cavityDepthMeters": 0.375
+      },
+      "survey": {
+        "areaM2": 97.508,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 31.094,
+            "relief": 0.665,
+            "contrast": 0.105,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 31.094,
+            "relief": 0.618,
+            "contrast": 0.094,
+            "blankM": 1
+          },
+          "left": {
+            "areaM2": 17.66,
+            "relief": 0.591,
+            "contrast": 0.1,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 17.66,
+            "relief": 0.588,
+            "contrast": 0.1,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_rural_shanty_thatch_lean_to_hovel",
+      "shortName": "shanty_thatch_lean_to_hovel",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_rural/la26_shanty_thatch_lean_to_hovel.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.7188,
+          "y": -0.875,
+          "z": -4.125
+        },
+        "max": {
+          "x": 4.7188,
+          "y": 6.8125,
+          "z": 4.125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 150360,
+      "lod1Vertices": 53368,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 152140,
+        "calls": 5,
+        "triangles": 78092
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 115.28,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 30.273,
+            "relief": 0.702,
+            "contrast": 0.142,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 30.273,
+            "relief": 0.616,
+            "contrast": 0.223,
+            "blankM": 0.5
+          },
+          "left": {
+            "areaM2": 27.367,
+            "relief": 0.717,
+            "contrast": 0.189,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 27.367,
+            "relief": 0.678,
+            "contrast": 0.218,
+            "blankM": 0.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}
