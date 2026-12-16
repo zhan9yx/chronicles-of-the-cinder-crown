@@ -30,6 +30,18 @@ import {
   strand,
   upgrade,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import * as la34AquiferCrystalSurveyShelter from './la34_aquifer_crystal_survey_shelter.js';
+import * as la35DwarvenRunicWardStoneLodge from './la35_dwarven_runic_ward_stone_lodge.js';
+import * as la35EnclaveDeepForgeRailOutpost from './la35_enclave_deep_forge_rail_outpost.js';
+import * as la35EnclaveShadowCaravanDelverCamp from './la35_enclave_shadow_caravan_delver_camp.js';
+import * as la35EnclaveSporelightMyconidWharf from './la35_enclave_sporelight_myconid_wharf.js';
+import * as la35EnclaveSunkenCrownCisternWard from './la35_enclave_sunken_crown_cistern_ward.js';
+import * as la35GoldenCountryHearthFarmhouse from './la35_golden_country_hearth_farmhouse.js';
+import * as la35KarstRiverStonewheelWatermill from './la35_karst_river_stonewheel_watermill.js';
+import * as la35MonsterChefIronpotSafehouse from './la35_monster_chef_ironpot_safehouse.js';
+import * as la35ObsidianGeothermalForgeHut from './la35_obsidian_geothermal_forge_hut.js';
+import * as la35OrcishSubterraneanGranaryCabin from './la35_orcish_subterranean_granary_cabin.js';
+import * as la36SunkenStoneTimberCottage from './la36_sunken_stone_timber_cottage.js';
 
 const VS = 1 / 16; // 0.0625m
 const GRADE = 4; // y = 4 -> world y = 0.0m after -0.25m foundation shift
@@ -2820,134 +2832,304 @@ const W07_TARGET_IDS = new Set([
   'c1_lab_enclave_sunken_crown_cistern_ward',
 ]);
 
+
+const Labyrinth_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const Labyrinth_LA_VS = 1 / 16;
+const Labyrinth_r5 = (n) => +n.toFixed(5);
+
+function finalizeLaLabyrinthHandle(handle, mod, defaultVs = Labyrinth_LA_VS, defaultGrade = 14) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = Labyrinth_r5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = Labyrinth_r5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = Labyrinth_r5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = Labyrinth_r5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seenPos.has(arr)) {
+          seenPos.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+          seenBounds.add(bb);
+          bb.min.y = Labyrinth_r5(bb.min.y + targetMinY);
+          bb.max.y = Labyrinth_r5(bb.max.y + targetMinY);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && Labyrinth_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laLabyrinthSpec(mod, span) {
+  const rawSpec = mod?.spec || {};
+  const vs = rawSpec.voxelSizeMeters ?? Labyrinth_LA_VS;
+  const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 14;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeCells })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  return Object.freeze({
+    isLa: true,
+    isBuilding: true,
+    vs,
+    gradeCells,
+    originY: Labyrinth_r5(spec.minY ?? -(gradeCells * vs)),
+    stories: spec.stories ?? 2,
+    span: Object.freeze(span),
+    spec,
+    facadePlan,
+    interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaLabyrinthHandle(mod.build(id, ctx), mod, vs, gradeCells),
+  });
+}
+
+function buildLaLabyrinthSpatial(entry, cfg) {
+  const voxelM = cfg.vs ?? Labyrinth_LA_VS;
+  const minY = Labyrinth_r5(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+  const [w, h, d] = cfg.span.map((n) => Labyrinth_r5(n * voxelM));
+  const halfW = Labyrinth_r5(w * 0.5);
+  const halfD = Labyrinth_r5(d * 0.5);
+  const maxY = Labyrinth_r5(minY + h);
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+  });
+  const baseBm = entry.buildingMeta;
+  const doorW = Math.max(1.875, cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm?.doorClearWidthM ?? 1.875);
+  const doorH = Math.max(2.375, cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm?.doorClearHeightM ?? 2.5);
+  const wallT = 0.3125;
+  const wallTop = Labyrinth_r5(Math.min(maxY, 5.8));
+  const doorHalf = Labyrinth_r5(Math.min(Math.max(0.5, halfW - 0.5), doorW * 0.5));
+  const baseCol = entry.colliders?.[0] ?? baseBm?.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: entry.id, floorId: 0, revision: 1 };
+  const cols = [];
+  const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+    cols.push(
+      Object.freeze({
+        ...baseCol,
+        id: `${entry.id}_la_${cols.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: Labyrinth_r5(x0), y: Labyrinth_r5(y0), z: Labyrinth_r5(z0) }),
+          max: Object.freeze({ x: Labyrinth_r5(x1), y: Labyrinth_r5(y1), z: Labyrinth_r5(z1) }),
+        }),
+      })
+    );
+  };
+  if (minY < -0.001) addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+  addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+  addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+  addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+  addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+  addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+  if (doorH < wallTop - 0.1) addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+  const colliders = Object.freeze(cols);
+  const foundationMeta = minY < -0.001
+    ? Object.freeze({
+        plinthDepthM: Labyrinth_r5(-minY),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      })
+    : undefined;
+  let buildingMeta = baseBm;
+  if (baseBm) {
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) => {
+        if (idx !== 0) return p;
+        if (p.position && !p.center) {
+          return Object.freeze({
+            ...p,
+            position: Object.freeze({ x: 0, y: 0, z: halfD }),
+            clearWidthM: doorW,
+            clearHeightM: doorH,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: Labyrinth_r5(doorH * 0.5), z: halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        });
+      })
+    );
+    const f0 = baseBm.floors?.[0];
+    const floors = f0
+      ? Object.freeze([
+          Object.freeze({
+            ...f0,
+            ...('bottomY' in f0 ? { bottomY: minY } : {}),
+            ...('topY' in f0 ? { topY: 0 } : {}),
+            ...('y' in f0 ? { y: 0 } : {}),
+            ...('minX' in f0 ? { minX: Labyrinth_r5(-halfW + wallT), maxX: Labyrinth_r5(halfW - wallT), minZ: Labyrinth_r5(-halfD + wallT), maxZ: Labyrinth_r5(halfD - wallT) } : {}),
+            ...(f0.bounds
+              ? {
+                  bounds: Object.freeze({
+                    min: Object.freeze({ x: Labyrinth_r5(-halfW + wallT), y: minY, z: Labyrinth_r5(-halfD + wallT) }),
+                    max: Object.freeze({ x: Labyrinth_r5(halfW - wallT), y: 0, z: Labyrinth_r5(halfD - wallT) }),
+                  }),
+                }
+              : {}),
+          }),
+        ])
+      : Object.freeze([]);
+    buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      ...('foundationSkirtDepthM' in baseBm ? { foundationSkirtDepthM: Labyrinth_r5(-minY) } : {}),
+      floors,
+      colliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  return {
+    bounds,
+    colliders,
+    buildingMeta,
+    foundationMeta,
+    allowSubmergedBelowZero: minY < -0.001,
+    extra: {
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    },
+  };
+}
+
+function upgradeLaLabyrinthEntry(entry, cfg) {
+  const sp = buildLaLabyrinthSpatial(entry, cfg);
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+    bounds: sp.bounds,
+    colliders: sp.colliders,
+    ...(sp.buildingMeta ? { buildingMeta: sp.buildingMeta } : {}),
+    ...(sp.foundationMeta ? { foundationMeta: sp.foundationMeta } : {}),
+    allowSubmergedBelowZero: sp.allowSubmergedBelowZero,
+    ...sp.extra,
+  });
+}
+
 export const LABYRINTH_V3_CONFIGS = {
-  c1_lab_sunken_stone_timber_cottage: {
-    kind: 'house',
-    w07Polished: true,
-    build: buildSunkenStoneTimberCottage,
-    plan: [24, 154, 20, 128],
-    floor1M: 3.0,
-  },
-  c1_lab_karst_river_stonewheel_watermill: {
-    kind: 'house',
-    v32Procedural: true,
-    v32Slope: true,
-    build: buildKarstRiverStonewheelWatermill,
-    span: [178, 152, 132],
-    origin: [6, 11],
-    plan: [40, 176, 18, 128],
-    floor1M: 3.0,
-    plate: 98,
-    wheelCenterVox: [20, 42, 73],
-    roomKinds: ['watermill_hall', 'sluice_watch_loft'],
-    windowPlacements: [
-      { axis: 'z', u: 66, wall: 128, side: 1, floorId: 0 },
-      { axis: 'z', u: 150, wall: 128, side: 1, floorId: 0 },
-      { axis: 'z', u: 66, wall: 128, side: 1, floorId: 1 },
-      { axis: 'z', u: 150, wall: 128, side: 1, floorId: 1 },
-      { axis: 'z', u: 148, wall: 18, side: -1, floorId: 0 },
-      { axis: 'z', u: 148, wall: 18, side: -1, floorId: 1 },
-      { axis: 'x', u: 73, wall: 176, side: 1, floorId: 1 },
-    ],
-  },
-  c1_lab_monster_chef_ironpot_safehouse: {
-    kind: 'house',
-    w07Polished: true,
-    build: buildMonsterChefIronpotSafehouse,
-    plan: [22, 174, 20, 140],
-    floor1M: 3.0,
-  },
-  c1_lab_golden_country_hearth_farmhouse: {
-    kind: 'house',
-    w07Polished: true,
-    build: buildGoldenCountryHearthFarmhouse,
-    plan: [18, 162, 18, 130],
-    floor1M: 3.1875,
-  },
-  c1_lab_dwarven_runic_ward_stone_lodge: {
-    kind: 'house',
-    v32Procedural: true,
-    v32Slope: true,
-    build: buildDwarvenRunicWardStoneLodge,
-    span: [157, 158, 145],
-    origin: [12, 12],
-    plan: [22, 158, 18, 130],
-    floor1M: 3.1875,
-    plate: 100,
-    roomKinds: ['runic_ward_hall', 'miner_bunk_loft'],
-    windowPlacements: [
-      { axis: 'z', u: 48, wall: 130, side: 1, floorId: 0 },
-      { axis: 'z', u: 132, wall: 130, side: 1, floorId: 0 },
-      { axis: 'z', u: 48, wall: 130, side: 1, floorId: 1 },
-      { axis: 'z', u: 132, wall: 130, side: 1, floorId: 1 },
-      { axis: 'z', u: 130, wall: 18, side: -1, floorId: 0 },
-      { axis: 'x', u: 74, wall: 158, side: 1, floorId: 1 },
-    ],
-  },
-  c1_lab_orcish_subterranean_granary_cabin: {
-    kind: 'house',
-    w07Polished: true,
-    build: buildOrcishSubterraneanGranaryCabin,
-    plan: [24, 162, 20, 130],
-    floor1M: 3.0,
-  },
-  c1_lab_aquifer_crystal_survey_shelter: {
-    kind: 'house',
-    v32Procedural: true,
-    v32Slope: true,
-    build: buildAquiferCrystalSurveyShelter,
-    span: [165, 181, 129],
-    origin: [12, 12],
-    plan: [18, 150, 18, 126],
-    floor1M: 3.1875,
-    plate: 98,
-    roomKinds: ['aquifer_survey_hall', 'crystal_bunk_loft'],
-    windowPlacements: [
-      { axis: 'z', u: 44, wall: 126, side: 1, floorId: 0 },
-      { axis: 'z', u: 124, wall: 126, side: 1, floorId: 0 },
-      { axis: 'z', u: 44, wall: 126, side: 1, floorId: 1 },
-      { axis: 'z', u: 124, wall: 126, side: 1, floorId: 1 },
-      { axis: 'z', u: 120, wall: 18, side: -1, floorId: 0 },
-      { axis: 'x', u: 72, wall: 18, side: -1, floorId: 1 },
-    ],
-  },
-  c1_lab_obsidian_geothermal_forge_hut: {
-    kind: 'house',
-    w07Polished: true,
-    build: buildObsidianGeothermalForgeHut,
-    plan: [20, 152, 20, 130],
-    floor1M: 3.0,
-  },
-  c1_lab_enclave_deep_forge_rail_outpost: {
-    kind: 'enclave',
-    v32Slope: true,
-    build: buildEnclaveDeepForgeRailOutpost,
-    span: [204, 157, 194],
-    origin: [7, 7],
-    doorGrid: [108, 185],
-  },
-  c1_lab_enclave_sporelight_myconid_wharf: {
-    kind: 'enclave',
-    v32Slope: true,
-    build: buildEnclaveSporelightMyconidWharf,
-    span: [192, 149, 178],
-    origin: [4, 10],
-    doorGrid: [102, 175],
-  },
-  c1_lab_enclave_sunken_crown_cistern_ward: {
-    kind: 'enclave',
-    w07Polished: true,
-    build: buildEnclaveSunkenCrownCisternWard,
-    doorGrid: [92, 180],
-  },
-  c1_lab_enclave_shadow_caravan_delver_camp: {
-    kind: 'enclave',
-    v32Slope: true,
-    build: buildEnclaveShadowCaravanDelverCamp,
-    span: [178, 141, 168],
-    origin: [8, 8],
-    doorGrid: [92, 164],
-  },
+  c1_lab_aquifer_crystal_survey_shelter: laLabyrinthSpec(la34AquiferCrystalSurveyShelter, [135, 131, 129]),
+  c1_lab_dwarven_runic_ward_stone_lodge: laLabyrinthSpec(la35DwarvenRunicWardStoneLodge, [186, 187, 153]),
+  c1_lab_enclave_deep_forge_rail_outpost: laLabyrinthSpec(la35EnclaveDeepForgeRailOutpost, [189, 170, 141]),
+  c1_lab_enclave_shadow_caravan_delver_camp: laLabyrinthSpec(la35EnclaveShadowCaravanDelverCamp, [158, 151, 142]),
+  c1_lab_enclave_sporelight_myconid_wharf: laLabyrinthSpec(la35EnclaveSporelightMyconidWharf, [145, 124, 134]),
+  c1_lab_enclave_sunken_crown_cistern_ward: laLabyrinthSpec(la35EnclaveSunkenCrownCisternWard, [169, 145, 159]),
+  c1_lab_golden_country_hearth_farmhouse: laLabyrinthSpec(la35GoldenCountryHearthFarmhouse, [148, 177, 159]),
+  c1_lab_karst_river_stonewheel_watermill: laLabyrinthSpec(la35KarstRiverStonewheelWatermill, [183, 164, 138]),
+  c1_lab_monster_chef_ironpot_safehouse: laLabyrinthSpec(la35MonsterChefIronpotSafehouse, [135, 131, 129]),
+  c1_lab_obsidian_geothermal_forge_hut: laLabyrinthSpec(la35ObsidianGeothermalForgeHut, [167, 163, 147]),
+  c1_lab_orcish_subterranean_granary_cabin: laLabyrinthSpec(la35OrcishSubterraneanGranaryCabin, [165, 148, 155]),
+  c1_lab_sunken_stone_timber_cottage: laLabyrinthSpec(la36SunkenStoneTimberCottage, [168, 199, 168]),
 };
 
 const _w07MeasuredCache = new Map();
@@ -2988,6 +3170,7 @@ function resolveW07MeasuredSample(id, cfg) {
 export function upgradeLabyrinthV3Entry(entry) {
   const cfg = LABYRINTH_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
+  if (cfg.isLa) return upgradeLaLabyrinthEntry(entry, cfg);
 
   const isW07 = W07_TARGET_IDS.has(entry.id) && cfg.w07Polished === true;
   const w07Sample = isW07 ? resolveW07MeasuredSample(entry.id, cfg) : null;

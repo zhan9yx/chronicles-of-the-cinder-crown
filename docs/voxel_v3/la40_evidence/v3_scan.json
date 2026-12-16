@@ -1,0 +1,66 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA40-b3",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "emissiveGlassViolations": 0,
+    "spacedMiddleDotViolations": 0,
+    "totalDefects": 0
+  },
+  "entries": [
+    {
+      "entryId": "c9_dws_str_runic_pivot_stonewall",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_runic_pivot_stonewall.js",
+      "foundationMinY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "groundOffsetY": 0,
+      "stories": 1,
+      "rooms": 3,
+      "hasEmissiveGlass": false,
+      "hasSpacedMiddleDot": false,
+      "lod1Valid": true,
+      "budgetValid": true,
+      "weakFaces": [],
+      "defects": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_str_stalactite_curtain_arch",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_stalactite_curtain_arch.js",
+      "foundationMinY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "groundOffsetY": 0,
+      "stories": 1,
+      "rooms": 1,
+      "hasEmissiveGlass": false,
+      "hasSpacedMiddleDot": false,
+      "lod1Valid": true,
+      "budgetValid": true,
+      "weakFaces": [],
+      "defects": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_str_star_refraction_plinth",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_star_refraction_plinth.js",
+      "foundationMinY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "groundOffsetY": 0,
+      "stories": 1,
+      "rooms": 2,
+      "hasEmissiveGlass": false,
+      "hasSpacedMiddleDot": false,
+      "lod1Valid": true,
+      "budgetValid": true,
+      "weakFaces": [],
+      "defects": [],
+      "status": "PASS"
+    }
+  ]
+}

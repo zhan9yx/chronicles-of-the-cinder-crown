@@ -1,0 +1,804 @@
+/**
+ * @file src/content/packs/labyrinth_structures/la35_monster_chef_ironpot_safehouse.js
+ * Session 4 LA35 #8 - Monster Chef Ironpot Safehouse (`c1_lab_monster_chef_ironpot_safehouse`).
+ *
+ * V3 Mastercraft 1-story subterranean labyrinth culinary safehouse (`VS = 1/16m`, `GRADE = 14`, `minY = -0.875m`):
+ * - Grounded Cobblestone Plinth, Hearth Base, Porch Piers, Drying Rack Footings & Wash Basin Base:
+ *   100% solid down to gy = 0.
+ * - Four-Facade Subterranean Tavern-Kitchen Relief: rough stone arched portal, hanging cast-iron cauldron
+ *   signboard, damp-proof eaves porch, exterior cured-meat & spice air-drying rack, dry-masonry vegetable wash
+ *   stone trough registered in `spec.waterBasin` (zero static water voxels), wide projecting stone chimney with
+ *   continuous hollow flue, kitchen door-curtains & culinary banners (`clothParts = 14`, pin top/left), wooden
+ *   mullion penetrating windows (`glassPanes = 18`), and copper-pot warm lanterns (`emissive_lamp`).
+ * - Walkable Interior & Real Hollow Flue: giant cast-iron stewpot hearth with hollow firebox and continuous
+ *   chimney flue registered in `facilities.hearths` (zero static flame or smoke voxels), butcher-block prep
+ *   table, ceramic spice-jar shelves, and dining stools.
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c1_lab_monster_chef_ironpot_safehouse';
+
+const VS = 1 / 16; // 0.0625m
+const GRADE = 14; // -0.875m slope-ready foundation depth
+const PLATE = 78; // Heavy timber-beam eaves plate (64 cells = 4.0m)
+
+// Main 1-story culinary safehouse envelope
+const A = 26;
+const B = 134;
+const C = 28;
+const D = 124;
+const MID = Math.floor((A + B) / 2); // 80
+const MID_Z = Math.floor((C + D) / 2); // 76
+
+const GRID_W = 160;
+const GRID_H = 136;
+const GRID_D = 152;
+
+const HALF_W = GRID_W / 2;
+const HALF_D = GRID_D / 2;
+const toWorldX = (gx) => +((gx - HALF_W) * VS).toFixed(5);
+const toWorldY = (gy) => +((gy - GRADE) * VS).toFixed(5);
+const toWorldZ = (gz) => +((gz - HALF_D) * VS).toFixed(5);
+
+// Left flank dry-masonry vegetable wash stone trough
+const WASH_X0 = A - 12; // 14
+const WASH_X1 = A - 3; // 23
+const WASH_Z0 = MID_Z + 4; // 80
+const WASH_Z1 = D - 12; // 112
+const WASH_FLOOR_GY = GRADE + 5;
+const WASH_RIM_GY = GRADE + 14;
+
+// Rear-right giant ironpot hearth & wide projecting stone chimney
+const HEARTH_X = B - 12; // 122
+const HEARTH_Z = C + 16; // 44
+const CHIM_X = B - 4; // 130 (wide projecting stone chimney stack bridging right wall)
+const CHIM_TOP_Y = PLATE + 44; // 122
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+const STORY1_M = +((PLATE - GRADE) * VS).toFixed(6); // 4.0m
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([STORY1_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(22 * VS).toFixed(5),
+    height: +(38 * VS).toFixed(5),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: MID,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: 22,
+    heightCells: 38,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 6) * VS).toFixed(5),
+    +((D - C - 6) * VS).toFixed(5),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'safehouse_dining_prep_hall',
+      name: '砧板案桌与餐凳歇脚前厅',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'labyrinth_dining_safehouse',
+    }),
+    Object.freeze({
+      id: 'giant_ironpot_hearth_kitchen',
+      name: '巨型铁锅灶台与香料陶罐厨房',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'monster_chef_kitchen',
+    }),
+  ]),
+});
+
+const waterBasinMeta = Object.freeze({
+  id: 'safehouse_wash_stone_trough',
+  dryMasonryCavity: true,
+  floorY: toWorldY(WASH_FLOOR_GY),
+  rimY: toWorldY(WASH_RIM_GY),
+  bounds: Object.freeze({
+    minX: toWorldX(WASH_X0 + 2),
+    maxX: toWorldX(WASH_X1 - 2),
+    minZ: toWorldZ(WASH_Z0 + 2),
+    maxZ: toWorldZ(WASH_Z1 - 2),
+  }),
+  inlet: Object.freeze([
+    toWorldX(WASH_X1),
+    toWorldY(WASH_RIM_GY + 1),
+    toWorldZ(Math.floor((WASH_Z0 + WASH_Z1) / 2)),
+  ]),
+  outlet: Object.freeze([
+    toWorldX(WASH_X0),
+    toWorldY(WASH_FLOOR_GY + 1),
+    toWorldZ(Math.floor((WASH_Z0 + WASH_Z1) / 2)),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'monster_chef_ironpot_safehouse',
+  category: 'building',
+  stories: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  minY: +(-(GRADE * VS)).toFixed(5),
+  waterBasin: waterBasinMeta,
+});
+
+function makeCobbleStone(loHex, hiHex) {
+  const base = paint('ashlar', hiHex);
+  const dark = shadeColorHex(loHex, 0.82);
+  const warm = shadeColorHex(hiHex, 1.06);
+  return (x, y, z) => {
+    const course = Math.floor(y / 5);
+    const seam = (((x * 3 + z * 5 + course * 7) % 12) + 12) % 12;
+    if (y % 5 === 0 || seam === 0) return dark;
+    if (((x + y + z) % 13) === 0) return warm;
+    return base(x, y, z);
+  };
+}
+
+function makeHeavyTimber(hex) {
+  const base = paint('timber', hex);
+  const grain = shadeColorHex(hex, 0.84);
+  return (x, y, z) => {
+    if (((x * 2 + y + z * 3) % 9) === 0) return grain;
+    return base(x, y, z);
+  };
+}
+
+function makeGridMapper(g) {
+  const halfW = g.dimX / 2;
+  const halfD = g.dimZ / 2;
+  return {
+    toX: (gx) => +((gx - halfW) * VS).toFixed(5),
+    toY: (gy) => +((gy - GRADE) * VS).toFixed(5),
+    toZ: (gz) => +((gz - halfD) * VS).toFixed(5),
+  };
+}
+
+function buildShellSpec(mapper, glassSpecs) {
+  const openings = [];
+  for (const w of glassSpecs) {
+    openings.push(
+      Object.freeze({
+        kind: 'window',
+        face: w.face,
+        center: Object.freeze([
+          mapper.toX(w.cx),
+          mapper.toY(w.cy),
+          mapper.toZ(w.cz),
+        ]),
+        sizeMeters: Object.freeze([
+          +(w.wCells * VS).toFixed(5),
+          +(w.hCells * VS).toFixed(5),
+        ]),
+      }),
+    );
+  }
+  openings.push(
+    Object.freeze({
+      kind: 'portal',
+      face: 'front',
+      center: Object.freeze([
+        mapper.toX(MID),
+        mapper.toY(GRADE + 19),
+        mapper.toZ(D),
+      ]),
+      sizeMeters: Object.freeze([
+        +(22 * VS).toFixed(5),
+        +(38 * VS).toFixed(5),
+      ]),
+    }),
+  );
+  return Object.freeze({
+    openings: Object.freeze(openings),
+  });
+}
+
+function drawCopperPotLantern(g, cx, topY, cz, ironHex, copperHex, lampHex) {
+  // Iron chain
+  g.box(cx, topY - 3, cz, cx, topY, cz, ironHex, 'forged_metal');
+  // Copper kettle-lid hood
+  g.box(cx - 2, topY - 5, cz - 2, cx + 2, topY - 4, cz + 2, copperHex, 'forged_metal');
+  // Warm amber kitchen glow core
+  g.box(cx - 1, topY - 10, cz - 1, cx + 1, topY - 6, cz + 1, lampHex, 'emissive_lamp');
+  // Lower copper bowl rim
+  g.box(cx - 2, topY - 11, cz - 2, cx + 2, topY - 11, cz + 2, copperHex, 'forged_metal');
+}
+
+function carveWoodMullionWindow(g, face, plane, uCenter, yBot, wHalf, hCells, frameFn, mullionFn, glassSpecs) {
+  const yTop = yBot + hCells;
+  const yMid = yBot + Math.floor(hCells / 2);
+  const isZFace = face === 'front' || face === 'rear';
+  const outSign = (face === 'front' || face === 'right') ? 1 : -1;
+
+  const spanBox = (u0, y0, u1, y1, dIn, dOut, mat, kind) => {
+    const pA = plane - outSign * dIn;
+    const pB = plane + outSign * dOut;
+    const p0 = Math.min(pA, pB);
+    const p1 = Math.max(pA, pB);
+    if (isZFace) {
+      g.box(u0, y0, p0, u1, y1, p1, mat, kind);
+    } else {
+      g.box(p0, y0, u0, p1, y1, u1, mat, kind);
+    }
+  };
+
+  // Carve penetrating opening
+  const cA = plane - outSign * 6;
+  const cB = plane + outSign * 3;
+  const c0 = Math.min(cA, cB);
+  const c1 = Math.max(cA, cB);
+  if (isZFace) {
+    g.clearBox(uCenter - wHalf, yBot, c0, uCenter + wHalf, yTop, c1);
+  } else {
+    g.clearBox(c0, yBot, uCenter - wHalf, c1, yTop, uCenter + wHalf);
+  }
+
+  // Thick timber sill & lintel
+  spanBox(uCenter - wHalf - 3, yBot - 3, uCenter + wHalf + 3, yBot, 2, 4, frameFn);
+  spanBox(uCenter - wHalf - 4, yTop, uCenter + wHalf + 4, yTop + 3, 2, 5, frameFn);
+  // Jambs
+  spanBox(uCenter - wHalf - 2, yBot, uCenter - wHalf, yTop, 2, 3, frameFn);
+  spanBox(uCenter + wHalf, yBot, uCenter + wHalf + 2, yTop, 2, 3, frameFn);
+  // Wooden mullions
+  spanBox(uCenter, yBot, uCenter, yTop, 1, 1, mullionFn);
+  spanBox(uCenter - wHalf, yMid, uCenter + wHalf, yMid, 1, 1, mullionFn);
+
+  glassSpecs.push({
+    face,
+    cx: isZFace ? uCenter : plane,
+    cy: yMid,
+    cz: isZFace ? plane : uCenter,
+    wCells: wHalf * 2,
+    hCells,
+  });
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+
+  // Subterranean Monster Chef Ironpot Safehouse Palette
+  const cobble = makeCobbleStone(0x524c46, 0x6b635a);
+  const cobbleDark = makeCobbleStone(0x3c3733, 0x4f4943);
+  const firebrick = makeCobbleStone(0x6e3a2c, 0x884c3a);
+  const plaster = paint('plaster', 0xcabca4);
+  const timber = makeHeavyTimber(0x4a3222);
+  const timberLight = makeHeavyTimber(0x704e34);
+  const roofTile = paint('tile', 0x6c3e2e);
+  const roofRidge = paint('tile', 0x4e2d22);
+  const castIron = 0x26292e;
+  const copperHex = 0xbd6e3c;
+  const brassHex = 0xc89a44;
+  const curedMeat = 0x8e3a2e;
+  const herbGreen = 0x4e7442;
+  const spiceGold = 0xc49434;
+  const jarCobalt = 0x3b5878;
+  const lampHex = 0xffbe62;
+
+  const glassSpecs = [];
+
+  // ---------------------------------------------------------------------------
+  // 1. SOLID GROUNDED COBBLESTONE PLINTH & PORCH STEPS (100% solid down to gy = 0)
+  // ---------------------------------------------------------------------------
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D + 4, cobble);
+  g.box(A - 6, 0, C - 6, B + 6, GRADE - 3, D + 6, cobbleDark);
+  // Interior flagstone kitchen floor
+  g.box(A + 3, GRADE - 1, C + 3, B - 3, GRADE, D - 3, cobble);
+
+  // Front damp-proof porch terrace & stone steps (solid down to gy = 0)
+  g.box(A + 4, 0, D + 4, B - 4, GRADE, D + 14, cobble);
+  g.box(MID - 18, 0, D + 15, MID + 18, GRADE - 3, D + 18, cobbleDark);
+  g.box(MID - 20, 0, D + 19, MID + 20, GRADE - 6, D + 21, cobbleDark);
+  // Porch corner stone piers grounded to gy = 0
+  g.box(A + 3, 0, D + 10, A + 10, GRADE + 10, D + 15, cobbleDark);
+  g.box(B - 10, 0, D + 10, B - 3, GRADE + 10, D + 15, cobbleDark);
+
+  // ---------------------------------------------------------------------------
+  // 2. ROUGH-STONE & PLASTER WALLS WITH HEAVY TIMBER BELTS
+  // ---------------------------------------------------------------------------
+  // Front wall (z = D-4..D)
+  g.box(A, GRADE + 1, D - 4, B, GRADE + 18, D, cobble);
+  g.box(A, GRADE + 19, D - 4, B, PLATE, D, plaster);
+  // Rear wall (z = C..C+4)
+  g.box(A, GRADE + 1, C, B, GRADE + 18, C + 4, cobble);
+  g.box(A, GRADE + 19, C, B, PLATE, C + 4, plaster);
+  // Left wall (x = A..A+4)
+  g.box(A, GRADE + 1, C, A + 4, GRADE + 18, D, cobble);
+  g.box(A, GRADE + 19, C, A + 4, PLATE, D, plaster);
+  // Right wall (x = B-4..B)
+  g.box(B - 4, GRADE + 1, C, B, GRADE + 18, D, cobble);
+  g.box(B - 4, GRADE + 19, C, B, PLATE, D, plaster);
+
+  // Heavy horizontal timber belt courses
+  for (const by of [GRADE + 18, GRADE + 44, PLATE - 3]) {
+    g.box(A - 2, by, D - 5, B + 2, by + 2, D + 2, timber);
+    g.box(A - 2, by, C - 2, B + 2, by + 2, C + 5, timber);
+    g.box(A - 2, by, C - 2, A + 5, by + 2, D + 2, timber);
+    g.box(B - 5, by, C - 2, B + 2, by + 2, D + 2, timber);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 3. FOUR-FACADE STEPPED PIERS, ARCHED PORTAL & CAST-IRON CAULDRON SIGNBOARD
+  // ---------------------------------------------------------------------------
+  const frontWF = wallFrame(g, 'front', D);
+  const rearWF = wallFrame(g, 'rear', C);
+  const leftWF = wallFrame(g, 'left', A);
+  const rightWF = wallFrame(g, 'right', B);
+
+  for (const px of [A, A + 34, B - 34, B]) {
+    steppedPier(frontWF, { center: px, base: 0, spring: PLATE, half: 4, stone: cobbleDark, trim: timber });
+  }
+  for (const px of [A, A + 27, MID, B - 27, B]) {
+    steppedPier(rearWF, { center: px, base: 0, spring: PLATE, half: 4, stone: cobbleDark, trim: timber });
+  }
+  for (const pz of [C, C + 32, D - 32, D]) {
+    steppedPier(leftWF, { center: pz, base: 0, spring: PLATE, half: 4, stone: cobbleDark, trim: timber });
+    steppedPier(rightWF, { center: pz, base: 0, spring: PLATE, half: 4, stone: cobbleDark, trim: timber });
+  }
+
+  // Front rough-stone arched safehouse portal (width 22, height 38)
+  g.clearBox(MID - 11, GRADE + 1, D - 6, MID + 11, GRADE + 38, D + 3);
+  archRing(frontWF, {
+    center: MID,
+    spring: GRADE + 30,
+    radius: 14,
+    thickness: 4,
+    depth: 5,
+    stone: cobbleDark,
+    joint: timber,
+    key: copperHex,
+  });
+
+  // Front damp-proof eaves porch canopy & timber posts grounded on corner piers
+  g.box(A + 2, PLATE - 6, D + 1, B - 2, PLATE - 3, D + 15, roofTile);
+  g.box(A + 5, GRADE + 10, D + 12, A + 7, PLATE - 5, D + 14, timber);
+  g.box(B - 7, GRADE + 10, D + 12, B - 5, PLATE - 5, D + 14, timber);
+
+  // Hanging Cast-Iron Cauldron Signboard (铸铁锅形招牌) projecting over portal
+  g.box(MID - 1, PLATE - 10, D + 1, MID + 1, PLATE - 8, D + 19, castIron, 'forged_metal');
+  // Iron chain down to pot handle
+  g.box(MID, PLATE - 15, D + 16, MID, PLATE - 10, D + 16, castIron, 'forged_metal');
+  // Round cast-iron cauldron sign body
+  g.box(MID - 6, PLATE - 24, D + 15, MID + 6, PLATE - 17, D + 17, castIron, 'forged_metal');
+  g.box(MID - 4, PLATE - 26, D + 15, MID + 4, PLATE - 25, D + 17, castIron, 'forged_metal');
+  // Brass cauldron rim & ladle sticking out
+  g.box(MID - 7, PLATE - 17, D + 15, MID + 7, PLATE - 16, D + 17, brassHex, 'forged_metal');
+  g.box(MID + 2, PLATE - 16, D + 16, MID + 4, PLATE - 11, D + 16, copperHex, 'forged_metal');
+
+  // ---------------------------------------------------------------------------
+  // 4. EXTERIOR MEAT/SPICE DRYING RACK, DRY-MASONRY WASH TROUGH & FIREWOOD RACK
+  // ---------------------------------------------------------------------------
+  // Left flank meat & spice air-drying timber rack (x = A-11..A-4, z = C+12..MID_Z-2, grounded to gy = 0)
+  g.box(A - 10, 0, C + 12, A - 6, GRADE + 4, C + 16, cobbleDark);
+  g.box(A - 10, 0, MID_Z - 6, A - 6, GRADE + 4, MID_Z - 2, cobbleDark);
+  g.box(A - 9, GRADE + 5, C + 13, A - 7, GRADE + 38, C + 15, timber);
+  g.box(A - 9, GRADE + 5, MID_Z - 5, A - 7, GRADE + 38, MID_Z - 3, timber);
+  // Horizontal drying cross-poles
+  g.box(A - 9, GRADE + 34, C + 11, A - 7, GRADE + 36, MID_Z - 1, timberLight);
+  g.box(A - 9, GRADE + 20, C + 13, A - 7, GRADE + 22, MID_Z - 3, timberLight);
+  // Hanging cured meat slabs & dried herb/spice bundles
+  for (const mz of [C + 19, C + 26, C + 33]) {
+    g.box(A - 9, GRADE + 24, mz, A - 7, GRADE + 33, mz + 3, curedMeat);
+  }
+  for (const hz of [C + 21, C + 29]) {
+    g.box(A - 9, GRADE + 12, hz, A - 7, GRADE + 19, hz + 3, herbGreen);
+  }
+
+  // Left flank dry-masonry vegetable wash stone trough (zero static water voxels!)
+  g.box(WASH_X0, 0, WASH_Z0, WASH_X1, WASH_RIM_GY, WASH_Z1, cobbleDark);
+  g.box(WASH_X0 - 1, WASH_RIM_GY - 1, WASH_Z0 - 1, WASH_X1 + 1, WASH_RIM_GY, WASH_Z1 + 1, cobble);
+  g.clearBox(WASH_X0 + 2, WASH_FLOOR_GY, WASH_Z0 + 2, WASH_X1 - 2, WASH_RIM_GY + 2, WASH_Z1 - 2);
+  // Bronze water spout over dry-masonry trough
+  const washMidZ = Math.floor((WASH_Z0 + WASH_Z1) / 2);
+  g.box(WASH_X1 - 2, WASH_RIM_GY + 1, washMidZ - 1, A + 1, WASH_RIM_GY + 3, washMidZ + 1, copperHex, 'forged_metal');
+
+  // Right flank exterior stacked firewood rack (grounded to gy = 0)
+  g.box(B + 2, 0, MID_Z, B + 10, GRADE + 4, D - 10, cobbleDark);
+  g.box(B + 3, GRADE + 5, MID_Z + 2, B + 9, GRADE + 22, D - 12, timberLight);
+  g.box(B + 2, GRADE + 23, MID_Z - 1, B + 11, GRADE + 26, D - 9, roofTile);
+
+  // Rear exterior spice-barrel & root-cellar shelter (grounded to gy = 0)
+  g.box(MID - 16, 0, C - 10, MID + 16, GRADE + 4, C - 3, cobbleDark);
+  for (const bx of [MID - 12, MID - 2, MID + 8]) {
+    g.box(bx, GRADE + 5, C - 9, bx + 6, GRADE + 16, C - 4, timberLight);
+    g.box(bx, GRADE + 8, C - 9, bx + 6, GRADE + 9, C - 4, castIron, 'forged_metal');
+    g.box(bx, GRADE + 13, C - 9, bx + 6, GRADE + 14, C - 4, castIron, 'forged_metal');
+  }
+  g.box(MID - 18, GRADE + 24, C - 11, MID + 18, GRADE + 27, C - 1, roofTile);
+
+  // ---------------------------------------------------------------------------
+  // 5. 18 WOODEN-MULLION PENETRATING WINDOWS (glassPanes >= 16)
+  // ---------------------------------------------------------------------------
+  // Front facade: 2 lower + 2 upper (4)
+  carveWoodMullionWindow(g, 'front', D, A + 18, GRADE + 20, 6, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'front', D, B - 18, GRADE + 20, 6, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'front', D, A + 18, GRADE + 48, 6, 10, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'front', D, B - 18, GRADE + 48, 6, 10, timber, timberLight, glassSpecs);
+
+  // Rear facade: 2 lower + 2 upper (4)
+  carveWoodMullionWindow(g, 'rear', C, A + 14, GRADE + 20, 5, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'rear', C, A + 40, GRADE + 20, 6, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'rear', C, A + 14, GRADE + 48, 5, 10, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'rear', C, B - 40, GRADE + 48, 6, 10, timber, timberLight, glassSpecs);
+
+  // Left facade: 2 lower + 2 upper (4)
+  carveWoodMullionWindow(g, 'left', A, C + 16, GRADE + 20, 5, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'left', A, D - 16, GRADE + 20, 5, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'left', A, C + 16, GRADE + 48, 5, 10, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'left', A, D - 16, GRADE + 48, 5, 10, timber, timberLight, glassSpecs);
+
+  // Right facade: 1 lower front bay + 2 upper (3; rear-right hosts chimney)
+  carveWoodMullionWindow(g, 'right', B, D - 16, GRADE + 20, 5, 18, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'right', B, C + 44, GRADE + 48, 5, 10, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'right', B, D - 16, GRADE + 48, 5, 10, timber, timberLight, glassSpecs);
+
+  // ---------------------------------------------------------------------------
+  // 6. HEAVY TIMBER-BEAM PITCHED TILE ROOF + 3 GABLE/DORMER WINDOWS (18 total)
+  // ---------------------------------------------------------------------------
+  const overhangX = 11;
+  const overhangZ = 11;
+  const roofMinZ = C - overhangZ;
+  const roofMaxZ = D + overhangZ;
+  const roofHalfSpan = Math.floor((roofMaxZ - roofMinZ) / 2); // 59
+  const ridgeY = PLATE + 34;
+
+  for (let gz = roofMinZ; gz <= roofMaxZ; gz += 1) {
+    const dist = Math.abs(gz - MID_Z);
+    const t = Math.min(1, dist / roofHalfSpan);
+    const ySurf = Math.round(ridgeY - t * (ridgeY - PLATE));
+    const matFn = dist <= 3 ? roofRidge : roofTile;
+    g.box(A - overhangX, ySurf, gz, B + overhangX, ySurf + 3, gz, matFn);
+    if (dist % 14 === 0 && dist > 0) {
+      g.box(A - overhangX - 1, ySurf - 2, gz - 1, B + overhangX + 1, ySurf, gz + 1, timber);
+    }
+  }
+  g.box(A - overhangX - 2, ridgeY + 2, MID_Z - 2, B + overhangX + 2, ridgeY + 5, MID_Z + 2, roofRidge);
+
+  // Left & Right gables + gable windows (+2 panes -> 17)
+  for (let gz = C + 2; gz <= D - 2; gz += 1) {
+    const dist = Math.abs(gz - MID_Z);
+    const t = Math.min(1, dist / roofHalfSpan);
+    const ySurf = Math.round(ridgeY - t * (ridgeY - PLATE));
+    if (ySurf > PLATE + 2) {
+      g.box(A, PLATE + 1, gz, A + 4, ySurf, gz, plaster);
+      g.box(B - 4, PLATE + 1, gz, B, ySurf, gz, plaster);
+    }
+  }
+  carveWoodMullionWindow(g, 'left', A, MID_Z, PLATE + 6, 7, 12, timber, timberLight, glassSpecs);
+  carveWoodMullionWindow(g, 'right', B, MID_Z, PLATE + 6, 7, 12, timber, timberLight, glassSpecs);
+
+  // Rear dormer window (+1 pane -> 18 total)
+  g.box(MID - 11, PLATE + 4, C - 2, MID + 11, PLATE + 22, C + 10, plaster);
+  g.box(MID - 13, PLATE + 22, C - 4, MID + 13, PLATE + 25, C + 12, roofTile);
+  carveWoodMullionWindow(g, 'rear', C - 2, MID, PLATE + 7, 6, 11, timber, timberLight, glassSpecs);
+
+  // ---------------------------------------------------------------------------
+  // 7. GIANT CAST-IRON STEWPOT HEARTH & WIDE PROJECTING STONE CHIMNEY FLUE
+  //    (Real hollow firebox & continuous unobstructed vertical flue; zero static flame/smoke)
+  // ---------------------------------------------------------------------------
+  // Solid stone hearth & exterior chimney footing down to gy = 0
+  g.box(HEARTH_X - 9, 0, HEARTH_Z - 9, CHIM_X + 8, GRADE + 4, HEARTH_Z + 9, cobbleDark);
+  // Firebrick hearth masonry housing the giant ironpot (y = GRADE+5..GRADE+22)
+  g.box(HEARTH_X - 8, GRADE + 5, HEARTH_Z - 8, HEARTH_X + 8, GRADE + 22, HEARTH_Z + 8, firebrick);
+  // Wide projecting rough-stone chimney stack on right flank rising to CHIM_TOP_Y
+  g.box(CHIM_X - 6, GRADE + 5, HEARTH_Z - 7, CHIM_X + 7, CHIM_TOP_Y, HEARTH_Z + 7, cobble);
+  // Carve REAL HOLLOW FIREBOX chamber under the ironpot opening toward kitchen (-x / +z, zero static flame)
+  g.clearBox(HEARTH_X - 9, GRADE + 6, HEARTH_Z - 4, CHIM_X + 2, GRADE + 16, HEARTH_Z + 4);
+  // Carve REAL CONTINUOUS HOLLOW FLUE shaft rising straight out chimney top (zero static smoke)
+  g.clearBox(CHIM_X - 3, GRADE + 14, HEARTH_Z - 3, CHIM_X + 3, CHIM_TOP_Y + 4, HEARTH_Z + 3);
+  // Elevated stone chimney smoke-hood cap (4 corner piers + slab cap leaving open vents)
+  g.box(CHIM_X - 6, CHIM_TOP_Y + 1, HEARTH_Z - 7, CHIM_X - 4, CHIM_TOP_Y + 6, HEARTH_Z - 5, cobbleDark);
+  g.box(CHIM_X + 5, CHIM_TOP_Y + 1, HEARTH_Z - 7, CHIM_X + 7, CHIM_TOP_Y + 6, HEARTH_Z - 5, cobbleDark);
+  g.box(CHIM_X - 6, CHIM_TOP_Y + 1, HEARTH_Z + 5, CHIM_X - 4, CHIM_TOP_Y + 6, HEARTH_Z + 7, cobbleDark);
+  g.box(CHIM_X + 5, CHIM_TOP_Y + 1, HEARTH_Z + 5, CHIM_X + 7, CHIM_TOP_Y + 6, HEARTH_Z + 7, cobbleDark);
+  g.box(CHIM_X - 7, CHIM_TOP_Y + 6, HEARTH_Z - 8, CHIM_X + 8, CHIM_TOP_Y + 8, HEARTH_Z + 8, cobbleDark);
+
+  // Massive Cast-Iron Stewpot seated on top of hearth firebox (hollow empty cooking bowl)
+  g.box(HEARTH_X - 7, GRADE + 21, HEARTH_Z - 7, HEARTH_X + 5, GRADE + 31, HEARTH_Z + 7, castIron, 'forged_metal');
+  g.clearBox(HEARTH_X - 5, GRADE + 24, HEARTH_Z - 5, HEARTH_X + 3, GRADE + 33, HEARTH_Z + 5);
+  // Copper pot handles & giant iron stew ladle resting against rim
+  g.box(HEARTH_X - 8, GRADE + 28, HEARTH_Z - 2, HEARTH_X - 7, GRADE + 30, HEARTH_Z + 2, copperHex, 'forged_metal');
+  g.box(HEARTH_X - 2, GRADE + 26, HEARTH_Z + 3, HEARTH_X - 1, GRADE + 39, HEARTH_Z + 4, castIron, 'forged_metal');
+
+  // ---------------------------------------------------------------------------
+  // 8. WALKABLE INTERIOR (Butcher-Block Prep Table, Spice-Jar Shelves & Stools)
+  // ---------------------------------------------------------------------------
+  // Heavy butcher-block chopping table (front-left)
+  g.box(A + 16, GRADE + 1, D - 36, A + 44, GRADE + 14, D - 20, timber);
+  g.box(A + 15, GRADE + 15, D - 37, A + 45, GRADE + 17, D - 19, timberLight);
+  // Cleaver & spice mortar on butcher-block
+  g.box(A + 22, GRADE + 18, D - 30, A + 29, GRADE + 19, D - 26, castIron, 'forged_metal');
+  g.box(A + 34, GRADE + 18, D - 29, A + 38, GRADE + 21, D - 25, copperHex, 'forged_metal');
+  // Dining stools around table
+  for (const sx of [A + 20, A + 34]) {
+    g.box(sx, GRADE + 1, D - 16, sx + 6, GRADE + 9, D - 10, timberLight);
+  }
+
+  // Ceramic spice-jar shelves along rear wall (x = A+10..MID+4, z = C+6..C+14)
+  g.box(A + 10, GRADE + 1, C + 6, MID + 4, GRADE + 38, C + 14, timber);
+  g.clearBox(A + 12, GRADE + 4, C + 7, MID + 2, GRADE + 17, C + 15);
+  g.clearBox(A + 12, GRADE + 21, C + 7, MID + 2, GRADE + 34, C + 15);
+  // Terracotta, cobalt & saffron ceramic spice jars
+  const jarColors = [copperHex, jarCobalt, spiceGold, herbGreen, curedMeat];
+  for (let i = 0; i < 5; i += 1) {
+    const jx = A + 15 + i * 11;
+    g.box(jx, GRADE + 5, C + 8, jx + 5, GRADE + 12, C + 12, jarColors[i]);
+    g.box(jx + 1, GRADE + 22, C + 8, jx + 5, GRADE + 28, C + 12, jarColors[(i + 2) % 5]);
+  }
+
+  // ---------------------------------------------------------------------------
+  // 9. COPPER-POT WARM LANTERNS (铜锅暖灯, emissive_lamp)
+  // ---------------------------------------------------------------------------
+  // Front porch lanterns (2)
+  drawCopperPotLantern(g, MID - 18, PLATE - 7, D + 12, castIron, copperHex, lampHex);
+  drawCopperPotLantern(g, MID + 18, PLATE - 7, D + 12, castIron, copperHex, lampHex);
+  // Left & Right eaves lanterns (2)
+  drawCopperPotLantern(g, A - 8, PLATE - 4, MID_Z, castIron, copperHex, lampHex);
+  drawCopperPotLantern(g, B + 8, PLATE - 4, D - 18, castIron, copperHex, lampHex);
+  // Rear eaves lanterns (2)
+  drawCopperPotLantern(g, A + 27, PLATE - 4, C - 6, castIron, copperHex, lampHex);
+  drawCopperPotLantern(g, B - 27, PLATE - 4, C - 6, castIron, copperHex, lampHex);
+  // Interior dining hall & kitchen ceiling lanterns (2)
+  drawCopperPotLantern(g, MID - 6, PLATE - 5, D - 28, castIron, copperHex, lampHex);
+  drawCopperPotLantern(g, MID - 4, PLATE - 5, C + 24, castIron, copperHex, lampHex);
+
+  // ---------------------------------------------------------------------------
+  // 10. GLASS PANES, KITCHEN CURTAINS / CULINARY BANNERS (clothParts = 14) & HEARTH
+  // ---------------------------------------------------------------------------
+  const mapper = makeGridMapper(g);
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((w) => {
+      const isZFace = w.face === 'front' || w.face === 'rear';
+      const offset = w.face === 'front' ? 1 : w.face === 'rear' ? -1 : w.face === 'right' ? 1 : -1;
+      const gx = isZFace ? w.cx : w.cx + offset * 0.5;
+      const gz = isZFace ? w.cz + offset * 0.5 : w.cz;
+      return Object.freeze({
+        position: Object.freeze([mapper.toX(gx), mapper.toY(w.cy), mapper.toZ(gz)]),
+        size: Object.freeze([+(w.wCells * VS).toFixed(5), +(w.hCells * VS).toFixed(5)]),
+        rotationY: isZFace ? 0 : Math.PI / 2,
+        tint: 0xe6d4b0,
+        opacity: 0.42,
+      });
+    }),
+  );
+
+  // 14 kitchen noren door-curtains & culinary sign banners (clothParts >= 12, pin strictly 'top' or 'left')
+  const clothParts = Object.freeze([
+    // Front split kitchen noren door-curtains across entry portal (2)
+    Object.freeze({
+      position: Object.freeze([mapper.toX(MID - 5), mapper.toY(GRADE + 35), mapper.toZ(D + 2)]),
+      size: Object.freeze([0.65, 1.1]),
+      tint: 0x9e3428,
+      pin: 'top',
+      amplitude: 0.14,
+      phase: 0.1,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(MID + 5), mapper.toY(GRADE + 35), mapper.toZ(D + 2)]),
+      size: Object.freeze([0.65, 1.1]),
+      tint: 0x9e3428,
+      pin: 'top',
+      amplitude: 0.14,
+      phase: 1.0,
+    }),
+    // Front culinary sign banners flanking porch (4)
+    Object.freeze({
+      position: Object.freeze([mapper.toX(A + 8), mapper.toY(PLATE - 8), mapper.toZ(D + 15)]),
+      size: Object.freeze([0.85, 2.0]),
+      tint: 0xc88e34,
+      pin: 'top',
+      amplitude: 0.15,
+      phase: 0.4,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(B - 8), mapper.toY(PLATE - 8), mapper.toZ(D + 15)]),
+      size: Object.freeze([0.85, 2.0]),
+      tint: 0xc88e34,
+      pin: 'top',
+      amplitude: 0.15,
+      phase: 1.5,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(MID - 22), mapper.toY(PLATE - 7), mapper.toZ(D + 15)]),
+      size: Object.freeze([1.2, 0.85]),
+      tint: 0xd8c8a4,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 0.7,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(MID + 22), mapper.toY(PLATE - 7), mapper.toZ(D + 15)]),
+      size: Object.freeze([1.2, 0.85]),
+      tint: 0xd8c8a4,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 1.9,
+    }),
+    // Left flank drying-rack & wash-trough awnings (3)
+    Object.freeze({
+      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(C + 24)]),
+      size: Object.freeze([1.25, 1.45]),
+      tint: 0x9e3428,
+      pin: 'top',
+      amplitude: 0.13,
+      phase: 0.6,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(MID_Z + 12)]),
+      size: Object.freeze([1.25, 1.45]),
+      tint: 0x4b6e44,
+      pin: 'top',
+      amplitude: 0.13,
+      phase: 1.4,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(A - 10), mapper.toY(PLATE - 4), mapper.toZ(D - 18)]),
+      size: Object.freeze([1.15, 1.4]),
+      tint: 0xd8c8a4,
+      pin: 'top',
+      amplitude: 0.13,
+      phase: 2.2,
+    }),
+    // Right flank firewood-shelter & spice banners (3)
+    Object.freeze({
+      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 4), mapper.toZ(MID_Z + 8)]),
+      size: Object.freeze([1.2, 1.45]),
+      tint: 0xc88e34,
+      pin: 'top',
+      amplitude: 0.13,
+      phase: 0.5,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(B + 10), mapper.toY(PLATE - 4), mapper.toZ(D - 18)]),
+      size: Object.freeze([1.2, 1.45]),
+      tint: 0x9e3428,
+      pin: 'top',
+      amplitude: 0.13,
+      phase: 1.7,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(B + 8), mapper.toY(PLATE - 6), mapper.toZ(D - 4)]),
+      size: Object.freeze([0.8, 1.7]),
+      tint: 0x4b6e44,
+      pin: 'top',
+      amplitude: 0.15,
+      phase: 2.5,
+    }),
+    // Rear culinary banners (2)
+    Object.freeze({
+      position: Object.freeze([mapper.toX(A + 27), mapper.toY(PLATE - 6), mapper.toZ(C - 7)]),
+      size: Object.freeze([0.85, 1.75]),
+      tint: 0x9e3428,
+      pin: 'top',
+      amplitude: 0.15,
+      phase: 0.9,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(B - 27), mapper.toY(PLATE - 6), mapper.toZ(C - 7)]),
+      size: Object.freeze([0.85, 1.75]),
+      tint: 0xc88e34,
+      pin: 'top',
+      amplitude: 0.15,
+      phase: 2.1,
+    }),
+  ]);
+
+  const facilities = Object.freeze({
+    hearths: Object.freeze([
+      Object.freeze({
+        id: 'giant_ironpot_kitchen_hearth',
+        kind: 'ironpot_culinary_hearth',
+        position: Object.freeze([
+          mapper.toX(HEARTH_X),
+          mapper.toY(GRADE + 10),
+          mapper.toZ(HEARTH_Z),
+        ]),
+        flueTop: Object.freeze([
+          mapper.toX(CHIM_X),
+          mapper.toY(CHIM_TOP_Y + 2),
+          mapper.toZ(HEARTH_Z),
+        ]),
+      }),
+    ]),
+  });
+
+  const shellSpec = buildShellSpec(mapper, glassSpecs);
+  const foundationMeta = Object.freeze({
+    gradeCells: GRADE,
+    minY: +(-(GRADE * VS)).toFixed(5),
+    solidToGy0: true,
+  });
+
+  const extra = {
+    spec,
+    facadePlan,
+    interiorMeta: Object.freeze({ ...interiorMeta, shellSpec }),
+    shellSpec,
+    interiorMode: 'procedural',
+    foundationMeta,
+    facilities,
+    kineticParts: Object.freeze([]),
+    groundOffsetY: 0,
+    glassPanes,
+    clothParts,
+  };
+
+  const handle = finish(id, g, ctx, extra);
+
+  // Strict Y-offset shift directly on handle.object3D.buffers[i].positions[k + 1] + buf.bounds + object3D.bounds + handle.bounds
+  const yShift = -(GRADE * VS);
+  for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+    const buf = handle.object3D.buffers[i];
+    const pos = buf.positions;
+    for (let k = 0; k < pos.length; k += 3) {
+      pos[k + 1] += yShift;
+    }
+    if (buf.bounds) {
+      buf.bounds = {
+        min: {
+          x: buf.bounds.min.x,
+          y: +(buf.bounds.min.y + yShift).toFixed(5),
+          z: buf.bounds.min.z,
+        },
+        max: {
+          x: buf.bounds.max.x,
+          y: +(buf.bounds.max.y + yShift).toFixed(5),
+          z: buf.bounds.max.z,
+        },
+      };
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: handle.bounds.min.x,
+      y: +(handle.bounds.min.y + yShift).toFixed(5),
+      z: handle.bounds.min.z,
+    },
+    max: {
+      x: handle.bounds.max.x,
+      y: +(handle.bounds.max.y + yShift).toFixed(5),
+      z: handle.bounds.max.z,
+    },
+  };
+  handle.bounds = shiftedBounds;
+  handle.object3D.bounds = shiftedBounds;
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = extra.interiorMeta;
+  handle.kineticParts = [];
+  handle.facilities = facilities;
+  return handle;
+}

@@ -1,0 +1,249 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA40-b3",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 3,
+    "passed": 3,
+    "failed": 0,
+    "totalFacesSurveyed": 12,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c9_dws_str_runic_pivot_stonewall",
+      "shortName": "runic_pivot_stonewall",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_runic_pivot_stonewall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -0.875,
+          "z": -5
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 8.1875,
+          "z": 5
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 117608,
+      "lod1Vertices": 59624,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 119690,
+        "calls": 5,
+        "triangles": 62204
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 155.578,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 44.18,
+            "relief": 0.59,
+            "contrast": 0.098,
+            "blankM": 1.125
+          },
+          "rear": {
+            "areaM2": 44.18,
+            "relief": 0.566,
+            "contrast": 0.148,
+            "blankM": 1
+          },
+          "left": {
+            "areaM2": 33.609,
+            "relief": 0.585,
+            "contrast": 0.111,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 33.609,
+            "relief": 0.585,
+            "contrast": 0.111,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_str_stalactite_curtain_arch",
+      "shortName": "stalactite_curtain_arch",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_stalactite_curtain_arch.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -0.875,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 9.9375,
+          "z": 4.1563
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 139260,
+      "lod1Vertices": 63276,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 141644,
+        "calls": 5,
+        "triangles": 73518
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "waterBasin": {
+        "id": "karst_drip_catch_basin",
+        "floorY": 0.125,
+        "rimY": 0.625,
+        "bounds": {
+          "minX": -4,
+          "maxX": -3,
+          "minZ": -0.75,
+          "maxZ": 0.75
+        },
+        "outlets": [
+          {
+            "x": -3.5,
+            "y": 4.125,
+            "z": -0.313,
+            "label": "west_alcove_stalactite_drip_tip_north"
+          },
+          {
+            "x": -3.5,
+            "y": 4.125,
+            "z": 0.313,
+            "label": "west_alcove_stalactite_drip_tip_south"
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 148.056,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 43.223,
+            "relief": 0.699,
+            "contrast": 0.057,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 43.223,
+            "relief": 0.697,
+            "contrast": 0.056,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 30.805,
+            "relief": 0.703,
+            "contrast": 0.098,
+            "blankM": 1.063
+          },
+          "right": {
+            "areaM2": 30.805,
+            "relief": 0.702,
+            "contrast": 0.104,
+            "blankM": 1.063
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_str_star_refraction_plinth",
+      "shortName": "star_refraction_plinth",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_star_refraction_plinth.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.4063,
+          "y": -0.875,
+          "z": -5.4063
+        },
+        "max": {
+          "x": 5.4063,
+          "y": 10.6875,
+          "z": 5.4063
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 87464,
+      "lod1Vertices": 53268,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 89864,
+        "calls": 5,
+        "triangles": 47628
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 28
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 171.252,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 42.813,
+            "relief": 0.632,
+            "contrast": 0.079,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 42.813,
+            "relief": 0.632,
+            "contrast": 0.079,
+            "blankM": 0.938
+          },
+          "left": {
+            "areaM2": 42.813,
+            "relief": 0.629,
+            "contrast": 0.081,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 42.813,
+            "relief": 0.629,
+            "contrast": 0.081,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

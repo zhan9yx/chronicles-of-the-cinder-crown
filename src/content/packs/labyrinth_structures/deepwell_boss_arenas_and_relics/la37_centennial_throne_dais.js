@@ -1,0 +1,576 @@
+// Centennial Throne Altar Dais Hall (c8_dwb_mech_centennial_throne_dais)
+// 1-story monumental ancient imperial boss-arena baldachin sanctuary: 3-tier ceremonial stone
+// plinth & grand processional stairs with bronze guardian plinths, 4-face fluted megalithic
+// colonnade & ribbed stone baldachin dome with star-crown lantern, 3-step central dais bearing
+// an obsidian-and-bronze high-back throne & giant star-crown relief stone screen, 16 crimson-gold
+// canopy draperies/standards, 24 arched clerestory glass windows, and bronze eternal pillar lamps.
+
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c8_dwb_mech_centennial_throne_dais';
+
+const VS = 1 / 16; // 0.0625m voxel size
+const GRADE = 14; // 0.875m buried foundation skirt
+const MIN_Y = +(0 - GRADE * VS).toFixed(5); // -0.875m
+
+const DIM_X = 192;
+const DIM_Y = 200;
+const DIM_Z = 204;
+
+const A = 26;
+const B = 166;
+const C = 24;
+const D_WALL = 164;
+const MID_X = Math.floor((A + B) * 0.5); // 96
+const MID_Z = Math.floor((C + D_WALL) * 0.5); // 94
+
+const FLOOR1_Y = GRADE; // 14 (0.0m)
+const MID_Y = 58; // +2.75m temple frieze & clerestory sill
+const PLATE = 104; // +5.625m colonnade entablature cornice
+const DRUM_TOP = 118; // +6.5m dome drum top
+const DOME_TOP = 160; // +9.125m ribbed baldachin dome crown
+const LANTERN_TOP = 184; // +10.625m imperial crown lantern roof
+
+const PALETTE = Object.freeze({
+  obsidianDark: 0x26282e,
+  obsidianMid: 0x383b44,
+  stoneDark: 0x474c52,
+  stoneMid: 0x676d73,
+  stoneLight: 0x8e9296,
+  marbleCream: 0xb5afa0,
+  stoneJoint: 0x35393f,
+  slateDark: 0x343d48,
+  slateMid: 0x485463,
+  crimsonRoyal: 0x8a2826,
+  bronzeDark: 0x5c4729,
+  bronzeMid: 0x8f6f3b,
+  bronzeBright: 0xc79f4e,
+  verdigris: 0x49786b,
+  lanternGlow: 0xffd885,
+});
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: MID_Y,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'centennial_throne_dais',
+  category: 'building',
+  stories: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: MIN_Y,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([+((PLATE - FLOOR1_Y) * VS).toFixed(3)]),
+  door: Object.freeze({
+    face: 'front',
+    x: 0,
+    z: +((D_WALL - MID_Z) * VS).toFixed(3),
+    widthMeters: +(32 * VS).toFixed(3),
+    heightMeters: +(48 * VS).toFixed(3),
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'centennial_throne_sanctuary',
+      name: 'Centennial Throne Baldachin Sanctuary',
+      story: 1,
+      floorY: 0,
+      bounds: Object.freeze({
+        minX: +((A + 6 - MID_X) * VS).toFixed(3),
+        maxX: +((B - 6 - MID_X) * VS).toFixed(3),
+        minZ: +((C + 6 - MID_Z) * VS).toFixed(3),
+        maxZ: +((D_WALL - 6 - MID_Z) * VS).toFixed(3),
+      }),
+    }),
+  ]),
+});
+
+function shiftHandleY(h, dy) {
+  if (!dy) {
+    h.groundOffsetY = 0;
+    return h;
+  }
+  const shiftedBounds = new Set();
+  const shiftBox = (box) => {
+    if (!box?.min || !box?.max || shiftedBounds.has(box)) return;
+    shiftedBounds.add(box);
+    box.min.y = +(box.min.y + dy).toFixed(5);
+    box.max.y = +(box.max.y + dy).toFixed(5);
+  };
+  for (const buf of h.object3D?.buffers ?? []) {
+    const pos = buf.positions;
+    if (pos) {
+      for (let k = 0; k < pos.length; k += 3) {
+        pos[k + 1] += dy;
+      }
+    }
+    shiftBox(buf.bounds);
+  }
+  shiftBox(h.object3D?.bounds);
+  shiftBox(h.bounds);
+  h.groundOffsetY = 0;
+  return h;
+}
+
+function measureOccupiedCenter(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells } = g;
+  for (let y = 0; y < dimY; y++) {
+    const yOff = y * dimZ * dimX;
+    for (let z = 0; z < dimZ; z++) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x++) {
+        if (cells[zOff + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { cx: (minX + maxX + 1) * 0.5, cz: (minZ + maxZ + 1) * 0.5 };
+}
+
+function buildEternalPillarLamp(g, x, baseY, z, shaftH = 22) {
+  g.box(x - 2, baseY, z - 2, x + 2, baseY + 3, z + 2, PALETTE.marbleCream);
+  g.box(x - 1, baseY + 4, z - 1, x + 1, baseY + shaftH, z + 1, PALETTE.bronzeDark, 'metal');
+  g.box(x - 2, baseY + shaftH + 1, z - 2, x + 2, baseY + shaftH + 2, z + 2, PALETTE.bronzeBright, 'metal');
+  g.box(x - 1, baseY + shaftH + 3, z - 1, x + 1, baseY + shaftH + 7, z + 1, PALETTE.lanternGlow, 'emissive_lamp');
+  g.box(x - 2, baseY + shaftH + 8, z - 2, x + 2, baseY + shaftH + 9, z + 2, PALETTE.bronzeMid, 'metal');
+}
+
+function buildDryCeremonialBrazier(g, x, baseY, z) {
+  // Dry empty bronze ceremonial brazier bowl (zero static fire or smoke!)
+  g.box(x - 3, baseY, z - 3, x + 3, baseY + 4, z + 3, PALETTE.obsidianMid);
+  g.box(x - 2, baseY + 5, z - 2, x + 2, baseY + 9, z + 2, PALETTE.bronzeDark, 'metal');
+  g.box(x - 4, baseY + 10, z - 4, x + 4, baseY + 13, z + 4, PALETTE.bronzeMid, 'metal');
+  g.clearBox(x - 2, baseY + 11, z - 2, x + 2, baseY + 14, z + 2);
+}
+
+function buildClerestoryWindow(g, { face, plane, centerU, y0, halfW, height, paneRecords }) {
+  const y1 = y0 + height;
+  const midY = Math.floor((y0 + y1) * 0.5);
+  const isFrontRear = face === 'front' || face === 'rear';
+  const outDir = face === 'front' || face === 'right' ? 1 : -1;
+  const proj = 3;
+
+  if (isFrontRear) {
+    const zMin = Math.min(plane - 5, plane + outDir * proj);
+    const zMax = Math.max(plane - 5, plane + outDir * proj);
+    g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.marbleCream);
+    g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), PALETTE.bronzeBright, 'metal');
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.bronzeMid, 'metal');
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.bronzeMid, 'metal');
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
+    paneRecords.push({
+      x: centerU,
+      y: (y0 + y1) * 0.5,
+      z: plane + outDir * (proj - 1),
+      w: +((halfW * 2 - 1) * VS).toFixed(4),
+      h: +((height - 1) * VS).toFixed(4),
+      rotY: 0,
+      tint: 0xd8e8ee,
+    });
+  } else {
+    const xMin = Math.min(plane - 5, plane + outDir * proj);
+    const xMax = Math.max(plane - 5, plane + outDir * proj);
+    g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.marbleCream);
+    g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, PALETTE.bronzeBright, 'metal');
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.bronzeMid, 'metal');
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.bronzeMid, 'metal');
+    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.bronzeDark, 'metal');
+    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.bronzeDark, 'metal');
+    paneRecords.push({
+      x: plane + outDir * (proj - 1),
+      y: (y0 + y1) * 0.5,
+      z: centerU,
+      w: +((halfW * 2 - 1) * VS).toFixed(4),
+      h: +((height - 1) * VS).toFixed(4),
+      rotY: Math.PI * 0.5,
+      tint: 0xd8e8ee,
+    });
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const paneRecords = [];
+  const clothRecords = [];
+
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  // 1. 3-Tier Monumental Ceremonial Dressed-Stone Altar Plinth (100% grounded to gy = 0)
+  g.box(A - 12, 0, C - 12, B + 12, 5, D_WALL + 12, PALETTE.obsidianDark);
+  g.box(A - 8, 6, C - 8, B + 8, 10, D_WALL + 8, PALETTE.stoneMid);
+  g.box(A - 5, 11, C - 5, B + 5, GRADE, D_WALL + 5, PALETTE.marbleCream);
+
+  // Grand Processional Front Stone Stairs & Bronze-Guardian Balustrade Cheek-Walls (gy = 0)
+  for (let s = 0; s < 5; s++) {
+    const sy = GRADE - 1 - s * 2;
+    const hw = 24 + s * 2;
+    const z0 = D_WALL + 6 + s * 4;
+    g.box(MID_X - hw, 0, z0, MID_X + hw, sy, z0 + 3, s % 2 === 0 ? PALETTE.marbleCream : PALETTE.stoneLight);
+  }
+  // Flanking stair cheek-walls & stylized cast-bronze guardian lion statues on plinths (gy = 0)
+  for (const sx of [MID_X - 28, MID_X + 28]) {
+    g.box(sx - 4, 0, D_WALL + 6, sx + 4, GRADE + 6, D_WALL + 24, PALETTE.stoneDark);
+    g.box(sx - 5, GRADE + 7, D_WALL + 5, sx + 5, GRADE + 8, D_WALL + 25, PALETTE.marbleCream);
+    // Cast-bronze guardian lion silhouette perched on the front stair pedestal
+    g.box(sx - 3, GRADE + 9, D_WALL + 12, sx + 3, GRADE + 16, D_WALL + 21, PALETTE.bronzeMid, 'metal');
+    g.box(sx - 2, GRADE + 17, D_WALL + 17, sx + 2, GRADE + 22, D_WALL + 22, PALETTE.bronzeBright, 'metal');
+    buildDryCeremonialBrazier(g, sx, GRADE + 9, D_WALL + 8);
+  }
+
+  // 2. Main 1-Story Imperial Sanctuary Shell (FLOOR1_Y .. PLATE)
+  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 5, PALETTE.stoneMid);
+  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, PLATE, D_WALL, PALETTE.stoneMid);
+  g.box(A, FLOOR1_Y + 1, C, A + 5, PLATE, D_WALL, PALETTE.stoneMid);
+  g.box(B - 5, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.stoneMid);
+
+  // Polished obsidian & marble ceremonial floor with crimson royal processional carpet
+  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.obsidianDark);
+  g.box(MID_X - 18, FLOOR1_Y, C + 12, MID_X + 18, FLOOR1_Y, D_WALL - 4, PALETTE.marbleCream);
+  g.box(MID_X - 12, FLOOR1_Y, C + 16, MID_X + 12, FLOOR1_Y, D_WALL - 4, PALETTE.crimsonRoyal);
+
+  // Projecting horizontal stone entablature & gilded bronze frieze bands on all 4 facades
+  for (const [by, col, proj, isMetal] of [
+    [FLOOR1_Y + 8, PALETTE.marbleCream, 3, false],
+    [MID_Y - 2, PALETTE.marbleCream, 4, false],
+    [MID_Y + 1, PALETTE.bronzeMid, 4, true],
+    [PLATE - 5, PALETTE.marbleCream, 6, false],
+    [PLATE - 2, PALETTE.bronzeBright, 6, true],
+  ]) {
+    if (isMetal) {
+      g.box(A - proj, by, C - proj, B + proj, by + 1, C + 1, col, 'metal');
+      g.box(A - proj, by, D_WALL - 1, B + proj, by + 1, D_WALL + proj, col, 'metal');
+      g.box(A - proj, by, C - proj, A + 1, by + 1, D_WALL + proj, col, 'metal');
+      g.box(B - 1, by, C - proj, B + proj, by + 1, D_WALL + proj, col, 'metal');
+    } else {
+      g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
+      g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
+      g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col);
+      g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col);
+    }
+  }
+
+  // 3. 4-Face Fluted Megalithic Colonnade Piers & Detached Exterior Columns (grounded to gy = 0)
+  for (const px of [A + 4, A + 36, MID_X - 24, MID_X + 24, B - 36, B - 4]) {
+    steppedPier(frontStamp, { center: px, base: 0, spring: PLATE - 4, half: 3, stone: PALETTE.stoneDark, trim: PALETTE.marbleCream });
+    steppedPier(rearStamp, { center: px, base: 0, spring: PLATE - 4, half: 3, stone: PALETTE.stoneDark, trim: PALETTE.marbleCream });
+    // Detached fluted megalithic exterior columns standing on the ceremonial terrace
+    g.box(px - 2, 0, C - 8, px + 2, GRADE + 6, C - 4, PALETTE.obsidianMid);
+    g.box(px - 2, GRADE + 7, C - 7, px + 2, PLATE - 7, C - 5, PALETTE.marbleCream);
+    g.box(px - 3, PLATE - 6, C - 8, px + 3, PLATE - 4, C - 4, PALETTE.bronzeMid, 'metal');
+  }
+  for (const pz of [C + 4, C + 36, MID_Z - 22, MID_Z + 22, D_WALL - 36, D_WALL - 4]) {
+    steppedPier(leftStamp, { center: pz, base: 0, spring: PLATE - 4, half: 3, stone: PALETTE.stoneDark, trim: PALETTE.marbleCream });
+    steppedPier(rightStamp, { center: pz, base: 0, spring: PLATE - 4, half: 3, stone: PALETTE.stoneDark, trim: PALETTE.marbleCream });
+    g.box(A - 8, 0, pz - 2, A - 4, GRADE + 6, pz + 2, PALETTE.obsidianMid);
+    g.box(A - 7, GRADE + 7, pz - 2, A - 5, PLATE - 7, pz + 2, PALETTE.marbleCream);
+    g.box(A - 8, PLATE - 6, pz - 3, A - 4, PLATE - 4, pz + 3, PALETTE.bronzeMid, 'metal');
+
+    g.box(B + 4, 0, pz - 2, B + 8, GRADE + 6, pz + 2, PALETTE.obsidianMid);
+    g.box(B + 5, GRADE + 7, pz - 2, B + 7, PLATE - 7, pz + 2, PALETTE.marbleCream);
+    g.box(B + 4, PLATE - 6, pz - 3, B + 8, PLATE - 4, pz + 3, PALETTE.bronzeMid, 'metal');
+  }
+
+  // Front grand open walkable arch portal + Rear/Left/Right monumental recessed relief arches
+  for (let dx = -16; dx <= 16; dx++) {
+    const archH = 32 + Math.floor(Math.sqrt(Math.max(0, 256 - dx * dx)));
+    g.clearBox(MID_X + dx, FLOOR1_Y + 1, D_WALL - 7, MID_X + dx, FLOOR1_Y + archH, D_WALL + 6);
+  }
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: FLOOR1_Y + 32,
+    radius: 16,
+    thickness: 4,
+    depth: 4,
+    stone: PALETTE.marbleCream,
+    joint: PALETTE.stoneJoint,
+    key: PALETTE.bronzeBright,
+  });
+  for (const [stamp, center] of [
+    [rearStamp, MID_X],
+    [leftStamp, MID_Z],
+    [rightStamp, MID_Z],
+  ]) {
+    archRing(stamp, {
+      center,
+      spring: FLOOR1_Y + 30,
+      radius: 14,
+      thickness: 4,
+      depth: 4,
+      stone: PALETTE.marbleCream,
+      joint: PALETTE.stoneJoint,
+      key: PALETTE.bronzeBright,
+    });
+  }
+  // Carve recessed exterior relief niches under Rear/Left/Right grand blind arches + bronze medallions
+  g.clearBox(MID_X - 11, FLOOR1_Y + 10, C - 1, MID_X + 11, FLOOR1_Y + 38, C + 1);
+  g.box(MID_X - 5, FLOOR1_Y + 18, C, MID_X + 5, FLOOR1_Y + 30, C + 1, PALETTE.bronzeMid, 'metal');
+  g.clearBox(A - 1, FLOOR1_Y + 10, MID_Z - 11, A + 1, FLOOR1_Y + 38, MID_Z + 11);
+  g.box(A, FLOOR1_Y + 18, MID_Z - 5, A + 1, FLOOR1_Y + 30, MID_Z + 5, PALETTE.bronzeMid, 'metal');
+  g.clearBox(B - 1, FLOOR1_Y + 10, MID_Z - 11, B + 1, FLOOR1_Y + 38, MID_Z + 11);
+  g.box(B - 1, FLOOR1_Y + 18, MID_Z - 5, B, FLOOR1_Y + 30, MID_Z + 5, PALETTE.bronzeMid, 'metal');
+
+  // 4. Ribbed Stone Baldachin Dome & Imperial Star-Crown Lantern (PLATE .. LANTERN_TOP)
+  // Attic cornice drum (PLATE .. DRUM_TOP)
+  g.box(A - 4, PLATE, C - 4, B + 4, PLATE + 3, D_WALL + 4, PALETTE.stoneDark);
+  g.box(A + 4, PLATE + 4, C + 4, B - 4, DRUM_TOP, C + 9, PALETTE.stoneMid);
+  g.box(A + 4, PLATE + 4, D_WALL - 9, B - 4, DRUM_TOP, D_WALL - 4, PALETTE.stoneMid);
+  g.box(A + 4, PLATE + 4, C + 4, A + 9, DRUM_TOP, D_WALL - 4, PALETTE.stoneMid);
+  g.box(B - 9, PLATE + 4, C + 4, B - 4, DRUM_TOP, D_WALL - 4, PALETTE.stoneMid);
+  // Corner acroteria gilded bronze finials on the attic corners
+  for (const [ax, az] of [
+    [A, C],
+    [B, C],
+    [A, D_WALL],
+    [B, D_WALL],
+  ]) {
+    g.box(ax - 3, PLATE + 4, az - 3, ax + 3, PLATE + 12, az + 3, PALETTE.marbleCream);
+    g.box(ax - 2, PLATE + 13, az - 2, ax + 2, PLATE + 19, az + 2, PALETTE.bronzeBright, 'metal');
+  }
+
+  // Ribbed stone baldachin dome curving cleanly from DRUM_TOP to DOME_TOP
+  const domeSteps = DOME_TOP - DRUM_TOP; // 42
+  const maxHalf = 64;
+  for (let dy = 0; dy <= domeSteps; dy++) {
+    const y = DRUM_TOP + dy;
+    const t = dy / domeSteps;
+    const half = Math.max(18, Math.round(maxHalf * Math.cos(t * Math.PI * 0.44)));
+    const mat = dy % 3 === 0 ? PALETTE.slateDark : dy % 3 === 1 ? PALETTE.slateMid : PALETTE.stoneDark;
+    g.box(MID_X - half, y, MID_Z - half, MID_X + half, y, MID_Z - half + 4, mat);
+    g.box(MID_X - half, y, MID_Z + half - 4, MID_X + half, y, MID_Z + half, mat);
+    g.box(MID_X - half, y, MID_Z - half, MID_X - half + 4, y, MID_Z + half, mat);
+    g.box(MID_X + half - 4, y, MID_Z - half, MID_X + half, y, MID_Z + half, mat);
+
+    // Bold projecting marble & bronze meridian dome ribs at cardinal & corner axes
+    g.box(MID_X - 2, y, MID_Z - half - 1, MID_X + 2, y, MID_Z - half + 5, PALETTE.marbleCream);
+    g.box(MID_X - 2, y, MID_Z + half - 5, MID_X + 2, y, MID_Z + half + 1, PALETTE.marbleCream);
+    g.box(MID_X - half - 1, y, MID_Z - 2, MID_X - half + 5, y, MID_Z + 2, PALETTE.marbleCream);
+    g.box(MID_X + half - 5, y, MID_Z - 2, MID_X + half + 1, y, MID_Z + 2, PALETTE.marbleCream);
+    if (dy % 2 === 0) {
+      g.box(MID_X - half - 1, y, MID_Z - half - 1, MID_X - half + 3, y, MID_Z - half + 3, PALETTE.bronzeMid, 'metal');
+      g.box(MID_X + half - 3, y, MID_Z - half - 1, MID_X + half + 1, y, MID_Z - half + 3, PALETTE.bronzeMid, 'metal');
+      g.box(MID_X - half - 1, y, MID_Z + half - 3, MID_X - half + 3, y, MID_Z + half + 1, PALETTE.bronzeMid, 'metal');
+      g.box(MID_X + half - 3, y, MID_Z + half - 3, MID_X + half + 1, y, MID_Z + half + 1, PALETTE.bronzeMid, 'metal');
+    }
+  }
+
+  // Imperial Crown Dome Lantern (DOME_TOP .. LANTERN_TOP) + Gilded Star-Crown Finial
+  const lw = 18;
+  g.box(MID_X - lw, DOME_TOP, MID_Z - lw, MID_X + lw, LANTERN_TOP, MID_Z - lw + 3, PALETTE.marbleCream);
+  g.box(MID_X - lw, DOME_TOP, MID_Z + lw - 3, MID_X + lw, LANTERN_TOP, MID_Z + lw, PALETTE.marbleCream);
+  g.box(MID_X - lw, DOME_TOP, MID_Z - lw, MID_X - lw + 3, LANTERN_TOP, MID_Z + lw, PALETTE.marbleCream);
+  g.box(MID_X + lw - 3, DOME_TOP, MID_Z - lw, MID_X + lw, LANTERN_TOP, MID_Z + lw, PALETTE.marbleCream);
+  g.box(MID_X - lw - 2, LANTERN_TOP - 2, MID_Z - lw - 2, MID_X + lw + 2, LANTERN_TOP, MID_Z + lw + 2, PALETTE.bronzeBright, 'metal');
+  for (let dy = 0; dy <= 10; dy++) {
+    const half = Math.max(1, 18 - dy * 2);
+    g.box(MID_X - half, LANTERN_TOP + 1 + dy, MID_Z - half, MID_X + half, LANTERN_TOP + 1 + dy, MID_Z + half, dy % 2 === 0 ? PALETTE.verdigris : PALETTE.bronzeBright, 'metal');
+  }
+  g.box(MID_X, LANTERN_TOP + 12, MID_Z, MID_X, LANTERN_TOP + 15, MID_Z, PALETTE.bronzeBright, 'metal');
+
+  // 5. High Arched Clerestory & Crown Lantern Pass-Through Real Glass Windows (24 panes >= 18)
+  for (const [face, plane] of [
+    ['front', D_WALL],
+    ['rear', C],
+  ]) {
+    for (const wx of [A + 20, B - 20]) {
+      buildClerestoryWindow(g, { face, plane, centerU: wx, y0: FLOOR1_Y + 16, halfW: 6, height: 22, paneRecords });
+      buildClerestoryWindow(g, { face, plane, centerU: wx, y0: MID_Y + 8, halfW: 7, height: 26, paneRecords });
+    }
+  }
+  for (const [face, plane] of [
+    ['left', A],
+    ['right', B],
+  ]) {
+    for (const wz of [C + 20, D_WALL - 20]) {
+      buildClerestoryWindow(g, { face, plane, centerU: wz, y0: FLOOR1_Y + 16, halfW: 6, height: 22, paneRecords });
+      buildClerestoryWindow(g, { face, plane, centerU: wz, y0: MID_Y + 8, halfW: 7, height: 26, paneRecords });
+    }
+  }
+  // 8 Upper Imperial Crown Lantern Glass Windows (2 per face)
+  for (const [face, plane] of [
+    ['front', MID_Z + lw],
+    ['rear', MID_Z - lw],
+  ]) {
+    for (const lx of [MID_X - 7, MID_X + 7]) {
+      buildClerestoryWindow(g, { face, plane, centerU: lx, y0: DOME_TOP + 4, halfW: 4, height: 14, paneRecords });
+    }
+  }
+  for (const [face, plane] of [
+    ['left', MID_X - lw],
+    ['right', MID_X + lw],
+  ]) {
+    for (const lz of [MID_Z - 7, MID_Z + 7]) {
+      buildClerestoryWindow(g, { face, plane, centerU: lz, y0: DOME_TOP + 4, halfW: 4, height: 14, paneRecords });
+    }
+  }
+
+  // 6. Royal Crimson-Gold Canopy Draperies & Ceremonial Standards (16 clothParts >= 14, pin: 'top')
+  for (const [cx, cy, cz, clothW, clothH, tint] of [
+    // 4 Monumental exterior front royal canopy draperies & standards
+    [A + 36, PLATE - 22, D_WALL + 4, 11, 38, 0x8f2424],
+    [MID_X - 24, PLATE - 22, D_WALL + 4, 11, 42, 0xc79f4e],
+    [MID_X + 24, PLATE - 22, D_WALL + 4, 11, 42, 0xc79f4e],
+    [B - 36, PLATE - 22, D_WALL + 4, 11, 38, 0x8f2424],
+    // 2 Rear sanctuary royal banners
+    [MID_X - 24, PLATE - 22, C - 9, 10, 36, 0x8f2424],
+    [MID_X + 24, PLATE - 22, C - 9, 10, 36, 0x8f2424],
+    // 4 Exterior side colonnade ceremonial standards
+    [A - 9, PLATE - 22, MID_Z - 22, 10, 36, 0x8f2424],
+    [A - 9, PLATE - 22, MID_Z + 22, 10, 36, 0xc79f4e],
+    [B + 9, PLATE - 22, MID_Z - 22, 10, 36, 0x8f2424],
+    [B + 9, PLATE - 22, MID_Z + 22, 10, 36, 0xc79f4e],
+    // 6 Tall interior baldachin canopy draperies framing the throne dais & star-crown screen
+    [MID_X - 30, PLATE - 20, MID_Z - 32, 12, 44, 0x8f2424],
+    [MID_X + 30, PLATE - 20, MID_Z - 32, 12, 44, 0x8f2424],
+    [MID_X - 36, PLATE - 20, MID_Z, 12, 44, 0xc79f4e],
+    [MID_X + 36, PLATE - 20, MID_Z, 12, 44, 0xc79f4e],
+    [MID_X - 30, PLATE - 20, MID_Z + 28, 12, 40, 0x8f2424],
+    [MID_X + 30, PLATE - 20, MID_Z + 28, 12, 40, 0x8f2424],
+  ]) {
+    clothRecords.push({
+      x: cx,
+      y: cy,
+      z: cz,
+      w: +(clothW * VS).toFixed(4),
+      h: +(clothH * VS).toFixed(4),
+      tint,
+    });
+  }
+
+  // 7. Sanctuary Interior: 3-Step Throne Dais, Obsidian-Bronze High-Back Throne & Star-Crown Relief Screen
+  // 3-stepped monumental obsidian & marble central throne dais
+  g.box(MID_X - 34, FLOOR1_Y + 1, C + 14, MID_X + 34, FLOOR1_Y + 4, MID_Z + 12, PALETTE.obsidianMid);
+  g.box(MID_X - 28, FLOOR1_Y + 5, C + 18, MID_X + 28, FLOOR1_Y + 8, MID_Z + 6, PALETTE.marbleCream);
+  g.box(MID_X - 22, FLOOR1_Y + 9, C + 22, MID_X + 22, FLOOR1_Y + 12, MID_Z, PALETTE.obsidianDark);
+  // Gilded bronze dais trim strips
+  g.box(MID_X - 22, FLOOR1_Y + 12, MID_Z, MID_X + 22, FLOOR1_Y + 12, MID_Z + 1, PALETTE.bronzeBright, 'metal');
+
+  // Obsidian-and-bronze high-back imperial throne on top of the 3-step dais
+  const tz = C + 44;
+  g.box(MID_X - 10, FLOOR1_Y + 13, tz - 6, MID_X + 10, FLOOR1_Y + 21, tz + 8, PALETTE.obsidianDark);
+  g.box(MID_X - 8, FLOOR1_Y + 22, tz - 4, MID_X + 8, FLOOR1_Y + 24, tz + 6, PALETTE.crimsonRoyal);
+  // Stepped throne armrests inlaid with bronze
+  g.box(MID_X - 11, FLOOR1_Y + 22, tz - 6, MID_X - 8, FLOOR1_Y + 30, tz + 7, PALETTE.obsidianMid);
+  g.box(MID_X + 8, FLOOR1_Y + 22, tz - 6, MID_X + 11, FLOOR1_Y + 30, tz + 7, PALETTE.obsidianMid);
+  g.box(MID_X - 11, FLOOR1_Y + 30, tz - 6, MID_X - 8, FLOOR1_Y + 31, tz + 8, PALETTE.bronzeBright, 'metal');
+  g.box(MID_X + 8, FLOOR1_Y + 30, tz - 6, MID_X + 11, FLOOR1_Y + 31, tz + 8, PALETTE.bronzeBright, 'metal');
+  // Tall tapering obsidian & gilded-bronze high-back throne spire
+  g.box(MID_X - 9, FLOOR1_Y + 22, tz - 7, MID_X + 9, FLOOR1_Y + 46, tz - 4, PALETTE.obsidianDark);
+  g.box(MID_X - 6, FLOOR1_Y + 47, tz - 7, MID_X + 6, FLOOR1_Y + 54, tz - 4, PALETTE.obsidianMid);
+  g.box(MID_X - 3, FLOOR1_Y + 26, tz - 4, MID_X + 3, FLOOR1_Y + 52, tz - 3, PALETTE.bronzeBright, 'metal');
+
+  // Giant Star-Crown Relief Stone Screen (Reredos) rising behind the throne
+  const sz = C + 26;
+  g.box(MID_X - 28, FLOOR1_Y + 13, sz - 3, MID_X + 28, FLOOR1_Y + 58, sz + 2, PALETTE.marbleCream);
+  g.box(MID_X - 20, FLOOR1_Y + 59, sz - 3, MID_X + 20, FLOOR1_Y + 70, sz + 2, PALETTE.stoneLight);
+  g.box(MID_X - 26, FLOOR1_Y + 16, sz + 2, MID_X + 26, FLOOR1_Y + 56, sz + 3, PALETTE.obsidianMid);
+  // Sculpted radial gilded-bronze Star-Crown emblem in relief on the screen
+  g.box(MID_X - 16, FLOOR1_Y + 44, sz + 3, MID_X + 16, FLOOR1_Y + 47, sz + 4, PALETTE.bronzeBright, 'metal');
+  g.box(MID_X - 3, FLOOR1_Y + 30, sz + 3, MID_X + 3, FLOOR1_Y + 64, sz + 4, PALETTE.bronzeBright, 'metal');
+  g.box(MID_X - 11, FLOOR1_Y + 38, sz + 3, MID_X + 11, FLOOR1_Y + 54, sz + 4, PALETTE.bronzeMid, 'metal');
+  g.box(MID_X - 6, FLOOR1_Y + 41, sz + 4, MID_X + 6, FLOOR1_Y + 51, sz + 5, PALETTE.bronzeBright, 'metal');
+
+  // Interior dry ceremonial braziers flanking the 3-step throne dais
+  buildDryCeremonialBrazier(g, MID_X - 34, FLOOR1_Y + 1, MID_Z + 18);
+  buildDryCeremonialBrazier(g, MID_X + 34, FLOOR1_Y + 1, MID_Z + 18);
+
+  // 8. Bronze Eternal Ceremonial Pillar Lamps (Exterior & Interior Processional Approach)
+  buildEternalPillarLamp(g, MID_X - 20, FLOOR1_Y + 1, D_WALL + 4, 24);
+  buildEternalPillarLamp(g, MID_X + 20, FLOOR1_Y + 1, D_WALL + 4, 24);
+  buildEternalPillarLamp(g, A - 6, FLOOR1_Y + 1, MID_Z, 22);
+  buildEternalPillarLamp(g, B + 6, FLOOR1_Y + 1, MID_Z, 22);
+  for (const lz of [MID_Z - 14, MID_Z + 16, D_WALL - 24]) {
+    buildEternalPillarLamp(g, MID_X - 26, FLOOR1_Y + 1, lz, 24);
+    buildEternalPillarLamp(g, MID_X + 26, FLOOR1_Y + 1, lz, 24);
+  }
+
+  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const toLocal = (gx, gy, gz) => [
+    +((gx - occX) * VS).toFixed(4),
+    +((gy - GRADE) * VS).toFixed(4),
+    +((gz - occZ) * VS).toFixed(4),
+  ];
+
+  const glassPanes = isLod1
+    ? []
+    : paneRecords.map((p) => ({
+        position: toLocal(p.x, p.y, p.z),
+        size: [p.w, p.h],
+        rotation: [0, p.rotY || 0, 0],
+        tint: p.tint,
+      }));
+
+  const clothParts = isLod1
+    ? []
+    : clothRecords.map((b, idx) => ({
+        position: toLocal(b.x, b.y, b.z),
+        size: [b.w, b.h],
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.048,
+        phase: idx * 0.48,
+      }));
+
+  const shellSpec = Object.freeze({
+    id,
+    stories: 1,
+    voxelSizeMeters: VS,
+    grade: GRADE,
+    plate: PLATE,
+    plan: facadePlan,
+    glassPaneCount: paneRecords.length,
+    clothPartCount: clothRecords.length,
+  });
+
+  const foundationMeta = Object.freeze({
+    minY: MIN_Y,
+    gradeCells: GRADE,
+    gradeMeters: +(GRADE * VS).toFixed(5),
+    skirtStyle: 'three_tier_imperial_throne_altar_plinth_and_processional_stairs',
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.kineticParts = [];
+
+  return shiftHandleY(handle, MIN_Y);
+}

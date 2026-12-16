@@ -20,6 +20,11 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la36BiolumeSporeSafeLodge from './la36_biolume_spore_safe_lodge.js';
+import * as la36GeodeWardTimberCabin from './la36_geode_ward_timber_cabin.js';
+import * as la36IcecavernStoveFeltTent from './la36_icecavern_stove_felt_tent.js';
+import * as la36MagmaShieldBasaltShelter from './la36_magma_shield_basalt_shelter.js';
+import * as la36MossStoneRefugeHut from './la36_moss_stone_refuge_hut.js';
 
 const BLD_VS = 1 / 16; // 0.0625m
 const GRADE = 36; // 36 * 0.0625m = 2.25m subterranean skirt -> world y = 0.0m
@@ -1669,52 +1674,297 @@ function buildOctagonalMirrorPillar(id, ctx) {
  * Measured Tight LOD0 Spans & Contract-Compliant Entry Upgrader
  * ========================================================================== */
 
+
+const C11Trap_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const C11Trap_LA_VS = 1 / 16;
+const C11Trap_r5 = (n) => +n.toFixed(5);
+
+function finalizeLaC11TrapHandle(handle, mod, defaultVs = C11Trap_LA_VS, defaultGrade = 14) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = C11Trap_r5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = C11Trap_r5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = C11Trap_r5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = C11Trap_r5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seenPos.has(arr)) {
+          seenPos.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+          seenBounds.add(bb);
+          bb.min.y = C11Trap_r5(bb.min.y + targetMinY);
+          bb.max.y = C11Trap_r5(bb.max.y + targetMinY);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && C11Trap_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laC11TrapSpec(mod, span) {
+  const rawSpec = mod?.spec || {};
+  const vs = rawSpec.voxelSizeMeters ?? C11Trap_LA_VS;
+  const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 14;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeCells })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  return Object.freeze({
+    isLa: true,
+    isBuilding: true,
+    vs,
+    gradeCells,
+    originY: C11Trap_r5(spec.minY ?? -(gradeCells * vs)),
+    stories: spec.stories ?? 2,
+    span: Object.freeze(span),
+    spec,
+    facadePlan,
+    interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaC11TrapHandle(mod.build(id, ctx), mod, vs, gradeCells),
+  });
+}
+
+function buildLaC11TrapSpatial(entry, cfg) {
+  const voxelM = cfg.vs ?? C11Trap_LA_VS;
+  const minY = C11Trap_r5(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+  const [w, h, d] = cfg.span.map((n) => C11Trap_r5(n * voxelM));
+  const halfW = C11Trap_r5(w * 0.5);
+  const halfD = C11Trap_r5(d * 0.5);
+  const maxY = C11Trap_r5(minY + h);
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+  });
+  const baseBm = entry.buildingMeta;
+  const doorW = Math.max(1.875, cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm?.doorClearWidthM ?? 1.875);
+  const doorH = Math.max(2.375, cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm?.doorClearHeightM ?? 2.5);
+  const wallT = 0.3125;
+  const wallTop = C11Trap_r5(Math.min(maxY, 5.8));
+  const doorHalf = C11Trap_r5(Math.min(Math.max(0.5, halfW - 0.5), doorW * 0.5));
+  const baseCol = entry.colliders?.[0] ?? baseBm?.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: entry.id, floorId: 0, revision: 1 };
+  const cols = [];
+  const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+    cols.push(
+      Object.freeze({
+        ...baseCol,
+        id: `${entry.id}_la_${cols.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: C11Trap_r5(x0), y: C11Trap_r5(y0), z: C11Trap_r5(z0) }),
+          max: Object.freeze({ x: C11Trap_r5(x1), y: C11Trap_r5(y1), z: C11Trap_r5(z1) }),
+        }),
+      })
+    );
+  };
+  if (minY < -0.001) addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+  addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+  addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+  addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+  addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+  addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+  if (doorH < wallTop - 0.1) addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+  const colliders = Object.freeze(cols);
+  const foundationMeta = minY < -0.001
+    ? Object.freeze({
+        plinthDepthM: C11Trap_r5(-minY),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      })
+    : undefined;
+  let buildingMeta = baseBm;
+  if (baseBm) {
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) => {
+        if (idx !== 0) return p;
+        if (p.position && !p.center) {
+          return Object.freeze({
+            ...p,
+            position: Object.freeze({ x: 0, y: 0, z: halfD }),
+            clearWidthM: doorW,
+            clearHeightM: doorH,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: C11Trap_r5(doorH * 0.5), z: halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        });
+      })
+    );
+    const f0 = baseBm.floors?.[0];
+    const floors = f0
+      ? Object.freeze([
+          Object.freeze({
+            ...f0,
+            ...('bottomY' in f0 ? { bottomY: minY } : {}),
+            ...('topY' in f0 ? { topY: 0 } : {}),
+            ...('y' in f0 ? { y: 0 } : {}),
+            ...('minX' in f0 ? { minX: C11Trap_r5(-halfW + wallT), maxX: C11Trap_r5(halfW - wallT), minZ: C11Trap_r5(-halfD + wallT), maxZ: C11Trap_r5(halfD - wallT) } : {}),
+            ...(f0.bounds
+              ? {
+                  bounds: Object.freeze({
+                    min: Object.freeze({ x: C11Trap_r5(-halfW + wallT), y: minY, z: C11Trap_r5(-halfD + wallT) }),
+                    max: Object.freeze({ x: C11Trap_r5(halfW - wallT), y: 0, z: C11Trap_r5(halfD - wallT) }),
+                  }),
+                }
+              : {}),
+          }),
+        ])
+      : Object.freeze([]);
+    buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      ...('foundationSkirtDepthM' in baseBm ? { foundationSkirtDepthM: C11Trap_r5(-minY) } : {}),
+      floors,
+      colliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  return {
+    bounds,
+    colliders,
+    buildingMeta,
+    foundationMeta,
+    allowSubmergedBelowZero: minY < -0.001,
+    extra: {
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    },
+  };
+}
+
+function upgradeLaC11TrapEntry(entry, cfg) {
+  const sp = buildLaC11TrapSpatial(entry, cfg);
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+    bounds: sp.bounds,
+    colliders: sp.colliders,
+    ...(sp.buildingMeta ? { buildingMeta: sp.buildingMeta } : {}),
+    ...(sp.foundationMeta ? { foundationMeta: sp.foundationMeta } : {}),
+    allowSubmergedBelowZero: sp.allowSubmergedBelowZero,
+    ...sp.extra,
+  });
+}
+
 const PART1_BUILDINGS = Object.freeze({
-  c11_trp_moss_stone_refuge_hut: {
-    build: buildMossStoneRefugeHut,
-    span: [168, 182, 132],
-    stories: 2,
-    doorW: 29 / 16,
-    doorH: 38 / 16,
-    plan: PLAN_MOSS_HUT,
-    origin: [4, 7],
-  },
-  c11_trp_biolume_spore_safe_lodge: {
-    build: buildBiolumeSporeSafeLodge,
-    span: [195, 178, 149],
-    stories: 2,
-    doorW: 29 / 16,
-    doorH: 38 / 16,
-    plan: PLAN_SPORE_LODGE,
-    origin: [4, 4],
-  },
-  c11_trp_magma_shield_basalt_shelter: {
-    build: buildMagmaShieldBasaltShelter,
-    span: [181, 172, 132],
-    stories: 2,
-    doorW: 29 / 16,
-    doorH: 38 / 16,
-    plan: PLAN_MAGMA_SHELTER,
-    origin: [6, 7],
-  },
-  c11_trp_icecavern_stove_felt_tent: {
-    build: buildIcecavernStoveFeltTent,
-    span: [149, 168, 153],
-    stories: 1,
-    doorW: 31 / 16,
-    doorH: 40 / 16,
-    plan: null,
-    origin: [7, 6],
-  },
-  c11_trp_geode_ward_timber_cabin: {
-    build: buildGeodeWardTimberCabin,
-    span: [192, 188, 152],
-    stories: 2,
-    doorW: 29 / 16,
-    doorH: 38 / 16,
-    plan: PLAN_GEODE_CABIN,
-    origin: [1, 9],
-  },
+  c11_trp_biolume_spore_safe_lodge: laC11TrapSpec(la36BiolumeSporeSafeLodge, [137, 129, 130]),
+  c11_trp_geode_ward_timber_cabin: laC11TrapSpec(la36GeodeWardTimberCabin, [155, 151, 164]),
+  c11_trp_icecavern_stove_felt_tent: laC11TrapSpec(la36IcecavernStoveFeltTent, [163, 153, 153]),
+  c11_trp_magma_shield_basalt_shelter: laC11TrapSpec(la36MagmaShieldBasaltShelter, [187, 143, 153]),
+  c11_trp_moss_stone_refuge_hut: laC11TrapSpec(la36MossStoneRefugeHut, [156, 150, 164]),
 });
 
 const PART1_PROPS = Object.freeze({
@@ -2014,6 +2264,7 @@ export function upgradeC11DeepwellPart1Entry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
   const bld = PART1_BUILDINGS[entry.id];
   if (bld) {
+    if (bld.isLa) return upgradeLaC11TrapEntry(entry, bld);
     return upgradeSafeBuildingEntry(entry, bld);
   }
   const prop = PART1_PROPS[entry.id];

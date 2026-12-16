@@ -1,0 +1,726 @@
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c9_dws_enc_warden_refuge_sanctum';
+
+const VS = 1 / 16; // 0.0625 m
+const GRADE = 14;
+const MIN_Y = -(GRADE * VS); // -0.875 m
+
+const W = 200;
+const H = 224;
+const D = 184;
+
+const A = 28;
+const B = 172;
+const C = 28;
+const D_WALL = 156;
+const MID_X = 100;
+const MID_Z = 92;
+
+const FLOOR_Y = 20;
+const MID_Y = 74;
+const PLATE = 126;
+
+const PALETTE = Object.freeze({
+  basaltDark: 0x2d3238,
+  basaltMid: 0x414852,
+  limestoneDark: 0x7a8085,
+  limestoneMid: 0xa4abb0,
+  limestoneLight: 0xcbd1d6,
+  limestoneIvory: 0xe3e7ea,
+  slateBlueDark: 0x22334a,
+  slateBlueMid: 0x314a6b,
+  slateBlueLight: 0x46668f,
+  ironDark: 0x24282e,
+  gildedGold: 0xd4a843,
+  bronzeDark: 0x6b5228,
+  timberDark: 0x4f3824,
+  timberWarm: 0x7a5738,
+  linenCot: 0xdad5c5,
+  bannerBlue: 0x24477a,
+  bannerGold: 0xd9ae48,
+  tapestryCream: 0xd4cbb4,
+  lampWarmGold: 0xffd27a,
+});
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: MID_Y,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'warden_refuge_sanctum',
+  category: 'building',
+  stories: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: MIN_Y,
+  style: 'deepwell_secret_twin_tower_fortress_sanctum',
+  features: Object.freeze([
+    'two_tier_limestone_and_basalt_plinth_buttresses_and_stairs_grounded_to_gy0',
+    'front_double_tier_arched_portico_and_warden_emblem_relief_gable',
+    'twin_corner_fortress_towers_with_patrol_parapets_and_slate_pyramidal_caps',
+    'steep_deep_blue_slate_roof_with_gilded_star_crown_daylight_spire',
+    'warden_blue_and_gold_long_banners_and_refuge_tapestries',
+    'two_tier_arched_iron_mullion_pass_through_real_glass_lancets',
+    'story0_refuge_infirmary_rest_hall_and_interior_stone_staircase',
+    'story1_warden_tactical_council_chamber_map_table_and_weapon_racks',
+    'warm_gold_sanctum_chandeliers_and_wall_sconces',
+  ]),
+});
+
+export const interiorMeta = Object.freeze({
+  id: entryId,
+  stories: 2,
+  storyHeightsMeters: Object.freeze([
+    +((MID_Y - FLOOR_Y) * VS).toFixed(4),
+    +((PLATE - MID_Y) * VS).toFixed(4),
+  ]),
+  floorElevationMeters: Object.freeze([
+    +((FLOOR_Y - GRADE) * VS).toFixed(4),
+    +((MID_Y - GRADE) * VS).toFixed(4),
+  ]),
+  plan: facadePlan,
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'warden_refuge_infirmary_hall',
+      name: 'Warden Refuge Infirmary and Rest Hall',
+      story: 0,
+      boundsCells: Object.freeze({
+        minX: A + 5,
+        maxX: B - 5,
+        minY: FLOOR_Y + 1,
+        maxY: MID_Y - 3,
+        minZ: C + 5,
+        maxZ: D_WALL - 5,
+      }),
+      walkable: true,
+    }),
+    Object.freeze({
+      id: 'warden_tactical_council_chamber',
+      name: 'Warden Tactical Council Chamber',
+      story: 1,
+      boundsCells: Object.freeze({
+        minX: A + 5,
+        maxX: B - 5,
+        minY: MID_Y + 1,
+        maxY: PLATE - 3,
+        minZ: C + 5,
+        maxZ: D_WALL - 5,
+      }),
+      walkable: true,
+    }),
+  ]),
+});
+
+function measureOccupiedCenter(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const cells = g.cells;
+  const dimX = g.dimX;
+  const dimY = g.dimY;
+  const dimZ = g.dimZ;
+  const strideZ = dimX * dimY;
+  for (let z = 0; z < dimZ; z++) {
+    const zOff = z * strideZ;
+    for (let y = 0; y < dimY; y++) {
+      const yOff = zOff + y * dimX;
+      for (let x = 0; x < dimX; x++) {
+        if (cells[yOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function shiftHandleY(handle, shiftY) {
+  if (!handle || !handle.object3D || !Array.isArray(handle.object3D.buffers)) return handle;
+  const touchedBounds = new Set();
+  const shiftBox = (box) => {
+    if (!box || touchedBounds.has(box)) return;
+    touchedBounds.add(box);
+    if (box.min && typeof box.min.y === 'number') {
+      box.min.y = +(box.min.y + shiftY).toFixed(6);
+    }
+    if (box.max && typeof box.max.y === 'number') {
+      box.max.y = +(box.max.y + shiftY).toFixed(6);
+    }
+  };
+  for (const buf of handle.object3D.buffers) {
+    const pos = buf && buf.positions;
+    if (pos) {
+      for (let k = 0; k < pos.length; k += 3) {
+        pos[k + 1] += shiftY;
+      }
+    }
+    if (buf && buf.bounds) shiftBox(buf.bounds);
+  }
+  if (handle.object3D.bounds) shiftBox(handle.object3D.bounds);
+  if (handle.bounds) shiftBox(handle.bounds);
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+function buildSanctumLamp(g, cx, cy, cz) {
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 1, cz + 2, PALETTE.gildedGold, 'metal');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 5, cz + 2, PALETTE.gildedGold, 'metal');
+  for (const dx of [-2, 2]) {
+    for (const dz of [-2, 2]) {
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 4, cz + dz, PALETTE.ironDark, 'metal');
+    }
+  }
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampWarmGold, 'emissive_lamp');
+}
+
+function buildChandelier(g, cx, topY, cz) {
+  g.box(cx, topY - 12, cz, cx, topY, cz, PALETTE.ironDark, 'metal');
+  g.box(cx - 8, topY - 13, cz - 8, cx + 8, topY - 11, cz + 8, PALETTE.gildedGold, 'metal');
+  g.clear(cx - 6, topY - 13, cz - 6, cx + 6, topY - 11, cz + 6);
+  for (const [dx, dz] of [
+    [-7, 0],
+    [7, 0],
+    [0, -7],
+    [0, 7],
+  ]) {
+    g.box(cx + dx - 1, topY - 11, cz + dz - 1, cx + dx + 1, topY - 8, cz + dz + 1, PALETTE.lampWarmGold, 'emissive_lamp');
+  }
+}
+
+function carveLancetWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
+  g.clear(wx - halfW, wy - halfH, wz - 6, wx + halfW, wy + halfH, wz + 6);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.limestoneIvory);
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.basaltMid);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.limestoneIvory);
+  g.box(wx - halfW, wy + halfH + 3, wz + outDir * 2, wx + halfW, wy + halfH + 5, wz + outDir * 5, PALETTE.gildedGold, 'metal');
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.limestoneLight);
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.limestoneLight);
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.ironDark, 'metal');
+  g.box(wx - halfW, wy + 2, wz - 1, wx + halfW, wy + 2, wz + 1, PALETTE.ironDark, 'metal');
+
+  paneRecords.push({
+    x: wx,
+    y: wy,
+    z: wz,
+    w: +((halfW * 2) * VS).toFixed(4),
+    h: +((halfH * 2) * VS).toFixed(4),
+    rotY: 0,
+    tint: 0xdce8f7,
+  });
+}
+
+function carveLancetWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
+  g.clear(wx - 6, wy - halfH, wz - halfW, wx + 6, wy + halfH, wz + halfW);
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.limestoneIvory);
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.basaltMid);
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.limestoneIvory);
+  g.box(wx + outDir * 2, wy + halfH + 3, wz - halfW, wx + outDir * 5, wy + halfH + 5, wz + halfW, PALETTE.gildedGold, 'metal');
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.limestoneLight);
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.limestoneLight);
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.ironDark, 'metal');
+  g.box(wx - 1, wy + 2, wz - halfW, wx + 1, wy + 2, wz + halfW, PALETTE.ironDark, 'metal');
+
+  paneRecords.push({
+    x: wx,
+    y: wy,
+    z: wz,
+    w: +((halfW * 2) * VS).toFixed(4),
+    h: +((halfH * 2) * VS).toFixed(4),
+    rotY: Math.PI * 0.5,
+    tint: 0xdce8f7,
+  });
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = (ctx && ctx.lodLevel) === 1;
+  const g = grid(W, H, D, VS);
+  const paneRecords = [];
+  const clothRecords = [];
+
+  // 1. Two-Tier Basalt & Pale-Limestone Sanctum Plinth & Front/Rear Temple Steps (gy = 0)
+  g.box(A - 8, 0, C - 8, B + 8, GRADE, D_WALL + 8, PALETTE.basaltDark);
+  g.box(A - 6, GRADE + 1, C - 6, B + 6, FLOOR_Y - 2, D_WALL + 6, PALETTE.basaltMid);
+  g.box(A - 7, FLOOR_Y - 2, C - 7, B + 7, FLOOR_Y, D_WALL + 7, PALETTE.limestoneIvory);
+
+  // Broad front temple steps & rear service steps grounded down to gy = 0
+  for (let s = 0; s < 5; s++) {
+    const syTop = FLOOR_Y - s * 4;
+    const szF0 = D_WALL + 7 + s * 2;
+    const szR1 = C - 7 - s * 2;
+    const col = s % 2 === 0 ? PALETTE.limestoneLight : PALETTE.limestoneIvory;
+    g.box(MID_X - 20, 0, szF0, MID_X + 20, Math.max(2, syTop), szF0 + 2, col);
+    g.box(MID_X - 14, 0, szR1 - 2, MID_X + 14, Math.max(2, syTop), szR1, col);
+  }
+  // Flanking basalt stair cheek-walls grounded to gy = 0
+  for (const side of [-1, 1]) {
+    g.box(MID_X + side * 21 - 2, 0, D_WALL + 5, MID_X + side * 21 + 2, FLOOR_Y + 7, D_WALL + 16, PALETTE.basaltDark);
+    g.box(MID_X + side * 21 - 3, FLOOR_Y + 7, D_WALL + 4, MID_X + side * 21 + 3, FLOOR_Y + 8, D_WALL + 16, PALETTE.limestoneIvory);
+  }
+
+  // 2. Two-Story Fortress Sanctum Masonry Shell (FLOOR_Y..PLATE, 4-voxel thick hollow walls)
+  g.box(A, FLOOR_Y, C, B, PLATE, C + 3, PALETTE.limestoneMid);
+  g.box(A, FLOOR_Y, D_WALL - 3, B, PLATE, D_WALL, PALETTE.limestoneMid);
+  g.box(A, FLOOR_Y, C, A + 3, PLATE, D_WALL, PALETTE.limestoneMid);
+  g.box(B - 3, FLOOR_Y, C, B, PLATE, D_WALL, PALETTE.limestoneMid);
+
+  // Story 1 solid floor slab (MID_Y - 2..MID_Y)
+  g.box(A + 3, MID_Y - 2, C + 3, B - 3, MID_Y, D_WALL - 3, PALETTE.limestoneDark);
+  g.box(A + 4, MID_Y, C + 4, B - 4, MID_Y, D_WALL - 4, PALETTE.limestoneLight);
+
+  // Dark basalt dado band, Story 1 stringcourse, and corbeled cornice moldings around all 4 facades
+  for (const [bandY, bandH, bandCol, mat] of [
+    [FLOOR_Y + 1, 6, PALETTE.basaltMid, undefined],
+    [MID_Y - 2, 4, PALETTE.limestoneIvory, undefined],
+    [MID_Y + 2, 2, PALETTE.gildedGold, 'metal'],
+    [PLATE - 4, 4, PALETTE.limestoneIvory, undefined],
+  ]) {
+    g.box(A - 3, bandY, C - 3, B + 3, bandY + bandH - 1, C + 1, bandCol, mat);
+    g.box(A - 3, bandY, D_WALL - 1, B + 3, bandY + bandH - 1, D_WALL + 3, bandCol, mat);
+    g.box(A - 3, bandY, C - 3, A + 1, bandY + bandH - 1, D_WALL + 3, bandCol, mat);
+    g.box(B - 1, bandY, C - 3, B + 3, bandY + bandH - 1, D_WALL + 3, bandCol, mat);
+  }
+
+  // Heavy 4-face Stepped Buttresses grounded to gy = 0
+  const frontRearButtressXs = [A + 30, MID_X - 20, MID_X + 20, B - 30];
+  for (const bx of frontRearButtressXs) {
+    // Front buttress
+    g.box(bx - 3, 0, D_WALL - 1, bx + 3, FLOOR_Y + 24, D_WALL + 6, PALETTE.basaltDark);
+    g.box(bx - 3, FLOOR_Y + 24, D_WALL - 1, bx + 3, MID_Y + 4, D_WALL + 5, PALETTE.limestoneLight);
+    g.box(bx - 2, MID_Y + 4, D_WALL - 1, bx + 2, PLATE - 2, D_WALL + 3, PALETTE.limestoneIvory);
+    // Rear buttress
+    g.box(bx - 3, 0, C - 6, bx + 3, FLOOR_Y + 24, C + 1, PALETTE.basaltDark);
+    g.box(bx - 3, FLOOR_Y + 24, C - 5, bx + 3, MID_Y + 4, C + 1, PALETTE.limestoneLight);
+    g.box(bx - 2, MID_Y + 4, C - 3, bx + 2, PLATE - 2, C + 1, PALETTE.limestoneIvory);
+  }
+  const sideButtressZs = [C + 28, C + 54, D_WALL - 54, D_WALL - 28];
+  for (const bz of sideButtressZs) {
+    // Left buttress
+    g.box(A - 6, 0, bz - 3, A + 1, FLOOR_Y + 24, bz + 3, PALETTE.basaltDark);
+    g.box(A - 5, FLOOR_Y + 24, bz - 3, A + 1, MID_Y + 4, bz + 3, PALETTE.limestoneLight);
+    g.box(A - 3, MID_Y + 4, bz - 2, A + 1, PLATE - 2, bz + 2, PALETTE.limestoneIvory);
+    // Right buttress
+    g.box(B - 1, 0, bz - 3, B + 6, FLOOR_Y + 24, bz + 3, PALETTE.basaltDark);
+    g.box(B - 1, FLOOR_Y + 24, bz - 3, B + 5, MID_Y + 4, bz + 3, PALETTE.limestoneLight);
+    g.box(B - 1, MID_Y + 4, bz - 2, B + 3, PLATE - 2, bz + 2, PALETTE.limestoneIvory);
+  }
+  // Rear corner heavy stone piers grounded to gy = 0
+  for (const cx of [A, B]) {
+    g.box(cx - 5, 0, C - 5, cx + 5, FLOOR_Y + 20, C + 5, PALETTE.basaltDark);
+    g.box(cx - 4, FLOOR_Y + 20, C - 4, cx + 4, PLATE + 8, C + 4, PALETTE.limestoneIvory);
+  }
+
+  // 3. Twin Front Fortress Towers (A-4..A+22 and B-22..B+4, D_WALL-24..D_WALL+4, grounded to gy = 0)
+  const TOWER_TOP = PLATE + 30; // 156
+  for (const [tx0, tx1] of [
+    [A - 4, A + 22],
+    [B - 22, B + 4],
+  ]) {
+    const tcx = Math.round((tx0 + tx1) * 0.5);
+    const tz0 = D_WALL - 22;
+    const tz1 = D_WALL + 4;
+    const tcz = Math.round((tz0 + tz1) * 0.5);
+    // Grounded basalt tower plinth
+    g.box(tx0 - 2, 0, tz0 - 2, tx1 + 2, FLOOR_Y + 8, tz1 + 2, PALETTE.basaltDark);
+    // Main tower shaft (hollowed upper chamber)
+    g.box(tx0, FLOOR_Y + 8, tz0, tx1, TOWER_TOP, tz1, PALETTE.limestoneMid);
+    g.clear(tx0 + 4, FLOOR_Y + 10, tz0 + 4, tx1 - 4, TOWER_TOP - 3, tz1 - 4);
+    // Tower horizontal gilded & ivory stringcourses
+    g.box(tx0 - 2, MID_Y - 2, tz0 - 2, tx1 + 2, MID_Y + 1, tz1 + 2, PALETTE.limestoneIvory);
+    g.box(tx0 - 2, PLATE - 2, tz0 - 2, tx1 + 2, PLATE + 1, tz1 + 2, PALETTE.gildedGold, 'metal');
+    // Tower patrol parapet merlons
+    g.box(tx0 - 2, TOWER_TOP, tz0 - 2, tx1 + 2, TOWER_TOP + 3, tz1 + 2, PALETTE.limestoneIvory);
+    for (let mx = tx0 - 2; mx <= tx1 + 2; mx += 6) {
+      g.box(mx, TOWER_TOP + 3, tz1, mx + 3, TOWER_TOP + 7, tz1 + 2, PALETTE.limestoneLight);
+      g.box(mx, TOWER_TOP + 3, tz0 - 2, mx + 3, TOWER_TOP + 7, tz0, PALETTE.limestoneLight);
+    }
+    for (let mz = tz0 - 2; mz <= tz1 + 2; mz += 6) {
+      g.box(tx0 - 2, TOWER_TOP + 3, mz, tx0, TOWER_TOP + 7, mz + 3, PALETTE.limestoneLight);
+      g.box(tx1, TOWER_TOP + 3, mz, tx1 + 2, TOWER_TOP + 7, mz + 3, PALETTE.limestoneLight);
+    }
+    // Steep dark-blue slate pyramidal tower cap (TOWER_TOP + 3..TOWER_TOP + 27)
+    for (let s = 0; s <= 24; s++) {
+      const r = Math.max(1, Math.round(13 * (1 - s / 25)));
+      const col = s % 3 === 0 ? PALETTE.slateBlueDark : PALETTE.slateBlueMid;
+      g.box(tcx - r, TOWER_TOP + 3 + s, tcz - r, tcx + r, TOWER_TOP + 4 + s, tcz + r, col);
+    }
+    // Gilded tower finial
+    g.box(tcx - 1, TOWER_TOP + 27, tcz - 1, tcx + 1, TOWER_TOP + 34, tcz + 1, PALETTE.gildedGold, 'metal');
+  }
+
+  // 4. Front Double-Tier Arched Stone Portico & Rear Portal using wallFrame + steppedPier + archRing
+  // Story 0 Front Grand Arched Sanctum Portal
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const DOOR_HW = 13;
+  const DOOR_SPRING = FLOOR_Y + 28;
+  g.clear(MID_X - DOOR_HW, FLOOR_Y + 1, D_WALL - 5, MID_X + DOOR_HW, DOOR_SPRING + DOOR_HW, D_WALL + 5);
+  steppedPier(frontStamp, {
+    center: MID_X - DOOR_HW - 2,
+    base: FLOOR_Y,
+    spring: DOOR_SPRING,
+    half: 2,
+    stone: PALETTE.limestoneLight,
+    trim: PALETTE.limestoneIvory,
+  });
+  steppedPier(frontStamp, {
+    center: MID_X + DOOR_HW + 2,
+    base: FLOOR_Y,
+    spring: DOOR_SPRING,
+    half: 2,
+    stone: PALETTE.limestoneLight,
+    trim: PALETTE.limestoneIvory,
+  });
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: DOOR_SPRING,
+    radius: DOOR_HW,
+    thickness: 4,
+    depth: 5,
+    stone: PALETTE.limestoneIvory,
+    joint: PALETTE.basaltMid,
+    key: PALETTE.gildedGold,
+  });
+
+  // Story 1 Front Upper Arched Loggia Arch directly above the portal
+  const LOGGIA_HW = 11;
+  const LOGGIA_SPRING = MID_Y + 26;
+  steppedPier(frontStamp, {
+    center: MID_X - LOGGIA_HW - 2,
+    base: MID_Y + 2,
+    spring: LOGGIA_SPRING,
+    half: 2,
+    stone: PALETTE.limestoneLight,
+    trim: PALETTE.limestoneIvory,
+  });
+  steppedPier(frontStamp, {
+    center: MID_X + LOGGIA_HW + 2,
+    base: MID_Y + 2,
+    spring: LOGGIA_SPRING,
+    half: 2,
+    stone: PALETTE.limestoneLight,
+    trim: PALETTE.limestoneIvory,
+  });
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: LOGGIA_SPRING,
+    radius: LOGGIA_HW,
+    thickness: 4,
+    depth: 4,
+    stone: PALETTE.limestoneIvory,
+    joint: PALETTE.slateBlueLight,
+    key: PALETTE.gildedGold,
+  });
+  // Stone balustrade across Story 1 loggia sill
+  g.box(MID_X - LOGGIA_HW, MID_Y + 1, D_WALL, MID_X + LOGGIA_HW, MID_Y + 7, D_WALL + 3, PALETTE.limestoneIvory);
+
+  // Rear Arched Service Portal
+  const rearStamp = wallFrame(g, 'rear', C);
+  const RDOOR_HW = 9;
+  const RDOOR_SPRING = FLOOR_Y + 24;
+  g.clear(MID_X - RDOOR_HW, FLOOR_Y + 1, C - 5, MID_X + RDOOR_HW, RDOOR_SPRING + RDOOR_HW, C + 5);
+  steppedPier(rearStamp, {
+    center: MID_X - RDOOR_HW - 2,
+    base: FLOOR_Y,
+    spring: RDOOR_SPRING,
+    half: 2,
+    stone: PALETTE.limestoneLight,
+    trim: PALETTE.limestoneIvory,
+  });
+  steppedPier(rearStamp, {
+    center: MID_X + RDOOR_HW + 2,
+    base: FLOOR_Y,
+    spring: RDOOR_SPRING,
+    half: 2,
+    stone: PALETTE.limestoneLight,
+    trim: PALETTE.limestoneIvory,
+  });
+  archRing(rearStamp, {
+    center: MID_X,
+    spring: RDOOR_SPRING,
+    radius: RDOOR_HW,
+    thickness: 3,
+    depth: 4,
+    stone: PALETTE.limestoneIvory,
+    joint: PALETTE.basaltMid,
+    key: PALETTE.gildedGold,
+  });
+
+  // 5. Two-Tier Arched Iron-Mullion Pass-Through Real Glass Windows on All 4 Facades (28 wall panes)
+  const S0_WY = FLOOR_Y + 27;
+  const S1_WY = MID_Y + 26;
+  // Front facade: 2 Story-0 tower lancets + 2 Story-1 tower lancets + 2 Story-0 nave + 3 Story-1 nave/loggia = 9
+  carveLancetWindowZ(g, A + 9, S0_WY, D_WALL + 4, 4, 11, 1, paneRecords);
+  carveLancetWindowZ(g, B - 9, S0_WY, D_WALL + 4, 4, 11, 1, paneRecords);
+  carveLancetWindowZ(g, A + 9, S1_WY, D_WALL + 4, 4, 11, 1, paneRecords);
+  carveLancetWindowZ(g, B - 9, S1_WY, D_WALL + 4, 4, 11, 1, paneRecords);
+  carveLancetWindowZ(g, MID_X - 31, S0_WY, D_WALL, 4, 10, 1, paneRecords);
+  carveLancetWindowZ(g, MID_X + 31, S0_WY, D_WALL, 4, 10, 1, paneRecords);
+  carveLancetWindowZ(g, MID_X - 31, S1_WY, D_WALL, 4, 10, 1, paneRecords);
+  carveLancetWindowZ(g, MID_X, S1_WY + 1, D_WALL, 6, 11, 1, paneRecords);
+  carveLancetWindowZ(g, MID_X + 31, S1_WY, D_WALL, 4, 10, 1, paneRecords);
+  // Rear facade: 2 Story-0 + 3 Story-1 + 2 outer Story-0 = 7
+  carveLancetWindowZ(g, A + 15, S0_WY, C, 4, 10, -1, paneRecords);
+  carveLancetWindowZ(g, MID_X - 31, S0_WY, C, 4, 10, -1, paneRecords);
+  carveLancetWindowZ(g, MID_X + 31, S0_WY, C, 4, 10, -1, paneRecords);
+  carveLancetWindowZ(g, B - 15, S0_WY, C, 4, 10, -1, paneRecords);
+  carveLancetWindowZ(g, MID_X - 31, S1_WY, C, 4, 10, -1, paneRecords);
+  carveLancetWindowZ(g, MID_X, S1_WY, C, 6, 11, -1, paneRecords);
+  carveLancetWindowZ(g, MID_X + 31, S1_WY, C, 4, 10, -1, paneRecords);
+  // Left facade: 3 Story-0 + 3 Story-1 = 6
+  for (const wz of [C + 41, MID_Z, D_WALL - 41]) {
+    carveLancetWindowX(g, A, S0_WY, wz, 5, 11, -1, paneRecords);
+    carveLancetWindowX(g, A, S1_WY, wz, 5, 11, -1, paneRecords);
+  }
+  // Right facade: 3 Story-0 + 3 Story-1 = 6
+  for (const wz of [C + 41, MID_Z, D_WALL - 41]) {
+    carveLancetWindowX(g, B, S0_WY, wz, 5, 11, 1, paneRecords);
+    carveLancetWindowX(g, B, S1_WY, wz, 5, 11, 1, paneRecords);
+  }
+
+  // 6. Patrol Parapets, Steep Deep-Blue Slate Roof, Warden Emblem Gable & Gilded Star-Crown Spire
+  // Crenelated patrol parapets along left (A) & right (B) eaves (PLATE..PLATE + 9)
+  g.box(A - 2, PLATE, C, A + 2, PLATE + 5, D_WALL - 22, PALETTE.limestoneLight);
+  g.box(B - 2, PLATE, C, B + 2, PLATE + 5, D_WALL - 22, PALETTE.limestoneLight);
+  for (let mz = C + 2; mz <= D_WALL - 26; mz += 8) {
+    g.box(A - 2, PLATE + 5, mz, A + 1, PLATE + 9, mz + 4, PALETTE.limestoneIvory);
+    g.box(B - 1, PLATE + 5, mz, B + 2, PLATE + 9, mz + 4, PALETTE.limestoneIvory);
+  }
+
+  // Steep Deep-Blue Slate Pitched Roof over Main Nave (ridge running along Z, PLATE..PLATE + 42)
+  const ROOF_HALF_X = Math.floor((B - A) * 0.5) - 2; // 70
+  const ROOF_H = 42;
+  for (let step = 0; step <= ROOF_H; step++) {
+    const ry = PLATE + step;
+    const hx = Math.max(4, Math.round(ROOF_HALF_X * (1 - step / (ROOF_H + 2))));
+    const col = step % 3 === 0 ? PALETTE.slateBlueDark : step % 3 === 1 ? PALETTE.slateBlueMid : PALETTE.slateBlueLight;
+    // Roof shell sloping along X, running from C - 4 to D_WALL + 2
+    g.box(MID_X - hx, ry, C - 4, MID_X + hx, ry + 1, D_WALL + 2, col);
+    if (hx > 7) {
+      g.clear(MID_X - hx + 5, ry, C + 3, MID_X + hx - 5, ry + 1, D_WALL - 3);
+    }
+    // Front & rear limestone gable infill triangles
+    if (hx > 5) {
+      g.box(MID_X - hx + 4, ry, D_WALL - 3, MID_X + hx - 4, ry + 1, D_WALL, PALETTE.limestoneLight);
+      g.box(MID_X - hx + 4, ry, C, MID_X + hx - 4, ry + 1, C + 3, PALETTE.limestoneLight);
+    }
+  }
+  // Gilded roof ridge beam
+  g.box(MID_X - 2, PLATE + ROOF_H + 1, C - 4, MID_X + 2, PLATE + ROOF_H + 3, D_WALL + 2, PALETTE.gildedGold, 'metal');
+
+  // Front Warden Shield & Star Emblem Relief on Gable Triangle (D_WALL + 1..D_WALL + 4)
+  const EMB_Y = PLATE + 18;
+  g.box(MID_X - 10, EMB_Y - 10, D_WALL, MID_X + 10, EMB_Y + 10, D_WALL + 2, PALETTE.basaltDark);
+  g.box(MID_X - 8, EMB_Y - 8, D_WALL + 1, MID_X + 8, EMB_Y + 8, D_WALL + 3, PALETTE.bannerBlue);
+  // Gilded Warden Star cross & diamond relief
+  g.box(MID_X - 2, EMB_Y - 7, D_WALL + 2, MID_X + 2, EMB_Y + 7, D_WALL + 4, PALETTE.gildedGold, 'metal');
+  g.box(MID_X - 7, EMB_Y - 2, D_WALL + 2, MID_X + 7, EMB_Y + 2, D_WALL + 4, PALETTE.gildedGold, 'metal');
+  g.box(MID_X - 4, EMB_Y - 4, D_WALL + 2, MID_X + 4, EMB_Y + 4, D_WALL + 4, PALETTE.gildedGold, 'metal');
+
+  // Central Gilded Star-Crown Daylight Spire (PLATE + 38..214) with 4 clerestory glass panes
+  const SP_BASE = PLATE + 38; // 164
+  const SP_LAN_TOP = SP_BASE + 20; // 184
+  const SP_HW = 14;
+  g.box(MID_X - SP_HW, SP_BASE, MID_Z - SP_HW, MID_X + SP_HW, SP_LAN_TOP, MID_Z + SP_HW, PALETTE.limestoneIvory);
+  g.clear(MID_X - SP_HW + 3, SP_BASE + 1, MID_Z - SP_HW + 3, MID_X + SP_HW - 3, SP_LAN_TOP - 2, MID_Z + SP_HW - 3);
+  // 4 cardinal clerestory openings + real glass panes in daylight spire lantern
+  g.clear(MID_X - 6, SP_BASE + 4, MID_Z + SP_HW - 4, MID_X + 6, SP_LAN_TOP - 4, MID_Z + SP_HW + 1);
+  g.clear(MID_X - 6, SP_BASE + 4, MID_Z - SP_HW - 1, MID_X + 6, SP_LAN_TOP - 4, MID_Z - SP_HW + 4);
+  g.clear(MID_X - SP_HW - 1, SP_BASE + 4, MID_Z - 6, MID_X - SP_HW + 4, SP_LAN_TOP - 4, MID_Z + 6);
+  g.clear(MID_X + SP_HW - 4, SP_BASE + 4, MID_Z - 6, MID_X + SP_HW + 1, SP_LAN_TOP - 4, MID_Z + 6);
+  paneRecords.push({ x: MID_X, y: SP_BASE + 10, z: MID_Z + SP_HW - 1, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xffeec2 });
+  paneRecords.push({ x: MID_X, y: SP_BASE + 10, z: MID_Z - SP_HW + 1, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: 0, tint: 0xffeec2 });
+  paneRecords.push({ x: MID_X - SP_HW + 1, y: SP_BASE + 10, z: MID_Z, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xffeec2 });
+  paneRecords.push({ x: MID_X + SP_HW - 1, y: SP_BASE + 10, z: MID_Z, w: +(12 * VS).toFixed(4), h: +(12 * VS).toFixed(4), rotY: Math.PI * 0.5, tint: 0xffeec2 });
+
+  // Gilded Star-Crown cornice ring & tapered spire
+  g.box(MID_X - SP_HW - 2, SP_LAN_TOP, MID_Z - SP_HW - 2, MID_X + SP_HW + 2, SP_LAN_TOP + 3, MID_Z + SP_HW + 2, PALETTE.gildedGold, 'metal');
+  for (let s = 0; s <= 22; s++) {
+    const r = Math.max(1, Math.round(13 * (1 - s / 23)));
+    const col = s % 4 === 0 ? PALETTE.gildedGold : PALETTE.slateBlueDark;
+    const mat = s % 4 === 0 ? 'metal' : undefined;
+    g.box(MID_X - r, SP_LAN_TOP + 3 + s, MID_Z - r, MID_X + r, SP_LAN_TOP + 4 + s, MID_Z + r, col, mat);
+  }
+  // Star-Crown glowing sanctum beacon finial
+  g.box(MID_X - 2, SP_LAN_TOP + 25, MID_Z - 2, MID_X + 2, SP_LAN_TOP + 30, MID_Z + 2, PALETTE.lampWarmGold, 'emissive_lamp');
+
+  // 7. Interior Story 0: Refuge Infirmary & Rest Hall + Stone Staircase to Story 1
+  // Refuge infirmary cots along left & right side bays (4 cots total)
+  for (const [cx0, cx1] of [
+    [A + 8, A + 24],
+    [B - 24, B - 8],
+  ]) {
+    for (const cz of [MID_Z - 20, MID_Z + 12]) {
+      g.box(cx0, FLOOR_Y + 1, cz - 6, cx1, FLOOR_Y + 5, cz + 6, PALETTE.timberDark);
+      g.box(cx0 + 1, FLOOR_Y + 5, cz - 5, cx1 - 1, FLOOR_Y + 7, cz + 5, PALETTE.linenCot);
+      g.box(cx0 + 1, FLOOR_Y + 7, cz - 5, cx0 + 5, FLOOR_Y + 9, cz + 5, PALETTE.limestoneIvory);
+    }
+  }
+  // Rear-left apothecary supply cabinet
+  g.box(A + 10, FLOOR_Y + 1, C + 6, A + 32, FLOOR_Y + 18, C + 14, PALETTE.timberWarm);
+  g.box(A + 12, FLOOR_Y + 18, C + 7, A + 30, FLOOR_Y + 20, C + 13, PALETTE.limestoneIvory);
+
+  // Solid Stone Staircase in rear-right quadrant climbing from FLOOR_Y (20) to MID_Y (74)
+  const ST_X0 = B - 28;
+  const ST_X1 = B - 6;
+  const ST_Z0 = C + 8;
+  // Open stairwell through Story 1 slab
+  g.clear(ST_X0 - 1, MID_Y - 3, ST_Z0, ST_X1, MID_Y + 2, ST_Z0 + 58);
+  for (let step = 0; step < 18; step++) {
+    const syTop = FLOOR_Y + (step + 1) * 3;
+    const sz = ST_Z0 + step * 3;
+    const col = step % 2 === 0 ? PALETTE.limestoneLight : PALETTE.limestoneIvory;
+    g.box(ST_X0, FLOOR_Y + 1, sz, ST_X1, syTop, sz + 3, col);
+  }
+  // Stairwell stone safety parapet on Story 1
+  g.box(ST_X0 - 2, MID_Y + 1, ST_Z0, ST_X0, MID_Y + 11, ST_Z0 + 56, PALETTE.limestoneLight);
+
+  // 8. Interior Story 1: Warden Tactical Council Chamber, Map Table & Weapon Racks
+  // Central tactical council map table & flanking benches
+  g.box(MID_X - 18, MID_Y + 1, MID_Z - 12, MID_X + 18, MID_Y + 9, MID_Z + 12, PALETTE.timberDark);
+  g.box(MID_X - 20, MID_Y + 9, MID_Z - 14, MID_X + 20, MID_Y + 11, MID_Z + 14, PALETTE.timberWarm);
+  g.box(MID_X - 14, MID_Y + 11, MID_Z - 9, MID_X + 14, MID_Y + 12, MID_Z + 9, PALETTE.tapestryCream);
+  g.box(MID_X - 4, MID_Y + 12, MID_Z - 3, MID_X + 4, MID_Y + 14, MID_Z + 3, PALETTE.gildedGold, 'metal');
+  // Council benches
+  g.box(MID_X - 16, MID_Y + 1, MID_Z - 21, MID_X + 16, MID_Y + 6, MID_Z - 17, PALETTE.timberWarm);
+  g.box(MID_X - 16, MID_Y + 1, MID_Z + 17, MID_X + 16, MID_Y + 6, MID_Z + 21, PALETTE.timberWarm);
+
+  // Weapon racks along Story 1 left & right walls
+  for (const [rx, dir] of [
+    [A + 8, 1],
+    [B - 8, -1],
+  ]) {
+    for (const rz of [MID_Z - 18, MID_Z + 12]) {
+      g.box(rx - 2, MID_Y + 1, rz - 10, rx + 2, MID_Y + 18, rz + 10, PALETTE.timberDark);
+      for (const dz of [-6, 0, 6]) {
+        g.box(rx + dir * 2, MID_Y + 3, rz + dz, rx + dir * 3, MID_Y + 22, rz + dz, PALETTE.ironDark, 'metal');
+        g.box(rx + dir * 2, MID_Y + 18, rz + dz - 1, rx + dir * 3, MID_Y + 22, rz + dz + 1, PALETTE.gildedGold, 'metal');
+      }
+    }
+  }
+
+  // 9. Warm Gold Sanctum Chandeliers & Exterior/Interior Wall Sconces (emissive_lamp)
+  buildChandelier(g, MID_X, MID_Y - 2, MID_Z);
+  buildChandelier(g, MID_X, PLATE - 2, MID_Z);
+  for (const [lx, ly, lz] of [
+    [MID_X - 18, FLOOR_Y + 34, D_WALL + 4],
+    [MID_X + 18, FLOOR_Y + 34, D_WALL + 4],
+    [MID_X - 16, MID_Y + 34, D_WALL + 4],
+    [MID_X + 16, MID_Y + 34, D_WALL + 4],
+    [MID_X - 14, FLOOR_Y + 30, C - 4],
+    [MID_X + 14, FLOOR_Y + 30, C - 4],
+  ]) {
+    buildSanctumLamp(g, lx, ly, lz);
+  }
+
+  // 10. Warden Knight Blue-and-Gold Long Banners & Refuge Tapestries (16 clothParts, all pin: 'top')
+  // 4 Long Warden banners hanging down the twin front towers
+  for (const [bx, by, col] of [
+    [A + 9, MID_Y + 8, PALETTE.bannerBlue],
+    [A + 9, PLATE - 8, PALETTE.bannerGold],
+    [B - 9, MID_Y + 8, PALETTE.bannerBlue],
+    [B - 9, PLATE - 8, PALETTE.bannerGold],
+  ]) {
+    clothRecords.push({ x: bx, y: by, z: D_WALL + 7, w: 0.9, h: 2.35, tint: col });
+  }
+  // 2 Sanctuary portal flanking banners
+  clothRecords.push({ x: MID_X - 17, y: DOOR_SPRING + 2, z: D_WALL + 5, w: 0.85, h: 2.2, tint: PALETTE.bannerGold });
+  clothRecords.push({ x: MID_X + 17, y: DOOR_SPRING + 2, z: D_WALL + 5, w: 0.85, h: 2.2, tint: PALETTE.bannerGold });
+  // 4 Exterior flank sanctuary banners along left & right walls
+  for (const [bx, bz, col] of [
+    [A - 6, MID_Z - 18, PALETTE.bannerBlue],
+    [A - 6, MID_Z + 18, PALETTE.bannerGold],
+    [B + 6, MID_Z - 18, PALETTE.bannerGold],
+    [B + 6, MID_Z + 18, PALETTE.bannerBlue],
+  ]) {
+    clothRecords.push({ x: bx, y: PLATE - 18, z: bz, w: 0.88, h: 2.25, tint: col });
+  }
+  // 2 Rear sanctuary banners
+  clothRecords.push({ x: MID_X - 18, y: PLATE - 18, z: C - 6, w: 0.88, h: 2.2, tint: PALETTE.bannerBlue });
+  clothRecords.push({ x: MID_X + 18, y: PLATE - 18, z: C - 6, w: 0.88, h: 2.2, tint: PALETTE.bannerGold });
+  // 4 Interior refuge tapestries (2 on Story 0, 2 on Story 1)
+  clothRecords.push({ x: A + 5, y: FLOOR_Y + 34, z: MID_Z, w: 0.95, h: 2.0, tint: PALETTE.tapestryCream });
+  clothRecords.push({ x: B - 5, y: FLOOR_Y + 34, z: MID_Z, w: 0.95, h: 2.0, tint: PALETTE.tapestryCream });
+  clothRecords.push({ x: A + 5, y: MID_Y + 34, z: MID_Z, w: 0.95, h: 2.0, tint: PALETTE.bannerBlue });
+  clothRecords.push({ x: B - 5, y: MID_Y + 34, z: MID_Z, w: 0.95, h: 2.0, tint: PALETTE.bannerBlue });
+
+  // Align glass panes & cloth parts to exact occupied mesh center
+  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const toLocal = (gx, gy, gz) => [
+    +((gx - occX) * VS).toFixed(4),
+    +((gy - GRADE) * VS).toFixed(4),
+    +((gz - occZ) * VS).toFixed(4),
+  ];
+
+  const glassPanes = isLod1
+    ? []
+    : paneRecords.map((p) => ({
+        position: toLocal(p.x, p.y, p.z),
+        size: [p.w, p.h],
+        rotation: [0, p.rotY || 0, 0],
+        tint: p.tint,
+      }));
+
+  const clothParts = isLod1
+    ? []
+    : clothRecords.map((b, idx) => ({
+        position: toLocal(b.x, b.y, b.z),
+        size: [b.w, b.h],
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.05,
+        phase: idx * 0.45,
+      }));
+
+  const shellSpec = Object.freeze({
+    id,
+    stories: 2,
+    voxelSizeMeters: VS,
+    grade: GRADE,
+    plate: PLATE,
+    plan: facadePlan,
+    glassPaneCount: paneRecords.length,
+    clothPartCount: clothRecords.length,
+  });
+
+  const foundationMeta = Object.freeze({
+    minY: MIN_Y,
+    gradeCells: GRADE,
+    gradeMeters: +(GRADE * VS).toFixed(5),
+    skirtStyle: 'two_tier_basalt_and_limestone_sanctum_plinth',
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.kineticParts = [];
+
+  return shiftHandleY(handle, MIN_Y);
+}

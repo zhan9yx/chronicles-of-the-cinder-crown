@@ -1,0 +1,562 @@
+// Relief Vault Corridor Hall (c6_lab_relief_vault_corridor)
+// 1-story ancient imperial ribbed stone vault corridor: monumental front/rear stepped arch portals,
+// exterior stepped buttresses & carved historical relief tablet niches, stone ribbed barrel vault
+// with bronze ridge crest & skylight lantern band, 16 imperial tapestries/banners, 24 real glass windows,
+// bronze standing pillar lamps, and spacious walkable interior with stone display plinths & relief columns.
+
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c6_lab_relief_vault_corridor';
+
+const VS = 1 / 16; // 0.0625m voxel size
+const GRADE = 14; // 0.875m buried foundation skirt
+const MIN_Y = +(0 - GRADE * VS).toFixed(5); // -0.875m
+
+const DIM_X = 160;
+const DIM_Y = 172;
+const DIM_Z = 216;
+
+const A = 26;
+const B = 134;
+const C = 24;
+const D_WALL = 192;
+const MID_X = Math.floor((A + B) * 0.5); // 80
+const MID_Z = Math.floor((C + D_WALL) * 0.5); // 108
+
+const FLOOR1_Y = GRADE; // 14 (0.0m)
+const MID_Y = 56; // +2.625m relief frieze & clerestory sill
+const PLATE = 94; // +5.0m vault springing cornice
+const VAULT_TOP = 138; // +7.75m stone barrel vault crown
+
+const PALETTE = Object.freeze({
+  stoneDark: 0x45494e,
+  stoneMid: 0x62676d,
+  stoneLight: 0x878b8e,
+  stoneCream: 0xa7a396,
+  stoneJoint: 0x383c40,
+  mossStone: 0x4b5c49,
+  slateDark: 0x333c46,
+  slateMid: 0x475360,
+  bronzeDark: 0x5c4a2e,
+  bronzeMid: 0x8b6f3d,
+  bronzeBright: 0xb89652,
+  verdigris: 0x4e7a6d,
+  crimsonStone: 0x733a34,
+  lanternGlow: 0xffd682,
+});
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: MID_Y,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'relief_vault_corridor',
+  category: 'building',
+  stories: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: MIN_Y,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([+((PLATE - FLOOR1_Y) * VS).toFixed(3)]),
+  door: Object.freeze({
+    face: 'front',
+    x: 0,
+    z: +((D_WALL - MID_Z) * VS).toFixed(3),
+    widthMeters: +(30 * VS).toFixed(3),
+    heightMeters: +(46 * VS).toFixed(3),
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'imperial_relief_vault_hall',
+      name: 'Ancient Imperial Relief Vault Corridor Hall',
+      story: 1,
+      floorY: 0,
+      bounds: Object.freeze({
+        minX: +((A + 6 - MID_X) * VS).toFixed(3),
+        maxX: +((B - 6 - MID_X) * VS).toFixed(3),
+        minZ: +((C + 6 - MID_Z) * VS).toFixed(3),
+        maxZ: +((D_WALL - 6 - MID_Z) * VS).toFixed(3),
+      }),
+    }),
+  ]),
+});
+
+function shiftHandleY(h, dy) {
+  if (!dy) {
+    h.groundOffsetY = 0;
+    return h;
+  }
+  const shiftedBounds = new Set();
+  const shiftBox = (box) => {
+    if (!box?.min || !box?.max || shiftedBounds.has(box)) return;
+    shiftedBounds.add(box);
+    box.min.y = +(box.min.y + dy).toFixed(5);
+    box.max.y = +(box.max.y + dy).toFixed(5);
+  };
+  for (const buf of h.object3D?.buffers ?? []) {
+    const pos = buf.positions;
+    if (pos) {
+      for (let k = 0; k < pos.length; k += 3) {
+        pos[k + 1] += dy;
+      }
+    }
+    shiftBox(buf.bounds);
+  }
+  shiftBox(h.object3D?.bounds);
+  shiftBox(h.bounds);
+  h.groundOffsetY = 0;
+  return h;
+}
+
+function measureOccupiedCenter(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells } = g;
+  for (let y = 0; y < dimY; y++) {
+    const yOff = y * dimZ * dimX;
+    for (let z = 0; z < dimZ; z++) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x++) {
+        if (cells[zOff + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { cx: (minX + maxX + 1) * 0.5, cz: (minZ + maxZ + 1) * 0.5 };
+}
+
+function buildBronzePillarLamp(g, x, baseY, z, shaftH = 20) {
+  g.box(x - 2, baseY, z - 2, x + 2, baseY + 3, z + 2, PALETTE.stoneLight);
+  g.box(x - 1, baseY + 4, z - 1, x + 1, baseY + shaftH, z + 1, PALETTE.bronzeDark, 'metal');
+  g.box(x - 2, baseY + shaftH + 1, z - 2, x + 2, baseY + shaftH + 2, z + 2, PALETTE.bronzeBright, 'metal');
+  g.box(x - 1, baseY + shaftH + 3, z - 1, x + 1, baseY + shaftH + 7, z + 1, PALETTE.lanternGlow, 'emissive_lamp');
+  g.box(x - 2, baseY + shaftH + 8, z - 2, x + 2, baseY + shaftH + 9, z + 2, PALETTE.bronzeDark, 'metal');
+}
+
+function buildArchedClerestoryWindow(g, { face, plane, centerU, y0, halfW, height, paneRecords }) {
+  const y1 = y0 + height;
+  const midY = Math.floor((y0 + y1) * 0.5);
+  const isFrontRear = face === 'front' || face === 'rear';
+  const outDir = face === 'front' || face === 'right' ? 1 : -1;
+  const proj = 3;
+
+  if (isFrontRear) {
+    const zMin = Math.min(plane - 5, plane + outDir * proj);
+    const zMax = Math.max(plane - 5, plane + outDir * proj);
+    g.clearBox(centerU - halfW, y0, zMin, centerU + halfW, y1, zMax);
+    g.box(centerU - halfW - 2, y0 - 2, plane - 2, centerU + halfW + 2, y0 - 1, plane + outDir * (proj + 1), PALETTE.stoneCream);
+    g.box(centerU - halfW - 3, y1 + 1, plane - 2, centerU + halfW + 3, y1 + 3, plane + outDir * (proj + 1), PALETTE.stoneCream);
+    g.box(centerU - halfW - 2, y0, plane - 1, centerU - halfW, y1, plane + outDir * proj, PALETTE.stoneLight);
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 2, y1, plane + outDir * proj, PALETTE.stoneLight);
+    // Bronze gothic mullions
+    g.box(centerU, y0, plane, centerU, y1, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir * (proj - 1), PALETTE.bronzeDark, 'metal');
+    paneRecords.push({
+      x: centerU,
+      y: (y0 + y1) * 0.5,
+      z: plane + outDir * (proj - 1),
+      w: +((halfW * 2 - 1) * VS).toFixed(4),
+      h: +((height - 1) * VS).toFixed(4),
+      rotY: 0,
+      tint: 0xd2e6ec,
+    });
+  } else {
+    const xMin = Math.min(plane - 5, plane + outDir * proj);
+    const xMax = Math.max(plane - 5, plane + outDir * proj);
+    g.clearBox(xMin, y0, centerU - halfW, xMax, y1, centerU + halfW);
+    g.box(plane - 2, y0 - 2, centerU - halfW - 2, plane + outDir * (proj + 1), y0 - 1, centerU + halfW + 2, PALETTE.stoneCream);
+    g.box(plane - 2, y1 + 1, centerU - halfW - 3, plane + outDir * (proj + 1), y1 + 3, centerU + halfW + 3, PALETTE.stoneCream);
+    g.box(plane - 1, y0, centerU - halfW - 2, plane + outDir * proj, y1, centerU - halfW, PALETTE.stoneLight);
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * proj, y1, centerU + halfW + 2, PALETTE.stoneLight);
+    g.box(plane, y0, centerU, plane + outDir * (proj - 1), y1, centerU, PALETTE.bronzeDark, 'metal');
+    g.box(plane, midY, centerU - halfW, plane + outDir * (proj - 1), midY, centerU + halfW, PALETTE.bronzeDark, 'metal');
+    paneRecords.push({
+      x: plane + outDir * (proj - 1),
+      y: (y0 + y1) * 0.5,
+      z: centerU,
+      w: +((halfW * 2 - 1) * VS).toFixed(4),
+      h: +((height - 1) * VS).toFixed(4),
+      rotY: Math.PI * 0.5,
+      tint: 0xd2e6ec,
+    });
+  }
+}
+
+function buildReliefTabletNiche(g, { stamp, plane, outDir, centerZ }) {
+  // Recessed stone relief tablet bay with carved bronze & cream bas-relief stele
+  const xMin = Math.min(plane, plane + outDir * 2);
+  const xMax = Math.max(plane, plane + outDir * 2);
+  g.clearBox(xMin, FLOOR1_Y + 12, centerZ - 9, xMax, FLOOR1_Y + 36, centerZ + 9);
+  // Carved stepped relief plaque inside the recessed niche
+  g.box(plane - outDir, FLOOR1_Y + 14, centerZ - 7, plane + outDir, FLOOR1_Y + 34, centerZ + 7, PALETTE.stoneCream);
+  g.box(plane + outDir, FLOOR1_Y + 18, centerZ - 5, plane + outDir * 2, FLOOR1_Y + 30, centerZ + 5, PALETTE.bronzeMid, 'metal');
+  g.box(plane + outDir, FLOOR1_Y + 22, centerZ - 2, plane + outDir * 3, FLOOR1_Y + 26, centerZ + 2, PALETTE.bronzeBright, 'metal');
+  // Stone arch hood framing the relief niche
+  archRing(stamp, {
+    center: centerZ,
+    spring: FLOOR1_Y + 31,
+    radius: 9,
+    thickness: 3,
+    depth: 3,
+    stone: PALETTE.stoneCream,
+    joint: PALETTE.stoneJoint,
+    key: PALETTE.bronzeBright,
+  });
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = (ctx?.lodLevel ?? 0) >= 1;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const paneRecords = [];
+  const clothRecords = [];
+
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  // 1. Solid Ashlar Corridor Plinth & Monumental Front/Rear Entry Steps (100% grounded to gy = 0)
+  g.box(A - 8, 0, C - 8, B + 8, 6, D_WALL + 8, PALETTE.stoneDark);
+  g.box(A - 6, 7, C - 6, B + 6, GRADE - 2, D_WALL + 6, PALETTE.mossStone);
+  g.box(A - 4, GRADE - 1, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.stoneLight);
+
+  // Monumental front & rear stepped stone approaches (grounded to gy = 0)
+  for (let s = 0; s < 4; s++) {
+    const sy = GRADE - 1 - s * 2;
+    const w = 24 + s * 2;
+    const zF = D_WALL + 5 + s * 3;
+    const zR = C - 5 - s * 3;
+    g.box(MID_X - w, 0, zF, MID_X + w, sy, zF + 2, s % 2 === 0 ? PALETTE.stoneLight : PALETTE.stoneMid);
+    g.box(MID_X - w, 0, zR - 2, MID_X + w, sy, zR, s % 2 === 0 ? PALETTE.stoneLight : PALETTE.stoneMid);
+  }
+
+  // 2. Main 1-Story Corridor Ashlar Walls (FLOOR1_Y .. PLATE)
+  g.box(A, FLOOR1_Y + 1, C, B, PLATE, C + 5, PALETTE.stoneMid);
+  g.box(A, FLOOR1_Y + 1, D_WALL - 5, B, PLATE, D_WALL, PALETTE.stoneMid);
+  g.box(A, FLOOR1_Y + 1, C, A + 5, PLATE, D_WALL, PALETTE.stoneMid);
+  g.box(B - 5, FLOOR1_Y + 1, C, B, PLATE, D_WALL, PALETTE.stoneMid);
+
+  // Polished ceremonial mosaic floor with bronze inlay runners
+  g.box(A + 5, FLOOR1_Y - 1, C + 5, B - 5, FLOOR1_Y, D_WALL - 5, PALETTE.stoneDark);
+  g.box(MID_X - 14, FLOOR1_Y, C + 6, MID_X + 14, FLOOR1_Y, D_WALL - 6, PALETTE.stoneCream);
+  g.box(MID_X - 10, FLOOR1_Y, C + 6, MID_X + 10, FLOOR1_Y, D_WALL - 6, PALETTE.crimsonStone);
+  for (let mz = C + 14; mz <= D_WALL - 14; mz += 16) {
+    g.box(MID_X - 14, FLOOR1_Y, mz, MID_X + 14, FLOOR1_Y, mz + 1, PALETTE.bronzeMid, 'metal');
+  }
+
+  // Projecting horizontal rusticated belt courses & grand entablature cornice on all 4 facades
+  for (const [by, col, proj] of [
+    [FLOOR1_Y + 8, PALETTE.stoneLight, 3],
+    [MID_Y - 2, PALETTE.stoneCream, 4],
+    [PLATE - 4, PALETTE.stoneCream, 5],
+  ]) {
+    g.box(A - proj, by, C - proj, B + proj, by + 2, C + 1, col);
+    g.box(A - proj, by, D_WALL - 1, B + proj, by + 2, D_WALL + proj, col);
+    g.box(A - proj, by, C - proj, A + 1, by + 2, D_WALL + proj, col);
+    g.box(B - 1, by, C - proj, B + proj, by + 2, D_WALL + proj, col);
+  }
+
+  // 3. Full-Height Stepped Exterior Buttresses & Monumental Portal Pylons (grounded to gy = 0)
+  const bayPierZs = [C + 4, 58, 90, 126, 158, D_WALL - 4];
+  const bayCenterZs = [42, 74, 108, 142, 174];
+
+  for (const pz of bayPierZs) {
+    steppedPier(leftStamp, {
+      center: pz,
+      base: 0,
+      spring: PLATE - 3,
+      half: 3,
+      stone: PALETTE.stoneDark,
+      trim: PALETTE.stoneCream,
+    });
+    steppedPier(rightStamp, {
+      center: pz,
+      base: 0,
+      spring: PLATE - 3,
+      half: 3,
+      stone: PALETTE.stoneDark,
+      trim: PALETTE.stoneCream,
+    });
+    // Heavy projecting outer flying-buttress spurs grounded to gy = 0
+    g.box(A - 10, 0, pz - 3, A - 3, FLOOR1_Y + 26, pz + 3, PALETTE.stoneDark);
+    g.box(A - 8, FLOOR1_Y + 27, pz - 2, A - 2, MID_Y + 8, pz + 2, PALETTE.stoneMid);
+    g.box(A - 6, MID_Y + 9, pz - 2, A - 1, PLATE - 2, pz + 2, PALETTE.stoneCream);
+
+    g.box(B + 3, 0, pz - 3, B + 10, FLOOR1_Y + 26, pz + 3, PALETTE.stoneDark);
+    g.box(B + 2, FLOOR1_Y + 27, pz - 2, B + 8, MID_Y + 8, pz + 2, PALETTE.stoneMid);
+    g.box(B + 1, MID_Y + 9, pz - 2, B + 6, PLATE - 2, pz + 2, PALETTE.stoneCream);
+  }
+
+  // Front & Rear monumental stepped flanking pylons
+  for (const px of [A + 4, MID_X - 24, MID_X + 24, B - 4]) {
+    steppedPier(frontStamp, {
+      center: px,
+      base: 0,
+      spring: PLATE - 3,
+      half: 3,
+      stone: PALETTE.stoneDark,
+      trim: PALETTE.stoneCream,
+    });
+    steppedPier(rearStamp, {
+      center: px,
+      base: 0,
+      spring: PLATE - 3,
+      half: 3,
+      stone: PALETTE.stoneDark,
+      trim: PALETTE.stoneCream,
+    });
+  }
+
+  // 4. Grand Front & Rear Open Walkable Stepped Stone Arch Portals
+  for (let dx = -15; dx <= 15; dx++) {
+    const archH = 30 + Math.floor(Math.sqrt(Math.max(0, 225 - dx * dx)));
+    g.clearBox(MID_X + dx, FLOOR1_Y + 1, D_WALL - 7, MID_X + dx, FLOOR1_Y + archH, D_WALL + 6);
+    g.clearBox(MID_X + dx, FLOOR1_Y + 1, C - 6, MID_X + dx, FLOOR1_Y + archH, C + 7);
+  }
+  for (const stamp of [frontStamp, rearStamp]) {
+    archRing(stamp, {
+      center: MID_X,
+      spring: FLOOR1_Y + 30,
+      radius: 15,
+      thickness: 4,
+      depth: 4,
+      stone: PALETTE.stoneCream,
+      joint: PALETTE.stoneJoint,
+      key: PALETTE.bronzeBright,
+    });
+    archRing(stamp, {
+      center: MID_X,
+      spring: FLOOR1_Y + 30,
+      radius: 19,
+      thickness: 3,
+      depth: 2,
+      stone: PALETTE.stoneLight,
+      joint: PALETTE.stoneJoint,
+      key: PALETTE.bronzeMid,
+    });
+  }
+
+  // 5. Left & Right Ancient Historical Relief Tablet Niches (5 per side)
+  for (const cz of bayCenterZs) {
+    buildReliefTabletNiche(g, { stamp: leftStamp, plane: A, outDir: -1, centerZ: cz });
+    buildReliefTabletNiche(g, { stamp: rightStamp, plane: B, outDir: 1, centerZ: cz });
+  }
+
+  // 6. Ribbed Stone Barrel Vault Roof + Gable Tympana + Bronze Ridge Crest & Skylight Lantern Band
+  const halfSpan = Math.floor((B - A) * 0.5) + 4; // 58
+  const vaultSteps = VAULT_TOP - PLATE; // 44
+  for (let dy = 0; dy <= vaultSteps; dy++) {
+    const y = PLATE + dy;
+    const t = dy / vaultSteps;
+    // Pointed ribbed imperial vault curve
+    const inset = Math.round(Math.pow(t, 1.35) * (halfSpan - 8));
+    const xL = A - 4 + inset;
+    const xR = B + 4 - inset;
+    if (xL >= xR) break;
+
+    const roofMat = dy % 3 === 0 ? PALETTE.slateDark : dy % 3 === 1 ? PALETTE.slateMid : PALETTE.stoneDark;
+    // Outer stone vault ribs/shells (4 cells thick) leaving vaulted interior ceiling open
+    g.box(xL, y, C - 4, xL + 4, y, D_WALL + 4, roofMat);
+    g.box(xR - 4, y, C - 4, xR, y, D_WALL + 4, roofMat);
+
+    // Front & Rear solid stone gable tympana
+    if (xL + 4 <= xR - 4) {
+      g.box(xL + 4, y, D_WALL - 4, xR - 4, y, D_WALL, PALETTE.stoneMid);
+      g.box(xL + 4, y, C, xR - 4, y, C + 4, PALETTE.stoneMid);
+      if (dy % 10 === 0) {
+        g.box(xL + 2, y, D_WALL, xR - 2, y + 1, D_WALL + 2, PALETTE.stoneCream);
+        g.box(xL + 2, y, C - 2, xR - 2, y + 1, C, PALETTE.stoneCream);
+      }
+    }
+
+    // Transverse stone vault ribs both exterior & interior at every pier station
+    for (const rz of bayPierZs) {
+      g.box(xL - 1, y, rz - 2, xL + 6, y, rz + 2, PALETTE.stoneCream);
+      g.box(xR - 6, y, rz - 2, xR + 1, y, rz + 2, PALETTE.stoneCream);
+    }
+  }
+
+  // Raised central skylight lantern monitor along the vault ridge (y = VAULT_TOP - 2 .. VAULT_TOP + 12)
+  g.box(MID_X - 11, VAULT_TOP - 2, C - 2, MID_X + 11, VAULT_TOP, D_WALL + 2, PALETTE.stoneCream);
+  g.box(MID_X - 10, VAULT_TOP + 1, C, MID_X - 8, VAULT_TOP + 11, D_WALL, PALETTE.stoneDark);
+  g.box(MID_X + 8, VAULT_TOP + 1, C, MID_X + 10, VAULT_TOP + 11, D_WALL, PALETTE.stoneDark);
+  g.box(MID_X - 10, VAULT_TOP + 1, C, MID_X + 10, VAULT_TOP + 11, C + 3, PALETTE.stoneDark);
+  g.box(MID_X - 10, VAULT_TOP + 1, D_WALL - 3, MID_X + 10, VAULT_TOP + 11, D_WALL, PALETTE.stoneDark);
+  // Bronze skylight lantern cap & ornate imperial ridge crest finials
+  g.box(MID_X - 12, VAULT_TOP + 12, C - 3, MID_X + 12, VAULT_TOP + 14, D_WALL + 3, PALETTE.verdigris, 'metal');
+  g.box(MID_X - 2, VAULT_TOP + 15, C - 2, MID_X + 2, VAULT_TOP + 17, D_WALL + 2, PALETTE.bronzeMid, 'metal');
+  for (const fz of bayPierZs) {
+    g.box(MID_X - 1, VAULT_TOP + 18, fz - 1, MID_X + 1, VAULT_TOP + 24, fz + 1, PALETTE.bronzeBright, 'metal');
+  }
+
+  // 7. Arched High Clerestory & Skylight Pass-Through Real Glass Windows (24 panes >= 18)
+  // Left & Right upper clerestory arched windows (5 per side = 10)
+  for (const cz of bayCenterZs) {
+    buildArchedClerestoryWindow(g, { face: 'left', plane: A, centerU: cz, y0: MID_Y + 6, halfW: 7, height: 22, paneRecords });
+    buildArchedClerestoryWindow(g, { face: 'right', plane: B, centerU: cz, y0: MID_Y + 6, halfW: 7, height: 22, paneRecords });
+  }
+
+  // Front & Rear flanking lower & upper windows + gable lunette windows (3 + 3 = 6)
+  for (const [face, plane] of [
+    ['front', D_WALL],
+    ['rear', C],
+  ]) {
+    buildArchedClerestoryWindow(g, { face, plane, centerU: A + 16, y0: MID_Y + 6, halfW: 6, height: 20, paneRecords });
+    buildArchedClerestoryWindow(g, { face, plane, centerU: B - 16, y0: MID_Y + 6, halfW: 6, height: 20, paneRecords });
+    buildArchedClerestoryWindow(g, { face, plane, centerU: MID_X, y0: PLATE + 10, halfW: 10, height: 18, paneRecords });
+  }
+
+  // Roof skylight lantern glass windows along both monitor flanks (4 per side = 8)
+  for (const sz of [46, 86, 130, 170]) {
+    buildArchedClerestoryWindow(g, { face: 'left', plane: MID_X - 9, centerU: sz, y0: VAULT_TOP + 2, halfW: 8, height: 8, paneRecords });
+    buildArchedClerestoryWindow(g, { face: 'right', plane: MID_X + 9, centerU: sz, y0: VAULT_TOP + 2, halfW: 8, height: 8, paneRecords });
+  }
+
+  // 8. Hanging Ancient Imperial Long Tapestries & Colonnade Banners (16 clothParts >= 12, pin: 'top')
+  for (const [cx, cy, cz, cw, ch, tint] of [
+    // 4 Monumental exterior tapestries flanking front & rear arch portals
+    [MID_X - 24, PLATE - 20, D_WALL + 4, 10, 34, 0x8f2d27],
+    [MID_X + 24, PLATE - 20, D_WALL + 4, 10, 34, 0x8f2d27],
+    [MID_X - 24, PLATE - 20, C - 4, 10, 34, 0x8f2d27],
+    [MID_X + 24, PLATE - 20, C - 4, 10, 34, 0x8f2d27],
+    // 6 Exterior bay heraldic banners along Left & Right eaves
+    [A - 6, PLATE - 18, 58, 9, 28, 0xb89652],
+    [A - 6, PLATE - 18, 108, 9, 28, 0x3b695e],
+    [A - 6, PLATE - 18, 158, 9, 28, 0xb89652],
+    [B + 6, PLATE - 18, 58, 9, 28, 0xb89652],
+    [B + 6, PLATE - 18, 108, 9, 28, 0x3b695e],
+    [B + 6, PLATE - 18, 158, 9, 28, 0xb89652],
+    // 6 Tall interior imperial hall tapestries suspended between the interior vault piers
+    [A + 10, PLATE - 18, 74, 11, 36, 0x8f2d27],
+    [A + 10, PLATE - 18, 108, 11, 36, 0x3b695e],
+    [A + 10, PLATE - 18, 142, 11, 36, 0x8f2d27],
+    [B - 10, PLATE - 18, 74, 11, 36, 0x8f2d27],
+    [B - 10, PLATE - 18, 108, 11, 36, 0x3b695e],
+    [B - 10, PLATE - 18, 142, 11, 36, 0x8f2d27],
+  ]) {
+    clothRecords.push({
+      x: cx,
+      y: cy,
+      z: cz,
+      w: +(cw * VS).toFixed(4),
+      h: +(ch * VS).toFixed(4),
+      tint,
+    });
+  }
+
+  // 9. Spacious Walkable Interior: Sculpted Relief Colonnade, Stone Display Plinths & Bronze Pillar Lamps
+  for (const pz of bayPierZs) {
+    // Paired interior stone relief columns supporting the overhead vault ribs
+    g.box(A + 6, FLOOR1_Y + 1, pz - 3, A + 13, FLOOR1_Y + 6, pz + 3, PALETTE.stoneLight);
+    g.box(A + 7, FLOOR1_Y + 7, pz - 2, A + 12, PLATE - 4, pz + 2, PALETTE.stoneCream);
+    g.box(A + 6, PLATE - 3, pz - 3, A + 14, PLATE, pz + 3, PALETTE.bronzeMid, 'metal');
+
+    g.box(B - 13, FLOOR1_Y + 1, pz - 3, B - 6, FLOOR1_Y + 6, pz + 3, PALETTE.stoneLight);
+    g.box(B - 12, FLOOR1_Y + 7, pz - 2, B - 7, PLATE - 4, pz + 2, PALETTE.stoneCream);
+    g.box(B - 14, PLATE - 3, pz - 3, B - 6, PLATE, pz + 3, PALETTE.bronzeMid, 'metal');
+  }
+
+  // Stone exhibition display pedestals & carved relic stelae along interior side bays
+  for (const cz of [42, 108, 174]) {
+    // Left display plinth + relief stele
+    g.box(A + 7, FLOOR1_Y + 1, cz - 7, A + 17, FLOOR1_Y + 11, cz + 7, PALETTE.stoneMid);
+    g.box(A + 6, FLOOR1_Y + 12, cz - 8, A + 18, FLOOR1_Y + 13, cz + 8, PALETTE.stoneCream);
+    g.box(A + 9, FLOOR1_Y + 14, cz - 4, A + 14, FLOOR1_Y + 26, cz + 4, PALETTE.bronzeMid, 'metal');
+    // Right display plinth + relief stele
+    g.box(B - 17, FLOOR1_Y + 1, cz - 7, B - 7, FLOOR1_Y + 11, cz + 7, PALETTE.stoneMid);
+    g.box(B - 18, FLOOR1_Y + 12, cz - 8, B - 6, FLOOR1_Y + 13, cz + 8, PALETTE.stoneCream);
+    g.box(B - 14, FLOOR1_Y + 14, cz - 4, B - 9, FLOOR1_Y + 26, cz + 4, PALETTE.bronzeMid, 'metal');
+  }
+
+  // Bronze standing pillar lamps lining both interior corridor flanks & exterior portals
+  for (const lz of [58, 90, 126, 158]) {
+    buildBronzePillarLamp(g, A + 19, FLOOR1_Y + 1, lz, 22);
+    buildBronzePillarLamp(g, B - 19, FLOOR1_Y + 1, lz, 22);
+  }
+  buildBronzePillarLamp(g, MID_X - 20, FLOOR1_Y + 1, D_WALL + 4, 24);
+  buildBronzePillarLamp(g, MID_X + 20, FLOOR1_Y + 1, D_WALL + 4, 24);
+  buildBronzePillarLamp(g, MID_X - 20, FLOOR1_Y + 1, C - 4, 24);
+  buildBronzePillarLamp(g, MID_X + 20, FLOOR1_Y + 1, C - 4, 24);
+
+  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const toLocal = (gx, gy, gz) => [
+    +((gx - occX) * VS).toFixed(4),
+    +((gy - GRADE) * VS).toFixed(4),
+    +((gz - occZ) * VS).toFixed(4),
+  ];
+
+  const glassPanes = isLod1
+    ? []
+    : paneRecords.map((p) => ({
+        position: toLocal(p.x, p.y, p.z),
+        size: [p.w, p.h],
+        rotation: [0, p.rotY || 0, 0],
+        tint: p.tint,
+      }));
+
+  const clothParts = isLod1
+    ? []
+    : clothRecords.map((b, idx) => ({
+        position: toLocal(b.x, b.y, b.z),
+        size: [b.w, b.h],
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.048,
+        phase: idx * 0.49,
+      }));
+
+  const shellSpec = Object.freeze({
+    id,
+    stories: 1,
+    voxelSizeMeters: VS,
+    grade: GRADE,
+    plate: PLATE,
+    plan: facadePlan,
+    glassPaneCount: paneRecords.length,
+    clothPartCount: clothRecords.length,
+  });
+
+  const foundationMeta = Object.freeze({
+    minY: MIN_Y,
+    gradeCells: GRADE,
+    gradeMeters: +(GRADE * VS).toFixed(5),
+    skirtStyle: 'imperial_ashlar_corridor_plinth_and_buttress_footings',
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.kineticParts = [];
+
+  return shiftHandleY(handle, MIN_Y);
+}

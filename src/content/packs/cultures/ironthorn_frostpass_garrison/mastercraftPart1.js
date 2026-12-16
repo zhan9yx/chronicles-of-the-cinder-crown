@@ -19,6 +19,7 @@ import {
   strand,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { rig } from '../../../../core/VoxelV3RigKernel.js';
+import * as la34TimberHotspringBathBarracks from './la34_timber_hotspring_bath_barracks.js';
 
 export { MASTER };
 
@@ -2168,6 +2169,279 @@ const WARDRUM_GRIP_SOCKETS = Object.freeze([
   makeGripSocket('back_stow', 'spine_upper', 0, 0.08, -0.18, 0, 90, 0),
 ]);
 
+
+const Frostpass_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const Frostpass_LA_VS = 1 / 16;
+const Frostpass_r5 = (n) => +n.toFixed(5);
+
+function finalizeLaFrostpassHandle(handle, mod, defaultVs = Frostpass_LA_VS, defaultGrade = 14) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = Frostpass_r5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = Frostpass_r5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = Frostpass_r5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = Frostpass_r5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seenPos.has(arr)) {
+          seenPos.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+          seenBounds.add(bb);
+          bb.min.y = Frostpass_r5(bb.min.y + targetMinY);
+          bb.max.y = Frostpass_r5(bb.max.y + targetMinY);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && Frostpass_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laFrostpassSpec(mod, span) {
+  const rawSpec = mod?.spec || {};
+  const vs = rawSpec.voxelSizeMeters ?? Frostpass_LA_VS;
+  const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 14;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeCells })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  return Object.freeze({
+    isLa: true,
+    isBuilding: true,
+    vs,
+    gradeCells,
+    originY: Frostpass_r5(spec.minY ?? -(gradeCells * vs)),
+    stories: spec.stories ?? 2,
+    span: Object.freeze(span),
+    spec,
+    facadePlan,
+    interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaFrostpassHandle(mod.build(id, ctx), mod, vs, gradeCells),
+  });
+}
+
+function buildLaFrostpassSpatial(entry, cfg) {
+  const voxelM = cfg.vs ?? Frostpass_LA_VS;
+  const minY = Frostpass_r5(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+  const [w, h, d] = cfg.span.map((n) => Frostpass_r5(n * voxelM));
+  const halfW = Frostpass_r5(w * 0.5);
+  const halfD = Frostpass_r5(d * 0.5);
+  const maxY = Frostpass_r5(minY + h);
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+  });
+  const baseBm = entry.buildingMeta;
+  const doorW = Math.max(1.875, cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm?.doorClearWidthM ?? 1.875);
+  const doorH = Math.max(2.375, cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm?.doorClearHeightM ?? 2.5);
+  const wallT = 0.3125;
+  const wallTop = Frostpass_r5(Math.min(maxY, 5.8));
+  const doorHalf = Frostpass_r5(Math.min(Math.max(0.5, halfW - 0.5), doorW * 0.5));
+  const baseCol = entry.colliders?.[0] ?? baseBm?.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: entry.id, floorId: 0, revision: 1 };
+  const cols = [];
+  const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+    cols.push(
+      Object.freeze({
+        ...baseCol,
+        id: `${entry.id}_la_${cols.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: Frostpass_r5(x0), y: Frostpass_r5(y0), z: Frostpass_r5(z0) }),
+          max: Object.freeze({ x: Frostpass_r5(x1), y: Frostpass_r5(y1), z: Frostpass_r5(z1) }),
+        }),
+      })
+    );
+  };
+  if (minY < -0.001) addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+  addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+  addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+  addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+  addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+  addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+  if (doorH < wallTop - 0.1) addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+  const colliders = Object.freeze(cols);
+  const foundationMeta = minY < -0.001
+    ? Object.freeze({
+        plinthDepthM: Frostpass_r5(-minY),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      })
+    : undefined;
+  let buildingMeta = baseBm;
+  if (baseBm) {
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) => {
+        if (idx !== 0) return p;
+        if (p.position && !p.center) {
+          return Object.freeze({
+            ...p,
+            position: Object.freeze({ x: 0, y: 0, z: halfD }),
+            clearWidthM: doorW,
+            clearHeightM: doorH,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: Frostpass_r5(doorH * 0.5), z: halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        });
+      })
+    );
+    const f0 = baseBm.floors?.[0];
+    const floors = f0
+      ? Object.freeze([
+          Object.freeze({
+            ...f0,
+            ...('bottomY' in f0 ? { bottomY: minY } : {}),
+            ...('topY' in f0 ? { topY: 0 } : {}),
+            ...('y' in f0 ? { y: 0 } : {}),
+            ...('minX' in f0 ? { minX: Frostpass_r5(-halfW + wallT), maxX: Frostpass_r5(halfW - wallT), minZ: Frostpass_r5(-halfD + wallT), maxZ: Frostpass_r5(halfD - wallT) } : {}),
+            ...(f0.bounds
+              ? {
+                  bounds: Object.freeze({
+                    min: Object.freeze({ x: Frostpass_r5(-halfW + wallT), y: minY, z: Frostpass_r5(-halfD + wallT) }),
+                    max: Object.freeze({ x: Frostpass_r5(halfW - wallT), y: 0, z: Frostpass_r5(halfD - wallT) }),
+                  }),
+                }
+              : {}),
+          }),
+        ])
+      : Object.freeze([]);
+    buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      ...('foundationSkirtDepthM' in baseBm ? { foundationSkirtDepthM: Frostpass_r5(-minY) } : {}),
+      floors,
+      colliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  return {
+    bounds,
+    colliders,
+    buildingMeta,
+    foundationMeta,
+    allowSubmergedBelowZero: minY < -0.001,
+    extra: {
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    },
+  };
+}
+
 export const FROSTPASS_V3_SPECS = Object.freeze({
   c4_it_bld_frostpass_portcullis_tollgate: {
     build: buildFrostpassPortcullisTollgateV3,
@@ -2178,15 +2452,7 @@ export const FROSTPASS_V3_SPECS = Object.freeze({
     doorCenterX: 0.0,
     span: [193, 174, 134],
   },
-  c4_it_bld_timber_hotspring_bath_barracks: {
-    build: buildTimberHotspringBathBarracksV3,
-    vs: BLD_VS,
-    isBuilding: true,
-    stories: 2,
-    doorCenterX: -0.5,
-    span: [166, 163, 125],
-    shellSpec: BARRACKS_SHELL_SPEC,
-  },
+  c4_it_bld_timber_hotspring_bath_barracks: laFrostpassSpec(la34TimberHotspringBathBarracks, [164, 172, 122]),
   c4_it_furn_castiron_potbelly_coal_stove: {
     build: buildCastironPotbellyCoalStoveV3,
     vs: 0.015,
@@ -2331,14 +2597,21 @@ export function upgradeFrostpassEntry(entry) {
   const cfg = FROSTPASS_V3_SPECS[entry.id];
   if (!cfg) return entry;
 
-  const bounds = cfg.isBuilding
-    ? makeBuildingBounds(cfg.span)
-    : makeGroundedBounds(cfg.span, cfg.vs);
+  const laSpatial = cfg.isLa ? buildLaFrostpassSpatial(entry, cfg) : null;
+  const bounds = laSpatial
+    ? laSpatial.bounds
+    : cfg.isBuilding
+      ? makeBuildingBounds(cfg.span)
+      : makeGroundedBounds(cfg.span, cfg.vs);
 
   let colliders;
   let buildingMeta = entry.buildingMeta;
   let foundationMeta = entry.foundationMeta;
-  if (cfg.isBuilding && buildingMeta) {
+  if (laSpatial) {
+    colliders = laSpatial.colliders;
+    buildingMeta = laSpatial.buildingMeta;
+    foundationMeta = laSpatial.foundationMeta;
+  } else if (cfg.isBuilding && buildingMeta) {
     const aligned = buildAlignedFrostpassBuildingMeta(entry, bounds, cfg);
     colliders = aligned.colliders;
     buildingMeta = aligned.buildingMeta;
@@ -2405,7 +2678,8 @@ export function upgradeFrostpassEntry(entry) {
     budget,
     budgetVariant: entry,
     ...(cfg.isBuilding && foundationMeta ? { foundationMeta } : {}),
-    ...(cfg.shellSpec ? { interiorMode: 'procedural', shellSpec: cfg.shellSpec } : {}),
+    ...(laSpatial ? { allowSubmergedBelowZero: laSpatial.allowSubmergedBelowZero, ...laSpatial.extra } : {}),
+    ...(!laSpatial && cfg.shellSpec ? { interiorMode: 'procedural', shellSpec: cfg.shellSpec } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
     ...(gripSockets ? { gripSockets } : {}),

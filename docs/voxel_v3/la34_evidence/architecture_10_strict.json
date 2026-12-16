@@ -1,0 +1,885 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA34-b10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c4_it_bld_timber_hotspring_bath_barracks",
+      "shortName": "timber_hotspring_bath_barracks",
+      "batch": "A",
+      "modulePath": "src/content/packs/cultures/ironthorn_frostpass_garrison/la34_timber_hotspring_bath_barracks.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.125,
+          "y": -0.875,
+          "z": -3.8125
+        },
+        "max": {
+          "x": 5.125,
+          "y": 9.875,
+          "z": 3.8125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 150552,
+      "lod1Vertices": 73568,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 152364,
+        "calls": 4,
+        "triangles": 78204
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "waterBasin": {
+        "id": "hotspring_dry_stone_basin",
+        "dryMasonryCavity": true,
+        "floorY": -0.3125,
+        "rimY": 0.3125,
+        "boundsVoxels": {
+          "x0": 62,
+          "x1": 122,
+          "z0": 70,
+          "z1": 114
+        },
+        "outlets": [
+          {
+            "id": "north_spout_west",
+            "gx": 76,
+            "gy": 22,
+            "gz": 70
+          },
+          {
+            "id": "north_spout_east",
+            "gx": 108,
+            "gy": 22,
+            "gz": 70
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 182.814,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 56.641,
+            "relief": 0.601,
+            "contrast": 0.274,
+            "blankM": 0.75
+          },
+          "rear": {
+            "areaM2": 56.641,
+            "relief": 0.563,
+            "contrast": 0.257,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 34.766,
+            "relief": 0.553,
+            "contrast": 0.268,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 34.766,
+            "relief": 0.497,
+            "contrast": 0.281,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_mf_bld_floating_bamboo_herb_bazaar",
+      "shortName": "floating_bamboo_herb_bazaar",
+      "batch": "A",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/la34_floating_bamboo_herb_bazaar.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -6.5938,
+          "y": -0.875,
+          "z": -4.625
+        },
+        "max": {
+          "x": 6.5938,
+          "y": 7.9375,
+          "z": 4.625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 109156,
+      "lod1Vertices": 59044,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 111230,
+        "calls": 4,
+        "triangles": 57974
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "kind": "dry_stone_herb_washing_basin",
+        "floorY": -0.5625,
+        "rimY": 0.125,
+        "surfaceY": -0.125,
+        "min": {
+          "x": 1.75,
+          "y": -0.5625,
+          "z": 3.5
+        },
+        "max": {
+          "x": 4.5,
+          "y": 0.125,
+          "z": 4.375
+        },
+        "outlets": [
+          {
+            "kind": "bamboo_inlet_spout",
+            "x": 1.75,
+            "y": 0.125,
+            "z": 3.9375
+          },
+          {
+            "kind": "stone_overflow_drain",
+            "x": 4.5,
+            "y": -0.125,
+            "z": 4.375
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 135.72,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 42.094,
+            "relief": 0.821,
+            "contrast": 0.054,
+            "blankM": 0.5
+          },
+          "rear": {
+            "areaM2": 42.094,
+            "relief": 0.669,
+            "contrast": 0.063,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 25.766,
+            "relief": 0.682,
+            "contrast": 0.07,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 25.766,
+            "relief": 0.682,
+            "contrast": 0.068,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_mf_prem_alembic_elixir_apothecarion",
+      "shortName": "alembic_elixir_apothecarion",
+      "batch": "A",
+      "modulePath": "src/content/packs/cultures/mistfen_spore_alchemists_market/la34_alembic_elixir_apothecarion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.2813,
+          "y": -0.875,
+          "z": -3.9063
+        },
+        "max": {
+          "x": 4.2813,
+          "y": 9.75,
+          "z": 3.9063
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 331820,
+      "lod1Vertices": 115108,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 333624,
+        "calls": 5,
+        "triangles": 168834
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 22
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 160.844,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 42.977,
+            "relief": 0.696,
+            "contrast": 0.151,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 42.977,
+            "relief": 0.579,
+            "contrast": 0.194,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 37.445,
+            "relief": 0.568,
+            "contrast": 0.176,
+            "blankM": 1.188
+          },
+          "right": {
+            "areaM2": 37.445,
+            "relief": 0.513,
+            "contrast": 0.186,
+            "blankM": 1.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "shortName": "royal_jousting_grandstand_pavilion",
+      "batch": "A",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/la34_royal_jousting_grandstand_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -0.875,
+          "z": -4.4063
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 10.375,
+          "z": 4.4063
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 86616,
+      "lod1Vertices": 42304,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 88992,
+        "calls": 5,
+        "triangles": 47192
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 22
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 199.322,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 52.395,
+            "relief": 0.628,
+            "contrast": 0.093,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 52.395,
+            "relief": 0.538,
+            "contrast": 0.095,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 47.266,
+            "relief": 0.476,
+            "contrast": 0.096,
+            "blankM": 1.188
+          },
+          "right": {
+            "areaM2": 47.266,
+            "relief": 0.506,
+            "contrast": 0.061,
+            "blankM": 1.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "shortName": "sunwheat_bakery_teahouse",
+      "batch": "A",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/la34_sunwheat_bakery_teahouse.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.125,
+          "y": -0.875,
+          "z": -4.5313
+        },
+        "max": {
+          "x": 5.125,
+          "y": 10.9375,
+          "z": 4.5313
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 175084,
+      "lod1Vertices": 86416,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 177178,
+        "calls": 5,
+        "triangles": 90948
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 23
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 184.782,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 51.797,
+            "relief": 0.693,
+            "contrast": 0.146,
+            "blankM": 1.25
+          },
+          "rear": {
+            "areaM2": 51.797,
+            "relief": 0.552,
+            "contrast": 0.194,
+            "blankM": 1.5
+          },
+          "left": {
+            "areaM2": 40.594,
+            "relief": 0.584,
+            "contrast": 0.163,
+            "blankM": 1.563
+          },
+          "right": {
+            "areaM2": 40.594,
+            "relief": 0.554,
+            "contrast": 0.165,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_pi_bld_basalt_tidal_pearl_workshop",
+      "shortName": "basalt_tidal_pearl_workshop",
+      "batch": "B",
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_basalt_tidal_pearl_workshop.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.0938,
+          "y": -0.875,
+          "z": -3.5313
+        },
+        "max": {
+          "x": 5.0938,
+          "y": 8.3125,
+          "z": 3.5313
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 132736,
+      "lod1Vertices": 61156,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 134810,
+        "calls": 4,
+        "triangles": 69764
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "id": "tidal_pearl_cultivation_basins",
+        "dryMasonryCavity": true,
+        "floorY": -0.125,
+        "rimY": 0.5,
+        "basins": [
+          {
+            "id": "west_tidal_pearl_tank",
+            "boundsVoxels": {
+              "x0": 46,
+              "x1": 86,
+              "z0": 132,
+              "z1": 144
+            },
+            "inlet": {
+              "gx": 46,
+              "gy": 19,
+              "gz": 138
+            },
+            "outlet": {
+              "gx": 86,
+              "gy": 16,
+              "gz": 144
+            }
+          },
+          {
+            "id": "east_tidal_pearl_tank",
+            "boundsVoxels": {
+              "x0": 138,
+              "x1": 178,
+              "z0": 132,
+              "z1": 144
+            },
+            "inlet": {
+              "gx": 178,
+              "gy": 19,
+              "gz": 138
+            },
+            "outlet": {
+              "gx": 138,
+              "gy": 16,
+              "gz": 144
+            }
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 111.156,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.414,
+            "relief": 0.471,
+            "contrast": 0.271,
+            "blankM": 1.813
+          },
+          "rear": {
+            "areaM2": 38.414,
+            "relief": 0.596,
+            "contrast": 0.116,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 17.164,
+            "relief": 0.577,
+            "contrast": 0.134,
+            "blankM": 0.813
+          },
+          "right": {
+            "areaM2": 17.164,
+            "relief": 0.577,
+            "contrast": 0.138,
+            "blankM": 0.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_pi_bld_canoehouse_outrigger_boathall",
+      "shortName": "canoehouse_outrigger_boathall",
+      "batch": "B",
+      "modulePath": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_canoehouse_outrigger_boathall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -7,
+          "y": -0.875,
+          "z": -4.8125
+        },
+        "max": {
+          "x": 7,
+          "y": 8.625,
+          "z": 4.8125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 119056,
+      "lod1Vertices": 66604,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 121130,
+        "calls": 4,
+        "triangles": 62924
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "kind": "dry_stone_outrigger_slipway_canal",
+        "floorY": -0.625,
+        "rimY": 0.125,
+        "surfaceY": -0.1875,
+        "min": {
+          "x": -1.375,
+          "y": -0.625,
+          "z": -2.375
+        },
+        "max": {
+          "x": 1.375,
+          "y": 0.125,
+          "z": 4.875
+        },
+        "outlets": [
+          {
+            "kind": "lagoon_launch_mouth",
+            "x": 0,
+            "y": -0.1875,
+            "z": 4.875
+          },
+          {
+            "kind": "rear_tidal_sluice",
+            "x": 0,
+            "y": -0.625,
+            "z": -2.375
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 153.368,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 45.926,
+            "relief": 0.729,
+            "contrast": 0.064,
+            "blankM": 0.625
+          },
+          "rear": {
+            "areaM2": 45.926,
+            "relief": 0.663,
+            "contrast": 0.055,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 30.758,
+            "relief": 0.626,
+            "contrast": 0.063,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 30.758,
+            "relief": 0.626,
+            "contrast": 0.065,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_sk_bld_caravan_camel_wool_exchange",
+      "shortName": "caravan_camel_wool_exchange",
+      "batch": "B",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_caravan_camel_wool_exchange.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.7188,
+          "y": -0.875,
+          "z": -4.375
+        },
+        "max": {
+          "x": 4.7188,
+          "y": 9.6875,
+          "z": 4.375
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 159864,
+      "lod1Vertices": 65420,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 162240,
+        "calls": 5,
+        "triangles": 83816
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 22
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 199.322,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 52.395,
+            "relief": 0.619,
+            "contrast": 0.111,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 52.395,
+            "relief": 0.545,
+            "contrast": 0.111,
+            "blankM": 1.563
+          },
+          "left": {
+            "areaM2": 47.266,
+            "relief": 0.474,
+            "contrast": 0.115,
+            "blankM": 1.188
+          },
+          "right": {
+            "areaM2": 47.266,
+            "relief": 0.504,
+            "contrast": 0.078,
+            "blankM": 1.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c4_sk_prem_feltweaver_saddle_yurt_shop",
+      "shortName": "feltweaver_saddle_yurt_shop",
+      "batch": "B",
+      "modulePath": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_feltweaver_saddle_yurt_shop.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -0.875,
+          "z": -4.9375
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 8.375,
+          "z": 4.9375
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 337656,
+      "lod1Vertices": 105484,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 340016,
+        "calls": 5,
+        "triangles": 172704
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 120.672,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 30.836,
+            "relief": 0.707,
+            "contrast": 0.105,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 30.836,
+            "relief": 0.684,
+            "contrast": 0.071,
+            "blankM": 0.563
+          },
+          "left": {
+            "areaM2": 29.5,
+            "relief": 0.704,
+            "contrast": 0.069,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 29.5,
+            "relief": 0.7,
+            "contrast": 0.071,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_aquifer_crystal_survey_shelter",
+      "shortName": "aquifer_crystal_survey_shelter",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/la34_aquifer_crystal_survey_shelter.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.2188,
+          "y": -0.875,
+          "z": -4.0313
+        },
+        "max": {
+          "x": 4.2188,
+          "y": 7.3125,
+          "z": 4.0313
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 170956,
+      "lod1Vertices": 75908,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 172744,
+        "calls": 5,
+        "triangles": 88394
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "id": "aquifer_sampling_stone_trough",
+        "dryMasonryCavity": true,
+        "floorY": 0.3125,
+        "rimY": 0.9375,
+        "bounds": {
+          "minX": -4.0625,
+          "maxX": -3.6875,
+          "minZ": -0.75,
+          "maxZ": 0.75
+        },
+        "outlet": [
+          -3.5625,
+          1,
+          0
+        ],
+        "spouts": [
+          {
+            "position": [
+              -3.5625,
+              1,
+              -0.375
+            ],
+            "direction": [
+              -1,
+              -0.35,
+              0
+            ]
+          },
+          {
+            "position": [
+              -3.5625,
+              1,
+              0.375
+            ],
+            "direction": [
+              -1,
+              -0.35,
+              0
+            ]
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 101.508,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 27.25,
+            "relief": 0.754,
+            "contrast": 0.157,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 27.25,
+            "relief": 0.547,
+            "contrast": 0.329,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 23.504,
+            "relief": 0.632,
+            "contrast": 0.266,
+            "blankM": 1.188
+          },
+          "right": {
+            "areaM2": 23.504,
+            "relief": 0.553,
+            "contrast": 0.317,
+            "blankM": 1.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

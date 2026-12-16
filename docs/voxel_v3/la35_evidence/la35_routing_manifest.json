@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA35-b10",
+  "packId": "",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la35_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "shortName": "dwarven_runic_ward_stone_lodge",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/la35_dwarven_runic_ward_stone_lodge.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_lab_enclave_deep_forge_rail_outpost",
+      "shortName": "enclave_deep_forge_rail_outpost",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/la35_enclave_deep_forge_rail_outpost.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "shortName": "enclave_shadow_caravan_delver_camp",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/la35_enclave_shadow_caravan_delver_camp.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_lab_enclave_sporelight_myconid_wharf",
+      "shortName": "enclave_sporelight_myconid_wharf",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/la35_enclave_sporelight_myconid_wharf.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "shortName": "enclave_sunken_crown_cistern_ward",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/la35_enclave_sunken_crown_cistern_ward.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "complex",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_lab_golden_country_hearth_farmhouse",
+      "shortName": "golden_country_hearth_farmhouse",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/la35_golden_country_hearth_farmhouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_lab_karst_river_stonewheel_watermill",
+      "shortName": "karst_river_stonewheel_watermill",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/la35_karst_river_stonewheel_watermill.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_lab_monster_chef_ironpot_safehouse",
+      "shortName": "monster_chef_ironpot_safehouse",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/la35_monster_chef_ironpot_safehouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_lab_obsidian_geothermal_forge_hut",
+      "shortName": "obsidian_geothermal_forge_hut",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/la35_obsidian_geothermal_forge_hut.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c1_lab_orcish_subterranean_granary_cabin",
+      "shortName": "orcish_subterranean_granary_cabin",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/la35_orcish_subterranean_granary_cabin.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 16
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

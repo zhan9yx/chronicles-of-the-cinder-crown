@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA36-b10",
+  "packId": "",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la36_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c1_lab_sunken_stone_timber_cottage",
+      "shortName": "sunken_stone_timber_cottage",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/la36_sunken_stone_timber_cottage.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 27
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c11_trp_biolume_spore_safe_lodge",
+      "shortName": "biolume_spore_safe_lodge",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_biolume_spore_safe_lodge.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c11_trp_geode_ward_timber_cabin",
+      "shortName": "geode_ward_timber_cabin",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_geode_ward_timber_cabin.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c11_trp_icecavern_stove_felt_tent",
+      "shortName": "icecavern_stove_felt_tent",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_icecavern_stove_felt_tent.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c11_trp_magma_shield_basalt_shelter",
+      "shortName": "magma_shield_basalt_shelter",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_magma_shield_basalt_shelter.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c11_trp_moss_stone_refuge_hut",
+      "shortName": "moss_stone_refuge_hut",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_moss_stone_refuge_hut.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c6_lab_boss_bronze_gate",
+      "shortName": "boss_bronze_gate",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_boss_bronze_gate.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_lab_campfire_supply_niche",
+      "shortName": "campfire_supply_niche",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_campfire_supply_niche.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_lab_portcullis_lift_gate",
+      "shortName": "portcullis_lift_gate",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_portcullis_lift_gate.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c6_lab_relief_vault_corridor",
+      "shortName": "relief_vault_corridor",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_relief_vault_corridor.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

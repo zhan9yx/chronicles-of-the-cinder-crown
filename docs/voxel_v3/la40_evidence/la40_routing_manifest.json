@@ -1,0 +1,83 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA40-b3",
+  "packId": "",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la40_<short>.js module export build(id, ctx) and spec.",
+  "count": 3,
+  "entries": [
+    {
+      "entryId": "c9_dws_str_runic_pivot_stonewall",
+      "shortName": "runic_pivot_stonewall",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_runic_pivot_stonewall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_dws_str_stalactite_curtain_arch",
+      "shortName": "stalactite_curtain_arch",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_stalactite_curtain_arch.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_dws_str_star_refraction_plinth",
+      "shortName": "star_refraction_plinth",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la40_star_refraction_plinth.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 28
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

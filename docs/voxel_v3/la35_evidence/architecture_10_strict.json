@@ -1,0 +1,850 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA35-b10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c1_lab_dwarven_runic_ward_stone_lodge",
+      "shortName": "dwarven_runic_ward_stone_lodge",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_dwarven_runic_ward_stone_lodge.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -5.8125,
+          "y": -0.875,
+          "z": -4.7813
+        },
+        "max": {
+          "x": 5.8125,
+          "y": 10.8125,
+          "z": 4.7813
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 171768,
+      "lod1Vertices": 86244,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 173862,
+        "calls": 5,
+        "triangles": 89290
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 23
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 206.57,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 62.695,
+            "relief": 0.567,
+            "contrast": 0.099,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 62.695,
+            "relief": 0.515,
+            "contrast": 0.048,
+            "blankM": 0.938
+          },
+          "left": {
+            "areaM2": 40.59,
+            "relief": 0.652,
+            "contrast": 0.065,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 40.59,
+            "relief": 0.583,
+            "contrast": 0.09,
+            "blankM": 1.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_enclave_deep_forge_rail_outpost",
+      "shortName": "enclave_deep_forge_rail_outpost",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_enclave_deep_forge_rail_outpost.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.9063,
+          "y": -0.875,
+          "z": -4.4063
+        },
+        "max": {
+          "x": 5.9063,
+          "y": 9.75,
+          "z": 4.4063
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 164028,
+      "lod1Vertices": 85476,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 165816,
+        "calls": 4,
+        "triangles": 84930
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "kind": "dry_stone_forge_quenching_trough",
+        "floorY": -0.4375,
+        "rimY": 0.1875,
+        "surfaceY": -0.125,
+        "min": {
+          "x": 2.5,
+          "y": -0.4375,
+          "z": 1.625
+        },
+        "max": {
+          "x": 3.75,
+          "y": 0.1875,
+          "z": 2.375
+        },
+        "outlets": [
+          {
+            "kind": "iron_quench_drain_pipe",
+            "x": 3.75,
+            "y": -0.4375,
+            "z": 2
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 145.984,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 45.047,
+            "relief": 0.652,
+            "contrast": 0.099,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 45.047,
+            "relief": 0.638,
+            "contrast": 0.103,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 27.945,
+            "relief": 0.642,
+            "contrast": 0.099,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 27.945,
+            "relief": 0.569,
+            "contrast": 0.112,
+            "blankM": 1.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_enclave_shadow_caravan_delver_camp",
+      "shortName": "enclave_shadow_caravan_delver_camp",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_enclave_shadow_caravan_delver_camp.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.9375,
+          "y": -0.875,
+          "z": -4.4375
+        },
+        "max": {
+          "x": 4.9375,
+          "y": 8.5625,
+          "z": 4.4375
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 71084,
+      "lod1Vertices": 31124,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 73436,
+        "calls": 5,
+        "triangles": 39414
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 146.516,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.336,
+            "relief": 0.725,
+            "contrast": 0.088,
+            "blankM": 1.313
+          },
+          "rear": {
+            "areaM2": 37.336,
+            "relief": 0.672,
+            "contrast": 0.146,
+            "blankM": 1.313
+          },
+          "left": {
+            "areaM2": 35.922,
+            "relief": 0.623,
+            "contrast": 0.163,
+            "blankM": 1.313
+          },
+          "right": {
+            "areaM2": 35.922,
+            "relief": 0.608,
+            "contrast": 0.119,
+            "blankM": 1.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_enclave_sporelight_myconid_wharf",
+      "shortName": "enclave_sporelight_myconid_wharf",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_enclave_sporelight_myconid_wharf.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.5313,
+          "y": -0.875,
+          "z": -4.1875
+        },
+        "max": {
+          "x": 4.5313,
+          "y": 6.875,
+          "z": 4.1875
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 390816,
+      "lod1Vertices": 112920,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 392890,
+        "calls": 5,
+        "triangles": 198804
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "id": "subterranean_river_boat_slip",
+        "dryMasonryCavity": true,
+        "floorY": -0.625,
+        "rimY": 0,
+        "bounds": {
+          "minX": -1.375,
+          "maxX": 1.375,
+          "minZ": 2.625,
+          "maxZ": 3.75
+        },
+        "inlet": [
+          -0.75,
+          -0.4375,
+          3.75
+        ],
+        "outlet": [
+          0.75,
+          -0.4375,
+          3.75
+        ],
+        "washingTrough": {
+          "dryMasonryCavity": true,
+          "floorY": 0.3125,
+          "rimY": 0.875,
+          "inlet": [
+            -3.6875,
+            0.9375,
+            -0.6875
+          ],
+          "outlet": [
+            -4.25,
+            0.375,
+            -0.6875
+          ]
+        }
+      },
+      "survey": {
+        "areaM2": 99.126,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 28,
+            "relief": 0.718,
+            "contrast": 0.162,
+            "blankM": 1
+          },
+          "rear": {
+            "areaM2": 28,
+            "relief": 0.627,
+            "contrast": 0.192,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 21.563,
+            "relief": 0.602,
+            "contrast": 0.195,
+            "blankM": 1.063
+          },
+          "right": {
+            "areaM2": 21.563,
+            "relief": 0.625,
+            "contrast": 0.194,
+            "blankM": 1.063
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_enclave_sunken_crown_cistern_ward",
+      "shortName": "enclave_sunken_crown_cistern_ward",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_enclave_sunken_crown_cistern_ward.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.2813,
+          "y": -0.875,
+          "z": -4.9688
+        },
+        "max": {
+          "x": 5.2813,
+          "y": 8.1875,
+          "z": 4.9688
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 127320,
+      "lod1Vertices": 68604,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 129394,
+        "calls": 5,
+        "triangles": 67056
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "kind": "sunken_imperial_cistern",
+        "dryCarvedCavity": true,
+        "floorY": -0.5,
+        "rimY": 0.25,
+        "widthMeters": 3.25,
+        "depthMeters": 2.5,
+        "inlet": {
+          "x": 0,
+          "y": -0.1875,
+          "z": -2.625,
+          "face": "north_sluice"
+        },
+        "outlet": {
+          "x": -1.875,
+          "y": -0.25,
+          "z": 2.375,
+          "face": "south_west_weir"
+        }
+      },
+      "survey": {
+        "areaM2": 151.008,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 42.008,
+            "relief": 0.648,
+            "contrast": 0.034,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 42.008,
+            "relief": 0.589,
+            "contrast": 0.035,
+            "blankM": 1.125
+          },
+          "left": {
+            "areaM2": 33.496,
+            "relief": 0.596,
+            "contrast": 0.023,
+            "blankM": 1.125
+          },
+          "right": {
+            "areaM2": 33.496,
+            "relief": 0.596,
+            "contrast": 0.019,
+            "blankM": 1.125
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_golden_country_hearth_farmhouse",
+      "shortName": "golden_country_hearth_farmhouse",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_golden_country_hearth_farmhouse.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.625,
+          "y": -0.875,
+          "z": -4.9688
+        },
+        "max": {
+          "x": 4.625,
+          "y": 10.1875,
+          "z": 4.9688
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 84960,
+      "lod1Vertices": 44624,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 87050,
+        "calls": 5,
+        "triangles": 45884
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 22
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 195.47,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 50.469,
+            "relief": 0.708,
+            "contrast": 0.082,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 50.469,
+            "relief": 0.585,
+            "contrast": 0.115,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 47.266,
+            "relief": 0.484,
+            "contrast": 0.115,
+            "blankM": 1.313
+          },
+          "right": {
+            "areaM2": 47.266,
+            "relief": 0.497,
+            "contrast": 0.109,
+            "blankM": 1.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_karst_river_stonewheel_watermill",
+      "shortName": "karst_river_stonewheel_watermill",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_karst_river_stonewheel_watermill.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -0.875,
+          "z": -4.3125
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 9.375,
+          "z": 4.3125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 93020,
+      "lod1Vertices": 56640,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 95102,
+        "calls": 4,
+        "triangles": 49910
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": {
+        "kind": "dry_stone_karst_millrace_channel",
+        "floorY": -0.6875,
+        "rimY": 0.125,
+        "surfaceY": -0.25,
+        "min": {
+          "x": 4.625,
+          "y": -0.6875,
+          "z": -3.5
+        },
+        "max": {
+          "x": 5.75,
+          "y": 0.125,
+          "z": 3.75
+        },
+        "outlets": [
+          {
+            "kind": "headrace_karst_inlet",
+            "x": 5.1875,
+            "y": -0.25,
+            "z": -3.5
+          },
+          {
+            "kind": "tailrace_river_outlet",
+            "x": 5.1875,
+            "y": -0.6875,
+            "z": 3.75
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 178.376,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 51.801,
+            "relief": 0.625,
+            "contrast": 0.077,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 51.801,
+            "relief": 0.592,
+            "contrast": 0.067,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 37.387,
+            "relief": 0.554,
+            "contrast": 0.111,
+            "blankM": 1.938
+          },
+          "right": {
+            "areaM2": 37.387,
+            "relief": 0.643,
+            "contrast": 0.076,
+            "blankM": 1.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_monster_chef_ironpot_safehouse",
+      "shortName": "monster_chef_ironpot_safehouse",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_monster_chef_ironpot_safehouse.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.2188,
+          "y": -0.875,
+          "z": -4.0313
+        },
+        "max": {
+          "x": 4.2188,
+          "y": 7.3125,
+          "z": 4.0313
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 203296,
+      "lod1Vertices": 80208,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 205370,
+        "calls": 5,
+        "triangles": 105044
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "id": "safehouse_wash_stone_trough",
+        "dryMasonryCavity": true,
+        "floorY": 0.3125,
+        "rimY": 0.875,
+        "bounds": {
+          "minX": -4,
+          "maxX": -3.6875,
+          "minZ": 0.375,
+          "maxZ": 2.125
+        },
+        "inlet": [
+          -3.5625,
+          0.9375,
+          1.25
+        ],
+        "outlet": [
+          -4.125,
+          0.375,
+          1.25
+        ]
+      },
+      "survey": {
+        "areaM2": 101.82,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 27.125,
+            "relief": 0.758,
+            "contrast": 0.134,
+            "blankM": 0.75
+          },
+          "rear": {
+            "areaM2": 27.125,
+            "relief": 0.587,
+            "contrast": 0.22,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 23.785,
+            "relief": 0.701,
+            "contrast": 0.162,
+            "blankM": 0.813
+          },
+          "right": {
+            "areaM2": 23.785,
+            "relief": 0.533,
+            "contrast": 0.261,
+            "blankM": 1.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_obsidian_geothermal_forge_hut",
+      "shortName": "obsidian_geothermal_forge_hut",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_obsidian_geothermal_forge_hut.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.2188,
+          "y": -0.875,
+          "z": -4.5938
+        },
+        "max": {
+          "x": 5.2188,
+          "y": 9.3125,
+          "z": 4.5938
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 110332,
+      "lod1Vertices": 58140,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 112406,
+        "calls": 5,
+        "triangles": 58562
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "kind": "forge_quenching_trough",
+        "dryCarvedCavity": true,
+        "floorY": 0.25,
+        "rimY": 0.6875,
+        "widthMeters": 0.75,
+        "depthMeters": 0.5
+      },
+      "survey": {
+        "areaM2": 135.836,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 36.863,
+            "relief": 0.595,
+            "contrast": 0.019,
+            "blankM": 1.375
+          },
+          "rear": {
+            "areaM2": 36.863,
+            "relief": 0.683,
+            "contrast": 0.027,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 31.055,
+            "relief": 0.672,
+            "contrast": 0.028,
+            "blankM": 0.875
+          },
+          "right": {
+            "areaM2": 31.055,
+            "relief": 0.524,
+            "contrast": 0.04,
+            "blankM": 1.125
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_lab_orcish_subterranean_granary_cabin",
+      "shortName": "orcish_subterranean_granary_cabin",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/la35_orcish_subterranean_granary_cabin.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -0.875,
+          "z": -4.8438
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 8.375,
+          "z": 4.8438
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 81156,
+      "lod1Vertices": 30856,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 83222,
+        "calls": 5,
+        "triangles": 43970
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 145.686,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.445,
+            "relief": 0.697,
+            "contrast": 0.168,
+            "blankM": 1.188
+          },
+          "rear": {
+            "areaM2": 38.445,
+            "relief": 0.671,
+            "contrast": 0.246,
+            "blankM": 0.438
+          },
+          "left": {
+            "areaM2": 34.398,
+            "relief": 0.675,
+            "contrast": 0.243,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 34.398,
+            "relief": 0.735,
+            "contrast": 0.166,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

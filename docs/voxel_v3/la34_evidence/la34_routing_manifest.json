@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA34-b10",
+  "packId": "",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la34_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c4_it_bld_timber_hotspring_bath_barracks",
+      "shortName": "timber_hotspring_bath_barracks",
+      "batch": "A",
+      "module": "src/content/packs/cultures/ironthorn_frostpass_garrison/la34_timber_hotspring_bath_barracks.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c4_mf_bld_floating_bamboo_herb_bazaar",
+      "shortName": "floating_bamboo_herb_bazaar",
+      "batch": "A",
+      "module": "src/content/packs/cultures/mistfen_spore_alchemists_market/la34_floating_bamboo_herb_bazaar.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c4_mf_prem_alembic_elixir_apothecarion",
+      "shortName": "alembic_elixir_apothecarion",
+      "batch": "A",
+      "module": "src/content/packs/cultures/mistfen_spore_alchemists_market/la34_alembic_elixir_apothecarion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c4_ms_bld_royal_jousting_grandstand_pavilion",
+      "shortName": "royal_jousting_grandstand_pavilion",
+      "batch": "A",
+      "module": "src/content/packs/cultures/morningstar_harvest_tourney/la34_royal_jousting_grandstand_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c4_ms_prem_sunwheat_bakery_teahouse",
+      "shortName": "sunwheat_bakery_teahouse",
+      "batch": "A",
+      "module": "src/content/packs/cultures/morningstar_harvest_tourney/la34_sunwheat_bakery_teahouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 23
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c4_pi_bld_basalt_tidal_pearl_workshop",
+      "shortName": "basalt_tidal_pearl_workshop",
+      "batch": "B",
+      "module": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_basalt_tidal_pearl_workshop.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c4_pi_bld_canoehouse_outrigger_boathall",
+      "shortName": "canoehouse_outrigger_boathall",
+      "batch": "B",
+      "module": "src/content/packs/cultures/pelagic_coral_sanctuary_regatta/la34_canoehouse_outrigger_boathall.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c4_sk_bld_caravan_camel_wool_exchange",
+      "shortName": "caravan_camel_wool_exchange",
+      "batch": "B",
+      "module": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_caravan_camel_wool_exchange.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c4_sk_prem_feltweaver_saddle_yurt_shop",
+      "shortName": "feltweaver_saddle_yurt_shop",
+      "batch": "B",
+      "module": "src/content/packs/cultures/steppe_naadam_caravan_bazaar/la34_feltweaver_saddle_yurt_shop.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c1_lab_aquifer_crystal_survey_shelter",
+      "shortName": "aquifer_crystal_survey_shelter",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/la34_aquifer_crystal_survey_shelter.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 18
+      },
+      "hasWaterBasin": true
+    }
+  ]
+}

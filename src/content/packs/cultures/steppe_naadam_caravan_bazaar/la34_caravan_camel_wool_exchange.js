@@ -1,0 +1,668 @@
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c4_sk_bld_caravan_camel_wool_exchange';
+
+const VS = 1 / 16; // 0.0625 m
+const GRADE = 14;
+const MIN_Y = -(GRADE * VS); // -0.875 m
+
+const W = 204;
+const H = 176;
+const D = 184;
+
+const A = 32;
+const B = 172;
+const C = 32;
+const D_WALL = 152;
+const MID_X = 102;
+const MID_Z = 92;
+
+const FLOOR1_Y = GRADE; // 14
+const FLOOR2_Y = 66;
+const PLATE = 114;
+
+const PALETTE = Object.freeze({
+  sandstoneDark: 0xa68963,
+  sandstoneMid: 0xc9ab81,
+  sandstoneLight: 0xdec49e,
+  adobeWarm: 0xe6d4b5,
+  stoneJoint: 0x8f7452,
+  cedarDark: 0x5c3722,
+  cedarPainted: 0x8a482b,
+  turquoiseTile: 0x2c8c8a,
+  turquoiseLight: 0x4db5b0,
+  crimsonKilim: 0xa8332c,
+  saffronGold: 0xe0a938,
+  brass: 0xd4a442,
+  feltCream: 0xede5d3,
+  woolTan: 0xc9b493,
+  terracotta: 0xb5593c,
+  indigoSpice: 0x3b4d82,
+  lampBrass: 0xffd478,
+});
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: FLOOR2_Y,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'caravan_camel_wool_exchange',
+  category: 'building',
+  stories: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: MIN_Y,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([
+    +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(4),
+    +((PLATE - FLOOR2_Y) * VS).toFixed(4),
+  ]),
+  door: Object.freeze({
+    x: 0,
+    y: 0,
+    z: +((D_WALL - MID_Z) * VS).toFixed(4),
+    widthMeters: +(24 * VS).toFixed(4),
+    heightMeters: +(36 * VS).toFixed(4),
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'ground_caravan_wool_and_spice_arcade',
+      name: '一层商队验货拱廊与皮毛香料互市厅',
+      story: 1,
+      floorY: 0,
+      bounds: Object.freeze({
+        minX: +((A + 5 - MID_X) * VS).toFixed(3),
+        maxX: +((B - 5 - MID_X) * VS).toFixed(3),
+        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
+        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
+      }),
+    }),
+    Object.freeze({
+      id: 'upper_merchant_bargaining_gallery',
+      name: '二层商贾议价环廊与茶毯客堂',
+      story: 2,
+      floorY: +((FLOOR2_Y - FLOOR1_Y) * VS).toFixed(3),
+      bounds: Object.freeze({
+        minX: +((A + 5 - MID_X) * VS).toFixed(3),
+        maxX: +((B - 5 - MID_X) * VS).toFixed(3),
+        minZ: +((C + 5 - MID_Z) * VS).toFixed(3),
+        maxZ: +((D_WALL - 5 - MID_Z) * VS).toFixed(3),
+      }),
+    }),
+  ]),
+});
+
+function shiftHandleY(h, dy) {
+  if (!dy) {
+    h.groundOffsetY = 0;
+    return h;
+  }
+  const shiftedBounds = new Set();
+  const shiftBox = (box) => {
+    if (!box?.min || !box?.max || shiftedBounds.has(box)) return;
+    shiftedBounds.add(box);
+    box.min.y = +(box.min.y + dy).toFixed(5);
+    box.max.y = +(box.max.y + dy).toFixed(5);
+  };
+  for (const buf of h.object3D?.buffers ?? []) {
+    const pos = buf.positions;
+    if (pos) {
+      for (let k = 0; k < pos.length; k += 3) {
+        pos[k + 1] += dy;
+      }
+    }
+    shiftBox(buf.bounds);
+  }
+  shiftBox(h.object3D?.bounds);
+  shiftBox(h.bounds);
+  h.groundOffsetY = 0;
+  return h;
+}
+
+function measureOccupiedCenter(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const { dimX, dimY, dimZ, cells } = g;
+  for (let y = 0; y < dimY; y++) {
+    const yOff = y * dimZ * dimX;
+    for (let z = 0; z < dimZ; z++) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x++) {
+        if (cells[zOff + x]) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { cx: (minX + maxX + 1) * 0.5, cz: (minZ + maxZ + 1) * 0.5 };
+}
+
+function buildCaravanPointedWindow(g, { face, plane, centerU, y0, halfW, straightH, archR, paneRecords }) {
+  const isFrontRear = face === 'front' || face === 'rear';
+  const outDir = face === 'front' || face === 'right' ? 1 : -1;
+  const stamp = wallFrame(g, face, plane);
+  const totalH = straightH + archR;
+  const midY = y0 + Math.floor(straightH * 0.55);
+
+  for (let dy = 0; dy <= totalH; dy++) {
+    const gy = y0 + dy;
+    let span = halfW;
+    if (dy > straightH) {
+      const ay = dy - straightH;
+      if (ay > archR) continue;
+      span = Math.max(0, halfW - Math.round((ay / archR) * halfW));
+    }
+    if (isFrontRear) {
+      const zLo = Math.min(plane - 4, plane + outDir * 2);
+      const zHi = Math.max(plane - 4, plane + outDir * 2);
+      g.clearBox(centerU - span, gy, zLo, centerU + span, gy, zHi);
+    } else {
+      const xLo = Math.min(plane - 4, plane + outDir * 2);
+      const xHi = Math.max(plane - 4, plane + outDir * 2);
+      g.clearBox(xLo, gy, centerU - span, xHi, gy, centerU + span);
+    }
+  }
+
+  archRing(stamp, {
+    center: centerU,
+    spring: y0 + straightH,
+    radius: archR,
+    thickness: 2,
+    depth: 2,
+    stone: PALETTE.sandstoneLight,
+    joint: PALETTE.stoneJoint,
+    key: PALETTE.turquoiseTile,
+  });
+
+  if (isFrontRear) {
+    g.box(centerU - halfW - 2, y0 - 2, plane - 1, centerU + halfW + 2, y0 - 1, plane + outDir * 3, PALETTE.cedarDark);
+    g.box(centerU - halfW - 1, y0, plane - 1, centerU - halfW, y0 + straightH, plane + outDir * 2, PALETTE.cedarPainted);
+    g.box(centerU + halfW, y0, plane - 1, centerU + halfW + 1, y0 + straightH, plane + outDir * 2, PALETTE.cedarPainted);
+    // Carved mashrabiya cedar-and-brass mullions
+    g.box(centerU, y0, plane, centerU, y0 + totalH - 1, plane + outDir, PALETTE.brass, 'metal');
+    g.box(centerU - halfW, midY, plane, centerU + halfW, midY, plane + outDir, PALETTE.brass, 'metal');
+    paneRecords.push({
+      x: centerU,
+      y: y0 + totalH * 0.45,
+      z: plane + outDir * 0.2,
+      w: +((halfW * 2 - 1) * VS).toFixed(4),
+      h: +((totalH - 2) * VS).toFixed(4),
+      rotY: 0,
+      tint: 0xd9ece8,
+    });
+  } else {
+    g.box(plane - 1, y0 - 2, centerU - halfW - 2, plane + outDir * 3, y0 - 1, centerU + halfW + 2, PALETTE.cedarDark);
+    g.box(plane - 1, y0, centerU - halfW - 1, plane + outDir * 2, y0 + straightH, centerU - halfW, PALETTE.cedarPainted);
+    g.box(plane - 1, y0, centerU + halfW, plane + outDir * 2, y0 + straightH, centerU + halfW + 1, PALETTE.cedarPainted);
+    g.box(plane, y0, centerU, plane + outDir, y0 + totalH - 1, centerU, PALETTE.brass, 'metal');
+    g.box(plane, midY, centerU - halfW, plane + outDir, midY, centerU + halfW, PALETTE.brass, 'metal');
+    paneRecords.push({
+      x: plane + outDir * 0.2,
+      y: y0 + totalH * 0.45,
+      z: centerU,
+      w: +((halfW * 2 - 1) * VS).toFixed(4),
+      h: +((totalH - 2) * VS).toFixed(4),
+      rotY: Math.PI / 2,
+      tint: 0xd9ece8,
+    });
+  }
+}
+
+function buildSilkRoadLantern(g, cx, cy, cz) {
+  g.box(cx, cy + 4, cz, cx, cy + 8, cz, PALETTE.brass, 'metal');
+  g.box(cx - 2, cy + 3, cz - 2, cx + 2, cy + 3, cz + 2, PALETTE.brass, 'metal');
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 2, cz + 1, PALETTE.lampBrass, 'emissive_lamp');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.brass, 'metal');
+}
+
+export function build(id, ctx = {}) {
+  const isLod1 = (ctx.lodLevel ?? 0) >= 1;
+  const g = grid(W, H, D, VS);
+  const paneRecords = [];
+  const clothRecords = [];
+
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const rearStamp = wallFrame(g, 'rear', C);
+  const leftStamp = wallFrame(g, 'left', A);
+  const rightStamp = wallFrame(g, 'right', B);
+
+  // 1. Grounded Cut-Sandstone Plinth, Caravan Steps & 4 Camel-Tethering Stone Bollards (100% solid to gy = 0)
+  g.box(A - 4, 0, C - 4, B + 4, FLOOR1_Y + 5, D_WALL + 4, PALETTE.sandstoneDark);
+  g.box(A - 3, FLOOR1_Y + 2, C - 3, B + 3, FLOOR1_Y + 6, D_WALL + 3, PALETTE.sandstoneMid);
+  // Broad caravan loading steps grounded to gy = 0
+  for (let s = 0; s < 5; s++) {
+    const sy = FLOOR1_Y - 4 + s;
+    const sz = D_WALL + 5 + (4 - s) * 2;
+    g.box(MID_X - 22, 0, sz, MID_X + 22, sy, sz + 1, s % 2 === 0 ? PALETTE.sandstoneLight : PALETTE.sandstoneMid);
+  }
+  // 4 Grounded carved sandstone camel-tethering bollards with brass tie-rings (gy = 0..FLOOR1_Y + 13)
+  for (const bx of [A + 8, MID_X - 28, MID_X + 28, B - 8]) {
+    g.box(bx - 2, 0, D_WALL + 8, bx + 2, FLOOR1_Y + 12, D_WALL + 12, PALETTE.sandstoneLight);
+    g.box(bx - 3, FLOOR1_Y + 9, D_WALL + 7, bx + 3, FLOOR1_Y + 10, D_WALL + 13, PALETTE.brass, 'metal');
+    g.box(bx - 1, FLOOR1_Y + 13, D_WALL + 9, bx + 1, FLOOR1_Y + 14, D_WALL + 11, PALETTE.turquoiseTile);
+  }
+
+  // 2. Main 2-Story Sandstone-Adobe & Painted-Cedar Caravanserai Shell
+  g.box(A, FLOOR1_Y + 6, C, B, PLATE, C + 4, PALETTE.adobeWarm);
+  g.box(A, FLOOR1_Y + 6, D_WALL - 4, B, PLATE, D_WALL, PALETTE.adobeWarm);
+  g.box(A, FLOOR1_Y + 6, C, A + 4, PLATE, D_WALL, PALETTE.adobeWarm);
+  g.box(B - 4, FLOOR1_Y + 6, C, B, PLATE, D_WALL, PALETTE.adobeWarm);
+
+  // Carve clean 2-story walkable interiors & install warm stone/cedar floors
+  g.clearBox(A + 5, FLOOR1_Y + 1, C + 5, B - 5, FLOOR2_Y - 2, D_WALL - 5);
+  g.clearBox(A + 5, FLOOR2_Y + 1, C + 5, B - 5, PLATE - 1, D_WALL - 5);
+  g.box(A + 4, FLOOR1_Y, C + 4, B - 4, FLOOR1_Y, D_WALL - 4, PALETTE.sandstoneLight);
+  g.box(A + 3, FLOOR2_Y - 1, C + 3, B - 3, FLOOR2_Y, D_WALL - 3, PALETTE.cedarPainted);
+
+  // Projecting turquoise-tile, painted-cedar & sandstone stringcourses on all 4 facades
+  for (const [by, col, mat] of [
+    [FLOOR2_Y - 3, PALETTE.sandstoneDark, undefined],
+    [FLOOR2_Y, PALETTE.turquoiseTile, undefined],
+    [PLATE - 4, PALETTE.cedarDark, undefined],
+    [PLATE - 1, PALETTE.brass, 'metal'],
+  ]) {
+    g.box(A - 3, by, C - 3, B + 3, by + 1, C + 1, col, mat);
+    g.box(A - 3, by, D_WALL - 1, B + 3, by + 1, D_WALL + 3, col, mat);
+    g.box(A - 3, by, C - 3, A + 1, by + 1, D_WALL + 3, col, mat);
+    g.box(B - 1, by, C - 3, B + 3, by + 1, D_WALL + 3, col, mat);
+  }
+
+  // Stepped Sandstone & Painted-Cedar Arcade Piers + Carved Cedar Eave Brackets on all 4 facades
+  for (const px of [A + 4, 62, MID_X - 18, MID_X + 18, 142, B - 4]) {
+    steppedPier(frontStamp, {
+      center: px,
+      base: GRADE,
+      spring: PLATE - 4,
+      half: 3,
+      stone: PALETTE.sandstoneMid,
+      trim: PALETTE.turquoiseTile,
+    });
+    steppedPier(rearStamp, {
+      center: px,
+      base: GRADE,
+      spring: PLATE - 4,
+      half: 3,
+      stone: PALETTE.sandstoneMid,
+      trim: PALETTE.turquoiseTile,
+    });
+    g.box(px - 1, PLATE - 10, D_WALL + 1, px + 1, PLATE - 2, D_WALL + 4, PALETTE.cedarDark);
+    g.box(px - 1, PLATE - 10, C - 4, px + 1, PLATE - 2, C - 1, PALETTE.cedarDark);
+  }
+  for (const pz of [C + 4, 62, MID_Z, 122, D_WALL - 4]) {
+    steppedPier(leftStamp, {
+      center: pz,
+      base: GRADE,
+      spring: PLATE - 4,
+      half: 3,
+      stone: PALETTE.sandstoneMid,
+      trim: PALETTE.turquoiseTile,
+    });
+    steppedPier(rightStamp, {
+      center: pz,
+      base: GRADE,
+      spring: PLATE - 4,
+      half: 3,
+      stone: PALETTE.sandstoneMid,
+      trim: PALETTE.turquoiseTile,
+    });
+    g.box(A - 4, PLATE - 10, pz - 1, A - 1, PLATE - 2, pz + 1, PALETTE.cedarDark);
+    g.box(B + 1, PLATE - 10, pz - 1, B + 4, PLATE - 2, pz + 1, PALETTE.cedarDark);
+  }
+
+  // 3. Front Grand Caravan Pointed-Arch Gateway + Story 2 Projecting Cedar Bargaining Balcony
+  for (let dx = -12; dx <= 12; dx++) {
+    const archH = 28 + Math.floor(Math.sqrt(Math.max(0, 144 - dx * dx)));
+    g.clearBox(MID_X + dx, FLOOR1_Y + 1, D_WALL - 5, MID_X + dx, FLOOR1_Y + archH, D_WALL + 4);
+  }
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: FLOOR1_Y + 28,
+    radius: 12,
+    thickness: 3,
+    depth: 3,
+    stone: PALETTE.sandstoneLight,
+    joint: PALETTE.stoneJoint,
+    key: PALETTE.turquoiseTile,
+  });
+
+  // Story 2 Projecting Carved Cedar Bargaining Loggia Balcony
+  g.box(MID_X - 18, FLOOR2_Y - 2, D_WALL, MID_X + 18, FLOOR2_Y + 1, D_WALL + 5, PALETTE.cedarDark);
+  g.clearBox(MID_X - 14, FLOOR2_Y + 2, D_WALL - 5, MID_X + 14, PLATE - 8, D_WALL + 4);
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: FLOOR2_Y + 26,
+    radius: 14,
+    thickness: 3,
+    depth: 3,
+    stone: PALETTE.cedarPainted,
+    joint: PALETTE.cedarDark,
+    key: PALETTE.brass,
+  });
+  g.box(MID_X - 17, FLOOR2_Y + 2, D_WALL + 3, MID_X + 17, FLOOR2_Y + 14, D_WALL + 5, PALETTE.cedarPainted);
+  for (let bx = MID_X - 14; bx <= MID_X + 14; bx += 4) {
+    g.box(bx, FLOOR2_Y + 4, D_WALL + 5, bx + 1, FLOOR2_Y + 12, D_WALL + 6, PALETTE.turquoiseLight);
+  }
+
+  // Rear Caravan Courtyard Archway on Story 1
+  for (let dx = -10; dx <= 10; dx++) {
+    const archH = 26 + Math.floor(Math.sqrt(Math.max(0, 100 - dx * dx)));
+    g.clearBox(MID_X + dx, FLOOR1_Y + 1, C - 4, MID_X + dx, FLOOR1_Y + archH, C + 5);
+  }
+  archRing(rearStamp, {
+    center: MID_X,
+    spring: FLOOR1_Y + 26,
+    radius: 10,
+    thickness: 3,
+    depth: 3,
+    stone: PALETTE.sandstoneLight,
+    joint: PALETTE.stoneJoint,
+    key: PALETTE.turquoiseTile,
+  });
+
+  // 4. Carved Pointed-Arch Real Glass Windows (22 glassPanes >= 18)
+  // Front: 2 S1 + 4 S2 (6 glassPanes)
+  for (const wx of [48, 156]) {
+    buildCaravanPointedWindow(g, {
+      face: 'front',
+      plane: D_WALL,
+      centerU: wx,
+      y0: FLOOR1_Y + 14,
+      halfW: 6,
+      straightH: 18,
+      archR: 6,
+      paneRecords,
+    });
+    buildCaravanPointedWindow(g, {
+      face: 'front',
+      plane: D_WALL,
+      centerU: wx,
+      y0: FLOOR2_Y + 10,
+      halfW: 6,
+      straightH: 18,
+      archR: 6,
+      paneRecords,
+    });
+  }
+  for (const wx of [73, 131]) {
+    buildCaravanPointedWindow(g, {
+      face: 'front',
+      plane: D_WALL,
+      centerU: wx,
+      y0: FLOOR2_Y + 12,
+      halfW: 5,
+      straightH: 16,
+      archR: 5,
+      paneRecords,
+    });
+  }
+
+  // Rear: 2 S1 + 4 S2 (6 glassPanes)
+  for (const wx of [48, 156]) {
+    buildCaravanPointedWindow(g, {
+      face: 'rear',
+      plane: C,
+      centerU: wx,
+      y0: FLOOR1_Y + 14,
+      halfW: 6,
+      straightH: 18,
+      archR: 6,
+      paneRecords,
+    });
+  }
+  for (const wx of [48, 76, 128, 156]) {
+    buildCaravanPointedWindow(g, {
+      face: 'rear',
+      plane: C,
+      centerU: wx,
+      y0: FLOOR2_Y + 10,
+      halfW: 5,
+      straightH: 18,
+      archR: 5,
+      paneRecords,
+    });
+  }
+
+  // Left & Right Facades: 2 S1 + 3 S2 per side (10 glassPanes)
+  for (const [face, plane] of [['left', A], ['right', B]]) {
+    for (const wz of [54, 130]) {
+      buildCaravanPointedWindow(g, {
+        face,
+        plane,
+        centerU: wz,
+        y0: FLOOR1_Y + 14,
+        halfW: 6,
+        straightH: 18,
+        archR: 6,
+        paneRecords,
+      });
+    }
+    for (const wz of [50, MID_Z, 134]) {
+      buildCaravanPointedWindow(g, {
+        face,
+        plane,
+        centerU: wz,
+        y0: FLOOR2_Y + 10,
+        halfW: 6,
+        straightH: 18,
+        archR: 6,
+        paneRecords,
+      });
+    }
+  }
+
+  // 5. Crenellated Caravanserai Parapet Deck + Gilded Felt-and-Turquoise Steppe Dome + 4 Corner Turrets
+  // Roof slab & crenellated sandstone parapet wall
+  g.box(A - 3, PLATE, C - 3, B + 3, PLATE + 2, D_WALL + 3, PALETTE.sandstoneMid);
+  for (let px = A - 2; px <= B + 2; px += 8) {
+    g.box(px, PLATE + 3, C - 2, Math.min(B + 2, px + 4), PLATE + 8, C + 1, PALETTE.sandstoneLight);
+    g.box(px, PLATE + 3, D_WALL - 1, Math.min(B + 2, px + 4), PLATE + 8, D_WALL + 2, PALETTE.sandstoneLight);
+  }
+  for (let pz = C - 2; pz <= D_WALL + 2; pz += 8) {
+    g.box(A - 2, PLATE + 3, pz, A + 1, PLATE + 8, Math.min(D_WALL + 2, pz + 4), PALETTE.sandstoneLight);
+    g.box(B - 1, PLATE + 3, pz, B + 2, PLATE + 8, Math.min(D_WALL + 2, pz + 4), PALETTE.sandstoneLight);
+  }
+
+  // Central Octagonal/Circular Drum & Gilded Felt-and-Turquoise Steppe Dome (y = PLATE + 3..156)
+  const domeBaseY = PLATE + 3;
+  const domeH = 38;
+  for (let dy = 0; dy <= domeH; dy++) {
+    const gy = domeBaseY + dy;
+    const t = dy / domeH;
+    const outerR = dy < 8 ? 38 : Math.max(4, Math.round(38 * Math.sqrt(Math.max(0.02, 1 - Math.pow((dy - 8) / (domeH - 8), 2)))));
+    const innerR = Math.max(0, outerR - 4);
+    for (let dz = -outerR; dz <= outerR; dz++) {
+      for (let dx = -outerR; dx <= outerR; dx++) {
+        const dist = Math.sqrt(dx * dx + dz * dz);
+        if (dist <= outerR && dist >= innerR) {
+          const isRib = Math.abs(dx) <= 1 || Math.abs(dz) <= 1 || Math.abs(Math.abs(dx) - Math.abs(dz)) <= 1;
+          const col = dy < 8
+            ? (dy % 3 === 0 ? PALETTE.turquoiseTile : PALETTE.sandstoneLight)
+            : (isRib ? PALETTE.brass : (dy % 6 < 2 ? PALETTE.turquoiseLight : PALETTE.feltCream));
+          g.box(MID_X + dx, gy, MID_Z + dz, MID_X + dx, gy, MID_Z + dz, col, isRib ? 'metal' : undefined);
+        }
+      }
+    }
+  }
+  // Gilded camel-bell spire finial crowning the central dome
+  const finialY = domeBaseY + domeH + 1;
+  g.box(MID_X - 3, finialY, MID_Z - 3, MID_X + 3, finialY + 2, MID_Z + 3, PALETTE.brass, 'metal');
+  g.box(MID_X - 1, finialY + 3, MID_Z - 1, MID_X + 1, finialY + 12, MID_Z + 1, PALETTE.saffronGold, 'metal');
+  g.box(MID_X - 3, finialY + 7, MID_Z, MID_X + 3, finialY + 9, MID_Z, PALETTE.brass, 'metal');
+
+  // 4 Corner Turquoise-Capped Caravan Turrets
+  for (const cx of [A + 2, B - 2]) {
+    for (const cz of [C + 2, D_WALL - 2]) {
+      g.box(cx - 5, PLATE + 3, cz - 5, cx + 5, PLATE + 14, cz + 5, PALETTE.sandstoneLight);
+      for (let py = 0; py < 10; py++) {
+        const pr = Math.max(1, 5 - Math.floor(py * 0.5));
+        g.box(cx - pr, PLATE + 15 + py, cz - pr, cx + pr, PLATE + 15 + py, cz + pr, py % 3 === 0 ? PALETTE.brass : PALETTE.turquoiseTile, py % 3 === 0 ? 'metal' : undefined);
+      }
+      g.box(cx, PLATE + 25, cz, cx, PLATE + 30, cz, PALETTE.saffronGold, 'metal');
+    }
+  }
+
+  // 6. Hanging Steppe Geometric Kilim Tapestries & Caravan Brocade Banners (16 clothParts >= 14, pin='top')
+  for (const [cx, cy, cz, cw, ch, tint] of [
+    // 6 Front geometric kilim carpets & saffron-crimson caravan banners
+    [48, PLATE - 10, D_WALL + 5, 16, 20, 0xa8332c],
+    [74, PLATE - 14, D_WALL + 5, 10, 26, 0xe0a938],
+    [MID_X - 18, PLATE - 18, D_WALL + 6, 10, 28, 0x2c8c8a],
+    [MID_X + 18, PLATE - 18, D_WALL + 6, 10, 28, 0x2c8c8a],
+    [130, PLATE - 14, D_WALL + 5, 10, 26, 0xe0a938],
+    [156, PLATE - 10, D_WALL + 5, 16, 20, 0xa8332c],
+    // 4 Rear hanging steppe rugs & banners
+    [48, PLATE - 14, C - 5, 12, 24, 0xa8332c],
+    [82, PLATE - 14, C - 5, 10, 24, 0x2c8c8a],
+    [122, PLATE - 14, C - 5, 10, 24, 0xe0a938],
+    [156, PLATE - 14, C - 5, 12, 24, 0xa8332c],
+    // 3 Left caravan shade cloths & tapestries
+    [A - 5, PLATE - 14, 54, 12, 24, 0xe0a938],
+    [A - 5, PLATE - 16, MID_Z, 12, 26, 0xa8332c],
+    [A - 5, PLATE - 14, 130, 12, 24, 0x2c8c8a],
+    // 3 Right caravan shade cloths & tapestries
+    [B + 5, PLATE - 14, 54, 12, 24, 0x2c8c8a],
+    [B + 5, PLATE - 16, MID_Z, 12, 26, 0xa8332c],
+    [B + 5, PLATE - 14, 130, 12, 24, 0xe0a938],
+  ]) {
+    clothRecords.push({
+      x: cx,
+      y: cy,
+      z: cz,
+      w: +(cw * VS).toFixed(4),
+      h: +(ch * VS).toFixed(4),
+      tint,
+    });
+  }
+
+  // 7. True 2-Story Walkable Interior
+  // Interior structural cedar-and-sandstone columns
+  for (const cz of [68, 116]) {
+    g.box(68, FLOOR1_Y + 1, cz - 1, 70, PLATE - 2, cz + 1, PALETTE.sandstoneMid);
+    g.box(134, FLOOR1_Y + 1, cz - 1, 136, PLATE - 2, cz + 1, PALETTE.sandstoneMid);
+    g.box(A + 4, PLATE - 3, cz - 1, B - 4, PLATE - 1, cz + 1, PALETTE.cedarDark);
+  }
+
+  // Story 1: Spice-Jar Trading Counter (East) & Stacked Camel-Wool / Fur Bales (West)
+  g.box(116, FLOOR1_Y + 1, 84, 154, FLOOR1_Y + 11, 102, PALETTE.cedarPainted);
+  g.box(115, FLOOR1_Y + 12, 83, 155, FLOOR1_Y + 13, 103, PALETTE.sandstoneLight);
+  // Colorful spice terracotta jars (saffron, crimson, indigo) on counter
+  for (const [jx, col] of [[122, PALETTE.saffronGold], [134, PALETTE.crimsonKilim], [146, PALETTE.indigoSpice]]) {
+    g.box(jx - 3, FLOOR1_Y + 14, 89, jx + 3, FLOOR1_Y + 19, 95, PALETTE.terracotta);
+    g.box(jx - 2, FLOOR1_Y + 20, 90, jx + 2, FLOOR1_Y + 21, 94, col);
+  }
+  // Stacked tied camel-wool & fur bales along West front wall
+  for (const bz of [108, 126]) {
+    g.box(A + 8, FLOOR1_Y + 1, bz - 6, A + 24, FLOOR1_Y + 10, bz + 6, PALETTE.woolTan);
+    g.box(A + 10, FLOOR1_Y + 11, bz - 5, A + 22, FLOOR1_Y + 17, bz + 5, PALETTE.feltCream);
+  }
+
+  // Open walkable carved cedar staircase ascending from Story 1 to Story 2 along West rear wall
+  for (let step = 0; step < 26; step++) {
+    const sy = FLOOR1_Y + 1 + step * 2;
+    const sz = 40 + step * 2;
+    if (sz <= 94 && sy <= FLOOR2_Y) {
+      g.box(A + 6, FLOOR1_Y + 1, sz, A + 16, sy, sz + 1, PALETTE.cedarPainted);
+    }
+  }
+  g.clearBox(A + 6, FLOOR2_Y - 1, 68, A + 17, FLOOR2_Y + 1, 98);
+  g.box(A + 18, FLOOR2_Y + 1, 68, A + 19, FLOOR2_Y + 10, 98, PALETTE.brass, 'metal');
+
+  // Story 2: Merchant Bargaining Gallery — Woven Steppe Carpet, Low Brass-Tray Tea Table & Divans
+  g.box(74, FLOOR2_Y + 1, 72, 130, FLOOR2_Y + 2, 114, PALETTE.crimsonKilim);
+  g.box(80, FLOOR2_Y + 2, 78, 124, FLOOR2_Y + 2, 108, PALETTE.saffronGold);
+  g.box(92, FLOOR2_Y + 3, 86, 112, FLOOR2_Y + 8, 100, PALETTE.cedarDark);
+  g.box(94, FLOOR2_Y + 9, 88, 110, FLOOR2_Y + 10, 98, PALETTE.brass, 'metal');
+  // Silk-cushioned merchant divans flanking the table
+  g.box(78, FLOOR2_Y + 3, 82, 86, FLOOR2_Y + 9, 104, PALETTE.turquoiseTile);
+  g.box(118, FLOOR2_Y + 3, 82, 126, FLOOR2_Y + 9, 104, PALETTE.turquoiseTile);
+
+  // Brass Silk-Road Palace Lanterns (emissive_lamp) on Story 1, Story 2 & Caravan Gateway
+  for (const lz of [72, 112]) {
+    buildSilkRoadLantern(g, MID_X, FLOOR2_Y - 12, lz);
+    buildSilkRoadLantern(g, MID_X, PLATE - 13, lz);
+  }
+  buildSilkRoadLantern(g, MID_X - 16, FLOOR1_Y + 34, D_WALL + 4);
+  buildSilkRoadLantern(g, MID_X + 16, FLOOR1_Y + 34, D_WALL + 4);
+
+  // Align glass panes & cloth parts to exact occupied mesh center
+  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const toLocal = (gx, gy, gz) => [
+    +((gx - occX) * VS).toFixed(4),
+    +((gy - GRADE) * VS).toFixed(4),
+    +((gz - occZ) * VS).toFixed(4),
+  ];
+
+  const glassPanes = isLod1
+    ? []
+    : paneRecords.map((p) => ({
+        position: toLocal(p.x, p.y, p.z),
+        size: [p.w, p.h],
+        rotation: [0, p.rotY || 0, 0],
+        tint: p.tint,
+      }));
+
+  const clothParts = isLod1
+    ? []
+    : clothRecords.map((b, idx) => ({
+        position: toLocal(b.x, b.y, b.z),
+        size: [b.w, b.h],
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.055,
+        phase: idx * 0.55,
+      }));
+
+  const shellSpec = Object.freeze({
+    id,
+    stories: 2,
+    voxelSizeMeters: VS,
+    grade: GRADE,
+    plate: PLATE,
+    plan: facadePlan,
+    glassPaneCount: paneRecords.length,
+    clothPartCount: clothRecords.length,
+  });
+
+  const foundationMeta = Object.freeze({
+    minY: MIN_Y,
+    gradeCells: GRADE,
+    gradeMeters: +(GRADE * VS).toFixed(5),
+    skirtStyle: 'sandstone_caravanserai_plinth_and_camel_bollards',
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.kineticParts = [];
+
+  return shiftHandleY(handle, MIN_Y);
+}

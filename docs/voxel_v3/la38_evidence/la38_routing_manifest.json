@@ -1,0 +1,251 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA38-b10",
+  "packId": "",
+  "generatedAt": "2026-12-16",
+  "trackedFilesModified": 0,
+  "integrationNote": "Delegate each entryId in the pack to its corresponding la38_<short>.js module export build(id, ctx) and spec.",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c9_dws_enc_abyss_echo_organ_chapel",
+      "shortName": "abyss_echo_organ_chapel",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_abyss_echo_organ_chapel.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 29
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_dws_enc_alchemist_hermetic_cellar",
+      "shortName": "alchemist_hermetic_cellar",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_alchemist_hermetic_cellar.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_dws_enc_blind_smith_forgehut",
+      "shortName": "blind_smith_forgehut",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_blind_smith_forgehut.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_dws_enc_cliffwall_cantilever_lodge",
+      "shortName": "cliffwall_cantilever_lodge",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_cliffwall_cantilever_lodge.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 28
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "shortName": "darkriver_skiff_wharfhouse",
+      "batch": "A",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_darkriver_skiff_wharfhouse.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_dws_enc_expedition_memorial_camp",
+      "shortName": "expedition_memorial_camp",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_expedition_memorial_camp.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 22
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_dws_enc_geode_scriptorium_vault",
+      "shortName": "geode_scriptorium_vault",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_geode_scriptorium_vault.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 2,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 28
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_dws_enc_glowspring_rest_pavilion",
+      "shortName": "glowspring_rest_pavilion",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_glowspring_rest_pavilion.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": true
+    },
+    {
+      "entryId": "c9_dws_enc_lost_miner_stonehut",
+      "shortName": "lost_miner_stonehut",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_lost_miner_stonehut.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "hasWaterBasin": false
+    },
+    {
+      "entryId": "c9_dws_enc_myconid_grove_bazaar",
+      "shortName": "myconid_grove_bazaar",
+      "batch": "B",
+      "module": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_myconid_grove_bazaar.js",
+      "exports": [
+        "entryId",
+        "spec",
+        "facadePlan",
+        "interiorMeta",
+        "build"
+      ],
+      "category": "building",
+      "stories": 1,
+      "voxelSizeMeters": 0.0625,
+      "minY": -0.875,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "hasWaterBasin": false
+    }
+  ]
+}

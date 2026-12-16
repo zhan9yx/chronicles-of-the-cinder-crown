@@ -1,0 +1,819 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA38-b10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c9_dws_enc_abyss_echo_organ_chapel",
+      "shortName": "abyss_echo_organ_chapel",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_abyss_echo_organ_chapel.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -0.875,
+          "z": -5.9063
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 13.5625,
+          "z": 5.9063
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 99568,
+      "lod1Vertices": 58156,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 101972,
+        "calls": 5,
+        "triangles": 53682
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 29
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 249.218,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 53.711,
+            "relief": 0.503,
+            "contrast": 0.054,
+            "blankM": 1.688
+          },
+          "rear": {
+            "areaM2": 53.711,
+            "relief": 0.853,
+            "contrast": 0.002,
+            "blankM": 0.313
+          },
+          "left": {
+            "areaM2": 70.898,
+            "relief": 0.72,
+            "contrast": 0.005,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 70.898,
+            "relief": 0.725,
+            "contrast": 0.005,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_alchemist_hermetic_cellar",
+      "shortName": "alchemist_hermetic_cellar",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_alchemist_hermetic_cellar.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -0.875,
+          "z": -4.6875
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 9,
+          "z": 4.6875
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 97760,
+      "lod1Vertices": 51432,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 99842,
+        "calls": 5,
+        "triangles": 52280
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": {
+        "id": "condenser_cooling_stone_trough",
+        "shape": "dry_masonry_cooling_basin",
+        "floorY": -0.25,
+        "rimY": 0.25,
+        "outlets": [
+          {
+            "side": "right",
+            "gridPos": [
+              180,
+              12,
+              89
+            ],
+            "widthMeters": 0.5
+          }
+        ],
+        "gridBounds": {
+          "minX": 173,
+          "maxX": 179,
+          "minY": 10,
+          "maxY": 17,
+          "minZ": 56,
+          "maxZ": 122
+        }
+      },
+      "survey": {
+        "areaM2": 148,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 39.602,
+            "relief": 0.679,
+            "contrast": 0.025,
+            "blankM": 1
+          },
+          "rear": {
+            "areaM2": 39.602,
+            "relief": 0.682,
+            "contrast": 0.023,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 34.398,
+            "relief": 0.715,
+            "contrast": 0.018,
+            "blankM": 0.875
+          },
+          "right": {
+            "areaM2": 34.398,
+            "relief": 0.709,
+            "contrast": 0.032,
+            "blankM": 0.875
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_blind_smith_forgehut",
+      "shortName": "blind_smith_forgehut",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_blind_smith_forgehut.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -0.875,
+          "z": -4.3438
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 9.625,
+          "z": 4.3438
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 116772,
+      "lod1Vertices": 63804,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 118862,
+        "calls": 5,
+        "triangles": 61790
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 22
+      },
+      "waterBasin": {
+        "kind": "dry_stone_blade_quenching_trough",
+        "floorY": -0.4375,
+        "rimY": 0.25,
+        "surfaceY": -0.125,
+        "min": {
+          "x": 1.875,
+          "y": -0.4375,
+          "z": 0.5
+        },
+        "max": {
+          "x": 3,
+          "y": 0.25,
+          "z": 1.375
+        },
+        "outlets": [
+          {
+            "kind": "forged_iron_quench_drain",
+            "x": 3,
+            "y": -0.4375,
+            "z": 0.9375
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 142,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 44.914,
+            "relief": 0.551,
+            "contrast": 0.029,
+            "blankM": 1.375
+          },
+          "rear": {
+            "areaM2": 44.914,
+            "relief": 0.507,
+            "contrast": 0.024,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 26.086,
+            "relief": 0.511,
+            "contrast": 0.027,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 26.086,
+            "relief": 0.511,
+            "contrast": 0.027,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_cliffwall_cantilever_lodge",
+      "shortName": "cliffwall_cantilever_lodge",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_cliffwall_cantilever_lodge.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.3438,
+          "y": -0.875,
+          "z": -5.0625
+        },
+        "max": {
+          "x": 5.3438,
+          "y": 11.1875,
+          "z": 5.0625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 127912,
+      "lod1Vertices": 74476,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 130312,
+        "calls": 5,
+        "triangles": 67852
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 28
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 204.688,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 55.078,
+            "relief": 0.757,
+            "contrast": 0.031,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 55.078,
+            "relief": 0.73,
+            "contrast": 0.014,
+            "blankM": 0.5
+          },
+          "left": {
+            "areaM2": 47.266,
+            "relief": 0.731,
+            "contrast": 0.039,
+            "blankM": 1.063
+          },
+          "right": {
+            "areaM2": 47.266,
+            "relief": 0.581,
+            "contrast": 0.056,
+            "blankM": 1.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_darkriver_skiff_wharfhouse",
+      "shortName": "darkriver_skiff_wharfhouse",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_darkriver_skiff_wharfhouse.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.2188,
+          "y": -0.875,
+          "z": -5.25
+        },
+        "max": {
+          "x": 5.2188,
+          "y": 8.0625,
+          "z": 5.25
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 98484,
+      "lod1Vertices": 49456,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 100566,
+        "calls": 5,
+        "triangles": 52642
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": {
+        "id": "darkriver_skiff_mooring_berth",
+        "shape": "dry_masonry_mooring_slip",
+        "floorY": -0.25,
+        "rimY": 0.375,
+        "outlets": [
+          {
+            "side": "front",
+            "gridPos": [
+              66,
+              12,
+              172
+            ],
+            "widthMeters": 3
+          }
+        ],
+        "gridBounds": {
+          "minX": 42,
+          "maxX": 90,
+          "minY": 10,
+          "maxY": 19,
+          "minZ": 140,
+          "maxZ": 172
+        }
+      },
+      "survey": {
+        "areaM2": 150.312,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 40.758,
+            "relief": 0.669,
+            "contrast": 0.049,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 40.758,
+            "relief": 0.568,
+            "contrast": 0.053,
+            "blankM": 1.438
+          },
+          "left": {
+            "areaM2": 34.398,
+            "relief": 0.654,
+            "contrast": 0.05,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 34.398,
+            "relief": 0.654,
+            "contrast": 0.05,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_expedition_memorial_camp",
+      "shortName": "expedition_memorial_camp",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_expedition_memorial_camp.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.7813,
+          "y": -0.875,
+          "z": -4.3125
+        },
+        "max": {
+          "x": 5.7813,
+          "y": 8.5,
+          "z": 4.3125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 120172,
+      "lod1Vertices": 66640,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 122548,
+        "calls": 5,
+        "triangles": 63970
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 22
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 136.188,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 43.047,
+            "relief": 0.597,
+            "contrast": 0.142,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 43.047,
+            "relief": 0.535,
+            "contrast": 0.141,
+            "blankM": 1.438
+          },
+          "left": {
+            "areaM2": 25.047,
+            "relief": 0.499,
+            "contrast": 0.108,
+            "blankM": 0.875
+          },
+          "right": {
+            "areaM2": 25.047,
+            "relief": 0.499,
+            "contrast": 0.106,
+            "blankM": 0.875
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_geode_scriptorium_vault",
+      "shortName": "geode_scriptorium_vault",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_geode_scriptorium_vault.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.8438,
+          "y": -0.875,
+          "z": -5.0313
+        },
+        "max": {
+          "x": 4.8438,
+          "y": 12.1875,
+          "z": 5.0313
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 173568,
+      "lod1Vertices": 71932,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 175968,
+        "calls": 5,
+        "triangles": 90680
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 28
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 216.124,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 54.031,
+            "relief": 0.728,
+            "contrast": 0.077,
+            "blankM": 1.313
+          },
+          "rear": {
+            "areaM2": 54.031,
+            "relief": 0.737,
+            "contrast": 0.037,
+            "blankM": 0.5
+          },
+          "left": {
+            "areaM2": 54.031,
+            "relief": 0.736,
+            "contrast": 0.035,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 54.031,
+            "relief": 0.742,
+            "contrast": 0.035,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_glowspring_rest_pavilion",
+      "shortName": "glowspring_rest_pavilion",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_glowspring_rest_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -0.875,
+          "z": -5.2188
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 8.8125,
+          "z": 5.2188
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 59416,
+      "lod1Vertices": 29824,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 61498,
+        "calls": 5,
+        "triangles": 33108
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": {
+        "id": "octagonal_glowspring_basin",
+        "shape": "dry_masonry_octagonal_spring_pool",
+        "floorY": -0.25,
+        "rimY": 0.5625,
+        "outlets": [
+          {
+            "side": "front",
+            "gridPos": [
+              96,
+              12,
+              114
+            ],
+            "widthMeters": 0.375
+          },
+          {
+            "side": "rear",
+            "gridPos": [
+              96,
+              12,
+              78
+            ],
+            "widthMeters": 0.375
+          }
+        ],
+        "gridBounds": {
+          "minX": 78,
+          "maxX": 114,
+          "minY": 10,
+          "maxY": 22,
+          "minZ": 78,
+          "maxZ": 114
+        }
+      },
+      "survey": {
+        "areaM2": 153.78,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.445,
+            "relief": 0.581,
+            "contrast": 0.106,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 38.445,
+            "relief": 0.581,
+            "contrast": 0.106,
+            "blankM": 0.938
+          },
+          "left": {
+            "areaM2": 38.445,
+            "relief": 0.555,
+            "contrast": 0.096,
+            "blankM": 1.375
+          },
+          "right": {
+            "areaM2": 38.445,
+            "relief": 0.555,
+            "contrast": 0.096,
+            "blankM": 1.375
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_lost_miner_stonehut",
+      "shortName": "lost_miner_stonehut",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_lost_miner_stonehut.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.125,
+          "y": -0.875,
+          "z": -5.0625
+        },
+        "max": {
+          "x": 5.125,
+          "y": 8.5,
+          "z": 5.0625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 112624,
+      "lod1Vertices": 55408,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 114706,
+        "calls": 5,
+        "triangles": 59712
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 144.53,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.445,
+            "relief": 0.727,
+            "contrast": 0.061,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 38.445,
+            "relief": 0.613,
+            "contrast": 0.082,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 33.82,
+            "relief": 0.708,
+            "contrast": 0.067,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 33.82,
+            "relief": 0.713,
+            "contrast": 0.058,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_dws_enc_myconid_grove_bazaar",
+      "shortName": "myconid_grove_bazaar",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/la38_myconid_grove_bazaar.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.0938,
+          "y": -0.875,
+          "z": -5.0938
+        },
+        "max": {
+          "x": 5.0938,
+          "y": 9.5,
+          "z": 5.0938
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 124420,
+      "lod1Vertices": 59292,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 126804,
+        "calls": 5,
+        "triangles": 66098
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 150.116,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 36.613,
+            "relief": 0.754,
+            "contrast": 0.022,
+            "blankM": 1.5
+          },
+          "rear": {
+            "areaM2": 36.613,
+            "relief": 0.753,
+            "contrast": 0.023,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 38.445,
+            "relief": 0.73,
+            "contrast": 0.026,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 38.445,
+            "relief": 0.73,
+            "contrast": 0.026,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

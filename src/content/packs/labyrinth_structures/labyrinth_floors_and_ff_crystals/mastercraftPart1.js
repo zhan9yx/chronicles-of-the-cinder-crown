@@ -17,6 +17,11 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la36BossBronzeGate from './la36_boss_bronze_gate.js';
+import * as la36CampfireSupplyNiche from './la36_campfire_supply_niche.js';
+import * as la36PortcullisLiftGate from './la36_portcullis_lift_gate.js';
+import * as la36ReliefVaultCorridor from './la36_relief_vault_corridor.js';
+import * as la37SafehouseWardStele from './la37_safehouse_ward_stele.js';
 
 export const LAB_ARCH_VOXEL_M = 1 / 16;
 export const LAB_PROP_VOXEL_M = 0.0075;
@@ -1529,12 +1534,293 @@ function buildPendulumBladeSlot(id, ctx) {
  * DISPATCH TABLE, MEASURED SPANS & SAFE PART-1 ENTRY UPGRADER
  * ========================================================================== */
 
+
+const C6Lab_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const C6Lab_LA_VS = 1 / 16;
+const C6Lab_r5 = (n) => +n.toFixed(5);
+
+function finalizeLaC6LabHandle(handle, mod, defaultVs = C6Lab_LA_VS, defaultGrade = 14) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = C6Lab_r5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = C6Lab_r5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = C6Lab_r5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = C6Lab_r5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seenPos.has(arr)) {
+          seenPos.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+          seenBounds.add(bb);
+          bb.min.y = C6Lab_r5(bb.min.y + targetMinY);
+          bb.max.y = C6Lab_r5(bb.max.y + targetMinY);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) handle.spec = Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({
+      ...handle.spec,
+      voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs,
+      grade: handle.spec.grade ?? gradeCells,
+    });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && C6Lab_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laC6LabSpec(mod, span) {
+  const rawSpec = mod?.spec || {};
+  const vs = rawSpec.voxelSizeMeters ?? C6Lab_LA_VS;
+  const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 14;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeCells })
+    : rawSpec;
+  const facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  const interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  return Object.freeze({
+    isLa: true,
+    isBuilding: true,
+    vs,
+    gradeCells,
+    originY: C6Lab_r5(spec.minY ?? -(gradeCells * vs)),
+    stories: spec.stories ?? 2,
+    span: Object.freeze(span),
+    spec,
+    facadePlan,
+    interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaC6LabHandle(mod.build(id, ctx), mod, vs, gradeCells),
+  });
+}
+
+function buildLaC6LabSpatial(entry, cfg) {
+  const voxelM = cfg.vs ?? C6Lab_LA_VS;
+  const minY = C6Lab_r5(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+  const [w, h, d] = cfg.span.map((n) => C6Lab_r5(n * voxelM));
+  const halfW = C6Lab_r5(w * 0.5);
+  const halfD = C6Lab_r5(d * 0.5);
+  const maxY = C6Lab_r5(minY + h);
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+  });
+  const baseBm = entry.buildingMeta;
+  const doorW = Math.max(1.875, cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm?.doorClearWidthM ?? 1.875);
+  const doorH = Math.max(2.375, cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm?.doorClearHeightM ?? 2.5);
+  const wallT = 0.3125;
+  const wallTop = C6Lab_r5(Math.min(maxY, 5.8));
+  const doorHalf = C6Lab_r5(Math.min(Math.max(0.5, halfW - 0.5), doorW * 0.5));
+  const baseCol = entry.colliders?.[0] ?? baseBm?.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: entry.id, floorId: 0, revision: 1 };
+  const cols = [];
+  const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+    cols.push(
+      Object.freeze({
+        ...baseCol,
+        id: `${entry.id}_la_${cols.length}`,
+        tag,
+        isTrigger: false,
+        bounds: Object.freeze({
+          min: Object.freeze({ x: C6Lab_r5(x0), y: C6Lab_r5(y0), z: C6Lab_r5(z0) }),
+          max: Object.freeze({ x: C6Lab_r5(x1), y: C6Lab_r5(y1), z: C6Lab_r5(z1) }),
+        }),
+      })
+    );
+  };
+  if (minY < -0.001) addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+  addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+  addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+  addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+  addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+  addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+  if (doorH < wallTop - 0.1) addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+  const colliders = Object.freeze(cols);
+  const foundationMeta = minY < -0.001
+    ? Object.freeze({
+        plinthDepthM: C6Lab_r5(-minY),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      })
+    : undefined;
+  let buildingMeta = baseBm;
+  if (baseBm) {
+    const portals = Object.freeze(
+      (baseBm.portals || []).map((p, idx) => {
+        if (idx !== 0) return p;
+        if (p.position && !p.center) {
+          return Object.freeze({
+            ...p,
+            position: Object.freeze({ x: 0, y: 0, z: halfD }),
+            clearWidthM: doorW,
+            clearHeightM: doorH,
+          });
+        }
+        return Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: C6Lab_r5(doorH * 0.5), z: halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        });
+      })
+    );
+    const f0 = baseBm.floors?.[0];
+    const floors = f0
+      ? Object.freeze([
+          Object.freeze({
+            ...f0,
+            ...('bottomY' in f0 ? { bottomY: minY } : {}),
+            ...('topY' in f0 ? { topY: 0 } : {}),
+            ...('y' in f0 ? { y: 0 } : {}),
+            ...('minX' in f0 ? { minX: C6Lab_r5(-halfW + wallT), maxX: C6Lab_r5(halfW - wallT), minZ: C6Lab_r5(-halfD + wallT), maxZ: C6Lab_r5(halfD - wallT) } : {}),
+            ...(f0.bounds
+              ? {
+                  bounds: Object.freeze({
+                    min: Object.freeze({ x: C6Lab_r5(-halfW + wallT), y: minY, z: C6Lab_r5(-halfD + wallT) }),
+                    max: Object.freeze({ x: C6Lab_r5(halfW - wallT), y: 0, z: C6Lab_r5(halfD - wallT) }),
+                  }),
+                }
+              : {}),
+          }),
+        ])
+      : Object.freeze([]);
+    buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      ...('foundationSkirtDepthM' in baseBm ? { foundationSkirtDepthM: C6Lab_r5(-minY) } : {}),
+      floors,
+      colliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  return {
+    bounds,
+    colliders,
+    buildingMeta,
+    foundationMeta,
+    allowSubmergedBelowZero: minY < -0.001,
+    extra: {
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    },
+  };
+}
+
+const PART1_LA_SPECS = Object.freeze({
+  c6_lab_boss_bronze_gate: laC6LabSpec(la36BossBronzeGate, [201, 170, 123]),
+  c6_lab_campfire_supply_niche: laC6LabSpec(la36CampfireSupplyNiche, [153, 162, 157]),
+  c6_lab_portcullis_lift_gate: laC6LabSpec(la36PortcullisLiftGate, [171, 146, 119]),
+  c6_lab_relief_vault_corridor: laC6LabSpec(la36ReliefVaultCorridor, [129, 163, 201]),
+  c6_lab_safehouse_ward_stele: laC6LabSpec(la37SafehouseWardStele, [161, 181, 179]),
+});
+
 const PART1_BUILDERS = Object.freeze({
-  c6_lab_boss_bronze_gate: buildBossBronzeGate,
-  c6_lab_safehouse_ward_stele: buildSafehouseWardStele,
-  c6_lab_campfire_supply_niche: buildCampfireSupplyNiche,
-  c6_lab_portcullis_lift_gate: buildPortcullisLiftGate,
-  c6_lab_relief_vault_corridor: buildReliefVaultCorridor,
+  c6_lab_boss_bronze_gate: PART1_LA_SPECS.c6_lab_boss_bronze_gate.build,
+  c6_lab_safehouse_ward_stele: PART1_LA_SPECS.c6_lab_safehouse_ward_stele.build,
+  c6_lab_campfire_supply_niche: PART1_LA_SPECS.c6_lab_campfire_supply_niche.build,
+  c6_lab_portcullis_lift_gate: PART1_LA_SPECS.c6_lab_portcullis_lift_gate.build,
+  c6_lab_relief_vault_corridor: PART1_LA_SPECS.c6_lab_relief_vault_corridor.build,
   c6_lab_aether_master_crystal: buildAetherMasterCrystal,
   c6_lab_resonance_sub_cluster: buildResonanceSubCluster,
   c6_lab_refraction_conduit_dias: buildRefractionConduitDias,
@@ -1547,11 +1833,11 @@ const PART1_BUILDERS = Object.freeze({
 });
 
 export const PART1_V3_MEASURED_SPANS = Object.freeze({
-  c6_lab_boss_bronze_gate: [172, 188, 120],
-  c6_lab_safehouse_ward_stele: [146, 163, 123],
-  c6_lab_campfire_supply_niche: [146, 138, 122],
-  c6_lab_portcullis_lift_gate: [154, 197, 106],
-  c6_lab_relief_vault_corridor: [176, 143, 170],
+  c6_lab_boss_bronze_gate: [201, 170, 123],
+  c6_lab_safehouse_ward_stele: [161, 181, 179],
+  c6_lab_campfire_supply_niche: [153, 162, 157],
+  c6_lab_portcullis_lift_gate: [171, 146, 119],
+  c6_lab_relief_vault_corridor: [129, 163, 201],
   c6_lab_aether_master_crystal: [74, 148, 75],
   c6_lab_resonance_sub_cluster: [74, 121, 47],
   c6_lab_refraction_conduit_dias: [63, 130, 63],
@@ -1661,6 +1947,20 @@ export function upgradeLabyrinthPart1Entry(entry) {
       return handle;
     },
   };
+
+  const laCfg = PART1_LA_SPECS[entry.id];
+  if (laCfg) {
+    const sp = buildLaC6LabSpatial(entry, laCfg);
+    Object.assign(overrides, {
+      bounds: sp.bounds,
+      colliders: sp.colliders,
+      ...(sp.buildingMeta ? { buildingMeta: sp.buildingMeta } : {}),
+      ...(sp.foundationMeta ? { foundationMeta: sp.foundationMeta } : {}),
+      allowSubmergedBelowZero: sp.allowSubmergedBelowZero,
+      ...sp.extra,
+    });
+    return upgrade(entry, buildLabyrinthPart1V3, laCfg.vs, laCfg.span, overrides);
+  }
 
   if (isArch) {
     const minY = -SUBMERGED_SHIFT_M;

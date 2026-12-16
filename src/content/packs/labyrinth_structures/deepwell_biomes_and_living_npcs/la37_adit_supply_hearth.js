@@ -1,0 +1,696 @@
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c7_dw_camp_adit_supply_hearth';
+
+const VS = 1 / 16; // 0.0625 m
+const GRADE = 14;
+const MIN_Y = -(GRADE * VS); // -0.875 m
+
+const W = 196;
+const H = 160;
+const D = 184;
+
+const A = 32;
+const B = 164;
+const C = 32;
+const D_WALL = 148;
+const MID_X = 98;
+const MID_Z = 90;
+
+const FLOOR_Y = 20;
+const MID_Y = 54;
+const PLATE = 88;
+
+const HEARTH_CX = A + 22;
+const HEARTH_CZ = C + 4;
+
+const PALETTE = Object.freeze({
+  oreStoneDark: 0x3b3d42,
+  oreStoneMid: 0x575a61,
+  oreStoneLight: 0x767a82,
+  oreCopperFleck: 0x996b45,
+  aditTimberDark: 0x3f2a1c,
+  aditTimberMid: 0x61412b,
+  aditTimberWarm: 0x82593a,
+  plankDeck: 0x755236,
+  ironSheetDark: 0x39404a,
+  ironSheetMid: 0x525b66,
+  shingleBrown: 0x4d3627,
+  ironDark: 0x26292e,
+  ironRivet: 0x6b727d,
+  canvasDust: 0x9c8e73,
+  canvasDark: 0x6e634f,
+  signalAmber: 0xd9922b,
+  signalRust: 0xa63c29,
+  crateWood: 0x966e44,
+  lampMiner: 0xffcf6e,
+});
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: MID_Y,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'adit_supply_hearth',
+  category: 'building',
+  stories: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: MIN_Y,
+  facilities: Object.freeze({
+    hearths: Object.freeze([
+      Object.freeze({
+        id: 'adit_supply_stone_hearth',
+        roomId: 'adit_supply_hearth_hall',
+        gridCenter: Object.freeze([HEARTH_CX, FLOOR_Y + 6, HEARTH_CZ]),
+        hasThroughFlue: true,
+        flueTopGridY: 148,
+      }),
+    ]),
+  }),
+  style: 'deepwell_adit_miner_supply_hearth_camp',
+  features: Object.freeze([
+    'ore_cut_stone_plinth_and_adit_timber_footings_grounded_to_gy0',
+    'coarse_stone_wainscot_guard_wall_and_bolted_mine_timber_frame',
+    'front_supply_crate_deck_and_miners_pickaxe_rack',
+    'pitched_corrugated_iron_and_wood_shingle_roof',
+    'projecting_stone_hearth_and_tall_through_flue_chimney',
+    'dust_proof_canvas_curtains_and_mining_signal_flags',
+    'mullioned_pass_through_real_glass_windows',
+    'miners_warm_lamps_soup_cauldron_counter_supply_racks_and_benches',
+  ]),
+});
+
+export const interiorMeta = Object.freeze({
+  id: entryId,
+  stories: 1,
+  storyHeightsMeters: Object.freeze([+((PLATE - FLOOR_Y) * VS).toFixed(4)]),
+  floorElevationMeters: Object.freeze([+((FLOOR_Y - GRADE) * VS).toFixed(4)]),
+  plan: facadePlan,
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'adit_supply_hearth_hall',
+      name: 'Adit Supply Hearth Hall',
+      story: 0,
+      boundsCells: Object.freeze({
+        minX: A + 5,
+        maxX: B - 5,
+        minY: FLOOR_Y + 1,
+        maxY: PLATE - 2,
+        minZ: C + 5,
+        maxZ: D_WALL - 5,
+      }),
+      walkable: true,
+    }),
+  ]),
+});
+
+function measureOccupiedCenter(g) {
+  let minX = g.dimX;
+  let maxX = -1;
+  let minZ = g.dimZ;
+  let maxZ = -1;
+  const cells = g.cells;
+  const dimX = g.dimX;
+  const dimY = g.dimY;
+  const dimZ = g.dimZ;
+  const strideZ = dimX * dimY;
+  for (let z = 0; z < dimZ; z++) {
+    const zOff = z * strideZ;
+    for (let y = 0; y < dimY; y++) {
+      const yOff = zOff + y * dimX;
+      for (let x = 0; x < dimX; x++) {
+        if (cells[yOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return {
+    cx: (minX + maxX + 1) * 0.5,
+    cz: (minZ + maxZ + 1) * 0.5,
+  };
+}
+
+function shiftHandleY(handle, shiftY) {
+  if (!handle || !handle.object3D || !Array.isArray(handle.object3D.buffers)) return handle;
+  const touchedBounds = new Set();
+  const shiftBox = (box) => {
+    if (!box || touchedBounds.has(box)) return;
+    touchedBounds.add(box);
+    if (box.min && typeof box.min.y === 'number') {
+      box.min.y = +(box.min.y + shiftY).toFixed(6);
+    }
+    if (box.max && typeof box.max.y === 'number') {
+      box.max.y = +(box.max.y + shiftY).toFixed(6);
+    }
+  };
+  for (const buf of handle.object3D.buffers) {
+    const pos = buf && buf.positions;
+    if (pos) {
+      for (let k = 0; k < pos.length; k += 3) {
+        pos[k + 1] += shiftY;
+      }
+    }
+    if (buf && buf.bounds) shiftBox(buf.bounds);
+  }
+  if (handle.object3D.bounds) shiftBox(handle.object3D.bounds);
+  if (handle.bounds) shiftBox(handle.bounds);
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+function buildStoneFooting(g, cx, cz, y0, y1, halfW) {
+  g.box(cx - halfW - 1, y0, cz - halfW - 1, cx + halfW + 1, y0 + 5, cz + halfW + 1, PALETTE.oreStoneDark);
+  g.box(cx - halfW, y0 + 5, cz - halfW, cx + halfW, y1 - 2, cz + halfW, PALETTE.oreStoneMid);
+  g.box(cx - halfW - 1, y1 - 2, cz - halfW - 1, cx + halfW + 1, y1, cz + halfW + 1, PALETTE.oreStoneLight);
+}
+
+function buildMinerLamp(g, cx, cy, cz) {
+  g.box(cx, cy + 5, cz, cx, cy + 8, cz, PALETTE.ironDark, 'metal');
+  g.box(cx - 2, cy + 4, cz - 2, cx + 2, cy + 4, cz + 2, PALETTE.ironRivet, 'metal');
+  g.box(cx - 2, cy - 2, cz - 2, cx + 2, cy - 2, cz + 2, PALETTE.ironDark, 'metal');
+  for (const dx of [-2, 2]) {
+    for (const dz of [-2, 2]) {
+      g.box(cx + dx, cy - 1, cz + dz, cx + dx, cy + 3, cz + dz, PALETTE.ironDark, 'metal');
+    }
+  }
+  g.box(cx - 1, cy - 1, cz - 1, cx + 1, cy + 3, cz + 1, PALETTE.lampMiner, 'emissive_lamp');
+}
+
+function carveMullionedWindowZ(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
+  g.clear(wx - halfW, wy - halfH, wz - 4, wx + halfW, wy + halfH, wz + 4);
+  g.box(wx - halfW - 2, wy - halfH - 2, wz - 3, wx + halfW + 2, wy - halfH - 1, wz + 3, PALETTE.aditTimberDark);
+  g.box(wx - halfW - 3, wy - halfH - 3, wz + outDir * 2, wx + halfW + 3, wy - halfH - 2, wz + outDir * 5, PALETTE.oreStoneLight);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz - 3, wx + halfW + 2, wy + halfH + 3, wz + 3, PALETTE.aditTimberDark);
+  g.box(wx - halfW - 3, wy + halfH + 2, wz + outDir * 2, wx + halfW + 3, wy + halfH + 4, wz + outDir * 4, PALETTE.aditTimberMid);
+  g.box(wx - halfW - 2, wy - halfH, wz - 3, wx - halfW - 1, wy + halfH, wz + 3, PALETTE.aditTimberDark);
+  g.box(wx + halfW + 1, wy - halfH, wz - 3, wx + halfW + 2, wy + halfH, wz + 3, PALETTE.aditTimberDark);
+  g.box(wx - halfW - 2, wy + halfH + 1, wz + outDir * 3, wx - halfW, wy + halfH + 3, wz + outDir * 4, PALETTE.ironRivet, 'metal');
+  g.box(wx + halfW, wy + halfH + 1, wz + outDir * 3, wx + halfW + 2, wy + halfH + 3, wz + outDir * 4, PALETTE.ironRivet, 'metal');
+  g.box(wx, wy - halfH, wz - 1, wx, wy + halfH, wz + 1, PALETTE.aditTimberMid);
+  g.box(wx - halfW, wy, wz - 1, wx + halfW, wy, wz + 1, PALETTE.aditTimberMid);
+
+  paneRecords.push({
+    x: wx,
+    y: wy,
+    z: wz,
+    w: +((halfW * 2) * VS).toFixed(4),
+    h: +((halfH * 2) * VS).toFixed(4),
+    rotY: 0,
+    tint: 0xdce4e8,
+  });
+}
+
+function carveMullionedWindowX(g, wx, wy, wz, halfW, halfH, outDir, paneRecords) {
+  g.clear(wx - 4, wy - halfH, wz - halfW, wx + 4, wy + halfH, wz + halfW);
+  g.box(wx - 3, wy - halfH - 2, wz - halfW - 2, wx + 3, wy - halfH - 1, wz + halfW + 2, PALETTE.aditTimberDark);
+  g.box(wx + outDir * 2, wy - halfH - 3, wz - halfW - 3, wx + outDir * 5, wy - halfH - 2, wz + halfW + 3, PALETTE.oreStoneLight);
+  g.box(wx - 3, wy + halfH + 1, wz - halfW - 2, wx + 3, wy + halfH + 3, wz + halfW + 2, PALETTE.aditTimberDark);
+  g.box(wx + outDir * 2, wy + halfH + 2, wz - halfW - 3, wx + outDir * 4, wy + halfH + 4, wz + halfW + 3, PALETTE.aditTimberMid);
+  g.box(wx - 3, wy - halfH, wz - halfW - 2, wx + 3, wy + halfH, wz - halfW - 1, PALETTE.aditTimberDark);
+  g.box(wx - 3, wy - halfH, wz + halfW + 1, wx + 3, wy + halfH, wz + halfW + 2, PALETTE.aditTimberDark);
+  g.box(wx + outDir * 3, wy + halfH + 1, wz - halfW - 2, wx + outDir * 4, wy + halfH + 3, wz - halfW, PALETTE.ironRivet, 'metal');
+  g.box(wx + outDir * 3, wy + halfH + 1, wz + halfW, wx + outDir * 4, wy + halfH + 3, wz + halfW + 2, PALETTE.ironRivet, 'metal');
+  g.box(wx - 1, wy - halfH, wz, wx + 1, wy + halfH, wz, PALETTE.aditTimberMid);
+  g.box(wx - 1, wy, wz - halfW, wx + 1, wy, wz + halfW, PALETTE.aditTimberMid);
+
+  paneRecords.push({
+    x: wx,
+    y: wy,
+    z: wz,
+    w: +((halfW * 2) * VS).toFixed(4),
+    h: +((halfH * 2) * VS).toFixed(4),
+    rotY: Math.PI * 0.5,
+    tint: 0xdce4e8,
+  });
+}
+
+function buildCrate(g, x0, y0, z0, sx, sy, sz) {
+  g.box(x0, y0, z0, x0 + sx, y0 + sy, z0 + sz, PALETTE.crateWood);
+  g.box(x0, y0, z0, x0 + sx, y0 + 1, z0 + sz, PALETTE.aditTimberDark);
+  g.box(x0, y0 + sy - 1, z0, x0 + sx, y0 + sy, z0 + sz, PALETTE.aditTimberDark);
+  g.box(x0, y0, z0, x0 + 1, y0 + sy, z0 + 1, PALETTE.aditTimberDark);
+  g.box(x0 + sx - 1, y0, z0, x0 + sx, y0 + sy, z0 + 1, PALETTE.aditTimberDark);
+  g.box(x0, y0, z0 + sz - 1, x0 + 1, y0 + sy, z0 + sz, PALETTE.aditTimberDark);
+  g.box(x0 + sx - 1, y0, z0 + sz - 1, x0 + sx, y0 + sy, z0 + sz, PALETTE.aditTimberDark);
+  g.box(x0, y0 + Math.floor(sy * 0.5), z0, x0 + sx, y0 + Math.floor(sy * 0.5), z0 + sz, PALETTE.ironDark, 'metal');
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = (ctx && ctx.lodLevel) === 1;
+  const g = grid(W, H, D, VS);
+  const paneRecords = [];
+  const clothRecords = [];
+
+  // 1. Ore-Bearing Cut-Stone Plinth (100% solid down to gy = 0)
+  g.box(A - 4, 0, C - 4, B + 4, GRADE, D_WALL + 4, PALETTE.oreStoneDark);
+  g.box(A - 3, GRADE + 1, C - 3, B + 3, FLOOR_Y - 1, D_WALL + 3, PALETTE.oreStoneMid);
+  g.box(A - 5, FLOOR_Y - 2, C - 5, B + 5, FLOOR_Y, D_WALL + 5, PALETTE.oreStoneLight);
+  for (let gx = A + 6; gx <= B - 6; gx += 14) {
+    g.box(gx - 2, 0, C - 6, gx + 2, FLOOR_Y - 2, C - 4, PALETTE.oreStoneMid);
+    g.box(gx - 2, 0, D_WALL + 4, gx + 2, FLOOR_Y - 2, D_WALL + 6, PALETTE.oreStoneMid);
+    g.box(gx - 1, 8, C - 6, gx + 1, 12, C - 5, PALETTE.oreCopperFleck);
+    g.box(gx - 1, 8, D_WALL + 5, gx + 1, 12, D_WALL + 6, PALETTE.oreCopperFleck);
+  }
+  for (let gz = C + 6; gz <= D_WALL - 6; gz += 14) {
+    g.box(A - 6, 0, gz - 2, A - 4, FLOOR_Y - 2, gz + 2, PALETTE.oreStoneMid);
+    g.box(B + 4, 0, gz - 2, B + 6, FLOOR_Y - 2, gz + 2, PALETTE.oreStoneMid);
+    g.box(A - 6, 8, gz - 1, A - 5, 12, gz + 1, PALETTE.oreCopperFleck);
+    g.box(B + 5, 8, gz - 1, B + 6, 12, gz + 1, PALETTE.oreCopperFleck);
+  }
+
+  // Interior timber plank floor deck
+  g.box(A + 2, FLOOR_Y - 1, C + 2, B - 2, FLOOR_Y, D_WALL - 2, PALETTE.plankDeck);
+
+  // 2. Front Supply Crate Loading Deck, Miners' Pickaxe Rack & Grounded Steps
+  const PORCH_Z0 = D_WALL + 2;
+  const PORCH_Z1 = D_WALL + 24;
+  for (const px of [A + 4, A + 36, MID_X - 18, MID_X + 18, B - 36, B - 4]) {
+    buildStoneFooting(g, px, PORCH_Z1 - 2, 0, FLOOR_Y - 1, 3);
+  }
+  g.box(A + 2, 0, PORCH_Z0, B - 2, GRADE + 1, PORCH_Z1 - 3, PALETTE.oreStoneDark);
+  g.box(A + 1, FLOOR_Y - 2, PORCH_Z0, B - 1, FLOOR_Y, PORCH_Z1, PALETTE.aditTimberMid);
+  // Front entry steps grounded down to gy = 0
+  for (let s = 0; s < 5; s++) {
+    const syTop = FLOOR_Y - s * 4;
+    const szStart = PORCH_Z1 + 1 + s * 2;
+    const szEnd = PORCH_Z1 + 3 + s * 2;
+    g.box(MID_X - 15, 0, szStart, MID_X + 15, Math.max(2, syTop), szEnd, s % 2 === 0 ? PALETTE.oreStoneMid : PALETTE.oreStoneLight);
+  }
+  g.box(MID_X - 17, 0, PORCH_Z1 + 1, MID_X - 15, FLOOR_Y + 2, PORCH_Z1 + 11, PALETTE.oreStoneDark);
+  g.box(MID_X + 15, 0, PORCH_Z1 + 1, MID_X + 17, FLOOR_Y + 2, PORCH_Z1 + 11, PALETTE.oreStoneDark);
+
+  // Heavy mine-timber porch posts, knee braces & railings
+  for (const px of [A + 4, A + 36, MID_X - 18, MID_X + 18, B - 36, B - 4]) {
+    g.box(px - 2, FLOOR_Y, PORCH_Z1 - 3, px + 2, PLATE - 4, PORCH_Z1, PALETTE.aditTimberDark);
+    g.box(px - 3, FLOOR_Y + 1, PORCH_Z1 - 4, px + 3, FLOOR_Y + 4, PORCH_Z1 + 1, PALETTE.ironDark, 'metal');
+    for (let k = 0; k < 10; k++) {
+      g.box(px - 1, PLATE - 16 + k, PORCH_Z1 - 3 - k, px + 1, PLATE - 14 + k, PORCH_Z1 - 1 - k, PALETTE.aditTimberMid);
+    }
+  }
+  g.box(A + 1, PLATE - 6, PORCH_Z1 - 4, B - 1, PLATE - 2, PORCH_Z1 + 1, PALETTE.aditTimberDark);
+  g.box(A + 4, FLOOR_Y + 12, PORCH_Z1 - 2, MID_X - 18, FLOOR_Y + 14, PORCH_Z1 - 1, PALETTE.aditTimberWarm);
+  g.box(MID_X + 18, FLOOR_Y + 12, PORCH_Z1 - 2, B - 4, FLOOR_Y + 14, PORCH_Z1 - 1, PALETTE.aditTimberWarm);
+  for (let bx = A + 10; bx <= B - 10; bx += 6) {
+    if (bx > MID_X - 17 && bx < MID_X + 17) continue;
+    g.box(bx, FLOOR_Y + 1, PORCH_Z1 - 2, bx + 1, FLOOR_Y + 12, PORCH_Z1 - 1, PALETTE.aditTimberMid);
+  }
+
+  // Supply crates stacked on left side of front deck
+  buildCrate(g, A + 8, FLOOR_Y + 1, PORCH_Z0 + 3, 12, 10, 10);
+  buildCrate(g, A + 22, FLOOR_Y + 1, PORCH_Z0 + 4, 10, 8, 9);
+  buildCrate(g, A + 10, FLOOR_Y + 12, PORCH_Z0 + 4, 8, 7, 8);
+  // Miners' Pickaxe Rack on right side of front deck
+  const PRX = B - 26;
+  const PRZ = PORCH_Z0 + 5;
+  g.box(PRX, FLOOR_Y + 1, PRZ, PRX + 2, FLOOR_Y + 18, PRZ + 2, PALETTE.aditTimberDark);
+  g.box(PRX + 16, FLOOR_Y + 1, PRZ, PRX + 18, FLOOR_Y + 18, PRZ + 2, PALETTE.aditTimberDark);
+  g.box(PRX, FLOOR_Y + 14, PRZ, PRX + 18, FLOOR_Y + 16, PRZ + 2, PALETTE.aditTimberMid);
+  for (let px = PRX + 4; px <= PRX + 14; px += 5) {
+    // Pickaxe handle & iron head
+    g.box(px, FLOOR_Y + 1, PRZ + 2, px + 1, FLOOR_Y + 17, PRZ + 3, PALETTE.aditTimberWarm);
+    g.box(px - 2, FLOOR_Y + 16, PRZ + 2, px + 3, FLOOR_Y + 17, PRZ + 3, PALETTE.ironRivet, 'metal');
+  }
+
+  // 3. Coarse Stone Wainscot Guard Wall + Bolted Adit-Timber Walls (FLOOR_Y..PLATE)
+  const WAINSCOT_TOP = FLOOR_Y + 16;
+  // Lower coarse stone guard wall
+  g.box(A, FLOOR_Y, C, B, WAINSCOT_TOP, C + 3, PALETTE.oreStoneMid);
+  g.box(A, FLOOR_Y, D_WALL - 3, B, WAINSCOT_TOP, D_WALL, PALETTE.oreStoneMid);
+  g.box(A, FLOOR_Y, C, A + 3, WAINSCOT_TOP, D_WALL, PALETTE.oreStoneMid);
+  g.box(B - 3, FLOOR_Y, C, B, WAINSCOT_TOP, D_WALL, PALETTE.oreStoneMid);
+  // Upper mine-timber plank wall
+  g.box(A, WAINSCOT_TOP + 1, C, B, PLATE, C + 3, PALETTE.aditTimberMid);
+  g.box(A, WAINSCOT_TOP + 1, D_WALL - 3, B, PLATE, D_WALL, PALETTE.aditTimberMid);
+  g.box(A, WAINSCOT_TOP + 1, C, A + 3, PLATE, D_WALL, PALETTE.aditTimberMid);
+  g.box(B - 3, WAINSCOT_TOP + 1, C, B, PLATE, D_WALL, PALETTE.aditTimberMid);
+
+  // Horizontal stone wainscot cap, mid timber girt, and wall plate
+  for (const [bandY, bandCol] of [
+    [WAINSCOT_TOP - 1, PALETTE.oreStoneLight],
+    [MID_Y - 1, PALETTE.aditTimberDark],
+    [PLATE - 2, PALETTE.aditTimberDark],
+  ]) {
+    g.box(A - 2, bandY, C - 2, B + 2, bandY + 2, C + 2, bandCol);
+    g.box(A - 2, bandY, D_WALL - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
+    g.box(A - 2, bandY, C - 2, A + 2, bandY + 2, D_WALL + 2, bandCol);
+    g.box(B - 2, bandY, C - 2, B + 2, bandY + 2, D_WALL + 2, bandCol);
+  }
+
+  // Heavy bolted adit-timber pilasters & iron tie-plates on all 4 facades
+  for (const px of [A + 20, A + 42, MID_X - 16, MID_X + 16, B - 42, B - 20]) {
+    g.box(px - 2, FLOOR_Y, C - 3, px + 2, PLATE, C + 1, PALETTE.aditTimberDark);
+    g.box(px - 2, FLOOR_Y, D_WALL - 1, px + 2, PLATE, D_WALL + 3, PALETTE.aditTimberDark);
+    g.box(px - 2, MID_Y - 2, C - 4, px + 2, MID_Y + 2, C - 3, PALETTE.ironRivet, 'metal');
+    g.box(px - 2, MID_Y - 2, D_WALL + 3, px + 2, MID_Y + 2, D_WALL + 4, PALETTE.ironRivet, 'metal');
+  }
+  for (const pz of [C + 20, C + 44, MID_Z, D_WALL - 44, D_WALL - 20]) {
+    g.box(A - 3, FLOOR_Y, pz - 2, A + 1, PLATE, pz + 2, PALETTE.aditTimberDark);
+    g.box(B - 1, FLOOR_Y, pz - 2, B + 3, PLATE, pz + 2, PALETTE.aditTimberDark);
+    g.box(A - 4, MID_Y - 2, pz - 2, A - 3, MID_Y + 2, pz + 2, PALETTE.ironRivet, 'metal');
+    g.box(B + 3, MID_Y - 2, pz - 2, B + 4, MID_Y + 2, pz + 2, PALETTE.ironRivet, 'metal');
+  }
+
+  // Grounded corner stone piers & iron-strapped mine-timber corner posts
+  for (const [cx, cz] of [
+    [A, C],
+    [B, C],
+    [A, D_WALL],
+    [B, D_WALL],
+  ]) {
+    buildStoneFooting(g, cx, cz, 0, FLOOR_Y + 4, 6);
+    g.box(cx - 4, FLOOR_Y + 4, cz - 4, cx + 4, PLATE + 2, cz + 4, PALETTE.aditTimberDark);
+    for (const ry of [WAINSCOT_TOP, MID_Y, PLATE - 8]) {
+      g.box(cx - 5, ry, cz - 5, cx + 5, ry + 2, cz + 5, PALETTE.ironDark, 'metal');
+    }
+  }
+
+  // Diagonal timber knee-bracing on exterior wall bays
+  for (let d = 0; d < 10; d++) {
+    g.box(A + 6 + d, WAINSCOT_TOP + 2 + d * 2, D_WALL + 1, A + 8 + d, WAINSCOT_TOP + 4 + d * 2, D_WALL + 2, PALETTE.aditTimberWarm);
+    g.box(B - 8 - d, WAINSCOT_TOP + 2 + d * 2, D_WALL + 1, B - 6 - d, WAINSCOT_TOP + 4 + d * 2, D_WALL + 2, PALETTE.aditTimberWarm);
+    g.box(A + 6 + d, WAINSCOT_TOP + 2 + d * 2, C - 2, A + 8 + d, WAINSCOT_TOP + 4 + d * 2, C - 1, PALETTE.aditTimberWarm);
+    g.box(B - 8 - d, WAINSCOT_TOP + 2 + d * 2, C - 2, B - 6 - d, WAINSCOT_TOP + 4 + d * 2, C - 1, PALETTE.aditTimberWarm);
+    g.box(A - 2, WAINSCOT_TOP + 2 + d * 2, C + 6 + d, A - 1, WAINSCOT_TOP + 4 + d * 2, C + 8 + d, PALETTE.aditTimberWarm);
+    g.box(A - 2, WAINSCOT_TOP + 2 + d * 2, D_WALL - 8 - d, A - 1, WAINSCOT_TOP + 4 + d * 2, D_WALL - 6 - d, PALETTE.aditTimberWarm);
+    g.box(B + 1, WAINSCOT_TOP + 2 + d * 2, C + 6 + d, B + 2, WAINSCOT_TOP + 4 + d * 2, C + 8 + d, PALETTE.aditTimberWarm);
+    g.box(B + 1, WAINSCOT_TOP + 2 + d * 2, D_WALL - 8 - d, B + 2, WAINSCOT_TOP + 4 + d * 2, D_WALL - 6 - d, PALETTE.aditTimberWarm);
+  }
+
+  // 4. Front Arched Stone-and-Timber Entrance using wallFrame + steppedPier + archRing
+  const frontStamp = wallFrame(g, 'front', D_WALL);
+  const DOOR_HW = 10;
+  const DOOR_SPRING = FLOOR_Y + 26;
+  const DOOR_TOP = DOOR_SPRING + DOOR_HW;
+  g.clear(MID_X - DOOR_HW, FLOOR_Y + 1, D_WALL - 5, MID_X + DOOR_HW, DOOR_TOP, D_WALL + 5);
+  steppedPier(frontStamp, {
+    center: MID_X - DOOR_HW - 2,
+    base: FLOOR_Y,
+    spring: DOOR_SPRING,
+    half: 2,
+    stone: PALETTE.oreStoneMid,
+    trim: PALETTE.oreStoneLight,
+  });
+  steppedPier(frontStamp, {
+    center: MID_X + DOOR_HW + 2,
+    base: FLOOR_Y,
+    spring: DOOR_SPRING,
+    half: 2,
+    stone: PALETTE.oreStoneMid,
+    trim: PALETTE.oreStoneLight,
+  });
+  archRing(frontStamp, {
+    center: MID_X,
+    spring: DOOR_SPRING,
+    radius: DOOR_HW,
+    thickness: 4,
+    depth: 4,
+    stone: PALETTE.oreStoneLight,
+    joint: PALETTE.oreStoneDark,
+    key: PALETTE.oreCopperFleck,
+  });
+
+  // 5. Pass-Through Mullioned Real Glass Windows on All 4 Facades (18 glassPanes)
+  carveMullionedWindowZ(g, A + 31, FLOOR_Y + 24, D_WALL, 6, 9, 1, paneRecords);
+  carveMullionedWindowZ(g, B - 31, FLOOR_Y + 24, D_WALL, 6, 9, 1, paneRecords);
+  carveMullionedWindowZ(g, A + 31, PLATE - 15, D_WALL, 5, 6, 1, paneRecords);
+  carveMullionedWindowZ(g, B - 31, PLATE - 15, D_WALL, 5, 6, 1, paneRecords);
+
+  carveMullionedWindowZ(g, MID_X, FLOOR_Y + 24, C, 7, 9, -1, paneRecords);
+  carveMullionedWindowZ(g, B - 31, FLOOR_Y + 24, C, 6, 9, -1, paneRecords);
+  carveMullionedWindowZ(g, MID_X, PLATE - 15, C, 6, 6, -1, paneRecords);
+  carveMullionedWindowZ(g, B - 31, PLATE - 15, C, 5, 6, -1, paneRecords);
+
+  carveMullionedWindowX(g, A, FLOOR_Y + 24, C + 32, 6, 9, -1, paneRecords);
+  carveMullionedWindowX(g, A, FLOOR_Y + 24, MID_Z + 12, 6, 9, -1, paneRecords);
+  carveMullionedWindowX(g, A, FLOOR_Y + 24, D_WALL - 32, 5, 8, -1, paneRecords);
+  carveMullionedWindowX(g, A, PLATE - 15, C + 32, 5, 6, -1, paneRecords);
+  carveMullionedWindowX(g, A, PLATE - 15, D_WALL - 32, 5, 6, -1, paneRecords);
+
+  carveMullionedWindowX(g, B, FLOOR_Y + 24, C + 32, 6, 9, 1, paneRecords);
+  carveMullionedWindowX(g, B, FLOOR_Y + 24, MID_Z + 12, 6, 9, 1, paneRecords);
+  carveMullionedWindowX(g, B, FLOOR_Y + 24, D_WALL - 32, 5, 8, 1, paneRecords);
+  carveMullionedWindowX(g, B, PLATE - 15, C + 32, 5, 6, 1, paneRecords);
+  carveMullionedWindowX(g, B, PLATE - 15, D_WALL - 32, 5, 6, 1, paneRecords);
+
+  // 6. Pitched Corrugated-Iron & Wood-Shingle Roof with Deep Supply-Deck Overhang
+  const ROOF_Z0 = C - 10;
+  const ROOF_Z1 = PORCH_Z1 + 7;
+  const HALF_SPAN = Math.floor((B - A) * 0.5) + 12;
+  const ROOF_STEPS = 44;
+
+  for (let rz = ROOF_Z0 + 2; rz <= ROOF_Z1 - 2; rz += 8) {
+    g.box(A - 12, PLATE - 3, rz - 1, A + 2, PLATE, rz + 1, PALETTE.aditTimberDark);
+    g.box(B - 2, PLATE - 3, rz - 1, B + 12, PLATE, rz + 1, PALETTE.aditTimberDark);
+    if (rz >= C && rz <= D_WALL) {
+      for (let k = 0; k < 6; k++) {
+        g.box(A - 8 + k, PLATE - 9 + k, rz, A - 6 + k, PLATE - 8 + k, rz, PALETTE.aditTimberMid);
+        g.box(B + 6 - k, PLATE - 9 + k, rz, B + 8 - k, PLATE - 8 + k, rz, PALETTE.aditTimberMid);
+      }
+    }
+  }
+
+  for (let step = 0; step <= ROOF_STEPS; step++) {
+    const ry = PLATE + step;
+    const inset = Math.round((step / ROOF_STEPS) * HALF_SPAN);
+    const xL = MID_X - HALF_SPAN + inset;
+    const xR = MID_X + HALF_SPAN - inset;
+    const roofCol = step % 4 === 0 ? PALETTE.shingleBrown : step % 2 === 0 ? PALETTE.ironSheetDark : PALETTE.ironSheetMid;
+    const matKey = step % 4 === 0 ? undefined : 'metal';
+    g.box(xL, ry, ROOF_Z0, Math.min(xL + 4, MID_X), ry + 1, ROOF_Z1, roofCol, matKey);
+    g.box(Math.max(xR - 4, MID_X), ry, ROOF_Z0, xR, ry + 1, ROOF_Z1, roofCol, matKey);
+    // Heavy adit-timber vergeboards at front & rear gables
+    g.box(xL - 1, ry, ROOF_Z0, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z0 + 2, PALETTE.aditTimberDark);
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z0, xR + 1, ry + 2, ROOF_Z0 + 2, PALETTE.aditTimberDark);
+    g.box(xL - 1, ry, ROOF_Z1 - 2, Math.min(xL + 3, MID_X), ry + 2, ROOF_Z1, PALETTE.aditTimberDark);
+    g.box(Math.max(xR - 3, MID_X), ry, ROOF_Z1 - 2, xR + 1, ry + 2, ROOF_Z1, PALETTE.aditTimberDark);
+    if (xL + 4 < xR - 4) {
+      const gxL = Math.max(A + 1, xL + 3);
+      const gxR = Math.min(B - 1, xR - 3);
+      if (gxL <= gxR) {
+        const gCol = step % 4 === 0 ? PALETTE.aditTimberDark : PALETTE.aditTimberWarm;
+        g.box(gxL, ry, C, gxR, ry, C + 3, gCol);
+        g.box(gxL, ry, D_WALL - 3, gxR, ry, D_WALL, gCol);
+      }
+    }
+  }
+
+  const RIDGE_Y = PLATE + ROOF_STEPS;
+  g.box(MID_X - 3, RIDGE_Y - 1, ROOF_Z0 - 2, MID_X + 3, RIDGE_Y + 3, ROOF_Z1 + 2, PALETTE.ironDark, 'metal');
+  // Gable ventilation slats & mine district emblem
+  for (const gz of [C - 1, D_WALL + 1]) {
+    g.box(MID_X - 8, PLATE + 12, gz - 1, MID_X + 8, PLATE + 24, gz + 1, PALETTE.aditTimberDark);
+    for (let ly = PLATE + 14; ly <= PLATE + 22; ly += 3) {
+      g.box(MID_X - 6, ly, gz - 1, MID_X + 6, ly + 1, gz + 1, PALETTE.ironSheetMid, 'metal');
+    }
+  }
+
+  // 7. Projecting Stone Hearth & Tall Through-Flue Chimney (Empty Firebox, ZERO fire/smoke voxels)
+  const HX0 = HEARTH_CX - 10;
+  const HX1 = HEARTH_CX + 10;
+  const HZ0 = HEARTH_CZ - 10;
+  const HZ1 = HEARTH_CZ + 10;
+  // Grounded projecting stone hearth base down to gy = 0
+  g.box(HX0, 0, HZ0, HX1, FLOOR_Y, HZ1, PALETTE.oreStoneDark);
+  g.box(HX0 - 2, FLOOR_Y, HZ1, HX1 + 2, FLOOR_Y + 1, HZ1 + 6, PALETTE.oreStoneLight);
+  g.box(HX0, FLOOR_Y + 1, HZ0, HX1, FLOOR_Y + 25, HZ1, PALETTE.oreStoneMid);
+  g.box(HX0 - 2, FLOOR_Y + 24, HZ0 - 1, HX1 + 2, FLOOR_Y + 27, HZ1 + 3, PALETTE.aditTimberDark);
+  // Tall tapered exterior/interior stone chimney rising cleanly to gy = 148
+  g.box(HEARTH_CX - 7, FLOOR_Y + 26, HEARTH_CZ - 7, HEARTH_CX + 7, 144, HEARTH_CZ + 6, PALETTE.oreStoneMid);
+  g.box(HEARTH_CX - 8, 141, HEARTH_CZ - 8, HEARTH_CX + 8, 143, HEARTH_CZ + 7, PALETTE.oreStoneLight);
+  for (const dx of [-6, 6]) {
+    for (const dz of [-6, 5]) {
+      g.box(HEARTH_CX + dx - 1, 144, HEARTH_CZ + dz - 1, HEARTH_CX + dx + 1, 147, HEARTH_CZ + dz + 1, PALETTE.oreStoneDark);
+    }
+  }
+  g.box(HEARTH_CX - 8, 148, HEARTH_CZ - 8, HEARTH_CX + 8, 149, HEARTH_CZ + 7, PALETTE.oreStoneDark);
+  // Carve empty firebox opening facing +Z and TRUE vertical through-flue all the way to chimney top
+  g.clear(HEARTH_CX - 5, FLOOR_Y + 2, HEARTH_CZ - 3, HEARTH_CX + 5, FLOOR_Y + 18, HZ1 + 1);
+  g.clear(HEARTH_CX - 3, FLOOR_Y + 18, HEARTH_CZ - 3, HEARTH_CX + 3, 147, HEARTH_CZ + 2);
+  // Iron grate bars inside empty firebox (no fire or smoke)
+  for (let gx = HEARTH_CX - 4; gx <= HEARTH_CX + 4; gx += 2) {
+    g.box(gx, FLOOR_Y + 2, HEARTH_CZ - 1, gx, FLOOR_Y + 3, HZ1 - 1, PALETTE.ironDark, 'metal');
+  }
+
+  // 8. Interior Furnishings: Hot-Soup Cauldron Counter, Supply Timber Shelves & Mess Benches
+  for (const bz of [C + 28, MID_Z, D_WALL - 28]) {
+    g.box(A + 4, PLATE - 5, bz - 2, B - 4, PLATE - 1, bz + 2, PALETTE.aditTimberDark);
+  }
+  // Hot-soup cauldron stone hob & cast-iron kettle right beside the hearth (no static fire)
+  const CX0 = HX1 + 4;
+  const CZ0 = C + 6;
+  g.box(CX0, FLOOR_Y + 1, CZ0, CX0 + 18, FLOOR_Y + 11, CZ0 + 14, PALETTE.oreStoneMid);
+  g.box(CX0 - 1, FLOOR_Y + 11, CZ0 - 1, CX0 + 19, FLOOR_Y + 12, CZ0 + 15, PALETTE.oreStoneLight);
+  g.box(CX0 + 5, FLOOR_Y + 12, CZ0 + 3, CX0 + 13, FLOOR_Y + 18, CZ0 + 11, PALETTE.ironDark, 'metal');
+  g.clear(CX0 + 7, FLOOR_Y + 14, CZ0 + 5, CX0 + 11, FLOOR_Y + 18, CZ0 + 9);
+
+  // Multi-tier supply shelves along left interior wall
+  const RX0 = A + 7;
+  const RX1 = A + 19;
+  const RZ0 = MID_Z - 16;
+  const RZ1 = MID_Z + 18;
+  for (const rz of [RZ0, MID_Z, RZ1]) {
+    g.box(RX0, FLOOR_Y + 1, rz - 1, RX0 + 2, FLOOR_Y + 32, rz + 1, PALETTE.aditTimberDark);
+    g.box(RX1 - 2, FLOOR_Y + 1, rz - 1, RX1, FLOOR_Y + 32, rz + 1, PALETTE.aditTimberDark);
+  }
+  for (const sy of [FLOOR_Y + 10, FLOOR_Y + 20, FLOOR_Y + 30]) {
+    g.box(RX0, sy, RZ0, RX1, sy + 1, RZ1, PALETTE.aditTimberWarm);
+  }
+  buildCrate(g, RX0 + 2, FLOOR_Y + 1, RZ0 + 3, 8, 8, 9);
+  buildCrate(g, RX0 + 2, FLOOR_Y + 12, RZ0 + 5, 8, 7, 8);
+  buildCrate(g, RX0 + 2, FLOOR_Y + 22, MID_Z + 3, 8, 7, 9);
+
+  // Miners' long mess table & twin timber benches on right side of hall
+  const TX = B - 30;
+  const TZ = MID_Z + 4;
+  for (const dx of [-12, 12]) {
+    for (const dz of [-6, 6]) {
+      g.box(TX + dx - 1, FLOOR_Y + 1, TZ + dz - 1, TX + dx + 1, FLOOR_Y + 12, TZ + dz + 1, PALETTE.aditTimberDark);
+    }
+  }
+  g.box(TX - 15, FLOOR_Y + 12, TZ - 8, TX + 15, FLOOR_Y + 14, TZ + 8, PALETTE.aditTimberWarm);
+  // Twin benches flanking the table
+  for (const bz of [TZ - 14, TZ + 12]) {
+    g.box(TX - 13, FLOOR_Y + 1, bz, TX - 11, FLOOR_Y + 6, bz + 3, PALETTE.aditTimberDark);
+    g.box(TX + 11, FLOOR_Y + 1, bz, TX + 13, FLOOR_Y + 6, bz + 3, PALETTE.aditTimberDark);
+    g.box(TX - 15, FLOOR_Y + 6, bz - 1, TX + 15, FLOOR_Y + 8, bz + 4, PALETTE.aditTimberMid);
+  }
+
+  // 9. Miners' Warm Lamps (emissive_lamp) inside hall & flanking front supply deck
+  for (const [lx, lz] of [
+    [MID_X - 24, C + 36],
+    [MID_X + 24, C + 36],
+    [MID_X - 24, D_WALL - 34],
+    [MID_X + 24, D_WALL - 34],
+  ]) {
+    buildMinerLamp(g, lx, PLATE - 13, lz);
+  }
+  buildMinerLamp(g, MID_X - 18, PLATE - 15, PORCH_Z1 + 1);
+  buildMinerLamp(g, MID_X + 18, PLATE - 15, PORCH_Z1 + 1);
+
+  // 10. Dust-Proof Canvas Curtains & Mining District Signal Flags (14 clothParts, all pin: 'top')
+  for (const cx of [A + 20, A + 52, B - 52, B - 20]) {
+    clothRecords.push({
+      x: cx,
+      y: PLATE - 16,
+      z: PORCH_Z1 + 2,
+      w: 1.05,
+      h: 1.55,
+      tint: PALETTE.canvasDust,
+    });
+  }
+  clothRecords.push({
+    x: MID_X - 14,
+    y: FLOOR_Y + 26,
+    z: D_WALL + 4,
+    w: 0.72,
+    h: 1.65,
+    tint: PALETTE.canvasDark,
+  });
+  clothRecords.push({
+    x: MID_X + 14,
+    y: FLOOR_Y + 26,
+    z: D_WALL + 4,
+    w: 0.72,
+    h: 1.65,
+    tint: PALETTE.canvasDark,
+  });
+  for (const [bx, bz, col] of [
+    [A - 6, C + 12, PALETTE.signalAmber],
+    [B + 6, C + 12, PALETTE.signalRust],
+    [A - 6, D_WALL - 12, PALETTE.signalRust],
+    [B + 6, D_WALL - 12, PALETTE.signalAmber],
+  ]) {
+    g.box(bx - 1, PLATE - 8, bz - 1, bx + 1, PLATE - 7, bz + 1, PALETTE.ironDark, 'metal');
+    clothRecords.push({
+      x: bx,
+      y: PLATE - 20,
+      z: bz,
+      w: 0.75,
+      h: 1.85,
+      tint: col,
+    });
+  }
+  clothRecords.push({ x: A - 6, y: PLATE - 18, z: MID_Z, w: 0.78, h: 1.6, tint: PALETTE.canvasDust });
+  clothRecords.push({ x: B + 6, y: PLATE - 18, z: MID_Z, w: 0.78, h: 1.6, tint: PALETTE.canvasDust });
+  clothRecords.push({ x: MID_X - 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.signalAmber });
+  clothRecords.push({ x: MID_X + 24, y: PLATE - 18, z: C - 5, w: 0.82, h: 1.6, tint: PALETTE.signalRust });
+
+  // Align glass panes & cloth parts to exact occupied mesh center
+  const { cx: occX, cz: occZ } = measureOccupiedCenter(g);
+  const toLocal = (gx, gy, gz) => [
+    +((gx - occX) * VS).toFixed(4),
+    +((gy - GRADE) * VS).toFixed(4),
+    +((gz - occZ) * VS).toFixed(4),
+  ];
+
+  const glassPanes = isLod1
+    ? []
+    : paneRecords.map((p) => ({
+        position: toLocal(p.x, p.y, p.z),
+        size: [p.w, p.h],
+        rotation: [0, p.rotY || 0, 0],
+        tint: p.tint,
+      }));
+
+  const clothParts = isLod1
+    ? []
+    : clothRecords.map((b, idx) => ({
+        position: toLocal(b.x, b.y, b.z),
+        size: [b.w, b.h],
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.055,
+        phase: idx * 0.53,
+      }));
+
+  const shellSpec = Object.freeze({
+    id,
+    stories: 1,
+    voxelSizeMeters: VS,
+    grade: GRADE,
+    plate: PLATE,
+    plan: facadePlan,
+    glassPaneCount: paneRecords.length,
+    clothPartCount: clothRecords.length,
+  });
+
+  const foundationMeta = Object.freeze({
+    minY: MIN_Y,
+    gradeCells: GRADE,
+    gradeMeters: +(GRADE * VS).toFixed(5),
+    skirtStyle: 'ore_cut_stone_plinth_and_adit_timber_footings',
+  });
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: 0,
+  });
+
+  handle.spec = spec;
+  handle.facadePlan = facadePlan;
+  handle.interiorMeta = interiorMeta;
+  handle.kineticParts = [];
+
+  return shiftHandleY(handle, MIN_Y);
+}

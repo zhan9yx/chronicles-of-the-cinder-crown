@@ -1,0 +1,795 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA37-b10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c6_lab_safehouse_ward_stele",
+      "shortName": "safehouse_ward_stele",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la37_safehouse_ward_stele.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -0.875,
+          "z": -5.5938
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 10.4375,
+          "z": 5.5938
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 146780,
+      "lod1Vertices": 73104,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 149164,
+        "calls": 5,
+        "triangles": 77278
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 186.236,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 45.305,
+            "relief": 0.505,
+            "contrast": 0.188,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 45.305,
+            "relief": 0.505,
+            "contrast": 0.146,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 47.813,
+            "relief": 0.5,
+            "contrast": 0.191,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 47.813,
+            "relief": 0.5,
+            "contrast": 0.224,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_dw_camp_adit_supply_hearth",
+      "shortName": "adit_supply_hearth",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_adit_supply_hearth.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -0.875,
+          "z": -5.125
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 8.5,
+          "z": 5.125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 122800,
+      "lod1Vertices": 62856,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 124874,
+        "calls": 5,
+        "triangles": 64796
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 144.53,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 38.445,
+            "relief": 0.724,
+            "contrast": 0.054,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 38.445,
+            "relief": 0.625,
+            "contrast": 0.072,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 33.82,
+            "relief": 0.689,
+            "contrast": 0.053,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 33.82,
+            "relief": 0.689,
+            "contrast": 0.053,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_dw_camp_cliff_lee_shelter",
+      "shortName": "cliff_lee_shelter",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_cliff_lee_shelter.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -0.875,
+          "z": -4.8438
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 8.1875,
+          "z": 4.8438
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 80052,
+      "lod1Vertices": 46232,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 82134,
+        "calls": 5,
+        "triangles": 43426
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 130.688,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.453,
+            "relief": 0.823,
+            "contrast": 0.016,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 37.453,
+            "relief": 0.575,
+            "contrast": 0.026,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 27.891,
+            "relief": 0.752,
+            "contrast": 0.053,
+            "blankM": 0.813
+          },
+          "right": {
+            "areaM2": 27.891,
+            "relief": 0.604,
+            "contrast": 0.054,
+            "blankM": 1.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_dw_camp_dark_river_boatyard",
+      "shortName": "dark_river_boatyard",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_dark_river_boatyard.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.2188,
+          "y": -0.875,
+          "z": -4.9688
+        },
+        "max": {
+          "x": 5.2188,
+          "y": 8.25,
+          "z": 4.9688
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 118216,
+      "lod1Vertices": 59948,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 120290,
+        "calls": 5,
+        "triangles": 62504
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "id": "dark_river_launch_slipway_basin",
+        "shape": "dry_masonry_slipway_trough",
+        "floorY": -0.25,
+        "rimY": 0.375,
+        "outlets": [
+          {
+            "side": "front",
+            "gridPos": [
+              65,
+              12,
+              172
+            ],
+            "widthMeters": 2.875
+          }
+        ],
+        "gridBounds": {
+          "minX": 42,
+          "maxX": 88,
+          "minY": 10,
+          "maxY": 19,
+          "minZ": 134,
+          "maxZ": 172
+        }
+      },
+      "survey": {
+        "areaM2": 150.312,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 40.758,
+            "relief": 0.671,
+            "contrast": 0.054,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 40.758,
+            "relief": 0.564,
+            "contrast": 0.052,
+            "blankM": 1.5
+          },
+          "left": {
+            "areaM2": 34.398,
+            "relief": 0.672,
+            "contrast": 0.051,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 34.398,
+            "relief": 0.672,
+            "contrast": 0.051,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_dw_camp_glowmoss_apothecary",
+      "shortName": "glowmoss_apothecary",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_glowmoss_apothecary.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.6875,
+          "y": -0.875,
+          "z": -4.25
+        },
+        "max": {
+          "x": 5.6875,
+          "y": 8.375,
+          "z": 4.25
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 123924,
+      "lod1Vertices": 47604,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 126014,
+        "calls": 5,
+        "triangles": 65366
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 22
+      },
+      "waterBasin": {
+        "kind": "dry_stone_herb_soaking_trough",
+        "floorY": -0.4375,
+        "rimY": 0.25,
+        "surfaceY": -0.125,
+        "min": {
+          "x": 5.0625,
+          "y": -0.4375,
+          "z": -1
+        },
+        "max": {
+          "x": 5.8125,
+          "y": 0.25,
+          "z": 1
+        },
+        "outlets": [
+          {
+            "kind": "copper_herb_wash_spout",
+            "x": 5.0625,
+            "y": 0.25,
+            "z": 0
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 134.54,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 41.836,
+            "relief": 0.458,
+            "contrast": 0.199,
+            "blankM": 1.25
+          },
+          "rear": {
+            "areaM2": 41.836,
+            "relief": 0.462,
+            "contrast": 0.209,
+            "blankM": 1.313
+          },
+          "left": {
+            "areaM2": 25.434,
+            "relief": 0.51,
+            "contrast": 0.14,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 25.434,
+            "relief": 0.468,
+            "contrast": 0.163,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_dw_camp_outpost_pavilion",
+      "shortName": "outpost_pavilion",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_outpost_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -0.875,
+          "z": -4.9688
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 10.6875,
+          "z": 4.9688
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 75352,
+      "lod1Vertices": 42368,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 77736,
+        "calls": 5,
+        "triangles": 41564
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 146.164,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 35.793,
+            "relief": 0.741,
+            "contrast": 0.021,
+            "blankM": 0.625
+          },
+          "rear": {
+            "areaM2": 35.793,
+            "relief": 0.741,
+            "contrast": 0.021,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 37.289,
+            "relief": 0.724,
+            "contrast": 0.02,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 37.289,
+            "relief": 0.724,
+            "contrast": 0.02,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c7_dw_camp_winch_cage_station",
+      "shortName": "winch_cage_station",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs/la37_winch_cage_station.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.4688,
+          "y": -0.875,
+          "z": -5.0625
+        },
+        "max": {
+          "x": 5.4688,
+          "y": 9.625,
+          "z": 5.0625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 113788,
+      "lod1Vertices": 60572,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 115870,
+        "calls": 5,
+        "triangles": 60294
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 153.78,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 43.07,
+            "relief": 0.732,
+            "contrast": 0.042,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 43.07,
+            "relief": 0.628,
+            "contrast": 0.062,
+            "blankM": 1.313
+          },
+          "left": {
+            "areaM2": 33.82,
+            "relief": 0.664,
+            "contrast": 0.071,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 33.82,
+            "relief": 0.664,
+            "contrast": 0.071,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_dwb_mech_cable_drawbridge_pier",
+      "shortName": "cable_drawbridge_pier",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_cable_drawbridge_pier.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -6.1563,
+          "y": -0.875,
+          "z": -4.2813
+        },
+        "max": {
+          "x": 6.1563,
+          "y": 9.8125,
+          "z": 4.2813
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 118672,
+      "lod1Vertices": 55648,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 120754,
+        "calls": 5,
+        "triangles": 62736
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 168.038,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 52.73,
+            "relief": 0.566,
+            "contrast": 0.079,
+            "blankM": 1
+          },
+          "rear": {
+            "areaM2": 52.73,
+            "relief": 0.56,
+            "contrast": 0.125,
+            "blankM": 1
+          },
+          "left": {
+            "areaM2": 31.289,
+            "relief": 0.601,
+            "contrast": 0.084,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 31.289,
+            "relief": 0.601,
+            "contrast": 0.084,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_dwb_mech_centennial_throne_dais",
+      "shortName": "centennial_throne_dais",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_centennial_throne_dais.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -0.875,
+          "z": -5.5625
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 11.625,
+          "z": 5.5625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 106068,
+      "lod1Vertices": 55964,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 108452,
+        "calls": 5,
+        "triangles": 56922
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 198.28,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 49.57,
+            "relief": 0.646,
+            "contrast": 0.098,
+            "blankM": 1.75
+          },
+          "rear": {
+            "areaM2": 49.57,
+            "relief": 0.725,
+            "contrast": 0.052,
+            "blankM": 2
+          },
+          "left": {
+            "areaM2": 49.57,
+            "relief": 0.742,
+            "contrast": 0.052,
+            "blankM": 1.938
+          },
+          "right": {
+            "areaM2": 49.57,
+            "relief": 0.75,
+            "contrast": 0.052,
+            "blankM": 1.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c8_dwb_mech_hydro_floodgate_arch",
+      "shortName": "hydro_floodgate_arch",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics/la37_hydro_floodgate_arch.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -5.5938,
+          "y": -0.875,
+          "z": -4.0938
+        },
+        "max": {
+          "x": 5.5938,
+          "y": 8.375,
+          "z": 4.0938
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 75348,
+      "lod1Vertices": 36676,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 77430,
+        "calls": 5,
+        "triangles": 41074
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": {
+        "id": "hydro_floodgate_spillway_channel",
+        "shape": "dry_masonry_spillway_flume",
+        "floorY": -0.375,
+        "rimY": 0.375,
+        "outlets": [
+          {
+            "side": "front",
+            "gridPos": [
+              102,
+              10,
+              148
+            ],
+            "widthMeters": 2.5
+          },
+          {
+            "side": "rear",
+            "gridPos": [
+              102,
+              10,
+              24
+            ],
+            "widthMeters": 2.5
+          }
+        ],
+        "gridBounds": {
+          "minX": 82,
+          "maxX": 122,
+          "minY": 8,
+          "maxY": 19,
+          "minZ": 24,
+          "maxZ": 148
+        }
+      },
+      "survey": {
+        "areaM2": 178.718,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 52.742,
+            "relief": 0.593,
+            "contrast": 0.061,
+            "blankM": 1.875
+          },
+          "rear": {
+            "areaM2": 52.742,
+            "relief": 0.593,
+            "contrast": 0.061,
+            "blankM": 1.875
+          },
+          "left": {
+            "areaM2": 36.617,
+            "relief": 0.7,
+            "contrast": 0.051,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 36.617,
+            "relief": 0.702,
+            "contrast": 0.054,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

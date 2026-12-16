@@ -1,0 +1,750 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA36-b10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c1_lab_sunken_stone_timber_cottage",
+      "shortName": "sunken_stone_timber_cottage",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/la36_sunken_stone_timber_cottage.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.25,
+          "y": -0.875,
+          "z": -5.25
+        },
+        "max": {
+          "x": 5.25,
+          "y": 11.5625,
+          "z": 5.25
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 151552,
+      "lod1Vertices": 77292,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 153662,
+        "calls": 5,
+        "triangles": 79190
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 27
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 201.852,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 53.66,
+            "relief": 0.737,
+            "contrast": 0.107,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 53.66,
+            "relief": 0.682,
+            "contrast": 0.119,
+            "blankM": 0.688
+          },
+          "left": {
+            "areaM2": 47.266,
+            "relief": 0.659,
+            "contrast": 0.127,
+            "blankM": 0.813
+          },
+          "right": {
+            "areaM2": 47.266,
+            "relief": 0.568,
+            "contrast": 0.104,
+            "blankM": 1.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c11_trp_biolume_spore_safe_lodge",
+      "shortName": "biolume_spore_safe_lodge",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_biolume_spore_safe_lodge.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.2813,
+          "y": -0.875,
+          "z": -4.0625
+        },
+        "max": {
+          "x": 4.2813,
+          "y": 7.1875,
+          "z": 4.0625
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 316024,
+      "lod1Vertices": 99996,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 318098,
+        "calls": 5,
+        "triangles": 161408
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 97.61,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 25.871,
+            "relief": 0.697,
+            "contrast": 0.176,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 25.871,
+            "relief": 0.59,
+            "contrast": 0.194,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 22.934,
+            "relief": 0.725,
+            "contrast": 0.131,
+            "blankM": 0.5
+          },
+          "right": {
+            "areaM2": 22.934,
+            "relief": 0.522,
+            "contrast": 0.269,
+            "blankM": 1.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c11_trp_geode_ward_timber_cabin",
+      "shortName": "geode_ward_timber_cabin",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_geode_ward_timber_cabin.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.8438,
+          "y": -0.875,
+          "z": -5.125
+        },
+        "max": {
+          "x": 4.8438,
+          "y": 8.5625,
+          "z": 5.125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 120016,
+      "lod1Vertices": 59640,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 122090,
+        "calls": 5,
+        "triangles": 63404
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 142.218,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.289,
+            "relief": 0.706,
+            "contrast": 0.057,
+            "blankM": 1
+          },
+          "rear": {
+            "areaM2": 37.289,
+            "relief": 0.64,
+            "contrast": 0.045,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 33.82,
+            "relief": 0.712,
+            "contrast": 0.043,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 33.82,
+            "relief": 0.712,
+            "contrast": 0.043,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c11_trp_icecavern_stove_felt_tent",
+      "shortName": "icecavern_stove_felt_tent",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_icecavern_stove_felt_tent.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.0938,
+          "y": -0.875,
+          "z": -4.7813
+        },
+        "max": {
+          "x": 5.0938,
+          "y": 8.6875,
+          "z": 4.7813
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 153468,
+      "lod1Vertices": 70956,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 155828,
+        "calls": 5,
+        "triangles": 80610
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 117.93,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 33.18,
+            "relief": 0.72,
+            "contrast": 0.095,
+            "blankM": 0.688
+          },
+          "rear": {
+            "areaM2": 33.18,
+            "relief": 0.65,
+            "contrast": 0.119,
+            "blankM": 0.938
+          },
+          "left": {
+            "areaM2": 25.785,
+            "relief": 0.661,
+            "contrast": 0.126,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 25.785,
+            "relief": 0.67,
+            "contrast": 0.125,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c11_trp_magma_shield_basalt_shelter",
+      "shortName": "magma_shield_basalt_shelter",
+      "batch": "A",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_magma_shield_basalt_shelter.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.8438,
+          "y": -0.875,
+          "z": -4.7813
+        },
+        "max": {
+          "x": 5.8438,
+          "y": 8.0625,
+          "z": 4.7813
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 173228,
+      "lod1Vertices": 81028,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 175302,
+        "calls": 5,
+        "triangles": 90010
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "kind": "dry_stone_thermal_cooling_basin",
+        "floorY": -0.4375,
+        "rimY": 0.25,
+        "surfaceY": -0.125,
+        "min": {
+          "x": -1.25,
+          "y": -0.4375,
+          "z": -4.375
+        },
+        "max": {
+          "x": 1.25,
+          "y": 0.25,
+          "z": -3.375
+        },
+        "outlets": [
+          {
+            "kind": "bronze_heat_exchanger_drain",
+            "x": 0,
+            "y": -0.4375,
+            "z": -3.375
+          }
+        ]
+      },
+      "survey": {
+        "areaM2": 144.874,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 46.539,
+            "relief": 0.556,
+            "contrast": 0.027,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 46.539,
+            "relief": 0.558,
+            "contrast": 0.025,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 25.898,
+            "relief": 0.569,
+            "contrast": 0.042,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 25.898,
+            "relief": 0.569,
+            "contrast": 0.042,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c11_trp_moss_stone_refuge_hut",
+      "shortName": "moss_stone_refuge_hut",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps/la36_moss_stone_refuge_hut.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.875,
+          "y": -0.875,
+          "z": -5.125
+        },
+        "max": {
+          "x": 4.875,
+          "y": 8.5,
+          "z": 5.125
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 125444,
+      "lod1Vertices": 64928,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 127518,
+        "calls": 5,
+        "triangles": 66118
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": {
+        "id": "damp_proof_drainage_trough",
+        "shape": "dry_masonry_channel",
+        "gridBounds": {
+          "minX": 167,
+          "maxX": 172,
+          "minY": 13,
+          "maxY": 18,
+          "minZ": 50,
+          "maxZ": 130
+        },
+        "surfaceGridY": 16
+      },
+      "survey": {
+        "areaM2": 142.218,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.289,
+            "relief": 0.729,
+            "contrast": 0.066,
+            "blankM": 0.75
+          },
+          "rear": {
+            "areaM2": 37.289,
+            "relief": 0.645,
+            "contrast": 0.103,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 33.82,
+            "relief": 0.708,
+            "contrast": 0.103,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 33.82,
+            "relief": 0.694,
+            "contrast": 0.101,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_lab_boss_bronze_gate",
+      "shortName": "boss_bronze_gate",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_boss_bronze_gate.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -6.2813,
+          "y": -0.875,
+          "z": -3.8438
+        },
+        "max": {
+          "x": 6.2813,
+          "y": 9.75,
+          "z": 3.8438
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 118684,
+      "lod1Vertices": 56888,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 120758,
+        "calls": 5,
+        "triangles": 62738
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 205.126,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 68.633,
+            "relief": 0.514,
+            "contrast": 0.175,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 68.633,
+            "relief": 0.467,
+            "contrast": 0.225,
+            "blankM": 1.375
+          },
+          "left": {
+            "areaM2": 33.93,
+            "relief": 0.58,
+            "contrast": 0.102,
+            "blankM": 0.75
+          },
+          "right": {
+            "areaM2": 33.93,
+            "relief": 0.58,
+            "contrast": 0.102,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_lab_campfire_supply_niche",
+      "shortName": "campfire_supply_niche",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_campfire_supply_niche.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.7813,
+          "y": -0.875,
+          "z": -4.9063
+        },
+        "max": {
+          "x": 4.7813,
+          "y": 9.25,
+          "z": 4.9063
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 84228,
+      "lod1Vertices": 49708,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 86310,
+        "calls": 5,
+        "triangles": 45514
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 149.156,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 37.289,
+            "relief": 0.802,
+            "contrast": 0.036,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 37.289,
+            "relief": 0.797,
+            "contrast": 0.036,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 37.289,
+            "relief": 0.797,
+            "contrast": 0.036,
+            "blankM": 0.875
+          },
+          "right": {
+            "areaM2": 37.289,
+            "relief": 0.798,
+            "contrast": 0.036,
+            "blankM": 0.875
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_lab_portcullis_lift_gate",
+      "shortName": "portcullis_lift_gate",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_portcullis_lift_gate.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -5.3438,
+          "y": -0.875,
+          "z": -3.7188
+        },
+        "max": {
+          "x": 5.3438,
+          "y": 8.25,
+          "z": 3.7188
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 79472,
+      "lod1Vertices": 42616,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 81546,
+        "calls": 5,
+        "triangles": 43132
+      },
+      "channels": {
+        "clothParts": 14,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 180.126,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 53.969,
+            "relief": 0.567,
+            "contrast": 0.057,
+            "blankM": 1.938
+          },
+          "rear": {
+            "areaM2": 53.969,
+            "relief": 0.567,
+            "contrast": 0.057,
+            "blankM": 1.938
+          },
+          "left": {
+            "areaM2": 36.094,
+            "relief": 0.627,
+            "contrast": 0.076,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 36.094,
+            "relief": 0.627,
+            "contrast": 0.076,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_lab_relief_vault_corridor",
+      "shortName": "relief_vault_corridor",
+      "batch": "B",
+      "modulePath": "src/content/packs/labyrinth_structures/labyrinth_floors_and_ff_crystals/la36_relief_vault_corridor.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.0313,
+          "y": -0.875,
+          "z": -6.2813
+        },
+        "max": {
+          "x": 4.0313,
+          "y": 9.3125,
+          "z": 6.2813
+        }
+      },
+      "groundOffsetY": 0,
+      "bufMinY0": -0.875,
+      "bufMinY1": -0.875,
+      "lod0Vertices": 153732,
+      "lod1Vertices": 73536,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 156116,
+        "calls": 5,
+        "triangles": 80754
+      },
+      "channels": {
+        "clothParts": 16,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 163.892,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 29.133,
+            "relief": 0.571,
+            "contrast": 0.069,
+            "blankM": 1.188
+          },
+          "rear": {
+            "areaM2": 29.133,
+            "relief": 0.568,
+            "contrast": 0.069,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 52.813,
+            "relief": 0.758,
+            "contrast": 0.076,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 52.813,
+            "relief": 0.758,
+            "contrast": 0.076,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}
