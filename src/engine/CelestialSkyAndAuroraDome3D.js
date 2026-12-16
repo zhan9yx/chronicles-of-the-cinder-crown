@@ -14,6 +14,19 @@ import {
   resolveV18WeatherProfileId,
   computeOpticalAntiSolarRainbowState,
 } from './SeasonsAndDynamicWeather3D.js';
+import {
+  DEFAULT_SHADER_QUALITY_TIER,
+  SHADER_QUALITY_PRESETS,
+  SHADER_QUALITY_TIERS,
+  normalizeShaderQualityTier,
+} from './ShaderQuality.js';
+import { readSurfaceFrame, sameSurfaceFrame } from '../core/asset_runtime/SurfaceFrame.js';
+
+const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
+const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
+const SHELTERED_SKY_RESULT = Object.freeze({ ok: false, reason: 'sheltered_sky_frame' });
+const TIER_RANK = Object.freeze({ LOW: 0, MEDIUM: 1, HIGH: 2 });
 
 /**
  * Computes physical horizon haze angular scale (`0.115 .. 0.34` rad) matched to
@@ -618,6 +631,43 @@ export class CelestialSkyAndAuroraDome3D {
     this._lastOpticalAntiSolarState = computeOpticalAntiSolarRainbowState(this._trueSolarDir, {
       weatherId: this._activeWeatherId,
     });
+    this._maxQualityTier = options.maxQualityTier
+      ? normalizeShaderQualityTier(options.maxQualityTier)
+      : null;
+    this._hasStandardDerivatives = options.capabilities?.standardDerivatives !== false;
+    this.qualityTier = options.qualityTier
+      ? normalizeShaderQualityTier(options.qualityTier)
+      : DEFAULT_SHADER_QUALITY_TIER;
+    this.surfaceFrame = null;
+    this._disposed = false;
+    this._surfaceSunDirScratch = new THREE.Vector3(0.55, 0.62, 0.52).normalize();
+    this._surfaceAnchorScratch = new THREE.Vector3(0, 6, 0);
+    this._surfaceStateScratch = {};
+    this._lastSurfaceSnap = {
+      has: false,
+      tier: this.qualityTier,
+      hasOverrides: false,
+      weatherId: null,
+      cloudCover: -1,
+      fogDensity: -1,
+      daylightFactor: -1,
+      twilightStrength: -1,
+      auroraStrength: -1,
+      starStrength: -1,
+      rainbowArcStrength: -1,
+      lightningFlash: -1,
+      hostileGloomMix: -1,
+      horizonHazeHeight: -1,
+      subterraneanFloor: 0,
+      zenithHex: -1,
+      midSkyHex: -1,
+      horizonHex: -1,
+      sunGlowHex: -1,
+      anchorX: 0,
+      anchorY: 6,
+      anchorZ: 0,
+      camFar: -1,
+    };
 
     this._geometry = buildCelestialSkyVaultBufferGeometry(1.0, 24);
     this._material = new THREE.ShaderMaterial({
@@ -1379,6 +1429,214 @@ export class CelestialSkyAndAuroraDome3D {
     });
   }
 
+  _resolveEffectiveQualityTier(requestedTier) {
+    let tier = normalizeShaderQualityTier(requestedTier);
+    if (this._maxQualityTier && TIER_RANK[this._maxQualityTier] < TIER_RANK[tier]) {
+      tier = this._maxQualityTier;
+    }
+    if (!this._hasStandardDerivatives) {
+      tier = SHADER_QUALITY_TIERS.LOW;
+    }
+    return tier;
+  }
+
+  /**
+   * Apply an unsheltered pure-data SurfaceFrame to existing sky dome uniforms
+   * without allocating materials, mutating defines, or advancing a second clock.
+   * Rejects sheltered frames (shelter01 > 0) so indoor samples never leak into the sky.
+   */
+  applySurfaceFrame(value, overrides = null) {
+    if (this._disposed || !this.mesh) return DISPOSED_RESULT;
+    const parsed = readSurfaceFrame(value);
+    if (parsed.ok === false) return parsed;
+    if (parsed.shelter01 > 0) return SHELTERED_SKY_RESULT;
+
+    const hasOverrides = Boolean(overrides && typeof overrides === 'object');
+    const effTier = this._resolveEffectiveQualityTier(
+      (hasOverrides && overrides.effectiveTier) || parsed.tier
+    );
+    const isLow = effTier === SHADER_QUALITY_TIERS.LOW;
+    const presetFx = SHADER_QUALITY_PRESETS[effTier].effects;
+
+    const sx = parsed.sunDirection.x;
+    const sy = parsed.sunDirection.y;
+    const sz = parsed.sunDirection.z;
+    const rainT = THREE.MathUtils.clamp(parsed.rain01, 0.0, 1.0);
+    const isNight = sy < 0.0;
+    const dayBlend = THREE.MathUtils.smoothstep(sy, -0.18, 0.34);
+    const nightBlend = 1.0 - THREE.MathUtils.smoothstep(sy, -0.20, 0.08);
+    const derivedDaylight = THREE.MathUtils.lerp(0.24, 1.0, dayBlend);
+    const derivedTwilight = Math.exp(-Math.pow((sy - 0.02) / 0.14, 2));
+    const derivedCloud = THREE.MathUtils.clamp(THREE.MathUtils.lerp(0.12, 0.96, rainT), 0.0, 1.0);
+    const derivedFog = THREE.MathUtils.clamp(0.00064 * THREE.MathUtils.lerp(1.0, 2.15, rainT), 0.00018, 0.012);
+
+    const cloudCover = hasOverrides && Number.isFinite(overrides.cloudCover)
+      ? THREE.MathUtils.clamp(overrides.cloudCover, 0.0, 1.0)
+      : derivedCloud;
+    const fogDensity = hasOverrides && Number.isFinite(overrides.fogDensity)
+      ? THREE.MathUtils.clamp(overrides.fogDensity, 0.00018, 0.012)
+      : derivedFog;
+    const daylightFactor = hasOverrides && Number.isFinite(overrides.daylightFactor)
+      ? overrides.daylightFactor
+      : derivedDaylight;
+    const twilightStrength = hasOverrides && Number.isFinite(overrides.twilightStrength)
+      ? overrides.twilightStrength
+      : derivedTwilight;
+
+    const rawAurora = hasOverrides && Number.isFinite(overrides.auroraStrength)
+      ? overrides.auroraStrength
+      : (presetFx.aurora.enabled && nightBlend >= 0.35 && cloudCover <= 0.72
+          ? presetFx.aurora.maxOpacity * ((nightBlend - 0.35) / 0.65) * (1.0 - cloudCover * 0.65)
+          : 0.0);
+    const auroraStrength = isLow || !presetFx.aurora.enabled
+      ? 0.0
+      : THREE.MathUtils.clamp(rawAurora, 0.0, presetFx.aurora.maxOpacity);
+
+    const starStrength = hasOverrides && Number.isFinite(overrides.starStrength)
+      ? overrides.starStrength
+      : THREE.MathUtils.clamp(nightBlend * 1.05 * (1.0 - cloudCover * 0.80), 0.0, 1.0);
+
+    const rawRainbow = hasOverrides && Number.isFinite(overrides.rainbowArcStrength)
+      ? overrides.rainbowArcStrength
+      : 0.0;
+    const rainbowArcStrength = isLow || !presetFx.rainbow.enabled || isNight
+      ? 0.0
+      : THREE.MathUtils.clamp(rawRainbow, 0.0, 1.0);
+
+    const lightningFlash = hasOverrides && Number.isFinite(overrides.lightningFlash)
+      ? overrides.lightningFlash
+      : 0.0;
+    const hostileGloomMix = hasOverrides && Number.isFinite(overrides.hostileGloomMix)
+      ? overrides.hostileGloomMix
+      : 0.0;
+    const horizonHazeHeight = hasOverrides && Number.isFinite(overrides.horizonHazeHeight)
+      ? overrides.horizonHazeHeight
+      : computeHorizonHazeHeightForAtmosphere(
+          fogDensity,
+          hasOverrides && Number.isFinite(overrides.renderDistanceMeters) ? overrides.renderDistanceMeters : 768.0,
+          cloudCover,
+          hasOverrides && Number.isFinite(overrides.horizonHazeBoost) ? overrides.horizonHazeBoost : 0.0
+        );
+    const weatherId = hasOverrides
+      ? (overrides.v18WeatherId || overrides.weatherId || null)
+      : null;
+    const subFloor = hasOverrides ? (Number(overrides.subterraneanFloor) || 0) : 0;
+    const zenithHex = hasOverrides && overrides.zenithColor?.isColor ? overrides.zenithColor.getHex() : -1;
+    const midSkyHex = hasOverrides && overrides.midSkyColor?.isColor ? overrides.midSkyColor.getHex() : -1;
+    const horizonHex = hasOverrides && overrides.horizonColor?.isColor ? overrides.horizonColor.getHex() : -1;
+    const sunGlowHex = hasOverrides && overrides.sunGlowColor?.isColor ? overrides.sunGlowColor.getHex() : -1;
+
+    const anchorIn = hasOverrides ? overrides.anchorPos : null;
+    const camIn = hasOverrides ? overrides.camera : null;
+    const ax = Number.isFinite(anchorIn?.x) ? anchorIn.x : 0;
+    const ay = Number.isFinite(anchorIn?.y) ? anchorIn.y : 6;
+    const az = Number.isFinite(anchorIn?.z) ? anchorIn.z : 0;
+    const camFar = typeof camIn?.far === 'number' && Number.isFinite(camIn.far) ? camIn.far : -1;
+
+    const snap = this._lastSurfaceSnap;
+    const unchangedOverrides = snap.has &&
+      snap.tier === effTier &&
+      snap.hasOverrides === hasOverrides &&
+      snap.weatherId === weatherId &&
+      snap.cloudCover === cloudCover &&
+      snap.fogDensity === fogDensity &&
+      snap.daylightFactor === daylightFactor &&
+      snap.twilightStrength === twilightStrength &&
+      snap.auroraStrength === auroraStrength &&
+      snap.starStrength === starStrength &&
+      snap.rainbowArcStrength === rainbowArcStrength &&
+      snap.lightningFlash === lightningFlash &&
+      snap.hostileGloomMix === hostileGloomMix &&
+      snap.horizonHazeHeight === horizonHazeHeight &&
+      snap.subterraneanFloor === subFloor &&
+      snap.zenithHex === zenithHex &&
+      snap.midSkyHex === midSkyHex &&
+      snap.horizonHex === horizonHex &&
+      snap.sunGlowHex === sunGlowHex &&
+      snap.anchorX === ax &&
+      snap.anchorY === ay &&
+      snap.anchorZ === az &&
+      snap.camFar === camFar;
+
+    if (this.surfaceFrame !== null && sameSurfaceFrame(this.surfaceFrame, parsed) && unchangedOverrides) {
+      return UNCHANGED_RESULT;
+    }
+
+    this._surfaceSunDirScratch.set(sx, sy, sz).normalize();
+    this._surfaceAnchorScratch.set(ax, ay, az);
+    const st = this._surfaceStateScratch;
+    if (hasOverrides) {
+      Object.assign(st, overrides);
+    } else if (snap.hasOverrides) {
+      for (const key of Object.keys(st)) {
+        delete st[key];
+      }
+    }
+    st.sunDir = this._surfaceSunDirScratch;
+    st.trueSolarDir = this._surfaceSunDirScratch;
+    st.isNight = isNight;
+    st.daylightFactor = daylightFactor;
+    st.twilightStrength = twilightStrength;
+    st.cloudCover = cloudCover;
+    st.fogDensity = fogDensity;
+    st.auroraStrength = auroraStrength;
+    st.starStrength = starStrength;
+    st.rainbowArcStrength = rainbowArcStrength;
+    st.sunshowerRainbowStrength = rainbowArcStrength;
+    st.lightningFlash = lightningFlash;
+    st.hostileGloomMix = hostileGloomMix;
+    st.horizonHazeHeight = horizonHazeHeight;
+    st.subterraneanFloor = subFloor;
+    st.v18WeatherId = weatherId;
+    if (isLow) {
+      st.manaSporeGlow = 0.0;
+      st.cirrusStrength = 0.0;
+      st.crepuscularStrength = 0.0;
+      st.milkyWayStrength = 0.0;
+    } else if (effTier === SHADER_QUALITY_TIERS.MEDIUM) {
+      st.manaSporeGlow = hasOverrides ? overrides.manaSporeGlow : 0.0;
+      st.cirrusStrength = hasOverrides && Number.isFinite(overrides.cirrusStrength) ? overrides.cirrusStrength : undefined;
+      st.crepuscularStrength = hasOverrides && Number.isFinite(overrides.crepuscularStrength)
+        ? overrides.crepuscularStrength
+        : 0.28 * (1.0 - cloudCover * 0.6);
+      st.milkyWayStrength = hasOverrides && Number.isFinite(overrides.milkyWayStrength) ? overrides.milkyWayStrength : 0.6;
+    } else {
+      st.manaSporeGlow = hasOverrides ? overrides.manaSporeGlow : 0.0;
+      st.cirrusStrength = hasOverrides && Number.isFinite(overrides.cirrusStrength) ? overrides.cirrusStrength : undefined;
+      st.crepuscularStrength = hasOverrides && Number.isFinite(overrides.crepuscularStrength) ? overrides.crepuscularStrength : undefined;
+      st.milkyWayStrength = hasOverrides && Number.isFinite(overrides.milkyWayStrength) ? overrides.milkyWayStrength : 1.0;
+    }
+
+    this.update(parsed.seconds, this._surfaceAnchorScratch, camIn || null, st);
+
+    snap.has = true;
+    snap.tier = effTier;
+    snap.hasOverrides = hasOverrides;
+    snap.weatherId = weatherId;
+    snap.cloudCover = cloudCover;
+    snap.fogDensity = fogDensity;
+    snap.daylightFactor = daylightFactor;
+    snap.twilightStrength = twilightStrength;
+    snap.auroraStrength = auroraStrength;
+    snap.starStrength = starStrength;
+    snap.rainbowArcStrength = rainbowArcStrength;
+    snap.lightningFlash = lightningFlash;
+    snap.hostileGloomMix = hostileGloomMix;
+    snap.horizonHazeHeight = horizonHazeHeight;
+    snap.subterraneanFloor = subFloor;
+    snap.zenithHex = zenithHex;
+    snap.midSkyHex = midSkyHex;
+    snap.horizonHex = horizonHex;
+    snap.sunGlowHex = sunGlowHex;
+    snap.anchorX = ax;
+    snap.anchorY = ay;
+    snap.anchorZ = az;
+    snap.camFar = camFar;
+    this.qualityTier = effTier;
+    this.surfaceFrame = parsed;
+    return APPLIED_RESULT;
+  }
+
   update(timeSec, anchorPos, camera, state = {}) {
     if (!this.mesh) return;
 
@@ -1743,6 +2001,10 @@ export class CelestialSkyAndAuroraDome3D {
   }
 
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.surfaceFrame = null;
+    this._lastSurfaceSnap.has = false;
     if (this.solarDiscGroup) {
       if (this.solarDiscGroup.parent) {
         this.solarDiscGroup.parent.remove(this.solarDiscGroup);

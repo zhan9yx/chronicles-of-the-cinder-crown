@@ -95,7 +95,56 @@ import {
   HeightFogAtmosphereController,
   WEATHER_PARTICLE_MODES,
 } from './hybrid/index.js';
-import { normalizeShaderQualityTier } from './ShaderQuality.js';
+import {
+  SHADER_QUALITY_PRESETS,
+  SHADER_QUALITY_TIERS,
+  normalizeShaderQualityTier,
+} from './ShaderQuality.js';
+import {
+  evaluateBloomPolicy,
+  evaluateAuroraPolicy,
+  evaluateRainbowPolicy,
+  applyBloomPolicyToRenderer,
+} from './shaders/EffectsShaderPolicy.js';
+import { readSurfaceFrame, sameSurfaceFrame } from '../core/asset_runtime/SurfaceFrame.js';
+
+const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
+const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
+const SHELTERED_SKY_RESULT = Object.freeze({ ok: false, reason: 'sheltered_sky_frame' });
+const TIER_RANK = Object.freeze({ LOW: 0, MEDIUM: 1, HIGH: 2 });
+const STATIC_CAPABILITY_GAPS = Object.freeze([
+  Object.freeze({
+    id: 'atmosphere_thermal_uniform',
+    target: 'AtmosphereAndWeather3D',
+    reason: 'no_temperature_grading_uniform',
+  }),
+  Object.freeze({
+    id: 'sky_cloud_wind_vector',
+    target: 'CelestialSkyAndAuroraDome3D',
+    reason: 'no_wind_advection_uniform',
+  }),
+  Object.freeze({
+    id: 'sky_dome_secondary_rainbow_toggle',
+    target: 'CelestialSkyAndAuroraDome3D',
+    reason: 'single_rainbow_veil_uniform',
+  }),
+  Object.freeze({
+    id: 'volumetric_curtain_shader_tier',
+    target: 'VolumetricWeatherCurtainRenderer3D',
+    reason: 'instance_budget_scaling_only',
+  }),
+]);
+const GAP_NO_DERIVATIVES = Object.freeze({
+  id: 'no_standard_derivatives',
+  target: 'AtmosphereAndWeather3D',
+  reason: 'downgraded_to_low_tier',
+});
+const GAP_TIER_CLAMPED = Object.freeze({
+  id: 'quality_tier_clamped',
+  target: 'AtmosphereAndWeather3D',
+  reason: 'clamped_to_max_approved_budget',
+});
 
 export {
   SEASON_IDS,
@@ -1006,11 +1055,43 @@ export class AtmosphereAndWeather3D {
     this._routeCSurfaceRegionPreset = this.routeCAtmosphere.regionPreset;
     this._routeCWindVecScratch = new THREE.Vector3(0.4, 0.0, 0.25);
 
+    // Shared Turn 19 SurfaceFrame presentation state (no second weather clock; borrowed factories stay caller-owned)
+    const glRenderer = sceneRenderer?.renderer || sceneRenderer || null;
+    const inferredDerivatives =
+      glRenderer?.capabilities?.isWebGL2 === false
+        ? Boolean(
+            glRenderer?.extensions?.has?.('OES_standard_derivatives') ||
+              glRenderer?.extensions?.get?.('OES_standard_derivatives')
+          )
+        : true;
+    this._capabilities = Object.freeze({
+      standardDerivatives:
+        options.capabilities?.standardDerivatives === false ? false : inferredDerivatives,
+    });
+    this._maxQualityTier = options.maxQualityTier
+      ? normalizeShaderQualityTier(options.maxQualityTier)
+      : null;
+
     // Procedural Celestial Sky & Flowing Emerald-Violet Astral Aurora Dome (Zero-GC)
     this.skyAuroraDome = new CelestialSkyAndAuroraDome3D({
       scene: this.sceneRenderer?.scene || null,
+      maxQualityTier: this._maxQualityTier,
+      capabilities: this._capabilities,
+      qualityTier: routeCQualityTier,
     });
     this.volumetricCurtain.doubleRainbowArc?.attachSkyDome?.(this.skyAuroraDome);
+
+    this.activeQualityTier = routeCQualityTier;
+    this.surfaceFrame = null;
+    this._lastSurfaceFrameSeconds = null;
+    this._lastCurtainSurfaceFrame = null;
+    this._disposed = false;
+    this._routeCForcedRain = false;
+    this.waterShaderFactory = options.waterShaderFactory || null;
+    this.effectsShaderPolicy = options.effectsShaderPolicy || null;
+    this._surfaceWindDirScratch = { x: 0.866, z: 0.5 };
+    this._rainSlateColorScratch = new THREE.Color('#516f8c');
+    this._capabilityGaps = STATIC_CAPABILITY_GAPS;
 
     // Pre-allocated scratch structs for zero-GC per-frame updates
     this._focusPos = new THREE.Vector3(0, 6, 0);
@@ -1105,12 +1186,226 @@ export class AtmosphereAndWeather3D {
     this._cachedOutdoorEmissiveMats = [];
     this._lastSceneChildCount = -1;
     this._emissiveScanCooldown = 0;
+    this._surfaceAtmoStateScratch = {
+      sunColor: this._curSunColor,
+      skyColor: this._curMidSky,
+      fogColor: this._curFogColor,
+      fogDensity: 0.00064,
+      cloudCover: 0.12,
+      hostileGloom: 0.0,
+      weatherId: this.currentWeather,
+      postRainMist: false,
+      effectiveTier: this.activeQualityTier,
+    };
+    this._refreshCapabilityGaps(routeCQualityTier, this._resolveEffectiveQualityTier(routeCQualityTier));
 
     if (options.worldClock) {
       this.bindWorldClock(options.worldClock, options.worldClockOptions || {});
     } else {
       this._applyAtmosphereForHours(this.timeOfDayHours);
     }
+  }
+
+  _resolveEffectiveQualityTier(requestedTier) {
+    let tier = normalizeShaderQualityTier(requestedTier);
+    if (this._maxQualityTier && TIER_RANK[this._maxQualityTier] < TIER_RANK[tier]) {
+      tier = this._maxQualityTier;
+    }
+    if (!this._capabilities.standardDerivatives) {
+      tier = SHADER_QUALITY_TIERS.LOW;
+    }
+    return tier;
+  }
+
+  _refreshCapabilityGaps(requestedTier, effectiveTier) {
+    const gaps = STATIC_CAPABILITY_GAPS.slice();
+    if (!this._capabilities.standardDerivatives) {
+      gaps.push(GAP_NO_DERIVATIVES);
+    }
+    if (requestedTier !== effectiveTier) {
+      gaps.push(GAP_TIER_CLAMPED);
+    }
+    gaps.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+    this._capabilityGaps = Object.freeze(gaps);
+  }
+
+  /**
+   * Returns deterministically sorted, frozen capability gap entries describing
+   * SurfaceFrame inputs or shader tiers without a dedicated underlying uniform.
+   */
+  getCapabilityGaps() {
+    return this._capabilityGaps;
+  }
+
+  _readSurfaceWind(wind) {
+    const wx = wind.x;
+    const wz = wind.z;
+    const speed = Math.hypot(wx, wz);
+    if (speed > 1e-5 && Number.isFinite(speed)) {
+      this._surfaceWindDirScratch.x = wx / speed;
+      this._surfaceWindDirScratch.z = wz / speed;
+      return Math.min(speed, 60.0);
+    }
+    if (!Number.isFinite(speed)) {
+      const sx = Math.sign(wx) || 1;
+      const sz = Math.sign(wz);
+      const len = Math.hypot(sx, sz) || 1;
+      this._surfaceWindDirScratch.x = sx / len;
+      this._surfaceWindDirScratch.z = sz / len;
+      return 60.0;
+    }
+    return 0.0;
+  }
+
+  _stepVolumetricCurtainForSurfaceFrame(stepDt) {
+    if (!this.volumetricCurtain || !this.volumetricCurtain.precipitationMesh || !(stepDt > 0)) {
+      return;
+    }
+    const sf = this.surfaceFrame;
+    const camObj = this.camera || this.sceneRenderer?.camera || null;
+    if (camObj) this.volumetricCurtain.camera = camObj;
+    const curtainAnchor = camObj?.position || this._focusPos;
+    const subState = this.volumetricCurtain.getSubterraneanStratumParticleMode();
+    if (subState.active) {
+      this._resolvedParticleMode = subState.profile.id;
+      this.volumetricCurtain.update(stepDt, curtainAnchor, {
+        subterraneanFloor: subState.floorIndex,
+        cameraPos: curtainAnchor,
+        daylightFactor: this._daylightFactor,
+      });
+      this.activeInstanceCount = this.volumetricCurtain.activeInstanceCount;
+      return;
+    }
+    let { mode, overrideCount } = this._resolveParticleModeAndOverride();
+    const isRainMode =
+      mapTokenToRouteCWeatherMode(mode) === WEATHER_PARTICLE_MODES.RAIN ||
+      mode === 'rain' ||
+      mode === 'thunderstorm';
+    if (sf.rain01 > 0.01 && mapTokenToRouteCWeatherMode(mode) === WEATHER_PARTICLE_MODES.NONE) {
+      mode = 'rain';
+    }
+    const tierScale = SHADER_QUALITY_PRESETS[this.activeQualityTier].costProfile.relativeGpuCost;
+    if (tierScale < 0.99) {
+      const baseCount =
+        typeof overrideCount === 'number'
+          ? overrideCount
+          : this.volumetricCurtain._resolveBudgetForMode(mode);
+      overrideCount = Math.max(0, Math.round(baseCount * tierScale));
+    }
+    const windSpeedMps = this._readSurfaceWind(sf.wind);
+    const weatherIntensity =
+      isRainMode || mode === 'rain' ? sf.rain01 : this.calendar.weatherIntensity;
+    this._resolvedParticleMode = mode;
+    this.volumetricCurtain.update(stepDt, curtainAnchor, {
+      mode,
+      weatherIntensity,
+      season: this.calendar.currentSeason,
+      overrideCount,
+      daylightFactor: this._daylightFactor,
+      lightningFlash: this.calendar.lightningFlash,
+      lightningStrikeCount: this.calendar.lightningStrikeCount,
+      boltAzimuthSign: this.calendar._boltAzimuthSign,
+      rainbowArcStrength: this._skyDomeUpdateState.rainbowArcStrength ?? this.calendar.rainbowArcStrength,
+      calendarWeather: this.calendar.currentWeather,
+      postRainSunbreakTimer: this.calendar.postRainSunbreakTimer,
+      isOvercastCloudy: this.calendar._isOvercastCloudy,
+      cloudCover: this._skyDomeUpdateState.cloudCover,
+      fogDensity: this._lastComputedFogDensity,
+      godRayIntensity: this.calendar.godRayIntensity,
+      windDirectionXZ: this._surfaceWindDirScratch,
+      windSpeedMps,
+      skyDome: this.skyAuroraDome,
+      isNight: this._isNightHours,
+      sunOffset: this._curSunOffset,
+      sunDir: this._curSunDir,
+      trueSolarDir: this._trueSolarDir,
+      sunColor: this._curSunColor,
+      skyShadowColor: this._curHemiSky,
+      fogColor: this._curFogColor,
+      groundY: this._focusPos.y - 1.5,
+      waterLevelY: this._resolveLocalWaterLevelY(curtainAnchor),
+      cameraPos: curtainAnchor,
+    });
+    this.activeInstanceCount = this.volumetricCurtain.activeInstanceCount;
+  }
+
+  /**
+   * Apply an unsheltered pure-data SurfaceFrame across sky, lighting, height fog,
+   * and optional attached water/effects shader factories without allocating materials,
+   * advancing a second weather clock, or mutating the bound calendar.
+   */
+  applySurfaceFrame(value) {
+    if (this._disposed) return DISPOSED_RESULT;
+    const parsed = readSurfaceFrame(value);
+    if (parsed.ok === false) return parsed;
+    if (parsed.shelter01 > 0) return SHELTERED_SKY_RESULT;
+    if (this.surfaceFrame !== null && sameSurfaceFrame(this.surfaceFrame, parsed)) {
+      return UNCHANGED_RESULT;
+    }
+
+    const effectiveTier = this._resolveEffectiveQualityTier(parsed.tier);
+    const prevSeconds = this._lastSurfaceFrameSeconds;
+    const stepDt =
+      prevSeconds !== null && parsed.seconds > prevSeconds
+        ? Math.min(0.1, parsed.seconds - prevSeconds)
+        : 0.0;
+
+    this.surfaceFrame = parsed;
+    this._lastSurfaceFrameSeconds = parsed.seconds;
+    this._elapsedSec = parsed.seconds;
+    this.activeQualityTier = effectiveTier;
+    this._refreshCapabilityGaps(parsed.tier, effectiveTier);
+
+    if (this.routeCAtmosphere) {
+      if (this.routeCAtmosphere.tier !== effectiveTier) {
+        this.routeCAtmosphere.setQualityTier(effectiveTier);
+      }
+      if (parsed.rain01 > 0.01 && this.routeCAtmosphere.weatherMode === WEATHER_PARTICLE_MODES.NONE) {
+        this.routeCAtmosphere.setWeatherMode(WEATHER_PARTICLE_MODES.RAIN, parsed.rain01);
+        this._routeCForcedRain = true;
+      } else if (this._routeCForcedRain && parsed.rain01 <= 0.01) {
+        this.routeCAtmosphere.setWeatherMode(WEATHER_PARTICLE_MODES.NONE, 0.0);
+        this._routeCForcedRain = false;
+      }
+    }
+
+    if (stepDt > 0) {
+      this._regionalBlender.update(stepDt);
+    }
+
+    const regW = this._regionalBlender.weight;
+    const rLive = this._regionalBlender.live;
+    syncGlobalSeasonShaderUniforms(
+      {
+        wetnessGloss: Math.max(parsed.rain01, regW * (rLive?.wetnessFloor ?? 0)),
+        time: parsed.seconds,
+      },
+      false
+    );
+
+    this._applyAtmosphereForHours(this.timeOfDayHours);
+    this._updateRouteCAtmosphere(0);
+
+    const shared = this._surfaceAtmoStateScratch;
+    shared.fogDensity = this._lastComputedFogDensity;
+    shared.cloudCover = this._skyDomeUpdateState.cloudCover;
+    shared.hostileGloom = this._skyDomeUpdateState.hostileGloomMix;
+    shared.weatherId = this.calendar.v18WeatherId;
+    shared.postRainMist = this.calendar.postRainSunbreakTimer > 0;
+    shared.effectiveTier = effectiveTier;
+
+    if (typeof this.effectsShaderPolicy?.applySurfaceFrame === 'function') {
+      this.effectsShaderPolicy.applySurfaceFrame(parsed, shared);
+    }
+    if (typeof this.waterShaderFactory?.applySurfaceFrame === 'function') {
+      this.waterShaderFactory.applySurfaceFrame(parsed, shared);
+    }
+
+    if (stepDt > 0) {
+      this._stepVolumetricCurtainForSurfaceFrame(stepDt);
+    }
+    this._lastCurtainSurfaceFrame = parsed;
+    return APPLIED_RESULT;
   }
 
   notifyCameraTeleportSnap(newFocusPos = null) {
@@ -1803,6 +2098,7 @@ export class AtmosphereAndWeather3D {
     this.calendar.setWeather(canonical, options);
     this.currentWeather = this.calendar.v18WeatherId;
     this.currentWeatherNameZh = getV18WeatherDisplayNameZh(this.currentWeather);
+    this._routeCForcedRain = false;
     this._syncRouteCWeatherMode(rawStr, options.intensity ?? options.weatherIntensity);
     this._applyAtmosphereForHours(this.timeOfDayHours);
     if (options.immediate !== false) {
@@ -1836,6 +2132,7 @@ export class AtmosphereAndWeather3D {
     const shaderPayload = this.calendar.setWeatherStateImmediate(this.weatherKind, intensity);
     this.currentWeather = this.calendar.v18WeatherId;
     this.currentWeatherNameZh = getV18WeatherDisplayNameZh(this.currentWeather);
+    this._routeCForcedRain = false;
     this._syncRouteCWeatherMode(rawStr, intensity);
     this._applyAtmosphereForHours(this.timeOfDayHours);
     this._syncParticlesImmediate();
@@ -1905,31 +2202,45 @@ export class AtmosphereAndWeather3D {
       activeScene.add(this.routeCAtmosphere.root);
     }
 
-    const windDir = this.calendar?._windDirectionXZ;
-    const rawWindSpeed =
-      typeof this.calendar?.getWindSpeedMps === 'function'
-        ? this.calendar.getWindSpeedMps()
-        : 1.0;
-    const windSpeed = Number.isFinite(rawWindSpeed) ? rawWindSpeed : 1.0;
-    const wx = (Number.isFinite(windDir?.x) ? windDir.x : 0.866) * windSpeed;
-    const wz = (Number.isFinite(windDir?.z) ? windDir.z : 0.5) * windSpeed;
-    this._routeCWindVecScratch.set(wx, 0.0, wz);
+    const sf = this.surfaceFrame;
+    if (sf) {
+      const wx = THREE.MathUtils.clamp(sf.wind.x, -30, 30);
+      const wz = THREE.MathUtils.clamp(sf.wind.z, -30, 30);
+      this._routeCWindVecScratch.set(wx, 0.0, wz);
+    } else {
+      const windDir = this.calendar?._windDirectionXZ;
+      const rawWindSpeed =
+        typeof this.calendar?.getWindSpeedMps === 'function'
+          ? this.calendar.getWindSpeedMps()
+          : 1.0;
+      const windSpeed = Number.isFinite(rawWindSpeed) ? rawWindSpeed : 1.0;
+      const wx = (Number.isFinite(windDir?.x) ? windDir.x : 0.866) * windSpeed;
+      const wz = (Number.isFinite(windDir?.z) ? windDir.z : 0.5) * windSpeed;
+      this._routeCWindVecScratch.set(wx, 0.0, wz);
+    }
 
     const rawFogScale = Number.isFinite(this._lastComputedFogDensity)
       ? this._lastComputedFogDensity / 0.00064
       : 1.0;
-    const fogDensityScale = THREE.MathUtils.clamp(rawFogScale, 0.35, 2.5);
+    const fogDensityScale = THREE.MathUtils.clamp(rawFogScale, 0.35, sf ? 3.0 : 2.5);
     const cloudCover = Number.isFinite(this._skyDomeUpdateState?.cloudCover)
       ? THREE.MathUtils.clamp(this._skyDomeUpdateState.cloudCover, 0.0, 1.0)
       : 0.25;
-    const weatherIntensity = Number.isFinite(this.calendar?.weatherIntensity)
+    let weatherIntensity = Number.isFinite(this.calendar?.weatherIntensity)
       ? THREE.MathUtils.clamp(this.calendar.weatherIntensity, 0.0, 1.0)
       : 1.0;
+    if (sf) {
+      if (this.routeCAtmosphere.weatherMode === WEATHER_PARTICLE_MODES.RAIN) {
+        weatherIntensity = sf.rain01;
+      } else if (this.routeCAtmosphere.weatherMode === WEATHER_PARTICLE_MODES.NONE) {
+        weatherIntensity = 0.0;
+      }
+    }
 
-    return this.routeCAtmosphere.update(clampedDt, undefined, {
+    return this.routeCAtmosphere.update(sf ? 0 : clampedDt, sf ? sf.seconds : undefined, {
       focusPos: this._focusPos,
       windVec: this._routeCWindVecScratch,
-      sunDir: this._curSunDir,
+      sunDir: sf ? this._trueSolarDir : this._curSunDir,
       sunColor: this._curSunColor,
       cloudCover,
       fogDensityScale,
@@ -2097,8 +2408,8 @@ export class AtmosphereAndWeather3D {
     }
     const h = wrapHours(this.timeOfDayHours);
     const roundedHours = Number(h.toFixed(3));
-    const isNight = h >= 20.5 || h <= 5.0;
-    const isDuskOrNight = h >= 18.2 || h <= 5.5;
+    const isNight = this.surfaceFrame ? this.surfaceFrame.sunDirection.y < 0 : (h >= 20.5 || h <= 5.0);
+    const isDuskOrNight = this.surfaceFrame ? this.surfaceFrame.sunDirection.y < 0.14 : (h >= 18.2 || h <= 5.5);
     const calState = this._internalCalendar.getCalendarState();
     const boundView = this._boundWorldClock
       ? projectCalendarViewFromClock(this._boundWorldClock)
@@ -2190,6 +2501,45 @@ export class AtmosphereAndWeather3D {
   }
 
   update(dt, focusPos) {
+    if (this._disposed) return;
+    if (this.surfaceFrame !== null) {
+      const prevX = this._prevFocusXZ.x;
+      const prevZ = this._prevFocusXZ.z;
+      this._extractFocusPos(focusPos);
+      let teleportJumpDetected = false;
+      if (Number.isFinite(prevX) && Number.isFinite(prevZ)) {
+        const jumpM = Math.hypot(this._focusPos.x - prevX, this._focusPos.z - prevZ);
+        this._lastFocusJumpMeters = jumpM;
+        if (jumpM > TELEPORT_ATMOSPHERE_SNAP_DISTANCE_M) {
+          teleportJumpDetected = true;
+          this._pendingTeleportSnapFrames = Math.max(this._pendingTeleportSnapFrames, 2);
+        }
+      }
+      this._prevFocusXZ.x = this._focusPos.x;
+      this._prevFocusXZ.z = this._focusPos.z;
+      if (this.isWorldClockBound()) {
+        this._syncFromBoundWorldClock({ immediate: false });
+      }
+      this._elapsedSec = this.surfaceFrame.seconds;
+      if (teleportJumpDetected) {
+        this._snapRegionalBlenderImmediate();
+      }
+      if (this.sceneRenderer?.scene) {
+        this.scene = this.sceneRenderer.scene;
+        this.volumetricCurtain.attachToScene(this.sceneRenderer.scene);
+        this.skyAuroraDome?.attachToScene(this.sceneRenderer.scene);
+      }
+      this._updateRouteCAtmosphere(0);
+      if (teleportJumpDetected || this._lastCurtainSurfaceFrame !== this.surfaceFrame) {
+        this._applyAtmosphereForHours(this.timeOfDayHours);
+        if (teleportJumpDetected && this._lastFocusJumpMeters > TELEPORT_CURTAIN_PRIME_DISTANCE_M) {
+          const camObj = this.camera || this.sceneRenderer?.camera || null;
+          this._syncParticlesImmediate(camObj?.position || this._focusPos, null);
+        }
+      }
+      return;
+    }
+
     const clampedDt = Math.min(0.1, Math.max(0.0001, Number(dt) || 1 / 60));
     this._elapsedSec += clampedDt;
     if (this._emissiveScanCooldown > 0) {
@@ -2434,7 +2784,14 @@ export class AtmosphereAndWeather3D {
   }
 
   _applyAtmosphereForHours(hours) {
-    const { kfA, kfB, t } = this._sampleKeyframes(hours);
+    if (this._disposed || !this.skyAuroraDome) return;
+    const sf = this.surfaceFrame;
+    const sfSunY = sf ? THREE.MathUtils.clamp(sf.sunDirection.y, -1.0, 1.0) : 0.0;
+    const sfRainT = sf ? THREE.MathUtils.clamp(sf.rain01, 0.0, 1.0) : 0.0;
+    const sampleHour = sf
+      ? 12.0 - (Math.acos(sfSunY) / Math.PI) * 12.0
+      : hours;
+    const { kfA, kfB, t } = this._sampleKeyframes(sampleHour);
 
     this._curSunColor.copy(kfA.sunColor).lerp(kfB.sunColor, t);
     let sunIntensity = THREE.MathUtils.lerp(kfA.sunIntensity, kfB.sunIntensity, t);
@@ -2466,12 +2823,14 @@ export class AtmosphereAndWeather3D {
 
     // 1. High-Contrast Four-Season Chromatic Nuance
     const sProf = sampleBlendedSeasonalProfile(this.calendar.seasonWeights, this._seasonalProfile);
+    if (sf) {
+      this._daylightFactor = THREE.MathUtils.lerp(0.24, 1.0, THREE.MathUtils.smoothstep(sfSunY, -0.18, 0.34));
+      this._twilightFactor = Math.exp(-Math.pow((sfSunY - 0.02) / 0.14, 2));
+    }
     const dayWeight = THREE.MathUtils.clamp((this._daylightFactor - 0.16) / 0.78, 0.18, 1.0);
-    const trueNightFactor = THREE.MathUtils.clamp(
-      1.0 - (this._daylightFactor - 0.24) / 0.56,
-      0.0,
-      1.0
-    );
+    const trueNightFactor = sf
+      ? 1.0 - THREE.MathUtils.smoothstep(sfSunY, -0.20, 0.08)
+      : THREE.MathUtils.clamp(1.0 - (this._daylightFactor - 0.24) / 0.56, 0.0, 1.0);
 
     this._curSunColor.lerp(sProf.sunTint, sProf.sunTintStrength * 0.30 * (0.35 + 0.65 * dayWeight));
     this._curSunOffset.y *= THREE.MathUtils.lerp(1.0, sProf.sunElevationScale, dayWeight);
@@ -2530,6 +2889,29 @@ export class AtmosphereAndWeather3D {
       2.35
     );
     fogDensity48 = THREE.MathUtils.clamp(fogDensity48 * weatherFogScale, 0.00046, 0.0022);
+    if (sf) {
+      const cloudTarget = cloudCover >= 0.92 ? 0.98 : 0.96;
+      cloudCover = THREE.MathUtils.clamp(THREE.MathUtils.lerp(cloudCover, cloudTarget, sfRainT), 0.0, 1.0);
+      const rainSunScale = THREE.MathUtils.lerp(1.0, 0.56, sfRainT);
+      const elevSunScale = THREE.MathUtils.lerp(0.45, 1.0, THREE.MathUtils.smoothstep(sfSunY, -0.22, 0.25));
+      sunIntensity *= rainSunScale * elevSunScale;
+      const rainFillScale = THREE.MathUtils.lerp(1.0, 0.78, sfRainT);
+      hemiIntensity *= rainFillScale;
+      ambientIntensity *= rainFillScale;
+      fogDensity48 = THREE.MathUtils.clamp(
+        fogDensity48 * THREE.MathUtils.lerp(1.0, 2.15, sfRainT),
+        0.00046,
+        0.0032
+      );
+      if (sfRainT > 0.001) {
+        const slateScale = THREE.MathUtils.lerp(1.0, 0.28, trueNightFactor);
+        this._rainSlateColorScratch.set('#516f8c').multiplyScalar(slateScale);
+        this._curFogColor.lerp(this._rainSlateColorScratch, sfRainT * 0.32);
+        this._curBgColor.copy(this._curFogColor);
+        this._curMidSky.lerp(this._rainSlateColorScratch, sfRainT * 0.36);
+        this._curZenithSky.lerp(this._rainSlateColorScratch, sfRainT * 0.28);
+      }
+    }
     bloomStrength = THREE.MathUtils.clamp(bloomStrength + wDef.bloomDelta * 0.58, 0.14, 0.30);
 
     if (activeWeather === 'blizzard' || v18Id === 'howling_alpine_blizzard') {
@@ -2756,25 +3138,49 @@ export class AtmosphereAndWeather3D {
     }
 
     // 4. Astral & Isekai Mana Aurora Sky Bounce
-    const manaAuroraFloor = manaGlow > 0.05 ? manaGlow * 0.92 : 0.0;
-    this._auroraStrength = THREE.MathUtils.clamp(
-      Math.max(
-        manaAuroraFloor,
-        baseAuroraFactor *
-          (1.0 + sProf.auroraBoost) *
-          (1.0 - cloudCover * 0.52) *
-          (1.0 - activeHostileGloomMix * 0.84)
-      ),
-      0.0,
-      1.18
-    );
-    this._starStrength = THREE.MathUtils.clamp(
-      (trueNightFactor * 1.05 + manaGlow * 0.25) *
-        (1.0 - cloudCover * 0.80) *
-        (1.0 - activeHostileGloomMix * 0.86),
-      0.0,
-      1.0
-    );
+    if (sf) {
+      const auroraPolicy = evaluateAuroraPolicy(
+        { nightFactor: trueNightFactor, cloudCover },
+        this.activeQualityTier
+      );
+      const sfAuroraBase = auroraPolicy.enabled ? auroraPolicy.opacity : 0.0;
+      const sfManaFloor =
+        manaGlow > 0.05 && this.activeQualityTier !== SHADER_QUALITY_TIERS.LOW
+          ? Math.min(manaGlow * 0.92, SHADER_QUALITY_PRESETS[this.activeQualityTier].effects.aurora.maxOpacity)
+          : 0.0;
+      this._auroraStrength = THREE.MathUtils.clamp(
+        Math.max(sfAuroraBase, sfManaFloor) * (1.0 - activeHostileGloomMix * 0.84),
+        0.0,
+        SHADER_QUALITY_PRESETS[this.activeQualityTier].effects.aurora.maxOpacity
+      );
+      this._starStrength = THREE.MathUtils.clamp(
+        (trueNightFactor * 1.05 + manaGlow * 0.25) *
+          (1.0 - cloudCover * 0.80) *
+          (1.0 - activeHostileGloomMix * 0.86),
+        0.0,
+        1.0
+      );
+    } else {
+      const manaAuroraFloor = manaGlow > 0.05 ? manaGlow * 0.92 : 0.0;
+      this._auroraStrength = THREE.MathUtils.clamp(
+        Math.max(
+          manaAuroraFloor,
+          baseAuroraFactor *
+            (1.0 + sProf.auroraBoost) *
+            (1.0 - cloudCover * 0.52) *
+            (1.0 - activeHostileGloomMix * 0.84)
+        ),
+        0.0,
+        1.18
+      );
+      this._starStrength = THREE.MathUtils.clamp(
+        (trueNightFactor * 1.05 + manaGlow * 0.25) *
+          (1.0 - cloudCover * 0.80) *
+          (1.0 - activeHostileGloomMix * 0.86),
+        0.0,
+        1.0
+      );
+    }
 
     if (this._auroraStrength > 0.05) {
       const auroraWave = 0.5 + 0.5 * Math.sin(this._elapsedSec * 0.42);
@@ -2838,9 +3244,20 @@ export class AtmosphereAndWeather3D {
         }
         if (sr.sunLight.shadow) {
           const baseRadius = sr._baseShadowRadius ?? (this.isSoftwareRenderer ? 1.15 : 1.28);
-          sr.sunLight.shadow.radius = baseRadius * cProf.shadowRadiusScale;
+          const cloudSoften = sf ? 1.0 + cloudCover * 0.45 : 1.0;
+          sr.sunLight.shadow.radius = baseRadius * cProf.shadowRadiusScale * cloudSoften;
         }
         if (sr.sunLight.target) {
+          if (sf) {
+            const offsetLen = Math.max(20.0, this._curSunOffset.length());
+            this._curSunOffset
+              .set(sf.sunDirection.x, sf.sunDirection.y, sf.sunDirection.z)
+              .normalize()
+              .multiplyScalar(offsetLen);
+            if (sr._sunOffset?.isVector3) {
+              sr._sunOffset.copy(this._curSunOffset);
+            }
+          }
           sr.sunLight.position.copy(sr.sunLight.target.position).add(this._curSunOffset);
         }
       }
@@ -2899,7 +3316,7 @@ export class AtmosphereAndWeather3D {
           sProf.emissiveWarmth * (0.72 + 0.28 * snowAmt)
         );
         this._syncOutdoorEmissiveWarmth(sr.scene, hearthWarmth);
-        this._syncWetStreetAndRoofPbrMaterials(sr.scene, this.calendar.wetnessGloss);
+        this._syncWetStreetAndRoofPbrMaterials(sr.scene, sf ? sfRainT : this.calendar.wetnessGloss);
       }
 
       sr._atmoAppliedHostileGloomMix = activeHostileGloomMix;
@@ -2908,7 +3325,21 @@ export class AtmosphereAndWeather3D {
       if (sr.renderer && typeof sr.renderer.toneMappingExposure === 'number') {
         sr.renderer.toneMappingExposure = exposure;
       }
-      if (sr.bloomPass && !this.isSoftwareRenderer && sr.highQuality) {
+      if (sf) {
+        const traumaKick = typeof sr._traumaBloomKick === 'number' ? sr._traumaBloomKick : 0;
+        const bloomPolicy = evaluateBloomPolicy(
+          {
+            isSoftwareRenderer: this.isSoftwareRenderer,
+            cameraTrauma: traumaKick,
+            hasExistingComposer: Boolean(sr.bloomPass),
+          },
+          this.activeQualityTier
+        );
+        applyBloomPolicyToRenderer(sr, bloomPolicy);
+        if (sr.renderer && typeof sr.renderer.toneMappingExposure === 'number') {
+          this._lastComputedExposure = sr.renderer.toneMappingExposure;
+        }
+      } else if (sr.bloomPass && !this.isSoftwareRenderer && sr.highQuality) {
         const traumaKick = typeof sr._traumaBloomKick === 'number' ? sr._traumaBloomKick : 0;
         sr.bloomPass.threshold = 0.93;
         sr.bloomPass.radius = 0.34;
@@ -2917,21 +3348,31 @@ export class AtmosphereAndWeather3D {
     }
 
     this._lastComputedFogDensity = effectiveFogDensity;
-    this._curSunDir.copy(this._curSunOffset).normalize();
-
-    const wrappedSolarHour = wrapHours(hours);
-    const isNightHours = wrappedSolarHour >= 20.0 || wrappedSolarHour <= 5.2;
-    this._isNightHours = isNightHours;
-    if (isNightHours) {
-      // During 20:00..05:12 _curSunOffset drives the lunar key light; physical solar elevation lies below horizon (< 0 deg)
-      const nightArc =
-        wrappedSolarHour >= 20.0
-          ? ((wrappedSolarHour - 20.0) / 9.2) * Math.PI
-          : ((wrappedSolarHour + 4.0) / 9.2) * Math.PI;
-      const depressionY = -Math.max(0.14, 0.56 * Math.sin(THREE.MathUtils.clamp(nightArc, 0.05, Math.PI - 0.05)));
-      this._trueSolarDir.set(-this._curSunDir.x, depressionY, -this._curSunDir.z).normalize();
-    } else {
+    let isNightHours = false;
+    if (sf) {
+      const offsetLen = Math.max(20.0, this._curSunOffset.length());
+      this._curSunDir.set(sf.sunDirection.x, sf.sunDirection.y, sf.sunDirection.z).normalize();
       this._trueSolarDir.copy(this._curSunDir);
+      this._curSunOffset.copy(this._curSunDir).multiplyScalar(offsetLen);
+      isNightHours = sfSunY < 0.0;
+      this._isNightHours = isNightHours;
+    } else {
+      this._curSunDir.copy(this._curSunOffset).normalize();
+
+      const wrappedSolarHour = wrapHours(hours);
+      isNightHours = wrappedSolarHour >= 20.0 || wrappedSolarHour <= 5.2;
+      this._isNightHours = isNightHours;
+      if (isNightHours) {
+        // During 20:00..05:12 _curSunOffset drives the lunar key light; physical solar elevation lies below horizon (< 0 deg)
+        const nightArc =
+          wrappedSolarHour >= 20.0
+            ? ((wrappedSolarHour - 20.0) / 9.2) * Math.PI
+            : ((wrappedSolarHour + 4.0) / 9.2) * Math.PI;
+        const depressionY = -Math.max(0.14, 0.56 * Math.sin(THREE.MathUtils.clamp(nightArc, 0.05, Math.PI - 0.05)));
+        this._trueSolarDir.set(-this._curSunDir.x, depressionY, -this._curSunDir.z).normalize();
+      } else {
+        this._trueSolarDir.copy(this._curSunDir);
+      }
     }
 
     this._curSunGlowColor.copy(this._curSunColor);
@@ -2942,6 +3383,15 @@ export class AtmosphereAndWeather3D {
       sunColor: this._curSunColor,
       fogColor: this._curFogColor,
       fogDensity: effectiveFogDensity,
+      ...(sf
+        ? {
+            shadowContrast: THREE.MathUtils.lerp(
+              cProf.shaderShadowContrast,
+              cProf.shaderShadowContrast * 0.68,
+              cloudCover * 0.5 + sfRainT * 0.5
+            ),
+          }
+        : {}),
     });
 
     const horizonBoost =
@@ -2978,12 +3428,37 @@ export class AtmosphereAndWeather3D {
     this._skyDomeUpdateState.mieAnisotropy = THREE.MathUtils.lerp(0.78, 0.68, cloudCover * 0.75);
     this._skyDomeUpdateState.hostileGloomMix = activeHostileGloomMix;
 
-    this.skyAuroraDome.update(
-      this._elapsedSec,
-      this._focusPos,
-      this.sceneRenderer?.camera || null,
-      this._skyDomeUpdateState
-    );
+    if (sf) {
+      const sunElevDeg = Math.asin(sfSunY) * (180.0 / Math.PI);
+      const rbPolicy = evaluateRainbowPolicy(
+        {
+          weatherId: v18Id,
+          postRainMist: this.calendar.postRainSunbreakTimer > 0,
+          sunElevationDeg: sunElevDeg,
+          cloudCover,
+          hostileGloom: activeHostileGloomMix,
+        },
+        this.activeQualityTier
+      );
+      this._skyDomeUpdateState.rainbowArcStrength = rbPolicy.renderPrimaryArc
+        ? Math.min(this.calendar.rainbowArcStrength || rbPolicy.primaryOpacity, rbPolicy.primaryOpacity)
+        : 0.0;
+      this._skyDomeUpdateState.effectiveTier = this.activeQualityTier;
+      this._skyDomeUpdateState.anchorPos = this._focusPos;
+      this._skyDomeUpdateState.camera = this.sceneRenderer?.camera || null;
+      this._skyDomeUpdateState.manaSporeGlow =
+        this.activeQualityTier === SHADER_QUALITY_TIERS.LOW ? 0.0 : manaGlow;
+      this.skyAuroraDome.applySurfaceFrame(sf, this._skyDomeUpdateState);
+    } else {
+      this._skyDomeUpdateState.rainbowArcStrength = undefined;
+      this._skyDomeUpdateState.manaSporeGlow = undefined;
+      this.skyAuroraDome.update(
+        this._elapsedSec,
+        this._focusPos,
+        this.sceneRenderer?.camera || null,
+        this._skyDomeUpdateState
+      );
+    }
   }
 
   _syncWetStreetAndRoofPbrMaterials(scene, wetnessGloss = 0) {
@@ -3102,6 +3577,13 @@ export class AtmosphereAndWeather3D {
   }
 
   dispose() {
+    if (this._disposed) return;
+    this._disposed = true;
+    this.surfaceFrame = null;
+    this._lastSurfaceFrameSeconds = null;
+    this._lastCurtainSurfaceFrame = null;
+    this.waterShaderFactory = null;
+    this.effectsShaderPolicy = null;
     this.unbindWorldClock({ skipApply: true });
     if (this.sceneRenderer && this.sceneRenderer.atmosphere === this) {
       this.sceneRenderer.atmosphere = null;

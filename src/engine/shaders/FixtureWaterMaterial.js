@@ -1,7 +1,17 @@
 import { Color, DoubleSide, ShaderMaterial, Vector3 } from 'three';
 import {
-  buildStaticShaderDefines, DEFAULT_SHADER_QUALITY_TIER, resolveShaderQualityConfig, SHADER_QUALITY_TIERS,
+  buildStaticShaderDefines, DEFAULT_SHADER_QUALITY_TIER, preprocessGlslWithDefines,
+  resolveShaderQualityConfig, SHADER_QUALITY_PRESETS, SHADER_QUALITY_TIERS,
 } from '../ShaderQuality.js';
+import { readSurfaceFrame, sameSurfaceFrame } from '../../core/asset_runtime/SurfaceFrame.js';
+
+const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
+const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
+const EMPTY_GAPS = Object.freeze([]);
+const NO_DERIVATIVES_GAPS = Object.freeze([
+  Object.freeze({ id: 'no_standard_derivatives', target: 'FixtureWaterMaterial', reason: 'downgraded_to_low_tier' }),
+]);
 
 // Radians along the whole path and per second. Positive phase travels from
 // source to receiver, even on the descending half of a jet.
@@ -63,8 +73,13 @@ const vertexShader = /* glsl */ `
 
 const fragmentShader = /* glsl */ `
   #include <clipping_planes_pars_fragment>
-  uniform vec3 uWaterColor, uSkyColor, uFoamColor, uSunColor, uSunDir;
-  uniform float uThicknessM, uOpacity;
+  uniform vec3 uWaterColor, uSkyColor, uFoamColor, uSunColor, uSunDir, uFogColor;
+  uniform float uThicknessM, uOpacity, uFogDensity;
+  #ifdef WATER_CAPILLARY_NORMALS
+    #ifdef FIXTURE_POOL
+      uniform float uRain01, uRainRippleScale, uQualityLevel;
+    #endif
+  #endif
   varying vec4 vFlow;
   varying vec2 vUv;
   varying vec3 vPosition, vNormal;
@@ -113,6 +128,21 @@ const fragmentShader = /* glsl */ `
         sheen = pow(max(0.0, crest), 5.0) * (1.0 - smoothstep(0.04, 0.62, d)) * edge;
         float detail = 0.0015 * ripple + 0.0007 * sin(dot(vUv, vec2(31.0, -19.0)) - 4.0 * vTime);
         foam = (1.0 - smoothstep(0.015, 0.14, d)) * (0.72 + 0.28 * crest);
+        float rainAmt = clamp(uRain01, 0.0, 1.0) * step(0.5, uRainRippleScale) * step(0.5, uQualityLevel);
+        if (rainAmt > 0.001) {
+          vec2 rp = vUv * 4.5;
+          vec2 ri = floor(rp);
+          vec2 rf = fract(rp) - 0.5;
+          float rh = fract(sin(dot(ri, vec2(127.1, 311.7))) * 43758.5453);
+          float age = fract(vTime * 0.85 + rh);
+          vec2 jitter = (vec2(fract(rh * 17.3), fract(rh * 41.9)) - 0.5) * 0.36;
+          float rad = length(rf - jitter);
+          float front = age * 0.42;
+          float ring = smoothstep(0.08, 0.0, abs(rad - front)) * (1.0 - age) * rainAmt;
+          detail += 0.0012 * ring * sin((rad - front) * 52.0);
+          foam += ring * 0.16;
+          sheen = max(sheen, ring * 0.35 * edge);
+        }
       #else
         float phase = vFlow.x * PATH_PHASE - vTime * PATH_RATE;
         float strand = sin(phase * 2.0 + 1.3 * sin(vUv.x * 31.41593));
@@ -151,6 +181,11 @@ const fragmentShader = /* glsl */ `
     foam = min(foam, MAX_FOAM);
     water = mix(water, min(uFoamColor, vec3(FOAM_CEILING)), foam);
     diffuseColor.rgb = clamp(water, vec3(0.0), vec3(HDR_CEILING));
+    if (uFogDensity > 0.0) {
+      float camDist = length(vPosition);
+      float fogF = 1.0 - exp(-uFogDensity * uFogDensity * camDist * camDist);
+      diffuseColor.rgb = mix(diffuseColor.rgb, uFogColor, clamp(fogF, 0.0, 1.0));
+    }
     diffuseColor.a *= min(MAX_OPACITY, opacity + 0.28 * fresnel + 0.3 * foam);
     gl_FragColor = diffuseColor;
     #include <tonemapping_fragment>
@@ -178,13 +213,26 @@ function sampler(pool, ripples, edgeM, phase, rate) {
 
 const finite = n => Number.isFinite(n) && Number.isFinite(Math.fround(n));
 
+function isColorLike(v) {
+  return Boolean(v && typeof v === 'object' && finite(v.r) && finite(v.g) && finite(v.b));
+}
+
+function sameColor(a, b) {
+  return a.r === b.r && a.g === b.g && a.b === b.b;
+}
+
 /** Inject the receiver's linear uWaterColor and optional optical thickness in
  * local metres. Keep the registry's uniform cells live across all borrowers. */
-export function fixtureWaterMaterial({ role, tier = DEFAULT_SHADER_QUALITY_TIER, uniforms = {} }) {
+export function fixtureWaterMaterial({ role, tier = DEFAULT_SHADER_QUALITY_TIER, uniforms = {}, capabilities = null }) {
   if (typeof role !== 'string' || !Object.hasOwn(paths, role) || typeof tier !== 'string' ||
       !Object.hasOwn(SHADER_QUALITY_TIERS, tier)) throw new TypeError('Invalid fixture role or tier');
   if (!uniforms || typeof uniforms !== 'object' || Array.isArray(uniforms)) throw new TypeError('Invalid uniforms');
-  const config = resolveShaderQualityConfig(tier);
+  if (capabilities !== null && (typeof capabilities !== 'object' || Array.isArray(capabilities))) {
+    throw new TypeError('Invalid fixture capabilities');
+  }
+  const hasDerivatives = capabilities?.standardDerivatives !== false;
+  const effectiveTier = hasDerivatives ? tier : SHADER_QUALITY_TIERS.LOW;
+  const config = resolveShaderQualityConfig(effectiveTier);
   const { water, effects: { waterfall } } = config;
   const clamp = water.specularClamp;
   const pool = role === 'pool';
@@ -195,8 +243,10 @@ export function fixtureWaterMaterial({ role, tier = DEFAULT_SHADER_QUALITY_TIER,
     uWaterColor: uniforms.uWaterShallowColor ?? uniforms.uShallowColor ?? { value: new Color(0x429aab) },
     uFoamColor: uniforms.uWaterFoamColor ?? { value: new Color(0xdff2f8) },
     uSkyColor: { value: new Color(0x9acae8) }, uSunColor: { value: new Color(0xfff2dc) },
+    uFogColor: { value: new Color(0x739bc2) },
     uSunDir: { value: new Vector3(0.54, 0.64, 0.55) },
     uOpacity: { value: 0.84 }, uThicknessM: { value: pool ? 0.19 : 0.04 },
+    uFogDensity: { value: 0 }, uRain01: { value: 0 }, uQualityLevel: { value: config.level },
   };
   for (const key of Object.keys(cells)) {
     if (Object.hasOwn(uniforms, key)) cells[key] = uniforms[key];
@@ -207,9 +257,14 @@ export function fixtureWaterMaterial({ role, tier = DEFAULT_SHADER_QUALITY_TIER,
     if (!valid) throw new TypeError('Invalid fixture uniform ' + key);
   }
   if (cells.uSunDir.value.lengthSq() === 0 || cells.uThicknessM.value <= 0 ||
-      cells.uOpacity.value < 0 || cells.uOpacity.value > 1) throw new RangeError('Invalid fixture optics');
+      cells.uOpacity.value < 0 || cells.uOpacity.value > 1 ||
+      cells.uFogDensity.value < 0 || cells.uRain01.value < 0 || cells.uRain01.value > 1 ||
+      cells.uQualityLevel.value < 0 || cells.uQualityLevel.value > 2) throw new RangeError('Invalid fixture optics');
+  // Keep per-material rain ripple gate isolated from shared uniform cells so one role never clobbers another.
+  const canRainRipple = pool && effectiveTier !== SHADER_QUALITY_TIERS.LOW;
+  cells.uRainRippleScale = { value: canRainRipple ? 1 : 0 };
   // Three emits define values verbatim. Integer-looking float literals need a decimal.
-  const defines = buildStaticShaderDefines(tier, config.features, {
+  const defines = buildStaticShaderDefines(effectiveTier, config.features, {
     FIXTURE_POOL: pool, WATER_DYNAMIC_RIPPLES: pool && water.enableDynamicRipples,
     WATER_CAPILLARY_NORMALS: water.enableCapillaryNormals,
     FIXTURE_SPRAY: !pool && waterfall.enableSplashSheath,
@@ -220,11 +275,93 @@ export function fixtureWaterMaterial({ role, tier = DEFAULT_SHADER_QUALITY_TIER,
     MAX_FOAM: Math.min(clamp.maxFoamMix, waterfall.maxFoamMix),
     FOAM_CEILING: Math.min(clamp.maxFoamLuminance, waterfall.maxFoamLuminance),
   });
+  const compiledFragment = hasDerivatives
+    ? fragmentShader
+    : preprocessGlslWithDefines(fragmentShader, {
+        ...defines,
+        FIXTURE_POOL: pool ? 1 : false,
+        FIXTURE_SPRAY: false,
+        WATER_CAPILLARY_NORMALS: false,
+        WATER_DYNAMIC_RIPPLES: false,
+      });
   const material = new ShaderMaterial({
-    name: 'fixture_water_' + role, vertexShader, fragmentShader, defines, uniforms: cells,
+    name: 'fixture_water_' + role, vertexShader, fragmentShader: compiledFragment, defines, uniforms: cells,
     side: DoubleSide, clipping: true, transparent: true, depthWrite: false, forceSinglePass: true,
   });
-  material.userData = { shaderQualityTier: tier, shaderFeatureMask: config.featureMask, shaderRole: role };
+  const gaps = hasDerivatives ? EMPTY_GAPS : NO_DERIVATIVES_GAPS;
+  material.userData = {
+    shaderQualityTier: effectiveTier,
+    requestedShaderQualityTier: tier,
+    shaderFeatureMask: config.featureMask,
+    shaderRole: role,
+    standardDerivatives: hasDerivatives,
+    capabilityGaps: gaps,
+    surfaceFrame: null,
+  };
   material.sampleDisplacement = sampler(pool, water.enableDynamicRipples, edgeM, phase, rate);
+
+  let disposed = false;
+  let lastFrame = null;
+  let hasLastAtmo = false;
+  let lastFogDensity = 0;
+  let lastTierOverride = effectiveTier;
+  const lastSunColor = new Color();
+  const lastSkyColor = new Color();
+  const lastFogColor = new Color();
+  const baseSunColor = cells.uSunColor.value.clone();
+  const baseSkyColor = cells.uSkyColor.value.clone();
+  const baseFogColor = cells.uFogColor.value.clone();
+
+  material.addEventListener('dispose', () => {
+    disposed = true;
+    lastFrame = null;
+    material.userData.surfaceFrame = null;
+  });
+
+  /** Apply a validated pure-data SurfaceFrame to runtime uniforms without mutating defines or flow anchors. */
+  material.applySurfaceFrame = (value, atmosphereState = null) => {
+    if (disposed) return DISPOSED_RESULT;
+    const parsed = readSurfaceFrame(value);
+    if (parsed.ok === false) return parsed;
+    const reqTier = atmosphereState?.effectiveTier && Object.hasOwn(SHADER_QUALITY_TIERS, atmosphereState.effectiveTier)
+      ? atmosphereState.effectiveTier
+      : parsed.tier;
+    const appliedTier = hasDerivatives ? reqTier : SHADER_QUALITY_TIERS.LOW;
+    const nextSun = isColorLike(atmosphereState?.sunColor) ? atmosphereState.sunColor : baseSunColor;
+    const nextSky = isColorLike(atmosphereState?.skyColor) ? atmosphereState.skyColor : baseSkyColor;
+    const nextFog = isColorLike(atmosphereState?.fogColor) ? atmosphereState.fogColor : baseFogColor;
+    const nextFogDensity = finite(atmosphereState?.fogDensity) && atmosphereState.fogDensity >= 0
+      ? atmosphereState.fogDensity
+      : 0;
+    const atmoUnchanged = hasLastAtmo &&
+      lastTierOverride === appliedTier &&
+      lastFogDensity === nextFogDensity &&
+      sameColor(lastSunColor, nextSun) &&
+      sameColor(lastSkyColor, nextSky) &&
+      sameColor(lastFogColor, nextFog);
+    if (lastFrame !== null && sameSurfaceFrame(lastFrame, parsed) && atmoUnchanged) {
+      return UNCHANGED_RESULT;
+    }
+    const level = SHADER_QUALITY_PRESETS[appliedTier].level;
+    cells.uTime.value = parsed.seconds;
+    cells.uSunDir.value.set(parsed.sunDirection.x, parsed.sunDirection.y, parsed.sunDirection.z).normalize();
+    // sampleEnvironment already damps rain01 by (1 - shelter01); preserve without double-damping.
+    cells.uRain01.value = parsed.rain01;
+    cells.uQualityLevel.value = level;
+    cells.uRainRippleScale.value = canRainRipple && appliedTier !== SHADER_QUALITY_TIERS.LOW ? 1 : 0;
+    cells.uSunColor.value.setRGB(nextSun.r, nextSun.g, nextSun.b);
+    cells.uSkyColor.value.setRGB(nextSky.r, nextSky.g, nextSky.b);
+    cells.uFogColor.value.setRGB(nextFog.r, nextFog.g, nextFog.b);
+    cells.uFogDensity.value = nextFogDensity;
+    lastSunColor.setRGB(nextSun.r, nextSun.g, nextSun.b);
+    lastSkyColor.setRGB(nextSky.r, nextSky.g, nextSky.b);
+    lastFogColor.setRGB(nextFog.r, nextFog.g, nextFog.b);
+    lastFogDensity = nextFogDensity;
+    lastTierOverride = appliedTier;
+    hasLastAtmo = true;
+    lastFrame = parsed;
+    material.userData.surfaceFrame = parsed;
+    return APPLIED_RESULT;
+  };
   return material;
 }

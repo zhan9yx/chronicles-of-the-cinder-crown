@@ -22,6 +22,9 @@
 import * as THREE from 'three';
 import {
   SHADER_QUALITY_TIERS,
+  SHADER_QUALITY_PRESETS,
+  SHADER_FEATURE_BITS,
+  normalizeShaderQualityTier,
   buildStaticShaderDefines,
   resolveShaderQualityConfig,
   preprocessGlslWithDefines,
@@ -29,6 +32,12 @@ import {
   ShaderMaterialCache,
   ShaderCompileThrashGuard,
 } from '../ShaderQuality.js';
+import { readSurfaceFrame, sameSurfaceFrame } from '../../core/asset_runtime/SurfaceFrame.js';
+
+const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
+const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
+const TIER_RANK = Object.freeze({ LOW: 0, MEDIUM: 1, HIGH: 2 });
 
 export const WATER_MATERIAL_ROLES = Object.freeze({
   RIVER_SURFACE: 'water_river_surface',
@@ -164,6 +173,10 @@ uniform vec3 uBeerExtinction;
 uniform float uShallowClarityDepthM;
 #endif
 
+#ifdef WATER_CAPILLARY_NORMALS
+uniform float uRainRipple;
+#endif
+
 #ifdef WATER_SHORELINE_FOAM
 uniform float uShoreFoamDepthThresholdM;
 uniform float uShoreSwashStrength;
@@ -287,6 +300,7 @@ void main() {
 
   vec3 shadingN = N;
   float sparkleMask = 0.35;
+  float rainFoam = 0.0;
 
 #ifdef WATER_CAPILLARY_NORMALS
   // MEDIUM / HIGH: Distance-faded capillary micro-normals (eliminates distant horizon moire)
@@ -295,7 +309,25 @@ void main() {
     float nA = wsNoise2(vWorldPos.xz * 3.4 - flow * (t * 0.95));
     float nB = wsNoise2(vWorldPos.xz * 6.8 + perp * (t * 0.72));
     sparkleMask = smoothstep(0.48, 0.86, nA * 0.52 + nB * 0.48);
-    shadingN = normalize(N + vec3((nA - 0.5) * 0.14 * capFade, 0.0, (nB - 0.5) * 0.14 * capFade));
+    vec2 rippleGrad = vec2((nA - 0.5) * 0.14, (nB - 0.5) * 0.14);
+    float rainAmt = clamp(uRainRipple, 0.0, 1.0);
+    if (rainAmt > 0.001) {
+      vec2 rp = vWorldPos.xz * 2.15;
+      vec2 ri = floor(rp);
+      vec2 rf = fract(rp) - 0.5;
+      float rh = wsHash21(ri);
+      vec2 rj = (wsHash22(ri) - 0.5) * 0.38;
+      vec2 rd = rf - rj;
+      float rDist = length(rd);
+      float rAge = fract(uTime * (0.72 + rh * 0.45) + rh);
+      float rFront = rAge * 0.46;
+      float rBand = smoothstep(0.09, 0.0, abs(rDist - rFront)) * (1.0 - rAge) * rainAmt;
+      vec2 rDir = rd / max(rDist, 1e-4);
+      rippleGrad += rDir * (cos((rDist - rFront) * 42.0) * rBand * 0.16);
+      rainFoam = rBand * 0.16 * capFade;
+      sparkleMask = max(sparkleMask, rBand * 0.65);
+    }
+    shadingN = normalize(N + vec3(rippleGrad.x * capFade, 0.0, rippleGrad.y * capFade));
   }
 #endif
 
@@ -363,6 +395,7 @@ void main() {
 #endif
 
   // Clamp foam coverage & luminance strictly within tier budget
+  foamMask = max(foamMask, rainFoam * grazingBandDamp);
   foamMask = clamp(foamMask, 0.0, uMaxFoamMix);
   float foamLum = max(dot(uFoamColor, vec3(0.2126, 0.7152, 0.0722)), 1e-4);
   vec3 clampedFoamColor = uFoamColor * min(1.0, uMaxFoamLuminance / foamLum) * mix(1.0, 0.74, gloom);
@@ -691,6 +724,7 @@ export function buildWaterUniforms(config, options = {}) {
     uShallowClarityDepthM: shared.uShallowClarityDepthM || { value: 1.2 },
     uShoreFoamDepthThresholdM: shared.uShoreFoamDepthThresholdM || { value: 0.38 },
     uShoreSwashStrength: { value: Math.min(options.shoreSwashStrength ?? 0.85, 1.0) },
+    uRainRipple: { value: 0.0 },
 
     // Dynamic ripples
     uDynamicRipples: shared.uDynamicRipples || {
@@ -747,8 +781,39 @@ export class WaterShaderFactory {
     this.thrashGuard = options.thrashGuard || new ShaderCompileThrashGuard({
       throwOnViolation: options.throwOnViolation !== false,
     });
+    this._ownsCache = !options.cache;
     this.cache = options.cache || new ShaderMaterialCache({ thrashGuard: this.thrashGuard });
     this.sharedWaterUniforms = options.sharedWaterUniforms || null;
+    this._maxQualityTier = options.maxQualityTier
+      ? normalizeShaderQualityTier(options.maxQualityTier)
+      : null;
+    this._trackedMaterials = new Set();
+    this._baseCellValues = new WeakMap();
+    this._colorScratch = new THREE.Color();
+    this._stormSlateColor = new THREE.Color('#516f8c');
+    this.surfaceFrame = null;
+    this.activeTier = SHADER_QUALITY_TIERS.MEDIUM;
+    this.disposed = false;
+    this._lastAtmoSnap = {
+      has: false,
+      tier: SHADER_QUALITY_TIERS.MEDIUM,
+      hasFogDensity: false,
+      fogDensity: 0,
+      hasHostileGloom: false,
+      hostileGloom: 0,
+      hasSunColor: false,
+      sunR: 0,
+      sunG: 0,
+      sunB: 0,
+      hasSkyColor: false,
+      skyR: 0,
+      skyG: 0,
+      skyB: 0,
+      hasFogColor: false,
+      fogR: 0,
+      fogG: 0,
+      fogB: 0,
+    };
   }
 
   /**
@@ -805,7 +870,15 @@ export class WaterShaderFactory {
           materialRole,
         });
 
+        this._trackedMaterials.add(mat);
+        if (this.surfaceFrame !== null) {
+          this._syncMaterialToSurfaceFrame(mat, this.surfaceFrame, this._lastAtmoSnap);
+        }
+
         return mat;
+      },
+      onDispose: (mat) => {
+        this._trackedMaterials.delete(mat);
       },
     });
 
@@ -907,6 +980,195 @@ export class WaterShaderFactory {
     });
   }
 
+  _clampEffectiveTier(requestedTier) {
+    let tier = normalizeShaderQualityTier(requestedTier);
+    if (this._maxQualityTier && TIER_RANK[this._maxQualityTier] < TIER_RANK[tier]) {
+      tier = this._maxQualityTier;
+    }
+    return tier;
+  }
+
+  _readBaseNumber(cell, fallback) {
+    if (!cell || typeof cell !== 'object') return fallback;
+    if (this._baseCellValues.has(cell)) return this._baseCellValues.get(cell);
+    const val = Number.isFinite(cell.value) ? cell.value : fallback;
+    this._baseCellValues.set(cell, val);
+    return val;
+  }
+
+  _readBaseColor(cell) {
+    if (!cell || !cell.value?.isColor) return null;
+    if (this._baseCellValues.has(cell)) return this._baseCellValues.get(cell);
+    const cloned = cell.value.clone();
+    this._baseCellValues.set(cell, cloned);
+    return cloned;
+  }
+
+  _syncMaterialToSurfaceFrame(mat, sf, atmo) {
+    const u = mat?.uniforms;
+    if (!u) return;
+    const role = mat.userData?.shaderRole || WATER_MATERIAL_ROLES.RIVER_SURFACE;
+    const isWaterfall =
+      role === WATER_MATERIAL_ROLES.WATERFALL_CASCADE ||
+      role === WATER_MATERIAL_ROLES.LAYER4_CASCADE;
+    const matTier = normalizeShaderQualityTier(mat.userData?.shaderQualityTier || SHADER_QUALITY_TIERS.MEDIUM);
+    const effTier = TIER_RANK[atmo.tier] < TIER_RANK[matTier] ? atmo.tier : matTier;
+    const effPreset = SHADER_QUALITY_PRESETS[effTier];
+    const matPreset = SHADER_QUALITY_PRESETS[matTier];
+    const effClamp = effPreset.water.specularClamp;
+    const matClamp = matPreset.water.specularClamp;
+
+    const sx = sf.sunDirection.x;
+    const sy = sf.sunDirection.y;
+    const sz = sf.sunDirection.z;
+    const rainT = clamp(sf.rain01, 0.0, 1.0);
+    const windSpeed = Math.hypot(sf.wind.x, sf.wind.z);
+    const windScale = windSpeed === 0 ? 0.0 : (Number.isFinite(windSpeed) ? windSpeed / (windSpeed + 3.0) : 1.0);
+    const dayScale = 0.28 + 0.72 * smoothstep(-0.20, 0.28, sy);
+
+    if (u.uTime) u.uTime.value = sf.seconds;
+    if (u.uSunDir?.value?.set) u.uSunDir.value.set(sx, sy, sz).normalize();
+    if (u.uMoonDir?.value?.set) u.uMoonDir.value.set(-sx, Math.max(0.28, -sy), -sz).normalize();
+
+    // Never touch uFlowDir, uFlowSpeed, or uDynamicRipples; river flow anchors remain authoritative.
+    if (u.uWaveAmplitudeScale) {
+      const baseWave = this._readBaseNumber(u.uWaveAmplitudeScale, 1.0);
+      u.uWaveAmplitudeScale.value = clamp(baseWave * (1.0 + windScale * 0.35 + rainT * 0.15), 0.1, 2.2);
+    }
+
+    if (u.uRainRipple) {
+      // sampleEnvironment already applies (1 - shelter01); avoid double-damping.
+      u.uRainRipple.value = !isWaterfall && effTier !== SHADER_QUALITY_TIERS.LOW ? rainT : 0.0;
+    }
+
+    if (u.uShoreSwashStrength) {
+      const baseSwash = this._readBaseNumber(u.uShoreSwashStrength, 0.85);
+      u.uShoreSwashStrength.value = effTier === SHADER_QUALITY_TIERS.LOW ? 0.0 : baseSwash;
+    }
+
+    if (u.uCausticsIntensity) {
+      const baseCaustics = this._readBaseNumber(u.uCausticsIntensity, 0.92);
+      const framePreset = SHADER_QUALITY_PRESETS[atmo.tier];
+      const allowCaustics = framePreset.features.voronoiCaustics === true ||
+        (((mat.userData?.shaderFeatureMask || 0) & SHADER_FEATURE_BITS.voronoiCaustics) !== 0 && atmo.tier === matTier);
+      u.uCausticsIntensity.value = allowCaustics ? baseCaustics * (1.0 - rainT * 0.45) : 0.0;
+    }
+
+    if (u.uCascadeMistOpacity) {
+      const baseMist = this._readBaseNumber(u.uCascadeMistOpacity, 0.46);
+      u.uCascadeMistOpacity.value = atmo.tier === SHADER_QUALITY_TIERS.LOW ? 0.0 : baseMist;
+    }
+
+    if (u.uFogDensity) {
+      const baseFog = this._readBaseNumber(u.uFogDensity, 0.005);
+      u.uFogDensity.value = atmo.hasFogDensity ? atmo.fogDensity : baseFog * (1.0 + rainT * 1.15);
+    }
+
+    if (u.uHostileSurfaceGloom && atmo.hasHostileGloom) {
+      u.uHostileSurfaceGloom.value = clamp(atmo.hostileGloom, 0.0, 1.0);
+    }
+
+    if (u.uSunColor?.value?.isColor) {
+      if (atmo.hasSunColor) {
+        u.uSunColor.value.setRGB(atmo.sunR, atmo.sunG, atmo.sunB);
+      } else {
+        const baseSun = this._readBaseColor(u.uSunColor);
+        u.uSunColor.value.copy(baseSun).multiplyScalar(dayScale * (1.0 - rainT * 0.25));
+      }
+    }
+
+    if (u.uSkyColor?.value?.isColor) {
+      if (atmo.hasSkyColor) {
+        u.uSkyColor.value.setRGB(atmo.skyR, atmo.skyG, atmo.skyB);
+      } else {
+        const baseSky = this._readBaseColor(u.uSkyColor);
+        this._colorScratch.copy(this._stormSlateColor).multiplyScalar(dayScale);
+        u.uSkyColor.value.copy(baseSky).multiplyScalar(dayScale).lerp(this._colorScratch, rainT * 0.45);
+      }
+    }
+
+    if (u.uFogColor?.value?.isColor) {
+      if (atmo.hasFogColor) {
+        u.uFogColor.value.setRGB(atmo.fogR, atmo.fogG, atmo.fogB);
+      } else {
+        const baseFogCol = this._readBaseColor(u.uFogColor);
+        this._colorScratch.copy(this._stormSlateColor).multiplyScalar(dayScale);
+        u.uFogColor.value.copy(baseFogCol).multiplyScalar(dayScale).lerp(this._colorScratch, rainT * 0.35);
+      }
+    }
+
+    // Only clamp highlights downward relative to the material's compiled tier budget.
+    if (u.uMaxFresnel) u.uMaxFresnel.value = Math.min(matClamp.maxFresnel, effClamp.maxFresnel);
+    if (u.uMaxSpecularHdr) u.uMaxSpecularHdr.value = Math.min(matClamp.maxSpecularHdr, effClamp.maxSpecularHdr);
+    if (u.uMaxSunGlint) u.uMaxSunGlint.value = Math.min(matClamp.maxSunGlint, effClamp.maxSunGlint);
+    if (u.uMaxMoonGlint) u.uMaxMoonGlint.value = Math.min(matClamp.maxMoonGlint, effClamp.maxMoonGlint);
+    if (u.uMaxFoamMix) u.uMaxFoamMix.value = Math.min(matClamp.maxFoamMix, effClamp.maxFoamMix);
+    if (u.uMaxFoamLuminance) u.uMaxFoamLuminance.value = Math.min(matClamp.maxFoamLuminance, effClamp.maxFoamLuminance);
+    if (u.uMaxCombinedHdr) u.uMaxCombinedHdr.value = Math.min(matClamp.maxCombinedHdr, effClamp.maxCombinedHdr);
+  }
+
+  /**
+   * Apply a validated pure-data SurfaceFrame to all cached water materials without
+   * allocating materials, mutating frozen defines, triggering recompiles, or rewriting flow anchors.
+   */
+  applySurfaceFrame(value, atmosphereState = null) {
+    if (this.disposed) return DISPOSED_RESULT;
+    const parsed = readSurfaceFrame(value);
+    if (parsed.ok === false) return parsed;
+
+    const reqTier = atmosphereState?.effectiveTier || parsed.tier;
+    const effTier = this._clampEffectiveTier(reqTier);
+    const hasFogDensity = Number.isFinite(atmosphereState?.fogDensity) && atmosphereState.fogDensity >= 0;
+    const fogDensity = hasFogDensity ? atmosphereState.fogDensity : 0;
+    const hasHostileGloom = Number.isFinite(atmosphereState?.hostileGloom);
+    const hostileGloom = hasHostileGloom ? atmosphereState.hostileGloom : 0;
+    const sunCol = atmosphereState?.sunColor;
+    const skyCol = atmosphereState?.skyColor;
+    const fogCol = atmosphereState?.fogColor;
+    const hasSunColor = Boolean(sunCol && Number.isFinite(sunCol.r) && Number.isFinite(sunCol.g) && Number.isFinite(sunCol.b));
+    const hasSkyColor = Boolean(skyCol && Number.isFinite(skyCol.r) && Number.isFinite(skyCol.g) && Number.isFinite(skyCol.b));
+    const hasFogColor = Boolean(fogCol && Number.isFinite(fogCol.r) && Number.isFinite(fogCol.g) && Number.isFinite(fogCol.b));
+
+    const prev = this._lastAtmoSnap;
+    const atmoUnchanged = prev.has &&
+      prev.tier === effTier &&
+      prev.hasFogDensity === hasFogDensity &&
+      prev.fogDensity === fogDensity &&
+      prev.hasHostileGloom === hasHostileGloom &&
+      prev.hostileGloom === hostileGloom &&
+      prev.hasSunColor === hasSunColor &&
+      (!hasSunColor || (prev.sunR === sunCol.r && prev.sunG === sunCol.g && prev.sunB === sunCol.b)) &&
+      prev.hasSkyColor === hasSkyColor &&
+      (!hasSkyColor || (prev.skyR === skyCol.r && prev.skyG === skyCol.g && prev.skyB === skyCol.b)) &&
+      prev.hasFogColor === hasFogColor &&
+      (!hasFogColor || (prev.fogR === fogCol.r && prev.fogG === fogCol.g && prev.fogB === fogCol.b));
+
+    if (this.surfaceFrame !== null && sameSurfaceFrame(this.surfaceFrame, parsed) && atmoUnchanged) {
+      return UNCHANGED_RESULT;
+    }
+
+    prev.has = true;
+    prev.tier = effTier;
+    prev.hasFogDensity = hasFogDensity;
+    prev.fogDensity = fogDensity;
+    prev.hasHostileGloom = hasHostileGloom;
+    prev.hostileGloom = hostileGloom;
+    prev.hasSunColor = hasSunColor;
+    if (hasSunColor) { prev.sunR = sunCol.r; prev.sunG = sunCol.g; prev.sunB = sunCol.b; }
+    prev.hasSkyColor = hasSkyColor;
+    if (hasSkyColor) { prev.skyR = skyCol.r; prev.skyG = skyCol.g; prev.skyB = skyCol.b; }
+    prev.hasFogColor = hasFogColor;
+    if (hasFogColor) { prev.fogR = fogCol.r; prev.fogG = fogCol.g; prev.fogB = fogCol.b; }
+
+    this.surfaceFrame = parsed;
+    this.activeTier = effTier;
+
+    for (const mat of this._trackedMaterials) {
+      this._syncMaterialToSurfaceFrame(mat, parsed, prev);
+    }
+    return APPLIED_RESULT;
+  }
+
   inspectVariant(tierOrConfig = SHADER_QUALITY_TIERS.MEDIUM, options = {}) {
     const resolved = resolveShaderQualityConfig(tierOrConfig, options.featureOverrides || null);
     const materialRole = options.materialRole || WATER_MATERIAL_ROLES.RIVER_SURFACE;
@@ -915,6 +1177,17 @@ export class WaterShaderFactory {
 
   disposeTierCache(tier = null) {
     return this.cache.disposeTierCache(tier);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.surfaceFrame = null;
+    this._lastAtmoSnap.has = false;
+    if (this._ownsCache) {
+      this.cache.disposeTierCache();
+    }
+    this._trackedMaterials.clear();
   }
 
   getCacheStats() {

@@ -15,16 +15,24 @@
 import * as THREE from 'three';
 import {
   SHADER_QUALITY_TIERS,
+  SHADER_QUALITY_PRESETS,
   SHADER_FEATURE_KEYS,
   FEATURE_COST_DELTAS,
+  normalizeShaderQualityTier,
   buildStaticShaderDefines,
   resolveShaderQualityConfig,
   analyzeShaderVariantMetrics,
   ShaderMaterialCache,
   ShaderCompileThrashGuard,
 } from '../ShaderQuality.js';
+import { readSurfaceFrame, sameSurfaceFrame } from '../../core/asset_runtime/SurfaceFrame.js';
 import { buildTerrainShaderSources, TERRAIN_MATERIAL_ROLES } from './TerrainShaderFactory.js';
 import { buildWaterShaderSources, WATER_MATERIAL_ROLES } from './WaterShaderFactory.js';
+
+const DISPOSED_RESULT = Object.freeze({ ok: false, reason: 'disposed' });
+const APPLIED_RESULT = Object.freeze({ ok: true, applied: true });
+const UNCHANGED_RESULT = Object.freeze({ ok: true, applied: false });
+const TIER_RANK = Object.freeze({ LOW: 0, MEDIUM: 1, HIGH: 2 });
 
 export const EFFECTS_MATERIAL_ROLES = Object.freeze({
   RAINBOW_ARC: 'effects_rainbow_arc',
@@ -431,7 +439,32 @@ export class EffectsShaderPolicy {
     this.thrashGuard = options.thrashGuard || new ShaderCompileThrashGuard({
       throwOnViolation: options.throwOnViolation !== false,
     });
+    this._ownsCache = !options.cache;
     this.cache = options.cache || new ShaderMaterialCache({ thrashGuard: this.thrashGuard });
+    this._maxQualityTier = options.maxQualityTier
+      ? normalizeShaderQualityTier(options.maxQualityTier)
+      : null;
+    this._trackedMaterials = new Set();
+    this.surfaceFrame = null;
+    this.activeTier = SHADER_QUALITY_TIERS.MEDIUM;
+    this.disposed = false;
+    this._lastAtmoSnap = {
+      has: false,
+      tier: SHADER_QUALITY_TIERS.MEDIUM,
+      weatherId: 'clear',
+      cloudCover: 0.25,
+      fogDensity: 0.00064,
+      hostileGloom: 0.0,
+      postRainMist: false,
+      hasSunColor: false,
+      sunR: 1,
+      sunG: 1,
+      sunB: 1,
+      hasFogColor: false,
+      fogR: 0.54,
+      fogG: 0.71,
+      fogB: 0.87,
+    };
   }
 
   getRainbowMaterial(tierOrConfig = SHADER_QUALITY_TIERS.MEDIUM, options = {}) {
@@ -489,7 +522,15 @@ export class EffectsShaderPolicy {
           materialRole,
         });
 
+        this._trackedMaterials.add(mat);
+        if (this.surfaceFrame !== null) {
+          this._syncRainbowMaterial(mat, this.surfaceFrame, this._lastAtmoSnap);
+        }
+
         return mat;
+      },
+      onDispose: (mat) => {
+        this._trackedMaterials.delete(mat);
       },
     });
 
@@ -499,33 +540,198 @@ export class EffectsShaderPolicy {
     return material;
   }
 
+  _clampEffectiveTier(requestedTier) {
+    let tier = normalizeShaderQualityTier(requestedTier);
+    if (this._maxQualityTier && TIER_RANK[this._maxQualityTier] < TIER_RANK[tier]) {
+      tier = this._maxQualityTier;
+    }
+    return tier;
+  }
+
+  _syncRainbowMaterial(mat, sf, atmo) {
+    const u = mat?.uniforms;
+    if (!u) return;
+    const matTier = normalizeShaderQualityTier(mat.userData?.shaderQualityTier || SHADER_QUALITY_TIERS.MEDIUM);
+    const effTier = TIER_RANK[atmo.tier] < TIER_RANK[matTier] ? atmo.tier : matTier;
+    const effRb = SHADER_QUALITY_PRESETS[effTier].effects.rainbow;
+    const matRb = SHADER_QUALITY_PRESETS[matTier].effects.rainbow;
+    const sunElevationDeg = Math.asin(clamp(sf.sunDirection.y, -1.0, 1.0)) * (180.0 / Math.PI);
+    const rbPolicy = evaluateRainbowPolicy(
+      {
+        weatherId: atmo.weatherId,
+        postRainMist: atmo.postRainMist,
+        sunElevationDeg,
+        cloudCover: atmo.cloudCover,
+        hostileGloom: atmo.hostileGloom,
+      },
+      effTier
+    );
+    if (u.uTime) u.uTime.value = sf.seconds;
+    if (u.uCloudCover) u.uCloudCover.value = atmo.cloudCover;
+    if (u.uFogDensity) u.uFogDensity.value = atmo.fogDensity;
+    if (u.uFogColor?.value?.isColor && atmo.hasFogColor) {
+      u.uFogColor.value.setRGB(atmo.fogR, atmo.fogG, atmo.fogB);
+    }
+    if (u.uSunColor?.value?.isColor && atmo.hasSunColor) {
+      u.uSunColor.value.setRGB(atmo.sunR, atmo.sunG, atmo.sunB);
+    }
+    if (u.uMaxOpacity) u.uMaxOpacity.value = Math.min(matRb.maxOpacity, effRb.maxOpacity);
+    if (u.uOpacity) u.uOpacity.value = rbPolicy.renderPrimaryArc ? rbPolicy.primaryOpacity : 0.0;
+    if (u.uSecondaryOpacityScale) {
+      u.uSecondaryOpacityScale.value = rbPolicy.renderSecondaryArc ? effRb.secondaryOpacityScale : 0.0;
+    }
+    mat.visible = rbPolicy.renderPrimaryArc;
+  }
+
+  /**
+   * Apply a validated pure-data SurfaceFrame to cached effect materials without
+   * allocating materials or mutating frozen defines.
+   */
+  applySurfaceFrame(value, atmosphereState = null) {
+    if (this.disposed) return DISPOSED_RESULT;
+    const parsed = readSurfaceFrame(value);
+    if (parsed.ok === false) return parsed;
+
+    const effTier = this._clampEffectiveTier(atmosphereState?.effectiveTier || parsed.tier);
+    const rainT = clamp(parsed.rain01, 0.0, 1.0);
+    const cloudCover = Number.isFinite(atmosphereState?.cloudCover)
+      ? clamp(atmosphereState.cloudCover, 0.0, 1.0)
+      : clamp(0.14 + rainT * 0.80, 0.0, 1.0);
+    const fogDensity = Number.isFinite(atmosphereState?.fogDensity) && atmosphereState.fogDensity >= 0
+      ? atmosphereState.fogDensity
+      : 0.00064 * (1.0 + rainT * 1.15);
+    const hostileGloom = Number.isFinite(atmosphereState?.hostileGloom)
+      ? clamp(atmosphereState.hostileGloom, 0.0, 1.0)
+      : 0.0;
+    const weatherId = typeof atmosphereState?.weatherId === 'string' && atmosphereState.weatherId.length > 0
+      ? atmosphereState.weatherId
+      : (rainT > 0.01 ? 'rain' : 'clear');
+    const postRainMist = Boolean(atmosphereState?.postRainMist);
+    const sunCol = atmosphereState?.sunColor;
+    const fogCol = atmosphereState?.fogColor;
+    const hasSunColor = Boolean(sunCol && Number.isFinite(sunCol.r) && Number.isFinite(sunCol.g) && Number.isFinite(sunCol.b));
+    const hasFogColor = Boolean(fogCol && Number.isFinite(fogCol.r) && Number.isFinite(fogCol.g) && Number.isFinite(fogCol.b));
+
+    const prev = this._lastAtmoSnap;
+    const atmoUnchanged = prev.has &&
+      prev.tier === effTier &&
+      prev.weatherId === weatherId &&
+      prev.cloudCover === cloudCover &&
+      prev.fogDensity === fogDensity &&
+      prev.hostileGloom === hostileGloom &&
+      prev.postRainMist === postRainMist &&
+      prev.hasSunColor === hasSunColor &&
+      (!hasSunColor || (prev.sunR === sunCol.r && prev.sunG === sunCol.g && prev.sunB === sunCol.b)) &&
+      prev.hasFogColor === hasFogColor &&
+      (!hasFogColor || (prev.fogR === fogCol.r && prev.fogG === fogCol.g && prev.fogB === fogCol.b));
+
+    if (this.surfaceFrame !== null && sameSurfaceFrame(this.surfaceFrame, parsed) && atmoUnchanged) {
+      return UNCHANGED_RESULT;
+    }
+
+    prev.has = true;
+    prev.tier = effTier;
+    prev.weatherId = weatherId;
+    prev.cloudCover = cloudCover;
+    prev.fogDensity = fogDensity;
+    prev.hostileGloom = hostileGloom;
+    prev.postRainMist = postRainMist;
+    prev.hasSunColor = hasSunColor;
+    if (hasSunColor) { prev.sunR = sunCol.r; prev.sunG = sunCol.g; prev.sunB = sunCol.b; }
+    prev.hasFogColor = hasFogColor;
+    if (hasFogColor) { prev.fogR = fogCol.r; prev.fogG = fogCol.g; prev.fogB = fogCol.b; }
+
+    this.surfaceFrame = parsed;
+    this.activeTier = effTier;
+
+    for (const mat of this._trackedMaterials) {
+      this._syncRainbowMaterial(mat, parsed, prev);
+    }
+    return APPLIED_RESULT;
+  }
+
   inspectRainbowVariant(tierOrConfig = SHADER_QUALITY_TIERS.MEDIUM, options = {}) {
     const resolved = resolveShaderQualityConfig(tierOrConfig, options.featureOverrides || null);
     return buildRainbowShaderSources(resolved);
   }
 
   evaluateWaterfall(context, tierOrConfig) {
-    return evaluateWaterfallPolicy(context, tierOrConfig);
+    return evaluateWaterfallPolicy(context, tierOrConfig ?? (this.surfaceFrame ? this.activeTier : undefined));
   }
 
-  evaluateRainbow(context, tierOrConfig) {
+  evaluateRainbow(context = {}, tierOrConfig) {
+    if (this.surfaceFrame && tierOrConfig === undefined) {
+      const sunElevationDeg = Math.asin(clamp(this.surfaceFrame.sunDirection.y, -1.0, 1.0)) * (180.0 / Math.PI);
+      const merged = {
+        weatherId: this._lastAtmoSnap.weatherId,
+        cloudCover: this._lastAtmoSnap.cloudCover,
+        hostileGloom: this._lastAtmoSnap.hostileGloom,
+        sunElevationDeg,
+        ...context,
+      };
+      return evaluateRainbowPolicy(merged, this.activeTier);
+    }
     return evaluateRainbowPolicy(context, tierOrConfig);
   }
 
   evaluateBloom(context, tierOrConfig) {
-    return evaluateBloomPolicy(context, tierOrConfig);
+    return evaluateBloomPolicy(context, tierOrConfig ?? (this.surfaceFrame ? this.activeTier : undefined));
   }
 
-  evaluateAurora(context, tierOrConfig) {
+  evaluateAurora(context = {}, tierOrConfig) {
+    if (this.surfaceFrame && tierOrConfig === undefined) {
+      const sy = this.surfaceFrame.sunDirection.y;
+      const nightFactor = clamp(1.0 - (sy + 0.14) / 0.28, 0.0, 1.0);
+      const merged = {
+        nightFactor,
+        cloudCover: this._lastAtmoSnap.cloudCover,
+        ...context,
+      };
+      return evaluateAuroraPolicy(merged, this.activeTier);
+    }
     return evaluateAuroraPolicy(context, tierOrConfig);
   }
 
-  evaluateAll(context, tierOrConfig) {
+  evaluateAll(context = {}, tierOrConfig) {
+    if (this.surfaceFrame && tierOrConfig === undefined) {
+      const sy = this.surfaceFrame.sunDirection.y;
+      const sunElevationDeg = Math.asin(clamp(sy, -1.0, 1.0)) * (180.0 / Math.PI);
+      const nightFactor = clamp(1.0 - (sy + 0.14) / 0.28, 0.0, 1.0);
+      return evaluateEffectsFramePolicy(
+        {
+          ...context,
+          rainbow: {
+            weatherId: this._lastAtmoSnap.weatherId,
+            cloudCover: this._lastAtmoSnap.cloudCover,
+            hostileGloom: this._lastAtmoSnap.hostileGloom,
+            sunElevationDeg,
+            ...(context.rainbow || {}),
+          },
+          aurora: {
+            nightFactor,
+            cloudCover: this._lastAtmoSnap.cloudCover,
+            ...(context.aurora || {}),
+          },
+        },
+        this.activeTier
+      );
+    }
     return evaluateEffectsFramePolicy(context, tierOrConfig);
   }
 
   disposeTierCache(tier = null) {
     return this.cache.disposeTierCache(tier);
+  }
+
+  dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
+    this.surfaceFrame = null;
+    this._lastAtmoSnap.has = false;
+    if (this._ownsCache) {
+      this.cache.disposeTierCache();
+    }
+    this._trackedMaterials.clear();
   }
 
   getCacheStats() {
