@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-16T18:30:00+08:00",
+  "totalAssigned": 377,
+  "excludedDevStudy": [
+    "exemplar_arcade"
+  ],
+  "sessions": {
+    "session2": {
+      "file": "session2_full_queue.md",
+      "total": 148,
+      "buildings": 60,
+      "atomicNonFood": 88,
+      "bundles": [
+        "session2-LA28-30-30b.zip",
+        "session2-LA31-33-30b.zip",
+        "session2-AT2-01-03-30i.zip",
+        "session2-AT2-04-06-30i.zip",
+        "session2-AT2-07-09-28i.zip"
+      ]
+    },
+    "session4": {
+      "file": "session4_full_queue.md",
+      "total": 151,
+      "buildings": 63,
+      "atomicNonFood": 88,
+      "bundles": [
+        "session4-LA34-36-30b.zip",
+        "session4-LA37-40-33b.zip",
+        "session4-AT4-01-03-30i.zip",
+        "session4-AT4-04-06-30i.zip",
+        "session4-AT4-07-09-28i.zip"
+      ]
+    },
+    "session5": {
+      "file": "session5_full_queue.md",
+      "total": 78,
+      "water": 30,
+      "hearth": 32,
+      "flora": 16,
+      "bundles": [
+        "session5-WT01-03-30i.zip",
+        "session5-HM01-04-32i.zip",
+        "session5-FW01-02-16i.zip"
+      ]
+    }
+  },
+  "heldForAstraTurn16": {
+    "creaturesAndWearables": 204,
+    "culinaryAtomic": 62,
+    "batch2NetNewActionable": 8,
+    "turn15ExpansionScan": {
+      "coreCreatureFamilies": 30,
+      "feastDiningAssets": 32,
+      "softClothAssets": 32
+    },
+    "complexPrototypes": 22
+  }
+}
