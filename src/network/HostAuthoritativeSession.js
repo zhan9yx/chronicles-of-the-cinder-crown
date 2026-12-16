@@ -1,5 +1,10 @@
 import { roomQuests, applyRoomQuests, personalCommand } from './routes/RoomQuests.js';
 import { RoomPorts } from './routes/RoomPorts.js';
+import {
+  RoomEffects,
+  WORLD_EFFECTS_CAPABILITY,
+  createHostFactAdapter,
+} from './routes/RoomEffects.js';
 /**
  * @file src/network/HostAuthoritativeSession.js
  * Host-authoritative multiplayer session implementing MultiplayerSession (src/contracts/Multiplayer.d.ts):
@@ -88,6 +93,7 @@ export class HostAuthoritativeSession {
    */
   constructor(options = {}) {
     this._ports = new RoomPorts(this,options.getAtomicWorld);
+    this._effects = new RoomEffects(this, options);
     this._raidCompanions = options.getRaidCompanions ?? (()=>[]);
     this._raidEpoch = 0;
     this._combatProjectionVersion = 0;
@@ -113,7 +119,8 @@ export class HostAuthoritativeSession {
       : isNonEmptyString(options.passport?.identity?.name)
         ? options.passport.identity.name.trim()
         : this._localPeerId;
-    this._hostPeerId = isNonEmptyString(options.hostPeerId) ? options.hostPeerId.trim() : null;
+    this._configuredHostPeerId = isNonEmptyString(options.hostPeerId) ? options.hostPeerId.trim() : null;
+    this._hostPeerId = this._configuredHostPeerId;
     this._replicator3D = options.replicator3D || null;
     this._sharedHubPresenceChannel = null;
 
@@ -134,9 +141,19 @@ export class HostAuthoritativeSession {
     this._admissionPolicy = normalizePassportAdmissionPolicy(
       options.admissionPolicy || ws?.admissionPolicy || DEFAULT_PASSPORT_ADMISSION_POLICY
     );
+    const rawCaps = isPlainObject(options.protocolCapabilities) ? options.protocolCapabilities : {};
+    const explicitFeatureIds = Array.isArray(rawCaps.supportedFeatureIds)
+      ? [...rawCaps.supportedFeatureIds]
+      : null;
+    const featureIds = explicitFeatureIds
+      ? explicitFeatureIds
+      : rawCaps.supportsWorldEffects === false || options.worldEffects === false
+        ? [...DEFAULT_PROTOCOL_CAPABILITIES.supportedFeatureIds]
+        : [...DEFAULT_PROTOCOL_CAPABILITIES.supportedFeatureIds, WORLD_EFFECTS_CAPABILITY];
     this._protocolCapabilities = Object.freeze({
       ...DEFAULT_PROTOCOL_CAPABILITIES,
-      ...(isPlainObject(options.protocolCapabilities) ? options.protocolCapabilities : {}),
+      ...rawCaps,
+      supportedFeatureIds: Object.freeze(featureIds),
     });
     this._supportedGeneratorVersions = Array.isArray(options.supportedGeneratorVersions)
       ? [...options.supportedGeneratorVersions]
@@ -405,13 +422,29 @@ export class HostAuthoritativeSession {
 
   get portScene() { return this._ports.projection; }
 
+  get worldEffectsView() { return this._effects.view; }
+
+  get worldEffectsStatus() { return this._effects.status(); }
+
   // Clock-only changes (fuel exhaustion, cooling, regrowth) do not produce a
   // player command. Use the normal scoped channel, including visibility loss.
   syncPortChanges() {
     if (!this._roomId || this._role!=='host' || this._peersById.size<2) return;
-    if (!this._ports.changed()) return;
+    if (!this._ports.changed() && !this._effects.changed()) return;
     const {baseFrame,allPatches}=this._buildAuthoritativeSyncFrame([]);
     this._broadcastSyncFrameFromHost(baseFrame,allPatches,[]);
+  }
+
+  syncWorldEffects() {
+    if (!this._roomId || this._role !== 'host' || this._peersById.size < 2) return false;
+    if (!this._effects.changed()) return false;
+    const { baseFrame, allPatches } = this._buildAuthoritativeSyncFrame([]);
+    this._broadcastSyncFrameFromHost(baseFrame, allPatches, []);
+    return true;
+  }
+
+  requestWorldEffectsRebuild() {
+    return this._effects.requestRebuild();
   }
 
   get roomId() {
@@ -1272,6 +1305,7 @@ export class HostAuthoritativeSession {
       }
     }
     this._replicator3D?.evictOuterWorldTracks?.();
+    this._effects.clearView('outer_world_evicted');
 
     if (isPlainObject(pkt.travelReceipt)) {
       this._applyIncomingTravelReceiptOnClient(pkt.travelReceipt);
@@ -1453,6 +1487,9 @@ export class HostAuthoritativeSession {
     this.regionSubscriptionManager.setPeerActiveRegion(peerId, regionKey, {
       passportId,
     });
+    if (this._role === 'host' && this._roomId && peerId !== this._localPeerId) {
+      this.syncWorldEffects();
+    }
     if (this._role === 'client' && this._roomId && peerId === this._localPeerId) {
       this.transport.send(
         {
@@ -1848,6 +1885,8 @@ export class HostAuthoritativeSession {
       return;
     }
 
+    this._ports.reset();
+    this._effects.reset('joining');
     this._expectedPeerStreamSeq = 1;
     this._inboundStreamHoldback.clear();
     this._pendingCommandResolvesAwaitingRevision = [];
@@ -1962,6 +2001,7 @@ export class HostAuthoritativeSession {
       ...(isNonEmptyString(options.settlementId) ? { settlementId: options.settlementId.trim() } : {}),
       ...(isNonEmptyString(options.topologyLayer) ? { topologyLayer: options.topologyLayer.trim() } : {}),
       ...(handshakeEnvelope ? { worldJoinHandshake: handshakeEnvelope } : {}),
+      protocolCapabilities: this._protocolCapabilities,
       targetPeerId: this._hostPeerId || '*',
     };
 
@@ -2008,6 +2048,8 @@ export class HostAuthoritativeSession {
 
   _bootstrapHostRoomState(options = {}) {
     this._ports.reset();
+    this._effects.beginHostRoom(options);
+    this._reconnectVaultByPeerId.clear();
     this._commandReceiptsById.clear();
     this._commandReceiptsByPeerSeq.clear();
     this._revisionDeltaLog.length=0;
@@ -2240,6 +2282,7 @@ export class HostAuthoritativeSession {
       }
     }
 
+    this._pendingJoinPromise?.reject(new Error('SESSION_LEFT_ROOM'));
     for (const pending of this._pendingClientCommands.values()) {
       clearInterval(pending.retryTimer);
       clearTimeout(pending.timeoutTimer);
@@ -2255,6 +2298,15 @@ export class HostAuthoritativeSession {
     this._cachedWelcomePacketByPeer.clear();
 
     this._ports.reset();
+    this._effects.reset();
+    this._reconnectVaultByPeerId.clear();
+    this._reconnectToken = null;
+    this._expectedPeerStreamSeq = 1;
+    this._serverRevision = 0;
+    this._frameSeq = 0;
+    this._lastAckedServerRevision = 0;
+    this._worldLootDrops.clear();
+    this._hostPeerId = this._configuredHostPeerId;
     this._commandReceiptsById.clear();
     this._commandReceiptsByPeerSeq.clear();
     this._revisionDeltaLog.length=0;
@@ -2349,7 +2401,7 @@ export class HostAuthoritativeSession {
 
     if (this._role === 'host') {
       const { result, baseFrame, allPatches, mutations } = await this._adjudicateEnvelopeOnHost(envelope);
-      if (baseFrame) {
+      if (baseFrame && this._role === 'host' && this._roomId === envelope.roomId && !this._disposed) {
         this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
         const hostViewFrame = this._dualRealmEnforced
           ? this._scopeSyncFrameForPeer(baseFrame, allPatches, [], this._localPeerId)
@@ -2444,7 +2496,8 @@ export class HostAuthoritativeSession {
       baseFrame:null,allPatches:[],mutations:[]};
 
     if (envelope.type.startsWith('combat/') &&
-        (this._actorSnapshotsByPeerId.get(envelope.clientId)?.actorId !== envelope.actorId ||
+        (this._peersById.get(envelope.clientId)?.connected !== true ||
+        this._actorSnapshotsByPeerId.get(envelope.clientId)?.actorId !== envelope.actorId ||
         (envelope.type === 'combat/start' && envelope.clientId !== this._localPeerId))) {
       return {result:this._makeFailureResult(envelope.commandId,'UNAUTHORIZED_ACTOR','该成员不属于当前玩家。'),
         baseFrame:null,allPatches:[],mutations:[]};
@@ -2913,10 +2966,18 @@ export class HostAuthoritativeSession {
 
     // 6. Atomic exclusive ground loot pickup
     if (type === 'world/pickup_loot') {
+      const peer = this._peersById.get(clientId);
+      const snap = this._actorSnapshotsByPeerId.get(clientId);
+      if (!peer?.connected || !snap || peer.actorId !== actorId || snap.actorId !== actorId) {
+        return this._wrapFailure(commandId, 'UNAUTHORIZED_ACTOR', `Actor "${actorId}" does not belong to peer "${clientId}"`);
+      }
       const dropId = String(p.dropId || '').trim();
       const drop = this._worldLootDrops.get(dropId);
       if (!drop) {
         return this._wrapFailure(commandId, 'NOT_FOUND', `Ground drop "${dropId}" not found`);
+      }
+      if (drop.regionKey && !this.regionSubscriptionManager.isPeerSubscribed(clientId, drop.regionKey)) {
+        return this._wrapFailure(commandId, 'OUT_OF_RANGE', `Ground drop "${dropId}" is outside subscribed regions`);
       }
       if (drop.claimedByActorId !== null) {
         return this._wrapFailure(
@@ -3329,8 +3390,20 @@ export class HostAuthoritativeSession {
         return foe;
       });
 
+      const raidEpoch = ++this._raidEpoch;
       const raid = new this._RaidEncounter(this.combatService,encounterId,actorId,
-        sortedSnapshots,this._raidCompanions(),++this._raidEpoch);
+        sortedSnapshots,this._raidCompanions(),raidEpoch,{
+          worldId: () => this._effects.worldId() ?? this._worldDescriptor.worldId,
+          authority: () => (this._role === 'host' && !this._disposed && this._roomId ? 'host' : 'guest'),
+          clock: this.worldClock,
+          ...this._effects.raidHooks(),
+          onFact: createHostFactAdapter(this, {
+            roomId: this._roomId,
+            epoch: this._effects.epoch,
+            encounterId,
+            raidEpoch,
+          }),
+        });
       if (!raid.start(partyUnits,enemyUnits)) {
         raid.dispose();
         return this._wrapFailure(commandId,'INVALID_COMMAND','参战者编号重复。');
@@ -3686,10 +3759,16 @@ export class HostAuthoritativeSession {
       .filter((s) => visiblePeerIds.has(s.peerId))
       .map((s) => deepCloneJson(s));
 
+    const worldEffects =
+      targetPeerId === this._localPeerId
+        ? null
+        : this._effects.emitForPeer(targetPeerId, this._frameSeq, { forceSnapshot: true });
+
     return {
       frameSeq:this._frameSeq,
       portScene:this._ports.scene(targetPeerId),
       portInventoryRevision:this._ports.revision(),
+      ...(worldEffects ? { worldEffects } : {}),
       serverRevision: this._serverRevision,
       worldClockState: this._getSafeWorldClockState(),
       regionCheckpoints,
@@ -3705,7 +3784,7 @@ export class HostAuthoritativeSession {
     };
   }
 
-  _applyScopedBootstrapCheckpointOnClient(bootstrap) {
+  _applyScopedBootstrapCheckpointOnClient(bootstrap, observeOpts = undefined) {
     if (!isPlainObject(bootstrap)) return;
     if (Number.isInteger(bootstrap.serverRevision) && bootstrap.serverRevision < this._serverRevision) {
       return;
@@ -3763,6 +3842,9 @@ export class HostAuthoritativeSession {
       this._localClientSeq=Math.max(this._localClientSeq,this._ackedCommandSeqByPeer[this._localPeerId]??0);
     }
     this._ports.observe(bootstrap);
+    if (bootstrap.worldEffects !== undefined) {
+      this._effects.observe(bootstrap.worldEffects, { barrier: true, ...observeOpts });
+    }
     if (Number.isInteger(bootstrap.serverRevision)) {
       this._serverRevision = bootstrap.serverRevision;
       this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, bootstrap.serverRevision);
@@ -3975,7 +4057,7 @@ export class HostAuthoritativeSession {
       ...(appearanceDiffs.length > 0 ? { appearanceDiffs } : {}),
       ...(options.regionScopedEventKey ? { _regionScopedEventKey: options.regionScopedEventKey } : {}),
       worldDescriptor: this._worldDescriptor,
-      protocolCapabilities: this._protocolCapabilities,
+      protocolCapabilities: this._effects.effectiveHostCapabilities(),
     };
 
     return { baseFrame, allPatches };
@@ -4012,7 +4094,7 @@ export class HostAuthoritativeSession {
     return filtered;
   }
 
-  _scopeSyncFrameForPeer(baseFrame, allPatches, mutations, targetPeerId) {
+  _scopeSyncFrameForPeer(baseFrame, allPatches, mutations, targetPeerId, scopeOptions = {}) {
     const peerPatches = this.regionSubscriptionManager.filterPatchesForPeer(targetPeerId, allPatches);
     const peerMutations = this._filterMutationsForPeer(targetPeerId, mutations);
     const peerDeltaFrame = this.regionSubscriptionManager.buildDeltaSyncFrame({
@@ -4055,6 +4137,11 @@ export class HostAuthoritativeSession {
       });
     }
 
+    const worldEffects =
+      targetPeerId === this._localPeerId
+        ? null
+        : this._effects.emitForPeer(targetPeerId, baseFrame.frameSeq, scopeOptions);
+
     const out = {
       frameSeq: baseFrame.frameSeq,
       hostTimeSec: baseFrame.hostTimeSec,
@@ -4065,6 +4152,7 @@ export class HostAuthoritativeSession {
       events: scopedEvents,
       portScene:this._ports.scene(targetPeerId),
       portInventoryRevision:baseFrame.portInventoryRevision,
+      ...(worldEffects ? { worldEffects } : {}),
       serverRevision: baseFrame.serverRevision,
       omitsFullDomainBundle: true,
       regionPatches: peerPatches,
@@ -4072,7 +4160,7 @@ export class HostAuthoritativeSession {
       ...(scopedAppearanceDiffs ? { appearanceDiffs: scopedAppearanceDiffs } : {}),
       ...(peerMutations.length > 0 ? { incrementalMutations: peerMutations } : {}),
       worldDescriptor: this._worldDescriptor,
-      protocolCapabilities: this._protocolCapabilities,
+      protocolCapabilities: this._effects.effectiveHostCapabilities(),
     };
     return out;
   }
@@ -4119,7 +4207,7 @@ export class HostAuthoritativeSession {
     }
   }
 
-  _applyIncomingSyncFrameOnClient(frame) {
+  _applyIncomingSyncFrameOnClient(frame, observeOpts = undefined) {
     if (!isPlainObject(frame)) return;
     if (Array.isArray(frame.regionPatches) && frame.regionPatches.length > 0) {
       this.regionSubscriptionManager.applyClientRegionReplication({
@@ -4156,6 +4244,9 @@ export class HostAuthoritativeSession {
     }
     if (Number.isInteger(frame.serverRevision) && frame.serverRevision >= this._serverRevision) {
       this._ports.observe(frame);
+      if (frame.worldEffects !== undefined) {
+        this._effects.observe(frame.worldEffects, observeOpts);
+      }
       this._serverRevision = frame.serverRevision;
       this._lastAckedServerRevision = Math.max(this._lastAckedServerRevision, frame.serverRevision);
     }
@@ -4182,25 +4273,31 @@ export class HostAuthoritativeSession {
 
   _handleTransportPacket(pkt) {
     if (this._disposed || !isPlainObject(pkt)) return;
-    if (pkt.roomId && this._roomId && pkt.roomId !== this._roomId) return;
+    if (this._role === 'offline' || !this._roomId) return;
+    if (pkt.roomId !== this._roomId) return;
 
     if (this._role === 'host') {
       if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_REQUEST) {
+        if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         this._handleClientJoinRequestOnHost(pkt);
         return;
       }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_RECONNECT_REQUEST) {
+        if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         this._handleClientReconnectRequestOnHost(pkt);
         return;
       }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_LEAVE_NOTICE) {
+        if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         this._handleClientLeaveOrDropOnHost(pkt.peerId || pkt.fromPeerId, pkt.preserveSession === true);
         return;
       }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.REGION_SUBSCRIPTION_UPDATE) {
+        if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
-        if (peerId && isPlainObject(pkt.regionKey)) {
-          const passportId = this._peersById.get(peerId)?.passportId || null;
+        const peer = peerId ? this._peersById.get(peerId) : null;
+        if (peer?.connected && isPlainObject(pkt.regionKey)) {
+          const passportId = peer.passportId || null;
           if (pkt.action === 'watch_party') {
             this.regionSubscriptionManager.watchPartyRegion(peerId, pkt.regionKey, { passportId });
           } else if (pkt.action === 'unwatch_party') {
@@ -4208,6 +4305,7 @@ export class HostAuthoritativeSession {
           } else {
             this.regionSubscriptionManager.setPeerActiveRegion(peerId, pkt.regionKey, { passportId });
           }
+          this.syncWorldEffects();
         }
         return;
       }
@@ -4218,8 +4316,10 @@ export class HostAuthoritativeSession {
         return;
       }
       if (pkt.wireType === WIRE_MESSAGE_TYPES.MOVEMENT_SNAPSHOT) {
+        if (pkt.fromPeerId && pkt.peerId && pkt.fromPeerId !== pkt.peerId) return;
         const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
-        const snap = this._actorSnapshotsByPeerId.get(peerId);
+        const peer = peerId ? this._peersById.get(peerId) : null;
+        const snap = peer?.connected ? this._actorSnapshotsByPeerId.get(peerId) : null;
         if (snap && isPlainObject(pkt.position)) {
           snap.position = {
             x: roundDeterministic(pkt.position.x ?? snap.position.x, 4),
@@ -4237,7 +4337,9 @@ export class HostAuthoritativeSession {
       if (pkt.wireType === WIRE_MESSAGE_TYPES.COMMAND_SUBMIT && pkt.envelope) {
         if ((pkt.fromPeerId || pkt.envelope.type==='interaction/port') &&
             pkt.fromPeerId !== pkt.envelope.clientId) return;
+        const boundRoomId = this._roomId;
         this._adjudicateEnvelopeOnHost(pkt.envelope).then(({ result, baseFrame, allPatches, mutations }) => {
+          if (this._disposed || this._role !== 'host' || this._roomId !== boundRoomId) return;
           const senderPeerId = pkt.fromPeerId || pkt.envelope.clientId;
           if (baseFrame) {
             this._broadcastSyncFrameFromHost(baseFrame, allPatches, mutations);
@@ -4266,6 +4368,14 @@ export class HostAuthoritativeSession {
     }
 
     // Client incoming handlers
+    if (this._role !== 'client') return;
+    if (
+      this._hostPeerId &&
+      ((pkt.fromPeerId && pkt.fromPeerId !== this._hostPeerId) ||
+        (pkt.hostPeerId && pkt.hostPeerId !== this._hostPeerId))
+    ) {
+      return;
+    }
     if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT) {
       if (isPlainObject(pkt.decision)) {
         this._lastJoinDecision = pkt.decision;
@@ -4321,14 +4431,33 @@ export class HostAuthoritativeSession {
     }
   }
 
+  _purgeStaleHoldback() {
+    const activeEpoch = this._effects.epoch;
+    for (const [heldSeq, heldPkt] of Array.from(this._inboundStreamHoldback.entries())) {
+      const heldEpoch =
+        heldPkt.frame?.worldEffects?.epoch ??
+        heldPkt.syncFrame?.worldEffects?.epoch ??
+        heldPkt.scopedPartyCheckpoint?.worldEffects?.epoch;
+      if (
+        heldPkt.roomId !== this._roomId ||
+        (this._hostPeerId && heldPkt.hostPeerId && heldPkt.hostPeerId !== this._hostPeerId) ||
+        (activeEpoch && heldEpoch && heldEpoch !== activeEpoch)
+      ) {
+        this._inboundStreamHoldback.delete(heldSeq);
+      }
+    }
+  }
+
   _executeSingleClientStreamPacket(pkt) {
     if (pkt.wireType === WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME) {
+      if (pkt.fromPeerId && pkt.hostPeerId && pkt.fromPeerId !== pkt.hostPeerId) return;
       this._hostPeerId = pkt.hostPeerId;
       this._reconnectToken = pkt.reconnectToken;
       if (isPlainObject(pkt.worldDescriptor)) {
         this._worldDescriptor = pkt.worldDescriptor;
         this.regionSubscriptionManager.setWorldId(this._worldDescriptor.worldId);
       }
+      this._effects.handleWelcome(pkt);
       if (isPlainObject(pkt.joinDecision)) {
         this._lastJoinDecision = pkt.joinDecision;
       }
@@ -4342,13 +4471,14 @@ export class HostAuthoritativeSession {
         this._sessionProjectionByPeerId.set(this._localPeerId, pkt.sessionProjection);
       }
       if (isPlainObject(pkt.initialBootstrap)) {
-        this._applyScopedBootstrapCheckpointOnClient(pkt.initialBootstrap);
+        this._applyScopedBootstrapCheckpointOnClient(pkt.initialBootstrap, { barrier: true });
       }
       if (pkt.syncFrame) {
-        this._applyIncomingSyncFrameOnClient(pkt.syncFrame);
+        this._applyIncomingSyncFrameOnClient(pkt.syncFrame, { barrier: true });
       } else {
         this._flushCommandResolvesUpToRevision();
       }
+      this._purgeStaleHoldback();
       this.transport.notifySessionPhase('CONNECTED', 'connected');
       this._pendingJoinPromise?.resolve();
       return;
@@ -4359,6 +4489,7 @@ export class HostAuthoritativeSession {
         clearInterval(this._pendingReconnectTimer);
         this._pendingReconnectTimer = null;
       }
+      this._effects.handleReconnect(pkt);
       if (isPlainObject(pkt.catchupEnvelope)) {
         this._lastReconnectCatchupEnvelope = pkt.catchupEnvelope;
         this.regionSubscriptionManager.applyClientRegionReplication({
@@ -4367,7 +4498,7 @@ export class HostAuthoritativeSession {
         });
       }
       if (isPlainObject(pkt.scopedPartyCheckpoint)) {
-        this._applyScopedBootstrapCheckpointOnClient(pkt.scopedPartyCheckpoint);
+        this._applyScopedBootstrapCheckpointOnClient(pkt.scopedPartyCheckpoint, { barrier: true });
       }
       if (Array.isArray(pkt.missedMutations) && pkt.missedMutations.length > 0) {
         this._applyIncrementalMutationsOnClient(pkt.missedMutations);
@@ -4378,10 +4509,11 @@ export class HostAuthoritativeSession {
         }
       }
       if (pkt.syncFrame) {
-        this._applyIncomingSyncFrameOnClient(pkt.syncFrame);
+        this._applyIncomingSyncFrameOnClient(pkt.syncFrame, { barrier: true });
       } else {
         this._flushCommandResolvesUpToRevision();
       }
+      this._purgeStaleHoldback();
       this.transport.notifySessionPhase('CONNECTED', 'connected');
       return;
     }
@@ -4392,6 +4524,9 @@ export class HostAuthoritativeSession {
   }
 
   _processOrderedClientStreamPacket(pkt) {
+    if (this._effects.isStaleEpochPacket(pkt)) {
+      return;
+    }
     const seq = pkt.peerStreamSeq;
     if (!Number.isInteger(seq)) {
       this._executeSingleClientStreamPacket(pkt);
@@ -4441,7 +4576,7 @@ export class HostAuthoritativeSession {
     if (!peerId) return;
 
     const actorId = String(pkt.actorId || `actor_${peerId}`).trim();
-    if (!actorId || actorId.startsWith('port/') ||
+    if (!actorId || actorId.startsWith('port/') || actorId.startsWith('system/') ||
         [...this._peersById.values()].some(p=>p.peerId!==peerId && p.actorId===actorId) ||
         (this._peersById.has(peerId) && this._peersById.get(peerId).actorId!==actorId)) {
       this.transport.send({wireType:WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,roomId:this._roomId,
@@ -4711,6 +4846,7 @@ export class HostAuthoritativeSession {
     if (this._ackedCommandSeqByPeer[peerId] === undefined) {
       this._ackedCommandSeqByPeer[peerId] = 0;
     }
+    this._effects.negotiatePeer(peerId, pkt);
 
     if (isNewPeer) {
       const goldGp = Number.isFinite(Number(pkt.initialGoldGp)) ? Number(pkt.initialGoldGp) : 100;
@@ -4753,8 +4889,8 @@ export class HostAuthoritativeSession {
       joinMutations
     );
 
-    const welcomeSyncFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, [], peerId);
     const initialBootstrap = this._buildScopedBootstrapCheckpointForPeer(peerId);
+    const welcomeSyncFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, [], peerId);
     this._outboundStreamSeqByPeer.set(peerId, 1);
     const welcomePacket = {
       wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_WELCOME,
@@ -4764,7 +4900,7 @@ export class HostAuthoritativeSession {
       reconnectToken,
       serverRevision: this._serverRevision,
       worldDescriptor: this._worldDescriptor,
-      protocolCapabilities: this._protocolCapabilities,
+      protocolCapabilities: this._effects.effectiveHostCapabilities(),
       joinDecision,
       assignedZonePolicy: targetZonePolicy,
       departureReceipt,
@@ -4795,7 +4931,9 @@ export class HostAuthoritativeSession {
     const vault = this._reconnectVaultByPeerId.get(peerId);
     if (preserveSession) {
       peer.connected = false;
+      this._effects.markPeerDisconnected(peerId);
     } else {
+      this._effects.removePeer(peerId);
       if (vault?.passportId && this.travelReceiptLedger.isPassportActive(vault.passportId)) {
         this.travelReceiptLedger.releasePassportAndCreateReturnReceipt({
           passportId: vault.passportId,
@@ -4862,6 +5000,7 @@ export class HostAuthoritativeSession {
       lastAckedServerRevision: this._lastAckedServerRevision,
       lastAckedRegionRevisions: this.regionSubscriptionManager.getClientKnownRevisionsMap(),
       lastAckedTravelReceiptSeq: this._lastAckedTravelReceiptSeq,
+      protocolCapabilities: this._protocolCapabilities,
     });
 
     if (this._pendingReconnectTimer) {
@@ -4888,7 +5027,13 @@ export class HostAuthoritativeSession {
   _handleClientReconnectRequestOnHost(pkt) {
     const peerId = String(pkt.peerId || pkt.fromPeerId || '').trim();
     const vault = this._reconnectVaultByPeerId.get(peerId);
-    if (!vault || vault.reconnectToken !== pkt.reconnectToken) {
+    const peer = this._peersById.get(peerId);
+    if (
+      !vault ||
+      !peer ||
+      vault.reconnectToken !== pkt.reconnectToken ||
+      (isNonEmptyString(pkt.actorId) && pkt.actorId.trim() !== vault.actorId)
+    ) {
       this.transport.send(
         {
           wireType: WIRE_MESSAGE_TYPES.ROOM_JOIN_REJECT,
@@ -4935,10 +5080,8 @@ export class HostAuthoritativeSession {
       }
     }
 
-    const peer = this._peersById.get(peerId);
-    if (peer) {
-      peer.connected = true;
-    }
+    peer.connected = true;
+    this._effects.onPeerReconnect(peerId, pkt);
 
     const fromRev = Number.isInteger(pkt.lastAckedServerRevision) ? pkt.lastAckedServerRevision : 0;
     const catchupEnvelope = this.regionSubscriptionManager.buildReconnectCatchupEnvelope({
@@ -4996,7 +5139,9 @@ export class HostAuthoritativeSession {
       reconnectMutations
     );
 
-    const peerScopedFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, reconnectMutations, peerId);
+    const peerScopedFrame = this._scopeSyncFrameForPeer(baseFrame, allPatches, reconnectMutations, peerId, {
+      forceSnapshot: true,
+    });
     const reconnectStreamSeq = this._nextOutboundPeerStreamSeq(peerId);
 
     this.transport.send(
@@ -5007,6 +5152,7 @@ export class HostAuthoritativeSession {
         isReconnectBarrier: true,
         peerStreamSeq: reconnectStreamSeq,
         omitsFullDomainBundle: true,
+        protocolCapabilities: this._effects.effectiveHostCapabilities(),
         catchupEnvelope,
         missedMutations,
         ...(scopedPartyCheckpoint ? { scopedPartyCheckpoint } : {}),
