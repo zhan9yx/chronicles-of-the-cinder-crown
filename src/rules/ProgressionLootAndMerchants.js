@@ -22,6 +22,7 @@ import {
   hasCondition,
   formatSigned
 } from './DnD5eCombatAndSpells.js';
+import { lookupSurface } from './expansions/SurfaceRules.js';
 import {
   FASHION_GARMENTS_140_LIST,
   FASHION_DYES_36_LIST,
@@ -7297,18 +7298,28 @@ export function checkBarrelDetonation(
     spawnedSurfaces.push(surfaceObj);
 
     if (combatEngine && typeof combatEngine.addSurface === 'function') {
-      // Frost urn extinguishes overlapping fire surfaces; Fire explosion ignites overlapping oil/grease surfaces
-      if (proto.id === 'frost_urn' && Array.isArray(combatEngine.surfaces)) {
-        combatEngine.surfaces = combatEngine.surfaces.filter(
-          (s) => !(s.type === 'fire' && dist2D(s, blastCenter) <= blastRadius)
-        );
-      } else if (surfaceType === 'fire' && Array.isArray(combatEngine.surfaces)) {
+      // Single-pass hazard lookup preserves legacy frost-urn extinguish and oil/grease ignition semantics.
+      if (Array.isArray(combatEngine.surfaces) && (proto.id === 'frost_urn' || surfaceType === 'fire')) {
+        const isFrostUrn = proto.id === 'frost_urn';
+        const hazardTrigger = isFrostUrn ? 'frost_urn' : 'fire';
+        const nextSurfaces = [];
         for (const s of combatEngine.surfaces) {
-          if ((s.type === 'grease' || s.type === 'oil') && dist2D(s, blastCenter) <= blastRadius + s.radius) {
-            s.type = 'fire';
+          const inRange = s
+            ? isFrostUrn
+              ? dist2D(s, blastCenter) <= blastRadius
+              : dist2D(s, blastCenter) <= blastRadius + s.radius
+            : false;
+          const reaction = inRange
+            ? lookupSurface({ surface: s.type, trigger: hazardTrigger, context: 'hazard' })
+            : null;
+          if (reaction?.remove) continue;
+          if (reaction?.next) {
+            s.type = reaction.next;
             s.turnsRemaining = 3;
           }
+          nextSurfaces.push(s);
         }
+        combatEngine.surfaces = nextSurfaces;
       }
       combatEngine.addSurface(surfaceObj);
     }
