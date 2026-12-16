@@ -739,3 +739,117 @@ test('Registered Wave 8 production custom.* callers continue working while defau
   assert.equal(wsRestored.snapshot().rows.some((r) => r.effectId === 'actor.warmth'), true);
   assert.equal(store.getRegionSnapshot(regionKey), null);
 });
+
+test('RareEncounterEngine world.flag.set provenance metadata passes RegionDeltaStore while default validateRegionOperation stays strict', () => {
+  const regionKey = { worldId: WORLD_A, domainId: 0, floorId: 0, regionId: 'sunken_harbor' };
+  const provenancePayload = {
+    flagKey: 'sunken_cedar_lute_crafted',
+    value: true,
+    opportunityId: 'enc_opp_harbor_01',
+    templateId: 'tpl_sunken_lute',
+    solutionId: 'sol_restore_lute',
+    mutationId: 'mut_luthier_flag',
+    summaryZh: '港湾诞生雪松沉木鲁特琴。',
+  };
+  const encounterFlagOp = {
+    kind: 'world.flag.set',
+    entityId: 'flag_sunken_lute_crafted',
+    actorId: ACTOR_A,
+    passportId: PASS_A,
+    gameSeconds: 300,
+    payload: provenancePayload,
+  };
+
+  // Bare default validateRegionOperation remains strict and rejects extra world.flag.set keys.
+  assert.deepEqual(validateRegionOperation(encounterFlagOp), {
+    ok: false,
+    reason: 'disguised_world_flag',
+    storage: 'world_systems_slice',
+  });
+
+  // allowedWorldFlagMetadataKeys validates allowlist shape, reserved/dangerous keys, and disguised names.
+  for (const badAllowlist of [
+    null,
+    'summaryZh',
+    [''],
+    ['   '],
+    [' summaryZh'],
+    ['summaryZh '],
+    [42],
+    ['__proto__'],
+    ['constructor'],
+    ['prototype'],
+    ['value'],
+    ['flagKey'],
+    ['flagId'],
+    ['terrain'],
+    ['voxels'],
+    ['status'],
+    ['surface'],
+    ['terrain.crater'],
+    ['status_sync'],
+    ['[world]'],
+  ]) {
+    assert.deepEqual(
+      validateRegionOperation(
+        { kind: 'world.flag.set', entityId: 'flag_ok', gameSeconds: 1, payload: { value: true } },
+        { allowedWorldFlagMetadataKeys: badAllowlist }
+      ),
+      { ok: false, reason: 'invalid_options' }
+    );
+  }
+
+  let getterHits = 0;
+  const getterAllowlist = [];
+  Object.defineProperty(getterAllowlist, 0, {
+    enumerable: true,
+    get() {
+      getterHits += 1;
+      return 'summaryZh';
+    },
+  });
+  assert.deepEqual(
+    validateRegionOperation(
+      { kind: 'world.flag.set', entityId: 'flag_ok', gameSeconds: 1, payload: { value: true } },
+      { allowedWorldFlagMetadataKeys: getterAllowlist }
+    ),
+    { ok: false, reason: 'invalid_options' }
+  );
+  assert.equal(getterHits, 0);
+
+  // RegionDeltaStore accepts the shipped 5-key RareEncounterEngine provenance metadata verbatim.
+  const store = new RegionDeltaStore({ worldId: WORLD_A, nowMs: () => 20000 });
+  const patch = store.appendOperation(regionKey, encounterFlagOp);
+  assert.equal(patch.toRevision, 1);
+  assert.deepEqual(patch.operations[0].payload, provenancePayload);
+  const baselineSnap = store.getRegionSnapshot(regionKey);
+  assert.equal(baselineSnap.snapshotData.worldFlags.flag_sunken_lute_crafted, true);
+
+  // RegionDeltaStore rejects non-string/blank/undefined metadata values and any extra or disguised keys.
+  const badPayloads = [
+    { payload: { ...provenancePayload, summaryZh: { text: 'nested' } }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: ['array'] }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: 42 }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: true }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: null }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: '' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: '   ' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, summaryZh: undefined }, reason: 'invalid_json', ctor: TypeError },
+    { payload: { ...provenancePayload, mutationId: null }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, opportunityId: '' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, terrain: 'flat' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, voxels: [1, 2] }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, status: 'warm' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, surface: 'oil' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, unknownKey: 'extra' }, reason: 'disguised_world_flag', ctor: RangeError },
+    { payload: { ...provenancePayload, 'status.warmth': 'x' }, reason: 'disguised_world_flag', ctor: RangeError },
+  ];
+
+  for (const entry of badPayloads) {
+    assert.throws(
+      () => store.appendOperation(regionKey, { ...encounterFlagOp, gameSeconds: 301, payload: entry.payload }),
+      (err) => err instanceof entry.ctor && err.code === 'ERR_INVALID_REGION_OPERATION' && err.reason === entry.reason
+    );
+  }
+  assert.deepEqual(store.getRegionSnapshot(regionKey), baselineSnap);
+});

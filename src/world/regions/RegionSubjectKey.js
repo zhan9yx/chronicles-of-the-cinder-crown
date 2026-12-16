@@ -54,7 +54,12 @@ const REGION_OP_FIELDS = new Set([
   'payload',
   'redactedForNonParticipants',
 ]);
-const VALIDATE_OP_OPTIONS_FIELDS = new Set(['worldId', 'regionKey', 'allowedCustomKinds']);
+const VALIDATE_OP_OPTIONS_FIELDS = new Set([
+  'worldId',
+  'regionKey',
+  'allowedCustomKinds',
+  'allowedWorldFlagMetadataKeys',
+]);
 const DISGUISED_FLAG_PREFIX_RE =
   /^(?:terrain|voxel|voxels|heightmap|height|elevation|chunk|biome|surface|status|effect|buff|debuff|meal|weather|temperature|world_system|worldsystem|region_state)[.:/_-]/i;
 const MAX_JSON_DEPTH = 32;
@@ -376,6 +381,30 @@ function readAllowedCustomKinds(raw) {
   return { ok: true, value: set };
 }
 
+function isValidWorldFlagMetadataKey(key) {
+  if (
+    !isNonEmptyTrimmed(key) ||
+    DANGEROUS_KEYS.has(key) ||
+    key === 'value' ||
+    key === 'flagKey' ||
+    key === 'flagId'
+  ) {
+    return false;
+  }
+  return !isDisguisedFlagName(key) && !DISGUISED_FLAG_PREFIX_RE.test(`${key}.`);
+}
+
+function readAllowedWorldFlagMetadataKeys(raw) {
+  if (raw === undefined) return { ok: true, value: null };
+  if (!isDensePlainArray(raw)) return fail('invalid_options');
+  const set = new Set();
+  for (let i = 0; i < raw.length; i += 1) {
+    if (!isValidWorldFlagMetadataKey(raw[i])) return fail('invalid_options');
+    set.add(raw[i]);
+  }
+  return { ok: true, value: set };
+}
+
 function readParticipantIds(raw, kind, invalidReason) {
   if (raw === undefined || raw === null) return { ok: true, value: undefined };
   if (!isDensePlainArray(raw)) return fail(invalidReason);
@@ -403,7 +432,12 @@ function readParticipantIds(raw, kind, invalidReason) {
  * leaking onto the canonical `operation` object.
  *
  * @param {object} operation
- * @param {{ worldId?: string, regionKey?: object | string, allowedCustomKinds?: ReadonlyArray<string> }} [options]
+ * @param {{
+ *   worldId?: string,
+ *   regionKey?: object | string,
+ *   allowedCustomKinds?: ReadonlyArray<string>,
+ *   allowedWorldFlagMetadataKeys?: ReadonlyArray<string>,
+ * }} [options]
  */
 export function validateRegionOperation(operation, options) {
   const checked = readAllowedRecord(operation, REGION_OP_FIELDS, 'invalid_region_operation', 'unknown_field');
@@ -412,6 +446,7 @@ export function validateRegionOperation(operation, options) {
 
   let resolvedRegion = null;
   let allowedCustomKinds = null;
+  let allowedWorldFlagMetadataKeys = null;
   if (options !== undefined) {
     const optChecked = readAllowedRecord(
       options,
@@ -430,6 +465,11 @@ export function validateRegionOperation(operation, options) {
     const customKindsRes = readAllowedCustomKinds(optChecked.value.allowedCustomKinds);
     if (!customKindsRes.ok) return customKindsRes;
     allowedCustomKinds = customKindsRes.value;
+    const flagMetaKeysRes = readAllowedWorldFlagMetadataKeys(
+      optChecked.value.allowedWorldFlagMetadataKeys
+    );
+    if (!flagMetaKeysRes.ok) return flagMetaKeysRes;
+    allowedWorldFlagMetadataKeys = flagMetaKeysRes.value;
   }
 
   const isAllowedKind =
@@ -486,6 +526,11 @@ export function validateRegionOperation(operation, options) {
         aliasCount += 1;
         const alias = payload[key];
         if (aliasCount > 1 || !isNonEmptyTrimmed(alias) || isDisguisedFlagName(alias)) {
+          return fail('disguised_world_flag', { storage: 'world_systems_slice' });
+        }
+      } else if (allowedWorldFlagMetadataKeys !== null && allowedWorldFlagMetadataKeys.has(key)) {
+        const metaValue = payload[key];
+        if (typeof metaValue !== 'string' || metaValue.trim().length === 0) {
           return fail('disguised_world_flag', { storage: 'world_systems_slice' });
         }
       } else {

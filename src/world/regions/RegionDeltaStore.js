@@ -57,6 +57,16 @@ const LEGACY_CUSTOM_REGION_OPERATION_KINDS = Object.freeze([
   'custom.deepwell.arena_mechanism.activated',
 ]);
 
+// Shipped Wave 8 provenance string metadata keys attached to `world.flag.set`
+// payloads by RareEncounterEngine.resolveEncounter.
+const LEGACY_WORLD_FLAG_METADATA_KEYS = Object.freeze([
+  'opportunityId',
+  'templateId',
+  'solutionId',
+  'mutationId',
+  'summaryZh',
+]);
+
 const RANGE_ERROR_REASONS = new Set([
   'unsupported_region_operation',
   'disguised_world_flag',
@@ -313,6 +323,7 @@ export class RegionDeltaStore {
       worldId: this.worldId,
       regionKey,
       allowedCustomKinds: LEGACY_CUSTOM_REGION_OPERATION_KINDS,
+      allowedWorldFlagMetadataKeys: LEGACY_WORLD_FLAG_METADATA_KEYS,
     };
     const validatedBatch = new Array(rawOperations.length);
     for (let i = 0; i < rawOperations.length; i += 1) {
