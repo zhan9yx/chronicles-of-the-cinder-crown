@@ -49,6 +49,12 @@ import {
 import { ChunkWorkerPool } from '../workers/ChunkWorkerPool.js';
 import { FrameUploadQueue } from '../workers/FrameUploadQueue.js';
 import {
+  STREAMING_EXCLUSION_MARGIN_M,
+  STREAMING_FALLBACK_REASONS,
+  classifyChunkWorkerEquivalence,
+  streamingOptions,
+} from '../workers/StreamingPolicy.js';
+import {
   SurfaceRegistry,
   SpatialDomainId,
   SurfaceFlags,
@@ -2986,6 +2992,78 @@ const _primedMacroGraphs = new WeakSet();
 let _sharedWaterwheelGeom = null;
 let _sharedWaterwheelRadius = 0;
 
+const PROP_BEARING_STRUCTURE_TYPES = new Set([
+  'stone_arch_bridge',
+  'blacksmith_smithy',
+  'half_timbered_inn',
+  'walled_town_fortifications',
+  'gothic_chapel',
+  'town_market_plaza',
+  'sunken_abbey_ruins',
+  'goblin_outpost',
+  'silverwatch_keep',
+  'abyss_cathedral',
+]);
+const HARDCODED_PLAZA_LANTERN_COORDS = Object.freeze([
+  [21.4, 34.1],
+  [30.6, 34.1],
+  [185.4, 153.6],
+  [194.6, 153.6],
+]);
+const STREAMING_RUNTIME_KEYS = new Set([
+  'workerPool',
+  'uploadQueue',
+  'workerFactory',
+  'bufferScope',
+  'bufferOwnership',
+  'nowFn',
+  'onMount',
+]);
+const STREAMING_DANGEROUS_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+function resolveStreamerPolicy(streamingInput) {
+  if (streamingInput === undefined || streamingInput === null) {
+    return { policy: null, runtime: {} };
+  }
+  if (typeof streamingInput !== 'object' || Array.isArray(streamingInput)) {
+    return { policy: streamingOptions(streamingInput), runtime: {} };
+  }
+  const proto = Object.getPrototypeOf(streamingInput);
+  if (proto !== Object.prototype && proto !== null) {
+    return { policy: streamingOptions(streamingInput), runtime: {} };
+  }
+  if (
+    typeof streamingInput.ok === 'boolean' &&
+    typeof streamingInput.useWorkers === 'boolean' &&
+    streamingInput.limits &&
+    typeof streamingInput.limits === 'object'
+  ) {
+    return { policy: streamingInput, runtime: {} };
+  }
+  const names = Object.getOwnPropertyNames(streamingInput);
+  for (let i = 0; i < names.length; i++) {
+    const k = names[i];
+    if (STREAMING_DANGEROUS_KEYS.has(k)) {
+      return { policy: streamingOptions(streamingInput), runtime: {} };
+    }
+    const desc = Object.getOwnPropertyDescriptor(streamingInput, k);
+    if (!desc || desc.get || desc.set) {
+      return { policy: streamingOptions(streamingInput), runtime: {} };
+    }
+  }
+  const pureInput = {};
+  const runtime = {};
+  for (let i = 0; i < names.length; i++) {
+    const k = names[i];
+    if (STREAMING_RUNTIME_KEYS.has(k)) {
+      runtime[k] = streamingInput[k];
+    } else {
+      pureInput[k] = streamingInput[k];
+    }
+  }
+  return { policy: streamingOptions(pureInput), runtime };
+}
+
 export class ChunkStreamer3D {
   /**
    * @param {THREE.Scene | THREE.Group} scene
@@ -3003,8 +3081,47 @@ export class ChunkStreamer3D {
     this.enableDynamicLights = options.enableDynamicLights ?? true;
     this.fastBoot = Boolean(options.fastBoot);
     this.headlessDataOnly = Boolean(options.headlessDataOnly);
-    this.useWorkers = Boolean(options.useWorkers) && !this.headlessDataOnly;
+    const resolvedStreaming = resolveStreamerPolicy(options.streaming);
+    this.streamingPolicy = resolvedStreaming.policy;
+    this._streamingRuntime = {
+      workerPool: resolvedStreaming.runtime.workerPool ?? options.workerPool ?? null,
+      uploadQueue: resolvedStreaming.runtime.uploadQueue ?? options.uploadQueue ?? null,
+      workerFactory: resolvedStreaming.runtime.workerFactory ?? options.workerFactory ?? null,
+      bufferScope: resolvedStreaming.runtime.bufferScope ?? options.bufferScope ?? options.resourceScope ?? null,
+      bufferOwnership: resolvedStreaming.runtime.bufferOwnership ?? options.bufferOwnership ?? null,
+      nowFn: resolvedStreaming.runtime.nowFn ?? options.nowFn ?? null,
+      onMount: resolvedStreaming.runtime.onMount ?? null,
+    };
+    this._streamingExplicitlyDisabled = false;
+    this._streamingDisabledReason = null;
     this.frameUploadBudgetMs = Math.max(0.25, Number(options.frameUploadBudgetMs ?? 1.5));
+    if (this.streamingPolicy !== null) {
+      if (!this.streamingPolicy.ok) {
+        this.useWorkers = false;
+        this._streamingExplicitlyDisabled = true;
+        this._streamingDisabledReason = this.streamingPolicy.reason;
+      } else if (this.headlessDataOnly) {
+        this.useWorkers = false;
+        this._streamingExplicitlyDisabled = true;
+        this._streamingDisabledReason = this.streamingPolicy.enabled
+          ? STREAMING_FALLBACK_REASONS.HEADLESS_DATA_ONLY
+          : this.streamingPolicy.reason;
+      } else if (!this.streamingPolicy.enabled || !this.streamingPolicy.useWorkers) {
+        this.useWorkers = false;
+        this._streamingExplicitlyDisabled = true;
+        this._streamingDisabledReason = this.streamingPolicy.reason;
+      } else {
+        this.useWorkers = true;
+        this.frameUploadBudgetMs = this.streamingPolicy.frameUploadBudgetMs;
+      }
+    } else {
+      this.useWorkers = Boolean(options.useWorkers) && !this.headlessDataOnly;
+      if (!this.useWorkers) {
+        this._streamingDisabledReason = this.headlessDataOnly
+          ? STREAMING_FALLBACK_REASONS.HEADLESS_DATA_ONLY
+          : STREAMING_FALLBACK_REASONS.DISABLED_BY_DEFAULT;
+      }
+    }
     this.streamingEpoch = Number.isInteger(options.initialEpoch) && options.initialEpoch >= 0 ? options.initialEpoch : 0;
 
     if (this.headlessDataOnly) {
@@ -3061,7 +3178,16 @@ export class ChunkStreamer3D {
     this.workerPool = null;
     this._ownsWorkerPool = false;
     this.uploadQueue = null;
+    this._ownsUploadQueue = false;
     this._asyncDispatchedKeys = new Set();
+    this._syncFallbackCounts = Object.create(null);
+    this._syncFallbackByKey = new Map();
+    this._syncFallbackTotal = 0;
+    this._lastSyncFallback = null;
+    this._queueBackpressureCount = 0;
+    this._builtinsLocked = false;
+    this._builtinsModified = false;
+    this._hasNonBuiltinExclusions = false;
     this._observerPose = { x: 0, z: 0, forwardX: 0, forwardZ: 1, vx: 0, vz: 0 };
     if (this.headlessDataOnly) {
       this.surfaceRegistry = options.surfaceRegistry || null;
@@ -3082,7 +3208,12 @@ export class ChunkStreamer3D {
 
     this._initBuiltinExclusionZones(options.exclusionZones);
 
-    if (this.useWorkers || options.workerPool || options.uploadQueue) {
+    if (
+      !this._streamingExplicitlyDisabled &&
+      (this.useWorkers ||
+        this._streamingRuntime.workerPool ||
+        this._streamingRuntime.uploadQueue)
+    ) {
       this.enableWorkerStreaming(options);
     }
 
@@ -3356,6 +3487,7 @@ export class ChunkStreamer3D {
       }
     }
 
+    this._builtinsLocked = true;
     if (Array.isArray(customZones)) {
       for (let i = 0; i < customZones.length; i++) {
         this.registerExclusionZone(customZones[i]);
@@ -3762,8 +3894,18 @@ export class ChunkStreamer3D {
 
   _storeLocalExclusionZone(norm) {
     if (!norm) return null;
+    if (this._builtinsLocked) {
+      if (!norm.builtin) {
+        this._hasNonBuiltinExclusions = true;
+      } else {
+        this._builtinsModified = true;
+      }
+    }
     if (norm.id && this._exclusionById.has(norm.id)) {
       const idx = this._exclusionById.get(norm.id);
+      if (this._builtinsLocked && this.exclusionZones[idx]?.builtin) {
+        this._builtinsModified = true;
+      }
       this.exclusionZones[idx] = norm;
       return norm;
     }
@@ -3897,6 +4039,8 @@ export class ChunkStreamer3D {
     if (!keepBuiltins) {
       this.exclusionZones.length = 0;
       this._exclusionById.clear();
+      this._builtinsModified = true;
+      this._hasNonBuiltinExclusions = false;
     } else {
       const kept = this.exclusionZones.filter((z) => z.builtin);
       this.exclusionZones.length = 0;
@@ -3905,6 +4049,7 @@ export class ChunkStreamer3D {
         this.exclusionZones.push(kept[i]);
         if (kept[i].id) this._exclusionById.set(kept[i].id, i);
       }
+      this._hasNonBuiltinExclusions = false;
     }
     if (this.microFoliage && typeof this.microFoliage.clearExclusionZones === 'function') {
       this.microFoliage.clearExclusionZones(keepBuiltins);
@@ -4071,13 +4216,25 @@ export class ChunkStreamer3D {
       return keep;
     });
 
+    for (const key of Array.from(this._asyncDispatchedKeys)) {
+      const comma = key.indexOf(',');
+      if (comma <= 0) continue;
+      const acx = Number(key.slice(0, comma));
+      const acz = Number(key.slice(comma + 1));
+      if (Math.abs(acx - centerCx) > unloadR || Math.abs(acz - centerCz) > unloadR) {
+        this.uploadQueue?.cancelChunk(key);
+        this.workerPool?.cancelChunk(key);
+        this._asyncDispatchedKeys.delete(key);
+      }
+    }
+
     for (let dz = -r; dz <= r; dz++) {
       for (let dx = -r; dx <= r; dx++) {
         const cx = centerCx + dx;
         const cz = centerCz + dz;
         if (cx < -88 || cx > 87 || cz < -88 || cz > 87) continue;
         const key = ChunkStreamer3D.chunkKey(cx, cz);
-        if (this.loadedChunks.has(key) || this.pendingSet.has(key)) continue;
+        if (this.loadedChunks.has(key) || this.pendingSet.has(key) || this._asyncDispatchedKeys.has(key)) continue;
         this.pendingSet.add(key);
         this.pendingQueue.push({ cx, cz, key, distSq: dx * dx + dz * dz });
       }
@@ -4101,6 +4258,11 @@ export class ChunkStreamer3D {
     const key = ChunkStreamer3D.chunkKey(cx, cz);
     if (this.loadedChunks.has(key)) {
       return this.loadedChunks.get(key);
+    }
+    if (this._asyncDispatchedKeys.has(key)) {
+      this.uploadQueue?.cancelChunk(key);
+      this.workerPool?.cancelChunk(key);
+      this._asyncDispatchedKeys.delete(key);
     }
 
     const features = this.macroGraph.getChunkFeatures(cx, cz);
@@ -4344,6 +4506,7 @@ export class ChunkStreamer3D {
       key,
       cx,
       cz,
+      epoch: this.streamingEpoch,
       group: chunkGroup,
       stats,
       treeStats: {
@@ -4606,49 +4769,266 @@ export class ChunkStreamer3D {
     return chunkResult;
   }
 
+  _recordSyncFallback(key, reason) {
+    const label = typeof reason === 'string' && reason ? reason : STREAMING_FALLBACK_REASONS.DISABLED;
+    this._syncFallbackTotal += 1;
+    this._syncFallbackCounts[label] = (this._syncFallbackCounts[label] || 0) + 1;
+    if (typeof key === 'string' && key && key !== '*') {
+      this._syncFallbackByKey.set(key, label);
+    }
+    this._lastSyncFallback = { key: key ?? '*', reason: label, epoch: this.streamingEpoch };
+  }
+
+  getStreamingPolicy() {
+    return this.streamingPolicy;
+  }
+
+  getSyncFallbackReason(key) {
+    return this._syncFallbackByKey.get(key) ?? null;
+  }
+
+  getStreamingStats() {
+    return {
+      enabled: this.useWorkers,
+      disabledReason: this._streamingDisabledReason,
+      policy: this.streamingPolicy,
+      fallbackTotal: this._syncFallbackTotal,
+      fallbackCounts: { ...this._syncFallbackCounts },
+      lastFallback: this._lastSyncFallback ? { ...this._lastSyncFallback } : null,
+      backpressureCount: this._queueBackpressureCount,
+      asyncDispatched: this._asyncDispatchedKeys.size,
+      workerPool: this.workerPool ? this.workerPool.getStats() : null,
+      uploadQueue: this.uploadQueue ? this.uploadQueue.getStats() : null,
+    };
+  }
+
+  _isChunkInRenderWindow(cx, cz) {
+    if (this._lastCenterCx === null || this._lastCenterCz === null) return true;
+    return (
+      Math.abs(cx - this._lastCenterCx) <= this.renderRadius &&
+      Math.abs(cz - this._lastCenterCz) <= this.renderRadius
+    );
+  }
+
+  _requeuePendingChunk(cx, cz, forceSync = false, fallbackReason = null) {
+    const key = ChunkStreamer3D.chunkKey(cx, cz);
+    if (this.loadedChunks.has(key) || this._asyncDispatchedKeys.has(key)) return;
+    if (this.pendingSet.has(key)) {
+      if (forceSync) {
+        const existing = this.pendingQueue.find((item) => item.key === key);
+        if (existing) {
+          existing.forceSync = true;
+          existing.fallbackReason = fallbackReason;
+        }
+      }
+      return;
+    }
+    const refCx = this._lastCenterCx ?? cx;
+    const refCz = this._lastCenterCz ?? cz;
+    const dx = cx - refCx;
+    const dz = cz - refCz;
+    this.pendingSet.add(key);
+    this.pendingQueue.push({ cx, cz, key, distSq: dx * dx + dz * dz, forceSync, fallbackReason });
+  }
+
+  _isWonderEdgeChunk(cx, cz) {
+    const fields = this.wonderWorld?.fields;
+    if (!fields || typeof fields.values !== 'function') return false;
+    const minX = cx * CHUNK_SIZE_M - TERRAIN_VOXEL_SIZE;
+    const maxX = (cx + 1) * CHUNK_SIZE_M + TERRAIN_VOXEL_SIZE;
+    const minZ = cz * CHUNK_SIZE_M - TERRAIN_VOXEL_SIZE;
+    const maxZ = (cz + 1) * CHUNK_SIZE_M + TERRAIN_VOXEL_SIZE;
+    for (const field of fields.values()) {
+      if (!field || !Array.isArray(field.min) || !Array.isArray(field.max)) continue;
+      if (
+        field.max[0] >= minX &&
+        field.min[0] <= maxX &&
+        field.max[2] >= minZ &&
+        field.min[2] <= maxZ
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _hasNonBuiltinExclusionOverlap(cx, cz) {
+    if (!this._hasNonBuiltinExclusions) return false;
+    const minX = cx * CHUNK_SIZE_M - STREAMING_EXCLUSION_MARGIN_M;
+    const maxX = (cx + 1) * CHUNK_SIZE_M + STREAMING_EXCLUSION_MARGIN_M;
+    const minZ = cz * CHUNK_SIZE_M - STREAMING_EXCLUSION_MARGIN_M;
+    const maxZ = (cz + 1) * CHUNK_SIZE_M + STREAMING_EXCLUSION_MARGIN_M;
+    for (let i = 0; i < this.exclusionZones.length; i++) {
+      const z = this.exclusionZones[i];
+      if (!z || z.builtin) continue;
+      const pad = Math.max(0, Number(z.pad) || 0);
+      if (
+        z.maxX + pad >= minX &&
+        z.minX - pad <= maxX &&
+        z.maxZ + pad >= minZ &&
+        z.minZ - pad <= maxZ
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _chunkHasStructureProps(cx, cz, features) {
+    if (features && Array.isArray(features.structures)) {
+      for (let i = 0; i < features.structures.length; i++) {
+        if (PROP_BEARING_STRUCTURE_TYPES.has(features.structures[i]?.type)) return true;
+      }
+    }
+    if (features && Array.isArray(features.anchors)) {
+      for (let i = 0; i < features.anchors.length; i++) {
+        if (features.anchors[i]?.id === 'anchor_high_town') return true;
+      }
+    }
+    const baseWx = cx * CHUNK_SIZE_M;
+    const baseWz = cz * CHUNK_SIZE_M;
+    for (let i = 0; i < HARDCODED_PLAZA_LANTERN_COORDS.length; i++) {
+      const [lx, lz] = HARDCODED_PLAZA_LANTERN_COORDS[i];
+      if (lx >= baseWx && lx < baseWx + CHUNK_SIZE_M && lz >= baseWz && lz < baseWz + CHUNK_SIZE_M) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  _isSharedMacroGraph() {
+    if (!(this.macroGraph instanceof MacroWorldGraph)) return false;
+    const seedStr = typeof this.macroGraph.seed === 'string' ? this.macroGraph.seed.trim() : '';
+    if (!seedStr) return false;
+    const normSeed =
+      typeof MacroWorldGraph.normalizeSharedSeed === 'function'
+        ? MacroWorldGraph.normalizeSharedSeed(seedStr)
+        : seedStr;
+    const poolStats =
+      typeof MacroWorldGraph.peekSharedPoolStats === 'function'
+        ? MacroWorldGraph.peekSharedPoolStats()
+        : null;
+    if (poolStats && Array.isArray(poolStats.activeSeeds) && poolStats.activeSeeds.includes(normSeed)) {
+      return MacroWorldGraph.getShared(normSeed) === this.macroGraph;
+    }
+    return true;
+  }
+
+  /**
+   * Returns whether chunk `(cx, cz)` at `lod` can be reproduced equivalently by the
+   * frozen worker `ChunkRequest` without dropping wonders, exclusions, or 3D props.
+   */
+  canBuildChunkInWorker(cx, cz, lod = 0, checkOptions = null) {
+    const seedStr = typeof this.macroGraph?.seed === 'string' ? this.macroGraph.seed.trim() : '';
+    const isWonderChunk = Boolean(this.wonderWorld?.atChunk?.(cx, cz));
+    const isWonderEdge = !isWonderChunk && this._isWonderEdgeChunk(cx, cz);
+    const features =
+      this.macroGraph && typeof this.macroGraph.getChunkFeatures === 'function'
+        ? this.macroGraph.getChunkFeatures(cx, cz)
+        : null;
+    return classifyChunkWorkerEquivalence({
+      useWorkers: checkOptions?.ignoreDisabled ? true : this.useWorkers,
+      disabledReason: this._streamingDisabledReason,
+      headlessDataOnly: this.headlessDataOnly,
+      lod,
+      hasValidSeed: seedStr.length > 0,
+      isSharedMacroGraph: this._isSharedMacroGraph(),
+      isWonderChunk,
+      isWonderEdge,
+      builtinsModified: this._builtinsModified,
+      hasExclusionOverlap: this._hasNonBuiltinExclusionOverlap(cx, cz),
+      hasStructureProps: this._chunkHasStructureProps(cx, cz, features),
+    });
+  }
+
+  _enqueueWorkerResult(result) {
+    if (!result || typeof result !== 'object') return;
+    this._asyncDispatchedKeys.delete(result.key);
+    const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+    if (
+      !this.uploadQueue ||
+      result.epoch !== this.streamingEpoch ||
+      (result.seed !== undefined && result.seed !== activeSeed) ||
+      this.loadedChunks.has(result.key)
+    ) {
+      return;
+    }
+    const prio = computeChunkPriority(result.cx, result.cz, this._observerPose);
+    try {
+      const res = this.uploadQueue.enqueue(result, prio);
+      if (res && !res.accepted && res.reason === 'queue_full' && this._isChunkInRenderWindow(result.cx, result.cz)) {
+        this._queueBackpressureCount += 1;
+        this._requeuePendingChunk(result.cx, result.cz, false, null);
+      }
+    } catch {
+      if (this._isChunkInRenderWindow(result.cx, result.cz)) {
+        this._requeuePendingChunk(result.cx, result.cz, true, STREAMING_FALLBACK_REASONS.WORKER_RESULT_INVALID);
+      }
+    }
+  }
+
   /**
    * Enables off-main-thread Worker streaming + budgeted FrameUploadQueue mounting on ChunkStreamer3D.
    */
   enableWorkerStreaming(options = {}) {
     if (this.headlessDataOnly) return this;
+    this._streamingExplicitlyDisabled = false;
+    this._streamingDisabledReason = null;
     this.useWorkers = true;
+    const policy = this.streamingPolicy && this.streamingPolicy.ok ? this.streamingPolicy : null;
+    const runtime = this._streamingRuntime || {};
     if (Number.isFinite(options.frameUploadBudgetMs)) {
       this.frameUploadBudgetMs = Math.max(0.25, Number(options.frameUploadBudgetMs));
+    } else if (policy) {
+      this.frameUploadBudgetMs = policy.frameUploadBudgetMs;
     }
 
+    const providedQueue = options.uploadQueue || runtime.uploadQueue || null;
     if (!this.uploadQueue) {
-      this.uploadQueue =
-        options.uploadQueue ||
-        new FrameUploadQueue({
+      if (providedQueue) {
+        this.uploadQueue = providedQueue;
+        this._ownsUploadQueue = false;
+      } else {
+        this.uploadQueue = new FrameUploadQueue({
           frameBudgetMs: this.frameUploadBudgetMs,
-          hardFrameCapMs: options.hardFrameCapMs ?? 3.0,
+          hardFrameCapMs: options.hardFrameCapMs ?? policy?.hardFrameCapMs ?? 3.0,
+          maxUploadsPerFrame: options.maxUploadsPerFrame ?? policy?.maxUploadsPerFrame,
+          maxPendingUploads: options.maxPendingUploads ?? policy?.maxPendingUploads,
+          maxUploadBytesPerFrame: options.maxUploadBytesPerFrame ?? policy?.maxUploadBytesPerFrame,
+          maxGpuBytes: options.maxGpuBytes ?? policy?.maxGpuBytes,
+          bufferScope: options.bufferScope ?? options.resourceScope ?? runtime.bufferScope ?? undefined,
+          bufferOwnership: options.bufferOwnership ?? runtime.bufferOwnership ?? undefined,
+          nowFn: options.nowFn ?? runtime.nowFn ?? undefined,
           initialEpoch: this.streamingEpoch,
           onMount: (result, preparedGeoms) => this.mountChunkFromWorkerResult(result, preparedGeoms),
         });
+        this._ownsUploadQueue = true;
+      }
     } else {
       this.uploadQueue.frameBudgetMs = this.frameUploadBudgetMs;
       this.uploadQueue.setEpoch(this.streamingEpoch);
     }
 
+    const providedPool = options.workerPool || runtime.workerPool || null;
     if (!this.workerPool) {
-      if (options.workerPool) {
-        this.workerPool = options.workerPool;
+      if (providedPool) {
+        this.workerPool = providedPool;
         this._ownsWorkerPool = false;
       } else {
         this.workerPool = new ChunkWorkerPool({
-          workerCount: options.workerCount,
+          workerCount: options.workerCount ?? (policy && policy.workerCount > 0 ? policy.workerCount : undefined),
+          maxQueueDepth: options.maxQueueDepth ?? (policy && policy.maxQueueDepth > 0 ? policy.maxQueueDepth : undefined),
+          maxInFlight: options.maxInFlight ?? (policy && policy.maxInFlight > 0 ? policy.maxInFlight : undefined),
           hardwareConcurrency: options.hardwareConcurrency,
-          backend: options.workerBackend || 'auto',
+          backend:
+            options.workerBackend ||
+            (policy && policy.workerBackend && policy.workerBackend !== 'disabled' ? policy.workerBackend : 'auto'),
+          workerFactory: options.workerFactory ?? runtime.workerFactory ?? undefined,
           seed: String(this.macroGraph?.seed || 'CINDER-7042-GORGE'),
           initialEpoch: this.streamingEpoch,
           fallbackBuildFn: (req) => buildPureChunkPayload(req),
           onChunkReady: (result) => {
-            this._asyncDispatchedKeys.delete(result.key);
-            if (result.epoch !== this.streamingEpoch || this.loadedChunks.has(result.key)) {
-              return;
-            }
-            const prio = computeChunkPriority(result.cx, result.cz, this._observerPose);
-            this.uploadQueue.enqueue(result, prio);
+            this._enqueueWorkerResult(result);
           },
           onStaleDrop: (info) => {
             if (info && info.key) this._asyncDispatchedKeys.delete(info.key);
@@ -4664,28 +5044,66 @@ export class ChunkStreamer3D {
    * Mounts pre-assembled BufferGeometries from FrameUploadQueue into the live Three.js scene.
    */
   mountChunkFromWorkerResult(chunkResult, preparedGeometries) {
-    if (!chunkResult || chunkResult.epoch !== this.streamingEpoch ||
-        this.wonderWorld?.atChunk(chunkResult.cx, chunkResult.cz)) {
-      if (preparedGeometries) {
-        preparedGeometries.solidGeometry?.dispose();
-        preparedGeometries.emissiveGeometry?.dispose();
-        preparedGeometries.subseaGeometry?.dispose();
-        preparedGeometries.waterGeometry?.dispose();
+    const releasePrepared = () => {
+      if (!preparedGeometries) return;
+      if (typeof preparedGeometries.release === 'function') {
+        preparedGeometries.release();
+        return;
+      }
+      preparedGeometries.solidGeometry?.dispose();
+      preparedGeometries.emissiveGeometry?.dispose();
+      preparedGeometries.subseaGeometry?.dispose();
+      preparedGeometries.waterGeometry?.dispose();
+    };
+
+    const activeSeed = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+    if (
+      !chunkResult ||
+      chunkResult.epoch !== this.streamingEpoch ||
+      (chunkResult.seed !== undefined && chunkResult.seed !== activeSeed)
+    ) {
+      releasePrepared();
+      return null;
+    }
+
+    const isWonderChunk = Boolean(this.wonderWorld?.atChunk?.(chunkResult.cx, chunkResult.cz));
+    const isWonderEdge = !isWonderChunk && this._isWonderEdgeChunk(chunkResult.cx, chunkResult.cz);
+    if (isWonderChunk || isWonderEdge) {
+      releasePrepared();
+      if (this.useWorkers) {
+        const reason = isWonderChunk
+          ? STREAMING_FALLBACK_REASONS.WONDER_CHUNK
+          : STREAMING_FALLBACK_REASONS.WONDER_EDGE;
+        this._recordSyncFallback(chunkResult.key, reason);
+        if (this._isChunkInRenderWindow(chunkResult.cx, chunkResult.cz)) {
+          this._requeuePendingChunk(chunkResult.cx, chunkResult.cz, true, reason);
+        }
+      }
+      return null;
+    }
+
+    if (
+      this.useWorkers &&
+      (this._builtinsModified || this._hasNonBuiltinExclusionOverlap(chunkResult.cx, chunkResult.cz))
+    ) {
+      releasePrepared();
+      const reason = this._builtinsModified
+        ? STREAMING_FALLBACK_REASONS.BUILTIN_EXCLUSIONS_MODIFIED
+        : STREAMING_FALLBACK_REASONS.EXCLUSION_ZONE_OVERLAP;
+      this._recordSyncFallback(chunkResult.key, reason);
+      if (this._isChunkInRenderWindow(chunkResult.cx, chunkResult.cz)) {
+        this._requeuePendingChunk(chunkResult.cx, chunkResult.cz, true, reason);
       }
       return null;
     }
 
     const { key, cx, cz } = chunkResult;
     if (this.loadedChunks.has(key)) {
-      if (preparedGeometries) {
-        preparedGeometries.solidGeometry?.dispose();
-        preparedGeometries.emissiveGeometry?.dispose();
-        preparedGeometries.subseaGeometry?.dispose();
-        preparedGeometries.waterGeometry?.dispose();
-      }
+      releasePrepared();
       return this.loadedChunks.get(key);
     }
 
+    const hasLease = typeof preparedGeometries?.release === 'function';
     const baseWx = cx * CHUNK_SIZE_M;
     const baseWz = cz * CHUNK_SIZE_M;
     const chunkGroup = new THREE.Group();
@@ -4699,12 +5117,14 @@ export class ChunkStreamer3D {
       solidMesh.castShadow = true;
       solidMesh.receiveShadow = true;
       solidMesh.name = 'chunk_solid';
+      if (hasLease) solidMesh.userData.leasedGeometry = true;
       chunkGroup.add(solidMesh);
     }
 
     if (preparedGeometries?.emissiveGeometry) {
       const emMesh = new THREE.Mesh(preparedGeometries.emissiveGeometry, this.emissiveMaterial);
       emMesh.name = 'chunk_emissive';
+      if (hasLease) emMesh.userData.leasedGeometry = true;
       chunkGroup.add(emMesh);
     }
 
@@ -4712,14 +5132,29 @@ export class ChunkStreamer3D {
       const subseaMesh = new THREE.Mesh(preparedGeometries.subseaGeometry, this.pbrMaterial);
       subseaMesh.receiveShadow = true;
       subseaMesh.name = 'chunk_subsea_solid';
+      if (hasLease) {
+        subseaMesh.userData.leasedGeometry = true;
+      } else {
+        ownedDisposables.push(preparedGeometries.subseaGeometry);
+      }
       chunkGroup.add(subseaMesh);
-      ownedDisposables.push(preparedGeometries.subseaGeometry);
     }
 
     if (preparedGeometries?.waterGeometry) {
-      const waterMesh = new THREE.Mesh(preparedGeometries.waterGeometry, this.waterMaterial);
+      let waterMat = this.waterMaterial;
+      const flowDir = chunkResult.waterLayer?.flowDir;
+      if (flowDir && waterMat?.uniforms?.uFlowDir) {
+        waterMat = waterMat.clone();
+        waterMat.uniforms = {
+          ...this.waterMaterial.uniforms,
+          uFlowDir: { value: new THREE.Vector2(...flowDir) },
+        };
+        ownedDisposables.push(waterMat);
+      }
+      const waterMesh = new THREE.Mesh(preparedGeometries.waterGeometry, waterMat);
       waterMesh.name = 'chunk_water_and_waterfalls';
       waterMesh.renderOrder = 2;
+      if (hasLease) waterMesh.userData.leasedGeometry = true;
       chunkGroup.add(waterMesh);
     }
 
@@ -4747,6 +5182,8 @@ export class ChunkStreamer3D {
         occupancySy: chunkResult.occupancySy || 0,
       },
       ownedDisposables,
+      _releaseGpuLease: hasLease ? preparedGeometries.release : null,
+      gpuLeaseBytes: hasLease ? (preparedGeometries.byteLength ?? 0) : 0,
     };
 
     if (chunkResult.surfaceSpans) {
@@ -4795,6 +5232,7 @@ export class ChunkStreamer3D {
     }
 
     this._asyncDispatchedKeys.clear();
+    this._syncFallbackByKey.clear();
     this.pendingQueue.length = 0;
     this.pendingSet.clear();
 
@@ -4816,6 +5254,9 @@ export class ChunkStreamer3D {
       this._forestRoadBucketMap = null;
       this.exclusionZones.length = 0;
       this._exclusionById.clear();
+      this._builtinsLocked = false;
+      this._builtinsModified = false;
+      this._hasNonBuiltinExclusions = false;
       this._initBuiltinExclusionZones();
       this._lastCenterCx = null;
       this._lastCenterCz = null;
@@ -4849,23 +5290,59 @@ export class ChunkStreamer3D {
     this.workerPool.updateObserver(this._observerPose);
 
     const seedStr = String(this.macroGraph?.seed || 'CINDER-7042-GORGE');
+    const maxSyncPerFrame = this.streamingPolicy?.maxSyncFallbacksPerFrame ?? 1;
+    const poolMaxQueue = Number.isFinite(this.workerPool.maxQueueDepth) ? this.workerPool.maxQueueDepth : Infinity;
+    const poolMaxInFlight = Number.isFinite(this.workerPool.maxInFlight)
+      ? this.workerPool.maxInFlight
+      : (this.workerPool.workerCount ?? 1);
+    let syncBuiltThisFrame = 0;
+    const deferred = [];
+
     while (this.pendingQueue.length > 0) {
       const next = this.pendingQueue.shift();
       this.pendingSet.delete(next.key);
       if (this.loadedChunks.has(next.key) || this._asyncDispatchedKeys.has(next.key)) {
         continue;
       }
-      // The frozen worker request has no session placement snapshot. Keep the
-      // handful of overlapping tiles on the real session builder, one per frame.
-      if (this.wonderWorld?.atChunk(next.cx, next.cz)) {
-        this.buildChunkNow(next.cx, next.cz);
+
+      if (next.forceSync) {
+        if (syncBuiltThisFrame < maxSyncPerFrame) {
+          this._recordSyncFallback(next.key, next.fallbackReason || STREAMING_FALLBACK_REASONS.POOL_ERROR);
+          this.buildChunkNow(next.cx, next.cz);
+          syncBuiltThisFrame += 1;
+        } else {
+          deferred.push(next);
+        }
+        continue;
+      }
+
+      const equiv = this.canBuildChunkInWorker(next.cx, next.cz, 0);
+      if (!equiv.equivalent) {
+        if (syncBuiltThisFrame < maxSyncPerFrame) {
+          this._recordSyncFallback(next.key, equiv.reason);
+          this.buildChunkNow(next.cx, next.cz);
+          syncBuiltThisFrame += 1;
+        } else {
+          deferred.push(next);
+        }
+        continue;
+      }
+
+      if (
+        this.workerPool.pendingCount >= poolMaxQueue &&
+        this.workerPool.inFlightCount >= poolMaxInFlight
+      ) {
+        this._queueBackpressureCount += 1;
+        deferred.push(next);
         break;
       }
+
+      const reqEpoch = this.streamingEpoch;
       this._asyncDispatchedKeys.add(next.key);
       const prio = computeChunkPriority(next.cx, next.cz, this._observerPose);
       this.workerPool
         .submitChunk({
-          epoch: this.streamingEpoch,
+          epoch: reqEpoch,
           seed: seedStr,
           cx: next.cx,
           cz: next.cz,
@@ -4873,13 +5350,43 @@ export class ChunkStreamer3D {
           priority: prio,
         })
         .then((outcome) => {
-          if (!outcome || outcome.status !== 'completed') {
-            this._asyncDispatchedKeys.delete(next.key);
+          if (outcome && outcome.status === 'completed') {
+            if (!this._ownsWorkerPool && outcome.result && this._asyncDispatchedKeys.has(next.key)) {
+              this._enqueueWorkerResult(outcome.result);
+            }
+            return;
+          }
+          this._asyncDispatchedKeys.delete(next.key);
+          if (
+            outcome?.reason === 'queue_full' &&
+            reqEpoch === this.streamingEpoch &&
+            !this.loadedChunks.has(next.key) &&
+            this._isChunkInRenderWindow(next.cx, next.cz)
+          ) {
+            this._queueBackpressureCount += 1;
+            this._requeuePendingChunk(next.cx, next.cz, false, null);
           }
         })
         .catch(() => {
           this._asyncDispatchedKeys.delete(next.key);
+          if (
+            reqEpoch === this.streamingEpoch &&
+            !this.loadedChunks.has(next.key) &&
+            this._isChunkInRenderWindow(next.cx, next.cz)
+          ) {
+            this._requeuePendingChunk(next.cx, next.cz, true, STREAMING_FALLBACK_REASONS.POOL_ERROR);
+          }
         });
+    }
+
+    if (deferred.length > 0) {
+      for (let i = deferred.length - 1; i >= 0; i--) {
+        const item = deferred[i];
+        if (!this.loadedChunks.has(item.key) && !this.pendingSet.has(item.key)) {
+          this.pendingSet.add(item.key);
+          this.pendingQueue.unshift(item);
+        }
+      }
     }
 
     this.uploadQueue.reprioritize((cx, cz) => computeChunkPriority(cx, cz, this._observerPose));
@@ -4891,6 +5398,21 @@ export class ChunkStreamer3D {
    */
   updateAsync(observer = {}, dt = 0.016, elapsed = null) {
     if (!this.useWorkers) {
+      if (this._streamingExplicitlyDisabled) {
+        const focusX = Number.isFinite(observer?.x) ? observer.x : this._focusX;
+        const focusZ = Number.isFinite(observer?.z) ? observer.z : this._focusZ;
+        this.update(focusX, focusZ, dt, elapsed);
+        return {
+          uploadedCount: 0,
+          uploadedBytes: 0,
+          mountedRecords: [],
+          elapsedMs: 0,
+          remainingCount: this.pendingQueue.length,
+          truncatedByBudget: false,
+          fallbackSync: true,
+          reason: this._streamingDisabledReason,
+        };
+      }
       this.enableWorkerStreaming();
     }
     const focusX = Number.isFinite(observer?.x) ? observer.x : this._focusX;
@@ -12159,8 +12681,17 @@ export class ChunkStreamer3D {
     }
 
     this.rootGroup.remove(rec.group);
+    if (typeof rec._releaseGpuLease === 'function') {
+      rec._releaseGpuLease();
+      rec._releaseGpuLease = null;
+    }
     rec.group.traverse((child) => {
-      if (child.isMesh && child.geometry && !child.userData?.sharedPropGeometry) {
+      if (
+        child.isMesh &&
+        child.geometry &&
+        !child.userData?.sharedPropGeometry &&
+        !child.userData?.leasedGeometry
+      ) {
         child.geometry.dispose();
       }
     });
@@ -12170,6 +12701,7 @@ export class ChunkStreamer3D {
 
     this.animatedProps = this.animatedProps.filter((p) => p.chunkKey !== key);
     this.loadedChunks.delete(key);
+    this._syncFallbackByKey.delete(key);
     this.wonderWorld?.setChunkLoaded(key, false);
   }
 
@@ -12214,6 +12746,7 @@ export class ChunkStreamer3D {
       solidQuads,
       emissiveQuads,
       streamingEpoch: this.streamingEpoch,
+      streaming: this.getStreamingStats(),
       workerPool: this.workerPool ? this.workerPool.getStats() : null,
       uploadQueue: this.uploadQueue ? this.uploadQueue.getStats() : null,
       microFoliage: this.microFoliage ? this.microFoliage.getStats() : null,
@@ -12228,8 +12761,11 @@ export class ChunkStreamer3D {
       this.surfaceRegistry.clear();
     }
     if (this.uploadQueue) {
-      this.uploadQueue.dispose();
+      if (this._ownsUploadQueue) {
+        this.uploadQueue.dispose();
+      }
       this.uploadQueue = null;
+      this._ownsUploadQueue = false;
     }
     let poolDisposePromise = null;
     if (this.workerPool) {
@@ -12239,7 +12775,9 @@ export class ChunkStreamer3D {
       this.workerPool = null;
       this._ownsWorkerPool = false;
     }
+    this.useWorkers = false;
     this._asyncDispatchedKeys.clear();
+    this._syncFallbackByKey.clear();
     if (this.microFoliage) {
       this.microFoliage.dispose();
       this.microFoliage = null;

@@ -2160,6 +2160,41 @@ export class UnifiedOpenWorldDirector {
       state: options.wonderState, materials: this.sharedMaterials,
     });
     this.wonderIdentity = this.wonderWorld.identity;
+    this.streaming = options.streaming ?? null;
+    let streamerStreaming = options.streaming;
+    if (
+      streamerStreaming &&
+      typeof streamerStreaming === 'object' &&
+      !Array.isArray(streamerStreaming) &&
+      (Object.getPrototypeOf(streamerStreaming) === Object.prototype ||
+        Object.getPrototypeOf(streamerStreaming) === null) &&
+      streamerStreaming.ok === undefined &&
+      ((streamerStreaming.budget === undefined &&
+        (this.renderer3d?.renderBudget || this.renderer3d?.shaderQualityTier)) ||
+        (streamerStreaming.capabilities === undefined && this.renderer3d?.isSoftwareRenderer === true))
+    ) {
+      const ownNames = Object.getOwnPropertyNames(streamerStreaming);
+      const hasUnsafe = ownNames.some((k) => {
+        if (k === '__proto__' || k === 'constructor' || k === 'prototype') return true;
+        const d = Object.getOwnPropertyDescriptor(streamerStreaming, k);
+        return !d || Boolean(d.get || d.set);
+      });
+      if (!hasUnsafe) {
+        streamerStreaming = { ...streamerStreaming };
+        if (
+          streamerStreaming.budget === undefined &&
+          (this.renderer3d?.renderBudget || this.renderer3d?.shaderQualityTier)
+        ) {
+          streamerStreaming.budget = {
+            ...(this.renderer3d?.renderBudget ? { renderBudget: this.renderer3d.renderBudget } : {}),
+            ...(this.renderer3d?.shaderQualityTier ? { shaderQuality: this.renderer3d.shaderQualityTier } : {}),
+          };
+        }
+        if (streamerStreaming.capabilities === undefined && this.renderer3d?.isSoftwareRenderer === true) {
+          streamerStreaming.capabilities = { softwareRenderer: true };
+        }
+      }
+    }
     this.chunkStreamer =
       options.chunkStreamer ||
       new ChunkStreamer3D(this.scene, this.macroGraph, {
@@ -2170,7 +2205,10 @@ export class UnifiedOpenWorldDirector {
         fastBoot: this.fastBoot,
         pbrMaterial: this.sharedMaterials.pbrMaterial,
         emissiveMaterial: this.sharedMaterials.emissiveMaterial,
+        ...(streamerStreaming !== undefined ? { streaming: streamerStreaming } : {}),
+        ...(options.resourceScope ? { bufferScope: options.resourceScope } : {}),
       });
+    this.streamingPolicy = this.chunkStreamer.getStreamingPolicy?.() ?? null;
 
     if (!this.strictRenderRadius && this.chunkStreamer.renderRadius < 3) {
       this.chunkStreamer.renderRadius = 3;
@@ -8200,7 +8238,7 @@ export class UnifiedOpenWorldDirector {
             continue;
           }
           const key = `${cx},${cz}`;
-          if (cs.loadedChunks.has(key) || cs.pendingSet.has(key)) continue;
+          if (cs.loadedChunks.has(key) || cs.pendingSet.has(key) || cs._asyncDispatchedKeys?.has?.(key)) continue;
           cs.pendingSet.add(key);
           cs.pendingQueue.push({ cx, cz, key, distSq: dx * dx + dz * dz });
         }

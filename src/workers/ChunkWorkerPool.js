@@ -106,6 +106,19 @@ export class ChunkWorkerPool {
         : null;
     this._hardwareConcurrencyHint = options.hardwareConcurrency;
     this.workerCount = this._explicitWorkerCount ?? computeWorkerPoolSize(options.hardwareConcurrency ?? 4);
+    this.maxQueueDepth =
+      Number.isInteger(options.maxQueueDepth) && options.maxQueueDepth >= 0
+        ? options.maxQueueDepth
+        : Infinity;
+    this._explicitMaxInFlight =
+      Number.isInteger(options.maxInFlight) && options.maxInFlight >= 1
+        ? options.maxInFlight
+        : null;
+    this.maxInFlight =
+      this._explicitMaxInFlight !== null
+        ? clampInt(this._explicitMaxInFlight, 1, this.workerCount)
+        : this.workerCount;
+    this._workerFactory = typeof options.workerFactory === 'function' ? options.workerFactory : null;
 
     this.seed =
       typeof options.seed === 'string' && options.seed.trim().length > 0
@@ -152,6 +165,7 @@ export class ChunkWorkerPool {
       cancelledInFlight: 0,
       errors: 0,
       epochBumps: 0,
+      rejectedQueueFull: 0,
     };
   }
 
@@ -175,17 +189,47 @@ export class ChunkWorkerPool {
       throw new Error('[ChunkWorkerPool] Cannot initialize a disposed pool');
     }
     if (this._initPromise) return this._initPromise;
-    this._initPromise = this._initializeBackend();
+    this._initPromise = this._initializeBackend().catch((err) => {
+      this._initPromise = null;
+      this.stats.errors += 1;
+      const pending = this._pendingQueue.splice(0, this._pendingQueue.length);
+      this._pendingByKey.clear();
+      for (let i = 0; i < pending.length; i++) {
+        this._rejectTaskError(pending[i], err);
+      }
+      throw err;
+    });
     return this._initPromise;
   }
 
   async _initializeBackend() {
     const hc = await detectHardwareConcurrency(this._hardwareConcurrencyHint);
+    if (this.disposed) return this;
     if (this._explicitWorkerCount === null) {
       this.workerCount = computeWorkerPoolSize(hc);
     }
+    this.maxInFlight =
+      this._explicitMaxInFlight !== null
+        ? clampInt(this._explicitMaxInFlight, 1, this.workerCount)
+        : this.workerCount;
 
     const mode = this.requestedBackend;
+
+    if (mode === 'custom' || (mode === 'auto' && this._workerFactory)) {
+      try {
+        if (!this._workerFactory) {
+          throw new Error('Missing workerFactory');
+        }
+        this._spawnCustomWorkers(this._workerFactory);
+        this.activeBackend = 'custom';
+        this._pumpQueue();
+        return this;
+      } catch (err) {
+        if (mode === 'custom') {
+          throw new Error(`[ChunkWorkerPool] Failed to initialize requested custom Worker backend: ${err?.message || err}`);
+        }
+      }
+    }
 
     if (mode === 'microtask') {
       await this._initMicrotaskBackend();
@@ -295,6 +339,97 @@ export class ChunkWorkerPool {
     }
   }
 
+  _spawnCustomWorkers(workerFactory) {
+    const created = [];
+    try {
+      for (let i = 0; i < this.workerCount; i++) {
+        const handle = workerFactory(i, this.workerUrl);
+        if (!handle || typeof handle.postMessage !== 'function') {
+          throw new TypeError(`workerFactory(${i}) must return an endpoint with postMessage()`);
+        }
+        const slot = {
+          id: i,
+          kind: 'custom',
+          handle,
+          busy: false,
+          currentTask: null,
+          onMessageListener: null,
+          onErrorListener: null,
+        };
+        if (typeof handle.on === 'function') {
+          slot.onMessageListener = (msg) => this._handleWorkerMessage(slot, msg);
+          slot.onErrorListener = (err) => this._handleWorkerError(slot, err);
+          handle.on('message', slot.onMessageListener);
+          handle.on('error', slot.onErrorListener);
+        } else if (typeof handle.addEventListener === 'function') {
+          slot.onMessageListener = (ev) => this._handleWorkerMessage(slot, ev && 'data' in ev ? ev.data : ev);
+          slot.onErrorListener = (ev) => this._handleWorkerError(slot, ev?.error || new Error(ev?.message || 'Worker error'));
+          handle.addEventListener('message', slot.onMessageListener);
+          handle.addEventListener('error', slot.onErrorListener);
+        } else {
+          handle.onmessage = (ev) => this._handleWorkerMessage(slot, ev && 'data' in ev ? ev.data : ev);
+          handle.onerror = (ev) => this._handleWorkerError(slot, ev?.error || new Error(ev?.message || 'Worker error'));
+        }
+        created.push(slot);
+      }
+    } catch (err) {
+      for (let i = 0; i < created.length; i++) {
+        this._terminateSlot(created[i]);
+      }
+      throw err;
+    }
+    this._workers = created;
+  }
+
+  _terminateSlot(slot) {
+    if (!slot || !slot.handle) return null;
+    if (slot.kind === 'node_threads') {
+      try {
+        slot.handle.removeAllListeners('message');
+        slot.handle.removeAllListeners('error');
+        if (typeof slot.handle.unref === 'function') {
+          slot.handle.unref();
+        }
+        return Promise.resolve(slot.handle.terminate()).catch(() => {});
+      } catch {
+        return null;
+      }
+    }
+    if (slot.kind === 'web_worker') {
+      try {
+        slot.handle.onmessage = null;
+        slot.handle.onerror = null;
+        slot.handle.terminate();
+      } catch {
+        // Ignore termination race
+      }
+      return null;
+    }
+    if (slot.kind === 'custom') {
+      try {
+        if (typeof slot.handle.removeAllListeners === 'function') {
+          slot.handle.removeAllListeners('message');
+          slot.handle.removeAllListeners('error');
+        } else if (typeof slot.handle.removeEventListener === 'function') {
+          if (slot.onMessageListener) slot.handle.removeEventListener('message', slot.onMessageListener);
+          if (slot.onErrorListener) slot.handle.removeEventListener('error', slot.onErrorListener);
+        } else {
+          slot.handle.onmessage = null;
+          slot.handle.onerror = null;
+        }
+        if (typeof slot.handle.terminate === 'function') {
+          return Promise.resolve(slot.handle.terminate()).catch(() => {});
+        }
+        if (typeof slot.handle.close === 'function') {
+          slot.handle.close();
+        }
+      } catch {
+        // Ignore termination race
+      }
+    }
+    return null;
+  }
+
   /**
    * Updates observer pose & velocity and dynamically re-sorts all queued chunk requests.
    */
@@ -375,8 +510,12 @@ export class ChunkWorkerPool {
     this._pendingQueue = kept;
 
     for (const slot of this._workers) {
-      if (slot.handle && (slot.kind === 'node_threads' || slot.kind === 'web_worker')) {
-        slot.handle.postMessage({ type: CHUNK_MSG.CANCEL_EPOCH, epoch: oldEpoch });
+      if (slot.handle && (slot.kind === 'node_threads' || slot.kind === 'web_worker' || slot.kind === 'custom')) {
+        try {
+          slot.handle.postMessage({ type: CHUNK_MSG.CANCEL_EPOCH, epoch: oldEpoch });
+        } catch {
+          // Ignore send failures on closing or broken worker endpoints
+        }
       }
     }
 
@@ -410,6 +549,16 @@ export class ChunkWorkerPool {
         this._cancelledChunkKeys.set(key, this._epoch);
         this.stats.cancelledInFlight += 1;
         affected = true;
+        for (let i = 0; i < this._workers.length; i++) {
+          const slot = this._workers[i];
+          if (slot.currentTask === task && slot.handle && (slot.kind === 'node_threads' || slot.kind === 'web_worker' || slot.kind === 'custom')) {
+            try {
+              slot.handle.postMessage({ type: CHUNK_MSG.CANCEL_CHUNK, epoch: this._epoch, key });
+            } catch {
+              // Ignore send failures on closing or broken worker endpoints
+            }
+          }
+        }
       }
     }
 
@@ -418,6 +567,7 @@ export class ChunkWorkerPool {
 
   _resolveTaskCancelled(task, reason) {
     const outcome = {
+      ok: false,
       status: 'cancelled',
       reason,
       epoch: task.request.epoch,
@@ -432,6 +582,7 @@ export class ChunkWorkerPool {
 
   _resolveTaskCompleted(task, chunkResult) {
     const outcome = {
+      ok: true,
       status: 'completed',
       reason: null,
       epoch: chunkResult.epoch,
@@ -458,6 +609,7 @@ export class ChunkWorkerPool {
   submitChunk(rawInput = {}) {
     if (this.disposed) {
       return Promise.resolve({
+        ok: false,
         status: 'cancelled',
         reason: 'pool_disposed',
         epoch: this._epoch,
@@ -497,6 +649,7 @@ export class ChunkWorkerPool {
         this.onStaleDrop({ key, epoch: request.epoch, activeEpoch: this._epoch, stage: 'submit' });
       }
       return Promise.resolve({
+        ok: false,
         status: 'cancelled',
         reason: 'stale_epoch',
         epoch: request.epoch,
@@ -531,6 +684,22 @@ export class ChunkWorkerPool {
       }
     }
 
+    const hasIdleSlot =
+      this._inFlightByTaskId.size < this.maxInFlight &&
+      this._workers.some((slot) => !slot.busy);
+    const canDispatchImmediately = this._pendingQueue.length === 0 && hasIdleSlot;
+    if (!canDispatchImmediately && this._pendingQueue.length >= this.maxQueueDepth) {
+      this.stats.rejectedQueueFull += 1;
+      return Promise.resolve({
+        ok: false,
+        status: 'cancelled',
+        reason: 'queue_full',
+        epoch: request.epoch,
+        key,
+        result: null,
+      });
+    }
+
     const taskId = this._nextTaskId++;
     const task = {
       taskId,
@@ -552,8 +721,8 @@ export class ChunkWorkerPool {
     this._sortPendingQueue();
 
     if (!this._initPromise) {
-      this.init().catch((err) => {
-        this._rejectTaskError(task, err);
+      this.init().catch(() => {
+        // Pending tasks are rejected inside init()
       });
     } else {
       this._pumpQueue();
@@ -567,7 +736,13 @@ export class ChunkWorkerPool {
       return;
     }
 
-    for (let i = 0; i < this._workers.length && this._pendingQueue.length > 0; i++) {
+    for (
+      let i = 0;
+      i < this._workers.length &&
+      this._pendingQueue.length > 0 &&
+      this._inFlightByTaskId.size < this.maxInFlight;
+      i++
+    ) {
       const slot = this._workers[i];
       if (slot.busy) continue;
 
@@ -598,8 +773,16 @@ export class ChunkWorkerPool {
           taskId: task.taskId,
           request: task.request,
         };
-        assertStructuredCloneSafe(msg, 'workerMessage');
-        slot.handle.postMessage(msg);
+        try {
+          assertStructuredCloneSafe(msg, 'workerMessage');
+          slot.handle.postMessage(msg);
+        } catch (err) {
+          slot.busy = false;
+          slot.currentTask = null;
+          this._inFlightByTaskId.delete(task.taskId);
+          this.stats.errors += 1;
+          this._rejectTaskError(task, err instanceof Error ? err : new Error(String(err)));
+        }
       }
     }
   }
@@ -644,9 +827,14 @@ export class ChunkWorkerPool {
     if (!msg || typeof msg !== 'object') return;
     if (msg.type === CHUNK_MSG.PONG) return;
 
-    const task = slot.currentTask || this._inFlightByTaskId.get(msg.taskId);
-    slot.busy = false;
-    slot.currentTask = null;
+    const matchesSlot = Boolean(
+      slot.currentTask && (msg.taskId === undefined || slot.currentTask.taskId === msg.taskId)
+    );
+    const task = matchesSlot ? slot.currentTask : this._inFlightByTaskId.get(msg.taskId);
+    if (matchesSlot) {
+      slot.busy = false;
+      slot.currentTask = null;
+    }
     if (task) {
       this._inFlightByTaskId.delete(task.taskId);
     }
@@ -674,10 +862,9 @@ export class ChunkWorkerPool {
       const result = msg.result;
       const resEpoch = result ? result.epoch : msg.epoch;
       const isStaleEpoch =
-        msg.cancelled === true ||
-        !result ||
         resEpoch !== this._epoch ||
-        this._cancelledEpochs.has(resEpoch);
+        this._cancelledEpochs.has(resEpoch) ||
+        Boolean(result && result.seed !== undefined && result.seed !== task.request.seed);
 
       if (isStaleEpoch) {
         this.stats.droppedStaleResults += 1;
@@ -702,6 +889,21 @@ export class ChunkWorkerPool {
         return;
       }
 
+      if (msg.cancelled === true || !result) {
+        this.stats.droppedStaleResults += 1;
+        if (this.onStaleDrop) {
+          this.onStaleDrop({
+            key: task.key,
+            epoch: resEpoch ?? task.request.epoch,
+            activeEpoch: this._epoch,
+            stage: 'worker_return',
+          });
+        }
+        this._resolveTaskCancelled(task, 'stale_epoch');
+        this._pumpQueue();
+        return;
+      }
+
       const validation = validateChunkResult(result);
       if (!validation.ok) {
         this.stats.errors += 1;
@@ -716,11 +918,18 @@ export class ChunkWorkerPool {
 
       this.stats.completed += 1;
       if (this.onChunkReady) {
-        this.onChunkReady(result, {
-          priority: task.request.priority,
-          workerId: slot.id,
-          backend: this.activeBackend,
-        });
+        try {
+          this.onChunkReady(result, {
+            priority: task.request.priority,
+            workerId: slot.id,
+            backend: this.activeBackend,
+          });
+        } catch (err) {
+          this.stats.errors += 1;
+          this._rejectTaskError(task, err instanceof Error ? err : new Error(String(err)));
+          this._pumpQueue();
+          return;
+        }
       }
       this._resolveTaskCompleted(task, result);
       this._pumpQueue();
@@ -751,6 +960,8 @@ export class ChunkWorkerPool {
       seed: this.seed,
       backend: this.activeBackend,
       workerCount: this.workerCount,
+      maxQueueDepth: this.maxQueueDepth,
+      maxInFlight: this.maxInFlight,
       spawnedWorkers: this._workers.length,
       busyWorkers,
       pendingCount: this._pendingQueue.length,
@@ -790,27 +1001,8 @@ export class ChunkWorkerPool {
 
     const terminations = [];
     for (const slot of this._workers) {
-      if (!slot.handle) continue;
-      if (slot.kind === 'node_threads') {
-        try {
-          slot.handle.removeAllListeners('message');
-          slot.handle.removeAllListeners('error');
-          if (typeof slot.handle.unref === 'function') {
-            slot.handle.unref();
-          }
-          terminations.push(Promise.resolve(slot.handle.terminate()).catch(() => {}));
-        } catch {
-          // Ignore termination race
-        }
-      } else if (slot.kind === 'web_worker') {
-        try {
-          slot.handle.onmessage = null;
-          slot.handle.onerror = null;
-          slot.handle.terminate();
-        } catch {
-          // Ignore termination race
-        }
-      }
+      const term = this._terminateSlot(slot);
+      if (term) terminations.push(term);
     }
     this._workers.length = 0;
     this.onChunkReady = null;

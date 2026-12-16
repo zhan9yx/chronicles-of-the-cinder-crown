@@ -12,7 +12,9 @@
  */
 
 import * as THREE from 'three';
+import { BufferOwnership } from '../core/geometry/BufferOwnership.js';
 import { validateChunkResult } from './ChunkBuildProtocol.js';
+import { estimateChunkGeometryBytes } from './StreamingPolicy.js';
 
 function defaultNow() {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -90,50 +92,97 @@ export function buildBufferGeometryFromLayer(layer, options = {}) {
 
 /**
  * Converts a pure-numeric ChunkResult into assembled Three.js BufferGeometries on the main thread.
+ * When `leaseOptions.bufferOwnership` is provided, geometries are acquired through it as owned leases.
  */
-export function assembleChunkGeometries(chunkResult) {
-  const solidGeometry =
-    chunkResult.positions && chunkResult.positions.length > 0
-      ? buildBufferGeometryFromLayer(
-          {
-            positions: chunkResult.positions,
-            normals: chunkResult.normals,
-            colors: chunkResult.colors,
-            uvs: chunkResult.uvs,
-            metals: chunkResult.metals,
-            indices: chunkResult.indices,
-            bounds: chunkResult.bounds,
-          },
-          { isEmissive: false, isWater: false }
-        )
+export function assembleChunkGeometries(chunkResult, leaseOptions = null) {
+  const owner = leaseOptions && leaseOptions.bufferOwnership ? leaseOptions.bufferOwnership : null;
+  const leasePrefix = leaseOptions && leaseOptions.leasePrefix ? leaseOptions.leasePrefix : chunkResult.key || 'chunk';
+  const leases = [];
+  const createOrLease = (layerName, layer, opts) => {
+    if (!layer || !(layer.positions instanceof Float32Array) || layer.positions.length === 0) {
+      return null;
+    }
+    if (!owner) {
+      return buildBufferGeometryFromLayer(layer, opts);
+    }
+    const acquired = owner.acquire(`${leasePrefix}:${layerName}`, { layer, options: opts });
+    leases.push(acquired);
+    return acquired.geometry;
+  };
+
+  try {
+    const solidGeometry =
+      chunkResult.positions && chunkResult.positions.length > 0
+        ? createOrLease(
+            'solid',
+            {
+              positions: chunkResult.positions,
+              normals: chunkResult.normals,
+              colors: chunkResult.colors,
+              uvs: chunkResult.uvs,
+              metals: chunkResult.metals,
+              indices: chunkResult.indices,
+              bounds: chunkResult.bounds,
+            },
+            { isEmissive: false, isWater: false }
+          )
+        : null;
+
+    const emissiveGeometry = chunkResult.emissiveLayer
+      ? createOrLease('emissive', chunkResult.emissiveLayer, { isEmissive: true, isWater: false })
       : null;
 
-  const emissiveGeometry = chunkResult.emissiveLayer
-    ? buildBufferGeometryFromLayer(chunkResult.emissiveLayer, { isEmissive: true, isWater: false })
-    : null;
+    const subseaGeometry = chunkResult.subseaLayer
+      ? createOrLease('subsea', chunkResult.subseaLayer, { isEmissive: false, isWater: false })
+      : null;
 
-  const subseaGeometry = chunkResult.subseaLayer
-    ? buildBufferGeometryFromLayer(chunkResult.subseaLayer, { isEmissive: false, isWater: false })
-    : null;
+    const waterGeometry = chunkResult.waterLayer
+      ? createOrLease('water', chunkResult.waterLayer, { isEmissive: false, isWater: true })
+      : null;
 
-  const waterGeometry = chunkResult.waterLayer
-    ? buildBufferGeometryFromLayer(chunkResult.waterLayer, { isEmissive: false, isWater: true })
-    : null;
-
-  return {
-    solidGeometry,
-    emissiveGeometry,
-    subseaGeometry,
-    waterGeometry,
-  };
+    const out = {
+      solidGeometry,
+      emissiveGeometry,
+      subseaGeometry,
+      waterGeometry,
+    };
+    if (owner) {
+      out.leases = leases;
+    }
+    return out;
+  } catch (err) {
+    for (let i = 0; i < leases.length; i++) {
+      try {
+        leases[i].release();
+      } catch {
+        // Ignore rollback release error
+      }
+    }
+    throw err;
+  }
 }
 
-function disposePreparedGeometries(prepared) {
+function releaseRawPrepared(prepared) {
   if (!prepared) return;
+  if (Array.isArray(prepared.leases) && prepared.leases.length > 0) {
+    for (let i = 0; i < prepared.leases.length; i++) {
+      prepared.leases[i].release();
+    }
+    return;
+  }
   if (prepared.solidGeometry) prepared.solidGeometry.dispose();
   if (prepared.emissiveGeometry) prepared.emissiveGeometry.dispose();
   if (prepared.subseaGeometry) prepared.subseaGeometry.dispose();
   if (prepared.waterGeometry) prepared.waterGeometry.dispose();
+}
+
+function disposePreparedGeometries(prepared) {
+  if (!prepared) return;
+  if (typeof prepared.release === 'function') {
+    prepared.release();
+    return;
+  }
+  releaseRawPrepared(prepared);
 }
 
 export class FrameUploadQueue {
@@ -150,20 +199,68 @@ export class FrameUploadQueue {
     this.frameBudgetMs = Math.max(0.1, Number(options.frameBudgetMs ?? 1.5));
     this.hardFrameCapMs = Math.max(this.frameBudgetMs, Number(options.hardFrameCapMs ?? 3.0));
     this.maxUploadsPerFrame = Math.max(1, Math.trunc(options.maxUploadsPerFrame ?? 8));
+    this.maxPendingUploads =
+      Number.isInteger(options.maxPendingUploads) && options.maxPendingUploads >= 0
+        ? options.maxPendingUploads
+        : Infinity;
+    this.maxUploadBytesPerFrame =
+      typeof options.maxUploadBytesPerFrame === 'number' &&
+      Number.isFinite(options.maxUploadBytesPerFrame) &&
+      options.maxUploadBytesPerFrame > 0
+        ? options.maxUploadBytesPerFrame
+        : Infinity;
+    this.maxGpuBytes =
+      typeof options.maxGpuBytes === 'number' &&
+      Number.isFinite(options.maxGpuBytes) &&
+      options.maxGpuBytes >= 0
+        ? options.maxGpuBytes
+        : Infinity;
     this.nowFn = typeof options.nowFn === 'function' ? options.nowFn : defaultNow;
     this.onMount = typeof options.onMount === 'function' ? options.onMount : null;
+    this.onMemoryReject = typeof options.onMemoryReject === 'function' ? options.onMemoryReject : null;
+
+    this._bufferScope = options.bufferScope || null;
+    this._bufferOwnership = options.bufferOwnership || null;
+    this._ownsBufferOwnership = false;
+    this._detachScopeDispose = null;
+    if (!this._bufferOwnership && this._bufferScope) {
+      this._bufferOwnership = new BufferOwnership({
+        scope: this._bufferScope,
+        createGeometry: (row) => buildBufferGeometryFromLayer(row.layer, row.options),
+      });
+      this._ownsBufferOwnership = true;
+    }
+    if (this._bufferScope && typeof this._bufferScope.onDispose === 'function') {
+      this._detachScopeDispose = this._bufferScope.onDispose(() => {
+        this._handleScopeDisposed();
+      });
+    }
 
     this._epoch = Number.isInteger(options.initialEpoch) && options.initialEpoch >= 0 ? options.initialEpoch : 0;
     this._queue = [];
     this._byKey = new Map();
     this._dirtyOrder = false;
+    this._leaseSeq = 0;
+    this._activeLeases = new Map();
+    this._activeLeaseByKey = new Map();
+    this._leasedBytes = 0;
+    this.disposed = false;
 
     this.stats = {
       enqueued: 0,
+      rejectedQueueFull: 0,
       uploadedChunks: 0,
+      uploadedBytesTotal: 0,
+      lastFlushBytes: 0,
+      maxFlushBytes: 0,
       droppedStaleChunks: 0,
       cancelledChunks: 0,
       budgetTruncations: 0,
+      byteBudgetTruncations: 0,
+      oversizedUploads: 0,
+      memoryBudgetRejections: 0,
+      peakLeasedGpuBytes: 0,
+      releasedLeases: 0,
       totalFlushCalls: 0,
       lastFlushMs: 0,
       maxFlushMs: 0,
@@ -176,6 +273,91 @@ export class FrameUploadQueue {
 
   get pendingCount() {
     return this._queue.length;
+  }
+
+  get leasedGpuBytes() {
+    return this._leasedBytes;
+  }
+
+  get activeLeaseCount() {
+    return this._activeLeases.size;
+  }
+
+  _finalizeOwnedBufferOwnership() {
+    if (this._ownsBufferOwnership && this._bufferOwnership) {
+      this._bufferOwnership.dispose();
+      this._bufferOwnership = null;
+      this._ownsBufferOwnership = false;
+    }
+    if (this._detachScopeDispose) {
+      this._detachScopeDispose();
+      this._detachScopeDispose = null;
+    }
+  }
+
+  _handleScopeDisposed() {
+    for (const lease of this._activeLeases.values()) {
+      lease.released = true;
+    }
+    this._activeLeases.clear();
+    this._activeLeaseByKey.clear();
+    this._leasedBytes = 0;
+    this._queue.length = 0;
+    this._byKey.clear();
+    this._dirtyOrder = false;
+    if (this._ownsBufferOwnership) {
+      this._bufferOwnership = null;
+      this._ownsBufferOwnership = false;
+    }
+    this._detachScopeDispose = null;
+  }
+
+  _attachLease(key, rawPrepared, fallbackBytes) {
+    const measured = estimateChunkGeometryBytes(rawPrepared);
+    const bytes = measured > 0 ? measured : fallbackBytes;
+    if (this._leasedBytes + bytes > this.maxGpuBytes) {
+      return { ok: false, bytes };
+    }
+    const id = ++this._leaseSeq;
+    const lease = {
+      id,
+      key,
+      bytes,
+      released: false,
+      release: () => {
+        if (lease.released) return;
+        lease.released = true;
+        this._activeLeases.delete(id);
+        if (this._activeLeaseByKey.get(key) === lease) {
+          this._activeLeaseByKey.delete(key);
+        }
+        this._leasedBytes = Math.max(0, this._leasedBytes - lease.bytes);
+        this.stats.releasedLeases += 1;
+        releaseRawPrepared(rawPrepared);
+        if (this.disposed && this._activeLeases.size === 0) {
+          this._finalizeOwnedBufferOwnership();
+        }
+      },
+    };
+    this._activeLeases.set(id, lease);
+    this._leasedBytes += bytes;
+    if (this._leasedBytes > this.stats.peakLeasedGpuBytes) {
+      this.stats.peakLeasedGpuBytes = this._leasedBytes;
+    }
+    rawPrepared.byteLength = bytes;
+    rawPrepared.leaseId = id;
+    rawPrepared.release = lease.release;
+    return { ok: true, lease, bytes };
+  }
+
+  /**
+   * Releases the tracked GPU geometry lease for a mounted chunk key ("cx,cz").
+   */
+  releaseChunk(key) {
+    const lease = this._activeLeaseByKey.get(key);
+    if (!lease) return false;
+    lease.release();
+    return true;
   }
 
   /**
@@ -210,12 +392,18 @@ export class FrameUploadQueue {
    * Enqueues a completed pure-numeric ChunkResult for budgeted main-thread GPU assembly.
    */
   enqueue(chunkResult, priority = 0, mountCallback = null) {
+    if (this.disposed) {
+      return { ok: false, accepted: false, reason: 'queue_disposed' };
+    }
+    if (this._bufferScope?.disposed) {
+      return { ok: false, accepted: false, reason: 'scope_disposed' };
+    }
     if (!chunkResult || typeof chunkResult !== 'object') {
-      return { accepted: false, reason: 'invalid_result' };
+      return { ok: false, accepted: false, reason: 'invalid_result' };
     }
     if (chunkResult.epoch !== this._epoch) {
       this.stats.droppedStaleChunks += 1;
-      return { accepted: false, reason: 'stale_epoch' };
+      return { ok: false, accepted: false, reason: 'stale_epoch' };
     }
     const validation = validateChunkResult(chunkResult);
     if (!validation.ok) {
@@ -224,6 +412,7 @@ export class FrameUploadQueue {
     }
 
     const key = chunkResult.key;
+    const byteLength = estimateChunkGeometryBytes(chunkResult);
     const effPriority = Number.isFinite(priority)
       ? Number(priority)
       : Number.isFinite(chunkResult.priority)
@@ -235,26 +424,35 @@ export class FrameUploadQueue {
       disposePreparedGeometries(existing.prepared);
       existing.result = chunkResult;
       existing.priority = effPriority;
+      existing.byteLength = byteLength;
       existing.stage = 0;
       existing.prepared = null;
+      existing.lease = null;
       existing.mountCallback = mountCallback || existing.mountCallback;
       this._dirtyOrder = true;
-      return { accepted: true, replaced: true, key };
+      return { ok: true, accepted: true, replaced: true, key };
+    }
+
+    if (this._queue.length >= this.maxPendingUploads) {
+      this.stats.rejectedQueueFull += 1;
+      return { ok: false, accepted: false, reason: 'queue_full', key };
     }
 
     const entry = {
       key,
       result: chunkResult,
       priority: effPriority,
+      byteLength,
       stage: 0, // 0 = needs BufferGeometry assembly, 1 = needs scene Mesh mount
       prepared: null,
+      lease: null,
       mountCallback,
     };
     this._queue.push(entry);
     this._byKey.set(key, entry);
     this._dirtyOrder = true;
     this.stats.enqueued += 1;
-    return { accepted: true, replaced: false, key };
+    return { ok: true, accepted: true, replaced: false, key };
   }
 
   /**
@@ -306,22 +504,35 @@ export class FrameUploadQueue {
     const startMs = this.nowFn();
     this.stats.totalFlushCalls += 1;
 
-    if (this._queue.length === 0) {
+    if (this.disposed || this._bufferScope?.disposed || this._queue.length === 0) {
+      if (this._bufferScope?.disposed) {
+        this._handleScopeDisposed();
+      }
       this.stats.lastFlushMs = 0;
+      this.stats.lastFlushBytes = 0;
       return {
         uploadedCount: 0,
+        uploadedBytes: 0,
         mountedRecords: [],
         elapsedMs: 0,
-        remainingCount: 0,
+        remainingCount: this._queue.length,
         truncatedByBudget: false,
+        truncatedByBytes: false,
+        truncatedByMemory: false,
+        rejectedMemoryKeys: [],
+        leasedGpuBytes: this._leasedBytes,
       };
     }
 
     this._ensureSorted();
 
     let uploadedCount = 0;
+    let uploadedBytes = 0;
     let microStepsExecuted = 0;
     let truncatedByBudget = false;
+    let truncatedByBytes = false;
+    let truncatedByMemory = false;
+    const rejectedMemoryKeys = [];
     const mountedRecords = [];
 
     while (this._queue.length > 0 && uploadedCount < this.maxUploadsPerFrame) {
@@ -345,8 +556,70 @@ export class FrameUploadQueue {
         continue;
       }
 
+      if (uploadedCount > 0 && uploadedBytes + head.byteLength > this.maxUploadBytesPerFrame) {
+        truncatedByBytes = true;
+        truncatedByBudget = true;
+        this.stats.byteBudgetTruncations += 1;
+        break;
+      }
+
       if (head.stage === 0) {
-        head.prepared = assembleChunkGeometries(head.result);
+        if (head.byteLength > this.maxGpuBytes) {
+          this._queue.shift();
+          this._byKey.delete(head.key);
+          this.stats.memoryBudgetRejections += 1;
+          rejectedMemoryKeys.push(head.key);
+          if (this.onMemoryReject) {
+            this.onMemoryReject({
+              key: head.key,
+              epoch: head.result.epoch,
+              byteLength: head.byteLength,
+              maxGpuBytes: this.maxGpuBytes,
+              leasedGpuBytes: this._leasedBytes,
+              reason: 'chunk_exceeds_gpu_budget',
+            });
+          }
+          continue;
+        }
+        if (this._leasedBytes + head.byteLength > this.maxGpuBytes) {
+          truncatedByMemory = true;
+          truncatedByBudget = true;
+          this.stats.memoryBudgetRejections += 1;
+          break;
+        }
+
+        const leaseOpts = this._bufferOwnership
+          ? { bufferOwnership: this._bufferOwnership, leasePrefix: `${head.result.epoch}:${head.key}:${this._leaseSeq + 1}` }
+          : null;
+        const rawPrepared = assembleChunkGeometries(head.result, leaseOpts);
+        const attached = this._attachLease(head.key, rawPrepared, head.byteLength);
+        if (!attached.ok) {
+          releaseRawPrepared(rawPrepared);
+          this.stats.memoryBudgetRejections += 1;
+          if (attached.bytes > this.maxGpuBytes) {
+            this._queue.shift();
+            this._byKey.delete(head.key);
+            rejectedMemoryKeys.push(head.key);
+            if (this.onMemoryReject) {
+              this.onMemoryReject({
+                key: head.key,
+                epoch: head.result.epoch,
+                byteLength: attached.bytes,
+                maxGpuBytes: this.maxGpuBytes,
+                leasedGpuBytes: this._leasedBytes,
+                reason: 'chunk_exceeds_gpu_budget',
+              });
+            }
+            continue;
+          }
+          truncatedByMemory = true;
+          truncatedByBudget = true;
+          break;
+        }
+
+        head.prepared = rawPrepared;
+        head.lease = attached.lease;
+        head.byteLength = attached.bytes;
         head.stage = 1;
         microStepsExecuted += 1;
 
@@ -358,26 +631,62 @@ export class FrameUploadQueue {
         }
       }
 
+      if (uploadedCount > 0 && uploadedBytes + head.byteLength > this.maxUploadBytesPerFrame) {
+        truncatedByBytes = true;
+        truncatedByBudget = true;
+        this.stats.byteBudgetTruncations += 1;
+        break;
+      }
+
       this._queue.shift();
       this._byKey.delete(head.key);
 
       const cb = head.mountCallback || this.onMount;
       let mounted = null;
       if (typeof cb === 'function') {
-        mounted = cb(head.result, head.prepared);
+        try {
+          mounted = cb(head.result, head.prepared);
+        } catch (err) {
+          disposePreparedGeometries(head.prepared);
+          throw err;
+        }
+        if (mounted === null) {
+          disposePreparedGeometries(head.prepared);
+        }
       } else {
         mounted = {
           key: head.key,
           epoch: head.result.epoch,
           geometries: head.prepared,
           result: head.result,
+          byteLength: head.byteLength,
+          release: head.prepared?.release || (() => {}),
         };
       }
 
+      if (head.lease && !head.lease.released) {
+        const priorLease = this._activeLeaseByKey.get(head.key);
+        if (priorLease && priorLease !== head.lease) {
+          priorLease.release();
+        }
+        this._activeLeaseByKey.set(head.key, head.lease);
+      }
+
       uploadedCount += 1;
+      uploadedBytes += head.byteLength;
       microStepsExecuted += 1;
       this.stats.uploadedChunks += 1;
+      this.stats.uploadedBytesTotal += head.byteLength;
       mountedRecords.push(mounted);
+
+      if (head.byteLength > this.maxUploadBytesPerFrame) {
+        this.stats.oversizedUploads += 1;
+        if (this._queue.length > 0) {
+          truncatedByBytes = true;
+          truncatedByBudget = true;
+        }
+        break;
+      }
     }
 
     const totalElapsedMs = Math.max(0, this.nowFn() - startMs);
@@ -385,13 +694,22 @@ export class FrameUploadQueue {
     if (totalElapsedMs > this.stats.maxFlushMs) {
       this.stats.maxFlushMs = totalElapsedMs;
     }
+    this.stats.lastFlushBytes = uploadedBytes;
+    if (uploadedBytes > this.stats.maxFlushBytes) {
+      this.stats.maxFlushBytes = uploadedBytes;
+    }
 
     return {
       uploadedCount,
+      uploadedBytes,
       mountedRecords,
       elapsedMs: totalElapsedMs,
       remainingCount: this._queue.length,
       truncatedByBudget,
+      truncatedByBytes,
+      truncatedByMemory,
+      rejectedMemoryKeys,
+      leasedGpuBytes: this._leasedBytes,
     };
   }
 
@@ -408,14 +726,27 @@ export class FrameUploadQueue {
     return {
       epoch: this._epoch,
       pendingCount: this._queue.length,
+      maxPendingUploads: this.maxPendingUploads,
+      maxUploadsPerFrame: this.maxUploadsPerFrame,
+      maxUploadBytesPerFrame: this.maxUploadBytesPerFrame,
+      maxGpuBytes: this.maxGpuBytes,
+      leasedGpuBytes: this._leasedBytes,
+      activeLeases: this._activeLeases.size,
       frameBudgetMs: this.frameBudgetMs,
       hardFrameCapMs: this.hardFrameCapMs,
+      disposed: this.disposed,
       ...this.stats,
     };
   }
 
   dispose() {
+    if (this.disposed) return;
+    this.disposed = true;
     this.clear();
     this.onMount = null;
+    this.onMemoryReject = null;
+    if (this._activeLeases.size === 0) {
+      this._finalizeOwnedBufferOwnership();
+    }
   }
 }
