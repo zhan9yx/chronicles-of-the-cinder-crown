@@ -2,7 +2,12 @@ import {
   Box3, BufferAttribute, BufferGeometry, DynamicDrawUsage, Matrix4, Mesh, Color, ShaderMaterial,
   Vector3,
 } from 'three';
-import { mealThermalProfile, sampleMealTemperature, startMealTemperature } from '../../domain/dining/ThermalStatus.js';
+import {
+  mealThermalProfile,
+  projectMealTemperature,
+  sampleMealTemperature,
+  startMealTemperature,
+} from '../../domain/dining/ThermalStatus.js';
 
 // Measure in the vessel's frame. Camera fitting, parent scale and turntable
 // rotation must not displace the emitter, even on asymmetric trays.
@@ -77,8 +82,10 @@ export function createThermalVisual({root, kind, originY, surfaceFraction = 1}) 
   node.position.set(center.x, originY ?? (bounds.min.y + size.y * surfaceFraction), center.z);
   root.add(node);
   let disposed = false;
-  function update({effect, intensity}, seconds) {
+  function update(state, seconds) {
     if (disposed) return;
+    const effect = state?.effect ?? null;
+    const intensity = Number.isFinite(state?.intensity) ? state.intensity : 0;
     node.visible = effect === (warm ? 'steam' : 'mist') && intensity > 0;
     if (!node.visible) return;
     const t = Number.isFinite(seconds) ? seconds : 0;
@@ -134,8 +141,10 @@ export function createThermalPreview({root, assetId}) {
     assetId === 'c2_dish_goblet_chilled_slime_berry_parfait' ? 0.78 : 0.9;
   const visual = createThermalVisual({root, kind:profile.kind, surfaceFraction});
   if (!visual) return null;
-  return {...profile, dispose:visual.dispose, sample({elapsedSec, ambientC}) {
-    const state = sampleMealTemperature(status, elapsedSec, ambientC);
+  return {...profile, dispose:visual.dispose, sample({elapsedSec, ambientC, projection} = {}) {
+    const state = projection !== undefined
+      ? projectMealTemperature(projection, ambientC)
+      : sampleMealTemperature(status, elapsedSec, ambientC);
     visual.update(state, elapsedSec);
     return state;
   }};

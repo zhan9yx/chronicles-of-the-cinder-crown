@@ -1,4 +1,5 @@
 import { isMealId, plainMealData } from './MealBinding.js';
+import { servingFact } from './MealEffects.js';
 
 const fields = new Set(['actorId','commandId','dishUid','expectedRevision']);
 const count = n => Number.isSafeInteger(n) && n >= 0;
@@ -43,7 +44,7 @@ export function recordServing(state,command,receipts) {
   const {binding} = state;
   const remaining = state.remaining - 1, revision = state.revision + 1;
   const receipt = Object.freeze({actorId:command.actorId,commandId:command.commandId,
-    dishUid:state.dishUid,recipeId:binding.recipeId,tableId:state.tableId,remaining,revision,
+    dishUid:state.dishUid,recipeId:binding.recipeId,tableId:state.tableId ?? null,remaining,revision,
     returnItemId:remaining === 0 ? binding.returnItemId ?? null : null});
   state.commands.push(command);
   state.remaining = remaining;
@@ -54,7 +55,9 @@ export function recordServing(state,command,receipts) {
 
 // The actor/command index is shared across dishes, including empty plates.
 // Only the host transaction publishes the receipt alongside the effect.
-export function commitServing({binding,command,state,transact} = {}) {
+// Optional onFact(fact) runs only on a successful first commit when factContext
+// supplies a valid WorldContext adapter; subscriber errors never roll back state.
+export function commitServing({binding,command,state,transact,onFact,factContext} = {}) {
   if (!validServingCommand(command)) return fail('invalid_command');
   const {actorId,commandId,dishUid,expectedRevision} = command;
   const receipts = state?.receipts, key = servingKey(command);
@@ -85,6 +88,23 @@ export function commitServing({binding,command,state,transact} = {}) {
     revision:state.revision+1,
   });
   const result = transact(plan);
-  if (result?.ok === true && result.receipt != null) return result;
+  if (result?.ok === true && result.receipt != null) {
+    if (result.idempotentReplay !== true && typeof onFact === 'function' && factContext != null) {
+      let factFailed = false;
+      try {
+        const ctx = typeof factContext === 'function' ? factContext(result.receipt, plan) : factContext;
+        if (ctx != null) {
+          const fact = servingFact(result, ctx);
+          if (fact && fact.ok !== false) {
+            onFact(fact);
+          }
+        }
+      } catch {
+        factFailed = true;
+      }
+      if (factFailed) return {...result, projectionFailed:true};
+    }
+    return result;
+  }
   return result?.ok === false && result.reason ? result : fail('transaction_failed');
 }

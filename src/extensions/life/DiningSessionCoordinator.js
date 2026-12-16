@@ -9,6 +9,7 @@ import { validateTextHygiene } from '../../contracts/validators.js';
 import { createInteractionSocketRegistry } from '../../physics/InteractionSocket.js';
 import { TabletopDiningPlatingDirector3D } from '../../systems/TablewareAndDiningPlating3D.js';
 import { isMealId, readMealBinding } from '../../domain/dining/MealBinding.js';
+import { validServingReceipt } from '../../domain/dining/MealEffects.js';
 import {
   commitServing, recordServing, restoreServings, servingKey, validServingCommand,
 } from '../../domain/dining/ServingTransfer.js';
@@ -49,9 +50,12 @@ export class DiningSessionCoordinator {
     this._worldClock = options.worldClock ?? null;
     this._eventBus = options.eventBus ?? null;
     this._authority = options.diningAuthority ?? null;
+    this._onFact = typeof options.onFact === 'function' ? options.onFact : null;
+    this._factContext = typeof options.factContext === 'function' ? options.factContext : null;
     this._baseClimate = {gameSeconds:this._platingDirector.gameSeconds, ambientCAt:this._platingDirector.ambientCAt};
     this._configureTableClimate();
     this._portions = restoreServings();
+    this._singleServingReceipts = new Map();
     this._servingBusy = false;
 
     /** @type {Map<string, object>} tableId -> tableMeta */
@@ -88,9 +92,27 @@ export class DiningSessionCoordinator {
       ?? this._baseClimate.ambientCAt;
   }
 
+  _getOnFact() {
+    return this._onFact ??
+      (typeof this._authority?.onFact === 'function' ? this._authority.onFact : null);
+  }
+
+  _makeFactContext(dish, status) {
+    const provider = this._factContext ??
+      (typeof this._authority?.factContext === 'function' ? this._authority.factContext : null);
+    if (!provider) return null;
+    return (receipt, plan) => provider(receipt, { dish: dish ?? null, status: status ?? null, plan });
+  }
+
   bindServices(services = {}) {
     if (!services || typeof services !== 'object') return this;
     if (services.diningAuthority !== undefined) this._authority = services.diningAuthority;
+    if (services.onFact !== undefined) {
+      this._onFact = typeof services.onFact === 'function' ? services.onFact : null;
+    }
+    if (services.factContext !== undefined) {
+      this._factContext = typeof services.factContext === 'function' ? services.factContext : null;
+    }
     if (services.transactionCoordinator !== undefined) {
       this._transactionCoordinator = services.transactionCoordinator || null;
     }
@@ -626,14 +648,24 @@ export class DiningSessionCoordinator {
         : null);
 
     if (this._inventoryService) {
-      const candidates = [dishItemId, cookedDish?.recipeId, request.recipeId].filter(isNonEmptyString);
       let deductedId = null;
-      for (const cid of candidates) {
-        if (this._inventoryService.hasItem(actorId, cid, 1)) {
-          const rem = this._inventoryService.removeItems(actorId, [{ itemId: cid, quantity: 1 }]);
-          if (rem.ok) {
-            deductedId = cid;
-            break;
+      if (isMealId(cookedDish?.instanceId)) {
+        const instEntry = this._inventoryService.getEntryByInstanceId?.(actorId, cookedDish.instanceId);
+        if (instEntry) {
+          const rem = this._inventoryService.removeItems(actorId, [
+            { itemId: instEntry.id, instanceId: cookedDish.instanceId, quantity: 1 },
+          ]);
+          if (rem.ok) deductedId = instEntry.id;
+        }
+      } else {
+        const candidates = [dishItemId, cookedDish?.recipeId, request.recipeId].filter(isNonEmptyString);
+        for (const cid of candidates) {
+          if (this._inventoryService.hasItem(actorId, cid, 1)) {
+            const rem = this._inventoryService.removeItems(actorId, [{ itemId: cid, quantity: 1 }]);
+            if (rem.ok) {
+              deductedId = cid;
+              break;
+            }
           }
         }
       }
@@ -757,8 +789,14 @@ export class DiningSessionCoordinator {
         return {ok:false,reason:'dish_mismatch'};
       const state = opened ?? {dishUid,binding,dish:structuredClone(dish),ownerId:source.ownerId,
         tableId:table.tableId,remaining:binding.portions,revision:0,commands:[]};
-      return commitServing({binding,command,state:{...state,receipts},
-        transact:plan => this._commitPortion(state,plan)});
+      return commitServing({
+        binding,
+        command,
+        state: { ...state, receipts },
+        transact: (plan) => this._commitPortion(state, plan),
+        onFact: this._getOnFact(),
+        factContext: this._makeFactContext(state.dish, state.dish.thermalStatus),
+      });
     } catch {
       return {ok:false,reason:'invalid_meal_source'};
     } finally {
@@ -775,7 +813,10 @@ export class DiningSessionCoordinator {
     let receipt;
     try {
       if (state.revision === 0) {
-        const debit = inventory.removeItems(state.ownerId,[{itemId:plan.foodItemId,quantity:1}],quiet);
+        const removeSpec = isMealId(state.dish?.instanceId)
+          ? { itemId: plan.foodItemId, instanceId: state.dish.instanceId, quantity: 1 }
+          : { itemId: plan.foodItemId, quantity: 1 };
+        const debit = inventory.removeItems(state.ownerId, [removeSpec], quiet);
         if (!debit.ok) throw debit;
         events.push(...debit.events);
       }
@@ -785,7 +826,8 @@ export class DiningSessionCoordinator {
         events.push(...credit.events);
       }
       const effect = cooking.consumeMeal(structuredClone(state.dish),{
-        alreadyConsumedFromInventory:true,partyCompanionIds:[plan.command.actorId],
+        alreadyConsumedFromInventory:true,actorId:plan.command.actorId,
+        partyCompanionIds:[plan.command.actorId],suppressServingReceipt:true,
       });
       if (effect?.ok !== true) throw effect;
       receipt = recordServing(state,plan.command,this._portions.receipts);
@@ -815,7 +857,30 @@ export class DiningSessionCoordinator {
       return { ok: false, code: 'SESSION_TEARDOWN', reason: 'DiningSessionCoordinator is disposed' };
     }
     const actorId = isNonEmptyString(options.actorId) ? options.actorId.trim() : 'player';
+    const hasCommandId = Object.hasOwn(options, 'commandId') && options.commandId !== undefined;
+    if (hasCommandId && !isMealId(options.commandId)) {
+      return { ok: false, code: 'INVALID_REQUEST', reason: 'invalid_command' };
+    }
+    const explicitCommandId = hasCommandId ? options.commandId : null;
     const session = this._sessionsByActor.get(actorId);
+    if (explicitCommandId) {
+      const rKey = servingKey({ actorId, commandId: explicitCommandId });
+      const previous = this._portions.receipts.get(rKey);
+      if (previous) {
+        const activeDishUid = session?.currentServing
+          ? (session.currentServing.dishInstance?.instanceId ||
+             session.currentServing.dishInstance?.uid ||
+             session.currentServing.servingId)
+          : null;
+        const requestedDishUid = isMealId(options.servingId)
+          ? options.servingId
+          : activeDishUid ?? previous.command?.dishUid;
+        return commitServing({
+          command: { actorId, commandId: explicitCommandId, dishUid: requestedDishUid, expectedRevision: 0 },
+          state: { receipts: this._portions.receipts },
+        });
+      }
+    }
     if (!session || !session.currentServing) {
       return {
         ok: false,
@@ -827,25 +892,96 @@ export class DiningSessionCoordinator {
     const serving = session.currentServing;
     const order = this._platingDirector.getOrderByServingId?.(serving.servingId);
     const servedTemperature = order?.dishThermalStatus ?? null;
-    this._platingDirector.advanceSeatConsumption3D(serving.servingId, 1.0);
+    const dishUid = serving.dishInstance?.instanceId || serving.dishInstance?.uid || serving.servingId;
+    const recipeId = isMealId(serving.recipeId) ? serving.recipeId : dishUid;
+    const foodItemId = isMealId(serving.dishInstance?.itemId)
+      ? serving.dishInstance.itemId
+      : recipeId;
+    const commandId = explicitCommandId ?? `cmd_consume_${serving.servingId}`;
+    const command = { actorId, commandId, dishUid, expectedRevision: 0 };
+    const binding = Object.freeze({ version: 1, foodItemId, recipeId, portions: 1 });
+    const state = {
+      dishUid,
+      ownerId: actorId,
+      tableId: session.tableId,
+      dish: serving.dishInstance ?? null,
+      binding,
+      remaining: 1,
+      revision: 0,
+      commands: [],
+    };
+    const cooking = this._cookingSystem;
+    const beforeCooking = cooking && typeof cooking.consumeMeal === 'function'
+      ? {
+          cookedDishes: Array.isArray(cooking.cookedDishes) ? cooking.cookedDishes.slice() : undefined,
+          activeMealBuff: cooking.activeMealBuff,
+          companionTableAffinity: cooking.companionTableAffinity
+            ? structuredClone(cooking.companionTableAffinity)
+            : undefined,
+        }
+      : null;
+    const restoreCooking = () => {
+      if (!cooking || !beforeCooking) return;
+      if (beforeCooking.cookedDishes !== undefined) cooking.cookedDishes = beforeCooking.cookedDishes;
+      cooking.activeMealBuff = beforeCooking.activeMealBuff;
+      if (beforeCooking.companionTableAffinity !== undefined) {
+        cooking.companionTableAffinity = beforeCooking.companionTableAffinity;
+      }
+    };
 
     let buffResult = null;
-    if (this._cookingSystem && typeof this._cookingSystem.consumeMeal === 'function') {
-      const dishPayload = serving.dishInstance
-        ? {...serving.dishInstance,thermalStatus:servedTemperature} : serving.recipeId;
-      buffResult = this._cookingSystem.consumeMeal(dishPayload, {
-        ...(options.partyContext || {}),
-        alreadyConsumedFromInventory: true,
-        servedTemperature,
-      });
+    const committed = commitServing({
+      binding,
+      command,
+      state: { ...state, receipts: this._portions.receipts },
+      transact: (plan) => {
+        try {
+          if (cooking && typeof cooking.consumeMeal === 'function') {
+            const dishPayload = serving.dishInstance
+              ? { ...serving.dishInstance, thermalStatus: servedTemperature }
+              : serving.recipeId;
+            buffResult = cooking.consumeMeal(dishPayload, {
+              ...(options.partyContext || {}),
+              actorId,
+              alreadyConsumedFromInventory: true,
+              servedTemperature,
+              suppressServingReceipt: true,
+            });
+            if (buffResult?.ok === false && (serving.dishInstance || buffResult.reason !== 'dish_not_found')) {
+              restoreCooking();
+              return { ok: false, reason: buffResult.reason || 'consume_failed' };
+            }
+          }
+          const receipt = recordServing(state, plan.command, this._portions.receipts);
+          this._singleServingReceipts.set(servingKey(plan.command), {
+            command: plan.command,
+            receipt,
+          });
+          return { ok: true, receipt };
+        } catch (error) {
+          restoreCooking();
+          return { ok: false, reason: error?.code ?? error?.reason ?? 'transaction_failed' };
+        }
+      },
+      onFact: this._getOnFact(),
+      factContext: this._makeFactContext(serving.dishInstance, servedTemperature),
+    });
+    if (!committed.ok || committed.idempotentReplay === true) {
+      return committed;
     }
 
+    let projectionFailed = Boolean(committed.projectionFailed);
     let clearedTableware = [];
-    if (options.clearTableware !== false) {
-      clearedTableware = this._platingDirector.clearFinishedTableware3D({
-        servingId: serving.servingId,
-        forceClearUnfinished: true,
-      });
+    try {
+      this._platingDirector.advanceSeatConsumption3D(serving.servingId, 1.0);
+      if (options.clearTableware !== false) {
+        clearedTableware = this._platingDirector.clearFinishedTableware3D({
+          servingId: serving.servingId,
+          forceClearUnfinished: true,
+        });
+      }
+    } catch {
+      projectionFailed = true;
     }
 
     session.currentServing = null;
@@ -862,10 +998,13 @@ export class DiningSessionCoordinator {
       actorId,
       servingId: serving.servingId,
       recipeId: serving.recipeId,
+      dishUid,
+      receipt: committed.receipt,
       buffResult,
       activeMealBuff: buffResult?.activeMealBuff || this._cookingSystem?.activeMealBuff || null,
       clearedTablewareCount: clearedTableware.length,
       seatReleased,
+      ...(projectionFailed ? { projectionFailed: true } : {}),
     };
   }
 
@@ -950,6 +1089,13 @@ export class DiningSessionCoordinator {
       activeSessions,
       servings: Array.from(this._portions.dishes.values(),({dishUid,ownerId,tableId,dish,binding,revision,commands}) =>
         structuredClone({dishUid,ownerId,tableId,dish,binding,revision,commands})),
+      ...(this._singleServingReceipts.size > 0
+        ? {
+            consumedReceipts: Array.from(this._singleServingReceipts.values(), (row) =>
+              structuredClone(row)
+            ),
+          }
+        : {}),
       plating: this._platingDirector.serializeState(),
     };
     const hygiene = validateTextHygiene(snapshot, 'DiningSessionCoordinator.serialize');
@@ -969,10 +1115,34 @@ export class DiningSessionCoordinator {
   restore(snapshot = {}) {
     if (!snapshot || typeof snapshot !== 'object') return this;
     const portions = this.validateServings(snapshot,this._cookingSystem?.cookedDishes);
+    const singleReceipts = new Map();
+    if (snapshot.consumedReceipts !== undefined) {
+      if (!Array.isArray(snapshot.consumedReceipts)) {
+        throw TypeError('Invalid saved serving receipts');
+      }
+      for (const entry of snapshot.consumedReceipts) {
+        if (!entry || typeof entry !== 'object' || !validServingCommand(entry.command) ||
+            !validServingReceipt(entry.receipt)) {
+          throw TypeError('Invalid saved serving receipt');
+        }
+        const rKey = servingKey(entry.command);
+        if (singleReceipts.has(rKey) || portions.receipts.has(rKey)) {
+          throw TypeError('Duplicate saved serving receipt');
+        }
+        singleReceipts.set(rKey, {
+          command: Object.freeze({ ...entry.command }),
+          receipt: Object.freeze({ ...entry.receipt }),
+        });
+      }
+    }
     for (const actorId of Array.from(this._sessionsByActor.keys())) {
       this.leaveTable(actorId);
     }
     this._portions = portions;
+    this._singleServingReceipts = singleReceipts;
+    for (const [rKey, row] of singleReceipts) {
+      this._portions.receipts.set(rKey, row);
+    }
     this._receiptsByCommandId.clear();
     this._receiptsByServingId.clear();
 
@@ -1016,7 +1186,10 @@ export class DiningSessionCoordinator {
       this.leaveTable(actorId);
     }
     this._portions = restoreServings();
+    this._singleServingReceipts.clear();
     this._authority = null;
+    this._onFact = null;
+    this._factContext = null;
     this._worldClock = null;
     this._configureTableClimate();
     this._receiptsByCommandId.clear();
