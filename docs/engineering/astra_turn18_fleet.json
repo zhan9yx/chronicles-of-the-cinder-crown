@@ -1,0 +1,883 @@
+[
+  {
+    "id": "WP-18A",
+    "dimension": "context",
+    "title": "复用世界身份、日历与命名随机流",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/domain/world/WorldContext.js",
+      "src/domain/population/ResidentScheduleAndLivelihoodService.js",
+      "tests/turn18-context.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/core/IdentityIds.js",
+      "src/time/WorldClock.js",
+      "src/time/CalendarRules.js",
+      "src/time/WorldTimeAdapters.js",
+      "src/world/generation/WorldRngStreams.js",
+      "src/ai/ecology/CampSimulation.js",
+      "src/domain/quests/signals/QuestSignals.js"
+    ],
+    "referenceExemplar": "同一世界两份同款食物、同一居民跨 21:30 换班。打乱区域和演员求值顺序，次日同一决策抽样相同。 样例写入 tests/turn18-context.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-context.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/world/WorldContext.js src/domain/population/ResidentScheduleAndLivelihoodService.js tests/turn18-context.test.js",
+      "npm run eng:copy-ip -- --strict src/domain/world/WorldContext.js src/domain/population/ResidentScheduleAndLivelihoodService.js tests/turn18-context.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现 §4.1 全部五个命名导出。无可变全局和额外时钟。校验纯字段、非有限数、含分隔符及跨世界身份，返回冻结快照。居民排程优先读规范上下文，保留按小时调用及跨午夜边界。命名流 fork 后再按用途和非负整数序号取样，别推进父流。测暂停、长跳、闰日或年界、冲突 ID 与非法事实。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18B",
+    "dimension": "effects",
+    "title": "单一效果定义、合成、来源和到期判定",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/domain/world/StatusEffects.js",
+      "tests/turn18-statuses.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/combat/effects/EffectPlan.js",
+      "src/combat/effects/EffectTiming.js",
+      "src/domain/dining/ThermalStatus.js",
+      "src/domain/world/WorldRegistry.js"
+    ],
+    "referenceExemplar": "两件不同来源的保暖叠加，脱下一件仅撤销其贡献；物品温热的 expiry 恰等于当前秒时查询失效。 样例写入 tests/turn18-statuses.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-statuses.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/world/StatusEffects.js tests/turn18-statuses.test.js",
+      "npm run eng:copy-ip -- --strict src/domain/world/StatusEffects.js tests/turn18-statuses.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。按 §4.2 实现 compileStatuses。只收纯数据，定义与实例分开，不依赖同波 A。apply 校验目标类型、单位与来源，remove 幂等，拒绝冲突定义和非法存档。快照和输入不共享可变引用。测不同时序、上限、倍率先后、无效多编辑零写入、跨暂停与非法时长。给后续调用方稳定的 active 行，禁止新增循环或接管战斗毫秒。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18C",
+    "dimension": "environment",
+    "title": "合并地表位值，统一环境、热、气流与遮蔽采样",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/physics/SurfaceTypes.js",
+      "src/physics/SpatialWorld.js",
+      "src/physics/SurfaceRegistry.js",
+      "src/physics/BuildingPhysics.js",
+      "src/physics/HullCollision.js",
+      "src/world/EnvironmentSample.js",
+      "src/world/AmbientTemperature.js",
+      "tests/turn18-environment.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/world/UnifiedOpenWorldDirector.js",
+      "src/world/botany/PlantWind.js",
+      "src/world/hearth/HearthCycle.js",
+      "src/engine/SeasonsAndDynamicWeather3D.js",
+      "src/time/CalendarRules.js"
+    ],
+    "referenceExemplar": "同一坐标从露天雨中移动到屋檐、再靠近火炉；熄灭后温度恢复，楼上不穿墙取暖。 样例写入 tests/turn18-environment.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-environment.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/physics/SurfaceTypes.js src/physics/SpatialWorld.js src/physics/SurfaceRegistry.js src/physics/BuildingPhysics.js src/physics/HullCollision.js src/world/EnvironmentSample.js src/world/AmbientTemperature.js tests/turn18-environment.test.js",
+      "npm run eng:copy-ip -- --strict src/physics/SurfaceTypes.js src/physics/SpatialWorld.js src/physics/SurfaceRegistry.js src/physics/BuildingPhysics.js src/physics/HullCollision.js src/world/EnvironmentSample.js src/world/AmbientTemperature.js tests/turn18-environment.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。四处常量统一 import 与旧名 re-export，Hull 的 SURFACE_FLAGS 和两个域标量保持完全兼容。实现 §4.3 sampleEnvironment 以及现有 createAmbientTemperature 的适配。保留现有海平面曲线与天气别名，增加可说明的高度、风、遮蔽和有界局部热贡献；热源可见性由调用者先筛。测同对象改坐标、Y、天气、缓存、无热源、非有限值和位掩码等价。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18D",
+    "dimension": "render",
+    "title": "按现有预算启用等价的分块 worker 和有限上传",
+    "worker": "neon-xhigh",
+    "wave": 1,
+    "dependsOn": [],
+    "writePaths": [
+      "src/workers/StreamingPolicy.js",
+      "src/workers/ChunkWorkerPool.js",
+      "src/workers/FrameUploadQueue.js",
+      "src/world/MicroVoxelDioramaBuilder.js",
+      "src/world/UnifiedOpenWorldDirector.js",
+      "tests/turn18-streaming.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/workers/ChunkBuildProtocol.js",
+      "src/workers/VoxelChunkWorker.js",
+      "src/world/wonders/WonderChunk.js",
+      "src/engine/RenderBudget.js",
+      "src/engine/ShaderQuality.js",
+      "src/core/asset_runtime/DesktopRenderBudgetManager.js",
+      "src/core/geometry/BufferOwnership.js"
+    ],
+    "referenceExemplar": "小块同种子同步与 worker 对比，包含奇观边缘或明确回退。切种子后旧包迟到不上传，禁用 worker 仍可进入。 样例写入 tests/turn18-streaming.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-streaming.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/workers/StreamingPolicy.js src/workers/ChunkWorkerPool.js src/workers/FrameUploadQueue.js src/world/MicroVoxelDioramaBuilder.js src/world/UnifiedOpenWorldDirector.js tests/turn18-streaming.test.js",
+      "npm run eng:copy-ip -- --strict src/workers/StreamingPolicy.js src/workers/ChunkWorkerPool.js src/workers/FrameUploadQueue.js src/world/MicroVoxelDioramaBuilder.js src/world/UnifiedOpenWorldDirector.js tests/turn18-streaming.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。导出 streamingOptions({enabled,budget,capabilities})，Director 接收 options.streaming 转入已有 ChunkStreamer3D。沿用池、队列、epoch、预算与显存租约，限制排队与每帧字节，记录同步回退原因。检查 worker 生产请求能否重建高度、AO、表面、导航和奇观，不能等价的块走同步，禁止整图默认开启。用假的 worker 端点和微型真实协议包测取消、抛错、回收、队列上限。不要导入全目录或替换构网算法。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18E",
+    "dimension": "reactions",
+    "title": "统一接触规则和现有地表反应查询",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18B",
+      "WP-18C"
+    ],
+    "writePaths": [
+      "src/domain/world/ContactRules.js",
+      "src/rules/expansions/SurfaceRules.js",
+      "src/rules/expansions/ExpandedGrimoireSpells.js",
+      "src/rules/ProgressionLootAndMerchants.js",
+      "tests/turn18-contacts.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/domain/world/StatusEffects.js",
+      "src/world/EnvironmentSample.js",
+      "src/rules/DnD5eCombatAndSpells.js",
+      "src/world/hearth/HearthCycle.js",
+      "src/world/interaction/AtomicSpec.js"
+    ],
+    "referenceExemplar": "热接触点着干木，湿木不着，雨淋灭火，循环邻接只处理一次；战斗油面受火和冰瓮灭火保留原结果。 样例写入 tests/turn18-contacts.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-contacts.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/world/ContactRules.js src/rules/expansions/SurfaceRules.js src/rules/expansions/ExpandedGrimoireSpells.js src/rules/ProgressionLootAndMerchants.js tests/turn18-contacts.test.js",
+      "npm run eng:copy-ip -- --strict src/domain/world/ContactRules.js src/rules/expansions/SurfaceRules.js src/rules/expansions/ExpandedGrimoireSpells.js src/rules/ProgressionLootAndMerchants.js tests/turn18-contacts.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现 §4.3 resolveContacts、contactEffects。导出 sampleDrive({wind,axis}) 返回有限有符号转速 rad/s 供 I 读取。整理纯表到 SurfaceRules，保留 ELEMENTAL_SURFACE_COMBOS 与 resolveAdvancedSurfaceCombo 原导出和数据含义，明确区分上下文差异。扩充共用 lookupSurface({surface,trigger,context}) 返回 {next,remove,combo} 或 null，供 J 与旧道具调用，旧代码只应用一次。禁止依赖重型游戏入口。测试多源先后无关、截断、重复、水火优先级、无燃料与不可见目标。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18F",
+    "dimension": "dining",
+    "title": "把冷热与食用收益分离并改用通用效果",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18B",
+      "WP-18C"
+    ],
+    "writePaths": [
+      "src/domain/dining/MealEffects.js",
+      "src/domain/dining/ThermalStatus.js",
+      "src/domain/dining/ServingTransfer.js",
+      "src/extensions/life/DiningSessionCoordinator.js",
+      "src/systems/FishingAndCookingSystem.js",
+      "src/core/asset_runtime/ThermalVisual.js",
+      "tests/turn18-meals.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/domain/world/StatusEffects.js",
+      "src/world/EnvironmentSample.js",
+      "src/systems/TablewareAndDiningPlating3D.js",
+      "src/rules/CombatMathAndAffixLootV10.js",
+      "tests/turn17-thermal.test.js"
+    ],
+    "referenceExemplar": "端出辣味热菜与冷甜品，搬运、旧档、自然过期、成功吃一份、重复吃失败；热菜只为真实食用者产生保暖。 样例写入 tests/turn18-meals.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-meals.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/domain/dining/MealEffects.js src/domain/dining/ThermalStatus.js src/domain/dining/ServingTransfer.js src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/core/asset_runtime/ThermalVisual.js tests/turn18-meals.test.js",
+      "npm run eng:copy-ip -- --strict src/domain/dining/MealEffects.js src/domain/dining/ThermalStatus.js src/domain/dining/ServingTransfer.js src/extensions/life/DiningSessionCoordinator.js src/systems/FishingAndCookingSystem.js src/core/asset_runtime/ThermalVisual.js tests/turn18-meals.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现 §4 mealEffects、mealRows、servingFact(receipt,context) 及 consumptionEdits(fact) 返回 B 的 edits。context 带 frame、food、actor、status，food/actor 是 A 的主体，actor.id 在适配前由调用者另传 context.actorId。保留旧函数签名与 profile 数值，过期和蒸汽投影经 B，兼容冷盘无数据；禁止另存一份状态。权威消费提交点可选 onFact，迁移两条真实食用入口到同一个凭证语义。原营养计时保持唯一。给烹饪与餐桌提供可注入的实接示例，测取消、重放、过期、换天气和卸载。 servingFact 仅在可核对的成功领域凭证上出具；新实例使用已有库存实例身份，无唯一 ID 的聚合堆不附加可交易效果。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18G",
+    "dimension": "agency",
+    "title": "从可观测事实、性格与记忆提出合法行为",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18B",
+      "WP-18C"
+    ],
+    "writePaths": [
+      "src/ai/DecisionPolicy.js",
+      "src/ai/ecology/MonsterTactics.js",
+      "src/ai/ecology/CampSimulation.js",
+      "src/ai/ecology/families/WildPopulation.js",
+      "src/ai/npc/NpcUtilityPlanner.js",
+      "src/ai/npc/LivingNpcEngine.js",
+      "tests/turn18-decisions.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/domain/world/StatusEffects.js",
+      "src/world/EnvironmentSample.js",
+      "src/ai/ecology/CampPerception.js",
+      "src/ai/ecology/families/CampDuties.js",
+      "src/ai/npc/NpcKnowledge.js",
+      "src/ai/npc/WitnessAndDisposition.js",
+      "src/domain/population/HouseholdGraphGenerator.js"
+    ],
+    "referenceExemplar": "夜行群体遇一份有主食物。饥饿与胆量影响争抢、示警、分享或冲突；同一敌情下谨慎个体与高协作个体选择不同。 样例写入 tests/turn18-decisions.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-decisions.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/ai/DecisionPolicy.js src/ai/ecology/MonsterTactics.js src/ai/ecology/CampSimulation.js src/ai/ecology/families/WildPopulation.js src/ai/npc/NpcUtilityPlanner.js src/ai/npc/LivingNpcEngine.js tests/turn18-decisions.test.js",
+      "npm run eng:copy-ip -- --strict src/ai/DecisionPolicy.js src/ai/ecology/MonsterTactics.js src/ai/ecology/CampSimulation.js src/ai/ecology/families/WildPopulation.js src/ai/npc/NpcUtilityPlanner.js src/ai/npc/LivingNpcEngine.js tests/turn18-decisions.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。按 §4.3 从 DecisionPolicy 导出 chooseIntent。self.values 统一 intelligence、morale、hunger、boldness、sociability，known 为带 key、observedAt、expiresAt 的本地记录，roll(purpose,ordinal) 只解平局。复用已有感知预算、记忆与职责预订，给营地、野外和 NPC 各接一个真实调用点。只发提案，抢夺失败与见证后果来自确认事件。保存既有 AI 快照兼容，测失忆、夜昼、低高智能同属性、无候选与无视野，禁止全图扫描。 营地持久记忆以已有快照保存，新增字段旧档缺省中性。让口粮争用的赢家、失败者和见证者读取事实，决定下次协作、退让或敌对意向。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18H",
+    "dimension": "body",
+    "title": "打通族群变体、专属动作、通用骨架和穿戴能力",
+    "worker": "neon-xhigh",
+    "wave": 2,
+    "dependsOn": [
+      "WP-18A"
+    ],
+    "writePaths": [
+      "src/core/creature_motion/BodyBindings.js",
+      "src/core/creature_motion/CreatureActions.js",
+      "src/core/creature_motion/CreatureMotionDriver.js",
+      "src/core/creature_motion/FamilyVisuals.js",
+      "src/avatar/WearablePreview.js",
+      "src/avatar/WearableMounts.js",
+      "src/app/FamilyRuntime.js",
+      "docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md",
+      "tests/turn18-body.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/ai/ecology/FamilyCatalog.js",
+      "src/ai/ecology/VariantSpawner.js",
+      "src/core/VoxelV3RigKernel.js",
+      "src/core/creature_motion/MotionVariants.js",
+      "src/core/creature_motion/MotionFit.js",
+      "src/registry/ReviewedMotionFits.js",
+      "src/avatar/WearableAvatarExemplar.js"
+    ],
+    "referenceExemplar": "同族两种体型共享 walk，只有声明相应关节的变体能做警觉回头。独立头部装具换体型仍跟随，缺节点报告具体原因。 同步更新 docs/voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-body.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/core/creature_motion/BodyBindings.js src/core/creature_motion/CreatureActions.js src/core/creature_motion/CreatureMotionDriver.js src/core/creature_motion/FamilyVisuals.js src/avatar/WearablePreview.js src/avatar/WearableMounts.js src/app/FamilyRuntime.js tests/turn18-body.test.js",
+      "npm run eng:copy-ip -- --strict src/core/creature_motion/BodyBindings.js src/core/creature_motion/CreatureActions.js src/core/creature_motion/CreatureMotionDriver.js src/core/creature_motion/FamilyVisuals.js src/avatar/WearablePreview.js src/avatar/WearableMounts.js src/app/FamilyRuntime.js tests/turn18-body.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。导出 compileBodyBindings(definitions) 返回 resolve({entry,variant,nodes})，给出 {actions,motionFit,wearable,gaps}。声明优先，沿用 31 动作/别名和通用 clip，扩展专属动作映射到兼容的已有姿态与驱动变体，不能只修改菜单。族群与展馆穿戴复用，缺骨、重复、缺 createInstance、静态旧服饰和释放有明确处理。保留已有精确旧适配，新增能力不得靠 ID 正则。小型真实骨架与独立缓冲测试。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18I",
+    "dimension": "facilities",
+    "title": "物品与设施走同一授权、物理接触和机构投影",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18C",
+      "WP-18E",
+      "WP-18G"
+    ],
+    "writePaths": [
+      "src/app/FacilityInputs.js",
+      "src/app/AtomicWorld.js",
+      "src/app/WorldFacilities.js",
+      "src/world/interaction/FacilityActions.js",
+      "src/core/asset_runtime/KineticAndWaterDriver.js",
+      "src/world/machinery/ActuatorProjection.js",
+      "docs/voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md",
+      "tests/turn18-facilities.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/world/EnvironmentSample.js",
+      "src/domain/world/ContactRules.js",
+      "src/ai/DecisionPolicy.js",
+      "src/world/interaction/InteractionAuthority.js",
+      "src/world/interaction/AtomicSpec.js",
+      "src/world/interaction/AtomicTransfer.js",
+      "src/world/hearth/HearthCycle.js",
+      "src/world/machinery/ActuatorSweep.js",
+      "src/ai/npc/WitnessAndDisposition.js"
+    ],
+    "referenceExemplar": "木柴入炉、点火、温升、烧尽或遇水熄灭；另一人抢同一口食物仅一次成功并留下见证。钟表按小时，风车按局部风转动。 同步更新 docs/voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-facilities.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/FacilityInputs.js src/app/AtomicWorld.js src/app/WorldFacilities.js src/world/interaction/FacilityActions.js src/core/asset_runtime/KineticAndWaterDriver.js src/world/machinery/ActuatorProjection.js tests/turn18-facilities.test.js",
+      "npm run eng:copy-ip -- --strict src/app/FacilityInputs.js src/app/AtomicWorld.js src/app/WorldFacilities.js src/world/interaction/FacilityActions.js src/core/asset_runtime/KineticAndWaterDriver.js src/world/machinery/ActuatorProjection.js tests/turn18-facilities.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现 §4.3 两个导出，复用既有世界设施、真实烟道、库存和机关状态。成功命令及不可重复的状态转变通过 options.onFact 发事实。保留旋转、齿轮、钟表等旧驱动，显式带 wind 绑定的独立子件才采样 sampleDrive。新增自动意图仍校验所有权、租约、可见性，抢夺仅对显式授权目标开放。不能直接写库存或绕过战斗限制。测无燃料、无排烟、空壳、重复提交、争用、断连及水火边界。 对外 onFact 只在 AtomicWorld 的成功出口发一次，PlantWorld 的 gather 交 K，禁止两处代发。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18J",
+    "dimension": "combat",
+    "title": "统一双模式策略、条件读取和战斗环境接触",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18B",
+      "WP-18E",
+      "WP-18G"
+    ],
+    "writePaths": [
+      "src/combat/effects/EncounterConditions.js",
+      "src/app/LiveEncounter.js",
+      "src/rules/DnD5eCombatAndSpells.js",
+      "src/rules/CombatMathAndAffixLootV10.js",
+      "src/network/HostRaidEncounter.js",
+      "tests/turn18-encounter.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/domain/world/StatusEffects.js",
+      "src/ai/DecisionPolicy.js",
+      "src/rules/expansions/SurfaceRules.js",
+      "src/domain/world/ContactRules.js",
+      "src/combat/effects/EffectPlan.js",
+      "src/combat/effects/EffectTiming.js",
+      "src/combat/hybrid/EncounterSkills.js",
+      "src/domain/combat/CombatService.js"
+    ],
+    "referenceExemplar": "同一已注册命中技能在回合与实时触发一次条件，切换后余时等价；提高 intelligence 改变目标选择，撤销动作和免疫不生效。 样例写入 tests/turn18-encounter.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-encounter.test.js tests/effect-plan.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/combat/effects/EncounterConditions.js src/app/LiveEncounter.js src/rules/DnD5eCombatAndSpells.js src/rules/CombatMathAndAffixLootV10.js src/network/HostRaidEncounter.js tests/turn18-encounter.test.js",
+      "npm run eng:copy-ip -- --strict src/combat/effects/EncounterConditions.js src/app/LiveEncounter.js src/rules/DnD5eCombatAndSpells.js src/rules/CombatMathAndAffixLootV10.js src/network/HostRaidEncounter.js tests/turn18-encounter.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。导出 encounterConditions(catalog) 生成至少一条真实技能规则、combatRows(unit,conditionState,frame) 只读投影及 contactFromHit(receipt,context)。接 LiveEncounter、主机战斗和 _computeHostileTurnPlan，显式外部规则优先，已有 condition delta 排除重复，保留 CombatService 唯一结算。让一个条件真正影响合法候选评分，投影一种药剂或行会来源并证明不双加。战斗表面查 E 的共享 lookup；只将已结算作用以可选 onFact 投到世界。测试低高智力、空候选、友军、暂停与命中重放。 从 EncounterConditions 另导出 createConditionProjection，LiveEncounter 与 HostRaidEncounter 都调用同一实现，主机经可选末尾 options.onFact 对接 R，快照沿用原 owner。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18K",
+    "dimension": "worldgen",
+    "title": "确定性地点与可采资源贯通荒野和区域再进入",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18C",
+      "WP-18G"
+    ],
+    "writePaths": [
+      "src/world/placement/SiteSubjects.js",
+      "src/world/topology/WildernessPlanner.js",
+      "src/app/WildernessStream.js",
+      "src/app/PlantWorld.js",
+      "tests/turn18-sites.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/world/EnvironmentSample.js",
+      "src/ai/DecisionPolicy.js",
+      "src/world/placement/SiteRules.js",
+      "src/world/placement/PlacementCandidates.js",
+      "src/world/topology/SettlementTopology.js",
+      "src/world/botany/PlantSource.js",
+      "src/world/wonders/WonderScope.js",
+      "src/world/regions/RegionCheckpointManager.js"
+    ],
+    "referenceExemplar": "湿地边缘出现可采集植物。主城保护圈、陡坡和保留走廊不生成，跨相邻区只归属一次；采走、卸载再入不能复制。 样例写入 tests/turn18-sites.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-sites.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/placement/SiteSubjects.js src/world/topology/WildernessPlanner.js src/app/WildernessStream.js src/app/PlantWorld.js tests/turn18-sites.test.js",
+      "npm run eng:copy-ip -- --strict src/world/placement/SiteSubjects.js src/world/topology/WildernessPlanner.js src/app/WildernessStream.js src/app/PlantWorld.js tests/turn18-sites.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。导出 siteSubject(site,context) 和 gatherFact(receipt,context)，用既有 planRegion、候选规则和 PlantWorld 已确认的收成。以命名分流和规范区域键生成带能力的实例，仅新生成配置启用，保留原种子旧分布。用主体给局部邻域与 AI 提供已知可用食物。采集成功后由可注入 onFact 发 §4.3 resource.gathered，明确库存是否已入账；原资源服务独占再生、持久化。测乱序、跨界、同格多层、拒绝重播与卸载。 gatherFact 以已提交的库存/资源凭证为准，不能只读伤害或请求结果。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18L",
+    "dimension": "architecture",
+    "title": "从真实几何、接触与端口编译可替换建筑构件",
+    "worker": "neon-xhigh",
+    "wave": 3,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18H"
+    ],
+    "writePaths": [
+      "src/world/architecture/FixtureBindings.js",
+      "src/world/architecture/RoomKit.js",
+      "src/world/architecture/LayoutVariant.js",
+      "src/world/interior/InteriorAssetCatalogIndex.js",
+      "src/world/interior/ArticulatedFurnitureController.js",
+      "src/core/authoring/FixtureRecipes.js",
+      "docs/voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md",
+      "tests/turn18-fixtures.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/core/creature_motion/BodyBindings.js",
+      "src/core/authoring/RoomParts.js",
+      "src/world/architecture/BuildingSurvey.js",
+      "src/world/architecture/AccessSurvey.js",
+      "src/world/architecture/ApertureSurvey.js",
+      "src/world/architecture/ComplexPlan.js",
+      "src/world/interaction/AtomicSpec.js",
+      "src/world/machinery/ActuatorSweep.js",
+      "src/world/interior/ProceduralInteriorFurnisher.js"
+    ],
+    "referenceExemplar": "一间客房替换窗扇和地面，坐椅起立、开窗及回廊双向可达；把楼梯换到净空不足处时整次布局退回。 同步更新 docs/voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-fixtures.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/world/architecture/FixtureBindings.js src/world/architecture/RoomKit.js src/world/architecture/LayoutVariant.js src/world/interior/InteriorAssetCatalogIndex.js src/world/interior/ArticulatedFurnitureController.js src/core/authoring/FixtureRecipes.js tests/turn18-fixtures.test.js",
+      "npm run eng:copy-ip -- --strict src/world/architecture/FixtureBindings.js src/world/architecture/RoomKit.js src/world/architecture/LayoutVariant.js src/world/interior/InteriorAssetCatalogIndex.js src/world/interior/ArticulatedFurnitureController.js src/core/authoring/FixtureRecipes.js tests/turn18-fixtures.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。导出 compileFixtureBindings({entry,root,layout}) 返回 {bindings,gaps}，复用既有门/控制口、RoomKit、骨架适配的缺口语义和物理扫掠。声明角色优先于旧包白名单，真实动作必须有独立节点和合法枢轴。将可用绑定接入布局选择与家具控制器。未拆件 articulationMetadata 仅输出 gap，禁止整屋旋转。测正常模板、替换失败无残留、座位占用与错误节点。保持旧房型存档与选择顺序。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18M",
+    "dimension": "simulation",
+    "title": "组合纯规则与权威回执，管理世界稀疏状态",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18B",
+      "WP-18C",
+      "WP-18D",
+      "WP-18E",
+      "WP-18F",
+      "WP-18G",
+      "WP-18H",
+      "WP-18I",
+      "WP-18J",
+      "WP-18K",
+      "WP-18L"
+    ],
+    "writePaths": [
+      "src/app/WorldSystems.js",
+      "src/app/WorldSystemPorts.js",
+      "tests/turn18-systems.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/domain/world/StatusEffects.js",
+      "src/domain/world/ContactRules.js",
+      "src/world/EnvironmentSample.js",
+      "src/domain/dining/MealEffects.js",
+      "src/ai/DecisionPolicy.js",
+      "src/app/FacilityInputs.js",
+      "src/combat/effects/EncounterConditions.js",
+      "src/world/placement/SiteSubjects.js",
+      "src/world/architecture/FixtureBindings.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/AtomicWorld.js",
+      "src/features/FeaturePorts.js"
+    ],
+    "referenceExemplar": "两份热菜隔着炉火，搬一份、吃一份、重复同一回执，寒冷暴露仅降低一次。灭火后采样变化，退出再入无重复效果。 样例写入 tests/turn18-systems.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-systems.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WorldSystems.js src/app/WorldSystemPorts.js tests/turn18-systems.test.js",
+      "npm run eng:copy-ip -- --strict src/app/WorldSystems.js src/app/WorldSystemPorts.js tests/turn18-systems.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现 §4.4 createWorldSystems 与 WorldSystemPorts.js 中 createWorldSystemPorts(game) 返回 {subjects,neighbors,environment,request}，按已有空间索引和真实实例查找。组合早波导出，处理已确认事实、环境反应与下一步合法意图，稀疏到期且空帧不扫描全世界。用同一 onCommitted 接已确认的个人事实，禁止导入同波 N。固定 pending/水位/快照契约供 Q 和 R；访客或暂停拒绝推进。测跨时、乱序、重复、截断、消费者失败重试、退房销毁。不得另建调度器。 onCommitted 注入独立于 request。冷雨暴露用 C 数据和 B 查询值，至少一个 NPC 行为或现有移动决策真正读取变化，不得只改变 VFX。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18N",
+    "dimension": "progression",
+    "title": "一次收成贯穿任务、手札、奖励和商贸",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18F",
+      "WP-18I",
+      "WP-18K"
+    ],
+    "writePaths": [
+      "src/app/WorldConsequences.js",
+      "src/app/SeedQuestRuntimeAdapter.js",
+      "src/domain/quests/signals/QuestSignals.js",
+      "src/domain/world/WorldSources.js",
+      "src/domain/quests/seed/SeedRewards.js",
+      "tests/turn18-consequences.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/domain/world/WorldContext.js",
+      "src/domain/dining/MealEffects.js",
+      "src/app/FacilityInputs.js",
+      "src/world/placement/SiteSubjects.js",
+      "src/domain/quests/signals/SignalWindow.js",
+      "src/domain/quests/QuestService.js",
+      "src/domain/economy/TransactionCoordinator.js",
+      "src/domain/rewards/RewardGrantService.js",
+      "src/domain/inventory/bindings/ItemBindings.js",
+      "src/domain/quests/storyline/StorylineProgress.js"
+    ],
+    "referenceExemplar": "首次采集满足已有来源约束，任务手札仅推进一次；同一物件卖出仅增加一次余额，任务奖励另有领取凭证。 样例写入 tests/turn18-consequences.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-consequences.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/WorldConsequences.js src/app/SeedQuestRuntimeAdapter.js src/domain/quests/signals/QuestSignals.js src/domain/world/WorldSources.js src/domain/quests/seed/SeedRewards.js tests/turn18-consequences.test.js",
+      "npm run eng:copy-ip -- --strict src/app/WorldConsequences.js src/app/SeedQuestRuntimeAdapter.js src/domain/quests/signals/QuestSignals.js src/domain/world/WorldSources.js src/domain/quests/seed/SeedRewards.js tests/turn18-consequences.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现 §4.4 createConsequences(ports) 和 consequencePorts(game)，连接 SeedQuestRuntimeAdapter 已有 recordFact 或等价入口与实际来源、资格、个人信号窗口。按已确认事实和 credited 标记区分已入库与待领，含条件不符、跨演员与重复拒绝。NPC 目击归属只在授权后发。调用现有交易、奖励与领取箱，绝不自动出售或全队共享私有进度。测试背包满、卖出失败、重试、还原及故事跨幕，旧 XP 结算保持原主。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18O",
+    "dimension": "showcase",
+    "title": "展馆去版本文案、按预览能力筛选、共用交互与状态",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-18B",
+      "WP-18C",
+      "WP-18E",
+      "WP-18F",
+      "WP-18H",
+      "WP-18I",
+      "WP-18L"
+    ],
+    "writePaths": [
+      "asset-viewer.html",
+      "src/dev/assetViewerApp.js",
+      "src/dev/showcase/VirtualAssetList.js",
+      "src/dev/showcase/CatalogIndexClient.js",
+      "src/dev/showcase/PreviewCapabilities.js",
+      "src/dev/showcase/ThermalPreview.js",
+      "src/dev/showcase/WeatherPreview.js",
+      "src/dev/showcase/MechanismPreview.js",
+      "scripts/build/showcase-index.mjs",
+      "scripts/build/showcase-index-worker.mjs",
+      "tests/wp/L10-04/asset-viewer-v2-craft-inspector.test.js",
+      "tests/turn18-showcase.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/core/asset_runtime/WorldAssetPolicy.js",
+      "src/core/asset_runtime/KineticAndWaterDriver.js",
+      "src/dev/showcase/GalleryBackdropDiorama.js",
+      "src/dev/showcase/GalleryExperienceController.js",
+      "src/dev/showcase/AnnotationDock.js",
+      "src/domain/world/StatusEffects.js",
+      "src/world/EnvironmentSample.js",
+      "src/domain/dining/MealEffects.js",
+      "src/avatar/WearablePreview.js",
+      "src/world/architecture/FixtureBindings.js",
+      "tests/showcase-catalog-index.test.js"
+    ],
+    "referenceExemplar": "默认显示有动态预览的天气，静态替代占位仅高级可见。冷雨与炉边切换展示热菜效果来源、时限、蒸汽和食用后的独立保暖；另验开窗与试戴。 样例写入 tests/turn18-showcase.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-showcase.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/dev/assetViewerApp.js src/dev/showcase/VirtualAssetList.js src/dev/showcase/CatalogIndexClient.js src/dev/showcase/PreviewCapabilities.js src/dev/showcase/ThermalPreview.js src/dev/showcase/WeatherPreview.js src/dev/showcase/MechanismPreview.js scripts/build/showcase-index.mjs scripts/build/showcase-index-worker.mjs tests/wp/L10-04/asset-viewer-v2-craft-inspector.test.js tests/turn18-showcase.test.js",
+      "npm run eng:copy-ip -- --strict asset-viewer.html src/dev/assetViewerApp.js src/dev/showcase/VirtualAssetList.js src/dev/showcase/CatalogIndexClient.js src/dev/showcase/PreviewCapabilities.js src/dev/showcase/ThermalPreview.js src/dev/showcase/WeatherPreview.js src/dev/showcase/MechanismPreview.js scripts/build/showcase-index.mjs scripts/build/showcase-index-worker.mjs tests/wp/L10-04/asset-viewer-v2-craft-inspector.test.js tests/turn18-showcase.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。按 §5 单席拥有前端，旧标签改为不带版本的能力文案，内部 craftTier、原过滤值、旧链接保持兼容。让 replacementSystem 和真实适配器决定可见性；预烘索引与回退均取相同标记，旧缓存可识别且可失效，不同步 import 全包。隐藏条目深链显示解释与高级入口。保持 iPhone 批注栏、虚拟列表、动作栏、按需渲染、GPU 释放、applyExhibitClearance(size) 不变。L10-04 仅更新与新要求冲突的文字断言并增加内部等价检查。用小样本测筛选、切换、暂停、清理；42/108 全量复点由主控执行。 实测当前索引元组不携带全部分流字段，标记应在构建端用原条目算出，不能在客户端仅靠名称推断。 assetViewerApp 和布景加载器不得直接引入 world 目录；预览适配器只导入纯查询，禁止间接拉入生成器、会话或整包。 只跑本席定向命令，重型验收留给主控串行。",
+    "hostAcceptanceCommands": [
+      "node --test --test-concurrency=1 tests/wp/L10-04/asset-viewer-v2-craft-inspector.test.js tests/showcase-catalog-index.test.js tests/turn17-viewer.test.js"
+    ]
+  },
+  {
+    "id": "WP-18P",
+    "dimension": "diorama",
+    "title": "Option A 离线微体素草甸、精树与展品净空",
+    "worker": "neon-xhigh",
+    "wave": 4,
+    "dependsOn": [
+      "WP-18D"
+    ],
+    "writePaths": [
+      "scripts/showcase/bake-gallery-diorama.mjs",
+      "scripts/showcase/meadow-layout.mjs",
+      "src/dev/showcase/GalleryBackdropDiorama.js",
+      "tests/turn18-meadow.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/geometry/VisualBuffers.js",
+      "src/core/geometry/BufferOwnership.js",
+      "src/workers/StreamingPolicy.js",
+      "public/art/gallery-diorama.json",
+      "src/dev/assetViewerApp.js",
+      "tests/showcase-gallery-diorama-and-actions.test.js"
+    ],
+    "referenceExemplar": "阶梯草坡边缘高细节树随宽展品向外让位，换回小展品恢复原树位，地面比例不变。 样例写入 tests/turn18-meadow.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-meadow.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict scripts/showcase/bake-gallery-diorama.mjs scripts/showcase/meadow-layout.mjs src/dev/showcase/GalleryBackdropDiorama.js tests/turn18-meadow.test.js",
+      "npm run eng:copy-ip -- --strict scripts/showcase/bake-gallery-diorama.mjs scripts/showcase/meadow-layout.mjs src/dev/showcase/GalleryBackdropDiorama.js tests/turn18-meadow.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。实现可测的 planMeadow({seed,plants,clearance})，依据实际树冠/根部包围和地面接触确定性取样。烘焙命令按真实 flora 条目显式限量读取和复用树种几何，记录来源与成本。沿用 GalleryBackdropDiorama 公开 API，兼容 GDR1，必要时新版解码双读。applyExhibitClearance 仅外推或剔除侵入件、保留原比例，不能累计漂移。测试微型合成缓冲、量化误差、释放与旧格式。禁止 import 时烘焙，禁止本席生成大文件，主控串行烘焙。 保持 bakeGalleryDiorama({writeFiles:false}) 同步、位级确定。原始不超过 500 KiB、gzip 不超过 180 KiB、最多 2 draw calls。重烘由宿主在合并本席后执行。 只跑本席定向命令，重型验收留给主控串行。",
+    "hostGeneratedPaths": [
+      "public/art/gallery-diorama.bin",
+      "public/art/gallery-diorama.json"
+    ],
+    "hostAcceptanceCommands": [
+      "node scripts/showcase/bake-gallery-diorama.mjs",
+      "node --test --test-concurrency=1 tests/showcase-gallery-diorama-and-actions.test.js"
+    ]
+  },
+  {
+    "id": "WP-18Q",
+    "dimension": "save",
+    "title": "世界切片、区域状态、旧档与跨服务回滚",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-18K",
+      "WP-18M",
+      "WP-18N"
+    ],
+    "writePaths": [
+      "src/app/SessionServices.js",
+      "src/save/slices/WorldSystemSlice.js",
+      "src/world/regions/RegionSubjectKey.js",
+      "tests/turn18-save.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/app/WorldSystems.js",
+      "src/app/WorldConsequences.js",
+      "src/world/placement/SiteSubjects.js",
+      "src/save/slices/SessionSnapshots.js",
+      "src/save/slices/SlicePlan.js",
+      "src/world/regions/RegionDeltaStore.js",
+      "src/world/regions/RegionCheckpointManager.js",
+      "src/network/RegionSubscriptionManager.js",
+      "src/contracts/Save.d.ts",
+      "src/contracts/RegionDelta.d.ts"
+    ],
+    "referenceExemplar": "炉火旁吃完热菜保存、离区、读档再回，效果不重置、已领资源不再发；坏档既不覆盖库存也不覆盖前一世界状态。 样例写入 tests/turn18-save.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-save.test.js tests/session-snapshots.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/app/SessionServices.js src/save/slices/WorldSystemSlice.js src/world/regions/RegionSubjectKey.js tests/turn18-save.test.js",
+      "npm run eng:copy-ip -- --strict src/app/SessionServices.js src/save/slices/WorldSystemSlice.js src/world/regions/RegionSubjectKey.js tests/turn18-save.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。按 §4.4 接现有 SessionServices 事务计划，game.worldSystems 与 game.pendingWorldSystems 分离；导出 attachWorldSystems(game,systems) 供 T 在建世界后应用一次，切换或失败释放临时引用。region 键按世界与域规范映射，保留旧调用签名及合法操作，不冒充新网络种类。测 V20/legacy、空旧档、异世界、非法版本和非有限字段，含后一个切片失败时还原与待办回放。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18R",
+    "dimension": "network",
+    "title": "主机可见状态投影、迟到与重连",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-18I",
+      "WP-18J",
+      "WP-18M"
+    ],
+    "writePaths": [
+      "src/network/routes/RoomEffects.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/network/routes/RoomPorts.js",
+      "tests/turn18-room-effects.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/app/WorldSystems.js",
+      "src/app/AtomicWorld.js",
+      "src/network/HostRaidEncounter.js",
+      "src/network/WireProtocol.js",
+      "src/network/routes/HostIntentRoutes.js",
+      "src/network/routes/ReceiptProjection.js",
+      "src/network/RegionSubscriptionManager.js"
+    ],
+    "referenceExemplar": "两人争用同一份食物，主机一次成功，旁观者只见公开状态；重连后仍然只读，旧房间迟到包不再生效。 样例写入 tests/turn18-room-effects.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-room-effects.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/network/routes/RoomEffects.js src/network/HostAuthoritativeSession.js src/network/routes/RoomPorts.js tests/turn18-room-effects.test.js",
+      "npm run eng:copy-ip -- --strict src/network/routes/RoomEffects.js src/network/HostAuthoritativeSession.js src/network/routes/RoomPorts.js tests/turn18-room-effects.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。沿 HostAuthoritativeSession 的 bootstrap 和更新路径注入 options.getWorldSystems 与 options.visibleSubjectKeys(peerId)，无可信可见集合默认空。单独可选 worldEffects 投影，仅在既有允许扩展的报文或协商后传送，客户端提供只读 worldEffectsView。主机绑定演员、房间和订阅，禁止传入状态修改。处理相同 revision 但视野变更、离开清除、重复、延迟、重连、越权和老对端。真实协议桩测试。不得假装将多人同步完成于本地函数。 向 HostRaidEncounter 的 options.onFact 传主机权威适配，客户端不得生成回执。 只跑本席定向命令，重型验收留给主控串行。"
+  },
+  {
+    "id": "WP-18S",
+    "dimension": "loading",
+    "title": "拆 UI 预览初始依赖，量化包导入和 GPU 预算",
+    "worker": "neon-xhigh",
+    "wave": 5,
+    "dependsOn": [
+      "WP-18D",
+      "WP-18O"
+    ],
+    "writePaths": [
+      "src/dev/uiPreviewApp.js",
+      "ui-preview.html",
+      "src/dev/uiPreviewBoot.js",
+      "scripts/engineering/lib/intake-catalog.mjs",
+      "src/dev/uiPreviewViews.js",
+      "scripts/engineering/inspect-world-cost.mjs",
+      "scripts/engineering/lib/world-cost.mjs",
+      "tests/turn18-loading.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/ui/DiegeticHudController.js",
+      "src/ui/CartographicAtlasAndPortraits.js",
+      "src/core/asset_runtime/PackSources.js",
+      "src/core/VoxelCraftKernel.js",
+      "src/core/asset_runtime/DesktopRenderBudgetManager.js",
+      "src/engine/RenderBudget.js",
+      "src/engine/ShaderQuality.js",
+      "src/workers/StreamingPolicy.js",
+      "scripts/build/showcase-index.mjs",
+      "vite.pages.config.js",
+      "src/ui/hud/TitleMenuView.js",
+      "src/ui/InteractiveDialogueModalUI.js",
+      "tests/wp/ASTRA-REBUILD/dom-qa.mjs",
+      "tests/wp/ASTRA-REBUILD/interface.test.js"
+    ],
+    "referenceExemplar": "标题初始画面不加载完整 HUD；切到重预览才导入，切回后迟到模块不再挂载。用小型假包复现描述阶段提前构网并定位调用者。 样例写入 tests/turn18-loading.test.js，无额外文档写权。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-loading.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/dev/uiPreviewApp.js src/dev/uiPreviewBoot.js scripts/engineering/lib/intake-catalog.mjs src/dev/uiPreviewViews.js scripts/engineering/inspect-world-cost.mjs scripts/engineering/lib/world-cost.mjs tests/turn18-loading.test.js",
+      "npm run eng:copy-ip -- --strict src/dev/uiPreviewApp.js ui-preview.html src/dev/uiPreviewBoot.js scripts/engineering/lib/intake-catalog.mjs src/dev/uiPreviewViews.js scripts/engineering/inspect-world-cost.mjs scripts/engineering/lib/world-cost.mjs tests/turn18-loading.test.js"
+    ],
+    "authorization": "Turn 18 用户特授权及 Astra 按 CLAUDE.md §2.4 直派 gemini-4-neon-xhigh。只准改本席 writePaths，禁止改 src/contracts/**、src/main.js、src/content/packs/** 和所有未列文件。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。按视图拆分 HUD、地图等重依赖，保留既有导出调用约定与 URL，别把静态依赖挪到另一个静态桶。新增 inspect-world-cost.mjs --dist DIR 只读解析构建入口静态可达字节/动态块，--pack ID 仅在独立进程统计描述导入的构网来源、次数及时间并还原探针；不可在生产 patch 全局。区分观察值、估算和未知，记录三网格路径、上传与实例化指标可用性。测微型依赖图、循环、失败清理、竞态。禁止本席构建或全量 import。 提供同一路径下基线/改造报告，静态入口从生成 HTML 的模块标签与可达导入计算，不以单个哈希块大小替代指标。 当前 mountPreview 所有分支先 new HUD。保留 uiPreviewApp 的同步兼容入口，ui-preview.html 可改接轻量启动文件。优先用既有 TitleMenuView 和对话组件，重操作原样委派，实际挂载才置 __UI_PREVIEW_READY__。遵守 ES2020/Safari14，禁止顶层 await。复用 intake-catalog 的 observe，允许仅导出该函数和注入读描述测试桩，禁止复制探针。 只跑本席定向命令，重型验收留给主控串行。",
+    "hostAcceptanceCommands": [
+      "node scripts/engineering/inspect-world-cost.mjs --dist dist-pages",
+      "node scripts/engineering/inspect-world-cost.mjs --dist dist",
+      "node --test --test-concurrency=1 tests/wp/ASTRA-REBUILD/interface.test.js",
+      "node tests/wp/ASTRA-REBUILD/dom-qa.mjs"
+    ],
+    "hostAcceptancePhase": "afterBothBuilds"
+  },
+  {
+    "id": "WP-18T",
+    "dimension": "integration",
+    "title": "Astra 18B 生产入口、跨系统验真与收口",
+    "worker": "astra",
+    "wave": 6,
+    "dependsOn": [
+      "WP-18A",
+      "WP-18B",
+      "WP-18C",
+      "WP-18D",
+      "WP-18E",
+      "WP-18F",
+      "WP-18G",
+      "WP-18H",
+      "WP-18I",
+      "WP-18J",
+      "WP-18K",
+      "WP-18L",
+      "WP-18M",
+      "WP-18N",
+      "WP-18O",
+      "WP-18P",
+      "WP-18Q",
+      "WP-18R",
+      "WP-18S"
+    ],
+    "writePaths": [
+      "src/main.js",
+      "src/app/UnifiedWorldRuntime.js",
+      "src/app/WorldSystemBinding.js",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "tests/turn18-world-integration.test.js"
+    ],
+    "readRefs": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      "docs/PRODUCTION_WORKFLOW.md",
+      "docs/UNIVERSAL_WORLD_FRAMEWORK_PLAN.md",
+      "src/app/frame/SessionFrame.js",
+      "src/app/SessionServices.js",
+      "src/app/WorldSystems.js",
+      "src/app/WorldSystemPorts.js",
+      "src/app/WorldConsequences.js",
+      "src/app/FacilityInputs.js",
+      "src/domain/dining/MealEffects.js",
+      "src/app/LiveEncounter.js",
+      "src/network/HostAuthoritativeSession.js",
+      "src/world/UnifiedOpenWorldDirector.js",
+      "src/dev/assetViewerApp.js",
+      "scripts/engineering/inspect-world-cost.mjs"
+    ],
+    "referenceExemplar": "火炉、降雨、热菜、动物争食、寒冷暴露、一次任务与交易，跨单人、主机、访客、读档、重连与释放保持一致；访客与展馆不能写主机。 同步更新 docs/PRODUCTION_WORKFLOW.md。",
+    "acceptanceCommands": [
+      "node --test --test-concurrency=1 tests/turn18-world-integration.test.js",
+      "node scripts/engineering/check-astra-standards.mjs --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn18-world-integration.test.js",
+      "npm run eng:copy-ip -- --strict src/main.js src/app/UnifiedWorldRuntime.js src/app/WorldSystemBinding.js tests/turn18-world-integration.test.js"
+    ],
+    "authorization": "仅 Astra 18B，限本席 writePaths，冻结契约、包、批注归档和其他席文件只读。",
+    "brief": "先读总控 §0 与方案 §4，保持旧 API。18B 只读复审各波后以 WorldSystemBinding 注入 M/N、Q/R 和所有 onFact、温度、邻域、条件规则与 D 的显式开关。主入口只改构造参数、旧天气重复路径及清理。UnifiedWorldRuntime 复用既有帧票据推进 solo/host 一次，暂停、地底、离线和在线战斗覆盖。查每个新导出是否有非测试消费者，追到实际手札/背包/可见表现，保留回滚开关。相邻席接口缺陷退回原写锁修复。按方案 §5 做合并验真与未完成项记录。 本席先跑定向命令，再与主控合用同一份串行终验记录，不重复跑全库。"
+  }
+]

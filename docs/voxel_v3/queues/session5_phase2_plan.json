@@ -1,0 +1,1330 @@
+{
+  "session": "S5_PHASE2",
+  "waves": [
+    {
+      "id": "P2F01",
+      "entries": [
+        {
+          "id": "cfam_goblin_elite_hierarchy",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_core"
+        },
+        {
+          "id": "c5_fau_forest_spotted_deer",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_mon_colonial_living_plate_armor",
+          "owner": "neon03",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_treasure_chest_hermit_mimic",
+          "owner": "neon04",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        }
+      ]
+    },
+    {
+      "id": "P2F02",
+      "entries": [
+        {
+          "id": "c2_mon_sporelight_walking_myconid_guard",
+          "owner": "neon01",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c6_mnt_dapple_saddle_horse",
+          "owner": "neon02",
+          "packId": "pack_c6_wow_mounts_caravans_companions"
+        },
+        {
+          "id": "c8_rnch_banded_wash_raccoon",
+          "owner": "neon03",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c6_mhe_part_mossback_bear",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F03",
+      "entries": [
+        {
+          "id": "c6_mnt_short_leg_hound",
+          "owner": "neon01",
+          "packId": "pack_c6_wow_mounts_caravans_companions"
+        },
+        {
+          "id": "cfam_slime_mire_gel",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_core"
+        },
+        {
+          "id": "c10_amb_broadleaf_wild_boar",
+          "owner": "neon03",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "cfam_skeleton_crypt_warden",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_core"
+        }
+      ]
+    },
+    {
+      "id": "P2F04",
+      "entries": [
+        {
+          "id": "c2_mon_aquifer_frostjaw_sea_serpent",
+          "owner": "neon01",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_boss_cinder_crown_chimera_lord",
+          "owner": "neon02",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_boss_frostspine_ironclad_behemoth",
+          "owner": "neon03",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_boss_karst_abyss_hydra_matriarch",
+          "owner": "neon04",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        }
+      ]
+    },
+    {
+      "id": "P2F05",
+      "entries": [
+        {
+          "id": "c2_mon_boss_sunken_belfry_bronze_colossus",
+          "owner": "neon01",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_crimson_miasma_carrion_roc",
+          "owner": "neon02",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_golden_belfry_gargoyle_sentry",
+          "owner": "neon03",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_magma_crucible_salamander",
+          "owner": "neon04",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        }
+      ]
+    },
+    {
+      "id": "P2F06",
+      "entries": [
+        {
+          "id": "c2_mon_petrifying_crest_cockatrice",
+          "owner": "neon01",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_shrieking_abyss_mandrake",
+          "owner": "neon02",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_mon_stalactite_amber_gel_slime",
+          "owner": "neon03",
+          "packId": "pack_c2_monsters_isekai_ecology"
+        },
+        {
+          "id": "c2_fauna_bramble_wild_boar",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F07",
+      "entries": [
+        {
+          "id": "c2_fauna_coastal_humpback_whale",
+          "owner": "neon01",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_forest_sika_deer",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_frost_woolly_mammoth",
+          "owner": "neon03",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_highland_wool_sheep",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F08",
+      "entries": [
+        {
+          "id": "c2_fauna_meadow_grey_hare",
+          "owner": "neon01",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_mountain_brown_bear",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_northern_grey_wolf",
+          "owner": "neon03",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_pelagic_reef_turtle",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F09",
+      "entries": [
+        {
+          "id": "c2_fauna_pine_red_squirrel",
+          "owner": "neon01",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_plow_water_ox",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_pond_green_frog",
+          "owner": "neon03",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_reed_mallard_duck",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F10",
+      "entries": [
+        {
+          "id": "c2_fauna_speckled_farm_hen",
+          "owner": "neon01",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_thicket_hedgehog",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_tidal_sand_crab",
+          "owner": "neon03",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c2_fauna_tree_sparrow",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F11",
+      "entries": [
+        {
+          "id": "c2_fauna_tundra_antler_elk",
+          "owner": "neon01",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c5_fau_cliff_mountain_goat",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c5_fau_meadow_brown_hare",
+          "owner": "neon03",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c5_fau_pond_white_goose",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F12",
+      "entries": [
+        {
+          "id": "c5_fau_riverbank_otter",
+          "owner": "neon01",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c5_fau_thicket_hedgehog",
+          "owner": "neon02",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c5_fau_wetland_grey_crane",
+          "owner": "neon03",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        },
+        {
+          "id": "c5_fau_woodland_red_fox",
+          "owner": "neon04",
+          "packId": "pack_c2_fauna_natural_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F13",
+      "entries": [
+        {
+          "id": "c4_wildlife_brook_fish",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_cattle",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_chicken",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_deer",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F14",
+      "entries": [
+        {
+          "id": "c4_wildlife_donkey",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_duck",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_frog",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_goat",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F15",
+      "entries": [
+        {
+          "id": "c4_wildlife_hare",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_pig",
+          "owner": "neon02",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_red_fox",
+          "owner": "neon03",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c4_wildlife_sand_crab",
+          "owner": "neon04",
+          "packId": "pack_fauna_creature_families_wildlife"
+        }
+      ]
+    },
+    {
+      "id": "P2F16",
+      "entries": [
+        {
+          "id": "c4_wildlife_sheep",
+          "owner": "neon01",
+          "packId": "pack_fauna_creature_families_wildlife"
+        },
+        {
+          "id": "c2_pet_royal_homing_dove",
+          "owner": "neon02",
+          "packId": "pack_c2_pets_companions"
+        },
+        {
+          "id": "c2_pet_steppe_redtail_falcon",
+          "owner": "neon03",
+          "packId": "pack_c2_pets_companions"
+        },
+        {
+          "id": "c5_pet_carrier_homing_pigeon",
+          "owner": "neon04",
+          "packId": "pack_c2_pets_companions"
+        }
+      ]
+    },
+    {
+      "id": "P2F17",
+      "entries": [
+        {
+          "id": "c5_pet_perch_crested_parakeet",
+          "owner": "neon01",
+          "packId": "pack_c2_pets_companions"
+        },
+        {
+          "id": "c6_mnt_ash_feather_wood_owl",
+          "owner": "neon02",
+          "packId": "pack_c6_wow_mounts_caravans_companions"
+        },
+        {
+          "id": "c6_mnt_magma_saddle_drake",
+          "owner": "neon03",
+          "packId": "pack_c6_wow_mounts_caravans_companions"
+        },
+        {
+          "id": "c6_mnt_stormfeather_hippogriff",
+          "owner": "neon04",
+          "packId": "pack_c6_wow_mounts_caravans_companions"
+        }
+      ]
+    },
+    {
+      "id": "P2F18",
+      "entries": [
+        {
+          "id": "c6_mnt_strider_featherbeast",
+          "owner": "neon01",
+          "packId": "pack_c6_wow_mounts_caravans_companions"
+        },
+        {
+          "id": "c8_rnch_carrier_grey_homing_pigeon",
+          "owner": "neon02",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_jade_plume_herald_finch",
+          "owner": "neon03",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_mallard_puddle_duck",
+          "owner": "neon04",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        }
+      ]
+    },
+    {
+      "id": "P2F19",
+      "entries": [
+        {
+          "id": "c8_rnch_nocturnal_glider_squirrel",
+          "owner": "neon01",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_red_comb_barred_hen",
+          "owner": "neon02",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_white_plume_grey_goose",
+          "owner": "neon03",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_rnch_whitecrest_sun_cockatoo",
+          "owner": "neon04",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        }
+      ]
+    },
+    {
+      "id": "P2F20",
+      "entries": [
+        {
+          "id": "c10_amb_cliff_grey_rockdove",
+          "owner": "neon01",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_eave_house_swallows",
+          "owner": "neon02",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_gobi_longleg_jerboa",
+          "owner": "neon03",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_hollow_woodpecker",
+          "owner": "neon04",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        }
+      ]
+    },
+    {
+      "id": "P2F21",
+      "entries": [
+        {
+          "id": "c10_amb_nightwood_longear_bat",
+          "owner": "neon01",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_plaza_white_doves",
+          "owner": "neon02",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_reed_green_mallard",
+          "owner": "neon03",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_reef_white_seagull",
+          "owner": "neon04",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        }
+      ]
+    },
+    {
+      "id": "P2F22",
+      "entries": [
+        {
+          "id": "c10_amb_ridge_tree_sparrows",
+          "owner": "neon01",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_riverbend_white_goose",
+          "owner": "neon02",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_shoal_white_egret",
+          "owner": "neon03",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_slope_little_marmot",
+          "owner": "neon04",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        }
+      ]
+    },
+    {
+      "id": "P2F23",
+      "entries": [
+        {
+          "id": "c10_amb_snowfield_ptarmigan",
+          "owner": "neon01",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_stream_red_koi",
+          "owner": "neon02",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_tundra_snowy_owl",
+          "owner": "neon03",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        },
+        {
+          "id": "c10_amb_woodland_pheasant",
+          "owner": "neon04",
+          "packId": "pack_c10_ambient_wildlife_and_critters"
+        }
+      ]
+    },
+    {
+      "id": "P2F24",
+      "entries": [
+        {
+          "id": "c7_life_blind_cave_whitefish",
+          "owner": "neon01",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_blueback_mackerel",
+          "owner": "neon02",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_broadback_black_carp",
+          "owner": "neon03",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_coldspring_taimen",
+          "owner": "neon04",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        }
+      ]
+    },
+    {
+      "id": "P2F25",
+      "entries": [
+        {
+          "id": "c7_life_goldfin_sea_bream",
+          "owner": "neon01",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_goldwhisker_river_carp",
+          "owner": "neon02",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_largemouth_black_bass",
+          "owner": "neon03",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_longwhisker_catfish",
+          "owner": "neon04",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        }
+      ]
+    },
+    {
+      "id": "P2F26",
+      "entries": [
+        {
+          "id": "c7_life_mottled_swimming_crab",
+          "owner": "neon01",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_redspot_brook_trout",
+          "owner": "neon02",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_silverbelly_sea_bass",
+          "owner": "neon03",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c7_life_silverscale_minnow",
+          "owner": "neon04",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        }
+      ]
+    },
+    {
+      "id": "P2F27",
+      "entries": [
+        {
+          "id": "c7_life_yellowbelly_pond_loach",
+          "owner": "neon01",
+          "packId": "pack_c7_seasonal_crops_orchards_fish"
+        },
+        {
+          "id": "c6_mhe_abyss_lantern_shark",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_cragback_lizard",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_frosthorn_stag",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F28",
+      "entries": [
+        {
+          "id": "c6_mhe_gale_crest_hawk",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_gloomglow_medusa",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_goldhorn_sandwyrm",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_greywing_stonebeast",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F29",
+      "entries": [
+        {
+          "id": "c6_mhe_ironscale_pangolin",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_jadescale_waterbeast",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_magmacore_tortoise",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_mire_king_crab",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F30",
+      "entries": [
+        {
+          "id": "c6_mhe_mist_scythe_mantis",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_mossback_bear",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_obsidian_boar",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_prism_beetle",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F31",
+      "entries": [
+        {
+          "id": "c6_mhe_redhorn_aurochs",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_redscale_wyvern",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_sandstone_boa",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_shadow_strigibear",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F32",
+      "entries": [
+        {
+          "id": "c6_mhe_silversilk_spider",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_thorn_sand_scorpion",
+          "owner": "neon02",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_thunder_mane_lion",
+          "owner": "neon03",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c6_mhe_venomcrest_salamander",
+          "owner": "neon04",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        }
+      ]
+    },
+    {
+      "id": "P2F33",
+      "entries": [
+        {
+          "id": "c6_mhe_whitefur_snow_ape",
+          "owner": "neon01",
+          "packId": "pack_c6_mh_monster_ecology_parts"
+        },
+        {
+          "id": "c11_mhb_mon_ashthroat_firejet_salamander",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_biolume_venomsilk_spider",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_blind_hookclaw_olm",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F34",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_chillcrest_white_ape",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_coral_thornback_turtle",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_crimsonmane_crag_lion",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_crystalback_burrow_beetle",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F35",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_frostfang_tundra_wolf",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_goldscale_rattle_python",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_ironmane_splitwood_boar",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_ironplume_strike_eagle",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F36",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_lodestone_rockplate_beast",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_magmashell_rollrock_beast",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_miasma_bonespike_newt",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_mistwood_mimic_mantis",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F37",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_mossback_maul_bear",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_mudarmor_gator_tortoise",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_obsidian_bonecrush_hound",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_redrock_ramhorn_drake",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F38",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_rimeplate_boulder_armadillo",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_saltcrust_waterjet_beast",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_sanddive_sickle_scorpion",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_sawclaw_reef_giantcrab",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F39",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_snowpeak_hooktalon_vulture",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_sulfur_twinhorn_bull",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_thermgale_wingsand_ray",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_thunderhoof_gallop_beast",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F40",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_twintail_gale_weasel",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_venomsac_bellow_toad",
+          "owner": "neon02",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_venomthorn_crest_lizard",
+          "owner": "neon03",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c11_mhb_mon_voltfin_tiger_landshark",
+          "owner": "neon04",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        }
+      ]
+    },
+    {
+      "id": "P2F41",
+      "entries": [
+        {
+          "id": "c11_mhb_mon_windblade_horned_drake",
+          "owner": "neon01",
+          "packId": "pack_c11_mh_ecosystem_mid_tier_beasts"
+        },
+        {
+          "id": "c7_apex_ashplume_firebird",
+          "owner": "neon02",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_avalanche_sabertooth",
+          "owner": "neon03",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_blacksteel_taildrake",
+          "owner": "neon04",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F42",
+      "entries": [
+        {
+          "id": "c7_apex_brimstone_twinsalamander",
+          "owner": "neon01",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_coralback_seaturtle",
+          "owner": "neon02",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_crystalcluster_blinddrake",
+          "owner": "neon03",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_darkmagnet_armorrhino",
+          "owner": "neon04",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F43",
+      "entries": [
+        {
+          "id": "c7_apex_frostwing_icedrake",
+          "owner": "neon01",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_gloomfungus_scythebug",
+          "owner": "neon02",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_icecrown_mammoth",
+          "owner": "neon03",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_ironbeak_hammershark",
+          "owner": "neon04",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F44",
+      "entries": [
+        {
+          "id": "c7_apex_magmacrown_tyrant",
+          "owner": "neon01",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_redsand_frilldrake",
+          "owner": "neon02",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_riptide_seawyrm",
+          "owner": "neon03",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        },
+        {
+          "id": "c7_apex_sandstorm_hornwhale",
+          "owner": "neon04",
+          "packId": "pack_c7_mh_apex_monsters_and_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F45",
+      "entries": [
+        {
+          "id": "c8_end_abyssjaw_lanternwhale",
+          "owner": "neon01",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_blackmire_polyboa",
+          "owner": "neon02",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_embermane_flamelion",
+          "owner": "neon03",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_frostbone_archmammoth",
+          "owner": "neon04",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F46",
+      "entries": [
+        {
+          "id": "c8_end_galewing_dunefish",
+          "owner": "neon01",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_jadeplate_pangolord",
+          "owner": "neon02",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_obsidian_magmaape",
+          "owner": "neon03",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_prismhorn_monocular",
+          "owner": "neon04",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F47",
+      "entries": [
+        {
+          "id": "c8_end_quicksand_goldmantis",
+          "owner": "neon01",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_rediron_moltencrab",
+          "owner": "neon02",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_rimefeather_nightstrigid",
+          "owner": "neon03",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_silvercrest_galehawk",
+          "owner": "neon04",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F48",
+      "entries": [
+        {
+          "id": "c8_end_starfall_prismdrake",
+          "owner": "neon01",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_storm_azurewyvern",
+          "owner": "neon02",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_thunderhoof_violetstag",
+          "owner": "neon03",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        },
+        {
+          "id": "c8_end_venomfog_plumeserpent",
+          "owner": "neon04",
+          "packId": "pack_c8_mh_subspecies_and_endgame_gear"
+        }
+      ]
+    },
+    {
+      "id": "P2F49",
+      "entries": [
+        {
+          "id": "c9_dws_mon_ancient_stalactite_tortoise",
+          "owner": "neon01",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_biolume_spore_crab",
+          "owner": "neon02",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_blind_echo_giantbat",
+          "owner": "neon03",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_cinder_twinhead_hound",
+          "owner": "neon04",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        }
+      ]
+    },
+    {
+      "id": "P2F50",
+      "entries": [
+        {
+          "id": "c9_dws_mon_darkriver_lure_wyrm",
+          "owner": "neon01",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_frostmarrow_ice_pangolin",
+          "owner": "neon02",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_magma_amethyst_lizard",
+          "owner": "neon03",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_starhusk_refraction_mantis",
+          "owner": "neon04",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        }
+      ]
+    },
+    {
+      "id": "P2F51",
+      "entries": [
+        {
+          "id": "c9_dws_mon_thunder_magstorm_ray",
+          "owner": "neon01",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_umbral_scythe_spider",
+          "owner": "neon02",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_dws_mon_verdigris_ironeater_golem",
+          "owner": "neon03",
+          "packId": "pack_c9_deepwell_secret_floors_and_bosses"
+        },
+        {
+          "id": "c9_pet_amber_glider_beast",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_color_morph_companions"
+        }
+      ]
+    },
+    {
+      "id": "P2F52",
+      "entries": [
+        {
+          "id": "c9_pet_crystalwing_rock_gecko",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_color_morph_companions"
+        },
+        {
+          "id": "c9_pet_goldcrest_dawn_finch",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_color_morph_companions"
+        },
+        {
+          "id": "c9_pet_jadeplume_chickadee",
+          "owner": "neon03",
+          "packId": "pack_c9_rare_color_morph_companions"
+        },
+        {
+          "id": "c9_pet_nightglow_gold_owl",
+          "owner": "neon04",
+          "packId": "pack_c9_rare_color_morph_companions"
+        }
+      ]
+    },
+    {
+      "id": "P2F53",
+      "entries": [
+        {
+          "id": "c9_pet_redplume_swift_strider",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_color_morph_companions"
+        },
+        {
+          "id": "c3_eb_fauna_silver_crest_songbird",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_concord_emerald_bough"
+        },
+        {
+          "id": "c4_eb_pet_emerald_glade_fawn",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_emerald_bough_starlight_sanctum"
+        },
+        {
+          "id": "c4_gh_pet_harbor_scarlet_macaw",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_greyharbor_shipyard_admiralty"
+        }
+      ]
+    }
+  ]
+}

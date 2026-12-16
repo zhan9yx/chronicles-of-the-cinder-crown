@@ -1,0 +1,670 @@
+{
+  "session": "S2_PHASE2",
+  "waves": [
+    {
+      "id": "P2A01",
+      "entries": [
+        {
+          "id": "c10_urb_bamboo_redfruit_stand",
+          "owner": "neon01",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_burlap_grain_pallet",
+          "owner": "neon02",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_clayjar_pickle_counter",
+          "owner": "neon03",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_cloth_bolt_upright_rack",
+          "owner": "neon04",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        }
+      ]
+    },
+    {
+      "id": "P2A02",
+      "entries": [
+        {
+          "id": "c10_urb_ironband_street_bin",
+          "owner": "neon01",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_oak_ale_cask_stack",
+          "owner": "neon02",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_rainwater_copper_vat",
+          "owner": "neon03",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_roped_cargo_crate_pile",
+          "owner": "neon04",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        }
+      ]
+    },
+    {
+      "id": "P2A03",
+      "entries": [
+        {
+          "id": "c10_urb_salted_fish_drying_rack",
+          "owner": "neon01",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_slanted_veggie_stall",
+          "owner": "neon02",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_stepped_cap_notice_pillar",
+          "owner": "neon03",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_stoneslab_alley_bench",
+          "owner": "neon04",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        }
+      ]
+    },
+    {
+      "id": "P2A04",
+      "entries": [
+        {
+          "id": "c10_urb_twowheel_plank_handcart",
+          "owner": "neon01",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_vented_bread_hamper",
+          "owner": "neon02",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c10_urb_wicker_flower_basket",
+          "owner": "neon03",
+          "packId": "pack_c10_urban_streets_lanterns_and_clutter"
+        },
+        {
+          "id": "c11_mch_hand_crank_butter_churn",
+          "owner": "neon04",
+          "packId": "pack_c11_artisan_workshops_and_machines"
+        }
+      ]
+    },
+    {
+      "id": "P2A05",
+      "entries": [
+        {
+          "id": "c11_mch_tailor_steam_press_board",
+          "owner": "neon01",
+          "packId": "pack_c11_artisan_workshops_and_machines"
+        },
+        {
+          "id": "qst_white_falcon_dry_hold",
+          "owner": "neon02",
+          "packId": "pack_c12_quest_bespoke_props"
+        },
+        {
+          "id": "c1_furn_apothecary_herb_drawer_cabinet",
+          "owner": "neon03",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c1_furn_ironwood_riveted_bar_counter",
+          "owner": "neon04",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        }
+      ]
+    },
+    {
+      "id": "P2A06",
+      "entries": [
+        {
+          "id": "c1_furn_mithril_clasped_camphor_chest",
+          "owner": "neon01",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c1_furn_oak_abacus_shop_counter",
+          "owner": "neon02",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c1_furn_octagonal_oak_ale_cask_rack",
+          "owner": "neon03",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c1_furn_tiered_curio_display_shelf",
+          "owner": "neon04",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        }
+      ]
+    },
+    {
+      "id": "P2A07",
+      "entries": [
+        {
+          "id": "c1_furn_trestle_feast_dining_table",
+          "owner": "neon01",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_apothecary_rafter_herb_drying_frame",
+          "owner": "neon02",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_bakery_tiered_pastry_cooling_rack",
+          "owner": "neon03",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_entryway_cloak_lantern_boot_bench",
+          "owner": "neon04",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        }
+      ]
+    },
+    {
+      "id": "P2A08",
+      "entries": [
+        {
+          "id": "c5_furn_guild_abacus_ledger_teller_counter",
+          "owner": "neon01",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_heraldic_tapestry_polearm_rack",
+          "owner": "neon02",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_kitchen_hanging_copper_pans_hutch",
+          "owner": "neon03",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_larder_waxed_cheese_cured_ham_rack",
+          "owner": "neon04",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        }
+      ]
+    },
+    {
+      "id": "P2A09",
+      "entries": [
+        {
+          "id": "c5_furn_navigator_octagonal_globe_chart_chest",
+          "owner": "neon01",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_scholar_bookcase_scattered_scrolls",
+          "owner": "neon02",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c5_furn_tavern_double_cask_tankard_rack",
+          "owner": "neon03",
+          "packId": "pack_c1_furnishings_interior_fixtures"
+        },
+        {
+          "id": "c3_cw_furn_relic_specimen_glass_vitrine",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_clockwork_relic_expedition"
+        }
+      ]
+    },
+    {
+      "id": "P2A10",
+      "entries": [
+        {
+          "id": "c3_eb_furn_vine_inlaid_silk_display_rack",
+          "owner": "neon01",
+          "packId": "pack_c3_culture_concord_emerald_bough"
+        },
+        {
+          "id": "c3_ms_furn_royal_seal_oak_high_desk",
+          "owner": "neon02",
+          "packId": "pack_c3_culture_kingdom_morningstar"
+        },
+        {
+          "id": "c4_as_furn_meteor_sand_clepsydra_stand",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary"
+        },
+        {
+          "id": "c4_it_furn_halberd_shield_armory_stand",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison"
+        }
+      ]
+    },
+    {
+      "id": "P2A11",
+      "entries": [
+        {
+          "id": "c4_mf_furn_hundred_herb_drawer_cabinet",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_mistfen_spore_alchemists_market"
+        },
+        {
+          "id": "c8_str_alley_clothesline_rack",
+          "owner": "neon02",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        },
+        {
+          "id": "c8_str_backalley_crate_pile",
+          "owner": "neon03",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        },
+        {
+          "id": "c8_str_dawn_veggie_stalls",
+          "owner": "neon04",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        }
+      ]
+    },
+    {
+      "id": "P2A12",
+      "entries": [
+        {
+          "id": "c8_str_firewood_stack_corner",
+          "owner": "neon01",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        },
+        {
+          "id": "c8_str_pottery_wicker_stall",
+          "owner": "neon02",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        },
+        {
+          "id": "c8_str_sloped_cellar_hatch",
+          "owner": "neon03",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        },
+        {
+          "id": "c8_str_used_book_curio_stall",
+          "owner": "neon04",
+          "packId": "pack_c8_living_town_streets_and_squares"
+        }
+      ]
+    },
+    {
+      "id": "P2A13",
+      "entries": [
+        {
+          "id": "c8_fest_autumn_archery_hoop_stall",
+          "owner": "neon01",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_autumn_new_cask_tapping_bar",
+          "owner": "neon02",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_autumn_tasting_banquet_table",
+          "owner": "neon03",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_spring_flower_basket_stall",
+          "owner": "neon04",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        }
+      ]
+    },
+    {
+      "id": "P2A14",
+      "entries": [
+        {
+          "id": "c8_fest_spring_tea_tasting_stall",
+          "owner": "neon01",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_summer_iced_fruit_stall",
+          "owner": "neon02",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_summer_mask_bazaar_stall",
+          "owner": "neon03",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        }
+      ]
+    },
+    {
+      "id": "P2R01",
+      "entries": [
+        {
+          "id": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+          "owner": "neon01",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c9_fpt_octagonal_auction_hall",
+          "owner": "neon02",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        },
+        {
+          "id": "c1_civic_emeraldbough_conservatory_herbarium",
+          "owner": "neon03",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c1_civic_greyharbor_gantry_drydock_shipyard",
+          "owner": "neon04",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        }
+      ]
+    },
+    {
+      "id": "P2R02",
+      "entries": [
+        {
+          "id": "c5_civ_bridgehead_customs_guardhouse",
+          "owner": "neon01",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c5_civ_carillon_astronomic_clocktower",
+          "owner": "neon02",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c5_civ_masonry_sewer_sluice_gate_vault",
+          "owner": "neon03",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c5_civ_twin_turret_portcullis_gatehouse",
+          "owner": "neon04",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        }
+      ]
+    },
+    {
+      "id": "P2R03",
+      "entries": [
+        {
+          "id": "c5_prem_brass_pendulum_clockmaker_shop",
+          "owner": "neon01",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        },
+        {
+          "id": "c9_fpt_counterweight_winch_tower",
+          "owner": "neon02",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        },
+        {
+          "id": "c4_it_bld_timber_hotspring_bath_barracks",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison"
+        },
+        {
+          "id": "c5_prem_antiquarian_vellum_bookshop",
+          "owner": "neon04",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        }
+      ]
+    },
+    {
+      "id": "P2R04",
+      "entries": [
+        {
+          "id": "c5_prem_indigo_loom_silk_dyeworks",
+          "owner": "neon01",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        },
+        {
+          "id": "c5_prem_sunlit_bay_florist_conservatory",
+          "owner": "neon02",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        },
+        {
+          "id": "c1_prem_astral_vellum_scriptorium_shop",
+          "owner": "neon03",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        },
+        {
+          "id": "c6_guild_carpenter_sawmill_yard",
+          "owner": "neon04",
+          "packId": "pack_c6_guild_and_frontier_halls"
+        }
+      ]
+    },
+    {
+      "id": "P2R05",
+      "entries": [
+        {
+          "id": "c6_guild_river_wharf_depot",
+          "owner": "neon01",
+          "packId": "pack_c6_guild_and_frontier_halls"
+        },
+        {
+          "id": "c6_homeland_demon_ravine_watchpost",
+          "owner": "neon02",
+          "packId": "pack_c6_homeland_spawns_villages"
+        },
+        {
+          "id": "c6_homeland_dragon_basalt_dwelling",
+          "owner": "neon03",
+          "packId": "pack_c6_homeland_spawns_villages"
+        },
+        {
+          "id": "c6_homeland_harbor_hawser_waystation",
+          "owner": "neon04",
+          "packId": "pack_c6_homeland_spawns_villages"
+        }
+      ]
+    },
+    {
+      "id": "P2R06",
+      "entries": [
+        {
+          "id": "c7_homeb_lizardfolk_smokefish_bamboo_hut",
+          "owner": "neon01",
+          "packId": "pack_c7_homeland_micro_villages_b"
+        },
+        {
+          "id": "c7_homeb_ridgeborn_boulder_windbreak_hall",
+          "owner": "neon02",
+          "packId": "pack_c7_homeland_micro_villages_b"
+        },
+        {
+          "id": "c8_war_beacon_signal_tower",
+          "owner": "neon03",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        },
+        {
+          "id": "c8_war_refugee_relief_shelter",
+          "owner": "neon04",
+          "packId": "pack_c8_warfront_and_calamity_setpieces"
+        }
+      ]
+    },
+    {
+      "id": "P2R07",
+      "entries": [
+        {
+          "id": "c9_fpt_expedition_supply_vault",
+          "owner": "neon01",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        },
+        {
+          "id": "c9_fpt_seafront_grand_tavern",
+          "owner": "neon02",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        },
+        {
+          "id": "c1_civic_astral_orrery_alchemical_spire",
+          "owner": "neon03",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c1_civic_ironthorn_bastion_magistrate_ward",
+          "owner": "neon04",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        }
+      ]
+    },
+    {
+      "id": "P2R08",
+      "entries": [
+        {
+          "id": "c1_civic_morningstar_stepped_vault_auction_hall",
+          "owner": "neon01",
+          "packId": "pack_c1_buildings_civic_landmarks"
+        },
+        {
+          "id": "c1_lab_enclave_sporelight_myconid_wharf",
+          "owner": "neon02",
+          "packId": "pack_c1_labyrinth_structures_enclaves"
+        },
+        {
+          "id": "c1_prem_canal_hearth_two_story_tavern",
+          "owner": "neon03",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        },
+        {
+          "id": "c1_prem_mistfen_skylight_apothecary_lab",
+          "owner": "neon04",
+          "packId": "pack_c1_premises_leasable_blueprints"
+        }
+      ]
+    },
+    {
+      "id": "P2R09",
+      "entries": [
+        {
+          "id": "c1_rural_copperanvil_kiln_t_stonehouse",
+          "owner": "neon01",
+          "packId": "pack_c1_buildings_rural_massing"
+        },
+        {
+          "id": "c1_rural_creek_sawmill_lean_to_workshop",
+          "owner": "neon02",
+          "packId": "pack_c1_buildings_rural_massing"
+        },
+        {
+          "id": "c1_rural_crossroad_jettied_waystation_inn",
+          "owner": "neon03",
+          "packId": "pack_c1_buildings_rural_massing"
+        },
+        {
+          "id": "c1_rural_emeraldbough_apiary_curved_lodge",
+          "owner": "neon04",
+          "packId": "pack_c1_buildings_rural_massing"
+        }
+      ]
+    },
+    {
+      "id": "P2R10",
+      "entries": [
+        {
+          "id": "c1_rural_ironthorn_larch_snowroof_cabin",
+          "owner": "neon01",
+          "packId": "pack_c1_buildings_rural_massing"
+        },
+        {
+          "id": "c1_rural_orchard_cider_courtyard_homestead",
+          "owner": "neon02",
+          "packId": "pack_c1_buildings_rural_massing"
+        },
+        {
+          "id": "c1_rural_windmill_granary_l_farmstead",
+          "owner": "neon03",
+          "packId": "pack_c1_buildings_rural_massing"
+        },
+        {
+          "id": "c6_guild_lord_council_chamber",
+          "owner": "neon04",
+          "packId": "pack_c6_guild_and_frontier_halls"
+        }
+      ]
+    },
+    {
+      "id": "P2R11",
+      "entries": [
+        {
+          "id": "c6_guild_stone_windmill_gristmill",
+          "owner": "neon01",
+          "packId": "pack_c6_guild_and_frontier_halls"
+        },
+        {
+          "id": "c9_blp_baycliff_belvedere_villa",
+          "owner": "neon02",
+          "packId": "pack_c9_world_event_and_estate_blueprints"
+        },
+        {
+          "id": "c9_blp_rebraced_timber_granary",
+          "owner": "neon03",
+          "packId": "pack_c9_world_event_and_estate_blueprints"
+        },
+        {
+          "id": "c9_blp_reopened_hearth_smithy",
+          "owner": "neon04",
+          "packId": "pack_c9_world_event_and_estate_blueprints"
+        }
+      ]
+    },
+    {
+      "id": "P2R12",
+      "entries": [
+        {
+          "id": "c9_blp_silk_dyehouse_branch",
+          "owner": "neon01",
+          "packId": "pack_c9_world_event_and_estate_blueprints"
+        },
+        {
+          "id": "c9_cap_dc_knights_concord_keep",
+          "owner": "neon02",
+          "packId": "pack_c9_grand_capital_core_plazas"
+        },
+        {
+          "id": "c9_cap_dc_sun_crown_chancery",
+          "owner": "neon03",
+          "packId": "pack_c9_grand_capital_core_plazas"
+        },
+        {
+          "id": "c9_cap_wb_rootwoven_council_spire",
+          "owner": "neon04",
+          "packId": "pack_c9_grand_capital_core_plazas"
+        }
+      ]
+    },
+    {
+      "id": "P2R13",
+      "entries": [
+        {
+          "id": "c9_fpt_airship_mooring_bridge",
+          "owner": "neon01",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        },
+        {
+          "id": "c9_fpt_deepwell_collar_plaza",
+          "owner": "neon02",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        },
+        {
+          "id": "c9_fpt_grand_adventurers_guild",
+          "owner": "neon03",
+          "packId": "pack_c9_grand_freeport_landmarks"
+        }
+      ]
+    }
+  ]
+}

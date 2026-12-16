@@ -1,0 +1,395 @@
+{
+  "session": "S4N_PHASE2",
+  "waves": [
+    {
+      "id": "P2C01",
+      "entries": [
+        {
+          "id": "c2_dish_feast_greyharbor_seafood_paella_pan",
+          "owner": "neon01",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_feast_morningstar_truffle_pheasant",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_feast_steppe_roast_lamb_kumis_tray",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c2_dish_ing_deshelled_armor_abalone_tray",
+          "owner": "neon04",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        }
+      ]
+    },
+    {
+      "id": "P2C02",
+      "entries": [
+        {
+          "id": "c2_dish_platter_roast_cockatrice_herbed_leg",
+          "owner": "neon01",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_campfire_rack_grilled_trout_skewers",
+          "owner": "neon02",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c5_cul_silver_platter_herb_roast_goose",
+          "owner": "neon03",
+          "packId": "pack_c2_culinary_tableware_feasts"
+        },
+        {
+          "id": "c6_feast_berry_cream_tart",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C03",
+      "entries": [
+        {
+          "id": "c6_feast_black_pepper_thick_steak",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_braised_meat_platter_bowl",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_cast_iron_camp_cauldron",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_charcoal_fish_grill_net",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C04",
+      "entries": [
+        {
+          "id": "c6_feast_cinnamon_apple_lattice_pie",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_crab_roe_baked_rice_crock",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_crag_lizard_ragu_pasta",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_cream_wild_mushroom_soup",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C05",
+      "entries": [
+        {
+          "id": "c6_feast_crispy_roast_goose_leg",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_crispy_skin_whole_roast_chicken",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_cumin_lamb_chop_skewers",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_garlic_roasted_shrimp_tails",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C06",
+      "entries": [
+        {
+          "id": "c6_feast_golden_fried_shrimp_basket",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_hand_crank_roast_spit",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_herbal_simmered_venison",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_honey_glazed_boar_ribs",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C07",
+      "entries": [
+        {
+          "id": "c6_feast_honey_waffle_grid_cakes",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_iced_peach_nectar_pitcher",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_long_spout_copper_teapot",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_mud_sealed_fruit_wine_jar",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C08",
+      "entries": [
+        {
+          "id": "c6_feast_mushroom_cheese_fondue_pot",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_oak_malt_ale_keg",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_pan_seared_river_trout",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_red_braised_wyvern_stew",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C09",
+      "entries": [
+        {
+          "id": "c6_feast_salted_cod_fillet_steak",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_smoked_salmon_platter",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_spiced_mulled_wine_pewter_cup",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_spicy_grilled_sand_scorpion",
+          "owner": "neon04",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        }
+      ]
+    },
+    {
+      "id": "P2C10",
+      "entries": [
+        {
+          "id": "c6_feast_stew_terracotta_pot",
+          "owner": "neon01",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_three_tier_flatbread_rack",
+          "owner": "neon02",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c6_feast_wheat_ear_round_boule",
+          "owner": "neon03",
+          "packId": "pack_c6_camp_feasts_and_tavern_dishes"
+        },
+        {
+          "id": "c10_cst_wooden_saltrake_rack",
+          "owner": "neon04",
+          "packId": "pack_c10_coastal_saltmarsh_and_reefs"
+        }
+      ]
+    },
+    {
+      "id": "P2C11",
+      "entries": [
+        {
+          "id": "c10_frm_thatched_beehive_rack",
+          "owner": "neon01",
+          "packId": "pack_c10_farmlands_pastures_and_fences"
+        },
+        {
+          "id": "c10_rdw_peddler_awning_pack_stall",
+          "owner": "neon02",
+          "packId": "pack_c10_roads_bridges_and_waystations"
+        },
+        {
+          "id": "c11_sty_locked_empty_bank_casket",
+          "owner": "neon03",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_sty_orphanage_charity_coffer",
+          "owner": "neon04",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        }
+      ]
+    },
+    {
+      "id": "P2C12",
+      "entries": [
+        {
+          "id": "c11_sty_unclaimed_waystation_trunk",
+          "owner": "neon01",
+          "packId": "pack_c11_living_world_story_props_and_clues"
+        },
+        {
+          "id": "c11_col_gilt_tiered_pastry_stand",
+          "owner": "neon02",
+          "packId": "pack_c11_music_arts_and_collectibles"
+        },
+        {
+          "id": "c11_snk_harvest_eighttreasure_platter",
+          "owner": "neon03",
+          "packId": "pack_c11_tavern_banquets_and_regional_snacks"
+        },
+        {
+          "id": "c3_sk_dish_brass_tray_whole_roast_lamb",
+          "owner": "neon04",
+          "packId": "pack_c3_culture_steppe_nomad_khanate"
+        }
+      ]
+    },
+    {
+      "id": "P2C13",
+      "entries": [
+        {
+          "id": "c4_as_dish_osmanthus_crystal_mooncake_tray",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_astral_order_scriptorium_sanctuary"
+        },
+        {
+          "id": "c4_gh_dish_sea_salt_lemon_oyster_ice_platter",
+          "owner": "neon02",
+          "packId": "pack_c4_culture_greyharbor_shipyard_admiralty"
+        },
+        {
+          "id": "c4_it_dish_smoked_arctic_char_slate_platter",
+          "owner": "neon03",
+          "packId": "pack_c4_culture_ironthorn_frostpass_garrison"
+        },
+        {
+          "id": "c4_pi_dish_taro_coconut_pudding_pandanus_tray",
+          "owner": "neon04",
+          "packId": "pack_c4_culture_pelagic_coral_sanctuary_regatta"
+        }
+      ]
+    },
+    {
+      "id": "P2C14",
+      "entries": [
+        {
+          "id": "c4_sk_dish_dried_curd_boortsog_wooden_platter",
+          "owner": "neon01",
+          "packId": "pack_c4_culture_steppe_naadam_caravan_bazaar"
+        },
+        {
+          "id": "c6_lab_trap_decoy_chest",
+          "owner": "neon02",
+          "packId": "pack_c6_labyrinth_floors_and_ff_crystals"
+        },
+        {
+          "id": "c6_enc_stolen_tax_chest",
+          "owner": "neon03",
+          "packId": "pack_c6_random_encounters_and_copy_audit"
+        },
+        {
+          "id": "c7_tav_white_porcelain_tea_service",
+          "owner": "neon04",
+          "packId": "pack_c7_tavern_feasts_brewing_crafts"
+        }
+      ]
+    },
+    {
+      "id": "P2C15",
+      "entries": [
+        {
+          "id": "c8_chr_realm_chronicle_rack",
+          "owner": "neon01",
+          "packId": "pack_c8_guild_commissions_and_chronicles"
+        },
+        {
+          "id": "c8_rnch_mineral_salt_lick_rack",
+          "owner": "neon02",
+          "packId": "pack_c8_ranch_livestock_pets_and_coops"
+        },
+        {
+          "id": "c8_fest_spring_pinwheel_prayer_rack",
+          "owner": "neon03",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        },
+        {
+          "id": "c8_fest_summer_firework_mortar_rack",
+          "owner": "neon04",
+          "packId": "pack_c8_seasonal_festivals_and_fairs"
+        }
+      ]
+    },
+    {
+      "id": "P2C16",
+      "entries": [
+        {
+          "id": "c9_har_painted_porcelain_rack",
+          "owner": "neon01",
+          "packId": "pack_c9_rare_crops_orchards_and_crafts"
+        },
+        {
+          "id": "c9_clu_triple_locked_iron_chest",
+          "owner": "neon02",
+          "packId": "pack_c9_rare_encounter_clue_sites"
+        }
+      ]
+    }
+  ]
+}
