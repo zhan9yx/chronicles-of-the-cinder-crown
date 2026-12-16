@@ -4,30 +4,153 @@ import { roomKind } from './RoomArchetypeGrammar.js';
 /** @typedef {{x:number,z:number,hx:number,hz:number}} Rect
  * @typedef {Rect & {floorId:number,floorY:number,ceiling:number,kind:string,doors:Rect[],
  *   stairs:Rect[],windows:Rect[],fixed:Rect[],polygon?:number[][],flue?:string}} Room
- * @typedef {{rooms: Room[],mode:string,culture:string,wealthTier:number}} InteriorShellSpec
+ * @typedef {{scope:string,target:string|null,assetId:string|null,reason:string,detail:string,
+ *   floorCount?:number,measuredCount?:number}} ShellGap
+ * @typedef {{rooms: Room[],mode:string,culture:string,wealthTier:number,gaps?:ReadonlyArray<ShellGap>}} InteriorShellSpec
  */
+const isFiniteNumber = value => typeof value === 'number' && Number.isFinite(value);
+
+function firstId(...values) {
+  for (const value of values) {
+    if (typeof value === 'string' && value.trim()) return value.trim();
+  }
+  return null;
+}
+
+function readHeightArray(value) {
+  if (!Array.isArray(value)) return null;
+  const heights = [];
+  for (let i = 0; i < value.length; i += 1) {
+    if (!Object.hasOwn(value, i) || !isFiniteNumber(value[i])) return null;
+    heights.push(value[i] === 0 ? 0 : value[i]);
+  }
+  return heights;
+}
+
+function parseFloors(raw) {
+  if (raw == null) return { kind: 'missing', count: null, heights: null, reason: null, detail: '' };
+  if (Array.isArray(raw)) {
+    const heights = readHeightArray(raw);
+    if (heights) return { kind: 'heights', count: heights.length, heights, reason: null, detail: '' };
+    return {
+      kind: 'invalid',
+      count: null,
+      heights: null,
+      reason: 'invalid_floor_heights',
+      detail: 'interiorMeta.floors array must contain only finite floor elevations',
+    };
+  }
+  if (typeof raw === 'number' && Number.isSafeInteger(raw) && raw >= 0) {
+    return { kind: 'count', count: raw, heights: null, reason: 'numeric_floor_count', detail: '' };
+  }
+  return {
+    kind: 'invalid',
+    count: null,
+    heights: null,
+    reason: 'invalid_floors',
+    detail: 'interiorMeta.floors must be an array of finite elevations or a non-negative integer count',
+  };
+}
+
+function hasGridPlan(plan) {
+  if (!plan || typeof plan !== 'object' || Array.isArray(plan)) return false;
+  const { a, b, c, d, mid } = plan;
+  return isFiniteNumber(a) && isFiniteNumber(b) && isFiniteNumber(c) &&
+    isFiniteNumber(d) && isFiniteNumber(mid);
+}
+
+function measuredFloors(meta) {
+  const arch = meta?.architecture;
+  if (!arch || arch.status !== 'passed') return null;
+  return readHeightArray(arch.floors);
+}
+
+function floorGap(assetId, parsed, measured) {
+  if (parsed.kind === 'count' && measured && measured.length !== parsed.count) {
+    return Object.freeze({
+      scope: 'shell',
+      target: assetId,
+      assetId,
+      reason: 'floor_count_mismatch',
+      floorCount: parsed.count,
+      measuredCount: measured.length,
+      detail: `interiorMeta.floors count ${parsed.count} does not match ${measured.length} measured floor elevations`,
+    });
+  }
+  if (parsed.kind === 'count') {
+    return Object.freeze({
+      scope: 'shell',
+      target: assetId,
+      assetId,
+      reason: 'numeric_floor_count',
+      floorCount: parsed.count,
+      detail: `interiorMeta.floors count ${parsed.count} has no measured floor elevations`,
+    });
+  }
+  return Object.freeze({
+    scope: 'shell',
+    target: assetId,
+    assetId,
+    reason: parsed.reason,
+    detail: parsed.detail,
+  });
+}
+
+function planRooms(meta, building, heights) {
+  const {a,b,c,d,mid} = meta.plan;
+  const pitch = building.pitch || 1/16;
+  const portal = (building.portals || building.buildingMeta?.portals)?.[0]?.center;
+  const X = i => (i-mid-.5)*pitch+(portal?.x || 0);
+  const Z = i => (i-d-1)*pitch+(portal?.z ?? (d-c)*pitch/2);
+  const st = meta.stairwell;
+  const storyHeights = Array.isArray(meta.storyHeightsMeters) ? meta.storyHeightsMeters : null;
+  return heights.map((floorY,i) => ({
+    x:X((a+b+1)/2), z:Z((c+d+1)/2), hx:(b-a-9)*pitch/2,hz:(d-c-9)*pitch/2,
+    floorY,floorId:i,ceiling:storyHeights?.[i],
+    stairs:st ? [{x:X(st.x+st.width/2),z:Z(st.z-st.run*st.treads/2),hx:st.width*pitch/2+.12,
+      hz:st.run*st.treads*pitch/2,landing:i?'north':'south'}] : [],
+    fixed:meta.furnitureZones?.filter(f=>f.floor===i).map(f=>({x:X(f.x),z:Z(f.z),hx:1.25,hz:.85})),
+  }));
+}
+
 export function extractShell(building, legacy = {}) {
   const explicit = building.shellSpec, meta = building.interiorMeta;
   const mode = building.shellOnly ? 'procedural' : building.interiorMode || explicit?.mode ||
     meta?.interiorMode || (meta?.furnitureZones?.length ? 'hybrid' : 'procedural');
   if (!['baked','hybrid','procedural'].includes(mode)) throw Error('Unknown interior mode');
   const label = building.interiorRoomType || building.assetId || building.archetypeId || '';
+  const assetId = firstId(building.assetId, building.archetypeId, building.id, meta?.assetId, meta?.id);
   const layout = meta?.layout;
   let source = layout?.rooms ?? explicit?.rooms ?? meta?.shellRooms;
-  if (!source && meta?.plan) {
-    const {a,b,c,d,mid} = meta.plan;
-    const pitch = building.pitch || 1/16;
-    const portal = (building.portals || building.buildingMeta?.portals)?.[0]?.center;
-    const X = i => (i-mid-.5)*pitch+(portal?.x || 0);
-    const Z = i => (i-d-1)*pitch+(portal?.z ?? (d-c)*pitch/2);
-    const st = meta.stairwell;
-    source = meta.floors.map((floorY,i) => ({
-      x:X((a+b+1)/2), z:Z((c+d+1)/2), hx:(b-a-9)*pitch/2,hz:(d-c-9)*pitch/2,
-      floorY,floorId:i,ceiling:meta.storyHeightsMeters[i],
-      stairs:st ? [{x:X(st.x+st.width/2),z:Z(st.z-st.run*st.treads/2),hx:st.width*pitch/2+.12,
-        hz:st.run*st.treads*pitch/2,landing:i?'north':'south'}] : [],
-      fixed:meta.furnitureZones?.filter(f=>f.floor===i).map(f=>({x:X(f.x),z:Z(f.z),hx:1.25,hz:.85})),
-    }));
+  const gaps = [];
+  if (source === meta?.shellRooms && Array.isArray(meta?.gaps) && meta.gaps.length) {
+    for (const gap of meta.gaps) {
+      if (!gap || typeof gap !== 'object') continue;
+      if (assetId && gap.assetId == null) {
+        gaps.push(Object.freeze({ ...gap, target: gap.target ?? assetId, assetId }));
+      } else {
+        gaps.push(gap);
+      }
+    }
+  } else if (!source) {
+    const parsed = parseFloors(meta?.floors);
+    if (parsed.kind === 'heights') {
+      if (hasGridPlan(meta?.plan)) source = planRooms(meta, building, parsed.heights);
+      else if (Array.isArray(meta?.shellSpec?.rooms)) source = meta.shellSpec.rooms;
+    } else if (parsed.kind === 'missing') {
+      if (Array.isArray(meta?.shellSpec?.rooms)) source = meta.shellSpec.rooms;
+    } else if (Array.isArray(meta?.shellSpec?.rooms)) {
+      source = meta.shellSpec.rooms;
+    } else {
+      const measured = measuredFloors(meta);
+      if (measured && hasGridPlan(meta?.plan) &&
+          (parsed.kind !== 'count' || measured.length === parsed.count)) {
+        source = planRooms(meta, building, measured);
+      } else {
+        gaps.push(floorGap(assetId, parsed, measured));
+        source = [];
+      }
+    }
   }
   source ||= legacy.roomRects || building.rooms || [];
   const rooms = source.map((r,i)=>{
@@ -69,12 +192,29 @@ export function extractShell(building, legacy = {}) {
       stairs,fixed, obstacles:[...fixed,...(r.obstacles||[]),...(extended?outer.obstacles:[])] };
   });
   return { rooms,mode,culture:explicit?.culture||building.culture||'',wealthTier:explicit?.wealthTier??building.wealthTier??1,
-    ...(layout || meta?.architecture ? {layout,architecture:meta.architecture} : {}) };
+    ...(layout || meta?.architecture ? {layout,architecture:meta.architecture} : {}),
+    ...(gaps.length ? {gaps:Object.freeze(gaps)} : {}) };
 }
 
 /** Reduce the actual baked grid to merged horizontal obstacle runs, then discard the grid. */
 export function captureShellRooms(meta, grid) {
-  if (!meta?.plan || !grid || !meta.floors) return meta;
+  if (!meta || typeof meta !== 'object') return meta;
+  const parsed = parseFloors(meta.floors);
+  if (parsed.kind === 'count' || parsed.kind === 'invalid') {
+    if (Array.isArray(meta.layout?.rooms) || Array.isArray(meta.shellSpec?.rooms) ||
+        Array.isArray(meta.shellRooms)) return meta;
+    const measured = measuredFloors(meta);
+    const canUseMeasured = measured && hasGridPlan(meta.plan) &&
+      (parsed.kind !== 'count' || measured.length === parsed.count);
+    if (!canUseMeasured) {
+      const assetId = firstId(meta.assetId, meta.id);
+      return { ...meta, shellRooms: Object.freeze([]), gaps: Object.freeze([floorGap(assetId, parsed, measured)]) };
+    }
+  } else if (parsed.kind === 'missing') {
+    return meta;
+  }
+  if (!hasGridPlan(meta.plan) || !isFiniteNumber(meta.plan.grade) || !grid?.cells ||
+      !isFiniteNumber(grid.voxelSizeMeters) || grid.voxelSizeMeters <= 0) return meta;
   const {dimX:w,dimZ:d,dimY:h,cells,voxelSizeMeters:v}=grid;
   let minX=w,maxX=0,minZ=d,maxZ=0;
   for(let i=0;i<cells.length;i++) if(cells[i]){

@@ -2,6 +2,12 @@ import { readAtomicSpec } from '../world/interaction/AtomicSpec.js';
 import { FacilityActions } from '../world/interaction/FacilityActions.js';
 import { approved } from '../world/interaction/OccupantActions.js';
 import { surveyFlue } from '../world/hearth/FlueSurvey.js';
+import {
+  hearthGap,
+  inspectHearthFlue,
+  inspectHearthGrid,
+  sortFacilityGaps,
+} from '../world/hearth/BuiltFacilities.js';
 import { checkActuatorSweep } from '../world/machinery/ActuatorSweep.js';
 import { FacilitiesView } from './FacilitiesView.js';
 
@@ -16,28 +22,138 @@ const compareCodePoint = (a,b)=>{
   }
   return a.length<b.length ? -1 : 1;
 };
-const measured = (id,row)=>({...surveyFlue(row.grid,row.flue),id});
+const EMPTY_GAPS = Object.freeze([]);
+const isValidBurnMs = value => typeof value==='number' && Number.isFinite(value) &&
+  value>0 && value<=Number.MAX_SAFE_INTEGER;
+const isValidFuelRoute = (fuel,ports) => ports.some(p=>p.kind==='fuel' && p.id===fuel.portId) &&
+  Number.isSafeInteger(fuel.quantity) && fuel.quantity>=1 &&
+  typeof fuel.itemId==='string' && Boolean(fuel.itemId.trim());
+const assetIdOf = entry => (typeof entry?.assetId==='string' && entry.assetId.trim()) ? entry.assetId.trim() :
+  ((typeof entry?.id==='string' && entry.id.trim()) ? entry.id.trim() : null);
+const unverifiedFlue = (id,code) => ({
+  id,
+  status:'unverified',
+  findings:[{code,subjectId:id}],
+  sections:[],
+  fireAt:null,
+  smokeAt:null,
+});
+function collectHostGaps(row) {
+  const all = [...row.baseGaps];
+  for (const hearth of row.hearths.values()) {
+    if (hearth.gaps.length) all.push(...hearth.gaps);
+  }
+  return sortFacilityGaps(all);
+}
+function sameGaps(a,b) {
+  if (a===b) return true;
+  if (a.length!==b.length) return false;
+  for (let i=0;i<a.length;i+=1) {
+    if (a[i].reason!==b[i].reason || a[i].target!==b[i].target ||
+        a[i].portId!==b[i].portId || a[i].assetId!==b[i].assetId ||
+        a[i].detail!==b[i].detail) return false;
+  }
+  return true;
+}
+function surveyHearthRow(id,meta,row) {
+  const flueCheck = inspectHearthFlue(row?.flue);
+  const gridCheck = inspectHearthGrid(row?.grid);
+  const gaps = [];
+  if (!flueCheck.ok || flueCheck.incomplete) {
+    gaps.push(hearthGap({...meta,flueId:row?.flue?.id,reason:flueCheck.reason,detail:flueCheck.detail}));
+  }
+  if (!gridCheck.ok) {
+    gaps.push(hearthGap({...meta,flueId:row?.flue?.id,reason:gridCheck.reason,detail:gridCheck.detail}));
+  }
+  const sorted = gaps.length ? sortFacilityGaps(gaps) : EMPTY_GAPS;
+  if (!flueCheck.ok) return {report:unverifiedFlue(id,flueCheck.reason),gaps:sorted};
+  if (!gridCheck.ok && gridCheck.reason==='invalid_grid') {
+    return {report:unverifiedFlue(id,gridCheck.reason),gaps:sorted};
+  }
+  return {report:{...surveyFlue(row.grid,row.flue),id},gaps:sorted};
+}
 const fail = reason=>({ok:false,reason});
 
-function readBindings(host,{hearths=[],actuators=[]}) {
+function readBindings(host,spec) {
+  const hearths = spec?.hearths==null ? [] : spec.hearths;
+  const actuators = spec?.actuators==null ? [] : spec.actuators;
+  if (!Array.isArray(hearths)) throw Error('Invalid hearth binding');
+  if (!Array.isArray(actuators)) throw Error('Invalid actuator binding');
   const ports = readAtomicSpec(host.entry).ports;
-  const local = {host,hearths:new Map(),controls:new Map()};
+  const assetId = assetIdOf(host.entry);
+  const local = {host,hearths:new Map(),controls:new Map(),blockedHearths:new Map(),baseGaps:[],gaps:EMPTY_GAPS};
   const flues = new Set();
   for (const row of hearths) {
-    const {portId,flue,burnMs,radiusM,deltaC} = row;
-    if (!ports.some(p=>p.id===portId && p.kind==='light') || local.hearths.has(portId) ||
-        flues.has(flue.id) || !Number.isFinite(burnMs) || burnMs<=0 || burnMs>Number.MAX_SAFE_INTEGER ||
+    if (!row || typeof row!=='object' || Array.isArray(row)) {
+      local.baseGaps.push(hearthGap({hostId:host.id,assetId,reason:'invalid_hearth',
+        detail:'hearth entry must be an object'}));
+      continue;
+    }
+    const {portId,flue,burnMs,radiusM,deltaC,fuel} = row;
+    const meta = {hostId:host.id,assetId,portId,hearthId:row.id};
+    const hasLightPort = typeof portId==='string' && ports.some(p=>p.id===portId && p.kind==='light');
+    const duplicatePort = hasLightPort && (local.hearths.has(portId) || local.blockedHearths.has(portId));
+    const flueCheck = inspectHearthFlue(flue);
+    if (!flueCheck.ok) {
+      if (duplicatePort ||
+          (burnMs!==undefined && !isValidBurnMs(burnMs)) ||
+          (radiusM!==undefined && (!Number.isFinite(radiusM) || radiusM<=0)) ||
+          (deltaC!==undefined && (!Number.isFinite(deltaC) || deltaC<0)))
+        throw Error('Invalid hearth binding');
+      if (fuel && hasLightPort && !isValidFuelRoute(fuel,ports)) throw Error('Invalid hearth fuel route');
+      const gridCheck = inspectHearthGrid(row.grid);
+      const flueGap = hearthGap({...meta,flueId:flue?.id,reason:flueCheck.reason,detail:flueCheck.detail});
+      const rowGaps = [flueGap];
+      if (!gridCheck.ok) {
+        rowGaps.push(hearthGap({...meta,flueId:flue?.id,reason:gridCheck.reason,detail:gridCheck.detail}));
+      }
+      if (!hasLightPort) {
+        rowGaps.push(hearthGap({...meta,flueId:flue?.id,
+          reason:portId==null ? 'missing_hearth_port' : 'unknown_hearth_port',
+          detail:portId==null ? 'hearth lacks a bound light portId' : 'hearth portId does not match a light port'}));
+        local.baseGaps.push(...rowGaps);
+        continue;
+      }
+      if (burnMs===undefined) {
+        rowGaps.push(hearthGap({...meta,flueId:flue?.id,reason:'missing_burn_ms',
+          detail:'hearth lacks a positive burnMs duration'}));
+        local.baseGaps.push(...rowGaps);
+        local.blockedHearths.set(portId,flueGap);
+        continue;
+      }
+      const id = key(host.id,portId);
+      const frozen = Object.freeze({report:unverifiedFlue(id,flueCheck.reason),gaps:sortFacilityGaps(rowGaps)});
+      local.hearths.set(portId,{
+        survey:()=>frozen,
+        flue:frozen.report,
+        gaps:frozen.gaps,
+        blocked:true,
+        burnMs,
+        radiusM,
+        deltaC,
+        fuel:fuel && Object.freeze({portId:fuel.portId,itemId:fuel.itemId,quantity:fuel.quantity}),
+      });
+      continue;
+    }
+    if (!hasLightPort || duplicatePort || flues.has(flueCheck.id) || !isValidBurnMs(burnMs) ||
         (radiusM!==undefined && (!Number.isFinite(radiusM) || radiusM<=0)) ||
         (deltaC!==undefined && (!Number.isFinite(deltaC) || deltaC<0)))
       throw Error('Invalid hearth binding');
-    flues.add(flue.id);
-    const survey = ()=>measured(key(host.id,portId),row);
-    const fuel=row.fuel;
-    if (fuel && (!ports.some(p=>p.kind==='fuel' && p.id===fuel.portId) ||
-        !Number.isSafeInteger(fuel.quantity) || fuel.quantity<1 ||
-        typeof fuel.itemId!=='string' || !fuel.itemId.trim())) throw Error('Invalid hearth fuel route');
-    local.hearths.set(portId,{survey,flue:survey(),burnMs,radiusM,deltaC,
-      fuel:fuel && Object.freeze({portId:fuel.portId,itemId:fuel.itemId,quantity:fuel.quantity})});
+    flues.add(flueCheck.id);
+    if (fuel && !isValidFuelRoute(fuel,ports)) throw Error('Invalid hearth fuel route');
+    const id = key(host.id,portId);
+    const survey = ()=>surveyHearthRow(id,meta,row);
+    const initial = survey();
+    local.hearths.set(portId,{
+      survey,
+      flue:initial.report,
+      gaps:initial.gaps,
+      blocked:false,
+      burnMs,
+      radiusM,
+      deltaC,
+      fuel:fuel && Object.freeze({portId:fuel.portId,itemId:fuel.itemId,quantity:fuel.quantity}),
+    });
   }
   for (const {portId,binding=host.binding,bounds,blocked} of actuators) {
     const node = ports.find(p=>p.id===portId && p.kind==='control')?.node;
@@ -49,19 +165,26 @@ function readBindings(host,{hearths=[],actuators=[]}) {
         part?.node!==node || part.mode!=='actuator') throw Error('Invalid actuator binding');
     local.controls.set(portId,{part,binding,bounds,blocked});
   }
+  local.gaps = collectHostGaps(local);
   return local;
 }
 
 function permission(bound,policy,cmd,ctx) {
   const {hostId,portId,verb} = cmd;
   const row = bound.get(hostId);
+  if (row?.blockedHearths.has(portId)) return false;
   const hearth = row?.hearths.get(portId);
   const control = row?.controls.get(portId);
   const check = policy ? policy(cmd,ctx) : !!(hearth || control);
   if (!approved(check)) return false;
   if (hearth) {
     if (verb==='light') {
-      hearth.flue = hearth.survey();
+      const next = hearth.survey();
+      hearth.flue = next.report;
+      if (!sameGaps(hearth.gaps,next.gaps)) {
+        hearth.gaps = next.gaps;
+        row.gaps = collectHostGaps(row);
+      }
       if (hearth.flue.status!=='passed') return false;
     }
     return {ok:true,hearth:{flue:hearth.flue,burnMs:hearth.burnMs}};
@@ -114,6 +237,7 @@ export class WorldFacilities extends FacilityActions {
     this.#view = new FacilitiesView(options.game,options.hearthMaterialFor);
     this.facilitiesFor = options.facilitiesFor;
     this.canSee = options.canSeeFacility;
+    this.onFacilityGap = typeof options.onFacilityGap==='function' ? options.onFacilityGap : null;
   }
 
   bind(host) {
@@ -123,7 +247,16 @@ export class WorldFacilities extends FacilityActions {
     const row = readBindings(host,spec);
     this.#view.bind(row);
     this.#bound.set(host.id,row);
-    if (!this.#guest) for (const portId of row.hearths.keys()) this.bindHearth(host.id,portId);
+    if (!this.#guest) {
+      for (const portId of row.hearths.keys()) this.bindHearth(host.id,portId);
+      for (const portId of row.blockedHearths.keys()) this.bindHearth(host.id,portId);
+    }
+    if (row.gaps.length && this.onFacilityGap) {
+      for (const gap of row.gaps) {
+        try { this.onFacilityGap(gap); }
+        catch (error) { this.lastProjectionError = error.message; }
+      }
+    }
     this.#project(row);
   }
 
@@ -145,8 +278,8 @@ export class WorldFacilities extends FacilityActions {
 
   fuelItem(hostId,portId) {
     const items=new Set();
-    for (const {fuel} of this.#bound.get(hostId)?.hearths.values()??[]) {
-      if (fuel?.portId===portId) items.add(fuel.itemId);
+    for (const {fuel,blocked} of this.#bound.get(hostId)?.hearths.values()??[]) {
+      if (!blocked && fuel?.portId===portId) items.add(fuel.itemId);
     }
     return items.size===1 ? [...items][0] : null;
   }
@@ -218,9 +351,19 @@ export class WorldFacilities extends FacilityActions {
         host:row.host,
         hearths:Object.freeze(hearths),
         controls:Object.freeze(controls),
+        gaps:row.gaps,
       }));
     }
     return Object.freeze(rows);
+  }
+
+  inspectGaps(hostId) {
+    if (hostId!==undefined) return this.#bound.get(hostId)?.gaps ?? EMPTY_GAPS;
+    const all = [];
+    for (const row of this.#bound.values()) {
+      if (row.gaps.length) all.push(...row.gaps);
+    }
+    return all.length ? sortFacilityGaps(all) : EMPTY_GAPS;
   }
 
   update(frame) {
@@ -277,8 +420,10 @@ export class WorldFacilities extends FacilityActions {
         if (target && !target.phase) targets.set(portId,target);
       }
       for (const [portId,source] of hearths) {
-        if (!this.#guest) fires.push(this.hearth(id,portId,source));
-        else {
+        if (!this.#guest) {
+          const projection = this.hearth(id,portId,source);
+          if (projection.phase==='cold' || projection.fireAt) fires.push(projection);
+        } else {
           const fact = remote(portId);
           const {id:flueId,fireAt,smokeAt} = source.flue;
           if (fact?.phase && fireAt) fires.push({id:flueId,revision:fact.revision,
