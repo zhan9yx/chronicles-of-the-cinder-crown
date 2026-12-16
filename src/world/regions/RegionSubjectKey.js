@@ -47,11 +47,14 @@ const REGION_OP_FIELDS = new Set([
   'entityId',
   'actorId',
   'passportId',
+  'participantPeerIds',
+  'participantPassportIds',
   'revision',
   'gameSeconds',
   'payload',
   'redactedForNonParticipants',
 ]);
+const VALIDATE_OP_OPTIONS_FIELDS = new Set(['worldId', 'regionKey', 'allowedCustomKinds']);
 const DISGUISED_FLAG_PREFIX_RE =
   /^(?:terrain|voxel|voxels|heightmap|height|elevation|chunk|biome|surface|status|effect|buff|debuff|meal|weather|temperature|world_system|worldsystem|region_state)[.:/_-]/i;
 const MAX_JSON_DEPTH = 32;
@@ -353,18 +356,54 @@ export function subjectRegionKey(targetKey, expectedWorldId) {
   return null;
 }
 
+const isDisguisedFlagName = (name) => name[0] === '[' || DISGUISED_FLAG_PREFIX_RE.test(name);
+
+function isValidCustomKind(kind) {
+  if (!isNonEmptyTrimmed(kind) || !kind.startsWith('custom.') || kind.length <= 'custom.'.length) {
+    return false;
+  }
+  return !isDisguisedFlagName(kind.slice('custom.'.length));
+}
+
+function readAllowedCustomKinds(raw) {
+  if (raw === undefined) return { ok: true, value: null };
+  if (!isDensePlainArray(raw)) return fail('invalid_options');
+  const set = new Set();
+  for (let i = 0; i < raw.length; i += 1) {
+    if (!isValidCustomKind(raw[i])) return fail('invalid_options');
+    set.add(raw[i]);
+  }
+  return { ok: true, value: set };
+}
+
+function readParticipantIds(raw, kind, invalidReason) {
+  if (raw === undefined || raw === null) return { ok: true, value: undefined };
+  if (!isDensePlainArray(raw)) return fail(invalidReason);
+  const out = new Array(raw.length);
+  for (let i = 0; i < raw.length; i += 1) {
+    if (!isValidIdentityId(raw[i], kind)) return fail(invalidReason);
+    out[i] = raw[i];
+  }
+  return { ok: true, value: Object.freeze(out) };
+}
+
 /**
  * Validates that a candidate `RegionOperation` uses one of the 13 frozen
- * `RegionDelta.d.ts` `KNOWN_REGION_OPERATION_KINDS` without inventing `custom.*`
- * or unknown network kinds and without disguising terrain, voxel, surface, or
- * status edits inside `world.flag.set`.
+ * `RegionDelta.d.ts` `KNOWN_REGION_OPERATION_KINDS` (plus any explicitly
+ * registered legacy `custom.*` kinds supplied via `options.allowedCustomKinds`)
+ * without inventing arbitrary `custom.*` or unknown network kinds and without
+ * disguising terrain, voxel, surface, or status edits inside `world.flag.set`.
  *
  * Operations outside the frozen protocol return frozen
  * `{ ok: false, reason, storage: 'world_systems_slice' }` so callers retain
  * sparse state indexed by region inside `extensions.tier0Services.worldSystems`.
  *
+ * Optional visibility metadata (`participantPeerIds`, `participantPassportIds`)
+ * is validated and returned at the top level of the success envelope without
+ * leaking onto the canonical `operation` object.
+ *
  * @param {object} operation
- * @param {{ worldId?: string, regionKey?: object | string }} [options]
+ * @param {{ worldId?: string, regionKey?: object | string, allowedCustomKinds?: ReadonlyArray<string> }} [options]
  */
 export function validateRegionOperation(operation, options) {
   const checked = readAllowedRecord(operation, REGION_OP_FIELDS, 'invalid_region_operation', 'unknown_field');
@@ -372,10 +411,11 @@ export function validateRegionOperation(operation, options) {
   const op = checked.value;
 
   let resolvedRegion = null;
+  let allowedCustomKinds = null;
   if (options !== undefined) {
     const optChecked = readAllowedRecord(
       options,
-      new Set(['worldId', 'regionKey']),
+      VALIDATE_OP_OPTIONS_FIELDS,
       'invalid_options',
       'unknown_field'
     );
@@ -387,9 +427,15 @@ export function validateRegionOperation(operation, options) {
       if (rk.ok === false) return rk;
       resolvedRegion = rk;
     }
+    const customKindsRes = readAllowedCustomKinds(optChecked.value.allowedCustomKinds);
+    if (!customKindsRes.ok) return customKindsRes;
+    allowedCustomKinds = customKindsRes.value;
   }
 
-  if (!isNonEmptyTrimmed(op.kind) || !KNOWN_REGION_OP_SET.has(op.kind)) {
+  const isAllowedKind =
+    isNonEmptyTrimmed(op.kind) &&
+    (KNOWN_REGION_OP_SET.has(op.kind) || (allowedCustomKinds !== null && allowedCustomKinds.has(op.kind)));
+  if (!isAllowedKind) {
     return fail('unsupported_region_operation', { storage: 'world_systems_slice' });
   }
   if (!isNonEmptyTrimmed(op.entityId)) return fail('invalid_entity_id');
@@ -402,6 +448,14 @@ export function validateRegionOperation(operation, options) {
   if (op.passportId !== undefined && op.passportId !== null && !isValidIdentityId(op.passportId, 'passport')) {
     return fail('invalid_passport_id');
   }
+  const peerIdsRes = readParticipantIds(op.participantPeerIds, 'peer', 'invalid_participant_peer_ids');
+  if (!peerIdsRes.ok) return peerIdsRes;
+  const passportIdsRes = readParticipantIds(
+    op.participantPassportIds,
+    'passport',
+    'invalid_participant_passport_ids'
+  );
+  if (!passportIdsRes.ok) return passportIdsRes;
   if (op.redactedForNonParticipants !== undefined && typeof op.redactedForNonParticipants !== 'boolean') {
     return fail('invalid_redaction_flag');
   }
@@ -417,15 +471,26 @@ export function validateRegionOperation(operation, options) {
   }
 
   if (op.kind === 'world.flag.set') {
-    if (op.entityId[0] === '[' || DISGUISED_FLAG_PREFIX_RE.test(op.entityId)) {
+    if (isDisguisedFlagName(op.entityId)) {
       return fail('disguised_world_flag', { storage: 'world_systems_slice' });
     }
     const payloadKeys = Object.keys(payload);
-    if (
-      payloadKeys.length > 1 ||
-      (payloadKeys.length === 1 && (payloadKeys[0] !== 'value' || typeof payload.value !== 'boolean'))
-    ) {
-      return fail('disguised_world_flag', { storage: 'world_systems_slice' });
+    let aliasCount = 0;
+    for (let i = 0; i < payloadKeys.length; i += 1) {
+      const key = payloadKeys[i];
+      if (key === 'value') {
+        if (typeof payload.value !== 'boolean') {
+          return fail('disguised_world_flag', { storage: 'world_systems_slice' });
+        }
+      } else if (key === 'flagKey' || key === 'flagId') {
+        aliasCount += 1;
+        const alias = payload[key];
+        if (aliasCount > 1 || !isNonEmptyTrimmed(alias) || isDisguisedFlagName(alias)) {
+          return fail('disguised_world_flag', { storage: 'world_systems_slice' });
+        }
+      } else {
+        return fail('disguised_world_flag', { storage: 'world_systems_slice' });
+      }
     }
   }
 
@@ -448,6 +513,8 @@ export function validateRegionOperation(operation, options) {
     kind: op.kind,
     storage: 'region_delta',
     operation: Object.freeze(normalized),
+    ...(peerIdsRes.value !== undefined ? { participantPeerIds: peerIdsRes.value } : {}),
+    ...(passportIdsRes.value !== undefined ? { participantPassportIds: passportIdsRes.value } : {}),
     ...(resolvedRegion ? { regionKey: resolvedRegion } : {}),
   });
 }

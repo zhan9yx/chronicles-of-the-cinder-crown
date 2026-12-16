@@ -19,10 +19,10 @@ import {
   createEmptyRegionSnapshotData,
   estimateEncodedBytes,
   formatRegionKeyToken,
-  isValidRegionOperationKind,
   normalizeRegionKey,
   parseRegionKeyToken,
 } from './RegionCheckpointManager.js';
+import { validateRegionOperation } from './RegionSubjectKey.js';
 
 export const REGION_DELTA_PROTOCOL_VERSION = 1;
 
@@ -37,6 +37,47 @@ const PRIORITY_WEIGHT = Object.freeze({
   adjacent: 1,
   party_watch: 2,
 });
+
+// Registered legacy Wave 8 production `custom.*` operation kinds emitted by
+// ApexMonsterEcologyService and HundredFloorDeepwellService under the frozen
+// RegionDelta.d.ts contract. Unregistered `custom.*` and unknown kinds are
+// rejected so sparse world state stays in `extensions.tier0Services.worldSystems`.
+const LEGACY_CUSTOM_REGION_OPERATION_KINDS = Object.freeze([
+  'custom.ecology.beast.spawned',
+  'custom.ecology.beast.clue_inspected',
+  'custom.ecology.beast.migrated',
+  'custom.ecology.beast.part_broken',
+  'custom.ecology.beast.carved',
+  'custom.ecology.beast.defeated',
+  'custom.deepwell.floor.reached',
+  'custom.deepwell.relay_camp.unlocked',
+  'custom.deepwell.shaft.unlocked',
+  'custom.deepwell.camp.extracted',
+  'custom.deepwell.mechanism.resolved',
+  'custom.deepwell.arena_mechanism.activated',
+]);
+
+const RANGE_ERROR_REASONS = new Set([
+  'unsupported_region_operation',
+  'disguised_world_flag',
+  'cross_world_identity',
+  'invalid_world_id',
+  'invalid_region_key',
+]);
+
+function createOperationValidationError(index, result) {
+  const storageHint = result.storage ? ` (store in ${result.storage})` : '';
+  const message = `Invalid RegionOperation at index ${index}: ${result.reason}${storageHint}`;
+  const ErrorCtor = RANGE_ERROR_REASONS.has(result.reason) ? RangeError : TypeError;
+  const err = new ErrorCtor(message);
+  err.code = 'ERR_INVALID_REGION_OPERATION';
+  err.reason = result.reason;
+  err.index = index;
+  if (result.storage !== undefined) {
+    err.storage = result.storage;
+  }
+  return err;
+}
 
 function deepClonePlain(value) {
   if (value === null || typeof value !== 'object') {
@@ -252,67 +293,87 @@ export class RegionDeltaStore {
     if (!Array.isArray(rawOperations) || rawOperations.length === 0) {
       throw new TypeError('appendOperations requires a non-empty operations array');
     }
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+      throw new TypeError('appendOperations options must be an object');
+    }
 
-    const region = this.ensureRegion(regionInput, options);
-    const nowMs = options.timestampMs !== undefined ? Number(options.timestampMs) : Number(this._nowMs());
+    const regionKey = this._resolveRegionInput(regionInput);
+    const hasExplicitTimestamp = options.timestampMs !== undefined;
+    if (hasExplicitTimestamp) {
+      const explicitMs = Number(options.timestampMs);
+      if (!Number.isFinite(explicitMs)) {
+        throw new TypeError('appendOperations timestampMs must be a finite number');
+      }
+      new Date(explicitMs).toISOString();
+    }
+
+    // Pre-validate the entire batch before allocating sequence numbers, creating
+    // a new region partition, or mutating any existing region state.
+    const validationOptions = {
+      worldId: this.worldId,
+      regionKey,
+      allowedCustomKinds: LEGACY_CUSTOM_REGION_OPERATION_KINDS,
+    };
+    const validatedBatch = new Array(rawOperations.length);
+    for (let i = 0; i < rawOperations.length; i += 1) {
+      const desc = Object.getOwnPropertyDescriptor(rawOperations, i);
+      if (!desc || !desc.enumerable || !Object.prototype.hasOwnProperty.call(desc, 'value')) {
+        throw new TypeError(`Operation at index ${i} must be an object`);
+      }
+      const checked = validateRegionOperation(desc.value, validationOptions);
+      if (!checked.ok) {
+        throw createOperationValidationError(i, checked);
+      }
+      validatedBatch[i] = checked;
+    }
+
+    const nowMs = hasExplicitTimestamp ? Number(options.timestampMs) : Number(this._nowMs());
+    if (!Number.isFinite(nowMs)) {
+      throw new TypeError('appendOperations timestampMs must be a finite number');
+    }
+    const nowIso = new Date(nowMs).toISOString();
+
+    const region = this.ensureRegion(regionKey, options);
     const fromRevision = region.revision;
     const baseHash = region.stateHash;
 
     const committedOps = [];
     const opVisibilityByOpId = new Map();
 
-    for (let i = 0; i < rawOperations.length; i += 1) {
-      const raw = rawOperations[i];
-      if (!raw || typeof raw !== 'object') {
-        throw new TypeError(`Operation at index ${i} must be an object`);
-      }
-      if (!isValidRegionOperationKind(raw.kind)) {
-        throw new RangeError(`Invalid RegionOperation.kind "${String(raw.kind)}"`);
-      }
-      if (typeof raw.entityId !== 'string' || raw.entityId.trim().length === 0) {
-        throw new TypeError('RegionOperation.entityId must be a non-empty string');
-      }
-      if (raw.actorId !== undefined && raw.actorId !== null) {
-        assertValidIdentityId(raw.actorId, 'actor', 'RegionOperation.actorId');
-      }
-      if (raw.passportId !== undefined && raw.passportId !== null) {
-        assertValidIdentityId(raw.passportId, 'passport', 'RegionOperation.passportId');
-      }
-
+    for (let i = 0; i < validatedBatch.length; i += 1) {
+      const validated = validatedBatch[i];
+      const op = validated.operation;
       const nextRev = region.revision + 1;
-      const gameSeconds = Number(raw.gameSeconds);
-      if (!Number.isFinite(gameSeconds) || gameSeconds < 0) {
-        throw new TypeError('RegionOperation.gameSeconds must be a non-negative finite number');
-      }
 
       const opId =
-        typeof raw.opId === 'string' && raw.opId.trim().length > 0
-          ? raw.opId.trim()
+        op.opId !== undefined
+          ? op.opId
           : `rop_${computeDeterministicHash128(
               `cinder:rop:v1|${region.token}|rev=${nextRev}|seq=${this._nextOpSeq++}`
             ).slice(0, 20)}`;
 
-      const rawPayload =
-        raw.payload && typeof raw.payload === 'object' ? deepClonePlain(raw.payload) : {};
+      const rawPayload = deepClonePlain(op.payload);
+      const participantPeerIds = validated.participantPeerIds;
+      const participantPassportIds = validated.participantPassportIds;
 
       const hasParticipantRestriction = Boolean(
-        raw.redactedForNonParticipants === true ||
-          (Array.isArray(raw.participantPeerIds) && raw.participantPeerIds.length > 0) ||
-          (Array.isArray(raw.participantPassportIds) && raw.participantPassportIds.length > 0)
+        op.redactedForNonParticipants === true ||
+          (participantPeerIds !== undefined && participantPeerIds.length > 0) ||
+          (participantPassportIds !== undefined && participantPassportIds.length > 0)
       );
 
       let commitment = null;
       if (hasParticipantRestriction) {
         commitment = computeOperationPayloadCommitment(rawPayload);
         opVisibilityByOpId.set(opId, {
-          participantPeerIds: Array.isArray(raw.participantPeerIds)
-            ? new Set(raw.participantPeerIds)
-            : null,
-          participantPassportIds: Array.isArray(raw.participantPassportIds)
-            ? new Set(raw.participantPassportIds)
-            : raw.passportId
-              ? new Set([raw.passportId])
-              : null,
+          participantPeerIds:
+            participantPeerIds !== undefined ? new Set(participantPeerIds) : null,
+          participantPassportIds:
+            participantPassportIds !== undefined
+              ? new Set(participantPassportIds)
+              : op.passportId
+                ? new Set([op.passportId])
+                : null,
           privatePayload: rawPayload,
           commitment,
         });
@@ -321,12 +382,12 @@ export class RegionDeltaStore {
       /** @type {import('../../contracts/RegionDelta.js').RegionOperation} */
       const canonicalOp = {
         opId,
-        kind: raw.kind,
-        entityId: raw.entityId.trim(),
-        ...(raw.actorId !== undefined ? { actorId: raw.actorId } : {}),
-        ...(raw.passportId !== undefined ? { passportId: raw.passportId } : {}),
+        kind: op.kind,
+        entityId: op.entityId,
+        ...(op.actorId !== undefined ? { actorId: op.actorId } : {}),
+        ...(op.passportId !== undefined ? { passportId: op.passportId } : {}),
         revision: nextRev,
-        gameSeconds,
+        gameSeconds: op.gameSeconds,
         payload: rawPayload,
         ...(hasParticipantRestriction ? { redactedForNonParticipants: true } : {}),
       };
@@ -350,7 +411,7 @@ export class RegionDeltaStore {
 
     const toRevision = region.revision;
     const resultHash = region.stateHash;
-    region.updatedAtUtc = new Date(nowMs).toISOString();
+    region.updatedAtUtc = nowIso;
 
     /** @type {import('../../contracts/RegionDelta.js').RegionDeltaPatch} */
     const patch = {

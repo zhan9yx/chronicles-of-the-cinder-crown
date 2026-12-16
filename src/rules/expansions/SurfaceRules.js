@@ -572,8 +572,16 @@ function normalizeLookupTrigger(rawTrigger) {
 
 const BURNING_SURFACE_TYPES = Object.freeze(['fire', 'raging_fire', 'oil_inferno']);
 
+const COMBO_BY_ID = new Map();
+for (const combo of Object.values(ELEMENTAL_SURFACE_COMBOS)) {
+  if (COMBO_BY_ID.has(combo.id)) {
+    throw new RangeError(`Surface combo duplicate id ${combo.id}`);
+  }
+  COMBO_BY_ID.set(combo.id, combo);
+}
+
 const rawRules = [];
-for (const [comboKey, combo] of Object.entries(ELEMENTAL_SURFACE_COMBOS)) {
+for (const combo of Object.values(ELEMENTAL_SURFACE_COMBOS)) {
   const trigger = combo.triggerDamageType.toLowerCase();
   const priority =
     combo.resultSurface === 'consecrated_ground'
@@ -588,7 +596,7 @@ for (const [comboKey, combo] of Object.entries(ELEMENTAL_SURFACE_COMBOS)) {
     priority,
     next: combo.resultSurface,
     remove: false,
-    comboKey
+    comboId: combo.id
   });
 }
 
@@ -601,7 +609,7 @@ for (const burningSurface of BURNING_SURFACE_TYPES) {
       priority: 100,
       next: null,
       remove: true,
-      comboKey: null
+      comboId: null
     },
     {
       context: 'weather',
@@ -610,7 +618,7 @@ for (const burningSurface of BURNING_SURFACE_TYPES) {
       priority: 100,
       next: null,
       remove: true,
-      comboKey: null
+      comboId: null
     },
     {
       context: 'world',
@@ -619,7 +627,7 @@ for (const burningSurface of BURNING_SURFACE_TYPES) {
       priority: 100,
       next: null,
       remove: true,
-      comboKey: null
+      comboId: null
     }
   );
 }
@@ -633,7 +641,7 @@ rawRules.push(
     priority: 100,
     next: null,
     remove: true,
-    comboKey: null
+    comboId: null
   },
   {
     context: 'hazard',
@@ -642,7 +650,7 @@ rawRules.push(
     priority: 100,
     next: null,
     remove: true,
-    comboKey: null
+    comboId: null
   },
   {
     context: 'hazard',
@@ -651,7 +659,7 @@ rawRules.push(
     priority: 50,
     next: 'fire',
     remove: false,
-    comboKey: null
+    comboId: null
   },
   {
     context: 'hazard',
@@ -660,22 +668,22 @@ rawRules.push(
     priority: 50,
     next: 'fire',
     remove: false,
-    comboKey: null
+    comboId: null
   }
 );
 
 // World context emits non-combat surface transition proposals (combo is always null).
 rawRules.push(
-  { context: 'world', surface: 'oil', trigger: 'fire', priority: 50, next: 'oil_inferno', remove: false, comboKey: null },
-  { context: 'world', surface: 'grease', trigger: 'fire', priority: 50, next: 'oil_inferno', remove: false, comboKey: null },
-  { context: 'world', surface: 'pine_resin', trigger: 'fire', priority: 50, next: 'oil_inferno', remove: false, comboKey: null },
-  { context: 'world', surface: 'web', trigger: 'fire', priority: 50, next: 'raging_fire', remove: false, comboKey: null },
-  { context: 'world', surface: 'entangling_vines', trigger: 'fire', priority: 50, next: 'raging_fire', remove: false, comboKey: null },
-  { context: 'world', surface: 'ice', trigger: 'fire', priority: 40, next: 'steam_cloud', remove: false, comboKey: null },
-  { context: 'world', surface: 'slippery_ice', trigger: 'fire', priority: 40, next: 'steam_cloud', remove: false, comboKey: null },
-  { context: 'world', surface: 'frozen_blood', trigger: 'fire', priority: 40, next: 'blood', remove: false, comboKey: null },
-  { context: 'world', surface: 'water', trigger: 'cold', priority: 40, next: 'slippery_ice', remove: false, comboKey: null },
-  { context: 'world', surface: 'blood', trigger: 'cold', priority: 40, next: 'frozen_blood', remove: false, comboKey: null }
+  { context: 'world', surface: 'oil', trigger: 'fire', priority: 50, next: 'oil_inferno', remove: false, comboId: null },
+  { context: 'world', surface: 'grease', trigger: 'fire', priority: 50, next: 'oil_inferno', remove: false, comboId: null },
+  { context: 'world', surface: 'pine_resin', trigger: 'fire', priority: 50, next: 'oil_inferno', remove: false, comboId: null },
+  { context: 'world', surface: 'web', trigger: 'fire', priority: 50, next: 'raging_fire', remove: false, comboId: null },
+  { context: 'world', surface: 'entangling_vines', trigger: 'fire', priority: 50, next: 'raging_fire', remove: false, comboId: null },
+  { context: 'world', surface: 'ice', trigger: 'fire', priority: 40, next: 'steam_cloud', remove: false, comboId: null },
+  { context: 'world', surface: 'slippery_ice', trigger: 'fire', priority: 40, next: 'steam_cloud', remove: false, comboId: null },
+  { context: 'world', surface: 'frozen_blood', trigger: 'fire', priority: 40, next: 'blood', remove: false, comboId: null },
+  { context: 'world', surface: 'water', trigger: 'cold', priority: 40, next: 'slippery_ice', remove: false, comboId: null },
+  { context: 'world', surface: 'blood', trigger: 'cold', priority: 40, next: 'frozen_blood', remove: false, comboId: null }
 );
 
 rawRules.sort(
@@ -686,41 +694,56 @@ rawRules.sort(
     compareCodePoint(a.trigger, b.trigger)
 );
 
-const REACTION_INDEX = new Map();
-const frozenRules = [];
-for (let i = 0; i < rawRules.length; i += 1) {
-  const rule = rawRules[i];
-  const indexKey = JSON.stringify([rule.context, rule.surface, rule.trigger]);
-  if (REACTION_INDEX.has(indexKey)) {
-    throw new RangeError(`Surface rule duplicate entry ${indexKey}`);
-  }
-  const combo = rule.comboKey ? ELEMENTAL_SURFACE_COMBOS[rule.comboKey] : null;
-  const publicRule = Object.freeze({
-    context: rule.context,
-    surface: rule.surface,
-    trigger: rule.trigger,
-    priority: rule.priority,
-    next: rule.next,
-    remove: rule.remove,
-    comboId: combo ? combo.id : null
-  });
-  frozenRules.push(publicRule);
-  REACTION_INDEX.set(
-    indexKey,
-    Object.freeze({
-      next: rule.next,
-      remove: rule.remove,
-      combo
-    })
-  );
-}
-
 /**
  * Pure, priority-ordered surface reaction rule table across all contexts.
  * Higher `priority` takes precedence (extinguish = 100, purify = 60,
  * ignition/conduction = 50, phase change/shatter = 40).
  */
-export const SURFACE_REACTION_RULES = Object.freeze(frozenRules);
+export const SURFACE_REACTION_RULES = Object.freeze(
+  rawRules.map((rule) =>
+    Object.freeze({
+      context: rule.context,
+      surface: rule.surface,
+      trigger: rule.trigger,
+      priority: rule.priority,
+      next: rule.next,
+      remove: rule.remove,
+      comboId: rule.comboId
+    })
+  )
+);
+
+function buildReactionIndex(rules) {
+  const index = new Map();
+  for (let i = 0; i < rules.length; i += 1) {
+    const rule = rules[i];
+    if (!VALID_CONTEXT_SET.has(rule.context)) {
+      throw new RangeError(`Surface rule invalid context ${String(rule.context)}`);
+    }
+    if (i > 0 && rule.priority > rules[i - 1].priority) {
+      throw new RangeError(`Surface rule table out of priority order at index ${i}`);
+    }
+    const indexKey = JSON.stringify([rule.context, rule.surface, rule.trigger]);
+    if (index.has(indexKey)) {
+      throw new RangeError(`Surface rule duplicate entry ${indexKey}`);
+    }
+    const combo = rule.comboId === null ? null : COMBO_BY_ID.get(rule.comboId);
+    if (rule.comboId !== null && !combo) {
+      throw new RangeError(`Surface rule unknown comboId ${String(rule.comboId)}`);
+    }
+    index.set(
+      indexKey,
+      Object.freeze({
+        next: rule.next,
+        remove: rule.remove,
+        combo
+      })
+    );
+  }
+  return index;
+}
+
+const REACTION_INDEX = buildReactionIndex(SURFACE_REACTION_RULES);
 
 /**
  * Resolves environmental surface alchemy given an existing ground surface
