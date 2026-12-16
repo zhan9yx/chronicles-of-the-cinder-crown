@@ -1,0 +1,435 @@
+{
+  "version": 1,
+  "batchId": "batch_20261216_01",
+  "sourceBase": "a3864f9",
+  "sourceSha256": "f8fe7364b20a84975dd78b9b99d3a8434aa319b22ad835dc6019b5c7a9cbe613",
+  "items": [
+    {
+      "number": 1,
+      "annotationId": "ann_mxpkqp26_mkilg",
+      "packId": "pack_c1_premises_leasable_blueprints",
+      "targetId": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/premises/mastercraftPart1.js:912",
+        "src/content/packs/premises/mastercraftPart1.js:2433",
+        "src/content/packs/premises/premisesBlueprintsData.js:360"
+      ],
+      "seats": [
+        "WP-13C",
+        "WP-13D",
+        "WP-13K"
+      ],
+      "verify": "住宅炉口经净烟道通外部，添柴未点保持冷炉，点燃与熄灭各验证一次"
+    },
+    {
+      "number": 2,
+      "annotationId": "ann_mxpkohno_yjd7o",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c5_flr_wild_blackberry_bramble_hedge",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:2117",
+        "src/content/packs/flora/floraSculpts.js:2233",
+        "src/content/packs/flora/mastercraftPart2.js:22",
+        "src/content/packs/flora/mastercraftPart2.js:1004",
+        "src/content/packs/flora/mastercraftPart2.js:1131"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13F",
+        "WP-13G"
+      ],
+      "verify": "篱根随坡贴合两种土壤，荆棘触发与末批果实争采"
+    },
+    {
+      "number": 3,
+      "annotationId": "ann_mxpkigcg_vwuu4",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c5_flr_pond_lotus_leaf_bloom_patch",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:1576",
+        "src/content/packs/flora/floraSculpts.js:1891",
+        "src/content/packs/flora/floraSculpts.js:1939",
+        "src/content/packs/flora/mastercraftPart2.js:18",
+        "src/content/packs/flora/mastercraftPart2.js:783",
+        "src/content/packs/flora/mastercraftPart2.js:1111"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13F",
+        "WP-13G"
+      ],
+      "verify": "荷叶随同一水面浮沉，根在河床，无独立水片"
+    },
+    {
+      "number": 4,
+      "annotationId": "ann_mxpki42s_j8fo5",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c5_flr_streamside_cattail_reed_bed",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:1866",
+        "src/content/packs/flora/floraSculpts.js:1964",
+        "src/content/packs/flora/mastercraftPart2.js:17",
+        "src/content/packs/flora/mastercraftPart2.js:708",
+        "src/content/packs/flora/mastercraftPart2.js:1106"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13F",
+        "WP-13G"
+      ],
+      "verify": "换种变株形，根固定梢随风，通行策略与耐久、采集、再生一致"
+    },
+    {
+      "number": 5,
+      "annotationId": "ann_mxpkebb1_1kd3y",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c5_flr_hollow_fallen_log_bracket_fungi",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:1742",
+        "src/content/packs/flora/floraSculpts.js:1789",
+        "src/content/packs/flora/mastercraftPart2.js:16",
+        "src/content/packs/flora/mastercraftPart2.js:647",
+        "src/content/packs/flora/mastercraftPart2.js:1101"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13L",
+        "WP-13F"
+      ],
+      "verify": "两端年轮沿外皮接合，保留中空并让倒木两端贴坡"
+    },
+    {
+      "number": 6,
+      "annotationId": "ann_mxpkd9p4_effw8",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c5_flr_mossy_buttress_ancient_stump",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:1410",
+        "src/content/packs/flora/floraSculpts.js:1717",
+        "src/content/packs/flora/floraSculpts.js:1814",
+        "src/content/packs/flora/mastercraftPart2.js:15",
+        "src/content/packs/flora/mastercraftPart2.js:593",
+        "src/content/packs/flora/mastercraftPart2.js:1096"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13F",
+        "WP-13G"
+      ],
+      "verify": "盘根随坡进入实际土层，枯桩多种尺寸和实体范围可重现"
+    },
+    {
+      "number": 7,
+      "annotationId": "ann_mxpkaub0_whaxl",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c5_flr_winter_rime_snow_spruce",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:1630",
+        "src/content/packs/flora/floraSculpts.js:2195",
+        "src/content/packs/flora/mastercraftPart2.js:14",
+        "src/content/packs/flora/mastercraftPart2.js:534",
+        "src/content/packs/flora/mastercraftPart2.js:1091"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13F",
+        "WP-13G"
+      ],
+      "verify": "低裙与林下成树同人像对照，道路分枝净空与碰撞一致"
+    },
+    {
+      "number": 8,
+      "annotationId": "ann_mxpk9bfl_6efom",
+      "packId": "pack_c1_flora_instanced_botany",
+      "targetId": "c1_flora_autumn_crimson_maple_tree",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/flora/floraSculpts.js:335",
+        "src/content/packs/flora/floraSculpts.js:854",
+        "src/content/packs/flora/mastercraftPart1.js:8",
+        "src/content/packs/flora/mastercraftPart1.js:318",
+        "src/content/packs/flora/mastercraftPart1.js:1113"
+      ],
+      "seats": [
+        "WP-13E",
+        "WP-13F",
+        "WP-13G"
+      ],
+      "verify": "枫树分叉、枝高和疏密随种，远近轮廓连续"
+    },
+    {
+      "number": 9,
+      "annotationId": "ann_mxpk7kxr_epd7y",
+      "packId": "pack_c1_biomes_surface_wonders",
+      "targetId": "c1_biome_greyharbor_tidal_coral_arch",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/biomes/mastercraftPart1.js:1555",
+        "src/content/packs/biomes/voxelWonderBuilder.js:437",
+        "src/content/packs/biomes/index.js:753"
+      ],
+      "seats": [
+        "WP-13R",
+        "WP-13H",
+        "WP-13I"
+      ],
+      "verify": "潮位、拱洞、附生珊瑚由本局海岸决定，沿岸和穿拱两次取景"
+    },
+    {
+      "number": 10,
+      "annotationId": "ann_mxpk5qew_lh9a9",
+      "packId": "pack_c1_biomes_surface_wonders",
+      "targetId": "c1_biome_steppe_ochre_yardang_mesa",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/biomes/mastercraftPart1.js:1554",
+        "src/content/packs/biomes/voxelWonderBuilder.js:410",
+        "src/content/packs/biomes/index.js:722"
+      ],
+      "seats": [
+        "WP-13R",
+        "WP-13H",
+        "WP-13I"
+      ],
+      "verify": "岩层随风蚀走向和地表相接，跨区接缝同高同材质"
+    },
+    {
+      "number": 11,
+      "annotationId": "ann_mxpk4yrl_k54nl",
+      "packId": "pack_c1_biomes_surface_wonders",
+      "targetId": "c1_biome_autumn_pothole_cascade_gorge",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/biomes/mastercraftPart1.js:1560",
+        "src/content/packs/biomes/voxelWonderBuilder.js:588",
+        "src/content/packs/biomes/index.js:908"
+      ],
+      "seats": [
+        "WP-13R",
+        "WP-13H",
+        "WP-13I"
+      ],
+      "verify": "溪谷按真人步行尺度生成，水路贯通，跨区逆序一致"
+    },
+    {
+      "number": 12,
+      "annotationId": "ann_mxpk29ik_gjois",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_astral_orrery_alchemical_spire",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/civicLandmarks.js:939",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2770",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2784",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:3469"
+      ],
+      "seats": [
+        "WP-13J",
+        "WP-13K",
+        "WP-13L"
+      ],
+      "verify": "二层走入塔内并返回，实测声明的四层与换梯后的通路"
+    },
+    {
+      "number": 13,
+      "annotationId": "ann_mxpjzcu7_uokow",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/civicLandmarks.js:911",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2771",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2783",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:3694"
+      ],
+      "seats": [
+        "WP-13M",
+        "WP-13J",
+        "WP-13K"
+      ],
+      "verify": "控制吊架、受阻停机和复位，核侧墙功能层次与楼层"
+    },
+    {
+      "number": 14,
+      "annotationId": "ann_mxpjyf3k_2qoay",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_three_story_banquet_grand_tavern",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/civicLandmarks.js:883",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2772",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2782",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:3807"
+      ],
+      "seats": [
+        "WP-13C",
+        "WP-13D",
+        "WP-13J",
+        "WP-13K"
+      ],
+      "verify": "双柱可辨为厨房双烟囱，烟道分验，侧墙用途与楼层复核"
+    },
+    {
+      "number": 15,
+      "annotationId": "ann_mxpjxdbw_l9ujd",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_brocade_silk_couture_atelier",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/civicLandmarks.js:855",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2781"
+      ],
+      "seats": [
+        "WP-13J",
+        "WP-13K",
+        "WP-13L"
+      ],
+      "verify": "斜面附着，侧翼有实用空腔及通路，核外门和室内门"
+    },
+    {
+      "number": 16,
+      "annotationId": "ann_mxpjvsmr_vfexo",
+      "packId": "pack_c1_buildings_civic_landmarks",
+      "targetId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/civicLandmarks.js:827",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2768",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2780",
+        "src/content/packs/buildings_civic/mastercraftPart1.js:3043"
+      ],
+      "seats": [
+        "WP-13J",
+        "WP-13K",
+        "WP-13L"
+      ],
+      "verify": "两处塔脚接触实测，逐层从街道抵达塔内并返回"
+    }
+  ],
+  "supplemental": [
+    {
+      "targetId": "exemplar_arcade",
+      "route": "gallery_pour",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_exemplar_arcade",
+      "sourceRefs": [
+        "src/dev/ArcadeStudy.js:48"
+      ],
+      "verify": "偏心落水向下，源端连接龙头，入水涟漪随落点"
+    },
+    {
+      "targetId": "c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "route": "fixture",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c5_civ_griffin_basin_fountain_plaza_pavilion",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/mastercraftPart1.js:2395"
+      ],
+      "verify": "两档上池不埋水，四帘越过池壁并触水"
+    },
+    {
+      "targetId": "c9_blp_fountain_atrium_courtyard",
+      "route": "fixture",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c9_blp_fountain_atrium_courtyard",
+      "sourceRefs": [
+        "src/content/packs/settlement_layouts/world_event_and_estate_blueprints/mastercraftPart1.js:2957"
+      ],
+      "verify": "两档上池与实建池底分离，四帘无断层或穿墙"
+    },
+    {
+      "targetId": "c9_fpt_realms_compass_fountain",
+      "route": "static_review",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c9_fpt_realms_compass_fountain",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/grand_freeport_landmarks/mastercraftPart1.js:1716"
+      ],
+      "verify": "固定港区点位核对真实喷口和水面"
+    },
+    {
+      "targetId": "c9_cap_dc_sundial_obelisk_fountain",
+      "route": "static_review",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c9_cap_dc_sundial_obelisk_fountain",
+      "sourceRefs": [
+        "src/content/packs/buildings_civic/grand_capital_core_plazas/mastercraftPart1.js:608"
+      ],
+      "verify": "王都固定点位核对日晷遮挡和池中反射"
+    },
+    {
+      "targetId": "c9_exh_carved_compass_fountain",
+      "route": "static_review",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c9_exh_carved_compass_fountain",
+      "sourceRefs": [
+        "src/content/packs/furnishings/hub_social_exhibits_and_life/mastercraftPart2.js:1569"
+      ],
+      "verify": "室内家具转接和重进后无重复水层"
+    },
+    {
+      "targetId": "c8_str_fountain_plaza",
+      "route": "static_review",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c8_str_fountain_plaza",
+      "sourceRefs": [
+        "src/content/packs/settlement_layouts/living_town_streets_and_squares/mastercraftPart1.js:223"
+      ],
+      "verify": "广场池沿与落水实测，核行人路径"
+    },
+    {
+      "targetId": "c10_urb_octagonal_water_basin",
+      "route": "static_review",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c10_urb_octagonal_water_basin",
+      "sourceRefs": [
+        "src/content/packs/furnishings/urban_streets_lanterns_and_clutter/mastercraftPart2.js:842"
+      ],
+      "verify": "四个兽首出水方向与池内接触"
+    },
+    {
+      "targetId": "c5_furn_inn_copper_washbasin_mirror_vanity",
+      "route": "static_review",
+      "seats": [
+        "WP-13A",
+        "WP-13B"
+      ],
+      "supplementalId": "water_c5_furn_inn_copper_washbasin_mirror_vanity",
+      "sourceRefs": [
+        "src/content/packs/furnishings/mastercraftPart2.js:1680"
+      ],
+      "verify": "先区分干盆、静水和活动龙头，核对室内绑定"
+    }
+  ]
+}

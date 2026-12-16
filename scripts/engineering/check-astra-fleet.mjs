@@ -7,17 +7,25 @@ import { execFileSync } from 'node:child_process';
 import fleet from '../../docs/engineering/astra_turn10_fleet.json' with {type:'json'};
 
 import second from '../../docs/engineering/astra_turn10b_fleet.json' with {type:'json'};
+import third from '../../docs/engineering/astra_turn13_fleet.json' with {type:'json'};
 
 const pathKey=p=>p.normalize('NFC').toLowerCase();
 const worker=/^(?:src\/(?:world\/interaction|ai\/ecology\/families|core\/creature_motion)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
 const test=/^tests\/[a-z0-9-]+\.test\.js$/;
 const extra=/^(?:src\/(?:app\/frame|save\/slices|network\/routes|world\/placement|combat\/effects|domain\/quests\/signals|domain\/inventory\/bindings|core\/geometry|core\/authoring|input\/prompts|core\/asset_runtime\/stream)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
-export function checkFleet(seats=fleet,additional=null) {
+const turn13=/^(?:src\/(?:core\/(?:water|geometry)|engine\/(?:shaders|effects)|world\/(?:hearth|botany|wonders|architecture|machinery)|domain\/quests\/(?:storyline|scenes))\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
+export function checkFleet(seats=fleet,additional=null,current=null) {
   const owners=new Map();
-  if (seats.length!==10 || (additional!==null && additional.length!==12)) throw Error('Invalid fleet size');
-  for (const [index,s] of [...seats,...(additional??[])].entries()) {
-    const pattern=index<10?worker:extra;
-    if (s.id!=='WP-'+String.fromCharCode(65+index) || !s.name || s.files.length!==2 ||
+  if (seats.length!==10 || (additional!==null && additional.length!==12) ||
+      (current!==null && (!additional || current.length!==18))) throw Error('Invalid fleet size');
+  for (const [index,s] of [...seats,...(additional??[]),...(current??[])].entries()) {
+    const pattern=index<10?worker:index<22?extra:turn13;
+    const id=index<22?'WP-'+String.fromCharCode(65+index):'WP-13'+String.fromCharCode(65+index-22);
+    if (index>=22 && (s.model!=='gpt-6.3-astra' || s.reasoningEffort!=='xhigh' ||
+        !Array.isArray(s.exports) || s.exports.length!==2 || new Set(s.exports).size!==2 ||
+        !s.exports.every(name=>typeof name==='string' && /^[a-z][a-zA-Z0-9]*$/.test(name))))
+      throw Error('Invalid worker contract '+id);
+    if (s.id!==id || !s.name || !Array.isArray(s.files) || s.files.length!==2 ||
         !s.files.every(f=>pattern.test(f)) || !test.test(s.test)) throw Error('Invalid assignment '+s.id);
     for (const f of [...s.files,s.test]) {
       const key=pathKey(f);
@@ -28,7 +36,7 @@ export function checkFleet(seats=fleet,additional=null) {
   return owners;
 }
 
-export function checkDelta(id,paths,seats=[...fleet,...second],complete=false) {
+export function checkDelta(id,paths,seats=[...fleet,...second,...third],complete=false) {
   const s=seats.find(row=>row.id===id);
   if (!s) throw Error('Unknown seat '+id);
   const expected=new Set([...s.files,s.test]);
@@ -67,10 +75,11 @@ export function pulse(row,now,timeoutMs) {
 function main() {
   const flag={type:'boolean'},str={type:'string'};
   const {values:v}=parseArgs({options:{json:flag,preflight:flag,wave:str,seat:str,complete:flag,pulses:str,minutes:str,include:str}});
-  const owners=checkFleet(fleet,second);
+  const owners=checkFleet(fleet,second,third);
   const wave=v.wave??'10';
-  if (!['10','10b','all'].includes(wave) || (v.complete && !v.seat)) throw Error('Invalid wave or seat');
-  const seats=wave==='all'?[...fleet,...second]:wave==='10b'?second:fleet;
+  const waves={'10':fleet,'10b':second,'13':third,all:[...fleet,...second,...third]};
+  if (!Object.hasOwn(waves,wave) || (v.complete && !v.seat)) throw Error('Invalid wave or seat');
+  const seats=waves[wave];
   if (v.preflight) preflight(seats);
   if (v.seat) {
     const paths=execFileSync('git',['--no-optional-locks','status','--porcelain=v1','--no-renames',
@@ -98,6 +107,6 @@ function main() {
     }
     console.log(JSON.stringify(rows));
   } else console.log(v.json?JSON.stringify(seats):'PASS '+seats.length+' seats, '+seats.length*3+
-    ' exclusive paths ('+owners.size+' checked across both waves)');
+    ' exclusive paths ('+owners.size+' checked across all waves)');
 }
 if (resolve(process.argv[1]??'')===fileURLToPath(import.meta.url)) main();

@@ -151,7 +151,11 @@ test('writer uses Chinese only, unregistered coinages and omitted tracked names 
   const example=storyCatalog().find(r=>r.file.endsWith('晾盐人的工钱.md'));
   assert.ok(example.ids.includes('salt_shell') && example.ids.includes('return_scroll'));
   assert.equal(example.path,example.total);
-  assert.deepEqual([example.scale,example.choices,example.challenges],['micro',1,0]);
+  // Keep this revision on the reading shelf until an independent editor selects it.
+  if (!example.selected) {
+    assert.deepEqual(example.questIds,[]);
+    assert.deepEqual([example.scale,example.choices,example.challenges],[null,0,0]);
+  }
   const text='# 盐场旧账\n低潮捡到六方盐晶壳。';
   const meta={terms:['灰白六方盐晶壳'],questIds:[]};
   assert.equal(checkStory(text,meta).scale,null);

@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "batches": [
+    {
+      "batchId": "batch_20261216_01",
+      "label": "Astra Turn 13",
+      "dispatchedAt": "2026-12-16T03:40:00Z",
+      "annotationIds": [
+        "ann_mxpkqp26_mkilg",
+        "ann_mxpkohno_yjd7o",
+        "ann_mxpkigcg_vwuu4",
+        "ann_mxpki42s_j8fo5",
+        "ann_mxpkebb1_1kd3y",
+        "ann_mxpkd9p4_effw8",
+        "ann_mxpkaub0_whaxl",
+        "ann_mxpk9bfl_6efom",
+        "ann_mxpk7kxr_epd7y",
+        "ann_mxpk5qew_lh9a9",
+        "ann_mxpk4yrl_k54nl",
+        "ann_mxpk29ik_gjois",
+        "ann_mxpjzcu7_uokow",
+        "ann_mxpjyf3k_2qoay",
+        "ann_mxpjxdbw_l9ujd",
+        "ann_mxpjvsmr_vfexo"
+      ]
+    }
+  ]
+}

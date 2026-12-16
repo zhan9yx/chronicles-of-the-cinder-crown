@@ -14,6 +14,7 @@ import {
   formatForAgentMarkdown,
   getAnnotationStore,
   getTagsForTargetType,
+  isAnnotationDispatched,
   summarizeAnnotations,
 } from './AnnotationStore.js';
 
@@ -23,6 +24,7 @@ const SVG_PREV = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" st
 const SVG_NEXT = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>`;
 const SVG_CLOSE = `<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4L12 12M12 4L4 12"/></svg>`;
 const SVG_COPY = `<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 5.5V3.5a1 1 0 0 0-1-1h-6a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2"/></svg>`;
+const SVG_CHECK = `<svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.2 8.4l3.1 3.1 6.5-6.8"/></svg>`;
 
 function escapeHtml(raw) {
   return String(raw ?? '')
@@ -125,9 +127,14 @@ export class AnnotationDock {
     this.editingId = null;
     this.editingTargetSnapshot = null;
 
+    this.ledgerStatusFilter = 'open';
+    this._ledgerStatusUserPinned = false;
     this.ledgerFilter = 'all';
     this.ledgerTagFilter = '';
     this.ledgerSearch = '';
+    this.includeDispatchedInExport = false;
+    this._recentExportedOpenIds = [];
+    this._recentExportVerb = '复制';
     this._confirmClearArmed = false;
     this._confirmClearTimer = null;
     this._toastTimer = null;
@@ -347,12 +354,27 @@ export class AnnotationDock {
         </section>
 
         <section class="ad-panel" data-ad-panel="ledger" aria-label="全部批注本" hidden>
-          <div class="ad-summary-strip" data-ad-slot="summary-strip" hidden>
-            <p class="ad-summary-label">高频共性问题（点按筛选）</p>
-            <div class="ad-summary-tags" data-ad-slot="summary-tags"></div>
-          </div>
-
           <div class="ad-ledger-controls">
+            <div class="ad-status-bar" role="tablist" aria-label="批注处理状态筛选" data-ad-slot="status-bar">
+              <button type="button" class="ad-status-tab" role="tab" aria-selected="false" data-ad-status="open">
+                <span>未处理</span>
+                <span class="ad-status-tab-num" data-ad-slot="status-count-open">0</span>
+              </button>
+              <button type="button" class="ad-status-tab" role="tab" aria-selected="false" data-ad-status="dispatched">
+                <span>已提交处理</span>
+                <span class="ad-status-tab-num" data-ad-slot="status-count-dispatched">0</span>
+              </button>
+              <button type="button" class="ad-status-tab" role="tab" aria-selected="false" data-ad-status="all">
+                <span>全部</span>
+                <span class="ad-status-tab-num" data-ad-slot="status-count-all">0</span>
+              </button>
+            </div>
+
+            <div class="ad-summary-strip" data-ad-slot="summary-strip" hidden>
+              <p class="ad-summary-label">高频共性问题（点按筛选）</p>
+              <div class="ad-summary-tags" data-ad-slot="summary-tags"></div>
+            </div>
+
             <div class="ad-filter-bar" role="tablist" aria-label="批注筛选" data-ad-slot="filter-bar">
               <button type="button" class="ad-filter-btn is-active" role="tab" aria-selected="true" data-ad-filter="all">全部</button>
               <button type="button" class="ad-filter-btn" role="tab" aria-selected="false" data-ad-filter="P0">P0</button>
@@ -363,7 +385,7 @@ export class AnnotationDock {
             <input
               type="search"
               class="ad-search-input"
-              placeholder="搜名称、素材包、标签或批注内容..."
+              placeholder="搜名称、素材包、标签、批次或批注内容..."
               aria-label="搜索全部批注"
               data-ad-slot="ledger-search"
             />
@@ -383,10 +405,27 @@ export class AnnotationDock {
       </footer>
 
       <footer class="ad-sheet-footer" data-ad-footer="ledger" hidden>
+        <div class="ad-dispatch-prompt" data-ad-slot="dispatch-prompt" hidden>
+          <span class="ad-dispatch-prompt-text" data-ad-slot="dispatch-prompt-text">已复制新批注</span>
+          <button type="button" class="ad-dispatch-prompt-btn" data-ad-action="mark-copied-dispatched">
+            ${SVG_CHECK}
+            <span data-ad-slot="dispatch-prompt-btn-label">标记这 0 条为已提交</span>
+          </button>
+        </div>
         <div class="ad-footer-row">
           <button type="button" class="ad-btn-primary" data-ad-action="copy-agent">
             ${SVG_COPY}
-            <span>一键复制给 Agent（Markdown 汇总）</span>
+            <span data-ad-slot="copy-agent-label">一键复制未处理给 Agent (0 条)</span>
+          </button>
+        </div>
+        <div class="ad-handoff-scope-row" data-ad-slot="handoff-scope-row" hidden>
+          <label class="ad-include-toggle" data-ad-slot="include-dispatched-wrap">
+            <input type="checkbox" class="ad-include-checkbox" data-ad-slot="include-dispatched" />
+            <span>含已提交</span>
+          </label>
+          <span class="ad-scope-hint" data-ad-slot="scope-hint" hidden></span>
+          <button type="button" class="ad-quick-dispatch-btn" data-ad-action="mark-all-open" hidden>
+            标记当前未处理为已提交
           </button>
         </div>
         <div class="ad-handoff-utils">
@@ -514,6 +553,18 @@ export class AnnotationDock {
       this._handleSave({ advanceNext });
     });
 
+    // Ledger status segmented control
+    this._q('[data-ad-slot="status-bar"]')?.addEventListener('click', (event) => {
+      const btn = event.target.closest('[data-ad-status]');
+      if (!btn) return;
+      const nextStatus = btn.dataset.adStatus || 'all';
+      this.ledgerStatusFilter = ['open', 'dispatched', 'all'].includes(nextStatus)
+        ? nextStatus
+        : 'all';
+      this._ledgerStatusUserPinned = true;
+      this._renderLedger();
+    });
+
     // Ledger filters & search
     this._q('[data-ad-slot="filter-bar"]')?.addEventListener('click', (event) => {
       const btn = event.target.closest('[data-ad-filter]');
@@ -525,6 +576,23 @@ export class AnnotationDock {
         item.setAttribute('aria-selected', String(active));
       });
       this._renderLedgerList();
+    });
+
+    // Include dispatched toggle for full backup exports
+    const includeDispatchedEl = this._q('[data-ad-slot="include-dispatched"]');
+    if (includeDispatchedEl) {
+      includeDispatchedEl.addEventListener('change', () => {
+        this.includeDispatchedInExport = Boolean(includeDispatchedEl.checked);
+        this._syncSheetCounts();
+      });
+    }
+
+    // One-tap mark-dispatched actions
+    this._q('[data-ad-action="mark-copied-dispatched"]')?.addEventListener('click', () => {
+      this._handleMarkRecentCopiedDispatched();
+    });
+    this._q('[data-ad-action="mark-all-open"]')?.addEventListener('click', () => {
+      this._handleMarkAllOpenDispatched();
     });
 
     this._q('[data-ad-slot="summary-tags"]')?.addEventListener('click', (event) => {
@@ -555,6 +623,12 @@ export class AnnotationDock {
 
       if (action === 'edit') {
         this._beginEdit(rec);
+      } else if (action === 'mark-dispatched') {
+        this.store.markDispatched(id);
+        this.showToast('已标记为「已提交处理」，后续导出自动跳过');
+      } else if (action === 'reopen') {
+        this.store.reopenAnnotation(id);
+        this.showToast('已标为「未处理」，将纳入下次提交');
       } else if (action === 'delete') {
         this.store.remove(id);
         if (this.editingId === id) {
@@ -594,7 +668,9 @@ export class AnnotationDock {
       try {
         const text = await file.text();
         const res = this.store.importJson(text);
-        this.showToast(`导入合并完成：新增 ${res.added} 条，更新 ${res.updated} 条`);
+        const reconcilePart =
+          res.reconciled > 0 ? `，自动识别 ${res.reconciled} 条已提交` : '';
+        this.showToast(`导入合并完成：新增 ${res.added} 条，更新 ${res.updated} 条${reconcilePart}`);
       } catch (err) {
         this.showToast(err?.message || '导入失败：请检查 JSON 文件格式');
       }
@@ -607,6 +683,9 @@ export class AnnotationDock {
     this.dialogEl.addEventListener('close', () => {
       this._detachVisualViewport();
       this._disarmClearConfirm();
+      this._ledgerStatusUserPinned = false;
+      this.includeDispatchedInExport = false;
+      this._recentExportedOpenIds = [];
       this.dialogEl.classList.remove('is-kb-open');
       this.dialogEl.style.removeProperty('--ad-kb-inset');
       this.dialogEl.style.removeProperty('--ad-vv-height');
@@ -685,11 +764,13 @@ export class AnnotationDock {
   refreshContext() {
     if (!this._mounted) return;
     const target = this._resolveCurrentTarget();
-    const totalCount = this.store.count();
-    const itemCount = this.store.countForTarget(target.targetType, target.targetId);
+    const statusCounts = this.store.countByStatus();
+    const targetStatus = this.store.getTargetStatusSummary(target.targetType, target.targetId);
 
     const nameEl = this._qd('[data-ad-slot="target-name"]');
     const subEl = this._qd('[data-ad-slot="target-sub"]');
+    const composeBtn = this._qd('[data-ad-action="compose"]');
+    const ledgerBtn = this._qd('[data-ad-action="ledger"]');
     const itemBadge = this._qd('[data-ad-slot="item-count"]');
     const totalBadge = this._qd('[data-ad-slot="total-count"]');
     const quickCopyBtn = this._qd('[data-ad-action="quick-copy"]');
@@ -709,15 +790,67 @@ export class AnnotationDock {
         subEl.textContent = target.packId ? `${typeLabel} / ${target.packId}` : typeLabel;
       }
     }
-    if (itemBadge) {
-      itemBadge.textContent = String(itemCount);
-      itemBadge.hidden = itemCount <= 0;
+
+    const dispatchedOnlyOnTarget = targetStatus.open === 0 && targetStatus.dispatched > 0;
+    if (composeBtn) {
+      composeBtn.classList.toggle('is-dispatched-only', dispatchedOnlyOnTarget);
+      if (targetStatus.open > 0) {
+        composeBtn.setAttribute(
+          'aria-label',
+          `给当前对象打批注（已有 ${targetStatus.open} 条待处理）`
+        );
+      } else if (dispatchedOnlyOnTarget) {
+        composeBtn.setAttribute(
+          'aria-label',
+          `当前对象已有 ${targetStatus.dispatched} 条已提交处理批注，点按可继续补充新批注`
+        );
+      } else {
+        composeBtn.setAttribute('aria-label', '给当前对象打批注');
+      }
     }
+
+    if (itemBadge) {
+      itemBadge.classList.toggle('is-dispatched-only', dispatchedOnlyOnTarget);
+      if (targetStatus.open > 0) {
+        itemBadge.textContent = String(targetStatus.open);
+        itemBadge.hidden = false;
+      } else if (dispatchedOnlyOnTarget) {
+        itemBadge.innerHTML = `${SVG_CHECK}<span class="ad-dock-dispatched-word">已提交</span>`;
+        itemBadge.hidden = false;
+      } else {
+        itemBadge.textContent = '0';
+        itemBadge.hidden = true;
+      }
+    }
+
+    const allDispatched = statusCounts.open === 0 && statusCounts.total > 0;
     if (totalBadge) {
-      totalBadge.textContent = String(totalCount);
+      totalBadge.classList.toggle('is-all-dispatched', allDispatched);
+      if (statusCounts.open > 0) {
+        totalBadge.textContent = String(statusCounts.open);
+      } else if (allDispatched) {
+        totalBadge.innerHTML = `${SVG_CHECK}<span>${statusCounts.total}</span>`;
+      } else {
+        totalBadge.textContent = '0';
+      }
+    }
+    if (ledgerBtn) {
+      if (statusCounts.open > 0) {
+        ledgerBtn.setAttribute(
+          'aria-label',
+          `打开批注本（未处理 ${statusCounts.open} 条，共 ${statusCounts.total} 条）`
+        );
+      } else if (allDispatched) {
+        ledgerBtn.setAttribute(
+          'aria-label',
+          `打开批注本（${statusCounts.total} 条历史批注均已提交处理）`
+        );
+      } else {
+        ledgerBtn.setAttribute('aria-label', '打开批注本');
+      }
     }
     if (quickCopyBtn) {
-      quickCopyBtn.disabled = totalCount === 0;
+      quickCopyBtn.disabled = statusCounts.total === 0;
     }
 
     if (this.isOpen() && !this.editingId) {
@@ -773,6 +906,9 @@ export class AnnotationDock {
     if (valid === 'compose') {
       this._renderComposePanel();
     } else {
+      if (!this._ledgerStatusUserPinned) {
+        this.ledgerStatusFilter = this.store.countOpen() > 0 ? 'open' : 'all';
+      }
       this._renderLedger();
     }
 
@@ -780,20 +916,108 @@ export class AnnotationDock {
     if (bodyEl) bodyEl.scrollTop = 0;
   }
 
+  _getPendingCopiedOpenIds() {
+    if (!this._recentExportedOpenIds.length) return [];
+    const openIdSet = new Set(this.store.listOpen().map((r) => r.id));
+    const activeIds = this._recentExportedOpenIds.filter((id) => openIdSet.has(id));
+    if (activeIds.length !== this._recentExportedOpenIds.length) {
+      this._recentExportedOpenIds = activeIds;
+    }
+    return activeIds;
+  }
+
   _syncSheetCounts() {
-    const total = this.store.count();
+    const counts = this.store.countByStatus();
+    const { total, open, dispatched } = counts;
+    const onlyOpen = !this.includeDispatchedInExport;
+    const exportCount = onlyOpen ? open : total;
+
     const sheetCountEl = this._q('[data-ad-slot="sheet-total-count"]');
     if (sheetCountEl) sheetCountEl.textContent = String(total);
 
+    const openNumEl = this._q('[data-ad-slot="status-count-open"]');
+    const dispatchedNumEl = this._q('[data-ad-slot="status-count-dispatched"]');
+    const allNumEl = this._q('[data-ad-slot="status-count-all"]');
+    if (openNumEl) openNumEl.textContent = String(open);
+    if (dispatchedNumEl) dispatchedNumEl.textContent = String(dispatched);
+    if (allNumEl) allNumEl.textContent = String(total);
+
     const copyBtn = this._q('[data-ad-action="copy-agent"]');
+    const copyLabelEl = this._q('[data-ad-slot="copy-agent-label"]');
     const exportBtn = this._q('[data-ad-action="export-json"]');
     const shareBtn = this._q('[data-ad-action="share-json"]');
     const clearBtn = this._q('[data-ad-action="clear-all"]');
-    const empty = total === 0;
-    if (copyBtn) copyBtn.disabled = empty;
-    if (exportBtn) exportBtn.disabled = empty;
-    if (shareBtn) shareBtn.disabled = empty;
-    if (clearBtn) clearBtn.disabled = empty;
+
+    if (copyLabelEl) {
+      if (onlyOpen) {
+        if (open > 0) {
+          copyLabelEl.textContent = `一键复制未处理给 Agent (${open} 条)`;
+        } else if (dispatched > 0) {
+          copyLabelEl.textContent = `暂无待处理新批注（${dispatched} 条已提交）`;
+        } else {
+          copyLabelEl.textContent = '一键复制未处理给 Agent (0 条)';
+        }
+      } else {
+        copyLabelEl.textContent = `复制全部批注给 Agent (${total} 条，含已提交)`;
+      }
+    }
+
+    const noExportable = exportCount === 0;
+    if (copyBtn) copyBtn.disabled = noExportable;
+    if (exportBtn) exportBtn.disabled = noExportable;
+    if (shareBtn) shareBtn.disabled = noExportable;
+    if (clearBtn) clearBtn.disabled = total === 0;
+
+    // Post-copy/export one-tap dispatch confirmation bar
+    const pendingCopied = this._getPendingCopiedOpenIds();
+    const promptEl = this._q('[data-ad-slot="dispatch-prompt"]');
+    const promptTextEl = this._q('[data-ad-slot="dispatch-prompt-text"]');
+    const promptBtnLabelEl = this._q('[data-ad-slot="dispatch-prompt-btn-label"]');
+    const showPrompt = pendingCopied.length > 0;
+    if (promptEl) promptEl.hidden = !showPrompt;
+    if (showPrompt) {
+      if (promptTextEl) {
+        promptTextEl.textContent = `已${this._recentExportVerb} ${pendingCopied.length} 条新批注`;
+      }
+      if (promptBtnLabelEl) {
+        promptBtnLabelEl.textContent = `标记这 ${pendingCopied.length} 条为已提交`;
+      }
+    }
+
+    // Export scope toggle ("含已提交") + quick "标记当前未处理为已提交" action
+    const scopeRowEl = this._q('[data-ad-slot="handoff-scope-row"]');
+    const includeWrapEl = this._q('[data-ad-slot="include-dispatched-wrap"]');
+    const includeInputEl = this._q('[data-ad-slot="include-dispatched"]');
+    const hintEl = this._q('[data-ad-slot="scope-hint"]');
+    const markAllBtn = this._q('[data-ad-action="mark-all-open"]');
+
+    if (includeInputEl && includeInputEl.checked !== this.includeDispatchedInExport) {
+      includeInputEl.checked = this.includeDispatchedInExport;
+    }
+
+    const showInclude = dispatched > 0;
+    const showMarkAll = open > 0 && !showPrompt;
+    if (includeWrapEl) includeWrapEl.hidden = !showInclude;
+    if (markAllBtn) {
+      markAllBtn.hidden = !showMarkAll;
+      if (showMarkAll) {
+        markAllBtn.textContent = `标记当前未处理为已提交 (${open})`;
+      }
+    }
+    if (hintEl) {
+      if (showInclude && !showMarkAll) {
+        hintEl.hidden = false;
+        hintEl.textContent = onlyOpen
+          ? `已自动跳过 ${dispatched} 条已提交`
+          : `包含 ${dispatched} 条历史记录`;
+      } else {
+        hintEl.hidden = true;
+        hintEl.textContent = '';
+      }
+    }
+    if (scopeRowEl) {
+      scopeRowEl.hidden = !showInclude && !showMarkAll;
+    }
   }
 
   _resetDraft(clearSeverity = false) {
@@ -921,7 +1145,15 @@ export class AnnotationDock {
 
     host.hidden = false;
     if (titleEl) {
-      titleEl.textContent = `当前项已有 ${existing.length} 条批注`;
+      const dispatchedCount = existing.filter(isAnnotationDispatched).length;
+      const openCount = existing.length - dispatchedCount;
+      if (openCount > 0 && dispatchedCount > 0) {
+        titleEl.textContent = `当前项已有 ${existing.length} 条批注（未处理 ${openCount}，已提交 ${dispatchedCount}）`;
+      } else if (dispatchedCount > 0) {
+        titleEl.textContent = `当前项已有 ${dispatchedCount} 条历史批注（均已提交处理，可继续补充）`;
+      } else {
+        titleEl.textContent = `当前项已有 ${existing.length} 条批注`;
+      }
     }
     listEl.innerHTML = existing.map((rec) => this._renderRecordRowHtml(rec, { showJump: false })).join('');
   }
@@ -986,14 +1218,38 @@ export class AnnotationDock {
     }
   }
 
+  _getStatusScopedRecords(allRecords) {
+    if (this.ledgerStatusFilter === 'open') {
+      return allRecords.filter((rec) => !isAnnotationDispatched(rec));
+    }
+    if (this.ledgerStatusFilter === 'dispatched') {
+      return allRecords.filter((rec) => isAnnotationDispatched(rec));
+    }
+    return allRecords;
+  }
+
   _renderLedger() {
-    const records = this.store.list();
-    const summary = summarizeAnnotations(records);
+    const allRecords = this.store.list();
     this._syncSheetCounts();
+
+    this.dialogEl.querySelectorAll('[data-ad-status]').forEach((btn) => {
+      const active = btn.dataset.adStatus === this.ledgerStatusFilter;
+      btn.classList.toggle('is-active', active);
+      btn.setAttribute('aria-selected', String(active));
+    });
+
+    const statusScoped = this._getStatusScopedRecords(allRecords);
+    const summary = summarizeAnnotations(statusScoped);
 
     const stripEl = this._q('[data-ad-slot="summary-strip"]');
     const summaryTagsEl = this._q('[data-ad-slot="summary-tags"]');
     if (stripEl && summaryTagsEl) {
+      if (
+        this.ledgerTagFilter &&
+        !summary.topTags.some((item) => item.tag === this.ledgerTagFilter)
+      ) {
+        this.ledgerTagFilter = '';
+      }
       if (summary.topTags.length > 0) {
         stripEl.hidden = false;
         summaryTagsEl.innerHTML = summary.topTags
@@ -1021,7 +1277,8 @@ export class AnnotationDock {
     if (!listEl) return;
 
     const all = this.store.list();
-    const filtered = all.filter((rec) => {
+    const statusScoped = this._getStatusScopedRecords(all);
+    const filtered = statusScoped.filter((rec) => {
       if (this.ledgerFilter === 'P0' && rec.severity !== 'P0') return false;
       if (this.ledgerFilter === 'P1' && rec.severity !== 'P1') return false;
       if (this.ledgerFilter === 'asset' && rec.targetType !== 'asset') return false;
@@ -1039,6 +1296,7 @@ export class AnnotationDock {
           rec.packId,
           rec.category,
           rec.note,
+          rec.dispatchedBatch,
           ...rec.tags,
         ]
           .join(' ')
@@ -1053,6 +1311,18 @@ export class AnnotationDock {
       return;
     }
 
+    if (!statusScoped.length) {
+      if (this.ledgerStatusFilter === 'open') {
+        const dispatchedCount = all.length;
+        listEl.innerHTML = `<p class="ad-empty">暂无待处理的新批注（${dispatchedCount} 条历史批注均已标记「已提交处理」并保留在展馆中）。可切换到上方“已提交处理”或“全部”查看历史记录。</p>`;
+      } else if (this.ledgerStatusFilter === 'dispatched') {
+        listEl.innerHTML = `<p class="ad-empty">还没有标记为「已提交处理」的批注。复制发给 Agent 后，可一键标记避免下次重复提交。</p>`;
+      } else {
+        listEl.innerHTML = `<p class="ad-empty">当前状态下暂无批注记录。</p>`;
+      }
+      return;
+    }
+
     if (!filtered.length) {
       listEl.innerHTML = `<p class="ad-empty">当前筛选条件下暂无匹配批注，可切换分类或清空搜索词。</p>`;
       return;
@@ -1064,8 +1334,18 @@ export class AnnotationDock {
   _renderRecordRowHtml(rec, { showJump = true } = {}) {
     const sevInfo = SEVERITY_BY_ID[rec.severity] || SEVERITY_BY_ID.P1;
     const typeLabel = TARGET_TYPE_LABELS[rec.targetType] || rec.targetType;
+    const dispatched = isAnnotationDispatched(rec);
     const subParts = buildContextSummaryParts(rec);
     const subLine = subParts.length ? subParts.join(' / ') : rec.targetId;
+    const statusLineHtml = dispatched
+      ? `<div class="ad-row-status-line">
+          <span class="ad-status-pill ad-status-pill--dispatched">
+            ${SVG_CHECK}
+            <span>已提交处理</span>
+            ${rec.dispatchedBatch ? `<span class="ad-status-pill-batch">${escapeHtml(rec.dispatchedBatch)}</span>` : ''}
+          </span>
+        </div>`
+      : '';
     const tagsHtml = rec.tags.length
       ? `<p class="ad-row-tags">${escapeHtml(rec.tags.join('、'))}</p>`
       : '';
@@ -1076,9 +1356,12 @@ export class AnnotationDock {
       showJump && rec.context?.url
         ? `<button type="button" class="ad-row-action" data-row-action="jump" data-record-id="${escapeHtml(rec.id)}">直达现场 →</button>`
         : '';
+    const statusToggleHtml = dispatched
+      ? `<button type="button" class="ad-row-action ad-row-action--status" data-row-action="reopen" data-record-id="${escapeHtml(rec.id)}">标为未处理</button>`
+      : `<button type="button" class="ad-row-action ad-row-action--status" data-row-action="mark-dispatched" data-record-id="${escapeHtml(rec.id)}">标为已提交</button>`;
 
     return `
-      <article class="ad-row">
+      <article class="ad-row ${dispatched ? 'ad-row--dispatched' : 'ad-row--open'}">
         <div class="ad-row-top">
           <div class="ad-row-meta-left">
             <span class="ad-sev-text ad-sev-text--${escapeHtml(rec.severity)}">${escapeHtml(sevInfo.label)}</span>
@@ -1086,12 +1369,14 @@ export class AnnotationDock {
           </div>
           <span class="ad-row-time">${escapeHtml(formatShortTime(rec.updatedAt || rec.createdAt))}</span>
         </div>
+        ${statusLineHtml}
         ${showJump ? `<h3 class="ad-row-title">${escapeHtml(rec.targetName)}</h3>` : ''}
         ${showJump ? `<p class="ad-row-sub">${escapeHtml(subLine)}</p>` : ''}
         ${tagsHtml}
         ${noteHtml}
         <div class="ad-row-actions">
           ${jumpHtml}
+          ${statusToggleHtml}
           <button type="button" class="ad-row-action" data-row-action="edit" data-record-id="${escapeHtml(rec.id)}">编辑</button>
           <button type="button" class="ad-row-action ad-row-action--danger" data-row-action="delete" data-record-id="${escapeHtml(rec.id)}">删除</button>
         </div>
@@ -1099,43 +1384,107 @@ export class AnnotationDock {
     `;
   }
 
+  _handleMarkRecentCopiedDispatched() {
+    const ids = this._getPendingCopiedOpenIds();
+    if (!ids.length) {
+      this._recentExportedOpenIds = [];
+      this._syncSheetCounts();
+      return;
+    }
+    const res = this.store.markDispatched(ids);
+    this._recentExportedOpenIds = [];
+    this.showToast(`已将 ${res.markedCount} 条批注标记为「已提交处理」`);
+  }
+
+  _handleMarkAllOpenDispatched() {
+    const res = this.store.markAllOpenDispatched();
+    this._recentExportedOpenIds = [];
+    if (res.markedCount > 0) {
+      this.showToast(`已将当前 ${res.markedCount} 条未处理批注标记为「已提交处理」`);
+    } else {
+      this.showToast('当前没有待标记的未处理批注');
+    }
+  }
+
   async _handleCopyAgent(fromSheet = true) {
-    const records = this.store.list();
-    if (!records.length) {
+    const onlyOpen = fromSheet ? !this.includeDispatchedInExport : true;
+    const allRecords = this.store.list();
+    if (!allRecords.length) {
       this.showToast('暂无批注可复制');
       return;
     }
-    const md = formatForAgentMarkdown(records);
+    const openRecords = allRecords.filter((r) => !isAnnotationDispatched(r));
+    const dispatchedCount = allRecords.length - openRecords.length;
+
+    if (onlyOpen && openRecords.length === 0) {
+      this.showToast(`暂无待提交的新批注（${dispatchedCount} 条历史批注均已标记「已提交处理」）`);
+      return;
+    }
+
+    const md = formatForAgentMarkdown(allRecords, { onlyOpen });
     const host = fromSheet && this.isOpen() ? this.dialogEl : document.body;
     const ok = await copyTextWithFallback(md, host);
     if (ok) {
-      this.showToast(`已复制 ${records.length} 条批注，直接粘贴发给 Agent`);
+      if (onlyOpen) {
+        this._recentExportedOpenIds = openRecords.map((r) => r.id);
+        this._recentExportVerb = '复制';
+        this._syncSheetCounts();
+        const skipPart = dispatchedCount > 0 ? `（已跳过 ${dispatchedCount} 条已提交）` : '';
+        this.showToast(`已复制 ${openRecords.length} 条未处理批注${skipPart}，可直接粘贴发给 Agent`);
+      } else {
+        this.showToast(`已复制全部 ${allRecords.length} 条批注（含 ${dispatchedCount} 条历史已提交）`);
+      }
     } else {
       this.showToast('当前环境受限，请改用“导出 JSON”或“iOS 分享”');
     }
   }
 
   _handleExportJson() {
-    const count = this.store.count();
-    if (!count) {
+    const onlyOpen = !this.includeDispatchedInExport;
+    const counts = this.store.countByStatus();
+    if (!counts.total) {
       this.showToast('暂无批注可导出');
       return;
     }
-    const json = this.store.exportJson(true);
+    if (onlyOpen && counts.open === 0) {
+      this.showToast(`暂无待提交的新批注（${counts.dispatched} 条历史批注均已标记「已提交处理」）`);
+      return;
+    }
+    const openRecords = onlyOpen ? this.store.listOpen() : [];
+    const json = this.store.exportJson({ onlyOpen, pretty: true });
     const filename = buildExportFilename();
     downloadJsonFile(json, filename);
-    this.showToast(`已导出 ${count} 条批注 (${filename})`);
+    if (onlyOpen) {
+      this._recentExportedOpenIds = openRecords.map((r) => r.id);
+      this._recentExportVerb = '导出';
+      this._syncSheetCounts();
+      const skipPart = counts.dispatched > 0 ? `（已跳过 ${counts.dispatched} 条已提交）` : '';
+      this.showToast(`已导出 ${counts.open} 条未处理批注${skipPart}`);
+    } else {
+      this.showToast(`已导出全部 ${counts.total} 条批注 (${filename})`);
+    }
   }
 
   async _handleShareJson() {
-    const records = this.store.list();
-    if (!records.length) {
+    const onlyOpen = !this.includeDispatchedInExport;
+    const allRecords = this.store.list();
+    if (!allRecords.length) {
       this.showToast('暂无批注可分享');
       return;
     }
-    const json = this.store.exportJson(true);
+    const openRecords = allRecords.filter((r) => !isAnnotationDispatched(r));
+    const dispatchedCount = allRecords.length - openRecords.length;
+    if (onlyOpen && openRecords.length === 0) {
+      this.showToast(`暂无待提交的新批注（${dispatchedCount} 条历史批注均已标记「已提交处理」）`);
+      return;
+    }
+
+    const targetCount = onlyOpen ? openRecords.length : allRecords.length;
+    const json = this.store.exportJson({ onlyOpen, pretty: true });
     const filename = buildExportFilename();
-    const title = `烬冠之门展馆批注 (${records.length} 条)`;
+    const title = onlyOpen
+      ? `烬冠之门待处理批注 (${targetCount} 条)`
+      : `烬冠之门全部批注 (${targetCount} 条)`;
 
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
@@ -1144,17 +1493,29 @@ export class AnnotationDock {
           if (navigator.canShare({ files: [file] })) {
             await navigator.share({
               title,
-              text: `共 ${records.length} 条展馆批注记录`,
+              text: onlyOpen
+                ? `本次待处理新批注 ${targetCount} 条`
+                : `共 ${targetCount} 条展馆批注记录`,
               files: [file],
             });
+            if (onlyOpen) {
+              this._recentExportedOpenIds = openRecords.map((r) => r.id);
+              this._recentExportVerb = '分享';
+              this._syncSheetCounts();
+            }
             this.showToast('已调起系统分享');
             return;
           }
         }
         await navigator.share({
           title,
-          text: formatForAgentMarkdown(records, { includeJson: false }),
+          text: formatForAgentMarkdown(allRecords, { onlyOpen, includeJson: false }),
         });
+        if (onlyOpen) {
+          this._recentExportedOpenIds = openRecords.map((r) => r.id);
+          this._recentExportVerb = '分享';
+          this._syncSheetCounts();
+        }
         this.showToast('已调起系统分享');
         return;
       } catch (err) {

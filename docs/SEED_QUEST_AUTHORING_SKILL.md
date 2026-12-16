@@ -95,6 +95,10 @@ export default {id:'embassy_example',version:1,voiceVersion:3,quests:[q]};
 
 ### 2. 跨任务系列（Multi-Quest Series）
 
+先分清要维护的范围。连续委托若只需前章结局和间隔，使用本节系列。几组中长任务共同兑现一个承诺，牵涉跨稿并行、汇合或提前收束时，编辑在[整线交接页](world_bible/REGISTRY_AND_SESSION3.md#storyline)另做剧情清单。旧系列整组纳入。等主控接通整线能力，再按工单提交清单，保持任务蓝图原字段。
+
+场景可以有只供阅读的部分。把当下看见、摸到或误认的事，留在相应动作之前或之后。保留台词本人的口吻。场景补页由 Q 席开发，接入前在改编稿标好时机与可见条件。试玩时先看能否从现场知道自己在选什么，再看是否真能选另一条路。
+
 配置 `seriesSpec` 会自动推断 `topology:'series'`。同系列内 `seriesId`、`seriesTitleZh`、`totalChapters` 须保持一致，至少两章且从 1 递增。每条系列只设一个首章，后续章必须承接上一章（可按需叠加更早的祖先条件）：`prereqQuestIds` 全部满足，同一任务的 `prereqEndings` 任一满足，不同任务同时满足，`seriesSpec.afterHook` 指向前章实际发出的钩子，`minDelayHours` 从上一章结算时起算。
 
 同一章的不同分支版本必须靠前章结局严格互斥，不可靠抽取顺序抢占，允许部分路线提前收尾。只有首章参与世界概率分配，后续章保持 `probability:1` 且不写 `exclusiveGroup` 与 `trigger.afterHook`，但仍可设置区域、天时等条件。完整双分支长线示范见《查扣白隼号》→《第二张拘票》/《麦田里的沉船》。

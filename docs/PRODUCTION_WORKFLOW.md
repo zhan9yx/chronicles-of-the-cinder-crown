@@ -7,6 +7,8 @@
 | 任务类型 | 目标 Workflow / 必读规范 | 允许写入范围 | 必跑验收 / 交接 |
 |---|---|---|---|
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
+| **Turn 13 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)每席 2 模块和 1 测试，全部为新路径。主控独占既有入口 | 派发前 `eng:fleet -- --wave 13 --preflight`，收件时按席查 `--complete`、独测、双严检 |
+| **展馆批注转二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md) · [复验清单](review_annotations/batch_20261216_01_review.json) · Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
 | **大建筑一步到位精雕（LA01 等）** | [LA01 派工单](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) · [Skill 15](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 独占单栋独立 `.js` 模块（每席严限 **1 栋**） | `eng:architecture -- --strict` + 实拍 `review.json` |
 | **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) · [Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
 | **独立生物专场（30 族基础与变体）** | [Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md) · Skills `11–14` · `FamilyCatalog` | 原素材席移交后的指定生物包（每席 **1 只/1 变体**） | `eng:atoms --require family`、`FamilyCoverage` 同机位证据 |
@@ -14,6 +16,7 @@
 | **阶段 A 纯短篇小说** | [短篇创作](SHORT_STORY_CRAFT_SKILL.md)和本篇需要的地方背景 | 写手只交 `docs/quest_stories/<主题>/<篇名>.md`，设定编辑另交 `.world.json` | `eng:world -- --stories` 核对词条和正文，初稿可暂不定级 |
 | **独立选稿** | [选稿页](SHORT_STORY_SELECTION.md) · [录用记录](world_bible/REGISTRY_AND_SESSION3.md) | 独立编辑盲读小说后，在入选稿的旁单填写 `selection` | 摘原句说明为什么值得推荐，核对正文版本。预估体量不代表录用 |
 | **阶段 B 任务改编与入包** | [任务改编 v4.1](SEED_QUEST_AUTHORING_SKILL.md) · [按行动定级](world_bible/REGISTRY_AND_SESSION3.md) | 入选稿旁单、`docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
+| **整线编排与试玩** | [剧情、幕、系列与任务](world_bible/REGISTRY_AND_SESSION3.md#storyline) | Session 3 整线编辑按获批稿另交编排旁单，Astra 维护主线接入 | 校验因果和视角，同世界玩到收束，再走早退和跨幕读档。整线工具接入前只收旁单草案 |
 | **通用世界观与词条注册库维护** | [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) · [语言审校记录](world_bible/HYDROGEN_LORE_PROSE_AUDIT.md) | `src/content/world_registry/{00..40}`、`docs/world_bible/**` | `eng:world`、`tests/world-registry.test.js`（禁 AI 腔/生僻词） |
 | **展馆前端 / 移动端画廊与批注系统** | Google 官方前端设计规范 · `src/dev/showcase/**` | `src/dev/showcase/**`、`src/dev/{assetViewerApp,worldChronicleApp}.js`、`*.html` | `tests/wp/L10-04/*.test.js`、`build:pages`、手机+桌面实拍 |
 
@@ -25,6 +28,15 @@
 ---
 
 **Turn 11 合流基线为 `2c8f03e`。** [A–J](ASTRA_TURN10_WORKPACKAGES.md) 与 [K–V](ASTRA_TURN10B_WORKPACKAGES.md) 共 22 席、66 个独占文件均已收件。合流使用 `npm run eng:fleet -- --wave all` 检查路径，原来的空路径预检只适合派工前。主控统一提交、发版。Session 2 继续 W04–W13，Session 3 的第二批压缩包须单独收件，未进入本次本地故事统计。
+
+## Turn 13 派发与审批边界
+
+**基线 `a3864f9`。** 本轮四路只读复审另加一次修订稿试读。重模块在本轮同步后按 [13A–R](ASTRA_TURN13_WORKPACKAGES.md) 隔离实施，Turn 14 统一复审。已可使用[水景声明](../src/core/water/WaterLayout.js)和[剧情旁单](../src/domain/quests/storyline/StorylineSpec.js)做数据预检。新水体、火烟、参数化世界生成、建筑接缝与整线编排仍待运行时合流。
+
+1. [原始批次](review_annotations/batch_20261216_01.json)与索引随主控基线收件，保留原文、视角、时间及原代码行。16 条批注和 9 个批外水景样本分开复验。前端负责已提交标记与保留，收件工具 P 按版本去重。派发、待复验与世界用途批准分开记录。
+2. 先按批注 ID 关联原工单，复用 Session 2/4/5 的包锁和负载上限。P0 暂缓相应用途签收，P1 逐件查结构与用途。同模板命中先查旧件与在途各一件，证实共因后按 ID 合并到原席处理。可继续其他无冲突工作。不要因尚无新运行时接口就给旧包写虚假声明。
+3. 主控分开验展馆样件、参数化生成、交互和实景。合流时在原验收外增加 [协议回归](../tests/turn13-contracts.test.js)、跨席实件、旧档与移区、双端主机回执和同机位连续帧。新审批工具尚未交付前用[复审表](TURN13_WORLD_REVIEW.md)人工签收。合格证据必须对应本次生成器、资产和实机。
+4. 试读稿《晾盐人的工钱》已退修再送读，旧体量不沿用。创作、选稿、任务改编、跨稿编排与同世界整线试玩各自收件。未录用稿不占正式任务位置。旧系列沿用原分配和结算。
 
 ## Turn 11 接入与验收边界
 
@@ -51,12 +63,13 @@
 |---|---|---|
 | 主控与 Astra 合流席 | 共享入口、旧服务接线、存档迁移、主线测试与发版 | 基线版本、接口、写锁、验真日志、收件状态 |
 | Astra A–J、K–V | [十席表](engineering/astra_turn10_fleet.json) 与 [十二席表](engineering/astra_turn10b_fleet.json)，各两份模块及一套测试 | 只使用本批基线和自己的文件，禁止依赖两批其他席的新文件 |
+| Astra 13A–R | [十八席表](engineering/astra_turn13_fleet.json) 的 54 条独占路径 | 每席只导入已同步基线及本席文件。展馆前端、内容写锁及主控集成入口独立 |
 | Session 2 | 已获锁的素材文件与指定 ID。公共入口另指定一人 | 模型、纯数据声明、近远档与交互证据。禁写 AI、账户、剧情和引擎 |
 | 生物专场 | 原素材席移交后的指定包，独立对话管理一族的完整交付 | 成体、形态、职阶、地域、装备与动作覆盖表，沿用 Session 2 工艺 |
 | 设定编辑与氢模型 | 独占隔离分支中获批的 00/10/20/30 词条，每份文件只由一人合并 | 别名、可见线索、反例、栖地、来源与未接入项。40 层特例由编剧提案、编辑入库 |
 | Session 3 | 认领的试读正文、旁单、脚本与任务文件 | 已登记事实、失败路径、可获得性、缺模请求与已核实替代品 |
 
-所有人随工单记录 `base / owner / packId / assetId / writePaths / dependsOn / state / evidence`。按包、路径和共享生成器加锁，包含大小写与 Unicode 归一后的同名路径。一个文件有多件时串行接力，只有主控预先拆出无共享写入的独立模块才可并行。不得并发改 manifest、索引、公共模板或同一个导出文件。冻结契约和 pilot 目录始终排除。两批代码席与十个美术席分别排班。
+所有人随工单记录 `base / owner / packId / assetId / writePaths / dependsOn / state / evidence`。按包、路径和共享生成器加锁，包含大小写与 Unicode 归一后的同名路径。一个文件有多件时串行接力，只有主控预先拆出无共享写入的独立模块才可并行。不得并发改 manifest、索引、公共模板或同一个导出文件。冻结契约和 pilot 目录始终排除。代码席和美术席分别排班。
 
 ## 素材主线与放行条件
 
@@ -133,14 +146,14 @@ echo "$out"
 
 ## 过夜监看与交接
 
-按已启用批次选 `--wave 10`、`--wave 10b` 或 `--wave all`。各席在工作树外的同一个收件目录提供各自的状态文件，两批齐开时为 `WP-A.json` 至 `WP-V.json`。主控可为各云端会话和编辑另写 `Session2.json`、`Session3.json`、`Registry.json`，仅记录真实收到的证据。文件先写临时名再原子替换，样例时间要替换为实际进展时刻。
+按在跑批次选 `--wave 10`、`--wave 10b` 或 `--wave 13`。只在三批同时运行时用 `--wave all` 监看。各席在工作树外的同一个收件目录提供各自的状态文件，Turn 13 为 `WP-13A.json` 至 `WP-13R.json`。只为同时在跑的外部会话附加 `--include`。主控可为各云端会话和编辑另写 `Session2.json`、`Session3.json`、`Registry.json`，仅记录真实收到的证据。文件先写临时名再原子替换，样例时间要替换为实际进展时刻。
 
 ~~~json
 {"state":"working","progressAtMs":1797379200000,"evidence":"已验上屉存取与读档，下屉隔离测试中"}
 ~~~
 
 ~~~sh
-npm run --silent eng:fleet -- --wave all --pulses "$PULSE_DIR" --include Session2,Session3,Registry --minutes 20
+npm run --silent eng:fleet -- --wave 13 --pulses "$PULSE_DIR" --include Session2,Session3,Registry --minutes 20
 ~~~
 
 此命令做一次快照，接到主控现有 watchdog 后每五分钟轮询。`working` 只有新增测试、可审差异、实拍或收件才刷新，20 分钟无进展、缺件、非法或 `blocked` 返回 2。`review` 待主控验收，`accepted` 仅由主控写。先核日志和版本，保留未收差异，释放已确认移交的锁，派无冲突任务。确认旧席停止写入后才可以同基线替换。禁止重复并发写同一路径、自动清树、跳过失败或以推送成功作开工条件。监看工具不启动会话、不发消息、不提交。

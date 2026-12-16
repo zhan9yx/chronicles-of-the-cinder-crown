@@ -1,13 +1,63 @@
 /**
  * @file src/dev/showcase/AnnotationStore.js
  * Protected localStorage persistence, taxonomy definitions, cross-tab sync,
- * JSON backup/import deduplication, and Agent-ready Markdown handoff formatter
- * for the Chronicles of the Cinder Crown Showcase Museum annotation system.
+ * dispatched-batch auto-reconciliation, JSON backup/import deduplication,
+ * and open-only Agent-ready Markdown handoff formatter for the Chronicles
+ * of the Cinder Crown Showcase Museum annotation system.
  */
+
+import dispatchedRegistryData from './dispatchedAnnotations.json' with { type: 'json' };
 
 export const ANNOTATION_STORAGE_KEY = 'cc_showcase_annotations_v1';
 export const ANNOTATION_SCHEMA_VERSION = 1;
 export const ANNOTATIONS_CHANGED_EVENT = 'cc:annotations-changed';
+
+export const ANNOTATION_STATUS_OPEN = 'open';
+export const ANNOTATION_STATUS_DISPATCHED = 'dispatched';
+export const ANNOTATION_STATUSES = Object.freeze([
+  ANNOTATION_STATUS_OPEN,
+  ANNOTATION_STATUS_DISPATCHED,
+]);
+
+export const DISPATCHED_ANNOTATIONS_REGISTRY = dispatchedRegistryData;
+
+export function normalizeAnnotationStatus(raw) {
+  const val = String(raw || '').trim().toLowerCase();
+  return val === ANNOTATION_STATUS_DISPATCHED
+    ? ANNOTATION_STATUS_DISPATCHED
+    : ANNOTATION_STATUS_OPEN;
+}
+
+export function isAnnotationDispatched(record) {
+  return normalizeAnnotationStatus(record?.status) === ANNOTATION_STATUS_DISPATCHED;
+}
+
+export function buildDispatchedIndex(registryData = dispatchedRegistryData) {
+  const index = new Map();
+  const batches = Array.isArray(registryData?.batches) ? registryData.batches : [];
+  for (const batch of batches) {
+    if (!batch || typeof batch !== 'object') continue;
+    const batchId = String(batch.batchId || '').trim();
+    const label = String(batch.label || batchId || '已提交批次').trim();
+    const dispatchedAt =
+      typeof batch.dispatchedAt === 'string' && !Number.isNaN(Date.parse(batch.dispatchedAt))
+        ? batch.dispatchedAt
+        : null;
+    const ids = Array.isArray(batch.annotationIds) ? batch.annotationIds : [];
+    for (const rawId of ids) {
+      const id = String(rawId || '').trim();
+      if (!id) continue;
+      index.set(id, { batchId, label, dispatchedAt });
+    }
+  }
+  return index;
+}
+
+export function getDispatchedBatchForId(id, registryData = dispatchedRegistryData) {
+  const cleanId = String(id || '').trim();
+  if (!cleanId) return null;
+  return buildDispatchedIndex(registryData).get(cleanId) || null;
+}
 
 export const SEVERITY_OPTIONS = Object.freeze([
   Object.freeze({ id: 'P0', label: 'P0 必改', shortLabel: 'P0', order: 0 }),
@@ -149,6 +199,20 @@ export function normalizeAnnotationRecord(raw, fallbackNow = new Date().toISOStr
       ? raw.updatedAt
       : createdAt;
 
+  const status = normalizeAnnotationStatus(raw.status);
+  const dispatchedAt =
+    status === ANNOTATION_STATUS_DISPATCHED &&
+    typeof raw.dispatchedAt === 'string' &&
+    !Number.isNaN(Date.parse(raw.dispatchedAt))
+      ? raw.dispatchedAt
+      : null;
+  const dispatchedBatch =
+    status === ANNOTATION_STATUS_DISPATCHED
+      ? String(raw.dispatchedBatch || '').trim()
+      : '';
+  const reopenedManually =
+    status === ANNOTATION_STATUS_OPEN ? Boolean(raw.reopenedManually) : false;
+
   return {
     id: String(raw.id || '').trim() || generateAnnotationId(),
     createdAt,
@@ -162,6 +226,10 @@ export function normalizeAnnotationRecord(raw, fallbackNow = new Date().toISOStr
     tags,
     note,
     context: normalizeContext(raw.context),
+    status,
+    dispatchedAt,
+    dispatchedBatch,
+    reopenedManually,
   };
 }
 
@@ -201,9 +269,17 @@ export function summarizeAnnotations(records = []) {
   const tagMap = new Map();
   const packMap = new Map();
   const uniqueTargets = new Set();
+  let openCount = 0;
+  let dispatchedCount = 0;
 
   for (const rec of records) {
     if (!rec) continue;
+    if (isAnnotationDispatched(rec)) {
+      dispatchedCount += 1;
+    } else {
+      openCount += 1;
+    }
+
     const sev = normalizeSeverity(rec.severity);
     severityCounts[sev] = (severityCounts[sev] || 0) + 1;
 
@@ -245,6 +321,8 @@ export function summarizeAnnotations(records = []) {
 
   return {
     total: records.length,
+    openCount,
+    dispatchedCount,
     uniqueTargetCount: uniqueTargets.size,
     severityCounts,
     typeCounts,
@@ -286,31 +364,60 @@ function formatContextInline(ctx) {
 /**
  * Formats annotations into a structured, Agent-ready Markdown report with
  * cross-asset frequency aggregation, grouped detail tables, and a lossless JSON block.
+ * Defaults to `onlyOpen: true` so already-dispatched annotations are never re-submitted.
  */
 export function formatForAgentMarkdown(records = [], options = {}) {
-  const list = Array.isArray(records) ? records.filter(Boolean) : [];
+  const allList = Array.isArray(records) ? records.filter(Boolean) : [];
   const exportedAt = options.exportedAt || new Date().toISOString();
   const includeJson = options.includeJson !== false;
+  const onlyOpen = options.onlyOpen !== false;
+
+  const openList = allList.filter((r) => !isAnnotationDispatched(r));
+  const dispatchedList = allList.filter((r) => isAnnotationDispatched(r));
+  const list = onlyOpen ? openList : allList;
+  const skippedDispatchedCount = onlyOpen ? dispatchedList.length : 0;
   const summary = summarizeAnnotations(list);
 
   const lines = [];
-  lines.push('# 烬冠之门展馆批注汇总');
+  lines.push(onlyOpen ? '# 烬冠之门展馆批注汇总' : '# 烬冠之门展馆批注汇总（含历史已提交）');
   lines.push('');
-  lines.push(
-    `- 导出时间: ${exportedAt}`
-  );
-  lines.push(
-    `- 批注总数: ${summary.total} 条（覆盖 ${summary.uniqueTargetCount} 个对象）`
-  );
+  lines.push(`- 导出时间: ${exportedAt}`);
+
+  if (onlyOpen) {
+    const skippedNote =
+      skippedDispatchedCount > 0
+        ? `（已跳过 ${skippedDispatchedCount} 条已提交处理的历史批注）`
+        : '';
+    if (list.length === 0) {
+      lines.push(`- 本次待处理新批注：0 条${skippedNote}`);
+      lines.push('');
+      if (skippedDispatchedCount > 0) {
+        lines.push(`暂无待提交的新批注（${skippedDispatchedCount} 条历史批注均已标记「已提交处理」）。`);
+      } else {
+        lines.push('当前暂无批注记录。');
+      }
+      return lines.join('\n');
+    }
+    const detailParts = [`覆盖 ${summary.uniqueTargetCount} 个对象`];
+    if (skippedDispatchedCount > 0) {
+      detailParts.push(`已跳过 ${skippedDispatchedCount} 条已提交处理的历史批注`);
+    }
+    lines.push(`- 本次待处理新批注：${summary.total} 条（${detailParts.join('，')}）`);
+  } else {
+    if (list.length === 0) {
+      lines.push('- 批注总数：0 条');
+      lines.push('');
+      lines.push('当前暂无批注记录。');
+      return lines.join('\n');
+    }
+    lines.push(
+      `- 批注总数：${summary.total} 条（覆盖 ${summary.uniqueTargetCount} 个对象；未处理 ${openList.length} 条，已提交处理 ${dispatchedList.length} 条）`
+    );
+  }
+
   lines.push(
     `- 严重度分布: P0 必改 ${summary.severityCounts.P0} / P1 明显问题 ${summary.severityCounts.P1} / P2 细化建议 ${summary.severityCounts.P2} / 好评保留 ${summary.severityCounts.GOOD}`
   );
-
-  if (list.length === 0) {
-    lines.push('');
-    lines.push('当前暂无批注记录。');
-    return lines.join('\n');
-  }
 
   lines.push('');
   lines.push('## 1. 高频共性问题统计（Workflow 迭代优先）');
@@ -351,17 +458,33 @@ export function formatForAgentMarkdown(records = [], options = {}) {
     lines.push('');
     lines.push(`### ${TARGET_TYPE_LABELS[targetType]}（${group.length} 条）`);
     lines.push('');
-    lines.push('| 级别 | 对象名称 | 对象 ID | 素材包 / 分组 | 问题标签 | 批注说明 | 现场上下文 |');
-    lines.push('| --- | --- | --- | --- | --- | --- | --- |');
+    if (onlyOpen) {
+      lines.push('| 级别 | 对象名称 | 对象 ID | 素材包 / 分组 | 问题标签 | 批注说明 | 现场上下文 |');
+      lines.push('| --- | --- | --- | --- | --- | --- | --- |');
+    } else {
+      lines.push('| 状态 | 级别 | 对象名称 | 对象 ID | 素材包 / 分组 | 问题标签 | 批注说明 | 现场上下文 |');
+      lines.push('| --- | --- | --- | --- | --- | --- | --- | --- |');
+    }
 
     for (const rec of group) {
       const sevLabel = SEVERITY_BY_ID[rec.severity]?.label || rec.severity;
       const tagsText = rec.tags.length ? rec.tags.join('、') : '-';
       const noteText = rec.note || '-';
       const packCol = rec.packId || rec.category || '-';
-      lines.push(
-        `| ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context))} |`
-      );
+      if (onlyOpen) {
+        lines.push(
+          `| ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context))} |`
+        );
+      } else {
+        const statusCell = isAnnotationDispatched(rec)
+          ? rec.dispatchedBatch
+            ? `已提交处理 (${rec.dispatchedBatch})`
+            : '已提交处理'
+          : '未处理';
+        lines.push(
+          `| ${escapeMdCell(statusCell)} | ${escapeMdCell(sevLabel)} | ${escapeMdCell(rec.targetName)} | \`${escapeMdCell(rec.targetId)}\` | ${escapeMdCell(packCol)} | ${escapeMdCell(tagsText)} | ${escapeMdCell(noteText)} | ${escapeMdCell(formatContextInline(rec.context))} |`
+        );
+      }
     }
   }
 
@@ -375,7 +498,9 @@ export function formatForAgentMarkdown(records = [], options = {}) {
         {
           schemaVersion: ANNOTATION_SCHEMA_VERSION,
           exportedAt,
+          onlyOpen,
           count: list.length,
+          skippedDispatchedCount,
           annotations: list,
         },
         null,
@@ -401,9 +526,14 @@ export function buildExportFilename(date = new Date()) {
 export class AnnotationStore {
   constructor(options = {}) {
     this.storage = options.storage !== undefined ? options.storage : resolveBrowserStorage();
+    this._dispatchedRegistry =
+      options.dispatchedRegistry !== undefined
+        ? options.dispatchedRegistry
+        : dispatchedRegistryData;
     this._memoryFallback = [];
     this._listeners = new Set();
     this._records = this._load();
+    this.reconcileDispatched({ silent: true });
     this._bindStorageSync();
   }
 
@@ -412,6 +542,7 @@ export class AnnotationStore {
     this._onWindowStorage = (event) => {
       if (event && event.key && event.key !== ANNOTATION_STORAGE_KEY) return;
       this._records = this._load();
+      this.reconcileDispatched({ silent: true });
       this._notify('sync');
     };
     window.addEventListener('storage', this._onWindowStorage);
@@ -495,15 +626,94 @@ export class AnnotationStore {
 
   reload() {
     this._records = this._load();
+    this.reconcileDispatched({ silent: true });
     return this.list();
+  }
+
+  /**
+   * Auto-reconciles local annotations against repo-registered dispatched batches
+   * (dispatchedAnnotations.json). Marks matching open records as `dispatched`
+   * unless the user manually reopened them, while preserving 100% of records.
+   */
+  reconcileDispatched(options = {}) {
+    const registry = options.registry !== undefined ? options.registry : this._dispatchedRegistry;
+    const silent = Boolean(options.silent);
+    const index = buildDispatchedIndex(registry);
+    let reconciledCount = 0;
+
+    if (index.size > 0) {
+      const nowIso = new Date().toISOString();
+      for (let i = 0; i < this._records.length; i += 1) {
+        const rec = this._records[i];
+        if (!rec || isAnnotationDispatched(rec) || rec.reopenedManually) continue;
+        const batch = index.get(rec.id);
+        if (!batch) continue;
+        this._records[i] = {
+          ...rec,
+          status: ANNOTATION_STATUS_DISPATCHED,
+          dispatchedBatch: batch.label,
+          dispatchedAt: batch.dispatchedAt || nowIso,
+          reopenedManually: false,
+        };
+        reconciledCount += 1;
+      }
+    }
+
+    if (reconciledCount > 0) {
+      this._save();
+      if (!silent) {
+        this._notify('reconcile');
+      }
+    }
+
+    return {
+      reconciledCount,
+      total: this._records.length,
+      openCount: this.countOpen(),
+      dispatchedCount: this.countDispatched(),
+    };
   }
 
   list() {
     return this._records.map(cloneRecord);
   }
 
+  listOpen() {
+    return this._records.filter((r) => !isAnnotationDispatched(r)).map(cloneRecord);
+  }
+
+  listDispatched() {
+    return this._records.filter((r) => isAnnotationDispatched(r)).map(cloneRecord);
+  }
+
   count() {
     return this._records.length;
+  }
+
+  countOpen() {
+    let n = 0;
+    for (const r of this._records) {
+      if (!isAnnotationDispatched(r)) n += 1;
+    }
+    return n;
+  }
+
+  countDispatched() {
+    let n = 0;
+    for (const r of this._records) {
+      if (isAnnotationDispatched(r)) n += 1;
+    }
+    return n;
+  }
+
+  countByStatus() {
+    const open = this.countOpen();
+    const total = this._records.length;
+    return {
+      total,
+      open,
+      dispatched: total - open,
+    };
   }
 
   getById(id) {
@@ -527,16 +737,45 @@ export class AnnotationStore {
     return n;
   }
 
+  getTargetStatusSummary(targetType, targetId) {
+    const key = makeTargetKey(targetType, targetId);
+    let total = 0;
+    let open = 0;
+    let dispatched = 0;
+    for (const r of this._records) {
+      if (makeTargetKey(r.targetType, r.targetId) !== key) continue;
+      total += 1;
+      if (isAnnotationDispatched(r)) {
+        dispatched += 1;
+      } else {
+        open += 1;
+      }
+    }
+    return { total, open, dispatched };
+  }
+
   countByTargetMap() {
     const map = new Map();
     for (const r of this._records) {
       const key = makeTargetKey(r.targetType, r.targetId);
       const prev = map.get(key);
       const sevOrder = SEVERITY_BY_ID[r.severity]?.order ?? 9;
+      const dispatched = isAnnotationDispatched(r);
       if (!prev) {
-        map.set(key, { count: 1, highestSeverity: r.severity, highestOrder: sevOrder });
+        map.set(key, {
+          count: 1,
+          openCount: dispatched ? 0 : 1,
+          dispatchedCount: dispatched ? 1 : 0,
+          highestSeverity: r.severity,
+          highestOrder: sevOrder,
+        });
       } else {
         prev.count += 1;
+        if (dispatched) {
+          prev.dispatchedCount += 1;
+        } else {
+          prev.openCount += 1;
+        }
         if (sevOrder < prev.highestOrder) {
           prev.highestSeverity = r.severity;
           prev.highestOrder = sevOrder;
@@ -544,6 +783,77 @@ export class AnnotationStore {
       }
     }
     return map;
+  }
+
+  markDispatched(ids, batchLabel = '', options = {}) {
+    const idList = Array.isArray(ids)
+      ? ids
+      : ids instanceof Set
+        ? Array.from(ids)
+        : ids
+          ? [ids]
+          : [];
+    const idSet = new Set(idList.map((item) => String(item || '').trim()).filter(Boolean));
+    if (idSet.size === 0) {
+      return { markedCount: 0, markedIds: [], batchLabel: '', dispatchedAt: null };
+    }
+
+    const label = String(batchLabel || '').trim() || '手动提交';
+    const dispatchedAt =
+      typeof options.dispatchedAt === 'string' && !Number.isNaN(Date.parse(options.dispatchedAt))
+        ? options.dispatchedAt
+        : new Date().toISOString();
+    const markedIds = [];
+
+    for (let i = 0; i < this._records.length; i += 1) {
+      const rec = this._records[i];
+      if (!rec || !idSet.has(rec.id)) continue;
+      if (isAnnotationDispatched(rec) && rec.dispatchedBatch === label) continue;
+      this._records[i] = {
+        ...rec,
+        status: ANNOTATION_STATUS_DISPATCHED,
+        dispatchedAt,
+        dispatchedBatch: label,
+        reopenedManually: false,
+      };
+      markedIds.push(rec.id);
+    }
+
+    if (markedIds.length > 0) {
+      this._save();
+      this._notify('dispatch');
+    }
+
+    return {
+      markedCount: markedIds.length,
+      markedIds,
+      batchLabel: label,
+      dispatchedAt,
+    };
+  }
+
+  markAllOpenDispatched(batchLabel = '', options = {}) {
+    const openIds = this._records
+      .filter((r) => !isAnnotationDispatched(r))
+      .map((r) => r.id);
+    return this.markDispatched(openIds, batchLabel, options);
+  }
+
+  reopenAnnotation(id) {
+    const idx = this._records.findIndex((r) => r.id === id);
+    if (idx < 0) return null;
+    const prev = this._records[idx];
+    const next = {
+      ...prev,
+      status: ANNOTATION_STATUS_OPEN,
+      dispatchedAt: null,
+      dispatchedBatch: '',
+      reopenedManually: true,
+    };
+    this._records[idx] = next;
+    this._save();
+    this._notify('reopen');
+    return cloneRecord(next);
   }
 
   add(input) {
@@ -612,20 +922,36 @@ export class AnnotationStore {
     return summarizeAnnotations(this._records);
   }
 
-  exportPayload() {
-    const records = this.list();
+  exportPayload(options = {}) {
+    const opts = typeof options === 'object' && options !== null ? options : {};
+    const onlyOpen = opts.onlyOpen !== false;
+    const allRecords = this.list();
+    const dispatchedCount = allRecords.filter(isAnnotationDispatched).length;
+    const records = onlyOpen ? allRecords.filter((r) => !isAnnotationDispatched(r)) : allRecords;
+    const skippedDispatchedCount = onlyOpen ? dispatchedCount : 0;
     return {
       schemaVersion: ANNOTATION_SCHEMA_VERSION,
       project: 'chronicles-of-the-cinder-crown',
-      exportedAt: new Date().toISOString(),
+      exportedAt: opts.exportedAt || new Date().toISOString(),
+      onlyOpen,
       count: records.length,
+      totalStoredCount: allRecords.length,
+      skippedDispatchedCount,
       summary: summarizeAnnotations(records),
       annotations: records,
     };
   }
 
-  exportJson(pretty = true) {
-    return JSON.stringify(this.exportPayload(), null, pretty ? 2 : 0);
+  exportJson(prettyOrOptions = true) {
+    let pretty = true;
+    let payloadOptions = {};
+    if (typeof prettyOrOptions === 'boolean') {
+      pretty = prettyOrOptions;
+    } else if (prettyOrOptions && typeof prettyOrOptions === 'object') {
+      pretty = prettyOrOptions.pretty !== false;
+      payloadOptions = prettyOrOptions;
+    }
+    return JSON.stringify(this.exportPayload(payloadOptions), null, pretty ? 2 : 0);
   }
 
   formatForAgentMarkdown(options = {}) {
@@ -665,7 +991,17 @@ export class AnnotationStore {
         const oldTs = Date.parse(existing.updatedAt || existing.createdAt || '') || 0;
         const newTs = Date.parse(normalized.updatedAt || normalized.createdAt || '') || 0;
         if (newTs > oldTs) {
-          byId.set(normalized.id, normalized);
+          const incomingHasExplicitStatus = raw && typeof raw === 'object' && 'status' in raw;
+          const preservedStatus =
+            !incomingHasExplicitStatus && !normalized.reopenedManually && isAnnotationDispatched(existing)
+              ? {
+                  status: existing.status,
+                  dispatchedAt: existing.dispatchedAt,
+                  dispatchedBatch: existing.dispatchedBatch,
+                  reopenedManually: false,
+                }
+              : {};
+          byId.set(normalized.id, { ...normalized, ...preservedStatus });
           updated += 1;
         } else {
           skipped += 1;
@@ -674,12 +1010,14 @@ export class AnnotationStore {
     }
 
     this._records = Array.from(byId.values()).sort(compareRecordsNewestFirst);
+    const reconcileRes = this.reconcileDispatched({ silent: true });
     this._save();
     this._notify('import');
     return {
       added,
       updated,
       skipped,
+      reconciled: reconcileRes.reconciledCount,
       total: this._records.length,
     };
   }

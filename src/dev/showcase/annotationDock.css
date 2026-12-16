@@ -21,6 +21,9 @@
   --ad-p2-soft: rgba(19, 94, 102, 0.11);
   --ad-good: #216b46;
   --ad-good-soft: rgba(33, 107, 70, 0.11);
+  --ad-dispatched: #256157;
+  --ad-dispatched-soft: rgba(37, 97, 87, 0.11);
+  --ad-dispatched-border: rgba(37, 97, 87, 0.28);
   --ad-toast-bg: #102029;
   --ad-toast-ink: #f4f6f6;
 }
@@ -40,6 +43,9 @@
   --ad-p2-soft: rgba(115, 202, 194, 0.16);
   --ad-good: #72c99d;
   --ad-good-soft: rgba(114, 201, 157, 0.16);
+  --ad-dispatched: #7ec4b2;
+  --ad-dispatched-soft: rgba(126, 196, 178, 0.14);
+  --ad-dispatched-border: rgba(126, 196, 178, 0.3);
   --ad-toast-bg: #eff3f4;
   --ad-toast-ink: #10191f;
 }
@@ -234,6 +240,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  gap: 3px;
   min-width: 20px;
   height: 20px;
   padding: 0 5px;
@@ -249,13 +256,29 @@
   color: inherit;
 }
 
+.ad-dock-primary .ad-dock-count.is-dispatched-only {
+  padding: 0 7px;
+  background-color: rgba(255, 255, 255, 0.18);
+  font-weight: 600;
+}
+
 .mg-theme-dark .ad-dock-primary .ad-dock-count {
   background-color: rgba(16, 25, 31, 0.2);
+}
+
+.mg-theme-dark .ad-dock-primary .ad-dock-count.is-dispatched-only {
+  background-color: rgba(16, 25, 31, 0.18);
 }
 
 .ad-dock-ledger .ad-dock-count {
   background-color: var(--mg-accent-soft);
   color: var(--mg-accent);
+}
+
+.ad-dock-ledger .ad-dock-count.is-all-dispatched {
+  padding: 0 7px;
+  background-color: var(--ad-dispatched-soft);
+  color: var(--ad-dispatched);
 }
 
 .ad-dock-count[hidden] {
@@ -767,6 +790,62 @@ dialog.ad-sheet::backdrop {
   margin-bottom: 12px;
 }
 
+.ad-status-bar {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 3px;
+  padding: 3px;
+  border: 1px solid var(--mg-border);
+  border-radius: 8px;
+  background-color: var(--mg-surface);
+}
+
+.ad-status-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 6px;
+  border: none;
+  border-radius: 6px;
+  background-color: transparent;
+  color: var(--mg-ink-muted);
+  font-size: var(--mg-text-sm);
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background-color var(--mg-dur-fast) var(--mg-ease),
+    color var(--mg-dur-fast) var(--mg-ease);
+}
+
+.ad-status-tab:hover {
+  color: var(--mg-ink);
+}
+
+.ad-status-tab.is-active {
+  background-color: var(--ad-sheet-elevated);
+  color: var(--mg-ink);
+  font-weight: 600;
+  box-shadow: 0 1px 3px rgba(16, 32, 41, 0.12);
+}
+
+.ad-status-tab-num {
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--mg-ink-muted);
+}
+
+.ad-status-tab.is-active .ad-status-tab-num {
+  color: var(--mg-accent);
+  font-weight: 700;
+}
+
+.ad-status-tab.is-active[data-ad-status="dispatched"] .ad-status-tab-num {
+  color: var(--ad-dispatched);
+}
+
 .ad-filter-bar {
   display: flex;
   padding: 3px;
@@ -818,6 +897,50 @@ dialog.ad-sheet::backdrop {
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.ad-row--dispatched {
+  padding-left: 10px;
+  border-left: 2px solid var(--ad-dispatched-border);
+  opacity: 0.86;
+  transition: opacity var(--mg-dur-fast) var(--mg-ease);
+}
+
+.ad-row--dispatched:hover,
+.ad-row--dispatched:focus-within {
+  opacity: 1;
+}
+
+.ad-row-status-line {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.ad-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 24px;
+  padding: 2px 8px;
+  border-radius: 5px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+}
+
+.ad-status-pill--dispatched {
+  background-color: var(--ad-dispatched-soft);
+  border: 1px solid var(--ad-dispatched-border);
+  color: var(--ad-dispatched);
+}
+
+.ad-status-pill-batch {
+  padding-left: 6px;
+  border-left: 1px solid var(--ad-dispatched-border);
+  font-weight: 500;
 }
 
 .ad-row-top {
@@ -912,7 +1035,7 @@ dialog.ad-sheet::backdrop {
 .ad-row-action {
   display: inline-flex;
   align-items: center;
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 2px;
   border: none;
   background: transparent;
@@ -928,6 +1051,14 @@ dialog.ad-sheet::backdrop {
   color: var(--mg-accent-hover);
   text-decoration: underline;
   text-underline-offset: 3px;
+}
+
+.ad-row-action--status {
+  color: var(--ad-dispatched);
+}
+
+.ad-row-action--status:hover {
+  color: var(--mg-accent);
 }
 
 .ad-row-action--danger {
@@ -1041,6 +1172,153 @@ dialog.ad-sheet.is-kb-open .ad-sheet-footer {
   color: var(--ad-p0);
 }
 
+.ad-dispatch-prompt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 4px 4px 4px 12px;
+  border-radius: 10px;
+  background-color: var(--ad-dispatched-soft);
+  border: 1px solid var(--ad-dispatched-border);
+  color: var(--ad-dispatched);
+}
+
+.ad-dispatch-prompt[hidden] {
+  display: none;
+}
+
+.ad-dispatch-prompt-text {
+  font-size: var(--mg-text-sm);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-dispatch-prompt-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--ad-dispatched);
+  border-radius: 8px;
+  background-color: var(--ad-dispatched);
+  color: #ffffff;
+  font-size: var(--mg-text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition:
+    opacity var(--mg-dur-fast) var(--mg-ease),
+    transform var(--mg-dur-fast) var(--mg-ease);
+}
+
+.ad-dispatch-prompt-btn:hover {
+  opacity: 0.92;
+}
+
+.ad-dispatch-prompt-btn:active {
+  transform: scale(0.98);
+}
+
+.mg-theme-dark .ad-dispatch-prompt-btn {
+  color: #10191f;
+}
+
+.ad-handoff-scope-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+}
+
+.ad-handoff-scope-row[hidden] {
+  display: none;
+}
+
+.ad-include-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 4px;
+  font-size: var(--mg-text-sm);
+  font-weight: 500;
+  color: var(--mg-ink);
+  cursor: pointer;
+  user-select: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.ad-include-toggle[hidden] {
+  display: none;
+}
+
+.ad-include-checkbox {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--mg-accent);
+  cursor: pointer;
+}
+
+.ad-scope-hint {
+  font-size: 0.8125rem;
+  color: var(--mg-ink-muted);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ad-scope-hint[hidden] {
+  display: none;
+}
+
+.ad-quick-dispatch-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 11px;
+  border: 1px solid var(--ad-dispatched-border);
+  border-radius: 8px;
+  background-color: var(--ad-dispatched-soft);
+  color: var(--ad-dispatched);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  margin-left: auto;
+  cursor: pointer;
+  transition:
+    background-color var(--mg-dur-fast) var(--mg-ease),
+    border-color var(--mg-dur-fast) var(--mg-ease),
+    transform var(--mg-dur-fast) var(--mg-ease);
+}
+
+.ad-quick-dispatch-btn:hover {
+  border-color: var(--ad-dispatched);
+}
+
+.ad-quick-dispatch-btn:active {
+  transform: scale(0.98);
+}
+
+.ad-quick-dispatch-btn[hidden] {
+  display: none;
+}
+
 .ad-handoff-utils {
   display: flex;
   flex-wrap: nowrap;
@@ -1098,6 +1376,15 @@ dialog.ad-sheet.is-kb-open .ad-sheet-footer {
     padding: 0 11px;
   }
 
+  .ad-dock--asset .ad-dock-primary.is-dispatched-only {
+    padding: 0 9px;
+    gap: 4px;
+  }
+
+  .ad-dock--asset .ad-dock-primary.is-dispatched-only > svg {
+    display: none;
+  }
+
   .ad-dock-ledger {
     padding: 0 9px;
   }
@@ -1109,6 +1396,12 @@ dialog.ad-sheet.is-kb-open .ad-sheet-footer {
   .ad-dock-target {
     padding: 4px 6px;
   }
+
+  .ad-status-tab {
+    font-size: 0.8125rem;
+    gap: 3px;
+    padding: 0 4px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1116,6 +1409,10 @@ dialog.ad-sheet.is-kb-open .ad-sheet-footer {
   .ad-toast,
   .ad-dock-btn,
   .ad-tag-chip,
+  .ad-status-tab,
+  .ad-row--dispatched,
+  .ad-dispatch-prompt-btn,
+  .ad-quick-dispatch-btn,
   .ad-btn-primary,
   .ad-btn-secondary {
     transition-duration: 0.01ms;

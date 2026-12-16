@@ -99,3 +99,11 @@ npm run eng:v3-scan -- --all-v3 --json
 1. 先按 [全包审计](../voxel_v3/PACK_GRANULARITY_DISPOSITION_AUDIT.md) 查条目。天气、水谱、布局、政体、剧情和表情预览保留在画廊。命中 [分流策略](../../src/core/asset_runtime/WorldAssetPolicy.js) 的条目禁止实例化，P2 路由永不返修。混合包逐 ID 查，保留真桥、码头和合院。
 2. 天然矿石和树根不得焊展台。查近圆薄底、树冠三层以上扁盘和织物密集封闭孔。船帆交逆光双面图，转子交整周扫掠，静止建筑与叶片净距 ≥0.30 m。单帧重叠只能触发复核。数值与误判边界见 [13 图校准](../voxel_v3/SEVEN_CAT_CALIBRATION_AUDIT.md)。
 3. 成年鲸体长 14–24 m，成年大型飞龙翼展 4.5–9 m。禁止椭圆体拼接造成连续收腰，禁止双折板翼。按 [04 新规](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 实做连续放样与四段翼，按 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 交物种动作清单、分段轨迹和三阶段攻击。五态准入继续保留。
+
+## Turn 13 世界用途复审
+
+交件时给出用途和消费者。**展馆样件**验证造型，**生成参考**交种型、结构与生境，**可放置实体**交实建接触面、碰撞和出入口，**可交互设施**再交端口、资源与重载后的状态。按实际用途逐项收件，同一 ID 可以同时有多条证据。旧版合格保留原记录，新增用途待验。先查[批注二审表](../TURN13_WORLD_REVIEW.md)，核实同一生成器的旧件与在途件，归原锁处理。
+
+- 树、湿地与地貌用 [05](05_SKILL_FLORA_AND_LANDFORMS.md)，带水按 [09](09_KINETICS_CLOTH_GLASS_AND_WATER.md) 区分局部水景和地表水系。
+- 楼层和斜面用 [01](01_SKILL_BUILDINGS_AND_INTERIORS.md)、[08](08_MONUMENTAL_STRUCTURES_AND_LANDMARKS.md) 与 [15](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md)。烟火、采集、吊机加 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)。
+- 新工单中的生成器、控制器和探针由 Astra 负责。合流前先交可复验样件与旁附数据。保留原包 ID 和现有准入，禁止用“已派发”替代实景签收。

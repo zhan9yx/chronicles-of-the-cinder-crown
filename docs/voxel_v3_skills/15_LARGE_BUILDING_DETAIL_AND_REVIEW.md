@@ -37,3 +37,7 @@ archRing(wall,{center:44,spring:43,radius:21,thickness:5,depth:6,stone,joint:0x7
 先跑 `npm run eng:v3-admission -- --entry ID --strict-v3`、`npm run eng:v3-scan -- --entry ID --json` 和 `npm run eng:architecture -- --entry ID --json`。通过后，从画廊正面、左侧、背面、右侧等尺正交按钮取图，补沿街平视、剖切、夜间、同机位远档。有水景再交近看图。日间用中性光，标注比例，关闭转台。审稿人独立走一次屋内外，复核背街与采光，附整街帧时、显卡与分辨率。
 
 在交付目录 `captures/ID/` 放 `front.png left.png rear.png right.png street.png cutaway.png night.png lod1.png`，有水再加 `water.png`。每张至少 1280×720。另放 `review.json`，含 `id`、末次报告的 `digest`、`author`、另一人的 `reviewer`、布尔 `approved`，以及四条至少八字的实测说明 `silhouette`、`function`、`route`、`cost`。不得虚填。运行 `npm run eng:architecture -- --entry ID --review captures`。门禁核对报告摘要、收件字段、PNG 尺寸、块校验与重复图像数据，不能识别截图内容或证明作者身份。构件、光照或画面变化后重新取图，几何统计相同也要复审。
+
+## 二次审批附页
+
+对照[批注与同类扩查](../TURN13_WORLD_REVIEW.md)，保留原 review.json 及八个机位。另附实际楼层与功能目标清单、入口往返轨迹、转向梯首阻格、塔脚及屋饰接触截面。多布局另交一次更换后的实建壳与缓存键。带有水、火、烟或机械的建筑需同机位连续帧、关闭态、阻挡和读档复测。按资产、生成器与布局版本签收。缺口先留待验，审批人沿真实碰撞体复走。不得用立面起伏分数推断室内通达。
