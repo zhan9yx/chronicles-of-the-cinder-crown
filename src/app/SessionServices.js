@@ -1,5 +1,12 @@
 import { canonicalStringify } from '../network/WireProtocol.js';
 import { SessionSnapshots } from '../save/slices/SessionSnapshots.js';
+import {
+  assertSafeWorldSlices,
+  attachWorldConsequences as attachWorldConsequencesSlice,
+  attachWorldSystems as attachWorldSystemsSlice,
+  createWorldConsequencesSlice,
+  createWorldSystemsSlice,
+} from '../save/slices/WorldSystemSlice.js';
 import { queueWorldRestore } from './UnifiedWorldRuntime.js';
 import { queueSeedRestore } from './SeedQuestRuntimeAdapter.js';
 import { AtomicWorld } from './AtomicWorld.js';
@@ -45,6 +52,7 @@ plan.push(slice('wonders',({game})=>game.worldDirector?.serializeWonders?.()??ga
       throw Error('Different live terrain');
     return {apply(){},rollback(){}};
   }));
+plan.push(createWorldSystemsSlice(),createWorldConsequencesSlice());
 plan.push(slice('atomicWorld',({game})=>game.atomicWorld?.serialize()??game.pendingAtomic??null,(value,ctx)=>{
   const {game}=ctx;
   if (value && (!ctx.inventory || ctx.inventory.revision!==value.authority?.revision ||
@@ -71,16 +79,27 @@ function snapshots(game) {
 }
 
 export function restoreServices(game,data) {
+  assertSafeWorldSlices(data);
   const bag=plain(data);
   const ctx={game,inventory:bag.inventoryService};
-  const result=snapshots(game).restore({tier0Services:bag},ctx);
+  const result=snapshots(game).restore({tier0Services:{worldSystems:null,worldConsequences:null,...bag}},ctx);
   if (!result.ok) throw Error('Session restore rejected '+result.reason);
+  ctx.disposeWorldSystems?.dispose?.();
+  ctx.disposeWorldConsequences?.dispose?.();
   game.atomicWorld?.dispose();
   game.atomicWorld=ctx.atomic??null;
   game.pendingAtomic=ctx.atomic?null:ctx.pending??null;
   game.priorServices=bag;
   queueSeedRestore(game,ctx.seedQuests,{restoring:true});
   queueWorldRestore(game,ctx.unifiedWorld);
+}
+
+export function attachWorldSystems(game,systems) {
+  return attachWorldSystemsSlice(game,systems);
+}
+
+export function attachWorldConsequences(game,consequences) {
+  return attachWorldConsequencesSlice(game,consequences);
 }
 
 export function connectAtomicWorld(game,controller) {
