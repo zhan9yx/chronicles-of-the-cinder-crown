@@ -1,0 +1,178 @@
+{
+  "wave": "WT-02",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c10_urb_windlass_street_well",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.018,
+      "occupiedSpan": [
+        96,
+        136,
+        96
+      ],
+      "exposedColors": 68,
+      "vertices": 99480,
+      "lod1": 36084,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "17791cc49627da576b4cdf97b3ad31bf7885f3227f71c15f388c39279a4d5b95",
+      "pass": true
+    },
+    {
+      "entryId": "c11_mch_quench_fume_hood_trough",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.016,
+      "occupiedSpan": [
+        103,
+        124,
+        60
+      ],
+      "exposedColors": 37,
+      "vertices": 36492,
+      "lod1": 17852,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "e8fc5b874eec366f47d7f30c77a93f2883f10aa3a68d442672e4f3a2d7f1cac5",
+      "pass": true
+    },
+    {
+      "entryId": "c11_trp_dual_level_sluice_lock",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        128,
+        88,
+        96
+      ],
+      "exposedColors": 22,
+      "vertices": 14916,
+      "lod1": 8400,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "830cb826fad1293c13041954ea279b6bf57b3c7e8504aa433311111c3da45da2",
+      "pass": true
+    },
+    {
+      "entryId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.016,
+      "occupiedSpan": [
+        107,
+        72,
+        63
+      ],
+      "exposedColors": 27,
+      "vertices": 19896,
+      "lod1": 11716,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "c26f33e76de2d0e2561184e87d773d7186df867d2758b62bc751c4511ca0eea0",
+      "pass": true
+    },
+    {
+      "entryId": "c5_furn_inn_copper_washbasin_mirror_vanity",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.015,
+      "occupiedSpan": [
+        88,
+        112,
+        52
+      ],
+      "exposedColors": 41,
+      "vertices": 20244,
+      "lod1": 9600,
+      "calls": 2,
+      "submittedCalls": 5,
+      "sha256": "9fce2e329e51da07de9ff1e091c923ac081cd8f027ec64cc2e52ffae7884f7fa",
+      "pass": true
+    },
+    {
+      "entryId": "c6_enc_old_well_rumble",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        103,
+        118,
+        102
+      ],
+      "exposedColors": 26,
+      "vertices": 58720,
+      "lod1": 19236,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "b6a097bf76a16221b1fde057a33226aed151143c2ad9ae05c60b751dd34d5231",
+      "pass": true
+    },
+    {
+      "entryId": "c6_home_bluestone_water_trough",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.016,
+      "occupiedSpan": [
+        110,
+        66,
+        60
+      ],
+      "exposedColors": 38,
+      "vertices": 15160,
+      "lod1": 7636,
+      "calls": 1,
+      "submittedCalls": 3,
+      "sha256": "c0ba8197b1747e69e1b814b08360539e5eda6af5616b8efe80701903caa25daf",
+      "pass": true
+    },
+    {
+      "entryId": "c6_home_hay_feeding_trough",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.016,
+      "occupiedSpan": [
+        101,
+        83,
+        53
+      ],
+      "exposedColors": 47,
+      "vertices": 57928,
+      "lod1": 22168,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "2462f2e3be9da152c278dbdf92610fabbbe81d639b65571692392874e56f4d23",
+      "pass": true
+    },
+    {
+      "entryId": "c7_dw_clockwork_sluice_floodgate",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        128,
+        113,
+        96
+      ],
+      "exposedColors": 20,
+      "vertices": 38868,
+      "lod1": 15764,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "22545f75ceb25556c3c1c29a1532725682ea5fe29009ae1b3d06492e61301441",
+      "pass": true
+    },
+    {
+      "entryId": "c7_dw_weathered_wellhead_steps",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        123,
+        72,
+        122
+      ],
+      "exposedColors": 23,
+      "vertices": 151532,
+      "lod1": 40572,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "4a0c2866e1d58d7b3c3cb92200d26142e099e45cdb9666038c9b41db8b1a824d",
+      "pass": true
+    }
+  ]
+}

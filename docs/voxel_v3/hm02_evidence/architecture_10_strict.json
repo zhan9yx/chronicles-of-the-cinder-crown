@@ -1,0 +1,207 @@
+{
+  "wave": "HM-02",
+  "waveType": "hearth_mech",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c11_trp_portable_whetstone_forge",
+      "modulePath": "hm_02_portable_whetstone_forge.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 21884,
+      "lod1": 11836,
+      "calls": 3,
+      "submitted": {
+        "vertices": 21884,
+        "calls": 3,
+        "triangles": 10942
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_veh_steam_paddlewheel_riverboat",
+      "modulePath": "hm_02_steam_paddlewheel_riverboat.js",
+      "packDir": "src/content/packs/maritime/carriages_ships_and_airships",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "pass": true,
+      "issues": [],
+      "vertices": 108564,
+      "lod1": 49516,
+      "calls": 3,
+      "submitted": {
+        "vertices": 108886,
+        "calls": 5,
+        "triangles": 54780
+      },
+      "channels": {
+        "clothParts": 2,
+        "glassPanes": 9
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c2_qf_quest_astral_clockwork_eclipse_orrery",
+      "modulePath": "hm_02_astral_clockwork_orrery.js",
+      "packDir": "src/content/packs/quests_factions",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 77440,
+      "lod1": 30180,
+      "calls": 3,
+      "submitted": {
+        "vertices": 77440,
+        "calls": 3,
+        "triangles": 38720
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c2_qf_staff_hearth_monster_cook_bram",
+      "modulePath": "hm_02_hearth_cook_bram.js",
+      "packDir": "src/content/packs/quests_factions",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 15420,
+      "lod1": 8268,
+      "calls": 2,
+      "submitted": {
+        "vertices": 15420,
+        "calls": 2,
+        "triangles": 7710
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c2_sea_vessel_copperanvil_paddlewheel_ironclad",
+      "modulePath": "hm_02_copperanvil_paddlewheel_ironclad.js",
+      "packDir": "src/content/packs/maritime",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "pass": true,
+      "issues": [],
+      "vertices": 128748,
+      "lod1": 53352,
+      "calls": 3,
+      "submitted": {
+        "vertices": 128919,
+        "calls": 5,
+        "triangles": 64628
+      },
+      "channels": {
+        "clothParts": 1,
+        "glassPanes": 7
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c3_ms_furn_stained_heraldic_hearth",
+      "modulePath": "hm_02_stained_heraldic_hearth.js",
+      "packDir": "src/content/packs/cultures/kingdom_morningstar",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 39152,
+      "lod1": 20436,
+      "calls": 3,
+      "submitted": {
+        "vertices": 39160,
+        "calls": 4,
+        "triangles": 19580
+      },
+      "channels": {
+        "glassPanes": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c4_it_furn_castiron_potbelly_coal_stove",
+      "modulePath": "hm_02_castiron_potbelly_stove.js",
+      "packDir": "src/content/packs/cultures/ironthorn_frostpass_garrison",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 66372,
+      "lod1": 20232,
+      "calls": 3,
+      "submitted": {
+        "vertices": 66372,
+        "calls": 3,
+        "triangles": 33186
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c4_ms_furn_brick_dome_bread_oven",
+      "modulePath": "hm_02_brick_dome_bread_oven.js",
+      "packDir": "src/content/packs/cultures/morningstar_harvest_tourney",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 63276,
+      "lod1": 25136,
+      "calls": 2,
+      "submitted": {
+        "vertices": 63276,
+        "calls": 2,
+        "triangles": 31638
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c4_sk_furn_argal_iron_tea_hearth_brazier",
+      "modulePath": "hm_02_argal_tea_hearth_brazier.js",
+      "packDir": "src/content/packs/cultures/steppe_naadam_caravan_bazaar",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 89212,
+      "lod1": 27368,
+      "calls": 2,
+      "submitted": {
+        "vertices": 89212,
+        "calls": 2,
+        "triangles": 44606
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_furn_masonry_fireplace_irons_log_basket",
+      "modulePath": "hm_02_masonry_fireplace_irons.js",
+      "packDir": "src/content/packs/furnishings",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 22436,
+      "lod1": 12464,
+      "calls": 3,
+      "submitted": {
+        "vertices": 22436,
+        "calls": 3,
+        "triangles": 11218
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

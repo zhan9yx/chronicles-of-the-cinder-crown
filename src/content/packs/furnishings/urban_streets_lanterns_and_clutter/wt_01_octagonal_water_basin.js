@@ -1,0 +1,560 @@
+/**
+ * @file src/content/packs/furnishings/urban_streets_lanterns_and_clutter/wt_01_octagonal_water_basin.js
+ * Phase 1 Procedural Water Features Mastercraft furnishing module for WT-01 Seat 10:
+ * `c10_urb_octagonal_water_basin` (八角饮水池 / Octagonal Bluestone Drinking Basin).
+ *
+ * Stepped octagonal bluestone town-square drinking basin:
+ * - Grounded at y = 0 on a mossy octagonal granite-cobble curb base with radial drainage
+ *   groove and stepped plinth molding.
+ * - Carved octagonal bluestone basin walls with recessed relief panels, bronze corner clamps,
+ *   beveled coping ledges, and a deep hollow dry-stone octagonal basin cavity (zero baked flat
+ *   water voxels!).
+ * - Central fluted bronze spout pillar with verdigris patina accents, four cardinal sculpted
+ *   lion-mask spouts, upper lotus finial cap, and a chained burnished-copper drinking dipper
+ *   resting on the beveled coping ledge.
+ * - Clean recessed dry-stone cavities recorded in `spec.waterBasin` and `interiorMeta.waterCavities`,
+ *   paired with runtime procedural `waterFeatures` (1 octagonal pool surface + 4 lion-spout jets).
+ */
+
+import { finish, grid, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c10_urb_octagonal_water_basin';
+
+const VOXEL_SIZE = 0.018; // 0.018m (<= 0.02m V3 furnishings_and_interiors standard)
+const DIM_X = 116; // 2.088m
+const DIM_Y = 92; // 1.656m
+const DIM_Z = 116; // 2.088m
+
+const CX = 58;
+const CZ = 58;
+
+const FLOOR_V = 9;
+const RIM_V = 36;
+const WATER_V = 31.5;
+
+export const facadePlan = Object.freeze({
+  a: 12,
+  b: 104,
+  c: 12,
+  d: 104,
+  grade: 4,
+  plate: 84,
+});
+
+const r3 = (n) => Number(n.toFixed(3));
+const r4 = (n) => Number(n.toFixed(4));
+
+const localNominal = (x, y, z) =>
+  Object.freeze([
+    r4((x - CX) * VOXEL_SIZE),
+    r4(y * VOXEL_SIZE),
+    r4((z - CZ) * VOXEL_SIZE),
+  ]);
+
+// Four non-overlapping open dry-stone basin lobes surrounding the central bronze spout pillar
+const WATER_CAVITIES = Object.freeze([
+  Object.freeze({
+    id: 'basin_south_lobe',
+    kind: 'drinking_basin_cavity',
+    floorY: r4(FLOOR_V * VOXEL_SIZE),
+    bedY: r4(FLOOR_V * VOXEL_SIZE),
+    rimY: r4(RIM_V * VOXEL_SIZE),
+    lipY: r4(RIM_V * VOXEL_SIZE),
+    waterY: r4(WATER_V * VOXEL_SIZE),
+    surfaceY: r4(WATER_V * VOXEL_SIZE),
+    freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
+    boundsVoxels: Object.freeze({ x0: 44, y0: 10, z0: 71, x1: 72, y1: 35, z1: 89 }),
+    min: localNominal(44, 10, 71),
+    max: localNominal(73, 35, 90),
+    liveShaderWater: true,
+  }),
+  Object.freeze({
+    id: 'basin_north_lobe',
+    kind: 'drinking_basin_cavity',
+    floorY: r4(FLOOR_V * VOXEL_SIZE),
+    bedY: r4(FLOOR_V * VOXEL_SIZE),
+    rimY: r4(RIM_V * VOXEL_SIZE),
+    lipY: r4(RIM_V * VOXEL_SIZE),
+    waterY: r4(WATER_V * VOXEL_SIZE),
+    surfaceY: r4(WATER_V * VOXEL_SIZE),
+    freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
+    boundsVoxels: Object.freeze({ x0: 44, y0: 10, z0: 27, x1: 72, y1: 35, z1: 45 }),
+    min: localNominal(44, 10, 27),
+    max: localNominal(73, 35, 46),
+    liveShaderWater: true,
+  }),
+  Object.freeze({
+    id: 'basin_west_lobe',
+    kind: 'drinking_basin_cavity',
+    floorY: r4(FLOOR_V * VOXEL_SIZE),
+    bedY: r4(FLOOR_V * VOXEL_SIZE),
+    rimY: r4(RIM_V * VOXEL_SIZE),
+    lipY: r4(RIM_V * VOXEL_SIZE),
+    waterY: r4(WATER_V * VOXEL_SIZE),
+    surfaceY: r4(WATER_V * VOXEL_SIZE),
+    freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
+    boundsVoxels: Object.freeze({ x0: 27, y0: 10, z0: 44, x1: 45, y1: 35, z1: 72 }),
+    min: localNominal(27, 10, 44),
+    max: localNominal(46, 35, 73),
+    liveShaderWater: true,
+  }),
+  Object.freeze({
+    id: 'basin_east_lobe',
+    kind: 'drinking_basin_cavity',
+    floorY: r4(FLOOR_V * VOXEL_SIZE),
+    bedY: r4(FLOOR_V * VOXEL_SIZE),
+    rimY: r4(RIM_V * VOXEL_SIZE),
+    lipY: r4(RIM_V * VOXEL_SIZE),
+    waterY: r4(WATER_V * VOXEL_SIZE),
+    surfaceY: r4(WATER_V * VOXEL_SIZE),
+    freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
+    boundsVoxels: Object.freeze({ x0: 71, y0: 10, z0: 44, x1: 89, y1: 35, z1: 72 }),
+    min: localNominal(71, 10, 44),
+    max: localNominal(90, 35, 73),
+    liveShaderWater: true,
+  }),
+]);
+
+const WATER_BASIN = Object.freeze({
+  id: 'octagonal_bluestone_drinking_basin_cavity',
+  kind: 'octagonal_fountain_basin',
+  floorY: r4(FLOOR_V * VOXEL_SIZE),
+  rimY: r4(RIM_V * VOXEL_SIZE),
+  waterY: r4(WATER_V * VOXEL_SIZE),
+  freeboard: r4((RIM_V - WATER_V) * VOXEL_SIZE),
+  outlet: localNominal(58, 31, 98),
+  cavities: WATER_CAVITIES,
+  liveShaderWater: true,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  rooms: Object.freeze([]),
+  waterCavities: WATER_CAVITIES,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '八角饮水池',
+  nameZh: '八角饮水池',
+  nameEn: 'Octagonal Bluestone Drinking Basin',
+  lore: '城镇广场中央砌筑的阶梯八角青石饮水池，池沿斜切倒角并嵌铜箍，池心立凹槽青铜四面狮首吐水柱，池边铁链系有红铜汲水饮杯，底部配青苔鹅卵石排水石台。',
+  category: 'furnishing',
+  archetype: 'PlaceableInteriorFurnishingBase',
+  baseClass: 'PlaceableInteriorFurnishingBase',
+  grade: facadePlan.grade,
+  voxelSize: VOXEL_SIZE,
+  voxelSizeMeters: VOXEL_SIZE,
+  footprintW: r3(112 * VOXEL_SIZE),
+  footprintD: r3(112 * VOXEL_SIZE),
+  totalHeightM: r3(88 * VOXEL_SIZE),
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  waterBasin: WATER_BASIN,
+  tags: Object.freeze(['furnishing', 'urban', 'water_basin', 'fountain', 'bluestone', 'water_feature']),
+});
+
+function measureOccupiedBounds(g) {
+  let minVX = g.dimX;
+  let minVY = g.dimY;
+  let minVZ = g.dimZ;
+  let maxVX = -1;
+  let maxVY = -1;
+  let maxVZ = -1;
+  for (let y = 0; y < g.dimY; y += 1) {
+    for (let z = 0; z < g.dimZ; z += 1) {
+      for (let x = 0; x < g.dimX; x += 1) {
+        if (!g.get(x, y, z)) continue;
+        if (x < minVX) minVX = x;
+        if (x > maxVX) maxVX = x;
+        if (y < minVY) minVY = y;
+        if (y > maxVY) maxVY = y;
+        if (z < minVZ) minVZ = z;
+        if (z > maxVZ) maxVZ = z;
+      }
+    }
+  }
+  return { minVX, minVY, minVZ, maxVX, maxVY, maxVZ };
+}
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
+// Regular octagon distance metric
+function octDist(dx, dz) {
+  const ax = Math.abs(dx);
+  const az = Math.abs(dz);
+  return Math.max(ax, az, (ax + az) * 0.70710678);
+}
+
+function addLionMaskSpout(g, dirX, dirZ, P) {
+  // Sculpted golden-bronze lion mask mounted on the central fluted bronze pillar at y = 52..63
+  const baseX = CX + dirX * 8;
+  const baseZ = CZ + dirZ * 8;
+  const perpX = dirZ !== 0 ? 1 : 0;
+  const perpZ = dirX !== 0 ? 1 : 0;
+
+  // Sculpted mane halo plate (7 voxels wide x 10 voxels tall)
+  for (let dy = -5; dy <= 5; dy += 1) {
+    for (let u = -4; u <= 4; u += 1) {
+      const dist = Math.hypot(u / 4.2, dy / 5.2);
+      if (dist > 1.0) continue;
+      const x = baseX + perpX * u;
+      const z = baseZ + perpZ * u;
+      const y = 57 + dy;
+      const col = dist > 0.72 ? P.bronzeBright : P.bronzeMid;
+      g.set(x, y, z, col, 'forged_metal');
+      if (dist < 0.78) {
+        g.set(x + dirX, y, z + dirZ, dy > 1 ? P.bronzeBright : P.bronzeMid, 'forged_metal');
+      }
+    }
+  }
+  // Projecting lion brow, cheeks & eyes
+  for (const s of [-2, 2]) {
+    g.set(baseX + dirX * 2 + perpX * s, 59, baseZ + dirZ * 2 + perpZ * s, P.bronzeGold, 'forged_metal');
+  }
+  // Open spout mouth nozzle projecting 4 voxels outward at y = 55..56
+  for (let d = 1; d <= 4; d += 1) {
+    const sx = baseX + dirX * d;
+    const sz = baseZ + dirZ * d;
+    clampBox(g, sx - perpX, 55, sz - perpZ, sx + perpX, 56, sz + perpZ, P.bronzeGold, 'forged_metal');
+  }
+  // Dark recessed spout bore at tip
+  g.set(baseX + dirX * 4, 55, baseZ + dirZ * 4, P.ironDark, 'forged_metal');
+}
+
+export function build(ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+
+  const P = {
+    curbDark: 0x454c52,
+    cobbleMid: 0x5d656d,
+    cobbleLight: 0x777f87,
+    bluestoneDeep: 0x3b444c,
+    bluestoneDark: 0x525e68,
+    bluestoneBody: 0x6b7884,
+    bluestoneTrim: 0x8694a0,
+    bluestoneCap: 0xa4b1bc,
+    bluestoneHighlight: 0xbac5ce,
+    wetFloorA: 0x3f4950,
+    wetFloorB: 0x4e5961,
+    mossDark: 0x3f663c,
+    mossMid: 0x557d4a,
+    mossLight: 0x6c9459,
+    bronzeDark: 0x6e5129,
+    bronzeMid: 0x9c7438,
+    bronzeBright: 0xc29548,
+    bronzeGold: 0xdcb35c,
+    patinaTeal: 0x4b877d,
+    copperDark: 0x914f2d,
+    copperBright: 0xd17c47,
+    ironDark: 0x30363d,
+  };
+
+  // =========================================================================
+  // 1. GROUNDED MOSSY OCTAGONAL COBBLE CURB BASE & PLINTH (y = 0..8)
+  // =========================================================================
+  // Full grounded octagonal base from y = 0 (occupied x = 2..113, z = 2..113 -> span 112x112)
+  for (let z = 2; z <= 113; z += 1) {
+    for (let x = 2; x <= 113; x += 1) {
+      const dx = x - CX;
+      const dz = z - CZ;
+      const od = octDist(dx, dz);
+      if (od > 55.5) continue;
+
+      // Grounded curb apron (y = 0..3)
+      const isGutter = od >= 47.5 && od <= 50.0;
+      const topY = isGutter ? 2 : 3;
+      const tile = (Math.floor(x / 6) + Math.floor(z / 6)) % 2 === 0;
+      const mossy = od > 46 && (x * 7 + z * 13) % 11 < 3;
+      for (let y = 0; y <= topY; y += 1) {
+        let col = y === 0 ? P.curbDark : tile ? P.cobbleMid : P.cobbleLight;
+        if (y === topY && isGutter) col = P.bluestoneDeep;
+        else if (y === topY && mossy) col = (x + z) % 2 === 0 ? P.mossDark : P.mossLight;
+        g.set(x, y, z, col, 1);
+      }
+
+      // Stepped octagonal stone plinth (y = 4..8, octDist <= 46)
+      if (od <= 46.0) {
+        const plinthTop = od <= 44.0 ? 8 : 6;
+        for (let y = 4; y <= plinthTop; y += 1) {
+          let col = y === 8 ? P.bluestoneTrim : y >= 6 ? P.bluestoneDark : P.curbDark;
+          if (y === plinthTop && od > 43.2 && (x * 5 + z * 11) % 7 === 0) col = P.mossMid;
+          g.set(x, y, z, col, 1);
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 2. OCTAGONAL BLUESTONE BASIN WALLS, BEVELED COPING & HOLLOW CAVITY (y = 9..36)
+  // =========================================================================
+  for (let z = 12; z <= 104; z += 1) {
+    for (let x = 12; x <= 104; x += 1) {
+      const dx = x - CX;
+      const dz = z - CZ;
+      const od = octDist(dx, dz);
+      if (od > 45.2) continue;
+
+      // Watertight dark wet bluestone basin floor at y = 9 (inside octDist <= 42)
+      if (od <= 42.0) {
+        const checker = (Math.floor(x / 5) + Math.floor(z / 5)) % 2 === 0;
+        g.set(x, FLOOR_V, z, checker ? P.wetFloorA : P.wetFloorB, 1);
+      }
+
+      // Basin exterior wall & beveled coping ring (leaving inner cavity od <= 34.0 completely hollow!)
+      if (od > 34.0) {
+        for (let y = 10; y <= RIM_V; y += 1) {
+          let maxR = 42.0;
+          let minR = 34.0;
+          if (y >= 31 && y <= 32) {
+            maxR = 43.8;
+          } else if (y >= 33 && y <= 34) {
+            maxR = 45.0;
+            minR = 33.2;
+          } else if (y >= 35) {
+            // Beveled inner & outer coping crest
+            maxR = 43.6;
+            minR = 34.6;
+          } else if (y >= 14 && y <= 26) {
+            // Recessed decorative relief panels on the flat centers of all 8 octagonal faces
+            const angle = Math.atan2(dz, dx);
+            const sector = Math.abs((((angle / (Math.PI / 4)) + 8.5) % 1) - 0.5);
+            if (sector < 0.30) maxR = 40.5;
+          }
+          if (od <= maxR && od >= minR) {
+            let col = P.bluestoneBody;
+            if (y >= 35) col = P.bluestoneHighlight;
+            else if (y >= 31) col = P.bluestoneCap;
+            else if (y <= 12) col = P.bluestoneDark;
+            else if (od <= 35.2) col = P.bluestoneDeep;
+            else if (y === 13 || y === 27) col = P.bluestoneTrim;
+            else if (y === 20 && od > 40.2) col = P.bluestoneTrim;
+            g.set(x, y, z, col, 1);
+          }
+        }
+      }
+    }
+  }
+
+  // Carved bronze corner reinforcement clamps at the 8 octagonal basin corners (y = 14..28)
+  for (let i = 0; i < 8; i += 1) {
+    const ang = (i + 0.5) * (Math.PI / 4);
+    const vx = Math.round(CX + Math.cos(ang) * 44.5);
+    const vz = Math.round(CZ + Math.sin(ang) * 44.5);
+    clampBox(g, vx - 1, 14, vz - 1, vx + 1, 16, vz + 1, P.bronzeMid, 'forged_metal');
+    clampBox(g, vx - 1, 26, vz - 1, vx + 1, 28, vz + 1, P.bronzeMid, 'forged_metal');
+    clampBox(g, vx - 1, 32, vz - 1, vx + 1, 34, vz + 1, P.bronzeBright, 'forged_metal');
+  }
+
+  // Carved brass overflow drain spout notch on the south coping rim (x = 56..60, z = 92..101, y = 31..33)
+  g.clearBox(56, 31, 92, 60, 34, 102);
+  clampBox(g, 56, 30, 92, 60, 31, 102, P.bronzeMid, 'forged_metal');
+  clampBox(g, 56, 31, 98, 56, 33, 102, P.bronzeBright, 'forged_metal');
+  clampBox(g, 60, 31, 98, 60, 33, 102, P.bronzeBright, 'forged_metal');
+
+  // =========================================================================
+  // 3. CENTRAL FLUTED BRONZE SPOUT PILLAR & 4 LION-MASK SPOUTS (y = 9..87)
+  // =========================================================================
+  // Stepped octagonal bluestone central pedestal rising from basin floor (y = 10..29)
+  for (let y = 10; y <= 29; y += 1) {
+    const r = y <= 14 ? 12.0 : y <= 25 ? 10.0 : 11.2;
+    for (let dz = -12; dz <= 12; dz += 1) {
+      for (let dx = -12; dx <= 12; dx += 1) {
+        const od = octDist(dx, dz);
+        if (od <= r) {
+          const col = y >= 27 ? P.bluestoneCap : y <= 14 ? P.bluestoneDark : P.bluestoneBody;
+          g.set(CX + dx, y, CZ + dz, col, 1);
+        }
+      }
+    }
+  }
+
+  // Fluted bronze column shaft with patinated verdigris flutes & torus rings (y = 30..68)
+  for (let y = 30; y <= 68; y += 1) {
+    const isRing = y === 30 || y === 31 || y === 42 || y === 50 || y === 66 || y === 67;
+    const baseR = isRing ? 9.2 : 7.8;
+    for (let dz = -10; dz <= 10; dz += 1) {
+      for (let dx = -10; dx <= 10; dx += 1) {
+        const dist = Math.hypot(dx, dz);
+        if (dist > baseR) continue;
+        // Fluted vertical channels around the bronze column shaft
+        const ang = Math.atan2(dz, dx);
+        const flute = !isRing && dist > 6.6 && Math.cos(ang * 12) < -0.25;
+        if (flute) continue;
+        let col = isRing ? P.bronzeBright : P.bronzeMid;
+        if (!isRing && dist > 6.4 && Math.cos(ang * 12) < 0.05) col = P.patinaTeal;
+        if (y === 31 || y === 67) col = P.bronzeGold;
+        g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
+      }
+    }
+  }
+
+  // Four cardinal sculpted lion-mask spouts (North, South, East, West)
+  addLionMaskSpout(g, 0, 1, P);
+  addLionMaskSpout(g, 0, -1, P);
+  addLionMaskSpout(g, 1, 0, P);
+  addLionMaskSpout(g, -1, 0, P);
+
+  // Flared bronze capital tray & sculpted lotus/pinecone finial spire (y = 69..87)
+  for (let y = 69; y <= 87; y += 1) {
+    let r = 0;
+    let col = P.bronzeBright;
+    if (y <= 71) {
+      r = 10.5 + (y - 69) * 0.8;
+      col = y === 71 ? P.bronzeGold : P.bronzeMid;
+    } else if (y === 72) {
+      r = 10.0;
+      col = P.patinaTeal;
+    } else if (y <= 75) {
+      r = 6.5 - (y - 73) * 0.8;
+      col = P.bronzeDark;
+    } else if (y <= 82) {
+      // Sculpted lotus/acorn bulb swelling then tapering
+      const t = (y - 76) / 6;
+      r = 3.2 + Math.sin(t * Math.PI) * 3.8;
+      col = y % 2 === 0 ? P.bronzeGold : P.bronzeBright;
+    } else {
+      // Spire tip reaching y = 87 (occupied height = 88 voxels)
+      r = Math.max(0.8, 2.8 - (y - 83) * 0.55);
+      col = P.bronzeGold;
+    }
+    for (let dz = -12; dz <= 12; dz += 1) {
+      for (let dx = -12; dx <= 12; dx += 1) {
+        if (Math.hypot(dx, dz) <= r) {
+          g.set(CX + dx, y, CZ + dz, col, 'forged_metal');
+        }
+      }
+    }
+  }
+
+  // =========================================================================
+  // 4. CHAINED BURNISHED-COPPER DRINKING DIPPER CUP ON SOUTHEAST COPING LEDGE
+  // =========================================================================
+  // Hollow copper drinking cup resting at (x = 85, z = 85, y = 36..43)
+  const cupX = 85;
+  const cupZ = 85;
+  for (let y = 36; y <= 42; y += 1) {
+    for (let dz = -3; dz <= 3; dz += 1) {
+      for (let dx = -3; dx <= 3; dx += 1) {
+        const dist = Math.hypot(dx, dz);
+        if (dist <= 3.3 && (y === 36 || dist >= 2.1)) {
+          g.set(cupX + dx, y, cupZ + dz, y === 42 ? P.copperBright : P.copperDark, 'forged_metal');
+        }
+      }
+    }
+  }
+  // Curved copper cup handle pointing toward the basin rim
+  strand(g, [[cupX - 3, 41, cupZ - 2], [cupX - 6, 42, cupZ - 5], [cupX - 8, 40, cupZ - 6]], P.copperBright, 0, 'forged_metal');
+  // Bronze bolt ring mounted on the adjacent coping stone & draped iron security chain
+  clampBox(g, 74, 36, 92, 76, 38, 94, P.bronzeGold, 'forged_metal');
+  strand(
+    g,
+    [
+      [cupX - 8, 40, cupZ - 6],
+      [79, 37, 83],
+      [76, 36, 87],
+      [75, 37, 92],
+    ],
+    P.ironDark,
+    0,
+    'forged_metal'
+  );
+
+  // Re-assert clean open air inside all 4 registered waterCavities
+  for (const cav of WATER_CAVITIES) {
+    const b = cav.boundsVoxels;
+    g.clearBox(b.x0, b.y0, b.z0, b.x1, b.y1, b.z1);
+  }
+
+  // =========================================================================
+  // 5. LOCAL WORLD-SPACE MAPPING FOR RUNTIME PROCEDURAL `waterFeatures`
+  // =========================================================================
+  const { minVX, minVY, minVZ, maxVX, maxVZ } = measureOccupiedBounds(g);
+  const cx = (minVX + maxVX + 1) * 0.5;
+  const cz = (minVZ + maxVZ + 1) * 0.5;
+  const local = (x, y, z) =>
+    Object.freeze([
+      r4((x - cx) * VOXEL_SIZE),
+      r4((y - minVY) * VOXEL_SIZE),
+      r4((z - cz) * VOXEL_SIZE),
+    ]);
+
+  // 1 animated basin water surface + 4 cardinal lion-spout water jets arcing into the basin
+  const jetDiam = r3(2.4 * VOXEL_SIZE);
+  const jetLen = r3(26.5 * VOXEL_SIZE);
+  const waterFeatures = Object.freeze([
+    Object.freeze({
+      kind: 'surface',
+      position: local(CX, WATER_V, CZ),
+      size: Object.freeze([r3(66 * VOXEL_SIZE), r3(66 * VOXEL_SIZE)]),
+      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
+      tint: 0x3b96ad,
+      amplitude: 0.015,
+      phase: 0.0,
+    }),
+    // South lion-spout water jet
+    Object.freeze({
+      kind: 'jet',
+      position: local(CX, 43.5, CZ + 15.5),
+      size: Object.freeze([jetDiam, jetLen]),
+      rotation: Object.freeze([-0.32, 0, 0]),
+      tint: 0x84d2e6,
+      amplitude: 0.025,
+      phase: 0.0,
+    }),
+    // North lion-spout water jet
+    Object.freeze({
+      kind: 'jet',
+      position: local(CX, 43.5, CZ - 15.5),
+      size: Object.freeze([jetDiam, jetLen]),
+      rotation: Object.freeze([0.32, 0, 0]),
+      tint: 0x84d2e6,
+      amplitude: 0.025,
+      phase: 0.8,
+    }),
+    // East lion-spout water jet
+    Object.freeze({
+      kind: 'jet',
+      position: local(CX + 15.5, 43.5, CZ),
+      size: Object.freeze([jetDiam, jetLen]),
+      rotation: Object.freeze([0, 0, 0.32]),
+      tint: 0x84d2e6,
+      amplitude: 0.025,
+      phase: 1.6,
+    }),
+    // West lion-spout water jet
+    Object.freeze({
+      kind: 'jet',
+      position: local(CX - 15.5, 43.5, CZ),
+      size: Object.freeze([jetDiam, jetLen]),
+      rotation: Object.freeze([0, 0, -0.32]),
+      tint: 0x84d2e6,
+      amplitude: 0.025,
+      phase: 2.4,
+    }),
+  ]);
+
+  return finish(entryId, g, ctx, {
+    spec,
+    facadePlan,
+    interiorMeta,
+    waterFeatures,
+    kineticParts: Object.freeze([]),
+    groundOffsetY: 0,
+  });
+}
+
+export default Object.freeze({
+  entryId,
+  facadePlan,
+  interiorMeta,
+  spec,
+  build,
+});

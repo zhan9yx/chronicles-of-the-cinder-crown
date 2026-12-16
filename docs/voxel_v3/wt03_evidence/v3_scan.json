@@ -1,0 +1,178 @@
+{
+  "wave": "WT-03",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c8_dwb_mech_magma_spillway_trough",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        136,
+        72,
+        88
+      ],
+      "exposedColors": 103,
+      "vertices": 49276,
+      "lod1": 22688,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "036446210c7c634664807ab8f3cdfeda18d82ef0f38956de93404e21eb683764",
+      "pass": true
+    },
+    {
+      "entryId": "c8_dwb_mech_miasma_exhaust_sluice",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        101,
+        97,
+        69
+      ],
+      "exposedColors": 26,
+      "vertices": 12552,
+      "lod1": 8140,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "930d30aaff857b02ac6c272d198041fae7b603973916229d9074a525f94c07ae",
+      "pass": true
+    },
+    {
+      "entryId": "c8_rnch_long_timber_water_trough",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        140,
+        62,
+        58
+      ],
+      "exposedColors": 26,
+      "vertices": 22176,
+      "lod1": 10276,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "46252d2f954e6878df89291895ffb6dc0b28f534cbaa8de45009a78ab36aebb9",
+      "pass": true
+    },
+    {
+      "entryId": "c8_str_stepped_stone_well",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        115,
+        108,
+        115
+      ],
+      "exposedColors": 23,
+      "vertices": 58276,
+      "lod1": 23072,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "0f0c2741c69ee106fc9e67ff0c9f53791415e9afc5e14a2f34a86d6e103f2977",
+      "pass": true
+    },
+    {
+      "entryId": "c9_clu_red_cord_sealed_well",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        108,
+        114,
+        108
+      ],
+      "exposedColors": 23,
+      "vertices": 51912,
+      "lod1": 24516,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "dcc65a22bc358d6788a4dd5712c03a2f640420cbe496f889199dc30bb3a5e5d7",
+      "pass": true
+    },
+    {
+      "entryId": "c9_clu_submerged_bronze_sluice",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.035,
+      "occupiedSpan": [
+        128,
+        78,
+        112
+      ],
+      "exposedColors": 66,
+      "vertices": 105004,
+      "lod1": 35592,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "374a9cc2d0d654ca98cab5b4773da458a8640d1c101c20e8c94e5f9560383da3",
+      "pass": true
+    },
+    {
+      "entryId": "c9_dws_str_broken_chain_zipline_well",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "voxelSizeMeters": 0.035,
+      "occupiedSpan": [
+        112,
+        108,
+        128
+      ],
+      "exposedColors": 26,
+      "vertices": 53180,
+      "lod1": 24956,
+      "calls": 4,
+      "submittedCalls": 5,
+      "sha256": "7b3dda1c93105aec9f632d63affb65dc5959ff3d0bf56370530dfc42c7528d5c",
+      "pass": true
+    },
+    {
+      "entryId": "c9_dws_str_darkriver_siphon_sluice",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "voxelSizeMeters": 0.035,
+      "occupiedSpan": [
+        120,
+        100,
+        124
+      ],
+      "exposedColors": 20,
+      "vertices": 30736,
+      "lod1": 16948,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "1e1628e513fc9d115cd441b9d6b62f16e60f92152585e8b875540f2755ed542a",
+      "pass": true
+    },
+    {
+      "entryId": "c9_exh_carved_compass_fountain",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.018,
+      "occupiedSpan": [
+        119,
+        104,
+        119
+      ],
+      "exposedColors": 89,
+      "vertices": 101204,
+      "lod1": 29740,
+      "calls": 3,
+      "submittedCalls": 5,
+      "sha256": "f5d1b7324472626db953686b71e2e976c17e155a7db513807d170f00200ef6bf",
+      "pass": true
+    },
+    {
+      "entryId": "c9_exh_stone_dove_water_basin",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        79,
+        72,
+        79
+      ],
+      "exposedColors": 25,
+      "vertices": 61216,
+      "lod1": 19884,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "f63030612fcde5daac456d32837ae73471cb45d79c756eaf5d1790e8f01ea666",
+      "pass": true
+    }
+  ]
+}

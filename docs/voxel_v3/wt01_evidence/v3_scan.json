@@ -1,0 +1,178 @@
+{
+  "wave": "WT-01",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c1_biome_autumn_pothole_cascade_gorge",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        140,
+        115,
+        132
+      ],
+      "exposedColors": 16,
+      "vertices": 236912,
+      "lod1": 63184,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "5c552ddf6de3154d441e4d1cb61510f569ff0c40f39071476ef8ca3dcdef7be8",
+      "pass": true
+    },
+    {
+      "entryId": "c1_biome_saltflat_mirror_prism_basin",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        140,
+        82,
+        140
+      ],
+      "exposedColors": 66,
+      "vertices": 115176,
+      "lod1": 34948,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "3ea886c885fefaff3afca95cda2a83487a1057213cf32268694122e0ea813610",
+      "pass": true
+    },
+    {
+      "entryId": "c10_alp_frozen_cascade_brook_rock",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.0075,
+      "occupiedSpan": [
+        110,
+        64,
+        96
+      ],
+      "exposedColors": 17,
+      "vertices": 52268,
+      "lod1": 14228,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "9f9d35d1a324f251081143b3542a0463cffa6c44f958fa525e23295e1969c8b1",
+      "pass": true
+    },
+    {
+      "entryId": "c10_cst_brine_settling_basin",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.035,
+      "occupiedSpan": [
+        128,
+        56,
+        112
+      ],
+      "exposedColors": 49,
+      "vertices": 19972,
+      "lod1": 12636,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "35e551f45333b25d62087cff9d6e86ccc0c229039094490d828c8260d6b7ac58",
+      "pass": true
+    },
+    {
+      "entryId": "c10_frm_castiron_lever_pump_well",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        104,
+        122,
+        88
+      ],
+      "exposedColors": 30,
+      "vertices": 40100,
+      "lod1": 13232,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "f659962e1a4605cbe0b596e05251e01ec49577ebb0eedd033e66c553651b4c14",
+      "pass": true
+    },
+    {
+      "entryId": "c10_frm_clay_rainwater_cistern",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        79,
+        109,
+        74
+      ],
+      "exposedColors": 32,
+      "vertices": 73100,
+      "lod1": 25840,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "56519645bf9bcfb4e18bcd2304f11d7415da1032d5ba25721ac2e6e47bdad22d",
+      "pass": true
+    },
+    {
+      "entryId": "c10_rdw_field_diversion_sluice",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        112,
+        92,
+        96
+      ],
+      "exposedColors": 30,
+      "vertices": 15888,
+      "lod1": 8532,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "5623c62510cc1dfac3e2d431658ed3d667d1485c6639dee765f39eb19a7de406",
+      "pass": true
+    },
+    {
+      "entryId": "c10_rdw_roadside_horse_trough",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        128,
+        86,
+        72
+      ],
+      "exposedColors": 47,
+      "vertices": 12980,
+      "lod1": 8776,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "e2344d8dc9e8b5c019c360b882818d9aeb2fdd7bc80f9a556fa8ebd48a051755",
+      "pass": true
+    },
+    {
+      "entryId": "c10_udk_karst_echo_lotus_basin",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.035,
+      "occupiedSpan": [
+        112,
+        111,
+        111
+      ],
+      "exposedColors": 42,
+      "vertices": 104708,
+      "lod1": 32956,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "30ba8a2cadc337b5bd3cab219fbd596bcad8cd85dd9cb6bdc272d97274594114",
+      "pass": true
+    },
+    {
+      "entryId": "c10_urb_octagonal_water_basin",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.018,
+      "occupiedSpan": [
+        111,
+        88,
+        111
+      ],
+      "exposedColors": 22,
+      "vertices": 66328,
+      "lod1": 20312,
+      "calls": 2,
+      "submittedCalls": 4,
+      "sha256": "cefa2d0909e0a1aaa986e368137a9308877ef13b5e6c54da8ee6fab10381ad7f",
+      "pass": true
+    }
+  ]
+}

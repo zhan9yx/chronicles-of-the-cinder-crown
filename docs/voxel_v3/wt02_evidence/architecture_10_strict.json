@@ -1,0 +1,221 @@
+{
+  "wave": "WT-02",
+  "waveType": "water",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c10_urb_windlass_street_well",
+      "modulePath": "wt_02_windlass_street_well.js",
+      "packDir": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 99480,
+      "lod1": 36084,
+      "calls": 2,
+      "submitted": {
+        "vertices": 99484,
+        "calls": 3,
+        "triangles": 49742
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_mch_quench_fume_hood_trough",
+      "modulePath": "wt_02_quench_fume_hood_trough.js",
+      "packDir": "src/content/packs/premises/artisan_workshops_and_machines",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 36492,
+      "lod1": 17852,
+      "calls": 2,
+      "submitted": {
+        "vertices": 36496,
+        "calls": 3,
+        "triangles": 18248
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_trp_dual_level_sluice_lock",
+      "modulePath": "wt_02_dual_level_sluice_lock.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_traps_puzzles_and_camps",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 14916,
+      "lod1": 8400,
+      "calls": 2,
+      "submitted": {
+        "vertices": 14928,
+        "calls": 3,
+        "triangles": 7464
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c4_ca_furn_basalt_quenching_oil_trough",
+      "modulePath": "wt_02_basalt_quenching_trough.js",
+      "packDir": "src/content/packs/cultures/copperanvil_deepforge_railworks",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 19896,
+      "lod1": 11716,
+      "calls": 3,
+      "submitted": {
+        "vertices": 19900,
+        "calls": 4,
+        "triangles": 9950
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_furn_inn_copper_washbasin_mirror_vanity",
+      "modulePath": "wt_02_inn_copper_washbasin_vanity.js",
+      "packDir": "src/content/packs/furnishings",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 20244,
+      "lod1": 9600,
+      "calls": 2,
+      "submitted": {
+        "vertices": 20538,
+        "calls": 5,
+        "triangles": 10606
+      },
+      "channels": {
+        "clothParts": 2,
+        "glassPanes": 1,
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c6_enc_old_well_rumble",
+      "modulePath": "wt_02_old_well_rumble.js",
+      "packDir": "src/content/packs/quests_factions/random_encounters_and_copy_audit",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 58720,
+      "lod1": 19236,
+      "calls": 3,
+      "submitted": {
+        "vertices": 58724,
+        "calls": 4,
+        "triangles": 29362
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c6_home_bluestone_water_trough",
+      "modulePath": "wt_02_bluestone_water_trough.js",
+      "packDir": "src/content/packs/furnishings/isekai_slow_life_homestead",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 15160,
+      "lod1": 7636,
+      "calls": 1,
+      "submitted": {
+        "vertices": 15182,
+        "calls": 3,
+        "triangles": 7598
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c6_home_hay_feeding_trough",
+      "modulePath": "wt_02_hay_feeding_trough.js",
+      "packDir": "src/content/packs/furnishings/isekai_slow_life_homestead",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 57928,
+      "lod1": 22168,
+      "calls": 2,
+      "submitted": {
+        "vertices": 57932,
+        "calls": 3,
+        "triangles": 28966
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c7_dw_clockwork_sluice_floodgate",
+      "modulePath": "wt_02_clockwork_sluice_floodgate.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 38868,
+      "lod1": 15764,
+      "calls": 3,
+      "submitted": {
+        "vertices": 38880,
+        "calls": 4,
+        "triangles": 19440
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c7_dw_weathered_wellhead_steps",
+      "modulePath": "wt_02_weathered_wellhead_steps.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 151532,
+      "lod1": 40572,
+      "calls": 3,
+      "submitted": {
+        "vertices": 151536,
+        "calls": 4,
+        "triangles": 75768
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

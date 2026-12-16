@@ -1,0 +1,178 @@
+{
+  "wave": "HM-01",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c1_furn_dwarven_bellows_forge_anvil",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        120,
+        120,
+        80
+      ],
+      "exposedColors": 27,
+      "vertices": 60532,
+      "lod1": 22740,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "c1cbeef92bbd20e5c2f985cce9e187f64a0adb81edff58cfd5701e8df767ec49",
+      "pass": true
+    },
+    {
+      "entryId": "c1_furn_masonry_copperpot_cooking_hearth",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        94,
+        132,
+        64
+      ],
+      "exposedColors": 30,
+      "vertices": 21184,
+      "lod1": 10956,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "46cf0c59bb3c06c6c0df1f9c7591c12bea9becc5db311ed3fca0257cede9b424",
+      "pass": true
+    },
+    {
+      "entryId": "c1_furn_roasting_spit_tavern_hearth",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        120,
+        152,
+        68
+      ],
+      "exposedColors": 134,
+      "vertices": 30372,
+      "lod1": 15216,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "b4f3c2083fe8de17c872c3a8030985f198478086903c50c09018ef03682fdc8b",
+      "pass": true
+    },
+    {
+      "entryId": "c10_cst_brine_lift_windwheel",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        108,
+        122,
+        84
+      ],
+      "exposedColors": 50,
+      "vertices": 67532,
+      "lod1": 30784,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "910c1a24fc93177a29d0ca047152fa8a03208693a40a756b3d45214b82e7a9f8",
+      "pass": true
+    },
+    {
+      "entryId": "c10_cst_ironpan_salt_hearth",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        137,
+        119,
+        105
+      ],
+      "exposedColors": 75,
+      "vertices": 60504,
+      "lod1": 28268,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "711fc384d812b402e11cee5f51e194c4aa82be4fa97b4263d1029cb7b4bc2ca2",
+      "pass": true
+    },
+    {
+      "entryId": "c10_rdw_mountain_windbreak_hearth",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        120,
+        92,
+        96
+      ],
+      "exposedColors": 44,
+      "vertices": 41220,
+      "lod1": 17320,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "33726a5471aeb570f678152f2753e6ae12683242e9c4de34c2ab841b4cb46a2e",
+      "pass": true
+    },
+    {
+      "entryId": "c11_mch_malt_roast_stir_kiln",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        108,
+        132,
+        88
+      ],
+      "exposedColors": 53,
+      "vertices": 108132,
+      "lod1": 32612,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "174dccbe16c74a4bd4ed986ea0d3588e6aab67b008123f74f605200520bdaf3c",
+      "pass": true
+    },
+    {
+      "entryId": "c11_mch_redbrick_glass_kiln",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        108,
+        132,
+        88
+      ],
+      "exposedColors": 25,
+      "vertices": 70384,
+      "lod1": 26332,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "769e7ab113e87728cde95edccffb6de18a16ac94b162c7d159f8e2f75addbdd7",
+      "pass": true
+    },
+    {
+      "entryId": "c11_mch_twin_gear_bellows_forge",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        118,
+        132,
+        74
+      ],
+      "exposedColors": 26,
+      "vertices": 26132,
+      "lod1": 12732,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "13362359f208eb337135fbcce85414a3319383491374b3bc25befa344568edf5",
+      "pass": true
+    },
+    {
+      "entryId": "c11_mch_water_drop_forge_hammer",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        120,
+        124,
+        88
+      ],
+      "exposedColors": 22,
+      "vertices": 46284,
+      "lod1": 17272,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "ae013acba9a7b3412d8ffbfe5536898ed21ce50e9a873b570ae3b646f7c23bdf",
+      "pass": true
+    }
+  ]
+}

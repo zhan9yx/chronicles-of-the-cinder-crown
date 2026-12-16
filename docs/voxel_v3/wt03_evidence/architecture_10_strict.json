@@ -1,0 +1,220 @@
+{
+  "wave": "WT-03",
+  "waveType": "water",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c8_dwb_mech_magma_spillway_trough",
+      "modulePath": "wt_03_magma_spillway_trough.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 49276,
+      "lod1": 22688,
+      "calls": 3,
+      "submitted": {
+        "vertices": 49288,
+        "calls": 4,
+        "triangles": 24644
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_dwb_mech_miasma_exhaust_sluice",
+      "modulePath": "wt_03_miasma_exhaust_sluice.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_boss_arenas_and_relics",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 12552,
+      "lod1": 8140,
+      "calls": 3,
+      "submitted": {
+        "vertices": 12556,
+        "calls": 4,
+        "triangles": 6278
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_rnch_long_timber_water_trough",
+      "modulePath": "wt_03_long_timber_water_trough.js",
+      "packDir": "src/content/packs/fauna/ranch_livestock_pets_and_coops",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 22176,
+      "lod1": 10276,
+      "calls": 2,
+      "submitted": {
+        "vertices": 22198,
+        "calls": 4,
+        "triangles": 11106
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_str_stepped_stone_well",
+      "modulePath": "wt_03_stepped_stone_well.js",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 58276,
+      "lod1": 23072,
+      "calls": 2,
+      "submitted": {
+        "vertices": 58284,
+        "calls": 3,
+        "triangles": 29142
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_clu_red_cord_sealed_well",
+      "modulePath": "wt_03_red_cord_sealed_well.js",
+      "packDir": "src/content/packs/biomes/rare_encounter_clue_sites",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 51912,
+      "lod1": 24516,
+      "calls": 2,
+      "submitted": {
+        "vertices": 52345,
+        "calls": 4,
+        "triangles": 26678
+      },
+      "channels": {
+        "clothParts": 3,
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_clu_submerged_bronze_sluice",
+      "modulePath": "wt_03_submerged_bronze_sluice.js",
+      "packDir": "src/content/packs/biomes/rare_encounter_clue_sites",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 105004,
+      "lod1": 35592,
+      "calls": 3,
+      "submitted": {
+        "vertices": 105012,
+        "calls": 4,
+        "triangles": 52506
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_dws_str_broken_chain_zipline_well",
+      "modulePath": "wt_03_broken_chain_zipline_well.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "pass": true,
+      "issues": [],
+      "vertices": 53180,
+      "lod1": 24956,
+      "calls": 4,
+      "submitted": {
+        "vertices": 53184,
+        "calls": 5,
+        "triangles": 26592
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_dws_str_darkriver_siphon_sluice",
+      "modulePath": "wt_03_darkriver_siphon_sluice.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "pass": true,
+      "issues": [],
+      "vertices": 30736,
+      "lod1": 16948,
+      "calls": 3,
+      "submitted": {
+        "vertices": 30748,
+        "calls": 4,
+        "triangles": 15374
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_exh_carved_compass_fountain",
+      "modulePath": "wt_03_carved_compass_fountain.js",
+      "packDir": "src/content/packs/furnishings/hub_social_exhibits_and_life",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 101204,
+      "lod1": 29740,
+      "calls": 3,
+      "submitted": {
+        "vertices": 101280,
+        "calls": 5,
+        "triangles": 50668
+      },
+      "channels": {
+        "waterFeatures": 5
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_exh_stone_dove_water_basin",
+      "modulePath": "wt_03_stone_dove_water_basin.js",
+      "packDir": "src/content/packs/furnishings/hub_social_exhibits_and_life",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 61216,
+      "lod1": 19884,
+      "calls": 2,
+      "submitted": {
+        "vertices": 61220,
+        "calls": 3,
+        "triangles": 30610
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

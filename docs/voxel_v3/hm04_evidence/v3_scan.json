@@ -1,0 +1,42 @@
+{
+  "wave": "HM-04",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c9_dws_str_counterweight_secret_lift",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        104,
+        137,
+        88
+      ],
+      "exposedColors": 51,
+      "vertices": 53344,
+      "lod1": 26812,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "7b7cd9a348fc5030e2516cb0f0671f021d2db17801b5486c97f8cdc4bb6b273b",
+      "pass": true
+    },
+    {
+      "entryId": "c9_exh_charcoal_chestnut_cart",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        116,
+        143,
+        65
+      ],
+      "exposedColors": 82,
+      "vertices": 57388,
+      "lod1": 26976,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "22564fa87e777e5fdb3ff5ef196bb3591ef0f8fe1ef0628871ac61b311564189",
+      "pass": true
+    }
+  ]
+}

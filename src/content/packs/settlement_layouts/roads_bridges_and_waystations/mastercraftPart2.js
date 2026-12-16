@@ -15,6 +15,10 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { upgrade as _wtHmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _wtHmMod0 from './wt_01_field_diversion_sluice.js';
+import * as _wtHmMod1 from './hm_01_mountain_windbreak_hearth.js';
+import * as _wtHmMod2 from './wt_01_roadside_horse_trough.js';
 
 const MAT_LAMP = 'emissive_lamp';
 const MAT_COAL = 'emissive_coal';
@@ -1144,7 +1148,296 @@ export const PART2_C10_SPECS = Object.freeze({
   },
 });
 
+
+const _WT_HM_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const _wtHmR5 = (n) => +n.toFixed(5);
+
+function _wtHmColor(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const cleaned = val.trim().replace(/^#/, '0x');
+    const parsed = Number.parseInt(cleaned, 16);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+function _isWtHmAtomicV1(a) {
+  return Boolean(a && typeof a === 'object' && a.version === 1 && ('ports' in a) !== ('item' in a));
+}
+
+function _collectWtHmChildNames(root, out = new Set()) {
+  if (!root || typeof root !== 'object') return out;
+  for (const child of root.children || []) {
+    if (child?.name) out.add(child.name);
+    _collectWtHmChildNames(child, out);
+  }
+  return out;
+}
+
+function _finalizeWtHmHandle(handle, cfg) {
+  if (!handle) return handle;
+  const mod = cfg.mod;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
+  if (Number.isFinite(targetMinY) && allBufLists.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const list of allBufLists) {
+      for (const buf of list) {
+        const pos = buf?.positions;
+        if (!pos || scanSeen.has(pos)) continue;
+        scanSeen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < bufMinY) bufMinY = pos[i];
+        }
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 1e-4) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const list of allBufLists) {
+        for (const buf of list) {
+          const pos = buf?.positions;
+          if (pos && !seenPos.has(pos)) {
+            seenPos.add(pos);
+            for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+          }
+          if (buf?.bounds?.min && buf.bounds.max && !seenBounds.has(buf.bounds)) {
+            seenBounds.add(buf.bounds);
+            buf.bounds.min.y = _wtHmR5(buf.bounds.min.y + deltaY);
+            buf.bounds.max.y = _wtHmR5(buf.bounds.max.y + deltaY);
+          }
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.max && !seenBounds.has(handle.object3D.bounds)) {
+        seenBounds.add(handle.object3D.bounds);
+        handle.object3D.bounds.min.y = _wtHmR5(handle.object3D.bounds.min.y + deltaY);
+        handle.object3D.bounds.max.y = _wtHmR5(handle.object3D.bounds.max.y + deltaY);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb.max && !seenBounds.has(bb)) {
+            seenBounds.add(bb);
+            bb.min.y = _wtHmR5(bb.min.y + deltaY);
+            bb.max.y = _wtHmR5(bb.max.y + deltaY);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = _collectWtHmChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) =>
+        p &&
+        typeof p.node === 'string' &&
+        _WT_HM_KINETIC_MODES.has(p.mode) &&
+        Array.isArray(p.axis) &&
+        p.axis.length === 3 &&
+        childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (
+    Array.isArray(handle.glassPanes) &&
+    handle.glassPanes.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || typeof p.color === 'string' || typeof p.tint === 'string'))
+  ) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) => {
+        if (!p) return p;
+        const tint = _wtHmColor(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff);
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+          });
+        }
+        return Object.freeze({ ...p, tint });
+      })
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some(
+      (p) =>
+        p &&
+        ((!Array.isArray(p.position) && Number.isFinite(p.cx)) ||
+          (p.pin !== undefined && p.pin !== 'top' && p.pin !== 'left') ||
+          typeof p.color === 'string' ||
+          typeof p.tint === 'string')
+    )
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        const tint = _wtHmColor(p.tint ?? p.colorHex ?? p.tintHex ?? p.color, 0x962626);
+        const pin = p.pin === 'left' ? 'left' : 'top';
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+            pin,
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return Object.freeze({ ...p, tint, pin });
+      })
+    );
+  }
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) {
+    handle.spec = Object.freeze({
+      id: mod?.entryId || '',
+      voxelSizeMeters: handle.stats?.voxelSizeMeters ?? cfg.vs ?? 0.05,
+      grade: 'v3_mastercraft',
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters) && Number.isFinite(handle.spec?.voxelSizeMeters)) {
+    handle.stats.voxelSizeMeters = handle.spec.voxelSizeMeters;
+  }
+  if (!handle.grade) handle.grade = handle.spec?.grade || mod?.spec?.grade || 'v3_mastercraft';
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  if (!handle.facilities && mod?.facilities) handle.facilities = mod.facilities;
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  const rawAtomic = handle.atomicSpec ?? mod?.atomicSpec;
+  if (rawAtomic !== undefined) {
+    if (cfg.atomicV1 && _isWtHmAtomicV1(rawAtomic)) {
+      handle.atomicSpec = rawAtomic;
+    } else {
+      handle.atomicMetadata = handle.atomicMetadata ?? rawAtomic;
+      delete handle.atomicSpec;
+    }
+  }
+  if (cfg.waterLayout) {
+    handle.waterLayout = cfg.waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
+  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
+}
+
+function _upgradeWtHmEntry(entry, cfg) {
+  const base = entry.budgetVariant || entry;
+  const up = _wtHmUpgrade(base, (idOrCtx, maybeCtx) => _buildWtHmDelegate(idOrCtx, maybeCtx, cfg), cfg.vs, cfg.span);
+  const bounds = cfg.bounds;
+  const halfW = _wtHmR5((bounds.max.x - bounds.min.x) * 0.5);
+  const halfD = _wtHmR5((bounds.max.z - bounds.min.z) * 0.5);
+  const heightM = _wtHmR5(bounds.max.y - bounds.min.y);
+  let colliders = up.colliders;
+  let buildingMeta = up.buildingMeta;
+  if (base.buildingMeta) {
+    const baseCol = base.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: base.id, floorId: 0, revision: 1, tag: 'structure_solid' };
+    colliders = Object.freeze([
+      Object.freeze({
+        ...baseCol,
+        id: `${base.id}_wthm_solid`,
+        isTrigger: false,
+        bounds,
+      }),
+    ]);
+    buildingMeta = Object.freeze({
+      ...base.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 0,
+      floors: Object.freeze([
+        Object.freeze({
+          ...(base.buildingMeta.floors?.[0] || { id: `${base.id}_floor_0`, kind: 'floor', floorId: 0, walkable: true }),
+          minX: -halfW,
+          maxX: halfW,
+          minZ: -halfD,
+          maxZ: halfD,
+          y: 0,
+        }),
+      ]),
+      colliders,
+      portals: Object.freeze(
+        (base.buildingMeta.portals || []).map((p, idx) =>
+          idx === 0 ? Object.freeze({ ...p, position: Object.freeze({ x: 0, y: 0, z: halfD }) }) : p
+        )
+      ),
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  const fmBase = up.furnishingMeta || {};
+  const fmMod = cfg.mod.furnishingMeta || null;
+  let mergedFm = up.furnishingMeta;
+  if (fmMod) {
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      ...(fmBase.heightM ? { heightM: fmBase.heightM } : { heightM }),
+      ...(colliders ? { colliders } : {}),
+    };
+    if (cfg.atomicV1 && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  } else if (base.buildingMeta && mergedFm) {
+    mergedFm = Object.freeze({ ...mergedFm, colliders, heightM });
+  }
+  const modSpec = cfg.mod.spec;
+  const modAtomic = cfg.mod.atomicSpec;
+  const waterBasin = modSpec?.waterBasin ?? cfg.waterBasin;
+  const out = {
+    ...up,
+    bounds,
+    colliders,
+    allowSubmergedBelowZero: false,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    ...(modSpec ? { spec: modSpec } : {}),
+    ...(cfg.mod.facadePlan ? { facadePlan: cfg.mod.facadePlan } : {}),
+    ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
+    ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
+    ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(cfg.atomicV1 && _isWtHmAtomicV1(modAtomic) ? { atomicSpec: modAtomic } : {}),
+    ...(!cfg.atomicV1 && modAtomic ? { atomicMetadata: modAtomic } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(waterBasin ? { waterBasin } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (!cfg.atomicV1) delete out.atomicSpec;
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+const _WT_HM_DELEGATES = Object.freeze({
+  c10_rdw_field_diversion_sluice: Object.freeze({ mod: _wtHmMod0, vs: 0.008, span: Object.freeze([112, 92, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.448, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.448, y: 0.736, z: 0.384 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "upstream_intake_canal", outlineXZ: Object.freeze([Object.freeze([-0.172, -0.376]), Object.freeze([0.172, -0.376]), Object.freeze([0.172, -0.056]), Object.freeze([-0.172, -0.056])]), bottomY: 0.064, levelY: 0.164, rimY: 0.192, waveM: 0.008 }), Object.freeze({ id: "west_diversion_canal", outlineXZ: Object.freeze([Object.freeze([-0.316, 0.044]), Object.freeze([-0.1, 0.044]), Object.freeze([-0.1, 0.372]), Object.freeze([-0.316, 0.372])]), bottomY: 0.048, levelY: 0.132, rimY: 0.176, waveM: 0.008 }), Object.freeze({ id: "east_diversion_canal", outlineXZ: Object.freeze([Object.freeze([0.1, 0.044]), Object.freeze([0.316, 0.044]), Object.freeze([0.316, 0.372]), Object.freeze([0.1, 0.372])]), bottomY: 0.048, levelY: 0.132, rimY: 0.176, waveM: 0.008 })]), flows: Object.freeze([Object.freeze({ id: "west_under_sluice_cascade", kind: "cascade", source: Object.freeze([-0.2, 0.164, -0.04]), receiver: "west_diversion_canal", landingXZ: Object.freeze([-0.208, 0.068]), widthM: 0.16, spanXZ: Object.freeze([1, 0]) }), Object.freeze({ id: "east_under_sluice_cascade", kind: "cascade", source: Object.freeze([0.2, 0.164, -0.04]), receiver: "east_diversion_canal", landingXZ: Object.freeze([0.208, 0.068]), widthM: 0.16, spanXZ: Object.freeze([1, 0]) })]) }) }),
+  c10_rdw_mountain_windbreak_hearth: Object.freeze({ mod: _wtHmMod1, vs: 0.008, span: Object.freeze([120, 92, 96]), bounds: Object.freeze({ min: Object.freeze({ x: -0.48, y: 0, z: -0.384 }), max: Object.freeze({ x: 0.48, y: 0.736, z: 0.384 }) }) }),
+  c10_rdw_roadside_horse_trough: Object.freeze({ mod: _wtHmMod2, vs: 0.008, span: Object.freeze([128, 86, 72]), bounds: Object.freeze({ min: Object.freeze({ x: -0.512, y: 0, z: -0.288 }), max: Object.freeze({ x: 0.512, y: 0.688, z: 0.288 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "roadside_horse_trough_pool", outlineXZ: Object.freeze([Object.freeze([-0.34, -0.068]), Object.freeze([0.34, -0.068]), Object.freeze([0.34, 0.132]), Object.freeze([-0.34, 0.132])]), bottomY: 0.104, levelY: 0.248, rimY: 0.288, waveM: 0.01 })]), flows: Object.freeze([Object.freeze({ id: "lion_spout_pour", kind: "pour", source: Object.freeze([0, 0.36, -0.056]), receiver: "roadside_horse_trough_pool", landingXZ: Object.freeze([0, -0.036]), widthM: 0.024 })]) }) }),
+});
+
 export function upgradePart2RoadwayEntry(entry) {
+  if (entry?.id && Object.hasOwn(_WT_HM_DELEGATES, entry.id)) {
+    return _upgradeWtHmEntry(entry, _WT_HM_DELEGATES[entry.id]);
+  }
   const cfg = PART2_C10_SPECS[entry.id];
   if (!cfg) return entry;
   return upgrade(entry, cfg.build, cfg.vs, cfg.span, {

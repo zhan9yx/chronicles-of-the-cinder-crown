@@ -1,0 +1,219 @@
+{
+  "wave": "WT-01",
+  "waveType": "water",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c1_biome_autumn_pothole_cascade_gorge",
+      "modulePath": "wt_01_autumn_pothole_gorge.js",
+      "packDir": "src/content/packs/biomes",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 236912,
+      "lod1": 63184,
+      "calls": 1,
+      "submitted": {
+        "vertices": 236936,
+        "calls": 2,
+        "triangles": 118468
+      },
+      "channels": {
+        "waterFeatures": 6
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c1_biome_saltflat_mirror_prism_basin",
+      "modulePath": "wt_01_saltflat_mirror_basin.js",
+      "packDir": "src/content/packs/biomes",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 115176,
+      "lod1": 34948,
+      "calls": 3,
+      "submitted": {
+        "vertices": 115180,
+        "calls": 4,
+        "triangles": 57590
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_alp_frozen_cascade_brook_rock",
+      "modulePath": "wt_01_frozen_cascade_rock.js",
+      "packDir": "src/content/packs/flora/alpine_snow_and_highland_flora",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 52268,
+      "lod1": 14228,
+      "calls": 1,
+      "submitted": {
+        "vertices": 52284,
+        "calls": 2,
+        "triangles": 26142
+      },
+      "channels": {
+        "waterFeatures": 4
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_cst_brine_settling_basin",
+      "modulePath": "wt_01_brine_settling_basin.js",
+      "packDir": "src/content/packs/maritime/coastal_saltmarsh_and_reefs",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 19972,
+      "lod1": 12636,
+      "calls": 2,
+      "submitted": {
+        "vertices": 19984,
+        "calls": 3,
+        "triangles": 9992
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_frm_castiron_lever_pump_well",
+      "modulePath": "wt_01_castiron_pump_well.js",
+      "packDir": "src/content/packs/buildings_rural/farmlands_pastures_and_fences",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 40100,
+      "lod1": 13232,
+      "calls": 2,
+      "submitted": {
+        "vertices": 40122,
+        "calls": 4,
+        "triangles": 20068
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_frm_clay_rainwater_cistern",
+      "modulePath": "wt_01_clay_rainwater_cistern.js",
+      "packDir": "src/content/packs/buildings_rural/farmlands_pastures_and_fences",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 73100,
+      "lod1": 25840,
+      "calls": 2,
+      "submitted": {
+        "vertices": 73122,
+        "calls": 4,
+        "triangles": 36568
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_rdw_field_diversion_sluice",
+      "modulePath": "wt_01_field_diversion_sluice.js",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 15888,
+      "lod1": 8532,
+      "calls": 2,
+      "submitted": {
+        "vertices": 15904,
+        "calls": 3,
+        "triangles": 7952
+      },
+      "channels": {
+        "waterFeatures": 4
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_rdw_roadside_horse_trough",
+      "modulePath": "wt_01_roadside_horse_trough.js",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 12980,
+      "lod1": 8776,
+      "calls": 2,
+      "submitted": {
+        "vertices": 13002,
+        "calls": 4,
+        "triangles": 6508
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_udk_karst_echo_lotus_basin",
+      "modulePath": "wt_01_karst_echo_lotus_basin.js",
+      "packDir": "src/content/packs/subterranean/underdark_fungi_and_crystals",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 104708,
+      "lod1": 32956,
+      "calls": 2,
+      "submitted": {
+        "vertices": 104730,
+        "calls": 4,
+        "triangles": 52372
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_urb_octagonal_water_basin",
+      "modulePath": "wt_01_octagonal_water_basin.js",
+      "packDir": "src/content/packs/furnishings/urban_streets_lanterns_and_clutter",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 66328,
+      "lod1": 20312,
+      "calls": 2,
+      "submitted": {
+        "vertices": 66404,
+        "calls": 4,
+        "triangles": 33230
+      },
+      "channels": {
+        "waterFeatures": 5
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

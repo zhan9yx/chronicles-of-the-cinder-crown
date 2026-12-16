@@ -1,0 +1,203 @@
+{
+  "wave": "HM-03",
+  "waveType": "hearth_mech",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c5_furn_smithy_leather_bellows_coal_forge",
+      "modulePath": "hm_03_smithy_leather_bellows_forge.js",
+      "packDir": "src/content/packs/furnishings",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 84224,
+      "lod1": 28620,
+      "calls": 2,
+      "submitted": {
+        "vertices": 84224,
+        "calls": 2,
+        "triangles": 42112
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c6_home_brick_wood_pottery_kiln",
+      "modulePath": "hm_03_brick_wood_pottery_kiln.js",
+      "packDir": "src/content/packs/furnishings/isekai_slow_life_homestead",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 47952,
+      "lod1": 20408,
+      "calls": 3,
+      "submitted": {
+        "vertices": 47952,
+        "calls": 3,
+        "triangles": 23976
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c6_home_hearthside_bookcase",
+      "modulePath": "hm_03_hearthside_bookcase.js",
+      "packDir": "src/content/packs/furnishings/isekai_slow_life_homestead",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 41416,
+      "lod1": 24776,
+      "calls": 2,
+      "submitted": {
+        "vertices": 41416,
+        "calls": 2,
+        "triangles": 20708
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c6_home_sugar_iron_cauldron_stove",
+      "modulePath": "hm_03_sugar_cauldron_stove.js",
+      "packDir": "src/content/packs/furnishings/isekai_slow_life_homestead",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 73492,
+      "lod1": 21732,
+      "calls": 2,
+      "submitted": {
+        "vertices": 73492,
+        "calls": 2,
+        "triangles": 36746
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_fest_summer_bonfire_dance_arena",
+      "modulePath": "hm_03_summer_bonfire_arena.js",
+      "packDir": "src/content/packs/cultures/seasonal_festivals_and_fairs",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 75744,
+      "lod1": 28340,
+      "calls": 4,
+      "submitted": {
+        "vertices": 76602,
+        "calls": 5,
+        "triangles": 39312
+      },
+      "channels": {
+        "clothParts": 6
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_fest_winter_hot_porridge_shed",
+      "modulePath": "hm_03_winter_porridge_shed.js",
+      "packDir": "src/content/packs/cultures/seasonal_festivals_and_fairs",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 141224,
+      "lod1": 54136,
+      "calls": 3,
+      "submitted": {
+        "vertices": 141224,
+        "calls": 3,
+        "triangles": 70612
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_lnd_rotted_dam_waterwheel",
+      "modulePath": "hm_03_rotted_dam_waterwheel.js",
+      "packDir": "src/content/packs/biomes/random_biome_landmarks",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 69484,
+      "lod1": 35020,
+      "calls": 2,
+      "submitted": {
+        "vertices": 69484,
+        "calls": 2,
+        "triangles": 34742
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_shop_furn_brick_bread_oven",
+      "modulePath": "hm_03_shop_brick_bread_oven.js",
+      "packDir": "src/content/packs/premises/interior_shops_and_guild_rooms",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 33952,
+      "lod1": 18616,
+      "calls": 2,
+      "submitted": {
+        "vertices": 33952,
+        "calls": 2,
+        "triangles": 16976
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_str_flatbread_soup_stall",
+      "modulePath": "hm_03_flatbread_soup_stall.js",
+      "packDir": "src/content/packs/settlement_layouts/living_town_streets_and_squares",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 76144,
+      "lod1": 25084,
+      "calls": 2,
+      "submitted": {
+        "vertices": 76430,
+        "calls": 3,
+        "triangles": 38552
+      },
+      "channels": {
+        "clothParts": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_clu_warm_unattended_hearth",
+      "modulePath": "hm_03_warm_unattended_hearth.js",
+      "packDir": "src/content/packs/biomes/rare_encounter_clue_sites",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 21272,
+      "lod1": 10116,
+      "calls": 3,
+      "submitted": {
+        "vertices": 21272,
+        "calls": 3,
+        "triangles": 10636
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

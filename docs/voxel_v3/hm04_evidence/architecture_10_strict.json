@@ -1,0 +1,49 @@
+{
+  "wave": "HM-04",
+  "waveType": "hearth_mech",
+  "total": 2,
+  "passed": 2,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c9_dws_str_counterweight_secret_lift",
+      "modulePath": "hm_04_counterweight_secret_lift.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "pass": true,
+      "issues": [],
+      "vertices": 53344,
+      "lod1": 26812,
+      "calls": 3,
+      "submitted": {
+        "vertices": 53344,
+        "calls": 3,
+        "triangles": 26672
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c9_exh_charcoal_chestnut_cart",
+      "modulePath": "hm_04_charcoal_chestnut_cart.js",
+      "packDir": "src/content/packs/furnishings/hub_social_exhibits_and_life",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 57388,
+      "lod1": 26976,
+      "calls": 3,
+      "submitted": {
+        "vertices": 57674,
+        "calls": 4,
+        "triangles": 29174
+      },
+      "channels": {
+        "clothParts": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

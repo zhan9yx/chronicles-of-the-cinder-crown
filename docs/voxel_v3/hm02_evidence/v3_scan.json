@@ -1,0 +1,178 @@
+{
+  "wave": "HM-02",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c11_trp_portable_whetstone_forge",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        113,
+        97,
+        61
+      ],
+      "exposedColors": 25,
+      "vertices": 21884,
+      "lod1": 11836,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "92f21788c579bfced0f9d38317c2f98eaa48cca9f3da13b1e298f047ab2da9d3",
+      "pass": true
+    },
+    {
+      "entryId": "c11_veh_steam_paddlewheel_riverboat",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        89,
+        115,
+        182
+      ],
+      "exposedColors": 70,
+      "vertices": 108564,
+      "lod1": 49516,
+      "calls": 3,
+      "submittedCalls": 5,
+      "sha256": "97f56ba44de5668ab3d1724c6fd6766370d5676ffc9b6d80ae8bec4783dd06ea",
+      "pass": true
+    },
+    {
+      "entryId": "c2_qf_quest_astral_clockwork_eclipse_orrery",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        94,
+        115,
+        80
+      ],
+      "exposedColors": 66,
+      "vertices": 77440,
+      "lod1": 30180,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "c6931f880c4e9fe2e5161797b685d96fd01187d33e323dc0dac7e0f40d2bf184",
+      "pass": true
+    },
+    {
+      "entryId": "c2_qf_staff_hearth_monster_cook_bram",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        96,
+        68,
+        68
+      ],
+      "exposedColors": 26,
+      "vertices": 15420,
+      "lod1": 8268,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "0591d65f6483a47efcec4ca9fc9a7ef72a9f7dfe4ecdb493b1fa3f58be4f5e48",
+      "pass": true
+    },
+    {
+      "entryId": "c2_sea_vessel_copperanvil_paddlewheel_ironclad",
+      "stdCategory": "vehicles_ships_and_mechanisms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        89,
+        115,
+        176
+      ],
+      "exposedColors": 61,
+      "vertices": 128748,
+      "lod1": 53352,
+      "calls": 3,
+      "submittedCalls": 5,
+      "sha256": "2184a8c8a76cc66a51f5968f750081b73c9e8e66542d8c2c8660a1f510a430eb",
+      "pass": true
+    },
+    {
+      "entryId": "c3_ms_furn_stained_heraldic_hearth",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        96,
+        145,
+        48
+      ],
+      "exposedColors": 50,
+      "vertices": 39152,
+      "lod1": 20436,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "6eb3624255dc6350e85514e578e99faa17b53f0c1ecaa20c1d60075e00cdd99f",
+      "pass": true
+    },
+    {
+      "entryId": "c4_it_furn_castiron_potbelly_coal_stove",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        76,
+        127,
+        66
+      ],
+      "exposedColors": 24,
+      "vertices": 66372,
+      "lod1": 20232,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "2e7de4de911fef99b90e0628e1534ac518afeb74356264a9530c363a4c628d95",
+      "pass": true
+    },
+    {
+      "entryId": "c4_ms_furn_brick_dome_bread_oven",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        108,
+        128,
+        88
+      ],
+      "exposedColors": 66,
+      "vertices": 63276,
+      "lod1": 25136,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "61ba576ba4f8adffd336b472c71a179ad11b93ed78fff700f0a08cc65f1ebfca",
+      "pass": true
+    },
+    {
+      "entryId": "c4_sk_furn_argal_iron_tea_hearth_brazier",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        87,
+        116,
+        87
+      ],
+      "exposedColors": 26,
+      "vertices": 89212,
+      "lod1": 27368,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "b5bc0dc8231fced2f4c63ff310030b1efeabce8beeed2fd378c155d0573e9e03",
+      "pass": true
+    },
+    {
+      "entryId": "c5_furn_masonry_fireplace_irons_log_basket",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        104,
+        133,
+        48
+      ],
+      "exposedColors": 57,
+      "vertices": 22436,
+      "lod1": 12464,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "a6a4b555244177cea3035adcba3d7ab7c57d5c0ff416a9968a89bb1d979c5ddb",
+      "pass": true
+    }
+  ]
+}

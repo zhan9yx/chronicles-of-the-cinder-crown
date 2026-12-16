@@ -27,6 +27,9 @@ import * as _atFwMod0 from './fw_01_clockwork_aqueduct_gorge.js';
 import * as _atFwMod1 from './fw_01_greyharbor_coral_arch.js';
 import * as _atFwMod2 from './fw_01_steppe_yardang_mesa.js';
 import * as _atFwMod3 from './fw_01_brook_stepping_stones.js';
+import { upgrade as _wtHmUpgrade } from '../../../core/VoxelV3SurfaceCraft.js';
+import * as _wtHmMod0 from './wt_01_autumn_pothole_gorge.js';
+import * as _wtHmMod1 from './wt_01_saltflat_mirror_basin.js';
 
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
@@ -1793,6 +1796,9 @@ export const BIOMES_SURFACE_WONDERS_V3_CONFIGS = Object.freeze({
 });
 
 export function buildBiomesSurfaceWonderV3(id, ctx = {}) {
+  if (Object.hasOwn(_WT_HM_DELEGATES, id)) {
+    return _buildWtHmDelegate(id, ctx, _WT_HM_DELEGATES[id]);
+  }
   if (Object.hasOwn(_AT_FW_DELEGATES, id)) {
     return _buildAtFwDelegate(id, ctx, _AT_FW_DELEGATES[id]);
   }
@@ -1996,7 +2002,295 @@ const _AT_FW_DELEGATES = Object.freeze({
   c5_bio_brook_stepping_stones_driftwood: Object.freeze({ mod: _atFwMod3, vs: 0.04, span: Object.freeze([142, 48, 104]), bounds: Object.freeze({ min: Object.freeze({ x: -2.84, y: 0, z: -2.08 }), max: Object.freeze({ x: 2.84, y: 1.92, z: 2.08 }) }), oneArg: true, waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "woodland_brook_channel", outlineXZ: Object.freeze([Object.freeze([-1.45, -1.95]), Object.freeze([1.42, -1.95]), Object.freeze([1.42, 1.95]), Object.freeze([-1.45, 1.95])]), bottomY: 0.16, levelY: 0.368, rimY: 0.56, waveM: 0.02 })]), flows: Object.freeze([]) }) }),
 });
 
+
+const _WT_HM_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const _wtHmR5 = (n) => +n.toFixed(5);
+
+function _wtHmColor(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const cleaned = val.trim().replace(/^#/, '0x');
+    const parsed = Number.parseInt(cleaned, 16);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+function _isWtHmAtomicV1(a) {
+  return Boolean(a && typeof a === 'object' && a.version === 1 && ('ports' in a) !== ('item' in a));
+}
+
+function _collectWtHmChildNames(root, out = new Set()) {
+  if (!root || typeof root !== 'object') return out;
+  for (const child of root.children || []) {
+    if (child?.name) out.add(child.name);
+    _collectWtHmChildNames(child, out);
+  }
+  return out;
+}
+
+function _finalizeWtHmHandle(handle, cfg) {
+  if (!handle) return handle;
+  const mod = cfg.mod;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
+  if (Number.isFinite(targetMinY) && allBufLists.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const list of allBufLists) {
+      for (const buf of list) {
+        const pos = buf?.positions;
+        if (!pos || scanSeen.has(pos)) continue;
+        scanSeen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < bufMinY) bufMinY = pos[i];
+        }
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 1e-4) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const list of allBufLists) {
+        for (const buf of list) {
+          const pos = buf?.positions;
+          if (pos && !seenPos.has(pos)) {
+            seenPos.add(pos);
+            for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+          }
+          if (buf?.bounds?.min && buf.bounds.max && !seenBounds.has(buf.bounds)) {
+            seenBounds.add(buf.bounds);
+            buf.bounds.min.y = _wtHmR5(buf.bounds.min.y + deltaY);
+            buf.bounds.max.y = _wtHmR5(buf.bounds.max.y + deltaY);
+          }
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.max && !seenBounds.has(handle.object3D.bounds)) {
+        seenBounds.add(handle.object3D.bounds);
+        handle.object3D.bounds.min.y = _wtHmR5(handle.object3D.bounds.min.y + deltaY);
+        handle.object3D.bounds.max.y = _wtHmR5(handle.object3D.bounds.max.y + deltaY);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb.max && !seenBounds.has(bb)) {
+            seenBounds.add(bb);
+            bb.min.y = _wtHmR5(bb.min.y + deltaY);
+            bb.max.y = _wtHmR5(bb.max.y + deltaY);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = _collectWtHmChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) =>
+        p &&
+        typeof p.node === 'string' &&
+        _WT_HM_KINETIC_MODES.has(p.mode) &&
+        Array.isArray(p.axis) &&
+        p.axis.length === 3 &&
+        childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (
+    Array.isArray(handle.glassPanes) &&
+    handle.glassPanes.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || typeof p.color === 'string' || typeof p.tint === 'string'))
+  ) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) => {
+        if (!p) return p;
+        const tint = _wtHmColor(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff);
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+          });
+        }
+        return Object.freeze({ ...p, tint });
+      })
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some(
+      (p) =>
+        p &&
+        ((!Array.isArray(p.position) && Number.isFinite(p.cx)) ||
+          (p.pin !== undefined && p.pin !== 'top' && p.pin !== 'left') ||
+          typeof p.color === 'string' ||
+          typeof p.tint === 'string')
+    )
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        const tint = _wtHmColor(p.tint ?? p.colorHex ?? p.tintHex ?? p.color, 0x962626);
+        const pin = p.pin === 'left' ? 'left' : 'top';
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+            pin,
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return Object.freeze({ ...p, tint, pin });
+      })
+    );
+  }
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) {
+    handle.spec = Object.freeze({
+      id: mod?.entryId || '',
+      voxelSizeMeters: handle.stats?.voxelSizeMeters ?? cfg.vs ?? 0.05,
+      grade: 'v3_mastercraft',
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters) && Number.isFinite(handle.spec?.voxelSizeMeters)) {
+    handle.stats.voxelSizeMeters = handle.spec.voxelSizeMeters;
+  }
+  if (!handle.grade) handle.grade = handle.spec?.grade || mod?.spec?.grade || 'v3_mastercraft';
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  if (!handle.facilities && mod?.facilities) handle.facilities = mod.facilities;
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  const rawAtomic = handle.atomicSpec ?? mod?.atomicSpec;
+  if (rawAtomic !== undefined) {
+    if (cfg.atomicV1 && _isWtHmAtomicV1(rawAtomic)) {
+      handle.atomicSpec = rawAtomic;
+    } else {
+      handle.atomicMetadata = handle.atomicMetadata ?? rawAtomic;
+      delete handle.atomicSpec;
+    }
+  }
+  if (cfg.waterLayout) {
+    handle.waterLayout = cfg.waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
+  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
+}
+
+function _upgradeWtHmEntry(entry, cfg) {
+  const base = entry.budgetVariant || entry;
+  const up = _wtHmUpgrade(base, (idOrCtx, maybeCtx) => _buildWtHmDelegate(idOrCtx, maybeCtx, cfg), cfg.vs, cfg.span);
+  const bounds = cfg.bounds;
+  const halfW = _wtHmR5((bounds.max.x - bounds.min.x) * 0.5);
+  const halfD = _wtHmR5((bounds.max.z - bounds.min.z) * 0.5);
+  const heightM = _wtHmR5(bounds.max.y - bounds.min.y);
+  let colliders = up.colliders;
+  let buildingMeta = up.buildingMeta;
+  if (base.buildingMeta) {
+    const baseCol = base.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: base.id, floorId: 0, revision: 1, tag: 'structure_solid' };
+    colliders = Object.freeze([
+      Object.freeze({
+        ...baseCol,
+        id: `${base.id}_wthm_solid`,
+        isTrigger: false,
+        bounds,
+      }),
+    ]);
+    buildingMeta = Object.freeze({
+      ...base.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 0,
+      floors: Object.freeze([
+        Object.freeze({
+          ...(base.buildingMeta.floors?.[0] || { id: `${base.id}_floor_0`, kind: 'floor', floorId: 0, walkable: true }),
+          minX: -halfW,
+          maxX: halfW,
+          minZ: -halfD,
+          maxZ: halfD,
+          y: 0,
+        }),
+      ]),
+      colliders,
+      portals: Object.freeze(
+        (base.buildingMeta.portals || []).map((p, idx) =>
+          idx === 0 ? Object.freeze({ ...p, position: Object.freeze({ x: 0, y: 0, z: halfD }) }) : p
+        )
+      ),
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  const fmBase = up.furnishingMeta || {};
+  const fmMod = cfg.mod.furnishingMeta || null;
+  let mergedFm = up.furnishingMeta;
+  if (fmMod) {
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      ...(fmBase.heightM ? { heightM: fmBase.heightM } : { heightM }),
+      ...(colliders ? { colliders } : {}),
+    };
+    if (cfg.atomicV1 && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  } else if (base.buildingMeta && mergedFm) {
+    mergedFm = Object.freeze({ ...mergedFm, colliders, heightM });
+  }
+  const modSpec = cfg.mod.spec;
+  const modAtomic = cfg.mod.atomicSpec;
+  const waterBasin = modSpec?.waterBasin ?? cfg.waterBasin;
+  const out = {
+    ...up,
+    bounds,
+    colliders,
+    allowSubmergedBelowZero: false,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    ...(modSpec ? { spec: modSpec } : {}),
+    ...(cfg.mod.facadePlan ? { facadePlan: cfg.mod.facadePlan } : {}),
+    ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
+    ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
+    ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(cfg.atomicV1 && _isWtHmAtomicV1(modAtomic) ? { atomicSpec: modAtomic } : {}),
+    ...(!cfg.atomicV1 && modAtomic ? { atomicMetadata: modAtomic } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(waterBasin ? { waterBasin } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (!cfg.atomicV1) delete out.atomicSpec;
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+const _WT_HM_DELEGATES = Object.freeze({
+  c1_biome_autumn_pothole_cascade_gorge: Object.freeze({ mod: _wtHmMod0, vs: 0.04, span: Object.freeze([140, 115, 132]), bounds: Object.freeze({ min: Object.freeze({ x: -2.8, y: 0, z: -2.64 }), max: Object.freeze({ x: 2.8, y: 4.6, z: 2.64 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "upper_cliff_pothole_pool", outlineXZ: Object.freeze([Object.freeze([-0.38368, -1.5]), Object.freeze([0.06368, -1.5]), Object.freeze([0.38, -1.18368]), Object.freeze([0.38, -0.73632]), Object.freeze([0.06368, -0.42]), Object.freeze([-0.38368, -0.42]), Object.freeze([-0.7, -0.73632]), Object.freeze([-0.7, -1.18368])]), bottomY: 1.8, levelY: 2.08, rimY: 2.16, waveM: 0.025 }), Object.freeze({ id: "middle_cascade_pothole_pool", outlineXZ: Object.freeze([Object.freeze([-0.11338, -0.26]), Object.freeze([0.43338, -0.26]), Object.freeze([0.82, 0.12662]), Object.freeze([0.82, 0.67338]), Object.freeze([0.43338, 1.06]), Object.freeze([-0.11338, 1.06]), Object.freeze([-0.5, 0.67338]), Object.freeze([-0.5, 0.12662])]), bottomY: 1.08, levelY: 1.36, rimY: 1.44, waveM: 0.025 }), Object.freeze({ id: "lower_gorge_outlet_pothole_pool", outlineXZ: Object.freeze([Object.freeze([-0.49681, 1.06]), Object.freeze([0.01681, 1.06]), Object.freeze([0.38, 1.42319]), Object.freeze([0.38, 1.93681]), Object.freeze([0.01681, 2.3]), Object.freeze([-0.49681, 2.3]), Object.freeze([-0.86, 1.93681]), Object.freeze([-0.86, 1.42319])]), bottomY: 0.36, levelY: 0.64, rimY: 0.72, waveM: 0.025 })]), flows: Object.freeze([Object.freeze({ id: "upper_cliff_feeder_cascade", kind: "cascade", source: Object.freeze([-0.16, 2.66, -1.48]), receiver: "upper_cliff_pothole_pool", landingXZ: Object.freeze([-0.16, -1.42]), widthM: 0.36, spanXZ: Object.freeze([1, 0]) }), Object.freeze({ id: "upper_to_middle_cascade", kind: "cascade", source: Object.freeze([-0.04, 2.12, -0.34]), receiver: "middle_cascade_pothole_pool", landingXZ: Object.freeze([0.02, -0.08]), widthM: 0.4, spanXZ: Object.freeze([1, 0]) }), Object.freeze({ id: "middle_to_lower_cascade", kind: "cascade", source: Object.freeze([-0.1, 1.4, 1.08]), receiver: "lower_gorge_outlet_pothole_pool", landingXZ: Object.freeze([-0.14, 1.24]), widthM: 0.4, spanXZ: Object.freeze([1, 0]) })]) }) }),
+  c1_biome_saltflat_mirror_prism_basin: Object.freeze({ mod: _wtHmMod1, vs: 0.04, span: Object.freeze([140, 82, 140]), bounds: Object.freeze({ min: Object.freeze({ x: -2.8, y: 0, z: -2.8 }), max: Object.freeze({ x: 2.8, y: 3.28, z: 2.8 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "saltflat_mirror_brine_pool", outlineXZ: Object.freeze([Object.freeze([-0.99304, -1.72]), Object.freeze([0.99304, -1.72]), Object.freeze([1.98608, 0]), Object.freeze([0.99304, 1.72]), Object.freeze([-0.99304, 1.72]), Object.freeze([-1.98608, 0])]), bottomY: 0.24, levelY: 0.48, rimY: 0.6, waveM: 0.015 })]), flows: Object.freeze([]) }) }),
+});
+
 export function upgradeBiomesSurfaceWonderEntry(entry) {
+  if (entry?.id && Object.hasOwn(_WT_HM_DELEGATES, entry.id)) {
+    return _upgradeWtHmEntry(entry, _WT_HM_DELEGATES[entry.id]);
+  }
   if (entry?.id && Object.hasOwn(_AT_FW_DELEGATES, entry.id)) {
     return _upgradeAtFwEntry(entry, _AT_FW_DELEGATES[entry.id]);
   }

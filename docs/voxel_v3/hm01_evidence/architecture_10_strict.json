@@ -1,0 +1,205 @@
+{
+  "wave": "HM-01",
+  "waveType": "hearth_mech",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c1_furn_dwarven_bellows_forge_anvil",
+      "modulePath": "hm_01_dwarven_bellows_forge.js",
+      "packDir": "src/content/packs/furnishings",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 60532,
+      "lod1": 22740,
+      "calls": 3,
+      "submitted": {
+        "vertices": 60536,
+        "calls": 4,
+        "triangles": 30268
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c1_furn_masonry_copperpot_cooking_hearth",
+      "modulePath": "hm_01_copperpot_cooking_hearth.js",
+      "packDir": "src/content/packs/furnishings",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 21184,
+      "lod1": 10956,
+      "calls": 3,
+      "submitted": {
+        "vertices": 21184,
+        "calls": 3,
+        "triangles": 10592
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c1_furn_roasting_spit_tavern_hearth",
+      "modulePath": "hm_01_roasting_spit_hearth.js",
+      "packDir": "src/content/packs/furnishings",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 30372,
+      "lod1": 15216,
+      "calls": 3,
+      "submitted": {
+        "vertices": 30372,
+        "calls": 3,
+        "triangles": 15186
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_cst_brine_lift_windwheel",
+      "modulePath": "hm_01_brine_lift_windwheel.js",
+      "packDir": "src/content/packs/maritime/coastal_saltmarsh_and_reefs",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 67532,
+      "lod1": 30784,
+      "calls": 2,
+      "submitted": {
+        "vertices": 68390,
+        "calls": 3,
+        "triangles": 35206
+      },
+      "channels": {
+        "clothParts": 6
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_cst_ironpan_salt_hearth",
+      "modulePath": "hm_01_ironpan_salt_hearth.js",
+      "packDir": "src/content/packs/maritime/coastal_saltmarsh_and_reefs",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 60504,
+      "lod1": 28268,
+      "calls": 2,
+      "submitted": {
+        "vertices": 60504,
+        "calls": 2,
+        "triangles": 30252
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_rdw_mountain_windbreak_hearth",
+      "modulePath": "hm_01_mountain_windbreak_hearth.js",
+      "packDir": "src/content/packs/settlement_layouts/roads_bridges_and_waystations",
+      "stdCategory": "small_props_culinary_relics",
+      "pass": true,
+      "issues": [],
+      "vertices": 41220,
+      "lod1": 17320,
+      "calls": 2,
+      "submitted": {
+        "vertices": 41220,
+        "calls": 2,
+        "triangles": 20610
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_mch_malt_roast_stir_kiln",
+      "modulePath": "hm_01_malt_roast_kiln.js",
+      "packDir": "src/content/packs/premises/artisan_workshops_and_machines",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 108132,
+      "lod1": 32612,
+      "calls": 2,
+      "submitted": {
+        "vertices": 108132,
+        "calls": 2,
+        "triangles": 54066
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_mch_redbrick_glass_kiln",
+      "modulePath": "hm_01_redbrick_glass_kiln.js",
+      "packDir": "src/content/packs/premises/artisan_workshops_and_machines",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 70384,
+      "lod1": 26332,
+      "calls": 3,
+      "submitted": {
+        "vertices": 70384,
+        "calls": 3,
+        "triangles": 35192
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_mch_twin_gear_bellows_forge",
+      "modulePath": "hm_01_twin_gear_bellows_forge.js",
+      "packDir": "src/content/packs/premises/artisan_workshops_and_machines",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 26132,
+      "lod1": 12732,
+      "calls": 3,
+      "submitted": {
+        "vertices": 26132,
+        "calls": 3,
+        "triangles": 13066
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c11_mch_water_drop_forge_hammer",
+      "modulePath": "hm_01_water_drop_forge_hammer.js",
+      "packDir": "src/content/packs/premises/artisan_workshops_and_machines",
+      "stdCategory": "furnishings_and_interiors",
+      "pass": true,
+      "issues": [],
+      "vertices": 46284,
+      "lod1": 17272,
+      "calls": 2,
+      "submitted": {
+        "vertices": 46288,
+        "calls": 3,
+        "triangles": 23144
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

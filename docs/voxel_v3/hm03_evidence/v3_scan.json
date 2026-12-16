@@ -1,0 +1,178 @@
+{
+  "wave": "HM-03",
+  "total": 10,
+  "passed": 10,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c5_furn_smithy_leather_bellows_coal_forge",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        140,
+        125,
+        80
+      ],
+      "exposedColors": 78,
+      "vertices": 84224,
+      "lod1": 28620,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "ebf76a9bc698c69181e66c06c600dfcd9483bc4acc78a28873d8981aff79de5d",
+      "pass": true
+    },
+    {
+      "entryId": "c6_home_brick_wood_pottery_kiln",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        122,
+        132,
+        96
+      ],
+      "exposedColors": 29,
+      "vertices": 47952,
+      "lod1": 20408,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "e59451dc0cf594d203f1ceb9ef53cc8526c485aa10e928d6c3e51517225f8e7d",
+      "pass": true
+    },
+    {
+      "entryId": "c6_home_hearthside_bookcase",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        153,
+        124,
+        48
+      ],
+      "exposedColors": 76,
+      "vertices": 41416,
+      "lod1": 24776,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "c4295cbb36b70c52e471c230340b8d3fdfacbe926776f115861409676426f850",
+      "pass": true
+    },
+    {
+      "entryId": "c6_home_sugar_iron_cauldron_stove",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        108,
+        128,
+        84
+      ],
+      "exposedColors": 28,
+      "vertices": 73492,
+      "lod1": 21732,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "e9235d6fad9b655ec47e582346ee125ad7ad4a57ef02088bd6bca25010623c45",
+      "pass": true
+    },
+    {
+      "entryId": "c8_fest_summer_bonfire_dance_arena",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        143,
+        107,
+        143
+      ],
+      "exposedColors": 32,
+      "vertices": 75744,
+      "lod1": 28340,
+      "calls": 4,
+      "submittedCalls": 5,
+      "sha256": "71dbd87e1014d579236a79dbf1edbe3765516b7d84f75344235d9fab59a155f0",
+      "pass": true
+    },
+    {
+      "entryId": "c8_fest_winter_hot_porridge_shed",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        136,
+        147,
+        86
+      ],
+      "exposedColors": 93,
+      "vertices": 141224,
+      "lod1": 54136,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "810575f58a14a687136b0a3274d122d0b1f6da89685450b65448baaef8f63f57",
+      "pass": true
+    },
+    {
+      "entryId": "c8_lnd_rotted_dam_waterwheel",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        140,
+        89,
+        104
+      ],
+      "exposedColors": 62,
+      "vertices": 69484,
+      "lod1": 35020,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "c7e85feae0accbcdd34d1010abb158f46b37b1561cb80933a4640b44036cbed5",
+      "pass": true
+    },
+    {
+      "entryId": "c8_shop_furn_brick_bread_oven",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        116,
+        132,
+        84
+      ],
+      "exposedColors": 66,
+      "vertices": 33952,
+      "lod1": 18616,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "d21923bc7ac04fcd16baaeafb8a6148d72528ce1bc3635ed6d3311af841c15bc",
+      "pass": true
+    },
+    {
+      "entryId": "c8_str_flatbread_soup_stall",
+      "stdCategory": "furnishings_and_interiors",
+      "voxelSizeMeters": 0.02,
+      "occupiedSpan": [
+        116,
+        128,
+        84
+      ],
+      "exposedColors": 30,
+      "vertices": 76144,
+      "lod1": 25084,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "48f6906e48f291e36842f18706262409920ec8cbf6aee52d0d3810d56798f32a",
+      "pass": true
+    },
+    {
+      "entryId": "c9_clu_warm_unattended_hearth",
+      "stdCategory": "small_props_culinary_relics",
+      "voxelSizeMeters": 0.008,
+      "occupiedSpan": [
+        111,
+        75,
+        97
+      ],
+      "exposedColors": 29,
+      "vertices": 21272,
+      "lod1": 10116,
+      "calls": 3,
+      "submittedCalls": 3,
+      "sha256": "366ca7c0729d2326bee3733a44f75d2b6c752811077695f1d2e83659ff1ffb3c",
+      "pass": true
+    }
+  ]
+}

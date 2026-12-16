@@ -55,6 +55,10 @@ import * as la40StalactiteCurtainArch from './la40_stalactite_curtain_arch.js';
 import * as la40StarRefractionPlinth from './la40_star_refraction_plinth.js';
 import * as at208DwsStrBronzeHydroHatch from './at2_08_dws_str_bronze_hydro_hatch.js';
 import * as at209DwsStrMinecartSwitchTurnout from './at2_09_dws_str_minecart_switch_turnout.js';
+import { upgrade as _wtHmUpgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as _wtHmMod0 from './wt_03_broken_chain_zipline_well.js';
+import * as _wtHmMod1 from './hm_04_counterweight_secret_lift.js';
+import * as _wtHmMod2 from './wt_03_darkriver_siphon_sluice.js';
 
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
 export const PACK_VERSION = '1.0.0';
@@ -908,6 +912,292 @@ const AT_C9_SECRET_SPECS = Object.freeze({
   c9_dws_str_minecart_switch_turnout: atC9SecretSpec(at209DwsStrMinecartSwitchTurnout, [110, 74, 102]),
 });
 
+
+const _WT_HM_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const _wtHmR5 = (n) => +n.toFixed(5);
+
+function _wtHmColor(val, fallback) {
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  if (typeof val === 'string') {
+    const cleaned = val.trim().replace(/^#/, '0x');
+    const parsed = Number.parseInt(cleaned, 16);
+    if (Number.isFinite(parsed)) return parsed;
+  }
+  return fallback;
+}
+
+function _isWtHmAtomicV1(a) {
+  return Boolean(a && typeof a === 'object' && a.version === 1 && ('ports' in a) !== ('item' in a));
+}
+
+function _collectWtHmChildNames(root, out = new Set()) {
+  if (!root || typeof root !== 'object') return out;
+  for (const child of root.children || []) {
+    if (child?.name) out.add(child.name);
+    _collectWtHmChildNames(child, out);
+  }
+  return out;
+}
+
+function _finalizeWtHmHandle(handle, cfg) {
+  if (!handle) return handle;
+  const mod = cfg.mod;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBufLists = [handle.buffers, handle.object3D?.buffers].filter(Array.isArray);
+  if (Number.isFinite(targetMinY) && allBufLists.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const list of allBufLists) {
+      for (const buf of list) {
+        const pos = buf?.positions;
+        if (!pos || scanSeen.has(pos)) continue;
+        scanSeen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          if (pos[i] < bufMinY) bufMinY = pos[i];
+        }
+      }
+    }
+    const deltaY = Number.isFinite(bufMinY) ? targetMinY - bufMinY : 0;
+    if (Math.abs(deltaY) > 1e-4) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const list of allBufLists) {
+        for (const buf of list) {
+          const pos = buf?.positions;
+          if (pos && !seenPos.has(pos)) {
+            seenPos.add(pos);
+            for (let i = 1; i < pos.length; i += 3) pos[i] += deltaY;
+          }
+          if (buf?.bounds?.min && buf.bounds.max && !seenBounds.has(buf.bounds)) {
+            seenBounds.add(buf.bounds);
+            buf.bounds.min.y = _wtHmR5(buf.bounds.min.y + deltaY);
+            buf.bounds.max.y = _wtHmR5(buf.bounds.max.y + deltaY);
+          }
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.max && !seenBounds.has(handle.object3D.bounds)) {
+        seenBounds.add(handle.object3D.bounds);
+        handle.object3D.bounds.min.y = _wtHmR5(handle.object3D.bounds.min.y + deltaY);
+        handle.object3D.bounds.max.y = _wtHmR5(handle.object3D.bounds.max.y + deltaY);
+      }
+      const shiftChildren = (node) => {
+        for (const child of node?.children || []) {
+          const arr = child?.geometry?.attributes?.position?.array;
+          if (arr && !seenPos.has(arr)) {
+            seenPos.add(arr);
+            for (let i = 1; i < arr.length; i += 3) arr[i] += deltaY;
+          }
+          const bb = child?.geometry?.boundingBox;
+          if (bb?.min && bb.max && !seenBounds.has(bb)) {
+            seenBounds.add(bb);
+            bb.min.y = _wtHmR5(bb.min.y + deltaY);
+            bb.max.y = _wtHmR5(bb.max.y + deltaY);
+          }
+          shiftChildren(child);
+        }
+      };
+      shiftChildren(handle.object3D);
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = _collectWtHmChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) =>
+        p &&
+        typeof p.node === 'string' &&
+        _WT_HM_KINETIC_MODES.has(p.mode) &&
+        Array.isArray(p.axis) &&
+        p.axis.length === 3 &&
+        childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticMetadata ?? handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (
+    Array.isArray(handle.glassPanes) &&
+    handle.glassPanes.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || typeof p.color === 'string' || typeof p.tint === 'string'))
+  ) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) => {
+        if (!p) return p;
+        const tint = _wtHmColor(p.tint ?? p.tintHex ?? p.colorHex ?? p.color, 0xffffff);
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+          });
+        }
+        return Object.freeze({ ...p, tint });
+      })
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some(
+      (p) =>
+        p &&
+        ((!Array.isArray(p.position) && Number.isFinite(p.cx)) ||
+          (p.pin !== undefined && p.pin !== 'top' && p.pin !== 'left') ||
+          typeof p.color === 'string' ||
+          typeof p.tint === 'string')
+    )
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        const tint = _wtHmColor(p.tint ?? p.colorHex ?? p.tintHex ?? p.color, 0x962626);
+        const pin = p.pin === 'left' ? 'left' : 'top';
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint,
+            pin,
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return Object.freeze({ ...p, tint, pin });
+      })
+    );
+  }
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.spec) {
+    handle.spec = Object.freeze({
+      id: mod?.entryId || '',
+      voxelSizeMeters: handle.stats?.voxelSizeMeters ?? cfg.vs ?? 0.05,
+      grade: 'v3_mastercraft',
+    });
+  }
+  if (handle.stats && !Number.isFinite(handle.stats.voxelSizeMeters) && Number.isFinite(handle.spec?.voxelSizeMeters)) {
+    handle.stats.voxelSizeMeters = handle.spec.voxelSizeMeters;
+  }
+  if (!handle.grade) handle.grade = handle.spec?.grade || mod?.spec?.grade || 'v3_mastercraft';
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (!handle.kineticMetadata && mod?.kineticMetadata) handle.kineticMetadata = mod.kineticMetadata;
+  if (!handle.facilities && mod?.facilities) handle.facilities = mod.facilities;
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  const rawAtomic = handle.atomicSpec ?? mod?.atomicSpec;
+  if (rawAtomic !== undefined) {
+    if (cfg.atomicV1 && _isWtHmAtomicV1(rawAtomic)) {
+      handle.atomicSpec = rawAtomic;
+    } else {
+      handle.atomicMetadata = handle.atomicMetadata ?? rawAtomic;
+      delete handle.atomicSpec;
+    }
+  }
+  if (cfg.waterLayout) {
+    handle.waterLayout = cfg.waterLayout;
+    delete handle.waterFeatures;
+  }
+  return handle;
+}
+
+function _buildWtHmDelegate(idOrCtx, maybeCtx, cfg) {
+  const opts = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : (maybeCtx || {});
+  const mergedCtx = { ...opts, lodLevel: opts.lodLevel ?? opts.lod ?? 0 };
+  return _finalizeWtHmHandle(cfg.mod.build(mergedCtx), cfg);
+}
+
+function _upgradeWtHmEntry(entry, cfg) {
+  const base = entry.budgetVariant || entry;
+  const up = _wtHmUpgrade(base, (idOrCtx, maybeCtx) => _buildWtHmDelegate(idOrCtx, maybeCtx, cfg), cfg.vs, cfg.span);
+  const bounds = cfg.bounds;
+  const halfW = _wtHmR5((bounds.max.x - bounds.min.x) * 0.5);
+  const halfD = _wtHmR5((bounds.max.z - bounds.min.z) * 0.5);
+  const heightM = _wtHmR5(bounds.max.y - bounds.min.y);
+  let colliders = up.colliders;
+  let buildingMeta = up.buildingMeta;
+  if (base.buildingMeta) {
+    const baseCol = base.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: base.id, floorId: 0, revision: 1, tag: 'structure_solid' };
+    colliders = Object.freeze([
+      Object.freeze({
+        ...baseCol,
+        id: `${base.id}_wthm_solid`,
+        isTrigger: false,
+        bounds,
+      }),
+    ]);
+    buildingMeta = Object.freeze({
+      ...base.buildingMeta,
+      stories: 1,
+      foundationSkirtDepthM: 0,
+      floors: Object.freeze([
+        Object.freeze({
+          ...(base.buildingMeta.floors?.[0] || { id: `${base.id}_floor_0`, kind: 'floor', floorId: 0, walkable: true }),
+          minX: -halfW,
+          maxX: halfW,
+          minZ: -halfD,
+          maxZ: halfD,
+          y: 0,
+        }),
+      ]),
+      colliders,
+      portals: Object.freeze(
+        (base.buildingMeta.portals || []).map((p, idx) =>
+          idx === 0 ? Object.freeze({ ...p, position: Object.freeze({ x: 0, y: 0, z: halfD }) }) : p
+        )
+      ),
+      zeroFloatingVoxelsVerified: true,
+    });
+  }
+  const fmBase = up.furnishingMeta || {};
+  const fmMod = cfg.mod.furnishingMeta || null;
+  let mergedFm = up.furnishingMeta;
+  if (fmMod) {
+    const nextFm = {
+      ...fmBase,
+      ...fmMod,
+      ...(fmBase.functionalSlotType ? { functionalSlotType: fmBase.functionalSlotType } : {}),
+      ...(fmBase.footprintW ? { footprintW: fmBase.footprintW } : {}),
+      ...(fmBase.footprintD ? { footprintD: fmBase.footprintD } : {}),
+      ...(fmBase.heightM ? { heightM: fmBase.heightM } : { heightM }),
+      ...(colliders ? { colliders } : {}),
+    };
+    if (cfg.atomicV1 && !fmMod.storageProfile) delete nextFm.storageProfile;
+    mergedFm = Object.freeze(nextFm);
+  } else if (base.buildingMeta && mergedFm) {
+    mergedFm = Object.freeze({ ...mergedFm, colliders, heightM });
+  }
+  const modSpec = cfg.mod.spec;
+  const modAtomic = cfg.mod.atomicSpec;
+  const waterBasin = modSpec?.waterBasin ?? cfg.waterBasin;
+  const out = {
+    ...up,
+    bounds,
+    colliders,
+    allowSubmergedBelowZero: false,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    ...(modSpec ? { spec: modSpec } : {}),
+    ...(cfg.mod.facadePlan ? { facadePlan: cfg.mod.facadePlan } : {}),
+    ...(cfg.mod.interiorMeta ? { interiorMeta: cfg.mod.interiorMeta } : {}),
+    ...(cfg.mod.facilities ? { facilities: cfg.mod.facilities } : {}),
+    ...(cfg.mod.kineticMetadata ? { kineticMetadata: cfg.mod.kineticMetadata } : {}),
+    ...(cfg.atomicV1 && _isWtHmAtomicV1(modAtomic) ? { atomicSpec: modAtomic } : {}),
+    ...(!cfg.atomicV1 && modAtomic ? { atomicMetadata: modAtomic } : {}),
+    ...(mergedFm ? { furnishingMeta: mergedFm } : {}),
+    ...(mergedFm?.interactionSockets ? { interactionSockets: mergedFm.interactionSockets } : {}),
+    ...(waterBasin ? { waterBasin } : {}),
+    ...(cfg.waterLayout ? { waterLayout: cfg.waterLayout } : {}),
+  };
+  if (!cfg.atomicV1) delete out.atomicSpec;
+  if (cfg.waterLayout) delete out.waterFeatures;
+  return Object.freeze(out);
+}
+
+const _WT_HM_DELEGATES = Object.freeze({
+  c9_dws_str_broken_chain_zipline_well: Object.freeze({ mod: _wtHmMod0, vs: 0.035, span: Object.freeze([112, 108, 128]), bounds: Object.freeze({ min: Object.freeze({ x: -1.96, y: 0, z: -2.24 }), max: Object.freeze({ x: 1.96, y: 3.78, z: 2.24 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "deepwell_bypass_shaft_sump", outlineXZ: Object.freeze([Object.freeze([-0.28167, -1.1]), Object.freeze([0.28167, -1.1]), Object.freeze([0.68, -0.70167]), Object.freeze([0.68, -0.13833]), Object.freeze([0.28167, 0.26]), Object.freeze([-0.28167, 0.26]), Object.freeze([-0.68, -0.13833]), Object.freeze([-0.68, -0.70167])]), bottomY: 0.21, levelY: 0.525, rimY: 1.26, waveM: 0.004 })]), flows: Object.freeze([]) }) }),
+  c9_dws_str_counterweight_secret_lift: Object.freeze({ mod: _wtHmMod1, vs: 0.04, span: Object.freeze([104, 137, 88]), bounds: Object.freeze({ min: Object.freeze({ x: -2.08, y: 0, z: -1.76 }), max: Object.freeze({ x: 2.08, y: 5.48, z: 1.76 }) }) }),
+  c9_dws_str_darkriver_siphon_sluice: Object.freeze({ mod: _wtHmMod2, vs: 0.035, span: Object.freeze([120, 100, 124]), bounds: Object.freeze({ min: Object.freeze({ x: -2.1, y: 0, z: -2.17 }), max: Object.freeze({ x: 2.1, y: 3.5, z: 2.17 }) }), waterLayout: Object.freeze({ version: 2, pools: Object.freeze([Object.freeze({ id: "darkriver_siphon_canal_pool", outlineXZ: Object.freeze([Object.freeze([-0.84, -2.1]), Object.freeze([0.84, -2.1]), Object.freeze([0.84, 2.1]), Object.freeze([-0.84, 2.1])]), bottomY: 0.28, levelY: 0.77, rimY: 1.05, waveM: 0.016 })]), flows: Object.freeze([Object.freeze({ id: "west_siphon_discharge_cascade", kind: "cascade", source: Object.freeze([-0.82, 1.205, 1.26]), receiver: "darkriver_siphon_canal_pool", landingXZ: Object.freeze([-0.7, 1.26]), widthM: 0.28, spanXZ: Object.freeze([0, 1]) }), Object.freeze({ id: "east_siphon_discharge_cascade", kind: "cascade", source: Object.freeze([0.82, 1.205, 1.26]), receiver: "darkriver_siphon_canal_pool", landingXZ: Object.freeze([0.7, 1.26]), widthM: 0.28, spanXZ: Object.freeze([0, 1]) })]) }) }),
+});
+
 export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
   SECRET_SHORTCUT_SPECS.map((spec) => {
     const raw = materializeStructureEntry(spec);
@@ -915,6 +1205,8 @@ export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
     if (laCfg) return upgradeLaC9SecretEntry(raw, laCfg);
     const atCfg = AT_C9_SECRET_SPECS[spec.id];
     if (atCfg) return upgradeAtC9SecretEntry(raw, atCfg);
+    const wtHmCfg = _WT_HM_DELEGATES[spec.id];
+    if (wtHmCfg) return _upgradeWtHmEntry(raw, wtHmCfg);
     return upgradePart3DeepwellEntry(upgradePart1DeepwellEntry(raw));
   })
 );
