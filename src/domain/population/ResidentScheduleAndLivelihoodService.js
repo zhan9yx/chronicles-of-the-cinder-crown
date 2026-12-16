@@ -13,6 +13,15 @@
  */
 
 import { computeDeterministicHash128 } from '../../core/IdentityIds.js';
+import {
+  CANONICAL_DAY_PHASES,
+  DEFAULT_CALENDAR_ID,
+  SECONDS_PER_DAY,
+  deriveCalendarDate,
+  deriveHourOfDayFloat,
+  resolveDayPhase,
+} from '../../time/CalendarRules.js';
+import { readFrame } from '../world/WorldContext.js';
 import { CRAFT_PROFESSIONS_CATALOG } from './HouseholdGraphGenerator.js';
 
 export const TIME_OF_DAY_PHASES_4 = Object.freeze({
@@ -113,14 +122,417 @@ const SALTFLAT_BIOME_TAGS = new Set([
   'salt_marsh',
 ]);
 
+const CANONICAL_PHASE_SET = new Set(CANONICAL_DAY_PHASES);
+const SCHEDULE_AUTHORITIES = new Set(['solo', 'host', 'guest']);
+const CANONICAL_FRAME_KEYS = new Set([
+  'worldId',
+  'authority',
+  'tick',
+  'gameSec',
+  'simMs',
+  'round',
+  'paused',
+  'phase',
+  'hour',
+]);
+
+function hasOwn(obj, key) {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+function compareCodeUnit(a, b) {
+  return a < b ? -1 : a > b ? 1 : 0;
+}
+
+function isPlainObject(value) {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  return proto === Object.prototype || proto === null;
+}
+
+function readOwnField(obj, key) {
+  if (obj === null || typeof obj !== 'object') return { present: false };
+  const desc = Object.getOwnPropertyDescriptor(obj, key);
+  if (!desc) return { present: false };
+  if (!hasOwn(desc, 'value')) return { present: true, accessor: true };
+  return { present: true, accessor: false, value: desc.value };
+}
+
+function isReadonlyClockLike(value) {
+  return (
+    value !== null &&
+    typeof value === 'object' &&
+    typeof value.getState === 'function' &&
+    typeof value.getCalendarDate === 'function' &&
+    typeof value.getTotalGameSeconds === 'function'
+  );
+}
+
+function rejectSchedule(reason) {
+  return Object.freeze({ ok: false, reason });
+}
+
+function validateCanonicalFrame(frame) {
+  if (!frame || typeof frame !== 'object' || Array.isArray(frame)) {
+    return rejectSchedule('invalid_frame');
+  }
+  const okField = readOwnField(frame, 'ok');
+  if (okField.present && !okField.accessor && okField.value === false) {
+    const reasonField = readOwnField(frame, 'reason');
+    const reason =
+      reasonField.present && !reasonField.accessor && typeof reasonField.value === 'string'
+        ? reasonField.value
+        : 'invalid_frame';
+    return rejectSchedule(reason);
+  }
+  if (!isPlainObject(frame)) return rejectSchedule('invalid_frame');
+  const keys = Reflect.ownKeys(frame);
+  if (keys.length !== CANONICAL_FRAME_KEYS.size) return rejectSchedule('invalid_frame');
+  for (let i = 0; i < keys.length; i += 1) {
+    const k = keys[i];
+    if (typeof k !== 'string' || !CANONICAL_FRAME_KEYS.has(k)) {
+      return rejectSchedule('invalid_frame');
+    }
+    const desc = Object.getOwnPropertyDescriptor(frame, k);
+    if (!desc || !hasOwn(desc, 'value') || !desc.enumerable) {
+      return rejectSchedule('invalid_frame');
+    }
+  }
+  const { worldId, authority, tick, gameSec, simMs, round, paused, phase, hour } = frame;
+  if (typeof worldId !== 'string' || worldId.length === 0 || worldId.trim() !== worldId) {
+    return rejectSchedule('invalid_frame');
+  }
+  if (typeof authority !== 'string' || !SCHEDULE_AUTHORITIES.has(authority)) {
+    return rejectSchedule('invalid_frame');
+  }
+  if (!Number.isSafeInteger(tick) || tick < 0) return rejectSchedule('invalid_frame');
+  if (!Number.isSafeInteger(gameSec) || gameSec < 0) return rejectSchedule('invalid_frame');
+  if (typeof simMs !== 'number' || !Number.isFinite(simMs) || simMs < 0) {
+    return rejectSchedule('invalid_frame');
+  }
+  if (round !== null && (!Number.isSafeInteger(round) || round < 0)) {
+    return rejectSchedule('invalid_frame');
+  }
+  if (typeof paused !== 'boolean') return rejectSchedule('invalid_frame');
+  if (typeof phase !== 'string' || !CANONICAL_PHASE_SET.has(phase)) {
+    return rejectSchedule('invalid_frame');
+  }
+  if (typeof hour !== 'number' || !Number.isFinite(hour) || hour < 0 || hour >= 24) {
+    return rejectSchedule('invalid_frame');
+  }
+  const expected = deriveCalendarDate(gameSec, 0, DEFAULT_CALENDAR_ID);
+  if (phase !== expected.phase) return rejectSchedule('invalid_frame');
+  const secDiff = hour * 3600 - expected.secondOfDay;
+  if (secDiff < -1e-6 || secDiff >= 1 + 1e-6) return rejectSchedule('invalid_frame');
+  return {
+    ok: true,
+    worldId,
+    gameSec,
+    hour,
+    paused,
+    secondOfDay: expected.secondOfDay,
+  };
+}
+
+function validateCalendarDate(date) {
+  if (!isPlainObject(date)) return rejectSchedule('invalid_calendar_date');
+  const dayField = readOwnField(date, 'day');
+  const secField = readOwnField(date, 'secondOfDay');
+  const seasonField = readOwnField(date, 'season');
+  const phaseField = readOwnField(date, 'phase');
+  if (
+    !dayField.present ||
+    dayField.accessor ||
+    !secField.present ||
+    secField.accessor ||
+    !seasonField.present ||
+    seasonField.accessor ||
+    (phaseField.present && phaseField.accessor)
+  ) {
+    return rejectSchedule('invalid_calendar_date');
+  }
+  if (!Number.isSafeInteger(dayField.value) || dayField.value < 0) {
+    return rejectSchedule('invalid_calendar_date');
+  }
+  if (
+    !Number.isSafeInteger(secField.value) ||
+    secField.value < 0 ||
+    secField.value >= SECONDS_PER_DAY
+  ) {
+    return rejectSchedule('invalid_calendar_date');
+  }
+  if (typeof seasonField.value !== 'string' || !hasOwn(SEASONS_4, seasonField.value)) {
+    return rejectSchedule('invalid_calendar_date');
+  }
+  if (phaseField.present && phaseField.value !== resolveDayPhase(secField.value)) {
+    return rejectSchedule('invalid_calendar_date');
+  }
+  return {
+    ok: true,
+    day: dayField.value,
+    secondOfDay: secField.value,
+    season: seasonField.value,
+  };
+}
+
+function readClockCalendarMeta(clock) {
+  if (!isReadonlyClockLike(clock)) return null;
+  try {
+    const state = clock.getState();
+    if (!isPlainObject(state)) return null;
+    const epochField = readOwnField(state, 'epochDay');
+    const calField = readOwnField(state, 'calendarId');
+    if (
+      !epochField.present ||
+      epochField.accessor ||
+      !Number.isSafeInteger(epochField.value) ||
+      epochField.value < 0
+    ) {
+      return null;
+    }
+    const calendarId =
+      calField.present && !calField.accessor && calField.value !== undefined
+        ? calField.value
+        : DEFAULT_CALENDAR_ID;
+    if (typeof calendarId !== 'string' || calendarId.length === 0 || calendarId.trim() !== calendarId) {
+      return null;
+    }
+    return { epochDay: epochField.value, calendarId };
+  } catch {
+    return null;
+  }
+}
+
+function resolveScheduleClock(context, defaultHour, defaultWorldId) {
+  if (context === null || context === undefined) {
+    return {
+      ok: true,
+      canonical: false,
+      hour: defaultHour,
+      dayNumber: 1,
+      seasonId: 'spring',
+      gameSeconds: 0,
+      paused: false,
+      worldId: null,
+    };
+  }
+
+  if (isReadonlyClockLike(context)) {
+    const frame = readFrame({
+      worldId: defaultWorldId,
+      authority: 'solo',
+      clock: context,
+      tick: 0,
+      simMs: 0,
+      round: 0,
+    });
+    if (frame.ok === false) return frame;
+    const date = context.getCalendarDate();
+    return {
+      ok: true,
+      canonical: true,
+      hour: frame.hour,
+      dayNumber: date.day + 1,
+      seasonId: normalizeSeasonId(date.season),
+      gameSeconds: frame.gameSec,
+      paused: frame.paused,
+      worldId: frame.worldId,
+    };
+  }
+
+  if (isPlainObject(context)) {
+    const directOk = readOwnField(context, 'ok');
+    if (directOk.present && !directOk.accessor && directOk.value === false) {
+      return validateCanonicalFrame(context);
+    }
+    if (
+      hasOwn(context, 'gameSec') &&
+      hasOwn(context, 'hour') &&
+      hasOwn(context, 'phase') &&
+      hasOwn(context, 'worldId') &&
+      hasOwn(context, 'authority') &&
+      !hasOwn(context, 'frame')
+    ) {
+      const checked = validateCanonicalFrame(context);
+      if (checked.ok === false) return checked;
+      const date = deriveCalendarDate(checked.gameSec, 0, DEFAULT_CALENDAR_ID);
+      return {
+        ok: true,
+        canonical: true,
+        hour: checked.hour,
+        dayNumber: date.day + 1,
+        seasonId: normalizeSeasonId(date.season),
+        gameSeconds: checked.gameSec,
+        paused: checked.paused,
+        worldId: checked.worldId,
+      };
+    }
+    if (
+      hasOwn(context, 'secondOfDay') &&
+      hasOwn(context, 'season') &&
+      hasOwn(context, 'day') &&
+      !hasOwn(context, 'calendarDate') &&
+      !hasOwn(context, 'frame') &&
+      !hasOwn(context, 'clock') &&
+      !hasOwn(context, 'worldClock')
+    ) {
+      const cd = validateCalendarDate(context);
+      if (cd.ok === false) return cd;
+      return {
+        ok: true,
+        canonical: true,
+        hour: deriveHourOfDayFloat(cd.secondOfDay, 0),
+        dayNumber: cd.day + 1,
+        seasonId: normalizeSeasonId(cd.season),
+        gameSeconds: cd.day * SECONDS_PER_DAY + cd.secondOfDay,
+        paused: false,
+        worldId: null,
+      };
+    }
+
+    const frameField = readOwnField(context, 'frame');
+    if (frameField.present && frameField.accessor) return rejectSchedule('invalid_frame');
+    if (frameField.present && frameField.value !== undefined) {
+      const checked = validateCanonicalFrame(frameField.value);
+      if (checked.ok === false) return checked;
+      const clockField = readOwnField(context, 'clock');
+      const worldClockField = readOwnField(context, 'worldClock');
+      if (
+        (clockField.present && clockField.accessor) ||
+        (worldClockField.present && worldClockField.accessor)
+      ) {
+        return rejectSchedule('invalid_clock');
+      }
+      const companionClock =
+        clockField.present && clockField.value !== undefined
+          ? clockField.value
+          : worldClockField.present
+            ? worldClockField.value
+            : undefined;
+      const calField = readOwnField(context, 'calendarDate');
+      if (calField.present && calField.accessor) return rejectSchedule('invalid_calendar_date');
+      let date;
+      if (companionClock !== undefined) {
+        const meta = readClockCalendarMeta(companionClock);
+        if (!meta) return rejectSchedule('invalid_clock');
+        date = deriveCalendarDate(checked.gameSec, meta.epochDay, meta.calendarId);
+      } else if (calField.present && calField.value !== undefined) {
+        const cd = validateCalendarDate(calField.value);
+        if (cd.ok === false || cd.secondOfDay !== checked.secondOfDay) {
+          return rejectSchedule('invalid_calendar_date');
+        }
+        date = cd;
+      } else {
+        date = deriveCalendarDate(checked.gameSec, 0, DEFAULT_CALENDAR_ID);
+      }
+      return {
+        ok: true,
+        canonical: true,
+        hour: checked.hour,
+        dayNumber: date.day + 1,
+        seasonId: normalizeSeasonId(date.season),
+        gameSeconds: checked.gameSec,
+        paused: checked.paused,
+        worldId: checked.worldId,
+      };
+    }
+
+    const clockField = readOwnField(context, 'clock');
+    const worldClockField = readOwnField(context, 'worldClock');
+    if (
+      (clockField.present && clockField.accessor) ||
+      (worldClockField.present && worldClockField.accessor)
+    ) {
+      return rejectSchedule('invalid_clock');
+    }
+    const rawClock =
+      clockField.present && clockField.value !== undefined
+        ? clockField.value
+        : worldClockField.present
+          ? worldClockField.value
+          : undefined;
+    if (rawClock !== undefined) {
+      const worldIdField = readOwnField(context, 'worldId');
+      if (worldIdField.present && worldIdField.accessor) return rejectSchedule('invalid_world_id');
+      const targetWorldId =
+        worldIdField.present && worldIdField.value !== undefined
+          ? worldIdField.value
+          : defaultWorldId;
+      const frame = readFrame({
+        worldId: targetWorldId,
+        authority: 'solo',
+        clock: rawClock,
+        tick: 0,
+        simMs: 0,
+        round: 0,
+      });
+      if (frame.ok === false) return frame;
+      const date = rawClock.getCalendarDate();
+      return {
+        ok: true,
+        canonical: true,
+        hour: frame.hour,
+        dayNumber: date.day + 1,
+        seasonId: normalizeSeasonId(date.season),
+        gameSeconds: frame.gameSec,
+        paused: frame.paused,
+        worldId: frame.worldId,
+      };
+    }
+
+    const calField = readOwnField(context, 'calendarDate');
+    if (calField.present && calField.accessor) return rejectSchedule('invalid_calendar_date');
+    if (calField.present && calField.value !== undefined) {
+      const cd = validateCalendarDate(calField.value);
+      if (cd.ok === false) return cd;
+      const rawGameSec = readOwnField(context, 'gameSeconds');
+      const resolvedSec =
+        rawGameSec.present &&
+        !rawGameSec.accessor &&
+        Number.isFinite(Number(rawGameSec.value))
+          ? Math.max(0, Math.floor(Number(rawGameSec.value)))
+          : cd.day * SECONDS_PER_DAY + cd.secondOfDay;
+      return {
+        ok: true,
+        canonical: true,
+        hour: deriveHourOfDayFloat(cd.secondOfDay, 0),
+        dayNumber: cd.day + 1,
+        seasonId: normalizeSeasonId(cd.season),
+        gameSeconds: resolvedSec,
+        paused: false,
+        worldId: null,
+      };
+    }
+  }
+
+  return {
+    ok: true,
+    canonical: false,
+    hour: context.hourOfDay ?? defaultHour,
+    dayNumber: Math.max(1, Math.floor(Number(context.dayNumber ?? 1))),
+    seasonId: normalizeSeasonId(context.seasonId),
+    gameSeconds: Math.max(0, Math.floor(Number(context.gameSeconds || 0))),
+    paused: false,
+    worldId: null,
+  };
+}
+
 /**
- * Normalizes a numeric hour [0..24) into one of the 4 canonical schedule phases.
+ * Normalizes a numeric hour [0..24) or canonical frame/clock/calendar context into one of the
+ * 4 canonical schedule phases.
  *
- * @param {number} hourOfDay
+ * @param {number | object} hourOfDay
  * @returns {'dawn_prep' | 'day_labor' | 'dusk_tavern' | 'night_rest'}
  */
 export function resolveTimeOfDayPhase(hourOfDay) {
-  const numeric = Number.isFinite(Number(hourOfDay)) ? Number(hourOfDay) : 8;
+  let source = hourOfDay;
+  if (hourOfDay !== null && typeof hourOfDay === 'object' && !Array.isArray(hourOfDay)) {
+    const resolved = resolveScheduleClock(hourOfDay, 8, 'world_local_default');
+    if (resolved.ok === true) {
+      source = resolved.hour;
+    }
+  }
+  const numeric = Number.isFinite(Number(source)) ? Number(source) : 8;
   const h = ((numeric % 24) + 24) % 24;
   if (h >= 5 && h < 8) return 'dawn_prep';
   if (h >= 8 && h < 17) return 'day_labor';
@@ -155,11 +567,14 @@ export function normalizeWeatherId(rawWeatherId, seasonId = 'spring') {
  * @param {string} [clockContext.effectiveStatus]
  */
 export function computeResidentScheduleSlot(resident, clockContext = {}) {
-  const phaseId = resolveTimeOfDayPhase(clockContext.hourOfDay ?? 9);
-  const seasonId = normalizeSeasonId(clockContext.seasonId);
-  const weatherId = normalizeWeatherId(clockContext.weatherId, seasonId);
-  const dayNumber = Math.max(1, Math.floor(Number(clockContext.dayNumber ?? 1)));
-  const status = String(clockContext.effectiveStatus || resident.status || 'active');
+  const resolved = resolveScheduleClock(clockContext, 9, 'world_local_default');
+  if (resolved.ok === false) return resolved;
+  const ctx = clockContext && typeof clockContext === 'object' ? clockContext : {};
+  const phaseId = resolveTimeOfDayPhase(resolved.hour);
+  const seasonId = resolved.seasonId;
+  const weatherId = normalizeWeatherId(ctx.weatherId, seasonId);
+  const dayNumber = resolved.dayNumber;
+  const status = String(ctx.effectiveStatus || resident.status || 'active');
 
   if (status !== 'active') {
     const nonActiveSlot =
@@ -458,9 +873,12 @@ const GOOD_SHORTAGE_TITLE_ZH = Object.freeze({
  * @param {number} [context.dayNumber=1]
  */
 export function evaluateSettlementLivelihoodPressures(settlementGraph, context = {}) {
-  const seasonId = normalizeSeasonId(context.seasonId);
-  const weatherId = normalizeWeatherId(context.weatherId, seasonId);
-  const stateLookup = context.actorStatesById;
+  const resolved = resolveScheduleClock(context, 9, 'world_local_default');
+  if (resolved.ok === false) return resolved;
+  const ctx = context && typeof context === 'object' ? context : {};
+  const seasonId = resolved.seasonId;
+  const weatherId = normalizeWeatherId(ctx.weatherId, seasonId);
+  const stateLookup = ctx.actorStatesById;
 
   const getActorStatus = (actorId) => {
     if (!stateLookup) return 'active';
@@ -838,18 +1256,35 @@ export class ResidentScheduleAndLivelihoodService {
    * @param {Record<string, string>} [params.weatherByRegion]
    * @param {string} [params.defaultWeatherId]
    */
-  advanceClock({
-    settlementGraphs,
-    actorStatesById = new Map(),
-    gameSeconds = 0,
-    hourOfDay = 8,
-    dayNumber = 1,
-    seasonId = 'spring',
-    weatherByRegion = {},
-    defaultWeatherId,
-  }) {
-    const cleanSeason = normalizeSeasonId(seasonId);
-    const cleanSeconds = Math.max(0, Math.floor(Number(gameSeconds || 0)));
+  advanceClock(params = {}) {
+    const safeParams = params && typeof params === 'object' ? params : {};
+    const resolved = resolveScheduleClock(safeParams, 8, this.worldId);
+    if (resolved.ok === false) return resolved;
+    if (resolved.worldId !== null && resolved.worldId !== this.worldId) {
+      return rejectSchedule('cross_world_frame');
+    }
+
+    const {
+      settlementGraphs,
+      actorStatesById = new Map(),
+      weatherByRegion = {},
+      defaultWeatherId,
+    } = safeParams;
+    const cleanSeason = resolved.seasonId;
+    const cleanSeconds = resolved.gameSeconds;
+    const resolvedHour = resolved.hour;
+    const resolvedDayNumber = resolved.dayNumber;
+    const resolvedPhaseId = resolveTimeOfDayPhase(resolvedHour);
+
+    if (resolved.paused) {
+      return Object.freeze({
+        changedCount: 0,
+        seasonId: cleanSeason,
+        phaseId: resolvedPhaseId,
+        operationsByRegion: Object.freeze({}),
+        regionDeltaPatches: Object.freeze([]),
+      });
+    }
 
     /** @type {Map<string, Array<object>>} */
     const pendingOpsByRegion = new Map();
@@ -867,8 +1302,8 @@ export class ResidentScheduleAndLivelihoodService {
       for (const resident of graph.residents) {
         const actorState = actorStatesById.get(resident.actorId);
         const slot = computeResidentScheduleSlot(resident, {
-          hourOfDay,
-          dayNumber,
+          hourOfDay: resolvedHour,
+          dayNumber: resolvedDayNumber,
           seasonId: cleanSeason,
           weatherId: regionWeather,
           effectiveStatus: actorState?.status || resident.status,
@@ -901,7 +1336,7 @@ export class ResidentScheduleAndLivelihoodService {
         actorStatesById,
         seasonId: cleanSeason,
         weatherId: regionWeather,
-        dayNumber,
+        dayNumber: resolvedDayNumber,
       });
       this._livelihoodBySettlementId.set(graph.settlementId, report);
     }
@@ -910,7 +1345,12 @@ export class ResidentScheduleAndLivelihoodService {
     /** @type {Record<string, ReadonlyArray<object>>} */
     const operationsByRegion = {};
 
-    for (const [regionId, rawTransitions] of pendingOpsByRegion.entries()) {
+    const sortedRegionIds = Array.from(pendingOpsByRegion.keys()).sort(compareCodeUnit);
+    for (const regionId of sortedRegionIds) {
+      const rawTransitions = pendingOpsByRegion
+        .get(regionId)
+        .slice()
+        .sort((a, b) => compareCodeUnit(a.resident.actorId, b.resident.actorId));
       const fromRevision = this._revisionByRegionId.get(regionId) || 0;
       const baseHash =
         this._hashByRegionId.get(regionId) ||
@@ -980,7 +1420,7 @@ export class ResidentScheduleAndLivelihoodService {
     return Object.freeze({
       changedCount,
       seasonId: cleanSeason,
-      phaseId: resolveTimeOfDayPhase(hourOfDay),
+      phaseId: resolvedPhaseId,
       operationsByRegion: Object.freeze(operationsByRegion),
       regionDeltaPatches: Object.freeze(regionDeltaPatches),
     });
