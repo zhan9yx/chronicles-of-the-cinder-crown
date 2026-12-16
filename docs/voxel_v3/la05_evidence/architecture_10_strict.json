@@ -1,0 +1,793 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA05-capital10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "lowReliefCount": 0,
+    "invalidShellCount": 0,
+    "hybridBudgetViolations": 0,
+    "invalidLod1Count": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c9_cap_dc_sun_crown_chancery",
+      "shortName": "sun_crown_chancery",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_sun_crown_chancery.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -7.4609,
+          "y": -1.0937,
+          "z": -6.6797
+        },
+        "max": {
+          "x": 7.4609,
+          "y": 15.9376,
+          "z": 6.6797
+        }
+      },
+      "lod0Vertices": 375484,
+      "lod1Vertices": 169004,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 376752,
+        "calls": 5,
+        "triangles": 189724
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 31
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 364.588,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 111.896,
+            "relief": 0.7,
+            "contrast": 0.246,
+            "blankM": 0.859
+          },
+          "rear": {
+            "areaM2": 111.896,
+            "relief": 0.657,
+            "contrast": 0.28,
+            "blankM": 1.016
+          },
+          "left": {
+            "areaM2": 70.398,
+            "relief": 0.618,
+            "contrast": 0.304,
+            "blankM": 1.016
+          },
+          "right": {
+            "areaM2": 70.398,
+            "relief": 0.618,
+            "contrast": 0.305,
+            "blankM": 1.016
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_dc_sundial_obelisk_fountain",
+      "shortName": "sundial_obelisk_fountain",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_sundial_obelisk_fountain.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.4688,
+          "y": -0.875,
+          "z": -5.4688
+        },
+        "max": {
+          "x": 5.4688,
+          "y": 11.5625,
+          "z": 5.4688
+        }
+      },
+      "lod0Vertices": 111604,
+      "lod1Vertices": 48116,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 112240,
+        "calls": 5,
+        "triangles": 56794
+      },
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 16
+      },
+      "waterBasin": {
+        "lowerBasin": {
+          "shape": "octagonal",
+          "radiusMeters": 2.5,
+          "bedY": -0.25,
+          "rimY": 0.625,
+          "reservedWaterLevelY": 0.3125
+        },
+        "upperTrough": {
+          "shape": "octagonal",
+          "radiusMeters": 1.1875,
+          "bedY": 0.875,
+          "rimY": 1.375,
+          "reservedWaterLevelY": 1.25
+        },
+        "spouts": [
+          {
+            "dir": "north",
+            "position": [
+              0,
+              1.3125,
+              -1.3125
+            ]
+          },
+          {
+            "dir": "south",
+            "position": [
+              0,
+              1.3125,
+              1.3125
+            ]
+          },
+          {
+            "dir": "west",
+            "position": [
+              -1.3125,
+              1.3125,
+              0
+            ]
+          },
+          {
+            "dir": "east",
+            "position": [
+              1.3125,
+              1.3125,
+              0
+            ]
+          }
+        ],
+        "hasBakedWaterVoxels": false
+      },
+      "survey": {
+        "areaM2": 91.57,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 22.957,
+            "relief": 0.567,
+            "contrast": 0.151,
+            "blankM": 0.938
+          },
+          "rear": {
+            "areaM2": 22.957,
+            "relief": 0.582,
+            "contrast": 0.149,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 22.828,
+            "relief": 0.564,
+            "contrast": 0.154,
+            "blankM": 1
+          },
+          "right": {
+            "areaM2": 22.828,
+            "relief": 0.567,
+            "contrast": 0.152,
+            "blankM": 1
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_dc_knights_concord_keep",
+      "shortName": "knights_concord_keep",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_knights_concord_keep.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -7.9688,
+          "y": -1.0937,
+          "z": -6.1719
+        },
+        "max": {
+          "x": 7.9688,
+          "y": 14.1407,
+          "z": 6.1719
+        }
+      },
+      "lod0Vertices": 383236,
+      "lod1Vertices": 176860,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 384230,
+        "calls": 4,
+        "triangles": 193126
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 34
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 412.622,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 124.927,
+            "relief": 0.627,
+            "contrast": 0.039,
+            "blankM": 1.25
+          },
+          "rear": {
+            "areaM2": 124.927,
+            "relief": 0.59,
+            "contrast": 0.053,
+            "blankM": 1.797
+          },
+          "left": {
+            "areaM2": 81.384,
+            "relief": 0.666,
+            "contrast": 0.035,
+            "blankM": 1.016
+          },
+          "right": {
+            "areaM2": 81.384,
+            "relief": 0.666,
+            "contrast": 0.03,
+            "blankM": 1.016
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_dc_vaulted_grain_arcade",
+      "shortName": "vaulted_grain_arcade",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_vaulted_grain_arcade.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.3438,
+          "y": -0.875,
+          "z": -4.125
+        },
+        "max": {
+          "x": 5.3438,
+          "y": 8.3125,
+          "z": 4.125
+        }
+      },
+      "lod0Vertices": 238556,
+      "lod1Vertices": 100916,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 239510,
+        "calls": 5,
+        "triangles": 120766
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 168.422,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 51.676,
+            "relief": 0.644,
+            "contrast": 0.319,
+            "blankM": 1
+          },
+          "rear": {
+            "areaM2": 51.676,
+            "relief": 0.545,
+            "contrast": 0.415,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 32.535,
+            "relief": 0.664,
+            "contrast": 0.3,
+            "blankM": 0.313
+          },
+          "right": {
+            "areaM2": 32.535,
+            "relief": 0.664,
+            "contrast": 0.298,
+            "blankM": 0.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_dc_belfry_tapestry_atelier",
+      "shortName": "belfry_tapestry_atelier",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_belfry_tapestry_atelier.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -0.875,
+          "z": -4.0625
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 14.25,
+          "z": 4.0625
+        }
+      },
+      "lod0Vertices": 223212,
+      "lod1Vertices": 107268,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 224476,
+        "calls": 5,
+        "triangles": 113586
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 30
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 185.07,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 56.273,
+            "relief": 0.767,
+            "contrast": 0.165,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 56.273,
+            "relief": 0.714,
+            "contrast": 0.226,
+            "blankM": 0.563
+          },
+          "left": {
+            "areaM2": 36.262,
+            "relief": 0.665,
+            "contrast": 0.247,
+            "blankM": 0.375
+          },
+          "right": {
+            "areaM2": 36.262,
+            "relief": 0.665,
+            "contrast": 0.246,
+            "blankM": 0.375
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_dc_twin_arch_rivergate",
+      "shortName": "twin_arch_rivergate",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_twin_arch_rivergate.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 2,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -8.7891,
+          "y": -1.0937,
+          "z": -5.6641
+        },
+        "max": {
+          "x": 8.7891,
+          "y": 16.0157,
+          "z": 5.6641
+        }
+      },
+      "lod0Vertices": 216836,
+      "lod1Vertices": 97544,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 218108,
+        "calls": 5,
+        "triangles": 110402
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 32
+      },
+      "waterBasin": {
+        "bedY": -0.8594,
+        "rimY": 0.3125,
+        "reservedWaterLevelY": -0.2344,
+        "minZ": -5.625,
+        "maxZ": 5.625,
+        "westChannel": {
+          "centerX": -2.5,
+          "minX": -4.375,
+          "maxX": -0.625,
+          "archSpringY": 2.1875,
+          "archCrownY": 3.9844
+        },
+        "eastChannel": {
+          "centerX": 2.5,
+          "minX": 0.625,
+          "maxX": 4.375,
+          "archSpringY": 2.1875,
+          "archCrownY": 3.9844
+        },
+        "cutwaterPier": {
+          "centerX": 0,
+          "halfWidthMeters": 0.625,
+          "upstreamTipZ": -5.1563,
+          "downstreamTipZ": 5.1563
+        },
+        "hasBakedWaterVoxels": false
+      },
+      "survey": {
+        "areaM2": 361.254,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 107.568,
+            "relief": 0.524,
+            "contrast": 0.111,
+            "blankM": 1.25
+          },
+          "rear": {
+            "areaM2": 107.568,
+            "relief": 0.524,
+            "contrast": 0.111,
+            "blankM": 1.25
+          },
+          "left": {
+            "areaM2": 73.059,
+            "relief": 0.606,
+            "contrast": 0.062,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 73.059,
+            "relief": 0.606,
+            "contrast": 0.062,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_wb_rootwoven_council_spire",
+      "shortName": "rootwoven_council_spire",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_rootwoven_council_spire.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -6.6016,
+          "y": -1.0937,
+          "z": -6.9922
+        },
+        "max": {
+          "x": 6.6016,
+          "y": 17.2657,
+          "z": 6.9922
+        }
+      },
+      "lod0Vertices": 342600,
+      "lod1Vertices": 157256,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 343880,
+        "calls": 4,
+        "triangles": 173288
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 34
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 382.422,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 95.435,
+            "relief": 0.823,
+            "contrast": 0.033,
+            "blankM": 0.469
+          },
+          "rear": {
+            "areaM2": 95.435,
+            "relief": 0.815,
+            "contrast": 0.033,
+            "blankM": 0.469
+          },
+          "left": {
+            "areaM2": 95.776,
+            "relief": 0.817,
+            "contrast": 0.043,
+            "blankM": 0.469
+          },
+          "right": {
+            "areaM2": 95.776,
+            "relief": 0.818,
+            "contrast": 0.043,
+            "blankM": 0.469
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_wb_canopy_lantern_bridge",
+      "shortName": "canopy_lantern_bridge",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_canopy_lantern_bridge.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -6.2813,
+          "y": -0.875,
+          "z": -2.4063
+        },
+        "max": {
+          "x": 6.2813,
+          "y": 7.4375,
+          "z": 2.4063
+        }
+      },
+      "lod0Vertices": 266336,
+      "lod1Vertices": 89728,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 266972,
+        "calls": 5,
+        "triangles": 134160
+      },
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 90.742,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 33.734,
+            "relief": 0.672,
+            "contrast": 0.229,
+            "blankM": 0.813
+          },
+          "rear": {
+            "areaM2": 33.734,
+            "relief": 0.672,
+            "contrast": 0.23,
+            "blankM": 0.813
+          },
+          "left": {
+            "areaM2": 11.637,
+            "relief": 0.567,
+            "contrast": 0.385,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 11.637,
+            "relief": 0.567,
+            "contrast": 0.372,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_wb_lattice_flora_conservatory",
+      "shortName": "lattice_flora_conservatory",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_lattice_flora_conservatory.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -6.9141,
+          "y": -1.0937,
+          "z": -5.3516
+        },
+        "max": {
+          "x": 6.9141,
+          "y": 15.7813,
+          "z": 5.3516
+        }
+      },
+      "lod0Vertices": 321428,
+      "lod1Vertices": 141492,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 322438,
+        "calls": 5,
+        "triangles": 162230
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 38
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 262.804,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 74.719,
+            "relief": 0.805,
+            "contrast": 0.151,
+            "blankM": 0.547
+          },
+          "rear": {
+            "areaM2": 74.719,
+            "relief": 0.805,
+            "contrast": 0.148,
+            "blankM": 0.547
+          },
+          "left": {
+            "areaM2": 56.683,
+            "relief": 0.84,
+            "contrast": 0.128,
+            "blankM": 0.469
+          },
+          "right": {
+            "areaM2": 56.683,
+            "relief": 0.839,
+            "contrast": 0.126,
+            "blankM": 0.469
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c9_cap_wb_silvermirror_moon_pavilion",
+      "shortName": "silvermirror_moon_pavilion",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la05_silvermirror_moon_pavilion.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -0.875,
+          "z": -5.2188
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 11.4375,
+          "z": 5.2188
+        }
+      },
+      "lod0Vertices": 265420,
+      "lod1Vertices": 99344,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 266628,
+        "calls": 5,
+        "triangles": 134662
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 16
+      },
+      "waterBasin": {
+        "coordinateSpace": "local_meters",
+        "dryCavityBaked": true,
+        "ringMirrorPool": {
+          "shape": "octagonal_annulus",
+          "center": [
+            0,
+            0
+          ],
+          "innerRadiusMeters": 4,
+          "outerRadiusMeters": 4.75,
+          "floorY": -0.25,
+          "rimY": 0.25,
+          "waterSurfaceY": 0.125
+        },
+        "centralMoonBasin": {
+          "shape": "circle",
+          "center": [
+            0,
+            0
+          ],
+          "innerRadiusMeters": 1.125,
+          "outerRadiusMeters": 1.375,
+          "floorY": 0.1875,
+          "rimY": 0.625,
+          "waterSurfaceY": 0.53125
+        }
+      },
+      "survey": {
+        "areaM2": 87.314,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 21.977,
+            "relief": 0.709,
+            "contrast": 0.184,
+            "blankM": 0.313
+          },
+          "rear": {
+            "areaM2": 21.977,
+            "relief": 0.709,
+            "contrast": 0.183,
+            "blankM": 0.313
+          },
+          "left": {
+            "areaM2": 21.68,
+            "relief": 0.716,
+            "contrast": 0.176,
+            "blankM": 0.188
+          },
+          "right": {
+            "areaM2": 21.68,
+            "relief": 0.716,
+            "contrast": 0.177,
+            "blankM": 0.188
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

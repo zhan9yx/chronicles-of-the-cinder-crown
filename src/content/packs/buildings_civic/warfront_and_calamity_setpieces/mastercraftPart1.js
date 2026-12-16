@@ -21,6 +21,16 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la14FrontlineCommandCamp from './la14_frontline_command_camp.js';
+import * as la14BeaconSignalTower from './la14_beacon_signal_tower.js';
+import * as la14FieldTriagePavilion from './la14_field_triage_pavilion.js';
+import * as la14PatrolWatchPost from './la14_patrol_watch_post.js';
+import * as la14CalamityObservatoryPavilion from './la14_calamity_observatory_pavilion.js';
+import * as la14AlarmBronzeBelfry from './la14_alarm_bronze_belfry.js';
+import * as la14RefugeeReliefShelter from './la14_refugee_relief_shelter.js';
+import * as la14PostwarRepairScaffolding from './la14_postwar_repair_scaffolding.js';
+import * as la14PorridgeCauldronShed from './la14_porridge_cauldron_shed.js';
+import * as la14DonationSupplyDepot from './la14_donation_supply_depot.js';
 
 const BLDG_VS = 0.0625;
 const PROP_VS = 0.0075;
@@ -1708,69 +1718,103 @@ function buildOrdnanceCrateStack(id, ctx) {
 // ============================================================================
 // Exact measured LOD0 occupied spans [spanX, spanY, spanZ]
 // ============================================================================
+const WAR_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function finalizeWarfrontLaHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && WAR_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+    );
+  }
+  return handle;
+}
+
+function la14WarfrontSpec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? BLDG_VS;
+  return {
+    isLa14: true,
+    vs,
+    submerged: true,
+    minY: +(mod.spec.minY ?? -(mod.spec.grade * vs)).toFixed(5),
+    span,
+    laSpec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeWarfrontLaHandle(mod.build(id, ctx), mod),
+  };
+}
+
 export const PART1_MASTERCRAFT_SPECS = Object.freeze({
-  c8_war_beacon_signal_tower: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [132, 182, 124],
-    build: buildBeaconSignalTower,
-  },
-  c8_war_patrol_watch_post: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [156, 162, 108],
-    build: buildPatrolWatchPost,
-  },
-  c8_war_alarm_bronze_belfry: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [122, 173, 120],
-    build: buildAlarmBronzeBelfry,
-  },
-  c8_war_postwar_repair_scaffolding: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [182, 151, 102],
-    build: buildPostwarRepairScaffolding,
-  },
-  c8_war_frontline_command_camp: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [162, 127, 140],
-    build: buildFrontlineCommandCamp,
-  },
-  c8_war_field_triage_pavilion: {
-    vs: BLDG_VS,
-    submerged: true,
-    clothParts: TRIAGE_CLOTH_PARTS,
-    span: [156, 117, 124],
-    build: buildFieldTriagePavilion,
-  },
-  c8_war_calamity_observatory_pavilion: {
-    vs: BLDG_VS,
-    submerged: true,
-    clothParts: OBSERVATORY_CLOTH_PARTS,
-    span: [143, 145, 143],
-    build: buildCalamityObservatoryPavilion,
-  },
-  c8_war_refugee_relief_shelter: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [190, 115, 106],
-    build: buildRefugeeReliefShelter,
-  },
-  c8_war_porridge_cauldron_shed: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [138, 131, 126],
-    build: buildPorridgeCauldronShed,
-  },
-  c8_war_donation_supply_depot: {
-    vs: BLDG_VS,
-    submerged: true,
-    span: [162, 137, 119],
-    build: buildDonationSupplyDepot,
-  },
+  c8_war_beacon_signal_tower: la14WarfrontSpec(la14BeaconSignalTower, [117, 210, 135]),
+  c8_war_patrol_watch_post: la14WarfrontSpec(la14PatrolWatchPost, [121, 192, 143]),
+  c8_war_alarm_bronze_belfry: la14WarfrontSpec(la14AlarmBronzeBelfry, [131, 222, 133]),
+  c8_war_postwar_repair_scaffolding: la14WarfrontSpec(la14PostwarRepairScaffolding, [181, 152, 160]),
+  c8_war_frontline_command_camp: la14WarfrontSpec(la14FrontlineCommandCamp, [193, 178, 141]),
+  c8_war_field_triage_pavilion: la14WarfrontSpec(la14FieldTriagePavilion, [207, 134, 171]),
+  c8_war_calamity_observatory_pavilion: la14WarfrontSpec(la14CalamityObservatoryPavilion, [125, 185, 125]),
+  c8_war_refugee_relief_shelter: la14WarfrontSpec(la14RefugeeReliefShelter, [183, 130, 135]),
+  c8_war_porridge_cauldron_shed: la14WarfrontSpec(la14PorridgeCauldronShed, [157, 145, 146]),
+  c8_war_donation_supply_depot: la14WarfrontSpec(la14DonationSupplyDepot, [183, 183, 139]),
   c8_war_iron_spike_chevaux: {
     vs: PROP_VS,
     span: [136, 82, 73],
@@ -1893,8 +1937,8 @@ export function upgradeWarfrontPart1Entry(entry) {
   const [w, totalH, d] = spec.span.map((n) => +(n * spec.vs).toFixed(5));
   const halfW = +(w / 2).toFixed(5);
   const halfD = +(d / 2).toFixed(5);
-  const minY = -SUB_SHIFT_M;
-  const maxY = +(totalH - SUB_SHIFT_M).toFixed(5);
+  const minY = spec.minY ?? -SUB_SHIFT_M;
+  const maxY = +(totalH + minY).toFixed(5);
   const bounds = Object.freeze({
     min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
     max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
@@ -1908,7 +1952,17 @@ export function upgradeWarfrontPart1Entry(entry) {
     maxY,
     doorClearWidthM
   );
-  const foundationMeta = makeSlopeFoundationMeta(halfW, halfD);
+  const foundationMeta = spec.isLa14
+    ? Object.freeze({
+        skirtDepthMeters: +(-minY).toFixed(4),
+        slopeAnchors: Object.freeze([
+          Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: halfW, y: minY, z: -halfD }),
+          Object.freeze({ x: -halfW, y: minY, z: halfD }),
+          Object.freeze({ x: halfW, y: minY, z: halfD }),
+        ]),
+      })
+    : makeSlopeFoundationMeta(halfW, halfD);
   const overrides = {
     allowSubmergedBelowZero: true,
     bounds,
@@ -1918,6 +1972,15 @@ export function upgradeWarfrontPart1Entry(entry) {
       ? { buildingMeta: rebuildSubmergedBuildingMeta(entry.buildingMeta, halfW, halfD, minY, maxY) }
       : {}),
     ...(spec.clothParts ? { clothParts: spec.clothParts } : {}),
+    ...(spec.isLa14
+      ? {
+          interiorMode: 'procedural',
+          spec: spec.laSpec,
+          facadePlan: spec.facadePlan,
+          interiorMeta: spec.interiorMeta,
+          ...(spec.laSpec.waterBasin ? { waterBasin: spec.laSpec.waterBasin } : {}),
+        }
+      : {}),
   };
   return upgrade(entry, spec.build, spec.vs, spec.span, overrides);
 }

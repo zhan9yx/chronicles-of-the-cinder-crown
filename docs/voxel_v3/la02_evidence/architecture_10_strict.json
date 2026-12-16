@@ -1,0 +1,727 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA02-civic10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "lowReliefCount": 0,
+    "invalidShellCount": 0,
+    "hybridBudgetViolations": 0,
+    "invalidLod1Count": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c1_civic_adventurer_guild_grand_headquarters",
+      "shortName": "adventurer_guild_headquarters",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/la02_adventurer_guild_headquarters.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -8.7891,
+          "y": -1.0937,
+          "z": -6.2891
+        },
+        "max": {
+          "x": 8.7891,
+          "y": 16.4844,
+          "z": 6.2891
+        }
+      },
+      "lod0Vertices": 337816,
+      "lod1Vertices": 170404,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 338786,
+        "calls": 5,
+        "triangles": 170404
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 28
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 414.818,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 128.314,
+            "relief": 0.717,
+            "contrast": 0.157,
+            "blankM": 1.563
+          },
+          "rear": {
+            "areaM2": 128.314,
+            "relief": 0.626,
+            "contrast": 0.214,
+            "blankM": 1.953
+          },
+          "left": {
+            "areaM2": 79.095,
+            "relief": 0.645,
+            "contrast": 0.243,
+            "blankM": 1.641
+          },
+          "right": {
+            "areaM2": 79.095,
+            "relief": 0.792,
+            "contrast": 0.133,
+            "blankM": 0.547
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_morningstar_stepped_vault_auction_hall",
+      "shortName": "morningstar_auction_hall",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/la02_morningstar_auction_hall.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -9.0234,
+          "y": -1.0937,
+          "z": -7.6563
+        },
+        "max": {
+          "x": 9.0234,
+          "y": 15.8594,
+          "z": 7.6563
+        }
+      },
+      "lod0Vertices": 390272,
+      "lod1Vertices": 152304,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 391386,
+        "calls": 5,
+        "triangles": 196704
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 64
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 489.942,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 142.31,
+            "relief": 0.489,
+            "contrast": 0.185,
+            "blankM": 1.484
+          },
+          "rear": {
+            "areaM2": 142.31,
+            "relief": 0.575,
+            "contrast": 0.189,
+            "blankM": 1.797
+          },
+          "left": {
+            "areaM2": 102.661,
+            "relief": 0.609,
+            "contrast": 0.185,
+            "blankM": 1.875
+          },
+          "right": {
+            "areaM2": 102.661,
+            "relief": 0.609,
+            "contrast": 0.185,
+            "blankM": 1.875
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_brocade_silk_couture_atelier",
+      "shortName": "brocade_silk_couture_atelier",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/la02_brocade_silk_couture_atelier.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -5.7813,
+          "y": -0.875,
+          "z": -4.375
+        },
+        "max": {
+          "x": 5.7813,
+          "y": 12.875,
+          "z": 4.375
+        }
+      },
+      "lod0Vertices": 311268,
+      "lod1Vertices": 147000,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 312302,
+        "calls": 5,
+        "triangles": 157162
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 44
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 251.774,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 73.379,
+            "relief": 0.792,
+            "contrast": 0.124,
+            "blankM": 0.313
+          },
+          "rear": {
+            "areaM2": 73.379,
+            "relief": 0.751,
+            "contrast": 0.151,
+            "blankM": 0.5
+          },
+          "left": {
+            "areaM2": 52.508,
+            "relief": 0.645,
+            "contrast": 0.224,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 52.508,
+            "relief": 0.645,
+            "contrast": 0.217,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_three_story_banquet_grand_tavern",
+      "shortName": "three_story_banquet_tavern",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/la02_three_story_banquet_tavern.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -7.6563,
+          "y": -1.0937,
+          "z": -6.0938
+        },
+        "max": {
+          "x": 7.6563,
+          "y": 13.7501,
+          "z": 6.0938
+        }
+      },
+      "lod0Vertices": 269860,
+      "lod1Vertices": 136860,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 270814,
+        "calls": 4,
+        "triangles": 136418
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 24
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 403.98,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 120.569,
+            "relief": 0.662,
+            "contrast": 0.022,
+            "blankM": 1.016
+          },
+          "rear": {
+            "areaM2": 120.569,
+            "relief": 0.482,
+            "contrast": 0.018,
+            "blankM": 1.953
+          },
+          "left": {
+            "areaM2": 81.421,
+            "relief": 0.596,
+            "contrast": 0.02,
+            "blankM": 2.031
+          },
+          "right": {
+            "areaM2": 81.421,
+            "relief": 0.596,
+            "contrast": 0.018,
+            "blankM": 2.031
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_greyharbor_gantry_drydock_shipyard",
+      "shortName": "greyharbor_drydock_shipyard",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/la02_greyharbor_drydock_shipyard.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 3,
+      "rooms": 3,
+      "bounds": {
+        "min": {
+          "x": -8.8672,
+          "y": -1.0937,
+          "z": -7.0313
+        },
+        "max": {
+          "x": 8.8672,
+          "y": 14.2188,
+          "z": 7.0313
+        }
+      },
+      "lod0Vertices": 369968,
+      "lod1Vertices": 164536,
+      "voxelDrawCalls": 4,
+      "submitted": {
+        "vertices": 370402,
+        "calls": 6,
+        "triangles": 185538
+      },
+      "channels": {
+        "kineticParts": 1,
+        "clothParts": 2,
+        "glassPanes": 37
+      },
+      "waterBasin": {
+        "cells": {
+          "x0": 25,
+          "x1": 111,
+          "z0": 37,
+          "z1": 165,
+          "floorY": 3,
+          "waterLevelY": 11,
+          "rimY": 14
+        },
+        "sluiceGate": {
+          "x0": 36,
+          "x1": 100,
+          "z0": 166,
+          "z1": 178,
+          "sillY": 4,
+          "grooveZ": 171
+        },
+        "floorYMeters": -0.85938,
+        "waterLevelYMeters": -0.23438,
+        "rimYMeters": 0,
+        "widthMeters": 6.79688,
+        "lengthMeters": 10.07813
+      },
+      "survey": {
+        "areaM2": 370.544,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 72.668,
+            "relief": 0.785,
+            "contrast": 0.175,
+            "blankM": 0.469
+          },
+          "rear": {
+            "areaM2": 72.668,
+            "relief": 0.653,
+            "contrast": 0.293,
+            "blankM": 0.703
+          },
+          "left": {
+            "areaM2": 112.604,
+            "relief": 0.721,
+            "contrast": 0.187,
+            "blankM": 1.797
+          },
+          "right": {
+            "areaM2": 112.604,
+            "relief": 0.691,
+            "contrast": 0.258,
+            "blankM": 1.797
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_astral_orrery_alchemical_spire",
+      "shortName": "astral_orrery_alchemical_spire",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/la02_astral_orrery_alchemical_spire.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 4,
+      "rooms": 4,
+      "bounds": {
+        "min": {
+          "x": -4.2188,
+          "y": -0.875,
+          "z": -4.0938
+        },
+        "max": {
+          "x": 4.2188,
+          "y": 15,
+          "z": 4.0938
+        }
+      },
+      "lod0Vertices": 350908,
+      "lod1Vertices": 152120,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 351096,
+        "calls": 4,
+        "triangles": 175548
+      },
+      "channels": {
+        "glassPanes": 47
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 254.852,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 60.324,
+            "relief": 0.789,
+            "contrast": 0.157,
+            "blankM": 0.375
+          },
+          "rear": {
+            "areaM2": 60.324,
+            "relief": 0.786,
+            "contrast": 0.158,
+            "blankM": 0.375
+          },
+          "left": {
+            "areaM2": 67.102,
+            "relief": 0.627,
+            "contrast": 0.226,
+            "blankM": 1.313
+          },
+          "right": {
+            "areaM2": 67.102,
+            "relief": 0.769,
+            "contrast": 0.165,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_dawn_crown_twin_belfry_sanctuary",
+      "shortName": "dawn_crown_twin_belfry_sanctuary",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/la02_dawn_crown_twin_belfry_sanctuary.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -7.5391,
+          "y": -1.0937,
+          "z": -7.0313
+        },
+        "max": {
+          "x": 7.5391,
+          "y": 18.2813,
+          "z": 7.0313
+        }
+      },
+      "lod0Vertices": 393224,
+      "lod1Vertices": 187956,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 394182,
+        "calls": 5,
+        "triangles": 198102
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 25
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 367.932,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 106.201,
+            "relief": 0.604,
+            "contrast": 0.317,
+            "blankM": 1.484
+          },
+          "rear": {
+            "areaM2": 106.201,
+            "relief": 0.545,
+            "contrast": 0.362,
+            "blankM": 1.25
+          },
+          "left": {
+            "areaM2": 77.765,
+            "relief": 0.624,
+            "contrast": 0.31,
+            "blankM": 1.328
+          },
+          "right": {
+            "areaM2": 77.765,
+            "relief": 0.624,
+            "contrast": 0.315,
+            "blankM": 1.328
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_copperanvil_blast_mint_armory",
+      "shortName": "copperanvil_blast_mint_armory",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/la02_copperanvil_blast_mint_armory.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.8438,
+          "y": -0.875,
+          "z": -4.9375
+        },
+        "max": {
+          "x": 5.8438,
+          "y": 10.5,
+          "z": 4.9375
+        }
+      },
+      "lod0Vertices": 304616,
+      "lod1Vertices": 131412,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 304994,
+        "calls": 5,
+        "triangles": 152834
+      },
+      "channels": {
+        "clothParts": 2,
+        "glassPanes": 23
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 192.14,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 47.336,
+            "relief": 0.593,
+            "contrast": 0.329,
+            "blankM": 0.625
+          },
+          "rear": {
+            "areaM2": 47.336,
+            "relief": 0.568,
+            "contrast": 0.332,
+            "blankM": 0.938
+          },
+          "left": {
+            "areaM2": 48.734,
+            "relief": 0.487,
+            "contrast": 0.396,
+            "blankM": 1.188
+          },
+          "right": {
+            "areaM2": 48.734,
+            "relief": 0.674,
+            "contrast": 0.26,
+            "blankM": 0.375
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_emeraldbough_conservatory_herbarium",
+      "shortName": "emeraldbough_conservatory_herbarium",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/la02_emeraldbough_conservatory_herbarium.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.875,
+          "y": -0.875,
+          "z": -5
+        },
+        "max": {
+          "x": 5.875,
+          "y": 10.875,
+          "z": 5
+        }
+      },
+      "lod0Vertices": 241084,
+      "lod1Vertices": 126548,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 241796,
+        "calls": 4,
+        "triangles": 121572
+      },
+      "channels": {
+        "clothParts": 4,
+        "glassPanes": 35
+      },
+      "waterBasin": {
+        "shape": "octagonal",
+        "center": {
+          "x": 0,
+          "z": 0
+        },
+        "radiusM": 1.0625,
+        "floorY": -0.375,
+        "rimY": 0.25,
+        "waterSurfaceY": 0.125,
+        "spoutPos": {
+          "x": 0,
+          "y": 0.75,
+          "z": 0
+        }
+      },
+      "survey": {
+        "areaM2": 173.618,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 54.125,
+            "relief": 0.741,
+            "contrast": 0.047,
+            "blankM": 1.063
+          },
+          "rear": {
+            "areaM2": 54.125,
+            "relief": 0.654,
+            "contrast": 0.042,
+            "blankM": 1.063
+          },
+          "left": {
+            "areaM2": 32.684,
+            "relief": 0.659,
+            "contrast": 0.075,
+            "blankM": 0.625
+          },
+          "right": {
+            "areaM2": 32.684,
+            "relief": 0.659,
+            "contrast": 0.074,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c1_civic_master_luthier_music_conservatory",
+      "shortName": "master_luthier_music_conservatory",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/la02_master_luthier_music_conservatory.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -0.875,
+          "z": -4.625
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 11.3125,
+          "z": 4.625
+        }
+      },
+      "lod0Vertices": 221600,
+      "lod1Vertices": 112096,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 222574,
+        "calls": 5,
+        "triangles": 112298
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 29
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 203.312,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 64.113,
+            "relief": 0.781,
+            "contrast": 0.118,
+            "blankM": 0.438
+          },
+          "rear": {
+            "areaM2": 64.113,
+            "relief": 0.713,
+            "contrast": 0.21,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 37.543,
+            "relief": 0.658,
+            "contrast": 0.248,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 37.543,
+            "relief": 0.661,
+            "contrast": 0.242,
+            "blankM": 0.438
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

@@ -1,0 +1,282 @@
+[
+  {
+    "id": "c9_fpt_grand_adventurers_guild",
+    "module": "./la03_adventurers_guild.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.075,
+    "occupiedSpanVoxels": [
+      206,
+      211,
+      184
+    ],
+    "exposedColors": 44,
+    "groundedMinY": 0,
+    "vertices": 371984,
+    "lod1Vertices": 169352,
+    "drawCalls": 3,
+    "submittedVertices": 373086,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 61
+    },
+    "areaM2": 518.782,
+    "minFaceRelief": 0.648,
+    "maxFaceBlankM": 1.125,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_octagonal_auction_hall",
+    "module": "./la03_auction_hall.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.075,
+    "occupiedSpanVoxels": [
+      209,
+      224,
+      206
+    ],
+    "exposedColors": 37,
+    "groundedMinY": 0,
+    "vertices": 374660,
+    "lod1Vertices": 167672,
+    "drawCalls": 2,
+    "submittedVertices": 375710,
+    "submittedDrawCalls": 4,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 48
+    },
+    "areaM2": 528.998,
+    "minFaceRelief": 0.824,
+    "maxFaceBlankM": 0.675,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_deepwell_collar_plaza",
+    "module": "./la03_deepwell_plaza.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.075,
+    "occupiedSpanVoxels": [
+      217,
+      204,
+      209
+    ],
+    "exposedColors": 68,
+    "groundedMinY": 0,
+    "vertices": 344180,
+    "lod1Vertices": 169432,
+    "drawCalls": 3,
+    "submittedVertices": 345564,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 60
+    },
+    "areaM2": 525.286,
+    "minFaceRelief": 0.601,
+    "maxFaceBlankM": 1.275,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_harbor_beacon_lighthouse",
+    "module": "./la03_harbor_lighthouse.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.08,
+    "occupiedSpanVoxels": [
+      172,
+      255,
+      164
+    ],
+    "exposedColors": 54,
+    "groundedMinY": 0,
+    "vertices": 339700,
+    "lod1Vertices": 138880,
+    "drawCalls": 3,
+    "submittedVertices": 340416,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 36
+    },
+    "areaM2": 484.608,
+    "minFaceRelief": 0.72,
+    "maxFaceBlankM": 0.96,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_four_realms_exchange",
+    "module": "./la03_realms_exchange.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      204,
+      182,
+      174
+    ],
+    "exposedColors": 91,
+    "groundedMinY": 0,
+    "vertices": 304428,
+    "lod1Vertices": 140732,
+    "drawCalls": 3,
+    "submittedVertices": 305148,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 37
+    },
+    "areaM2": 271.274,
+    "minFaceRelief": 0.65,
+    "maxFaceBlankM": 1,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_skylit_market_arcade",
+    "module": "./la03_market_arcade.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.075,
+    "occupiedSpanVoxels": [
+      222,
+      166,
+      174
+    ],
+    "exposedColors": 37,
+    "groundedMinY": 0,
+    "vertices": 255936,
+    "lod1Vertices": 122228,
+    "drawCalls": 3,
+    "submittedVertices": 257836,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 12,
+      "glassPanes": 46
+    },
+    "areaM2": 347.928,
+    "minFaceRelief": 0.645,
+    "maxFaceBlankM": 0.75,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_bounty_recruit_atrium",
+    "module": "./la03_bounty_atrium.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      193,
+      172,
+      175
+    ],
+    "exposedColors": 44,
+    "groundedMinY": 0,
+    "vertices": 264980,
+    "lod1Vertices": 110400,
+    "drawCalls": 3,
+    "submittedVertices": 266292,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 42
+    },
+    "areaM2": 264.108,
+    "minFaceRelief": 0.701,
+    "maxFaceBlankM": 0.875,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_airship_mooring_bridge",
+    "module": "./la03_airship_bridge.js",
+    "category": "complex",
+    "voxelSizeMeters": 0.075,
+    "occupiedSpanVoxels": [
+      209,
+      199,
+      168
+    ],
+    "exposedColors": 105,
+    "groundedMinY": 0,
+    "vertices": 389532,
+    "lod1Vertices": 173392,
+    "drawCalls": 3,
+    "submittedVertices": 390446,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 14
+    },
+    "areaM2": 433.068,
+    "minFaceRelief": 0.525,
+    "maxFaceBlankM": 1.125,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_bronze_tide_clock_arch",
+    "module": "./la03_tide_clock_arch.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      202,
+      179,
+      164
+    ],
+    "exposedColors": 99,
+    "groundedMinY": 0,
+    "vertices": 325884,
+    "lod1Vertices": 132356,
+    "drawCalls": 3,
+    "submittedVertices": 327092,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 8,
+      "glassPanes": 16
+    },
+    "areaM2": 261.844,
+    "minFaceRelief": 0.629,
+    "maxFaceBlankM": 1.063,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_fpt_waterwheel_master_smithy",
+    "module": "./la03_waterwheel_smithy.js",
+    "category": "building",
+    "voxelSizeMeters": 0.0625,
+    "occupiedSpanVoxels": [
+      204,
+      179,
+      176
+    ],
+    "exposedColors": 61,
+    "groundedMinY": 0,
+    "vertices": 266764,
+    "lod1Vertices": 123912,
+    "drawCalls": 3,
+    "submittedVertices": 267440,
+    "submittedDrawCalls": 5,
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 26
+    },
+    "areaM2": 245.578,
+    "minFaceRelief": 0.624,
+    "maxFaceBlankM": 0.938,
+    "spacedDotCount": 0,
+    "status": "PASS",
+    "errors": []
+  }
+]

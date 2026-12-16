@@ -1,0 +1,781 @@
+{
+  "schemaVersion": "1.0.0",
+  "session": "Session 2 - LA23",
+  "baselineCommit": "be8a991",
+  "auditedUnder": "Neon Skill 15 + Turn 14 Zero-Conflict Review",
+  "zeroConflictPolicy": "Contains ONLY 10 brand-new la23_*.js modules + this manifest + verification evidence. Zero tracked files modified.",
+  "modules": [
+    {
+      "seat": "Carbon-01",
+      "id": "c7_homeb_duergar_quench_hammer_forge",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_duergar_quench_hammer_forge.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 26034,
+      "sha256": "b0cd5a99322634de10ea5bba0b3d34e62054f315b8a5b40d2d72c2af19830094",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 145.002,
+        "weak": [],
+        "vertices": 177960,
+        "draws": 3,
+        "lod1": 72360,
+        "lod1Draws": 3,
+        "bufMinY": -0.875,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.4063,
+            "y": -0.875,
+            "z": -4.1563
+          },
+          "max": {
+            "x": 5.4063,
+            "y": 10.3125,
+            "z": 4.1563
+          }
+        },
+        "channels": {
+          "glassPanes": 16,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 42.813,
+            "relief": 0.527,
+            "contrast": 0.132,
+            "blankM": 1.313,
+            "corner": [
+              92,
+              43
+            ]
+          },
+          "rear": {
+            "areaM2": 42.813,
+            "relief": 0.503,
+            "contrast": 0.149,
+            "blankM": 1.063,
+            "corner": [
+              82,
+              71
+            ]
+          },
+          "left": {
+            "areaM2": 29.688,
+            "relief": 0.541,
+            "contrast": 0.124,
+            "blankM": 1.063,
+            "corner": [
+              102,
+              19
+            ]
+          },
+          "right": {
+            "areaM2": 29.688,
+            "relief": 0.484,
+            "contrast": 0.145,
+            "blankM": 0.875,
+            "corner": [
+              95,
+              20
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-02",
+      "id": "c7_homeb_gnome_clockdrive_test_shed",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_gnome_clockdrive_test_shed.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 27261,
+      "sha256": "1655d57ebbfffaf2191ca4f0a93e0e4738a69096af5fe8959a625ef272703a25",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 109.976,
+        "weak": [],
+        "vertices": 137544,
+        "draws": 3,
+        "lod1": 52308,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -4.9063,
+            "y": -1,
+            "z": -3.7813
+          },
+          "max": {
+            "x": 4.9063,
+            "y": 9.4375,
+            "z": 3.7813
+          }
+        },
+        "channels": {
+          "glassPanes": 11,
+          "clothParts": 4,
+          "kineticParts": 2
+        },
+        "faces": {
+          "front": {
+            "areaM2": 36.609,
+            "relief": 0.62,
+            "contrast": 0.085,
+            "blankM": 1.25,
+            "corner": [
+              120,
+              54
+            ]
+          },
+          "rear": {
+            "areaM2": 36.609,
+            "relief": 0.706,
+            "contrast": 0.062,
+            "blankM": 1.313,
+            "corner": [
+              130,
+              51
+            ]
+          },
+          "left": {
+            "areaM2": 18.379,
+            "relief": 0.455,
+            "contrast": 0.089,
+            "blankM": 1.063,
+            "corner": [
+              18,
+              25
+            ]
+          },
+          "right": {
+            "areaM2": 18.379,
+            "relief": 0.486,
+            "contrast": 0.059,
+            "blankM": 1.063,
+            "corner": [
+              18,
+              25
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-03",
+      "id": "c7_homeb_gnome_brass_pipe_organ_house",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_gnome_brass_pipe_organ_house.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 42143,
+      "sha256": "20d0bb1da2483f8cf95fc495648d3f4466ba21d78f374a83861753a853b900f9",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 185.062,
+        "weak": [],
+        "vertices": 194012,
+        "draws": 3,
+        "lod1": 57656,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.1563,
+            "y": -1,
+            "z": -4.375
+          },
+          "max": {
+            "x": 5.1563,
+            "y": 11.9375,
+            "z": 4.375
+          }
+        },
+        "channels": {
+          "glassPanes": 15,
+          "clothParts": 6
+        },
+        "faces": {
+          "front": {
+            "areaM2": 51.773,
+            "relief": 0.67,
+            "contrast": 0.157,
+            "blankM": 1.563,
+            "corner": [
+              84,
+              16
+            ]
+          },
+          "rear": {
+            "areaM2": 51.773,
+            "relief": 0.597,
+            "contrast": 0.135,
+            "blankM": 1.563,
+            "corner": [
+              130,
+              16
+            ]
+          },
+          "left": {
+            "areaM2": 40.758,
+            "relief": 0.742,
+            "contrast": 0.13,
+            "blankM": 1.063,
+            "corner": [
+              69,
+              16
+            ]
+          },
+          "right": {
+            "areaM2": 40.758,
+            "relief": 0.669,
+            "contrast": 0.135,
+            "blankM": 1.313,
+            "corner": [
+              67,
+              22
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-04",
+      "id": "c7_homeb_halfling_turf_archdoor_cot",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_halfling_turf_archdoor_cot.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 30722,
+      "sha256": "858b0ec4d2785413a5948528978ba0cd4265b419d64085ee7f46a758afcf4c9f",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 101.75,
+        "weak": [],
+        "vertices": 100432,
+        "draws": 3,
+        "lod1": 44964,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.2813,
+            "y": -1,
+            "z": -3.9063
+          },
+          "max": {
+            "x": 5.2813,
+            "y": 7.6875,
+            "z": 3.9063
+          }
+        },
+        "channels": {
+          "glassPanes": 11,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 30.898,
+            "relief": 0.699,
+            "contrast": 0.132,
+            "blankM": 0.688,
+            "corner": [
+              50,
+              59
+            ]
+          },
+          "rear": {
+            "areaM2": 30.898,
+            "relief": 0.537,
+            "contrast": 0.205,
+            "blankM": 1.813,
+            "corner": [
+              139,
+              27
+            ]
+          },
+          "left": {
+            "areaM2": 19.977,
+            "relief": 0.57,
+            "contrast": 0.189,
+            "blankM": 0.75,
+            "corner": [
+              61,
+              58
+            ]
+          },
+          "right": {
+            "areaM2": 19.977,
+            "relief": 0.57,
+            "contrast": 0.189,
+            "blankM": 0.75,
+            "corner": [
+              61,
+              58
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-05",
+      "id": "c7_homeb_halfling_thatch_jam_kitchen",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_halfling_thatch_jam_kitchen.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 27585,
+      "sha256": "66137667d3d280f1a12592bc191cd5c5979a1d97a998101d76c2729179adb26d",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 108,
+        "weak": [],
+        "vertices": 161036,
+        "draws": 3,
+        "lod1": 67240,
+        "lod1Draws": 3,
+        "bufMinY": -0.875,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.1563,
+            "y": -0.875,
+            "z": -4.0313
+          },
+          "max": {
+            "x": 5.1563,
+            "y": 8.8125,
+            "z": 4.0313
+          }
+        },
+        "channels": {
+          "glassPanes": 11,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 32.25,
+            "relief": 0.646,
+            "contrast": 0.186,
+            "blankM": 0.75,
+            "corner": [
+              43,
+              42
+            ]
+          },
+          "rear": {
+            "areaM2": 32.25,
+            "relief": 0.572,
+            "contrast": 0.252,
+            "blankM": 0.75,
+            "corner": [
+              83,
+              20
+            ]
+          },
+          "left": {
+            "areaM2": 21.75,
+            "relief": 0.503,
+            "contrast": 0.373,
+            "blankM": 1.5,
+            "corner": [
+              64,
+              47
+            ]
+          },
+          "right": {
+            "areaM2": 21.75,
+            "relief": 0.568,
+            "contrast": 0.249,
+            "blankM": 0.688,
+            "corner": [
+              81,
+              38
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-06",
+      "id": "c7_homeb_halfling_creek_grist_cot",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_halfling_creek_grist_cot.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 29615,
+      "sha256": "8574f59f0286ec23d07cdb43278a867ba304aad1b649da372ca6c9a7f3f97872",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 121.126,
+        "weak": [],
+        "vertices": 156540,
+        "draws": 3,
+        "lod1": 73948,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -4.7813,
+            "y": -1,
+            "z": -3.8438
+          },
+          "max": {
+            "x": 4.7813,
+            "y": 7.9375,
+            "z": 3.8438
+          }
+        },
+        "channels": {
+          "glassPanes": 14,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 33.547,
+            "relief": 0.606,
+            "contrast": 0.233,
+            "blankM": 0.938,
+            "corner": [
+              30,
+              31
+            ]
+          },
+          "rear": {
+            "areaM2": 33.547,
+            "relief": 0.567,
+            "contrast": 0.245,
+            "blankM": 1.063,
+            "corner": [
+              67,
+              20
+            ]
+          },
+          "left": {
+            "areaM2": 27.016,
+            "relief": 0.559,
+            "contrast": 0.28,
+            "blankM": 0.813,
+            "corner": [
+              34,
+              67
+            ]
+          },
+          "right": {
+            "areaM2": 27.016,
+            "relief": 0.558,
+            "contrast": 0.216,
+            "blankM": 0.813,
+            "corner": [
+              34,
+              67
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-07",
+      "id": "c7_homeb_tiefling_darkiron_spire_house",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_darkiron_spire_house.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 28536,
+      "sha256": "8e6dbac3369ac0783bcce1b12783ae61e21757a05829987861995a088ee5b54c",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 169.97,
+        "weak": [],
+        "vertices": 176584,
+        "draws": 3,
+        "lod1": 74104,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -4.4688,
+            "y": -1,
+            "z": -4.0313
+          },
+          "max": {
+            "x": 4.4688,
+            "y": 12.6875,
+            "z": 4.0313
+          }
+        },
+        "channels": {
+          "glassPanes": 22,
+          "clothParts": 4,
+          "kineticParts": 1
+        },
+        "faces": {
+          "front": {
+            "areaM2": 44.555,
+            "relief": 0.723,
+            "contrast": 0.059,
+            "blankM": 0.688,
+            "corner": [
+              24,
+              23
+            ]
+          },
+          "rear": {
+            "areaM2": 44.555,
+            "relief": 0.618,
+            "contrast": 0.08,
+            "blankM": 0.688,
+            "corner": [
+              24,
+              23
+            ]
+          },
+          "left": {
+            "areaM2": 40.43,
+            "relief": 0.543,
+            "contrast": 0.036,
+            "blankM": 1.063,
+            "corner": [
+              64,
+              16
+            ]
+          },
+          "right": {
+            "areaM2": 40.43,
+            "relief": 0.629,
+            "contrast": 0.062,
+            "blankM": 1.125,
+            "corner": [
+              24,
+              75
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-08",
+      "id": "c7_homeb_tiefling_crimson_elixir_lab",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_crimson_elixir_lab.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 31869,
+      "sha256": "6d060be786517f6032e16d8a746626ebdd040dd1a27ac18c46ea3352b1439a69",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 161.258,
+        "weak": [],
+        "vertices": 83312,
+        "draws": 3,
+        "lod1": 48208,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.7188,
+            "y": -1,
+            "z": -3.8125
+          },
+          "max": {
+            "x": 5.7188,
+            "y": 9.875,
+            "z": 3.8125
+          }
+        },
+        "channels": {
+          "glassPanes": 20,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 48.375,
+            "relief": 0.619,
+            "contrast": 0.131,
+            "blankM": 0.75,
+            "corner": [
+              102,
+              43
+            ]
+          },
+          "rear": {
+            "areaM2": 48.375,
+            "relief": 0.546,
+            "contrast": 0.171,
+            "blankM": 2.188,
+            "corner": [
+              91,
+              23
+            ]
+          },
+          "left": {
+            "areaM2": 32.254,
+            "relief": 0.508,
+            "contrast": 0.195,
+            "blankM": 1.063,
+            "corner": [
+              69,
+              30
+            ]
+          },
+          "right": {
+            "areaM2": 32.254,
+            "relief": 0.612,
+            "contrast": 0.176,
+            "blankM": 1.063,
+            "corner": [
+              72,
+              82
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-09",
+      "id": "c7_homeb_tiefling_cinder_spice_tavern",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_cinder_spice_tavern.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 28253,
+      "sha256": "2797e67d2c200d8b1b347455f898f1487b71fbdce2fdda098f0ff57b1987bec4",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 186.812,
+        "weak": [],
+        "vertices": 226672,
+        "draws": 3,
+        "lod1": 86060,
+        "lod1Draws": 3,
+        "bufMinY": -0.875,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -5.6563,
+            "y": -0.875,
+            "z": -4.2813
+          },
+          "max": {
+            "x": 5.6563,
+            "y": 11.0625,
+            "z": 4.2813
+          }
+        },
+        "channels": {
+          "glassPanes": 19,
+          "clothParts": 4
+        },
+        "faces": {
+          "front": {
+            "areaM2": 55.508,
+            "relief": 0.643,
+            "contrast": 0.095,
+            "blankM": 0.813,
+            "corner": [
+              58,
+              38
+            ]
+          },
+          "rear": {
+            "areaM2": 55.508,
+            "relief": 0.512,
+            "contrast": 0.153,
+            "blankM": 1.063,
+            "corner": [
+              43,
+              79
+            ]
+          },
+          "left": {
+            "areaM2": 37.898,
+            "relief": 0.516,
+            "contrast": 0.144,
+            "blankM": 1.313,
+            "corner": [
+              72,
+              77
+            ]
+          },
+          "right": {
+            "areaM2": 37.898,
+            "relief": 0.506,
+            "contrast": 0.155,
+            "blankM": 2.063,
+            "corner": [
+              67,
+              70
+            ]
+          }
+        }
+      }
+    },
+    {
+      "seat": "Carbon-10",
+      "id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_lizardfolk_stilted_reed_lodge.js",
+      "targetCoordinator": "src/content/packs/buildings_rural/homeland_micro_villages_b/mastercraftPart1.js",
+      "bytes": 26431,
+      "sha256": "7a503b1439934bdde97359e775f9d466cbbc3cb43ff8df15ac32adbfab76aafc",
+      "metrics": {
+        "status": "PASS",
+        "areaM2": 117.938,
+        "weak": [],
+        "vertices": 216348,
+        "draws": 3,
+        "lod1": 103420,
+        "lod1Draws": 3,
+        "bufMinY": -1,
+        "groundOffsetY": 0,
+        "bounds": {
+          "min": {
+            "x": -4.5313,
+            "y": -1,
+            "z": -3.9375
+          },
+          "max": {
+            "x": 4.5313,
+            "y": 8,
+            "z": 3.9375
+          }
+        },
+        "channels": {
+          "glassPanes": 14,
+          "clothParts": 8
+        },
+        "faces": {
+          "front": {
+            "areaM2": 33,
+            "relief": 0.595,
+            "contrast": 0.235,
+            "blankM": 1.188,
+            "corner": [
+              71,
+              33
+            ]
+          },
+          "rear": {
+            "areaM2": 33,
+            "relief": 0.609,
+            "contrast": 0.243,
+            "blankM": 0.938,
+            "corner": [
+              73,
+              33
+            ]
+          },
+          "left": {
+            "areaM2": 25.969,
+            "relief": 0.582,
+            "contrast": 0.248,
+            "blankM": 0.688,
+            "corner": [
+              96,
+              35
+            ]
+          },
+          "right": {
+            "areaM2": 25.969,
+            "relief": 0.465,
+            "contrast": 0.316,
+            "blankM": 1.063,
+            "corner": [
+              34,
+              35
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

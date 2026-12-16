@@ -1,0 +1,744 @@
+/**
+ * @file src/content/packs/buildings_civic/grand_capital_core_plazas/la05_knights_concord_keep.js
+ * Session 4 LA05 Batch A #3: `c9_cap_dc_knights_concord_keep` (骑士演武楼).
+ * Authentic 3-story walkable fortress keep (`VS = 5/64`, `GRADE = 14`, `minY = -1.09375m`)
+ * with twin octagonal corner turrets, pointed-arch knightly portal, heraldic shield-and-sword
+ * gable pediment, review balcony, rear supply gate, hollow-flue hearth chimney, 34 real glass
+ * panes, 6 legion banners (`clothParts`), and sacred-flame pillar lamps.
+ */
+
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, grid, lockRoof } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { wallFrame, archRing, steppedPier } from '../../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c9_cap_dc_knights_concord_keep';
+
+const VS = 5 / 64; // 0.078125m (complex ceiling <= 0.08m)
+const W = 224;
+const H = 196;
+const D = 180;
+
+const A = 32;
+const B = 192;
+const C = 32;
+const D_WALL = 146;
+const MID = 112;
+
+const GRADE = 14;
+const FLOOR2 = 58; // Story 1 slab top at 58, clear height 14..55 (42 cells = 3.2813m)
+const FLOOR3 = 102; // Story 2 slab top at 102, clear height 58..99 (42 cells = 3.2813m)
+const PLATE = 142; // Story 3 wall plate at 142, clear height 102..142 (40 cells = 3.125m)
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'knights_concord_keep',
+  category: 'complex',
+  stories: 3,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: -(GRADE * VS),
+});
+
+// Calm coursed fortress masonry shaders for crisp greedy-mesh vertex budgets.
+function coursedStone(lowHex, highHex) {
+  const midHex = shadeColorHex(highHex, 0.94);
+  return (x, y, z) => {
+    const row = y >> 2;
+    const col = (x + z + (row & 1 ? 6 : 0)) >> 3;
+    const idx = (row + col) & 3;
+    return idx === 0 ? lowHex : idx === 2 ? highHex : midHex;
+  };
+}
+
+function flagstone(baseHex) {
+  const hi = shadeColorHex(baseHex, 1.05);
+  const lo = shadeColorHex(baseHex, 0.92);
+  return (x, y, z) => (((x >> 3) + (y >> 3) + (z >> 3)) & 1 ? hi : lo);
+}
+
+function slateRoof(baseHex) {
+  const hi = shadeColorHex(baseHex, 1.1);
+  const lo = shadeColorHex(baseHex, 0.88);
+  return (x, y, z) => (((z >> 2) & 1) ? baseHex : ((x >> 3) & 1 ? hi : lo));
+}
+
+function solidTone(baseHex) {
+  const lo = shadeColorHex(baseHex, 0.93);
+  return (x, y, z) => (((y >> 2) + (x >> 4) + (z >> 4)) & 1 ? baseHex : lo);
+}
+
+function plankFloor(baseHex) {
+  const lo = shadeColorHex(baseHex, 0.91);
+  return (x) => ((x >> 2) & 1 ? baseHex : lo);
+}
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function makeMapper(g, gradeCells) {
+  const occ = measureOccupied(g);
+  const vs = g.voxelSizeMeters;
+  const midX = (occ.minX + occ.maxX + 1) * 0.5;
+  const midZ = (occ.minZ + occ.maxZ + 1) * 0.5;
+  return {
+    occ,
+    vs,
+    toX: (c) => +((c - midX) * vs).toFixed(4),
+    toY: (c) => +((c - gradeCells) * vs).toFixed(4),
+    toZ: (c) => +((c - midZ) * vs).toFixed(4),
+    sizeW: +((occ.maxX - occ.minX + 1) * vs).toFixed(4),
+    sizeD: +((occ.maxZ - occ.minZ + 1) * vs).toFixed(4),
+    minYM: +(-(gradeCells * vs)).toFixed(5),
+  };
+}
+
+function stampOctagonalTurret(g, cx, cz, y0, y1, radius, wallThick, fn) {
+  const cut = Math.floor(radius * 1.44);
+  const innerR = wallThick > 0 ? radius - wallThick : -1;
+  const innerCut = innerR > 0 ? Math.floor(innerR * 1.44) : -1;
+  for (let dz = -radius; dz <= radius; dz += 1) {
+    const az = Math.abs(dz);
+    for (let dx = -radius; dx <= radius; dx += 1) {
+      const ax = Math.abs(dx);
+      const man = ax + az;
+      if (man > cut) continue;
+      if (innerR > 0 && ax <= innerR && az <= innerR && man <= innerCut) continue;
+      g.box(cx + dx, y0, cz + dz, cx + dx, y1, cz + dz, fn);
+    }
+  }
+}
+
+function cutPointedLancet(
+  g,
+  glassSpecs,
+  { axis, wallOuter, inwardSign, centerU, y0, halfU = 7, height = 22, frameFn, ironFn, sillFn, tint = 0xc2d8e6 }
+) {
+  const d0 = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign * 6);
+  const d1 = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign * 6);
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const archSpan = Math.floor(halfU * 1.15);
+  const archY = y0 + height - archSpan;
+  const mullionPlane = wallOuter + inwardSign * 1;
+  const trimOut = wallOuter - inwardSign * 2;
+  const sillOut = wallOuter - inwardSign * 3;
+
+  if (axis === 'z') {
+    for (let u = u0; u <= u1; u += 1) {
+      const du = Math.abs(u - centerU) / halfU;
+      const top = archY + Math.round((1 - du * du * 0.85) * archSpan);
+      g.clearBox(u, y0, d0, u, top, d1);
+      g.box(u, top + 1, Math.min(trimOut, wallOuter), u, top + 2, Math.max(trimOut, wallOuter), frameFn);
+    }
+    g.box(u0 - 2, y0 - 2, Math.min(sillOut, wallOuter), u1 + 2, y0 - 1, Math.max(sillOut, wallOuter), sillFn);
+    g.box(u0 - 2, y0, Math.min(trimOut, wallOuter), u0 - 1, archY + 1, Math.max(trimOut, wallOuter), frameFn);
+    g.box(u1 + 1, y0, Math.min(trimOut, wallOuter), u1 + 2, archY + 1, Math.max(trimOut, wallOuter), frameFn);
+    g.box(centerU, y0, mullionPlane, centerU, y0 + height - 2, mullionPlane, ironFn);
+    g.box(u0, y0 + Math.floor(height * 0.45), mullionPlane, u1, y0 + Math.floor(height * 0.45), mullionPlane, ironFn);
+
+    glassSpecs.push({
+      axis: 'z',
+      cellX: centerU + 0.5,
+      cellY: y0 + height * 0.45,
+      cellZ: wallOuter + inwardSign * 2.2 + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height - 3,
+      tint,
+    });
+  } else {
+    for (let u = u0; u <= u1; u += 1) {
+      const du = Math.abs(u - centerU) / halfU;
+      const top = archY + Math.round((1 - du * du * 0.85) * archSpan);
+      g.clearBox(d0, y0, u, d1, top, u);
+      g.box(Math.min(trimOut, wallOuter), top + 1, u, Math.max(trimOut, wallOuter), top + 2, u, frameFn);
+    }
+    g.box(Math.min(sillOut, wallOuter), y0 - 2, u0 - 2, Math.max(sillOut, wallOuter), y0 - 1, u1 + 2, sillFn);
+    g.box(Math.min(trimOut, wallOuter), y0, u0 - 2, Math.max(trimOut, wallOuter), archY + 1, u0 - 1, frameFn);
+    g.box(Math.min(trimOut, wallOuter), y0, u1 + 1, Math.max(trimOut, wallOuter), archY + 1, u1 + 2, frameFn);
+    g.box(mullionPlane, y0, centerU, mullionPlane, y0 + height - 2, centerU, ironFn);
+    g.box(mullionPlane, y0 + Math.floor(height * 0.45), u0, mullionPlane, y0 + Math.floor(height * 0.45), u1, ironFn);
+
+    glassSpecs.push({
+      axis: 'x',
+      cellX: wallOuter + inwardSign * 2.2 + 0.5,
+      cellY: y0 + height * 0.45,
+      cellZ: centerU + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height - 3,
+      tint,
+    });
+  }
+}
+
+function stampBrazierLamp(g, cx, baseY, cz, stoneFn, ironFn) {
+  g.box(cx - 2, baseY, cz - 2, cx + 2, baseY + 6, cz + 2, stoneFn);
+  g.box(cx - 3, baseY + 7, cz - 3, cx + 3, baseY + 8, cz + 3, ironFn);
+  g.box(cx - 1, baseY + 9, cz - 1, cx + 1, baseY + 12, cz + 1, 0xffc65a, 'emissive_lamp');
+}
+
+function stampCorbel(g, x0, y0, z0, x1, y1, z1, stoneFn) {
+  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), Math.abs(z1 - z0), 1);
+  for (let i = 0; i <= steps; i += 1) {
+    const t = i / steps;
+    const x = Math.round(x0 + (x1 - x0) * t);
+    const y = Math.round(y0 + (y1 - y0) * t);
+    const z = Math.round(z0 + (z1 - z0) * t);
+    g.box(x - 1, y - 1, z - 1, x + 1, y + 1, z + 1, stoneFn);
+  }
+}
+
+function buildInteriorMeta(mapper) {
+  const story1H = +((FLOOR2 - 2 - GRADE) * VS).toFixed(4); // 3.2813m
+  const story2H = +((FLOOR3 - 2 - FLOOR2) * VS).toFixed(4); // 3.2813m
+  const story3H = +((PLATE - FLOOR3) * VS).toFixed(4); // 3.125m
+
+  const roomCx = mapper.toX(MID);
+  const roomCz = mapper.toZ((C + D_WALL) * 0.5);
+  const roomHx = +(((B - A - 10) * 0.5) * VS).toFixed(4);
+  const roomHz = +(((D_WALL - C - 10) * 0.5) * VS).toFixed(4);
+
+  return Object.freeze({
+    plan: facadePlan,
+    storyHeightsMeters: Object.freeze([story1H, story2H, story3H]),
+    door: Object.freeze({
+      x: mapper.toX(MID),
+      y: 0,
+      z: mapper.toZ(D_WALL),
+      widthM: +(30 * VS).toFixed(4),
+      heightM: +(36 * VS).toFixed(4),
+    }),
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        name: '一层骑士誓师演武大厅',
+        floorId: 0,
+        floorY: 0,
+        ceiling: story1H,
+        kind: 'martial_hall',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+      }),
+      Object.freeze({
+        roomId: 2,
+        name: '二层甲胄兵械陈列环廊',
+        floorId: 1,
+        floorY: +((FLOOR2 - GRADE) * VS).toFixed(4),
+        ceiling: story2H,
+        kind: 'armory_gallery',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+      }),
+      Object.freeze({
+        roomId: 3,
+        name: '三层团长作战议事阁',
+        floorId: 2,
+        floorY: +((FLOOR3 - GRADE) * VS).toFixed(4),
+        ceiling: story3H,
+        kind: 'war_council',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+      }),
+    ]),
+  });
+}
+
+const NOMINAL_MAPPER = {
+  toX: (c) => +((c - W * 0.5) * VS).toFixed(4),
+  toY: (c) => +((c - GRADE) * VS).toFixed(4),
+  toZ: (c) => +((c - D * 0.5) * VS).toFixed(4),
+};
+
+export const interiorMeta = buildInteriorMeta(NOMINAL_MAPPER);
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(W, H, D, VS);
+  const glassSpecs = [];
+
+  // Knights' Concord Keep palette (2 voxel drawCalls: matte stone/metal/roof + emissive_lamp).
+  const plinthStone = coursedStone(0x4a4d52, 0x5c6066);
+  const keepAshlar = coursedStone(0x888b90, 0x9fa2a7);
+  const upperAshlar = coursedStone(0x9a9da2, 0xafb2b7);
+  const trimStone = flagstone(0xc7c3b8);
+  const darkSlate = slateRoof(0x2d3a4b);
+  const forgedIron = solidTone(0x2d3238);
+  const heraldicGold = solidTone(0xd09e3e);
+  const heraldicBlue = solidTone(0x284775);
+  const oakDeck = plankFloor(0x5e432d);
+  const chimneyStone = coursedStone(0x6e6a66, 0x827d77);
+
+  // 1. Deep grounded fortress plinth & parade terrace (y = 0..GRADE-1, 100% solid to gy = 0).
+  g.box(10, 0, 12, W - 11, GRADE - 3, D - 11, plinthStone);
+  g.box(14, GRADE - 2, 16, W - 15, GRADE - 1, D - 15, trimStone);
+  g.box(A - 4, 0, C - 4, B + 4, GRADE - 1, D_WALL + 4, keepAshlar);
+  g.box(A + 4, GRADE - 2, C + 4, B - 4, GRADE - 1, D_WALL - 4, trimStone);
+
+  // 2. Main 3-story fortress keep load-bearing walls (5 cells thick: y = GRADE .. PLATE)
+  g.box(A, GRADE, C, B, FLOOR2 - 1, D_WALL, keepAshlar);
+  g.box(A, FLOOR2, C, B, FLOOR3 - 1, D_WALL, upperAshlar);
+  g.box(A, FLOOR3, C, B, PLATE, D_WALL, upperAshlar);
+  g.clearBox(A + 5, GRADE, C + 5, B - 5, PLATE, D_WALL - 5);
+
+  // 3. Real 3-story walkable interior slabs, stone nave pillars & two connected staircases
+  g.box(A + 5, FLOOR2 - 2, C + 5, B - 5, FLOOR2 - 1, D_WALL - 5, oakDeck);
+  g.box(A + 5, FLOOR3 - 2, C + 5, B - 5, FLOOR3 - 1, D_WALL - 5, oakDeck);
+  for (const cx of [A + 38, B - 38]) {
+    for (const cz of [C + 28, D_WALL - 28]) {
+      g.box(cx - 2, GRADE, cz - 2, cx + 2, PLATE - 2, cz + 2, trimStone);
+      g.box(cx - 3, GRADE, cz - 3, cx + 3, GRADE + 4, cz + 3, plinthStone);
+    }
+  }
+  // Staircase Story 1 -> Story 2 (west interior)
+  g.clearBox(A + 6, FLOOR2 - 2, C + 18, A + 22, FLOOR2 + 1, C + 68);
+  for (let i = 0; i < 22; i += 1) {
+    const sy = GRADE + i * 2;
+    const sz = C + 64 - i * 2;
+    g.box(A + 6, sy, sz - 1, A + 20, sy + 1, sz, oakDeck);
+  }
+  // Staircase Story 2 -> Story 3 (east interior)
+  g.clearBox(B - 22, FLOOR3 - 2, C + 18, B - 6, FLOOR3 + 1, C + 68);
+  for (let i = 0; i < 22; i += 1) {
+    const sy = FLOOR2 + i * 2;
+    const sz = C + 64 - i * 2;
+    g.box(B - 20, sy, sz - 1, B - 6, sy + 1, sz, oakDeck);
+  }
+
+  // 4. Twin flanking octagonal corner turrets at front-west & front-east (grounded solid to y = 0!)
+  const turretCenters = [
+    [A + 2, D_WALL - 2],
+    [B - 2, D_WALL - 2],
+  ];
+  for (const [tx, tz] of turretCenters) {
+    stampOctagonalTurret(g, tx, tz, 0, GRADE - 1, 20, 0, plinthStone);
+    stampOctagonalTurret(g, tx, tz, GRADE, PLATE + 14, 17, 4, keepAshlar);
+    // Horizontal stone stringcourses & corbeled crenellated turret crown
+    stampOctagonalTurret(g, tx, tz, FLOOR2 - 2, FLOOR2, 19, 5, trimStone);
+    stampOctagonalTurret(g, tx, tz, FLOOR3 - 2, FLOOR3, 19, 5, trimStone);
+    stampOctagonalTurret(g, tx, tz, PLATE + 12, PLATE + 15, 20, 5, trimStone);
+    stampOctagonalTurret(g, tx, tz, PLATE + 16, PLATE + 21, 20, 3, keepAshlar);
+    // Carve crenellation embrasures around turret crown
+    for (const ox of [-10, 0, 10]) {
+      g.clearBox(tx + ox - 2, PLATE + 18, tz - 22, tx + ox + 2, PLATE + 22, tz + 22);
+      g.clearBox(tx - 22, PLATE + 18, tz + ox - 2, tx + 22, PLATE + 22, tz + ox + 2);
+    }
+    // Conical octagonal slate turret roof + gilded lance finial (y = PLATE + 18 .. 190)
+    for (let dy = 0; dy <= 28; dy += 1) {
+      const r = Math.max(2, Math.round(18 * (1 - dy / 28)));
+      stampOctagonalTurret(g, tx, tz, PLATE + 18 + dy, PLATE + 18 + dy, r, 3, darkSlate);
+    }
+    g.box(tx - 1, PLATE + 46, tz - 1, tx + 1, PLATE + 52, tz + 1, heraldicGold);
+  }
+
+  // 5. Four-sided ArchitecturalRelief (`steppedPier` buttresses & horizontal corbel stringcourses)
+  const frontWall = wallFrame(g, 'front', D_WALL);
+  const rearWall = wallFrame(g, 'rear', C);
+  const leftWall = wallFrame(g, 'left', A);
+  const rightWall = wallFrame(g, 'right', B);
+
+  for (const px of [MID - 52, MID - 24, MID + 24, MID + 52]) {
+    steppedPier(frontWall, { center: px, base: GRADE, spring: FLOOR2 - 3, half: 3, stone: keepAshlar, trim: trimStone });
+    steppedPier(frontWall, { center: px, base: FLOOR2, spring: FLOOR3 - 3, half: 3, stone: upperAshlar, trim: trimStone });
+  }
+  for (const px of [A + 6, A + 38, A + 74, B - 74, B - 38, B - 6]) {
+    steppedPier(rearWall, { center: px, base: GRADE, spring: FLOOR2 - 3, half: 3, stone: keepAshlar, trim: trimStone });
+    steppedPier(rearWall, { center: px, base: FLOOR2, spring: FLOOR3 - 3, half: 3, stone: upperAshlar, trim: trimStone });
+    steppedPier(rearWall, { center: px, base: FLOOR3, spring: PLATE - 3, half: 3, stone: upperAshlar, trim: trimStone });
+  }
+  for (const pz of [C + 8, C + 40, C + 74, D_WALL - 24]) {
+    steppedPier(leftWall, { center: pz, base: GRADE, spring: FLOOR2 - 3, half: 3, stone: keepAshlar, trim: trimStone });
+    steppedPier(leftWall, { center: pz, base: FLOOR2, spring: FLOOR3 - 3, half: 3, stone: upperAshlar, trim: trimStone });
+    steppedPier(rightWall, { center: pz, base: GRADE, spring: FLOOR2 - 3, half: 3, stone: keepAshlar, trim: trimStone });
+    steppedPier(rightWall, { center: pz, base: FLOOR2, spring: FLOOR3 - 3, half: 3, stone: upperAshlar, trim: trimStone });
+  }
+
+  // Horizontal stone belt moldings + upper machicolation corbels & crenellated battlements on all 4 sides
+  for (const by of [FLOOR2 - 2, FLOOR3 - 2, PLATE - 2]) {
+    g.box(A - 3, by, C - 3, B + 3, by + 2, D_WALL + 3, trimStone);
+    g.clearBox(A + 4, by, C + 4, B - 4, by + 2, D_WALL - 4);
+  }
+  // Crenellated stone battlements & machicolation brackets around top of keep (y = PLATE .. PLATE + 9)
+  g.box(A - 4, PLATE - 5, C - 4, B + 4, PLATE - 1, D_WALL + 4, trimStone);
+  g.clearBox(A + 4, PLATE - 5, C + 4, B - 4, PLATE - 1, D_WALL - 4);
+  g.box(A - 4, PLATE, C - 4, B + 4, PLATE + 8, D_WALL + 4, upperAshlar);
+  g.clearBox(A + 3, PLATE, C + 3, B - 3, PLATE + 9, D_WALL - 3);
+  // Carve battlements merlons/embrasures along all 4 walls
+  for (let x = A + 2; x <= B - 2; x += 10) {
+    g.clearBox(x, PLATE + 4, C - 5, x + 4, PLATE + 9, C + 2);
+    g.clearBox(x, PLATE + 4, D_WALL - 2, x + 4, PLATE + 9, D_WALL + 5);
+    // Machicolation stone corbel teeth below cornice
+    g.box(x + 5, PLATE - 9, C - 4, x + 7, PLATE - 5, C, trimStone);
+    g.box(x + 5, PLATE - 9, D_WALL, x + 7, PLATE - 5, D_WALL + 4, trimStone);
+  }
+  for (let z = C + 2; z <= D_WALL - 2; z += 10) {
+    g.clearBox(A - 5, PLATE + 4, z, A + 2, PLATE + 9, z + 4);
+    g.clearBox(B - 2, PLATE + 4, z, B + 5, PLATE + 9, z + 4);
+    g.box(A - 4, PLATE - 9, z + 5, A, PLATE - 5, z + 7, trimStone);
+    g.box(B, PLATE - 9, z + 5, B + 4, PLATE - 5, z + 7, trimStone);
+  }
+
+  // 6. Front facade: pointed-arch knightly portal, review balcony, heraldic shield-and-sword pediment
+  g.clearBox(MID - 15, GRADE, D_WALL - 6, MID + 15, GRADE + 36, D_WALL + 4);
+  archRing(frontWall, {
+    center: MID,
+    spring: GRADE + 22,
+    radius: 14,
+    thickness: 4,
+    depth: 5,
+    stone: trimStone,
+    joint: forgedIron,
+    key: heraldicGold,
+  });
+  // Ceremonial parade steps grounded to y = 0
+  for (let s = 0; s < 6; s += 1) {
+    g.box(MID - 24 - s, 0, D_WALL + 1, MID + 24 + s, GRADE - 1 - s * 2, D_WALL + 4 + s * 2, s === 0 ? trimStone : plinthStone);
+  }
+
+  // Story 2 cantilevered ceremonial review balcony (`二层演武观礼露台`)
+  g.box(MID - 32, FLOOR2 - 3, D_WALL + 1, MID + 32, FLOOR2, D_WALL + 13, trimStone);
+  g.box(MID - 32, FLOOR2 + 1, D_WALL + 11, MID + 32, FLOOR2 + 9, D_WALL + 13, upperAshlar);
+  g.box(MID - 32, FLOOR2 + 1, D_WALL + 1, MID - 30, FLOOR2 + 9, D_WALL + 13, upperAshlar);
+  g.box(MID + 30, FLOOR2 + 1, D_WALL + 1, MID + 32, FLOOR2 + 9, D_WALL + 13, upperAshlar);
+  for (let x = MID - 26; x <= MID + 26; x += 8) {
+    g.clearBox(x, FLOOR2 + 5, D_WALL + 10, x + 3, FLOOR2 + 10, D_WALL + 14);
+    stampCorbel(g, x + 1, FLOOR2 - 11, D_WALL + 1, x + 1, FLOOR2 - 3, D_WALL + 11, trimStone);
+  }
+
+  // Story 3 central sculpted heraldic shield-and-sword stone gable pediment (`盾剑纹章山花`)
+  for (let dy = 0; dy <= 22; dy += 1) {
+    const hw = Math.max(4, Math.round(28 * (1 - dy / 24)));
+    g.box(MID - hw, PLATE + 2 + dy, D_WALL - 1, MID + hw, PLATE + 2 + dy, D_WALL + 4, dy >= 20 ? trimStone : upperAshlar);
+    g.box(MID - hw - 1, PLATE + 2 + dy, D_WALL + 3, MID - hw + 1, PLATE + 3 + dy, D_WALL + 5, trimStone);
+    g.box(MID + hw - 1, PLATE + 2 + dy, D_WALL + 3, MID + hw + 1, PLATE + 3 + dy, D_WALL + 5, trimStone);
+  }
+  // Sculpted heraldic crest shield & crossed sword emblem in relief on pediment
+  g.box(MID - 8, PLATE + 6, D_WALL + 4, MID + 8, PLATE + 17, D_WALL + 5, heraldicBlue);
+  g.box(MID - 9, PLATE + 15, D_WALL + 4, MID + 9, PLATE + 18, D_WALL + 6, heraldicGold);
+  g.box(MID - 1, PLATE + 4, D_WALL + 5, MID + 1, PLATE + 21, D_WALL + 6, heraldicGold);
+  g.box(MID - 6, PLATE + 13, D_WALL + 5, MID + 6, PLATE + 14, D_WALL + 6, heraldicGold);
+
+  // 7. Side training cloister eaves (`侧向练武廊檐`) on Left & Right ground floor
+  for (const [sideX, sign] of [
+    [A, -1],
+    [B, 1],
+  ]) {
+    const outX = sideX + sign * 11;
+    const xLo = Math.min(sideX, outX);
+    const xHi = Math.max(sideX, outX);
+    for (const pz of [C + 22, C + 56, C + 90]) {
+      g.box(outX - 1, 0, pz - 1, outX + 1, FLOOR2 - 12, pz + 1, trimStone);
+      stampCorbel(g, sideX + sign, FLOOR2 - 18, pz, outX, FLOOR2 - 11, pz, oakDeck);
+    }
+    for (let step = 0; step <= 11; step += 1) {
+      const sy = FLOOR2 - 12 + Math.round((step / 11) * 7);
+      const sx = outX - sign * step;
+      g.box(sx, sy, C + 12, sx, sy + 1, D_WALL - 24, darkSlate);
+    }
+    // Cloister stone curb grounded to y = 0
+    g.box(xLo, 0, C + 12, xHi, GRADE - 1, D_WALL - 24, plinthStone);
+  }
+
+  // 8. Rear facade: armory supply arched gate, hollow-flue hearth chimney, arrow slits & downspouts
+  g.clearBox(58, GRADE, C - 4, 78, GRADE + 28, C + 7);
+  archRing(rearWall, {
+    center: 68,
+    spring: GRADE + 18,
+    radius: 10,
+    thickness: 4,
+    depth: 5,
+    stone: trimStone,
+    joint: forgedIron,
+    key: heraldicGold,
+  });
+  for (let s = 0; s < 5; s += 1) {
+    g.box(56, 0, C - 3 - s * 2, 80, GRADE - 1 - s * 2, C - 1 - s * 2, s === 0 ? trimStone : plinthStone);
+  }
+
+  // Heavy stepped hearth chimney stack with REAL CONTINUOUS HOLLOW FLUE (zero fake fire/smoke!)
+  g.box(134, 0, 17, 160, FLOOR2 - 2, C + 3, plinthStone);
+  g.box(137, FLOOR2 - 1, 19, 157, FLOOR3 - 2, C + 2, chimneyStone);
+  g.box(139, FLOOR3 - 1, 20, 155, PLATE + 28, C + 1, chimneyStone);
+  g.box(137, PLATE + 26, 18, 157, PLATE + 30, C + 2, trimStone);
+  for (const bandY of [FLOOR2 - 2, FLOOR3 - 2, PLATE - 2]) {
+    g.box(136, bandY, 18, 158, bandY + 1, C + 2, trimStone);
+  }
+  // Real hollow flue open from hearth all the way through the chimney top!
+  g.clearBox(144, GRADE + 4, 23, 150, PLATE + 34, 27);
+  g.clearBox(141, GRADE, 25, 153, GRADE + 16, C + 6);
+
+  // Rear iron rainwater downspouts & recessed iron-barred arrow slits
+  for (const dx of [A + 22, B - 22]) {
+    g.box(dx - 1, GRADE, C - 3, dx + 1, PLATE - 2, C - 1, forgedIron);
+  }
+  for (const ay of [GRADE + 18, FLOOR2 + 18]) {
+    g.clearBox(111, ay, C - 2, 113, ay + 12, C + 6);
+    g.box(112, ay, C, 112, ay + 12, C, forgedIron);
+  }
+
+  // 9. Cut 34 pointed-arch lancet glass windows (front: 8, rear: 8, left: 9, right: 9)
+  // Front Story 1 (2), Story 2 (3), Story 3 (3)
+  for (const wx of [MID - 38, MID + 38]) {
+    cutPointedLancet(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: D_WALL,
+      inwardSign: -1,
+      centerU: wx,
+      y0: GRADE + 12,
+      halfU: 7,
+      height: 24,
+      frameFn: trimStone,
+      ironFn: forgedIron,
+      sillFn: plinthStone,
+    });
+  }
+  for (const storyY of [FLOOR2 + 12, FLOOR3 + 10]) {
+    for (const wx of [MID - 38, MID, MID + 38]) {
+      cutPointedLancet(g, glassSpecs, {
+        axis: 'z',
+        wallOuter: D_WALL,
+        inwardSign: -1,
+        centerU: wx,
+        y0: storyY,
+        halfU: wx === MID ? 10 : 7,
+        height: 22,
+        frameFn: trimStone,
+        ironFn: forgedIron,
+        sillFn: plinthStone,
+      });
+    }
+  }
+
+  // Rear Story 1 (2), Story 2 (3), Story 3 (3)
+  for (const wx of [A + 20, B - 18]) {
+    cutPointedLancet(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: C,
+      inwardSign: 1,
+      centerU: wx,
+      y0: GRADE + 14,
+      halfU: 6,
+      height: 22,
+      frameFn: trimStone,
+      ironFn: forgedIron,
+      sillFn: plinthStone,
+    });
+  }
+  for (const storyY of [FLOOR2 + 12, FLOOR3 + 10]) {
+    for (const wx of [A + 22, A + 56, B - 20]) {
+      cutPointedLancet(g, glassSpecs, {
+        axis: 'z',
+        wallOuter: C,
+        inwardSign: 1,
+        centerU: wx,
+        y0: storyY,
+        halfU: 7,
+        height: 22,
+        frameFn: trimStone,
+        ironFn: forgedIron,
+        sillFn: plinthStone,
+      });
+    }
+  }
+
+  // Left & Right Story 1, 2, 3 (3 per floor x 3 floors x 2 sides = 18 windows)
+  for (const storyY of [GRADE + 12, FLOOR2 + 12, FLOOR3 + 10]) {
+    for (const wz of [C + 24, C + 57, C + 90]) {
+      cutPointedLancet(g, glassSpecs, {
+        axis: 'x',
+        wallOuter: A,
+        inwardSign: 1,
+        centerU: wz,
+        y0: storyY,
+        halfU: 7,
+        height: 22,
+        frameFn: trimStone,
+        ironFn: forgedIron,
+        sillFn: plinthStone,
+      });
+      cutPointedLancet(g, glassSpecs, {
+        axis: 'x',
+        wallOuter: B,
+        inwardSign: -1,
+        centerU: wz,
+        y0: storyY,
+        halfU: 7,
+        height: 22,
+        frameFn: trimStone,
+        ironFn: forgedIron,
+        sillFn: plinthStone,
+      });
+    }
+  }
+
+  // 10. Steep slate keep roof + crest ridge + pitched roof dormers (`坡顶老虎窗`)
+  lockRoof(g, {
+    x0: A + 2,
+    x1: B - 2,
+    z0: C + 2,
+    z1: D_WALL - 2,
+    plate: PLATE + 2,
+    rise: 36,
+    hip: true,
+    kick: 0,
+    sag: 0,
+    cover: darkSlate,
+    wall: upperAshlar,
+    over: 4,
+  });
+  g.box(A + 26, PLATE + 38, Math.floor((C + D_WALL) * 0.5) - 2, B - 26, PLATE + 42, Math.floor((C + D_WALL) * 0.5) + 2, heraldicGold);
+
+  // Side pitched roof dormers (`坡顶老虎窗`)
+  for (const dz of [C + 40, C + 76]) {
+    for (const side of [-1, 1]) {
+      const dx = side < 0 ? A + 8 : B - 8;
+      g.box(dx - 5, PLATE + 8, dz - 7, dx + 5, PLATE + 20, dz + 7, upperAshlar);
+      g.clearBox(dx - 6, PLATE + 10, dz - 4, dx + 6, PLATE + 17, dz + 4);
+      g.box(dx - 7, PLATE + 19, dz - 9, dx + 7, PLATE + 22, dz + 9, darkSlate);
+    }
+  }
+  // Keep chimney flue 100% open above roof slope
+  g.clearBox(144, GRADE + 4, 23, 150, PLATE + 34, 27);
+
+  // 11. Sacred-flame brazier pillar lamps (`emissive_lamp`) + 6 Legion banners (`clothParts`)
+  stampBrazierLamp(g, MID - 24, GRADE, D_WALL + 14, trimStone, forgedIron);
+  stampBrazierLamp(g, MID + 24, GRADE, D_WALL + 14, trimStone, forgedIron);
+  stampBrazierLamp(g, MID - 30, FLOOR2 + 8, D_WALL + 11, trimStone, forgedIron);
+  stampBrazierLamp(g, MID + 30, FLOOR2 + 8, D_WALL + 11, trimStone, forgedIron);
+  stampBrazierLamp(g, A - 8, GRADE, C + 56, trimStone, forgedIron);
+  stampBrazierLamp(g, B + 8, GRADE, C + 56, trimStone, forgedIron);
+
+  const bannerAnchors = [
+    { x: A + 2, y: FLOOR3 + 22, z: D_WALL + 17, tint: 0x244675, w: 1.05, h: 2.8, phase: 0.2 },
+    { x: B - 2, y: FLOOR3 + 22, z: D_WALL + 17, tint: 0x244675, w: 1.05, h: 2.8, phase: 0.9 },
+    { x: MID - 26, y: PLATE - 6, z: D_WALL + 6, tint: 0x9b2727, w: 1.0, h: 2.6, phase: 1.6 },
+    { x: MID + 26, y: PLATE - 6, z: D_WALL + 6, tint: 0x9b2727, w: 1.0, h: 2.6, phase: 2.3 },
+    { x: MID - 52, y: FLOOR3 - 4, z: D_WALL + 6, tint: 0xc99432, w: 0.95, h: 2.4, phase: 3.0 },
+    { x: MID + 52, y: FLOOR3 - 4, z: D_WALL + 6, tint: 0xc99432, w: 0.95, h: 2.4, phase: 3.7 },
+  ];
+  for (const b of bannerAnchors) {
+    g.box(b.x - 6, b.y, b.z - 2, b.x + 6, b.y + 1, b.z + 1, forgedIron);
+  }
+
+  // 12. Materialize exact coordinates for glassPanes, clothParts, interiorMeta, shellSpec & foundationMeta
+  const mapper = makeMapper(g, GRADE);
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((s) =>
+      Object.freeze({
+        position: Object.freeze([mapper.toX(s.cellX), mapper.toY(s.cellY), mapper.toZ(s.cellZ)]),
+        size: Object.freeze([+(s.wCells * VS).toFixed(4), +(s.hCells * VS).toFixed(4)]),
+        ...(s.axis === 'x' ? { rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]) } : {}),
+        tint: s.tint,
+      })
+    )
+  );
+
+  const clothParts = Object.freeze(
+    bannerAnchors.map((b) =>
+      Object.freeze({
+        position: Object.freeze([mapper.toX(b.x), mapper.toY(b.y) - b.h * 0.5, mapper.toZ(b.z + 0.5)]),
+        size: Object.freeze([b.w, b.h]),
+        tint: b.tint,
+        pin: 'top',
+        amplitude: 0.11,
+        phase: b.phase,
+      })
+    )
+  );
+
+  const resolvedInteriorMeta = buildInteriorMeta(mapper);
+
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    plinthDepthM: +(-mapper.minYM).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: mapper.minYM, z: -hd }),
+      Object.freeze({ x: hw, y: mapper.minYM, z: -hd }),
+      Object.freeze({ x: -hw, y: mapper.minYM, z: hd }),
+      Object.freeze({ x: hw, y: mapper.minYM, z: hd }),
+    ]),
+  });
+
+  const shellSpec = Object.freeze({
+    mode: 'procedural',
+    culture: 'morningstar',
+    wealthTier: 4,
+    rooms: resolvedInteriorMeta.rooms,
+  });
+
+  const yShift = -(GRADE * VS);
+  const h = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta: resolvedInteriorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+  });
+
+  for (const buf of h.object3D.buffers) {
+    const pos = buf.positions;
+    for (let i = 1; i < pos.length; i += 3) {
+      pos[i] += yShift;
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: h.bounds.min.x,
+      y: +(h.bounds.min.y + yShift).toFixed(5),
+      z: h.bounds.min.z,
+    },
+    max: {
+      x: h.bounds.max.x,
+      y: +(h.bounds.max.y + yShift).toFixed(5),
+      z: h.bounds.max.z,
+    },
+  };
+  h.bounds = shiftedBounds;
+  h.object3D.bounds = shiftedBounds;
+
+  return h;
+}

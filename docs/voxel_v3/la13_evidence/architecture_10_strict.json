@@ -1,0 +1,745 @@
+{
+  "schemaVersion": "1.0.0",
+  "batchId": "session4-LA13-guild10",
+  "generatedAt": "2026-12-16",
+  "summary": {
+    "total": 10,
+    "passed": 10,
+    "failed": 0,
+    "totalFacesSurveyed": 40,
+    "weakFacesCount": 0,
+    "lowReliefCount": 0,
+    "invalidShellCount": 0,
+    "hybridBudgetViolations": 0,
+    "invalidLod1Count": 0,
+    "totalIssues": 0
+  },
+  "entries": [
+    {
+      "entryId": "c6_guild_frontier_camp_cabin",
+      "shortName": "frontier_camp_cabin",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_frontier_camp_cabin.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -4.5,
+          "y": -0.875,
+          "z": -5.8438
+        },
+        "max": {
+          "x": 4.5,
+          "y": 8.1875,
+          "z": 5.8438
+        }
+      },
+      "lod0Vertices": 112160,
+      "lod1Vertices": 47576,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 113082,
+        "calls": 5,
+        "triangles": 57552
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 16
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 123.882,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 28.906,
+            "relief": 0.663,
+            "contrast": 0.14,
+            "blankM": 0.875
+          },
+          "rear": {
+            "areaM2": 28.906,
+            "relief": 0.587,
+            "contrast": 0.18,
+            "blankM": 0.875
+          },
+          "left": {
+            "areaM2": 33.035,
+            "relief": 0.498,
+            "contrast": 0.262,
+            "blankM": 1.563
+          },
+          "right": {
+            "areaM2": 33.035,
+            "relief": 0.53,
+            "contrast": 0.236,
+            "blankM": 0.688
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_tannery_drying_shed",
+      "shortName": "tannery_drying_shed",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_tannery_drying_shed.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.7813,
+          "y": -0.875,
+          "z": -4.0625
+        },
+        "max": {
+          "x": 5.7813,
+          "y": 10.3125,
+          "z": 4.0625
+        }
+      },
+      "lod0Vertices": 147284,
+      "lod1Vertices": 82628,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 148818,
+        "calls": 5,
+        "triangles": 76094
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 26
+      },
+      "waterBasin": {
+        "coordinateSpace": "local_meters",
+        "dryCavityBaked": true,
+        "limeSoakingVat": {
+          "shape": "rectangle",
+          "center": [
+            4.75,
+            -1.4375
+          ],
+          "innerSizeMeters": [
+            1,
+            1.5
+          ],
+          "outerSizeMeters": [
+            1.375,
+            1.875
+          ],
+          "floorY": 0.0625,
+          "rimY": 0.75,
+          "waterSurfaceY": 0.5625
+        },
+        "barkTanninVat": {
+          "shape": "rectangle",
+          "center": [
+            4.75,
+            1.0625
+          ],
+          "innerSizeMeters": [
+            1,
+            1.5
+          ],
+          "outerSizeMeters": [
+            1.375,
+            1.875
+          ],
+          "floorY": 0.0625,
+          "rimY": 0.75,
+          "waterSurfaceY": 0.5625
+        }
+      },
+      "survey": {
+        "areaM2": 155.672,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 43.234,
+            "relief": 0.846,
+            "contrast": 0.1,
+            "blankM": 0.375
+          },
+          "rear": {
+            "areaM2": 43.234,
+            "relief": 0.723,
+            "contrast": 0.196,
+            "blankM": 0.625
+          },
+          "left": {
+            "areaM2": 34.602,
+            "relief": 0.733,
+            "contrast": 0.158,
+            "blankM": 0.438
+          },
+          "right": {
+            "areaM2": 34.602,
+            "relief": 0.716,
+            "contrast": 0.127,
+            "blankM": 0.5
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_carpenter_sawmill_yard",
+      "shortName": "carpenter_sawmill_yard",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_carpenter_sawmill_yard.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.3438,
+          "y": -0.875,
+          "z": -4.7813
+        },
+        "max": {
+          "x": 5.3438,
+          "y": 9.25,
+          "z": 4.7813
+        }
+      },
+      "lod0Vertices": 157608,
+      "lod1Vertices": 60856,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 158566,
+        "calls": 4,
+        "triangles": 80294
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 25
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 199.218,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 57.773,
+            "relief": 0.596,
+            "contrast": 0.157,
+            "blankM": 1.313
+          },
+          "rear": {
+            "areaM2": 57.773,
+            "relief": 0.58,
+            "contrast": 0.199,
+            "blankM": 1.25
+          },
+          "left": {
+            "areaM2": 41.836,
+            "relief": 0.657,
+            "contrast": 0.13,
+            "blankM": 0.688
+          },
+          "right": {
+            "areaM2": 41.836,
+            "relief": 0.636,
+            "contrast": 0.203,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_cellar_brewhouse_hall",
+      "shortName": "cellar_brewhouse_hall",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_cellar_brewhouse_hall.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.4688,
+          "y": -0.875,
+          "z": -4.1875
+        },
+        "max": {
+          "x": 4.4688,
+          "y": 10.375,
+          "z": 4.1875
+        }
+      },
+      "lod0Vertices": 222904,
+      "lod1Vertices": 107276,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 224140,
+        "calls": 5,
+        "triangles": 113418
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 23
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 164.578,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 42.871,
+            "relief": 0.719,
+            "contrast": 0.206,
+            "blankM": 0.75
+          },
+          "rear": {
+            "areaM2": 42.871,
+            "relief": 0.526,
+            "contrast": 0.329,
+            "blankM": 1.188
+          },
+          "left": {
+            "areaM2": 39.418,
+            "relief": 0.536,
+            "contrast": 0.317,
+            "blankM": 0.875
+          },
+          "right": {
+            "areaM2": 39.418,
+            "relief": 0.561,
+            "contrast": 0.295,
+            "blankM": 1.313
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_herb_kiln_drying_house",
+      "shortName": "herb_kiln_drying_house",
+      "batch": "A",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_herb_kiln_drying_house.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.7188,
+          "y": -0.875,
+          "z": -5.0625
+        },
+        "max": {
+          "x": 5.7188,
+          "y": 13.3125,
+          "z": 5.0625
+        }
+      },
+      "lod0Vertices": 105056,
+      "lod1Vertices": 66148,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 105994,
+        "calls": 4,
+        "triangles": 54008
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 20
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 194.056,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 60.34,
+            "relief": 0.714,
+            "contrast": 0.053,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 60.34,
+            "relief": 0.585,
+            "contrast": 0.136,
+            "blankM": 1.563
+          },
+          "left": {
+            "areaM2": 36.688,
+            "relief": 0.647,
+            "contrast": 0.075,
+            "blankM": 1.813
+          },
+          "right": {
+            "areaM2": 36.688,
+            "relief": 0.647,
+            "contrast": 0.093,
+            "blankM": 1.813
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_ranger_timber_watchpost",
+      "shortName": "ranger_timber_watchpost",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_ranger_timber_watchpost.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.6563,
+          "y": -0.875,
+          "z": -4.6563
+        },
+        "max": {
+          "x": 4.6563,
+          "y": 12,
+          "z": 4.6563
+        }
+      },
+      "lod0Vertices": 127944,
+      "lod1Vertices": 77872,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 129192,
+        "calls": 5,
+        "triangles": 65944
+      },
+      "channels": {
+        "clothParts": 8,
+        "glassPanes": 26
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 173.696,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 41.27,
+            "relief": 0.619,
+            "contrast": 0.255,
+            "blankM": 0.75
+          },
+          "rear": {
+            "areaM2": 41.27,
+            "relief": 0.622,
+            "contrast": 0.246,
+            "blankM": 0.75
+          },
+          "left": {
+            "areaM2": 45.578,
+            "relief": 0.541,
+            "contrast": 0.298,
+            "blankM": 1.125
+          },
+          "right": {
+            "areaM2": 45.578,
+            "relief": 0.631,
+            "contrast": 0.239,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_river_wharf_depot",
+      "shortName": "river_wharf_depot",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_river_wharf_depot.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -4.9063,
+          "y": -0.875,
+          "z": -5
+        },
+        "max": {
+          "x": 4.9063,
+          "y": 9,
+          "z": 5
+        }
+      },
+      "lod0Vertices": 167712,
+      "lod1Vertices": 63164,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 168674,
+        "calls": 4,
+        "triangles": 85348
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 26
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 199.218,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 57.773,
+            "relief": 0.607,
+            "contrast": 0.195,
+            "blankM": 1.375
+          },
+          "rear": {
+            "areaM2": 57.773,
+            "relief": 0.623,
+            "contrast": 0.197,
+            "blankM": 1.375
+          },
+          "left": {
+            "areaM2": 41.836,
+            "relief": 0.669,
+            "contrast": 0.195,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 41.836,
+            "relief": 0.669,
+            "contrast": 0.193,
+            "blankM": 0.563
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_stonemason_ashlar_yard",
+      "shortName": "stonemason_ashlar_yard",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_stonemason_ashlar_yard.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 1,
+      "rooms": 1,
+      "bounds": {
+        "min": {
+          "x": -6.9063,
+          "y": -0.875,
+          "z": -5.2813
+        },
+        "max": {
+          "x": 6.9063,
+          "y": 8.3125,
+          "z": 5.2813
+        }
+      },
+      "lod0Vertices": 82736,
+      "lod1Vertices": 52684,
+      "voxelDrawCalls": 2,
+      "submitted": {
+        "vertices": 83666,
+        "calls": 4,
+        "triangles": 42844
+      },
+      "channels": {
+        "clothParts": 6,
+        "glassPanes": 18
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 159.212,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 50.723,
+            "relief": 0.655,
+            "contrast": 0.089,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 50.723,
+            "relief": 0.616,
+            "contrast": 0.051,
+            "blankM": 1.25
+          },
+          "left": {
+            "areaM2": 28.883,
+            "relief": 0.632,
+            "contrast": 0.053,
+            "blankM": 0.813
+          },
+          "right": {
+            "areaM2": 28.883,
+            "relief": 0.627,
+            "contrast": 0.051,
+            "blankM": 0.75
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_loom_indigo_dyeworks",
+      "shortName": "loom_indigo_dyeworks",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_loom_indigo_dyeworks.js",
+      "category": "building",
+      "voxelSizeMeters": 0.0625,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.5313,
+          "y": -0.875,
+          "z": -5.2188
+        },
+        "max": {
+          "x": 5.5313,
+          "y": 9.5625,
+          "z": 5.2188
+        }
+      },
+      "lod0Vertices": 117728,
+      "lod1Vertices": 67636,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 119556,
+        "calls": 5,
+        "triangles": 61800
+      },
+      "channels": {
+        "clothParts": 12,
+        "glassPanes": 28
+      },
+      "waterBasin": {
+        "bedY": -0.375,
+        "rimY": 0.375,
+        "reservedWaterLevelY": 0.125,
+        "northDyeVat": {
+          "minX": 4.5,
+          "maxX": 5.5,
+          "minZ": -2.5,
+          "maxZ": -0.5
+        },
+        "southDyeVat": {
+          "minX": 4.5,
+          "maxX": 5.5,
+          "minZ": 0.5,
+          "maxZ": 2.5
+        },
+        "hasBakedWaterVoxels": false
+      },
+      "survey": {
+        "areaM2": 201.234,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 45.656,
+            "relief": 0.671,
+            "contrast": 0.045,
+            "blankM": 0.563
+          },
+          "rear": {
+            "areaM2": 45.656,
+            "relief": 0.567,
+            "contrast": 0.07,
+            "blankM": 0.563
+          },
+          "left": {
+            "areaM2": 54.961,
+            "relief": 0.679,
+            "contrast": 0.05,
+            "blankM": 0.563
+          },
+          "right": {
+            "areaM2": 54.961,
+            "relief": 0.582,
+            "contrast": 0.044,
+            "blankM": 0.625
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    },
+    {
+      "entryId": "c6_guild_mercenary_drill_hall",
+      "shortName": "mercenary_drill_hall",
+      "batch": "B",
+      "modulePath": "src/content/packs/buildings_civic/guild_and_frontier_halls/la13_mercenary_drill_hall.js",
+      "category": "complex",
+      "voxelSizeMeters": 0.078125,
+      "stories": 2,
+      "rooms": 2,
+      "bounds": {
+        "min": {
+          "x": -5.5078,
+          "y": -1.0937,
+          "z": -5.2734
+        },
+        "max": {
+          "x": 5.5078,
+          "y": 12.2657,
+          "z": 5.2734
+        }
+      },
+      "lod0Vertices": 243820,
+      "lod1Vertices": 116068,
+      "voxelDrawCalls": 3,
+      "submitted": {
+        "vertices": 245358,
+        "calls": 5,
+        "triangles": 124364
+      },
+      "channels": {
+        "clothParts": 10,
+        "glassPanes": 27
+      },
+      "waterBasin": null,
+      "survey": {
+        "areaM2": 251.184,
+        "weak": [],
+        "faces": {
+          "front": {
+            "areaM2": 66.382,
+            "relief": 0.641,
+            "contrast": 0.287,
+            "blankM": 1.172
+          },
+          "rear": {
+            "areaM2": 66.382,
+            "relief": 0.484,
+            "contrast": 0.354,
+            "blankM": 1.563
+          },
+          "left": {
+            "areaM2": 59.21,
+            "relief": 0.587,
+            "contrast": 0.291,
+            "blankM": 0.938
+          },
+          "right": {
+            "areaM2": 59.21,
+            "relief": 0.602,
+            "contrast": 0.276,
+            "blankM": 0.938
+          }
+        }
+      },
+      "issues": [],
+      "status": "PASS"
+    }
+  ]
+}

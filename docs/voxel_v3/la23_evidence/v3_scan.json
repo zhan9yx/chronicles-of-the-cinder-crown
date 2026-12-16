@@ -1,0 +1,217 @@
+{
+  "wave": "LA23",
+  "baselineCommit": "be8a991",
+  "total": 10,
+  "passCount": 10,
+  "failCount": 0,
+  "maxLod0Vertices": 226672,
+  "maxLod1Vertices": 103420,
+  "maxDraws": 3,
+  "minFaceRelief": 0.455,
+  "maxBlankM": 2.188,
+  "allGroundedAndAligned": true,
+  "entries": [
+    {
+      "id": "c7_homeb_duergar_quench_hammer_forge",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_duergar_quench_hammer_forge.js",
+      "lod0": {
+        "vertices": 177960,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 72360,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_gnome_clockdrive_test_shed",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_gnome_clockdrive_test_shed.js",
+      "lod0": {
+        "vertices": 137544,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 52308,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_gnome_brass_pipe_organ_house",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_gnome_brass_pipe_organ_house.js",
+      "lod0": {
+        "vertices": 194012,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 57656,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 15,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_halfling_turf_archdoor_cot",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_halfling_turf_archdoor_cot.js",
+      "lod0": {
+        "vertices": 100432,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 44964,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_halfling_thatch_jam_kitchen",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_halfling_thatch_jam_kitchen.js",
+      "lod0": {
+        "vertices": 161036,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 67240,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 11,
+        "clothParts": 4
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_halfling_creek_grist_cot",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_halfling_creek_grist_cot.js",
+      "lod0": {
+        "vertices": 156540,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 73948,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_tiefling_darkiron_spire_house",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_darkiron_spire_house.js",
+      "lod0": {
+        "vertices": 176584,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 74104,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 22,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_tiefling_crimson_elixir_lab",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_crimson_elixir_lab.js",
+      "lod0": {
+        "vertices": 83312,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 48208,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 20,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_tiefling_cinder_spice_tavern",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_tiefling_cinder_spice_tavern.js",
+      "lod0": {
+        "vertices": 226672,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 86060,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 19,
+        "clothParts": 4
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_homeb_lizardfolk_stilted_reed_lodge",
+      "modulePath": "src/content/packs/buildings_rural/homeland_micro_villages_b/la23_homeb_lizardfolk_stilted_reed_lodge.js",
+      "lod0": {
+        "vertices": 216348,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 103420,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 8
+      },
+      "weak": []
+    }
+  ]
+}

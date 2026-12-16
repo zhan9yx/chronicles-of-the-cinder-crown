@@ -1,0 +1,68 @@
+{
+  "wave": "LA09",
+  "packId": "pack_c1_premises_leasable_blueprints",
+  "packDir": "src/content/packs/premises",
+  "generatedAt": "2026-12-16",
+  "routes": [
+    {
+      "entryId": "c1_prem_sunmeadow_walled_courtyard_cottage",
+      "modulePath": "la09_sunmeadow_cottage.js",
+      "name": "晴野青砖合院静居小筑",
+      "nameEn": "Sunmeadow Walled Brick Courtyard Cottage"
+    },
+    {
+      "entryId": "c1_prem_bridgehead_stone_general_shop",
+      "modulePath": "la09_bridgehead_shop.js",
+      "name": "桥头青石临街百货铺",
+      "nameEn": "Bridgehead Stone General Shop"
+    },
+    {
+      "entryId": "c1_prem_canal_hearth_two_story_tavern",
+      "modulePath": "la09_canal_tavern.js",
+      "name": "运河暖炉双层风情酒馆",
+      "nameEn": "Canal Hearth Two Story Tavern"
+    },
+    {
+      "entryId": "c1_prem_copperanvil_blast_smithy_workshop",
+      "modulePath": "la09_copperanvil_smithy.js",
+      "name": "铜砧高炉铁匠锻造工坊",
+      "nameEn": "Copperanvil Blast Smithy Workshop"
+    },
+    {
+      "entryId": "c1_prem_mistfen_skylight_apothecary_lab",
+      "modulePath": "la09_mistfen_apothecary.js",
+      "name": "雾沼采光百草炼金药房",
+      "nameEn": "Mistfen Skylight Apothecary Lab"
+    },
+    {
+      "entryId": "c1_prem_greyharbor_teak_fish_warehouse",
+      "modulePath": "la09_greyharbor_warehouse.js",
+      "name": "灰港柚木海产盐藏大货仓",
+      "nameEn": "Greyharbor Teak Fish Warehouse"
+    },
+    {
+      "entryId": "c1_prem_royal_road_coaching_inn_yard",
+      "modulePath": "la09_royal_coaching_inn.js",
+      "name": "王家大道马厩四合驿栈",
+      "nameEn": "Royal Road Coaching Inn Yard"
+    },
+    {
+      "entryId": "c1_prem_karst_wharf_subterranean_post",
+      "modulePath": "la09_karst_wharf_post.js",
+      "name": "暗河石阶矿灯商贸栈房",
+      "nameEn": "Karst Wharf Subterranean Post"
+    },
+    {
+      "entryId": "c1_prem_emeraldbough_silk_florist_pavilion",
+      "modulePath": "la09_emeraldbough_florist.js",
+      "name": "翠环曲木花艺锦衣雅轩",
+      "nameEn": "Emeraldbough Silk Florist Pavilion"
+    },
+    {
+      "entryId": "c1_prem_ironthorn_fur_armory_trading_hall",
+      "modulePath": "la09_ironthorn_trading_hall.js",
+      "name": "铁荆厚松木皮毛军械商行",
+      "nameEn": "Ironthorn Fur Armory Trading Hall"
+    }
+  ]
+}

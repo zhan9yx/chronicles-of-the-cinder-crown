@@ -19,6 +19,30 @@ import {
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import { FREEPORT_DISTRICT_PALETTES } from './freeportLandmarkSpecs.js';
+import * as la03AdventurersGuild from './la03_adventurers_guild.js';
+import * as la03AuctionHall from './la03_auction_hall.js';
+import * as la03DeepwellPlaza from './la03_deepwell_plaza.js';
+import * as la03HarborLighthouse from './la03_harbor_lighthouse.js';
+import * as la03RealmsExchange from './la03_realms_exchange.js';
+import * as la03MarketArcade from './la03_market_arcade.js';
+import * as la03BountyAtrium from './la03_bounty_atrium.js';
+import * as la03AirshipBridge from './la03_airship_bridge.js';
+import * as la03TideClockArch from './la03_tide_clock_arch.js';
+import * as la03WaterwheelSmithy from './la03_waterwheel_smithy.js';
+import * as la06CounterweightWinchTower from './la06_counterweight_winch_tower.js';
+import * as la06ExpeditionSupplyVault from './la06_expedition_supply_vault.js';
+import * as la06EstatePortalPavilion from './la06_estate_portal_pavilion.js';
+import * as la06BlueprintModelWharf from './la06_blueprint_model_wharf.js';
+import * as la06FreeportLandChancery from './la06_freeport_land_chancery.js';
+import * as la06GlassAlchemyOrangery from './la06_glass_alchemy_orangery.js';
+import * as la06SilkDyeTailorHouse from './la06_silk_dye_tailor_house.js';
+import * as la06SeafrontGrandTavern from './la06_seafront_grand_tavern.js';
+import * as la06OpenFlameKitchenStage from './la06_open_flame_kitchen_stage.js';
+import * as la06TieredBardTheater from './la06_tiered_bard_theater.js';
+import * as la11BreakwaterAnglingPier from './la11_breakwater_angling_pier.js';
+import * as la11CypressSeaBelvedere from './la11_cypress_sea_belvedere.js';
+import * as la11ProvenanceVaultHall from './la11_provenance_vault_hall.js';
+import * as la11RealmsCompassFountain from './la11_realms_compass_fountain.js';
 
 export const FREEPORT_V3_VOXEL_M = 1 / 16;
 const GRADE = 4;
@@ -4097,31 +4121,61 @@ const W04_BUILDERS = Object.freeze({
   c9_fpt_breakwater_angling_pier: buildBreakwaterAnglingPierW04,
 });
 
+const LA03_MODULES = Object.freeze({
+  c9_fpt_grand_adventurers_guild: la03AdventurersGuild,
+  c9_fpt_octagonal_auction_hall: la03AuctionHall,
+  c9_fpt_deepwell_collar_plaza: la03DeepwellPlaza,
+  c9_fpt_harbor_beacon_lighthouse: la03HarborLighthouse,
+  c9_fpt_four_realms_exchange: la03RealmsExchange,
+  c9_fpt_skylit_market_arcade: la03MarketArcade,
+  c9_fpt_bounty_recruit_atrium: la03BountyAtrium,
+  c9_fpt_airship_mooring_bridge: la03AirshipBridge,
+  c9_fpt_bronze_tide_clock_arch: la03TideClockArch,
+  c9_fpt_waterwheel_master_smithy: la03WaterwheelSmithy,
+});
+
+const LA06_MODULES = Object.freeze({
+  c9_fpt_counterweight_winch_tower: la06CounterweightWinchTower,
+  c9_fpt_expedition_supply_vault: la06ExpeditionSupplyVault,
+  c9_fpt_estate_portal_pavilion: la06EstatePortalPavilion,
+  c9_fpt_blueprint_model_wharf: la06BlueprintModelWharf,
+  c9_fpt_freeport_land_chancery: la06FreeportLandChancery,
+  c9_fpt_glass_alchemy_orangery: la06GlassAlchemyOrangery,
+  c9_fpt_silk_dye_tailor_house: la06SilkDyeTailorHouse,
+  c9_fpt_seafront_grand_tavern: la06SeafrontGrandTavern,
+  c9_fpt_open_flame_kitchen_stage: la06OpenFlameKitchenStage,
+  c9_fpt_tiered_bard_theater: la06TieredBardTheater,
+  c9_fpt_breakwater_angling_pier: la11BreakwaterAnglingPier,
+  c9_fpt_cypress_sea_belvedere: la11CypressSeaBelvedere,
+  c9_fpt_provenance_vault_hall: la11ProvenanceVaultHall,
+  c9_fpt_realms_compass_fountain: la11RealmsCompassFountain,
+});
+
 export const FREEPORT_V3_MEASURED_SPANS = Object.freeze({
-  c9_fpt_harbor_beacon_lighthouse: [144, 254, 138],
-  c9_fpt_airship_mooring_bridge: [206, 191, 110],
-  c9_fpt_bronze_tide_clock_arch: [152, 177, 108],
-  c9_fpt_octagonal_auction_hall: [216, 211, 179],
-  c9_fpt_skylit_market_arcade: [194, 167, 150],
-  c9_fpt_four_realms_exchange: [186, 201, 164],
-  c9_fpt_grand_adventurers_guild: [218, 223, 172],
-  c9_fpt_bounty_recruit_atrium: [152, 131, 132],
-  c9_fpt_deepwell_collar_plaza: [192, 177, 184],
-  c9_fpt_counterweight_winch_tower: [135, 227, 126],
-  c9_fpt_expedition_supply_vault: [182, 175, 162],
-  c9_fpt_estate_portal_pavilion: [136, 149, 114],
-  c9_fpt_blueprint_model_wharf: [168, 135, 123],
-  c9_fpt_freeport_land_chancery: [166, 185, 154],
-  c9_fpt_waterwheel_master_smithy: [195, 175, 150],
-  c9_fpt_glass_alchemy_orangery: [185, 190, 149],
-  c9_fpt_silk_dye_tailor_house: [185, 179, 148],
-  c9_fpt_seafront_grand_tavern: [203, 179, 168],
-  c9_fpt_open_flame_kitchen_stage: [130, 125, 106],
-  c9_fpt_tiered_bard_theater: [176, 137, 146],
-  c9_fpt_provenance_vault_hall: [212, 201, 196],
-  c9_fpt_realms_compass_fountain: [160, 136, 146],
-  c9_fpt_cypress_sea_belvedere: [144, 146, 112],
-  c9_fpt_breakwater_angling_pier: [187, 142, 104],
+  c9_fpt_harbor_beacon_lighthouse: [172, 255, 164],
+  c9_fpt_airship_mooring_bridge: [209, 199, 168],
+  c9_fpt_bronze_tide_clock_arch: [202, 179, 164],
+  c9_fpt_octagonal_auction_hall: [209, 224, 206],
+  c9_fpt_skylit_market_arcade: [222, 166, 174],
+  c9_fpt_four_realms_exchange: [204, 182, 174],
+  c9_fpt_grand_adventurers_guild: [206, 211, 184],
+  c9_fpt_bounty_recruit_atrium: [193, 172, 175],
+  c9_fpt_deepwell_collar_plaza: [217, 204, 209],
+  c9_fpt_counterweight_winch_tower: [127, 177, 155],
+  c9_fpt_expedition_supply_vault: [159, 169, 148],
+  c9_fpt_estate_portal_pavilion: [135, 185, 135],
+  c9_fpt_blueprint_model_wharf: [157, 180, 210],
+  c9_fpt_freeport_land_chancery: [179, 198, 137],
+  c9_fpt_waterwheel_master_smithy: [204, 179, 176],
+  c9_fpt_glass_alchemy_orangery: [217, 192, 164],
+  c9_fpt_silk_dye_tailor_house: [148, 172, 128],
+  c9_fpt_seafront_grand_tavern: [167, 188, 145],
+  c9_fpt_open_flame_kitchen_stage: [181, 185, 130],
+  c9_fpt_tiered_bard_theater: [181, 195, 199],
+  c9_fpt_provenance_vault_hall: [179, 216, 188],
+  c9_fpt_realms_compass_fountain: [161, 135, 161],
+  c9_fpt_cypress_sea_belvedere: [159, 155, 128],
+  c9_fpt_breakwater_angling_pier: [210, 187, 141],
 });
 
 const W04_STATIC_ENTRY_META = Object.freeze({
@@ -10391,7 +10445,236 @@ const W12_STATIC_ENTRY_META = Object.freeze({
 
 let _v3ScopeSeq = 0;
 
+function normalizeLa06HandleGroundY(handle) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+function makeLa11CompassOctagonXZ(a, b) {
+  return Object.freeze([
+    Object.freeze([a, b]),
+    Object.freeze([b, a]),
+    Object.freeze([-b, a]),
+    Object.freeze([-a, b]),
+    Object.freeze([-a, -b]),
+    Object.freeze([-b, -a]),
+    Object.freeze([b, -a]),
+    Object.freeze([a, -b]),
+  ]);
+}
+
+function makeLa11RealmsCompassWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'main_octagonal_compass_basin',
+        outlineXZ: makeLa11CompassOctagonXZ(1.72, 0.712),
+        bottomY: coarse ? 0.375 : 0.3125,
+        levelY: 0.75,
+        rimY: coarse ? 1.0 : 0.9375,
+        waveM: 0.02,
+      }),
+      Object.freeze({
+        id: 'upper_compass_catch_basin',
+        outlineXZ: makeLa11CompassOctagonXZ(0.75, 0.311),
+        bottomY: 2.375,
+        levelY: 2.75,
+        rimY: coarse ? 3.0 : 2.9375,
+        waveM: 0.015,
+      }),
+      Object.freeze({
+        id: 'crown_astrolabe_cup',
+        outlineXZ: makeLa11CompassOctagonXZ(0.28, 0.116),
+        bottomY: coarse ? 4.375 : 4.3125,
+        levelY: 4.5625,
+        rimY: coarse ? 4.75 : 4.6875,
+        waveM: 0.01,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'apex_compass_jet',
+        kind: 'jet',
+        source: Object.freeze([0, 6.875, 0]),
+        apexY: 7.45,
+        receiver: 'crown_astrolabe_cup',
+        landingXZ: Object.freeze([0, 0]),
+        widthM: 0.08,
+      }),
+      Object.freeze({
+        id: 'crown_lip_n',
+        kind: 'cascade',
+        source: Object.freeze([0, 4.5625, -0.4375]),
+        receiver: 'upper_compass_catch_basin',
+        landingXZ: Object.freeze([0, -0.54]),
+        widthM: 0.18,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'crown_lip_s',
+        kind: 'cascade',
+        source: Object.freeze([0, 4.5625, 0.4375]),
+        receiver: 'upper_compass_catch_basin',
+        landingXZ: Object.freeze([0, 0.54]),
+        widthM: 0.18,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'crown_lip_w',
+        kind: 'cascade',
+        source: Object.freeze([-0.4375, 4.5625, 0]),
+        receiver: 'upper_compass_catch_basin',
+        landingXZ: Object.freeze([-0.54, 0]),
+        widthM: 0.18,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'crown_lip_e',
+        kind: 'cascade',
+        source: Object.freeze([0.4375, 4.5625, 0]),
+        receiver: 'upper_compass_catch_basin',
+        landingXZ: Object.freeze([0.54, 0]),
+        widthM: 0.18,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'upper_lip_n',
+        kind: 'cascade',
+        source: Object.freeze([0, 2.75, -1]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([0, -1.22]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'upper_lip_s',
+        kind: 'cascade',
+        source: Object.freeze([0, 2.75, 1]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([0, 1.22]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'upper_lip_w',
+        kind: 'cascade',
+        source: Object.freeze([-1, 2.75, 0]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([-1.22, 0]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'upper_lip_e',
+        kind: 'cascade',
+        source: Object.freeze([1, 2.75, 0]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([1.22, 0]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'pedestal_spout_n',
+        kind: 'pour',
+        source: Object.freeze([0, 1.5, -0.6875]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([0, -1.05]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'pedestal_spout_s',
+        kind: 'pour',
+        source: Object.freeze([0, 1.5, 0.6875]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([0, 1.05]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'pedestal_spout_w',
+        kind: 'pour',
+        source: Object.freeze([-0.6875, 1.5, 0]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([-1.05, 0]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'pedestal_spout_e',
+        kind: 'pour',
+        source: Object.freeze([0.6875, 1.5, 0]),
+        receiver: 'main_octagonal_compass_basin',
+        landingXZ: Object.freeze([1.05, 0]),
+        widthM: 0.1,
+      }),
+    ]),
+  });
+}
+
+const LA11_REALMS_COMPASS_WATER_LAYOUT_LOD0 = makeLa11RealmsCompassWaterLayout(0);
+
 export function buildFreeportV3Landmark(id, ctx = {}) {
+  const la03 = LA03_MODULES[id];
+  if (la03) {
+    return la03.build(ctx);
+  }
+  const la06 = LA06_MODULES[id];
+  if (la06) {
+    const handle = normalizeLa06HandleGroundY(la06.build(id, ctx));
+    if (!handle.spec && la06.spec) handle.spec = la06.spec;
+    if (!handle.facadePlan && la06.facadePlan) handle.facadePlan = la06.facadePlan;
+    if (!handle.interiorMeta && la06.interiorMeta) handle.interiorMeta = la06.interiorMeta;
+    if (id === 'c9_fpt_realms_compass_fountain') {
+      handle.waterLayout = makeLa11RealmsCompassWaterLayout(ctx?.lodLevel ?? 0);
+    }
+    return handle;
+  }
   if (W04_BUILDERS[id]) {
     return W04_BUILDERS[id](id, ctx);
   }
@@ -10443,30 +10726,48 @@ function buildAlignedSplitPortalColliders(id, halfW, halfD, topY, doorW, doorH, 
 }
 
 export function upgradeFreeportLandmarkEntry(entry, spec) {
-  const isW04 = Boolean(W04_BUILDERS[entry.id]);
-  const isW12 = Boolean(W12_BUILDERS[entry.id]);
-  const submergedShiftM = isW12 ? SUBMERGED_W12_M : isW04 ? SUBMERGED_W04_M : SUBMERGED_SHIFT_M;
+  const la03 = LA03_MODULES[entry.id];
+  const la06 = LA06_MODULES[entry.id];
+  const laMod = la03 || la06;
+  const voxelM = laMod ? (laMod.spec.voxelSizeMeters ?? FREEPORT_V3_VOXEL_M) : FREEPORT_V3_VOXEL_M;
+  const isW04 = !laMod && Boolean(W04_BUILDERS[entry.id]);
+  const isW12 = !laMod && Boolean(W12_BUILDERS[entry.id]);
+  const submergedShiftM = la03
+    ? 0
+    : la06
+      ? -(la06.spec.minY ?? -(la06.spec.grade * voxelM))
+      : isW12
+        ? SUBMERGED_W12_M
+        : isW04
+          ? SUBMERGED_W04_M
+          : SUBMERGED_SHIFT_M;
   const span = FREEPORT_V3_MEASURED_SPANS[entry.id] || [160, 160, 140];
-  const [w, h, d] = span.map((n) => +(n * FREEPORT_V3_VOXEL_M).toFixed(5));
+  const [w, h, d] = span.map((n) => +(n * voxelM).toFixed(5));
   const halfW = +(w / 2).toFixed(5);
   const halfD = +(d / 2).toFixed(5);
   const maxY = +(h - submergedShiftM).toFixed(5);
 
   const bounds = Object.freeze({
-    min: Object.freeze({ x: -halfW, y: -submergedShiftM, z: -halfD }),
+    min: Object.freeze({ x: -halfW, y: submergedShiftM === 0 ? 0 : +(-submergedShiftM).toFixed(5), z: -halfD }),
     max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
   });
 
-  const houseCfg = W12_HOUSE_SPECS[entry.id] || W04_HOUSE_SPECS[entry.id] || HOUSE_CONFIGS[entry.id];
+  const houseCfg = laMod ? null : (W12_HOUSE_SPECS[entry.id] || W04_HOUSE_SPECS[entry.id] || HOUSE_CONFIGS[entry.id]);
   const isHouse = Boolean(houseCfg);
-  const doorClearWidthM = isHouse ? Math.max(39 / 16, Math.min(spec.doorClearWidthM, w - 1.2)) : Math.min(spec.doorClearWidthM, w - 1.2);
-  const doorClearHeightM = isHouse ? 52 / 16 : Math.min(spec.doorClearHeightM, Math.max(3.25, maxY - 1.0));
+  const specDoorW = la03?.spec.doorClearWidthM ?? spec.doorClearWidthM;
+  const specDoorH = la03?.spec.doorClearHeightM ?? spec.doorClearHeightM;
+  const doorClearWidthM = isHouse ? Math.max(39 / 16, Math.min(specDoorW, w - 1.2)) : Math.min(specDoorW, w - 1.2);
+  const doorClearHeightM = isHouse ? 52 / 16 : Math.min(specDoorH, Math.max(3.25, maxY - 1.0));
   const topWallY = round4(
     Math.min(
       maxY,
-      isHouse
-        ? (houseCfg.plate - (isW12 ? GRADE_W12 : isW04 ? GRADE_W04 : 0)) * FREEPORT_V3_VOXEL_M
-        : maxY * 0.72
+      la03
+        ? (la03.spec.wallHeightM ?? maxY * 0.72)
+        : la06
+          ? (la06.spec.plate - la06.spec.grade) * voxelM
+          : isHouse
+            ? (houseCfg.plate - (isW12 ? GRADE_W12 : isW04 ? GRADE_W04 : 0)) * voxelM
+            : maxY * 0.72
     )
   );
 
@@ -10520,7 +10821,33 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
     portals,
   });
 
-  const w04Meta = W12_STATIC_ENTRY_META[entry.id] || W04_STATIC_ENTRY_META[entry.id] || {};
+  const w04Meta = la03
+    ? {
+        spec: la03.spec,
+        facadePlan: la03.facadePlan,
+        interiorMeta: la03.interiorMeta,
+      }
+    : la06
+      ? {
+          interiorMode: 'procedural',
+          spec: la06.spec,
+          facadePlan: la06.facadePlan,
+          interiorMeta: la06.interiorMeta,
+          foundationMeta: Object.freeze({
+            plinthDepthM: +submergedShiftM.toFixed(4),
+            slopeAnchors: Object.freeze([
+              Object.freeze({ x: +(-halfW).toFixed(4), y: +(-submergedShiftM).toFixed(5), z: +(-halfD).toFixed(4) }),
+              Object.freeze({ x: +halfW.toFixed(4), y: +(-submergedShiftM).toFixed(5), z: +(-halfD).toFixed(4) }),
+              Object.freeze({ x: +(-halfW).toFixed(4), y: +(-submergedShiftM).toFixed(5), z: +halfD.toFixed(4) }),
+              Object.freeze({ x: +halfW.toFixed(4), y: +(-submergedShiftM).toFixed(5), z: +halfD.toFixed(4) }),
+            ]),
+          }),
+          ...(la06.spec.waterBasin ? { waterBasin: la06.spec.waterBasin } : {}),
+          ...(entry.id === 'c9_fpt_realms_compass_fountain'
+            ? { waterLayout: LA11_REALMS_COMPASS_WATER_LAYOUT_LOD0 }
+            : {}),
+        }
+      : (W12_STATIC_ENTRY_META[entry.id] || W04_STATIC_ENTRY_META[entry.id] || {});
   const monumentExtra =
     entry.id === 'c9_fpt_deepwell_collar_plaza'
       ? {
@@ -10529,7 +10856,7 @@ export function upgradeFreeportLandmarkEntry(entry, spec) {
         }
       : {};
 
-  return upgrade(entry, buildFreeportV3Landmark, FREEPORT_V3_VOXEL_M, span, {
+  return upgrade(entry, buildFreeportV3Landmark, voxelM, span, {
     bounds,
     colliders,
     buildingMeta,

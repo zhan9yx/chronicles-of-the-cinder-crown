@@ -22,6 +22,24 @@ import {
   upgrade,
   windowBay,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import * as la09BridgeheadShop from './la09_bridgehead_shop.js';
+import * as la09CanalTavern from './la09_canal_tavern.js';
+import * as la09CopperanvilSmithy from './la09_copperanvil_smithy.js';
+import * as la09EmeraldboughFlorist from './la09_emeraldbough_florist.js';
+import * as la09GreyharborWarehouse from './la09_greyharbor_warehouse.js';
+import * as la09IronthornTradingHall from './la09_ironthorn_trading_hall.js';
+import * as la09KarstWharfPost from './la09_karst_wharf_post.js';
+import * as la09MistfenApothecary from './la09_mistfen_apothecary.js';
+import * as la09RoyalCoachingInn from './la09_royal_coaching_inn.js';
+import * as la09SunmeadowCottage from './la09_sunmeadow_cottage.js';
+import * as la15AstralVellumScriptoriumShop from './la15_astral_vellum_scriptorium_shop.js';
+import * as la15VineyardCellarSuburbanManor from './la15_vineyard_cellar_suburban_manor.js';
+import * as la15AntiquarianVellumBookshop from './la15_antiquarian_vellum_bookshop.js';
+import * as la15EmeraldRetortAlchemyApothecarion from './la15_emerald_retort_alchemy_apothecarion.js';
+import * as la15GoldenCrustBrickOvenBakery from './la15_golden_crust_brick_oven_bakery.js';
+import * as la15IndigoLoomSilkDyeworks from './la15_indigo_loom_silk_dyeworks.js';
+import * as la15BrassPendulumClockmakerShop from './la15_brass_pendulum_clockmaker_shop.js';
+import * as la15SunlitBayFloristConservatory from './la15_sunlit_bay_florist_conservatory.js';
 
 const PREM_VS = 1 / 16; // 0.0625m
 const IDENTITY_QUAT = Object.freeze({ x: 0, y: 0, z: 0, w: 1 });
@@ -3019,266 +3037,262 @@ export function buildSunlitBayFloristConservatory(id, ctx = {}) {
 // Production Descriptor Upgrade Table (Exact Measured LOD0 Occupied Spans)
 // ============================================================================
 
+const PREM_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function finalizePremisesLaHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && PREM_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+    );
+  }
+  return handle;
+}
+
+function la09PremisesSpec(mod, span) {
+  return {
+    isLa: true,
+    minY: 0,
+    vs: mod.spec.voxelSizeMeters ?? PREM_VS,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (_id, ctx = {}) => finalizePremisesLaHandle(mod.build(ctx), mod),
+  };
+}
+
+function la15PremisesSpec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? PREM_VS;
+  return {
+    isLa: true,
+    minY: +(mod.spec.minY ?? -(mod.spec.grade * vs)).toFixed(5),
+    vs,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizePremisesLaHandle(mod.build(id, ctx), mod),
+  };
+}
+
 export const PREMISES_V3_CONFIGS = Object.freeze({
-  c1_prem_bridgehead_stone_general_shop: {
-    w02: true,
-    build: buildBridgeheadStoneGeneralShop,
-    plan: [12, 182, 16, 154],
-    treads: 16,
-    plate: 106,
-    stairSide: 'left',
-    roomKinds: ['general_goods_shopfront', 'merchant_ledger_loft'],
-    windowOpts: { showcase1F: true, skipEast1F: true, chimneyXs: [123] },
-    zoneA: [131, 68],
-    minXZ: [7, 7],
-    span: [202, 164, 161],
-  },
-  c1_prem_canal_hearth_two_story_tavern: {
-    w02: true,
-    build: buildCanalHearthTwoStoryTavern,
-    plan: [22, 194, 17, 155],
-    treads: 16,
-    plate: 108,
-    stairSide: 'left',
-    balconyDoorX: 136,
-    glassTint: 0xf0be72,
-    clothSpecs: [
-      { topCell: [56.5, 54.5, 157.5], size: [1.95, 0.9], pitch: -1.08, tint: 0x84262c, amplitude: 0.08, phase: 0.2 },
-      { topCell: [181.5, 96, 168.5], size: [0.68, 1.32], pitch: 0, tint: 0xd9a848, amplitude: 0.1, phase: 1.35 },
-    ],
-    roomKinds: ['canal_hearth_taproom', 'riverside_guest_quarters'],
-    windowOpts: { skipWest1F: true, skipFront2FEast: true, chimneyXs: [54, 160] },
-    zoneA: [146, 75],
-    minXZ: [3, 8],
-    span: [197, 171, 162],
-  },
-  c1_prem_copperanvil_blast_smithy_workshop: {
-    w02: true,
-    build: buildCopperanvilBlastSmithyWorkshop,
-    plan: [12, 182, 17, 155],
-    treads: 16,
-    plate: 106,
-    stairSide: 'left',
-    roomKinds: ['blast_forge_hall', 'armorer_drafting_loft'],
-    windowOpts: { skipEast1F: true },
-    zoneA: [131, 109],
-    minXZ: [7, 12],
-    span: [218, 176, 157],
-  },
-  c1_prem_mistfen_skylight_apothecary_lab: {
-    w02: true,
-    build: buildMistfenSkylightApothecaryLab,
-    plan: [28, 166, 16, 142],
-    treads: 16,
-    plate: 106,
-    stairSide: 'right',
-    roomKinds: ['mistfen_alembic_dispensary', 'skylight_herb_drying_loft'],
-    windowOpts: { skipWest1F: true, chimneyXs: [54] },
-    zoneA: [54, 66],
-    minXZ: [3, 7],
-    span: [169, 163, 149],
-  },
-  c1_prem_sunmeadow_walled_courtyard_cottage: {
-    w02: true,
-    build: buildSunmeadowWalledCourtyardCottage,
-    plan: [14, 150, 15, 131],
-    treads: 16,
-    plate: 107,
-    stairSide: 'left',
-    roomKinds: ['sunmeadow_courtyard_parlor', 'quiet_weaver_bedroom_loft'],
-    windowOpts: { chimneyXs: [126] },
-    zoneA: [108, 64],
-    minXZ: [9, 6],
-    span: [151, 155, 162],
-  },
-  c1_prem_greyharbor_teak_fish_warehouse: {
-    w02: true,
-    build: buildGreyharborTeakFishWarehouse,
-    plan: [14, 166, 16, 142],
-    treads: 16,
-    plate: 107,
-    stairSide: 'left',
-    roomKinds: ['brine_fish_warehouse', 'hoist_rigging_loft'],
-    windowOpts: { skipEast1F: true },
-    zoneA: [120, 100],
-    minXZ: [9, 11],
-    span: [190, 145, 149],
-  },
-  c1_prem_royal_road_coaching_inn_yard: {
-    w02: true,
-    build: buildRoyalRoadCoachingInnYard,
-    plan: [12, 188, 15, 155],
-    treads: 17,
-    plate: 111,
-    stairSide: 'left',
-    glassTint: 0xe8c98e,
-    roomKinds: ['coaching_inn_commons', 'traveler_dormitory_hall'],
-    windowOpts: { skipEast1F: true, chimneyXs: [130] },
-    zoneA: [138, 111],
-    minXZ: [7, 6],
-    span: [220, 167, 163],
-  },
-  c1_prem_karst_wharf_subterranean_post: {
-    w02: true,
-    build: buildKarstWharfSubterraneanPost,
-    plan: [14, 166, 15, 131],
-    treads: 16,
-    plate: 107,
-    stairSide: 'left',
-    roomKinds: ['karst_wharf_ore_assay_post', 'subterranean_chart_quarters'],
-    windowOpts: { skipEast1F: true, chimneyXs: [42] },
-    zoneA: [122, 74],
-    minXZ: [9, 6],
-    span: [196, 155, 139],
-  },
-  c1_prem_emeraldbough_silk_florist_pavilion: {
-    w02: true,
-    build: buildEmeraldboughSilkFloristPavilion,
-    plan: [26, 172, 16, 142],
-    treads: 16,
-    plate: 107,
-    stairSide: 'right',
-    clothSpecs: [
-      { topCell: [99.5, 59.5, 144.5], size: [2.65, 0.94], pitch: -1.12, tint: 0x3b8f6e, amplitude: 0.08, phase: 0.15 },
-      { topCell: [15.5, 52, 124.5], size: [0.72, 1.42], pitch: 0, tint: 0xd65678, amplitude: 0.09, phase: 1.1 },
-      { topCell: [153.5, 91, 150.5], size: [0.68, 1.28], pitch: 0, tint: 0xf2e6cf, amplitude: 0.09, phase: 2.05 },
-    ],
-    roomKinds: ['floral_silk_atelier', 'couture_fitting_gallery'],
-    windowOpts: { showcase1F: true, skipWest1F: true },
-    zoneA: [58, 72],
-    minXZ: [6, 11],
-    span: [172, 169, 145],
-  },
-  c1_prem_ironthorn_fur_armory_trading_hall: {
-    w02: true,
-    build: buildIronthornFurArmoryTradingHall,
-    plan: [30, 202, 16, 154],
-    treads: 16,
-    plate: 106,
-    stairSide: 'right',
-    roomKinds: ['frontier_armory_hall', 'pelt_quartermaster_loft'],
-    windowOpts: { skipWest1F: true, chimneyXs: [64] },
-    zoneA: [68, 84],
-    minXZ: [1, 7],
-    span: [207, 148, 164],
-  },
-  c1_prem_astral_vellum_scriptorium_shop: {
-    w02: true,
-    build: buildAstralVellumScriptoriumShop,
-    plan: [14, 184, 16, 154],
-    treads: 16,
-    plate: 107,
-    stairSide: 'left',
-    roomKinds: ['vellum_binding_scriptorium', 'astrolabe_copyist_gallery'],
-    windowOpts: { showcase1F: true, skipEast1F: true },
-    zoneA: [133, 72],
-    minXZ: [9, 11],
-    span: [213, 194, 158],
-  },
-  c1_prem_vineyard_cellar_suburban_manor: {
-    w02: true,
-    build: buildVineyardCellarSuburbanManor,
-    plan: [28, 176, 16, 143],
-    treads: 16,
-    plate: 108,
-    stairSide: 'left',
-    balconyDoorX: 102,
-    roomKinds: ['vintner_tasting_parlor', 'manor_estate_salon'],
-    windowOpts: { skipWest1F: true, skipEast1F: true, chimneyXs: [148] },
-    zoneA: [132, 70],
-    minXZ: [6, 7],
-    span: [199, 163, 150],
-  },
-  c5_prem_antiquarian_vellum_bookshop: {
-    w02: true,
-    build: buildAntiquarianVellumBookshop,
-    plan: [18, 192, 15, 154],
-    treads: 16,
-    plate: 108,
-    stairSide: 'right',
-    balconyDoorX: 52,
-    roomKinds: ['antiquarian_folio_bookhall', 'rare_manuscript_reading_loft'],
-    windowOpts: { showcase1F: true, skipFront2FWest: true, skipWest1F: true, chimneyXs: [50] },
-    zoneA: [52, 76],
-    minXZ: [2, 6],
-    span: [196, 175, 162],
-  },
-  c5_prem_emerald_retort_alchemy_apothecarion: {
-    w02: true,
-    build: buildEmeraldRetortAlchemyApothecarion,
-    plan: [14, 162, 16, 143],
-    treads: 16,
-    plate: 107,
-    stairSide: 'left',
-    roomKinds: ['emerald_potion_apothecarion', 'alchemist_formula_laboratory'],
-    windowOpts: { showcase1F: true, skipEast1F: true, chimneyXs: [112] },
-    zoneA: [118, 74],
-    minXZ: [9, 7],
-    span: [185, 175, 150],
-  },
-  c5_prem_golden_crust_brick_oven_bakery: {
-    w02: true,
-    build: buildGoldenCrustBrickOvenBakery,
-    plan: [34, 176, 16, 142],
-    treads: 16,
-    plate: 106,
-    stairSide: 'right',
-    roomKinds: ['brick_kiln_kneading_bakery', 'flour_granary_bakers_loft'],
-    windowOpts: { showcase1F: true, skipWest1F: true },
-    zoneA: [66, 88],
-    minXZ: [4, 11],
-    span: [178, 181, 145],
-  },
-  c5_prem_indigo_loom_silk_dyeworks: {
-    w02: true,
-    build: buildIndigoLoomSilkDyeworks,
-    plan: [26, 184, 16, 143],
-    treads: 17,
-    plate: 110,
-    stairSide: 'left',
-    balconyDoorX: 105,
-    clothSpecs: [
-      { topCell: [197.5, 56, 75], size: [1.45, 1.55], pitch: 0, yaw: 1.5708, tint: 0x2f4578, amplitude: 0.09, phase: 0.2 },
-      { topCell: [213.5, 56, 75], size: [1.45, 1.55], pitch: 0, yaw: 1.5708, tint: 0xc73c63, amplitude: 0.09, phase: 1.25 },
-    ],
-    roomKinds: ['jacquard_loom_weaving_hall', 'embroidery_brocade_archive'],
-    windowOpts: { showcase1F: true, skipWest1F: true, skipEast1F: true, chimneyXs: [56] },
-    zoneA: [139, 86],
-    minXZ: [6, 7],
-    span: [213, 155, 150],
-  },
-  c5_prem_brass_pendulum_clockmaker_shop: {
-    w02: true,
-    build: buildBrassPendulumClockmakerShop,
-    plan: [18, 190, 16, 155],
-    treads: 16,
-    plate: 108,
-    stairSide: 'left',
-    balconyDoorX: 132,
-    roomKinds: ['pendulum_escapement_showroom', 'horology_gear_turret_atelier'],
-    windowOpts: { showcase1F: true, skipFront2FEast: true, skipWest1F: true },
-    zoneA: [138, 78],
-    minXZ: [2, 9],
-    span: [194, 204, 160],
-  },
-  c5_prem_sunlit_bay_florist_conservatory: {
-    w02: true,
-    build: buildSunlitBayFloristConservatory,
-    plan: [14, 156, 16, 142],
-    treads: 16,
-    plate: 107,
-    stairSide: 'left',
-    roomKinds: ['sunlit_glasshouse_florist', 'orchid_seedling_nursery_loft'],
-    windowOpts: { showcase1F: true, skipEast1F: true },
-    zoneA: [113, 70],
-    minXZ: [9, 11],
-    span: [181, 155, 145],
-  },
+  c1_prem_bridgehead_stone_general_shop: la09PremisesSpec(la09BridgeheadShop, [212, 166, 153]),
+  c1_prem_canal_hearth_two_story_tavern: la09PremisesSpec(la09CanalTavern, [212, 174, 172]),
+  c1_prem_copperanvil_blast_smithy_workshop: la09PremisesSpec(la09CopperanvilSmithy, [222, 164, 176]),
+  c1_prem_mistfen_skylight_apothecary_lab: la09PremisesSpec(la09MistfenApothecary, [167, 155, 140]),
+  c1_prem_sunmeadow_walled_courtyard_cottage: la09PremisesSpec(la09SunmeadowCottage, [151, 141, 165]),
+  c1_prem_greyharbor_teak_fish_warehouse: la09PremisesSpec(la09GreyharborWarehouse, [206, 164, 144]),
+  c1_prem_royal_road_coaching_inn_yard: la09PremisesSpec(la09RoyalCoachingInn, [243, 179, 169]),
+  c1_prem_karst_wharf_subterranean_post: la09PremisesSpec(la09KarstWharfPost, [201, 137, 140]),
+  c1_prem_emeraldbough_silk_florist_pavilion: la09PremisesSpec(la09EmeraldboughFlorist, [187, 166, 147]),
+  c1_prem_ironthorn_fur_armory_trading_hall: la09PremisesSpec(la09IronthornTradingHall, [215, 169, 150]),
+  c1_prem_astral_vellum_scriptorium_shop: la15PremisesSpec(la15AstralVellumScriptoriumShop, [165, 185, 142]),
+  c1_prem_vineyard_cellar_suburban_manor: la15PremisesSpec(la15VineyardCellarSuburbanManor, [197, 169, 160]),
+  c5_prem_antiquarian_vellum_bookshop: la15PremisesSpec(la15AntiquarianVellumBookshop, [127, 171, 134]),
+  c5_prem_emerald_retort_alchemy_apothecarion: la15PremisesSpec(la15EmeraldRetortAlchemyApothecarion, [163, 187, 147]),
+  c5_prem_golden_crust_brick_oven_bakery: la15PremisesSpec(la15GoldenCrustBrickOvenBakery, [175, 185, 125]),
+  c5_prem_indigo_loom_silk_dyeworks: la15PremisesSpec(la15IndigoLoomSilkDyeworks, [179, 158, 142]),
+  c5_prem_brass_pendulum_clockmaker_shop: la15PremisesSpec(la15BrassPendulumClockmakerShop, [171, 179, 145]),
+  c5_prem_sunlit_bay_florist_conservatory: la15PremisesSpec(la15SunlitBayFloristConservatory, [171, 174, 153]),
 });
 
 export function upgradePremisesEntry(entry) {
   const cfg = PREMISES_V3_CONFIGS[entry.id];
   if (!cfg) return entry;
+
+  if (cfg.isLa) {
+    const voxelM = cfg.vs ?? PREM_VS;
+    const minY = cfg.minY ?? 0;
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: true,
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    });
+    const halfW = upgraded.bounds.max.x;
+    const halfD = upgraded.bounds.max.z;
+    const maxY = +(upgraded.bounds.max.y + minY).toFixed(5);
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: upgraded.bounds.min.x, y: minY, z: upgraded.bounds.min.z }),
+      max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+    });
+    const base = entry.buildingMeta;
+    const doorW = cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? base.doorClearWidthM;
+    const doorH = cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? base.doorClearHeightM;
+    const portals = Object.freeze(
+      base.portals.map((p, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...p,
+              center: Object.freeze({ x: 0, y: round4(doorH * 0.5), z: halfD }),
+              width: doorW,
+              height: doorH,
+              thresholdY: 0,
+            })
+          : p
+      )
+    );
+    const colliders = Object.freeze(
+      (upgraded.colliders || []).map((c) => {
+        if (!c.bounds) return c;
+        if (c.tag === 'foundation_plinth') {
+          return Object.freeze({
+            ...c,
+            bounds: Object.freeze({
+              min: Object.freeze({ x: bounds.min.x, y: minY, z: bounds.min.z }),
+              max: Object.freeze({ x: bounds.max.x, y: 0, z: bounds.max.z }),
+            }),
+          });
+        }
+        const cMinY = Math.max(minY, Math.min(maxY - 0.05, +(c.bounds.min.y).toFixed(5)));
+        const cMaxY = Math.max(cMinY + 0.05, Math.min(maxY, +(c.bounds.max.y).toFixed(5)));
+        return Object.freeze({
+          ...c,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: c.bounds.min.x, y: cMinY, z: c.bounds.min.z }),
+            max: Object.freeze({ x: c.bounds.max.x, y: cMaxY, z: c.bounds.max.z }),
+          }),
+        });
+      })
+    );
+    const floor0 = base.floors[0];
+    const floors = Object.freeze([
+      Object.freeze({
+        ...floor0,
+        bottomY: round4(minY),
+        topY: 0,
+        minX: round4(-halfW + 0.5),
+        maxX: round4(halfW - 0.5),
+        minZ: round4(-halfD + 0.5),
+        maxZ: round4(halfD - 0.5),
+      }),
+    ]);
+    const buildingMeta = Object.freeze({
+      ...base,
+      stories: cfg.spec.stories ?? base.stories,
+      voxelSizeMeters: voxelM,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      colliders,
+      portals,
+      floors,
+      zeroFloatingVoxelsVerified: true,
+    });
+    const plaqueX = round4(Math.min(halfW - 0.5, 1.25));
+    const interactionSockets = Object.freeze(
+      (entry.interactionSockets || []).map((sock) => {
+        if (sock.socketRole === 'premises_lease_plaque') {
+          return Object.freeze({
+            ...sock,
+            approachLocal: makeSocketTransform('premises_lease_plaque_approach', { x: plaqueX, y: 0, z: round4(halfD + 0.85) }, Math.PI),
+            contactLocal: makeSocketTransform('premises_lease_plaque', { x: plaqueX, y: 1.35, z: round4(halfD + 0.15) }, 0),
+            exitLocal: makeSocketTransform('premises_lease_plaque_exit', { x: plaqueX, y: 0, z: round4(halfD + 1.05) }, 0),
+          });
+        }
+        if (sock.socketRole === 'premises_primary_workstation') {
+          return Object.freeze({
+            ...sock,
+            approachLocal: makeSocketTransform('premises_primary_workstation_approach', { x: 0, y: 0, z: 0.75 }, Math.PI),
+            contactLocal: makeSocketTransform('premises_primary_workstation', { x: 0, y: 0.25, z: 0 }, 0),
+            exitLocal: makeSocketTransform('premises_primary_workstation_exit', { x: 0.65, y: 0, z: 0.75 }, 0),
+          });
+        }
+        if (sock.socketRole === 'premises_main_entrance') {
+          return Object.freeze({
+            ...sock,
+            approachLocal: makeSocketTransform('premises_main_entrance_approach', { x: 0, y: 0, z: round4(halfD + 1.1) }, Math.PI),
+            contactLocal: makeSocketTransform('premises_main_entrance', { x: 0, y: 0, z: halfD }, Math.PI),
+            exitLocal: makeSocketTransform('premises_main_entrance_exit', { x: 0, y: 0, z: round4(halfD - 0.9) }, Math.PI),
+          });
+        }
+        return sock;
+      })
+    );
+    const submergedExtra =
+      minY < 0
+        ? {
+            interiorMode: 'procedural',
+            foundationMeta: Object.freeze({
+              plinthDepthM: round4(-minY),
+              slopeAnchors: Object.freeze([
+                Object.freeze({ x: -round4(halfW), y: minY, z: -round4(halfD) }),
+                Object.freeze({ x: round4(halfW), y: minY, z: -round4(halfD) }),
+                Object.freeze({ x: -round4(halfW), y: minY, z: round4(halfD) }),
+                Object.freeze({ x: round4(halfW), y: minY, z: round4(halfD) }),
+              ]),
+            }),
+          }
+        : {};
+    return Object.freeze({
+      ...upgraded,
+      bounds,
+      colliders,
+      buildingMeta,
+      interactionSockets,
+      ...submergedExtra,
+    });
+  }
 
   const base = entry.buildingMeta;
   const floor0 = base.floors[0];

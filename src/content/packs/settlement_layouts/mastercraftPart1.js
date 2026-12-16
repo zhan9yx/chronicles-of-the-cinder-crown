@@ -25,6 +25,12 @@ import {
   upgrade,
   windowBay,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import * as la11DeepwaterTimberJetty from './la11_deepwater_timber_jetty.js';
+import * as la11OctagonalCoastalLighthouse from './la11_octagonal_coastal_lighthouse.js';
+import * as la12RoadsideWayfarerPavilion from './la12_roadside_wayfarer_pavilion.js';
+import * as la12SteppedPlazaFountainObelisk from './la12_stepped_plaza_fountain_obelisk.js';
+import * as la12ThreeArchStoneBridge from './la12_three_arch_stone_bridge.js';
+import * as la12TwinTowerBarbicanGatehouse from './la12_twin_tower_barbican_gatehouse.js';
 
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
@@ -2221,6 +2227,196 @@ function buildPolityClockworkSociety(id, ctx) {
  * Mastercraft Registry & Descriptor Upgrade Entrypoint (20/20 Full Pack)
  * ========================================================================== */
 
+function makeLa12OctagonXZ(a, b) {
+  return Object.freeze([
+    Object.freeze([a, b]),
+    Object.freeze([b, a]),
+    Object.freeze([-b, a]),
+    Object.freeze([-a, b]),
+    Object.freeze([-a, -b]),
+    Object.freeze([-b, -a]),
+    Object.freeze([b, -a]),
+    Object.freeze([a, -b]),
+  ]);
+}
+
+function makeLa12RectXZ(x0, x1, z0, z1) {
+  return Object.freeze([
+    Object.freeze([x0, z0]),
+    Object.freeze([x1, z0]),
+    Object.freeze([x1, z1]),
+    Object.freeze([x0, z1]),
+  ]);
+}
+
+function makeLa12ObeliskFountainWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'main_octagonal_plaza_basin',
+        outlineXZ: makeLa12OctagonXZ(2.04, 0.845),
+        bottomY: coarse ? 0.375 : 0.3125,
+        levelY: 1.09375,
+        rimY: coarse ? 1.375 : 1.3125,
+        waveM: 0.02,
+      }),
+      Object.freeze({
+        id: 'upper_cascade_trough_north',
+        outlineXZ: makeLa12RectXZ(-0.36, 0.36, -1.58, -1.04),
+        bottomY: 1.75,
+        levelY: 1.84375,
+        rimY: 1.875,
+        waveM: 0.012,
+      }),
+      Object.freeze({
+        id: 'upper_cascade_trough_south',
+        outlineXZ: makeLa12RectXZ(-0.36, 0.36, 1.04, 1.58),
+        bottomY: 1.75,
+        levelY: 1.84375,
+        rimY: 1.875,
+        waveM: 0.012,
+      }),
+      Object.freeze({
+        id: 'upper_cascade_trough_west',
+        outlineXZ: makeLa12RectXZ(-1.58, -1.04, -0.36, 0.36),
+        bottomY: 1.75,
+        levelY: 1.84375,
+        rimY: 1.875,
+        waveM: 0.012,
+      }),
+      Object.freeze({
+        id: 'upper_cascade_trough_east',
+        outlineXZ: makeLa12RectXZ(1.04, 1.58, -0.36, 0.36),
+        bottomY: 1.75,
+        levelY: 1.84375,
+        rimY: 1.875,
+        waveM: 0.012,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'beast_head_spout_n',
+        kind: 'pour',
+        source: Object.freeze([0, 2.375, -1.125]),
+        receiver: 'upper_cascade_trough_north',
+        landingXZ: Object.freeze([0, -1.31]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'beast_head_spout_s',
+        kind: 'pour',
+        source: Object.freeze([0, 2.375, 1.125]),
+        receiver: 'upper_cascade_trough_south',
+        landingXZ: Object.freeze([0, 1.31]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'beast_head_spout_w',
+        kind: 'pour',
+        source: Object.freeze([-1.125, 2.375, 0]),
+        receiver: 'upper_cascade_trough_west',
+        landingXZ: Object.freeze([-1.31, 0]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'beast_head_spout_e',
+        kind: 'pour',
+        source: Object.freeze([1.125, 2.375, 0]),
+        receiver: 'upper_cascade_trough_east',
+        landingXZ: Object.freeze([1.31, 0]),
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'cascade_spillway_n',
+        kind: 'cascade',
+        source: Object.freeze([0, 1.875, -1.6875]),
+        receiver: 'main_octagonal_plaza_basin',
+        landingXZ: Object.freeze([0, -1.82]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_spillway_s',
+        kind: 'cascade',
+        source: Object.freeze([0, 1.875, 1.6875]),
+        receiver: 'main_octagonal_plaza_basin',
+        landingXZ: Object.freeze([0, 1.82]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_spillway_w',
+        kind: 'cascade',
+        source: Object.freeze([-1.6875, 1.875, 0]),
+        receiver: 'main_octagonal_plaza_basin',
+        landingXZ: Object.freeze([-1.82, 0]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+      Object.freeze({
+        id: 'cascade_spillway_e',
+        kind: 'cascade',
+        source: Object.freeze([1.6875, 1.875, 0]),
+        receiver: 'main_octagonal_plaza_basin',
+        landingXZ: Object.freeze([1.82, 0]),
+        widthM: 0.26,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+    ]),
+  });
+}
+
+const LA12_OBELISK_FOUNTAIN_WATER_LAYOUT_LOD0 = makeLa12ObeliskFountainWaterLayout(0);
+
+const LA_SETTLE_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function finalizeLaSettlementHandle(handle, mod) {
+  if (!handle) return handle;
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && LA_SETTLE_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  return handle;
+}
+
+function buildLa12ObeliskFountain(id = la12SteppedPlazaFountainObelisk.entryId, ctx = {}) {
+  const handle = finalizeLaSettlementHandle(la12SteppedPlazaFountainObelisk.build(id, ctx), la12SteppedPlazaFountainObelisk);
+  handle.waterLayout = makeLa12ObeliskFountainWaterLayout(ctx?.lodLevel ?? 0);
+  return handle;
+}
+
+function buildLa12BarbicanGatehouse(id = la12TwinTowerBarbicanGatehouse.entryId, ctx = {}) {
+  const handle = finalizeLaSettlementHandle(la12TwinTowerBarbicanGatehouse.build(id, ctx), la12TwinTowerBarbicanGatehouse);
+  handle.monumentSpec = PALACE_BARBICAN_GATE_MONUMENT_SPEC;
+  handle.buildMonumentSlice = buildPalaceBarbicanGateMonumentSlice;
+  return handle;
+}
+
+function laSettlementLandmarkSpec(mod, span, gradeCells, buildOverride = null) {
+  return {
+    isLaLandmark: true,
+    vs: 1 / 16,
+    span,
+    gradeCells,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: buildOverride || ((id = mod.entryId, ctx = {}) => finalizeLaSettlementHandle(mod.build(id, ctx), mod)),
+  };
+}
+
 const SETTLEMENT_MASTERCRAFT_SPECS = Object.freeze({
   // 5 Settlement Hub & Strategic Civic Planners (complex @ 0.0625m -- UNTOUCHED ENGINE ROUTE ITEMS)
   c1_settle_planner_pastoral_hamlet: { build: buildPlannerPastoralHamlet, vs: 1 / 16, span: [152, 111, 136] },
@@ -2229,49 +2425,23 @@ const SETTLEMENT_MASTERCRAFT_SPECS = Object.freeze({
   c1_settle_planner_coastal_harbor_port: { build: buildPlannerCoastalHarborPort, vs: 1 / 16, span: [178, 147, 130] },
   c1_settle_planner_mountain_bastion_citadel: { build: buildPlannerMountainBastionCitadel, vs: 1 / 16, span: [160, 165, 144] },
 
-  // 6 Traffic, Maritime & Fortification Landmarks (building @ 0.0625m -- W04 Carbon-06 V3.2 Upgraded)
-  c1_settle_landmark_three_arch_stone_bridge: {
-    build: buildLandmarkThreeArchBridge,
-    vs: 1 / 16,
-    span: [224, 113, 98],
-    gradeCells: 16,
-    isW04Landmark: true,
-  },
-  c1_settle_landmark_deepwater_timber_jetty: {
-    build: buildLandmarkDeepwaterJetty,
-    vs: 1 / 16,
-    span: [116, 129, 202],
-    gradeCells: 16,
-    isW04Landmark: true,
-  },
-  c1_settle_landmark_octagonal_coastal_lighthouse: {
-    build: buildLandmarkCoastalLighthouse,
-    vs: 1 / 16,
-    span: [128, 234, 132],
-    gradeCells: 15,
-    isW04Landmark: true,
-  },
-  c1_settle_landmark_twin_tower_barbican_gatehouse: {
-    build: buildLandmarkTwinTowerGatehouse,
-    vs: 1 / 16,
-    span: [190, 185, 116],
-    gradeCells: 16,
-    isW04Landmark: true,
-  },
-  c1_settle_landmark_roadside_wayfarer_pavilion: {
-    build: buildLandmarkWayfarerPavilion,
-    vs: 1 / 16,
-    span: [148, 136, 112],
-    gradeCells: 16,
-    isW04Landmark: true,
-  },
-  c1_settle_landmark_stepped_plaza_fountain_obelisk: {
-    build: buildLandmarkFountainObelisk,
-    vs: 1 / 16,
-    span: [140, 200, 140],
-    gradeCells: 15,
-    isW04Landmark: true,
-  },
+  // 6 Traffic, Maritime & Fortification Landmarks (building @ 0.0625m -- Skill 15 LA11/LA12 Upgraded)
+  c1_settle_landmark_three_arch_stone_bridge: laSettlementLandmarkSpec(la12ThreeArchStoneBridge, [245, 125, 109], 24),
+  c1_settle_landmark_deepwater_timber_jetty: laSettlementLandmarkSpec(la11DeepwaterTimberJetty, [133, 185, 220], 24),
+  c1_settle_landmark_octagonal_coastal_lighthouse: laSettlementLandmarkSpec(la11OctagonalCoastalLighthouse, [170, 251, 107], 16),
+  c1_settle_landmark_twin_tower_barbican_gatehouse: laSettlementLandmarkSpec(
+    la12TwinTowerBarbicanGatehouse,
+    [235, 225, 105],
+    16,
+    buildLa12BarbicanGatehouse
+  ),
+  c1_settle_landmark_roadside_wayfarer_pavilion: laSettlementLandmarkSpec(la12RoadsideWayfarerPavilion, [153, 150, 105], 16),
+  c1_settle_landmark_stepped_plaza_fountain_obelisk: laSettlementLandmarkSpec(
+    la12SteppedPlazaFountainObelisk,
+    [145, 177, 145],
+    16,
+    buildLa12ObeliskFountain
+  ),
 
   // 9 Canonical Polity Heraldic Relic Pedestals (prop @ 0.0075m -- UNTOUCHED ENGINE ROUTE ITEMS)
   c1_settle_polity_morningstar: { build: buildPolityMorningstar, vs: 0.0075, span: [73, 129, 73] },
@@ -2316,6 +2486,83 @@ function getW04LandmarkSample(id, cfg) {
 export function upgradeSettlementMastercraftEntry(entry) {
   const cfg = SETTLEMENT_MASTERCRAFT_SPECS[entry.id];
   if (!cfg) return entry;
+
+  // Skill 15 LA11/LA12 Landmark upgrade (static bounds, no import-time mesh build)
+  if (cfg.isLaLandmark) {
+    const [w, h, d] = cfg.span.map((n) => +(n * cfg.vs).toFixed(5));
+    const halfW = +(w / 2).toFixed(5);
+    const halfD = +(d / 2).toFixed(5);
+    const minY = +(cfg.spec.minY ?? -(cfg.gradeCells * cfg.vs)).toFixed(5);
+    const maxY = +(h + minY).toFixed(5);
+    const bounds = Object.freeze({
+      min: Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+      max: Object.freeze({ x: halfW, y: maxY, z: halfD }),
+    });
+    const base = upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+      allowSubmergedBelowZero: true,
+    });
+    const scaleToShifted = (p) =>
+      Object.freeze({
+        x: +(bounds.min.x + ((p.x - entry.bounds.min.x) * (bounds.max.x - bounds.min.x)) / Math.max(1e-6, entry.bounds.max.x - entry.bounds.min.x)).toFixed(5),
+        y: +(bounds.min.y + ((p.y - entry.bounds.min.y) * (bounds.max.y - bounds.min.y)) / Math.max(1e-6, entry.bounds.max.y - entry.bounds.min.y)).toFixed(5),
+        z: +(bounds.min.z + ((p.z - entry.bounds.min.z) * (bounds.max.z - bounds.min.z)) / Math.max(1e-6, entry.bounds.max.z - entry.bounds.min.z)).toFixed(5),
+      });
+    const colliders = Object.freeze(
+      (entry.colliders || []).map((c) =>
+        c.bounds
+          ? Object.freeze({
+              ...c,
+              bounds: Object.freeze({
+                min: scaleToShifted(c.bounds.min),
+                max: scaleToShifted(c.bounds.max),
+              }),
+            })
+          : c
+      )
+    );
+    const baseFloor = entry.buildingMeta.floors[0];
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      colliders,
+      doorClearWidthM: Math.max(1.75, cfg.spec.doorW ?? entry.buildingMeta.doorClearWidthM),
+      doorClearHeightM: Math.max(2.35, cfg.spec.doorH ?? entry.buildingMeta.doorClearHeightM),
+      floors: Object.freeze([
+        Object.freeze({
+          ...baseFloor,
+          bottomY: +minY.toFixed(4),
+          topY: +(6 * cfg.vs).toFixed(4),
+          minX: +(-w * 0.45).toFixed(4),
+          maxX: +(w * 0.45).toFixed(4),
+          minZ: +(-d * 0.45).toFixed(4),
+          maxZ: +(d * 0.45).toFixed(4),
+        }),
+      ]),
+    });
+    const monumentExtra =
+      entry.id === 'c1_settle_landmark_twin_tower_barbican_gatehouse'
+        ? {
+            monumentSpec: PALACE_BARBICAN_GATE_MONUMENT_SPEC,
+            buildMonumentSlice: buildPalaceBarbicanGateMonumentSlice,
+          }
+        : {};
+    const waterExtra =
+      entry.id === 'c1_settle_landmark_stepped_plaza_fountain_obelisk'
+        ? { waterLayout: LA12_OBELISK_FOUNTAIN_WATER_LAYOUT_LOD0 }
+        : {};
+    return Object.freeze({
+      ...base,
+      allowSubmergedBelowZero: true,
+      bounds,
+      colliders,
+      buildingMeta,
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...monumentExtra,
+      ...waterExtra,
+    });
+  }
 
   // Preserve all 5 planners & 9 polities 100% byte-for-byte identical!
   if (!cfg.isW04Landmark) {

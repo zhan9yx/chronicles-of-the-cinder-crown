@@ -1,0 +1,20 @@
+{
+  "manifestVersion": "1.0.0",
+  "wave": "LA07",
+  "packId": "pack_c6_guild_and_frontier_halls",
+  "packDir": "src/content/packs/buildings_civic/guild_and_frontier_halls",
+  "targetAuthority": "Skill 15 Four-Side Mastercraft Rebuild",
+  "mergeNote": "Zero-conflict drop-in modules. Wire each entryId in mastercraftPart1.js / index.js to delegate buildVisual(ctx) to module.build(ctx) without modifying manifest.json.",
+  "routes": [
+    { "order": 1, "entryId": "c6_guild_bounty_board_hall", "name": "悬赏大厅", "nameEn": "Guild Bounty Hall", "modulePath": "./la07_bounty_hall.js", "category": "complex", "voxelSizeMeters": 0.0625 },
+    { "order": 2, "entryId": "c6_guild_appraisal_counter_hall", "name": "鉴定柜台厅", "nameEn": "Relic Appraisal Counter Hall", "modulePath": "./la07_appraisal_hall.js", "category": "building", "voxelSizeMeters": 0.0625 },
+    { "order": 3, "entryId": "c6_guild_blacksmith_forge_yard", "name": "铁匠锻院", "nameEn": "Blacksmith Forge Yard", "modulePath": "./la07_forge_yard.js", "category": "building", "voxelSizeMeters": 0.0625 },
+    { "order": 4, "entryId": "c6_guild_alchemist_retort_workshop", "name": "炼金工坊", "nameEn": "Alchemist Retort Workshop", "modulePath": "./la07_alchemist_workshop.js", "category": "building", "voxelSizeMeters": 0.0625 },
+    { "order": 5, "entryId": "c6_guild_mana_crystal_watchtower", "name": "魔晶高塔", "nameEn": "Mana Crystal Tower", "modulePath": "./la07_mana_watchtower.js", "category": "complex", "voxelSizeMeters": 0.0625 },
+    { "order": 6, "entryId": "c6_guild_lord_council_chamber", "name": "领主议事堂", "nameEn": "Lord Council Chamber", "modulePath": "./la07_council_chamber.js", "category": "complex", "voxelSizeMeters": 0.0625 },
+    { "order": 7, "entryId": "c6_guild_homestead_timber_granary", "name": "农庄谷仓", "nameEn": "Homestead Timber Granary", "modulePath": "./la07_timber_granary.js", "category": "building", "voxelSizeMeters": 0.0625 },
+    { "order": 8, "entryId": "c6_guild_stone_windmill_gristmill", "name": "风车磨坊", "nameEn": "Stone Windmill Gristmill", "modulePath": "./la07_windmill_gristmill.js", "category": "building", "voxelSizeMeters": 0.0625 },
+    { "order": 9, "entryId": "c6_guild_stabled_waystation_inn", "name": "马厩驿馆", "nameEn": "Stabled Waystation Inn", "modulePath": "./la07_waystation_inn.js", "category": "building", "voxelSizeMeters": 0.0625 },
+    { "order": 10, "entryId": "c6_guild_hotspring_bathhouse_inn", "name": "温泉旅社", "nameEn": "Hotspring Bathhouse Inn", "modulePath": "./la07_hotspring_inn.js", "category": "complex", "voxelSizeMeters": 0.0625 }
+  ]
+}

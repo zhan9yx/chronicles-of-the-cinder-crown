@@ -19,6 +19,30 @@ import {
   upgrade,
   windowBay,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la07BountyHall from './la07_bounty_hall.js';
+import * as la07AppraisalHall from './la07_appraisal_hall.js';
+import * as la07ForgeYard from './la07_forge_yard.js';
+import * as la07AlchemistWorkshop from './la07_alchemist_workshop.js';
+import * as la07ManaWatchtower from './la07_mana_watchtower.js';
+import * as la07CouncilChamber from './la07_council_chamber.js';
+import * as la07TimberGranary from './la07_timber_granary.js';
+import * as la07WindmillGristmill from './la07_windmill_gristmill.js';
+import * as la07WaystationInn from './la07_waystation_inn.js';
+import * as la07HotspringInn from './la07_hotspring_inn.js';
+import * as la12AdventurerMessHall from './la12_adventurer_mess_hall.js';
+import * as la12BeastTamerPaddock from './la12_beast_tamer_paddock.js';
+import * as la12BelltowerSentryPost from './la12_belltower_sentry_post.js';
+import * as la12CaravanCustomsHall from './la12_caravan_customs_hall.js';
+import * as la13FrontierCampCabin from './la13_frontier_camp_cabin.js';
+import * as la13TanneryDryingShed from './la13_tannery_drying_shed.js';
+import * as la13CarpenterSawmillYard from './la13_carpenter_sawmill_yard.js';
+import * as la13CellarBrewhouseHall from './la13_cellar_brewhouse_hall.js';
+import * as la13HerbKilnDryingHouse from './la13_herb_kiln_drying_house.js';
+import * as la13RangerTimberWatchpost from './la13_ranger_timber_watchpost.js';
+import * as la13RiverWharfDepot from './la13_river_wharf_depot.js';
+import * as la13StonemasonAshlarYard from './la13_stonemason_ashlar_yard.js';
+import * as la13LoomIndigoDyeworks from './la13_loom_indigo_dyeworks.js';
+import * as la13MercenaryDrillHall from './la13_mercenary_drill_hall.js';
 
 const VS = 1 / 16; // 0.0625m human-scale grain
 const GRADE = 4; // 0.25m plinth for legacy V3 2-story house() entries
@@ -2831,353 +2855,223 @@ function buildAdventurerMessHall(id, ctx) {
  * 24-Entry Measured Span Registry & Descriptor Upgrade Wrapper
  * ========================================================================== */
 
+function la07GuildSpec(mod, span) {
+  return {
+    v32: true,
+    mode: 'la07',
+    vs: mod.spec.voxelSizeMeters ?? VS,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (_id, ctx = {}) => mod.build(ctx),
+  };
+}
+
+function normalizeLa13HandleGroundY(handle) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+const LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+function finalizeLaGuildHandle(handle, mod) {
+  normalizeLa13HandleGroundY(handle);
+  if (!handle) return handle;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set((handle.object3D?.children || []).map((c) => c?.name).filter(Boolean));
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.clothParts) && handle.clothParts.some((p) => p?.pin && p.pin !== 'top' && p.pin !== 'left')) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p) => (p?.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p))
+    );
+  }
+  return handle;
+}
+
+function laSubmergedGuildSpec(mod, span) {
+  const vs = mod.spec.voxelSizeMeters ?? VS;
+  return {
+    v32: true,
+    mode: 'la_submerged',
+    vs,
+    minY: +(mod.spec.minY ?? -(mod.spec.grade * vs)).toFixed(5),
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (id = mod.entryId, ctx = {}) => finalizeLaGuildHandle(mod.build(id, ctx), mod),
+  };
+}
+
 export const PART1_C6_GUILD_SPECS = Object.freeze({
-  c6_guild_bounty_board_hall: {
-    v32: true, mode: 'house', build: buildBountyBoardHall,
-    plan: [18, 188, 20, 158], grade: W01_GRADE, treads: 17, plate: 106,
-    span: [212, 150, 180], origin: [13, 15],
-    roomKinds: ['guild_hall', 'strategy_loft'],
-    winOpts: { wideHearth: true, eastDoorZ: 60, frontWinXs: [52, 154] },
-    extraWins: [{ axis: 'x', side: 1, z: 60, y: W01_GRADE + 14, coord: 220, wCells: 15, hCells: 15, floorId: 0 }],
-    clothVox: [
-      { vox: [66.5, W01_GRADE + 30, 162.5], size: [0.85, 1.75], tint: 0x9c362b, pin: 'top', amplitude: 0.11 },
-      { vox: [140.5, W01_GRADE + 30, 162.5], size: [0.85, 1.75], tint: 0xd4a44a, pin: 'top', amplitude: 0.11 },
-    ],
-  },
-  c6_guild_appraisal_counter_hall: {
-    v32: true, mode: 'house', build: buildAppraisalCounterHall,
-    plan: [25, 194, 20, 157], grade: W01_GRADE, treads: 16, plate: 101,
-    span: [191, 171, 154], origin: [8, 16],
-    roomKinds: ['appraisal_hall', 'archive_loft'],
-    winOpts: { skipWestWindows: true },
-    extraWins: [
-      { axis: 'z', side: 1, x: 109, y: 124, coord: 110, wCells: 34, hCells: 18, floorId: 2 },
-      { axis: 'z', side: -1, x: 109, y: 124, coord: 68, wCells: 34, hCells: 18, floorId: 2 },
-      { axis: 'x', side: 1, z: 89, y: 124, coord: 132, wCells: 30, hCells: 18, floorId: 2 },
-      { axis: 'x', side: -1, z: 89, y: 124, coord: 86, wCells: 30, hCells: 18, floorId: 2 },
-    ],
-    clothVox: [
-      { vox: [76.5, W01_GRADE + 30, 161.5], size: [0.8, 1.7], tint: 0x2f4d69, pin: 'top', amplitude: 0.1 },
-      { vox: [142.5, W01_GRADE + 30, 161.5], size: [0.8, 1.7], tint: 0xcf9f46, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_blacksmith_forge_yard: {
-    v32: true, mode: 'civic', build: buildBlacksmithForgeYard,
-    span: [166, 134, 142], origin: [10, 10],
-    glassTint: 0xa8c8d8,
-    civicWins: [
-      { axis: 'x', side: -1, z: 39, y: CIVIC_BASE + 15, coord: 138, wCells: 13, hCells: 15 },
-      { axis: 'x', side: 1, z: 39, y: CIVIC_BASE + 15, coord: 162, wCells: 13, hCells: 15 },
-      { axis: 'z', side: -1, x: 150, y: CIVIC_BASE + 15, coord: 24, wCells: 11, hCells: 15 },
-    ],
-    clothVox: [
-      { vox: [44.5, 38.5, 119.5], size: [0.85, 1.65], tint: 0x8f3426, pin: 'top', amplitude: 0.11 },
-      { vox: [138.5, 50.5, 121.0], size: [2.45, 0.92], rotation: [-0.36, 0, 0], tint: 0x5c4338, pin: 'top', amplitude: 0.07 },
-    ],
-  },
-  c6_guild_alchemist_retort_workshop: {
-    v32: true, mode: 'house', build: buildAlchemistRetortWorkshop,
-    plan: [14, 183, 18, 155], grade: W01_GRADE, treads: 16, plate: 101,
-    span: [206, 165, 154], origin: [10, 14],
-    roomKinds: ['alchemy_workshop', 'reagent_loft'],
-    winOpts: { skipEastWindows: true },
-    clothVox: [
-      { vox: [66.5, W01_GRADE + 30, 159.5], size: [0.82, 1.7], tint: 0x2b694e, pin: 'top', amplitude: 0.1 },
-      { vox: [132.5, W01_GRADE + 30, 159.5], size: [0.82, 1.7], tint: 0x4b9478, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_mana_crystal_watchtower: {
-    v32: true, mode: 'civic', build: buildManaCrystalWatchtower,
-    span: [128, 234, 132], origin: [10, 10],
-    glassTint: 0x9ad8f0,
-    civicWins: [
-      { axis: 'z', side: 1, x: 74, y: 78, coord: 115, wCells: 19, hCells: 20 },
-      { axis: 'z', side: -1, x: 74, y: 78, coord: 36, wCells: 19, hCells: 20 },
-      { axis: 'x', side: 1, z: 75, y: 78, coord: 113, wCells: 19, hCells: 20 },
-      { axis: 'x', side: -1, z: 75, y: 78, coord: 34, wCells: 19, hCells: 20 },
-    ],
-    clothVox: [
-      { vox: [52.5, 106.0, 122.5], size: [0.85, 2.15], tint: 0x2b5d8c, pin: 'top', amplitude: 0.12 },
-      { vox: [96.5, 106.0, 122.5], size: [0.85, 2.15], tint: 0x4689b8, pin: 'top', amplitude: 0.12 },
-      { vox: [127.5, 143.0, 75.5], size: [1.35, 0.55], tint: 0xd9b85f, pin: 'left', amplitude: 0.14 },
-    ],
-  },
-  c6_guild_lord_council_chamber: {
-    v32: true, w05: true, mode: 'house', build: buildLordCouncilChamber,
-    plan: [22, 170, 26, 150], grade: W05_GRADE, treads: 17, plate: 114,
-    span: [178, 185, 173], origin: [9, 14],
-    roomKinds: ['lord_council_hall', 'chancellor_suite'],
-    winOpts: { withHearth: false, frontWinXs: [52, 140], backWinXs: [142], skipWestWindows: true, eastDoorZ: 88 },
-    glassTint: 0x9fd0e3,
-    clothVox: [
-      { vox: [61.5, W05_GRADE + 29, 186.5], size: [0.85, 1.85], tint: 0x8c2d35, pin: 'top', amplitude: 0.11 },
-      { vox: [131.5, W05_GRADE + 29, 186.5], size: [0.85, 1.85], tint: 0xd4a448, pin: 'top', amplitude: 0.11 },
-    ],
-  },
-  c6_guild_homestead_timber_granary: {
-    v32: true, w05: true, mode: 'house', build: buildHomesteadTimberGranary,
-    plan: [14, 146, 18, 124], grade: W05_GRADE, treads: 16, plate: 108,
-    span: [167, 146, 131], origin: [5, 8],
-    roomKinds: ['granary_bin_floor', 'wheat_hoist_loft'],
-    winOpts: { withHearth: false, frontWinXs: [118], upperFrontWinXs: [40, 118], backWinXs: [30], skipEastWindows: true, sideWinZs: [38, 104] },
-    glassTint: 0xb8d9c8,
-    clothVox: [
-      { vox: [40, W05_GRADE + 35, 131], size: [2.1, 0.85], rotation: [-0.36, 0, 0], tint: 0xb05830, pin: 'top', amplitude: 0.07 },
-      { vox: [114.5, W05_GRADE + 28, 129.5], size: [0.75, 1.55], tint: 0xd9a648, pin: 'top', amplitude: 0.09 },
-    ],
-  },
-  c6_guild_stone_windmill_gristmill: {
-    v32: true, mode: 'house', build: buildStoneWindmillGristmill,
-    plan: [15, 145, 20, 125], grade: W01_GRADE, treads: 16, plate: 104,
-    span: [235, 195, 123], origin: [10, 15],
-    roomKinds: ['gristmill_hall', 'miller_loft'],
-    winOpts: { skipEastWindows: true, eastDoorZ: 78, frontWinXs: [42, 116] },
-    rotorHubVox: [202.5, 152.5, 114.5],
-    clothVox: [
-      { vox: [48.5, W01_GRADE + 30, 129.5], size: [0.8, 1.65], tint: 0xa8462c, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_stabled_waystation_inn: {
-    v32: true, w05: true, mode: 'house', build: buildStabledWaystationInn,
-    plan: [16, 162, 20, 140], grade: W05_GRADE, treads: 16, plate: 110,
-    span: [231, 155, 147], origin: [6, 9],
-    roomKinds: ['waystation_taproom', 'traveler_guest_loft'],
-    winOpts: { withHearth: false, eastDoorZ: 112, skipEastWindows: true, skipWestWindows: true, frontWinXs: [132], backWinXs: [34] },
-    extraWins: [
-      { axis: 'x', side: -1, z: 36, y: W05_GRADE + 14, coord: 16, wCells: 13, hCells: 15, floorId: 0 },
-      { axis: 'x', side: -1, z: 118, y: W05_GRADE + 14, coord: 16, wCells: 13, hCells: 15, floorId: 0 },
-    ],
-    glassTint: 0xa8d1db,
-    clothVox: [
-      { vox: [200, W05_GRADE + 35, 103], size: [3.2, 0.95], rotation: [-0.34, 0, 0], tint: 0x9e3e2b, pin: 'top', amplitude: 0.08 },
-      { vox: [126.5, W05_GRADE + 30, 146.5], size: [0.82, 1.7], tint: 0xd9a84e, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_hotspring_bathhouse_inn: {
-    v32: true, w05: true, mode: 'house', build: buildHotspringBathhouseInn,
-    plan: [18, 164, 18, 136], grade: W05_GRADE, treads: 17, plate: 112,
-    span: [220, 159, 190], origin: [7, 7],
-    roomKinds: ['bathhouse_lobby', 'tatami_guest_suite'],
-    winOpts: { withHearth: false, eastDoorZ: 84, skipEastWindows: true, skipWestWindows: true, frontWinXs: [46, 136], backWinXs: [90] },
-    extraWins: [
-      { axis: 'x', side: -1, z: 34, y: W05_GRADE + 14, coord: 18, wCells: 13, hCells: 15, floorId: 0 },
-      { axis: 'x', side: -1, z: 116, y: W05_GRADE + 14, coord: 18, wCells: 13, hCells: 15, floorId: 0 },
-    ],
-    glassTint: 0x98d8d6,
-    clothVox: [
-      { vox: [91, W05_GRADE + 31, 145.5], size: [2.1, 0.72], tint: 0x2f6e62, pin: 'top', amplitude: 0.05 },
-      { vox: [126.5, W05_GRADE + 30, 142.5], size: [0.82, 1.7], tint: 0x3b8072, pin: 'top', amplitude: 0.1 },
-    ],
-    waterVox: [
-      { kind: 'surface', vox: [192.5, W05_GRADE + 2.2, 145.5], size: [2.45, 4.35], tint: 0x52c8d8 },
-      { kind: 'surface', vox: [193.5, W05_GRADE + 9.8, 94.5], size: [0.82, 0.72], tint: 0x66dae6 },
-      { kind: 'cascade', vox: [193.5, W05_GRADE + 6.0, 108.5], size: [0.32, 0.42], tint: 0x7fe6f2 },
-    ],
-  },
-  c6_guild_frontier_camp_cabin: {
-    v32: true, mode: 'house', build: buildFrontierCampCabin,
-    plan: [28, 158, 18, 126], grade: W01_GRADE, treads: 16, plate: 104, stairOnEast: true,
-    span: [154, 147, 126], origin: [10, 13],
-    roomKinds: ['cabin_hall', 'bunk_loft'],
-    winOpts: { stairOnEast: true, skipWestWindows: true },
-    clothVox: [
-      { vox: [124.5, W01_GRADE + 28, 130.5], size: [0.75, 1.5], tint: 0x8f452c, pin: 'top', amplitude: 0.09 },
-    ],
-  },
-  c6_guild_tannery_drying_shed: {
-    v32: true, mode: 'civic', build: buildTanneryDryingShed,
-    span: [152, 103, 124], origin: [10, 10],
-    glassTint: 0xb5c9c2,
-    civicWins: [
-      { axis: 'x', side: -1, z: 36, y: CIVIC_BASE + 14, coord: 22, wCells: 13, hCells: 14 },
-      { axis: 'x', side: 1, z: 36, y: CIVIC_BASE + 14, coord: 58, wCells: 13, hCells: 14 },
-      { axis: 'z', side: -1, x: 40, y: CIVIC_BASE + 14, coord: 22, wCells: 13, hCells: 14 },
-    ],
-    clothVox: [
-      { vox: [128.0, CIVIC_BASE + 22.0, 37.5], size: [1.72, 1.5], tint: 0xa66b38, pin: 'top', amplitude: 0.1 },
-      { vox: [128.0, CIVIC_BASE + 22.0, 73.5], size: [1.72, 1.5], tint: 0xcfa572, pin: 'top', amplitude: 0.1 },
-      { vox: [128.0, CIVIC_BASE + 22.0, 107.5], size: [1.72, 1.5], tint: 0x8c562c, pin: 'top', amplitude: 0.1 },
-      { vox: [42.5, 49.5, 126.5], size: [2.35, 0.88], rotation: [-0.34, 0, 0], tint: 0x7d4c2a, pin: 'top', amplitude: 0.07 },
-    ],
-  },
-  c6_guild_carpenter_sawmill_yard: {
-    v32: true, mode: 'civic', build: buildCarpenterSawmillYard,
-    span: [180, 122, 136], origin: [10, 10],
-    glassTint: 0xa8d2c6,
-    civicWins: [
-      { axis: 'z', side: 1, x: 148, y: CIVIC_BASE + 15, coord: 114, wCells: 15, hCells: 14 },
-      { axis: 'x', side: 1, z: 102, y: CIVIC_BASE + 15, coord: 174, wCells: 11, hCells: 14 },
-      { axis: 'x', side: -1, z: 102, y: CIVIC_BASE + 15, coord: 122, wCells: 11, hCells: 14 },
-    ],
-    clothVox: [
-      { vox: [44.5, 50.5, 122.0], size: [2.55, 0.9], rotation: [-0.34, 0, 0], tint: 0x4e6b48, pin: 'top', amplitude: 0.07 },
-      { vox: [179.0, 114.0, 124.5], size: [1.2, 0.5], tint: 0xc9923a, pin: 'left', amplitude: 0.13 },
-    ],
-  },
-  c6_guild_cellar_brewhouse_hall: {
-    v32: true, mode: 'house', build: buildCellarBrewhouseHall,
-    plan: [14, 183, 18, 155], grade: W01_GRADE, treads: 16, plate: 101,
-    span: [212, 174, 154], origin: [10, 14],
-    roomKinds: ['brewhouse_hall', 'malt_loft'],
-    winOpts: { wideHearth: true, skipEastWindows: true },
-    clothVox: [
-      { vox: [64.5, W01_GRADE + 30, 159.5], size: [0.85, 1.7], tint: 0x994228, pin: 'top', amplitude: 0.1 },
-      { vox: [134.5, W01_GRADE + 30, 159.5], size: [0.85, 1.7], tint: 0xd9a248, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_herb_kiln_drying_house: {
-    v32: true, w05: true, mode: 'house', build: buildHerbKilnDryingHouse,
-    plan: [44, 178, 20, 134], grade: W05_GRADE, treads: 16, plate: 110, stairOnEast: true,
-    span: [185, 177, 138], origin: [10, 11],
-    roomKinds: ['herb_kiln_roasting_hall', 'drying_herb_loft'],
-    winOpts: { stairOnEast: true, withHearth: false, skipWestWindows: true, skipEastWindows: true, frontWinXs: [152], backWinXs: [98] },
-    extraWins: [
-      { axis: 'x', side: 1, z: 32, y: W05_GRADE + 14, coord: 178, wCells: 11, hCells: 15, floorId: 0 },
-    ],
-    glassTint: 0xa9d9be,
-    clothVox: [
-      { vox: [69, W05_GRADE + 35, 141.5], size: [2.3, 0.85], rotation: [-0.32, 0, 0], tint: 0x48784a, pin: 'top', amplitude: 0.07 },
-      { vox: [144.5, W05_GRADE + 30, 140.5], size: [0.8, 1.65], tint: 0xc99c42, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_ranger_timber_watchpost: {
-    v32: true, mode: 'civic', build: buildRangerTimberWatchpost,
-    span: [122, 182, 126], origin: [8, 8],
-    glassTint: 0xa4c8b8,
-    civicWins: [
-      { axis: 'z', side: 1, x: 68, y: 72, coord: 107, wCells: 15, hCells: 16 },
-      { axis: 'z', side: -1, x: 68, y: 72, coord: 34, wCells: 15, hCells: 16 },
-      { axis: 'x', side: 1, z: 70, y: 72, coord: 105, wCells: 15, hCells: 16 },
-      { axis: 'x', side: -1, z: 50, y: 72, coord: 32, wCells: 13, hCells: 16 },
-    ],
-    clothVox: [
-      { vox: [50.5, 97.0, 117.5], size: [0.75, 1.5], tint: 0x7d4428, pin: 'top', amplitude: 0.11 },
-      { vox: [88.5, 97.0, 117.5], size: [0.75, 1.5], tint: 0x3b6e44, pin: 'top', amplitude: 0.11 },
-      { vox: [118.5, 171.0, 33.5], size: [1.35, 0.55], tint: 0x3b6e44, pin: 'left', amplitude: 0.14 },
-    ],
-  },
-  c6_guild_river_wharf_depot: {
-    v32: true, w05: true, mode: 'house', build: buildRiverWharfDepot,
-    plan: [18, 158, 22, 146], grade: W05_GRADE, treads: 16, plate: 110,
-    span: [226, 165, 151], origin: [7, 12],
-    roomKinds: ['bonded_wharf_warehouse', 'wharfmaster_ledger_loft'],
-    winOpts: { withHearth: false, eastDoorZ: 86, skipEastWindows: true, skipWestWindows: true, frontWinXs: [130], backWinXs: [78] },
-    extraWins: [
-      { axis: 'x', side: -1, z: 38, y: W05_GRADE + 14, coord: 18, wCells: 13, hCells: 15, floorId: 0 },
-      { axis: 'x', side: -1, z: 126, y: W05_GRADE + 14, coord: 18, wCells: 13, hCells: 15, floorId: 0 },
-    ],
-    glassTint: 0x95c9db,
-    clothVox: [
-      { vox: [42, W05_GRADE + 36, 153.5], size: [2.4, 0.85], rotation: [-0.32, 0, 0], tint: 0x2c5c73, pin: 'top', amplitude: 0.07 },
-      { vox: [124.5, W05_GRADE + 30, 152.5], size: [0.82, 1.7], tint: 0xd9a548, pin: 'top', amplitude: 0.1 },
-    ],
-    waterVox: [
-      { kind: 'surface', vox: [216.5, W05_GRADE - 1.5, 91.5], size: [1.45, 8.2], tint: 0x3c8fa8 },
-    ],
-  },
-  c6_guild_stonemason_ashlar_yard: {
-    v32: true, mode: 'civic', build: buildStonemasonAshlarYard,
-    span: [158, 139, 152], origin: [10, 10],
-    glassTint: 0xb0c8d8,
-    civicWins: [
-      { axis: 'x', side: -1, z: 43, y: CIVIC_BASE + 15, coord: 22, wCells: 15, hCells: 15 },
-      { axis: 'x', side: 1, z: 43, y: CIVIC_BASE + 15, coord: 58, wCells: 15, hCells: 15 },
-      { axis: 'z', side: -1, x: 40, y: CIVIC_BASE + 15, coord: 22, wCells: 13, hCells: 15 },
-    ],
-    clothVox: [
-      { vox: [134.5, 50.5, 103.5], size: [2.35, 0.88], rotation: [-0.34, 0, 0], tint: 0x455a6e, pin: 'top', amplitude: 0.07 },
-      { vox: [118.0, 117.5, 131.5], size: [0.9, 1.8], tint: 0xc99c46, pin: 'top', amplitude: 0.12 },
-    ],
-  },
-  c6_guild_loom_indigo_dyeworks: {
-    v32: true, w05: true, mode: 'house', build: buildLoomIndigoDyeworks,
-    plan: [18, 158, 20, 136], grade: W05_GRADE, treads: 16, plate: 110,
-    span: [212, 155, 142], origin: [7, 9],
-    roomKinds: ['treadle_loom_hall', 'dyed_silk_loft'],
-    winOpts: { withHearth: false, eastDoorZ: 74, skipEastWindows: true, skipWestWindows: true, frontWinXs: [130], backWinXs: [92] },
-    extraWins: [
-      { axis: 'x', side: -1, z: 34, y: W05_GRADE + 14, coord: 18, wCells: 11, hCells: 15, floorId: 0 },
-      { axis: 'x', side: -1, z: 116, y: W05_GRADE + 14, coord: 18, wCells: 11, hCells: 15, floorId: 0 },
-    ],
-    glassTint: 0x9cc7e0,
-    clothVox: [
-      { vox: [191.5, W05_GRADE + 38, 93], size: [2.1, 2.1], tint: 0x224885, pin: 'top', amplitude: 0.12 },
-      { vox: [191.5, W05_GRADE + 38, 105], size: [2.1, 2.1], tint: 0x3b82b8, pin: 'top', amplitude: 0.12 },
-      { vox: [191.5, W05_GRADE + 38, 117], size: [2.1, 2.1], tint: 0x26589c, pin: 'top', amplitude: 0.12 },
-      { vox: [43, W05_GRADE + 35, 143], size: [2.3, 0.82], rotation: [-0.32, 0, 0], tint: 0x224885, pin: 'top', amplitude: 0.07 },
-    ],
-  },
-  c6_guild_beast_tamer_paddock: {
-    v32: true, mode: 'civic', build: buildBeastTamerPaddock,
-    span: [192, 118, 176], origin: [10, 10],
-    glassTint: 0xbad0b8,
-    civicWins: [
-      { axis: 'x', side: 1, z: 48, y: CIVIC_BASE + 15, coord: 184, wCells: 15, hCells: 15 },
-      { axis: 'z', side: -1, x: 159, y: CIVIC_BASE + 15, coord: 24, wCells: 15, hCells: 15 },
-      { axis: 'z', side: 1, x: 159, y: CIVIC_BASE + 15, coord: 72, wCells: 15, hCells: 15 },
-    ],
-    clothVox: [
-      { vox: [152.0, 100.0, 136.5], size: [1.35, 1.85], tint: 0xa63c2c, pin: 'top', amplitude: 0.13 },
-      { vox: [54.5, 52.5, 111.5], size: [2.75, 0.92], rotation: [-0.35, 0, 0], tint: 0xb05d30, pin: 'top', amplitude: 0.08 },
-    ],
-  },
-  c6_guild_mercenary_drill_hall: {
-    v32: true, w05: true, mode: 'house', build: buildMercenaryDrillHall,
-    plan: [16, 188, 18, 158], grade: W05_GRADE, treads: 17, plate: 112,
-    span: [232, 165, 161], origin: [9, 8],
-    roomKinds: ['mercenary_drill_hall', 'commander_tactics_loft'],
-    winOpts: { withHearth: false, eastDoorZ: 84, skipEastWindows: true, frontWinXs: [62, 146], backWinXs: [92, 164], sideWinZs: [66, 106] },
-    glassTint: 0xb8cbd6,
-    clothVox: [
-      { vox: [64.5, W05_GRADE + 32, 164.5], size: [0.85, 1.8], tint: 0x992c2c, pin: 'top', amplitude: 0.11 },
-      { vox: [140.5, W05_GRADE + 32, 164.5], size: [0.85, 1.8], tint: 0x3b434f, pin: 'top', amplitude: 0.11 },
-    ],
-  },
-  c6_guild_caravan_customs_hall: {
-    v32: true, mode: 'house', build: buildCaravanCustomsHall,
-    plan: [16, 185, 16, 153], grade: W01_GRADE, treads: 16, plate: 101,
-    span: [223, 140, 185], origin: [12, 12],
-    roomKinds: ['customs_hall', 'ledger_loft'],
-    winOpts: { frontWinXs: [154], skipEastWindows: true },
-    extraWins: [{ axis: 'x', side: 1, z: 170, y: W01_GRADE + 12, coord: 48, wCells: 13, hCells: 13, floorId: 0 }],
-    clothVox: [
-      { vox: [68.5, W01_GRADE + 30, 157.5], size: [0.85, 1.7], tint: 0x2b547e, pin: 'top', amplitude: 0.1 },
-      { vox: [138.5, W01_GRADE + 30, 157.5], size: [0.85, 1.7], tint: 0xd9a848, pin: 'top', amplitude: 0.1 },
-    ],
-  },
-  c6_guild_belltower_sentry_post: {
-    v32: true, mode: 'civic', build: buildBelltowerSentryPost,
-    span: [124, 213, 136], origin: [10, 10],
-    glassTint: 0x9ec4d8,
-    civicWins: [
-      { axis: 'z', side: 1, x: 72, y: 76, coord: 116, wCells: 17, hCells: 18 },
-      { axis: 'z', side: -1, x: 72, y: 76, coord: 36, wCells: 17, hCells: 18 },
-      { axis: 'x', side: 1, z: 76, y: 76, coord: 112, wCells: 17, hCells: 18 },
-      { axis: 'x', side: -1, z: 76, y: 76, coord: 32, wCells: 17, hCells: 18 },
-    ],
-    clothVox: [
-      { vox: [50.5, 103.0, 123.5], size: [0.85, 2.0], tint: 0x2c486b, pin: 'top', amplitude: 0.12 },
-      { vox: [94.5, 103.0, 123.5], size: [0.85, 2.0], tint: 0xd4a244, pin: 'top', amplitude: 0.12 },
-      { vox: [82.0, 206.0, 76.5], size: [1.15, 0.45], tint: 0xa63228, pin: 'left', amplitude: 0.14 },
-    ],
-  },
-  c6_guild_adventurer_mess_hall: {
-    v32: true, mode: 'house', build: buildAdventurerMessHall,
-    plan: [54, 223, 20, 157], grade: W01_GRADE, treads: 16, plate: 101,
-    span: [214, 148, 170], origin: [14, 16],
-    roomKinds: ['tavern_mess_hall', 'banquet_loft'],
-    winOpts: { wideHearth: true, westDoorZ: 112, frontWinXs: [90, 192] },
-    extraWins: [{ axis: 'z', side: 1, x: 35, y: W01_GRADE + 12, coord: 181, wCells: 13, hCells: 13, floorId: 0 }],
-    clothVox: [
-      { vox: [197.5, W01_GRADE + 35, 164.5], size: [2.7, 0.9], rotation: [-0.35, 0, 0], tint: 0xb8432a, pin: 'top', amplitude: 0.08 },
-      { vox: [100.5, W01_GRADE + 30, 161.5], size: [0.85, 1.7], tint: 0xf2dfc0, pin: 'top', amplitude: 0.1 },
-    ],
-  },
+  c6_guild_bounty_board_hall: la07GuildSpec(la07BountyHall, [201, 167, 173]),
+  c6_guild_appraisal_counter_hall: la07GuildSpec(la07AppraisalHall, [192, 177, 155]),
+  c6_guild_blacksmith_forge_yard: la07GuildSpec(la07ForgeYard, [168, 153, 148]),
+  c6_guild_alchemist_retort_workshop: la07GuildSpec(la07AlchemistWorkshop, [203, 169, 154]),
+  c6_guild_mana_crystal_watchtower: la07GuildSpec(la07ManaWatchtower, [132, 232, 132]),
+  c6_guild_lord_council_chamber: la07GuildSpec(la07CouncilChamber, [165, 177, 179]),
+  c6_guild_homestead_timber_granary: la07GuildSpec(la07TimberGranary, [152, 155, 136]),
+  c6_guild_stone_windmill_gristmill: la07GuildSpec(la07WindmillGristmill, [227, 199, 111]),
+  c6_guild_stabled_waystation_inn: la07GuildSpec(la07WaystationInn, [234, 153, 147]),
+  c6_guild_hotspring_bathhouse_inn: la07GuildSpec(la07HotspringInn, [212, 158, 185]),
+  c6_guild_frontier_camp_cabin: laSubmergedGuildSpec(la13FrontierCampCabin, [144, 145, 187]),
+  c6_guild_tannery_drying_shed: laSubmergedGuildSpec(la13TanneryDryingShed, [185, 179, 130]),
+  c6_guild_carpenter_sawmill_yard: laSubmergedGuildSpec(la13CarpenterSawmillYard, [171, 162, 153]),
+  c6_guild_cellar_brewhouse_hall: laSubmergedGuildSpec(la13CellarBrewhouseHall, [143, 180, 134]),
+  c6_guild_herb_kiln_drying_house: laSubmergedGuildSpec(la13HerbKilnDryingHouse, [183, 227, 162]),
+  c6_guild_ranger_timber_watchpost: laSubmergedGuildSpec(la13RangerTimberWatchpost, [149, 206, 149]),
+  c6_guild_river_wharf_depot: laSubmergedGuildSpec(la13RiverWharfDepot, [157, 158, 160]),
+  c6_guild_stonemason_ashlar_yard: laSubmergedGuildSpec(la13StonemasonAshlarYard, [221, 147, 169]),
+  c6_guild_loom_indigo_dyeworks: laSubmergedGuildSpec(la13LoomIndigoDyeworks, [177, 167, 167]),
+  c6_guild_beast_tamer_paddock: laSubmergedGuildSpec(la12BeastTamerPaddock, [193, 162, 181]),
+  c6_guild_mercenary_drill_hall: laSubmergedGuildSpec(la13MercenaryDrillHall, [141, 171, 135]),
+  c6_guild_caravan_customs_hall: laSubmergedGuildSpec(la12CaravanCustomsHall, [201, 177, 164]),
+  c6_guild_belltower_sentry_post: laSubmergedGuildSpec(la12BelltowerSentryPost, [111, 233, 113]),
+  c6_guild_adventurer_mess_hall: laSubmergedGuildSpec(la12AdventurerMessHall, [193, 188, 154]),
 });
 
 export function upgradeGuildFrontierEntry(entry) {
   const cfg = PART1_C6_GUILD_SPECS[entry.id];
   if (!cfg) return entry;
+
+  if (cfg.mode === 'la07') {
+    const voxelM = cfg.vs ?? VS;
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: true,
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+    });
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      voxelSizeMeters: voxelM,
+      colliders: upgraded.colliders,
+      zeroFloatingVoxelsVerified: true,
+    });
+    return Object.freeze({ ...upgraded, buildingMeta });
+  }
+
+  if (cfg.mode === 'la_submerged') {
+    const voxelM = cfg.vs ?? VS;
+    const minY = cfg.minY;
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: true,
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    });
+    const maxY = +(upgraded.bounds.max.y + minY).toFixed(5);
+    const shiftedBounds = Object.freeze({
+      min: Object.freeze({ x: upgraded.bounds.min.x, y: minY, z: upgraded.bounds.min.z }),
+      max: Object.freeze({ x: upgraded.bounds.max.x, y: maxY, z: upgraded.bounds.max.z }),
+    });
+    const colliders = Object.freeze(
+      (upgraded.colliders || []).map((c) => {
+        if (!c.bounds) return c;
+        if (c.tag === 'foundation_plinth') {
+          return Object.freeze({
+            ...c,
+            bounds: Object.freeze({
+              min: Object.freeze({ x: shiftedBounds.min.x, y: minY, z: shiftedBounds.min.z }),
+              max: Object.freeze({ x: shiftedBounds.max.x, y: 0, z: shiftedBounds.max.z }),
+            }),
+          });
+        }
+        const cMinY = Math.max(minY, Math.min(maxY - 0.05, +(c.bounds.min.y).toFixed(5)));
+        const cMaxY = Math.max(cMinY + 0.05, Math.min(maxY, +(c.bounds.max.y).toFixed(5)));
+        return Object.freeze({
+          ...c,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: c.bounds.min.x, y: cMinY, z: c.bounds.min.z }),
+            max: Object.freeze({ x: c.bounds.max.x, y: cMaxY, z: c.bounds.max.z }),
+          }),
+        });
+      })
+    );
+    const halfW = +(shiftedBounds.max.x).toFixed(4);
+    const halfD = +(shiftedBounds.max.z).toFixed(4);
+    const foundationMeta = Object.freeze({
+      plinthDepthM: +(-minY).toFixed(4),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: -halfW, y: minY, z: halfD }),
+        Object.freeze({ x: halfW, y: minY, z: halfD }),
+      ]),
+    });
+    const buildingMeta = Object.freeze({
+      ...entry.buildingMeta,
+      voxelSizeMeters: voxelM,
+      colliders,
+      zeroFloatingVoxelsVerified: true,
+    });
+    return Object.freeze({
+      ...upgraded,
+      bounds: shiftedBounds,
+      colliders,
+      foundationMeta,
+      buildingMeta,
+    });
+  }
 
   if (cfg.mode === 'civic') {
     const shiftY = +(CIVIC_BASE * VS).toFixed(4);

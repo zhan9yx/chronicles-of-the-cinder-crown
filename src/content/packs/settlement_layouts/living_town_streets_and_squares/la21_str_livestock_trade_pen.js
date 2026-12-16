@@ -1,0 +1,558 @@
+/**
+ * @file src/content/packs/settlement_layouts/living_town_streets_and_squares/la21_str_livestock_trade_pen.js
+ * Session 4 LA21 Seat 5 Dedicated Mastercraft Architecture Module:
+ * `c8_str_livestock_trade_pen` (Timber-Rail Livestock Trading Paddock / 街区牲畜交易围栏与估价棚)
+ *
+ * Town-Street Caravan-Gate Livestock Paddock & Appraisal Shed:
+ *  1. Heavy Fieldstone Retaining Plinth (`minY = -1.0m`): solid rubble-and-granite sub-grade
+ *     footing descending continuously to `gy = 0`, shifted cleanly via direct
+ *     `object3D.buffers[i].positions` Y-offset (`groundOffsetY = 0`, `bufMinY === bounds.min.y`).
+ *  2. Zero-Baked-Water Dry-Masonry Livestock Watering Trough: carved granite watering trough
+ *     (`floorY = +0.375m`, `rimY = +0.875m`, `waterLevelY = +0.75m`) with timber-and-iron hand
+ *     pump spout, carved 100% dry with ZERO static water voxels and registered in
+ *     `spec.waterBasin` & `interiorMeta.waterBasins` for runtime dynamic water mounting.
+ *  3. West Wood-Shingle Hay Barn & Raised Livestock Appraisal Platform (`x = 20..68`): fieldstone
+ *     and half-timber fodder barn stocked with golden hay bales and overhead hayloft, joined to a
+ *     raised oak auctioneer's appraisal stage (`+0.625m`) with street steps, broker lectern,
+ *     hanging balance-scale signboard, and striped guild awnings (`clothParts`).
+ *  4. East Heavy-Timber Triple-Rail Livestock Corral (`x = 68..148`): stone-shoed iron-strapped
+ *     corral posts, wide double-leaf swung-open stockade gate (`clearWidth = 2.0m`) under a tall
+ *     broker arch beam, east shaded hay-manger lean-to canopy, rear stone windbreak wall with
+ *     `steppedPier` pilasters and blind relieving arches, and 4 night-patrol lanterns (`12 glassPanes`).
+ *
+ * Strict hygiene: zero Unicode emoji, zero spaced middle-dot, zero external IP names, zero
+ * smooth Three.js primitives, zero fake `emissive_glass` voxels, zero baked water voxels.
+ */
+
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c8_str_livestock_trade_pen';
+
+const VS = 1 / 16; // 0.0625m human-scale voxel grain
+const GRADE = 16; // 16 * 0.0625m = 1.00m solid fieldstone foundation skirt -> minY = -1.0m
+const ORIGIN_Y = -(GRADE * VS);
+
+const MAT_METAL = 'forged_metal';
+const MAT_LAMP = 'emissive_lamp';
+
+const DIM_X = 168;
+const DIM_Y = 128;
+const DIM_Z = 132;
+
+const PLAN_A = 20;
+const PLAN_B = 148;
+const PLAN_C = 20;
+const PLAN_D = 112;
+const MID_X = 84;
+const MID_Z = 66;
+const SHED_SPLIT_X = 68;
+
+const FLOOR_1_Y = 18; // +0.125m compacted paddock earth & cobble deck
+const STAGE_Y = 26; // +0.625m raised livestock appraisal platform
+const PLATE = 72; // +3.50m hay barn & appraisal canopy eaves plate
+
+const HALF_X = DIM_X * 0.5;
+const HALF_Z = DIM_Z * 0.5;
+const toX = (gx) => +((gx - HALF_X) * VS).toFixed(4);
+const toY = (gy) => +((gy - GRADE) * VS).toFixed(4);
+const toZ = (gz) => +((gz - HALF_Z) * VS).toFixed(4);
+
+const FLOOR1_M = toY(FLOOR_1_Y);
+const STAGE_M = toY(STAGE_Y);
+const STORY1_H = +((PLATE - FLOOR_1_Y) * VS).toFixed(4);
+
+// Dry-masonry stone livestock watering trough (strictly zero baked water voxels inside cavity)
+const LIVESTOCK_TROUGH = Object.freeze({
+  id: 'paddock_stone_watering_trough',
+  shape: 'box',
+  center: Object.freeze({ x: toX(116), y: toY(27), z: toZ(38) }),
+  floorY: toY(22),
+  rimY: toY(30),
+  waterLevelY: toY(28),
+  bounds: Object.freeze({
+    min: Object.freeze({ x: toX(106), y: toY(22), z: toZ(35) }),
+    max: Object.freeze({ x: toX(126), y: toY(30), z: toZ(41) }),
+  }),
+});
+
+export const facadePlan = Object.freeze({
+  a: PLAN_A,
+  b: PLAN_B,
+  c: PLAN_C,
+  d: PLAN_D,
+  mid: MID_X,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '街区牲畜交易围栏与估价棚',
+  nameEn: 'Timber-Rail Livestock Trading Paddock',
+  buildingRole: 'street_livestock_trade_pen',
+  tier: 1,
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  grade: GRADE,
+  plate: PLATE,
+  span: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  minY: ORIGIN_Y,
+  doorW: 32 / 16,
+  doorH: 46 / 16,
+  waterBasin: LIVESTOCK_TROUGH,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: Object.freeze([PLAN_A, PLAN_B, PLAN_C, PLAN_D]),
+  grade: GRADE,
+  plate: PLATE,
+  walkable: true,
+  storyHeightsMeters: Object.freeze([STORY1_H]),
+  waterBasins: Object.freeze([LIVESTOCK_TROUGH]),
+  entrances: Object.freeze([
+    Object.freeze({
+      id: 'front_corral_double_gate',
+      side: 'front',
+      x: toX(108),
+      y: FLOOR1_M,
+      z: toZ(PLAN_D),
+      clearWidthM: +(32 * VS).toFixed(4),
+      clearHeightM: +(46 * VS).toFixed(4),
+    }),
+    Object.freeze({
+      id: 'front_appraisal_stage_steps',
+      side: 'front',
+      x: toX(44),
+      y: STAGE_M,
+      z: toZ(PLAN_D),
+      clearWidthM: +(30 * VS).toFixed(4),
+      clearHeightM: +(42 * VS).toFixed(4),
+    }),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'livestock_corral_paddock',
+      name: '东侧原木牲畜交易围栏区',
+      floor: 0,
+      floorY: FLOOR1_M,
+      ceilingY: toY(PLATE),
+      openAir: true,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: toX(70), y: FLOOR1_M, z: toZ(24) }),
+        max: Object.freeze({ x: toX(144), y: toY(PLATE), z: toZ(108) }),
+      }),
+    }),
+    Object.freeze({
+      id: 'fodder_hay_barn',
+      name: '西侧斜坡干草草料棚',
+      floor: 0,
+      floorY: FLOOR1_M,
+      ceilingY: toY(PLATE),
+      openAir: false,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: toX(24), y: FLOOR1_M, z: toZ(24) }),
+        max: Object.freeze({ x: toX(66), y: toY(PLATE), z: toZ(74) }),
+      }),
+    }),
+    Object.freeze({
+      id: 'livestock_appraisal_stage',
+      name: '牲畜牙行估价交易高台',
+      floor: 0,
+      floorY: STAGE_M,
+      ceilingY: toY(PLATE),
+      openAir: true,
+      bounds: Object.freeze({
+        min: Object.freeze({ x: toX(24), y: STAGE_M, z: toZ(76) }),
+        max: Object.freeze({ x: toX(66), y: toY(PLATE), z: toZ(108) }),
+      }),
+    }),
+  ]),
+  furnitureZones: Object.freeze([
+    Object.freeze({ id: 'appraisal_auction_lectern', role: 'broker_desk', x: toX(44), y: STAGE_M, z: toZ(92) }),
+    Object.freeze({ id: 'paddock_watering_trough', role: 'water_trough', x: toX(116), y: FLOOR1_M, z: toZ(38) }),
+    Object.freeze({ id: 'east_hay_manger_rack', role: 'feeder', x: toX(140), y: FLOOR1_M, z: toZ(66) }),
+  ]),
+});
+
+// Town-Street Livestock Market & Fodder Barn Palette (zero water colors)
+const PAL = Object.freeze({
+  stoneDeep: 0x42454a,
+  stoneMid: 0x64686f,
+  stoneLight: 0x868a91,
+  stoneCap: 0xa2a5ab,
+  paddockDirtA: 0x6b563e,
+  paddockDirtB: 0x5c4934,
+  strawGold: 0xd6b05c,
+  strawShade: 0xb89042,
+  plasterWarm: 0xd9cdb6,
+  barkDeep: 0x422d1c,
+  oakDark: 0x523722,
+  oakMid: 0x704d2f,
+  oakLight: 0x916740,
+  plankWarm: 0xae8152,
+  shingleA: 0x69462b,
+  shingleB: 0x563822,
+  shingleRidge: 0x3d2717,
+  guildRust: 0x9c422c,
+  guildOchre: 0xc48c32,
+  canvasCream: 0xd6c9ae,
+  ironDark: 0x2a2f37,
+  ironMid: 0x4c5460,
+  brassScale: 0xb88b3a,
+  lampGlow: 0xfff0c2,
+});
+
+function fieldstone(x, y, z) {
+  const h = ((x >> 2) + (y >> 1) + (z >> 2)) % 3;
+  if (h === 0) return PAL.stoneDeep;
+  if (h === 1) return PAL.stoneMid;
+  return PAL.stoneLight;
+}
+
+function paddockEarth(x, _y, z) {
+  return (((x >> 2) + (z >> 2)) & 1) === 0 ? PAL.paddockDirtA : PAL.paddockDirtB;
+}
+
+function woodShingle(x, y, _z) {
+  return (((y >> 1) + (x >> 3)) & 1) === 0 ? PAL.shingleA : PAL.shingleB;
+}
+
+/**
+ * 1. Deep Solid Fieldstone Retaining Plinth (`minY = -1.0m`), Compacted Paddock Earth,
+ *    and Golden Straw Bedding.
+ */
+function buildFoundationAndPaddockFloor(g) {
+  // Deep solid fieldstone sub-grade footing descending continuously to `gy = 0`
+  g.box(12, 0, 12, DIM_X - 12, 11, DIM_Z - 12, PAL.stoneDeep);
+  g.box(12, 12, 12, DIM_X - 12, 15, DIM_Z - 12, fieldstone);
+  g.box(14, 16, 14, DIM_X - 14, 17, DIM_Z - 14, PAL.stoneCap);
+
+  // West cobble floor under hay barn & appraisal stage (`y = 18`)
+  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 18, PLAN_D, PAL.stoneMid);
+  // East compacted paddock earth floor (`y = 18`)
+  g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 18, PLAN_D, paddockEarth);
+  // Scattered golden straw bedding patches inside corral (`y = 19`)
+  g.box(76, 19, 44, 102, 19, 68, PAL.strawGold);
+  g.box(116, 19, 62, 134, 19, 86, PAL.strawShade);
+}
+
+/**
+ * 2. West Sloped Wood-Shingle Hay Barn (`x = 20..68, z = 20..76`) & Raised Livestock
+ *    Appraisal Auction Platform (`x = 20..68, z = 76..112`).
+ */
+function buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw) {
+  // West & Rear fieldstone barn lower walls (`y = 18..48`)
+  g.box(PLAN_A, 18, PLAN_C, PLAN_A + 3, 48, 76, fieldstone);
+  g.box(PLAN_A, 18, PLAN_C, SHED_SPLIT_X, 48, PLAN_C + 3, fieldstone);
+  g.box(PLAN_A - 1, 47, PLAN_C - 1, SHED_SPLIT_X + 1, 49, 77, PAL.stoneCap);
+  g.clear(PLAN_A + 4, 19, PLAN_C + 4, SHED_SPLIT_X, 49, 75);
+
+  // Upper half-timber mortar-plaster barn walls (`y = 49..PLATE`)
+  g.box(PLAN_A, 49, PLAN_C, PLAN_A + 3, PLATE, 76, PAL.plasterWarm);
+  g.box(PLAN_A, 49, PLAN_C, SHED_SPLIT_X, PLATE, PLAN_C + 3, PAL.plasterWarm);
+
+  // Heavy oak posts & eaves beams framing barn & appraisal stage (`x = 20..68, z = 20..112`)
+  const shedPosts = [
+    [PLAN_A, PLAN_C],
+    [PLAN_A, 48],
+    [PLAN_A, 76],
+    [PLAN_A, PLAN_D - 3],
+    [SHED_SPLIT_X - 3, PLAN_C],
+    [SHED_SPLIT_X - 3, 76],
+    [SHED_SPLIT_X - 3, PLAN_D - 3],
+  ];
+  for (const [px, pz] of shedPosts) {
+    g.box(px - 1, 18, pz - 1, px + 4, 28, pz + 4, fieldstone);
+    g.box(px, 28, pz, px + 3, PLATE, pz + 3, PAL.oakDark);
+    for (let k = 0; k < 8; k++) {
+      g.box(px + 1, PLATE - 10 + k, pz + 3 + k, px + 2, PLATE - 8 + k, pz + 4 + k, PAL.oakMid);
+    }
+  }
+  // Eaves wall-plate beams
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, PLAN_A + 4, PLATE, PLAN_D + 1, PAL.oakDark);
+  g.box(SHED_SPLIT_X - 4, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, PAL.oakDark);
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_C - 1, SHED_SPLIT_X + 1, PLATE, PLAN_C + 4, PAL.oakDark);
+  g.box(PLAN_A - 1, PLATE - 3, PLAN_D - 4, SHED_SPLIT_X + 1, PLATE, PLAN_D + 1, PAL.oakDark);
+
+  // West & Rear barn `steppedPier` pilasters, blind stone arches & projecting timber buttresses
+  for (const cz of [28, 52, 76, 104]) {
+    steppedPier(frames.left, { center: cz, base: 18, spring: 54, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
+  }
+  steppedPier(frames.rear, { center: 28, base: 18, spring: 54, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
+  steppedPier(frames.rear, { center: 56, base: 18, spring: 54, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
+  // Rear barn exterior hayloft loading door, projecting hoist beam & lower fodder bin for strong rear relief
+  g.clear(38, 52, PLAN_C - 2, 50, 66, PLAN_C + 4);
+  g.box(36, 50, PLAN_C - 3, 52, 52, PLAN_C + 2, PAL.stoneCap);
+  g.box(36, 66, PLAN_C - 3, 52, 68, PLAN_C + 2, PAL.oakDark);
+  g.box(34, 52, PLAN_C - 3, 37, 66, PLAN_C, PAL.oakMid);
+  g.box(51, 52, PLAN_C - 3, 54, 66, PLAN_C, PAL.oakMid);
+  g.box(43, 68, PLAN_C - 7, 45, 71, PLAN_C + 2, PAL.oakDark); // projecting hay-hoist beam
+  g.box(43, 62, PLAN_C - 6, 45, 68, PLAN_C - 5, PAL.ironDark, MAT_METAL); // hoist hook
+  g.box(34, 18, PLAN_C - 5, 54, 27, PLAN_C - 1, PAL.oakDark); // rear exterior fodder bin
+  g.box(35, 27, PLAN_C - 4, 53, 31, PLAN_C - 1, PAL.strawGold);
+  for (let k = 0; k < 14; k++) {
+    g.box(24 + k, 50 + k, PLAN_C - 2, 26 + k, 52 + k, PLAN_C, PAL.oakDark);
+    g.box(62 - k, 50 + k, PLAN_C - 2, 64 - k, 52 + k, PLAN_C, PAL.oakDark);
+  }
+  // West exterior blind relieving arch (`z = 40`) & projecting timber hay-cart lean-to rack
+  g.clear(PLAN_A, 24, 34, PLAN_A + 1, 42, 46);
+  archRing(frames.left, { center: 40, spring: 38, radius: 7, thickness: 2, depth: 2, stone: PAL.stoneCap, joint: PAL.stoneDeep });
+  // West wall shuttered hayloft window (`z = 64, y = 52..66`) with `glassPanes`
+  g.clear(PLAN_A - 2, 52, 58, PLAN_A + 4, 66, 70);
+  g.box(PLAN_A - 3, 50, 56, PLAN_A + 2, 52, 72, PAL.stoneCap);
+  g.box(PLAN_A - 3, 66, 56, PLAN_A + 2, 68, 72, PAL.oakDark);
+  g.box(PLAN_A - 2, 52, 54, PLAN_A, 66, 57, PAL.oakMid); // open left shutter
+  g.box(PLAN_A - 2, 52, 71, PLAN_A, 66, 74, PAL.oakMid); // open right shutter
+  g.box(PLAN_A + 1, 52, 64, PLAN_A + 2, 66, 64, PAL.ironDark, MAT_METAL);
+  g.box(PLAN_A + 1, 59, 58, PLAN_A + 2, 59, 70, PAL.ironDark, MAT_METAL);
+  if (!isLod1) {
+    panesRaw.push({ position: [toX(PLAN_A + 1.2), toY(59), toZ(61)], rotation: [0, Math.PI * 0.5, 0], size: [0.32, 0.8], tint: 0xc2d8ea });
+    panesRaw.push({ position: [toX(PLAN_A + 1.2), toY(59), toZ(67)], rotation: [0, Math.PI * 0.5, 0], size: [0.32, 0.8], tint: 0xc2d8ea });
+  }
+  // West exterior diagonal timber braces & stacked hay-wagon spares (`x = 15..19, z = 78..102`)
+  for (let k = 0; k < 14; k++) {
+    g.box(PLAN_A - 2, 52 + k, 26 + k, PLAN_A, 54 + k, 28 + k, PAL.oakDark);
+    g.box(PLAN_A - 2, 52 + k, 50 - k, PLAN_A, 54 + k, 52 - k, PAL.oakDark);
+  }
+  g.box(15, 18, 80, 19, 26, 98, PAL.oakMid); // west side timber loading bench
+  g.box(15, 27, 82, 19, 34, 96, PAL.strawGold); // spare hay bales stacked outside west stage
+
+  // Interior Stacked Golden Hay Bales & Elevated Hayloft Deck inside Barn (`x = 25..62, z = 25..70`)
+  g.box(26, 19, 26, 56, 31, 44, PAL.strawGold);
+  g.box(28, 32, 27, 50, 41, 41, PAL.strawShade);
+  g.box(26, 19, 46, 42, 29, 64, PAL.strawShade);
+  // Hayloft plank deck (`y = 50..52, z = 24..52`)
+  g.box(24, 50, 24, 65, 52, 52, PAL.plankWarm);
+  g.box(28, 53, 28, 54, 63, 48, PAL.strawGold);
+
+  // Raised Livestock Appraisal & Auction High Platform (`x = 20..68, z = 76..112, y = 18..26`)
+  g.box(PLAN_A, 18, 76, SHED_SPLIT_X, STAGE_Y - 1, PLAN_D, fieldstone);
+  g.box(PLAN_A, STAGE_Y - 1, 76, SHED_SPLIT_X, STAGE_Y, PLAN_D, PAL.plankWarm);
+  // Front wide street steps ascending to appraisal stage (`x = 30..58, z = PLAN_D + 1..PLAN_D + 6`)
+  g.box(30, 18, PLAN_D + 1, 58, 20, PLAN_D + 6, PAL.stoneCap);
+  g.box(30, 21, PLAN_D + 1, 58, 23, PLAN_D + 3, PAL.stoneLight);
+  // Timber safety railings along west & east edges of appraisal platform (`y = 27..40`)
+  g.box(PLAN_A, 38, 78, PLAN_A + 2, 40, PLAN_D - 4, PAL.oakDark);
+  for (let rz = 80; rz <= PLAN_D - 6; rz += 6) {
+    g.box(PLAN_A, 27, rz, PLAN_A + 2, 39, rz + 1, PAL.oakMid);
+  }
+  // Auctioneer's Appraisal Lectern & Forged-Iron Branding-Iron Rack (`x = 38..50, z = 88..98`)
+  g.box(39, STAGE_Y + 1, 89, 49, STAGE_Y + 13, 96, PAL.oakDark);
+  g.box(38, STAGE_Y + 13, 88, 50, STAGE_Y + 15, 97, PAL.plankWarm);
+  g.box(41, STAGE_Y + 16, 91, 47, STAGE_Y + 18, 94, PAL.brassScale, MAT_METAL); // brass appraisal tally scale
+
+  // Hanging Livestock Weighing Scale & Price-Tally Signboard on Front Eave (`x = 36..52, y = 55..67, z = PLAN_D + 2`)
+  g.box(36, 66, PLAN_D + 1, 52, 67, PLAN_D + 3, PAL.ironDark, MAT_METAL);
+  g.box(39, 64, PLAN_D + 2, 40, 66, PLAN_D + 2, PAL.ironDark, MAT_METAL);
+  g.box(48, 64, PLAN_D + 2, 49, 66, PLAN_D + 2, PAL.ironDark, MAT_METAL);
+  g.box(37, 56, PLAN_D + 1, 51, 64, PLAN_D + 3, PAL.oakDark);
+  g.box(38, 57, PLAN_D + 2, 50, 63, PLAN_D + 3, PAL.guildRust);
+  // Brass balance-scale beam emblem on signboard
+  g.box(40, 60, PLAN_D + 3, 48, 61, PLAN_D + 3, PAL.brassScale, MAT_METAL);
+  g.box(44, 58, PLAN_D + 3, 44, 62, PLAN_D + 3, PAL.brassScale, MAT_METAL);
+
+  // Two Hanging Broker Lanterns under Appraisal Platform Front Eaves (`glassPanes`)
+  for (const lx of [26, 60]) {
+    g.box(lx, 60, PLAN_D - 1, lx + 2, 68, PLAN_D + 1, PAL.ironDark, MAT_METAL);
+    g.box(lx + 1, 61, PLAN_D, lx + 1, 64, PLAN_D, PAL.lampGlow, MAT_LAMP);
+    if (!isLod1) {
+      panesRaw.push({ position: [toX(lx + 1), toY(62.5), toZ(PLAN_D + 1.4)], rotation: [0, 0, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx - 0.3), toY(62.5), toZ(PLAN_D)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+    }
+  }
+
+  // Pitched Wood-Shingle Gable Roof covering West Hay Barn & Appraisal Stage (`x = 15..73, z = 15..117`)
+  const halfSpanX = 29;
+  const ridgeRise = 28; // ridge at y = 72 + 28 = 100
+  const shedMidX = 44;
+  for (let dx = 0; dx <= halfSpanX; dx++) {
+    const ry = PLATE + Math.round(((halfSpanX - dx) / halfSpanX) * ridgeRise);
+    const xW = shedMidX - dx;
+    const xE = shedMidX + dx;
+    g.box(xW, ry, PLAN_C - 5, xW, ry + 2, PLAN_D + 5, woodShingle);
+    g.box(xE, ry, PLAN_C - 5, xE, ry + 2, PLAN_D + 5, woodShingle);
+    // North & South gable wall timber infill
+    if (dx < halfSpanX - 4) {
+      g.box(xW, PLATE, PLAN_C, xW, ry, PLAN_C + 3, PAL.plasterWarm);
+      g.box(xE, PLATE, PLAN_C, xE, ry, PLAN_C + 3, PAL.plasterWarm);
+    }
+    // Heavy oak gable bargeboards at front & rear
+    g.box(xW, ry - 1, PLAN_C - 6, xW, ry + 3, PLAN_C - 4, PAL.oakDark);
+    g.box(xE, ry - 1, PLAN_C - 6, xE, ry + 3, PLAN_C - 4, PAL.oakDark);
+    g.box(xW, ry - 1, PLAN_D + 4, xW, ry + 3, PLAN_D + 6, PAL.oakDark);
+    g.box(xE, ry - 1, PLAN_D + 4, xE, ry + 3, PLAN_D + 6, PAL.oakDark);
+  }
+  // Open front king-post gable truss & ridge cap beam
+  g.box(shedMidX - 1, PLATE, PLAN_D - 3, shedMidX + 1, PLATE + ridgeRise - 1, PLAN_D, PAL.oakDark);
+  g.box(shedMidX - 2, PLATE + ridgeRise + 1, PLAN_C - 6, shedMidX + 2, PLATE + ridgeRise + 4, PLAN_D + 6, PAL.shingleRidge);
+
+  // Striped Livestock-Guild Sun Awnings & Broker Banners (`clothParts`)
+  if (!isLod1) {
+    clothRaw.push({ position: [toX(31), toY(64), toZ(PLAN_D + 1.6)], rotation: [0, 0, 0], size: [0.95, 0.68], tint: PAL.guildRust, pin: 'top', amplitude: 0.035, phase: 0.2 });
+    clothRaw.push({ position: [toX(57), toY(64), toZ(PLAN_D + 1.6)], rotation: [0, 0, 0], size: [0.95, 0.68], tint: PAL.canvasCream, pin: 'top', amplitude: 0.035, phase: 1.1 });
+    clothRaw.push({ position: [toX(PLAN_A - 1.6), toY(64), toZ(92)], rotation: [0, Math.PI * 0.5, 0], size: [1.15, 0.72], tint: PAL.guildOchre, pin: 'top', amplitude: 0.035, phase: 1.9 });
+  }
+}
+
+/**
+ * 3. East Open-Air Heavy-Timber Livestock Corral (`x = 68..148`), Double-Leaf Open Gate,
+ *    Rear Stone Windbreak Wall, East Shaded Hay-Manger Lean-To, and Dry-Masonry Watering Trough.
+ */
+function buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRaw) {
+  // Rear stone windbreak wall (`z = PLAN_C..PLAN_C + 3, x = SHED_SPLIT_X..PLAN_B, y = 18..44`)
+  g.box(SHED_SPLIT_X, 18, PLAN_C, PLAN_B, 44, PLAN_C + 3, fieldstone);
+  g.box(SHED_SPLIT_X, 44, PLAN_C - 1, PLAN_B, 45, PLAN_C + 4, PAL.stoneCap);
+  // Upper timber rail fence atop rear wall (`y = 46..58`)
+  for (let rx = SHED_SPLIT_X + 6; rx <= PLAN_B - 4; rx += 14) {
+    g.box(rx, 45, PLAN_C, rx + 3, 58, PLAN_C + 3, PAL.oakDark);
+  }
+  g.box(SHED_SPLIT_X, 50, PLAN_C + 1, PLAN_B, 52, PLAN_C + 2, PAL.oakMid);
+  g.box(SHED_SPLIT_X, 55, PLAN_C + 1, PLAN_B, 57, PLAN_C + 2, PAL.oakMid);
+  // Rear `steppedPier` pilasters & blind relieving arches for strong rear relief
+  for (const cx of [84, 112, 140]) {
+    steppedPier(frames.rear, { center: cx, base: 18, spring: 48, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
+  }
+  for (const ax of [98, 126]) {
+    g.clear(ax - 6, 24, PLAN_C, ax + 6, 38, PLAN_C + 1);
+    archRing(frames.rear, { center: ax, spring: 34, radius: 6, thickness: 2, depth: 2, stone: PAL.stoneCap, joint: PAL.stoneDeep });
+  }
+
+  // East wall stone retaining base (`x = PLAN_B - 3..PLAN_B, z = PLAN_C..PLAN_D, y = 18..42`)
+  g.box(PLAN_B - 3, 18, PLAN_C, PLAN_B, 42, PLAN_D, fieldstone);
+  g.box(PLAN_B - 4, 42, PLAN_C, PLAN_B + 1, 43, PLAN_D, PAL.stoneCap);
+  for (const cz of [32, 62, 92, 108]) {
+    steppedPier(frames.right, { center: cz, base: 18, spring: 52, half: 3, stone: PAL.stoneLight, trim: PAL.stoneCap });
+  }
+  // East wall recessed blind relieving arches (`z = 47` and `z = 77`)
+  for (const az of [47, 77]) {
+    g.clear(PLAN_B - 1, 24, az - 6, PLAN_B, 38, az + 6);
+    archRing(frames.right, { center: az, spring: 34, radius: 6, thickness: 2, depth: 2, stone: PAL.stoneCap, joint: PAL.stoneDeep });
+  }
+
+  // East Shaded Hay-Manger Feed Lean-To Canopy (`x = 132..149, z = 28..96, y = 43..68`)
+  for (const pz of [30, 62, 94]) {
+    g.box(133, 18, pz, 136, 56, pz + 3, PAL.oakDark);
+    g.box(PLAN_B - 3, 43, pz, PLAN_B, 66, pz + 3, PAL.oakDark);
+  }
+  // Sloped wood-shingle lean-to canopy roof projecting slightly past east wall for rich right-face depth
+  for (let dx = 0; dx <= 19; dx++) {
+    const ry = 67 - Math.round(dx * 0.65);
+    const rx = PLAN_B + 2 - dx;
+    g.box(rx, ry, 26, rx, ry + 2, 98, woodShingle);
+  }
+  // Timber hay-manger feeder trough filled with golden hay beneath east canopy (`x = 138..145, z = 48..88`)
+  g.box(138, 19, 48, 145, 29, 88, PAL.oakMid);
+  g.box(139, 28, 50, 144, 33, 86, PAL.strawGold);
+
+  // Front Heavy-Timber Triple-Rail Corral Fencing flanking the Double Gate (`z = PLAN_D - 3..PLAN_D`)
+  const frontPosts = [72, 88, 126, 144];
+  for (const px of frontPosts) {
+    g.box(px - 1, 18, PLAN_D - 4, px + 4, 26, PLAN_D + 1, fieldstone);
+    g.box(px, 26, PLAN_D - 3, px + 3, 52, PLAN_D, PAL.oakDark);
+    g.box(px, 34, PLAN_D - 3, px + 3, 36, PLAN_D, PAL.ironDark, MAT_METAL);
+  }
+  // Triple horizontal corral rails (`west segment 70..89`, `east segment 127..146`)
+  for (const ry of [27, 36, 45]) {
+    g.box(68, ry, PLAN_D - 2, 90, ry + 2, PLAN_D - 1, PAL.oakMid);
+    g.box(126, ry, PLAN_D - 2, PLAN_B, ry + 2, PLAN_D - 1, PAL.oakMid);
+  }
+
+  // Front Wide Double-Leaf Corral Gate Archway (`x = 90..126`, `clearWidth = 32 voxels = 2.0m`)
+  for (const gx of [89, 125]) {
+    g.box(gx - 1, 18, PLAN_D - 4, gx + 4, 28, PLAN_D + 1, fieldstone);
+    g.box(gx, 28, PLAN_D - 3, gx + 3, 70, PLAN_D, PAL.barkDeep);
+    g.box(gx - 1, 44, PLAN_D - 4, gx + 4, 46, PLAN_D + 1, PAL.ironDark, MAT_METAL);
+  }
+  // Overhead gate arch lintel beam & miniature shingle ridge cap (`y = 65..74`)
+  g.box(86, 65, PLAN_D - 4, 131, 69, PLAN_D + 1, PAL.oakDark);
+  g.box(85, 69, PLAN_D - 5, 132, 72, PLAN_D + 2, woodShingle);
+  // Twin Heavy Timber Corral Gate Leaves swung wide open inward (`x = 92..94` & `x = 122..124`)
+  for (const gx of [92, 122]) {
+    g.box(gx, 20, PLAN_D - 18, gx + 2, 47, PLAN_D - 3, PAL.oakMid);
+    g.clear(gx, 25, PLAN_D - 16, gx + 2, 31, PLAN_D - 5);
+    g.clear(gx, 36, PLAN_D - 16, gx + 2, 42, PLAN_D - 5);
+    g.box(gx, 22, PLAN_D - 4, gx + 2, 24, PLAN_D - 2, PAL.ironDark, MAT_METAL);
+    g.box(gx, 43, PLAN_D - 4, gx + 2, 45, PLAN_D - 2, PAL.ironDark, MAT_METAL);
+  }
+
+  // Two Night-Patrol Forged-Iron Gatepost Lanterns (`x = 87`, `x = 129`, `glassPanes`)
+  for (const lx of [86, 129]) {
+    g.box(lx, 56, PLAN_D + 1, lx + 2, 64, PLAN_D + 3, PAL.ironDark, MAT_METAL);
+    g.box(lx + 1, 57, PLAN_D + 2, lx + 1, 61, PLAN_D + 2, PAL.lampGlow, MAT_LAMP);
+    if (!isLod1) {
+      panesRaw.push({ position: [toX(lx + 1), toY(59), toZ(PLAN_D + 3.4)], rotation: [0, 0, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx - 0.3), toY(59), toZ(PLAN_D + 2)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+      panesRaw.push({ position: [toX(lx + 2.3), toY(59), toZ(PLAN_D + 2)], rotation: [0, Math.PI * 0.5, 0], size: [0.16, 0.24], tint: 0xffe4a8 });
+    }
+  }
+
+  // Livestock-Guild Gate Arch Banners & East Canopy Wind-Cloth (`clothParts`)
+  if (!isLod1) {
+    clothRaw.push({ position: [toX(91), toY(54), toZ(PLAN_D + 1.5)], rotation: [0, 0, 0], size: [0.38, 1.05], tint: PAL.guildOchre, pin: 'top', amplitude: 0.04, phase: 0.6 });
+    clothRaw.push({ position: [toX(127), toY(54), toZ(PLAN_D + 1.5)], rotation: [0, 0, 0], size: [0.38, 1.05], tint: PAL.guildRust, pin: 'top', amplitude: 0.04, phase: 1.7 });
+    clothRaw.push({ position: [toX(PLAN_B + 2.2), toY(54), toZ(62)], rotation: [0, Math.PI * 0.5, 0], size: [0.46, 1.1], tint: PAL.guildOchre, pin: 'top', amplitude: 0.04, phase: 2.5 });
+  }
+
+  // Dry-Masonry Carved Granite Livestock Watering Trough (`x = 104..128, z = 33..43, y = 19..30`)
+  // STRICTLY ZERO BAKED WATER VOXELS INSIDE CAVITY!
+  g.box(104, 19, 33, 128, 30, 43, fieldstone);
+  g.box(103, 29, 32, 129, 30, 44, PAL.stoneCap);
+  g.clear(106, 22, 35, 126, 31, 41); // 100% hollow dry stone trough cavity
+  // Timber-and-iron hand water pump at west end of trough (`x = 99..103, y = 19..38, z = 36..40`)
+  g.box(99, 19, 36, 103, 38, 40, PAL.oakDark);
+  g.box(100, 32, 37, 107, 34, 39, PAL.ironDark, MAT_METAL); // spout projecting over dry trough
+  g.box(96, 34, 37, 100, 36, 39, PAL.ironMid, MAT_METAL); // pump handle lever
+}
+
+export function build(id = entryId, ctx = {}) {
+  const isLod1 = ctx.lod === 1;
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const frames = {
+    front: wallFrame(g, 'front', PLAN_D),
+    rear: wallFrame(g, 'rear', PLAN_C),
+    left: wallFrame(g, 'left', PLAN_A),
+    right: wallFrame(g, 'right', PLAN_B),
+  };
+
+  const panesRaw = [];
+  const clothRaw = [];
+
+  buildFoundationAndPaddockFloor(g);
+  buildHayBarnAndAppraisalStage(g, frames, isLod1, panesRaw, clothRaw);
+  buildCorralGateTroughAndFeedLeanTo(g, frames, isLod1, panesRaw, clothRaw);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const h = finish(id, g, ctx, {
+    interiorMeta,
+    interiorMode: 'procedural',
+    foundationMeta: {
+      minY: ORIGIN_Y,
+      gradeVoxels: GRADE,
+      plinthHeightM: +(GRADE * VS).toFixed(4),
+      solidSkirt: true,
+    },
+    groundOffsetY: 0,
+    glassPanes: panesRaw,
+    clothParts: clothRaw,
+  });
+
+  // Direct Y-shift of every vertex buffer by ORIGIN_Y so bufMinY === bounds.min.y === -1.0m
+  if (h?.object3D?.buffers) {
+    for (let bi = 0; bi < h.object3D.buffers.length; bi++) {
+      const pos = h.object3D.buffers[bi]?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += ORIGIN_Y;
+      }
+    }
+  }
+  if (h?.bounds) {
+    h.groundOffsetY = 0;
+    h.bounds.min.y = ORIGIN_Y;
+    h.bounds.max.y = +(h.bounds.max.y + ORIGIN_Y).toFixed(4);
+    if (h.object3D) h.object3D.bounds = h.bounds;
+  }
+
+  return h;
+}

@@ -27,6 +27,13 @@ import * as la01SeaviewTavernBranch from './la01_seaview_tavern_branch.js';
 import * as la01WaterwheelSmithyBranch from './la01_waterwheel_smithy_branch.js';
 import * as la01GlasshouseTeaParlor from './la01_glasshouse_tea_parlor.js';
 import * as la01AntiquarianTomeBranch from './la01_antiquarian_tome_branch.js';
+import * as la08WhitebirchVilla from './la08_whitebirch_villa.js';
+import * as la08HighlandManor from './la08_highland_manor.js';
+import * as la08BaycliffVilla from './la08_baycliff_villa.js';
+import * as la08HuntgearTannery from './la08_huntgear_tannery.js';
+import * as la08CornerHorology from './la08_corner_horology.js';
+import * as la08SilkDyehouse from './la08_silk_dyehouse.js';
+import * as la08BrickovenBakery from './la08_brickoven_bakery.js';
 
 const VS = 1 / 16; // 0.0625m human-scale architectural grain
 const GRADE = 4; // 4 * 0.0625m = 0.25m grounded stone plinth below walkable y=0
@@ -4533,35 +4540,26 @@ function buildSilkDyehouseBranchW11(id, ctx) {
  * Measured Tight Span & Origin Registry + Upgrade Entry Mapper
  * ========================================================================== */
 
+function la08Part1Spec(mod, span) {
+  return {
+    isLa08: true,
+    minY: 0,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    build: (_id, ctx = {}) => mod.build(ctx),
+  };
+}
+
 export const PART1_MASTERCRAFT_SPECS = Object.freeze({
   c9_blp_vineyard_estate_manor: {
     ...la01VineyardEstateManor.spec,
     build: la01VineyardEstateManor.build,
   },
-  c9_blp_whitebirch_spring_villa: {
-    build: buildWhitebirchSpringVillaW11,
-    isW11: true,
-    plan: [48, 196, 22, 142],
-    treads: 17,
-    span: [194, 156, 143],
-    origin: [12, 17],
-  },
-  c9_blp_highland_hearth_manor: {
-    build: buildHighlandHearthManorW11,
-    isW11: true,
-    plan: [36, 184, 22, 148],
-    treads: 18,
-    span: [195, 167, 146],
-    origin: [14, 17],
-  },
-  c9_blp_baycliff_belvedere_villa: {
-    build: buildBaycliffBelvedereVillaW11,
-    isW11: true,
-    plan: [16, 162, 22, 144],
-    treads: 17,
-    span: [214, 152, 142],
-    origin: [11, 17],
-  },
+  c9_blp_whitebirch_spring_villa: la08Part1Spec(la08WhitebirchVilla, [192, 147, 147]),
+  c9_blp_highland_hearth_manor: la08Part1Spec(la08HighlandManor, [204, 155, 153]),
+  c9_blp_baycliff_belvedere_villa: la08Part1Spec(la08BaycliffVilla, [220, 147, 148]),
   c9_blp_windmill_granary_estate: {
     ...la01WindmillGranaryEstate.spec,
     build: la01WindmillGranaryEstate.build,
@@ -4582,38 +4580,10 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
     ...la01GlasshouseTeaParlor.spec,
     build: la01GlasshouseTeaParlor.build,
   },
-  c9_blp_huntgear_tannery_branch: {
-    build: buildHuntgearTanneryBranchW11,
-    isW11: true,
-    plan: [16, 156, 22, 138],
-    treads: 17,
-    span: [196, 155, 136],
-    origin: [11, 17],
-  },
-  c9_blp_corner_horology_branch: {
-    build: buildCornerHorologyBranchW11,
-    isW11: true,
-    plan: [18, 160, 22, 140],
-    treads: 17,
-    span: [193, 181, 138],
-    origin: [13, 17],
-  },
-  c9_blp_silk_dyehouse_branch: {
-    build: buildSilkDyehouseBranchW11,
-    isW11: true,
-    plan: [16, 164, 20, 144],
-    treads: 17,
-    span: [217, 157, 144],
-    origin: [8, 15],
-  },
-  c9_blp_brickoven_bakery_branch: {
-    build: buildBrickovenBakeryBranchW11,
-    isW11: true,
-    plan: [42, 180, 22, 138],
-    treads: 17,
-    span: [176, 188, 141],
-    origin: [10, 12],
-  },
+  c9_blp_huntgear_tannery_branch: la08Part1Spec(la08HuntgearTannery, [202, 152, 143]),
+  c9_blp_corner_horology_branch: la08Part1Spec(la08CornerHorology, [203, 202, 146]),
+  c9_blp_silk_dyehouse_branch: la08Part1Spec(la08SilkDyehouse, [212, 147, 144]),
+  c9_blp_brickoven_bakery_branch: la08Part1Spec(la08BrickovenBakery, [178, 176, 140]),
   c9_blp_antiquarian_tome_branch: {
     ...la01AntiquarianTomeBranch.spec,
     build: la01AntiquarianTomeBranch.build,
@@ -4623,6 +4593,56 @@ export const PART1_MASTERCRAFT_SPECS = Object.freeze({
 export function upgradePart1BlueprintEntry(entry) {
   const cfg = PART1_MASTERCRAFT_SPECS[entry.id];
   if (!cfg) return entry;
+
+  if (cfg.isLa08) {
+    const upgraded = upgrade(entry, cfg.build, VS, cfg.span, {
+      allowSubmergedBelowZero: true,
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+    });
+    const base = entry.buildingMeta;
+    const halfW = upgraded.bounds.max.x;
+    const halfD = upgraded.bounds.max.z;
+    const doorW = cfg.spec.doorClearWidthM ?? base.doorClearWidthM;
+    const doorH = cfg.spec.doorClearHeightM ?? base.doorClearHeightM;
+    const portals = Object.freeze(
+      base.portals.map((p) =>
+        Object.freeze({
+          ...p,
+          center: Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(4), z: halfD }),
+          width: doorW,
+          height: doorH,
+          thresholdY: 0,
+        })
+      )
+    );
+    const floor0 = base.floors[0];
+    const floors = Object.freeze([
+      Object.freeze({
+        ...floor0,
+        bottomY: 0,
+        topY: 0,
+        y: 0,
+        minX: +(-halfW + 0.5).toFixed(4),
+        maxX: +(halfW - 0.5).toFixed(4),
+        minZ: +(-halfD + 0.5).toFixed(4),
+        maxZ: +(halfD - 0.5).toFixed(4),
+      }),
+    ]);
+    const buildingMeta = Object.freeze({
+      ...base,
+      stories: cfg.spec.stories ?? base.stories,
+      voxelSizeMeters: VS,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      foundationSkirtMeters: 0,
+      colliders: upgraded.colliders,
+      portals,
+      floors,
+    });
+    return Object.freeze({ ...upgraded, buildingMeta });
+  }
 
   const base = entry.buildingMeta;
   const floor0 = base.floors[0];

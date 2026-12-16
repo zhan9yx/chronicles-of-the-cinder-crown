@@ -28,6 +28,26 @@ import {
   upgrade,
   windowBay,
 } from '../../../core/VoxelV3SurfaceCraft.js';
+import * as la02AdventurerGuildHq from './la02_adventurer_guild_headquarters.js';
+import * as la02MorningstarAuctionHall from './la02_morningstar_auction_hall.js';
+import * as la02BrocadeSilkAtelier from './la02_brocade_silk_couture_atelier.js';
+import * as la02ThreeStoryBanquetTavern from './la02_three_story_banquet_tavern.js';
+import * as la02GreyharborDrydockShipyard from './la02_greyharbor_drydock_shipyard.js';
+import * as la02AstralOrrerySpire from './la02_astral_orrery_alchemical_spire.js';
+import * as la02DawnCrownTwinBelfry from './la02_dawn_crown_twin_belfry_sanctuary.js';
+import * as la02CopperanvilBlastMint from './la02_copperanvil_blast_mint_armory.js';
+import * as la02EmeraldboughConservatory from './la02_emeraldbough_conservatory_herbarium.js';
+import * as la02MasterLuthierConservatory from './la02_master_luthier_music_conservatory.js';
+import * as la04IronthornBastionWard from './la04_ironthorn_bastion_magistrate_ward.js';
+import * as la04RoyalCoachingStables from './la04_royal_coaching_exchange_stables.js';
+import * as la04TwinTurretGatehouse from './la04_twin_turret_portcullis_gatehouse.js';
+import * as la04CarillonClocktower from './la04_carillon_astronomic_clocktower.js';
+import * as la04GriffinFountainPavilion from './la04_griffin_basin_fountain_plaza_pavilion.js';
+import * as la04VaultedArcadeMarket from './la04_vaulted_colonnade_arcade_market.js';
+import * as la04BridgeheadCustoms from './la04_bridgehead_customs_guardhouse.js';
+import * as la04SewerSluiceVault from './la04_masonry_sewer_sluice_gate_vault.js';
+import * as la04MerchantSignArchway from './la04_wrought_iron_merchant_sign_archway.js';
+import * as la04MunicipalBulletinKiosk from './la04_copper_eave_municipal_bulletin_kiosk.js';
 
 const VS_BLDG = 1 / 16; // 0.0625m exact binary fraction
 const VS_CPLX = 5 / 64; // 0.078125m exact binary fraction (<= 0.08m complex ceiling)
@@ -3703,27 +3723,235 @@ export const W07_POLISHED_CIVIC_IDS = Object.freeze(new Set([
   'c5_civ_wrought_iron_merchant_sign_archway',
 ]));
 
+export const LA02_SHIPYARD_KINETIC_PARTS = Object.freeze([
+  Object.freeze({
+    node: 'gantry_hoist',
+    mode: 'actuator',
+    axis: Object.freeze([0, 1, 0]),
+    pivot: Object.freeze([-4.49219, 11.71875, 0]),
+    amplitude: 0.46,
+    speed: 1.7,
+  }),
+]);
+
+const LA02_MODULES = Object.freeze({
+  c1_civic_adventurer_guild_grand_headquarters: la02AdventurerGuildHq,
+  c1_civic_morningstar_stepped_vault_auction_hall: la02MorningstarAuctionHall,
+  c1_civic_brocade_silk_couture_atelier: la02BrocadeSilkAtelier,
+  c1_civic_three_story_banquet_grand_tavern: la02ThreeStoryBanquetTavern,
+  c1_civic_greyharbor_gantry_drydock_shipyard: la02GreyharborDrydockShipyard,
+  c1_civic_astral_orrery_alchemical_spire: la02AstralOrrerySpire,
+  c1_civic_dawn_crown_twin_belfry_sanctuary: la02DawnCrownTwinBelfry,
+  c1_civic_copperanvil_blast_mint_armory: la02CopperanvilBlastMint,
+  c1_civic_emeraldbough_conservatory_herbarium: la02EmeraldboughConservatory,
+  c1_civic_master_luthier_music_conservatory: la02MasterLuthierConservatory,
+  c1_civic_ironthorn_bastion_magistrate_ward: la04IronthornBastionWard,
+  c1_civic_royal_coaching_exchange_stables: la04RoyalCoachingStables,
+  c5_civ_twin_turret_portcullis_gatehouse: la04TwinTurretGatehouse,
+  c5_civ_carillon_astronomic_clocktower: la04CarillonClocktower,
+  c5_civ_griffin_basin_fountain_plaza_pavilion: la04GriffinFountainPavilion,
+  c5_civ_vaulted_colonnade_arcade_market: la04VaultedArcadeMarket,
+  c5_civ_bridgehead_customs_guardhouse: la04BridgeheadCustoms,
+  c5_civ_masonry_sewer_sluice_gate_vault: la04SewerSluiceVault,
+  c5_civ_wrought_iron_merchant_sign_archway: la04MerchantSignArchway,
+  c5_civ_copper_eave_municipal_bulletin_kiosk: la04MunicipalBulletinKiosk,
+});
+
+function normalizeLaHandleGroundY(handle) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) {
+          pos[i] += targetMinY;
+        }
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) {
+            arr[i] += targetMinY;
+          }
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  return handle;
+}
+
+function makeOctagonOutlineXZ(cx, cz, a, b) {
+  return Object.freeze([
+    Object.freeze([cx + a, cz + b]),
+    Object.freeze([cx + b, cz + a]),
+    Object.freeze([cx - b, cz + a]),
+    Object.freeze([cx - a, cz + b]),
+    Object.freeze([cx - a, cz - b]),
+    Object.freeze([cx - b, cz - a]),
+    Object.freeze([cx + b, cz - a]),
+    Object.freeze([cx + a, cz - b]),
+  ]);
+}
+
+function makeLa04GriffinWaterLayout(lodLevel = 0) {
+  const coarse = lodLevel > 0;
+  const lowerBottomY = coarse ? 0.5 : 0.4375;
+  const lowerRimY = coarse ? 1.125 : 1.0625;
+  const upperRimY = 2.5;
+  return Object.freeze({
+    version: 2,
+    pools: Object.freeze([
+      Object.freeze({
+        id: 'lower_basin',
+        outlineXZ: makeOctagonOutlineXZ(0, 0, 1.04, 0.431),
+        bottomY: lowerBottomY,
+        levelY: 0.875,
+        rimY: lowerRimY,
+        waveM: 0.024,
+      }),
+      Object.freeze({
+        id: 'upper_basin',
+        outlineXZ: makeOctagonOutlineXZ(0, 0, 0.5, 0.207),
+        bottomY: 2.125,
+        levelY: 2.3125,
+        rimY: upperRimY,
+        waveM: 0.018,
+      }),
+    ]),
+    flows: Object.freeze([
+      Object.freeze({
+        id: 'center_jet',
+        kind: 'jet',
+        source: Object.freeze([0, 2.9375, 0.1875]),
+        receiver: 'upper_basin',
+        landingXZ: Object.freeze([0, 0.34]),
+        apexY: 3.45,
+        widthM: 0.1,
+      }),
+      Object.freeze({
+        id: 'cascade_south',
+        kind: 'cascade',
+        source: Object.freeze([0, upperRimY, 0.8125]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([0, 0.94]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_north',
+        kind: 'cascade',
+        source: Object.freeze([0, upperRimY, -0.8125]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([0, -0.94]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([-1, 0]),
+      }),
+      Object.freeze({
+        id: 'cascade_east',
+        kind: 'cascade',
+        source: Object.freeze([0.8125, upperRimY, 0]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([0.94, 0]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([0, -1]),
+      }),
+      Object.freeze({
+        id: 'cascade_west',
+        kind: 'cascade',
+        source: Object.freeze([-0.8125, upperRimY, 0]),
+        receiver: 'lower_basin',
+        landingXZ: Object.freeze([-0.94, 0]),
+        widthM: 0.28,
+        spanXZ: Object.freeze([0, 1]),
+      }),
+    ]),
+  });
+}
+
+const LA04_GRIFFIN_WATER_LAYOUT_LOD0 = makeLa04GriffinWaterLayout(0);
+
+const LA04_GRIFFIN_WATER_FEATURES = Object.freeze([
+  Object.freeze({ kind: 'surface', position: Object.freeze([0, 0.875, 0]), size: Object.freeze([1.96, 1.96]), tint: 0x45abc2, amplitude: 0.024, phase: 0 }),
+  Object.freeze({ kind: 'surface', position: Object.freeze([0, 2.3125, 0]), size: Object.freeze([0.96, 0.96]), tint: 0x5bc0d6, amplitude: 0.018, phase: 0.61 }),
+  Object.freeze({ kind: 'jet', position: Object.freeze([0, 3.25, 0.1875]), size: Object.freeze([0.12, 0.625]), tint: 0x8ce5f7, amplitude: 0.048, phase: 1.22 }),
+  Object.freeze({ kind: 'cascade', position: Object.freeze([0, 1.675, 0.8125]), rotation: Object.freeze([0, 0, 0]), size: Object.freeze([0.28, 1.48]), tint: 0x6fd4ea, amplitude: 0.028, phase: 1.83 }),
+  Object.freeze({ kind: 'cascade', position: Object.freeze([0, 1.675, -0.8125]), rotation: Object.freeze([0, 3.141593, 0]), size: Object.freeze([0.28, 1.48]), tint: 0x6fd4ea, amplitude: 0.028, phase: 2.44 }),
+  Object.freeze({ kind: 'cascade', position: Object.freeze([0.8125, 1.675, 0]), rotation: Object.freeze([0, 1.570796, 0]), size: Object.freeze([0.28, 1.48]), tint: 0x6fd4ea, amplitude: 0.028, phase: 3.05 }),
+  Object.freeze({ kind: 'cascade', position: Object.freeze([-0.8125, 1.675, 0]), rotation: Object.freeze([0, -1.570796, 0]), size: Object.freeze([0.28, 1.48]), tint: 0x6fd4ea, amplitude: 0.028, phase: 3.66 }),
+]);
+
+function buildLa04GriffinFountainPavilion(id = la04GriffinFountainPavilion.entryId, ctx = {}) {
+  const handle = normalizeLaHandleGroundY(la04GriffinFountainPavilion.build(id, ctx));
+  handle.waterLayout = makeLa04GriffinWaterLayout(ctx?.lodLevel ?? 0);
+  handle.waterFeatures = LA04_GRIFFIN_WATER_FEATURES;
+  return handle;
+}
+
+function laCivicSpec(mod, vs, span, doorW, doorH, isHouse = true, buildOverride = null) {
+  return {
+    vs,
+    gradeCells: mod.spec.grade,
+    span,
+    isHouse,
+    doorW,
+    doorH,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    ...(mod.spec.waterBasin ? { waterBasin: mod.spec.waterBasin } : {}),
+    build: buildOverride || ((id = mod.entryId, ctx = {}) => normalizeLaHandleGroundY(mod.build(id, ctx))),
+  };
+}
+
 export const CIVIC_V3_SPECS = Object.freeze({
-  c1_civic_morningstar_stepped_vault_auction_hall: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildAuctionHallV3 },
-  c1_civic_brocade_silk_couture_atelier: { vs: VS_BLDG, gradeCells: 16, span: [166, 198, 144], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildSilkAtelierV3 },
-  c1_civic_three_story_banquet_grand_tavern: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildBanquetTavernV3 },
-  c1_civic_greyharbor_gantry_drydock_shipyard: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildGantryDrydockV3 },
-  c1_civic_astral_orrery_alchemical_spire: { vs: VS_BLDG, gradeCells: 14, isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildOrrerySpireV3 },
-  c1_civic_adventurer_guild_grand_headquarters: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildAdventurerGuildHqV3 },
-  c1_civic_dawn_crown_twin_belfry_sanctuary: { vs: VS_CPLX, gradeCells: 14, isHouse: true, doorW: 29 * VS_CPLX, doorH: 35 * VS_CPLX, build: buildTwinBelfrySanctuaryV3 },
-  c1_civic_copperanvil_blast_mint_armory: { vs: VS_BLDG, gradeCells: 16, span: [194, 192, 150], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildBlastMintArmoryV3 },
-  c1_civic_emeraldbough_conservatory_herbarium: { vs: VS_BLDG, gradeCells: 16, span: [188, 176, 156], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildConservatoryHerbariumV3 },
-  c1_civic_master_luthier_music_conservatory: { vs: VS_BLDG, gradeCells: 16, span: [178, 210, 162], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildLuthierConservatoryV3 },
-  c1_civic_ironthorn_bastion_magistrate_ward: { vs: VS_BLDG, gradeCells: 16, span: [202, 202, 168], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildBastionMagistrateV3 },
-  c1_civic_royal_coaching_exchange_stables: { vs: VS_BLDG, gradeCells: 16, span: [214, 184, 178], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildCoachingStablesV3 },
-  c5_civ_twin_turret_portcullis_gatehouse: { vs: VS_CPLX, gradeCells: 14, isHouse: false, doorW: 40 * VS_CPLX, doorH: 48 * VS_CPLX, build: buildTwinTurretGatehouseV3 },
-  c5_civ_carillon_astronomic_clocktower: { vs: VS_BLDG, gradeCells: 14, isHouse: false, doorW: 1.75, doorH: 2.75, build: buildCarillonClocktowerV3 },
-  c5_civ_griffin_basin_fountain_plaza_pavilion: { vs: VS_BLDG, gradeCells: 14, isHouse: false, doorW: 2.25, doorH: 2.75, build: buildFountainPlazaPavilionV3 },
-  c5_civ_vaulted_colonnade_arcade_market: { vs: VS_CPLX, gradeCells: 14, isHouse: false, doorW: 38 * VS_CPLX, doorH: 48 * VS_CPLX, build: buildArcadeMarketV3 },
-  c5_civ_bridgehead_customs_guardhouse: { vs: VS_BLDG, gradeCells: 16, span: [184, 218, 148], isHouse: true, doorW: 29 * VS_BLDG, doorH: 42 * VS_BLDG, build: buildBridgeheadCustomsV3 },
-  c5_civ_masonry_sewer_sluice_gate_vault: { vs: VS_BLDG, gradeCells: 16, span: [172, 180, 138], isHouse: false, doorW: 1.75, doorH: 2.75, build: buildSewerSluiceVaultV3 },
-  c5_civ_wrought_iron_merchant_sign_archway: { vs: VS_BLDG, gradeCells: 16, span: [196, 180, 136], isHouse: false, doorW: 3.25, doorH: 2.75, build: buildMerchantSignArchwayV3 },
-  c5_civ_copper_eave_municipal_bulletin_kiosk: { vs: VS_BLDG, gradeCells: 16, span: [138, 178, 128], isHouse: false, doorW: 2.0, doorH: 2.75, build: buildMunicipalBulletinKioskV3 },
+  c1_civic_morningstar_stepped_vault_auction_hall: laCivicSpec(la02MorningstarAuctionHall, VS_CPLX, [231, 217, 196], 29 * VS_CPLX, 35 * VS_CPLX),
+  c1_civic_brocade_silk_couture_atelier: laCivicSpec(la02BrocadeSilkAtelier, VS_BLDG, [185, 220, 140], 29 * VS_BLDG, 42 * VS_BLDG),
+  c1_civic_three_story_banquet_grand_tavern: laCivicSpec(la02ThreeStoryBanquetTavern, VS_CPLX, [196, 190, 156], 29 * VS_CPLX, 35 * VS_CPLX),
+  c1_civic_greyharbor_gantry_drydock_shipyard: laCivicSpec(la02GreyharborDrydockShipyard, VS_CPLX, [227, 196, 180], 29 * VS_CPLX, 35 * VS_CPLX),
+  c1_civic_astral_orrery_alchemical_spire: laCivicSpec(la02AstralOrrerySpire, VS_BLDG, [135, 254, 131], 29 * VS_BLDG, 42 * VS_BLDG),
+  c1_civic_adventurer_guild_grand_headquarters: laCivicSpec(la02AdventurerGuildHq, VS_CPLX, [225, 225, 161], 29 * VS_CPLX, 35 * VS_CPLX),
+  c1_civic_dawn_crown_twin_belfry_sanctuary: laCivicSpec(la02DawnCrownTwinBelfry, VS_CPLX, [193, 248, 180], 29 * VS_CPLX, 35 * VS_CPLX),
+  c1_civic_copperanvil_blast_mint_armory: laCivicSpec(la02CopperanvilBlastMint, VS_BLDG, [187, 182, 158], 29 * VS_BLDG, 42 * VS_BLDG),
+  c1_civic_emeraldbough_conservatory_herbarium: laCivicSpec(la02EmeraldboughConservatory, VS_BLDG, [188, 188, 160], 29 * VS_BLDG, 42 * VS_BLDG),
+  c1_civic_master_luthier_music_conservatory: laCivicSpec(la02MasterLuthierConservatory, VS_BLDG, [177, 195, 148], 29 * VS_BLDG, 42 * VS_BLDG),
+  c1_civic_ironthorn_bastion_magistrate_ward: laCivicSpec(la04IronthornBastionWard, VS_BLDG, [199, 188, 164], 29 * VS_BLDG, 42 * VS_BLDG, true),
+  c1_civic_royal_coaching_exchange_stables: laCivicSpec(la04RoyalCoachingStables, VS_BLDG, [209, 180, 180], 29 * VS_BLDG, 42 * VS_BLDG, true),
+  c5_civ_twin_turret_portcullis_gatehouse: laCivicSpec(la04TwinTurretGatehouse, VS_CPLX, [187, 186, 131], 40 * VS_CPLX, 48 * VS_CPLX, false),
+  c5_civ_carillon_astronomic_clocktower: laCivicSpec(la04CarillonClocktower, VS_BLDG, [133, 249, 135], 1.75, 2.75, false),
+  c5_civ_griffin_basin_fountain_plaza_pavilion: laCivicSpec(la04GriffinFountainPavilion, VS_BLDG, [137, 186, 137], 2.25, 2.75, false, buildLa04GriffinFountainPavilion),
+  c5_civ_vaulted_colonnade_arcade_market: laCivicSpec(la04VaultedArcadeMarket, VS_CPLX, [179, 167, 121], 38 * VS_CPLX, 48 * VS_CPLX, false),
+  c5_civ_bridgehead_customs_guardhouse: laCivicSpec(la04BridgeheadCustoms, VS_BLDG, [187, 177, 156], 29 * VS_BLDG, 42 * VS_BLDG, true),
+  c5_civ_masonry_sewer_sluice_gate_vault: laCivicSpec(la04SewerSluiceVault, VS_BLDG, [163, 163, 147], 1.75, 2.75, false),
+  c5_civ_wrought_iron_merchant_sign_archway: laCivicSpec(la04MerchantSignArchway, VS_BLDG, [199, 156, 101], 3.25, 2.75, false),
+  c5_civ_copper_eave_municipal_bulletin_kiosk: laCivicSpec(la04MunicipalBulletinKiosk, VS_BLDG, [121, 158, 121], 2.0, 2.75, false),
 });
 
 export const W01_STATIC_METADATA = Object.freeze({
@@ -4720,16 +4948,7 @@ export const W01_STATIC_METADATA = Object.freeze({
         }),
       ]),
     }),
-    kineticParts: Object.freeze([
-      Object.freeze({
-        node: "gantry_hoist",
-        mode: "actuator",
-        axis: Object.freeze([0, 1, 0]),
-        pivot: Object.freeze([-4.6094, 11.875, -0.0391]),
-        amplitude: 0.48,
-        speed: 1.8,
-      }),
-    ]),
+    kineticParts: LA02_SHIPYARD_KINETIC_PARTS,
   }),
   c1_civic_three_story_banquet_grand_tavern: Object.freeze({
     span: Object.freeze([200, 212, 169]),
@@ -6533,13 +6752,14 @@ export function upgradeCivicMastercraftEntry(entry) {
   const spec = CIVIC_V3_SPECS[entry.id];
   if (!spec) return entry;
 
-  const isW01 = W01_POLISHED_CIVIC_IDS.has(entry.id);
-  const isW07 = W07_POLISHED_CIVIC_IDS.has(entry.id);
+  const la02 = LA02_MODULES[entry.id];
+  const isW01 = !la02 && W01_POLISHED_CIVIC_IDS.has(entry.id);
+  const isW07 = !la02 && W07_POLISHED_CIVIC_IDS.has(entry.id);
   const isPolished = isW01 || isW07;
   const w01Sample = isW01 ? getW01MeasuredSample(entry.id) : isW07 ? getW07MeasuredSample(entry.id) : null;
   const { vs, doorW, doorH, build } = spec;
   const span = isPolished ? w01Sample.span : spec.span;
-  const gradeCells = isPolished ? (spec.gradeCells ?? 14) : 4;
+  const gradeCells = la02 ? (spec.gradeCells ?? 14) : isPolished ? (spec.gradeCells ?? 14) : 4;
   const yShift = -(gradeCells * vs);
   const [w, h, d] = span.map((n) => +(n * vs).toFixed(5));
   const halfW = +(w / 2).toFixed(5);
@@ -6614,6 +6834,43 @@ export function upgradeCivicMastercraftEntry(entry) {
     colliders,
     zeroFloatingVoxelsVerified: true,
   });
+
+  if (la02) {
+    const minY = +yShift.toFixed(5);
+    const foundationMeta = Object.freeze({
+      plinthDepthM: +(-yShift).toFixed(4),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: +(-halfW).toFixed(4), y: minY, z: +(-halfD).toFixed(4) }),
+        Object.freeze({ x: +halfW.toFixed(4), y: minY, z: +(-halfD).toFixed(4) }),
+        Object.freeze({ x: +(-halfW).toFixed(4), y: minY, z: +halfD.toFixed(4) }),
+        Object.freeze({ x: +halfW.toFixed(4), y: minY, z: +halfD.toFixed(4) }),
+      ]),
+    });
+    return Object.freeze({
+      ...upgraded,
+      bounds: shiftedBounds,
+      colliders,
+      buildingMeta,
+      interiorMode: 'procedural',
+      spec: la02.spec,
+      facadePlan: la02.facadePlan,
+      interiorMeta: la02.interiorMeta,
+      foundationMeta,
+      ...(la02.spec.waterBasin ? { waterBasin: la02.spec.waterBasin } : {}),
+      ...(entry.id === 'c5_civ_griffin_basin_fountain_plaza_pavilion'
+        ? { waterLayout: LA04_GRIFFIN_WATER_LAYOUT_LOD0 }
+        : {}),
+      ...(entry.id === 'c1_civic_greyharbor_gantry_drydock_shipyard'
+        ? { kineticParts: LA02_SHIPYARD_KINETIC_PARTS }
+        : {}),
+      ...(entry.id === 'c1_civic_dawn_crown_twin_belfry_sanctuary'
+        ? {
+            monumentSpec: TWIN_BELFRY_SANCTUARY_MONUMENT_SPEC,
+            buildMonumentSlice: buildTwinBelfrySanctuaryMonumentSlice,
+          }
+        : {}),
+    });
+  }
 
   if (!isPolished) {
     return Object.freeze({

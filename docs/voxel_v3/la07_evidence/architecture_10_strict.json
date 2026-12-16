@@ -1,0 +1,652 @@
+[
+  {
+    "id": "c6_guild_bounty_board_hall",
+    "vertices": 279684,
+    "calls": 3,
+    "lod1": 132360,
+    "submitted": {
+      "vertices": 280670,
+      "calls": 5,
+      "triangles": 141346
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 32
+    },
+    "survey": {
+      "areaM2": 222.578,
+      "faces": {
+        "front": {
+          "areaM2": 67.016,
+          "relief": 0.76,
+          "contrast": 0.131,
+          "blankM": 0.688,
+          "corner": [
+            88,
+            52
+          ]
+        },
+        "rear": {
+          "areaM2": 67.016,
+          "relief": 0.702,
+          "contrast": 0.192,
+          "blankM": 0.875,
+          "corner": [
+            48,
+            22
+          ]
+        },
+        "left": {
+          "areaM2": 44.273,
+          "relief": 0.589,
+          "contrast": 0.223,
+          "blankM": 1.188,
+          "corner": [
+            68,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 44.273,
+          "relief": 0.653,
+          "contrast": 0.211,
+          "blankM": 0.625,
+          "corner": [
+            45,
+            22
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "075a9f786d88f04126f8a49660c6b0d98e9a859d26f85cc342a6590c561c181b",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_appraisal_counter_hall",
+    "vertices": 269652,
+    "calls": 3,
+    "lod1": 123348,
+    "submitted": {
+      "vertices": 270507,
+      "calls": 5,
+      "triangles": 136096
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 35
+    },
+    "survey": {
+      "areaM2": 259.438,
+      "faces": {
+        "front": {
+          "areaM2": 76.391,
+          "relief": 0.713,
+          "contrast": 0.137,
+          "blankM": 0.5,
+          "corner": [
+            96,
+            12
+          ]
+        },
+        "rear": {
+          "areaM2": 76.391,
+          "relief": 0.674,
+          "contrast": 0.18,
+          "blankM": 0.75,
+          "corner": [
+            61,
+            80
+          ]
+        },
+        "left": {
+          "areaM2": 53.328,
+          "relief": 0.723,
+          "contrast": 0.146,
+          "blankM": 0.438,
+          "corner": [
+            77,
+            78
+          ]
+        },
+        "right": {
+          "areaM2": 53.328,
+          "relief": 0.645,
+          "contrast": 0.149,
+          "blankM": 1.063,
+          "corner": [
+            47,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "a5a1b92398266a6ab623d8c97df409abea2c820934da3cbe4ce00f549c91f93d",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_blacksmith_forge_yard",
+    "vertices": 199532,
+    "calls": 3,
+    "lod1": 99524,
+    "submitted": {
+      "vertices": 200196,
+      "calls": 5,
+      "triangles": 100772
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 23
+    },
+    "survey": {
+      "areaM2": 187.376,
+      "faces": {
+        "front": {
+          "areaM2": 56.879,
+          "relief": 0.704,
+          "contrast": 0.131,
+          "blankM": 0.563,
+          "corner": [
+            25,
+            46
+          ]
+        },
+        "rear": {
+          "areaM2": 56.879,
+          "relief": 0.551,
+          "contrast": 0.184,
+          "blankM": 0.938,
+          "corner": [
+            49,
+            11
+          ]
+        },
+        "left": {
+          "areaM2": 36.809,
+          "relief": 0.656,
+          "contrast": 0.117,
+          "blankM": 0.813,
+          "corner": [
+            56,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 36.809,
+          "relief": 0.684,
+          "contrast": 0.11,
+          "blankM": 0.813,
+          "corner": [
+            59,
+            47
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "96f4e635146adec095b3195887e636b92ee6ca5b5cbfa48ec7d12de6da251f4c",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_alchemist_retort_workshop",
+    "vertices": 226884,
+    "calls": 3,
+    "lod1": 99384,
+    "submitted": {
+      "vertices": 227568,
+      "calls": 5,
+      "triangles": 114458
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 28
+    },
+    "survey": {
+      "areaM2": 226.874,
+      "faces": {
+        "front": {
+          "areaM2": 64.023,
+          "relief": 0.532,
+          "contrast": 0.215,
+          "blankM": 1.313,
+          "corner": [
+            33,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 64.023,
+          "relief": 0.526,
+          "contrast": 0.188,
+          "blankM": 1.313,
+          "corner": [
+            125,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 49.414,
+          "relief": 0.494,
+          "contrast": 0.289,
+          "blankM": 1.313,
+          "corner": [
+            33,
+            27
+          ]
+        },
+        "right": {
+          "areaM2": 49.414,
+          "relief": 0.609,
+          "contrast": 0.192,
+          "blankM": 1.188,
+          "corner": [
+            27,
+            27
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b8ba1b59d0d2491ee64de0b9ef493f844a835f39d2e8e35c2813504d4cf2ec61",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_mana_crystal_watchtower",
+    "vertices": 318496,
+    "calls": 4,
+    "lod1": 135380,
+    "submitted": {
+      "vertices": 319152,
+      "calls": 6,
+      "triangles": 160250
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 186.592,
+      "faces": {
+        "front": {
+          "areaM2": 46.066,
+          "relief": 0.766,
+          "contrast": 0.124,
+          "blankM": 0.375,
+          "corner": [
+            78,
+            12
+          ]
+        },
+        "rear": {
+          "areaM2": 46.066,
+          "relief": 0.802,
+          "contrast": 0.12,
+          "blankM": 0.375,
+          "corner": [
+            51,
+            117
+          ]
+        },
+        "left": {
+          "areaM2": 47.23,
+          "relief": 0.805,
+          "contrast": 0.12,
+          "blankM": 0.375,
+          "corner": [
+            51,
+            117
+          ]
+        },
+        "right": {
+          "areaM2": 47.23,
+          "relief": 0.802,
+          "contrast": 0.117,
+          "blankM": 0.375,
+          "corner": [
+            51,
+            117
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "2e5e585b6850a7084b4140da556e4d2a166e2f6debe898931d5af19936a46d8c",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_lord_council_chamber",
+    "vertices": 384156,
+    "calls": 3,
+    "lod1": 157748,
+    "submitted": {
+      "vertices": 385027,
+      "calls": 5,
+      "triangles": 193356
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 39
+    },
+    "survey": {
+      "areaM2": 219.898,
+      "faces": {
+        "front": {
+          "areaM2": 61.777,
+          "relief": 0.686,
+          "contrast": 0.246,
+          "blankM": 0.813,
+          "corner": [
+            82,
+            40
+          ]
+        },
+        "rear": {
+          "areaM2": 61.777,
+          "relief": 0.685,
+          "contrast": 0.23,
+          "blankM": 0.688,
+          "corner": [
+            72,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 48.172,
+          "relief": 0.611,
+          "contrast": 0.301,
+          "blankM": 1.188,
+          "corner": [
+            65,
+            10
+          ]
+        },
+        "right": {
+          "areaM2": 48.172,
+          "relief": 0.616,
+          "contrast": 0.326,
+          "blankM": 0.813,
+          "corner": [
+            68,
+            26
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "337d0526973a22bcb7b198090880eb2a753ea2a9f65acfa934699eb1a1e61e51",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_homestead_timber_granary",
+    "vertices": 275412,
+    "calls": 3,
+    "lod1": 113108,
+    "submitted": {
+      "vertices": 276008,
+      "calls": 5,
+      "triangles": 138678
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 6
+    },
+    "survey": {
+      "areaM2": 167.336,
+      "faces": {
+        "front": {
+          "areaM2": 44.738,
+          "relief": 0.526,
+          "contrast": 0.303,
+          "blankM": 0.875,
+          "corner": [
+            40,
+            36
+          ]
+        },
+        "rear": {
+          "areaM2": 44.738,
+          "relief": 0.647,
+          "contrast": 0.233,
+          "blankM": 0.688,
+          "corner": [
+            106,
+            30
+          ]
+        },
+        "left": {
+          "areaM2": 38.93,
+          "relief": 0.685,
+          "contrast": 0.21,
+          "blankM": 0.5,
+          "corner": [
+            14,
+            25
+          ]
+        },
+        "right": {
+          "areaM2": 38.93,
+          "relief": 0.685,
+          "contrast": 0.21,
+          "blankM": 0.5,
+          "corner": [
+            14,
+            25
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "a4df09dc49e179a6580ff58945592a5112958a405653d12961a2c6c9bf503e4f",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_stone_windmill_gristmill",
+    "vertices": 371724,
+    "calls": 3,
+    "lod1": 142612,
+    "submitted": {
+      "vertices": 372515,
+      "calls": 5,
+      "triangles": 187100
+    },
+    "channels": {
+      "clothParts": 5,
+      "glassPanes": 19
+    },
+    "survey": {
+      "areaM2": 204.664,
+      "faces": {
+        "front": {
+          "areaM2": 69.066,
+          "relief": 0.714,
+          "contrast": 0.157,
+          "blankM": 0.875,
+          "corner": [
+            104,
+            28
+          ]
+        },
+        "rear": {
+          "areaM2": 69.066,
+          "relief": 0.582,
+          "contrast": 0.236,
+          "blankM": 1.125,
+          "corner": [
+            57,
+            27
+          ]
+        },
+        "left": {
+          "areaM2": 33.266,
+          "relief": 0.732,
+          "contrast": 0.127,
+          "blankM": 0.875,
+          "corner": [
+            49,
+            30
+          ]
+        },
+        "right": {
+          "areaM2": 33.266,
+          "relief": 0.647,
+          "contrast": 0.192,
+          "blankM": 0.938,
+          "corner": [
+            39,
+            65
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "72f06c62e65208cac0ce5aecd2563b96253def2b1a9a57e3b5a9a178fc70b2f6",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_stabled_waystation_inn",
+    "vertices": 195688,
+    "calls": 3,
+    "lod1": 109340,
+    "submitted": {
+      "vertices": 196344,
+      "calls": 5,
+      "triangles": 98846
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 256.642,
+      "faces": {
+        "front": {
+          "areaM2": 83.227,
+          "relief": 0.701,
+          "contrast": 0.129,
+          "blankM": 1,
+          "corner": [
+            68,
+            84
+          ]
+        },
+        "rear": {
+          "areaM2": 83.227,
+          "relief": 0.616,
+          "contrast": 0.132,
+          "blankM": 0.813,
+          "corner": [
+            76,
+            75
+          ]
+        },
+        "left": {
+          "areaM2": 45.094,
+          "relief": 0.579,
+          "contrast": 0.107,
+          "blankM": 0.875,
+          "corner": [
+            104,
+            28
+          ]
+        },
+        "right": {
+          "areaM2": 45.094,
+          "relief": 0.707,
+          "contrast": 0.108,
+          "blankM": 0.625,
+          "corner": [
+            54,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "d4c8e79cf601597513337c84a4a9a80cd64690bd633308bc774f99d067fe3694",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c6_guild_hotspring_bathhouse_inn",
+    "vertices": 243740,
+    "calls": 3,
+    "lod1": 119996,
+    "submitted": {
+      "vertices": 244829,
+      "calls": 5,
+      "triangles": 123594
+    },
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 22
+    },
+    "survey": {
+      "areaM2": 206.186,
+      "faces": {
+        "front": {
+          "areaM2": 50.695,
+          "relief": 0.789,
+          "contrast": 0.093,
+          "blankM": 0.5,
+          "corner": [
+            72,
+            84
+          ]
+        },
+        "rear": {
+          "areaM2": 50.695,
+          "relief": 0.668,
+          "contrast": 0.131,
+          "blankM": 1.25,
+          "corner": [
+            98,
+            13
+          ]
+        },
+        "left": {
+          "areaM2": 52.398,
+          "relief": 0.746,
+          "contrast": 0.138,
+          "blankM": 0.438,
+          "corner": [
+            25,
+            29
+          ]
+        },
+        "right": {
+          "areaM2": 52.398,
+          "relief": 0.762,
+          "contrast": 0.119,
+          "blankM": 0.875,
+          "corner": [
+            84,
+            84
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "37e74b8ad3ef088b7c1539b3e1f6bb13d6f982b2252e601596468dad3e374627",
+    "status": "PASS",
+    "errors": []
+  }
+]

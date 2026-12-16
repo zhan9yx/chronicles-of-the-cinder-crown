@@ -1,0 +1,514 @@
+/**
+ * @file src/content/packs/buildings_civic/grand_capital_core_plazas/la05_silvermirror_moon_pavilion.js
+ * Session 4 LA05 Batch B - c9_cap_wb_silvermirror_moon_pavilion (映月临湖亭, 干净环亭映月池空腔无假水).
+ * Independent V3 Mastercraft module at 1/16m lattice, GRADE = 14 (minY = -0.875m),
+ * octagonal white-stone lakeside moon-viewing terrace grounded to gy = 0, clean dry recessed
+ * ring reflecting pool and central moon-mirror basin cavities (zero baked fake water voxels),
+ * carved white-stone columns with crescent-moon arches and openwork leaf stone balustrades,
+ * double-eave silver-bronze upturned swept dome with star-moon glass lantern cupola (16 real glass panes),
+ * warm hanging silver-moon lanterns, and 8 silver-blue ceremonial veil banners.
+ */
+
+import { archRing, steppedPier, wallFrame } from '../../../../core/ArchitecturalRelief.js';
+import { finish, grid, paint } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c9_cap_wb_silvermirror_moon_pavilion';
+
+const VS = 1 / 16;
+const W = 168;
+const H = 200;
+const D = 168;
+
+const A = 20;
+const B = 148;
+const C = 20;
+const D_WALL = 148;
+const MID = 84;
+const GRADE = 14;
+const DECK_Y = 22;
+const PLATE = 92;
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D_WALL,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+const waterBasin = Object.freeze({
+  coordinateSpace: 'local_meters',
+  dryCavityBaked: true,
+  ringMirrorPool: Object.freeze({
+    shape: 'octagonal_annulus',
+    center: Object.freeze([0, 0]),
+    innerRadiusMeters: 64 * VS,
+    outerRadiusMeters: 76 * VS,
+    floorY: (10 - GRADE) * VS,
+    rimY: (18 - GRADE) * VS,
+    waterSurfaceY: (16 - GRADE) * VS,
+  }),
+  centralMoonBasin: Object.freeze({
+    shape: 'circle',
+    center: Object.freeze([0, 0]),
+    innerRadiusMeters: 18 * VS,
+    outerRadiusMeters: 22 * VS,
+    floorY: (17 - GRADE) * VS,
+    rimY: (24 - GRADE) * VS,
+    waterSurfaceY: (22.5 - GRADE) * VS,
+  }),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'silvermirror_moon_pavilion',
+  category: 'building',
+  stories: 1,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D_WALL]),
+  minY: -(GRADE * VS),
+  waterBasin,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([(PLATE - DECK_Y) * VS]),
+  door: Object.freeze({
+    face: 'front',
+    x: 0,
+    y: (DECK_Y - GRADE) * VS,
+    z: (D_WALL - MID) * VS,
+    widthMeters: 36 * VS,
+    heightMeters: 56 * VS,
+  }),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'silvermirror_moon_viewing_court',
+      name: '映月临湖赏月亭中庭',
+      story: 1,
+      floorY: (DECK_Y - GRADE) * VS,
+      ceilingY: (PLATE - GRADE) * VS,
+      bounds: Object.freeze({
+        minX: (A + 8 - MID) * VS,
+        maxX: (B - 8 - MID) * VS,
+        minZ: (C + 8 - MID) * VS,
+        maxZ: (D_WALL - 8 - MID) * VS,
+      }),
+    }),
+  ]),
+});
+
+function measureOccupiedBounds(g) {
+  const { dimX: X, dimY: Y, dimZ: Z, cells } = g;
+  let minX = X;
+  let maxX = -1;
+  let minY = Y;
+  let maxY = -1;
+  let minZ = Z;
+  let maxZ = -1;
+  const strideY = X * Z;
+  for (let y = 0; y < Y; y++) {
+    const yOff = y * strideY;
+    for (let z = 0; z < Z; z++) {
+      const zOff = yOff + z * X;
+      for (let x = 0; x < X; x++) {
+        if (!cells[zOff + x]) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function buildMoonLantern(wf, u, v, dOut, pal) {
+  wf(u, v + 4, 1, u, v + 5, dOut, pal.silver, 'forged_metal');
+  wf(u - 1, v + 2, dOut - 1, u + 1, v + 3, dOut + 1, pal.silver, 'forged_metal');
+  wf(u - 1, v - 2, dOut - 1, u + 1, v + 1, dOut + 1, pal.lamp, 'emissive_lamp');
+  wf(u - 1, v - 3, dOut - 1, u + 1, v - 3, dOut + 1, pal.gold, 'forged_metal');
+}
+
+function carveSideTransomBay(g, face, plane, wf, u0, u1, pal, panes, pushPane) {
+  const isSide = face === 'left' || face === 'right';
+  const sign = face === 'left' || face === 'rear' ? -1 : 1;
+  const uMid = Math.round((u0 + u1) / 2);
+
+  // Openwork elven leaf-pattern stone balustrade (y = DECK_Y+1 .. DECK_Y+15).
+  wf(u0, DECK_Y + 1, -1, u1, DECK_Y + 3, 2, pal.trim);
+  wf(u0, DECK_Y + 13, -1, u1, DECK_Y + 15, 2, pal.trim);
+  for (let u = u0 + 2; u <= u1 - 2; u += 4) {
+    wf(u, DECK_Y + 4, 0, u + 1, DECK_Y + 12, 1, pal.stone);
+    // Diagonal carved leaf-scroll filigree nodes.
+    wf(u + 1, DECK_Y + 7, 0, u + 2, DECK_Y + 9, 2, pal.silver, 'forged_metal');
+  }
+
+  // Upper crescent-lattice clerestory transom (y = 68..88) with real starlight glass pane.
+  wf(u0 - 1, 66, -1, u1 + 1, 68, 3, pal.trim);
+  archRing(wf, {
+    center: uMid,
+    spring: 74,
+    radius: Math.floor((u1 - u0) / 2),
+    thickness: 3,
+    depth: 4,
+    stone: pal.trim,
+    joint: pal.stoneDark,
+    key: pal.silver,
+  });
+  // Delicate silver-bronze crescent tracery mullion inside transom.
+  wf(uMid, 69, -1, uMid, 85, 0, pal.silver, 'forged_metal');
+  wf(u0 + 2, 75, -1, u1 - 2, 75, 0, pal.silver, 'forged_metal');
+
+  const spanW = (u1 - u0 - 2) * VS;
+  const spanH = 16 * VS;
+  const depthPlane = plane - sign * 1;
+  if (isSide) {
+    pushPane(panes, depthPlane, 77, uMid, spanW, spanH, Math.PI / 2, 0xc2dff5);
+  } else {
+    pushPane(panes, uMid, 77, depthPlane, spanW, spanH, 0, 0xc2dff5);
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(W, H, D, VS);
+
+  const pal = {
+    plinth: 0xc9d0d6,
+    stone: paint('ashlar', 0xe6ebf0),
+    stoneDark: paint('ashlar', 0xbec7d0),
+    trim: 0xf4f7fa,
+    basinFloor: 0x9aa6b2,
+    basinWall: 0xd5dde5,
+    floorLight: 0xe3e8ee,
+    floorInlay: 0xb7c4d1,
+    silver: 0x9eb2c2,
+    silverBronze: 0x627c8c,
+    bronzeDark: 0x445a68,
+    patina: 0x5c8b89,
+    gold: 0xdcc27a,
+    lamp: 0xfff0c2,
+  };
+
+  const rawPanes = [];
+  const rawCloths = [];
+  const pushPane = (arr, gx, gy, gz, wM, hM, rotY, tint) => {
+    arr.push({ gx, gy, gz, size: [wM, hM], rotY, tint });
+  };
+  const pushCloth = (arr, gx, gy, gz, wM, hM, tint, amp = 0.06) => {
+    arr.push({ gx, gy, gz, size: [wM, hM], tint, pin: 'top', amplitude: amp });
+  };
+
+  // 1. OUTER RING REFLECTING POOL BASIN (CLEAN DRY STONE CAVITY, 100% GROUNDED TO gy = 0).
+  // Outer octagonal retaining rim (r = 76..80) + recessed stone pool bed (y = 0..10), empty cavity y = 11..18.
+  const outerR = 80;
+  const poolOutR = 76;
+  const poolInR = 64;
+  for (let x = MID - outerR; x <= MID + outerR; x++) {
+    const ax = Math.abs(x - MID);
+    for (let z = MID - outerR; z <= MID + outerR; z++) {
+      const az = Math.abs(z - MID);
+      const oct = Math.max(ax, az, Math.round((ax + az) * 0.7071));
+      if (oct > outerR) continue;
+      if (oct > poolOutR) {
+        // Outer carved white-stone pool coping wall grounded to gy = 0.
+        g.box(x, 0, z, x, 17, z, pal.basinWall);
+        g.set(x, 18, z, pal.trim);
+      } else if (oct > poolInR) {
+        // Recessed stone mirror-pool basin floor (y = 0..10), clean dry air cavity above (zero fake water!).
+        g.box(x, 0, z, x, 9, z, pal.plinth);
+        g.set(x, 10, z, pal.basinFloor);
+      } else {
+        // Inner white-stone octagonal pavilion terrace grounded 100% to gy = 0 .. DECK_Y (22).
+        g.box(x, 0, z, x, DECK_Y - 1, z, pal.plinth);
+        const isRing = oct >= poolInR - 2 || ((ax + az) % 10 === 0);
+        g.set(x, DECK_Y, z, isRing ? pal.floorInlay : pal.floorLight);
+      }
+    }
+  }
+
+  // Molded terrace edge cornice around the inner pavilion deck.
+  g.box(A - 2, DECK_Y - 2, C - 2, B + 2, DECK_Y, D_WALL + 2, pal.trim);
+
+  // 2. CENTRAL SUNKEN CIRCULAR MOON-MIRROR BASIN CAVITY (CLEAN DRY MARBLE BASIN, ZERO FAKE WATER).
+  for (let x = MID - 23; x <= MID + 23; x++) {
+    const dx = x - MID;
+    for (let z = MID - 23; z <= MID + 23; z++) {
+      const dz = z - MID;
+      const r = Math.sqrt(dx * dx + dz * dz);
+      if (r <= 18) {
+        // Clean recessed dry cavity from y = 18..24 with carved moonstone bed at y = 17.
+        g.clearBox(x, 18, z, x, 25, z);
+        g.set(x, 17, z, (Math.round(r) % 5 === 0) ? pal.floorInlay : pal.basinFloor);
+      } else if (r <= 22) {
+        // Carved white-marble circular basin lip (y = 22..24) with silver-gilt inlay rim.
+        g.box(x, DECK_Y, z, x, 24, z, pal.trim);
+        if (r >= 19.5 && r <= 20.8) {
+          g.set(x, 24, z, pal.silver, 'forged_metal');
+        }
+      }
+    }
+  }
+
+  // 3. FRONT (SOUTH) & REAR (NORTH) ARCHED LAKESIDE ENTRY BRIDGES & STEPS GROUNDED TO gy = 0.
+  for (const dir of [1, -1]) {
+    const zNear = MID + dir * (poolInR - 2);
+    const zFar = MID + dir * (outerR + 2);
+    const zMin = Math.min(zNear, zFar);
+    const zMax = Math.max(zNear, zFar);
+    // Solid stone bridge abutments grounded to gy = 0 at both ends + stepped white-stone deck.
+    g.box(MID - 16, 0, zMin, MID + 16, 17, zMax, pal.plinth);
+    g.box(MID - 15, 18, zMin, MID + 15, 20, zMax, pal.trim);
+    // Arched water-passage culvert under the bridge connecting the ring mirror pool!
+    const zMidB = Math.round((zMin + zMax) / 2);
+    g.clearBox(MID - 16, 11, zMidB - 3, MID + 16, 16, zMidB + 3);
+    // Step up onto the pavilion terrace.
+    const zStep = MID + dir * (poolInR + 2);
+    g.box(MID - 15, 21, Math.min(zNear, zStep), MID + 15, DECK_Y, Math.max(zNear, zStep), pal.trim);
+    // Low carved stone bridge parapets with silver-moon corner bollards.
+    for (const bx of [MID - 15, MID + 15]) {
+      g.box(bx - 1, 20, zMin, bx + 1, 25, zMax, pal.trim);
+      g.box(bx - 2, 20, zFar - dir * 2, bx + 2, 30, zFar + dir * 1, pal.trim);
+      g.box(bx - 1, 31, zFar - dir * 1, bx + 1, 33, zFar, pal.lamp, 'emissive_lamp');
+    }
+  }
+
+  // 4. FOUR-FACE CARVED WHITE-STONE COLONNADE, CRESCENT ARCHES, LEAF BALUSTRADES & VEIL BANNERS.
+  // Continuous upper entablature frieze & cornice band around the pavilion at y = 86..93.
+  g.box(A - 2, 86, C - 2, B + 2, 92, D_WALL + 2, pal.stone);
+  g.clearBox(A + 5, 86, C + 5, B - 5, 92, D_WALL - 5);
+  g.box(A - 4, 88, C - 4, B + 4, 90, D_WALL + 4, pal.trim);
+  g.box(A - 5, 91, C - 5, B + 5, 93, D_WALL + 5, pal.silverBronze, 'forged_metal');
+
+  const frontW = wallFrame(g, 'front', D_WALL);
+  const rearW = wallFrame(g, 'rear', C);
+  const leftW = wallFrame(g, 'left', A);
+  const rightW = wallFrame(g, 'right', B);
+
+  for (const [face, plane, wf] of [
+    ['front', D_WALL, frontW],
+    ['rear', C, rearW],
+    ['left', A, leftW],
+    ['right', B, rightW],
+  ]) {
+    const isSide = face === 'left' || face === 'right';
+    const sign = face === 'left' || face === 'rear' ? -1 : 1;
+
+    // 4 sculpted white-stone columns per face (8 shared corner + 8 flanking piers) with carved capitals.
+    for (const pu of [28, 62, 106, 140]) {
+      steppedPier(wf, {
+        center: pu,
+        base: DECK_Y + 1,
+        spring: 85,
+        half: 3,
+        stone: pal.stone,
+        trim: pal.trim,
+      });
+      // Silver-bronze astragal ring & warm moon lantern on each column.
+      wf(pu - 3, 81, -2, pu + 3, 83, 4, pal.silver, 'forged_metal');
+      buildMoonLantern(wf, pu, 73, 6, pal);
+    }
+
+    // Center bay (u = 66..102): soaring open Crescent-Moon Arch + hanging silver-moon lantern!
+    archRing(wf, {
+      center: MID,
+      spring: 64,
+      radius: 18,
+      thickness: 4,
+      depth: 5,
+      stone: pal.trim,
+      joint: pal.stoneDark,
+      key: pal.gold,
+    });
+    // Silver crescent-moon crest ornament crowning the central arch apex.
+    wf(MID - 4, 85, 2, MID + 4, 86, 5, pal.gold, 'forged_metal');
+    wf(MID - 5, 87, 2, MID - 3, 89, 5, pal.gold, 'forged_metal');
+    wf(MID + 3, 87, 2, MID + 5, 89, 5, pal.gold, 'forged_metal');
+    // Hanging warm moon lantern suspended from the central arch intrados.
+    wf(MID, 76, -1, MID, 82, 0, pal.silver, 'forged_metal');
+    wf(MID - 2, 70, -2, MID + 2, 75, 1, pal.lamp, 'emissive_lamp');
+    wf(MID - 2, 69, -2, MID + 2, 69, 1, pal.gold, 'forged_metal');
+
+    // Left & Right flanking bays: carved openwork leaf stone balustrades + starlight glass transoms (8 panes).
+    carveSideTransomBay(g, face, plane, wf, 32, 58, pal, rawPanes, pushPane);
+    carveSideTransomBay(g, face, plane, wf, 110, 136, pal, rawPanes, pushPane);
+
+    // 2 Silver-Blue Ceremonial Veil Banners per face (total 8 clothParts >= 4).
+    for (const [bu, col] of [[62, 0x5c8ab8], [106, 0x7da4cc]]) {
+      wf(bu - 3, 66, 2, bu + 3, 67, 8, pal.silver, 'forged_metal');
+      if (isSide) {
+        pushCloth(rawCloths, plane + sign * 8, 54, bu, 0.72, 1.85, col, 0.065);
+      } else {
+        pushCloth(rawCloths, bu, 54, plane + sign * 8, 0.72, 1.85, col, 0.065);
+      }
+    }
+  }
+
+  // 5. DOUBLE-EAVE SILVER-BRONZE UPTURNED SWEPT-TIP OCTAGONAL DOME (y = 94..166).
+  // Lower sweeping upturned eave tier (y = 94..116).
+  for (let y = 94; y <= 116; y++) {
+    const t = (y - 94) / 22;
+    const rad = Math.round(74 * Math.pow(1 - t * 0.42, 1.15));
+    const inner = Math.max(32, rad - 5);
+    const octOut = Math.round(rad * 1.414);
+    const octIn = Math.round(inner * 1.414);
+    for (let x = MID - rad; x <= MID + rad; x++) {
+      const ax = Math.abs(x - MID);
+      for (let z = MID - rad; z <= MID + rad; z++) {
+        const az = Math.abs(z - MID);
+        if (ax + az > octOut) continue;
+        if (ax < inner && az < inner && ax + az < octIn) continue;
+        const isRib = Math.abs(ax - az) <= 1 || ax <= 1 || az <= 1;
+        const col = isRib ? pal.silver : (y % 4 === 0 ? pal.patina : pal.silverBronze);
+        g.set(x, y, z, col, 'forged_metal');
+      }
+    }
+  }
+  // Upturned flying eave tips (飞檐) at the 8 outer corners of the lower roof!
+  for (const [dx, dz] of [[70, 30], [70, -30], [-70, 30], [-70, -30], [30, 70], [-30, 70], [30, -70], [-30, -70]]) {
+    g.box(MID + dx - 2, 95, MID + dz - 2, MID + dx + 2, 99, MID + dz + 2, pal.silver, 'forged_metal');
+    g.box(MID + dx - 1, 100, MID + dz - 1, MID + dx + 1, 102, MID + dz + 1, pal.gold, 'forged_metal');
+  }
+
+  // Mid Starlight Clerestory Drum (y = 117..135) with 8 ribbed piers & 4 glass panes.
+  const drumR = 39;
+  for (const [dx, dz] of [
+    [drumR, 0], [-drumR, 0], [0, drumR], [0, -drumR],
+    [28, 28], [-28, 28], [28, -28], [-28, -28],
+  ]) {
+    g.box(MID + dx - 2, 116, MID + dz - 2, MID + dx + 2, 136, MID + dz + 2, pal.trim);
+  }
+  g.box(MID - drumR - 2, 134, MID - drumR - 2, MID + drumR + 2, 136, MID + drumR + 2, pal.silver, 'forged_metal');
+  g.clearBox(MID - drumR + 4, 134, MID - drumR + 4, MID + drumR - 4, 136, MID + drumR - 4);
+  // 4 Clerestory Glass Panes (+4 = 12 panes).
+  pushPane(rawPanes, MID, 125, MID + drumR - 1, 3.0, 1.1, 0, 0xcce8fa);
+  pushPane(rawPanes, MID, 125, MID - drumR + 1, 3.0, 1.1, 0, 0xcce8fa);
+  pushPane(rawPanes, MID - drumR + 1, 125, MID, 3.0, 1.1, Math.PI / 2, 0xcce8fa);
+  pushPane(rawPanes, MID + drumR - 1, 125, MID, 3.0, 1.1, Math.PI / 2, 0xcce8fa);
+
+  // Upper Swept Silver-Bronze Pavilion Dome (y = 137..166).
+  for (let y = 137; y <= 166; y++) {
+    const t = (y - 137) / 29;
+    const rad = Math.max(12, Math.round(48 * Math.pow(1 - t * 0.72, 1.25)));
+    const inner = Math.max(8, rad - 4);
+    const octOut = Math.round(rad * 1.414);
+    const octIn = Math.round(inner * 1.414);
+    for (let x = MID - rad; x <= MID + rad; x++) {
+      const ax = Math.abs(x - MID);
+      for (let z = MID - rad; z <= MID + rad; z++) {
+        const az = Math.abs(z - MID);
+        if (ax + az > octOut) continue;
+        if (ax < inner && az < inner && ax + az < octIn) continue;
+        const isRib = Math.abs(ax - az) <= 1 || ax <= 1 || az <= 1;
+        const col = isRib ? pal.gold : (y % 4 === 0 ? pal.silver : pal.silverBronze);
+        g.set(x, y, z, col, 'forged_metal');
+      }
+    }
+  }
+
+  // 6. SUMMIT STAR-MOON GLASS LANTERN CUPOLA & CRESCENT FINIAL (y = 167..197).
+  const cupR = 12;
+  const cupBase = 167;
+  const cupTop = 180;
+  g.box(MID - cupR, cupBase, MID - cupR, MID + cupR, cupBase + 1, MID + cupR, pal.trim);
+  g.clearBox(MID - cupR + 3, cupBase, MID - cupR + 3, MID + cupR - 3, cupBase + 1, MID + cupR - 3);
+  for (const [dx, dz] of [
+    [-cupR + 1, -cupR + 1], [cupR - 1, -cupR + 1], [-cupR + 1, cupR - 1], [cupR - 1, cupR - 1],
+    [0, -cupR], [0, cupR], [-cupR, 0], [cupR, 0],
+  ]) {
+    g.box(MID + dx - 1, cupBase + 1, MID + dz - 1, MID + dx + 1, cupTop, MID + dz + 1, pal.silver, 'forged_metal');
+  }
+  // 4 Summit Star-Moon Glass Skylight Lantern Panes (+4 = 16 total glassPanes >= 10).
+  pushPane(rawPanes, MID, cupBase + 7, MID + cupR - 1, 1.35, 0.85, 0, 0xd9f0ff);
+  pushPane(rawPanes, MID, cupBase + 7, MID - cupR + 1, 1.35, 0.85, 0, 0xd9f0ff);
+  pushPane(rawPanes, MID - cupR + 1, cupBase + 7, MID, 1.35, 0.85, Math.PI / 2, 0xd9f0ff);
+  pushPane(rawPanes, MID + cupR - 1, cupBase + 7, MID, 1.35, 0.85, Math.PI / 2, 0xd9f0ff);
+
+  // Glowing moon-lantern beacon inside cupola + crown spire + carved gilt crescent-moon finial.
+  g.box(MID - 2, cupBase + 5, MID - 2, MID + 2, cupBase + 10, MID + 2, pal.lamp, 'emissive_lamp');
+  for (let dy = 0; dy <= 7; dy++) {
+    const r = Math.max(1, Math.round((cupR + 1) * (1 - dy / 7)));
+    g.box(MID - r, cupTop + dy, MID - r, MID + r, cupTop + dy, MID + r, dy % 2 === 0 ? pal.silver : pal.silverBronze, 'forged_metal');
+  }
+  // Vertical crescent-moon finial at top (y = 188..197).
+  g.box(MID - 1, 188, MID - 1, MID + 1, 191, MID + 1, pal.gold, 'forged_metal');
+  g.box(MID - 4, 191, MID - 1, MID + 4, 192, MID + 1, pal.gold, 'forged_metal');
+  g.box(MID - 5, 192, MID - 1, MID - 3, 196, MID + 1, pal.gold, 'forged_metal');
+  g.box(MID + 3, 192, MID - 1, MID + 5, 196, MID + 1, pal.gold, 'forged_metal');
+  g.set(MID, 195, MID, pal.lamp, 'emissive_lamp');
+
+  // Compute exact occupied center for glassPanes & clothParts alignment.
+  const occ = measureOccupiedBounds(g);
+  const centerX = (occ.minX + occ.maxX + 1) / 2;
+  const centerZ = (occ.minZ + occ.maxZ + 1) / 2;
+  const toLocal = (gx, gy, gz) => [
+    (gx - centerX) * VS,
+    (gy - GRADE) * VS,
+    (gz - centerZ) * VS,
+  ];
+
+  const glassPanes = rawPanes.map((p) => ({
+    position: toLocal(p.gx, p.gy, p.gz),
+    size: p.size,
+    rotationY: p.rotY,
+    tint: p.tint,
+  }));
+
+  const clothParts = rawCloths.map((c) => ({
+    position: toLocal(c.gx, c.gy, c.gz),
+    size: c.size,
+    tint: c.tint,
+    pin: c.pin,
+    amplitude: c.amplitude,
+  }));
+
+  const yShift = -(GRADE * VS);
+  const foundationMeta = {
+    gradeCells: GRADE,
+    minY: yShift,
+    depthMeters: GRADE * VS,
+    fullPerimeterGrounded: true,
+  };
+  const shellSpec = {
+    stories: 1,
+    plan: facadePlan,
+    glassPaneCount: glassPanes.length,
+    clothPartCount: clothParts.length,
+    waterBasin,
+    finialHeightMeters: (197 - GRADE) * VS,
+  };
+
+  const handle = finish(id, g, ctx, {
+    interiorMode: 'procedural',
+    interiorMeta,
+    facadePlan,
+    shellSpec,
+    foundationMeta,
+    glassPanes,
+    clothParts,
+    groundOffsetY: yShift,
+  });
+
+  // Shift generated vertex buffers and bounds by -GRADE/16 (-0.875m) so grade sits at y = 0.
+  if (handle.buffers) {
+    for (const buf of Object.values(handle.buffers)) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        pos[i] += yShift;
+      }
+    }
+  }
+  if (handle.bounds?.min && handle.bounds?.max) {
+    handle.bounds.min.y = +(handle.bounds.min.y + yShift).toFixed(5);
+    handle.bounds.max.y = +(handle.bounds.max.y + yShift).toFixed(5);
+  }
+
+  return handle;
+}

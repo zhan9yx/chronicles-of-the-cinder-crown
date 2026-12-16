@@ -1,0 +1,652 @@
+[
+  {
+    "id": "c9_blp_whitebirch_spring_villa",
+    "vertices": 248164,
+    "calls": 3,
+    "lod1": 124936,
+    "submitted": {
+      "vertices": 249241,
+      "calls": 5,
+      "triangles": 125800
+    },
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 19
+    },
+    "survey": {
+      "areaM2": 173.866,
+      "faces": {
+        "front": {
+          "areaM2": 54.23,
+          "relief": 0.763,
+          "contrast": 0.168,
+          "blankM": 0.313,
+          "corner": [
+            61,
+            30
+          ]
+        },
+        "rear": {
+          "areaM2": 54.23,
+          "relief": 0.688,
+          "contrast": 0.197,
+          "blankM": 0.563,
+          "corner": [
+            58,
+            12
+          ]
+        },
+        "left": {
+          "areaM2": 32.703,
+          "relief": 0.609,
+          "contrast": 0.25,
+          "blankM": 0.75,
+          "corner": [
+            67,
+            42
+          ]
+        },
+        "right": {
+          "areaM2": 32.703,
+          "relief": 0.614,
+          "contrast": 0.285,
+          "blankM": 0.688,
+          "corner": [
+            71,
+            12
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "74197d3f250da002844375d5654d34fbc9fc8699c382e13981b968986dde5c0a",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_highland_hearth_manor",
+    "vertices": 228640,
+    "calls": 3,
+    "lod1": 111504,
+    "submitted": {
+      "vertices": 229276,
+      "calls": 5,
+      "triangles": 115312
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 16
+    },
+    "survey": {
+      "areaM2": 227.5,
+      "faces": {
+        "front": {
+          "areaM2": 70.281,
+          "relief": 0.675,
+          "contrast": 0.117,
+          "blankM": 0.75,
+          "corner": [
+            24,
+            8
+          ]
+        },
+        "rear": {
+          "areaM2": 70.281,
+          "relief": 0.656,
+          "contrast": 0.106,
+          "blankM": 0.875,
+          "corner": [
+            50,
+            11
+          ]
+        },
+        "left": {
+          "areaM2": 43.469,
+          "relief": 0.661,
+          "contrast": 0.085,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            8
+          ]
+        },
+        "right": {
+          "areaM2": 43.469,
+          "relief": 0.661,
+          "contrast": 0.085,
+          "blankM": 0.438,
+          "corner": [
+            35,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b14264173310a08fdad75663fcc10c1b6197bcbdcc795b771b40776fa6d16cac",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_baycliff_belvedere_villa",
+    "vertices": 368168,
+    "calls": 3,
+    "lod1": 144856,
+    "submitted": {
+      "vertices": 369674,
+      "calls": 5,
+      "triangles": 186522
+    },
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 19
+    },
+    "survey": {
+      "areaM2": 217.164,
+      "faces": {
+        "front": {
+          "areaM2": 70.828,
+          "relief": 0.715,
+          "contrast": 0.127,
+          "blankM": 0.938,
+          "corner": [
+            102,
+            25
+          ]
+        },
+        "rear": {
+          "areaM2": 70.828,
+          "relief": 0.676,
+          "contrast": 0.121,
+          "blankM": 1.188,
+          "corner": [
+            56,
+            12
+          ]
+        },
+        "left": {
+          "areaM2": 37.754,
+          "relief": 0.677,
+          "contrast": 0.198,
+          "blankM": 0.5,
+          "corner": [
+            52,
+            23
+          ]
+        },
+        "right": {
+          "areaM2": 37.754,
+          "relief": 0.677,
+          "contrast": 0.198,
+          "blankM": 0.5,
+          "corner": [
+            52,
+            23
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "50361beb6c85e4bcd357cca74d1117fc538945cb90b0dbc0157e6fd940de548f",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_huntgear_tannery_branch",
+    "vertices": 216556,
+    "calls": 3,
+    "lod1": 95484,
+    "submitted": {
+      "vertices": 218304,
+      "calls": 5,
+      "triangles": 111174
+    },
+    "channels": {
+      "clothParts": 12,
+      "glassPanes": 8
+    },
+    "survey": {
+      "areaM2": 190.336,
+      "faces": {
+        "front": {
+          "areaM2": 59.734,
+          "relief": 0.67,
+          "contrast": 0.157,
+          "blankM": 0.875,
+          "corner": [
+            102,
+            13
+          ]
+        },
+        "rear": {
+          "areaM2": 59.734,
+          "relief": 0.699,
+          "contrast": 0.14,
+          "blankM": 0.813,
+          "corner": [
+            46,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 35.434,
+          "relief": 0.638,
+          "contrast": 0.163,
+          "blankM": 0.938,
+          "corner": [
+            24,
+            27
+          ]
+        },
+        "right": {
+          "areaM2": 35.434,
+          "relief": 0.652,
+          "contrast": 0.154,
+          "blankM": 0.938,
+          "corner": [
+            24,
+            27
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "8ec1850fb52db23afcbdfb9a51d17914defe8a31c3eca3d17cfbcd18a00d7ba7",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_corner_horology_branch",
+    "vertices": 306504,
+    "calls": 3,
+    "lod1": 135544,
+    "submitted": {
+      "vertices": 307160,
+      "calls": 5,
+      "triangles": 154254
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 21
+    },
+    "survey": {
+      "areaM2": 267.126,
+      "faces": {
+        "front": {
+          "areaM2": 77.969,
+          "relief": 0.663,
+          "contrast": 0.2,
+          "blankM": 0.625,
+          "corner": [
+            75,
+            99
+          ]
+        },
+        "rear": {
+          "areaM2": 77.969,
+          "relief": 0.719,
+          "contrast": 0.162,
+          "blankM": 0.75,
+          "corner": [
+            104,
+            11
+          ]
+        },
+        "left": {
+          "areaM2": 55.594,
+          "relief": 0.712,
+          "contrast": 0.176,
+          "blankM": 0.625,
+          "corner": [
+            25,
+            99
+          ]
+        },
+        "right": {
+          "areaM2": 55.594,
+          "relief": 0.638,
+          "contrast": 0.206,
+          "blankM": 0.938,
+          "corner": [
+            76,
+            8
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "95462dab44efb66bf99c34cfa40b5f4522a3c4484628490ebda13961cc10c3ae",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_silk_dyehouse_branch",
+    "vertices": 381236,
+    "calls": 3,
+    "lod1": 144648,
+    "submitted": {
+      "vertices": 383318,
+      "calls": 5,
+      "triangles": 194018
+    },
+    "channels": {
+      "clothParts": 14,
+      "glassPanes": 20
+    },
+    "survey": {
+      "areaM2": 197.57,
+      "faces": {
+        "front": {
+          "areaM2": 65.406,
+          "relief": 0.773,
+          "contrast": 0.115,
+          "blankM": 0.938,
+          "corner": [
+            102,
+            76
+          ]
+        },
+        "rear": {
+          "areaM2": 65.406,
+          "relief": 0.75,
+          "contrast": 0.126,
+          "blankM": 0.875,
+          "corner": [
+            41,
+            34
+          ]
+        },
+        "left": {
+          "areaM2": 33.379,
+          "relief": 0.633,
+          "contrast": 0.254,
+          "blankM": 0.625,
+          "corner": [
+            62,
+            66
+          ]
+        },
+        "right": {
+          "areaM2": 33.379,
+          "relief": 0.633,
+          "contrast": 0.254,
+          "blankM": 0.625,
+          "corner": [
+            62,
+            66
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "c31da493738be6c38f2411aec07c8ecd1f1dd5c4f5a2646a0afcddf1f052b216",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_brickoven_bakery_branch",
+    "vertices": 305116,
+    "calls": 3,
+    "lod1": 122784,
+    "submitted": {
+      "vertices": 306034,
+      "calls": 5,
+      "triangles": 154028
+    },
+    "channels": {
+      "clothParts": 6,
+      "glassPanes": 15
+    },
+    "survey": {
+      "areaM2": 176.5,
+      "faces": {
+        "front": {
+          "areaM2": 51.152,
+          "relief": 0.668,
+          "contrast": 0.185,
+          "blankM": 0.813,
+          "corner": [
+            81,
+            73
+          ]
+        },
+        "rear": {
+          "areaM2": 51.152,
+          "relief": 0.679,
+          "contrast": 0.166,
+          "blankM": 0.438,
+          "corner": [
+            142,
+            28
+          ]
+        },
+        "left": {
+          "areaM2": 37.098,
+          "relief": 0.515,
+          "contrast": 0.27,
+          "blankM": 1.813,
+          "corner": [
+            38,
+            10
+          ]
+        },
+        "right": {
+          "areaM2": 37.098,
+          "relief": 0.629,
+          "contrast": 0.241,
+          "blankM": 0.688,
+          "corner": [
+            60,
+            10
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "43a0838d14219997db2772230ea1b120b9fb1b9c54d96f16fff39a94642df024",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_renewed_stone_watchtower",
+    "vertices": 256336,
+    "calls": 3,
+    "lod1": 123768,
+    "submitted": {
+      "vertices": 257802,
+      "calls": 5,
+      "triangles": 130586
+    },
+    "channels": {
+      "clothParts": 10,
+      "glassPanes": 9
+    },
+    "survey": {
+      "areaM2": 218.61,
+      "faces": {
+        "front": {
+          "areaM2": 56.305,
+          "relief": 0.664,
+          "contrast": 0.194,
+          "blankM": 0.938,
+          "corner": [
+            61,
+            27
+          ]
+        },
+        "rear": {
+          "areaM2": 56.305,
+          "relief": 0.627,
+          "contrast": 0.181,
+          "blankM": 0.688,
+          "corner": [
+            38,
+            12
+          ]
+        },
+        "left": {
+          "areaM2": 53,
+          "relief": 0.691,
+          "contrast": 0.188,
+          "blankM": 0.5,
+          "corner": [
+            30,
+            25
+          ]
+        },
+        "right": {
+          "areaM2": 53,
+          "relief": 0.708,
+          "contrast": 0.153,
+          "blankM": 0.438,
+          "corner": [
+            37,
+            62
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "2b5fe8b7574a97904ebccccb946062aa69bac683792a06f730501073828eae06",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_rebraced_timber_granary",
+    "vertices": 366544,
+    "calls": 3,
+    "lod1": 132884,
+    "submitted": {
+      "vertices": 367160,
+      "calls": 5,
+      "triangles": 184254
+    },
+    "channels": {
+      "clothParts": 4,
+      "glassPanes": 11
+    },
+    "survey": {
+      "areaM2": 178.712,
+      "faces": {
+        "front": {
+          "areaM2": 53.805,
+          "relief": 0.672,
+          "contrast": 0.167,
+          "blankM": 0.75,
+          "corner": [
+            111,
+            30
+          ]
+        },
+        "rear": {
+          "areaM2": 53.805,
+          "relief": 0.653,
+          "contrast": 0.184,
+          "blankM": 0.313,
+          "corner": [
+            26,
+            12
+          ]
+        },
+        "left": {
+          "areaM2": 35.551,
+          "relief": 0.626,
+          "contrast": 0.203,
+          "blankM": 0.438,
+          "corner": [
+            105,
+            61
+          ]
+        },
+        "right": {
+          "areaM2": 35.551,
+          "relief": 0.626,
+          "contrast": 0.195,
+          "blankM": 0.438,
+          "corner": [
+            105,
+            61
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "b0f6c85a47ee5bf9d14aa3ceabf61c3a9cbe5f4af25e29d0139770a71834db29",
+    "status": "PASS",
+    "errors": []
+  },
+  {
+    "id": "c9_blp_reopened_hearth_smithy",
+    "vertices": 357200,
+    "calls": 3,
+    "lod1": 137788,
+    "submitted": {
+      "vertices": 358269,
+      "calls": 5,
+      "triangles": 180314
+    },
+    "channels": {
+      "clothParts": 7,
+      "glassPanes": 17
+    },
+    "survey": {
+      "areaM2": 197.744,
+      "faces": {
+        "front": {
+          "areaM2": 62.059,
+          "relief": 0.71,
+          "contrast": 0.147,
+          "blankM": 0.75,
+          "corner": [
+            152,
+            42
+          ]
+        },
+        "rear": {
+          "areaM2": 62.059,
+          "relief": 0.634,
+          "contrast": 0.167,
+          "blankM": 0.938,
+          "corner": [
+            54,
+            10
+          ]
+        },
+        "left": {
+          "areaM2": 36.813,
+          "relief": 0.632,
+          "contrast": 0.276,
+          "blankM": 0.625,
+          "corner": [
+            57,
+            66
+          ]
+        },
+        "right": {
+          "areaM2": 36.813,
+          "relief": 0.637,
+          "contrast": 0.205,
+          "blankM": 0.625,
+          "corner": [
+            57,
+            66
+          ]
+        }
+      },
+      "weak": []
+    },
+    "issues": [],
+    "digest": "350e777d459662a36000013bff77ef17cb00e818acf4bb8e0d47f1fecfd43367",
+    "status": "PASS",
+    "errors": []
+  }
+]

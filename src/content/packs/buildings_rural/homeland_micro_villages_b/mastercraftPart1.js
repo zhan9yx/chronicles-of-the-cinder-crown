@@ -49,6 +49,22 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as la22HomebGnomeCogwheelHorology from './la22_homeb_gnome_cogwheel_horology.js';
+import * as la22HomebDrowFungalStonehouse from './la22_homeb_drow_fungal_stonehouse.js';
+import * as la22HomebDrowSilkWeavingShed from './la22_homeb_drow_silk_weaving_shed.js';
+import * as la22HomebDrowGlowcapWaypavilion from './la22_homeb_drow_glowcap_waypavilion.js';
+import * as la22HomebDuergarBlackstoneKiln from './la22_homeb_duergar_blackstone_kiln.js';
+import * as la22HomebDuergarRailOreDepot from './la22_homeb_duergar_rail_ore_depot.js';
+import * as la23HomebDuergarQuenchHammerForge from './la23_homeb_duergar_quench_hammer_forge.js';
+import * as la23HomebGnomeClockdriveTestShed from './la23_homeb_gnome_clockdrive_test_shed.js';
+import * as la23HomebGnomeBrassPipeOrganHouse from './la23_homeb_gnome_brass_pipe_organ_house.js';
+import * as la23HomebHalflingTurfArchdoorCot from './la23_homeb_halfling_turf_archdoor_cot.js';
+import * as la23HomebHalflingThatchJamKitchen from './la23_homeb_halfling_thatch_jam_kitchen.js';
+import * as la23HomebHalflingCreekGristCot from './la23_homeb_halfling_creek_grist_cot.js';
+import * as la23HomebTieflingDarkironSpireHouse from './la23_homeb_tiefling_darkiron_spire_house.js';
+import * as la23HomebTieflingCrimsonElixirLab from './la23_homeb_tiefling_crimson_elixir_lab.js';
+import * as la23HomebTieflingCinderSpiceTavern from './la23_homeb_tiefling_cinder_spice_tavern.js';
+import * as la23HomebLizardfolkStiltedReedLodge from './la23_homeb_lizardfolk_stilted_reed_lodge.js';
 
 const VS = 1 / 16; // 0.0625m
 const GRADE = 4;   // y = 4 -> world y = 0.0m after -0.25m foundation shift
@@ -3402,130 +3418,169 @@ function makeSocketTransform(socketId, x, y, z, yawRad = 0) {
   });
 }
 
+const HOMEB_LA_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+
+const LA22_HOROLOGY_KINETIC_PARTS = Object.freeze([
+  Object.freeze({
+    node: 'cogwheel_main_dial',
+    mode: 'rotate',
+    axis: Object.freeze([0, 0, 1]),
+    pivot: Object.freeze([0, 6.9375, 2.8125]),
+    speed: 0.42,
+  }),
+]);
+
+function collectHomebChildNames(root) {
+  const names = new Set();
+  const walk = (node) => {
+    if (!node) return;
+    if (node !== root && node.name) names.add(node.name);
+    for (const child of node.children || []) walk(child);
+  };
+  walk(root);
+  return names;
+}
+
+function finalizeLaHomelandHandle(handle, mod) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const buffers = handle.object3D?.buffers;
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && Array.isArray(buffers) && buffers.length > 0) {
+    let bufMinY = Infinity;
+    for (const buf of buffers) {
+      const pos = buf?.positions;
+      if (!pos) continue;
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (bufMinY > -0.01 && Number.isFinite(bufMinY)) {
+      const seen = new Set();
+      for (const buf of buffers) {
+        const pos = buf?.positions;
+        if (!pos || seen.has(pos)) continue;
+        seen.add(pos);
+        for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        if (buf.bounds?.min && buf.bounds?.max && buf.bounds.min.y > -0.01) {
+          buf.bounds.min.y = +(buf.bounds.min.y + targetMinY).toFixed(5);
+          buf.bounds.max.y = +(buf.bounds.max.y + targetMinY).toFixed(5);
+        }
+      }
+      if (handle.object3D?.bounds?.min && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = +(handle.object3D.bounds.min.y + targetMinY).toFixed(5);
+        handle.object3D.bounds.max.y = +(handle.object3D.bounds.max.y + targetMinY).toFixed(5);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seen.has(arr)) {
+          seen.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && bb.min.y > -0.01) {
+          bb.min.y = +(bb.min.y + targetMinY).toFixed(5);
+          bb.max.y = +(bb.max.y + targetMinY).toFixed(5);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  if (!handle.spec && mod?.spec) handle.spec = mod.spec;
+  if (!handle.facadePlan && mod?.facadePlan) handle.facadePlan = mod.facadePlan;
+  if (!handle.interiorMeta && mod?.interiorMeta) handle.interiorMeta = mod.interiorMeta;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = collectHomebChildNames(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && HOMEB_LA_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({
+              position: Object.freeze([p.cx, p.cy, p.cz]),
+              size: Object.freeze([p.w, p.h]),
+              rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+              tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff,
+            })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function laHomelandSpec(mod, span, kineticParts = null) {
+  const vs = mod.spec.voxelSizeMeters ?? VS;
+  const gradeCells = mod.spec.grade ?? mod.facadePlan?.grade ?? mod.interiorMeta?.plan?.grade ?? 16;
+  return {
+    isLa: true,
+    vs,
+    gradeCells,
+    span,
+    spec: mod.spec,
+    facadePlan: mod.facadePlan,
+    interiorMeta: mod.interiorMeta,
+    ...(kineticParts ? { kineticParts } : {}),
+    build: (id = mod.entryId, ctx = {}) => finalizeLaHomelandHandle(mod.build(id, ctx), mod),
+  };
+}
+
 export const HOMELAND_B_MASTERCRAFT_TABLE = Object.freeze({
-  // 1. Drow Underdark
-  c7_homeb_drow_fungal_stonehouse: {
-    w03: true, kind: 'house', build: buildDrowFungalStonehouse, vs: VS,
-    span: [167,173,128], origin: [12,10], plan: [18, 154, 18, 128], treads: 16, plate: 108,
-    roomKinds: ['drow_fungal_hearth_hall', 'violet_spore_sanctum'],
-    windowOpts: { skipEast1F: true, chimneyXs: [76] },
-  },
-  c7_homeb_drow_silk_weaving_shed: {
-    w03: true, kind: 'civic', build: buildDrowSilkWeavingShed, vs: VS,
-    span: [170,142,123], origin: [4,12], deckY: 22, doorGrid: [64, 124],
-    clothSpecs: [
-      { topCell: [38, 67.5, 48], size: [1.5, 2.05], yaw: Math.PI / 2, tint: 0xdde3ee, amplitude: 0.08, phase: 0.2 },
-      { topCell: [38, 67.5, 90], size: [1.5, 2.05], yaw: Math.PI / 2, tint: 0x674894, amplitude: 0.08, phase: 1.1 },
-      { topCell: [134, 67.5, 67], size: [3.35, 2.05], yaw: Math.PI / 2, tint: 0xdde3ee, amplitude: 0.09, phase: 2.0 },
-    ],
-  },
-  c7_homeb_drow_glowcap_waypavilion: {
-    w03: true, kind: 'civic', build: buildDrowGlowcapWaypavilion, vs: VS,
-    span: [145,182,146], origin: [7,7], deckY: 23, doorGrid: [77, 138],
-    clothSpecs: [
-      { topCell: [29.5, 82.5, 77], size: [1.75, 1.38], yaw: -Math.PI / 2, tint: 0x674894, amplitude: 0.09, phase: 0.15 },
-      { topCell: [124.5, 82.5, 77], size: [1.75, 1.38], yaw: Math.PI / 2, tint: 0x674894, amplitude: 0.09, phase: 1.25 },
-      { topCell: [77, 82.5, 29.5], size: [1.75, 0.88], yaw: Math.PI, tint: 0xdde3ee, amplitude: 0.07, phase: 2.1 },
-      { topCell: [77, 82.5, 124.5], size: [1.75, 0.88], yaw: 0, tint: 0xdde3ee, amplitude: 0.07, phase: 2.9 },
-    ],
-  },
+  // 1. Drow Underdark (LA22)
+  c7_homeb_drow_fungal_stonehouse: laHomelandSpec(la22HomebDrowFungalStonehouse, [144, 150, 118]),
+  c7_homeb_drow_silk_weaving_shed: laHomelandSpec(la22HomebDrowSilkWeavingShed, [185, 163, 127]),
+  c7_homeb_drow_glowcap_waypavilion: laHomelandSpec(la22HomebDrowGlowcapWaypavilion, [141, 181, 141]),
 
-  // 2. Duergar Deep-Forge
-  c7_homeb_duergar_blackstone_kiln: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildDuergarBlackstoneKiln, vs: VS,
-    span: [175, 185, 124], origin: [14, 12], plan: [20, 152, 20, 126], treads: 16, plate: 110,
-    roomKinds: ['duergar_basalt_roast_kiln', 'stoker_ironbeam_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [70] },
-  },
-  c7_homeb_duergar_rail_ore_depot: {
-    w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildDuergarRailOreDepot, vs: VS,
-    span: [194, 132, 130], origin: [3, 5], deckY: 24, doorGrid: [99, 100],
-  },
-  c7_homeb_duergar_quench_hammer_forge: {
-    w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildDuergarQuenchHammerForge, vs: VS,
-    span: [169, 162, 139], origin: [5, 5], deckY: 25, doorGrid: [84, 122],
-  },
+  // 2. Duergar Deep-Forge (LA22 + LA23)
+  c7_homeb_duergar_blackstone_kiln: laHomelandSpec(la22HomebDuergarBlackstoneKiln, [176, 205, 124]),
+  c7_homeb_duergar_rail_ore_depot: laHomelandSpec(la22HomebDuergarRailOreDepot, [153, 143, 129]),
+  c7_homeb_duergar_quench_hammer_forge: laHomelandSpec(la23HomebDuergarQuenchHammerForge, [173, 179, 133]),
 
-  // 3. Gnome Clockwork
-  c7_homeb_gnome_cogwheel_horology: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildGnomeCogwheelHorology, vs: VS,
-    span: [169, 175, 128], origin: [3, 11], plan: [32, 166, 18, 128], treads: 17, plate: 113,
-    roomKinds: ['gnome_escapement_workshop', 'astrolabe_calibration_loft'],
-    windowOpts: { skipWest1F: true, chimneyXs: [83] },
-    kineticParts: Object.freeze([
-      Object.freeze({ node: 'cogwheel_main_dial', mode: 'rotate', axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([0.6563, 7.125, 3.3125]), speed: 0.42 }),
-      Object.freeze({ node: 'cogwheel_left_pinion', mode: 'rotate', axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([-0.4688, 6.5625, 3.3125]), speed: -0.78 }),
-      Object.freeze({ node: 'horology_pendulum', mode: 'swing', axis: Object.freeze([0, 0, 1]), pivot: Object.freeze([-0.5313, 6.5, 3.3125]), amplitude: 0.22, speed: 1.5 }),
-    ]),
-  },
-  c7_homeb_gnome_clockdrive_test_shed: {
-    w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildGnomeClockdriveTestShed, vs: VS,
-    span: [180, 148, 125], origin: [3, 5], deckY: 24, doorGrid: [90, 108],
-  },
-  c7_homeb_gnome_brass_pipe_organ_house: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildGnomeBrassPipeOrganHouse, vs: VS,
-    span: [171, 185, 128], origin: [16, 12], plan: [22, 156, 20, 130], treads: 17, plate: 113,
-    roomKinds: ['gnome_bellows_organ_hall', 'luthiers_score_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [71] },
-  },
+  // 3. Gnome Clockwork (LA22 + LA23)
+  c7_homeb_gnome_cogwheel_horology: laHomelandSpec(la22HomebGnomeCogwheelHorology, [169, 206, 125], LA22_HOROLOGY_KINETIC_PARTS),
+  c7_homeb_gnome_clockdrive_test_shed: laHomelandSpec(la23HomebGnomeClockdriveTestShed, [157, 167, 121]),
+  c7_homeb_gnome_brass_pipe_organ_house: laHomelandSpec(la23HomebGnomeBrassPipeOrganHouse, [165, 207, 140]),
 
-  // 4. Halfling River-Vale
-  c7_homeb_halfling_turf_archdoor_cot: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildHalflingTurfArchdoorCot, vs: VS,
-    span: [184, 159, 130], origin: [12, 12], plan: [20, 158, 20, 132], treads: 16, plate: 110,
-    roomKinds: ['archdoor_hearth_parlor', 'daisy_turf_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [75] },
-  },
-  c7_homeb_halfling_thatch_jam_kitchen: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildHalflingThatchJamKitchen, vs: VS,
-    span: [170, 167, 124], origin: [11, 9], plan: [18, 152, 16, 122], treads: 16, plate: 110,
-    roomKinds: ['berry_copper_jam_kitchen', 'honey_fruit_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [71] },
-  },
-  c7_homeb_halfling_creek_grist_cot: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildHalflingCreekGristCot, vs: VS,
-    span: [196, 163, 128], origin: [11, 11], plan: [18, 156, 18, 128], treads: 16, plate: 110,
-    roomKinds: ['millstone_grist_hall', 'oat_drying_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [73] },
-  },
+  // 4. Halfling River-Vale (LA23)
+  c7_homeb_halfling_turf_archdoor_cot: laHomelandSpec(la23HomebHalflingTurfArchdoorCot, [169, 139, 125]),
+  c7_homeb_halfling_thatch_jam_kitchen: laHomelandSpec(la23HomebHalflingThatchJamKitchen, [165, 155, 129]),
+  c7_homeb_halfling_creek_grist_cot: laHomelandSpec(la23HomebHalflingCreekGristCot, [153, 143, 123]),
 
-  // 5. Tiefling Cinder-Vein
-  c7_homeb_tiefling_darkiron_spire_house: {
-    w03: true, kind: 'house', build: buildTieflingDarkironSpireHouse, vs: VS,
-    span: [141,198,129], origin: [9,6], plan: [14, 144, 14, 122], treads: 16, plate: 107,
-    glassTint: 0xf79b3e,
-    roomKinds: ['darkiron_cinder_parlor', 'spire_watch_chamber'],
-    windowOpts: { chimneyXs: [61] },
-  },
-  c7_homeb_tiefling_crimson_elixir_lab: {
-    w03: true, gradeCells: W11_GRADE, kind: 'house', build: buildTieflingCrimsonElixirLab, vs: VS,
-    span: [182, 171, 124], origin: [11, 11], plan: [18, 154, 18, 124], treads: 16, plate: 110,
-    roomKinds: ['geothermal_elixir_distillery', 'emberherb_codex_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [72] },
-  },
-  c7_homeb_tiefling_cinder_spice_tavern: {
-    w03: true, kind: 'house', build: buildTieflingCinderSpiceTavern, vs: VS,
-    span: [187,171,171], origin: [12,8], plan: [18, 192, 16, 156], treads: 17, plate: 111,
-    balconyDoorX: 105,
-    glassTint: 0xffa63f,
-    clothSpecs: [
-      { topCell: [158, 61.5, 157.5], size: [3.85, 1.38], pitch: -1.19, tint: 0xa82e34, amplitude: 0.08, phase: 0.25 },
-      { topCell: [31.5, 84, 158.5], size: [0.75, 1.5], pitch: 0, tint: 0xd6a23e, amplitude: 0.09, phase: 1.45 },
-    ],
-    roomKinds: ['cinder_spice_tavern_hall', 'balcony_guest_quarters'],
-    windowOpts: { chimneyXs: [79] },
-  },
+  // 5. Tiefling Cinder-Vein (LA23)
+  c7_homeb_tiefling_darkiron_spire_house: laHomelandSpec(la23HomebTieflingDarkironSpireHouse, [143, 219, 129]),
+  c7_homeb_tiefling_crimson_elixir_lab: laHomelandSpec(la23HomebTieflingCrimsonElixirLab, [183, 174, 122]),
+  c7_homeb_tiefling_cinder_spice_tavern: laHomelandSpec(la23HomebTieflingCinderSpiceTavern, [181, 191, 137]),
 
-  // 6. Lizardfolk Marsh
-  c7_homeb_lizardfolk_stilted_reed_lodge: {
-    w03: true, kind: 'house', build: buildLizardfolkStiltedReedLodge, vs: VS,
-    span: [170,163,128], origin: [11,10], plan: [18, 154, 18, 128], treads: 16, plate: 108,
-    clothSpecs: [
-      { topCell: [174.5, 58, 73], size: [4.1, 1.88], yaw: Math.PI / 2, tint: 0x3b787c, amplitude: 0.09, phase: 0.6 },
-    ],
-    roomKinds: ['reed_hunter_lodge', 'bone_lantern_loft'],
-    windowOpts: { skipEast1F: true, chimneyXs: [72] },
-  },
+  // 6. Lizardfolk Marsh (LA23 + 2 untouched)
+  c7_homeb_lizardfolk_stilted_reed_lodge: laHomelandSpec(la23HomebLizardfolkStiltedReedLodge, [145, 144, 126]),
   c7_homeb_lizardfolk_smokefish_bamboo_hut: {
     w03: true, gradeCells: W11_GRADE, kind: 'civic', build: buildLizardfolkSmokefishBambooHut, vs: VS,
     span: [166, 142, 138], origin: [0, 0], deckY: 25, doorGrid: [83, 120],
@@ -3576,6 +3631,116 @@ export const HOMELAND_B_MASTERCRAFT_TABLE = Object.freeze({
 export function upgradeHomelandBEntry(entry) {
   const cfg = HOMELAND_B_MASTERCRAFT_TABLE[entry.id];
   if (!cfg) return entry;
+
+  if (cfg.isLa) {
+    const voxelM = cfg.vs ?? VS;
+    const minY = r4(cfg.spec.minY ?? -(cfg.gradeCells * voxelM));
+    const [w, h, d] = cfg.span.map((n) => +(n * voxelM).toFixed(5));
+    const halfW = r4(w * 0.5);
+    const halfD = r4(d * 0.5);
+    const maxY = r4(h + minY);
+    const baseBm = entry.buildingMeta;
+    const doorW = cfg.spec.doorClearWidthM ?? cfg.spec.doorW ?? baseBm.doorClearWidthM ?? 1.875;
+    const doorH = cfg.spec.doorClearHeightM ?? cfg.spec.doorH ?? baseBm.doorClearHeightM ?? 2.5;
+    const wallT = 0.3125;
+    const wallTop = Math.min(maxY, 5.8);
+    const doorHalf = Math.min(halfW - 0.4, doorW * 0.5);
+    const baseCol = entry.colliders[0];
+    const colliders = [];
+    const addBox = (tag, x0, y0, z0, x1, y1, z1) => {
+      colliders.push(
+        Object.freeze({
+          ...baseCol,
+          id: `${entry.id}_v3col_${colliders.length}`,
+          tag,
+          isTrigger: false,
+          bounds: Object.freeze({
+            min: Object.freeze({ x: r4(x0), y: r4(y0), z: r4(z0) }),
+            max: Object.freeze({ x: r4(x1), y: r4(y1), z: r4(z1) }),
+          }),
+        })
+      );
+    };
+    addBox('foundation_plinth', -halfW, minY, -halfD, halfW, 0, halfD);
+    addBox('wall_back', -halfW, 0, -halfD, halfW, wallTop, -halfD + wallT);
+    addBox('wall_left', -halfW, 0, -halfD + wallT, -halfW + wallT, wallTop, halfD - wallT);
+    addBox('wall_right', halfW - wallT, 0, -halfD + wallT, halfW, wallTop, halfD - wallT);
+    addBox('wall_front_left', -halfW, 0, halfD - wallT, -doorHalf, wallTop, halfD);
+    addBox('wall_front_right', doorHalf, 0, halfD - wallT, halfW, wallTop, halfD);
+    if (doorH < wallTop - 0.1) {
+      addBox('door_lintel', -doorHalf, doorH, halfD - wallT, doorHalf, wallTop, halfD);
+    }
+    const frozenColliders = Object.freeze(colliders);
+    const portals = Object.freeze(
+      baseBm.portals.map((p, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...p,
+              center: Object.freeze({ x: 0, y: +(doorH * 0.5).toFixed(3), z: halfD }),
+              width: doorW,
+              height: doorH,
+              thresholdY: 0,
+            })
+          : p
+      )
+    );
+    const floor0 = baseBm.floors[0];
+    const floors = Object.freeze([
+      Object.freeze({ ...floor0, bottomY: minY, topY: 0 }),
+    ]);
+    const buildingMeta = Object.freeze({
+      ...baseBm,
+      stories: cfg.spec.stories ?? baseBm.stories,
+      doorClearWidthM: doorW,
+      doorClearHeightM: doorH,
+      floors,
+      colliders: frozenColliders,
+      portals,
+      zeroFloatingVoxelsVerified: true,
+    });
+    const clampZ = (z) => Math.max(-halfD + 0.2, Math.min(halfD - 0.2, z));
+    const interactionSockets = Object.freeze(
+      (entry.interactionSockets || []).map((sock, idx) =>
+        idx === 0
+          ? Object.freeze({
+              ...sock,
+              approachLocal: makeSocketTransform('door_approach', 0, 0, clampZ(halfD + 0.8), Math.PI),
+              contactLocal: makeSocketTransform('door_contact', 0, 0, clampZ(halfD), Math.PI),
+              exitLocal: makeSocketTransform('door_exit', 0, 0, clampZ(halfD - 0.8), Math.PI),
+            })
+          : sock
+      )
+    );
+    const foundationMeta = Object.freeze({
+      plinthDepthM: r4(-minY),
+      slopeAnchors: Object.freeze([
+        Object.freeze({ x: -halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: halfW, y: minY, z: -halfD }),
+        Object.freeze({ x: -halfW, y: minY, z: halfD }),
+        Object.freeze({ x: halfW, y: minY, z: halfD }),
+      ]),
+    });
+    const upgraded = upgrade(entry, cfg.build, voxelM, cfg.span, {
+      allowSubmergedBelowZero: true,
+      colliders: frozenColliders,
+      interactionSockets,
+      buildingMeta,
+      foundationMeta,
+      interiorMode: 'procedural',
+      spec: cfg.spec,
+      facadePlan: cfg.facadePlan,
+      interiorMeta: cfg.interiorMeta,
+      ...(cfg.spec.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+      ...(cfg.kineticParts ? { kineticParts: cfg.kineticParts } : {}),
+    });
+    return Object.freeze({
+      ...upgraded,
+      bounds: Object.freeze({
+        min: Object.freeze({ ...upgraded.bounds.min, y: minY }),
+        max: Object.freeze({ ...upgraded.bounds.max, y: r4(upgraded.bounds.max.y + minY) }),
+      }),
+    });
+  }
 
   const { vs, span } = cfg;
   const [xMin, zMin] = cfg.origin;

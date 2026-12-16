@@ -1,0 +1,219 @@
+{
+  "wave": "LA18",
+  "baselineCommit": "be8a991",
+  "total": 10,
+  "passCount": 10,
+  "failCount": 0,
+  "maxLod0Vertices": 150232,
+  "maxLod1Vertices": 73500,
+  "maxDraws": 3,
+  "minFaceRelief": 0.46,
+  "maxBlankM": 1.688,
+  "allGroundedAndAligned": true,
+  "entries": [
+    {
+      "id": "c7_town_guild_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_guild_t2.js",
+      "lod0": {
+        "vertices": 110156,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 65024,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 18,
+        "clothParts": 10,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_defense_palisade_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_palisade_t1.js",
+      "lod0": {
+        "vertices": 78012,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 38864,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_defense_stonewall_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_stonewall_t2.js",
+      "lod0": {
+        "vertices": 117532,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 52728,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 6,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_defense_woodgate_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_woodgate_t1.js",
+      "lod0": {
+        "vertices": 95076,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 45784,
+        "draws": 2
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 6
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_defense_watchtower_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_watchtower_t1.js",
+      "lod0": {
+        "vertices": 115456,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 48056,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_defense_beacontower_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_defense_beacontower_t2.js",
+      "lod0": {
+        "vertices": 124988,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 68032,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_market_stalls_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_stalls_t1.js",
+      "lod0": {
+        "vertices": 61752,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 35776,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 8
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_market_depot_t2",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_market_depot_t2.js",
+      "lod0": {
+        "vertices": 150232,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 73500,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 6,
+        "kineticParts": 1
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_housing_cottage_t1",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_housing_cottage_t1.js",
+      "lod0": {
+        "vertices": 130760,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 56564,
+        "draws": 3
+      },
+      "bufMinY": -0.875,
+      "boundsMinY": -0.875,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 14,
+        "clothParts": 4
+      },
+      "weak": []
+    },
+    {
+      "id": "c7_town_civic_well_pavilion",
+      "modulePath": "src/content/packs/settlement_layouts/territory_town_building_kits/la18_town_civic_well_pavilion.js",
+      "lod0": {
+        "vertices": 112268,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 58840,
+        "draws": 3
+      },
+      "bufMinY": -1,
+      "boundsMinY": -1,
+      "groundOffsetY": 0,
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8
+      },
+      "weak": []
+    }
+  ]
+}

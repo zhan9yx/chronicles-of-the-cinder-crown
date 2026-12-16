@@ -1,0 +1,781 @@
+/**
+ * @file src/content/packs/buildings_civic/la04_twin_turret_portcullis_gatehouse.js
+ * Session 4 LA04 Batch A - Twin-Turret Crenellated Portcullis Gatehouse (`c5_civ_twin_turret_portcullis_gatehouse`).
+ *
+ * V3 Mastercraft 2-story fortified barbican gatehouse (`VS = 5/64m`, `GRADE = 14`, `minY = -1.09375m`):
+ * - Twin Octagonal Barbican Turrets with battered plinths, arrow-slit embrasures, corbelled machicolations,
+ *   crenellated battlements, and copper-roofed watch cupolas (100% grounded to gy = 0).
+ * - Central 2-Story Gatehouse Keep: 1F through-going vaulted carriage arch flanked by dual guardrooms;
+ *   2F portcullis winch control hall & twin-turret guard gallery linked by rear rampart stone stairs.
+ * - Kinetic wrought-iron `'portcullis'` actuator submesh, 4 defense banners (`clothParts = 4`),
+ *   brazier lanterns (`emissive_lamp`), and through-wall `glassPanes >= 10` (real transparent glazing).
+ */
+
+import {
+  VoxelCraftGrid,
+  shadeColorHex,
+} from '../../../core/VoxelCraftKernel.js';
+import {
+  paint,
+  finish,
+} from '../../../core/VoxelV3SurfaceCraft.js';
+import {
+  wallFrame,
+  archRing,
+  steppedPier,
+} from '../../../core/ArchitecturalRelief.js';
+
+export const entryId = 'c5_civ_twin_turret_portcullis_gatehouse';
+
+const VS = 5 / 64; // 0.078125m (complex civic lattice)
+const GRADE = 14; // -1.09375m slope-ready foundation depth
+const FLOOR2 = 64; // Story 1 ceiling / Story 2 slab top (50 cells = 3.90625m)
+const PLATE = 108; // Main gatehouse battlement deck (Story 2 height = 44 cells = 3.4375m)
+
+// Main gatehouse & twin turrets envelope
+const A = 24;
+const B = 200;
+const C = 30;
+const D = 136;
+const MID = Math.floor((A + B) / 2); // 112
+
+const GRID_W = 224;
+const GRID_H = 190;
+const GRID_D = 166;
+
+export const facadePlan = Object.freeze({
+  a: A,
+  b: B,
+  c: C,
+  d: D,
+  mid: MID,
+  grade: GRADE,
+  plate: PLATE,
+});
+
+const STORY1_M = +((FLOOR2 - GRADE) * VS).toFixed(6); // 3.90625m
+const STORY2_M = +((PLATE - FLOOR2) * VS).toFixed(6); // 3.4375m
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([STORY1_M, STORY2_M]),
+  doorClearanceMeters: Object.freeze({
+    width: +(41 * VS).toFixed(5),
+    height: +(48 * VS).toFixed(5),
+  }),
+  doorBaseY: 0,
+  door: Object.freeze({
+    cellX: MID,
+    cellY: GRADE,
+    cellZ: D,
+    widthCells: 41,
+    heightCells: 48,
+  }),
+  footprintMeters: Object.freeze([
+    +((B - A - 9) * VS).toFixed(5),
+    +((D - C - 9) * VS).toFixed(5),
+  ]),
+  rooms: Object.freeze([
+    Object.freeze({
+      id: 'gatehouse_guardrooms',
+      name: '双侧城门守卫值班室与门洞',
+      floor: 0,
+      floorY: 0,
+      ceilingM: STORY1_M,
+      kind: 'gate_guardroom',
+    }),
+    Object.freeze({
+      id: 'portcullis_winch_hall',
+      name: '铁闸绞盘控制大厅与守备回廊',
+      floor: 1,
+      floorY: STORY1_M,
+      ceilingM: STORY2_M,
+      kind: 'winch_gallery',
+    }),
+  ]),
+});
+
+export const spec = Object.freeze({
+  id: entryId,
+  shortName: 'twin_turret_portcullis_gatehouse',
+  category: 'complex',
+  stories: 2,
+  voxelSizeMeters: VS,
+  grade: GRADE,
+  plate: PLATE,
+  plan: Object.freeze([A, B, C, D]),
+  minY: +(-(GRADE * VS)).toFixed(5),
+});
+
+function makeAshlar(loHex, hiHex) {
+  const base = paint('ashlar', hiHex);
+  const dark = shadeColorHex(loHex, 0.9);
+  return (x, y, z) => {
+    const course = Math.floor(y / 6);
+    const seam = (((x + z + course * 5) % 14) + 14) % 14;
+    if (y % 6 === 0 || seam === 0) return dark;
+    return base(x, y, z);
+  };
+}
+
+function makeTimber(hex) {
+  const base = paint('timber', hex);
+  return (x, y, z) => base(x, y, z);
+}
+
+function makeMetal(hex) {
+  const base = paint('metal', hex);
+  return (x, y, z) => base(x, y, z);
+}
+
+function makeCopperRoof(hex) {
+  const base = paint('tile', hex);
+  return (x, y, z) => base(x, y, z);
+}
+
+function scanOccupiedBounds(g) {
+  const { dimX, dimY, dimZ, cells } = g;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * dimX * dimZ;
+    for (let z = 0; z < dimZ; z += 1) {
+      const row = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[row + x] === 0) continue;
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function makeGridMapper(g) {
+  const occ = scanOccupiedBounds(g);
+  const cx = (occ.minX + occ.maxX + 1) * 0.5;
+  const cz = (occ.minZ + occ.maxZ + 1) * 0.5;
+  return {
+    occ,
+    toX: (cellX) => +((cellX - cx) * VS).toFixed(5),
+    toY: (cellY) => +((cellY - GRADE) * VS).toFixed(5),
+    toZ: (cellZ) => +((cellZ - cz) * VS).toFixed(5),
+    sizeW: +((occ.maxX - occ.minX + 1) * VS).toFixed(4),
+    sizeD: +((occ.maxZ - occ.minZ + 1) * VS).toFixed(4),
+    minYM: +(-(GRADE * VS)).toFixed(5),
+  };
+}
+
+function cutWindow(g, glassSpecs, {
+  axis,
+  wallOuter,
+  inwardSign,
+  centerU,
+  y0,
+  halfU = 6,
+  height = 16,
+  frameFn,
+  mullionFn,
+  ironFn,
+  barred = false,
+  tint = 0x9ec0cf,
+}) {
+  const d0 = Math.min(wallOuter - inwardSign * 2, wallOuter + inwardSign * 7);
+  const d1 = Math.max(wallOuter - inwardSign * 2, wallOuter + inwardSign * 7);
+  const u0 = centerU - halfU;
+  const u1 = centerU + halfU;
+  const y1 = y0 + height - 1;
+  const mullionPlane = wallOuter + inwardSign * 1;
+  const outer1 = wallOuter - inwardSign * 1;
+  const outer2 = wallOuter - inwardSign * 2;
+  const oMin = Math.min(outer2, wallOuter);
+  const oMax = Math.max(outer2, wallOuter);
+  const jMin = Math.min(outer1, wallOuter);
+  const jMax = Math.max(outer1, wallOuter);
+
+  if (axis === 'z') {
+    g.clearBox(u0, y0, d0, u1, y1, d1);
+    g.box(u0 - 2, y0 - 2, oMin, u1 + 2, y0 - 1, oMax, frameFn);
+    g.box(u0 - 2, y1 + 1, oMin, u1 + 2, y1 + 3, oMax, frameFn);
+    g.box(u0 - 2, y0, jMin, u0 - 1, y1, jMax, frameFn);
+    g.box(u1 + 1, y0, jMin, u1 + 2, y1, jMax, frameFn);
+    g.box(centerU, y0, mullionPlane, centerU, y1, mullionPlane, mullionFn);
+    g.box(u0, y0 + Math.floor(height * 0.52), mullionPlane, u1, y0 + Math.floor(height * 0.52), mullionPlane, mullionFn);
+    if (barred && ironFn) {
+      for (let bx = u0 + 3; bx <= u1 - 3; bx += 4) {
+        g.box(bx, y0, wallOuter, bx, y1, wallOuter, ironFn, 'forged_metal');
+      }
+    }
+    glassSpecs.push({
+      axis: 'z',
+      cellX: centerU + 0.5,
+      cellY: y0 + height * 0.5,
+      cellZ: wallOuter + inwardSign * 2.5 + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height,
+      tint,
+    });
+  } else {
+    g.clearBox(d0, y0, u0, d1, y1, u1);
+    g.box(oMin, y0 - 2, u0 - 2, oMax, y0 - 1, u1 + 2, frameFn);
+    g.box(oMin, y1 + 1, u0 - 2, oMax, y1 + 3, u1 + 2, frameFn);
+    g.box(jMin, y0, u0 - 2, jMax, y1, u0 - 1, frameFn);
+    g.box(jMin, y0, u1 + 1, jMax, y1, u1 + 2, frameFn);
+    g.box(mullionPlane, y0, centerU, mullionPlane, y1, centerU, mullionFn);
+    g.box(mullionPlane, y0 + Math.floor(height * 0.52), u0, mullionPlane, y0 + Math.floor(height * 0.52), u1, mullionFn);
+    if (barred && ironFn) {
+      for (let bz = u0 + 3; bz <= u1 - 3; bz += 4) {
+        g.box(wallOuter, y0, bz, wallOuter, y1, bz, ironFn, 'forged_metal');
+      }
+    }
+    glassSpecs.push({
+      axis: 'x',
+      cellX: wallOuter + inwardSign * 2.5 + 0.5,
+      cellY: y0 + height * 0.5,
+      cellZ: centerU + 0.5,
+      wCells: u1 - u0 + 1,
+      hCells: height,
+      tint,
+    });
+  }
+}
+
+function addBrazier(g, x, y, z, iron, lamp) {
+  g.box(x - 2, y - 2, z - 2, x + 2, y, z + 2, iron, 'forged_metal');
+  g.box(x - 1, y + 1, z - 1, x + 1, y + 3, z + 1, lamp, 'emissive_lamp');
+  g.box(x - 2, y + 1, z - 2, x - 2, y + 2, z - 2, iron, 'forged_metal');
+  g.box(x + 2, y + 1, z + 2, x + 2, y + 2, z + 2, iron, 'forged_metal');
+}
+
+function fillOctagonLayer(g, cx, cz, y0, y1, radius, colorFn, innerCut = 0) {
+  const cut = Math.round(radius * 1.414);
+  const inCut = innerCut > 0 ? Math.round(innerCut * 1.414) : 0;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let dz = -radius; dz <= radius; dz += 1) {
+      const adz = Math.abs(dz);
+      for (let dx = -radius; dx <= radius; dx += 1) {
+        const adx = Math.abs(dx);
+        if (adx + adz > cut) continue;
+        if (innerCut > 0 && adx <= innerCut && adz <= innerCut && adx + adz <= inCut) continue;
+        const gx = cx + dx;
+        const gz = cz + dz;
+        g.set(gx, y, gz, colorFn(gx, y, gz));
+      }
+    }
+  }
+}
+
+function buildOctagonalTurret(g, cx, cz, sideSign, pal, glassSpecs) {
+  const { wall, plinth, quoin, oak, darkOak, copper, iron, lamp } = pal;
+
+  // 1. Solid battered stone foundation plinth grounded to gy = 0
+  fillOctagonLayer(g, cx, cz, 0, GRADE + 6, 25, plinth);
+  fillOctagonLayer(g, cx, cz, GRADE + 7, GRADE + 14, 23, quoin);
+
+  // 2. Hollow octagonal turret shaft rising to gy = 142 (2 stories + upper watch level)
+  fillOctagonLayer(g, cx, cz, GRADE + 15, 142, 21, wall, 14);
+  // Internal octagonal timber floors at FLOOR2, PLATE, and 140
+  fillOctagonLayer(g, cx, cz, FLOOR2 - 1, FLOOR2, 15, oak);
+  fillOctagonLayer(g, cx, cz, PLATE - 1, PLATE, 15, oak);
+  fillOctagonLayer(g, cx, cz, 140, 142, 21, quoin);
+
+  // Projecting stone stringcourses encircling the turret
+  for (const sy of [GRADE + 15, FLOOR2 - 1, 86, PLATE - 2, 128]) {
+    fillOctagonLayer(g, cx, cz, sy, sy + 2, 23, quoin, 20);
+  }
+
+  // 3. Corbelled stone machicolation gallery & crenellated turret battlements (gy = 138..154)
+  fillOctagonLayer(g, cx, cz, 138, 140, 23, quoin, 20);
+  fillOctagonLayer(g, cx, cz, 141, 144, 25, quoin, 19);
+  // Crenellated merlons around octagonal rim (gy = 145..153)
+  for (let angleIdx = 0; angleIdx < 16; angleIdx += 2) {
+    const a0 = (angleIdx * Math.PI) / 8;
+    const mx = Math.round(cx + Math.cos(a0) * 23);
+    const mz = Math.round(cz + Math.sin(a0) * 23);
+    g.box(mx - 2, 145, mz - 2, mx + 2, 153, mz + 2, quoin);
+    g.box(mx - 2, 154, mz - 2, mx + 2, 154, mz + 2, plinth);
+  }
+
+  // 4. Recessed arrow-slit embrasures on front (+Z) & outer flank (sideSign * X)
+  for (const ay of [GRADE + 22, FLOOR2 + 16, PLATE + 12]) {
+    // Front cruciform arrow-slit
+    g.clearBox(cx - 1, ay, cz + 15, cx + 1, ay + 14, cz + 23);
+    g.clearBox(cx - 3, ay + 6, cz + 18, cx + 3, ay + 8, cz + 23);
+    // Outer side arrow-slit
+    const sx0 = sideSign < 0 ? cx - 23 : cx + 15;
+    const sx1 = sideSign < 0 ? cx - 15 : cx + 23;
+    g.clearBox(sx0, ay, cz - 1, sx1, ay + 14, cz + 1);
+    g.clearBox(sx0, ay + 6, cz - 3, sx1, ay + 8, cz + 3);
+  }
+
+  // 5. Octagonal Copper-Roofed Watch Cupola (铜顶哨亭, gy = 143..182) with glazed watch windows
+  fillOctagonLayer(g, cx, cz, 143, 162, 13, quoin, 9);
+  // 2 glazed watch windows per turret cupola (front & outer side = 4 glassPanes total across 2 turrets)
+  cutWindow(g, glassSpecs, {
+    axis: 'z',
+    wallOuter: cz + 13,
+    inwardSign: -1,
+    centerU: cx,
+    y0: 147,
+    halfU: 4,
+    height: 11,
+    frameFn: quoin,
+    mullionFn: darkOak,
+  });
+  cutWindow(g, glassSpecs, {
+    axis: 'x',
+    wallOuter: cx + sideSign * 13,
+    inwardSign: -sideSign,
+    centerU: cz,
+    y0: 147,
+    halfU: 4,
+    height: 11,
+    frameFn: quoin,
+    mullionFn: darkOak,
+  });
+  // Stepped verdigris-copper octagonal spire roof (gy = 162..180) + iron finial
+  for (let i = 0; i < 16; i += 1) {
+    const r = Math.max(2, 15 - Math.floor(i * 0.85));
+    fillOctagonLayer(g, cx, cz, 162 + i, 162 + i, r, copper);
+  }
+  g.box(cx - 1, 178, cz - 1, cx + 1, 185, cz + 1, iron, 'forged_metal');
+
+  // Brazier on turret battlement front edge & iron flagpole for outer turret banner
+  addBrazier(g, cx, 146, cz + 21, iron, lamp);
+  g.box(cx - 1, PLATE + 8, cz + 21, cx + 1, PLATE + 9, cz + 30, iron, 'forged_metal');
+}
+
+function buildGatehouseKeepAndWings(g, pal, glassSpecs) {
+  const { wall, plinth, quoin, oak, darkOak, plank, iron, brass, lamp } = pal;
+
+  // 1. Solid stone foundation (gy = 0..GRADE) & main 2-story gatehouse keep + side rampart wings
+  g.box(A, 0, C, B, GRADE - 1, D - 6, plinth);
+  g.box(A + 2, GRADE, C, B - 2, PLATE, D - 8, wall);
+  // Hollow Story 1 guardrooms (Left x = 66..88, Right x = 136..158) & Story 2 Winch Hall (x = 58..166)
+  g.clearBox(66, GRADE, C + 6, 88, FLOOR2 - 2, D - 14);
+  g.clearBox(136, GRADE, C + 6, 158, FLOOR2 - 2, D - 14);
+  g.clearBox(58, FLOOR2 + 1, C + 6, 166, PLATE - 2, D - 14);
+
+  // Story 2 walkable timber & stone floor deck + ceiling beams
+  g.box(58, FLOOR2 - 1, C + 6, 166, FLOOR2, D - 14, plank);
+  g.box(58, PLATE - 1, C + 6, 166, PLATE, D - 14, quoin);
+
+  // 2. Grand through-going vaulted Carriage Gate Tunnel (x = 92..132, gy = GRADE..GRADE+48, z = C-4..D+4)
+  g.box(MID - 22, 0, C - 4, MID + 22, GRADE - 1, D + 4, quoin);
+  g.clearBox(MID - 20, GRADE, C - 5, MID + 20, GRADE + 48, D + 5);
+  // Arched guardroom side doorways opening off the carriage tunnel
+  g.clearBox(86, GRADE, 76, 94, GRADE + 26, 92);
+  g.clearBox(130, GRADE, 76, 138, GRADE + 26, 92);
+
+  // 3. Sculpted Story 2 Portcullis Winch Drum Assembly inside Winch Hall (z = 114..122, gy = FLOOR2+6..FLOOR2+22)
+  g.box(MID - 22, FLOOR2 + 1, 116, MID - 18, FLOOR2 + 22, 120, darkOak);
+  g.box(MID + 18, FLOOR2 + 1, 116, MID + 22, FLOOR2 + 22, 120, darkOak);
+  g.box(MID - 20, FLOOR2 + 14, 117, MID + 20, FLOOR2 + 18, 119, oak);
+  g.box(MID - 16, FLOOR2 + 12, 116, MID - 13, FLOOR2 + 20, 120, iron, 'forged_metal');
+  g.box(MID + 13, FLOOR2 + 12, 116, MID + 16, FLOOR2 + 20, 120, iron, 'forged_metal');
+
+  // 4. K: Dedicated named kinetic submesh 'portcullis' suspended cleanly above carriage passage (gy = 63..82)
+  for (let px = MID - 19; px <= MID + 19; px += 5) {
+    g.box(px, FLOOR2 - 1, 122, px + 1, FLOOR2 + 18, 124, iron, 'portcullis');
+    g.box(px, FLOOR2 - 4, 123, px + 1, FLOOR2 - 2, 123, iron, 'portcullis');
+  }
+  g.box(MID - 20, FLOOR2 + 3, 122, MID + 20, FLOOR2 + 5, 124, brass, 'portcullis');
+  g.box(MID - 20, FLOOR2 + 13, 122, MID + 20, FLOOR2 + 15, 124, iron, 'portcullis');
+
+  // 5. Continuous projecting stone stringcourses & battlement merlons around the central gatehouse
+  for (const by of [GRADE, FLOOR2 - 1, PLATE - 3]) {
+    g.box(64, by, D - 9, 160, by + 2, D - 5, quoin);
+    g.box(A, by, C - 3, B, by + 2, C + 1, quoin);
+  }
+  // Central battlement parapet & crenellated merlons (front & rear, gy = PLATE+1..PLATE+12)
+  for (let mx = 68; mx <= 156; mx += 11) {
+    g.box(mx, PLATE + 1, D - 10, mx + 6, PLATE + 12, D - 6, quoin);
+    g.box(mx, PLATE + 1, C, mx + 6, PLATE + 12, C + 4, quoin);
+  }
+  g.box(68, PLATE + 1, D - 10, 156, PLATE + 5, D - 6, quoin);
+  g.box(68, PLATE + 1, C, 156, PLATE + 5, C + 4, quoin);
+
+  // 6. FRONT FACADE (+Z, z = D - 8 = 128 between the twin turrets): Grand arch, murder-hole machicolation balcony, windows & braziers
+  const frontWall = wallFrame(g, 'front', D - 8);
+  steppedPier(frontWall, { center: MID - 24, base: 0, spring: FLOOR2 - 1, half: 4, stone: quoin, trim: plinth });
+  steppedPier(frontWall, { center: MID + 24, base: 0, spring: FLOOR2 - 1, half: 4, stone: quoin, trim: plinth });
+  steppedPier(frontWall, { center: MID - 24, base: FLOOR2 + 2, spring: PLATE - 3, half: 3, stone: quoin, trim: plinth });
+  steppedPier(frontWall, { center: MID + 24, base: FLOOR2 + 2, spring: PLATE - 3, half: 3, stone: quoin, trim: plinth });
+  archRing(frontWall, {
+    center: MID,
+    spring: GRADE + 28,
+    radius: 20,
+    thickness: 5,
+    depth: 6,
+    stone: quoin,
+    joint: 0x4c4842,
+    key: brass,
+  });
+
+  // Projecting Murder-Hole Machicolation Balcony above gate arch (x = 84..140, gy = FLOOR2+1..FLOOR2+11, z = D-7..D+2)
+  g.box(84, FLOOR2 + 1, D - 7, 140, FLOOR2 + 3, D + 2, quoin);
+  for (let cx = 86; cx <= 138; cx += 8) {
+    g.box(cx - 1, FLOOR2 - 5, D - 7, cx + 1, FLOOR2, D - 3, plinth);
+    g.box(cx - 1, FLOOR2 - 2, D - 3, cx + 1, FLOOR2, D + 1, plinth);
+    // Murder-hole drop slots between corbels
+    if (cx < 134) {
+      g.clearBox(cx + 2, FLOOR2 + 1, D - 4, cx + 5, FLOOR2 + 3, D - 1);
+    }
+  }
+  // Machicolation crenellated breastwork
+  for (let mx = 84; mx <= 136; mx += 10) {
+    g.box(mx, FLOOR2 + 4, D, mx + 6, FLOOR2 + 12, D + 2, quoin);
+  }
+  g.box(84, FLOOR2 + 4, D, 140, FLOOR2 + 7, D + 2, quoin);
+  // Gate flank braziers & central gatehouse banner poles (2 more clothParts -> total 4!)
+  addBrazier(g, MID - 24, GRADE + 34, D - 1, iron, lamp);
+  addBrazier(g, MID + 24, GRADE + 34, D - 1, iron, lamp);
+  for (const fx of [MID - 24, MID + 24]) {
+    g.box(fx - 1, PLATE - 2, D - 6, fx + 1, PLATE - 1, D + 4, iron, 'forged_metal');
+  }
+
+  // Front 2F Winch Hall glazed windows (3 glassPanes)
+  for (const wx of [MID - 16, MID, MID + 16]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: D - 8,
+      inwardSign: -1,
+      centerU: wx,
+      y0: FLOOR2 + 18,
+      halfU: 5,
+      height: 16,
+      frameFn: quoin,
+      mullionFn: darkOak,
+      ironFn: iron,
+      barred: true,
+    });
+  }
+
+  // 7. REAR FACADE (-Z, z = C = 30): Inner arch, 2F winch gallery bridge, twin stone rampart stairs & stepped piers
+  const rearWall = wallFrame(g, 'rear', C);
+  for (const px of [A + 6, 66, MID - 24, MID + 24, 158, B - 6]) {
+    steppedPier(rearWall, { center: px, base: 0, spring: FLOOR2 - 1, half: 3, stone: quoin, trim: plinth });
+    steppedPier(rearWall, { center: px, base: FLOOR2 + 2, spring: PLATE - 3, half: 3, stone: quoin, trim: plinth });
+  }
+  archRing(rearWall, {
+    center: MID,
+    spring: GRADE + 28,
+    radius: 20,
+    thickness: 5,
+    depth: 6,
+    stone: quoin,
+    joint: 0x4c4842,
+    key: brass,
+  });
+
+  // 2F Projecting Rear Winch Gallery Bridge (x = 76..148, gy = FLOOR2-2..FLOOR2+32, z = C-10..C-1)
+  g.box(76, FLOOR2 - 2, C - 10, 148, FLOOR2, C - 1, oak);
+  for (let bx = 78; bx <= 146; bx += 11) {
+    g.box(bx - 1, FLOOR2 - 8, C - 5, bx + 1, FLOOR2 - 3, C - 1, darkOak);
+    g.box(bx - 1, FLOOR2 - 5, C - 9, bx + 1, FLOOR2 - 3, C - 5, darkOak);
+    g.box(bx - 1, FLOOR2 + 1, C - 10, bx + 1, FLOOR2 + 30, C - 8, darkOak);
+  }
+  g.box(76, FLOOR2 + 10, C - 10, 148, FLOOR2 + 11, C - 8, oak);
+  g.box(76, FLOOR2 + 29, C - 10, 148, FLOOR2 + 32, C - 1, oak);
+
+  // Twin Exterior Stone Rampart Access Stairs (Left x = 28..64, Right x = 160..196, climbing gy = GRADE..FLOOR2)
+  for (let i = 0; i < 20; i += 1) {
+    const sy = GRADE + Math.round(i * 2.5);
+    // Left stair ascending inward toward center
+    const lx0 = 30 + i;
+    g.box(lx0, 0, C - 10, lx0 + 2, sy, C - 1, plinth);
+    g.box(lx0, sy, C - 10, lx0 + 2, sy + 1, C - 1, quoin);
+    g.box(lx0, sy + 2, C - 10, lx0 + 2, sy + 9, C - 9, quoin);
+    // Right stair ascending inward toward center
+    const rx0 = 194 - i;
+    g.box(rx0 - 2, 0, C - 10, rx0, sy, C - 1, plinth);
+    g.box(rx0 - 2, sy, C - 10, rx0, sy + 1, C - 1, quoin);
+    g.box(rx0 - 2, sy + 2, C - 10, rx0, sy + 9, C - 9, quoin);
+  }
+  // Rear 2F courtyard watch windows (3 glassPanes)
+  for (const wx of [MID - 20, MID, MID + 20]) {
+    cutWindow(g, glassSpecs, {
+      axis: 'z',
+      wallOuter: C,
+      inwardSign: 1,
+      centerU: wx,
+      y0: FLOOR2 + 12,
+      halfU: 6,
+      height: 16,
+      frameFn: quoin,
+      mullionFn: darkOak,
+    });
+  }
+
+  // 8. LEFT (-X, x = A = 24) & RIGHT (+X, x = B = 200) CITY-WALL CONNECTING WINGS & CORBELLED GALLERIES
+  for (const side of [-1, 1]) {
+    const planeX = side < 0 ? A + 2 : B - 2;
+    const face = side < 0 ? 'left' : 'right';
+    const sideWall = wallFrame(g, face, planeX);
+    for (const pz of [C + 5, 62, 92]) {
+      steppedPier(sideWall, { center: pz, base: 0, spring: FLOOR2 - 1, half: 3, stone: quoin, trim: plinth });
+      steppedPier(sideWall, { center: pz, base: FLOOR2 + 2, spring: PLATE - 3, half: 3, stone: quoin, trim: plinth });
+    }
+    // Projecting corbelled stone/timber rampart gallery along wall-wing (z = 36..96, gy = PLATE-6..PLATE+6)
+    const gx0 = side < 0 ? planeX - 7 : planeX + 1;
+    const gx1 = side < 0 ? planeX - 1 : planeX + 7;
+    g.box(gx0, PLATE - 4, 36, gx1, PLATE - 1, 96, quoin);
+    for (let kz = 38; kz <= 94; kz += 10) {
+      g.box(gx0, PLATE - 9, kz - 1, gx1, PLATE - 5, kz + 1, plinth);
+      g.box(gx0, PLATE, kz - 2, gx1, PLATE + 10, kz + 3, quoin);
+    }
+    // Side wing 1F arrow-slits & 2F glazed guardroom windows (4 glassPanes across both sides)
+    for (const wz of [48, 78]) {
+      cutWindow(g, glassSpecs, {
+        axis: 'x',
+        wallOuter: planeX,
+        inwardSign: -side,
+        centerU: wz,
+        y0: FLOOR2 + 14,
+        halfU: 5,
+        height: 16,
+        frameFn: quoin,
+        mullionFn: darkOak,
+        ironFn: iron,
+        barred: true,
+      });
+      // 1F deep stone arrow-slit
+      const sx0 = side < 0 ? planeX - 2 : planeX - 6;
+      const sx1 = side < 0 ? planeX + 6 : planeX + 2;
+      g.clearBox(sx0, GRADE + 16, wz - 1, sx1, GRADE + 34, wz + 1);
+      g.clearBox(sx0, GRADE + 24, wz - 3, sx1, GRADE + 26, wz + 3);
+    }
+    addBrazier(g, side < 0 ? planeX - 4 : planeX + 4, FLOOR2 + 2, 62, iron, lamp);
+  }
+}
+
+function buildShellSpec(mapper, glassSpecs) {
+  const roomCx = +((mapper.toX(66) + mapper.toX(158)) * 0.5).toFixed(4);
+  const roomCz = +((mapper.toZ(C + 6) + mapper.toZ(D - 14)) * 0.5).toFixed(4);
+  const roomHx = +((158 - 66) * VS * 0.5).toFixed(4);
+  const roomHz = +((D - 14 - (C + 6)) * VS * 0.5).toFixed(4);
+  const doorCx = mapper.toX(MID + 0.5);
+
+  const mkWindows = (yLo, yHi) =>
+    Object.freeze(
+      glassSpecs
+        .filter((gs) => gs.cellY >= yLo && gs.cellY <= yHi)
+        .slice(0, 8)
+        .map((gs) => {
+          const halfSpan = Math.max(0.35, +(gs.wCells * VS * 0.5).toFixed(4));
+          if (gs.axis === 'x') {
+            const sgn = gs.cellX < (A + B) * 0.5 ? -1 : 1;
+            return Object.freeze({
+              x: +(roomCx + sgn * Math.max(0.2, roomHx - 0.42)).toFixed(4),
+              z: mapper.toZ(gs.cellZ),
+              hx: 0.42,
+              hz: Math.min(halfSpan, +(roomHz - 0.2).toFixed(4)),
+            });
+          }
+          const sgn = gs.cellZ < (C + D) * 0.5 ? -1 : 1;
+          return Object.freeze({
+            x: mapper.toX(gs.cellX),
+            z: +(roomCz + sgn * Math.max(0.2, roomHz - 0.42)).toFixed(4),
+            hx: Math.min(halfSpan, +(roomHx - 0.2).toFixed(4)),
+            hz: 0.42,
+          });
+        })
+    );
+
+  return Object.freeze({
+    mode: 'procedural',
+    culture: 'morningstar',
+    wealthTier: 3,
+    rooms: Object.freeze([
+      Object.freeze({
+        roomId: 1,
+        floorId: 0,
+        floorY: 0,
+        ceiling: STORY1_M,
+        kind: 'gate_guardroom',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([
+          Object.freeze({
+            x: doorCx,
+            z: +(roomCz + Math.max(0.2, roomHz - 0.8)).toFixed(4),
+            hx: +(20.5 * VS).toFixed(4),
+            hz: 0.8,
+          }),
+        ]),
+        windows: mkWindows(GRADE, FLOOR2),
+        stairs: Object.freeze([]),
+        fixed: Object.freeze([]),
+      }),
+      Object.freeze({
+        roomId: 2,
+        floorId: 1,
+        floorY: STORY1_M,
+        ceiling: STORY2_M,
+        kind: 'winch_gallery',
+        x: roomCx,
+        z: roomCz,
+        hx: roomHx,
+        hz: roomHz,
+        doors: Object.freeze([]),
+        windows: mkWindows(FLOOR2, PLATE + 60),
+        stairs: Object.freeze([]),
+        fixed: Object.freeze([]),
+      }),
+    ]),
+  });
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = new VoxelCraftGrid(GRID_W, GRID_H, GRID_D, { voxelSizeMeters: VS });
+  const pal = {
+    wall: makeAshlar(0x635f59, 0x827d75),
+    plinth: makeAshlar(0x42403c, 0x57544f),
+    quoin: makeAshlar(0x8e887e, 0xa8a196),
+    oak: makeTimber(0x664932),
+    darkOak: makeTimber(0x453020),
+    plank: makeTimber(0x7a593f),
+    copper: makeCopperRoof(0x3f786c),
+    iron: makeMetal(0x3c4147),
+    brass: makeMetal(0xc49c48),
+    lamp: () => 0xffcf78,
+  };
+
+  const glassSpecs = [];
+  buildGatehouseKeepAndWings(g, pal, glassSpecs);
+  buildOctagonalTurret(g, 48, 120, -1, pal, glassSpecs);
+  buildOctagonalTurret(g, 176, 120, 1, pal, glassSpecs);
+
+  const mapper = makeGridMapper(g);
+  const hw = +(mapper.sizeW * 0.5).toFixed(4);
+  const hd = +(mapper.sizeD * 0.5).toFixed(4);
+  const foundationMeta = Object.freeze({
+    plinthDepthM: +(-mapper.minYM).toFixed(4),
+    slopeAnchors: Object.freeze([
+      Object.freeze({ x: -hw, y: mapper.minYM, z: -hd }),
+      Object.freeze({ x: hw, y: mapper.minYM, z: -hd }),
+      Object.freeze({ x: -hw, y: mapper.minYM, z: hd }),
+      Object.freeze({ x: hw, y: mapper.minYM, z: hd }),
+    ]),
+  });
+
+  const glassPanes = Object.freeze(
+    glassSpecs.map((gs) =>
+      Object.freeze({
+        position: Object.freeze([
+          mapper.toX(gs.cellX),
+          mapper.toY(gs.cellY),
+          mapper.toZ(gs.cellZ),
+        ]),
+        size: Object.freeze([
+          +(gs.wCells * VS).toFixed(4),
+          +(gs.hCells * VS).toFixed(4),
+        ]),
+        axis: gs.axis,
+        tint: gs.tint,
+        opacity: 0.36,
+      })
+    )
+  );
+
+  // 4 defense heraldic banners (2 on twin turrets + 2 flanking central gatehouse)
+  const clothParts = Object.freeze([
+    Object.freeze({
+      position: Object.freeze([mapper.toX(48), mapper.toY(PLATE - 5), mapper.toZ(148.5)]),
+      size: Object.freeze([1.15, 3.2]),
+      tint: 0x8c2323,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 0.1,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(176), mapper.toY(PLATE - 5), mapper.toZ(148.5)]),
+      size: Object.freeze([1.15, 3.2]),
+      tint: 0x8c2323,
+      pin: 'top',
+      amplitude: 0.12,
+      phase: 1.4,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(MID - 24), mapper.toY(PLATE - 14), mapper.toZ(D + 2.5)]),
+      size: Object.freeze([1.05, 2.9]),
+      tint: 0x244673,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 0.8,
+    }),
+    Object.freeze({
+      position: Object.freeze([mapper.toX(MID + 24), mapper.toY(PLATE - 14), mapper.toZ(D + 2.5)]),
+      size: Object.freeze([1.05, 2.9]),
+      tint: 0x244673,
+      pin: 'top',
+      amplitude: 0.11,
+      phase: 2.1,
+    }),
+  ]);
+
+  const kineticParts = Object.freeze([
+    Object.freeze({
+      node: 'portcullis',
+      mode: 'actuator',
+      axis: Object.freeze([-1, 0, 0]),
+      pivot: Object.freeze([0, mapper.toY(FLOOR2 + 18), mapper.toZ(123)]),
+      amplitude: 0.32,
+      speed: 2.0,
+    }),
+  ]);
+
+  const shellSpec = buildShellSpec(mapper, glassSpecs);
+  const extra = {
+    facadePlan,
+    interiorMeta: Object.freeze({ ...interiorMeta, shellSpec }),
+    shellSpec,
+    interiorMode: 'procedural',
+    foundationMeta,
+    groundOffsetY: 0,
+    glassPanes,
+    clothParts,
+    kineticParts,
+  };
+
+  const handle = finish(id, g, ctx, extra);
+  const yShift = -(GRADE * VS);
+  for (let i = 0; i < handle.object3D.buffers.length; i += 1) {
+    const buf = handle.object3D.buffers[i];
+    const pos = buf.positions;
+    for (let j = 1; j < pos.length; j += 3) {
+      pos[j] += yShift;
+    }
+    if (buf.materialKey === 'portcullis') {
+      buf.name = 'portcullis';
+      if (handle.object3D.children?.[i]) {
+        handle.object3D.children[i].name = 'portcullis';
+      }
+    }
+  }
+  const shiftedBounds = {
+    min: {
+      x: handle.bounds.min.x,
+      y: +(handle.bounds.min.y + yShift).toFixed(5),
+      z: handle.bounds.min.z,
+    },
+    max: {
+      x: handle.bounds.max.x,
+      y: +(handle.bounds.max.y + yShift).toFixed(5),
+      z: handle.bounds.max.z,
+    },
+  };
+  handle.bounds = shiftedBounds;
+  handle.object3D.bounds = shiftedBounds;
+  return handle;
+}

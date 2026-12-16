@@ -43,7 +43,7 @@ function rays(handle) {
 }
 
 for (const [id,specs,tops,gap] of [
-  ['c5_civ_griffin_basin_fountain_plaza_pavilion',CIVIC_V3_SPECS,[1.625,1.625],.06],
+  ['c5_civ_griffin_basin_fountain_plaza_pavilion',CIVIC_V3_SPECS,[2.125,2.125],.06],
   ['c9_blp_fountain_atrium_courtyard',PART1_MASTERCRAFT_SPECS,[1.0625,1.125],.0525],
 ]) for (const lodLevel of [0,1]) {
   test(id + ' measures the built upper bed and all four curtain gaps at LOD ' + lodLevel,() => {

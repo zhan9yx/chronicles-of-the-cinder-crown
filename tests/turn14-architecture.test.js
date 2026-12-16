@@ -199,16 +199,17 @@ test('two positions on the same voxel face do not provide two independent suppor
 test('real auction house keeps its two measured tower gaps separate from missing street evidence',async()=>{
   const {pack}=await import('../src/content/packs/buildings_civic/index.js');
   const entry=pack.entries.find(e=>e.id==='c1_civic_morningstar_stepped_vault_auction_hall');
-  // Independent local anchors from the two reviewed tower sections. No changes
-  // to the asset or inferred production approvals from a test-only probe.
+  // Independent local anchors from the two reviewed tower sections (LA02 3-story vault rebuild).
+  // No changes to the asset or inferred production approvals from a test-only probe.
   const samples=[[-2.0703125,8.59375,-.9765625],[.1953125,8.59375,1.2890625]];
   const architecture={attachments:[{id:'tower',patches:[{axis:[0,1,0],samples}]}]};
   const result=inspectArchitecture({...entry,architecture}).world;
   const [near,far]=result.variants[0].lods;
   assert.equal(near.access.status,'unverified');
-  assert.ok(has(result,'story_count'));
+  assert.equal(has(result,'story_count'),false);
+  assert.ok(has(result,'gap'));
   assert.deepEqual([near,far].map(l=>l.attachments[0].patches[0].samples.map(s=>s.gapM)),
-    [[.234375,.390625],[.15625,.3125]]);
+    [[8.90625,8.90625],[8.75,8.75]]);
   assert.equal(result.status,'failed');
 });
 

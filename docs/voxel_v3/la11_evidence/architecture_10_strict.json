@@ -1,0 +1,773 @@
+{
+  "wave": "LA11",
+  "baselineCommit": "be8a991",
+  "checked": 10,
+  "passed": 10,
+  "failed": 0,
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "entries": [
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_iv_veinsilver_assay_vault",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_veinsilver_assay_vault.js",
+      "bytes": 34665,
+      "sha256": "a1b849a1875ce25cc27049e50121ed9ca731bf22c6ffc718f71a5cf385611320",
+      "lod0": {
+        "vertices": 145800,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 60668,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -4.8438,
+          "y": -0.875,
+          "z": -4.1563
+        },
+        "max": {
+          "x": 4.8438,
+          "y": 9.5,
+          "z": 4.1563
+        }
+      },
+      "channels": {
+        "glassPanes": 26,
+        "clothParts": 4
+      },
+      "areaM2": 177.868,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 53.672,
+          "relief": 0.602,
+          "contrast": 0.078,
+          "blankM": 1.063,
+          "corner": [
+            79,
+            17
+          ]
+        },
+        "rear": {
+          "areaM2": 53.672,
+          "relief": 0.583,
+          "contrast": 0.086,
+          "blankM": 1.063,
+          "corner": [
+            130,
+            14
+          ]
+        },
+        "left": {
+          "areaM2": 35.262,
+          "relief": 0.638,
+          "contrast": 0.098,
+          "blankM": 0.5,
+          "corner": [
+            34,
+            17
+          ]
+        },
+        "right": {
+          "areaM2": 35.262,
+          "relief": 0.638,
+          "contrast": 0.098,
+          "blankM": 0.5,
+          "corner": [
+            34,
+            17
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_iv_waterwheel_furnace_arch",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_waterwheel_furnace_arch.js",
+      "bytes": 42999,
+      "sha256": "5658cf8876f42dbdecfc664a38b2b0f78099399c8649d80491a1e71af0f18dc3",
+      "lod0": {
+        "vertices": 211792,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 106036,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -7.3438,
+          "y": -1,
+          "z": -4.8438
+        },
+        "max": {
+          "x": 7.3438,
+          "y": 12.4375,
+          "z": 4.8438
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 4,
+        "kineticParts": 4
+      },
+      "areaM2": 235.196,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 63.77,
+          "relief": 0.667,
+          "contrast": 0.038,
+          "blankM": 0.438,
+          "corner": [
+            95,
+            86
+          ]
+        },
+        "rear": {
+          "areaM2": 63.77,
+          "relief": 0.668,
+          "contrast": 0.038,
+          "blankM": 0.438,
+          "corner": [
+            95,
+            86
+          ]
+        },
+        "left": {
+          "areaM2": 53.828,
+          "relief": 0.572,
+          "contrast": 0.067,
+          "blankM": 1.313,
+          "corner": [
+            80,
+            22
+          ]
+        },
+        "right": {
+          "areaM2": 53.828,
+          "relief": 0.572,
+          "contrast": 0.067,
+          "blankM": 1.313,
+          "corner": [
+            80,
+            22
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_wb_living_bough_gatehouse",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_living_bough_gatehouse.js",
+      "bytes": 33537,
+      "sha256": "13dd6b346eaec1db12f8a520424709e3db3a03d723a537b59063ee4ddd780bd4",
+      "lod0": {
+        "vertices": 154956,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 69348,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -5.2188,
+          "y": -0.875,
+          "z": -3.6563
+        },
+        "max": {
+          "x": 5.2188,
+          "y": 10.4375,
+          "z": 3.6563
+        }
+      },
+      "channels": {
+        "glassPanes": 38,
+        "clothParts": 4
+      },
+      "areaM2": 169.718,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 46.73,
+          "relief": 0.618,
+          "contrast": 0.168,
+          "blankM": 0.625,
+          "corner": [
+            56,
+            14
+          ]
+        },
+        "rear": {
+          "areaM2": 46.73,
+          "relief": 0.618,
+          "contrast": 0.168,
+          "blankM": 0.625,
+          "corner": [
+            56,
+            14
+          ]
+        },
+        "left": {
+          "areaM2": 38.129,
+          "relief": 0.627,
+          "contrast": 0.15,
+          "blankM": 0.625,
+          "corner": [
+            56,
+            14
+          ]
+        },
+        "right": {
+          "areaM2": 38.129,
+          "relief": 0.628,
+          "contrast": 0.15,
+          "blankM": 0.625,
+          "corner": [
+            56,
+            14
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_cap_wb_spring_lyric_stage",
+      "modulePath": "src/content/packs/buildings_civic/grand_capital_core_plazas/la11_spring_lyric_stage.js",
+      "bytes": 27387,
+      "sha256": "11301de2f03e2de33ecfe1bb8a4a378317add08d5979257cd776e55d7e615b1d",
+      "lod0": {
+        "vertices": 173404,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 68564,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -5.1563,
+          "y": -0.875,
+          "z": -4.4688
+        },
+        "max": {
+          "x": 5.1563,
+          "y": 8.625,
+          "z": 4.4688
+        }
+      },
+      "channels": {
+        "glassPanes": 13,
+        "clothParts": 6
+      },
+      "areaM2": 133.07,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 38.523,
+          "relief": 0.676,
+          "contrast": 0.116,
+          "blankM": 1.188,
+          "corner": [
+            77,
+            63
+          ]
+        },
+        "rear": {
+          "areaM2": 38.523,
+          "relief": 0.694,
+          "contrast": 0.09,
+          "blankM": 0.5,
+          "corner": [
+            67,
+            64
+          ]
+        },
+        "left": {
+          "areaM2": 28.012,
+          "relief": 0.639,
+          "contrast": 0.138,
+          "blankM": 0.5,
+          "corner": [
+            98,
+            63
+          ]
+        },
+        "right": {
+          "areaM2": 28.012,
+          "relief": 0.639,
+          "contrast": 0.138,
+          "blankM": 0.5,
+          "corner": [
+            98,
+            63
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_breakwater_angling_pier",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_breakwater_angling_pier.js",
+      "bytes": 38995,
+      "sha256": "b3d833ce157caf1a63483a04a3f02a07825e7f5ee9d0d9f0bebdec016de498df",
+      "lod0": {
+        "vertices": 133684,
+        "draws": 2
+      },
+      "lod1": {
+        "vertices": 63684,
+        "draws": 2
+      },
+      "bounds": {
+        "min": {
+          "x": -6.5625,
+          "y": -1,
+          "z": -4.4063
+        },
+        "max": {
+          "x": 6.5625,
+          "y": 10.6875,
+          "z": 4.4063
+        }
+      },
+      "channels": {
+        "glassPanes": 10,
+        "clothParts": 7
+      },
+      "areaM2": 162.062,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 43.57,
+          "relief": 0.7,
+          "contrast": 0.159,
+          "blankM": 0.813,
+          "corner": [
+            103,
+            51
+          ]
+        },
+        "rear": {
+          "areaM2": 43.57,
+          "relief": 0.664,
+          "contrast": 0.101,
+          "blankM": 0.813,
+          "corner": [
+            39,
+            51
+          ]
+        },
+        "left": {
+          "areaM2": 37.461,
+          "relief": 0.645,
+          "contrast": 0.147,
+          "blankM": 1.188,
+          "corner": [
+            67,
+            51
+          ]
+        },
+        "right": {
+          "areaM2": 37.461,
+          "relief": 0.568,
+          "contrast": 0.118,
+          "blankM": 1.063,
+          "corner": [
+            80,
+            16
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_cypress_sea_belvedere",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_cypress_sea_belvedere.js",
+      "bytes": 32216,
+      "sha256": "6a8ba19550204f3159a0e691c0fe202db7eccd8e2b2966f696e84e9c7aa88519",
+      "lod0": {
+        "vertices": 161712,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 61116,
+        "draws": 2
+      },
+      "bounds": {
+        "min": {
+          "x": -4.9688,
+          "y": -0.875,
+          "z": -4
+        },
+        "max": {
+          "x": 4.9688,
+          "y": 8.8125,
+          "z": 4
+        }
+      },
+      "channels": {
+        "glassPanes": 17,
+        "clothParts": 6
+      },
+      "areaM2": 148.5,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 44.359,
+          "relief": 0.552,
+          "contrast": 0.062,
+          "blankM": 1.375,
+          "corner": [
+            24,
+            17
+          ]
+        },
+        "rear": {
+          "areaM2": 44.359,
+          "relief": 0.725,
+          "contrast": 0.071,
+          "blankM": 0.438,
+          "corner": [
+            31,
+            17
+          ]
+        },
+        "left": {
+          "areaM2": 29.891,
+          "relief": 0.69,
+          "contrast": 0.087,
+          "blankM": 0.438,
+          "corner": [
+            33,
+            17
+          ]
+        },
+        "right": {
+          "areaM2": 29.891,
+          "relief": 0.69,
+          "contrast": 0.087,
+          "blankM": 0.438,
+          "corner": [
+            33,
+            17
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_provenance_vault_hall",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_provenance_vault_hall.js",
+      "bytes": 47130,
+      "sha256": "a613f21de0a6f59cc5baee326622c606fdcc4dd9677cac234185a287870eaa33",
+      "lod0": {
+        "vertices": 223512,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 97592,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -5.5938,
+          "y": -1,
+          "z": -5.875
+        },
+        "max": {
+          "x": 5.5938,
+          "y": 12.5,
+          "z": 5.875
+        }
+      },
+      "channels": {
+        "glassPanes": 45,
+        "clothParts": 6
+      },
+      "areaM2": 222.97,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 62.727,
+          "relief": 0.698,
+          "contrast": 0.104,
+          "blankM": 0.438,
+          "corner": [
+            33,
+            19
+          ]
+        },
+        "rear": {
+          "areaM2": 62.727,
+          "relief": 0.641,
+          "contrast": 0.081,
+          "blankM": 0.688,
+          "corner": [
+            79,
+            16
+          ]
+        },
+        "left": {
+          "areaM2": 48.758,
+          "relief": 0.543,
+          "contrast": 0.152,
+          "blankM": 0.625,
+          "corner": [
+            58,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 48.758,
+          "relief": 0.543,
+          "contrast": 0.151,
+          "blankM": 0.625,
+          "corner": [
+            58,
+            19
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c9_fpt_realms_compass_fountain",
+      "modulePath": "src/content/packs/buildings_civic/grand_freeport_landmarks/la11_realms_compass_fountain.js",
+      "bytes": 41840,
+      "sha256": "4358ce966157c8a6341cac9fe459f751402b98c1c4879e08573a6fccc0fe66f5",
+      "lod0": {
+        "vertices": 167344,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 78124,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -5.0313,
+          "y": -1,
+          "z": -5.0313
+        },
+        "max": {
+          "x": 5.0313,
+          "y": 7.4375,
+          "z": 5.0313
+        }
+      },
+      "channels": {
+        "glassPanes": 16,
+        "clothParts": 8
+      },
+      "areaM2": 163.876,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 40.969,
+          "relief": 0.54,
+          "contrast": 0.227,
+          "blankM": 1.625,
+          "corner": [
+            71,
+            74
+          ]
+        },
+        "rear": {
+          "areaM2": 40.969,
+          "relief": 0.54,
+          "contrast": 0.227,
+          "blankM": 1.625,
+          "corner": [
+            71,
+            74
+          ]
+        },
+        "left": {
+          "areaM2": 40.969,
+          "relief": 0.54,
+          "contrast": 0.227,
+          "blankM": 1.625,
+          "corner": [
+            71,
+            74
+          ]
+        },
+        "right": {
+          "areaM2": 40.969,
+          "relief": 0.54,
+          "contrast": 0.227,
+          "blankM": 1.625,
+          "corner": [
+            71,
+            74
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_deepwater_timber_jetty",
+      "modulePath": "src/content/packs/settlement_layouts/la11_deepwater_timber_jetty.js",
+      "bytes": 37061,
+      "sha256": "449bd45a7c18dfd026bced0556f4f3659e114b284d55c3fcbe1c7e03c1e2ca08",
+      "lod0": {
+        "vertices": 129416,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 63760,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -4.1563,
+          "y": -1.5,
+          "z": -6.875
+        },
+        "max": {
+          "x": 4.1563,
+          "y": 10.0625,
+          "z": 6.875
+        }
+      },
+      "channels": {
+        "glassPanes": 8,
+        "clothParts": 4
+      },
+      "areaM2": 139.236,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 31.977,
+          "relief": 0.734,
+          "contrast": 0.111,
+          "blankM": 1.125,
+          "corner": [
+            38,
+            96
+          ]
+        },
+        "rear": {
+          "areaM2": 31.977,
+          "relief": 0.61,
+          "contrast": 0.11,
+          "blankM": 1.125,
+          "corner": [
+            38,
+            96
+          ]
+        },
+        "left": {
+          "areaM2": 37.641,
+          "relief": 0.663,
+          "contrast": 0.16,
+          "blankM": 0.813,
+          "corner": [
+            82,
+            60
+          ]
+        },
+        "right": {
+          "areaM2": 37.641,
+          "relief": 0.697,
+          "contrast": 0.135,
+          "blankM": 0.75,
+          "corner": [
+            79,
+            60
+          ]
+        }
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c1_settle_landmark_octagonal_coastal_lighthouse",
+      "modulePath": "src/content/packs/settlement_layouts/la11_octagonal_coastal_lighthouse.js",
+      "bytes": 41971,
+      "sha256": "c15ad2d7ae691ee3284f7c515ca7a083120c8a73d376e14fe930e46c26d97c5b",
+      "lod0": {
+        "vertices": 216012,
+        "draws": 3
+      },
+      "lod1": {
+        "vertices": 101524,
+        "draws": 3
+      },
+      "bounds": {
+        "min": {
+          "x": -5.3125,
+          "y": -1,
+          "z": -3.3438
+        },
+        "max": {
+          "x": 5.3125,
+          "y": 14.6875,
+          "z": 3.3438
+        }
+      },
+      "channels": {
+        "glassPanes": 24,
+        "clothParts": 4,
+        "kineticParts": 2
+      },
+      "areaM2": 195.218,
+      "weak": [],
+      "faces": {
+        "front": {
+          "areaM2": 61.195,
+          "relief": 0.808,
+          "contrast": 0.039,
+          "blankM": 0.688,
+          "corner": [
+            155,
+            33
+          ]
+        },
+        "rear": {
+          "areaM2": 61.195,
+          "relief": 0.76,
+          "contrast": 0.036,
+          "blankM": 0.75,
+          "corner": [
+            71,
+            19
+          ]
+        },
+        "left": {
+          "areaM2": 36.414,
+          "relief": 0.817,
+          "contrast": 0.054,
+          "blankM": 0.5,
+          "corner": [
+            71,
+            19
+          ]
+        },
+        "right": {
+          "areaM2": 36.414,
+          "relief": 0.602,
+          "contrast": 0.055,
+          "blankM": 0.938,
+          "corner": [
+            75,
+            16
+          ]
+        }
+      },
+      "errors": []
+    }
+  ]
+}
