@@ -1,13 +1,12 @@
 # Session 3 · Round Q1 返修单
 
-**待用户审过 v3.1 样章后再派发。Q2 尚未启动。** 先读 [写作与验收 v3.3](SEED_QUEST_AUTHORING_SKILL.md)、[样章六篇](../src/content/quest_packs/seed_v3_exemplars_pack12.js)、[GitHub 开源写小说 Skill 对标](narrative_reference/06_github_novel_writing_skills_benchmark.md) 与 [中文对白节奏诊所](narrative_reference/07_rpg_dialogue_and_anti_ai_prose_craft.md)。依据 [Q1 逐条复盘 §2.2](narrative_reference/05_round_q1_tone_postmortem.md)，范围仅 pack02–11，共 39 篇，保留 2、精修 12、重写 25。以逐项 ID 为准，首发四篇已单独按 v3.1 精修。
+**待用户审过 v3.1 样章后再派发。Q2 尚未启动。** 本页供返修负责人安排旧包，写手从[短篇创作页](SHORT_STORY_CRAFT_SKILL.md)起步。依据 [Q1 逐条复盘 §2.2](narrative_reference/05_round_q1_tone_postmortem.md)，范围仅 pack02–11，共 39 篇，保留 2、精修 12、重写 25。以逐项 ID 为准，首发四篇已单独按 v3.1 精修。
 
-> **v3.1 文风铁律（氢模型原生发挥，双极防偏）**：既严禁 Q1 式的低龄童话与无厘头闹剧，也严禁 GPT 式的句号碎切电报体与分号堆砌；对话零分号 `；`，手札尽量零分号、并列用顿号 `、`，保持自然意合逗号流水与长短句交错，并写前做 4 行角色声纹卡、完稿做遮名盲测。
+## 交接顺序
 
-## 每篇交两次
-
-- **先交故事**。按 [Session 3 登记与分档](world_bible/REGISTRY_AND_SESSION3.md) 登记后写自由稿和同名旁单。审稿人遮名盲读，核对来源、失败代价与一条完整路线，跑 `npm run eng:world`。旧稿一旦修改即须走新流程。阶段 B 需要逐拍抽查时另做[拆解单](SEED_QUEST_SCRIPT_TEMPLATE.md)并跑 `npm run eng:quest-scripts`。
-- **再交任务**。结构化作者逐字保留获批文本，按[对照例和交接规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)补上 worldRefs、发现、追踪、分支、计时与资源，旁单回填 questIds。确实需要专属建模时，先验证替代物，生成交接队列交由 Session 2 排期。逐句比对稿件与包，跑 `npm run eng:quests`、`npm run eng:quest-assets`、`node --test tests/seed-quest*.test.js`。任何改词都回到故事稿复审，原有开工条件不变。
+1. 写手完成独立小说，设定编辑另交[词条旁单](world_bible/REGISTRY_AND_SESSION3.md)。[独立编辑](SHORT_STORY_SELECTION.md)先读正文，选中后记录理由与正文版本，再由任务作者评估一次游玩中的行动和后果。旧任务一旦改动，也要走这套流程。
+2. 任务作者按[改编与验收](SEED_QUEST_AUTHORING_SKILL.md)扩写其他可能。逐拍核对时另做[拆解单](SEED_QUEST_SCRIPT_TEMPLATE.md)，按[对照例和交接规范](SEED_QUEST_PIPELINE_AND_TRACKING.md)补齐 worldRefs、发现、追踪、分支、计时与资源，旁单回填 questIds。确实需要专属建模时，先验证替代物，生成交接队列交由 Session 2 排期。
+3. 逐句比对获批的改编稿与包，跑 `npm run eng:world`、`npm run eng:quest-scripts`、`npm run eng:quests`、`npm run eng:quest-assets`、`node --test tests/world-registry.test.js tests/seed-quest*.test.js`。原有开工条件不变。
 
 ## 派工表
 
@@ -28,7 +27,7 @@
 
 ## 执行顺序与交接
 
-1. 用户通过样章后，先交 03、04、07、10、02 的小样。先审用户点名的箱怪、药剂、钟楼与港口。每篇只交标题、三轮交锋、失败代价和一条结局，审过再展开。同批约 75% 严肃冒险、25% 干涩机锋，必须有实际战斗、阴谋和两难。
+1. 用户通过样章后，先交 03、04、07、10、02 的小样。先审用户点名的箱怪、药剂、钟楼与港口。先交完整小说，入选后再交改编小样，试走一条正常路线和一条失败路线。同批约 75% 严肃冒险、25% 干涩机锋，必须有实际战斗、阴谋和两难。
 2. 按表完成余篇。每个完工包设 voiceVersion 3。保住 Q1 的 39 个稳定 ID 和 117 条结局覆盖，新增分支加测。原 Q1 固定批次测试切至核验实际版本，保留旧 v2 快照回归。禁止放宽门禁或在旧版白名单下加新任务。
 3. 新系列先画出完整图，标出每章结局、区域、NPC、等待小时与下一章。把整个系列交给一位作者，首章分配，后章按结局分流。两种存档都测，上一章刚结束时、延迟结束时各读档一次。限时任务先写无人干预的结果，分别跑按时、恰好到期、休息跳时、错过后续和重复载入。
 4. 批量生产须另获开工指令。交付真实 ID、模型来源、奖励差异、每条失败路线与门禁记录。参照 Skill 末节跑全量验收。不要改底层系统、其他包、契约、参考语料或并行资产。

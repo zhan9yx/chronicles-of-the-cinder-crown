@@ -1,6 +1,6 @@
 # 剧本模板
 
-本表供阶段 B 按需拆拍。阶段 A 写 [自由稿和设定旁单](world_bible/REGISTRY_AND_SESSION3.md)。复制下方从标题开始的正文，保存为 `docs/quest_scripts/主题/标题.story.md`。保留二级标题与行首的中文栏目名，三级标题可以自由取名。写作时只管人物、物证和选择，检查与入包交给下一位同事。完整写法见[猎杀裂颚狼](quest_scripts/examples/splitjaw_contract.story.md)。
+本表供阶段 B 改编已录用的小说时按需拆拍。阶段 A 写手只交[小说](SHORT_STORY_CRAFT_SKILL.md)，由[独立编辑](SHORT_STORY_SELECTION.md)选稿。复制下方从标题开始的正文，保存为 `docs/quest_scripts/主题/标题.story.md`。保留二级标题与行首的中文栏目名，三级标题可以自由取名。写作时只管人物、物证和选择，检查与入包交给下一位同事。完整写法见[猎杀裂颚狼](quest_scripts/examples/splitjaw_contract.story.md)。
 
 # 任务标题
 

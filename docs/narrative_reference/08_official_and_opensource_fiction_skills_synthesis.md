@@ -1,5 +1,8 @@
 # 官方与开源短篇小说写作 Skill、剧作法与选稿门禁综合调研（第八辑）
+
 # Official & Open-Source Fiction Writing Skills, Short-Story Craft & Editorial Gate Synthesis
+
+> 本篇保留早期调研与历史样稿分析，供编辑复盘。现行流程见[短篇创作](../SHORT_STORY_CRAFT_SKILL.md)、[独立选稿](../SHORT_STORY_SELECTION.md)和[入选后的任务改编](../SEED_QUEST_AUTHORING_SKILL.md)。文中关于双结局与分数线的旧建议只供回顾，写手按人物走向写完一个结局即可。
 
 > **前置承接**：本辑建立在 [06 开源小说写手与去 AI 味基准（18 仓库）](06_github_novel_writing_skills_benchmark.md) 与 [07 RPG 对白韵律与中文工艺](07_rpg_dialogue_and_anti_ai_prose_craft.md) 之上，**不再重复**去 AI 味词表与逗号流水统计，而是直面一个更源头的问题：
 >
@@ -24,24 +27,23 @@
 
 ---
 
-## 二、官方 Skill 生态真相与可复用工程原则
+## 二、官方目录与可借鉴的方法
 
-针对“有没有官方的写小说 / 写剧情 Skill”的检索，我们核查了目前四大官方/准官方 Agent Skill 仓库：
+2026 年 12 月 16 日复核了以下项目的公开说明，并在三个现行官方仓库里检索了 `fiction`。这次没有查到能直接承担本项目中文奇幻短篇创作与选稿的官方专用 Skill。这个结论只覆盖列出的目录和本次检索范围。
 
-| 来源仓库 | 官方定位与实际内容 | 有无原生小说/剧情 Skill？ | 我们能直接借用的核心方法论 |
-| :--- | :--- | :---: | :--- |
-| **[anthropics/skills](https://github.com/anthropics/skills)** | Anthropic 官方 Agent Skills 目录，含 `docx`/`pdf`/`pptx`/`xlsx`、`algorithmic-art`、`theme-factory` 与元技能 `skill-creator`。 | **无**（偏办公文档、前端设计与工程工具） | **`skill-creator` 的渐进披露与职责单一原则**：把复杂工作流拆成边界清晰、互不污染的独立 Skill（所以本项目必须把《纯短篇小说创作 Skill》从《任务拆解与入包 Skill》里彻底拆出来）。 |
-| **[openai/skills](https://github.com/openai/skills)** | OpenAI 官方 Codex Skills 目录，聚焦应用开发、云部署、CI 修复（`gh-fix-ci`）与代码自动化。 | **无**（纯软件工程导向） | 明确输入/输出契约与自动化校验边界：**把规则交给确定性脚本，把审美判断交给独立评审关卡**。 |
-| **[google-gemini/gemini-skills](https://github.com/google-gemini)** | Google 官方 Gemini SDK/API 与开发集成技能组织。 | **无**（偏模型调用与开发工具链） | 发挥不同模型的长板分工（结合 `06`/`07` 实测：自然中文叙事流畅度与严苛逻辑审稿分离执行）。 |
-| **[obra/superpowers](https://github.com/obra/superpowers)** | 社区影响力最高的工程化 Agent 技能套件（Brainstorming → Plan → Execute → Independent Review）。 | **无**（软件研发流程，非虚构写作） | **硬门禁工作流思维**：构思阶段绝不提前跳进实现细节；进入实现前必须通过独立评审关（对应本项目的**「小说写完先择优审稿，过关才许进任务拆解」**）。 |
+| 核查入口 | 能确认的范围 |
+|---|---|
+| [OpenAI 旧目录说明](https://github.com/openai/skills/blob/main/README.md)及[现行插件示例](https://github.com/openai/plugins/blob/main/README.md) | 旧目录已标记弃用，维护方指向插件示例库。检索命中的虚构数据故事主要服务于可视化。 |
+| [Anthropic 示例目录](https://github.com/anthropics/skills/blob/main/README.md) | 官方示例涉及创意、技术与文档等多种任务，可参考按任务拆分所需上下文的办法。 |
+| [Google Gemini API skills](https://github.com/google-gemini/gemini-skills/blob/main/README.md) | 目录主要介绍 API、SDK 和模型交互，供应用开发者使用。 |
 
-**诚实结论**：三大模型厂商官方仓库均未提供现成的“小说/剧本写作 Skill”。真正能打的写作与叙事 Skill 全部沉淀在**开源垂直写作套件 + 经典短篇小说/剧作法 + AAA RPG 叙事设计 + 顶级科幻奇幻杂志选稿标准**之中。把它们系统整合成我们自己的《短篇小说创作与选稿 Skill》（[SHORT_STORY_CRAFT_SKILL.md](../SHORT_STORY_CRAFT_SKILL.md)），才是最扎实的正解。
+复核下方两套社区写作工具的 README 后，取了两种适合本项目的做法。其一是把读者初读、连续性核对和改编分开，其二是观察角色用一句话做了什么。另参考 [Blue Pencil 的轻度编辑示例](https://github.com/danjdewhurst/blue-pencil/blob/main/README.md)，改稿时回查原句，尤其留心人物的猜测有没有被无意改成事实。上述资料供编辑查证，作者只读本项目的创作页与相关背景。
 
 ---
 
 ## 三、补齐 06/07 盲区：开源短篇剧作 / 叙事设计 Skill 精选
 
-前两辑已覆盖 18 个网文长篇与去 AI 味仓库；本辑重点补齐**“短篇结构、戏剧冲突、剧本转译与 RPG 任务叙事”**方向的新增开源 Skill：
+前两辑已覆盖 18 个网文长篇与去 AI 味仓库，本辑重点补齐**“短篇结构、戏剧冲突、剧本转译与 RPG 任务叙事”**方向的新增开源 Skill：
 
 | 仓库 / 来源与链接 | 核心模块 | 最关键的可落地机制 |
 | :--- | :--- | :--- |
@@ -88,27 +90,14 @@
 
 ---
 
-## 五、对《烬冠之门》创作管线的直接改造结论
+## 五、哪些方法留在现行流程中
 
-基于上述调研，本项目确立 **「先写好小说 → 独立编辑择优录取 → 仅对入选稿做任务拆解」** 的三段式生产范式：
-
-```mermaid
-flowchart LR
-    A["阶段 A：纯短篇小说创作<br/>遵循 SHORT_STORY_CRAFT_SKILL.md<br/>只管把故事写通、写活、写抓人"] --> B{"独立编辑选稿门禁<br/>(6 维评审 + 淘汰红线)<br/>择优录取"}
-    B -->|"不达标：退修或直接淘汰<br/>(零沉没开发成本)"| A
-    B -->|"入选定稿：挂档位与旁单<br/>跑 eng:world -- --stories"| C["阶段 B：任务拆解与入包<br/>遵循 SEED_QUEST_AUTHORING_SKILL.md<br/>拆拍、绑资产、接检定与单测"]
-```
-
-1. **创作解耦**：写小说时只读 [SHORT_STORY_CRAFT_SKILL.md](../SHORT_STORY_CRAFT_SKILL.md) + 对应地区背景 + 查词命令 `npm run eng:world -- --find`，**完全不看** `StoryBuilder`、JSON Schema、拍数公式、奖励 ID 或触发概率。
-2. **源头选优**：每一篇短篇小说先按 **文学可读性、因果清晰度、人物活人感、冲突与翻盘、自然中文节奏、真实分支张力** 六维评审；**触碰“不知所云/谜语人”等任意一条淘汰红线直接淘汰，绝不带病进入 Stage B**。
-3. **示范重铸**：以新规范彻底重写 [晾盐人的工钱.md](../quest_stories/海岸/晾盐人的工钱.md)，让它从“43 行设定测试夹具”变成第一篇真正能一口气读完、拍案叫好、因果分明、分支见血的奇幻短篇标杆。
-
----
+保留文学创作和改编分工、盲读复述、靠行动呈现人物以及事后核查设定。分岔设计交给改编者。文中对《晾盐人的工钱》的初次复盘针对 `83bca46`，两次历史稿的比较和现行选稿方法见[编辑页](../SHORT_STORY_SELECTION.md)。
 
 ## 六、本辑新增参考与核验索引
 
 1. **Anthropic Official Skills** — https://github.com/anthropics/skills（`skill-creator` 模块化与渐进披露规范）
-2. **OpenAI Official Skills** — https://github.com/openai/skills（确定性校验与技能边界对照）
+2. **OpenAI Plugins** — https://github.com/openai/plugins（现行示例入口）
 3. **obra/superpowers** — https://github.com/obra/superpowers（构思/规划/实现/独立审校门禁工作流）
 4. **danjdewhurst/story-skills** — https://github.com/danjdewhurst/story-skills（`premise-workshop` + Markdown 连续性引擎 + 文学稿与 `adaptation` 分离）
 5. **jtydhr88/screenwriting-skills** — https://github.com/jtydhr88/screenwriting-skills（27 项剧作、场景价值反转与潜台词技能）

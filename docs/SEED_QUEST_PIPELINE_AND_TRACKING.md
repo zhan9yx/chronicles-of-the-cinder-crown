@@ -1,10 +1,10 @@
 # 从故事稿到玩家日志
 
-## Session 3 的两次交付
+## Session 3 从选稿到改编
 
-阶段 A 按 [登记与分档](world_bible/REGISTRY_AND_SESSION3.md) 先查名物与物源，写自由体故事和独立旁单，跑 `npm run eng:world`。阶段 B 可选 [中文拆解单](SEED_QUEST_SCRIPT_TEMPLATE.md)，所有选项都写清下一场，失败也要有去处。角色声纹、三句话、处境和没人插手的结果供审稿人核对动机。审稿人遮名盲读并朗读，运行 `npm run eng:quest-scripts`。命令递归检查 `docs/quest_scripts/**/*.story.md`，也可在 `--` 后给单个文件或目录。缺卡、缺结局、分号、低龄闹剧、私有触发词或无替代物的申请会拦下。对白和结局回应合计的句号数除以逗号数超过 1.8，或单行至少三个句号且超过该比例，也须复核。没有逗号时分母按一计。
+阶段 A 写手交[独立小说](SHORT_STORY_CRAFT_SKILL.md)，设定编辑另交旁单。[独立编辑](SHORT_STORY_SELECTION.md)选中后，按[录用与定级](world_bible/REGISTRY_AND_SESSION3.md)核对正文版本和代表路线。阶段 B 再扩写其他可能，按需填写 [中文拆解单](SEED_QUEST_SCRIPT_TEMPLATE.md)，所有选项都写清下一场，失败也要有去处。角色声纹、三句话、处境和没人插手的结果供审稿人核对动机。审稿人遮名盲读并朗读，运行 `npm run eng:quest-scripts`。命令递归检查 `docs/quest_scripts/**/*.story.md`，也可在 `--` 后给单个文件或目录。缺卡、缺结局、分号、低龄闹剧、私有触发词或无替代物的申请会拦下。对白和结局回应合计的句号数除以逗号数超过 1.8，或单行至少三个句号且超过该比例，也须复核。没有逗号时分母按一计。
 
-定稿后，结构化作者逐字移录到 [StoryBuilder](../src/domain/quests/seed/StoryBuilder.js)，再选数值、模型和奖励。检查器不替作者猜测剧情，也不自动改句子。要改一个标点也先改定稿。按 [原稿](quest_scripts/examples/splitjaw_contract.story.md) 与 [pack12](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 的对应关系逐篇加回归测试。
+改编稿通过编辑复核后，结构化作者逐字移录到 [StoryBuilder](../src/domain/quests/seed/StoryBuilder.js)，再选数值、模型和奖励。检查器不替作者猜测剧情，也不自动改句子。如需调整文字，先修订对应的改编稿。按 [原稿](quest_scripts/examples/splitjaw_contract.story.md) 与 [pack12](../src/content/quest_packs/seed_v3_exemplars_pack12.js) 的对应关系逐篇加回归测试。
 
 | 故事稿 | 入包位置 |
 |---|---|

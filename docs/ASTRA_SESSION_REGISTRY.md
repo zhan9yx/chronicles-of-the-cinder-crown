@@ -30,6 +30,10 @@
   12. **Turn 11（第十一次原生 Compact `01a27b28-60bd-7b92-bdec-b33a86d0a2df`，带 `model_auto_compact_token_limit=230000` 护栏）**：
       - **22 路并行工作包（`WP-A..WP-V`）独立复审与主线统一合流**：新增 `AtomicWorld.js`、`SessionServices.js`、`RoomPorts.js`、`FamilyCatalog.js`、`FamilyRuntime.js`、`InteriorIntents.js`、`SessionFrame.js`、`ThreeVisualGeometry.js`、`SceneAssets.js`，完整接入主循环/存档切片/联机主机裁决/原子交互与旧库存单次迁移/30 类基础生物族群行为全登记/战斗状态确认投影/任务事实去重信号/Shift+V 冲突仲裁/四端几何缓冲与原型租约，同时 100% 保留新版 Google Skill 展示馆挂钩；
       - **全量验真**：根目录全部自动测试 **724/724 PASS**（含新增 15/15 跨系统集成测试 `atomic-world-integration.test.js` + `turn10b-integration.test.js`）、`L10-04` 5/5、`eng:contracts` 26/26、`eng:packs` 101/2,663 0 违规、`eng:world` 258 卡 30/30 族群行为全通、38 文件双严检 0 错、`build` + `build:pages` 全绿、0 受保护路径改动，并更新 [PRODUCTION_WORKFLOW.md](PRODUCTION_WORKFLOW.md)。
+  13. **Turn 12（第十二次原生 Compact `01a27cdf-6f02-70d3-b56e-f7723d774f48`，带 `model_auto_compact_token_limit=230000` 护栏）**：
+      - **剧情体量标准从“纯字数”彻底重构为“游玩行动 + 因果深度”**：解耦小说阅读长度与任务游玩体量（`micro` 1 次有代价行动、`short` ≥2 次独立行动、`medium` ≥3 次行动且最长因果链 ≥2 步、`long` ≥5 次行动且最长因果链 ≥3 步；单次抉择哪怕写出 5 个结局仍记 1 次，纯交涉与战斗同等计入），落地至 `scripts/engineering/lib/story-world.mjs`、`validate-world.mjs` 与 `tests/world-registry.test.js`；
+      - **正向精简短篇创作 Skill 与独立选稿解耦**：将 [SHORT_STORY_CRAFT_SKILL.md](SHORT_STORY_CRAFT_SKILL.md) 精炼至 **51 行纯正向指导**（砍掉污染上下文的大片禁词表、反面例与强制双结局要求，用 3 段西式剑与魔法生活微样例立住异世界质感），新建 [SHORT_STORY_SELECTION.md](SHORT_STORY_SELECTION.md)（独立编辑先做纯读者选稿，再论改编），同步升级 [SEED_QUEST_AUTHORING_SKILL.md](SEED_QUEST_AUTHORING_SKILL.md) 至 v4.1 及 [REGISTRY_AND_SESSION3.md](world_bible/REGISTRY_AND_SESSION3.md)；
+      - **示范稿重构与全量验真**：以半身人测绘搭档、骑士靴、回城卷轴与外礁退潮救援彻底重写 [晾盐人的工钱.md](quest_stories/海岸/晾盐人的工钱.md)（1,871 汉字，新标准定级 `micro`，保留待选稿状态），根目录全部测试 **727/727 PASS**、双严检 0 错、`eng:world` / `eng:quests` / `eng:quest-scripts` / `eng:contracts` / `eng:health` / `build:pages` 全绿。
 - **下一次预定复用时机（详见 [NEXT_ASTRA_REVIEW_TODO.md](NEXT_ASTRA_REVIEW_TODO.md)）**：
   1. **实机跑通一段完整游玩闭环**：从城镇招募居民 → 进荒野观察营地生活 → 交涉/开战 → 切换实时/回合制与 1P/3P 视角 → 穿戴装备与存档恢复，打磨实时战斗完整操作界面与桌面 60 FPS 实测；
   2. **Session 2 最终精修（`W02–W13`）与 Session 3 Stage A/B 收官合入后**：对 150 件分流天气/瀑布/表情包接入真实引擎 GPU 粒子/雾场/角色面部状态机，统一接入 `lighting-preview` 光影与 `ui-preview` HUD。

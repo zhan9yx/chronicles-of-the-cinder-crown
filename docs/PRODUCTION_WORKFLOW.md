@@ -11,8 +11,9 @@
 | **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) · [Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
 | **独立生物专场（30 族基础与变体）** | [Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md) · Skills `11–14` · `FamilyCatalog` | 原素材席移交后的指定生物包（每席 **1 只/1 变体**） | `eng:atoms --require family`、`FamilyCoverage` 同机位证据 |
 | **原子构件与交互拆件专波** | [Skill 16](voxel_v3_skills/16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 指定家具/架具包（空架与物品解耦，仅交纯数据 `atomicSpec`） | `eng:atoms --require host/item`、`eng:fused`、争用/读档实测 |
-| **剧情创作：Stage A 纯短篇小说 → 审稿筛选** | [短篇小说创作 Skill](SHORT_STORY_CRAFT_SKILL.md)（独立于任务引擎，先写好小说再择优） | `docs/quest_stories/<主题>/<篇名>.md` + `.world.json` | 独立小说编辑择优门禁（**未过审不进 Stage B**）+ `eng:world -- --stories` |
-| **剧情拆解：Stage B 入选小说入任务包** | [任务拆解 Skill v4.0](SEED_QUEST_AUTHORING_SKILL.md) · [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) | `docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
+| **阶段 A 纯短篇小说** | [短篇创作](SHORT_STORY_CRAFT_SKILL.md)和本篇需要的地方背景 | 写手只交 `docs/quest_stories/<主题>/<篇名>.md`，设定编辑另交 `.world.json` | `eng:world -- --stories` 核对词条和正文，初稿可暂不定级 |
+| **独立选稿** | [选稿页](SHORT_STORY_SELECTION.md) · [录用记录](world_bible/REGISTRY_AND_SESSION3.md) | 独立编辑盲读小说后，在入选稿的旁单填写 `selection` | 摘原句说明为什么值得推荐，核对正文版本。预估体量不代表录用 |
+| **阶段 B 任务改编与入包** | [任务改编 v4.1](SEED_QUEST_AUTHORING_SKILL.md) · [按行动定级](world_bible/REGISTRY_AND_SESSION3.md) | 入选稿旁单、`docs/quest_scripts/**`、`src/content/quest_packs/seed_*.js` | `eng:world`、`eng:quest-scripts`、`eng:quests`、`eng:quest-assets` |
 | **通用世界观与词条注册库维护** | [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) · [语言审校记录](world_bible/HYDROGEN_LORE_PROSE_AUDIT.md) | `src/content/world_registry/{00..40}`、`docs/world_bible/**` | `eng:world`、`tests/world-registry.test.js`（禁 AI 腔/生僻词） |
 | **展馆前端 / 移动端画廊与批注系统** | Google 官方前端设计规范 · `src/dev/showcase/**` | `src/dev/showcase/**`、`src/dev/{assetViewerApp,worldChronicleApp}.js`、`*.html` | `tests/wp/L10-04/*.test.js`、`build:pages`、手机+桌面实拍 |
 
@@ -127,8 +128,8 @@ echo "$out"
 **继续用氢模型，按缺口定向扩充。** 本次实测 258 张卡，首批 30 类全部绑定行为键，麻雀、驴、猪和鸭已齐。两项任务专模均已入库。新版试读仍以实际收件和校验清单为准。
 
 1. 优先补别名、活动地点、可观察行为、反例、物产、取得事件和替代来源。沿用 `cave_spider`、`wild_boar`、`red_fox`、`brook_fish`、`hound` 等既有卡。新增族群先由 Astra 登记定义，编辑核对 species 键与卡片，再跑世界与行为门禁。避免为颜色、地名或职阶另造物种。
-2. Session 3 同步已审版本后，按 [设定与试读](world_bible/REGISTRY_AND_SESSION3.md) 先查卡再写，缺词递交编辑，其他篇继续。沿用 [v3.3](SEED_QUEST_AUTHORING_SKILL.md) 自然中文和零分号，体量按全稿汉字、单线汉字、单线场景三者同时达标。micro 需完整事件，short 1,800 / 900 / 2，medium 4,500 / 2,400 / 4，long 10,000 / 5,200 / 7。
-3. 每个必经条件要能追到已接入的生产者和结果。登记掉落不等于已能拾取，模型有门也不等于可开。未验证的拿取、驯服、掉落或机关只作观察或有替代的支线。真需专模才提任务资产请求，附真实替代品。批准后按既有双阶段流程转包，保留原句。以 `eng:world`、`eng:quest-scripts`、`eng:quests` 与请求清单交叉验收。
+2. Session 3 同步已审设定后，写手按[创作页](SHORT_STORY_CRAFT_SKILL.md)写一篇有完整结局的小说，设定编辑另交词条。独立编辑先读正文，按[选稿页](SHORT_STORY_SELECTION.md)决定是否录用。任务作者只处理录用稿，按[代表路线](world_bible/REGISTRY_AND_SESSION3.md)统计有后果的抉择、挑战和前后影响，字数仅反映阅读量。旧批次收件时逐篇复核，移除缺少行动依据的旧标签即可保留试读。
+3. 每个必经条件要能追到已接入的生产者和结果。登记掉落不等于已能拾取，模型有门也不等于可开。未验证的拿取、驯服、掉落或机关只作观察或有替代的支线。真需专模才提任务资产请求，附真实替代品。由编辑审过新增走向，再按获批的改编稿原句入包。以 `eng:world`、`eng:quest-scripts`、`eng:quests` 与请求清单交叉验收。
 
 ## 过夜监看与交接
 

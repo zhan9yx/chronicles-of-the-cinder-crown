@@ -69,36 +69,101 @@ test('molt event needs weather and tide, credits the real inventory only once',(
   assert.throws(()=>award({...event,eventId:''}),/Invalid/);
 });
 
-test('length, one played route and number of real scenes all constrain the label',()=>{
-  const story=(total,path,count)=>{
-    const route=Array.from({length:count},(_,i)=>'场'+i);
-    const text=route.map((key,i)=>'## '+key+'\n'+'潮'.repeat(i?1:path-count+1)).join('\n')+
-      '\n## 另一结局\n'+'浪'.repeat(total-path)+'<!--不可累计的旁注-->';
-    return measureStory(text,route);
-  };
-  assert.deepEqual(story(1800,900,2),{total:1800,path:900,scale:'short',byLength:'short'});
-  assert.equal(story(1265,1100,3).scale,'micro');
-  assert.equal(story(3350,2740,6).scale,'short');
-  assert.equal(story(5315,2400,4).scale,'medium');
-  assert.equal(story(10000,5200,7).scale,'long');
-  assert.equal(story(11000,2200,7).scale,'short');
-  assert.equal(story(11000,8000,2).scale,'short');
-  assert.throws(()=>measureStory('## 桥\n涨水',['桥','桥']),/重复/);
-  assert.throws(()=>measureStory('## 桥\n涨水',['河']),/不存在/);
+const quotes=['我用通行章换了船票','我请船长带我出港','我替她担保','我烧掉了委托书','我让证人登船'];
+const routeText='# 末班船\n'+quotes.join('。')+'。';
+const decisions=quotes.map((quote,i)=>({
+  quote,kind:'choice',action:quote,alternative:['留在港内','转向陆路','交出船长','保留证据','留下证人'][i],
+  outcome:['失去通行权','离开港口','承担罚金','失去公会保护','证人逃离追捕'][i],
+}));
+const run=play=>measureStory(routeText,[],play);
+
+test('prose length and alternate endings never award play scope, a continuous story needs no headings',()=>{
+  const route=['钟声','启航'];
+  const text='开场\n## 钟声\n'+quotes[0]+'\n## 启航\n潮\n## 留下\n'+'浪'.repeat(12000)+'<!--旁注-->';
+  const reading=measureStory(text,route);
+  assert.equal(reading.path,quotes[0].length+3);
+  assert.equal(reading.total,reading.path+12000);
+  assert.equal(reading.scale,null);
+  assert.equal(measureStory(text,route,decisions.slice(0,1)).scale,'micro');
+  assert.equal(measureStory(routeText+'潮'.repeat(12000),[],decisions.slice(0,1)).scale,'micro');
+  assert.equal(measureStory(routeText).path,measureStory(routeText).total);
+  assert.throws(()=>measureStory(text,[],decisions),/代表路线/);
+  assert.throws(()=>measureStory(text,['钟声','钟声']),/重复/);
+  assert.throws(()=>measureStory(text,['桥']),/不存在/);
+  assert.throws(()=>measureStory(text+'\n## 钟声\n潮',route),/重复/);
+  assert.throws(()=>measureStory(text+'\n## 桥\n<!--空-->', ['桥']),/为空/);
+  for (const quote of ['开场白','钟声','浪','旁注'])
+    assert.throws(()=>measureStory(text,route,[{...decisions[0],quote}]),/引文/);
+});
+
+test('separate decisions or challenges count once, actual downstream obligations determine depth',()=>{
+  const linked=decisions.map((step,i)=>i===2 || i===4?{...step,dependsOn:i-1}:step);
+  const challenge={...decisions[0],kind:'challenge'};
+  assert.equal(run([challenge]).scale,'micro');
+  assert.equal(run([challenge,decisions[1]]).scale,'short');
+  assert.equal(run(decisions).scale,'short');
+  assert.equal(run(linked.slice(0,3)).scale,'medium');
+  assert.equal(run(linked.slice(0,4)).scale,'medium');
+  assert.equal(run([...linked.slice(0,4),{...linked[4],dependsOn:1}]).scale,'medium');
+  const full=run(linked);
+  assert.equal(full.scale,'long');
+  assert.deepEqual([full.choices,full.challenges,full.depth],[5,0,3]);
+  assert.equal(run(linked.map(s=>({...s,kind:'challenge'}))).scale,'long');
+});
+
+test('a route requires verifiable, non-overlapping evidence and earlier dependencies',()=>{
+  const [a,b]=decisions;
+  for (const deps of [0,2,3,-1,1.5,'1',null])
+    assert.throws(()=>run([a,{...b,dependsOn:deps}]),/承接/);
+  for (const change of [{kind:'walk'},{alternative:' '},{outcome:undefined},{combatCount:99}])
+    assert.throws(()=>run([{...a,...change}]),/行动/);
+  for (const change of [{action:a.action+'。'},{outcome:a.outcome},{alternative:b.outcome},{outcome:b.action}])
+    assert.throws(()=>run([a,{...b,...change}]),/重复/);
+  assert.throws(()=>run([b,a]),/引文/);
+  assert.throws(()=>run([a,{...b,quote:'换了船票'}]),/引文/);
+  assert.throws(()=>run([{...a,quote:'我'}]),/引文/);
+  assert.throws(()=>run([]),/行动/);
+});
+
+test('reading, provisional scope, independent selection and quest handoff are distinct states',()=>{
+  const draft={terms:['钱币'],questIds:[]};
+  const {sha256,selected,scale}=checkStory(routeText,draft);
+  assert.equal(scale,null);
+  assert.equal(selected,false);
+  const pitch={...draft,scale:'micro',play:[decisions[0]]};
+  assert.equal(checkStory(routeText,pitch).selected,false);
+  assert.throws(()=>checkStory(routeText,{...draft,scale:'short'}),/play/);
+  assert.throws(()=>checkStory(routeText,{...pitch,scale:'short'}),/micro/);
+  assert.throws(()=>checkStory(routeText,{...draft,play:pitch.play}),/micro/);
+  const selection={author:'writer',editor:'reader',quote:quotes[0],reason:'船票的代价在结尾才显现',sha256};
+  const questIds=['ferry_passage'];
+  assert.equal(checkStory(routeText,{...draft,selection}).selected,true);
+  assert.throws(()=>checkStory(routeText,{...draft,selection,questIds}),/移交/);
+  assert.throws(()=>checkStory(routeText,{...pitch,questIds}),/移交/);
+  for (const bad of [{editor:'WRITER'},{quote:'末班船'},{reason:''},{approved:true}])
+    assert.throws(()=>checkStory(routeText,{...pitch,selection:{...selection,...bad}}),/独立/);
+  const handoff={...pitch,selection,questIds};
+  assert.equal(checkStory(routeText.replaceAll('\n','\r\n'),handoff).selected,true);
+  assert.throws(()=>checkStory(routeText+'新结局',handoff),/复审/);
 });
 
 test('writer uses Chinese only, unregistered coinages and omitted tracked names fail',()=>{
   const example=storyCatalog().find(r=>r.file.endsWith('晾盐人的工钱.md'));
-  assert.ok(example.ids.includes('salt_shell') && example.path<example.total);
-  const text='# 盐场旧账\n# 场\n低潮捡到六方盐晶壳。';
-  const meta={scale:'micro',terms:['灰白六方盐晶壳'],questIds:[]};
-  assert.equal(checkStory(text,meta).scale,'micro');
+  assert.ok(example.ids.includes('salt_shell') && example.ids.includes('return_scroll'));
+  assert.equal(example.path,example.total);
+  assert.deepEqual([example.scale,example.choices,example.challenges],['micro',1,0]);
+  const text='# 盐场旧账\n低潮捡到六方盐晶壳。';
+  const meta={terms:['灰白六方盐晶壳'],questIds:[]};
+  assert.equal(checkStory(text,meta).scale,null);
   assert.throws(()=>checkStory(text,{...meta,terms:['salt_shell']}),/中文/);
   assert.throws(()=>checkStory(text+'〔落日熔金〕',meta),/漏引/);
   assert.throws(()=>checkStory(text,{...meta,terms:['潮汐']}),/专名/);
   assert.throws(()=>checkStory(text+'\uFF1B',meta),/正文/);
   assert.throws(()=>checkStory(text+'隐藏幸运',meta),/Private/);
-  assert.throws(()=>checkStory(text+'村'.repeat(2000),meta),/代表路线/);
+  assert.equal(checkStory(text+'村'.repeat(2000),meta).scale,null);
+  assert.throws(()=>checkStory(text+';',meta),/正文/);
+  assert.throws(()=>checkStory('# 只有标题',meta),/正文/);
+  assert.throws(()=>checkStory(text,{...meta,route:null}),/路线/);
   assert.throws(()=>auditTerms('六方**盐晶壳**',['tide']),/漏引/);
   assert.throws(()=>scriptWorldRefs('- 设定：tide'),/中文/);
   const script=readFileSync('docs/quest_scripts/examples/splitjaw_contract.story.md','utf8');
@@ -137,7 +202,12 @@ test('real handoff requires registered references, edited old quests lose the mi
   assert.throws(()=>gate(changed),/设定清单/);
   old.worldRefs=['ferry'];
   assert.throws(()=>gate(changed),/移交/);
-  const handoff={questIds:[old.id],ids:['ferry'],file:'旧港'};
+  const draft={terms:['渡口'],questIds:[]};
+  const {sha256}=checkStory(routeText,draft);
+  const handoff=checkStory(routeText,{
+    ...draft,questIds:[old.id],play:decisions.slice(0,1),scale:'micro',
+    selection:{author:'writer',editor:'reader',quote:quotes[0],reason:'搭船的代价有了着落',sha256},
+  },'旧港.md');
   assert.throws(()=>gate(changed,[{...handoff,ids:['salt_shell']}]),/漏引/);
   assert.throws(()=>gate(changed,[handoff,handoff]),/重复/);
   assert.equal(gate(changed,[handoff]).linked,7);
