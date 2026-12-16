@@ -23,6 +23,7 @@ import {
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as la34BasaltTidalPearlWorkshop from './la34_basalt_tidal_pearl_workshop.js';
 import * as la34CanoehouseOutriggerBoathall from './la34_canoehouse_outrigger_boathall.js';
+import * as at405FurnMotherOfPearlInlayBench from '../../furnishings/at4_05_furn_mother_of_pearl_inlay_bench.js';
 
 const BLD_VS = 0.06;
 const BLD_ORIGIN_Y = -2.4; // 40 * 0.06 = -2.40m 抗潮玄武岩与珊瑚礁沉箱桩基
@@ -2359,15 +2360,58 @@ function buildLaPelagicSpatial(entry, cfg) {
   };
 }
 
+function atPelagicSpec(mod, span) {
+  const vs = mod?.spec?.voxelSizeMeters ?? 0.02;
+  const spec = mod?.spec?.voxelSizeMeters == null ? Object.freeze({ ...(mod?.spec || {}), voxelSizeMeters: vs }) : mod.spec;
+  return Object.freeze({
+    isAt: true,
+    vs,
+    span: Object.freeze(span),
+    spec,
+    furnishingMeta: mod.furnishingMeta,
+    atomicSpec: mod.atomicSpec,
+    build: (id = mod.entryId, ctx = {}) => {
+      const h = finalizeLaPelagicHandle(mod.build(id, ctx), mod, vs, 0);
+      if (h) {
+        if (!h.furnishingMeta && mod.furnishingMeta) h.furnishingMeta = mod.furnishingMeta;
+        if (!h.atomicSpec && mod.atomicSpec) h.atomicSpec = mod.atomicSpec;
+        if (Array.isArray(h.clothParts) && h.clothParts.some((p) => p && p.tint == null && typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color))) {
+          h.clothParts = Object.freeze(
+            h.clothParts.map((p) =>
+              p && p.tint == null && typeof p.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(p.color)
+                ? Object.freeze({ ...p, tint: Number.parseInt(p.color.slice(1), 16) })
+                : p
+            )
+          );
+        }
+      }
+      return h;
+    },
+  });
+}
+
+function mergePelagicAtSockets(rawSockets, modSockets) {
+  if (!Array.isArray(modSockets)) return rawSockets;
+  const byId = new Map((rawSockets || []).map((s) => [s.id, s]));
+  return Object.freeze(
+    modSockets.map((ms) => {
+      const rs = byId.get(ms.id);
+      if (!rs) return ms;
+      return Object.freeze({
+        ...rs,
+        ...ms,
+        ...(ms.approachLocal ? { approachLocal: Object.freeze({ ...(rs.approachLocal || {}), ...ms.approachLocal }) } : {}),
+        ...(ms.contactLocal ? { contactLocal: Object.freeze({ ...(rs.contactLocal || {}), ...ms.contactLocal }) } : {}),
+        ...(ms.exitLocal ? { exitLocal: Object.freeze({ ...(rs.exitLocal || {}), ...ms.exitLocal }) } : {}),
+      });
+    })
+  );
+}
+
 export const PELAGIC_REGATTA_V3_SPECS = Object.freeze({
   c4_pi_bld_canoehouse_outrigger_boathall: laPelagicSpec(la34CanoehouseOutriggerBoathall, [224, 152, 154]),
   c4_pi_bld_basalt_tidal_pearl_workshop: laPelagicSpec(la34BasaltTidalPearlWorkshop, [163, 147, 113]),
-  c4_pi_furn_mother_of_pearl_inlay_bench: {
-    build: buildMotherOfPearlInlayBenchV3,
-    vs: 0.016,
-    span: [86, 80, 38],
-    supportSurface: INLAY_BENCH_SUPPORT_SURFACE,
-  },
+  c4_pi_furn_mother_of_pearl_inlay_bench: atPelagicSpec(at405FurnMotherOfPearlInlayBench, [80, 72, 34]),
   c4_pi_furn_giant_clam_pearl_lamp_pedestal: {
     build: buildGiantClamPearlLampPedestalV3,
     vs: 0.015,
@@ -2489,20 +2533,31 @@ export function upgradePelagicRegattaEntry(entry) {
     });
   }
 
-  const furnishingMeta = entry.furnishingMeta
+  const furnishingMeta = spec.isAt
     ? Object.freeze({
-        ...entry.furnishingMeta,
+        ...(entry.furnishingMeta || {}),
+        ...(spec.furnishingMeta || {}),
+        interactionSockets: mergePelagicAtSockets(
+          entry.furnishingMeta?.interactionSockets ?? entry.interactionSockets,
+          spec.furnishingMeta?.interactionSockets
+        ),
         colliders,
         heightM: bounds.max.y,
-        ...(spec.supportSurface
-          ? {
-              surfaceTopY: spec.supportSurface.surfaceTopY,
-              supportRects: spec.supportSurface.supportRects,
-              supportSurface: spec.supportSurface,
-            }
-          : {}),
       })
-    : undefined;
+    : entry.furnishingMeta
+      ? Object.freeze({
+          ...entry.furnishingMeta,
+          colliders,
+          heightM: bounds.max.y,
+          ...(spec.supportSurface
+            ? {
+                surfaceTopY: spec.supportSurface.surfaceTopY,
+                supportRects: spec.supportSurface.supportRects,
+                supportSurface: spec.supportSurface,
+              }
+            : {}),
+        })
+      : undefined;
 
   const attachmentProfile = entry.attachmentProfile
     ? Object.freeze({
@@ -2549,6 +2604,7 @@ export function upgradePelagicRegattaEntry(entry) {
     ...(laSpatial ? { allowSubmergedBelowZero: laSpatial.allowSubmergedBelowZero, ...(laSpatial.foundationMeta ? { foundationMeta: laSpatial.foundationMeta } : {}), ...laSpatial.extra } : {}),
     ...(buildingMeta ? { buildingMeta } : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(spec.isAt ? { spec: spec.spec, atomicSpec: spec.atomicSpec, ...(spec.spec?.waterBasin ? { waterBasin: spec.spec.waterBasin } : {}) } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...vesselFields,
     buildVisual(ctx = {}) {

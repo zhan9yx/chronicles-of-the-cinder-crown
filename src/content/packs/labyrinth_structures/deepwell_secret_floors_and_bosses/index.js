@@ -53,6 +53,8 @@ import * as la39PrecursorWayfinderStele from './la39_precursor_wayfinder_stele.j
 import * as la40RunicPivotStonewall from './la40_runic_pivot_stonewall.js';
 import * as la40StalactiteCurtainArch from './la40_stalactite_curtain_arch.js';
 import * as la40StarRefractionPlinth from './la40_star_refraction_plinth.js';
+import * as at208DwsStrBronzeHydroHatch from './at2_08_dws_str_bronze_hydro_hatch.js';
+import * as at209DwsStrMinecartSwitchTurnout from './at2_09_dws_str_minecart_switch_turnout.js';
 
 export const PACK_ID = 'pack_c9_deepwell_secret_floors_and_bosses';
 export const PACK_VERSION = '1.0.0';
@@ -816,11 +818,103 @@ const LA_C9_SECRET_SPECS = Object.freeze({
   c9_dws_str_star_refraction_plinth: laC9SecretSpec(la40StarRefractionPlinth, [173, 185, 173]),
 });
 
+function atC9SecretSpec(mod, span) {
+  const vs = mod?.spec?.voxelSizeMeters ?? 0.025;
+  const spec = mod?.spec?.voxelSizeMeters == null ? Object.freeze({ ...(mod?.spec || {}), voxelSizeMeters: vs }) : mod.spec;
+  return Object.freeze({
+    isAt: true,
+    vs,
+    span: Object.freeze(span),
+    spec,
+    furnishingMeta: mod.furnishingMeta,
+    atomicSpec: mod.atomicSpec,
+    build: (id = mod.entryId, ctx = {}) => {
+      const h = finalizeLaC9SecretHandle(mod.build(id, ctx), mod, vs, 0);
+      if (h) {
+        if (!h.furnishingMeta && mod.furnishingMeta) h.furnishingMeta = mod.furnishingMeta;
+        if (!h.atomicSpec && mod.atomicSpec) h.atomicSpec = mod.atomicSpec;
+      }
+      return h;
+    },
+  });
+}
+
+function upgradeAtC9SecretEntry(entry, cfg) {
+  const [w, h, d] = cfg.span.map((n) => C9Secret_r5(n * cfg.vs));
+  const halfW = C9Secret_r5(w * 0.5);
+  const halfD = C9Secret_r5(d * 0.5);
+  const bounds = Object.freeze({
+    min: Object.freeze({ x: -halfW, y: 0, z: -halfD }),
+    max: Object.freeze({ x: halfW, y: h, z: halfD }),
+  });
+  const baseCol = entry.colliders?.[0] ?? { kind: 'aabb', layerMask: 1, ownerId: entry.id, floorId: 0, revision: 1, tag: 'deepwell_secret_shortcut' };
+  const colliders = Object.freeze([
+    Object.freeze({
+      ...baseCol,
+      id: `${entry.id}_at_solid`,
+      isTrigger: false,
+      bounds,
+    }),
+  ]);
+  const baseBm = entry.buildingMeta;
+  const buildingMeta = baseBm
+    ? Object.freeze({
+        ...baseBm,
+        stories: 1,
+        foundationSkirtDepthM: 0,
+        floors: Object.freeze([
+          Object.freeze({
+            ...(baseBm.floors?.[0] || { id: `${entry.id}_floor_0`, kind: 'floor', floorId: 0, walkable: true }),
+            minX: -halfW,
+            maxX: halfW,
+            minZ: -halfD,
+            maxZ: halfD,
+            y: 0,
+          }),
+        ]),
+        colliders,
+        portals: Object.freeze(
+          (baseBm.portals || []).map((p, idx) =>
+            idx === 0
+              ? Object.freeze({
+                  ...p,
+                  position: Object.freeze({ x: 0, y: 0, z: halfD }),
+                })
+              : p
+          )
+        ),
+        zeroFloatingVoxelsVerified: true,
+      })
+    : undefined;
+  const furnishingMeta = Object.freeze({
+    ...(cfg.furnishingMeta || {}),
+    colliders,
+    heightM: h,
+  });
+  return upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+    allowSubmergedBelowZero: false,
+    bounds,
+    colliders,
+    ...(buildingMeta ? { buildingMeta } : {}),
+    furnishingMeta,
+    atomicSpec: cfg.atomicSpec,
+    spec: cfg.spec,
+    ...(cfg.spec?.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+  });
+}
+
+const AT_C9_SECRET_SPECS = Object.freeze({
+  c9_dws_str_bronze_hydro_hatch: atC9SecretSpec(at208DwsStrBronzeHydroHatch, [81, 54, 79]),
+  c9_dws_str_minecart_switch_turnout: atC9SecretSpec(at209DwsStrMinecartSwitchTurnout, [110, 74, 102]),
+});
+
 export const SECRET_SHORTCUT_ENTRIES = Object.freeze(
   SECRET_SHORTCUT_SPECS.map((spec) => {
     const raw = materializeStructureEntry(spec);
     const laCfg = LA_C9_SECRET_SPECS[spec.id];
     if (laCfg) return upgradeLaC9SecretEntry(raw, laCfg);
+    const atCfg = AT_C9_SECRET_SPECS[spec.id];
+    if (atCfg) return upgradeAtC9SecretEntry(raw, atCfg);
     return upgradePart3DeepwellEntry(upgradePart1DeepwellEntry(raw));
   })
 );

@@ -23,6 +23,7 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as at403ExpeditionTwoWheelCart from '../../furnishings/at4_03_expedition_two_wheel_cart.js';
 
 /* ============================================================================
  * Quantized Directional Surface Painters (Zero Random RGB Speckle)
@@ -1954,6 +1955,137 @@ function buildExpeditionTwoWheelCart(id, ctx) {
  * Measured Tight LOD0 Spans & Contract-Compliant Part-2 Entry Upgrader
  * ========================================================================== */
 
+const C11P2_AT_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const C11P2_r5 = (n) => +n.toFixed(5);
+
+function finalizeAtC11P2Handle(handle, mod, defaultVs = 0.02, defaultGrade = 0) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = C11P2_r5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = C11P2_r5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = C11P2_r5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = C11P2_r5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seenPos.has(arr)) {
+          seenPos.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+          seenBounds.add(bb);
+          bb.min.y = C11P2_r5(bb.min.y + targetMinY);
+          bb.max.y = C11P2_r5(bb.max.y + targetMinY);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec) handle.spec = mod?.spec ?? Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({ ...handle.spec, voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs, grade: handle.spec.grade ?? gradeCells });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (!handle.furnishingMeta && mod?.furnishingMeta) handle.furnishingMeta = mod.furnishingMeta;
+  if (!handle.atomicSpec && mod?.atomicSpec) handle.atomicSpec = mod.atomicSpec;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && C11P2_AT_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({ position: Object.freeze([p.cx, p.cy, p.cz]), size: Object.freeze([p.w, p.h]), rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]), tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function atC11P2Spec(mod, span) {
+  const vs = mod?.spec?.voxelSizeMeters ?? 0.02;
+  const spec = mod?.spec?.voxelSizeMeters == null ? Object.freeze({ ...(mod?.spec || {}), voxelSizeMeters: vs }) : mod.spec;
+  return Object.freeze({
+    isAt: true,
+    vs,
+    span: Object.freeze(span),
+    spec,
+    furnishingMeta: mod.furnishingMeta,
+    atomicSpec: mod.atomicSpec,
+    build: (id = mod.entryId, ctx = {}) => finalizeAtC11P2Handle(mod.build(id, ctx), mod, vs, 0),
+  });
+}
+
 export const PART2_DEEPWELL_V3_CONFIGS = Object.freeze({
   // Group A: 13 Puzzle Altars & Expedition Camp Facilities (`small_props_culinary_relics`)
   c11_trp_triband_concentric_dial: {
@@ -2033,11 +2165,7 @@ export const PART2_DEEPWELL_V3_CONFIGS = Object.freeze({
     vs: 0.032,
     span: [82, 92, 72],
   },
-  c11_trp_expedition_two_wheel_cart: {
-    build: buildExpeditionTwoWheelCart,
-    vs: 0.032,
-    span: [56, 55, 83],
-  },
+  c11_trp_expedition_two_wheel_cart: atC11P2Spec(at403ExpeditionTwoWheelCart, [61, 55, 90]),
 });
 
 export const PART2_ASSIGNED_IDS = Object.freeze(Object.keys(PART2_DEEPWELL_V3_CONFIGS));
@@ -2046,5 +2174,21 @@ export function upgradeC11DeepwellPart2Entry(entry) {
   if (!entry || typeof entry !== 'object') return entry;
   const spec = PART2_DEEPWELL_V3_CONFIGS[entry.id];
   if (!spec) return entry;
+  if (spec.isAt) {
+    const heightM = C11P2_r5(spec.span[1] * spec.vs);
+    const upgraded = upgrade(entry, spec.build, spec.vs, spec.span, {
+      spec: spec.spec,
+      atomicSpec: spec.atomicSpec,
+      ...(spec.spec?.waterBasin ? { waterBasin: spec.spec.waterBasin } : {}),
+    });
+    return Object.freeze({
+      ...upgraded,
+      furnishingMeta: Object.freeze({
+        ...(spec.furnishingMeta || {}),
+        colliders: upgraded.colliders,
+        heightM,
+      }),
+    });
+  }
   return upgrade(entry, spec.build, spec.vs, spec.span);
 }

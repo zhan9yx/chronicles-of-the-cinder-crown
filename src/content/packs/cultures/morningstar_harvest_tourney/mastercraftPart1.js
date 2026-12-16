@@ -40,6 +40,7 @@ import {
 } from '../../../../core/VoxelV3SurfaceCraft.js';
 import * as la34RoyalJoustingGrandstandPavilion from './la34_royal_jousting_grandstand_pavilion.js';
 import * as la34SunwheatBakeryTeahouse from './la34_sunwheat_bakery_teahouse.js';
+import * as at209MsFurnHeraldicLanceArmorRack from './at2_09_ms_furn_heraldic_lance_armor_rack.js';
 
 const MAT_MATTE = 1;
 const MAT_METAL = 'forged_metal';
@@ -2423,6 +2424,49 @@ function upgradeLaMorningstarEntry(entry, cfg) {
   });
 }
 
+function atMorningstarSpec(mod, span) {
+  const vs = mod?.spec?.voxelSizeMeters ?? 0.017;
+  const spec = mod?.spec?.voxelSizeMeters == null ? Object.freeze({ ...(mod?.spec || {}), voxelSizeMeters: vs }) : mod.spec;
+  return Object.freeze({
+    isAt: true,
+    vs,
+    span: Object.freeze(span),
+    spec,
+    furnishingMeta: mod.furnishingMeta,
+    atomicSpec: mod.atomicSpec,
+    build: (id = mod.entryId, ctx = {}) => {
+      const h = finalizeLaMorningstarHandle(mod.build(id, ctx), mod, vs, 0);
+      if (h) {
+        if (!h.furnishingMeta && mod.furnishingMeta) h.furnishingMeta = mod.furnishingMeta;
+        if (!h.atomicSpec && mod.atomicSpec) h.atomicSpec = mod.atomicSpec;
+      }
+      return h;
+    },
+  });
+}
+
+function upgradeAtMorningstarEntry(entry, cfg) {
+  const heightM = Morningstar_r5(cfg.span[1] * cfg.vs);
+  const furnishingMeta = Object.freeze({
+    ...(entry.furnishingMeta || {}),
+    ...(cfg.furnishingMeta || {}),
+    heightM,
+  });
+  const upgraded = upgrade(entry, cfg.build, cfg.vs, cfg.span, {
+    spec: cfg.spec,
+    atomicSpec: cfg.atomicSpec,
+    ...(cfg.spec?.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}),
+    furnishingMeta,
+  });
+  return Object.freeze({
+    ...upgraded,
+    furnishingMeta: Object.freeze({
+      ...furnishingMeta,
+      colliders: upgraded.colliders,
+    }),
+  });
+}
+
 export const MORNINGSTAR_TOURNEY_V3_SPECS = Object.freeze({
   c4_ms_bld_royal_jousting_grandstand_pavilion: laMorningstarSpec(la34RoyalJoustingGrandstandPavilion, [153, 180, 141]),
   c4_ms_prem_sunwheat_bakery_teahouse: laMorningstarSpec(la34SunwheatBakeryTeahouse, [164, 189, 145]),
@@ -2431,11 +2475,7 @@ export const MORNINGSTAR_TOURNEY_V3_SPECS = Object.freeze({
     vs: 0.017,
     span: [77, 116, 61],
   },
-  c4_ms_furn_heraldic_lance_armor_rack: {
-    build: buildHeraldicLanceArmorRack,
-    vs: 0.017,
-    span: [83, 126, 37],
-  },
+  c4_ms_furn_heraldic_lance_armor_rack: atMorningstarSpec(at209MsFurnHeraldicLanceArmorRack, [88, 121, 36]),
   c4_ms_garment_tourney_champion_plate_cuirass: {
     build: buildTourneyChampionCuirass,
     vs: 0.009,
@@ -2482,6 +2522,7 @@ export function upgradeMorningstarTourneyEntry(entry) {
   const cfg = MORNINGSTAR_TOURNEY_V3_SPECS[entry.id];
   if (!cfg) return entry;
   if (cfg.isLa) return upgradeLaMorningstarEntry(entry, cfg);
+  if (cfg.isAt) return upgradeAtMorningstarEntry(entry, cfg);
 
   const overrides = {};
   if (entry.category === 'building') {

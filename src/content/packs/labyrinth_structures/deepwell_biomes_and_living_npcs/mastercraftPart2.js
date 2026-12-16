@@ -19,6 +19,7 @@ import {
   strand,
   upgrade,
 } from '../../../../core/VoxelV3SurfaceCraft.js';
+import * as fw02DarkRiverFerry from './fw_02_dark_river_ferry.js';
 
 const MAT_METAL = 'forged_metal';
 const MAT_GLOW = 'emissive_lamp';
@@ -1447,6 +1448,167 @@ function buildDwHundredthThreshold(id, ctx) {
  * 4. PART 2 V3 REGISTRY & UPGRADE ADAPTER (24 / 24 -> 48 / 48 FULL PACK V3!)
  * ========================================================================== */
 
+const C7P2_FW_KINETIC_MODES = new Set(['rotate', 'oscillate', 'clock', 'gear', 'actuator']);
+const C7P2_r5 = (n) => +n.toFixed(5);
+
+// Turn 14 3D waterLayout v2 measured from fw_02_dark_river_ferry DARK_RIVER_BASIN
+// (channel voxels x=71..153, z=2..121 -> local x in [-0.35, 3.75], z in [-2.95, 2.95], floorY=0.2, waterY=0.575, rimY=0.9).
+const FW02_DARK_RIVER_FERRY_WATER_LAYOUT = Object.freeze({
+  version: 2,
+  pools: Object.freeze([
+    Object.freeze({
+      id: 'dark_river_channel',
+      outlineXZ: Object.freeze([
+        Object.freeze([-0.35, -2.95]),
+        Object.freeze([3.75, -2.95]),
+        Object.freeze([3.75, 2.95]),
+        Object.freeze([-0.35, 2.95]),
+      ]),
+      bottomY: 0.2,
+      levelY: 0.575,
+      rimY: 0.9,
+      waveM: 0.022,
+    }),
+  ]),
+  flows: Object.freeze([]),
+});
+
+function finalizeFwC7P2Handle(handle, mod, defaultVs = 0.05, defaultGrade = 0, waterLayout = null) {
+  if (!handle) return handle;
+  const targetMinY = handle.bounds?.min?.y;
+  const allBuffers = [
+    ...(Array.isArray(handle.buffers) ? handle.buffers : []),
+    ...(Array.isArray(handle.object3D?.buffers) ? handle.object3D.buffers : []),
+  ];
+  if (Number.isFinite(targetMinY) && targetMinY < -0.01 && allBuffers.length > 0) {
+    let bufMinY = Infinity;
+    const scanSeen = new Set();
+    for (const buf of allBuffers) {
+      const pos = buf?.positions;
+      if (!pos || scanSeen.has(pos)) continue;
+      scanSeen.add(pos);
+      for (let i = 1; i < pos.length; i += 3) {
+        if (pos[i] < bufMinY) bufMinY = pos[i];
+      }
+    }
+    if (Number.isFinite(bufMinY) && bufMinY > -0.01) {
+      const seenPos = new Set();
+      const seenBounds = new Set();
+      for (const buf of allBuffers) {
+        const pos = buf?.positions;
+        if (pos && !seenPos.has(pos)) {
+          seenPos.add(pos);
+          for (let i = 1; i < pos.length; i += 3) pos[i] += targetMinY;
+        }
+        if (buf?.bounds?.min && buf?.bounds?.max && !seenBounds.has(buf.bounds) && buf.bounds.min.y > -0.01) {
+          seenBounds.add(buf.bounds);
+          buf.bounds.min.y = C7P2_r5(buf.bounds.min.y + targetMinY);
+          buf.bounds.max.y = C7P2_r5(buf.bounds.max.y + targetMinY);
+        }
+      }
+      if (handle.object3D?.bounds?.min && !seenBounds.has(handle.object3D.bounds) && handle.object3D.bounds.min.y > -0.01) {
+        handle.object3D.bounds.min.y = C7P2_r5(handle.object3D.bounds.min.y + targetMinY);
+        handle.object3D.bounds.max.y = C7P2_r5(handle.object3D.bounds.max.y + targetMinY);
+      }
+      for (const child of handle.object3D?.children || []) {
+        const arr = child?.geometry?.attributes?.position?.array;
+        if (arr && !seenPos.has(arr)) {
+          seenPos.add(arr);
+          for (let i = 1; i < arr.length; i += 3) arr[i] += targetMinY;
+        }
+        const bb = child?.geometry?.boundingBox;
+        if (bb?.min && bb?.max && !seenBounds.has(bb) && bb.min.y > -0.01) {
+          seenBounds.add(bb);
+          bb.min.y = C7P2_r5(bb.min.y + targetMinY);
+          bb.max.y = C7P2_r5(bb.max.y + targetMinY);
+        }
+      }
+    }
+  }
+  handle.groundOffsetY = 0;
+  const modSpec = mod?.spec || {};
+  const vs = modSpec.voxelSizeMeters ?? modSpec.voxelSize ?? defaultVs;
+  const gradeCells = modSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? defaultGrade;
+  if (!handle.spec) handle.spec = mod?.spec ?? Object.freeze({ voxelSizeMeters: vs, grade: gradeCells });
+  else if (handle.spec.voxelSizeMeters == null || handle.spec.grade == null) {
+    handle.spec = Object.freeze({ ...handle.spec, voxelSizeMeters: handle.spec.voxelSizeMeters ?? vs, grade: handle.spec.grade ?? gradeCells });
+  }
+  if (!handle.facadePlan) handle.facadePlan = mod?.facadePlan ?? Object.freeze({ grade: gradeCells });
+  if (!handle.interiorMeta) handle.interiorMeta = mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) });
+  if (waterLayout) handle.waterLayout = waterLayout;
+  if (Array.isArray(handle.kineticParts) && handle.kineticParts.length > 0) {
+    const childNames = new Set();
+    const walk = (node) => {
+      if (!node) return;
+      if (node !== handle.object3D && node.name) childNames.add(node.name);
+      for (const child of node.children || []) walk(child);
+    };
+    walk(handle.object3D);
+    const valid = handle.kineticParts.filter(
+      (p) => p && typeof p.node === 'string' && C7P2_FW_KINETIC_MODES.has(p.mode) && Array.isArray(p.axis) && p.axis.length === 3 && childNames.has(p.node)
+    );
+    if (valid.length !== handle.kineticParts.length) {
+      handle.kineticMetadata = handle.kineticParts;
+      handle.kineticParts = valid;
+    }
+  }
+  if (Array.isArray(handle.glassPanes) && handle.glassPanes.some((p) => p && !Array.isArray(p.position) && Number.isFinite(p.cx))) {
+    handle.glassPanes = Object.freeze(
+      handle.glassPanes.map((p) =>
+        p && !Array.isArray(p.position) && Number.isFinite(p.cx)
+          ? Object.freeze({ position: Object.freeze([p.cx, p.cy, p.cz]), size: Object.freeze([p.w, p.h]), rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]), tint: p.tint ?? p.tintHex ?? p.colorHex ?? 0xffffff })
+          : p
+      )
+    );
+  }
+  if (
+    Array.isArray(handle.clothParts) &&
+    handle.clothParts.some((p) => p && ((!Array.isArray(p.position) && Number.isFinite(p.cx)) || (p.pin && p.pin !== 'top' && p.pin !== 'left')))
+  ) {
+    handle.clothParts = Object.freeze(
+      handle.clothParts.map((p, idx) => {
+        if (!p) return p;
+        if (!Array.isArray(p.position) && Number.isFinite(p.cx)) {
+          return Object.freeze({
+            position: Object.freeze([p.cx, p.cy, p.cz]),
+            size: Object.freeze([p.w, p.h]),
+            rotation: Object.freeze([p.rotX ?? 0, p.rotY ?? 0, p.rotZ ?? 0]),
+            tint: p.tint ?? p.colorHex ?? p.tintHex ?? 0x962626,
+            pin: p.pin === 'left' ? 'left' : 'top',
+            amplitude: Number.isFinite(p.amplitude) ? p.amplitude : 0.08,
+            phase: Number.isFinite(p.phase) ? p.phase : +(idx * 0.71).toFixed(2),
+          });
+        }
+        return p.pin && p.pin !== 'top' && p.pin !== 'left' ? Object.freeze({ ...p, pin: 'top' }) : p;
+      })
+    );
+  }
+  return handle;
+}
+
+function fwC7P2Spec(mod, span, waterLayout = null) {
+  const rawSpec = mod?.spec || {};
+  const vs = rawSpec.voxelSizeMeters ?? rawSpec.voxelSize ?? 0.05;
+  const gradeCells = rawSpec.grade ?? mod?.facadePlan?.grade ?? mod?.interiorMeta?.plan?.grade ?? 0;
+  const spec = rawSpec.voxelSizeMeters == null || rawSpec.grade == null
+    ? Object.freeze({ ...rawSpec, voxelSizeMeters: vs, grade: gradeCells })
+    : rawSpec;
+  return Object.freeze({
+    isFw: true,
+    vs,
+    gradeCells,
+    span: Object.freeze(span),
+    spec,
+    facadePlan: mod?.facadePlan ?? Object.freeze({ grade: gradeCells }),
+    interiorMeta: mod?.interiorMeta ?? Object.freeze({ plan: Object.freeze({ grade: gradeCells }) }),
+    ...(waterLayout ? { waterLayout } : {}),
+    build: (idOrCtx, ctx = {}) => {
+      const actualCtx = typeof idOrCtx === 'object' && idOrCtx !== null ? idOrCtx : ctx;
+      return finalizeFwC7P2Handle(mod.build(actualCtx), mod, vs, gradeCells, waterLayout);
+    },
+  });
+}
+
 export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   // Group A: 6 People-First Living NPC Quest Token Micro-Sculptures (`small_props_culinary_relics`)
   c7_dw_npc_orphan_ore_crystal: { vs: 0.0066, span: [73, 69, 61], build: buildNpcOrphanOreCrystal },
@@ -1460,7 +1622,7 @@ export const PART2_MASTERCRAFT_SPECS = Object.freeze({
   c7_dw_weathered_wellhead_steps: { vs: 0.036, span: [83, 84, 79], build: buildDwWeatheredWellheadSteps },
   c7_dw_bronze_bell_echo_gallery: { vs: 0.035, span: [80, 84, 60], build: buildDwBronzeBellEchoGallery },
   c7_dw_white_salt_crystal_slope: { vs: 0.034, span: [75, 73, 72], build: buildDwWhiteSaltCrystalSlope },
-  c7_dw_dark_river_ferry_crossing: { vs: 0.035, span: [86, 68, 77], build: buildDwDarkRiverFerryCrossing },
+  c7_dw_dark_river_ferry_crossing: fwC7P2Spec(fw02DarkRiverFerry, [152, 102, 120], FW02_DARK_RIVER_FERRY_WATER_LAYOUT),
   c7_dw_giant_root_trestle_span: { vs: 0.036, span: [89, 76, 64], build: buildDwGiantRootTrestleSpan },
   c7_dw_fluorite_star_vault_cavern: { vs: 0.036, span: [85, 79, 76], build: buildDwFluoriteStarVaultCavern },
   c7_dw_rusted_armor_war_causeway: { vs: 0.035, span: [86, 76, 56], build: buildDwRustedArmorWarCauseway },
@@ -1527,6 +1689,15 @@ export function upgradeDeepwellPart2Entry(entry) {
       allowSubmergedBelowZero: true,
       bounds,
       ...(colliders ? { colliders: Object.freeze(colliders) } : {}),
+    });
+  }
+  if (spec.isFw) {
+    return upgrade(entry, spec.build, spec.vs, spec.span, {
+      spec: spec.spec,
+      facadePlan: spec.facadePlan,
+      interiorMeta: spec.interiorMeta,
+      ...(spec.spec?.waterBasin ? { waterBasin: spec.spec.waterBasin } : {}),
+      ...(spec.waterLayout ? { waterLayout: spec.waterLayout } : {}),
     });
   }
   return upgrade(entry, spec.build, spec.vs, spec.span);

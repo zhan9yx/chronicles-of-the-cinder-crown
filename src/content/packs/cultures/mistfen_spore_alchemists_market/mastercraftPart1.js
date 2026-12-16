@@ -22,6 +22,7 @@ import { rig } from '../../../../core/VoxelV3RigKernel.js';
 import { MISTFEN_POLITY_ID } from './mistfenMarketSpecs.js';
 import * as la34FloatingBambooHerbBazaar from './la34_floating_bamboo_herb_bazaar.js';
 import * as la34AlembicElixirApothecarion from './la34_alembic_elixir_apothecarion.js';
+import * as at405FurnCopperGourdAlembicStill from './at4_05_furn_copper_gourd_alembic_still.js';
 
 export { MASTER };
 
@@ -3129,6 +3130,45 @@ function buildLaMistfenSpatial(entry, cfg) {
   };
 }
 
+function atMistfenSpec(mod, span) {
+  const vs = mod?.spec?.voxelSizeMeters ?? 0.02;
+  const spec = mod?.spec?.voxelSizeMeters == null ? Object.freeze({ ...(mod?.spec || {}), voxelSizeMeters: vs }) : mod.spec;
+  return Object.freeze({
+    isAt: true,
+    vs,
+    span: Object.freeze(span),
+    spec,
+    furnishingMeta: mod.furnishingMeta,
+    atomicSpec: mod.atomicSpec,
+    build: (id = mod.entryId, ctx = {}) => {
+      const h = finalizeLaMistfenHandle(mod.build(id, ctx), mod, vs, 0);
+      if (h) {
+        if (!h.furnishingMeta && mod.furnishingMeta) h.furnishingMeta = mod.furnishingMeta;
+        if (!h.atomicSpec && mod.atomicSpec) h.atomicSpec = mod.atomicSpec;
+      }
+      return h;
+    },
+  });
+}
+
+function mergeMistfenAtSockets(rawSockets, modSockets) {
+  if (!Array.isArray(modSockets)) return rawSockets;
+  const byId = new Map((rawSockets || []).map((s) => [s.id, s]));
+  return Object.freeze(
+    modSockets.map((ms) => {
+      const rs = byId.get(ms.id);
+      if (!rs) return ms;
+      return Object.freeze({
+        ...rs,
+        ...ms,
+        ...(ms.approachLocal ? { approachLocal: Object.freeze({ ...(rs.approachLocal || {}), ...ms.approachLocal }) } : {}),
+        ...(ms.contactLocal ? { contactLocal: Object.freeze({ ...(rs.contactLocal || {}), ...ms.contactLocal }) } : {}),
+        ...(ms.exitLocal ? { exitLocal: Object.freeze({ ...(rs.exitLocal || {}), ...ms.exitLocal }) } : {}),
+      });
+    })
+  );
+}
+
 export const MISTFEN_MARKET_V3_SPECS = Object.freeze({
   c4_mf_bld_floating_bamboo_herb_bazaar: laMistfenSpec(la34FloatingBambooHerbBazaar, [211, 141, 148]),
   c4_mf_prem_alembic_elixir_apothecarion: laMistfenSpec(la34AlembicElixirApothecarion, [137, 170, 125]),
@@ -3137,11 +3177,7 @@ export const MISTFEN_MARKET_V3_SPECS = Object.freeze({
     vs: 0.0160,
     span: [126, 104, 40],
   },
-  c4_mf_furn_copper_gourd_alembic_still: {
-    build: buildCopperGourdAlembicStillV3,
-    vs: 0.0150,
-    span: [88, 91, 38],
-  },
+  c4_mf_furn_copper_gourd_alembic_still: atMistfenSpec(at405FurnCopperGourdAlembicStill, [70, 84, 29]),
   c4_mf_garment_veiled_bamboo_apothecary_hat: {
     build: buildVeiledBambooApothecaryHatV3,
     vs: 0.0065,
@@ -3314,15 +3350,26 @@ export function upgradeMistfenMarketEntry(entry) {
     );
   }
 
-  const furnOverride = MISTFEN_FURNISHING_V32_OVERRIDES[entry.id] || null;
-  const furnishingMeta = entry.furnishingMeta
+  const furnOverride = cfg.isAt ? null : (MISTFEN_FURNISHING_V32_OVERRIDES[entry.id] || null);
+  const furnishingMeta = cfg.isAt
     ? Object.freeze({
-        ...entry.furnishingMeta,
-        ...(furnOverride || {}),
+        ...(entry.furnishingMeta || {}),
+        ...(cfg.furnishingMeta || {}),
+        interactionSockets: mergeMistfenAtSockets(
+          entry.furnishingMeta?.interactionSockets ?? entry.interactionSockets,
+          cfg.furnishingMeta?.interactionSockets
+        ),
         colliders,
         heightM: bounds.max.y,
       })
-    : undefined;
+    : entry.furnishingMeta
+      ? Object.freeze({
+          ...entry.furnishingMeta,
+          ...(furnOverride || {}),
+          colliders,
+          heightM: bounds.max.y,
+        })
+      : undefined;
 
   const gripSockets = MISTFEN_GRIP_SOCKETS[entry.id] || undefined;
 
@@ -3397,6 +3444,7 @@ export function upgradeMistfenMarketEntry(entry) {
         }
       : {}),
     ...(furnishingMeta ? { furnishingMeta } : {}),
+    ...(cfg.isAt ? { spec: cfg.spec, atomicSpec: cfg.atomicSpec, ...(cfg.spec?.waterBasin ? { waterBasin: cfg.spec.waterBasin } : {}) } : {}),
     ...(gripSockets ? { gripSockets } : {}),
     ...(attachmentProfile ? { attachmentProfile } : {}),
     ...(creatureMeta ? { creatureMeta } : {}),
