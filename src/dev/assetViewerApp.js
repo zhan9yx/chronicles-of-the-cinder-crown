@@ -17,6 +17,8 @@ import { facadeSurvey } from '../core/FacadeSurvey.js';
 import {standard} from '../core/VoxelV3Standards.js';
 import { packSources, readDescriptor, selectSources } from '../core/asset_runtime/PackSources.js';
 import { GalleryExperienceController } from './showcase/GalleryExperienceController.js';
+import { GalleryBackdropDiorama } from './showcase/GalleryBackdropDiorama.js';
+import { StageActionBarController } from './showcase/StageActionBar.js';
 
 export const DOMAIN_LABELS_ZH = Object.freeze({
   all: '全部',
@@ -184,73 +186,127 @@ export const CRAFT_FILTER_OPTIONS = Object.freeze([
 ]);
 
 /**
- * Studio lighting presets (pure Three.js directional + hemisphere lighting,
- * zero postprocessing haze, clean calibrated shadow bias).
+ * Bright natural & studio lighting presets (pure Three.js directional + hemisphere
+ * lighting + gradient sky dome, zero postprocessing haze, calibrated shadow bias).
  */
 export const STUDIO_LIGHT_PRESETS = Object.freeze([
   Object.freeze({
     id: 'daylight_workshop',
     label: '白昼工坊',
-    bg: 0x1e1b17,
-    hemiSky: 0xe6f0ff,
-    hemiGround: 0x463a2e,
-    hemiInt: 1.08,
-    sunColor: 0xfff3de,
-    sunInt: 1.72,
-    sunPos: Object.freeze([12, 21, 14]),
-    rimColor: 0x86b8f5,
-    rimInt: 0.58,
-    rimPos: Object.freeze([-13, 10, -12]),
-    exposure: 1.06,
-    gridMajor: 0x5c4d3c,
-    gridMinor: 0x332b22,
-    gridAxis: 0xb98f4d,
-    shadowOpacity: 0.34,
+    bg: 0xcce8fd,
+    skyZenith: 0x6db3ee,
+    skyMid: 0x9fd0f8,
+    skyHorizon: 0xd9eeff,
+    skyGround: 0xb7cb9f,
+    skySunGlow: 0xfff8e2,
+    skySunGlowStrength: 0.24,
+    fogColor: 0xd6ecfd,
+    fogNear: 50,
+    fogFar: 138,
+    showDioramaDefault: true,
+    hemiSky: 0xe6f3ff,
+    hemiGround: 0x869a68,
+    hemiInt: 1.18,
+    sunColor: 0xfff6e5,
+    sunInt: 2.1,
+    sunPos: Object.freeze([14, 24, 15]),
+    rimColor: 0xb6dcff,
+    rimInt: 0.56,
+    rimPos: Object.freeze([-14, 12, -12]),
+    exposure: 1.04,
+    gridMajor: 0xa4a796,
+    gridMinor: 0xc5c6b6,
+    gridAxis: 0xb68646,
+    shadowOpacity: 0.32,
   }),
   Object.freeze({
-    id: 'golden_dusk', hour: 19,
+    id: 'golden_dusk',
+    hour: 19,
     label: '暮金斜照',
-    bg: 0x1b1518,
-    hemiSky: 0xffd2a4,
-    hemiGround: 0x31242b,
-    hemiInt: 0.92,
-    sunColor: 0xffb169,
-    sunInt: 1.92,
-    sunPos: Object.freeze([18, 9.5, 11]),
-    rimColor: 0x8896e0,
-    rimInt: 0.78,
-    rimPos: Object.freeze([-14, 8, -11]),
-    exposure: 1.08,
-    gridMajor: 0x624a3b,
-    gridMinor: 0x332624,
-    gridAxis: 0xc98c4b,
-    shadowOpacity: 0.4,
+    bg: 0xe5ad7c,
+    skyZenith: 0x5873a6,
+    skyMid: 0xc99278,
+    skyHorizon: 0xf2ae6e,
+    skyGround: 0x836b54,
+    skySunGlow: 0xffd79e,
+    skySunGlowStrength: 0.34,
+    fogColor: 0xeab17e,
+    fogNear: 44,
+    fogFar: 132,
+    showDioramaDefault: true,
+    hemiSky: 0xffdab5,
+    hemiGround: 0x664e41,
+    hemiInt: 1.02,
+    sunColor: 0xffb76d,
+    sunInt: 2.24,
+    sunPos: Object.freeze([20, 10, 11]),
+    rimColor: 0x8fa2e8,
+    rimInt: 0.72,
+    rimPos: Object.freeze([-14, 9, -11]),
+    exposure: 1.06,
+    gridMajor: 0x7b6553,
+    gridMinor: 0x9b8673,
+    gridAxis: 0xb87235,
+    shadowOpacity: 0.36,
   }),
   Object.freeze({
-    id: 'moonlight', label: '夜间验窗', hour: 23,
-    bg: 0x101420, hemiSky: 0xb1ccef, hemiGround: 0x494353, hemiInt: 0.48,
-    sunColor: 0x9fc3ff, sunInt: 0.72, sunPos: Object.freeze([8, 16, 12]),
-    rimColor: 0x96b2ea, rimInt: 0.52, rimPos: Object.freeze([-12, 10, -10]),
-    exposure: 0.93, gridMajor: 0x384257, gridMinor: 0x232b39, gridAxis: 0x876947, shadowOpacity: 0.3,
+    id: 'moonlight',
+    label: '夜间验窗',
+    hour: 23,
+    bg: 0x22304c,
+    skyZenith: 0x1b2540,
+    skyMid: 0x243456,
+    skyHorizon: 0x32446b,
+    skyGround: 0x1a2335,
+    skySunGlow: 0x8cb4f5,
+    skySunGlowStrength: 0.16,
+    fogColor: 0x2a3b5e,
+    fogNear: 40,
+    fogFar: 126,
+    showDioramaDefault: true,
+    hemiSky: 0x9ebce8,
+    hemiGround: 0x353c52,
+    hemiInt: 0.62,
+    sunColor: 0xb0ccff,
+    sunInt: 0.96,
+    sunPos: Object.freeze([10, 18, 13]),
+    rimColor: 0x94b2eb,
+    rimInt: 0.52,
+    rimPos: Object.freeze([-12, 10, -10]),
+    exposure: 0.98,
+    gridMajor: 0x52617d,
+    gridMinor: 0x38445c,
+    gridAxis: 0xa68358,
+    shadowOpacity: 0.28,
   }),
   Object.freeze({
     id: 'neutral_inspect',
     label: '中性检视',
-    bg: 0x222325,
-    hemiSky: 0xf4f4f2,
-    hemiGround: 0x4a4a4a,
-    hemiInt: 1.18,
+    bg: 0xd8dde4,
+    skyZenith: 0xcfd6df,
+    skyMid: 0xd9dee5,
+    skyHorizon: 0xe3e7ec,
+    skyGround: 0xcad0d8,
+    skySunGlow: 0xffffff,
+    skySunGlowStrength: 0,
+    fogColor: 0xd8dde4,
+    fogNear: 60,
+    fogFar: 180,
+    showDioramaDefault: false,
+    hemiSky: 0xf8f9fb,
+    hemiGround: 0x969ea8,
+    hemiInt: 1.24,
     sunColor: 0xffffff,
-    sunInt: 1.56,
-    sunPos: Object.freeze([11, 19, 15]),
-    rimColor: 0xdce2ea,
+    sunInt: 1.72,
+    sunPos: Object.freeze([12, 20, 15]),
+    rimColor: 0xe2e8f0,
     rimInt: 0.56,
     rimPos: Object.freeze([-12, 11, -12]),
     exposure: 1.02,
-    gridMajor: 0x585c63,
-    gridMinor: 0x34373c,
-    gridAxis: 0xa29072,
-    shadowOpacity: 0.3,
+    gridMajor: 0x8e96a0,
+    gridMinor: 0xbcc3cc,
+    gridAxis: 0x8a6d42,
+    shadowOpacity: 0.26,
   }),
 ]);
 
@@ -365,6 +421,9 @@ export function parseViewerUrlParams(search = '') {
   const rawGrid = qs.get('grid');
   const grid = rawGrid === '0' ? false : rawGrid === '1' ? true : null;
 
+  const rawScene = qs.get('scene');
+  const scene = rawScene === '0' ? false : rawScene === '1' ? true : null;
+
   const rawLight = String(qs.get('light') || '').trim().toLowerCase();
   const lightAliasMap = {
     day: 'daylight_workshop',
@@ -404,6 +463,7 @@ export function parseViewerUrlParams(search = '') {
     scale,
     panel,
     grid,
+    scene,
     light,
     craft,
   };
@@ -1134,6 +1194,9 @@ export class AssetMuseumViewer {
     if (p.light) {
       this.setLightPreset(p.light);
     }
+    if (p.scene !== null) {
+      this.setNaturalSceneVisible(p.scene, { isUserAction: true });
+    }
     if (p.craft) {
       this.selectedCraftFilter = p.craft;
       this._syncCraftFilterUi();
@@ -1186,11 +1249,34 @@ export class AssetMuseumViewer {
       this._gridMaterials.minor.color.setHex(p.gridMinor);
       this._gridMaterials.axis.color.setHex(p.gridAxis);
     }
+    this.backdropDiorama?.applyLightPreset(p, { respectUserOverride: false });
+    this._syncNaturalSceneUi();
+    this._syncShadowFloorVisibility();
 
     document.querySelectorAll('#light-preset-group [data-light-preset]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.lightPreset === p.id);
     });
     this.showcaseExperience?.onViewerContextChanged?.();
+  }
+
+  setNaturalSceneVisible(enabled, { isUserAction = true } = {}) {
+    this.backdropDiorama?.setEnabled(Boolean(enabled), { isUserAction });
+    this._syncNaturalSceneUi();
+    this._syncShadowFloorVisibility();
+  }
+
+  _syncNaturalSceneUi() {
+    const enabled = Boolean(this.backdropDiorama?.enabled);
+    const btn = document.getElementById('btn-natural-scene');
+    if (btn) {
+      btn.classList.toggle('active', enabled);
+      btn.setAttribute('aria-pressed', String(enabled));
+    }
+  }
+
+  _syncShadowFloorVisibility() {
+    if (!this.shadowFloor) return;
+    this.shadowFloor.visible = !this.backdropDiorama?.isDioramaVisible();
   }
 
   async activateAudit12Preset(index = 0) {
@@ -1294,7 +1380,7 @@ export class AssetMuseumViewer {
       42,
       Math.max(1, this.host.clientWidth) / Math.max(1, this.host.clientHeight),
       0.04,
-      500
+      900
     );
     this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -1320,7 +1406,7 @@ export class AssetMuseumViewer {
     this.sunLight.shadow.bias = -0.0006;
     this.sunLight.shadow.normalBias = 0.02;
     this.sunLight.shadow.camera.near = 0.5;
-    this.sunLight.shadow.camera.far = 90;
+    this.sunLight.shadow.camera.far = 120;
     this.sunLight.shadow.camera.left = -16;
     this.sunLight.shadow.camera.right = 16;
     this.sunLight.shadow.camera.top = 16;
@@ -1331,6 +1417,9 @@ export class AssetMuseumViewer {
     this.rimLight.position.set(initialPreset.rimPos[0], initialPreset.rimPos[1], initialPreset.rimPos[2]);
     this.scene.add(this.rimLight);
 
+    // Pre-baked natural sunlit meadow diorama + pure-Three.js gradient sky dome (zero runtime worldgen)
+    this.backdropDiorama = new GalleryBackdropDiorama(this.scene, initialPreset);
+
     // Crisp 0.5m / 1.0m metric floor grid + ruler ticks
     this.metricGridGroup = this._buildMetricFloorGrid(initialPreset);
     this.scene.add(this.metricGridGroup);
@@ -1339,8 +1428,14 @@ export class AssetMuseumViewer {
     const floorMat = new THREE.ShadowMaterial({ opacity: initialPreset.shadowOpacity });
     this.shadowFloor = new THREE.Mesh(floorGeo, floorMat);
     this.shadowFloor.rotation.x = -Math.PI / 2;
+    this.shadowFloor.position.y = -0.002;
     this.shadowFloor.receiveShadow = true;
     this.scene.add(this.shadowFloor);
+
+    this.backdropDiorama.load().then(() => {
+      this._syncShadowFloorVisibility();
+      this._syncNaturalSceneUi();
+    });
 
     this.turntableGroup = new THREE.Group();
     this.scene.add(this.turntableGroup);
@@ -1354,7 +1449,7 @@ export class AssetMuseumViewer {
 
   _buildMetricFloorGrid(preset) {
     const group = new THREE.Group();
-    const yFloor = -0.003;
+    const yFloor = -0.006;
 
     // 1. Central 0.5m fine subdivision grid (-4m..+4m, skipping integer 1m lines)
     const minorVerts = [];
@@ -1547,6 +1642,10 @@ export class AssetMuseumViewer {
       });
     });
 
+    document.getElementById('btn-natural-scene')?.addEventListener('click', () => {
+      const next = !this.backdropDiorama?.enabled;
+      this.setNaturalSceneVisible(next, { isUserAction: true });
+    });
     document.getElementById('btn-spin')?.addEventListener('click', (e) => {
       this.autoSpin = !this.autoSpin;
       e.currentTarget.classList.toggle('active', this.autoSpin);
@@ -1588,6 +1687,15 @@ export class AssetMuseumViewer {
       this.distance = this.defaultView.distance;
       this.target.copy(this.defaultView.target);
     });
+
+    this.stageActionBar = new StageActionBarController({
+      onPauseToggle: (nextPaused) => {
+        this._applyPreviewPausedState(nextPaused, { fromExternalBar: true });
+      },
+      onAfterChange: () => {
+        this.showcaseExperience?.onViewerContextChanged?.();
+      },
+    }).mount();
 
     window.addEventListener('keydown', (e) => {
       const tag = document.activeElement?.tagName;
@@ -2143,11 +2251,14 @@ export class AssetMuseumViewer {
     }
     this._configurePreview(handle, building, size, minY);
 
+    // Automatically expand outer baked diorama clearing for huge buildings (> 13m radius)
+    this.backdropDiorama?.applyExhibitClearance(size);
+
     // Compute bounding radius BEFORE fitting shadow frustum & camera
     const radius = Math.max(0.18, size.length() * 0.5);
 
     // Fit shadow frustum tightly to asset bounds to eliminate Shadow Acne on small props
-    const shadowHalf = Math.max(0.85, Math.min(26, radius * 1.65));
+    const shadowHalf = Math.max(0.85, Math.min(34, radius * 1.65));
     this.sunLight.shadow.camera.left = -shadowHalf;
     this.sunLight.shadow.camera.right = shadowHalf;
     this.sunLight.shadow.camera.top = shadowHalf;
@@ -2387,6 +2498,25 @@ export class AssetMuseumViewer {
     }
   }
 
+  _applyPreviewPausedState(nextPaused, { fromExternalBar = false } = {}) {
+    this.paused = Boolean(nextPaused);
+    if (this._previewPauseButton) {
+      const isKineticOnly = this._previewPauseButton.dataset.kineticOnly === '1';
+      this._previewPauseButton.textContent = isKineticOnly
+        ? this.paused
+          ? '播放动态'
+          : '暂停动态'
+        : this.paused
+          ? '播放'
+          : '暂停';
+      this._previewPauseButton.setAttribute('aria-pressed', String(this.paused));
+      this._previewPauseButton.classList.toggle('active', this.paused);
+    }
+    if (!fromExternalBar) {
+      this.stageActionBar?.syncExternalPaused(this.paused);
+    }
+  }
+
   _configurePreview(handle, building, size, minY) {
     const bar = document.getElementById('preview-controls');
     bar.replaceChildren();
@@ -2396,7 +2526,31 @@ export class AssetMuseumViewer {
     this.paused = false;
     this.clipTime = 0;
     this.lastTick = performance.now();
-    const add = (label, action, selected = false) => {
+    this._previewPauseButton = null;
+
+    const selectableButtons = [];
+    const stageItems = [];
+    const extraToggles = [];
+
+    const activateSelectable = (idx, { fromExternalBar = false } = {}) => {
+      const item = stageItems[idx];
+      if (!item) return;
+      item._run();
+      this.activeViewPreset = item.label;
+      for (let i = 0; i < selectableButtons.length; i += 1) {
+        const b = selectableButtons[i];
+        const active = i === idx;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      }
+      if (!fromExternalBar) {
+        this.stageActionBar?.syncExternalSelect(idx, { scrollChip: true });
+      }
+      this.showcaseExperience?.onViewerContextChanged?.();
+    };
+
+    const addSelectable = (label, action, { selected = false, resumesPlayback = false } = {}) => {
+      const idx = stageItems.length;
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'btn';
@@ -2404,29 +2558,48 @@ export class AssetMuseumViewer {
       button.classList.toggle('active', selected);
       button.setAttribute('aria-pressed', String(selected));
       button.onclick = () => {
-        if (action(button) === false) return;
-        this.activeViewPreset = label;
-        for (const other of bar.children) {
-          other.classList.toggle('active', other === button);
-          other.setAttribute('aria-pressed', String(other === button));
-        }
-        this.showcaseExperience?.onViewerContextChanged?.();
+        activateSelectable(idx, { fromExternalBar: false });
+      };
+      bar.appendChild(button);
+      selectableButtons.push(button);
+      stageItems.push({
+        id: `stage_item_${idx}`,
+        label,
+        resumesPlayback,
+        _run: action,
+        onSelect: () => activateSelectable(idx, { fromExternalBar: true }),
+      });
+      return button;
+    };
+
+    const addToggleButton = (label, onClick) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'btn';
+      button.textContent = label;
+      button.setAttribute('aria-pressed', 'false');
+      button.onclick = () => {
+        onClick(button);
       };
       bar.appendChild(button);
       return button;
     };
+
+    const hasAnimate = typeof handle?.animate === 'function';
+    const hasKineticBinding = Boolean(this.activeConverted?.binding);
+
     if (building) {
       this.renderer.localClippingEnabled = true;
-      const lower = minY < -.3 ? [new THREE.Plane(new THREE.Vector3(0,1,0), .01)] : [];
-      const clip = height => {
+      const lower = minY < -0.3 ? [new THREE.Plane(new THREE.Vector3(0, 1, 0), 0.01)] : [];
+      const clip = (height) => {
         this.waterDepth = null;
         this.elevation = null;
         if (this.defaultView?.target && this.target.copy) {
           this.target.copy(this.defaultView.target);
           this.distance = this.defaultView.distance;
         }
-        const planes = height ? [...lower, new THREE.Plane(new THREE.Vector3(0,-1,0), height)] : lower;
-        this.activeConverted.group.traverse(mesh => {
+        const planes = height ? [...lower, new THREE.Plane(new THREE.Vector3(0, -1, 0), height)] : lower;
+        this.activeConverted.group.traverse((mesh) => {
           if (!mesh.material) return;
           mesh.material.clippingPlanes = planes;
           mesh.material.clipShadows = true;
@@ -2434,100 +2607,166 @@ export class AssetMuseumViewer {
         });
         if (height) {
           this.pitch = 1.05;
-          this.target.y = height * .45;
+          this.target.y = height * 0.45;
         } else if (this.defaultView) {
           this.pitch = this.defaultView.pitch;
-          this.target.y = size.y * .46;
+          this.target.y = size.y * 0.46;
         }
       };
-      const [first, second] = handle?.interiorMeta?.storyHeightsMeters || [size.y*.45, size.y*.34];
+      const [first, second] = handle?.interiorMeta?.storyHeightsMeters || [size.y * 0.45, size.y * 0.34];
       clip(0);
-      add('外观', () => {
-        clip(0);
-        if (this.defaultView) {
-          this.target.copy(this.defaultView.target);
-          this.distance = this.defaultView.distance;
-          this.yaw = this.defaultView.yaw;
-        }
-      }, true);
-      add('二层剖切', () => clip(first + second - .55));
-      add('一层剖切', () => clip(first - .48));
-      const steady=()=>{
+      addSelectable(
+        '外观',
+        () => {
+          clip(0);
+          if (this.defaultView) {
+            this.target.copy(this.defaultView.target);
+            this.distance = this.defaultView.distance;
+            this.yaw = this.defaultView.yaw;
+          }
+        },
+        { selected: true }
+      );
+      addSelectable('二层剖切', () => clip(first + second - 0.55));
+      addSelectable('一层剖切', () => clip(first - 0.48));
+      const steady = () => {
         clip(0);
         this.autoSpin = false;
         document.getElementById('btn-spin')?.classList.remove('active');
         this.turntableGroup.rotation.y = 0;
       };
-      for (const [label,yaw] of [['正面',0],['右侧',Math.PI/2],['背面',Math.PI],['左侧',-Math.PI/2]]) {
-        add(label,()=>{
+      for (const [label, yaw] of [
+        ['正面', 0],
+        ['右侧', Math.PI / 2],
+        ['背面', Math.PI],
+        ['左侧', -Math.PI / 2],
+      ]) {
+        addSelectable(label, () => {
           steady();
-          this.target.set(0,size.y/2,0);
+          this.target.set(0, size.y / 2, 0);
           this.pitch = 0;
           this.yaw = yaw;
-          this.elevation = {width:Math.max(size.x,size.z),height:size.y,zoomDistance:this.distance};
+          this.elevation = { width: Math.max(size.x, size.z), height: size.y, zoomDistance: this.distance };
         });
       }
-      add('沿街平视', () => {
+      addSelectable('沿街平视', () => {
         steady();
-        this.target.set(0,1.65,0);
-        this.distance = size.z/2 + Math.max(4,size.x*.58);
+        this.target.set(0, 1.65, 0);
+        this.distance = size.z / 2 + Math.max(4, size.x * 0.58);
         this.pitch = 0;
         this.yaw = 0;
       });
       const basin = this.activeConverted.binding?.fixture?.layout?.pools[0];
-      if (basin) add('水景近看', () => {
-        steady();
-        const xs=basin.outlineXZ.map(p=>p[0]), zs=basin.outlineXZ.map(p=>p[1]);
-        const middle=a=>(Math.min(...a)+Math.max(...a))/2;
-        const streams=this.activeConverted.binding.fixture.layout.flows;
-        const top=Math.max(basin.rimY,...streams.map(f=>f.apexY??f.source[1]));
-        const span=Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...zs)-Math.min(...zs),top-basin.levelY);
-        // Frame the water inside the pavilion, clear of beams and hanging banners.
-        const tall=top-basin.levelY>span*.8;
-        this.waterDepth = {width:span/2+.22,height:(top-basin.levelY)/2+.12};
-        this.target.set(middle(xs),(basin.levelY+top)/2,middle(zs)).add(this.activeConverted.group.position);
-        const width=Math.max(...xs)-Math.min(...xs);
-        this.distance = Math.max(2.2,span*1.9,width*1.55/Math.max(.45,this.camera?.aspect??1));
-        this.pitch = tall ? .23 : .44;
-        this.yaw = tall ? .18 : .24;
-      });
-    }
-    if (typeof handle?.animate === 'function') {
-      const names = ['待机','行走','奔跑','攻击','特技'];
-      const clips = handle.clips || ['idle','walk','run','attack','special'];
-      const select = key => () => {
-        this.activeClip = key;
-        this.clipTime = 0;
-        this.paused = false;
-        pause.textContent = '暂停';
-      };
-      names.forEach((label,i)=>add(label,select(clips[i] || 'special'),i===0));
-      const pause = add('暂停', button => {
-        this.paused = !this.paused;
-        button.textContent = this.paused ? '继续' : '暂停';
-        button.setAttribute('aria-pressed', String(this.paused));
-        return false;
-      });
-      if (handle.avatar) {
-        add('陈列底座', button => {
-          const exhibit = handle.group.userData.mode !== 'exhibit';
-          handle.setMode(exhibit ? 'exhibit' : 'wearable');
-          button.textContent = exhibit ? '移除底座' : '陈列底座';
-          button.setAttribute('aria-pressed',String(exhibit));
-          return false;
+      if (basin) {
+        addSelectable('水景近看', () => {
+          steady();
+          const xs = basin.outlineXZ.map((p) => p[0]);
+          const zs = basin.outlineXZ.map((p) => p[1]);
+          const middle = (a) => (Math.min(...a) + Math.max(...a)) / 2;
+          const streams = this.activeConverted.binding.fixture.layout.flows;
+          const top = Math.max(basin.rimY, ...streams.map((f) => f.apexY ?? f.source[1]));
+          const span = Math.max(
+            Math.max(...xs) - Math.min(...xs),
+            Math.max(...zs) - Math.min(...zs),
+            top - basin.levelY
+          );
+          // Frame the water inside the pavilion, clear of beams and hanging banners.
+          const tall = top - basin.levelY > span * 0.8;
+          this.waterDepth = { width: span / 2 + 0.22, height: (top - basin.levelY) / 2 + 0.12 };
+          this.target
+            .set(middle(xs), (basin.levelY + top) / 2, middle(zs))
+            .add(this.activeConverted.group.position);
+          const width = Math.max(...xs) - Math.min(...xs);
+          this.distance = Math.max(2.2, span * 1.9, (width * 1.55) / Math.max(0.45, this.camera?.aspect ?? 1));
+          this.pitch = tall ? 0.23 : 0.44;
+          this.yaw = tall ? 0.18 : 0.24;
         });
-        for (const [key,label] of Object.entries(avatarLabels)) add(label,select(key));
-      } else for (const key of handle.availableActions || []) {
-        if (key!=='special' && !clips.slice(0,4).includes(key) && actionNames[key]) add(actionNames[key],select(key));
       }
     }
-    if (this.activeConverted?.binding && !handle?.animate) add('暂停动态',button=>{
-      this.paused = !this.paused;
-      button.textContent = this.paused ? '继续动态' : '暂停动态';
-      button.setAttribute('aria-pressed',String(this.paused));
-      return false;
-    });
+
+    if (hasAnimate) {
+      const names = ['待机', '行走', '奔跑', '攻击', '特技'];
+      const clips = handle.clips || ['idle', 'walk', 'run', 'attack', 'special'];
+      const selectClip = (key) => () => {
+        this.activeClip = key;
+        this.clipTime = 0;
+        this._applyPreviewPausedState(false);
+      };
+      names.forEach((label, i) =>
+        addSelectable(label, selectClip(clips[i] || 'special'), {
+          selected: i === 0 && stageItems.length === 0,
+          resumesPlayback: true,
+        })
+      );
+
+      this._previewPauseButton = addToggleButton('暂停', () => {
+        this._applyPreviewPausedState(!this.paused);
+      });
+
+      if (handle.avatar) {
+        const pedestalBtn = addToggleButton('陈列底座', () => {
+          const exhibit = handle.group.userData.mode !== 'exhibit';
+          handle.setMode(exhibit ? 'exhibit' : 'wearable');
+          const nextLabel = exhibit ? '移除底座' : '陈列底座';
+          pedestalBtn.textContent = nextLabel;
+          pedestalBtn.setAttribute('aria-pressed', String(exhibit));
+          pedestalBtn.classList.toggle('active', exhibit);
+          this.stageActionBar?.syncExtraToggle('avatar_pedestal', { label: nextLabel, pressed: exhibit });
+        });
+        extraToggles.push({
+          id: 'avatar_pedestal',
+          label: '陈列底座',
+          pressed: false,
+          onToggle: () => pedestalBtn.click(),
+        });
+        for (const [key, label] of Object.entries(avatarLabels)) {
+          addSelectable(label, selectClip(key), { resumesPlayback: true });
+        }
+      } else {
+        for (const key of handle.availableActions || []) {
+          if (key !== 'special' && !clips.slice(0, 4).includes(key) && actionNames[key]) {
+            addSelectable(actionNames[key], selectClip(key), { resumesPlayback: true });
+          }
+        }
+      }
+    }
+
+    if (hasKineticBinding && !hasAnimate) {
+      this._previewPauseButton = addToggleButton('暂停动态', () => {
+        this._applyPreviewPausedState(!this.paused);
+      });
+      this._previewPauseButton.dataset.kineticOnly = '1';
+    }
+
     bar.hidden = !bar.childElementCount;
+
+    if (stageItems.length > 0) {
+      const initialLabel = stageItems[0]?.label || '';
+      if (!this.activeViewPreset && initialLabel) {
+        this.activeViewPreset = initialLabel;
+      }
+      this.stageActionBar?.configure({
+        mode: hasAnimate ? 'actions' : 'views',
+        items: stageItems,
+        initialIndex: 0,
+        canPause: hasAnimate || hasKineticBinding,
+        paused: this.paused,
+        pauseLabelActive: '暂停',
+        pauseLabelPaused: '播放',
+        extraToggles,
+      });
+    } else if (hasKineticBinding) {
+      this.stageActionBar?.configure({
+        mode: 'kinetic',
+        items: [],
+        canPause: true,
+        paused: this.paused,
+        pauseLabelActive: '暂停动态',
+        pauseLabelPaused: '播放动态',
+      });
+    } else {
+      this.stageActionBar?.clear();
+    }
   }
 
   _animate() {

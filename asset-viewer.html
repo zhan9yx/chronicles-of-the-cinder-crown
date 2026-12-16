@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>烬冠之门 | 3D 素材画廊</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23135e66'/%3E%3Cpath d='M16 5L26 11V21L16 27L6 21V11Z' fill='none' stroke='%23f2c37e' stroke-width='2.4'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="/src/dev/showcase/showcaseShared.css" />
   <link rel="stylesheet" href="/src/dev/showcase/annotationDock.css" />
   <style>
@@ -443,7 +444,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background-color: #1c1915;
+      background-color: #c7e4fb;
     }
 
     #canvas-host {
@@ -481,9 +482,10 @@
       align-items: center;
       gap: 6px;
       padding: 4px;
-      background-color: rgba(15, 22, 27, 0.86);
-      border: 1px solid var(--mg-border);
-      border-radius: 6px;
+      background-color: rgba(16, 25, 32, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 8px;
+      box-shadow: 0 6px 18px rgba(10, 24, 34, 0.24);
       pointer-events: auto;
       min-width: 0;
     }
@@ -615,6 +617,216 @@
       overflow: hidden;
       text-overflow: ellipsis;
       max-width: 100%;
+    }
+
+    /* External Always-Visible Stage Action & View Switcher Bar */
+    #stage-action-bar {
+      position: absolute;
+      left: 50%;
+      bottom: calc(76px + var(--mg-safe-bottom));
+      transform: translateX(-50%);
+      z-index: 315;
+      max-width: min(760px, calc(100% - 24px));
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 6px;
+      background-color: rgba(16, 25, 32, 0.93);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 12px;
+      box-shadow: 0 10px 26px rgba(10, 24, 34, 0.28);
+      color: var(--mg-ink);
+      pointer-events: auto;
+    }
+
+    #stage-action-bar[hidden] {
+      display: none;
+    }
+
+    .sab-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .sab-step-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 44px;
+      min-height: 44px;
+      padding: 0;
+      border-radius: 8px;
+      background-color: var(--mg-paper);
+      border: 1px solid var(--mg-border-strong);
+      color: var(--mg-ink);
+      cursor: pointer;
+      flex-shrink: 0;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .sab-step-btn[hidden] {
+      display: none;
+    }
+
+    .sab-readout {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 44px;
+      padding: 0 11px;
+      border-radius: 8px;
+      background-color: var(--mg-bg);
+      border: 1px solid var(--mg-border);
+      font-size: var(--mg-text-sm);
+      line-height: 1.2;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sab-readout[hidden] {
+      display: none;
+    }
+
+    .sab-readout-label {
+      font-weight: 600;
+      color: var(--mg-ink);
+    }
+
+    .sab-readout-count {
+      font-weight: 600;
+      color: var(--mg-accent);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .sab-pause-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 58px;
+      min-height: 44px;
+      padding: 0 12px;
+      border-radius: 8px;
+      background-color: var(--mg-paper);
+      border: 1px solid var(--mg-border-strong);
+      color: var(--mg-ink);
+      font-size: var(--mg-text-sm);
+      font-weight: 600;
+      white-space: nowrap;
+      cursor: pointer;
+      flex-shrink: 0;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .sab-pause-btn[hidden] {
+      display: none;
+    }
+
+    .sab-pause-btn.is-paused {
+      background-color: var(--mg-seal);
+      border-color: var(--mg-seal);
+      color: var(--mg-seal-ink);
+    }
+
+    .sab-sep {
+      width: 1px;
+      align-self: stretch;
+      margin: 6px 2px;
+      border-left: 1px solid var(--mg-border-strong);
+      flex-shrink: 0;
+    }
+
+    .sab-sep[hidden] {
+      display: none;
+    }
+
+    .sab-chips {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex: 1 1 auto;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+      scroll-snap-type: x proximity;
+      -webkit-overflow-scrolling: touch;
+      padding: 2px;
+    }
+
+    .sab-chips[hidden] {
+      display: none;
+    }
+
+    .sab-chips::-webkit-scrollbar {
+      display: none;
+    }
+
+    .sab-chip {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      scroll-snap-align: center;
+      min-height: 36px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--mg-border);
+      background-color: var(--mg-bg);
+      color: var(--mg-ink-muted);
+      font-size: var(--mg-text-sm);
+      font-weight: 500;
+      white-space: nowrap;
+      cursor: pointer;
+      transition:
+        background-color var(--mg-dur-fast) var(--mg-ease),
+        border-color var(--mg-dur-fast) var(--mg-ease),
+        color var(--mg-dur-fast) var(--mg-ease);
+    }
+
+    .sab-chip.is-active,
+    .sab-chip[aria-pressed="true"] {
+      background-color: var(--mg-accent-soft);
+      border-color: var(--mg-accent);
+      color: var(--mg-accent);
+      font-weight: 600;
+    }
+
+    .sab-chip--toggle {
+      border-color: var(--mg-border-strong);
+      color: var(--mg-seal);
+    }
+
+    .sab-chip--toggle[aria-pressed="true"] {
+      background-color: var(--mg-seal);
+      border-color: var(--mg-seal);
+      color: var(--mg-seal-ink);
+    }
+
+    @media (hover: hover) {
+      .sab-step-btn:hover,
+      .sab-pause-btn:hover {
+        border-color: var(--mg-accent);
+        color: var(--mg-accent);
+      }
+
+      .sab-pause-btn.is-paused:hover {
+        background-color: var(--mg-seal-hover);
+        border-color: var(--mg-seal-hover);
+        color: var(--mg-seal-ink);
+      }
+
+      .sab-chip:hover {
+        border-color: var(--mg-border-strong);
+        color: var(--mg-ink);
+      }
     }
 
     /* Backdrop scrim for mobile drawer/sheet */
@@ -1114,6 +1326,48 @@
       .sheet-tab-btn {
         min-height: 44px;
       }
+
+      #stage-action-bar {
+        left: max(10px, var(--mg-safe-left));
+        right: max(10px, var(--mg-safe-right));
+        bottom: calc(74px + var(--mg-safe-bottom));
+        transform: none;
+        width: auto;
+        max-width: none;
+        flex-direction: column-reverse;
+        align-items: stretch;
+        gap: 5px;
+        padding: 6px;
+      }
+
+      .sab-stepper {
+        width: 100%;
+        justify-content: space-between;
+      }
+
+      .sab-readout {
+        flex: 1 1 auto;
+        min-width: 0;
+        overflow: hidden;
+      }
+
+      .sab-readout-label {
+        overflow: hidden;
+        text-overflow: ellipsis;
+      }
+
+      .sab-sep {
+        display: none;
+      }
+
+      .sab-chips {
+        width: 100%;
+      }
+
+      .sab-chip {
+        min-height: 38px;
+        padding: 0 12px;
+      }
     }
   </style>
 </head>
@@ -1210,6 +1464,35 @@
         <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
       </div>
 
+      <section
+        id="stage-action-bar"
+        role="toolbar"
+        focusgroup="toolbar wrap"
+        aria-label="动作与视角快捷切换"
+        aria-controls="canvas-host"
+        hidden
+      >
+        <div id="stage-action-stepper" class="sab-stepper" role="group" aria-label="顺序切换">
+          <button id="btn-action-prev" class="sab-step-btn" type="button" title="上一动作 ([)" aria-label="上一动作">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M11 4L6 9L11 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <span id="stage-action-current" class="sab-readout" aria-live="polite">
+            <span class="sab-readout-label">待机</span>
+            <span class="sab-readout-count">1/1</span>
+          </span>
+          <button id="btn-action-next" class="sab-step-btn" type="button" title="下一动作 (])" aria-label="下一动作">
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" aria-hidden="true">
+              <path d="M7 4L12 9L7 14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </button>
+          <button id="btn-action-playpause" class="sab-pause-btn" type="button" aria-pressed="false" title="暂停或播放 (Space)">暂停</button>
+        </div>
+        <span class="sab-sep" role="separator" aria-orientation="vertical"></span>
+        <div id="stage-action-chips" class="sab-chips" role="group" aria-label="快捷直选"></div>
+      </section>
+
       <section id="gallery-control-sheet" aria-label="展品控制与参数抽屉" aria-hidden="true">
         <div class="sheet-head">
           <div class="sheet-tabs" role="tablist" aria-label="面板切换">
@@ -1244,6 +1527,7 @@
             <div class="sheet-section">
               <p class="sheet-section-title">展台视图选项</p>
               <div class="sheet-controls-grid">
+                <button id="btn-natural-scene" class="btn active" type="button" aria-pressed="true">自然场景</button>
                 <button id="btn-spin" class="btn active" type="button">自动旋转</button>
                 <button id="btn-scale-ref" class="btn active" type="button">人像比例</button>
                 <button id="btn-grid" class="btn active" type="button">地面刻度</button>

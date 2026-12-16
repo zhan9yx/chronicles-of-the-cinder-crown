@@ -1,0 +1,128 @@
+{
+  "schemaVersion": 1,
+  "format": "GDR1",
+  "binaryFile": "gallery-diorama.bin",
+  "seed": "cinder_crown_gallery_meadow_v1",
+  "sha256": "d0e1b1fc6fe2f5c7d4a3a737c9e2aca8798182de7f5fe58a868021e0c94075d4",
+  "clearingFlatRadiusM": 14.5,
+  "obstacleClearRadiusM": 15.5,
+  "clearingFloorY": -0.025,
+  "outerRadiusM": 124,
+  "runtimeDrawCalls": 2,
+  "rawBytes": 386932,
+  "gzipBytes": 178562,
+  "prototypeCount": 14,
+  "placementCount": 214,
+  "expandedVertices": 169911,
+  "expandedTriangles": 89515,
+  "minObstacleVertexRadiusM": 16.302,
+  "maxClearingDeltaY": 0,
+  "worldgenModulesReused": [
+    "src/world/generation/WorldRngStreams.js",
+    "src/world/terrain/SettlementGradingSolver.js",
+    "src/world/terrain/GroundMaterialBlender.js",
+    "src/world/ProceduralBotanicalTrees3D.js",
+    "src/world/InstancedMicroFoliage3D.js",
+    "src/core/VoxelCraftKernel.js"
+  ],
+  "prototypes": [
+    {
+      "index": 0,
+      "name": "terrain_meadow_clearing",
+      "kind": 0,
+      "vertices": 1585,
+      "triangles": 3096
+    },
+    {
+      "index": 1,
+      "name": "ancient_gnarled_oak",
+      "kind": 1,
+      "vertices": 6256,
+      "triangles": 3128
+    },
+    {
+      "index": 2,
+      "name": "towering_alpine_spruce",
+      "kind": 1,
+      "vertices": 3380,
+      "triangles": 1690
+    },
+    {
+      "index": 3,
+      "name": "slender_silver_birch",
+      "kind": 1,
+      "vertices": 4620,
+      "triangles": 2310
+    },
+    {
+      "index": 4,
+      "name": "orchard_fruit_bearing",
+      "kind": 1,
+      "vertices": 1700,
+      "triangles": 850
+    },
+    {
+      "index": 5,
+      "name": "wild_hawthorn_berry_shrub",
+      "kind": 2,
+      "vertices": 2764,
+      "triangles": 1382
+    },
+    {
+      "index": 6,
+      "name": "warm_marigold_meadow_cluster",
+      "kind": 2,
+      "vertices": 1072,
+      "triangles": 536
+    },
+    {
+      "index": 7,
+      "name": "alpine_purple_lavender_shrub",
+      "kind": 2,
+      "vertices": 808,
+      "triangles": 404
+    },
+    {
+      "index": 8,
+      "name": "mossy_boulder_large",
+      "kind": 3,
+      "vertices": 1060,
+      "triangles": 530
+    },
+    {
+      "index": 9,
+      "name": "mossy_boulder_cluster",
+      "kind": 3,
+      "vertices": 592,
+      "triangles": 296
+    },
+    {
+      "index": 10,
+      "name": "meadow_grass_tuft",
+      "kind": 4,
+      "vertices": 56,
+      "triangles": 40
+    },
+    {
+      "index": 11,
+      "name": "three_leaf_clover",
+      "kind": 4,
+      "vertices": 84,
+      "triangles": 72
+    },
+    {
+      "index": 12,
+      "name": "woodland_feathered_fern",
+      "kind": 4,
+      "vertices": 202,
+      "triangles": 94
+    },
+    {
+      "index": 13,
+      "name": "wild_chrysanthemum",
+      "kind": 4,
+      "vertices": 234,
+      "triangles": 135
+    }
+  ]
+}
