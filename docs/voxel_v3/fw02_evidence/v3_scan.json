@@ -1,0 +1,144 @@
+{
+  "wave": "FW-02",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c5_flr_mossy_buttress_ancient_stump",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        97,
+        73,
+        97
+      ],
+      "exposedColors": 62,
+      "vertices": 91432,
+      "lod1": 25608,
+      "calls": 1,
+      "submittedCalls": 1,
+      "sha256": "7da2061a9924059033e3a3fa84360e1c4266e48ac295a6f3066609664a4c7733",
+      "pass": true
+    },
+    {
+      "entryId": "c5_flr_pond_lotus_leaf_bloom_patch",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        109,
+        56,
+        100
+      ],
+      "exposedColors": 49,
+      "vertices": 116284,
+      "lod1": 38060,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "8278c4beb13723d75bf7bf56603e1dcf31f0ee1f1aee438b891d8c96da51aa52",
+      "pass": true
+    },
+    {
+      "entryId": "c5_flr_streamside_cattail_reed_bed",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        100,
+        92,
+        80
+      ],
+      "exposedColors": 25,
+      "vertices": 68956,
+      "lod1": 25052,
+      "calls": 1,
+      "submittedCalls": 1,
+      "sha256": "95502d8e55a39f781702057c8389f6d5461bd332efef7119c68845a730388c00",
+      "pass": true
+    },
+    {
+      "entryId": "c5_flr_wild_blackberry_bramble_hedge",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        152,
+        71,
+        72
+      ],
+      "exposedColors": 60,
+      "vertices": 158956,
+      "lod1": 42776,
+      "calls": 1,
+      "submittedCalls": 1,
+      "sha256": "5f08fafe7a30d6e9dda064bd555ccb0b8e8e24d130e640e397a968057f45d0bc",
+      "pass": true
+    },
+    {
+      "entryId": "c5_flr_winter_rime_snow_spruce",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        92,
+        157,
+        92
+      ],
+      "exposedColors": 24,
+      "vertices": 311020,
+      "lod1": 60988,
+      "calls": 1,
+      "submittedCalls": 1,
+      "sha256": "175aa690683a03b6dcf242d7b2dc91286dfb1ac64e03353b77a143ffb2582d56",
+      "pass": true
+    },
+    {
+      "entryId": "c7_dw_dark_river_ferry_crossing",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        152,
+        102,
+        120
+      ],
+      "exposedColors": 150,
+      "vertices": 180244,
+      "lod1": 36028,
+      "calls": 3,
+      "submittedCalls": 4,
+      "sha256": "e252d3f4ea92bad0ad692a43f646b6f509eb8bfa4a4213a14550cebcf9c0562b",
+      "pass": true
+    },
+    {
+      "entryId": "c8_lnd_moss_hotspring_pool",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        119,
+        59,
+        110
+      ],
+      "exposedColors": 24,
+      "vertices": 85396,
+      "lod1": 28412,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "70d5914698541d002ba94fd5c876e08f3a311365383fd32322ab4dd2988f99ee",
+      "pass": true
+    },
+    {
+      "entryId": "c8_lnd_twin_falls_echo_pool",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        176,
+        128,
+        120
+      ],
+      "exposedColors": 42,
+      "vertices": 68620,
+      "lod1": 32288,
+      "calls": 1,
+      "submittedCalls": 3,
+      "sha256": "0b6c9eaa6edef463340c0580bc97b5a8a0e1b88a95a8b2749a3d53087981c45f",
+      "pass": true
+    }
+  ]
+}

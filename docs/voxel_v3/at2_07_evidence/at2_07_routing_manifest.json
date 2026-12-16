@@ -1,0 +1,255 @@
+{
+  "wave": "AT2-07",
+  "generatedAt": "2026-12-16T12:03:32.429Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c11_veh_arched_merchant_wagon",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_arched_merchant_wagon.js",
+      "bytes": 21135,
+      "sha256": "7470422e1ff4a190b70349344f59a423725a5536a5be797ac2d6369e14b5f70b",
+      "footprintM2": 9.54,
+      "lod0Vertices": 93460,
+      "lod1Vertices": 33440,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "cargo",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.832,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c11_veh_birch_carved_outing_cart",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_birch_carved_outing_cart.js",
+      "bytes": 18295,
+      "sha256": "0ecc20277385c07be3c5bb20e73ccfcc332c14db6543bb72472fb0cab0df9038",
+      "footprintM2": 4.11,
+      "lod0Vertices": 26572,
+      "lod1Vertices": 21128,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "cargo",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.638,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c11_veh_dwarven_armored_orecart",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_dwarven_armored_orecart.js",
+      "bytes": 16808,
+      "sha256": "7b7d9e81f478b023029ac766f6fe10422e35423a54aaa2eb32cd8c6da8a7c3d6",
+      "footprintM2": 2.38,
+      "lod0Vertices": 53996,
+      "lod1Vertices": 20852,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "control",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.528,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c11_veh_inland_flatbottom_grainbarge",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_inland_flatbottom_grainbarge.js",
+      "bytes": 21783,
+      "sha256": "d7aae0ab9a7d645213cf326f5bcf3e1061e78daadc4d662cad8500817d047eb0",
+      "footprintM2": 8.35,
+      "lod0Vertices": 31868,
+      "lod1Vertices": 12792,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "seat",
+          "control",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.608,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c11_veh_painted_troupe_caravan",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_painted_troupe_caravan.js",
+      "bytes": 20569,
+      "sha256": "1e60067823a79ec51d4b6026152a537c4e90ca3e12634de6cffb5cd42ce2854a",
+      "footprintM2": 7.47,
+      "lod0Vertices": 28364,
+      "lod1Vertices": 25968,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.768,
+        "articulations": 4
+      }
+    },
+    {
+      "entryId": "c11_veh_roving_potion_vending_cart",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_roving_potion_vending_cart.js",
+      "bytes": 17894,
+      "sha256": "ba1c984c021d7fdc83850aabb5599ffbc45771e11b8896f7bf37fe5edefba62f",
+      "footprintM2": 2.36,
+      "lod0Vertices": 44052,
+      "lod1Vertices": 21208,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.92,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c11_veh_royal_ceremonial_skybarge",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_royal_ceremonial_skybarge.js",
+      "bytes": 20449,
+      "sha256": "0f33d586818bfd1bb763b779afda8c5575021b7104b5023f81201248974710bb",
+      "footprintM2": 10.79,
+      "lod0Vertices": 64668,
+      "lod1Vertices": 28300,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.75,
+        "articulations": 4
+      }
+    },
+    {
+      "entryId": "c4_gh_furn_auctioneer_gavel_rostrum_podium",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/at2_07_gh_furn_auctioneer_gavel_rostrum_podium.js",
+      "bytes": 13229,
+      "sha256": "fbce70e0d9065070455a23d638f0433a79c4753571e59f44dd72e01743b8d7ab",
+      "footprintM2": 0.83,
+      "lod0Vertices": 6288,
+      "lod1Vertices": 5224,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "text",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.08,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c4_gh_furn_oak_rum_cask_cradle_rack",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/at2_07_gh_furn_oak_rum_cask_cradle_rack.js",
+      "bytes": 17396,
+      "sha256": "71b42223240dd4f5ac29da32d120e8929d662922ece426e1e2c5f7d50c9e88e2",
+      "footprintM2": 1.09,
+      "lod0Vertices": 23868,
+      "lod1Vertices": 11880,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.176,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c4_gh_vessel_gilded_merchant_brigantine",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/at2_07_gh_vessel_gilded_merchant_brigantine.js",
+      "bytes": 20949,
+      "sha256": "9e98dc4ffbc299ce98623669b047b709e7e04a4ae49064416b99605b2fa0a5da",
+      "footprintM2": 13.79,
+      "lod0Vertices": 68032,
+      "lod1Vertices": 63308,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "control",
+          "seat",
+          "cargo",
+          "storage",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.26,
+        "articulations": 3
+      }
+    }
+  ]
+}

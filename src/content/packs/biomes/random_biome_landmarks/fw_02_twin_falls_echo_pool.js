@@ -1,0 +1,429 @@
+/**
+ * @file src/content/packs/biomes/random_biome_landmarks/fw_02_twin_falls_echo_pool.js
+ * Skill 15 Mastercraft Biome Wonder module (FW-02 Seat 8):
+ * `c8_lnd_twin_falls_echo_pool` (双瀑回音潭 / Twin-Cascade Echo Plunge Pool).
+ *
+ * Amphitheater cliff cascade and resonant plunge-pool landmark:
+ * - Grounded at y = 0 on dark slate bedrock sculpted into a DRY crescent plunge pool
+ *   basin with wet river boulders, weathered stepping stones across the south outlet sill,
+ *   and zero baked static water or waterfall voxels.
+ * - Dramatic stepped amphitheater cliff face of stratified slate and moss-draped limestone
+ *   carved with two parallel recessed rock cascade chutes flanking a central vaulted
+ *   resonant echo grotto hung with stalactites and cliff moss.
+ * - Mist-fed woodland fern clusters and clinging gnarled cliff-face highland pines.
+ * - Runtime water driven by `spec.waterBasin`, `interiorMeta.waterCavities`, and
+ *   `waterFeatures` (plunge pool surface plus twin cascade chutes) with cascade mist
+ *   and echo resonance recorded in `kineticMetadata` (`kineticParts: []`).
+ */
+
+import { finish, grid, paint, strand } from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const ITEM_ID = 'c8_lnd_twin_falls_echo_pool';
+export const entryId = ITEM_ID;
+
+const VOXEL_SIZE = 0.05; // <= 0.05m flora_and_landforms standard
+const DIM_X = 184; // 9.20m wide amphitheater span
+const DIM_Y = 128; // 6.40m tall cliff and pine crown
+const DIM_Z = 128; // 6.40m deep from cliff crest to outlet sill
+
+const CX = 92;
+const CZ = 64;
+
+export const facadePlan = Object.freeze({
+  a: 4,
+  b: 179,
+  c: 4,
+  d: 123,
+  grade: 0,
+  plate: 112,
+});
+
+const r3 = (n) => Number(n.toFixed(3));
+const r4 = (n) => Number(n.toFixed(4));
+
+// Footprint spans x = 4..179 (cx = 92), z = 4..123 (cz = 64), y = 0..121 (minY = 0)
+const localPos = (x, y, z) =>
+  Object.freeze([
+    r4((x - CX) * VOXEL_SIZE),
+    r4(y * VOXEL_SIZE),
+    r4((z - CZ) * VOXEL_SIZE),
+  ]);
+
+const PLUNGE_POOL_BASIN = Object.freeze({
+  id: 'echo_crescent_plunge_pool',
+  kind: 'plunge_pool_basin',
+  bedY: r4(4 * VOXEL_SIZE),
+  lipY: r4(15 * VOXEL_SIZE),
+  surfaceY: r4(12.2 * VOXEL_SIZE),
+  boundsVoxels: Object.freeze({ x0: 36, y0: 5, z0: 54, x1: 148, y1: 15, z1: 102 }),
+  min: localPos(36, 5, 54),
+  max: localPos(149, 16, 103),
+  liveShaderWater: true,
+});
+
+const WEST_CASCADE_CHUTE = Object.freeze({
+  id: 'west_rock_cascade_chute',
+  kind: 'waterfall_rock_chute',
+  bedY: r4(14 * VOXEL_SIZE),
+  lipY: r4(102 * VOXEL_SIZE),
+  surfaceY: r4(58 * VOXEL_SIZE),
+  boundsVoxels: Object.freeze({ x0: 50, y0: 14, z0: 38, x1: 62, y1: 102, z1: 52 }),
+  min: localPos(50, 14, 38),
+  max: localPos(63, 103, 53),
+  liveShaderWater: true,
+});
+
+const EAST_CASCADE_CHUTE = Object.freeze({
+  id: 'east_rock_cascade_chute',
+  kind: 'waterfall_rock_chute',
+  bedY: r4(14 * VOXEL_SIZE),
+  lipY: r4(102 * VOXEL_SIZE),
+  surfaceY: r4(58 * VOXEL_SIZE),
+  boundsVoxels: Object.freeze({ x0: 122, y0: 14, z0: 38, x1: 134, y1: 102, z1: 52 }),
+  min: localPos(122, 14, 38),
+  max: localPos(135, 103, 53),
+  liveShaderWater: true,
+});
+
+export const interiorMeta = Object.freeze({
+  plan: facadePlan,
+  storyHeightsMeters: Object.freeze([r3(44 * VOXEL_SIZE), r3(68 * VOXEL_SIZE)]),
+  rooms: Object.freeze([]),
+  stairs: Object.freeze([]),
+  doors: Object.freeze([]),
+  waterCavities: Object.freeze([
+    PLUNGE_POOL_BASIN,
+    WEST_CASCADE_CHUTE,
+    EAST_CASCADE_CHUTE,
+  ]),
+});
+
+export const kineticMetadata = Object.freeze({
+  motionType: 'twin_cascade_mist_and_echo_resonance',
+  windResponsive: true,
+  mistPlumeDensity: 0.72,
+  echoGrottoReverbSeconds: 2.6,
+  cascadeFlowSpeedMetersPerSec: 3.4,
+});
+
+export const spec = Object.freeze({
+  id: ITEM_ID,
+  name: '双瀑回音潭',
+  nameZh: '双瀑回音潭',
+  nameEn: 'Twin-Cascade Echo Plunge Pool',
+  lore: '层叠青板岩与挂苔灰岩构成的半圆剧场式崖壁，左右深凿双道跌水岩槽夹峙中央钟乳回音石窟，下承干凿新月形深潭与湿滑河卵巨石，潭口泄水岩槛铺设风化汀步石，崖畔簇生雾润蕨丛与峭壁盘松。',
+  category: 'biome_wonder',
+  archetype: 'BiomeAndLandformBase',
+  baseClass: 'BiomeAndLandformBase',
+  polityId: 'highland_waterfall_sanctuaries',
+  grade: 0,
+  footprintW: r3(176 * VOXEL_SIZE),
+  footprintD: r3(120 * VOXEL_SIZE),
+  totalHeightM: r3(122 * VOXEL_SIZE),
+  voxelSize: VOXEL_SIZE,
+  voxelSizeMeters: VOXEL_SIZE,
+  gridDims: Object.freeze([DIM_X, DIM_Y, DIM_Z]),
+  waterBasin: PLUNGE_POOL_BASIN,
+  tags: Object.freeze(['biome_wonder', 'waterfall', 'plunge_pool', 'echo_grotto', 'cliff', 'landmark']),
+});
+
+function clampBox(g, x0, y0, z0, x1, y1, z1, color, mat = 1) {
+  const ax = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.min(x0, x1))));
+  const bx = Math.max(0, Math.min(g.dimX - 1, Math.round(Math.max(x0, x1))));
+  const ay = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.min(y0, y1))));
+  const by = Math.max(0, Math.min(g.dimY - 1, Math.round(Math.max(y0, y1))));
+  const az = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.min(z0, z1))));
+  const bz = Math.max(0, Math.min(g.dimZ - 1, Math.round(Math.max(z0, z1))));
+  g.box(ax, ay, az, bx, by, bz, color, mat);
+}
+
+function coarsePaint(kind, base, step = 6) {
+  const fn = paint(kind, base);
+  return (x, y, z) =>
+    fn(Math.floor(x / step) * step, Math.floor(y / step) * step, Math.floor(z / step) * step);
+}
+
+function cliffStrataColor(y, P) {
+  const b = Math.floor(y / 8) % 5;
+  if (b === 0) return P.slateDeep;
+  if (b === 1) return P.slateMid;
+  if (b === 2) return P.limestoneMid;
+  if (b === 3) return P.slateMid;
+  return P.limestoneLight;
+}
+
+function addCliffPine(g, cx, baseY, cz, leanX, P) {
+  // Gnarled wind-sculpted cliff pine trunk
+  const topX = cx + leanX;
+  const topY = Math.min(DIM_Y - 8, baseY + 18);
+  strand(g, [[cx, baseY, cz], [cx + Math.round(leanX * 0.4), baseY + 9, cz + 2], [topX, topY, cz + 4]], P.pineBark, 1.5);
+  // Layered flat-topped highland pine foliage pads
+  const pads = [
+    [cx + Math.round(leanX * 0.3), baseY + 10, cz + 3, 7, 3, 6],
+    [topX - 4, topY - 2, cz + 4, 8, 3, 7],
+    [topX + 4, topY + 1, cz + 5, 7, 3, 6],
+    [topX, topY + 4, cz + 4, 6, 3, 5],
+  ];
+  for (const [px, py, pz, rx, ry, rz] of pads) {
+    clampBox(g, px - rx, py, pz - rz, px + rx, py + ry - 1, pz + rz, P.pineDark);
+    clampBox(g, px - rx + 2, py + ry - 1, pz - rz + 2, px + rx - 2, py + ry, pz + rz - 2, P.pineMid);
+    clampBox(g, px - rx + 3, py + ry, pz - rz + 3, px + rx - 3, py + ry, pz + rz - 3, P.pineBright);
+  }
+}
+
+function addMistFern(g, cx, baseY, cz, len, P) {
+  for (let i = 0; i < 5; i += 1) {
+    const ang = (i / 5) * Math.PI * 2 + 0.4;
+    for (let s = 1; s <= len; s += 1) {
+      const t = s / len;
+      const fx = Math.round(cx + Math.cos(ang) * s);
+      const fz = Math.round(cz + Math.sin(ang) * s);
+      const fy = baseY + Math.round(Math.sin(t * Math.PI * 0.85) * (len * 0.65));
+      if (fx >= 4 && fx <= 179 && fy >= 3 && fy < DIM_Y && fz >= 4 && fz <= 123) {
+        g.set(fx, fy, fz, t > 0.6 ? P.fernBright : P.fernDark, 1);
+      }
+    }
+  }
+}
+
+export function build(options = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VOXEL_SIZE);
+
+  const P = {
+    bedrockDark: coarsePaint('ashlar', 0x353b42, 6),
+    poolBedSlate: coarsePaint('ashlar', 0x414952, 6),
+    wetStoneDark: 0x2d343b,
+    wetStoneMid: 0x4b545e,
+    slateDeep: coarsePaint('ashlar', 0x4a535e, 6),
+    slateMid: coarsePaint('ashlar', 0x67727d, 6),
+    limestoneMid: coarsePaint('ashlar', 0x8e938f, 6),
+    limestoneLight: 0xb0b5af,
+    steppingStone: 0x9aa19c,
+    mossDeep: 0x2d5430,
+    mossLush: 0x46753b,
+    mossBright: 0x6a994e,
+    pineBark: 0x523a29,
+    pineDark: 0x23452b,
+    pineMid: 0x346138,
+    pineBright: 0x4f7d47,
+    fernDark: 0x336333,
+    fernBright: 0x5c9148,
+    vineDark: 0x3a6134,
+  };
+
+  // =========================================================================
+  // 1. GROUNDED BEDROCK & SCULPTED DRY CRESCENT PLUNGE POOL BASIN (y = 0..18)
+  // =========================================================================
+  // Solid grounded slate bedrock slab at y = 0..2 so LOD0 and LOD1 ground cleanly at y = 0
+  clampBox(g, 4, 0, 4, 179, 2, 123, P.bedrockDark);
+  // Wet-darkened slate pool floor at y = 3..4 (DRY cavity above y = 4; ZERO baked water!)
+  clampBox(g, 8, 3, 8, 175, 4, 119, P.poolBedSlate);
+
+  // Raised crescent rocky pool shoreline rim encircling the plunge pool (radius 58..84 around (CX, 76))
+  for (let z = 44; z <= 123; z += 2) {
+    for (let x = 4; x <= 179; x += 2) {
+      const dx = (x - CX) / 72;
+      const dz = (z - 76) / 36;
+      const d = Math.hypot(dx, dz);
+      if (d >= 0.88 && d <= 1.28) {
+        // Lower outlet sill notch on the South rim (x = 76..108, z > 100)
+        const inOutlet = Math.abs(x - CX) <= 18 && z >= 100;
+        const rimH = inOutlet ? 9 : Math.min(20, 11 + Math.round((d - 0.88) * 22 + Math.sin(x * 0.12) * 2));
+        clampBox(g, x, 5, z, Math.min(179, x + 1), rimH, Math.min(123, z + 1), d < 0.98 ? P.wetStoneMid : P.slateMid);
+        if (!inOutlet && rimH >= 15) {
+          clampBox(g, x, rimH + 1, z, Math.min(179, x + 1), rimH + 1, Math.min(123, z + 1), P.mossLush);
+        }
+      }
+    }
+  }
+
+  // Carved South Outlet Spill Channel & Weathered Stepping Stones (x = 76..108, z = 104..123)
+  g.clearBox(76, 10, 102, 108, 22, 123);
+  clampBox(g, 76, 5, 102, 108, 9, 123, P.wetStoneDark);
+  const steppingStones = [
+    [80, 10, 112, 5, 3, 4],
+    [88, 10, 115, 5, 3, 4],
+    [96, 10, 112, 5, 3, 4],
+    [104, 10, 115, 5, 3, 4],
+  ];
+  for (const [sx, sy, sz, rx, h, rz] of steppingStones) {
+    clampBox(g, sx - rx, sy, sz - rz, sx + rx, sy + h - 1, sz + rz, P.steppingStone);
+    clampBox(g, sx - rx + 1, sy + h, sz - rz + 1, sx + rx - 1, sy + h, sz + rz - 1, P.limestoneLight);
+  }
+
+  // =========================================================================
+  // 2. STEPPED AMPHITHEATER CLIFF FACE OF STRATIFIED SLATE & LIMESTONE (y = 5..106)
+  // =========================================================================
+  // Build sweeping semicircular amphitheater cliff mass wrapping North, NW, and NE
+  for (let y = 5; y <= 104; y += 6) {
+    const yTop = Math.min(105, y + 5);
+    const col = cliffStrataColor(y, P);
+    const terraceBack = Math.floor(y / 18) * 3;
+    for (let x = 4; x <= 179; x += 4) {
+      const xEnd = Math.min(179, x + 3);
+      const normX = (x - CX) / 88;
+      // Amphitheater curve: projects forward on the West and East wings, recedes gently in center
+      const wingForward = Math.round(normX * normX * 42);
+      const cragNoise = Math.round(Math.sin(x * 0.11 + y * 0.05) * 4);
+      const zFront = Math.max(16, Math.min(82, 46 + wingForward - terraceBack + cragNoise));
+      clampBox(g, x, y, 4, xEnd, yTop, zFront, col);
+      // Thick emerald moss drapes along horizontal cliff terrace ledges
+      if (y % 24 === 5 && zFront > 22) {
+        clampBox(g, x, yTop, zFront - 3, xEnd, yTop + 1, zFront + 1, (x % 8 === 0) ? P.mossBright : P.mossLush);
+      }
+    }
+  }
+  // Upper cliff crest moss & limestone crown plateau (y = 104..107)
+  clampBox(g, 8, 105, 6, 175, 107, 24, P.mossDeep);
+  clampBox(g, 14, 107, 8, 169, 107, 20, P.mossLush);
+
+  // =========================================================================
+  // 3. CENTRAL RESONANT ECHO GROTTO & TWIN RECESSED ROCK CASCADE CHUTES
+  // =========================================================================
+  // Carve Central Vaulted Echo Grotto between the twin chutes (x = 76..108, z = 20..56, y = 5..46)
+  for (let x = 76; x <= 108; x += 1) {
+    const dx = x - CX;
+    const archH = 26 + Math.round(Math.sqrt(Math.max(0, 256 - dx * dx)) * 1.15);
+    g.clearBox(x, 6, 22, x, archH, 58);
+    // Wet darkened grotto interior backwall
+    clampBox(g, x, 6, 19, x, archH, 21, P.wetStoneDark);
+  }
+  // Hanging limestone stalactites & moss tendrils fringing the Echo Grotto brow (y = 36..44)
+  for (const [tx, len] of [
+    [82, 6],
+    [87, 8],
+    [92, 5],
+    [97, 7],
+    [102, 5],
+  ]) {
+    clampBox(g, tx - 1, 43 - len, 46, tx + 1, 43, 48, P.limestoneLight);
+    clampBox(g, tx, 41 - len, 47, tx, 42 - len, 47, P.limestoneMid);
+  }
+  // Resonant dry slate floor inside the Echo Grotto
+  clampBox(g, 76, 5, 22, 108, 6, 48, P.poolBedSlate);
+
+  // Carve TWO PARALLEL RECESSED ROCK CASCADE CHUTES (West x = 50..62, East x = 122..134)
+  // Step-carved wet dark-slate rock channels from upper headwater lip (y = 102) down to pool (y = 14)
+  for (const chute of [WEST_CASCADE_CHUTE, EAST_CASCADE_CHUTE]) {
+    const { x0, x1 } = chute.boundsVoxels;
+    // Upper headwater feeder notch cut through cliff crest (y = 92..110, z = 6..42)
+    g.clearBox(x0, 92, 8, x1, 112, 54);
+    clampBox(g, x0 - 2, 90, 8, x1 + 2, 92, 40, P.wetStoneDark);
+    // Stepped wet-slate cascade backwall receding slightly upward so runtime water cascades cleanly
+    for (let y = 14; y <= 96; y += 1) {
+      const zBack = Math.round(36 - (y - 14) * 0.08);
+      g.clearBox(x0, y, zBack + 1, x1, y, 60);
+      clampBox(g, x0 - 2, y, zBack - 2, x1 + 2, y, zBack, P.wetStoneDark);
+      // Flanking wet dark-slate chute cheek walls
+      clampBox(g, x0 - 3, y, zBack, x0 - 1, y, zBack + 6, P.wetStoneMid);
+      clampBox(g, x1 + 1, y, zBack, x1 + 3, y, zBack + 6, P.wetStoneMid);
+    }
+  }
+
+  // =========================================================================
+  // 4. WET RIVER BOULDERS, MIST-FED FERNS & CLINGING CLIFF-FACE PINES
+  // =========================================================================
+  // Wet river boulders clustered along the plunge pool rim & cascade splash zones
+  const boulders = [
+    [32, 5, 62, 8, 9, 7, P.wetStoneDark],
+    [152, 5, 64, 9, 10, 8, P.wetStoneDark],
+    [40, 5, 96, 7, 8, 6, P.wetStoneMid],
+    [144, 5, 94, 8, 8, 7, P.wetStoneMid],
+    [68, 5, 56, 6, 7, 6, P.wetStoneDark],
+    [116, 5, 56, 6, 7, 6, P.wetStoneDark],
+  ];
+  for (const [bx, by, bz, rx, h, rz, col] of boulders) {
+    clampBox(g, bx - rx, by, bz - rz, bx + rx, by + h - 2, bz + rz, col);
+    clampBox(g, bx - rx + 2, by + h - 1, bz - rz + 2, bx + rx - 2, by + h, bz + rz - 2, P.mossLush);
+  }
+
+  // Clinging gnarled cliff-face highland pines rooted into the upper amphitheater ledges
+  addCliffPine(g, 24, 104, 22, 6, P);
+  addCliffPine(g, 92, 106, 16, -4, P);
+  addCliffPine(g, 158, 102, 24, -6, P);
+
+  // Mist-fed woodland fern clusters around the wet boulders and amphitheater base
+  const fernSpots = [
+    [24, 14, 72, 9],
+    [32, 16, 102, 10],
+    [66, 13, 108, 9],
+    [118, 13, 108, 9],
+    [152, 16, 100, 10],
+    [160, 15, 72, 9],
+    [72, 34, 48, 8],
+    [112, 34, 48, 8],
+  ];
+  for (const [fx, fy, fz, flen] of fernSpots) {
+    addMistFern(g, fx, fy, fz, flen, P);
+  }
+
+  // Hanging cliff moss & vine tendrils draping beside the twin cascades
+  strand(g, [[46, 98, 42], [45, 76, 44], [46, 56, 45]], P.vineDark, 1.0);
+  strand(g, [[138, 98, 42], [139, 74, 44], [138, 54, 45]], P.vineDark, 1.0);
+
+  // =========================================================================
+  // 5. FINAL SAFETY PASS: RE-ASSERT DRY PLUNGE POOL & TWIN CASCADE CAVITIES
+  // =========================================================================
+  // Ensures ZERO static water or waterfall voxels inside the registered water cavities
+  g.clearBox(
+    PLUNGE_POOL_BASIN.boundsVoxels.x0,
+    PLUNGE_POOL_BASIN.boundsVoxels.y0,
+    PLUNGE_POOL_BASIN.boundsVoxels.z0,
+    PLUNGE_POOL_BASIN.boundsVoxels.x1,
+    PLUNGE_POOL_BASIN.boundsVoxels.y1,
+    PLUNGE_POOL_BASIN.boundsVoxels.z1
+  );
+  for (const chute of [WEST_CASCADE_CHUTE, EAST_CASCADE_CHUTE]) {
+    g.clearBox(
+      chute.boundsVoxels.x0,
+      chute.boundsVoxels.y0,
+      chute.boundsVoxels.z0,
+      chute.boundsVoxels.x1,
+      chute.boundsVoxels.y1,
+      chute.boundsVoxels.z1
+    );
+  }
+
+  // Runtime waterFeatures using strictly standard array vectors (position/size/rotation/tint)
+  const waterFeatures = Object.freeze([
+    Object.freeze({
+      kind: 'surface',
+      position: localPos(CX, 12.2, 78),
+      size: Object.freeze([r3(112 * VOXEL_SIZE), r3(48 * VOXEL_SIZE)]),
+      rotation: Object.freeze([r4(-Math.PI * 0.5), 0, 0]),
+      tint: 0x3b8ea5,
+      amplitude: 0.03,
+      phase: 0,
+    }),
+    Object.freeze({
+      kind: 'jet',
+      position: localPos(56, 56, 43),
+      size: Object.freeze([r3(11 * VOXEL_SIZE), r3(86 * VOXEL_SIZE)]),
+      rotation: Object.freeze([0.1, 0, 0]),
+      tint: 0x7fd2e3,
+      amplitude: 0.05,
+      phase: 0.4,
+    }),
+    Object.freeze({
+      kind: 'jet',
+      position: localPos(128, 56, 43),
+      size: Object.freeze([r3(11 * VOXEL_SIZE), r3(86 * VOXEL_SIZE)]),
+      rotation: Object.freeze([0.1, 0, 0]),
+      tint: 0x7fd2e3,
+      amplitude: 0.05,
+      phase: 1.1,
+    }),
+  ]);
+
+  return finish(ITEM_ID, g, options, {
+    spec,
+    facadePlan,
+    interiorMeta,
+    kineticMetadata,
+    kineticParts: Object.freeze([]),
+    waterFeatures,
+    groundOffsetY: 0,
+  });
+}
+
+export default build;

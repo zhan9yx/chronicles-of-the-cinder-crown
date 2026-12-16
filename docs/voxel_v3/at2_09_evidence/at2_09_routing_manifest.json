@@ -1,0 +1,203 @@
+{
+  "wave": "AT2-09",
+  "generatedAt": "2026-12-16T12:03:52.424Z",
+  "count": 8,
+  "entries": [
+    {
+      "entryId": "c9_dws_str_minecart_switch_turnout",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/at2_09_dws_str_minecart_switch_turnout.js",
+      "bytes": 17862,
+      "sha256": "193742463cf79865326a3a966ec2126dfaafba64709dc07b7e8b865a52a63d9b",
+      "footprintM2": 7.01,
+      "lod0Vertices": 38252,
+      "lod1Vertices": 15140,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.25,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c3_ca_furn_riveted_strongbox_vault_counter",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/at2_09_ca_furn_riveted_strongbox_vault_counter.js",
+      "bytes": 14994,
+      "sha256": "70d8a2c086f851a3ee86e205616baccf12ef2b36cf6bd64cb838eedb4b802a5d",
+      "footprintM2": 1.47,
+      "lod0Vertices": 11608,
+      "lod1Vertices": 6940,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "text",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.96,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c3_gh_furn_mahogany_sextant_chart_table",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/at2_09_gh_furn_mahogany_sextant_chart_table.js",
+      "bytes": 17302,
+      "sha256": "2f5adb19b36a6c99088ce144e5e0d2f8e8edb4950e409177778fd2a858640438",
+      "footprintM2": 1.95,
+      "lod0Vertices": 28648,
+      "lod1Vertices": 14976,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.864,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/at2_09_it_furn_ironbound_pine_feast_bench_table.js",
+      "bytes": 16865,
+      "sha256": "13e99a502528ea75f2e5763ee51121680861261de656dabfd9679c3c4c5809a6",
+      "footprintM2": 2.79,
+      "lod0Vertices": 30980,
+      "lod1Vertices": 12776,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "seat",
+          "surface",
+          "display",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.792,
+        "articulations": 0
+      }
+    },
+    {
+      "entryId": "c3_pi_furn_driftwood_pearl_barter_counter",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/at2_09_pi_furn_driftwood_pearl_barter_counter.js",
+      "bytes": 17316,
+      "sha256": "84ea7b7b4cf22f0a997b972581ebcf4a5768bd584f321115f3f4ef3db820806c",
+      "footprintM2": 1.48,
+      "lod0Vertices": 37956,
+      "lod1Vertices": 36076,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.918,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c4_eb_furn_heartwood_jacquard_silk_loom",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/at2_09_eb_furn_heartwood_jacquard_silk_loom.js",
+      "bytes": 20053,
+      "sha256": "86939ae7a0a833539972a01282b01233e00538fca7148ab13d6ad92e84310525",
+      "footprintM2": 1.52,
+      "lod0Vertices": 34564,
+      "lod1Vertices": 18316,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.884,
+        "articulations": 4
+      }
+    },
+    {
+      "entryId": "c4_ms_furn_heraldic_lance_armor_rack",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/at2_09_ms_furn_heraldic_lance_armor_rack.js",
+      "bytes": 14168,
+      "sha256": "73b2e1e86e37db91a09b45ceb1332fb0eb687dd3fb2a33c282ffc8673fdf789e",
+      "footprintM2": 0.92,
+      "lod0Vertices": 6052,
+      "lod1Vertices": 5200,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "text",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.357,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c6_enc_broken_axle_wagon",
+      "modulePath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/at2_09_enc_broken_axle_wagon.js",
+      "bytes": 18367,
+      "sha256": "c82b83d3b36b5fa801a9cc6a5879c5e1c343ec2b60bdbf94628bf1a686e8bb27",
+      "footprintM2": 6.92,
+      "lod0Vertices": 51024,
+      "lod1Vertices": 17968,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.66,
+        "articulations": 2
+      }
+    }
+  ]
+}

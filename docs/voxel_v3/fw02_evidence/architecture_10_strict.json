@@ -1,0 +1,169 @@
+{
+  "wave": "FW-02",
+  "waveType": "flora_wonder",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c5_flr_mossy_buttress_ancient_stump",
+      "modulePath": "fw_02_mossy_buttress_stump.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 91432,
+      "lod1": 25608,
+      "calls": 1,
+      "submitted": {
+        "vertices": 91432,
+        "calls": 1,
+        "triangles": 45716
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_flr_pond_lotus_leaf_bloom_patch",
+      "modulePath": "fw_02_pond_lotus_bloom_patch.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 116284,
+      "lod1": 38060,
+      "calls": 1,
+      "submitted": {
+        "vertices": 116288,
+        "calls": 2,
+        "triangles": 58144
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_flr_streamside_cattail_reed_bed",
+      "modulePath": "fw_02_streamside_cattail_reeds.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 68956,
+      "lod1": 25052,
+      "calls": 1,
+      "submitted": {
+        "vertices": 68956,
+        "calls": 1,
+        "triangles": 34478
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_flr_wild_blackberry_bramble_hedge",
+      "modulePath": "fw_02_blackberry_bramble_hedge.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 158956,
+      "lod1": 42776,
+      "calls": 1,
+      "submitted": {
+        "vertices": 158956,
+        "calls": 1,
+        "triangles": 79478
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_flr_winter_rime_snow_spruce",
+      "modulePath": "fw_02_winter_rime_snow_spruce.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 311020,
+      "lod1": 60988,
+      "calls": 1,
+      "submitted": {
+        "vertices": 311020,
+        "calls": 1,
+        "triangles": 155510
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c7_dw_dark_river_ferry_crossing",
+      "modulePath": "fw_02_dark_river_ferry.js",
+      "packDir": "src/content/packs/labyrinth_structures/deepwell_biomes_and_living_npcs",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 180244,
+      "lod1": 36028,
+      "calls": 3,
+      "submitted": {
+        "vertices": 180248,
+        "calls": 4,
+        "triangles": 90124
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_lnd_moss_hotspring_pool",
+      "modulePath": "fw_02_moss_hotspring_pool.js",
+      "packDir": "src/content/packs/biomes/random_biome_landmarks",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 85396,
+      "lod1": 28412,
+      "calls": 1,
+      "submitted": {
+        "vertices": 85404,
+        "calls": 2,
+        "triangles": 42702
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c8_lnd_twin_falls_echo_pool",
+      "modulePath": "fw_02_twin_falls_echo_pool.js",
+      "packDir": "src/content/packs/biomes/random_biome_landmarks",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 68620,
+      "lod1": 32288,
+      "calls": 1,
+      "submitted": {
+        "vertices": 68660,
+        "calls": 3,
+        "triangles": 34344
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

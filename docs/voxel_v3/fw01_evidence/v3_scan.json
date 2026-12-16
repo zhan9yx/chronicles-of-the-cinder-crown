@@ -1,0 +1,144 @@
+{
+  "wave": "FW-01",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c1_biome_clockwork_ruststone_aqueduct_gorge",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        176,
+        122,
+        104
+      ],
+      "exposedColors": 57,
+      "vertices": 52848,
+      "lod1": 31336,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "d8f5dab5d288c5fdf6ba63e0790d9168a72d38df2e2f8da56404fa51a61d25ef",
+      "pass": true
+    },
+    {
+      "entryId": "c1_biome_greyharbor_tidal_coral_arch",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        140,
+        106,
+        96
+      ],
+      "exposedColors": 25,
+      "vertices": 111428,
+      "lod1": 33080,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "bc8bc75864de1af4d46cc78109e62478eba31386f927085ae5d492785fc3eb29",
+      "pass": true
+    },
+    {
+      "entryId": "c1_biome_steppe_ochre_yardang_mesa",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.045,
+      "occupiedSpan": [
+        147,
+        116,
+        123
+      ],
+      "exposedColors": 25,
+      "vertices": 117008,
+      "lod1": 36720,
+      "calls": 2,
+      "submittedCalls": 3,
+      "sha256": "331a59b74babbd9b5b6241f6187f449b9789745badf3475f0ee656ea98fbd883",
+      "pass": true
+    },
+    {
+      "entryId": "c5_bio_brook_stepping_stones_driftwood",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        142,
+        48,
+        104
+      ],
+      "exposedColors": 77,
+      "vertices": 144916,
+      "lod1": 28540,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "eabd5181a6103fe1803c2846a966ed201f9df8053708626de3c57dcf63f5c115",
+      "pass": true
+    },
+    {
+      "entryId": "c1_flora_autumn_crimson_maple_tree",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.045,
+      "occupiedSpan": [
+        139,
+        138,
+        118
+      ],
+      "exposedColors": 48,
+      "vertices": 304004,
+      "lod1": 63288,
+      "calls": 1,
+      "submittedCalls": 1,
+      "sha256": "7569fb78c23838ce0e4b0953fe9a5904ad6c8f0b8e81a29ce75b37880a3ec482",
+      "pass": true
+    },
+    {
+      "entryId": "c5_flr_hollow_fallen_log_bracket_fungi",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        152,
+        65,
+        88
+      ],
+      "exposedColors": 44,
+      "vertices": 116576,
+      "lod1": 33868,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "75eb699e7767a22db9ffc67ec7b08717afacf99f12c2af1de5c536465ab786c3",
+      "pass": true
+    },
+    {
+      "entryId": "c10_alp_crevice_snow_lotus",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.04,
+      "occupiedSpan": [
+        84,
+        72,
+        80
+      ],
+      "exposedColors": 23,
+      "vertices": 93172,
+      "lod1": 25240,
+      "calls": 2,
+      "submittedCalls": 2,
+      "sha256": "5b30eec6eed3e6fe235ed3f8e80b25c08c346560b085f89a20d055c2e2e7951d",
+      "pass": true
+    },
+    {
+      "entryId": "c10_alp_hotspring_steam_pool",
+      "stdCategory": "flora_and_landforms",
+      "voxelSizeMeters": 0.05,
+      "occupiedSpan": [
+        132,
+        69,
+        126
+      ],
+      "exposedColors": 25,
+      "vertices": 123028,
+      "lod1": 38144,
+      "calls": 1,
+      "submittedCalls": 2,
+      "sha256": "51f958be0030b38f6a6037ab26e96358c8d44e70ff6cf5b52e4a0a836cf74816",
+      "pass": true
+    }
+  ]
+}

@@ -1,0 +1,250 @@
+{
+  "wave": "AT2-08",
+  "generatedAt": "2026-12-16T12:03:43.124Z",
+  "count": 10,
+  "entries": [
+    {
+      "entryId": "c6_mnt_ironclad_supply_cart",
+      "modulePath": "src/content/packs/pets/wow_mounts_caravans_companions/at2_08_mnt_ironclad_supply_cart.js",
+      "bytes": 20134,
+      "sha256": "247796c9372959dc9d3d6ddbf8a3728b7b801ff16691c899400f70493cee233f",
+      "footprintM2": 8.45,
+      "lod0Vertices": 71084,
+      "lod1Vertices": 30628,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "surface",
+          "storage",
+          "seat",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.81,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c6_mnt_merchant_four_wheel_wagon",
+      "modulePath": "src/content/packs/pets/wow_mounts_caravans_companions/at2_08_mnt_merchant_four_wheel_wagon.js",
+      "bytes": 15880,
+      "sha256": "e7b2f0f4e2ef6fd314b0763bc388c73c511614f979d9b1fcf2ddb822dfa70e35",
+      "footprintM2": 7.19,
+      "lod0Vertices": 25816,
+      "lod1Vertices": 21904,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "seat",
+          "control",
+          "cargo",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.784,
+        "articulations": 2
+      }
+    },
+    {
+      "entryId": "c6_mnt_snowfield_cargo_sled",
+      "modulePath": "src/content/packs/pets/wow_mounts_caravans_companions/at2_08_mnt_snowfield_cargo_sled.js",
+      "bytes": 16091,
+      "sha256": "1f9aeb587c98291fe90a7764138584fc1d09adf86bc0c117ae7cdc81a3f3f284",
+      "footprintM2": 3.25,
+      "lod0Vertices": 33116,
+      "lod1Vertices": 14628,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "control",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.384,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c3_as_furn_armillary_astrologer_lectern",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/at2_08_as_furn_armillary_astrologer_lectern.js",
+      "bytes": 18272,
+      "sha256": "55cc32abde7f9ecb21814c9f8cbf4e560ec1577efcf6a89fcf09c60ec348ec90",
+      "footprintM2": 0.91,
+      "lod0Vertices": 21320,
+      "lod1Vertices": 9232,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.04,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c3_as_furn_celestial_scroll_pigeonhole_rack",
+      "modulePath": "src/content/packs/cultures/neutral_astral_monastic_order/at2_08_as_furn_celestial_scroll_pigeonhole_rack.js",
+      "bytes": 15268,
+      "sha256": "91c2536971a9500c65e514a95dcf1cbe175c5ba9f1342b18ee4fb33b2f7da8f1",
+      "footprintM2": 1.01,
+      "lod0Vertices": 43784,
+      "lod1Vertices": 39464,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "display",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.782,
+        "articulations": 3
+      }
+    },
+    {
+      "entryId": "c3_sk_furn_carved_eagle_falcon_perch_chest",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/at2_08_sk_furn_carved_eagle_falcon_perch_chest.js",
+      "bytes": 16536,
+      "sha256": "ce55f4991634bf28a4b30ddd20de4d3368fcf3c2fed23d738a2a3ecceeae4745",
+      "footprintM2": 1.13,
+      "lod0Vertices": 20112,
+      "lod1Vertices": 9264,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "storage",
+          "surface",
+          "display",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.736,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c3_sk_furn_madder_carpet_low_feast_table",
+      "modulePath": "src/content/packs/cultures/neutral_steppe_nomad_khanate/at2_08_sk_furn_madder_carpet_low_feast_table.js",
+      "bytes": 12953,
+      "sha256": "612c5b87724b03f87030c028586ec75f19736bc80e41d4bf26631cb8871a4d09",
+      "footprintM2": 3.2,
+      "lod0Vertices": 7524,
+      "lod1Vertices": 2972,
+      "draws": 3,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "seat",
+          "display",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.416,
+        "articulations": 1
+      }
+    },
+    {
+      "entryId": "c4_cw_furn_pedal_gear_precision_lathe",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/at2_08_cw_furn_pedal_gear_precision_lathe.js",
+      "bytes": 17804,
+      "sha256": "9c33e148b6fdea568e08737287aebe71ac6fea69e4e9f2ae044210e83d45cd1c",
+      "footprintM2": 0.73,
+      "lod0Vertices": 32532,
+      "lod1Vertices": 15272,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "surface",
+          "storage",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.8,
+        "articulations": 4
+      }
+    },
+    {
+      "entryId": "c4_cw_furn_punchcard_catalog_filing_chest",
+      "modulePath": "src/content/packs/cultures/clockwork_grand_orrery_foundry/at2_08_cw_furn_punchcard_catalog_filing_chest.js",
+      "bytes": 19029,
+      "sha256": "49f78c637c30fe48def8dae01d89eae47261c0298083f541c6c4922951eeb33a",
+      "footprintM2": 0.9,
+      "lod0Vertices": 25864,
+      "lod1Vertices": 11652,
+      "draws": 2,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 8,
+        "portKinds": [
+          "storage",
+          "surface",
+          "display",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.155,
+        "articulations": 5
+      }
+    },
+    {
+      "entryId": "c9_dws_str_bronze_hydro_hatch",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/at2_08_dws_str_bronze_hydro_hatch.js",
+      "bytes": 16509,
+      "sha256": "675a33112c98651abc1da3d1738aa12e70d45434bead039cacbb132809164484",
+      "footprintM2": 4,
+      "lod0Vertices": 46168,
+      "lod1Vertices": 42436,
+      "draws": 1,
+      "bufMinY": 0,
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.725,
+        "articulations": 3
+      }
+    }
+  ]
+}

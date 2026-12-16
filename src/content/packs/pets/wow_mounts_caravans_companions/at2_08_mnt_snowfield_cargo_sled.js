@@ -1,0 +1,454 @@
+/**
+ * @file src/content/packs/pets/wow_mounts_caravans_companions/at2_08_mnt_snowfield_cargo_sled.js
+ * AT2-08 Seat 3 Standalone Atomic Vehicle Host Module:
+ * `c6_mnt_snowfield_cargo_sled` - 雪原货运双橇雪橇 (Iron-Runner Snowfield Cargo Sled).
+ *
+ * Phase 2 Atomic Asset (Skill 16 + 18) decoupled architecture:
+ *  1. Empty host structure only: northern birch and forged-iron twin-runner cargo sled
+ *     with upturned iron-shod skis flush on Y = 0, front harness tow crossbar and empty
+ *     brass hitch rings, slatted empty cargo bed (surfaceTopY = 0.384m) with flared
+ *     open-work lattice guardrails and hinged rear loading tailgate, under-deck locked
+ *     moisture-proof drybox compartment, rear anti-slip musher footboard, spring-loaded
+ *     forged-iron snow-brake pedal, twin swept musher steering handles, and empty rear
+ *     musher instrument shelf.
+ *  2. Zero baked pickupable goods (no baked fur rolls, supply crates, mulled-wine flasks,
+ *     snowshoes, or lanterns); all cargo, supplies, and steering/brake controls attach
+ *     dynamically via `atomicSpec` ports.
+ *  3. Exact 5 named exports (`entryId`, `spec`, `furnishingMeta`, `atomicSpec`, `build`) with
+ *     full `readAtomicSpec()` validation, `storageProfile.slots === sum(storage port slots) = 18`,
+ *     zero-error floor grounding (`bufMinY === bounds.min.y === 0`, `groundOffsetY = 0`), and
+ *     clean `kineticParts = []` + `kineticMetadata` separation.
+ */
+
+import {
+  finish,
+  grid,
+  paint,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c6_mnt_snowfield_cargo_sled';
+
+const VS = 0.024;
+const DIM_X = 64;
+const DIM_Y = 56;
+const DIM_Z = 128;
+
+const MAT_METAL = 'forged_metal';
+
+const SURFACE_TOP_Y = 0.384; // Empty slatted birch cargo deck at y = 16 * 0.024m
+
+const KINETIC_METADATA = Object.freeze([
+  Object.freeze({
+    id: 'snow_brake_pedal_pivot',
+    kind: 'forged_iron_snow_brake_pedal',
+    pivotMeters: [0, 0.144, 1.08],
+    axis: 'x',
+    rangeDeg: [0, 35],
+  }),
+  Object.freeze({
+    id: 'drybox_hatch_hinge',
+    kind: 'underdeck_moisture_proof_hatch',
+    pivotMeters: [0, 0.312, -0.048],
+    axis: 'x',
+    rangeDeg: [0, 95],
+  }),
+  Object.freeze({
+    id: 'rear_tailgate_hinge',
+    kind: 'drop_down_cargo_tailgate',
+    pivotMeters: [0, SURFACE_TOP_Y, 0.768],
+    axis: 'x',
+    rangeDeg: [0, 100],
+  }),
+]);
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '雪原货运双橇雪橇',
+  nameEn: 'Iron-Runner Snowfield Cargo Sled',
+  lore: '极北白桦与锻铁包边双橇货运雪橇，两道上翘弧形包铁滑橇紧贴地面，配斜撑木立柱与镂空木格护栏空置货床、后置双扶手控橇立把、脚踏防滑站板与雪刹踏板、前端挽具牵引横杆及底座带锁防潮暗格。',
+  category: 'vessel',
+  domain: 'pets_caravans',
+  functionalSlotType: 'cargo_sled',
+  voxelSizeMeters: VS,
+  footprintW: 2,
+  footprintD: 3,
+  heightM: 1.32,
+  requiresFrontAccessClearance: true,
+  tags: Object.freeze([
+    'pets',
+    'caravan',
+    'vessel',
+    'cargo_sled',
+    'snowfield_freight',
+    'atomic_host',
+    'at2_08',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  surfaceTopY: SURFACE_TOP_Y,
+  storageProfile: Object.freeze({
+    slots: 18,
+    capacityKg: 420,
+  }),
+  articulations: Object.freeze([
+    Object.freeze({
+      node: 'rear_tailgate',
+      kind: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([0, 100]),
+      pivotLocal: Object.freeze([0, SURFACE_TOP_Y, 0.768]),
+    }),
+    Object.freeze({
+      node: 'drybox_hatch',
+      kind: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([0, 95]),
+      pivotLocal: Object.freeze([0, 0.312, -0.048]),
+    }),
+    Object.freeze({
+      node: 'snow_brake_pedal',
+      kind: 'rotate',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([0, 35]),
+      pivotLocal: Object.freeze([0, 0.144, 1.08]),
+    }),
+  ]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_cargo_front',
+      kind: 'cargo',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: -1.02, y: 0, z: -0.54 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: SURFACE_TOP_Y, z: -0.54 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: -1.18, y: 0, z: -0.54 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_cargo_rear',
+      kind: 'cargo',
+      part: 'rear_tailgate',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: -1.02, y: 0, z: 0.28 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: SURFACE_TOP_Y, z: 0.28 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: -1.18, y: 0, z: 0.28 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_sled_bulk',
+      kind: 'storage',
+      part: 'rear_tailgate',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 1.02, y: 0, z: -0.12 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.624, z: -0.12 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 1.18, y: 0, z: -0.12 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_drybox',
+      kind: 'storage',
+      part: 'drybox_hatch',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 1.02, y: 0, z: -0.048 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.264, z: -0.048 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 1.18, y: 0, z: -0.048 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_musher_control',
+      kind: 'control',
+      part: 'snow_brake_pedal',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.48 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 1.248, z: 1.152 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.64 }) }),
+    }),
+    Object.freeze({
+      id: 'sock_musher_tray',
+      kind: 'surface',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.44 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.96, z: 0.864 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.58 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'sled_cargo_front',
+      kind: 'cargo',
+      socket: 'sock_cargo_front',
+      at: Object.freeze([0, SURFACE_TOP_Y, -0.54]),
+      accepts: Object.freeze([
+        'fur_roll',
+        'supply_crate',
+        'provision_barrel',
+        'firewood_bundle',
+        'expedition_pack',
+      ]),
+      clearanceM: Object.freeze([0.92, 0.72, 0.78]),
+    }),
+    Object.freeze({
+      id: 'sled_cargo_rear',
+      kind: 'cargo',
+      socket: 'sock_cargo_rear',
+      node: 'rear_tailgate',
+      at: Object.freeze([0, SURFACE_TOP_Y, 0.28]),
+      accepts: Object.freeze([
+        'fur_roll',
+        'supply_crate',
+        'provision_barrel',
+        'snowshoes',
+        'expedition_pack',
+      ]),
+      clearanceM: Object.freeze([0.92, 0.72, 0.78]),
+    }),
+    Object.freeze({
+      id: 'sled_bulk_storage',
+      kind: 'storage',
+      socket: 'sock_sled_bulk',
+      node: 'rear_tailgate',
+      at: Object.freeze([0, 0.624, -0.12]),
+      accepts: Object.freeze(['fur_roll', 'supply_crate', 'rations_pack', 'coal_sack', 'rope_coil']),
+      slots: 12,
+    }),
+    Object.freeze({
+      id: 'underdeck_drybox_storage',
+      kind: 'storage',
+      socket: 'sock_drybox',
+      node: 'drybox_hatch',
+      at: Object.freeze([0, 0.264, -0.048]),
+      accepts: Object.freeze([
+        'mulled_wine_flask',
+        'tinderbox',
+        'compass',
+        'fur_gloves',
+        'storm_lantern',
+      ]),
+      slots: 6,
+    }),
+    Object.freeze({
+      id: 'musher_steering_control',
+      kind: 'control',
+      socket: 'sock_musher_control',
+      node: 'snow_brake_pedal',
+      at: Object.freeze([0, 1.248, 1.152]),
+    }),
+    Object.freeze({
+      id: 'musher_console_surface',
+      kind: 'surface',
+      socket: 'sock_musher_tray',
+      at: Object.freeze([0, 0.96, 0.864]),
+      accepts: Object.freeze(['mulled_wine_flask', 'storm_lantern', 'trail_map', 'compass', 'gloves']),
+      clearanceM: Object.freeze([0.46, 0.26, 0.18]),
+    }),
+  ]),
+});
+
+function createPalette() {
+  return {
+    birchPale: paint('timber', 0xd8c3a3),
+    birchWarm: paint('timber', 0xb6946b),
+    pineDark: paint('timber', 0x5c3c22),
+    leatherWrap: paint('timber', 0x4d2e1b),
+    ironDark: paint('metal', 0x38414e),
+    steelShoe: paint('metal', 0x677586),
+    brassBright: paint('metal', 0xe5b743),
+    bronzeAged: paint('metal', 0x996d2c),
+  };
+}
+
+function buildSledVoxels(g, P) {
+  // 1. Twin upturned iron-shod runners flush on Y = 0 (left x = 13..16, right x = 47..50)
+  for (const rx of [14, 48]) {
+    // Flat bottom steel runner shoe & laminated northern birch beam (z = 26..118)
+    g.box(rx - 1, 0, 26, rx + 2, 1, 118, P.steelShoe, MAT_METAL);
+    g.box(rx - 1, 2, 26, rx + 2, 4, 118, P.birchPale);
+    // Upturned curved prow ski tip rising smoothly from (z = 26, y = 0) to (z = 8, y = 21)
+    for (let step = 0; step <= 18; step += 1) {
+      const z = 26 - step;
+      const y = Math.round((step * step) / 16);
+      g.box(rx - 1, y, z, rx + 2, y + 1, z, P.steelShoe, MAT_METAL);
+      g.box(rx - 1, y + 2, z, rx + 2, y + 3, z, P.birchPale);
+    }
+    // Swept upper bow return brace connecting ski tip back to front cargo frame
+    g.box(rx - 1, 20, 8, rx + 2, 22, 24, P.birchWarm);
+    g.box(rx - 1, 20, 8, rx + 2, 22, 11, P.ironDark, MAT_METAL);
+
+    // 5 pairs of angled birch stanchions & iron brackets rising from runners to cargo bed
+    for (const sz of [30, 48, 66, 84, 96]) {
+      g.box(rx - 1, 5, sz - 1, rx + 2, 14, sz + 1, P.pineDark);
+      g.box(rx - 1, 5, sz - 1, rx + 2, 7, sz + 1, P.ironDark, MAT_METAL);
+      g.box(rx - 1, 12, sz - 1, rx + 2, 14, sz + 1, P.ironDark, MAT_METAL);
+    }
+  }
+
+  // 2. Front harness tow crossbar & empty brass hitch rings (z = 9..13, y = 19..22)
+  g.box(10, 19, 10, 53, 22, 13, P.pineDark);
+  g.box(11, 20, 9, 52, 21, 10, P.ironDark, MAT_METAL);
+  for (const hx of [16, 32, 47]) {
+    g.box(hx - 1, 19, 6, hx + 1, 22, 9, P.brassBright, MAT_METAL);
+    g.box(hx, 20, 7, hx, 21, 8, 0);
+  }
+
+  // 3. Under-deck locked moisture-proof drybox compartment (x = 19..44, y = 8..14, z = 44..78)
+  g.box(19, 8, 44, 44, 14, 78, P.pineDark);
+  g.box(19, 8, 44, 44, 9, 78, P.ironDark, MAT_METAL);
+  g.box(44, 9, 52, 45, 13, 70, P.birchWarm);
+  g.box(45, 10, 60, 46, 12, 62, P.brassBright, MAT_METAL);
+
+  // 4. Empty slatted birch cargo bed (y = 14..16 -> surfaceTopY = 0.384m, zero baked crates!)
+  g.box(12, 14, 24, 51, 15, 27, P.pineDark);
+  g.box(12, 14, 93, 51, 15, 96, P.pineDark);
+  for (let sx = 12; sx <= 50; sx += 4) {
+    g.box(sx, 15, 24, sx + 2, 16, 96, P.birchPale);
+  }
+  // Flush iron wear-strips along left & right deck edges
+  g.box(11, 15, 24, 12, 16, 96, P.ironDark, MAT_METAL);
+  g.box(51, 15, 24, 52, 16, 96, P.ironDark, MAT_METAL);
+
+  // 5. Flared open-work wooden lattice cargo guardrails (y = 17..36, z = 24..96)
+  for (const [sideX, flareDir] of [
+    [11, -1],
+    [52, 1],
+  ]) {
+    // 5 flared vertical side stanchions
+    for (const pz of [25, 42, 60, 78, 95]) {
+      for (let dy = 0; dy <= 19; dy += 2) {
+        const px = sideX + flareDir * Math.floor((dy / 19) * 3);
+        g.box(px, 17 + dy, pz - 1, px + 1, Math.min(36, 18 + dy), pz + 1, P.pineDark);
+      }
+    }
+    // Three longitudinal open-work birch slats + heavy iron-capped top rail
+    for (const [ry, flare] of [
+      [22, 1],
+      [28, 2],
+      [35, 3],
+    ]) {
+      const rx = sideX + flareDir * flare;
+      const mat = ry === 35 ? P.birchWarm : P.birchPale;
+      g.box(rx, ry, 24, rx + 1, ry + 1, 96, mat);
+      if (ry === 35) {
+        g.box(rx, 36, 24, rx + 1, 36, 96, P.ironDark, MAT_METAL);
+      }
+    }
+    // Empty brass tie-down lash rings mounted along upper outer side rail
+    for (const tz of [34, 60, 86]) {
+      const ringX = sideX + flareDir * 4;
+      g.box(ringX, 34, tz - 1, ringX, 36, tz + 1, P.brassBright, MAT_METAL);
+    }
+  }
+
+  // Front slatted brush-bow headboard (z = 23..25, y = 17..36)
+  g.box(10, 17, 23, 53, 20, 25, P.pineDark);
+  g.box(9, 34, 23, 54, 36, 25, P.birchWarm);
+  for (const fx of [16, 26, 37, 47]) {
+    g.box(fx, 21, 23, fx + 1, 33, 25, P.birchPale);
+  }
+
+  // Hinged rear drop-down loading tailgate with iron latch pins (z = 95..97, y = 17..33)
+  g.box(11, 17, 95, 52, 20, 97, P.pineDark);
+  g.box(10, 25, 95, 53, 27, 97, P.birchPale);
+  g.box(10, 31, 95, 53, 33, 97, P.birchWarm);
+  for (const lx of [12, 50]) {
+    g.box(lx, 31, 97, lx + 1, 35, 98, P.brassBright, MAT_METAL);
+  }
+
+  // 6. Rear musher anti-slip standing footboard & spring-loaded iron snow-brake pedal (z = 100..116)
+  g.box(14, 4, 100, 49, 6, 114, P.pineDark);
+  for (let fx = 16; fx <= 46; fx += 5) {
+    g.box(fx, 6, 102, fx + 2, 7, 112, P.steelShoe, MAT_METAL);
+  }
+  // Forged-iron snow-brake claw pedal mounted centrally between rear runners
+  g.box(27, 5, 106, 36, 7, 113, P.ironDark, MAT_METAL);
+  g.box(28, 2, 112, 35, 5, 115, P.steelShoe, MAT_METAL);
+  g.box(29, 7, 107, 34, 9, 110, P.bronzeAged, MAT_METAL);
+
+  // 7. Twin swept-back musher steering handles & empty musher console tray (z = 96..114, y = 35..53)
+  for (const hx of [12, 50]) {
+    for (let s = 0; s <= 16; s += 1) {
+      const hy = 36 + s;
+      const hz = 96 + s;
+      g.box(hx, hy, hz, hx + 1, hy + 1, hz + 1, P.birchWarm);
+    }
+  }
+  // Leather-wrapped cross-grip handlebar & brass end-caps (y = 51..53, z = 111..113)
+  g.box(11, 51, 111, 52, 53, 113, P.leatherWrap);
+  g.box(10, 51, 111, 11, 53, 113, P.brassBright, MAT_METAL);
+  g.box(52, 51, 111, 53, 53, 113, P.brassBright, MAT_METAL);
+
+  // Empty musher instrument/flask tray shelf spanning between handle uprights (y = 39..40, z = 97..103)
+  g.box(14, 39, 97, 49, 40, 103, P.birchPale);
+  g.box(14, 41, 102, 49, 41, 103, P.brassBright, MAT_METAL);
+}
+
+function alignFloorToZero(handle) {
+  if (!handle?.object3D) return;
+  const buffers = Array.isArray(handle.object3D.buffers) ? handle.object3D.buffers : [];
+  let minY = Infinity;
+  for (let i = 0; i < buffers.length; i += 1) {
+    const pos = buffers[i]?.positions;
+    if (!pos) continue;
+    for (let k = 0; k < pos.length; k += 3) {
+      if (pos[k + 1] < minY) minY = pos[k + 1];
+    }
+  }
+  if (Number.isFinite(minY) && Math.abs(minY) > 1e-6) {
+    const shift = -minY;
+    for (let i = 0; i < buffers.length; i += 1) {
+      const buf = buffers[i];
+      if (!buf || !buf.positions) continue;
+      const pos = buf.positions;
+      for (let k = 0; k < pos.length; k += 3) {
+        pos[k + 1] += shift;
+      }
+      if (buf.bounds && buf.bounds.min && buf.bounds.max) {
+        buf.bounds.min.y += shift;
+        buf.bounds.max.y += shift;
+      }
+    }
+    if (handle.bounds && handle.bounds.min && handle.bounds.max) {
+      handle.bounds.min.y += shift;
+      handle.bounds.max.y += shift;
+    }
+    if (
+      handle.object3D.bounds &&
+      handle.object3D.bounds !== handle.bounds &&
+      handle.object3D.bounds.min &&
+      handle.object3D.bounds.max
+    ) {
+      handle.object3D.bounds.min.y += shift;
+      handle.object3D.bounds.max.y += shift;
+    }
+  }
+  handle.groundOffsetY = 0;
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+  const P = createPalette();
+  buildSledVoxels(g, P);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const effectiveCtx = {
+    ...ctx,
+    lodLevel: ctx.lodLevel ?? ctx.lod ?? 0,
+  };
+
+  const handle = finish(id, g, effectiveCtx, {
+    spec,
+    furnishingMeta,
+    atomicSpec,
+    groundOffsetY: 0,
+    glassPanes: [],
+    clothParts: [],
+    kineticParts: [],
+    kineticMetadata: KINETIC_METADATA,
+  });
+
+  alignFloorToZero(handle);
+
+  handle.spec = spec;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.kineticParts = [];
+  handle.kineticMetadata = KINETIC_METADATA;
+  handle.groundOffsetY = 0;
+
+  return handle;
+}

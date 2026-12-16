@@ -1,0 +1,428 @@
+{
+  "wave": "AT2-09",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=8 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "items": [
+    {
+      "status": "PASS",
+      "entryId": "c9_dws_str_minecart_switch_turnout",
+      "modulePath": "src/content/packs/labyrinth_structures/deepwell_secret_floors_and_bosses/at2_09_dws_str_minecart_switch_turnout.js",
+      "bytes": 17862,
+      "sha256": "193742463cf79865326a3a966ec2126dfaafba64709dc07b7e8b865a52a63d9b",
+      "lod0": {
+        "vertices": 38252,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 15140,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 7.01,
+      "bounds": {
+        "min": {
+          "x": -1.375,
+          "y": 0,
+          "z": -1.275
+        },
+        "max": {
+          "x": 1.375,
+          "y": 1.85,
+          "z": 1.275
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "control",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.25,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_ca_furn_riveted_strongbox_vault_counter",
+      "modulePath": "src/content/packs/cultures/commonwealth_copperanvil/at2_09_ca_furn_riveted_strongbox_vault_counter.js",
+      "bytes": 14994,
+      "sha256": "70d8a2c086f851a3ee86e205616baccf12ef2b36cf6bd64cb838eedb4b802a5d",
+      "lod0": {
+        "vertices": 11608,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 6940,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.47,
+      "bounds": {
+        "min": {
+          "x": -0.976,
+          "y": 0,
+          "z": -0.376
+        },
+        "max": {
+          "x": 0.976,
+          "y": 1.424,
+          "z": 0.376
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "text",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.96,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_gh_furn_mahogany_sextant_chart_table",
+      "modulePath": "src/content/packs/cultures/kingdom_greyharbor_south/at2_09_gh_furn_mahogany_sextant_chart_table.js",
+      "bytes": 17302,
+      "sha256": "2f5adb19b36a6c99088ce144e5e0d2f8e8edb4950e409177778fd2a858640438",
+      "lod0": {
+        "vertices": 28648,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 14976,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.95,
+      "bounds": {
+        "min": {
+          "x": -0.896,
+          "y": 0,
+          "z": -0.544
+        },
+        "max": {
+          "x": 0.896,
+          "y": 1.184,
+          "z": 0.544
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.864,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_it_furn_ironbound_pine_feast_bench_table",
+      "modulePath": "src/content/packs/cultures/marches_ironthorn/at2_09_it_furn_ironbound_pine_feast_bench_table.js",
+      "bytes": 16865,
+      "sha256": "13e99a502528ea75f2e5763ee51121680861261de656dabfd9679c3c4c5809a6",
+      "lod0": {
+        "vertices": 30980,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 12776,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.79,
+      "bounds": {
+        "min": {
+          "x": -1.008,
+          "y": 0,
+          "z": -0.693
+        },
+        "max": {
+          "x": 1.008,
+          "y": 0.792,
+          "z": 0.693
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 10,
+        "portKinds": [
+          "seat",
+          "surface",
+          "display",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.792,
+        "articulations": 0
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 0
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c3_pi_furn_driftwood_pearl_barter_counter",
+      "modulePath": "src/content/packs/cultures/pelagic_eight_isles/at2_09_pi_furn_driftwood_pearl_barter_counter.js",
+      "bytes": 17316,
+      "sha256": "84ea7b7b4cf22f0a997b972581ebcf4a5768bd584f321115f3f4ef3db820806c",
+      "lod0": {
+        "vertices": 37956,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 36076,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.48,
+      "bounds": {
+        "min": {
+          "x": -1.026,
+          "y": 0,
+          "z": -0.36
+        },
+        "max": {
+          "x": 1.026,
+          "y": 2.214,
+          "z": 0.36
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "station",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.918,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 3,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_eb_furn_heartwood_jacquard_silk_loom",
+      "modulePath": "src/content/packs/cultures/emerald_bough_starlight_sanctum/at2_09_eb_furn_heartwood_jacquard_silk_loom.js",
+      "bytes": 20053,
+      "sha256": "86939ae7a0a833539972a01282b01233e00538fca7148ab13d6ad92e84310525",
+      "lod0": {
+        "vertices": 34564,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 18316,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.52,
+      "bounds": {
+        "min": {
+          "x": -0.6205,
+          "y": 0,
+          "z": -0.612
+        },
+        "max": {
+          "x": 0.6205,
+          "y": 1.921,
+          "z": 0.612
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 7,
+        "portKinds": [
+          "station",
+          "input",
+          "output",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.884,
+        "articulations": 4
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 4
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_ms_furn_heraldic_lance_armor_rack",
+      "modulePath": "src/content/packs/cultures/morningstar_harvest_tourney/at2_09_ms_furn_heraldic_lance_armor_rack.js",
+      "bytes": 14168,
+      "sha256": "73b2e1e86e37db91a09b45ceb1332fb0eb687dd3fb2a33c282ffc8673fdf789e",
+      "lod0": {
+        "vertices": 6052,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 5200,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.92,
+      "bounds": {
+        "min": {
+          "x": -0.748,
+          "y": 0,
+          "z": -0.306
+        },
+        "max": {
+          "x": 0.748,
+          "y": 2.057,
+          "z": 0.306
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "surface",
+          "text",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.357,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c6_enc_broken_axle_wagon",
+      "modulePath": "src/content/packs/quests_factions/random_encounters_and_copy_audit/at2_09_enc_broken_axle_wagon.js",
+      "bytes": 18367,
+      "sha256": "c82b83d3b36b5fa801a9cc6a5879c5e1c343ec2b60bdbf94628bf1a686e8bb27",
+      "lod0": {
+        "vertices": 51024,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 17968,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 6.92,
+      "bounds": {
+        "min": {
+          "x": -1.02,
+          "y": 0,
+          "z": -1.695
+        },
+        "max": {
+          "x": 1.02,
+          "y": 1.86,
+          "z": 1.695
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "surface",
+          "control"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.66,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 2,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    }
+  ]
+}

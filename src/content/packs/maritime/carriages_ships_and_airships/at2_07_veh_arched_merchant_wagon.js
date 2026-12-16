@@ -1,0 +1,650 @@
+/**
+ * @file src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_arched_merchant_wagon.js
+ * AT2-07 Seat 1 Standalone Atomic Vehicle Module:
+ * `c11_veh_arched_merchant_wagon` - 拱顶商旅蓬马车 (Four-Wheel Arched Merchant Wagon).
+ *
+ * Phase 2 Atomic Asset (Skill 16 + 18) decoupled architecture:
+ *  1. Empty host structure only: four iron-tired 12-spoke wooden wheels resting flush on Y = 0,
+ *     forged-iron axles with leaf springs, longitudinal oak chassis beams, twin front draft
+ *     shafts with singletree bar, under-bed lockable tool locker (`door_underbed_locker`),
+ *     front driver's bench with backrest, footboard, and forged-iron handbrake lever
+ *     (`lever_wagon_brake`), carved slatted sideboard railings, completely clear planked
+ *     interior cargo hold deck, 6 bentwood arched ribs supporting a heavy oilcloth canopy
+ *     with legal top-pinned `clothParts` front/rear valance curtains, and a hinged drop-down
+ *     rear tailgate (`gate_rear_tailgate`).
+ *  2. Strictly zero baked pickupable goods (no baked crates, barrels, sacks, strongboxes,
+ *     lanterns, or travel packs); all drivers, freight, and stored supplies bind dynamically
+ *     via `atomicSpec` (`seat`, `cargo`, `storage`, `surface`, `control`) ports.
+ *  3. Exact 5 named exports (`entryId`, `spec`, `furnishingMeta`, `atomicSpec`, `build`) with
+ *     native `readAtomicSpec()` validation, `storageProfile.slots === 12`, flush wheel
+ *     grounding (`bufMinY === bounds.min.y === 0`, `groundOffsetY = 0`), and clean
+ *     `kineticParts = []` + `kineticMetadata` separation.
+ */
+
+import {
+  finish,
+  grid,
+  paint,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c11_veh_arched_merchant_wagon';
+
+const VS = 0.032; // 32mm overland caravan timber and wheelwright grain
+const DIM_X = 76; // 2.432m width
+const DIM_Y = 86; // 2.752m height
+const DIM_Z = 148; // 4.736m length including front draft shafts
+
+const CX = 38;
+const SURFACE_TOP_Y = +(26 * VS).toFixed(4); // 0.832m empty interior cargo hold plank deck
+
+function toLocalX(gx) {
+  return +((gx - DIM_X * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
+}
+
+const CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: Object.freeze([toLocalX(CX), toLocalY(72), toLocalZ(13)]),
+    size: Object.freeze([1.18, 0.42]),
+    rotation: Object.freeze([0, 0, 0]),
+    tint: 0xe2d5be,
+    pin: 'top',
+    amplitude: 0.08,
+    phase: 0,
+  }),
+  Object.freeze({
+    position: Object.freeze([toLocalX(CX), toLocalY(72), toLocalZ(95)]),
+    size: Object.freeze([1.18, 0.36]),
+    rotation: Object.freeze([0, Math.PI, 0]),
+    tint: 0xe2d5be,
+    pin: 'top',
+    amplitude: 0.07,
+    phase: 1.1,
+  }),
+]);
+
+const KINETIC_METADATA = Object.freeze([
+  Object.freeze({
+    id: 'wheel_front_left_axle',
+    kind: 'spoked_wagon_wheel',
+    node: 'wheel_front_left',
+    pivotMeters: [toLocalX(8), toLocalY(12), toLocalZ(94)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_front_right_axle',
+    kind: 'spoked_wagon_wheel',
+    node: 'wheel_front_right',
+    pivotMeters: [toLocalX(68), toLocalY(12), toLocalZ(94)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_rear_left_axle',
+    kind: 'spoked_wagon_wheel',
+    node: 'wheel_rear_left',
+    pivotMeters: [toLocalX(8), toLocalY(15), toLocalZ(28)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_rear_right_axle',
+    kind: 'spoked_wagon_wheel',
+    node: 'wheel_rear_right',
+    pivotMeters: [toLocalX(68), toLocalY(15), toLocalZ(28)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'gate_rear_tailgate_hinge',
+    kind: 'drop_down_cargo_tailgate',
+    node: 'gate_rear_tailgate',
+    pivotMeters: [toLocalX(CX), SURFACE_TOP_Y, toLocalZ(11)],
+    axis: 'x',
+    swingDeg: 110,
+  }),
+  Object.freeze({
+    id: 'lever_wagon_brake_pivot',
+    kind: 'driver_handbrake_lever',
+    node: 'lever_wagon_brake',
+    pivotMeters: [toLocalX(63), toLocalY(32), toLocalZ(104)],
+    axis: 'x',
+    swingDeg: 45,
+  }),
+  Object.freeze({
+    id: 'door_underbed_locker_hinge',
+    kind: 'underbed_tool_locker_hatch',
+    node: 'door_underbed_locker',
+    pivotMeters: [toLocalX(24), toLocalY(12), toLocalZ(58)],
+    axis: 'z',
+    swingDeg: 95,
+  }),
+]);
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '拱顶商旅蓬马车',
+  nameEn: 'Four-Wheel Arched Merchant Wagon',
+  lore: '四只包铁十二辐条橡木大轮承托双辕重木底盘与底挂工具暗格，前设带靠背驾座与锻铁手刹杆，六道弯木肋拱撑起防雨厚油布顶篷与可放倒卸货尾门，宽敞空置木板货舱静待装运商旅大宗货物。',
+  category: 'vessel',
+  domain: 'maritime',
+  functionalSlotType: 'land_carriage',
+  voxelSizeMeters: VS,
+  footprintW: 3,
+  footprintD: 5,
+  heightM: 2.688,
+  requiresFrontAccessClearance: true,
+  tags: Object.freeze([
+    'c11',
+    'vehicle',
+    'land_carriage',
+    'merchant_wagon',
+    'caravan',
+    'atomic_host',
+    'at2_07',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  surfaceTopY: SURFACE_TOP_Y,
+  storageProfile: Object.freeze({
+    slots: 12,
+    capacityKg: 90,
+  }),
+  articulations: Object.freeze([
+    Object.freeze({
+      node: 'gate_rear_tailgate',
+      kind: 'hinge',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([0, 110]),
+      pivot: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(11)]),
+    }),
+    Object.freeze({
+      node: 'lever_wagon_brake',
+      kind: 'hinge',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([-20, 25]),
+      pivot: Object.freeze([toLocalX(63), toLocalY(32), toLocalZ(104)]),
+    }),
+    Object.freeze({
+      node: 'door_underbed_locker',
+      kind: 'hinge',
+      axis: Object.freeze([0, 0, 1]),
+      rangeDeg: Object.freeze([0, 95]),
+      pivot: Object.freeze([toLocalX(24), toLocalY(12), toLocalZ(58)]),
+    }),
+  ]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_driver_bench_front',
+      role: 'driver_seat',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(106) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(66), y: 0, z: toLocalZ(106) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(106) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_brake_lever_right',
+      role: 'handbrake_control',
+      part: 'lever_wagon_brake',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(104) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(68), y: 0, z: toLocalZ(104) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(104) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_cargo_rear_gate',
+      role: 'rear_cargo_loading',
+      part: 'gate_rear_tailgate',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-6) }),
+        facingRad: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(4) }),
+        facingRad: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-10) }),
+        facingRad: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_cargo_deck_side',
+      role: 'side_cargo_access',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(56) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(8), y: 0, z: toLocalZ(56) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(-4), y: 0, z: toLocalZ(56) }),
+        facingRad: Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_underbed_locker_left',
+      role: 'underbed_storage_locker',
+      part: 'door_underbed_locker',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(2), y: 0, z: toLocalZ(58) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(12), y: 0, z: toLocalZ(58) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(58) }),
+        facingRad: Math.PI * 0.5,
+      }),
+    }),
+  ]),
+  supportRects: Object.freeze([
+    Object.freeze({
+      x: toLocalX(CX),
+      z: toLocalZ(53),
+      hx: +(24 * VS).toFixed(4),
+      hz: +(38 * VS).toFixed(4),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'seat_driver_bench',
+      kind: 'seat',
+      socket: 'sock_driver_bench_front',
+      at: Object.freeze([toLocalX(CX), toLocalY(37), toLocalZ(104)]),
+    }),
+    Object.freeze({
+      id: 'control_wagon_brake',
+      kind: 'control',
+      socket: 'sock_brake_lever_right',
+      node: 'lever_wagon_brake',
+      at: Object.freeze([toLocalX(63), toLocalY(45), toLocalZ(104)]),
+    }),
+    Object.freeze({
+      id: 'cargo_hold_front',
+      kind: 'cargo',
+      socket: 'sock_cargo_rear_gate',
+      node: 'gate_rear_tailgate',
+      at: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(70)]),
+      accepts: Object.freeze([
+        'cargo_crate',
+        'trade_barrel',
+        'supply_sack',
+        'strongbox',
+        'heavy_cargo',
+      ]),
+      clearanceM: Object.freeze([1.36, 1.24, 1.12]),
+    }),
+    Object.freeze({
+      id: 'cargo_hold_rear',
+      kind: 'cargo',
+      socket: 'sock_cargo_rear_gate',
+      node: 'gate_rear_tailgate',
+      at: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(32)]),
+      accepts: Object.freeze([
+        'cargo_crate',
+        'trade_barrel',
+        'supply_sack',
+        'strongbox',
+        'travel_pack',
+      ]),
+      clearanceM: Object.freeze([1.36, 1.24, 1.12]),
+    }),
+    Object.freeze({
+      id: 'surface_cargo_deck_center',
+      kind: 'surface',
+      socket: 'sock_cargo_deck_side',
+      at: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(52)]),
+      accepts: Object.freeze([
+        'cargo_crate',
+        'supply_sack',
+        'travel_pack',
+        'merchant_ledger',
+        'lantern',
+      ]),
+      clearanceM: Object.freeze([1.28, 1.18, 1.6]),
+    }),
+    Object.freeze({
+      id: 'storage_underbed_locker',
+      kind: 'storage',
+      socket: 'sock_underbed_locker_left',
+      node: 'door_underbed_locker',
+      at: Object.freeze([toLocalX(24), toLocalY(16), toLocalZ(58)]),
+      accepts: Object.freeze([
+        'tools',
+        'spare_parts',
+        'coin_pouch',
+        'supply_sack',
+        'travel_pack',
+      ]),
+      slots: 12,
+    }),
+  ]),
+});
+
+function setCell(g, x, y, z, col) {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iz = Math.round(z);
+  if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
+  g.set(ix, iy, iz, col);
+}
+
+function stampStrand(g, pts, col, r) {
+  const ri = Math.ceil(r);
+  const r2 = r * r + 0.2;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0, z0] = pts[i];
+    const [x1, y1, z1] = pts[i + 1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + (x1 - x0) * t;
+      const py = y0 + (y1 - y0) * t;
+      const pz = z0 + (z1 - z0) * t;
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dy = -ri; dy <= ri; dy++) {
+          for (let dx = -ri; dx <= ri; dx++) {
+            if (dx * dx + dy * dy + dz * dz <= r2) {
+              setCell(g, px + dx, py + dy, pz + dz, col);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function stampSpokedWheelX(g, cx, cy, cz, radius, width, oakCol, ironCol, brassCol) {
+  const halfW = Math.floor(width / 2);
+  const rInner = radius - 2.3;
+  const rTire = radius - 0.9;
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const d = Math.hypot(dy, dz);
+      if (d >= rInner && d <= radius + 0.15) {
+        const col = d >= rTire ? ironCol : oakCol;
+        for (let dx = -halfW; dx <= halfW; dx++) {
+          setCell(g, cx + dx, cy + dy, cz + dz, col);
+        }
+      } else if (d <= 2.9) {
+        for (let dx = -halfW - 1; dx <= halfW + 1; dx++) {
+          setCell(g, cx + dx, cy + dy, cz + dz, d <= 1.6 ? brassCol : ironCol);
+        }
+      }
+    }
+  }
+  // 12 radial oak spokes
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const ey = cy + Math.sin(ang) * (radius - 1.5);
+    const ez = cz + Math.cos(ang) * (radius - 1.5);
+    stampStrand(
+      g,
+      [
+        [cx, cy, cz],
+        [cx, ey, ez],
+      ],
+      oakCol,
+      0.85
+    );
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+
+  const darkOak = paint('timber', 0x452a19);
+  const oakMain = paint('timber', 0x6f4629);
+  const oakWarm = paint('timber', 0x8f5d38);
+  const oakRib = paint('timber', 0x56351f);
+  const leatherSeat = paint('timber', 0x5c2c20);
+  const ironDark = paint('metal', 0x262a33);
+  const ironSteel = paint('metal', 0x404754);
+  const brass = paint('metal', 0xdca43b);
+  const canvasMain = paint('silk', 0xe2d5be);
+  const canvasShade = paint('silk', 0xc9b99c);
+  const trimGreen = paint('silk', 0x246343);
+  const trimOchre = paint('silk', 0xa86320);
+
+  // 1. Four iron-tired 12-spoke wooden wheels resting strictly flush on Y = 0
+  // Rear wheels (r=15, cy=15 -> bottom at y=0) at z=28
+  stampSpokedWheelX(g, 8, 15, 28, 15, 4, oakMain, ironDark, brass);
+  stampSpokedWheelX(g, 68, 15, 28, 15, 4, oakMain, ironDark, brass);
+  // Front wheels (r=12, cy=12 -> bottom at y=0) at z=94
+  stampSpokedWheelX(g, 8, 12, 94, 12, 4, oakMain, ironDark, brass);
+  stampSpokedWheelX(g, 68, 12, 94, 12, 4, oakMain, ironDark, brass);
+
+  // 2. Forged-iron axles, leaf springs, longitudinal chassis beams & twin front draft shafts
+  // Rear & front heavy axles
+  g.box(7, 14, 27, 69, 17, 30, ironDark);
+  g.box(7, 11, 93, 69, 14, 96, ironDark);
+  // Curved iron leaf springs bridging axles to chassis bolsters
+  for (const sx of [18, 56]) {
+    stampStrand(
+      g,
+      [
+        [sx, 20, 18],
+        [sx, 16, 28],
+        [sx, 20, 38],
+      ],
+      ironSteel,
+      1.2
+    );
+    stampStrand(
+      g,
+      [
+        [sx, 19, 85],
+        [sx, 13, 94],
+        [sx, 19, 103],
+      ],
+      ironSteel,
+      1.2
+    );
+    // Longitudinal main oak chassis sills (z=11..116)
+    g.box(sx - 2, 19, 11, sx + 2, 23, 116, darkOak);
+  }
+  // Cross-bolsters along undercarriage
+  for (const bz of [13, 28, 48, 72, 94, 112]) {
+    g.box(14, 20, bz - 1, 62, 23, bz + 2, darkOak);
+  }
+  // Under-bed lockable iron-banded tool locker (`door_underbed_locker`, x=24..52, y=12..20, z=44..72)
+  g.box(24, 12, 44, 52, 20, 72, darkOak);
+  g.box(23, 12, 44, 25, 20, 72, ironDark); // left hinged hatch frame
+  g.box(23, 14, 55, 25, 17, 61, brass); // brass lock plate on locker hatch
+  g.box(24, 12, 44, 52, 13, 72, ironDark);
+  // Twin oak front draft shafts (z=114..146) + singletree bar & brass harness rings
+  for (const dx of [22, 54]) {
+    g.box(dx - 1, 20, 114, dx + 2, 23, 146, oakMain);
+    g.box(dx - 1, 20, 142, dx + 2, 23, 146, ironDark);
+    setCell(g, dx, 23, 145, brass);
+  }
+  g.box(18, 20, 118, 58, 22, 121, darkOak);
+  g.box(36, 19, 117, 40, 23, 122, brass);
+
+  // 3. Empty planked cargo hold deck (`SURFACE_TOP_Y = 26 * VS = 0.832m`) & carved sideboard railings
+  for (let px = 12; px <= 62; px += 4) {
+    g.box(px, 23, 11, px + 3, 26, 114, (px / 4) % 2 < 1 ? oakWarm : oakMain);
+  }
+  // Recessed brass cargo lashing rings along empty interior floor edges
+  for (const rz of [22, 46, 70, 88]) {
+    setCell(g, 16, 26, rz, brass);
+    setCell(g, 60, 26, rz, brass);
+  }
+  // Carved slatted wooden sideboard railings (left x=11..14, right x=62..65, z=11..95, y=26..42)
+  for (const sx of [11, 62]) {
+    // Lower solid sideboard planks (y=26..35)
+    g.box(sx, 26, 11, sx + 3, 35, 95, oakMain);
+    // Upper slatted cargo rail (y=35..42)
+    g.box(sx, 39, 11, sx + 3, 42, 95, darkOak);
+    // Vertical stanchions & forged-iron corner straps with brass rivets
+    for (let sz = 12; sz <= 94; sz += 16) {
+      g.box(sx - 1, 25, sz, sx + 4, 43, sz + 2, darkOak);
+      g.box(sx - 1, 27, sz, sx + 4, 29, sz + 2, ironDark);
+      g.box(sx - 1, 38, sz, sx + 4, 40, sz + 2, ironDark);
+      setCell(g, sx === 11 ? sx - 1 : sx + 4, 34, sz + 1, brass);
+    }
+    // Decorative timber wainscot molding strip
+    g.box(sx === 11 ? sx - 1 : sx + 3, 31, 13, sx === 11 ? sx : sx + 4, 33, 93, trimOchre);
+  }
+
+  // 4. Front driver's bench (`seat_driver_bench`), footboard, empty lantern hook & handbrake lever
+  // Side armrest panels
+  for (const ax of [12, 62]) {
+    g.box(ax, 26, 95, ax + 2, 41, 112, darkOak);
+  }
+  // Driver bench seat & upholstered backrest (z=96..111, y=34..46)
+  g.box(14, 34, 96, 62, 37, 111, oakWarm);
+  g.box(14, 37, 95, 62, 46, 98, leatherSeat);
+  g.box(13, 45, 95, 63, 47, 98, brass);
+  // Sloped front footboard & brass rein-guide rail
+  g.box(14, 26, 111, 62, 29, 118, darkOak);
+  g.box(15, 33, 115, 61, 35, 117, ironDark);
+  g.box(15, 29, 115, 17, 35, 117, brass);
+  g.box(59, 29, 115, 61, 35, 117, brass);
+  // Empty forged-iron lantern hook bracket on front-right post (ZERO baked lantern!)
+  stampStrand(
+    g,
+    [
+      [63, 36, 108],
+      [63, 52, 108],
+      [68, 52, 108],
+      [68, 49, 108],
+    ],
+    ironDark,
+    0.9
+  );
+  // Forged-iron driver handbrake lever (`lever_wagon_brake`) on right side
+  g.box(62, 31, 102, 65, 34, 106, ironDark);
+  stampStrand(
+    g,
+    [
+      [64, 33, 104],
+      [66, 46, 107],
+    ],
+    ironSteel,
+    0.95
+  );
+  g.box(65, 45, 106, 68, 48, 109, brass);
+
+  // 5. Hinged drop-down rear cargo tailgate (`gate_rear_tailgate`, x=14..62, y=26..40, z=10..12)
+  g.box(14, 26, 10, 62, 40, 12, oakWarm);
+  g.box(14, 26, 9, 62, 28, 11, ironDark);
+  g.box(14, 38, 9, 62, 40, 11, darkOak);
+  // Three heavy forged-iron strap hinges & central brass tailgate latch
+  for (const hx of [20, 38, 56]) {
+    g.box(hx - 1, 25, 9, hx + 1, 39, 10, ironDark);
+    setCell(g, hx, 27, 9, brass);
+  }
+  g.box(35, 37, 8, 41, 40, 10, brass);
+  // Side tailgate retaining chains
+  stampStrand(
+    g,
+    [
+      [13, 39, 11],
+      [13, 35, 16],
+    ],
+    ironSteel,
+    0.7
+  );
+  stampStrand(
+    g,
+    [
+      [63, 39, 11],
+      [63, 35, 16],
+    ],
+    ironSteel,
+    0.7
+  );
+
+  // 6. Six bentwood oak arched ribs & heavy weathered oilcloth arched canopy (hollow interior!)
+  const archRx = 26.5;
+  const archRy = 38.5;
+  const archBaseY = 41;
+  // Curved canvas canopy shell (z=13..95, completely hollow inside!)
+  for (let z = 13; z <= 95; z++) {
+    const sag = Math.sin(((z - 13) % 16) * (Math.PI / 16)) * 0.9;
+    const isStripe = z % 16 < 3;
+    for (let s = 0; s <= 90; s++) {
+      const ang = (s / 90) * Math.PI;
+      const px = CX + Math.cos(ang) * (archRx - sag * 0.25);
+      const py = archBaseY + Math.sin(ang) * (archRy - sag);
+      const isTrim = s <= 6 || s >= 84;
+      const col = isTrim ? trimGreen : isStripe ? canvasShade : canvasMain;
+      setCell(g, px, py, z, col);
+      setCell(g, px, py + 1, z, col);
+    }
+  }
+  // 6 interior/exterior bentwood oak structural ribs + brass grommets along ridge
+  for (const rz of [14, 30, 46, 62, 78, 94]) {
+    const ribPts = [];
+    for (let s = 0; s <= 48; s++) {
+      const ang = (s / 48) * Math.PI;
+      ribPts.push([
+        CX + Math.cos(ang) * (archRx - 0.8),
+        archBaseY + Math.sin(ang) * (archRy - 0.8),
+        rz,
+      ]);
+    }
+    stampStrand(g, ribPts, oakRib, 0.95);
+    // Brass ridge cap rivets
+    setCell(g, CX, archBaseY + archRy + 1, rz, brass);
+  }
+  // Longitudinal wooden ridge pole running under canopy crown
+  g.box(CX - 1, archBaseY + archRy - 3, 13, CX + 1, archBaseY + archRy - 1, 95, oakRib);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    spec,
+    furnishingMeta,
+    atomicSpec,
+    groundOffsetY: 0,
+    glassPanes: [],
+    clothParts: CLOTH_PARTS,
+    kineticParts: [],
+    kineticMetadata: KINETIC_METADATA,
+  });
+
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.clothParts = CLOTH_PARTS;
+  handle.kineticParts = [];
+  handle.kineticMetadata = KINETIC_METADATA;
+  return handle;
+}

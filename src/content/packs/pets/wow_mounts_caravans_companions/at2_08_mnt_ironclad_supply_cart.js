@@ -1,0 +1,616 @@
+/**
+ * @file src/content/packs/pets/wow_mounts_caravans_companions/at2_08_mnt_ironclad_supply_cart.js
+ * AT2-08 Seat 1 Standalone Atomic Vehicle Module:
+ * `c6_mnt_ironclad_supply_cart` - 铁甲军需补给车 (Ironclad Military Supply Cart).
+ *
+ * Phase 2 Atomic Asset (Skill 16 + 18) decoupled architecture:
+ *  1. Empty host structure only: four heavy iron-tired 10-spoke artillery wheels resting flush
+ *     on Y = 0, forged-iron axles with leaf springs, reinforced steel-and-oak chassis with twin
+ *     front draft shafts and singletree bar, under-chassis lockable quartermaster locker
+ *     (`door_quartermaster_locker`), thick riveted gunmetal armor-plated high-sided open cargo
+ *     bed with crimson regiment stripe and clear steel-ribbed oak deck (`surfaceTopY = 0.81m`),
+ *     empty forged-iron flank tool-cradle brackets, front armored driver's bench with glacis
+ *     shield and steel wheel-lock brake lever (`lever_wagon_brake`), and a hinged drop-down
+ *     iron-bound rear tailgate (`gate_armored_tailgate`) with sliding lock bolt.
+ *  2. Strictly zero baked pickupable supplies (no baked ration sacks, weapon crates, quivers,
+ *     water barrels, powder kegs, pioneer tools, or lanterns); all quartermaster freight,
+ *     side-mounted gear, and drivers bind dynamically via `atomicSpec` (`cargo`, `storage`,
+ *     `seat`, `control`, `surface`) ports.
+ *  3. Exact 5 named exports (`entryId`, `spec`, `furnishingMeta`, `atomicSpec`, `build`) with
+ *     native `readAtomicSpec()` validation, `storageProfile.slots === 16`, flush wheel
+ *     grounding (`bufMinY === bounds.min.y === 0`, `groundOffsetY = 0`), and clean
+ *     `kineticParts = []` + `kineticMetadata` separation.
+ */
+
+import {
+  finish,
+  grid,
+  paint,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c6_mnt_ironclad_supply_cart';
+
+const VS = 0.03; // 30mm heavy ironclad military wheelwright and armor-plate grain
+const DIM_X = 76; // 2.28m width
+const DIM_Y = 72; // 2.16m height
+const DIM_Z = 144; // 4.32m length including twin front draft shafts
+
+const CX = 38;
+const SURFACE_TOP_Y = +(27 * VS).toFixed(4); // 0.81m empty steel-ribbed oak cargo bed floor
+
+function toLocalX(gx) {
+  return +((gx - DIM_X * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
+}
+
+const KINETIC_METADATA = Object.freeze([
+  Object.freeze({
+    id: 'wheel_front_left_axle',
+    kind: 'ironclad_artillery_wheel',
+    node: 'wheel_front_left',
+    pivotMeters: [toLocalX(7), toLocalY(13), toLocalZ(92)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_front_right_axle',
+    kind: 'ironclad_artillery_wheel',
+    node: 'wheel_front_right',
+    pivotMeters: [toLocalX(69), toLocalY(13), toLocalZ(92)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_rear_left_axle',
+    kind: 'ironclad_artillery_wheel',
+    node: 'wheel_rear_left',
+    pivotMeters: [toLocalX(7), toLocalY(15), toLocalZ(26)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_rear_right_axle',
+    kind: 'ironclad_artillery_wheel',
+    node: 'wheel_rear_right',
+    pivotMeters: [toLocalX(69), toLocalY(15), toLocalZ(26)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'gate_armored_tailgate_hinge',
+    kind: 'armored_drop_down_tailgate',
+    node: 'gate_armored_tailgate',
+    pivotMeters: [toLocalX(CX), SURFACE_TOP_Y, toLocalZ(10)],
+    axis: 'x',
+    swingDeg: 110,
+  }),
+  Object.freeze({
+    id: 'lever_wagon_brake_pivot',
+    kind: 'wheel_lock_handbrake_lever',
+    node: 'lever_wagon_brake',
+    pivotMeters: [toLocalX(64), toLocalY(32), toLocalZ(103)],
+    axis: 'x',
+    swingDeg: 45,
+  }),
+  Object.freeze({
+    id: 'door_quartermaster_locker_hinge',
+    kind: 'underbed_quartermaster_locker',
+    node: 'door_quartermaster_locker',
+    pivotMeters: [toLocalX(22), toLocalY(13), toLocalZ(58)],
+    axis: 'z',
+    swingDeg: 95,
+  }),
+]);
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '铁甲军需补给车',
+  nameEn: 'Ironclad Military Supply Cart',
+  lore: '四只包铁重型军用木轮紧贴地面，加厚铆钉铁皮高帮车厢内设空置加筋钢木货斗，配可放倒铁包边带栓尾门、前驾座装甲护板、牵引双辕、底挂军需暗箱与车侧空置工具卡槽。',
+  category: 'vessel',
+  domain: 'pets',
+  functionalSlotType: 'land_carriage',
+  voxelSizeMeters: VS,
+  footprintW: 3,
+  footprintD: 5,
+  heightM: 1.77,
+  requiresFrontAccessClearance: true,
+  tags: Object.freeze([
+    'pets',
+    'caravan',
+    'vessel',
+    'ironclad_wagon',
+    'supply_cart',
+    'armored_freight',
+    'atomic_host',
+    'at2_08',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  surfaceTopY: SURFACE_TOP_Y,
+  storageProfile: Object.freeze({
+    slots: 16,
+    capacityKg: 140,
+  }),
+  articulations: Object.freeze([
+    Object.freeze({
+      node: 'gate_armored_tailgate',
+      kind: 'hinge',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([0, 110]),
+      pivot: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(10)]),
+    }),
+    Object.freeze({
+      node: 'lever_wagon_brake',
+      kind: 'hinge',
+      axis: Object.freeze([1, 0, 0]),
+      rangeDeg: Object.freeze([-20, 25]),
+      pivot: Object.freeze([toLocalX(64), toLocalY(32), toLocalZ(103)]),
+    }),
+    Object.freeze({
+      node: 'door_quartermaster_locker',
+      kind: 'hinge',
+      axis: Object.freeze([0, 0, 1]),
+      rangeDeg: Object.freeze([0, 95]),
+      pivot: Object.freeze([toLocalX(22), toLocalY(13), toLocalZ(58)]),
+    }),
+  ]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_rear_tailgate',
+      role: 'rear_cargo_loading',
+      part: 'gate_armored_tailgate',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-6) }),
+        facingRad: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(4) }),
+        facingRad: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-10) }),
+        facingRad: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_side_tool_rack_left',
+      role: 'side_tool_rack',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(-2), y: 0, z: toLocalZ(52) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(6), y: 0, z: toLocalZ(52) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(-6), y: 0, z: toLocalZ(52) }),
+        facingRad: Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_quartermaster_locker_left',
+      role: 'quartermaster_storage_locker',
+      part: 'door_quartermaster_locker',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(0), y: 0, z: toLocalZ(58) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(10), y: 0, z: toLocalZ(58) }),
+        facingRad: Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(-4), y: 0, z: toLocalZ(58) }),
+        facingRad: Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_driver_bench_front',
+      role: 'driver_seat',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(103) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(66), y: 0, z: toLocalZ(103) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(103) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_brake_lever_right',
+      role: 'wheel_brake_control',
+      part: 'lever_wagon_brake',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(76), y: 0, z: toLocalZ(103) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(68), y: 0, z: toLocalZ(103) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(78), y: 0, z: toLocalZ(103) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+  ]),
+  supportRects: Object.freeze([
+    Object.freeze({
+      x: toLocalX(CX),
+      z: toLocalZ(52),
+      hx: +(23 * VS).toFixed(4),
+      hz: +(38 * VS).toFixed(4),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'cargo_bed_front',
+      kind: 'cargo',
+      socket: 'sock_rear_tailgate',
+      node: 'gate_armored_tailgate',
+      at: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(68)]),
+      accepts: Object.freeze([
+        'ration_sack',
+        'weapon_crate',
+        'ammo_crate',
+        'powder_keg',
+        'supply_barrel',
+      ]),
+      clearanceM: Object.freeze([1.32, 1.05, 1.08]),
+    }),
+    Object.freeze({
+      id: 'cargo_bed_rear',
+      kind: 'cargo',
+      socket: 'sock_rear_tailgate',
+      node: 'gate_armored_tailgate',
+      at: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(32)]),
+      accepts: Object.freeze([
+        'ration_sack',
+        'weapon_crate',
+        'ammo_crate',
+        'powder_keg',
+        'supply_barrel',
+      ]),
+      clearanceM: Object.freeze([1.32, 1.05, 1.08]),
+    }),
+    Object.freeze({
+      id: 'surface_side_tool_rack',
+      kind: 'surface',
+      socket: 'sock_side_tool_rack_left',
+      at: Object.freeze([toLocalX(9), toLocalY(43), toLocalZ(52)]),
+      accepts: Object.freeze([
+        'pioneer_tool',
+        'quiver',
+        'water_cask',
+        'lantern',
+        'rope_coil',
+      ]),
+      clearanceM: Object.freeze([0.36, 0.54, 1.44]),
+    }),
+    Object.freeze({
+      id: 'storage_quartermaster_locker',
+      kind: 'storage',
+      socket: 'sock_quartermaster_locker_left',
+      node: 'door_quartermaster_locker',
+      at: Object.freeze([toLocalX(22), toLocalY(17), toLocalZ(58)]),
+      accepts: Object.freeze([
+        'ration_sack',
+        'weapon_crate',
+        'quiver',
+        'tools',
+        'spare_parts',
+      ]),
+      slots: 16,
+    }),
+    Object.freeze({
+      id: 'seat_armored_driver',
+      kind: 'seat',
+      socket: 'sock_driver_bench_front',
+      at: Object.freeze([toLocalX(CX), toLocalY(37), toLocalZ(103)]),
+    }),
+    Object.freeze({
+      id: 'control_wheel_brake',
+      kind: 'control',
+      socket: 'sock_brake_lever_right',
+      node: 'lever_wagon_brake',
+      at: Object.freeze([toLocalX(64), toLocalY(46), toLocalZ(103)]),
+    }),
+  ]),
+});
+
+function setCell(g, x, y, z, col) {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iz = Math.round(z);
+  if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
+  g.set(ix, iy, iz, col);
+}
+
+function stampStrand(g, pts, col, r) {
+  const ri = Math.ceil(r);
+  const r2 = r * r + 0.2;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0, z0] = pts[i];
+    const [x1, y1, z1] = pts[i + 1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + (x1 - x0) * t;
+      const py = y0 + (y1 - y0) * t;
+      const pz = z0 + (z1 - z0) * t;
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dy = -ri; dy <= ri; dy++) {
+          for (let dx = -ri; dx <= ri; dx++) {
+            if (dx * dx + dy * dy + dz * dz <= r2) {
+              setCell(g, px + dx, py + dy, pz + dz, col);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function stampArtilleryWheelX(g, cx, cy, cz, radius, width, oakCol, ironDarkCol, steelCol, brassCol) {
+  const halfW = Math.floor(width / 2);
+  const rInner = radius - 3.0;
+  const rTire = radius - 1.2;
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const d = Math.hypot(dy, dz);
+      if (d >= rInner && d <= radius + 0.15) {
+        const col = d >= rTire ? ironDarkCol : steelCol;
+        for (let dx = -halfW; dx <= halfW; dx++) {
+          setCell(g, cx + dx, cy + dy, cz + dz, col);
+        }
+      } else if (d <= 3.6) {
+        for (let dx = -halfW - 1; dx <= halfW + 1; dx++) {
+          setCell(g, cx + dx, cy + dy, cz + dz, d <= 2.0 ? brassCol : ironDarkCol);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < 10; i++) {
+    const ang = (i / 10) * Math.PI * 2;
+    const ey = cy + Math.sin(ang) * (radius - 2.0);
+    const ez = cz + Math.cos(ang) * (radius - 2.0);
+    stampStrand(
+      g,
+      [
+        [cx, cy, cz],
+        [cx, ey, ez],
+      ],
+      oakCol,
+      1.05
+    );
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+
+  const ironDark = paint('metal', 0x242830);
+  const ironPlate = paint('metal', 0x454f5e);
+  const steelRivet = paint('metal', 0x7b8899);
+  const brass = paint('metal', 0xdca02e);
+  const oakDark = paint('timber', 0x422918);
+  const oakMain = paint('timber', 0x694326);
+  const oakTrim = paint('timber', 0x8b5b36);
+  const seatLeather = paint('timber', 0x572b1e);
+  const crimsonBand = paint('silk', 0x91221e);
+
+  // 1. Four heavy iron-rimmed 10-spoke artillery wheels resting strictly flush on Y = 0
+  stampArtilleryWheelX(g, 7, 15, 26, 15, 5, oakMain, ironDark, ironPlate, brass);
+  stampArtilleryWheelX(g, 69, 15, 26, 15, 5, oakMain, ironDark, ironPlate, brass);
+  stampArtilleryWheelX(g, 7, 13, 92, 13, 5, oakMain, ironDark, ironPlate, brass);
+  stampArtilleryWheelX(g, 69, 13, 92, 13, 5, oakMain, ironDark, ironPlate, brass);
+
+  // 2. Heavy forged-iron axles, steel leaf springs, chassis girders & twin front draft shafts
+  g.box(6, 14, 24, 70, 17, 28, ironDark);
+  g.box(6, 12, 90, 70, 15, 94, ironDark);
+  for (const sx of [18, 56]) {
+    stampStrand(
+      g,
+      [
+        [sx, 21, 16],
+        [sx, 16, 26],
+        [sx, 21, 36],
+      ],
+      steelRivet,
+      1.3
+    );
+    stampStrand(
+      g,
+      [
+        [sx, 20, 82],
+        [sx, 14, 92],
+        [sx, 20, 102],
+      ],
+      steelRivet,
+      1.3
+    );
+    g.box(sx - 2, 19, 10, sx + 2, 24, 114, oakDark);
+    g.box(sx - 2, 20, 10, sx + 2, 21, 114, ironDark);
+  }
+  for (const bz of [12, 26, 46, 70, 92, 110]) {
+    g.box(14, 21, bz - 1, 62, 24, bz + 2, oakDark);
+  }
+  // Under-chassis lockable iron-clad quartermaster locker (`door_quartermaster_locker`, z=44..72)
+  g.box(22, 13, 44, 54, 21, 72, ironPlate);
+  g.box(21, 13, 44, 23, 21, 72, ironDark);
+  g.box(21, 15, 55, 23, 18, 61, brass);
+  g.box(22, 13, 44, 54, 14, 72, ironDark);
+  // Twin heavy iron-shod front draft shafts (z=112..142) + singletree bar & brass harness rings
+  for (const dx of [22, 54]) {
+    g.box(dx - 1, 20, 112, dx + 2, 24, 142, oakMain);
+    g.box(dx - 1, 20, 137, dx + 2, 24, 142, ironDark);
+    setCell(g, dx, 24, 141, brass);
+  }
+  g.box(17, 21, 117, 59, 23, 120, ironPlate);
+  g.box(36, 20, 116, 40, 24, 121, brass);
+
+  // 3. Empty steel-ribbed oak cargo bed deck (`SURFACE_TOP_Y = 27 * VS = 0.81m`)
+  for (let px = 13; px <= 61; px += 4) {
+    g.box(px, 24, 11, px + 3, 27, 112, (px / 4) % 2 < 1 ? oakTrim : oakMain);
+  }
+  // Longitudinal forged-iron deck wear strips & recessed brass tie-down rings (EMPTY bed!)
+  for (const rx of [22, 38, 54]) {
+    g.box(rx, 26, 12, rx + 1, 27, 92, ironDark);
+  }
+  for (const rz of [20, 44, 68, 86]) {
+    setCell(g, 16, 27, rz, brass);
+    setCell(g, 60, 27, rz, brass);
+  }
+
+  // 4. Thick riveted iron-plated high-sided cargo walls (x=11..15 & 61..65, y=27..56, z=11..94)
+  for (const wx of [11, 61]) {
+    const outerX = wx === 11 ? 11 : 64;
+    const ribX = wx === 11 ? 10 : 65;
+    // Inner thick oak liner planks
+    g.box(wx + 1, 27, 11, wx + 3, 55, 94, oakMain);
+    // Outer riveted gunmetal armor plates
+    g.box(outerX, 27, 11, outerX + 1, 56, 94, ironPlate);
+    // Crimson regiment heraldry stripe along mid-armor
+    g.box(outerX, 40, 13, outerX + 1, 43, 92, crimsonBand);
+    // Top steel armor coping rail
+    g.box(wx, 55, 11, wx + 4, 57, 94, ironDark);
+    // Vertical steel rib stiffeners & brass rivets
+    for (let rz = 13; rz <= 91; rz += 13) {
+      g.box(ribX, 27, rz, ribX + 1, 56, rz + 2, ironDark);
+      setCell(g, ribX, 32, rz + 1, brass);
+      setCell(g, ribX, 49, rz + 1, brass);
+    }
+  }
+  // Front armored bulkhead wall separating cargo hold from driver's box (z=92..95, y=27..58)
+  g.box(12, 27, 92, 64, 57, 95, ironPlate);
+  g.box(11, 56, 92, 65, 59, 95, ironDark);
+  for (const bx of [18, 38, 58]) {
+    g.box(bx - 1, 27, 91, bx + 1, 57, 92, ironDark);
+    setCell(g, bx, 36, 91, brass);
+    setCell(g, bx, 50, 91, brass);
+  }
+
+  // 5. Empty side-mounted forged-iron tool & cask cradle brackets (ZERO baked tools or barrels!)
+  // Left flank (-X, x=8..11) twin U-shaped iron pioneer-tool clamp brackets
+  for (const tz of [30, 72]) {
+    g.box(8, 40, tz, 11, 42, tz + 3, ironDark);
+    g.box(7, 40, tz, 9, 46, tz + 3, ironDark);
+    setCell(g, 7, 44, tz + 1, brass);
+  }
+  // Right flank (+X, x=65..69) empty iron cradle hoop for optional side cask/pack
+  for (const cz of [44, 62]) {
+    g.box(65, 34, cz, 69, 36, cz + 2, ironDark);
+    g.box(68, 34, cz, 70, 44, cz + 2, steelRivet);
+  }
+
+  // 6. Hinged drop-down iron-bound rear tailgate (`gate_armored_tailgate`, z=9..12, y=27..52)
+  g.box(14, 27, 10, 62, 52, 12, oakMain);
+  g.box(14, 27, 9, 62, 52, 10, ironPlate);
+  g.box(13, 27, 9, 63, 29, 11, ironDark);
+  g.box(13, 50, 9, 63, 52, 11, ironDark);
+  // 3 heavy forged-iron strap hinges, horizontal sliding steel lock bolt & brass padlock plate
+  for (const hx of [20, 38, 56]) {
+    g.box(hx - 1, 26, 8, hx + 1, 50, 10, ironDark);
+    setCell(g, hx, 28, 8, brass);
+  }
+  g.box(24, 44, 8, 52, 46, 9, steelRivet);
+  g.box(36, 42, 7, 40, 47, 9, brass);
+  // Twin steel drop-limit chains on tailgate corners
+  stampStrand(
+    g,
+    [
+      [13, 50, 10],
+      [13, 45, 16],
+    ],
+    steelRivet,
+    0.75
+  );
+  stampStrand(
+    g,
+    [
+      [63, 50, 10],
+      [63, 45, 16],
+    ],
+    steelRivet,
+    0.75
+  );
+
+  // 7. Front armored driver's bench (`seat_armored_driver`), glacis shield & brake lever (`lever_wagon_brake`)
+  for (const ax of [12, 62]) {
+    g.box(ax, 27, 95, ax + 2, 42, 112, ironPlate);
+  }
+  g.box(14, 34, 96, 62, 37, 109, seatLeather);
+  g.box(14, 37, 95, 62, 47, 97, seatLeather);
+  g.box(13, 46, 95, 63, 48, 97, brass);
+  // Front armored glacis dash shield (z=110..113, y=27..46) with brass regiment rivets
+  g.box(12, 27, 110, 64, 46, 113, ironPlate);
+  g.box(12, 44, 110, 64, 47, 113, ironDark);
+  for (const rx of [18, 30, 46, 58]) {
+    setCell(g, rx, 45, 113, brass);
+    setCell(g, rx, 32, 113, brass);
+  }
+  // Empty twin iron convoy-lantern mounting brackets (ZERO baked lanterns!)
+  for (const lx of [11, 65]) {
+    stampStrand(
+      g,
+      [
+        [lx, 42, 108],
+        [lx, 52, 108],
+        [lx + (lx < 38 ? -3 : 3), 52, 108],
+      ],
+      ironDark,
+      0.85
+    );
+  }
+  // Right-side steel wheel-lock handbrake lever (`lever_wagon_brake`)
+  g.box(63, 31, 101, 66, 34, 105, ironDark);
+  stampStrand(
+    g,
+    [
+      [65, 33, 103],
+      [67, 47, 106],
+    ],
+    steelRivet,
+    1.0
+  );
+  g.box(66, 46, 105, 69, 49, 108, brass);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    spec,
+    furnishingMeta,
+    atomicSpec,
+    groundOffsetY: 0,
+    glassPanes: [],
+    clothParts: [],
+    kineticParts: [],
+    kineticMetadata: KINETIC_METADATA,
+  });
+
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.kineticParts = [];
+  handle.kineticMetadata = KINETIC_METADATA;
+  return handle;
+}

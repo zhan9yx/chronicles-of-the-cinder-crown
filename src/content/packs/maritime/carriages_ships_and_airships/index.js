@@ -14,8 +14,6 @@
  *   and zero top-level object3D/geometry allocations.
  */
 
-import { upgrade } from '../../../../core/VoxelV3SurfaceCraft.js';
-import { merchantWagon } from './merchantWagon.js';
 import { upgradeTransportPart1Entry } from './mastercraftPart1.js';
 import { upgradeTransportPart2Entry } from './mastercraftPart2.js';
 import {
@@ -340,6 +338,5 @@ export function verifyTransportPackContract() {
 export default pack;
 
 function masterEntry(entry) {
-  if (entry.id === 'c11_veh_arched_merchant_wagon') return upgrade(entry, merchantWagon, 0.032, [69, 80, 120]);
   return upgradeTransportPart2Entry(upgradeTransportPart1Entry(entry));
 }

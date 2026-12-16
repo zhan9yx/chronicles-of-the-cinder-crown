@@ -1,0 +1,533 @@
+/**
+ * @file src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_roving_potion_vending_cart.js
+ * AT2-07 Seat 6 Standalone Atomic Vehicle Module:
+ * `c11_veh_roving_potion_vending_cart` - 游商药剂贩售推车 (Roving Potion Vending Cart).
+ *
+ * Phase 2 Atomic Asset (Skill 16 + 18) decoupled architecture:
+ *  1. Empty host structure only: two-wheeled hand-pushed dark-walnut apothecary vending cart
+ *     with twin iron-tired 12-spoke wooden wheels and twin front support legs resting flush
+ *     on Y = 0, twin rear curved push-handles, lower brass-buckled shockproof herb & reagent
+ *     storage cabinet (`door_herb_cabinet_rear`), front engraved brass potion price plaque,
+ *     clear waist-height vending counter (`surfaceTopY = 0.92m`), two-tier stepped perforated
+ *     anti-slip wooden potion bottle display racks with brass retaining rails, and a four-post
+ *     striped emerald-and-gold fabric awning roof with legal top-pinned `clothParts` valances.
+ *  2. Strictly zero baked pickupable goods (no baked potion bottles, alchemy flasks, strongboxes,
+ *     lanterns, or dried herb bundles); all displayed elixirs, counter tools, and stored herbs
+ *     bind dynamically via `atomicSpec` (`display`, `surface`, `storage`, `text`) ports.
+ *  3. Exact 5 named exports (`entryId`, `spec`, `furnishingMeta`, `atomicSpec`, `build`) with
+ *     native `readAtomicSpec()` validation, `storageProfile.slots === 16`, flush wheel-and-leg
+ *     grounding (`bufMinY === bounds.min.y === 0`, `groundOffsetY = 0`), and clean
+ *     `kineticParts = []` + `kineticMetadata` separation.
+ */
+
+import {
+  finish,
+  grid,
+  paint,
+} from '../../../../core/VoxelV3SurfaceCraft.js';
+
+export const entryId = 'c11_veh_roving_potion_vending_cart';
+
+const VS = 0.02; // 20mm apothecary joinery and wheelwright grain
+const DIM_X = 78; // 1.56m width
+const DIM_Y = 114; // 2.28m height
+const DIM_Z = 108; // 2.16m length including rear push-handles
+
+const CX = 39;
+const SURFACE_TOP_Y = +(46 * VS).toFixed(4); // 0.92m clear walnut vending counter top
+
+function toLocalX(gx) {
+  return +((gx - DIM_X * 0.5) * VS).toFixed(4);
+}
+function toLocalY(gy) {
+  return +(gy * VS).toFixed(4);
+}
+function toLocalZ(gz) {
+  return +((gz - DIM_Z * 0.5) * VS).toFixed(4);
+}
+
+const CLOTH_PARTS = Object.freeze([
+  Object.freeze({
+    position: Object.freeze([toLocalX(68), toLocalY(95), toLocalZ(50)]),
+    size: Object.freeze([1.32, 0.24]),
+    rotation: Object.freeze([0, Math.PI * 0.5, 0]),
+    tint: 0x16654a,
+    pin: 'top',
+    amplitude: 0.06,
+    phase: 0,
+  }),
+  Object.freeze({
+    position: Object.freeze([toLocalX(10), toLocalY(95), toLocalZ(50)]),
+    size: Object.freeze([1.32, 0.24]),
+    rotation: Object.freeze([0, -Math.PI * 0.5, 0]),
+    tint: 0xdca23a,
+    pin: 'top',
+    amplitude: 0.06,
+    phase: 0.9,
+  }),
+]);
+
+const KINETIC_METADATA = Object.freeze([
+  Object.freeze({
+    id: 'wheel_left_axle',
+    kind: 'spoked_cart_wheel',
+    node: 'wheel_left',
+    pivotMeters: [toLocalX(7), toLocalY(18), toLocalZ(44)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'wheel_right_axle',
+    kind: 'spoked_cart_wheel',
+    node: 'wheel_right',
+    pivotMeters: [toLocalX(71), toLocalY(18), toLocalZ(44)],
+    axis: 'x',
+    swingDeg: 360,
+  }),
+  Object.freeze({
+    id: 'door_herb_cabinet_rear_hinge',
+    kind: 'shockproof_herb_cabinet_door',
+    node: 'door_herb_cabinet_rear',
+    pivotMeters: [toLocalX(20), toLocalY(32), toLocalZ(20)],
+    axis: 'y',
+    swingDeg: 105,
+  }),
+]);
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '游商药剂贩售推车',
+  nameEn: 'Roving Potion Vending Cart',
+  lore: '双只包铁十二辐条木轮与前端双撑脚齐平贴地，后置深胡桃木双把手推杆，下层设铜扣防震药材储物柜与车前黄铜价目铭牌，台面配空置阶梯多孔防滑药瓶陈列架，四柱撑起翠金条纹布遮阳顶棚。',
+  category: 'vessel',
+  domain: 'maritime',
+  functionalSlotType: 'land_carriage',
+  voxelSizeMeters: VS,
+  footprintW: 2,
+  footprintD: 2,
+  heightM: 2.24,
+  requiresFrontAccessClearance: true,
+  tags: Object.freeze([
+    'c11',
+    'vehicle',
+    'land_carriage',
+    'potion_cart',
+    'vending_cart',
+    'atomic_host',
+    'at2_07',
+  ]),
+});
+
+export const furnishingMeta = Object.freeze({
+  entryId,
+  surfaceTopY: SURFACE_TOP_Y,
+  storageProfile: Object.freeze({
+    slots: 16,
+    capacityKg: 42,
+  }),
+  articulations: Object.freeze([
+    Object.freeze({
+      node: 'door_herb_cabinet_rear',
+      kind: 'hinge',
+      axis: Object.freeze([0, 1, 0]),
+      rangeDeg: Object.freeze([0, 105]),
+      pivot: Object.freeze([toLocalX(20), toLocalY(32), toLocalZ(20)]),
+    }),
+  ]),
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'sock_display_front_east',
+      role: 'potion_display_rack',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(84), y: 0, z: toLocalZ(42) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(72), y: 0, z: toLocalZ(42) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(86), y: 0, z: toLocalZ(42) }),
+        facingRad: -Math.PI * 0.5,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_counter_front',
+      role: 'vending_counter_surface',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(98) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(88) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(100) }),
+        facingRad: Math.PI,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_herb_cabinet_rear',
+      role: 'herb_storage_cabinet',
+      part: 'door_herb_cabinet_rear',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-2) }),
+        facingRad: 0,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(10) }),
+        facingRad: 0,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(-4) }),
+        facingRad: 0,
+      }),
+    }),
+    Object.freeze({
+      id: 'sock_price_plaque_front',
+      role: 'price_list_plaque',
+      approachLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(96) }),
+        facingRad: Math.PI,
+      }),
+      contactLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(86) }),
+        facingRad: Math.PI,
+      }),
+      exitLocal: Object.freeze({
+        position: Object.freeze({ x: toLocalX(CX), y: 0, z: toLocalZ(98) }),
+        facingRad: Math.PI,
+      }),
+    }),
+  ]),
+  supportRects: Object.freeze([
+    Object.freeze({
+      x: toLocalX(CX),
+      z: toLocalZ(67),
+      hx: +(24 * VS).toFixed(4),
+      hz: +(12 * VS).toFixed(4),
+    }),
+  ]),
+});
+
+export const atomicSpec = Object.freeze({
+  version: 1,
+  ports: Object.freeze([
+    Object.freeze({
+      id: 'display_potion_rack_lower',
+      kind: 'display',
+      socket: 'sock_display_front_east',
+      at: Object.freeze([toLocalX(CX), toLocalY(54), toLocalZ(44)]),
+      accepts: Object.freeze([
+        'potion_bottle',
+        'elixir_flask',
+        'herb_jar',
+        'salve_tin',
+      ]),
+      clearanceM: Object.freeze([0.84, 0.34, 0.24]),
+    }),
+    Object.freeze({
+      id: 'display_potion_rack_upper',
+      kind: 'display',
+      socket: 'sock_display_front_east',
+      at: Object.freeze([toLocalX(CX), toLocalY(63), toLocalZ(30)]),
+      accepts: Object.freeze([
+        'potion_bottle',
+        'elixir_flask',
+        'tincture_vial',
+        'alchemy_flask',
+      ]),
+      clearanceM: Object.freeze([0.84, 0.36, 0.24]),
+    }),
+    Object.freeze({
+      id: 'surface_vending_counter',
+      kind: 'surface',
+      socket: 'sock_counter_front',
+      at: Object.freeze([toLocalX(CX), SURFACE_TOP_Y, toLocalZ(67)]),
+      accepts: Object.freeze([
+        'potion_bottle',
+        'coin_box',
+        'mortar_pestle',
+        'herb_bundle',
+        'lantern',
+      ]),
+      clearanceM: Object.freeze([0.92, 0.48, 0.44]),
+    }),
+    Object.freeze({
+      id: 'storage_herb_cabinet',
+      kind: 'storage',
+      socket: 'sock_herb_cabinet_rear',
+      node: 'door_herb_cabinet_rear',
+      at: Object.freeze([toLocalX(CX), toLocalY(32), toLocalZ(20)]),
+      accepts: Object.freeze([
+        'potion_bottle',
+        'dried_herb',
+        'alchemy_reagent',
+        'glass_vial',
+        'coin_pouch',
+      ]),
+      slots: 16,
+    }),
+    Object.freeze({
+      id: 'text_potion_price_plaque',
+      kind: 'text',
+      socket: 'sock_price_plaque_front',
+      at: Object.freeze([toLocalX(CX), toLocalY(34), toLocalZ(82)]),
+    }),
+  ]),
+});
+
+function setCell(g, x, y, z, col) {
+  const ix = Math.round(x);
+  const iy = Math.round(y);
+  const iz = Math.round(z);
+  if (ix < 0 || ix >= g.nx || iy < 0 || iy >= g.ny || iz < 0 || iz >= g.nz) return;
+  g.set(ix, iy, iz, col);
+}
+
+function stampStrand(g, pts, col, r) {
+  const ri = Math.ceil(r);
+  const r2 = r * r + 0.2;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const [x0, y0, z0] = pts[i];
+    const [x1, y1, z1] = pts[i + 1];
+    const steps = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0, z1 - z0) * 1.5));
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = x0 + (x1 - x0) * t;
+      const py = y0 + (y1 - y0) * t;
+      const pz = z0 + (z1 - z0) * t;
+      for (let dz = -ri; dz <= ri; dz++) {
+        for (let dy = -ri; dy <= ri; dy++) {
+          for (let dx = -ri; dx <= ri; dx++) {
+            if (dx * dx + dy * dy + dz * dz <= r2) {
+              setCell(g, px + dx, py + dy, pz + dz, col);
+            }
+          }
+        }
+      }
+    }
+  }
+}
+
+function stampSpokedWheelX(g, cx, cy, cz, radius, width, woodCol, ironCol, brassCol) {
+  const halfW = Math.floor(width / 2);
+  const rInner = radius - 2.6;
+  const rTire = radius - 1.0;
+  for (let dy = -radius; dy <= radius; dy++) {
+    for (let dz = -radius; dz <= radius; dz++) {
+      const d = Math.hypot(dy, dz);
+      if (d >= rInner && d <= radius + 0.15) {
+        const col = d >= rTire ? ironCol : woodCol;
+        for (let dx = -halfW; dx <= halfW; dx++) {
+          setCell(g, cx + dx, cy + dy, cz + dz, col);
+        }
+      } else if (d <= 3.2) {
+        for (let dx = -halfW - 1; dx <= halfW + 1; dx++) {
+          setCell(g, cx + dx, cy + dy, cz + dz, d <= 1.8 ? brassCol : ironCol);
+        }
+      }
+    }
+  }
+  for (let i = 0; i < 12; i++) {
+    const ang = (i / 12) * Math.PI * 2;
+    const ey = cy + Math.sin(ang) * (radius - 1.8);
+    const ez = cz + Math.cos(ang) * (radius - 1.8);
+    stampStrand(
+      g,
+      [
+        [cx, cy, cz],
+        [cx, ey, ez],
+      ],
+      woodCol,
+      0.85
+    );
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const g = grid(DIM_X, DIM_Y, DIM_Z, VS);
+
+  const walnutDark = paint('timber', 0x3b2416);
+  const walnutMain = paint('timber', 0x5c3923);
+  const cherryWarm = paint('timber', 0x85502e);
+  const plumPanel = paint('silk', 0x4b2459);
+  const ironDark = paint('metal', 0x242832);
+  const ironGunmetal = paint('metal', 0x3d4452);
+  const brass = paint('metal', 0xdca53e);
+  const copper = paint('metal', 0xb86c35);
+  const awningEmerald = paint('silk', 0x16654a);
+  const awningGold = paint('silk', 0xdca23a);
+  const awningTrim = paint('silk', 0x8c2f39);
+
+  // 1. Twin iron-tired 12-spoke wooden wheels & twin front support legs flush on Y = 0
+  stampSpokedWheelX(g, 7, 18, 44, 18, 4, walnutMain, ironDark, brass);
+  stampSpokedWheelX(g, 71, 18, 44, 18, 4, walnutMain, ironDark, brass);
+  // Forged-iron main axle & leaf-spring bolsters
+  g.box(6, 17, 43, 72, 19, 45, ironDark);
+  for (const sx of [17, 58]) {
+    g.box(sx, 18, 22, sx + 3, 21, 80, walnutDark);
+  }
+  // Twin front walnut support legs with iron floor pads strictly flush at Y = 0 (z=74..78)
+  for (const lx of [17, 57]) {
+    g.box(lx, 0, 74, lx + 4, 2, 78, ironDark);
+    g.box(lx + 1, 2, 75, lx + 3, 20, 77, walnutDark);
+    g.box(lx, 17, 74, lx + 4, 20, 78, brass);
+    // Diagonal brace from support leg to axle frame
+    stampStrand(
+      g,
+      [
+        [lx + 2, 8, 75],
+        [lx + 2, 19, 58],
+      ],
+      walnutMain,
+      1.1
+    );
+  }
+
+  // 2. Twin rear curved walnut push-handles (`-Z`, z=2..22, y=38..42)
+  for (const hx of [20, 56]) {
+    stampStrand(
+      g,
+      [
+        [hx, 36, 22],
+        [hx, 40, 12],
+        [hx, 41, 3],
+      ],
+      walnutMain,
+      1.5
+    );
+    g.box(hx - 1, 39, 2, hx + 2, 43, 5, brass);
+  }
+  g.box(20, 39, 13, 58, 41, 15, walnutDark);
+
+  // 3. Lower brass-buckled shockproof herb & reagent storage cabinet (x=14..64, y=20..44, z=20..80)
+  g.box(14, 20, 20, 64, 44, 80, walnutDark);
+  // Decorative recessed plum-velvet side wainscot panels & brass trim studs
+  g.box(13, 25, 25, 15, 39, 75, plumPanel);
+  g.box(63, 25, 25, 65, 39, 75, plumPanel);
+  // Forged-iron vertical corner brackets & brass corner rivets
+  for (const [cx0, cz0] of [
+    [13, 19],
+    [62, 19],
+    [13, 78],
+    [62, 78],
+  ]) {
+    g.box(cx0, 20, cz0, cx0 + 3, 45, cz0 + 3, ironDark);
+    setCell(g, cx0 + 1, 24, cz0 + (cz0 > 50 ? 3 : 0), brass);
+    setCell(g, cx0 + 1, 40, cz0 + (cz0 > 50 ? 3 : 0), brass);
+  }
+  // Rear double cabinet doors (`door_herb_cabinet_rear`, z=19..21) with copper-brass buckles
+  g.box(19, 23, 19, 59, 41, 21, walnutMain);
+  g.box(38, 23, 19, 40, 41, 20, walnutDark); // center seam
+  g.box(34, 31, 18, 37, 35, 20, brass);
+  g.box(41, 31, 18, 44, 35, 20, brass);
+  for (const hy of [26, 38]) {
+    g.box(18, hy, 19, 23, hy + 2, 20, copper);
+    g.box(55, hy, 19, 60, hy + 2, 20, copper);
+  }
+
+  // 4. Front engraved brass potion price plaque (`text_potion_price_plaque`, z=80..82, x=23..55, y=27..41)
+  g.box(22, 26, 79, 56, 42, 81, ironDark);
+  g.box(24, 28, 81, 54, 40, 82, brass);
+  g.box(26, 37, 82, 52, 39, 83, copper); // header bar
+  g.box(27, 34, 82, 47, 35, 83, ironDark);
+  g.box(27, 32, 82, 49, 33, 83, ironDark);
+  g.box(27, 30, 82, 43, 31, 83, ironDark);
+
+  // 5. Clear waist-height vending counter (`SURFACE_TOP_Y = 46 * VS = 0.92m`)
+  g.box(12, 44, 18, 66, 46, 82, cherryWarm);
+  g.box(11, 44, 17, 67, 45, 83, walnutDark); // chamfered bullnose edge
+  // Brass counter-front retaining trim lip (z=80..82)
+  g.box(14, 46, 80, 64, 47, 81, brass);
+
+  // 6. Empty 2-tier stepped perforated anti-slip wooden potion display racks (z=22..52, ZERO baked bottles!)
+  // Side walnut cheek walls supporting the stepped rack
+  g.box(15, 46, 22, 18, 66, 52, walnutDark);
+  g.box(60, 46, 22, 63, 66, 52, walnutDark);
+  // Lower rack tier (z=38..50, y=46..54) with 6 carved circular bottle cradles
+  g.box(18, 46, 38, 60, 54, 50, walnutMain);
+  for (let i = 0; i < 6; i++) {
+    const holeX = 22 + i * 7;
+    g.clearBox(holeX - 1, 51, 42, holeX + 2, 55, 46);
+  }
+  // Brass anti-slip front guard rail for lower rack
+  g.box(18, 56, 50, 60, 57, 51, brass);
+  g.box(38, 54, 50, 40, 57, 51, brass);
+  // Upper rack tier (z=24..38, y=46..63) with 6 carved circular bottle cradles
+  g.box(18, 46, 24, 60, 63, 38, walnutMain);
+  for (let i = 0; i < 6; i++) {
+    const holeX = 22 + i * 7;
+    g.clearBox(holeX - 1, 60, 29, holeX + 2, 64, 33);
+  }
+  // Brass anti-slip front guard rail & carved back rail for upper rack
+  g.box(18, 65, 38, 60, 66, 39, brass);
+  g.box(38, 63, 38, 40, 66, 39, brass);
+  g.box(16, 63, 22, 62, 67, 24, walnutDark);
+
+  // 7. Four turned walnut corner canopy posts & striped emerald-and-gold pitched fabric awning roof
+  for (const [px, pz] of [
+    [15, 20],
+    [60, 20],
+    [15, 76],
+    [60, 76],
+  ]) {
+    g.box(px, 46, pz, px + 3, 97, pz + 3, walnutDark);
+    g.box(px - 1, 46, pz - 1, px + 4, 49, pz + 4, brass);
+    g.box(px - 1, 93, pz - 1, px + 4, 96, pz + 4, brass);
+  }
+  // Top perimeter eaves frame & diagonal walnut corner brackets
+  g.box(14, 95, 19, 64, 98, 22, walnutDark);
+  g.box(14, 95, 75, 64, 98, 78, walnutDark);
+  g.box(14, 95, 19, 17, 98, 78, walnutDark);
+  g.box(61, 95, 19, 64, 98, 78, walnutDark);
+  // Decorative small corner copper eave bells (structural metalwork, not pickupable goods)
+  for (const [bx, bz] of [
+    [12, 18],
+    [66, 18],
+    [12, 80],
+    [66, 80],
+  ]) {
+    g.box(bx - 1, 91, bz - 1, bx + 1, 94, bz + 1, brass);
+  }
+  // Pitched striped fabric awning roof (x=9..69, z=15..83, y=95..111)
+  for (let z = 15; z <= 83; z++) {
+    const stripe = Math.floor((z - 15) / 6) % 2 === 0;
+    const isTrimZ = z <= 17 || z >= 81;
+    for (let x = 9; x <= 69; x++) {
+      const dist = Math.abs(x - CX);
+      const roofY = Math.round(110 - dist * 0.48);
+      const isTrimX = x <= 11 || x >= 67;
+      const col = isTrimZ || isTrimX ? awningTrim : stripe ? awningEmerald : awningGold;
+      g.box(x, roofY, z, x, roofY + 1, z, col);
+    }
+  }
+  // Carved walnut ridge pole & twin brass finial spires atop awning ridge
+  g.box(CX - 1, 110, 15, CX + 1, 112, 83, walnutDark);
+  g.box(CX - 1, 111, 14, CX + 1, 113, 17, brass);
+  g.box(CX - 1, 111, 81, CX + 1, 113, 84, brass);
+
+  ctx.inspectGrid?.(g, 'root');
+
+  const effectiveCtx = { ...ctx, lodLevel: ctx.lodLevel ?? ctx.lod ?? 0 };
+  const handle = finish(id, g, effectiveCtx, {
+    spec,
+    furnishingMeta,
+    atomicSpec,
+    groundOffsetY: 0,
+    glassPanes: [],
+    clothParts: CLOTH_PARTS,
+    kineticParts: [],
+    kineticMetadata: KINETIC_METADATA,
+  });
+
+  handle.groundOffsetY = 0;
+  handle.spec = spec;
+  handle.furnishingMeta = furnishingMeta;
+  handle.atomicSpec = atomicSpec;
+  handle.clothParts = CLOTH_PARTS;
+  handle.kineticParts = [];
+  handle.kineticMetadata = KINETIC_METADATA;
+  return handle;
+}

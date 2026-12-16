@@ -1,0 +1,171 @@
+{
+  "wave": "FW-01",
+  "waveType": "flora_wonder",
+  "total": 8,
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "entryId": "c1_biome_clockwork_ruststone_aqueduct_gorge",
+      "modulePath": "fw_01_clockwork_aqueduct_gorge.js",
+      "packDir": "src/content/packs/biomes",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 52848,
+      "lod1": 31336,
+      "calls": 2,
+      "submitted": {
+        "vertices": 52852,
+        "calls": 3,
+        "triangles": 26426
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c1_biome_greyharbor_tidal_coral_arch",
+      "modulePath": "fw_01_greyharbor_coral_arch.js",
+      "packDir": "src/content/packs/biomes",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 111428,
+      "lod1": 33080,
+      "calls": 1,
+      "submitted": {
+        "vertices": 111436,
+        "calls": 2,
+        "triangles": 55718
+      },
+      "channels": {
+        "waterFeatures": 2
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c1_biome_steppe_ochre_yardang_mesa",
+      "modulePath": "fw_01_steppe_yardang_mesa.js",
+      "packDir": "src/content/packs/biomes",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 117008,
+      "lod1": 36720,
+      "calls": 2,
+      "submitted": {
+        "vertices": 117866,
+        "calls": 3,
+        "triangles": 59944
+      },
+      "channels": {
+        "clothParts": 6
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_bio_brook_stepping_stones_driftwood",
+      "modulePath": "fw_01_brook_stepping_stones.js",
+      "packDir": "src/content/packs/biomes",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 144916,
+      "lod1": 28540,
+      "calls": 1,
+      "submitted": {
+        "vertices": 144920,
+        "calls": 2,
+        "triangles": 72460
+      },
+      "channels": {
+        "waterFeatures": 1
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c1_flora_autumn_crimson_maple_tree",
+      "modulePath": "fw_01_autumn_crimson_maple.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 304004,
+      "lod1": 63288,
+      "calls": 1,
+      "submitted": {
+        "vertices": 304004,
+        "calls": 1,
+        "triangles": 152002
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c5_flr_hollow_fallen_log_bracket_fungi",
+      "modulePath": "fw_01_hollow_fallen_log_fungi.js",
+      "packDir": "src/content/packs/flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 116576,
+      "lod1": 33868,
+      "calls": 2,
+      "submitted": {
+        "vertices": 116576,
+        "calls": 2,
+        "triangles": 58288
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_alp_crevice_snow_lotus",
+      "modulePath": "fw_01_crevice_snow_lotus.js",
+      "packDir": "src/content/packs/flora/alpine_snow_and_highland_flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 93172,
+      "lod1": 25240,
+      "calls": 2,
+      "submitted": {
+        "vertices": 93172,
+        "calls": 2,
+        "triangles": 46586
+      },
+      "channels": {},
+      "bufMinY": 0,
+      "boundsMinY": 0
+    },
+    {
+      "entryId": "c10_alp_hotspring_steam_pool",
+      "modulePath": "fw_01_hotspring_steam_pool.js",
+      "packDir": "src/content/packs/flora/alpine_snow_and_highland_flora",
+      "stdCategory": "flora_and_landforms",
+      "pass": true,
+      "issues": [],
+      "vertices": 123028,
+      "lod1": 38144,
+      "calls": 1,
+      "submitted": {
+        "vertices": 123040,
+        "calls": 2,
+        "triangles": 61520
+      },
+      "channels": {
+        "waterFeatures": 3
+      },
+      "bufMinY": 0,
+      "boundsMinY": 0
+    }
+  ]
+}

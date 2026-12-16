@@ -1,0 +1,507 @@
+/**
+ * @file src/content/packs/buildings_civic/warfront_and_calamity_setpieces/at4_09_defense_supply_wagon.js
+ * Stage 2 Atomic Asset Session 4 AT4-09 #4: `c8_war_defense_supply_wagon` (城防补给车).
+ * Wartime city-defense heavy four-wheeled iron-bound military supply covered wagon
+ * (`VS = 0.03125`, grounded cleanly at `minY = 0`) with four iron-shod spoked oak wheels,
+ * twin forward draught shafts with iron hitch rings and sloped driver breastboard,
+ * riveted black-iron reinforced oak cargo walls, iron-clasped ration crates, bundled
+ * war-arrow sheaves, a red-cross field medical chest and iron-hooped water cask leaving
+ * the rear bay open for `defense_supply_cargo_bay`, semi-arched iron hoops with a weathered
+ * rainproof canvas tilt, a rear forged-iron oil lantern (`emissive_lamp`), plus rear windproof
+ * canvas curtains and crimson city-defense garrison banners (`clothParts: 4`, `pin: 'top'`).
+ */
+
+import { shadeColorHex } from '../../../../core/VoxelCraftKernel.js';
+import { finish, grid } from '../../../../core/VoxelV3SurfaceCraft.js';
+import { hostSpec } from '../../../../core/authoring/PortDeclarations.js';
+
+export const entryId = 'c8_war_defense_supply_wagon';
+
+const VS = 0.03125; // 1/32 m/voxel (32 voxels = 1.0m)
+const W = 58;
+const H = 64;
+const D = 92;
+
+export const spec = Object.freeze({
+  id: entryId,
+  name: '城防补给车',
+  category: 'vessel',
+  voxelSizeMeters: VS,
+  signals: Object.freeze(['cargo']),
+});
+
+export const furnishingMeta = Object.freeze({
+  functionalSlotType: 'cargo_wagon',
+  interactionSockets: Object.freeze([
+    Object.freeze({
+      id: 'c8_war_defense_supply_wagon_socket_civilian_aid_interact',
+      approachLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.56 }) }),
+      contactLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0.94, z: 1.04 }) }),
+      exitLocal: Object.freeze({ position: Object.freeze({ x: 0, y: 0, z: 1.68 }) }),
+    }),
+  ]),
+});
+
+export const atomicSpec = hostSpec({
+  id: 'defense_supply_cargo_bay',
+  kind: 'cargo',
+  socket: 'c8_war_defense_supply_wagon_socket_civilian_aid_interact',
+  at: [0, 0.92, 0],
+  clearanceM: [1.06, 0.88, 1.44],
+  accepts: ['ration_crate', 'arrow_bundle', 'medical_pack', 'water_cask'],
+});
+
+function oakPlankShader(baseHex, seamHex) {
+  const hi = shadeColorHex(baseHex, 1.08);
+  return (x, y, z) => {
+    if ((y & 3) === 0 && ((z >> 3) & 1) === 0) return seamHex;
+    return (((x >> 2) + (z >> 3)) & 1) ? baseHex : hi;
+  };
+}
+
+function canvasTiltShader(baseHex, shadeHex) {
+  const hi = shadeColorHex(baseHex, 1.06);
+  return (x, y, z) => {
+    const rib = z % 12;
+    if (rib === 0 || rib === 1) return shadeHex;
+    return (((x >> 2) + (y >> 2)) & 1) ? baseHex : hi;
+  };
+}
+
+function measureOccupied(g) {
+  const { cells, dimX, dimY, dimZ } = g;
+  const strideY = dimX * dimZ;
+  let minX = dimX;
+  let maxX = -1;
+  let minY = dimY;
+  let maxY = -1;
+  let minZ = dimZ;
+  let maxZ = -1;
+  for (let y = 0; y < dimY; y += 1) {
+    const yOff = y * strideY;
+    for (let z = 0; z < dimZ; z += 1) {
+      const zOff = yOff + z * dimX;
+      for (let x = 0; x < dimX; x += 1) {
+        if (cells[zOff + x] !== 0) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          if (z < minZ) minZ = z;
+          if (z > maxZ) maxZ = z;
+        }
+      }
+    }
+  }
+  return { minX, maxX, minY, maxY, minZ, maxZ };
+}
+
+function drawSpokedWheel(g, xMin, xMax, yc, zc, radius, oakCol, oakDark, ironCol, detail) {
+  const rOutSq = (radius + 0.35) * (radius + 0.35);
+  const rRimSq = (radius - 1.15) * (radius - 1.15);
+  const rInnerSq = (radius - 2.6) * (radius - 2.6);
+  const xMid = Math.floor((xMin + xMax) * 0.5);
+
+  for (let y = yc - radius; y <= yc + radius; y += 1) {
+    if (y < 0) continue;
+    const dy = y - yc;
+    for (let z = zc - radius; z <= zc + radius; z += 1) {
+      const dz = z - zc;
+      const d2 = dy * dy + dz * dz;
+      if (d2 > rOutSq) continue;
+
+      if (d2 >= rRimSq) {
+        // Thick forged-iron outer tire band
+        for (let x = xMin; x <= xMax; x += 1) {
+          g.set(x, y, z, ironCol, 'forged_metal');
+        }
+      } else if (d2 >= rInnerSq) {
+        // Heavy oak wheel felloe
+        for (let x = xMin; x <= xMax; x += 1) {
+          g.set(x, y, z, (x === xMin || x === xMax) ? oakDark : oakCol);
+        }
+      } else if (d2 <= 6.25) {
+        // Central iron-banded wooden hub
+        const isIronRing = d2 > 2.25;
+        for (let x = xMin; x <= xMax; x += 1) {
+          g.set(x, y, z, isIronRing ? ironCol : oakDark, isIronRing ? 'forged_metal' : undefined);
+        }
+      } else {
+        // 8 radial oak spokes (vertical, horizontal, and 45-degree diagonals)
+        const ady = Math.abs(dy);
+        const adz = Math.abs(dz);
+        const onOrtho = ady <= 0.7 || adz <= 0.7;
+        const onDiag = Math.abs(ady - adz) <= 0.85;
+        if (onOrtho || onDiag) {
+          g.set(xMid, y, z, oakCol);
+          if (xMid + 1 <= xMax) g.set(xMid + 1, y, z, oakDark);
+        }
+      }
+    }
+  }
+
+  // Flat grounded contact patch at y = 0 so every wheel rests solidly on the ground plane
+  for (let z = zc - 2; z <= zc + 2; z += 1) {
+    for (let x = xMin; x <= xMax; x += 1) {
+      g.set(x, 0, z, ironCol, 'forged_metal');
+    }
+  }
+
+  // Outer axle cap & linchpin
+  if (detail) {
+    const outerX = xMin < 29 ? xMin - 1 : xMax + 1;
+    for (let dy = -1; dy <= 1; dy += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        if (Math.abs(dy) + Math.abs(dz) <= 1) {
+          g.set(outerX, yc + dy, zc + dz, ironCol, 'forged_metal');
+        }
+      }
+    }
+  }
+}
+
+export function build(id = entryId, ctx = {}) {
+  const detail = (ctx.lodLevel ?? 0) === 0;
+  const g = grid(W, H, D, VS);
+
+  // Wartime Defense Supply Wagon Palette (3 materials: default + forged_metal + emissive_lamp)
+  const OAK_MID = 0x6f4c2e;
+  const OAK_DARK = 0x4c321d;
+  const OAK_LIGHT = 0x8d653f;
+  const CRATE_WOOD = 0x9c7447;
+  const CRATE_TRIM = 0x6b4b2a;
+  const CASK_WOOD = 0x5c3b20;
+  const CANVAS_BASE = 0xc5b89a;
+  const CANVAS_SHADE = 0x9e9073;
+  const MED_WHITE = 0xdad5c8;
+  const GARRISON_RED = 0x9c2429;
+  const GARRISON_GOLD = 0xc99c3c;
+  const ROPE_HEMP = 0xb59e72;
+  const FLETCH_CREAM = 0xe3dac6;
+  const IRON_DARK = 0x2b3036;
+  const IRON_RIVET = 0x454d56;
+  const LAMP_GLOW = 0xffcb66;
+
+  const oakPlank = oakPlankShader(OAK_MID, OAK_DARK);
+  const canvasTilt = canvasTiltShader(CANVAS_BASE, CANVAS_SHADE);
+
+  // =========================================================================
+  // 1. FOUR HEAVY IRON-SHOD SPOKED WOODEN WHEELS (GROUNDED AT y = 0)
+  // =========================================================================
+  // Front wheels: radius 10 (y = 0..20), z = 36
+  drawSpokedWheel(g, 5, 8, 10, 36, 10, OAK_MID, OAK_DARK, IRON_DARK, detail);
+  drawSpokedWheel(g, 49, 52, 10, 36, 10, OAK_MID, OAK_DARK, IRON_DARK, detail);
+
+  // Rear wheels: radius 11 (y = 0..22), z = 70
+  drawSpokedWheel(g, 5, 8, 11, 70, 11, OAK_MID, OAK_DARK, IRON_DARK, detail);
+  drawSpokedWheel(g, 49, 52, 11, 70, 11, OAK_MID, OAK_DARK, IRON_DARK, detail);
+
+  // =========================================================================
+  // 2. HEAVY AXLES, BOLSTERS & UNDERCARRIAGE CHASSIS
+  // =========================================================================
+  // Front axle & bolster block (z = 35..37, y = 9..18)
+  g.box(9, 9, 35, 48, 12, 37, OAK_DARK);
+  g.box(12, 13, 34, 45, 18, 38, OAK_MID);
+  g.box(9, 10, 35, 11, 11, 37, IRON_DARK, 'forged_metal');
+  g.box(46, 10, 35, 48, 11, 37, IRON_DARK, 'forged_metal');
+
+  // Rear axle & bolster block (z = 69..71, y = 10..18)
+  g.box(9, 10, 69, 48, 13, 71, OAK_DARK);
+  g.box(12, 14, 68, 45, 18, 72, OAK_MID);
+  g.box(9, 11, 69, 11, 12, 71, IRON_DARK, 'forged_metal');
+  g.box(46, 11, 69, 48, 12, 71, IRON_DARK, 'forged_metal');
+
+  // Longitudinal oak chassis beams & center reach pole
+  g.box(13, 15, 25, 16, 18, 83, OAK_DARK);
+  g.box(41, 15, 25, 44, 18, 83, OAK_DARK);
+  g.box(27, 13, 28, 30, 16, 74, OAK_DARK);
+
+  // Crossbearers under wagon deck
+  for (const bz of [26, 46, 58, 81]) {
+    g.box(11, 16, bz, 46, 18, bz + 2, OAK_DARK);
+  }
+
+  // =========================================================================
+  // 3. TWIN FORWARD DRAUGHT SHAFTS, WHIFFLETREE & DRIVER BREASTBOARD
+  // =========================================================================
+  for (const sx of [18, 37]) {
+    // Heavy oak draught shaft extending forward to z = 2
+    for (let z = 2; z <= 27; z += 1) {
+      const yBase = z < 12 ? 15 : 14;
+      g.box(sx, yBase, z, sx + 2, yBase + 2, z, OAK_MID);
+    }
+    // Iron hitch collar & front towing ring at z = 2..5
+    g.box(sx, 15, 2, sx + 2, 17, 4, IRON_DARK, 'forged_metal');
+    if (detail) {
+      g.box(sx + 1, 14, 2, sx + 1, 14, 3, IRON_RIVET, 'forged_metal');
+    }
+    // Iron reinforcement bracket at shaft root
+    g.box(sx, 14, 24, sx + 2, 17, 26, IRON_DARK, 'forged_metal');
+  }
+
+  // Iron-bound front whiffletree crossbar connecting shafts (z = 16..18)
+  g.box(16, 14, 16, 41, 16, 18, OAK_DARK);
+  g.box(27, 14, 15, 30, 16, 19, IRON_DARK, 'forged_metal');
+
+  // =========================================================================
+  // 4. OAK CARGO DECK & RIVETED BLACK-IRON REINFORCED HIGH SIDEBOARDS
+  // =========================================================================
+  // Heavy plank cargo floor (x = 10..47, y = 19..21, z = 24..84)
+  g.box(10, 19, 24, 47, 21, 84, oakPlank);
+
+  // Left and right high oak sideboards (y = 22..35, z = 25..84)
+  g.box(10, 22, 25, 11, 35, 84, oakPlank);
+  g.box(46, 22, 25, 47, 35, 84, oakPlank);
+
+  // Top hardwood cap rails
+  g.box(9, 35, 25, 12, 36, 84, OAK_DARK);
+  g.box(45, 35, 25, 48, 36, 84, OAK_DARK);
+
+  // Front driver footboard, bench & sloped protective breastboard (z = 24..32)
+  g.box(10, 22, 24, 47, 33, 25, oakPlank);
+  g.box(10, 33, 23, 47, 35, 25, OAK_DARK);
+  // Driver wooden bench behind breastboard
+  g.box(12, 26, 27, 45, 28, 32, OAK_LIGHT);
+  g.box(14, 22, 28, 16, 25, 31, OAK_DARK);
+  g.box(41, 22, 28, 43, 25, 31, OAK_DARK);
+
+  // Rear low loading sill & iron step plate (leaves rear cargo bay wide open above y = 24)
+  g.box(10, 22, 83, 47, 24, 84, OAK_DARK);
+  g.box(18, 17, 84, 39, 18, 86, IRON_DARK, 'forged_metal');
+
+  // Black-iron vertical ribs, corner angle brackets & horizontal strapping along sideboards
+  for (const rz of [25, 34, 46, 58, 70, 83]) {
+    g.box(9, 20, rz, 10, 35, rz + 1, IRON_DARK, 'forged_metal');
+    g.box(47, 20, rz, 48, 35, rz + 1, IRON_DARK, 'forged_metal');
+  }
+  // Horizontal lower & upper iron reinforcement bands
+  g.box(9, 22, 25, 9, 23, 84, IRON_DARK, 'forged_metal');
+  g.box(48, 22, 25, 48, 23, 84, IRON_DARK, 'forged_metal');
+  g.box(9, 32, 25, 9, 33, 84, IRON_DARK, 'forged_metal');
+  g.box(48, 32, 25, 48, 33, 84, IRON_DARK, 'forged_metal');
+
+  // Front breastboard iron corner guards & crimson-gold city-defense heraldic shield plaque
+  g.box(10, 22, 23, 12, 34, 24, IRON_DARK, 'forged_metal');
+  g.box(45, 22, 23, 47, 34, 24, IRON_DARK, 'forged_metal');
+  g.box(24, 24, 23, 33, 31, 23, GARRISON_RED);
+  g.box(28, 25, 23, 29, 30, 23, GARRISON_GOLD);
+  g.box(25, 27, 23, 32, 28, 23, GARRISON_GOLD);
+
+  // Rivet studs on iron straps (LOD0 detail)
+  if (detail) {
+    for (const rz of [25, 34, 46, 58, 70, 83]) {
+      for (const ry of [24, 28, 32]) {
+        g.set(9, ry, rz, IRON_RIVET, 'forged_metal');
+        g.set(48, ry, rz, IRON_RIVET, 'forged_metal');
+      }
+    }
+  }
+
+  // =========================================================================
+  // 5. INTERIOR WARFRONT CARGO (REAR BAY KEPT OPEN FOR defense_supply_cargo_bay)
+  // =========================================================================
+  // (A) Front-left stacked military ration crates with iron clasps (x = 13..25, z = 35..51)
+  g.box(13, 22, 35, 25, 29, 49, CRATE_WOOD);
+  // Crate frame trim & iron corner clasps
+  g.box(13, 22, 35, 25, 23, 49, CRATE_TRIM);
+  g.box(13, 28, 35, 25, 29, 49, CRATE_TRIM);
+  g.box(13, 22, 35, 14, 29, 36, IRON_DARK, 'forged_metal');
+  g.box(24, 22, 35, 25, 29, 36, IRON_DARK, 'forged_metal');
+  g.box(13, 22, 48, 14, 29, 49, IRON_DARK, 'forged_metal');
+  g.box(24, 22, 48, 25, 29, 49, IRON_DARK, 'forged_metal');
+  // Upper smaller ration crate
+  g.box(14, 30, 37, 23, 35, 47, CRATE_WOOD);
+  g.box(18, 31, 47, 19, 34, 47, IRON_DARK, 'forged_metal');
+
+  // (B) Front-right bundled war-arrow sheaves in oak quiver barrel (x = 34..44, z = 36..48)
+  for (let y = 22; y <= 31; y += 1) {
+    for (let x = 35; x <= 43; x += 1) {
+      for (let z = 37; z <= 45; z += 1) {
+        const dx = x - 39;
+        const dz = z - 41;
+        if (dx * dx + dz * dz <= 18) {
+          const isHoop = y === 24 || y === 29;
+          g.set(x, y, z, isHoop ? IRON_DARK : CASK_WOOD, isHoop ? 'forged_metal' : undefined);
+        }
+      }
+    }
+  }
+  // Arrow shafts, hemp lashing, and crimson-cream fletching rising above quiver rim
+  for (const [ax, az] of [[37, 39], [39, 39], [41, 39], [37, 41], [39, 41], [41, 41], [38, 43], [40, 43]]) {
+    g.box(ax, 32, az, ax, 36, az, OAK_LIGHT);
+    g.set(ax, 37, az, FLETCH_CREAM);
+    if (detail) {
+      g.set(ax, 38, az, GARRISON_RED);
+    }
+  }
+  g.box(36, 33, 38, 42, 33, 44, ROPE_HEMP);
+
+  // (C) Mid-left field medical supply chest with crimson cross emblem (x = 13..22, z = 53..63)
+  g.box(13, 22, 53, 22, 29, 63, MED_WHITE);
+  g.box(13, 22, 53, 22, 23, 63, IRON_DARK, 'forged_metal');
+  g.box(13, 29, 53, 22, 29, 63, IRON_DARK, 'forged_metal');
+  // Crimson cross on top & rear-facing side of medical chest
+  g.box(17, 29, 56, 18, 29, 60, GARRISON_RED);
+  g.box(15, 29, 58, 20, 29, 58, GARRISON_RED);
+  g.box(17, 24, 63, 18, 28, 63, GARRISON_RED);
+  g.box(15, 26, 63, 20, 26, 63, GARRISON_RED);
+
+  // (D) Mid-right iron-hooped water cask on timber chocks (x = 35..44, z = 52..64)
+  g.box(36, 22, 53, 43, 23, 63, OAK_DARK);
+  for (let z = 53; z <= 63; z += 1) {
+    const isHoop = z === 55 || z === 61;
+    for (let y = 24; y <= 31; y += 1) {
+      for (let x = 36; x <= 43; x += 1) {
+        const dx = x - 39.5;
+        const dy = y - 27.5;
+        if (dx * dx + dy * dy <= 14.5) {
+          g.set(x, y, z, isHoop ? IRON_DARK : CASK_WOOD, isHoop ? 'forged_metal' : undefined);
+        }
+      }
+    }
+  }
+  // Brass spigot tap on rear head of water cask
+  if (detail) {
+    g.box(39, 26, 64, 40, 26, 65, GARRISON_GOLD, 'forged_metal');
+  }
+
+  // =========================================================================
+  // 6. SEMI-ARCHED FORGED-IRON HOOPS & WEATHERPROOF CANVAS CANOPY (OPEN REAR)
+  // =========================================================================
+  const archCenterX = 28.5;
+  const archBaseY = 36;
+  const archRx = 19.5;
+  const archRy = 24.5;
+
+  // 5 forged-iron arched hoops from z = 32 to z = 80
+  const hoopZs = [32, 44, 56, 68, 80];
+  for (const hz of hoopZs) {
+    for (let deg = 0; deg <= 180; deg += 3) {
+      const rad = (deg * Math.PI) / 180;
+      const gx = Math.round(archCenterX + Math.cos(rad) * (archRx - 0.6));
+      const gy = Math.round(archBaseY + Math.sin(rad) * (archRy - 0.6));
+      if (gx >= 9 && gx <= 48 && gy >= archBaseY && gy < H) {
+        g.set(gx, gy, hz, IRON_DARK, 'forged_metal');
+      }
+    }
+  }
+
+  // Waterproof canvas canopy shell stretched over hoops (z = 31..81, rear arch open)
+  for (let z = 31; z <= 81; z += 1) {
+    for (let deg = 0; deg <= 180; deg += 2) {
+      const rad = (deg * Math.PI) / 180;
+      const gx = Math.round(archCenterX + Math.cos(rad) * archRx);
+      const gy = Math.round(archBaseY + Math.sin(rad) * archRy);
+      if (gx >= 8 && gx <= 49 && gy >= archBaseY && gy < H) {
+        g.set(gx, gy, z, canvasTilt(gx, gy, z));
+        // Thickened second shell layer along upper crown for solid silhouette
+        const gxIn = Math.round(archCenterX + Math.cos(rad) * (archRx - 1.0));
+        const gyIn = Math.round(archBaseY + Math.sin(rad) * (archRy - 1.0));
+        if (gxIn >= 9 && gxIn <= 48 && gyIn >= archBaseY && gyIn < H && (z === 31 || z === 81 || (deg % 4 === 0))) {
+          g.set(gxIn, gyIn, z, CANVAS_SHADE);
+        }
+      }
+    }
+  }
+
+  // Front enclosed canvas bulkhead above driver seat (z = 31..32, leaving central lookout slit)
+  for (let y = 36; y <= 59; y += 1) {
+    const dy = (y - archBaseY) / archRy;
+    if (dy > 1) continue;
+    const halfSpan = Math.floor(Math.sqrt(Math.max(0, 1 - dy * dy)) * (archRx - 1));
+    for (let x = Math.round(archCenterX - halfSpan); x <= Math.round(archCenterX + halfSpan); x += 1) {
+      // Driver visibility opening at y = 40..44, x = 23..34
+      if (y >= 40 && y <= 44 && x >= 23 && x <= 34) continue;
+      g.set(x, y, 31, canvasTilt(x, y, 31));
+    }
+  }
+
+  // Longitudinal timber ridge pole & side purlins under canopy
+  g.box(28, 59, 32, 29, 59, 80, OAK_DARK);
+  g.box(10, 36, 31, 10, 37, 81, IRON_DARK, 'forged_metal');
+  g.box(47, 36, 31, 47, 37, 81, IRON_DARK, 'forged_metal');
+
+  // =========================================================================
+  // 7. REAR FORGED-IRON OIL LANTERN (emissive_lamp)
+  // =========================================================================
+  // Wall bracket mounted at rear-right corner post (x = 46..50, y = 34..37, z = 84..88)
+  g.box(46, 36, 84, 49, 37, 88, IRON_DARK, 'forged_metal');
+  g.box(48, 34, 86, 49, 35, 87, IRON_DARK, 'forged_metal');
+  // Lantern top cap & base dish
+  g.box(47, 33, 85, 50, 33, 88, IRON_DARK, 'forged_metal');
+  g.box(47, 28, 85, 50, 28, 88, IRON_DARK, 'forged_metal');
+  // Glowing warm amber lantern core (emissive_lamp)
+  g.box(48, 29, 86, 49, 32, 87, LAMP_GLOW, 'emissive_lamp');
+  // Protective iron corner cage bars (LOD0)
+  if (detail) {
+    for (let y = 29; y <= 32; y += 1) {
+      g.set(47, y, 85, IRON_DARK, 'forged_metal');
+      g.set(50, y, 85, IRON_DARK, 'forged_metal');
+      g.set(47, y, 88, IRON_DARK, 'forged_metal');
+      g.set(50, y, 88, IRON_DARK, 'forged_metal');
+    }
+  }
+
+  // =========================================================================
+  // 8. CLOTH CHANNELS: REAR WINDPROOF CANVAS CURTAINS & GARRISON BANNERS
+  // =========================================================================
+  const occ = measureOccupied(g);
+  const cx = (occ.minX + occ.maxX + 1) * 0.5;
+  const cz = (occ.minZ + occ.maxZ + 1) * 0.5;
+  const toX = (gx) => +((gx + 0.5 - cx) * VS).toFixed(4);
+  const toY = (gy) => +((gy + 0.5) * VS).toFixed(4);
+  const toZ = (gz) => +((gz + 0.5 - cz) * VS).toFixed(4);
+
+  const clothParts = Object.freeze([
+    // Rear-left tied-back windproof canvas canopy curtain
+    Object.freeze({
+      position: Object.freeze([toX(14.5), toY(50.0), toZ(81.4)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(22 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0xbfb293,
+      pin: 'top',
+      amplitude: 0.032,
+      phase: 0.2,
+    }),
+    // Rear-right tied-back windproof canvas canopy curtain
+    Object.freeze({
+      position: Object.freeze([toX(42.5), toY(50.0), toZ(81.4)]),
+      size: Object.freeze([+(10 * VS).toFixed(4), +(22 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, 0, 0]),
+      tint: 0xbfb293,
+      pin: 'top',
+      amplitude: 0.032,
+      phase: 1.1,
+    }),
+    // Left eave crimson city-defense garrison flag banner
+    Object.freeze({
+      position: Object.freeze([toX(8.4), toY(36.0), toZ(56.0)]),
+      size: Object.freeze([+(18 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+      tint: 0x9c2429,
+      pin: 'top',
+      amplitude: 0.038,
+      phase: 2.0,
+    }),
+    // Right eave crimson city-defense garrison flag banner
+    Object.freeze({
+      position: Object.freeze([toX(49.2), toY(36.0), toZ(56.0)]),
+      size: Object.freeze([+(18 * VS).toFixed(4), +(12 * VS).toFixed(4)]),
+      rotation: Object.freeze([0, +(Math.PI * 0.5).toFixed(6), 0]),
+      tint: 0x9c2429,
+      pin: 'top',
+      amplitude: 0.038,
+      phase: 2.9,
+    }),
+  ]);
+
+  const h = finish(id, g, ctx, {
+    spec,
+    furnishingMeta,
+    atomicSpec,
+    clothParts,
+    kineticParts: Object.freeze([]),
+  });
+  h.groundOffsetY = 0;
+  return h;
+}

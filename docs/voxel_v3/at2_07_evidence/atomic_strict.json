@@ -1,0 +1,536 @@
+{
+  "wave": "AT2-07",
+  "status": "PASS",
+  "copyAndIp": "[check-copy-and-ip] scanned=10 files, errors=0, warnings=0, strict=true",
+  "astraStandards": "[check-astra-standards] PASS scanned=89 files, errors=0, warnings=0, strict=true",
+  "items": [
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_arched_merchant_wagon",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_arched_merchant_wagon.js",
+      "bytes": 21135,
+      "sha256": "7470422e1ff4a190b70349344f59a423725a5536a5be797ac2d6369e14b5f70b",
+      "lod0": {
+        "vertices": 93460,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 33440,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 9.54,
+      "bounds": {
+        "min": {
+          "x": -1.072,
+          "y": 0,
+          "z": -2.224
+        },
+        "max": {
+          "x": 1.072,
+          "y": 2.624,
+          "z": 2.224
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "cargo",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.832,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 2,
+        "kineticParts": 0,
+        "kineticMetadata": 7
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_birch_carved_outing_cart",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_birch_carved_outing_cart.js",
+      "bytes": 18295,
+      "sha256": "0ecc20277385c07be3c5bb20e73ccfcc332c14db6543bb72472fb0cab0df9038",
+      "lod0": {
+        "vertices": 26572,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 21128,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 4.11,
+      "bounds": {
+        "min": {
+          "x": -0.792,
+          "y": 0,
+          "z": -1.298
+        },
+        "max": {
+          "x": 0.792,
+          "y": 1.254,
+          "z": 1.298
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "cargo",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.638,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 7
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_dwarven_armored_orecart",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_dwarven_armored_orecart.js",
+      "bytes": 16808,
+      "sha256": "7b7d9e81f478b023029ac766f6fe10422e35423a54aaa2eb32cd8c6da8a7c3d6",
+      "lod0": {
+        "vertices": 53996,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 20852,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.38,
+      "bounds": {
+        "min": {
+          "x": -0.576,
+          "y": 0,
+          "z": -1.032
+        },
+        "max": {
+          "x": 0.576,
+          "y": 1.2,
+          "z": 1.032
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "control",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.528,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 4
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_inland_flatbottom_grainbarge",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_inland_flatbottom_grainbarge.js",
+      "bytes": 21783,
+      "sha256": "d7aae0ab9a7d645213cf326f5bcf3e1061e78daadc4d662cad8500817d047eb0",
+      "lod0": {
+        "vertices": 31868,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 12792,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 8.35,
+      "bounds": {
+        "min": {
+          "x": -0.912,
+          "y": 0,
+          "z": -2.288
+        },
+        "max": {
+          "x": 0.912,
+          "y": 1.472,
+          "z": 2.288
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 9,
+        "portKinds": [
+          "cargo",
+          "storage",
+          "seat",
+          "control",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.608,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_painted_troupe_caravan",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_painted_troupe_caravan.js",
+      "bytes": 20569,
+      "sha256": "1e60067823a79ec51d4b6026152a537c4e90ca3e12634de6cffb5cd42ce2854a",
+      "lod0": {
+        "vertices": 28364,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 25968,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 7.47,
+      "bounds": {
+        "min": {
+          "x": -1.024,
+          "y": 0,
+          "z": -1.824
+        },
+        "max": {
+          "x": 1.024,
+          "y": 2.72,
+          "z": 1.824
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.768,
+        "articulations": 4
+      },
+      "channels": {
+        "glassPanes": 3,
+        "clothParts": 2,
+        "kineticParts": 0,
+        "kineticMetadata": 4
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_roving_potion_vending_cart",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_roving_potion_vending_cart.js",
+      "bytes": 17894,
+      "sha256": "ba1c984c021d7fdc83850aabb5599ffbc45771e11b8896f7bf37fe5edefba62f",
+      "lod0": {
+        "vertices": 44052,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 21208,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 2.36,
+      "bounds": {
+        "min": {
+          "x": -0.71,
+          "y": 0,
+          "z": -0.83
+        },
+        "max": {
+          "x": 0.71,
+          "y": 2.28,
+          "z": 0.83
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "display",
+          "surface",
+          "storage",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.92,
+        "articulations": 1
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 2,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c11_veh_royal_ceremonial_skybarge",
+      "modulePath": "src/content/packs/maritime/carriages_ships_and_airships/at2_07_veh_royal_ceremonial_skybarge.js",
+      "bytes": 20449,
+      "sha256": "0f33d586818bfd1bb763b779afda8c5575021b7104b5023f81201248974710bb",
+      "lod0": {
+        "vertices": 64668,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 28300,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 10.79,
+      "bounds": {
+        "min": {
+          "x": -1.275,
+          "y": 0,
+          "z": -2.115
+        },
+        "max": {
+          "x": 1.275,
+          "y": 2.43,
+          "z": 2.115
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "seat",
+          "control",
+          "display",
+          "surface",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.75,
+        "articulations": 4
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 4,
+        "kineticParts": 0,
+        "kineticMetadata": 4
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_furn_auctioneer_gavel_rostrum_podium",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/at2_07_gh_furn_auctioneer_gavel_rostrum_podium.js",
+      "bytes": 13229,
+      "sha256": "fbce70e0d9065070455a23d638f0433a79c4753571e59f44dd72e01743b8d7ab",
+      "lod0": {
+        "vertices": 6288,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 5224,
+        "draws": 3,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 0.83,
+      "bounds": {
+        "min": {
+          "x": -0.51,
+          "y": 0,
+          "z": -0.405
+        },
+        "max": {
+          "x": 0.51,
+          "y": 1.17,
+          "z": 0.405
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 5,
+        "portKinds": [
+          "station",
+          "surface",
+          "display",
+          "text",
+          "storage"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.08,
+        "articulations": 1
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 1
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_furn_oak_rum_cask_cradle_rack",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/at2_07_gh_furn_oak_rum_cask_cradle_rack.js",
+      "bytes": 17396,
+      "sha256": "71b42223240dd4f5ac29da32d120e8929d662922ece426e1e2c5f7d50c9e88e2",
+      "lod0": {
+        "vertices": 23868,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 11880,
+        "draws": 2,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 1.09,
+      "bounds": {
+        "min": {
+          "x": -0.64,
+          "y": 0,
+          "z": -0.424
+        },
+        "max": {
+          "x": 0.64,
+          "y": 1.056,
+          "z": 0.424
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "display",
+          "storage",
+          "surface",
+          "text"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 0.176,
+        "articulations": 2
+      },
+      "channels": {
+        "glassPanes": 0,
+        "clothParts": 0,
+        "kineticParts": 0,
+        "kineticMetadata": 2
+      },
+      "errors": []
+    },
+    {
+      "status": "PASS",
+      "entryId": "c4_gh_vessel_gilded_merchant_brigantine",
+      "modulePath": "src/content/packs/cultures/greyharbor_shipyard_admiralty/at2_07_gh_vessel_gilded_merchant_brigantine.js",
+      "bytes": 20949,
+      "sha256": "9e98dc4ffbc299ce98623669b047b709e7e04a4ae49064416b99605b2fa0a5da",
+      "lod0": {
+        "vertices": 68032,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "lod1": {
+        "vertices": 63308,
+        "draws": 1,
+        "bufMinY": 0
+      },
+      "bufMinY": 0,
+      "groundOffsetY": 0,
+      "footprintM2": 13.79,
+      "bounds": {
+        "min": {
+          "x": -1.1025,
+          "y": 0,
+          "z": -3.1275
+        },
+        "max": {
+          "x": 1.1025,
+          "y": 5.715,
+          "z": 3.1275
+        }
+      },
+      "atomic": {
+        "kind": "host",
+        "portCount": 6,
+        "portKinds": [
+          "control",
+          "seat",
+          "cargo",
+          "storage",
+          "surface"
+        ],
+        "itemMounts": 0,
+        "surfaceTopY": 1.26,
+        "articulations": 3
+      },
+      "channels": {
+        "glassPanes": 3,
+        "clothParts": 3,
+        "kineticParts": 0,
+        "kineticMetadata": 3
+      },
+      "errors": []
+    }
+  ]
+}
