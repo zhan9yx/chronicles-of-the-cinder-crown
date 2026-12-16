@@ -46,9 +46,27 @@ export function extractShell(building, legacy = {}) {
     });
     if (!layout && !doors.length && (!floorId || !r.stairs?.length)) doors.push({x,z:z+hz-.8,hx:.85,hz:.8});
     const fixed = layout || mode==='hybrid' ? (r.fixed || []) : [];
-    return { ...r,x,z,hx,hz,roomId:r.roomId??i+1,floorId,floorY:r.floorY??floorId*3.2,
+    // A clipped or octagonal hall may specify only its rectangular placement
+    // core. Use the measured perimeter for walking while furniture stays inside
+    // the core. Never join independent rooms or override a surveyed room kit.
+    const floorY=r.floorY??floorId*3.2;
+    const outer=!layout && !r.polygon && source===explicit?.rooms &&
+      source.filter(row=>(row.floorId??0)===floorId).length===1 &&
+      meta?.shellRooms?.find(row=>row.floorId===floorId && Math.abs(row.floorY-floorY)<.001);
+    const extended=outer && Array.isArray(outer.obstacles) &&
+      outer.hx>hx+Math.abs(outer.x-x) && outer.hz>hz+Math.abs(outer.z-z);
+    const stairs=(r.stairs||[]).map((stair,j)=>{
+      const measured=extended && outer.stairs?.[j];
+      if (!measured || stair.approach || stair.landing ||
+          Math.hypot(stair.x-measured.x,stair.z-measured.z)>.01) return stair;
+      return {...stair,landing:measured.landing,approach:measured.approach};
+    });
+    return { ...r,x,z,hx,hz,roomId:r.roomId??i+1,floorId,floorY,
+      ...(extended?{walkBounds:{x:outer.x,z:outer.z,hx:outer.hx,hz:outer.hz}}:{}),
+      // Keep the authored room ID. Unknown local names inherit the site's use.
+      grammarKind:roomKind(r.kind || r.roomType,roomKind(label)),
       ceiling:r.ceiling??3,kind:r.kind || roomKind(r.roomType||label),doors,windows:r.windows||[],
-      stairs:r.stairs||[],fixed, obstacles:[...fixed,...(r.obstacles||[])] };
+      stairs,fixed, obstacles:[...fixed,...(r.obstacles||[]),...(extended?outer.obstacles:[])] };
   });
   return { rooms,mode,culture:explicit?.culture||building.culture||'',wealthTier:explicit?.wealthTier??building.wealthTier??1,
     ...(layout || meta?.architecture ? {layout,architecture:meta.architecture} : {}) };

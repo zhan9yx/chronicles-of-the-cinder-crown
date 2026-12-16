@@ -1,0 +1,575 @@
+{
+  "schemaVersion": 1,
+  "project": "chronicles-of-the-cinder-crown",
+  "exportedAt": "2026-12-16T08:29:05.319Z",
+  "onlyOpen": true,
+  "count": 16,
+  "totalStoredCount": 32,
+  "skippedDispatchedCount": 16,
+  "summary": {
+    "total": 16,
+    "openCount": 16,
+    "dispatchedCount": 0,
+    "uniqueTargetCount": 16,
+    "severityCounts": {
+      "P0": 3,
+      "P1": 12,
+      "P2": 0,
+      "GOOD": 1
+    },
+    "typeCounts": {
+      "asset": 16,
+      "story": 0,
+      "world_card": 0,
+      "lore": 0,
+      "page": 0
+    },
+    "topTags": [
+      {
+        "tag": "穿模/悬空",
+        "count": 1,
+        "targetCount": 1,
+        "sampleNames": [
+          "沼泽凝胶史莱姆"
+        ]
+      },
+      {
+        "tag": "其他",
+        "count": 1,
+        "targetCount": 1,
+        "sampleNames": [
+          "灌丛野猪"
+        ]
+      }
+    ],
+    "hotspotPacks": [
+      {
+        "packId": "pack_c2_fauna_natural_wildlife",
+        "count": 3,
+        "p0Count": 1
+      },
+      {
+        "packId": "pack_c6_wow_mounts_caravans_companions",
+        "count": 2,
+        "p0Count": 1
+      },
+      {
+        "packId": "pack_c6_mh_monster_ecology_parts",
+        "count": 3,
+        "p0Count": 0
+      },
+      {
+        "packId": "pack_c6_camp_feasts_and_tavern_dishes",
+        "count": 2,
+        "p0Count": 0
+      },
+      {
+        "packId": "pack_fauna_creature_families_core",
+        "count": 2,
+        "p0Count": 0
+      }
+    ]
+  },
+  "annotations": [
+    {
+      "id": "ann_mxpsgehs_4ifxp",
+      "createdAt": "2026-12-16T07:07:56.128Z",
+      "updatedAt": "2026-12-16T07:07:56.128Z",
+      "targetType": "asset",
+      "targetId": "c6_mnt_short_leg_hound",
+      "targetName": "短腿猎犬",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "category": "坐骑伙伴",
+      "severity": "P1",
+      "tags": [],
+      "note": "背上背了一个什么东西，是打算做成坐垫吗，为啥是一个立方体？",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 1.78
+        },
+        "url": "./asset-viewer.html?asset=c6_mnt_short_leg_hound&pack=pack_c6_wow_mounts_caravans_companions&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps64bl_ciit1",
+      "createdAt": "2026-12-16T06:59:56.385Z",
+      "updatedAt": "2026-12-16T06:59:56.385Z",
+      "targetType": "asset",
+      "targetId": "cfam_slime_mire_gel",
+      "targetName": "沼泽凝胶史莱姆",
+      "packId": "pack_fauna_creature_families_core",
+      "category": "自然动物",
+      "severity": "P1",
+      "tags": [
+        "穿模/悬空"
+      ],
+      "note": "弹跳会低于地面，感觉容易穿模",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.623,
+          "pitch": 0.456,
+          "distance": 2.06
+        },
+        "url": "./asset-viewer.html?asset=cfam_slime_mire_gel&pack=pack_fauna_creature_families_core&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps50fi_syh4x",
+      "createdAt": "2026-12-16T06:59:04.686Z",
+      "updatedAt": "2026-12-16T06:59:04.686Z",
+      "targetType": "asset",
+      "targetId": "cfam_boar_bramble_wild",
+      "targetName": "灌丛野猪",
+      "packId": "pack_fauna_creature_families_core",
+      "category": "自然动物",
+      "severity": "GOOD",
+      "tags": [
+        "其他"
+      ],
+      "note": "",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "奔跑",
+        "cameraPose": {
+          "yaw": 1.399,
+          "pitch": 0.212,
+          "distance": 3.68
+        },
+        "url": "./asset-viewer.html?asset=cfam_boar_bramble_wild&pack=pack_fauna_creature_families_core&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps48qj_y3so4",
+      "createdAt": "2026-12-16T06:58:28.795Z",
+      "updatedAt": "2026-12-16T06:58:28.795Z",
+      "targetType": "asset",
+      "targetId": "c10_amb_broadleaf_wild_boar",
+      "targetName": "阔叶林野猪",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "category": "自然动物",
+      "severity": "P1",
+      "tags": [],
+      "note": "这个球体拼接比其他猪明显",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 1.356,
+          "pitch": 0.285,
+          "distance": 3.82
+        },
+        "url": "./asset-viewer.html?asset=c10_amb_broadleaf_wild_boar&pack=pack_c10_ambient_wildlife_and_critters&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps3r57_m9gi1",
+      "createdAt": "2026-12-16T06:58:05.995Z",
+      "updatedAt": "2026-12-16T06:58:05.995Z",
+      "targetType": "asset",
+      "targetId": "c6_feast_honey_glazed_boar_ribs",
+      "targetName": "蜜烤野猪肋",
+      "packId": "pack_c6_camp_feasts_and_tavern_dishes",
+      "category": "美食宴席",
+      "severity": "P1",
+      "tags": [],
+      "note": "很好但是可以交互吗，食物",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.94,
+          "pitch": 0.548,
+          "distance": 1.39
+        },
+        "url": "./asset-viewer.html?asset=c6_feast_honey_glazed_boar_ribs&pack=pack_c6_camp_feasts_and_tavern_dishes&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps36st_ggkvq",
+      "createdAt": "2026-12-16T06:57:39.629Z",
+      "updatedAt": "2026-12-16T06:57:39.629Z",
+      "targetType": "asset",
+      "targetId": "c6_mhe_obsidian_boar",
+      "targetName": "黑曜野猪",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "category": "生态魔物",
+      "severity": "P1",
+      "tags": [],
+      "note": "眼睛没神",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.805,
+          "pitch": 0.365,
+          "distance": 5.46
+        },
+        "url": "./asset-viewer.html?asset=c6_mhe_obsidian_boar&pack=pack_c6_mh_monster_ecology_parts&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps30ea_26kro",
+      "createdAt": "2026-12-16T06:57:31.330Z",
+      "updatedAt": "2026-12-16T06:57:31.330Z",
+      "targetType": "asset",
+      "targetId": "c2_fauna_bramble_wild_boar",
+      "targetName": "灌木野猪",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "category": "自然动物",
+      "severity": "P1",
+      "tags": [],
+      "note": "不错，但是有通用问题，就是静息的时候脚离地了。但是这个的其他动作倒是还行，比其他动物的自然。",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "特技",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 2.98
+        },
+        "url": "./asset-viewer.html?asset=c2_fauna_bramble_wild_boar&pack=pack_c2_fauna_natural_wildlife&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxps0twd_sdyje",
+      "createdAt": "2026-12-16T06:55:49.597Z",
+      "updatedAt": "2026-12-16T06:55:49.597Z",
+      "targetType": "asset",
+      "targetId": "c8_rnch_banded_wash_raccoon",
+      "targetName": "斑纹小浣熊",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "category": "自然动物",
+      "severity": "P0",
+      "tags": [],
+      "note": "感觉这些生物静息的时候，身体有轻微上下左右随着呼吸的摆动是没错的，但是脚掌都离地了，这不大对吧",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 1.051,
+          "pitch": 0.347,
+          "distance": 1.84
+        },
+        "url": "./asset-viewer.html?asset=c8_rnch_banded_wash_raccoon&pack=pack_c8_ranch_livestock_pets_and_coops&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxpry0ym_p4g4s",
+      "createdAt": "2026-12-16T06:53:38.782Z",
+      "updatedAt": "2026-12-16T06:53:38.782Z",
+      "targetType": "asset",
+      "targetId": "c6_mhe_part_mossback_bear",
+      "targetName": "岩熊厚掌",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "category": "生态魔物",
+      "severity": "P1",
+      "tags": [],
+      "note": "熊掌和后面的切面是分开的。当前这些subagent做也太不细心了吧，做完之后有自己用vision能力看过吗？",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 1.024,
+          "pitch": 0.558,
+          "distance": 1.43
+        },
+        "url": "./asset-viewer.html?asset=c6_mhe_part_mossback_bear&pack=pack_c6_mh_monster_ecology_parts&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxprx1yh_l06cz",
+      "createdAt": "2026-12-16T06:52:53.417Z",
+      "updatedAt": "2026-12-16T06:52:53.417Z",
+      "targetType": "asset",
+      "targetId": "c6_mhe_shadow_strigibear",
+      "targetName": "影翼枭熊",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "category": "生态魔物",
+      "severity": "P1",
+      "tags": [],
+      "note": "身体全是一个颜色，眼睛也是没神",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 1.102,
+          "pitch": 0.311,
+          "distance": 5.54
+        },
+        "url": "./asset-viewer.html?asset=c6_mhe_shadow_strigibear&pack=pack_c6_mh_monster_ecology_parts&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxprwe3h_tvid8",
+      "createdAt": "2026-12-16T06:52:22.493Z",
+      "updatedAt": "2026-12-16T06:52:22.493Z",
+      "targetType": "asset",
+      "targetId": "c2_fauna_mountain_brown_bear",
+      "targetName": "山林褐棕熊",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "category": "自然动物",
+      "severity": "P0",
+      "tags": [],
+      "note": "熊的身体就是几个球状体..太粗糙了，奔跑也不对，和其他一样，奔跑的时候爪子怎么是朝上的呢？而且感觉这些生物的眼睛都没有神色；像熊这样的爪击应该也是先起身然后狠狠挥下吧..。然后像马、熊等这些应该都是可以骑乘的，不知道这样的接口有没有考虑和提供。",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "长啸",
+        "cameraPose": {
+          "yaw": 1.182,
+          "pitch": 0.385,
+          "distance": 4.58
+        },
+        "url": "./asset-viewer.html?asset=c2_fauna_mountain_brown_bear&pack=pack_c2_fauna_natural_wildlife&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxprts7q_84s9i",
+      "createdAt": "2026-12-16T06:50:20.822Z",
+      "updatedAt": "2026-12-16T06:50:20.822Z",
+      "targetType": "asset",
+      "targetId": "c2_fauna_northern_grey_wolf",
+      "targetName": "北境灰狼",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "category": "自然动物",
+      "severity": "P1",
+      "tags": [],
+      "note": "狼的奔跑动作不对吧，狼是这样跑动的吗？感觉很奇怪",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "奔跑",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 3.4
+        },
+        "url": "./asset-viewer.html?asset=c2_fauna_northern_grey_wolf&pack=pack_c2_fauna_natural_wildlife&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxprs9ok_bhegk",
+      "createdAt": "2026-12-16T06:49:10.148Z",
+      "updatedAt": "2026-12-16T06:49:10.148Z",
+      "targetType": "asset",
+      "targetId": "cfam_skeleton_crypt_warden",
+      "targetName": "古墓骷髅守卫",
+      "packId": "pack_fauna_creature_families_core",
+      "category": "自然动物",
+      "severity": "P1",
+      "tags": [],
+      "note": "当前新增的这一批生物的奔跑，很多手臂的摆动都不对吧这个方向；还有为什么都没有蹲下、躺下、坐下这样的动作？动作还是不够丰富",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "奔跑",
+        "cameraPose": {
+          "yaw": 0.67,
+          "pitch": 0.313,
+          "distance": 3.8
+        },
+        "url": "./asset-viewer.html?asset=cfam_skeleton_crypt_warden&pack=pack_fauna_creature_families_core&spin=0",
+        "page": "asset-viewer",
+        "tab": "",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxprd0f3_3z4zm",
+      "createdAt": "2026-12-16T06:37:18.303Z",
+      "updatedAt": "2026-12-16T06:37:18.303Z",
+      "targetType": "asset",
+      "targetId": "c6_mnt_dapple_saddle_horse",
+      "targetName": "灰鬃鞍马",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "category": "坐骑伙伴",
+      "severity": "P0",
+      "tags": [],
+      "note": "部分动作感觉有问题，比如“特技”不知道指的是什么，低头觅食的动作也对不上，然后奔跑、行走的逻辑有点生硬。“马”这一类生物的逻辑应该都差不多，这种常见类别的逻辑需要做好一点，并且要去复用。",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "低头觅食",
+        "cameraPose": {
+          "yaw": 0.94,
+          "pitch": 0.188,
+          "distance": 6.31
+        },
+        "url": "./asset-viewer.html?asset=c6_mnt_dapple_saddle_horse&pack=pack_c6_wow_mounts_caravans_companions&spin=0",
+        "page": "asset-viewer",
+        "tab": "audit12",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxpralz0_x5a3a",
+      "createdAt": "2026-12-16T06:35:26.268Z",
+      "updatedAt": "2026-12-16T06:35:26.268Z",
+      "targetType": "asset",
+      "targetId": "c7_cloth_cape_crimson_velvet",
+      "targetName": "绯绒长披风",
+      "packId": "pack_c7_route_c_soft_cloth_parts",
+      "category": "衣橱披风",
+      "severity": "P1",
+      "tags": [],
+      "note": "制作的不错，但是披风这种材质，如果用体素的话，是否会实现动态？除了披风，其他的服饰这一类的素材也都需要考虑，应该额外实现什么逻辑吗？",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 2.23
+        },
+        "url": "./asset-viewer.html?asset=c7_cloth_cape_crimson_velvet&pack=pack_c7_route_c_soft_cloth_parts&spin=0",
+        "page": "asset-viewer",
+        "tab": "audit12",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    },
+    {
+      "id": "ann_mxpr9i1l_eyfw9",
+      "createdAt": "2026-12-16T06:34:34.521Z",
+      "updatedAt": "2026-12-16T06:34:34.521Z",
+      "targetType": "asset",
+      "targetId": "c6_feast_smoked_salmon_platter",
+      "targetName": "烟熏鲑鱼盘",
+      "packId": "pack_c6_camp_feasts_and_tavern_dishes",
+      "category": "美食宴席",
+      "severity": "P1",
+      "tags": [],
+      "note": "做的很好，但是食物是否是可以交互的？这个逻辑是否在接口里有？",
+      "context": {
+        "craft": "v3_mastercraft",
+        "lighting": "白昼工坊",
+        "viewPreset": "",
+        "cameraPose": {
+          "yaw": 0.68,
+          "pitch": 0.34,
+          "distance": 1.26
+        },
+        "url": "./asset-viewer.html?asset=c6_feast_smoked_salmon_platter&pack=pack_c6_camp_feasts_and_tavern_dishes&spin=0",
+        "page": "asset-viewer",
+        "tab": "audit12",
+        "viewport": "589x800"
+      },
+      "status": "open",
+      "dispatchedAt": null,
+      "dispatchedBatch": "",
+      "reopenedManually": false
+    }
+  ]
+}

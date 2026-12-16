@@ -35,13 +35,33 @@ function snapshot(annotation, batchId) {
 
 // Parse the archived index by section. A substring elsewhere in the file is not evidence.
 function indexRows(index) {
-  return index.replaceAll('\r\n', '\n').split(/^### /m).slice(1).map(section => {
+  return index.replaceAll('\r\n', '\n').split(/^### |^## (?=\d+\. \[)/m).slice(1).map(section => {
     const header = /^(\d+)\. \[([^\]]+)\] (.+) \(`([^`]+)`\)$/m.exec(section);
     const field = label => {
       const matches = [...section.matchAll(new RegExp('\\*\\*' + label + '\\*\\*[：:]([^|\\n]*)', 'g'))];
       return matches.length === 1 ? matches[0][1].trim() : null;
     };
     const quoted = value => /^`([^`]+)`$/.exec(value)?.[1];
+    // Batch 2 uses a compact heading and a separate, JSON-encoded camera line.
+    // Keep the original text in the archive. A GOOD marker is display text only.
+    if (field('ID') !== null) {
+      const annotationId = quoted(field('ID'));
+      const views=[...section.matchAll(/^- \*\*视角\/动作\*\*[：:] (.*)$/gm)];
+      const match = views.length===1 && /^viewPreset=`([^`]*)` \| lighting=`([^`]+)` \| craft=`([^`]+)` \| camera=`([^`]+)`$/
+        .exec(views[0][1]);
+      const notes = [...section.matchAll(/^- \*\*原话\*\*[：:] (.*)$/gm)];
+      requireData(header && id(annotationId) && match && notes.length===1, 'malformed compact index');
+      const [,preset,lighting,craft,camera]=match;
+      const note=notes[0][1];
+      return {
+        number:Number(header[1]),severity:header[2],targetName:header[3],targetId:header[4],
+        annotationId,packId:quoted(field('Pack')),camera:JSON.parse(camera),
+        view:['`'+craft+'`',lighting,preset].filter(Boolean).join(' / '),
+        tags:field('标签')?.split('、').sort() ?? [],
+        note:header[2]==='GOOD' && note==='（无文字备注，标记为 GOOD）'?'':note,
+        sourceRefs:[...section.matchAll(/^  - `(src\/content\/packs\/[^\n`]+:\d+)`$/gm)].map(m=>m[1]),
+      };
+    }
     const annotationId = quoted(field('批注 ID'));
     requireData(header && id(annotationId), 'malformed index section');
     const quotes = [...section.matchAll(/^- \*\*用户原话\*\*[：:]> (.*)$/gm)];
@@ -61,6 +81,8 @@ function compareIndex(source, entry, item) {
   const fields = ['targetId', 'packId', 'severity'];
   const mismatches = fields.filter(key => source[key] !== entry[key] || source[key] !== item[key]);
   for (const key of ['targetName', 'note']) if (source[key] !== entry[key]) mismatches.push(key);
+  if ('camera' in entry && JSON.stringify(canonical(entry.camera))!==JSON.stringify(canonical(source.context.cameraPose)))
+    mismatches.push('camera');
   if (!text(item.verify)) mismatches.push('verify');
   if (entry.view !== view) mismatches.push('view');
   if (JSON.stringify(entry.tags) !== JSON.stringify([...source.tags].sort())) mismatches.push('tags');
@@ -116,7 +138,8 @@ export function reviewIntake({ batch, index, queue, dispatches = [], previous = 
     blocked.add(annotationId);
     result.conflicts.push({ annotationId, code, ...details });
   }
-  const indexedBatch = /原始 JSON[：:]\s*`(?:[^`]*\/)?([^`/]+)\.json`/.exec(index)?.[1];
+  const indexedBatch = /原始 JSON[：:]\s*`(?:[^`]*\/)?([^`/]+)\.json`/.exec(index)?.[1] ??
+    /^# .*（`(batch_[a-z0-9_]+)`）$/m.exec(index)?.[1];
   if ((data.batchId != null && data.batchId !== batchId) || (indexedBatch && indexedBatch !== batchId))
     conflict(null, 'batch_id');
   if (data.count !== undefined && data.count !== data.annotations.length) conflict(null, 'batch_count');

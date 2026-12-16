@@ -116,3 +116,37 @@ test('real V3 tailor entry through adapter binds sockets, then leaves cleanly',a
     assert.equal(ctrl.listPlacedFurniture().length,0);
   } finally {await ctrl.dispose();}
 });
+
+test('specialized room names keep their identity while inheriting the public building grammar',()=>{
+  const kinds=['supply_vault_1f','quartermaster_2f','ledger_gallery_3f','cottage'];
+  const {rooms}=extractShell({interiorRoomType:'supply_vault',shellSpec:{
+    rooms:kinds.map((kind,floorId)=>({kind,floorId,x:0,z:0,hx:4,hz:5}))}});
+  assert.deepEqual(rooms.map(r=>r.kind),kinds);
+  assert.deepEqual(rooms.map(r=>r.grammarKind),['shop','shop','library','cottage']);
+});
+
+test('portal on the outer face of a wall uses an inner approach without bridging a gap or blockage',()=>{
+  const room=shellFor('shop',1).rooms[0];
+  const door={x:0,z:5.25,hx:1,hz:.1875};
+  room.doors=[door];
+  assert.ok(floodRoom(room,[],.1,.30).walkable);
+  assert.equal(door.z,5.25);
+  assert.ok(!floodRoom(room,[{x:0,z:4.8,hx:1,hz:.3}],.1,.30).walkable);
+  assert.ok(!floodRoom({...room,doors:[{...door,z:6}]},[],.1,.30).walkable);
+  assert.ok(!floodRoom({...room,doors:[{...door,x:6}]},[],.1,.30).walkable);
+  assert.ok(!floodRoom({...room,doors:[{...door,hx:.22}]},[],.1,.30).walkable);
+});
+
+test('a clipped hall uses its captured walking perimeter while retaining the smaller furniture core',()=>{
+  const room={floorId:0,floorY:0,kind:'auction_hall',x:0,z:0,hx:4,hz:3,
+    doors:[{x:0,z:4.2,hx:1,hz:.19}],stairs:[{x:-2,z:.65,hx:.56,hz:2.35}]};
+  const outer={...room,hx:5,hz:4,obstacles:[],stairs:[{...room.stairs[0],landing:'south'}]};
+  const read=(rooms,measured)=>extractShell({shellSpec:{rooms},interiorMeta:{shellRooms:[measured]}}).rooms[0];
+  const hall=read([room],outer);
+  assert.ok(floodRoom(hall,[]).walkable);
+  assert.ok(!fits(hall,{x:0,z:3.5,hx:.25,hz:.25}));
+  const blocked=read([room],{...outer,obstacles:[{x:0,z:3.65,hx:1,hz:.32}]});
+  assert.ok(!floodRoom(blocked,[]).walkable);
+  assert.equal(read([room,room],outer).walkBounds,undefined);
+  assert.equal(read([room],{...outer,floorY:3.5}).walkBounds,undefined);
+});

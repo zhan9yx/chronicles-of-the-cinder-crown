@@ -37,9 +37,18 @@ function columns(grid, blocked) {
   return {offset, bottom:Int32Array.from(bottom), top:Int32Array.from(top), kind:Uint8Array.from(kind)};
 }
 
+export function stanceCell(origin,cellM,at) {
+  if (!point(at)) throw new TypeError('Invalid local point');
+  return at.map((v,i) => {
+    const f = (v-origin[i])/cellM;
+    if (!Number.isSafeInteger(Math.floor(f))) throw new RangeError('Invalid grid coordinate');
+    return i===1 ? Math.round(f) : Math.floor(f+EPS);
+  });
+}
+
 // Exact disk vs unit squares. Tangency to a jamb is allowed. Test the centre first
 // so the reported obstruction is stable even for a wide actor.
-function footprint(radius, w, d) {
+export function footprint(radius, w, d) {
   const reach = Math.ceil(radius-.5-EPS);
   if (reach*2+1 > Math.min(w,d)) return null;
   const offsets = [[0,0]];
@@ -274,14 +283,7 @@ export function walkSurface(grid, {radiusM, heightM, maxStepM, blocked} = {}) {
     return true;
   }
 
-  function toCell(at) {
-    if (!point(at)) throw new TypeError('Invalid local point');
-    return at.map((v,i) => {
-      const f = (v-origin[i])/cellM;
-      if (!Number.isSafeInteger(Math.floor(f))) throw new RangeError('Invalid grid coordinate');
-      return i===1 ? Math.round(f) : Math.floor(f+EPS);
-    });
-  }
+  const toCell = at => stanceCell(origin,cellM,at);
   const cell = i => [xOf(i),level[i],zOf(i)];
   const world = ([x,y,z]) => [origin[0]+(x+.5)*cellM,origin[1]+y*cellM,origin[2]+(z+.5)*cellM];
   return Object.freeze({size, cellM, origin, radiusM, heightM, maxStepM,

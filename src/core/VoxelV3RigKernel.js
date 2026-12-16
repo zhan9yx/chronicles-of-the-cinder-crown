@@ -1,3 +1,4 @@
+import { readMotionFit } from './creature_motion/MotionFit.js';
 import { commitJoint, jointLimits } from './creature_motion/JointConstraints.js';
 import { actionsFor, actionKey, jawAngle } from './creature_motion/CreatureActions.js';
 import { CreatureMotionDriver } from './creature_motion/CreatureMotionDriver.js';
@@ -76,6 +77,8 @@ export function rig(id,vs,archetype,ctx={},options={}){
     Object.assign(root,{assetId:id,craftTier:MASTER,rigSchema:schema,bounds,stats,userData:{hasBakedAO:true}});
     let disposed=false;
     const {pace,special}=profile;
+    const input=ctx.motionFit===undefined ? options.motionFit : ctx.motionFit;
+    const motionFit=input===undefined?undefined:readMotionFit(input,joints);
     // Keep old outer-wing sockets addressable without traversing a wrist twice.
     for(const side of ['L','R']) {
       const outer='wing_'+side+'_outer',wrist=joints['wing_'+side+'_wrist'];
@@ -125,10 +128,10 @@ export function rig(id,vs,archetype,ctx={},options={}){
     function bindMotion(group,dna,instanceId){
       const pose=nodes.map(n=>({...n,rotation:vec(),position:{...n.pivotLocal},
         object3D:group.getObjectByName(n.name)}));
-      const clone={assetId:id,archetype,special,joints:pose,animate:(t,k,p,defer)=>sample(pose,t,k,p,defer)};
+      const clone={assetId:id,archetype,special,motionFit,joints:pose,animate:(t,k,p,defer)=>sample(pose,t,k,p,defer)};
       return new CreatureMotionDriver(clone,dna,instanceId,pace);
     }
-    const handle={assetId:id,special,oral:profile.oral,lodStep:step,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
+    const handle={assetId:id,special,motionFit,oral:profile.oral,lodStep:step,object3D:root,bindMotion,bounds,stats,joints,archetype,rigSchema:schema,craftTier:MASTER,
       clips:['idle','walk','run','attack',special],animate,
       get disposed(){return disposed;},isDisposed:()=>disposed,
       dispose(){disposed=true;for(const n of nodes){n.object3D=null;n.buffers.length=0;n.children.length=0;}}};
@@ -148,7 +151,7 @@ export function rig(id,vs,archetype,ctx={},options={}){
           if(extra) extra.clip=null;
           return animate(t,clip,params);
         }
-        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,special,animate,
+        extra??=new CreatureMotionDriver({assetId:id,joints,archetype,special,motionFit,animate,
           get disposed(){return disposed;}},{},id,pace);
         return extra.update(t,clip,params);
       };

@@ -1,0 +1,447 @@
+{
+  "version": 2,
+  "batchId": "batch_20261216_02",
+  "sourceBase": "be8a991",
+  "sourceSha256": "37e8bd877ea0f408ab44f5257ce1cca725e76ab3d9064f5179c777dde1972586",
+  "items": [
+    {
+      "number": 1,
+      "annotationId": "ann_mxpsgehs_4ifxp",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "targetId": "c6_mnt_short_leg_hound",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/pets/wow_mounts_caravans_companions/mastercraftPart1.js:19",
+        "src/content/packs/pets/wow_mounts_caravans_companions/mastercraftPart1.js:1508",
+        "src/content/packs/pets/wow_mounts_caravans_companions/mountCaravanCatalog.js:444",
+        "src/content/packs/pets/wow_mounts_caravans_companions/mountCaravanSculptors.js:1039"
+      ],
+      "route": "asset",
+      "seats": [
+        "WP-15F",
+        "WP-15G"
+      ],
+      "requiredChecks": [
+        "pouch_support",
+        "strap_contact"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle",
+        "run"
+      ],
+      "verify": "短腿猎犬保留拍头口，双袋贴合胸廓，有可读的袋盖、束带与扣。空身与负载对照，侧袋不冒充乘位。"
+    },
+    {
+      "number": 2,
+      "annotationId": "ann_mxps64bl_ciit1",
+      "packId": "pack_fauna_creature_families_core",
+      "targetId": "cfam_slime_mire_gel",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/fauna/creature_families_core/fam_slime_gel.js:5",
+        "src/content/packs/fauna/creature_families_core/fam_slime_gel.js:21",
+        "src/content/packs/fauna/creature_families_core/index.js:87"
+      ],
+      "route": "hybrid",
+      "seats": [
+        "WP-15E",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "gel_min_y",
+        "landing_continuity"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle",
+        "pulse",
+        "run"
+      ],
+      "verify": "胶体在地面压缩回弹，核不出壳，着陆无地穿。分离根位移、外膜位移和坡面距离复测。"
+    },
+    {
+      "number": 3,
+      "annotationId": "ann_mxps50fi_syh4x",
+      "packId": "pack_fauna_creature_families_core",
+      "targetId": "cfam_boar_bramble_wild",
+      "severity": "GOOD",
+      "sourceRefs": [
+        "src/content/packs/fauna/creature_families_core/fam_boar_wild.js:24",
+        "src/content/packs/fauna/creature_families_core/fam_boar_wild.js:31",
+        "src/content/packs/fauna/creature_families_core/index.js:90"
+      ],
+      "route": "reference",
+      "seats": [
+        "WP-15B",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "run_reference"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "run"
+      ],
+      "verify": "保留原奔跑为美术对照。并排复拍步频、轮廓、鬃线、朝向。接地另测，不以好评豁免。"
+    },
+    {
+      "number": 4,
+      "annotationId": "ann_mxps48qj_y3so4",
+      "packId": "pack_c10_ambient_wildlife_and_critters",
+      "targetId": "c10_amb_broadleaf_wild_boar",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/fauna/ambient_wildlife_and_critters/mastercraftPart1.js:13",
+        "src/content/packs/fauna/ambient_wildlife_and_critters/mastercraftPart1.js:250",
+        "src/content/packs/fauna/ambient_wildlife_and_critters/ambientWildlifeSpecs.js:298"
+      ],
+      "route": "asset",
+      "seats": [
+        "WP-15F"
+      ],
+      "requiredChecks": [
+        "section_necking",
+        "collar_contact"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle",
+        "run"
+      ],
+      "verify": "对照灌丛野猪，同尺侧背视检查骨盆到肋廓的截面与鬃线，弯身无球串或裂缝。"
+    },
+    {
+      "number": 5,
+      "annotationId": "ann_mxps3r57_m9gi1",
+      "packId": "pack_c6_camp_feasts_and_tavern_dishes",
+      "targetId": "c6_feast_honey_glazed_boar_ribs",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/feastCatalogSpecs.js:328",
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/feastSculptRecipes.js:294",
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/mastercraftPart1.js:16",
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/mastercraftPart1.js:1358"
+      ],
+      "route": "binding",
+      "seats": [
+        "WP-15H"
+      ],
+      "requiredChecks": [
+        "serve_once",
+        "remaining_portions"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "serve"
+      ],
+      "verify": "蜜烤肋排核对来源与份数。两人争末份，重放与读档不复制食物、效果及空器皿。"
+    },
+    {
+      "number": 6,
+      "annotationId": "ann_mxps36st_ggkvq",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "targetId": "c6_mhe_obsidian_boar",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/monsters/mh_monster_ecology_parts/mastercraftPart2.js:1661",
+        "src/content/packs/monsters/mh_monster_ecology_parts/mastercraftPart2.js:3944",
+        "src/content/packs/monsters/mh_monster_ecology_parts/monsterSpecs.js:1527"
+      ],
+      "route": "asset",
+      "seats": [
+        "WP-15F"
+      ],
+      "requiredChecks": [
+        "eye_visibility",
+        "gaze_contrast"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle"
+      ],
+      "verify": "黑曜野猪在日光与逆光下保留眼窝、虹膜和视线，近远两档能分辨眼睛与矿石高光。"
+    },
+    {
+      "number": 7,
+      "annotationId": "ann_mxps30ea_26kro",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "targetId": "c2_fauna_bramble_wild_boar",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:262",
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:1057",
+        "src/content/packs/fauna/mastercraftPart1.js:15",
+        "src/content/packs/fauna/mastercraftPart1.js:2234"
+      ],
+      "route": "engine_first",
+      "seats": [
+        "WP-15A",
+        "WP-15B",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "stance_drift",
+        "toe_pitch"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle",
+        "run",
+        "graze"
+      ],
+      "verify": "灌木野猪呼吸期间四足支撑，保留自然头尾和跑姿。先测下腿内嵌蹄，确认缺自由度再拆。"
+    },
+    {
+      "number": 8,
+      "annotationId": "ann_mxps0twd_sdyje",
+      "packId": "pack_c8_ranch_livestock_pets_and_coops",
+      "targetId": "c8_rnch_banded_wash_raccoon",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/fauna/ranch_livestock_pets_and_coops/mastercraftPart2.js:2224",
+        "src/content/packs/fauna/ranch_livestock_pets_and_coops/ranchCompanionPetsCatalog.js:373"
+      ],
+      "route": "engine_first",
+      "seats": [
+        "WP-15A",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "stance_drift",
+        "planted_height"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle"
+      ],
+      "verify": "浣熊双档平地与斜坡呼吸，逐掌量高度和滑移，躯干有呼吸且支撑相不漂。"
+    },
+    {
+      "number": 9,
+      "annotationId": "ann_mxpry0ym_p4g4s",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "targetId": "c6_mhe_part_mossback_bear",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/monsters/mh_monster_ecology_parts/partAndTrackSpecs.js:787",
+        "src/content/packs/monsters/mh_monster_ecology_parts/mastercraftPart1.js:839",
+        "src/content/packs/monsters/mh_monster_ecology_parts/mastercraftPart1.js:1268"
+      ],
+      "route": "asset",
+      "seats": [
+        "WP-15F"
+      ],
+      "requiredChecks": [
+        "bridge_area",
+        "cut_contact"
+      ],
+      "verify": "移除底座和支撑后复测切面与掌根多层连续承接。后、底、侧逆光无单片、细桥或漏光。"
+    },
+    {
+      "number": 10,
+      "annotationId": "ann_mxprx1yh_l06cz",
+      "packId": "pack_c6_mh_monster_ecology_parts",
+      "targetId": "c6_mhe_shadow_strigibear",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/monsters/mh_monster_ecology_parts/mastercraftPart2.js:1451",
+        "src/content/packs/monsters/mh_monster_ecology_parts/mastercraftPart2.js:3906",
+        "src/content/packs/monsters/mh_monster_ecology_parts/monsterSpecs.js:940"
+      ],
+      "route": "asset",
+      "seats": [
+        "WP-15F"
+      ],
+      "requiredChecks": [
+        "eye_visibility",
+        "coat_zones"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "idle"
+      ],
+      "verify": "枭熊脸盘完成后仍能看出双目方向，肩羽、背、腹、爪有不同组织，换光和远档复核。"
+    },
+    {
+      "number": 11,
+      "annotationId": "ann_mxprwe3h_tvid8",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "targetId": "c2_fauna_mountain_brown_bear",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:286",
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:1216",
+        "src/content/packs/fauna/mastercraftPart1.js:17",
+        "src/content/packs/fauna/mastercraftPart1.js:2477"
+      ],
+      "route": "hybrid",
+      "seats": [
+        "WP-15A",
+        "WP-15B",
+        "WP-15D",
+        "WP-15F",
+        "WP-15G",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "toe_pitch",
+        "rise_before_strike",
+        "eye_visibility",
+        "ride_fit"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "run",
+        "attack_claw_l",
+        "attack_claw_r",
+        "roar"
+      ],
+      "verify": "棕熊重做肩背与眼，掌底定向。后足承力再起身下挥。普通野熊拒骑，许可变体另验载荷与上下骑。"
+    },
+    {
+      "number": 12,
+      "annotationId": "ann_mxprts7q_84s9i",
+      "packId": "pack_c2_fauna_natural_wildlife",
+      "targetId": "c2_fauna_northern_grey_wolf",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:274",
+        "src/content/packs/fauna/faunaSpeciesSpecs.js:1133",
+        "src/content/packs/fauna/mastercraftPart1.js:16",
+        "src/content/packs/fauna/mastercraftPart1.js:2349"
+      ],
+      "route": "engine_first",
+      "seats": [
+        "WP-15A",
+        "WP-15B",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "lead_order",
+        "stance_drift"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "walk",
+        "run"
+      ],
+      "verify": "灰狼实速侧拍，验收慢行、疾跑的落足序、收展与腾空，换速无打滑。必要时拆足。"
+    },
+    {
+      "number": 13,
+      "annotationId": "ann_mxprs9ok_bhegk",
+      "packId": "pack_fauna_creature_families_core",
+      "targetId": "cfam_skeleton_crypt_warden",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/fauna/creature_families_core/index.js:86",
+        "src/content/packs/fauna/creature_families_core/fam_skeleton_base.js:4",
+        "src/content/packs/fauna/creature_families_core/fam_skeleton_base.js:27"
+      ],
+      "route": "hybrid",
+      "seats": [
+        "WP-15C",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "arm_opposition",
+        "support_transition"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "run",
+        "crouch",
+        "sit",
+        "lie_down"
+      ],
+      "verify": "骷髅无持物时对侧摆臂，蹲坐卧均从站立进入、保持和退出，坐姿匹配座面。"
+    },
+    {
+      "number": 14,
+      "annotationId": "ann_mxprd0f3_3z4zm",
+      "packId": "pack_c6_wow_mounts_caravans_companions",
+      "targetId": "c6_mnt_dapple_saddle_horse",
+      "severity": "P0",
+      "sourceRefs": [
+        "src/content/packs/pets/wow_mounts_caravans_companions/mastercraftPart1.js:10",
+        "src/content/packs/pets/wow_mounts_caravans_companions/mastercraftPart1.js:195",
+        "src/content/packs/pets/wow_mounts_caravans_companions/mountCaravanCatalog.js:31",
+        "src/content/packs/pets/wow_mounts_caravans_companions/mountCaravanSculptors.js:8"
+      ],
+      "route": "hybrid",
+      "seats": [
+        "WP-15A",
+        "WP-15B",
+        "WP-15D",
+        "WP-15G",
+        "WP-15J"
+      ],
+      "requiredChecks": [
+        "gait_order",
+        "muzzle_height",
+        "saddle_contact"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "walk",
+        "run",
+        "graze"
+      ],
+      "verify": "灰鬃马四拍步行、疾驰与实际草面接触。第五槽说明真实动作且去重。双档骑姿随鞍、上下马可达。"
+    },
+    {
+      "number": 15,
+      "annotationId": "ann_mxpralz0_x5a3a",
+      "packId": "pack_c7_route_c_soft_cloth_parts",
+      "targetId": "c7_cloth_cape_crimson_velvet",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/wardrobe/route_c_soft_cloth_parts/sculptorsCapesAndHems.js:539",
+        "src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js:415",
+        "src/content/packs/wardrobe/route_c_soft_cloth_parts/mastercraftPart1.js:2112"
+      ],
+      "route": "binding",
+      "seats": [
+        "WP-15I"
+      ],
+      "requiredChecks": [
+        "pin_drift",
+        "body_clearance"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "run",
+        "turn"
+      ],
+      "verify": "绯绒披风换装保留领扣与褶纹，转身、逆风、蹲伏无双层与支架。换档、卸装不残留。"
+    },
+    {
+      "number": 16,
+      "annotationId": "ann_mxpr9i1l_eyfw9",
+      "packId": "pack_c6_camp_feasts_and_tavern_dishes",
+      "targetId": "c6_feast_smoked_salmon_platter",
+      "severity": "P1",
+      "sourceRefs": [
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/feastCatalogSpecs.js:464",
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/feastSculptRecipes.js:417",
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/mastercraftPart1.js:20",
+        "src/content/packs/culinary_tableware/camp_feasts_and_tavern_dishes/mastercraftPart1.js:1707"
+      ],
+      "route": "binding",
+      "seats": [
+        "WP-15H"
+      ],
+      "requiredChecks": [
+        "serve_once",
+        "empty_vessel"
+      ],
+      "process": true,
+      "requiredSequences": [
+        "serve"
+      ],
+      "verify": "鲑鱼盘取食后盘与餐分账，验收最后一份、失败回滚、剩余外观、离区重入与空盘回收。"
+    }
+  ],
+  "supplemental": []
+}

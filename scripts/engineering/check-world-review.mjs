@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 import { createHash } from 'node:crypto';
-import { readFileSync, realpathSync, statSync } from 'node:fs';
+import { readdirSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { relative, resolve, isAbsolute } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -176,10 +176,16 @@ function captures(item, current, receipt, read, register, report) {
       continue;
     }
     const sessionKey = JSON.stringify([scene, device]);
-    if (!sessions.has(sessionKey)) sessions.set(sessionKey, { views: [new Map(), new Map()], together: false });
+    if (!sessions.has(sessionKey)) sessions.set(sessionKey, { views: [new Map(), new Map()], together: false, sequences: new Map() });
     const session = sessions.get(sessionKey);
     if (Array.isArray(subjects) && subjects.includes(item.targetId) &&
         subjects.some(s => text(s) && s.trim() !== item.targetId)) session.together = true;
+    if (item.requiredSequences?.includes(shot.action) && timeMs !== undefined &&
+        Array.isArray(subjects) && subjects.includes(item.targetId)) {
+      const key=JSON.stringify([shot.action,view]);
+      if (!session.sequences.has(key)) session.sequences.set(key,[new Set(),new Set()]);
+      session.sequences.get(key)[lod].add(timeMs);
+    }
     const views = session.views[lod];
     if (!views.has(view)) views.set(view, new Set());
     if (timeMs !== undefined) views.get(view).add(timeMs);
@@ -193,6 +199,10 @@ function captures(item, current, receipt, read, register, report) {
   const together = group => group.together;
   const sequence = ({ views }) => !active || views.some(lod =>
     [...lod.values()].filter(times => times.size >= 2).length >= (water ? 2 : 1));
+  if (item.requiredSequences?.length && !groups.some(group=>group.together &&
+      item.requiredSequences.every(action=>[...group.sequences].some(([key,times])=>
+        JSON.parse(key)[0]===action && times.every(lod=>lod.size>=3)))))
+    report('missing_action_sequences');
   if (!groups.some(paired)) report('missing_lod_pair');
   if (!groups.some(together)) report('missing_same_screen');
   if (active && !groups.some(sequence)) report('missing_sequence');
@@ -300,6 +310,8 @@ export function checkWorldReview({ queue, evidence = {}, strict = false }) {
     for (const row of rows) {
       if (!record(row) || !validIdentity(row) || !key(row[field]) || !key(row.targetId) || !text(row.verify) ||
           !Array.isArray(row.seats) || !row.seats.length || !row.seats.every(key) ||
+          (row.requiredSequences !== undefined && !(Array.isArray(row.requiredSequences) &&
+            row.requiredSequences.length && row.requiredSequences.every(key))) ||
           (row.requiredChecks !== undefined && !(Array.isArray(row.requiredChecks) && row.requiredChecks.every(text))))
         throw TypeError('Invalid review item');
     }
@@ -370,9 +382,7 @@ export function checkWorldReview({ queue, evidence = {}, strict = false }) {
     exitCode: strict && !ok ? 1 : 0 };
 }
 
-function main() {
-  const str = { type: 'string' }, flag = { type: 'boolean' };
-  const { values } = parseArgs({ options: { batch: str, queue: str, evidence: str, json: flag, strict: flag } });
+function inspectBatch(values) {
   const { batch, evidence } = values;
   if (batch && values.queue) throw Error('Use one of --batch or --queue');
   if (!batch && (!values.queue || !evidence)) throw Error('Expected --queue FILE --evidence DIR [--json] [--strict]');
@@ -391,8 +401,31 @@ function main() {
       result.intakeIssues = [...intake.conflicts, ...intake.missing, ...intake.revised, ...intake.fresh];
     }
   }
-  if (values.json) console.log(JSON.stringify(result));
-  else {
+  return result;
+}
+
+function main() {
+  const str = { type: 'string' }, flag = { type: 'boolean' };
+  const { values } = parseArgs({ options: { all: flag, batch: str, queue: str, evidence: str, json: flag, strict: flag } });
+  const all=values.all && !values.batch && !values.queue;
+  const dir='docs/review_annotations';
+  const roots=all ? readdirSync(dir).filter(f=>/^batch_\d+_\d+\.json$/.test(f)).sort() : [];
+  if (all) {
+    if (!roots.length) throw Error('No archived batches');
+    const ledger=new URL('../../src/dev/showcase/dispatchedAnnotations.json', import.meta.url);
+    for (const {batchId} of JSON.parse(readFileSync(ledger,'utf8')).batches)
+      if (!roots.includes(batchId+'.json')) throw Error('Missing archive '+batchId);
+  }
+  const results=all ? roots.map(file=>{
+    const name=file.slice(0,-5);
+    const result=inspectBatch({...values,batch:resolve(dir,name),
+      evidence:values.evidence && resolve(values.evidence,name)});
+    if(result.batchId!==name) throw Error('Archive name mismatch '+name);
+    return result;
+  }) : [inspectBatch(values)];
+  if (values.json) console.log(JSON.stringify(all?results:results[0]));
+  else for (const result of results) {
+    console.log(result.batchId);
     if (result.intake) console.log('intake', result.intake);
     console.log('review', result.summary);
     for (const issue of result.intakeIssues ?? []) console.log(issue.code ?? 'out_of_sync', issue.annotationId);
@@ -400,7 +433,7 @@ function main() {
       console.log(row.status, idOf(row), row.targetId, row.reasons.join(' '));
     for (const issue of result.conflicts) console.log(issue.code, issue.subjectId);
   }
-  process.exitCode = result.exitCode;
+  process.exitCode = Math.max(...results.map(r=>r.exitCode));
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { main(); }

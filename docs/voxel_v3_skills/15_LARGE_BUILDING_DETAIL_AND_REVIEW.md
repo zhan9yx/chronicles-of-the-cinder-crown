@@ -41,3 +41,7 @@ archRing(wall,{center:44,spring:43,radius:21,thickness:5,depth:6,stone,joint:0x7
 ## 二次审批附页
 
 对照[批注与同类扩查](../TURN13_WORLD_REVIEW.md)，保留原 review.json 及八个机位。另附实际楼层与功能目标清单、入口往返轨迹、转向梯首阻格、塔脚及屋饰接触截面。多布局另交一次更换后的实建壳与缓存键。带有水、火、烟或机械的建筑需同机位连续帧、关闭态、阻挡和读档复测。[BuildingVisual](../../src/world/architecture/BuildingVisual.js) 先从 `entry.roomKit` 解析选件，建造器消费 `ctx.layout`，再回传 `interiorMeta.variantKey`。在 `architecture` 交 entrances、targets 和 attachments。验证同址重载稳定、换槽确实改变近档壳、两档均能到达、贴合采样跨独立体素。室内摆放后重走到每个有效交互口。按资产、生成器与布局版本签收。缺口先留待验，审批人沿真实碰撞体复走。不得用立面起伏分数推断室内通达。
+
+## 重复建筑的验收单位
+
+[19](19_COMPLEX_BUILDINGS_AND_PRECINCTS.md) 的封闭分翼仍按本页验收。另验端头、转角、首层、层间转接与收顶。批准重复的客房开间、拱廊和城墙按样段验证精雕，整组看节距、收边、用途辨识和跨区通达。标明重复范围及有意变化。单跨截图不能签收整栋，整栋缩略图也不能签收一跨。

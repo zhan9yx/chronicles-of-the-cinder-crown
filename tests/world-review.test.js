@@ -494,3 +494,24 @@ test('batch command reconciles the gallery dispatch and never signs pending wate
     assert.equal(row.supplemental.length,9);
   }
 });
+
+test('action evidence needs three distinct times per required clip, on both LODs in one session',()=>{
+  const job={...plant,requiredSequences:['run','walk']};
+  const evidence=evidenceFor(job);
+  const row=evidence.receipts[0];
+  assert.ok(review(evidence,job).reasons.includes('missing_action_sequences'));
+  for(const action of job.requiredSequences) for(const lod of [0,1]) for(const timeMs of [0,100,200]) {
+    const path=action+'_'+lod+'_'+timeMs+'.png';
+    evidence.files[path]=png(path);
+    row.captures.push({...row.captures[0],lod,timeMs,action,path,sha256:sha(evidence.files[path])});
+  }
+  sign(job,row);
+  assert.equal(review(evidence,job).status,'passed');
+  for (const change of [{device:'phone'},{timeMs:0},{action:'run'},{subjects:['other']}]) {
+    const changed=structuredClone(evidence);
+    const receipt=changed.receipts[0];
+    Object.assign(receipt.captures.at(-1),change);
+    sign(job,receipt);
+    assert.ok(review(changed,job).reasons.includes('missing_action_sequences'));
+  }
+});

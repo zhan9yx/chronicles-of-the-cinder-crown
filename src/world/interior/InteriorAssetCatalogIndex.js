@@ -1,3 +1,5 @@
+import { socketTransformToMat4 } from '../../physics/InteractionSocket.js';
+
 /** Selection uses real pack entries. Never use a decorative high point as a table surface. */
 export const interiorPacks = [
   'pack_c1_furnishings_interior_fixtures','pack_c8_interior_shops_and_guild_rooms',
@@ -44,7 +46,13 @@ export function indexInteriorAssets(entries) {
         : []);
     const surfaceTopY = meta.surfaceTopY ?? (trestleLegacy ? .84 : trestleV3 ? .816 : null);
     const approaches = (meta.interactionSockets || []).map(s=>clearApproach(s.approachLocal?.position,hx,hz));
-    const item = { assetId:e.id,role,hx,hz,height:max.y-min.y,base:min.y,
+    // Measured rooms must use the socket the controller actually registers.
+    const halfZ=Math.max(.24,((max.z || .4)-(min.z || -.4))*.5);
+    const liveApproaches=(meta.interactionSockets || []).map(s=>{
+      const m=socketTransformToMat4(s.approachLocal ?? {z:halfZ+.55});
+      return {x:m[12],z:m[14]};
+    });
+    const item = {liveApproaches,liveApproach:liveApproaches[0] ?? {x:0,z:halfZ+.58}, assetId:e.id,role,hx,hz,height:max.y-min.y,base:min.y,
       articulations:meta.articulations, storageProfile:meta.storageProfile, interactionSockets:meta.interactionSockets,
       footprint:[hx*2,hz*2],wallAffinity:meta.wallAffinity ?? !['chair','table','clutter','rug'].includes(role),
       surfaceTopY, supports, supportsClutter:Number.isFinite(surfaceTopY)&&supports.length>0,

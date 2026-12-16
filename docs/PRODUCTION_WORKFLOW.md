@@ -8,7 +8,10 @@
 |---|---|---|---|
 | **核心引擎 / 架构重构 / 协议拓展** | [架构审计](PROJECT_ARCHITECTURE_AUDIT.md) · [Astra 会话登记](ASTRA_SESSION_REGISTRY.md) | **仅限 Astra（`01a277a9` 及其直派席位）** 维护核心 `src/**`（除 `src/dev/**`、`src/content/**`） | `eng:health`、`eng:contracts`、`tests/*.test.js`、`build` |
 | **Turn 14 世界底座、剧情与审批工具** | [复审决策](TURN13_WORLD_REVIEW.md) · [18 席工单](ASTRA_TURN13_WORKPACKAGES.md) | [清单](engineering/astra_turn13_fleet.json)已收件，主控维护既有入口和跨席测试 | `eng:fleet -- --wave all`、`eng:review`、`tests/turn14-*.test.js`、双严检 |
-| **展馆批注转二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md) · [复验清单](review_annotations/batch_20261216_01_review.json) · Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
+| **Turn 15 引擎与工程工单** | [逐条复审](TURN15_WORLD_REVIEW.md) 和 [A–P 工单](ASTRA_TURN15_WORKPACKAGES.md) | 主控按[名单](engineering/astra_turn15_fleet.json)派隔离树，各两份实现与一份测试 | 派发前 `eng:fleet -- --wave 15 --preflight`，合流查 all、跨模块运行、释放与存档 |
+| **超高、多翼或超大占地建筑群** | [Skill 19](voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md) 与 01、08、15 | 主控持总图、地址与场址。每席一个新模块，CX 与 LA 分锁 | `eng:complex` 验布局，首件、两层转角、整址试走、成本与独立签收分开 |
+| **展馆第二批动作与交互** | [原话定位](review_annotations/batch_20261216_02_indexed.md) 和 [逐件清单](review_annotations/batch_20261216_02_review.json)，按用途读 00、02、04、11、12、13、16、17 | 工厂交新增模块与证据。主控持驱动、绑定和展馆接线 | `eng:pose-sample`、`eng:atoms`、`eng:review`、实机过程与独立复验 |
+| **展馆第一批世界用途二审** | [原话定位](review_annotations/batch_20261216_01_indexed.md) · [复验清单](review_annotations/batch_20261216_01_review.json) · Skills 00、01、05、08、09、15、16 | 主控持收件记录，持锁工厂改指定件，前端单独维护展馆标记 | 同 ID 已提交保留回看，改文重核。每件实建测量、同场实拍、独立审核分别签收 |
 | **大建筑一步到位精雕（LA01 等）** | [LA01 派工单](voxel_v3/SESSION2_LARGE_BUILDING_DISPATCH.md) · [Skill 15](voxel_v3_skills/15_LARGE_BUILDING_DETAIL_AND_REVIEW.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 独占单栋独立 `.js` 模块（每席严限 **1 栋**） | `eng:architecture -- --strict` + 实拍 `review.json` |
 | **常规体素精细化（W04–W13 等）** | [收官派工单](voxel_v3/SESSION2_FINAL_POLISH_DISPATCH.md) · [Skill 00](voxel_v3_skills/00_CORE_VOXEL_V3_AND_ADMISSION_STANDARD.md) · [Skill 18](voxel_v3_skills/18_REUSABLE_COMPONENTS_AND_ASSET_INTAKE.md) | 获锁的 `src/content/packs/**` 指定 ID（严守 `每席上限`） | `eng:v3-admission --strict-v3`、`eng:v3-scan`、`eng:debt` |
 | **独立生物专场（30 族基础与变体）** | [Skill 17](voxel_v3_skills/17_CREATURE_FAMILIES_AND_VARIANTS.md) · Skills `11–14` · `FamilyCatalog` | 原素材席移交后的指定生物包（每席 **1 只/1 变体**） | `eng:atoms --require family`、`FamilyCoverage` 同机位证据 |
@@ -26,6 +29,20 @@
 3. **核心代码库归 Astra 维护**：非 Astra subagent 严禁改动核心引擎代码（`src/core/**`、`src/app/**`、`src/domain/**`、`src/network/**`、`src/ai/**`、`src/features/**`、`src/world/**`、`src/save/**`、`src/physics/**`、`src/contracts/**`、`src/main.js`）。
 
 ---
+
+## Turn 15 当前派工与审批
+
+基线 `be8a991`，W01–W13、LA01 与 30 族实模已经合入。104 包 2,697 件。下面保留旧轮次的历史验收数字和当时的排期。本轮已交第二批收件、姿态与建筑布局协议、诊断和旧室内修正。16 席及 CX 样段待主控派发，未进入正式世界。
+
+1. **收件去重**。运行 `npm run eng:review -- --json` 得到按批次排列的数组。核对原文摘要、索引、批注 ID 和展馆标记。旧 ID 同版回看，变更重核。Batch 1 原 16 条另有 9 个水景样本，Batch 2 新 16 条，含 1 条 GOOD。当前 41 项待签，GOOD 仅留样。按 [H2 对照](TURN15_WORLD_REVIEW.md) 合并 9 项工期，原扫描产物只读。已派、已实现、已审批分开记录。
+2. **双线并行**。主控先同步本轮协议与两份布局。Astra 按[工单波次](ASTRA_TURN15_WORKPACKAGES.md)在会话内分派 16 个独立写集，每波最多四席，只导入基线与本席模块，重型全库测试合流后串行运行。A–E 动作先接，F/J 对照，G–I 走权限、餐饮、穿戴。K/O 站址与索引、L 实门连通、M/N 加载与成本、P 审批。另一路工厂按仓库 AGENTS 使用 Neon，三会话各五席，每席一个复杂件，三波连续，独立新模块和旁单，已有文件由主控统一接线。LA02/03 与 H1 的锁不移交。出包记 ZIP 名、件数、字节与 SHA-256，提醒下载后续派无冲突件。
+3. **交件与回归**。批次 2 先校准三项 P0，外观局修、基准留样和交互分层可并行。CX 总图先过 `npm run eng:complex`，另交局部首件、两层旅馆和门楼转角，实建与通路验过再复制。房间名与布置语法分开，门心和室内站点分开。多插口用半径、净高和最终实格重查。展架同时测可放空区与整架承接。对照 `tests/turn14-architecture.test.js`、`tests/interior-furnishing.test.js`、`tests/terrain-blending.test.js`、`tests/payload-evidence.test.js` 和 `tests/turn15-contracts.test.js`。
+4. **证据目录**。汇总用 `npm run eng:review -- --evidence DIR --strict`，放在 `DIR/<batchId>/`。单批用 `npm run eng:review -- --batch docs/review_annotations/batch_20261216_02 --evidence DIR/batch_20261216_02 --strict`。每批放 current.json、receipts.json、可选 previous.json 与相对路径的构建物、实拍 PNG。字段和签收摘要见[核验器](../scripts/engineering/check-world-review.mjs)与[正反例](../tests/world-review.test.js)。缺证标 unverified，严格命令拒绝放行，普通命令只判档案是否对齐。
+5. **动作证据**。每个 requiredChecks 都在 checks 中写 code、seat、目标、局部米制 at、数值 measured 和 status，所有席位均须覆盖。每个 requiredSequences 取对应 action，同一设备与场景，固定该动作机位，LOD0、1 各至少三个不同 timeMs 的真实帧，subjects 含目标，另有同屏对照。交全程慢放给独立审稿人。本人看过才记自检，作者与审核者不同。缺新能力先报待验，保留临时展出。旧照片、旧构建签章和离屏数值不能代替复拍。
+
+**本轮本地复验**。根目录 `node --test --test-concurrency=3 tests/*.test.js` 1,206/1,206 通过，零跳过。自由港 31 栋、34 个房层记录、279 件陈设，阻塞清单为空。26 份契约、104 包、原子声明扫描、工程健康、23 份代码双严检、生产构建与互斥预检通过。构建保留大分块与混合导入提示。16 件双档实建，12 个骨架共采 8,640 姿态。两份巨构布局通过结构校验。上述结果不含 GPU 最终接触、巨构实模通行或帧耗。严格二审因 41 项缺签收返回 1。
+
+## 历史交接
 
 **Turn 11 合流基线为 `2c8f03e`。** [A–J](ASTRA_TURN10_WORKPACKAGES.md) 与 [K–V](ASTRA_TURN10B_WORKPACKAGES.md) 共 22 席、66 个独占文件均已收件。合流使用 `npm run eng:fleet -- --wave all` 检查路径，原来的空路径预检只适合派工前。主控统一提交、发版。Session 2 继续 W04–W13，Session 3 的第二批压缩包须单独收件，未进入本次本地故事统计。
 

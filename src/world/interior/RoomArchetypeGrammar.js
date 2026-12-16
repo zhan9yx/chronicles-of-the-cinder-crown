@@ -25,8 +25,8 @@ const roomLabels = [
   [/shop|store|vault|luthier|exchange|arcade|market|铺/, 'shop'],
 ];
 
-export function roomKind(label='') {
+export function roomKind(label='',fallback='cottage') {
   const name=String(label).toLowerCase();
   if (Object.hasOwn(roomGrammar,name)) return name;
-  return roomLabels.find(([pattern])=>pattern.test(name))?.[1] || 'cottage';
+  return roomLabels.find(([pattern])=>pattern.test(name))?.[1] || fallback;
 }

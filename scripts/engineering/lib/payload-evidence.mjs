@@ -138,6 +138,10 @@ export function payloadEvidence(entry,handle,grids) {
   const g=grids.get('root')?.g,shape=g && profile(g),p=g?.voxelSizeMeters;
   const minY=handle?.bounds?.min?.y??0;
   const zones=shape?.solid ? regions(shape,meta,p,minY) : [];
+  // An author's free placement patch describes where NEW clutter can go.
+  // A display can still carry fused stock elsewhere on the same shelf.
+  if (shape?.solid && meta?.supportRects?.length && (signals.includes('display') ||
+      ports.some(port=>port.kind==='display'))) zones.push(...regions(shape,null,p,minY));
   const supports=zones.map(zone=>occupancy(g,zone,shape,minY));
   const parts=namedParts(handle,grids,joints,zones);
   const missingNodes=joints.filter(name=>!parts.some(part=>part.name===name && part.separable));

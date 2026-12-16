@@ -23,6 +23,29 @@
         "ann_mxpjxdbw_l9ujd",
         "ann_mxpjvsmr_vfexo"
       ]
+    },
+    {
+      "batchId": "batch_20261216_02",
+      "label": "Astra Turn 15",
+      "dispatchedAt": "2026-12-16T08:32:00Z",
+      "annotationIds": [
+        "ann_mxpsgehs_4ifxp",
+        "ann_mxps64bl_ciit1",
+        "ann_mxps50fi_syh4x",
+        "ann_mxps48qj_y3so4",
+        "ann_mxps3r57_m9gi1",
+        "ann_mxps36st_ggkvq",
+        "ann_mxps30ea_26kro",
+        "ann_mxps0twd_sdyje",
+        "ann_mxpry0ym_p4g4s",
+        "ann_mxprx1yh_l06cz",
+        "ann_mxprwe3h_tvid8",
+        "ann_mxprts7q_84s9i",
+        "ann_mxprs9ok_bhegk",
+        "ann_mxprd0f3_3z4zm",
+        "ann_mxpralz0_x5a3a",
+        "ann_mxpr9i1l_eyfw9"
+      ]
     }
   ]
 }

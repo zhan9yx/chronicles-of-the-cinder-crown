@@ -42,11 +42,17 @@
       - **18 席 `WP-13A..WP-13R`（`17a8a47`，380/380 PASS）独立复审与全主线统一合流**：将全部 18 席彻底接回生产主线、四端渲染、存档、联机与门禁（新增 `ExteriorPorts.js`、`FacilitiesView.js`、`PlantWorld.js`、`StorylineReading.js`、`WorldFacilities.js`、`FixtureLayout.js`、`StorylineSchedule.js`、`RoomQuests.js`、`BuildingSurvey.js`、`BuildingVisual.js`、`PlantBatch.js`、`PlantStand.js`、`BuiltFacilities.js`、`WonderChunk.js`、`WonderRelief.js`、`WonderTerrain.js`、`WonderWorld.js` 与 `architecture-survey.mjs`）；
       - **水体渲染彻底换血 + 离屏实拍验证**：`WaterGeometry + FixtureWaterMaterial + WaterBatch` 统一接入世界/室内/展馆/灯光四端，**24/24 种水体着色器配置编译链接成功**，泉廊洗手池、狮鹫喷泉、中庭喷泉三件双档双机位连续帧实拍确认真实三维水柱、跌水帘与落点同心白沫波纹；
       - **全量验真**：根目录全部自动测试跃升至 **1,176/1,176 PASS**（含新增 59/59 跨系统合流集成测试）、展馆 `L10-04` + `WP-00-06` 18/18 PASS、额外城镇/家具/室内 10/10 PASS、`eng:contracts` 26/26、`eng:packs` 101/2,663、`eng:world` 262 卡、`eng:quests` 12/61、`eng:health` 0 静态环、`eng:fleet -- --wave all` 40 席 120 路径 PASS、`eng:review` 25 项完整入列（`--strict` 正确拦截缺签收）、`build` + `build:pages` 全绿、0 受保护路径改动。
+  16. **Turn 15（第十五次原生 Compact `01a27e35-d1c7-7cb0-84ee-efdbc4f7ad87`，带 `model_auto_compact_token_limit=230000` 护栏）**：
+      - **展馆 Batch 2 16 条原话批注深度复审与 8,640 姿态实模采样**：落地 [TURN15_WORLD_REVIEW.md](TURN15_WORLD_REVIEW.md)、[batch_20261216_02_review.json](review_annotations/batch_20261216_02_review.json)、`src/core/creature_motion/MotionFit.js` 与 `scripts/engineering/inspect-pose-contact.mjs`（`eng:pose-sample`）；实测定位史莱姆脉冲下穿基准面 `21.37 cm`、鞍马觅食头颌最低仍高 `~91 cm`、骷髅守卫奔跑顺拐（同侧臂腿俯仰差峰值 `0`）、岩熊厚掌连续切面仅 `1` 格细颈、绯绒披风声明 2 软布区但输出 `0` 布料面板、两道餐食缺消费事务绑定；同步更新 Skills `00/01/02/04/06/08/11/12/13/15/16/17/18` 与 [PRODUCTION_WORKFLOW.md](PRODUCTION_WORKFLOW.md)；
+      - **超大建筑群 / 模块化重复五层体系**：新增 [19_COMPLEX_BUILDINGS_AND_PRECINCTS.md](voxel_v3_skills/19_COMPLEX_BUILDINGS_AND_PRECINCTS.md)、`src/world/architecture/ComplexPlan.js`、`scripts/engineering/check-complex-plans.mjs`（`eng:complex`）、`scripts/engineering/render-complex-studies.mjs` 与两套可执行布局研究 [complex_studies.json](voxel_v3/complex_studies.json) / [complex_studies.svg](voxel_v3/complex_studies.svg)（`courtyard_hotel` `192 × 160 × 76 m` / 11 原型 / 2,884 逻辑单元，约三层酒楼长宽 `12.29 × 12.12` 倍；`palace_precinct` `192 × 160 × 32 m` / 11 原型 / 628 逻辑单元）；
+      - **狭长阁楼家具布置真缺陷修复**：统一 `0.23 m` 二维通行半径与 `0.30 m × 1.75 m` 角色胶囊预检（修复 `rain`/`mist` 种子、自由港旧房壳门口定位、特殊房间误套住宅与展架漏判；自由港 31 栋 / 279 件陈设阻塞 `0` 栋）；
+      - **16 席互斥工单（`WP-15A..WP-15P`，建议 4 波 × 4 席）**：交付 [ASTRA_TURN15_WORKPACKAGES.md](ASTRA_TURN15_WORKPACKAGES.md) 与 [astra_turn15_fleet.json](engineering/astra_turn15_fleet.json)（48 互斥路径，`eng:fleet -- --wave all` 56 席 168 路径 PASS），按新 `AGENTS.md` §2 将交回 Astra 在 Codex 内部自主拆波派发 `gpt-6.3-astra xhigh` 子代理执行；
+      - **全量验真**：根目录全量测试 **1,206/1,206 PASS**、`52/52` 协议与审批专项、`37/37` 室内/建筑/地形专项、`eng:contracts` 26/26、`eng:packs` 104/2,697、`eng:atoms` 30 族 `missingLooks 0`、`eng:health` 0 错误 0 环、双严检 23 文件 0 错 0 警告、`eng:complex` 2/2、`eng:review` 两批对齐（`--strict` 正确拦截缺签收 41 项）、`npm run build` PASS、0 修改冻结契约与资产包。
 - **下一次预定复用时机（详见 [NEXT_ASTRA_REVIEW_TODO.md](NEXT_ASTRA_REVIEW_TODO.md)）**：
   1. **实机跑通一段完整游玩闭环**：从城镇招募居民 → 进荒野观察营地生活 → 交涉/开战 → 切换实时/回合制与 1P/3P 视角 → 穿戴装备与存档恢复，打磨实时战斗完整操作界面与桌面 60 FPS 实测；
   2. **Session 2 最终精修（`W02–W13`）与 Session 3 Stage A/B 收官合入后**：对 150 件分流天气/瀑布/表情包接入真实引擎 GPU 粒子/雾场/角色面部状态机，统一接入 `lighting-preview` 光影与 `ui-preview` HUD。
 
-## 标准续跑命令（带可写沙盒 + 230k 安全自动 Compact 上限，严防跃过 272k 翻倍计费线）
+## 标准续跑命令（带可写沙盒 + 230k 安全自动 Compact 上限 + 子代理模型双保险）
 
 ```bash
 codex exec resume \
@@ -54,6 +60,8 @@ codex exec resume \
   -m gpt-6.3-astra \
   -c 'model_reasoning_effort="xhigh"' \
   -c 'model_auto_compact_token_limit=230000' \
+  -c 'agents.default_subagent_model="gpt-6.3-astra"' \
+  -c 'agents.default_subagent_reasoning_effort="xhigh"' \
   -c 'sandbox_mode="workspace-write"' \
   -c 'approval_policy="never"' \
   -o /tmp/astra_next_last_msg.md \

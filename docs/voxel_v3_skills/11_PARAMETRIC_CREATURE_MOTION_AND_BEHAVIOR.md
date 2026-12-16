@@ -92,3 +92,30 @@ h.dispose()
 
 - attack、attack_bite、attack_breach_slam 预张、快合、衰减回弹，attack_charge 使用 65% 张幅。attack_breath 保持至出击结束再闭，roar 一秒一周期，前 22% 张开，75% 后收束。显式 actionElapsed 为单次动作，普通 attack 的展台循环使用完整三段时长。别名 bite、breath_fire、tail_sweep、breach_slam 复用对应动作。不要在同一帧再叠一条下颌曲线。
 - `node --test tests/asset-nextgen-runtime.test.js` 同时验证原句柄、场景克隆、极端视线、别名和两档实际网格。每个入口取 13 个时间样本，含步频四分点、蓄力峰、快合和回收，另扫八向极限。检查 rig_child_joint_dislocation、joint_limit_exceeded、posed_joint_split_gap、flat_unsculpted_mouth_interior、hollow_mouth_see_through、jaw_hinge_throat_tear 均为零。调用扫描前提供一次性句柄，审计会播放动作。
+
+## Turn 15 从足迹设计动作
+
+先标支撑面和目标，再调步态。参考[第二批测量](../TURN15_WORLD_REVIEW.md)与[工单 A–E、G、J](../ASTRA_TURN15_WORKPACKAGES.md)。本轮 [readMotionFit](../../src/core/creature_motion/MotionFit.js) 已校验并保存可选声明。驱动的支撑求解、姿态切换、骑姿跟随和展台按钮去重由下一批合流。新件把同一份声明透传到 `rig(...,ctx,{motionFit})`，显式 ctx 优先。旧件继续运行，欠缺的指标标为待验。
+
+~~~js
+// 例中每个蹄的本地原点恰在蹄底上方 0.04 m。实作逐蹄量出数值。
+const frame = {up:[0,1,0], forward:[0,0,1]}
+const motionFit = {
+  version:1, preset:'ungulate',
+  contacts:['FL','FR','BL','BR'].map(id=>({
+    id, chain:['leg_'+id+'_upper','leg_'+id+'_lower','hoof_'+id],
+    at:[0,-.04,0], ...frame
+  })),
+  anchors:[
+    {id:'muzzle',bone:'head',at:[0,-.09,.18],...frame},
+    {id:'seat',bone:'torso',at:[0,.32,0],...frame}
+  ]
+}
+~~~
+
+- at 是末骨或锚骨局部米。up 为足底朝上法线，forward 沿趾向，二者单位正交。chain 从近端到末端逐级相连，骨名取实建值，末骨独占。两节链可内嵌足，若摆腿后掌垫无法转回地面，再加独立腕、跗或蹄。每档在实际表面量锚，核对趾尖、后跟与承重斑。飞行、水生和纯悬浮仍用专属轨迹。
+- ungulate、canid、heavy、plantigrade 交 FL/FR/BL/BR，humanoid 交 L/R，gel 交 base 单骨。preset 只选运动方式，步幅、节奏、载重、身体比例与行为独立。anchor id 在件内唯一。口鼻、座面和背部受力位置在实际使用时另验，注册锚点本身不授予骑乘或用餐权限。
+- 站立让胸廓和软组织呼吸，受力脚锁在首次落足点，换脚平滑卸重。步相来自走过的米数，按移速换步；空中有明确起落，落地前先收正足底。逐帧从绑定姿态计算，先基础相位，再动作目标，再末端约束，最后按限角提交并读回真实残差。只允许 main 平移。超出可达范围要报残差或请求重新站位。
+- 马慢步听得出四拍，快步对角，疾驰有领肢与离地。犬科收展与脊柱联动，重型长支撑。熊先把重心移到后足、抬胸、挥下、再回撑。觅食给地形上的食物目标，量 muzzle 与可食区域距离。人形空手同侧上臂与大腿反向，持物手受约束。蹲、坐、卧分别做进入、停留、退出和打断，座位与床由服务给出接触面。
+- 列出真实第五槽及其语义，如 special → graze。用真实动作去重，录制时标明调用键和解析后的键。旧五态、DNA 与场景克隆按适用路径各测一次，平地、斜地、换速、转身、急停、暂停、跨档及瞬移重置都看脚。按两完整周期或完整单次动作取样，至少 30 Hz，另插入接触及离地瞬间。按每个承重点给法向有符号距离、切向漂移、掌底角、最大穿入、持续时间与格距，和真实表面相对照。绑定精度沿用 04。计划支撑点在平面上应静止，持续漂移、悬空、穿地或末端反掌均需处理，瞬时量化误差交原帧与格距说明。
+- `npm run eng:pose-sample` 是本批 CPU 探针。只有逐足轨迹、现场全周期录像和独立审片齐备才签收动态表现。摄影机看原机位、侧面移动跟拍、底面慢放和相同尺度的参照物。三张截图是归档最低证据，不能代替观看全程。

@@ -37,17 +37,18 @@ async function real(path,id) {
 
 for (const [path,id,top] of racks) test('real support and rendered occupancy at both LODs '+id,async()=>{
   const row=await real(path,id);
-  assert.deepEqual(row.signals,['display']);
+  assert.deepEqual(row.signals,['display','surface']);
   assert.equal(row.review,'check_separation');
   assert.equal(row.confidence,'medium');
   const {lod0,lod1,lodDifferences}=row.measurements;
   assert.deepEqual(lodDifferences,[]);
-  assert.equal(lod0.supports[0].topM,top);
+  assert.equal(lod0.supports.find(s=>s.source==='inferred').topM,top);
   assert.ok(lod1.voxelSizeM>lod0.voxelSizeM && lod1.rootCells<lod0.rootCells);
   for (const m of [lod0,lod1]) {
     assert.equal(m.protocol,'none');
     assert.equal(m.rootCells,m.meshCells);
-    assert.ok(m.supports.some(s=>s.supported>s.contact && s.contact>0 && s.raised>0 && s.above>s.contact));
+    assert.ok(m.supports.some(s=>s.source==='declared' && s.supported>0 && s.contact===0));
+    assert.ok(m.supports.some(s=>s.source==='inferred' && s.supported>s.contact && s.contact>0 && s.raised>0 && s.above>s.contact));
     assert.deepEqual(m.parts,[]);
   }
 });

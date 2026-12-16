@@ -32,3 +32,7 @@
 2. 在自身局部坐标算 `h=clamp((y−baseY)/height,0,1)`。竖向比例 `sy=1+0.075h sin(3.4t+phase)`，横向比例 `1/sqrt(sy)`，侧摆 ≤0.025h 米。绕 baseY 形变，h=0 位移严格为零。内核与气泡只做轻微错相浮动，最大偏移后仍包在皮层内。
 3. 首先做 3×3×3 凝胶包单格发光核。在 [运行时测试](../../tests/asset-nextgen-runtime.test.js) 中必须出现 54 个外表面和 6 个核面，核心独立缓冲 24 个顶点。把外层换为实体后 6 个核面应消失。再检查两档成品的核心尺寸，降采样不能全丢核。必要时远档单独重刻。
 4. 在[凝胶展台](../../asset-viewer.html?asset=exemplar_slime&craft=v3&spin=0) 检查[原生样板](../../src/core/creature_motion/SlimeExemplar.js)，正逆光、白天夜间和低视角都须分清外膜、核与气泡，脚底不漂。近景目标 ≤3 批。验证同场 100 个实例材质表不增长、换区回收、颜色隔离和降级。执行 `node --test tests/avatar-wearables-materials.test.js tests/unified-world-integration.test.js`。另外检查 WebGL2 实际编译日志、透明排序和桌面帧时。
+
+## 贴地胶体的三次测量
+
+选定生活方式。漂浮体交最低净空，贴地型按 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 交 gel 的 base 锚和真实底圈。起跳、腾空、压扁、回弹共享一个时钟。沿地面法向从底部缩放，内核随壳保留厚度。分别保留绑定网格、骨架变形后、材质位移后三次测量，同机位慢看核、泡、接触阴影与地面相交线。测试平地、斜坡、远近档、侧倾和暂停恢复。E 席负责着地包络，合流时由主控撤去重复悬浮和压缩路径。CPU 最低点与屏幕轮廓分栏记录。

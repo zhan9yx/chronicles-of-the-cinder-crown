@@ -9,18 +9,23 @@ import fleet from '../../docs/engineering/astra_turn10_fleet.json' with {type:'j
 import second from '../../docs/engineering/astra_turn10b_fleet.json' with {type:'json'};
 import third from '../../docs/engineering/astra_turn13_fleet.json' with {type:'json'};
 
+import fourth from '../../docs/engineering/astra_turn15_fleet.json' with {type:'json'};
+
 const pathKey=p=>p.normalize('NFC').toLowerCase();
 const worker=/^(?:src\/(?:world\/interaction|ai\/ecology\/families|core\/creature_motion)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
 const test=/^tests\/[a-z0-9-]+\.test\.js$/;
 const extra=/^(?:src\/(?:app\/frame|save\/slices|network\/routes|world\/placement|combat\/effects|domain\/quests\/signals|domain\/inventory\/bindings|core\/geometry|core\/authoring|input\/prompts|core\/asset_runtime\/stream)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
 const turn13=/^(?:src\/(?:core\/(?:water|geometry)|engine\/(?:shaders|effects)|world\/(?:hearth|botany|wonders|architecture|machinery)|domain\/quests\/(?:storyline|scenes))\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
-export function checkFleet(seats=fleet,additional=null,current=null) {
+const turn15=/^(?:src\/(?:core\/(?:creature_motion|asset_runtime\/complex)|avatar|world\/(?:riding|complex)|domain\/dining)\/[a-zA-Z0-9]+\.js|scripts\/engineering\/(?:lib\/)?[a-z0-9-]+\.mjs)$/;
+export function checkFleet(seats=fleet,additional=null,current=null,next=null) {
   const owners=new Map();
   if (seats.length!==10 || (additional!==null && additional.length!==12) ||
+      (next!==null && (!current || next.length!==16)) ||
       (current!==null && (!additional || current.length!==18))) throw Error('Invalid fleet size');
-  for (const [index,s] of [...seats,...(additional??[]),...(current??[])].entries()) {
-    const pattern=index<10?worker:index<22?extra:turn13;
-    const id=index<22?'WP-'+String.fromCharCode(65+index):'WP-13'+String.fromCharCode(65+index-22);
+  for (const [index,s] of [...seats,...(additional??[]),...(current??[]),...(next??[])].entries()) {
+    const pattern=index<10?worker:index<22?extra:index<40?turn13:turn15;
+    const id=index<22?'WP-'+String.fromCharCode(65+index):
+      index<40?'WP-13'+String.fromCharCode(65+index-22):'WP-15'+String.fromCharCode(65+index-40);
     if (index>=22 && (s.model!=='gpt-6.3-astra' || s.reasoningEffort!=='xhigh' ||
         !Array.isArray(s.exports) || s.exports.length!==2 || new Set(s.exports).size!==2 ||
         !s.exports.every(name=>typeof name==='string' && /^[a-z][a-zA-Z0-9]*$/.test(name))))
@@ -36,7 +41,7 @@ export function checkFleet(seats=fleet,additional=null,current=null) {
   return owners;
 }
 
-export function checkDelta(id,paths,seats=[...fleet,...second,...third],complete=false) {
+export function checkDelta(id,paths,seats=[...fleet,...second,...third,...fourth],complete=false) {
   const s=seats.find(row=>row.id===id);
   if (!s) throw Error('Unknown seat '+id);
   const expected=new Set([...s.files,s.test]);
@@ -75,9 +80,9 @@ export function pulse(row,now,timeoutMs) {
 function main() {
   const flag={type:'boolean'},str={type:'string'};
   const {values:v}=parseArgs({options:{json:flag,preflight:flag,wave:str,seat:str,complete:flag,pulses:str,minutes:str,include:str}});
-  const owners=checkFleet(fleet,second,third);
+  const owners=checkFleet(fleet,second,third,fourth);
   const wave=v.wave??'10';
-  const waves={'10':fleet,'10b':second,'13':third,all:[...fleet,...second,...third]};
+  const waves={'10':fleet,'10b':second,'13':third,'15':fourth,all:[...fleet,...second,...third,...fourth]};
   if (!Object.hasOwn(waves,wave) || (v.complete && !v.seat)) throw Error('Invalid wave or seat');
   const seats=waves[wave];
   if (v.preflight) preflight(seats);

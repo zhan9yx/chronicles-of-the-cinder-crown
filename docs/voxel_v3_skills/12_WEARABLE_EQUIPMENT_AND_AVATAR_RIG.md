@@ -42,3 +42,7 @@ const jacket = {
 [主角外观](../../src/app/PlayerPerspective.js) 按装备版本查询目录或 `game.worldPorts.wearable(itemId)`。返回上面的描述，缺适配时返回 null。角色更换装备时一次验证整套，回退时保留原模型。按 Shift+V 核对第一人称的前臂、提灯、头部遮挡与投影，切回第三人称检查图层和镜头恢复。异形怪物通过 `buildMonster(appearance)` 进入同类挂接流程，须先实现骨骼映射。
 
 运行 `node --test tests/avatar-wearables-materials.test.js tests/unified-world-integration.test.js`。提交 51 组适配结果、极端身材正侧视、深蹲、奔跑、抬臂和握持的关节图。连续换装 100 次，支架残留、重复骨、缺失挂点、重复投影、遗留布料求解器均为零。原型可被两名不同体型的角色同时使用，卸下一件不能破坏另一件。
+
+## 从软区提示到可穿戴实物
+
+绯绒披风的领扣用硬件，背幅与下摆用面片。按 `hybridRenderHints.softClothZones` 的实际边界交逐区映射，每个软区有唯一 zoneId、对应 clothPanels、标准 socketId 和 top 钉边。旧 clavicle_bridge 或 spine_upper 由适配表映射至实际锚，如 cape.root，重算本地坐标。拍穿戴模式而非展架。逐区关掉面片，应只剩硬件和内衬。软区提示本身不生成面片。I 席校验缺区与映射，复用既有步进器，避免双层。另交急转、逆风、低头、蹲伏、跨 12/95 m、暂停恢复和双人换色的证据。裙摆、袖口、旗带按各自固定边和碰撞体复用。

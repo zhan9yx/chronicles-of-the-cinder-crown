@@ -107,3 +107,11 @@ npm run eng:v3-scan -- --all-v3 --json
 - 树、湿地与地貌用 [05](05_SKILL_FLORA_AND_LANDFORMS.md)，带水按 [09](09_KINETICS_CLOTH_GLASS_AND_WATER.md) 区分局部水景和地表水系。
 - 楼层和斜面用 [01](01_SKILL_BUILDINGS_AND_INTERIORS.md)、[08](08_MONUMENTAL_STRUCTURES_AND_LANDMARKS.md) 与 [15](15_LARGE_BUILDING_DETAIL_AND_REVIEW.md)。烟火、采集、吊机加 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md)。
 - Astra 维护生成器、控制器和探针。保留原包 ID，按[合流表](../PRODUCTION_WORKFLOW.md#turn-14-世界展馆和剧情合流)提交实建样件与声明。先用 `npm run eng:review -- --json` 查派发和缺证项，交独立复验后跑 `npm run eng:review -- --evidence <目录> --strict`。收件和实景签收分别记录。
+
+## Turn 15 使用场景复验
+
+按 [第二批清单](../review_annotations/batch_20261216_02_review.json) 与 [诊断](../TURN15_WORLD_REVIEW.md) 认领。作者先看原视角完整过程，再从侧、后、底与逆光检查支撑和遮挡，在图中指出最危险的部位、时间与判据。独立审稿人用同一版本复现，保留失败帧与修正后证据。未能实拍时写待验。GOOD 留作视觉参照。
+
+- 运动走 04、11、17，胶体加 13。餐食走 02、16，披挂走 06、12。单靠命名、动作数或标签覆盖无法签收使用效果。
+- 多层重复、分翼常驻、宫城院区与跨区地标走 [19](19_COMPLEX_BUILDINGS_AND_PRECINCTS.md)。局部照常按 01、08、15 交。功能性重复先标明规律与例外，再看完整路线、天际线和全帧预算。
+- 批次汇总 `eng:review` 的证据放在根目录下同名批次子目录，单批模式直接给该子目录。按[总控](../PRODUCTION_WORKFLOW.md)区分收件和签收。

@@ -170,14 +170,12 @@ test('a side route, a static collider, a stale build receipt and an unsupported 
   }
 });
 
-test('the interior controller rechecks active furniture sockets and releases the room on exit',async t=>{
+for (const seed of ['rain','mist']) test('interior controller rechecks active furniture sockets and releases the room: '+seed,async t=>{
   const {place}=await hydrator(t,building());
   const {interiorMeta,shellSpec}=place(address).userData;
   const controller=new InteriorFurnishingAndFurnitureInteraction();
   t.after(()=>controller.dispose());
-  // Use 'mist' seed so the 2m-deep synthetic tower loft draws an unobstructed layout
-  // after W13 expanded the live interior furniture pool with desk/bookcase support metadata.
-  const runtime=createInteriorRuntime(controller,'mist');
+  const runtime=createInteriorRuntime(controller,seed);
   const b={id:'plot_07',x:12,y:0,z:9,yaw:Math.PI/2,interiorMeta,shellSpec};
   await runtime.update(1,{getHydratedInteractiveProps:()=>({buildingsWithRooms:[b]})},{position:b});
   const session=await controller.enterBuildingInterior({buildingId:b.id});
@@ -185,6 +183,7 @@ test('the interior controller rechecks active furniture sockets and releases the
   assert.equal(session.plan.access.status,'passed');
   assert.ok(session.plan.items.length,JSON.stringify(session.plan.rejectedAccess?.findings));
   assert.ok(session.plan.access.routes.length>2);
+  assert.equal(session.plan.rejectedAccess,undefined);
   await runtime.dispose();
   assert.equal(session.interiorScope.disposed,true);
 });
@@ -236,4 +235,25 @@ test('fixed site hydrates the selected kit, skips a rejected plot and restores t
   assert.equal(read()[0].interiorMeta.variantKey,placed.interiorMeta.variantKey);
   assert.equal(home.built.length,1);
   assert.ok(invalid.built.length>=1 && invalid.built.every(h=>h.disposed));
+});
+
+test('a low overhead obstruction removes only the unsafe secondary socket, even when the floor is clear',async t=>{
+  const {place}=await hydrator(t,building());
+  const shell=extractShell(place(address).userData);
+  const desk={assetId:'reading_desk',role:'desk',hx:.45,hz:.28,base:0,height:.8,
+    interactionType:'read',wealthTier:0,approach:{x:-.34,z:.9},
+    approaches:[{x:-.34,z:.9},{x:.34,z:.9}]};
+  const catalog=new Map([['desk',[desk]]]);
+  const options={worldSeed:'rain',buildingId:'plot_07'};
+  const tower=plan=>plan.items.find(i=>i.roomId==='tower');
+  const before=tower(furnishInterior(shell,catalog,options));
+  assert.deepEqual(before.socketIndices,[0,1]);
+  const {origin,cellM}=shell.architecture;
+  const {x,z}=before.socketPoints[1];
+  const obstacle=[x,2.5+1.5,z].map((v,i)=>Math.floor((v-origin[i])/cellM+1e-9));
+  const result=furnishInterior(shell,catalog,{...options,
+    blocked:(a,b,c)=>a===obstacle[0] && b===obstacle[1] && c===obstacle[2]});
+  assert.equal(result.rejectedAccess,undefined);
+  assert.equal(result.access.status,'passed');
+  assert.deepEqual(tower(result).socketIndices,[0]);
 });

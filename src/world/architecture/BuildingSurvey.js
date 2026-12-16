@@ -1,6 +1,6 @@
 import { DEFAULT_CAPSULE_CONFIG } from '../../physics/KinematicCapsule.js';
 import { surveyAttachment } from '../../core/geometry/AttachmentSurvey.js';
-import { walkSurface } from './WalkSurface.js';
+import { footprint, stanceCell, walkSurface } from './WalkSurface.js';
 import { surveyAccess } from './AccessSurvey.js';
 
 // VoxelCraftKernel inspects the authoring canvas before meshing. Reproduce the
@@ -74,6 +74,38 @@ function snapshot({dimX,dimY,dimZ,cellM,origin,solid}) {
     const k=(y*dimZ+z)*dimX+x;
     return (bits[k>>>5] >>> (k&31)) & 1;
   }};
+}
+
+// Early narrow-phase for level furniture approaches. Use the exact grid and
+// capsule of the final street survey, without rebuilding its graph per proposal.
+export function furnitureStances(layout,blocked) {
+  const saved=snapshots.get(layout);
+  if (!saved) return null;
+  const {grid,profile,boxes}=saved;
+  const {cellM,origin,dimX,dimY,dimZ}=grid;
+  const disk=footprint(profile.radiusM/cellM,dimX,dimZ);
+  const height=Math.ceil(profile.heightM/cellM-1e-9);
+  const fixed=occupancy(grid,boxes,blocked);
+  return items=>{
+    const hit=occupancy(grid,items.map(i=>box(i,i.y+i.base,i.height)),fixed);
+    return (p,floorY)=>{
+      if (!p || !disk) return false;
+      const [x,y,z]=stanceCell(origin,cellM,[p.x,floorY,p.z]);
+      if (y<1 || y+height>dimY || x<0 || x>=dimX || z<0 || z>=dimZ || !grid.solid(x,y-1,z)) return false;
+      for (const [dx,dz] of disk) {
+        const a=x+dx,c=z+dz;
+        if (a<0 || a>=dimX || c<0 || c>=dimZ) return false;
+        for (let b=y;b<y+height;b++) {
+          if (grid.solid(a,b,c)) return false;
+          if (hit) {
+            const occupied=hit(a,b,c);
+            if (occupied!==false && occupied!==0) return false;
+          }
+        }
+      }
+      return true;
+    };
+  };
 }
 
 function measure({grid,profile,boxes,spec},items=[],blocked) {

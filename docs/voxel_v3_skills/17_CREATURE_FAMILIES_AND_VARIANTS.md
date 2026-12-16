@@ -60,3 +60,9 @@ const creatureFamily = {
 - 尺寸对 1.80 m 参照，按 [04](04_CREATURES_FAUNA_AND_SKELETAL_RIGGING.md) 与 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 查连续放样、关节重叠、根位移、口腔、足底、翼折和动作极限。胶体同时查 [13](13_SPECIAL_SHADERS_SLIME_AND_EMISSIVE.md) 的核心与透光。对照包内实际 ID，不能用核心样板代验。
 - 一族交同机位裸模、基础形、变体、专精、地域差异、远档，实际帧预算与动作覆盖表。给出同种子逆序加载与读档一致、观察一昼夜、突发天气、可达性、受惊、受伤、移除装备、脱战、来源事件重放。无某项生理能力就说明原因，不编动作。
 - 运行 `node --test tests/creature-families.test.js tests/monster-ecology-ai.test.js tests/asset-nextgen-runtime.test.js tests/unified-world-integration.test.js`，再做实机远观与近景验收。
+
+## 跨包复用的最小签收单位
+
+同一运动方式共享步序、动作时钟和角色支撑逻辑。每只交自己的骨长、关节范围、足底锚和用途目标。以马科为例，先过一匹实速走、跑、够草和载人转身，再复验短腿、长腿和负载边界。按运动方式、骨架版本、驱动路径和表面材质分组。共用失败先修模板，每个变体重新采样，按残差只返修需要拆骨或改形的个体。FamilyCoverage 的外观齐全只说明有模型。
+
+背上有载荷时标出袋盖、贴背面、负重带与固定点，交空载与满载对照。固定搭扣随躯干，可移走的行李按 [16](16_ATOMIC_ASSETS_AND_INTERACTION_PORTS.md) 拆分。可骑变体另交 [11](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 的 seat 锚、上下骑净空与载重来源。G 席按主机物种许可、信任、占用、负重和可退位置逐项核对。随鞍验证骨盆、腿和鞍具，普通同种、幼体、陪伴点和货架不自动开放骑乘。

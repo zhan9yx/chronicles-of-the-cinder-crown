@@ -1,7 +1,7 @@
 import { DeterministicPrngStream } from '../generation/WorldRngStreams.js';
 import { roomGrammar } from './RoomArchetypeGrammar.js';
-import { circulation, fits, floodRoom, overlaps, reachable } from './InteriorCirculation.js';
-import { surveyFurnishedLayout } from '../architecture/BuildingSurvey.js';
+import { circulation, fits, floodRoom, overlaps } from './InteriorCirculation.js';
+import { furnitureStances, surveyFurnishedLayout } from '../architecture/BuildingSurvey.js';
 
 const halfTurn=Math.PI, quarter=halfTurn/2;
 function at(asset,x,z,yaw,room,y=room.floorY) {
@@ -43,7 +43,12 @@ function candidates(asset,room,rng) {
   return out.sort((a,b)=>b.score-a.score);
 }
 
-function planRoom(shell,room,catalog,key) {
+function planRoom(shell,room,catalog,key,stances) {
+  const flood=items=>floodRoom(room,items,.1,shell.architecture?.profile?.radiusM);
+  function approaches(items) {
+    const clear=stances?.(items);
+    return (p,item)=>!clear || clear(p,item.y+item.base);
+  }
   const rng=new DeterministicPrngStream(key);
   const {exclusions}=circulation(room);
   if (shell.architecture?.status==='passed') {
@@ -59,12 +64,14 @@ function planRoom(shell,room,catalog,key) {
     for (const connector of shell.layout?.connectors ?? []) connector.points.forEach(reserve);
   }
   const placed=[];
-  if(!reachable(room,[])) return {room,items:[],walkable:false};
+  if(!flood([]).walkable) return {room,items:[],walkable:false};
   function select(role) {
     const options=(catalog.get(role)||[]).filter(a=>a.height<=room.ceiling && a.wealthTier<=shell.wealthTier &&
       (!room.furnishingAssetIds?.length || room.furnishingAssetIds.includes(a.assetId)));
     const local=options.filter(a=>a.culture && a.culture===shell.culture);
-    return rng.pick(local.length?local:options);
+    const item=rng.pick(local.length?local:options);
+    return stances && item?.liveApproach ?
+      {...item,approach:item.liveApproach,approaches:item.liveApproaches}:item;
   }
   function accept(b) {
     const wall=b.role==='wall';
@@ -72,12 +79,17 @@ function planRoom(shell,room,catalog,key) {
     const intersects=p=>overlaps(b,p,.09) && b.y+b.base<p.y+p.base+p.height+.03 && p.y+p.base<b.y+b.base+b.height+.03;
     if(placed.some(intersects)) return false;
     b.decorative=!b.interactionType;
-    if(!wall && !reachable(room,[...placed,b])) return false;
+    const next=[...placed,b];
+    if(!wall && !flood(next).walkable) return false;
+    if(stances) {
+      const clear=approaches(next);
+      if(next.some(i=>i.interactionType && !clear(i.access,i))) return false;
+    }
     b.id=room.roomId+'_'+placed.length;
     placed.push(b);
     return true;
   }
-  const grammar=roomGrammar[room.kind] || roomGrammar.cottage;
+  const grammar=roomGrammar[room.grammarKind ?? room.kind] || roomGrammar.cottage;
   const roles=room.furnishingAssetIds?.length ? [...catalog].filter(([,list])=>list.some(a=>room.furnishingAssetIds.includes(a.assetId))).map(([k])=>k) : grammar;
   for (const role of [...roles,'wall']) {
     if (role==='clutter' || role==='rug') continue;
@@ -114,7 +126,7 @@ function planRoom(shell,room,catalog,key) {
     }
   }
   // Keep secondary seats only if the final layout still has a path to that specific socket.
-  const {walkable,canReach}=floodRoom(room,placed);
+  const {walkable,canReach}=flood(placed),clear=approaches(placed);
   for(const item of placed) {
     // Placement above consumes asset-local patches. Publish offsets and half-extents
     // in the same room axes as the placed footprint, including off-centre counters.
@@ -124,7 +136,7 @@ function planRoom(shell,room,catalog,key) {
         hx:Math.abs(c)*r.hx+Math.abs(s)*r.hz,hz:Math.abs(c)*r.hz+Math.abs(s)*r.hx}));
     }
     if(!item.decorative && item.socketPoints.length) {
-      item.socketIndices=item.socketPoints.flatMap((point,i)=>canReach(point)?[i]:[]);
+      item.socketIndices=item.socketPoints.flatMap((point,i)=>canReach(point) && clear(point,item)?[i]:[]);
     }
   }
   return {room,items:placed,walkable};
@@ -137,8 +149,9 @@ function planRoom(shell,room,catalog,key) {
  * @param {{worldSeed:string|number,buildingId:string,blocked?:Function}} options
  */
 export function furnishInterior(shell,catalog,{ worldSeed,buildingId,blocked }) {
+  const stances=furnitureStances(shell.layout ?? shell.architecture,blocked);
   const rooms=shell.rooms.map(room=>planRoom(shell,room,shell.mode==='baked'?new Map():catalog,
-    JSON.stringify([worldSeed,buildingId,room.kind,shell.wealthTier,room.roomId])));
+    JSON.stringify([worldSeed,buildingId,room.kind,shell.wealthTier,room.roomId]),stances));
   const items=rooms.flatMap(r=>r.items), walkable=rooms.every(r=>r.walkable);
   const source=shell.layout ?? shell.architecture;
   if (!source) return {rooms,items,walkable};
@@ -147,7 +160,7 @@ export function furnishInterior(shell,catalog,{ worldSeed,buildingId,blocked }) 
   // No item or socket from an obstructed batch may be mounted. Verify the
   // empty shell again since a closed door can also block the unfurnished route.
   const empty=items.length ? surveyFurnishedLayout(source,[],blocked) : access;
-  const cleared=rooms.map(({room})=>({room,items:[],walkable:reachable(room,[])}));
+  const cleared=rooms.map(({room})=>({room,items:[],walkable:floodRoom(room,[],.1,shell.architecture?.profile?.radiusM).walkable}));
   return {rooms:cleared,items:[],walkable:empty.status==='passed' && cleared.every(r=>r.walkable),
     access:empty,rejectedAccess:access};
 }

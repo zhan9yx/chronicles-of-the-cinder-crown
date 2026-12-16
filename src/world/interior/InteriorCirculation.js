@@ -43,17 +43,33 @@ export function circulation(room) {
 }
 
 /** Four-neighbour flood through free space eroded by the actor radius. No diagonal corner cuts. */
-export function floodRoom(room,items,step=.1) {
-  const {start,entries}=circulation(room);
+export function floodRoom(room,items,step=.1,radius=.23) {
+  if (!(Number.isFinite(radius) && radius>0)) throw RangeError('Invalid actor radius');
+  if (!(Number.isFinite(step) && step>0)) throw RangeError('Invalid circulation pitch');
+  if (room.walkBounds) room={...room,...room.walkBounds};
+  // Some shell rectangles stop at the inside of the wall while their portal
+  // is measured on its outer face. Project only the wall-normal coordinate,
+  // only across the jamb depth plus one grid cell. Never move a goal or stair.
+  const entries=circulation(room).entries.map((door,i)=>{
+    if (i>=room.doors.length) return door;
+    const side=Math.abs(door.x-room.x)/room.hx>Math.abs(door.z-room.z)/room.hz;
+    const axis=side?'x':'z',half=side?'hx':'hz';
+    const offset=door[axis]-room[axis],extent=room[half];
+    const inside=extent-radius-step;
+    if (inside<0 || Math.abs(offset)<=inside || Math.abs(offset)>extent+door[half]+step ||
+        (side?door.hz:door.hx)<radius) return door;
+    return {...door,[axis]:room[axis]+Math.sign(offset)*inside};
+  });
+  const start=entries[0] ?? room;
   const width=Math.ceil(room.hx*2/step),height=Math.ceil(room.hz*2/step);
   const x0=room.x-room.hx+step/2, z0=room.z-room.hz+step/2;
   const state=new Uint8Array(width*height), queue=new Int32Array(state.length);
   for(let j=0;j<height;j++) for(let i=0;i<width;i++) {
-    if(!fits(room,{x:x0+i*step,z:z0+j*step,hx:.23,hz:.23},0)) state[j*width+i]=1;
+    if(!fits(room,{x:x0+i*step,z:z0+j*step,hx:radius,hz:radius},0)) state[j*width+i]=1;
   }
   for(const b of [...room.obstacles,...room.stairs,...items]) {
     if(b.decorative && (b.parentId || b.role==='wall'||b.role==='rug')) continue;
-    const u=b.hx+.23,v=b.hz+.23;
+    const u=b.hx+radius,v=b.hz+radius;
     const first=Math.max(0,Math.ceil((b.x-u-x0)/step)),last=Math.min(width-1,Math.floor((b.x+u-x0)/step));
     if(first>last) continue;
     for(let j=Math.max(0,Math.ceil((b.z-v-z0)/step));j<height && z0+j*step<=b.z+v;j++)

@@ -8,6 +8,7 @@ import { readStorylineSpec } from '../src/domain/quests/storyline/StorylineSpec.
 import { checkFleet,checkDelta } from '../scripts/engineering/check-astra-fleet.mjs';
 import first from '../docs/engineering/astra_turn10_fleet.json' with {type:'json'};
 import second from '../docs/engineering/astra_turn10b_fleet.json' with {type:'json'};
+import next from '../docs/engineering/astra_turn15_fleet.json' with {type:'json'};
 import seats from '../docs/engineering/astra_turn13_fleet.json' with {type:'json'};
 
 const pool={id:'basin',outlineXZ:[[-1,-1],[-1,1],[1,1],[1,-1]],bottomY:.25,levelY:.4,rimY:.5,waveM:.02};
@@ -87,7 +88,7 @@ test('Turn 13 assignments are complete, path-disjoint and selectable from the CL
   const cli=wave=>JSON.parse(execFileSync(process.execPath,
     ['scripts/engineering/check-astra-fleet.mjs','--wave',wave,'--json'],{encoding:'utf8'}));
   assert.deepEqual(cli('13'),seats);
-  assert.deepEqual(cli('all'),[...first,...second,...seats]);
+  assert.deepEqual(cli('all'),[...first,...second,...seats,...next]);
   for (const file of ['src/contracts/Bad.js','src/core/water/../Bad.js','src/content/packs/Bad.js',
     'src/dev/showcase/Bad.js','pilot_3d/Bad.js',seats[0].files[0].toLowerCase()]) {
     const changed=structuredClone(seats);

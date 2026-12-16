@@ -4,6 +4,8 @@
 
 ## 先查再建
 
+跨楼翼、层段、街口或独立房号的项目先按 [19 总图和模块地址](19_COMPLEX_BUILDINGS_AND_PRECINCTS.md) 拆分。一个原型只登记一次，重复实例持稳定地址与服务引用。生物复用动作时按 [11 受力点与目标](11_PARAMETRIC_CREATURE_MOTION_AND_BEHAVIOR.md) 实量每档 motionFit，再将声明交给 rig。保留原型接边证据和每个场址的通达实测，动作另交受力全程。
+
 1. 主控每个合并点运行一次 `npm run --silent eng:routes -- --json > "$out/routes.json"`，把同一份带版本号的结果交给各席。`out` 为树外收件目录。逐件复查用 `npm run eng:routes -- --entry qst_splitjaw_overturned_cart`。单件命令仍核对全局引用，批量派工优先共用 JSON。预览用输出中的 preview 链接，例如 `asset-viewer.html?onlyPack=pack_c12_quest_bespoke_props&asset=qst_splitjaw_overturned_cart&craft=v3&spin=0`。省略 onlyPack 可检视完整库。
 2. 对抽到的候选，在相同视角查看旧雕刻、背面、占地、支撑面、动作净空和预算版。可变状态交现有声明，可动部分保留独立节点，能拿走的物件单独建。只有外观差异用同一身份的参数或变体。完全不同的几何用途再创建新 ID，旧 ID 不移作他用。
 3. 复用格网、材质纹理、局部受力结构和接触面。禁止复制整屋、整套陈列或整只生物后仅靠换色、拉伸或随机噪声凑数。先画一件基准，第二件必须能从轮廓、承力方式、动线或用途分辨。明确哪几处需要专雕和实际尺寸，不提高每席数量。
